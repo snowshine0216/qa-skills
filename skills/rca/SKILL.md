@@ -19,7 +19,7 @@ bash skills/rca/scripts/run.sh https://company.atlassian.net/browse/PROJ-123
 
 ## Output
 
-Written to `skills/rca/runs/<ISSUE_KEY>/`:
+Written to `output/rca/<ISSUE_KEY>/`:
 
 | File | Contents |
 |---|---|

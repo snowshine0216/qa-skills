@@ -1,11 +1,10 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
+import { resolveSkillRunDir } from '../../../lib/output.mjs'
 import { callBridge, detectBridge } from '../../../lib/spawn-bridge.mjs'
 import { fetchDefectContext } from './lib/fetch-defect-context.mjs'
 import { buildExplanationPrompt } from './lib/build-explanation-prompt.mjs'
-
-const SKILL_ROOT = new URL('..', import.meta.url).pathname
 
 async function main() {
   const rawInput = process.argv[2]
@@ -23,8 +22,7 @@ async function main() {
   console.log(`[explain-defect] Fetching context for ${issueKey}...`)
   const context = await fetchDefectContext(config, issueKey)
 
-  const outputDir = resolve(SKILL_ROOT, 'runs', issueKey)
-  await mkdir(outputDir, { recursive: true })
+  const outputDir = resolveSkillRunDir('explain-defect', issueKey)
   await writeFile(resolve(outputDir, 'context.json'), JSON.stringify(context, null, 2))
 
   const prompt = buildExplanationPrompt(context)

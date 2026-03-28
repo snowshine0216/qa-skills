@@ -1,11 +1,10 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
+import { resolveSkillRunDir } from '../../../lib/output.mjs'
 import { callBridge, detectBridge } from '../../../lib/spawn-bridge.mjs'
 import { fetchRcaContext } from './lib/fetch-rca-context.mjs'
 import { buildRcaPrompt } from './lib/build-rca-prompt.mjs'
-
-const SKILL_ROOT = new URL('..', import.meta.url).pathname
 
 async function main() {
   const rawInput = process.argv[2]
@@ -27,8 +26,7 @@ async function main() {
   const commentCount = context.comments.length
   console.log(`[rca] Found ${commentCount} comments, ${prCount} PR(s)`)
 
-  const outputDir = resolve(SKILL_ROOT, 'runs', issueKey)
-  await mkdir(outputDir, { recursive: true })
+  const outputDir = resolveSkillRunDir('rca', issueKey)
   await writeFile(resolve(outputDir, 'context.json'), JSON.stringify(context, null, 2))
 
   const prompt = buildRcaPrompt(context)

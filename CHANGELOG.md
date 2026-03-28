@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.4] - 2026-03-28
+
+### Changed
+- `lib/output.mjs`: added `buildSkillRunPath` (pure) and `resolveSkillRunDir` (I/O) exports for per-issue skills; added inline comments distinguishing date-based vs issue-key-based output strategies
+- `skills/rca/scripts/run.mjs`: output now written to `output/rca/<ISSUE_KEY>/` via `resolveSkillRunDir`; removed `mkdir` import and `SKILL_ROOT` constant
+- `skills/explain-defect/scripts/run.mjs`: output now written to `output/explain-defect/<ISSUE_KEY>/` via `resolveSkillRunDir`; removed `mkdir` import and `SKILL_ROOT` constant
+- `skills/rca/SKILL.md`: updated output path docs from `skills/rca/runs/` to `output/rca/`
+- `skills/explain-defect/SKILL.md`: updated output path docs from `skills/explain-defect/runs/` to `output/explain-defect/`
+
+### Tests
+- `lib/output.test.mjs`: 3 new tests for `buildSkillRunPath` (correct path structure, hyphenated skill names, determinism)
+
 ## [0.2.3] - 2026-03-28
 
 ### Added
