@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2] - 2026-03-28
+
+### Fixed
+- `bin/qa-skills`: dispatcher now `cd`s to repo root before running skill commands — previously cd'd into the skill directory, which broke all repo-root-relative command paths in `SKILL.md` `command:` fields
+- `single-defects-analysis/scripts/*.sh`: replaced `$0` with `${BASH_SOURCE[0]}` in `SCRIPT_DIR` resolution across all 7 scripts (`orchestrate.sh`, `phase0-4.sh`, `check_runtime_env.sh`, `notify_feishu.sh`) — prevents SKILL_ROOT from resolving to the caller's working directory instead of the script's actual location
+- `notify_feishu.sh`: removed unused `REPO_ROOT` computation (dead code)
+
 ## [0.2.1] - 2026-03-28
 
 ### Added
