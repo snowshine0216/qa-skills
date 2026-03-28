@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# qa-skills — Discover and run QA skills
+# Usage: qa-skills <command> [args]
+# Commands: list, run <name>, doctor, version, update
+
+set -euo pipefail
+
+VERSION_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/VERSION"
+QA_SKILLS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+SKILLS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/skills"
+
+_version() {
+  cat "$VERSION_FILE" 2>/dev/null || echo "unknown"
+}
+
+_list() {
+  echo "Available skills:"
+  echo ""
+  local found=0
+  while IFS= read -r skill_md; do
+    local skill_dir
+    skill_dir="$(dirname "$skill_md")"
+    local skill_name
+    skill_name="$(basename "$skill_dir")"
+    local description=""
+    # Extract description from frontmatter
+    if grep -q "^description:" "$skill_md" 2>/dev/null; then
+      description="$(grep "^description:" "$skill_md" | head -1 | sed 's/^description: *//')"
+    fi
+    printf "  %-24s %s\n" "$skill_name" "$description"
+    found=1
+  done < <(find "$SKILLS_ROOT" -name "SKILL.md" -type f 2>/dev/null | sort)
+
+  if [ "$found" -eq 0 ]; then
+    echo "  (no skills found in $SKILLS_ROOT)"
+  fi
+}
+
+_run() {
+  local skill_name="${1:-}"
+  if [ -z "$skill_name" ]; then
+    echo "Error: qa-skills run <skill-name>" >&2
+    exit 1
+  fi
+
+  local skill_dir="$SKILLS_ROOT/$skill_name"
+  local skill_md="$skill_dir/SKILL.md"
+
+  if [ ! -f "$skill_md" ]; then
+    echo "Error: skill not found: $skill_name" >&2
+    echo "Run 'qa-skills list' to see available skills." >&2
+    exit 1
+  fi
+
+  # Read 'command:' from frontmatter
+  local command
+  command="$(grep "^command:" "$skill_md" 2>/dev/null | head -1 | sed 's/^command: *//')"
+
+  if [ -z "$command" ]; then
+    echo "Error: SKILL.md for '$skill_name' has no 'command:' field in frontmatter" >&2
+    exit 1
+  fi
+
+  cd "$skill_dir"
+  echo "Running skill: $skill_name"
+  if ! bash -c "$command"; then
+    echo '{"status":"error","skill":"'"$skill_name"'","message":"skill exited non-zero"}' >&2
+    exit 3
+  fi
+}
+
+_doctor() {
+  echo "qa-skills doctor — checking dependencies"
+  echo ""
+  local ok=true
+
+  # nvm
+  if command -v nvm &>/dev/null || [ -s "$HOME/.nvm/nvm.sh" ]; then
+    echo "  [OK] nvm found"
+  else
+    echo "  [MISSING] nvm — install from https://github.com/nvm-sh/nvm"
+    ok=false
+  fi
+
+  # node
+  if command -v node &>/dev/null; then
+    echo "  [OK] node $(node --version)"
+  else
+    echo "  [MISSING] node — run: nvm install 25 && nvm use 25"
+    ok=false
+  fi
+
+  # uv
+  if command -v uv &>/dev/null; then
+    echo "  [OK] uv $(uv --version 2>/dev/null | head -1)"
+  else
+    echo "  [MISSING] uv — install from https://docs.astral.sh/uv/getting-started/installation/"
+    ok=false
+  fi
+
+  # quarto (warn only, not required for Phase 1)
+  if command -v quarto &>/dev/null; then
+    echo "  [OK] quarto $(quarto --version 2>/dev/null | head -1)"
+  else
+    echo "  [WARN] quarto not found (optional — needed for report rendering)"
+  fi
+
+  # config/settings.json
+  local settings="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/config/settings.json"
+  if [ -f "$settings" ]; then
+    echo "  [OK] config/settings.json exists"
+  else
+    echo "  [WARN] config/settings.json not found (run: cp config/settings.example.json config/settings.json)"
+  fi
+
+  echo ""
+  if [ "$ok" = true ]; then
+    echo "All required dependencies OK."
+  else
+    echo "Some required dependencies are missing. See above."
+    exit 2
+  fi
+}
+
+_update() {
+  local script_dir
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  echo "Pulling latest changes..."
+  git -C "$script_dir" pull
+  echo "Running setup..."
+  bash "$script_dir/setup" --ci
+}
+
+# Main dispatch
+case "${1:-}" in
+  list)    _list ;;
+  run)     _run "${2:-}" ;;
+  doctor)  _doctor ;;
+  version) _version ;;
+  update)  _update ;;
+  "")
+    echo "qa-skills $(_version)"
+    echo ""
+    echo "Usage: qa-skills <command>"
+    echo ""
+    echo "Commands:"
+    echo "  list              List available skills"
+    echo "  run <name>        Run a skill by name"
+    echo "  doctor            Check dependencies"
+    echo "  version           Print version"
+    echo "  update            Pull latest and re-run setup"
+    ;;
+  *)
+    echo "Unknown command: $1" >&2
+    echo "Run 'qa-skills' for usage." >&2
+    exit 1
+    ;;
+esac

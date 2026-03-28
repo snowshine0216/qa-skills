@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# qa-skills-update-check — Compare local VERSION to remote and print upgrade notice
+# Exits 0 if up-to-date, 1 if upgrade available
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOCAL_VERSION="$(cat "$SCRIPT_DIR/VERSION" 2>/dev/null || echo "0.0.0")"
+
+# Fetch remote VERSION (timeout 5s to avoid blocking startup)
+REMOTE_URL="${QA_SKILLS_REMOTE_VERSION_URL:-https://raw.githubusercontent.com/your-org/qa-skills/main/VERSION}"
+REMOTE_VERSION="$(curl -fsSL --max-time 5 "$REMOTE_URL" 2>/dev/null | tr -d '[:space:]' || echo "")"
+
+if [ -z "$REMOTE_VERSION" ]; then
+  # Network unavailable or repo not configured — silently exit
+  exit 0
+fi
+
+if [ "$LOCAL_VERSION" != "$REMOTE_VERSION" ]; then
+  echo "qa-skills upgrade available: $LOCAL_VERSION → $REMOTE_VERSION"
+  echo "Run: qa-skills update"
+  exit 1
+fi
+
+exit 0

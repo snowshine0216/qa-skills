@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+/**
+ * teams-send — Send a message or adaptive card to Microsoft Teams
+ *
+ * Usage:
+ *   teams-send "Your message"
+ *   teams-send --card path/to/card.json
+ *   teams-send --mention user@company.com "Full Name" "Hey, check this"
+ *   teams-send --webhook https://... "message"  (testing only — prefer env var)
+ *
+ * Webhook URL is ALWAYS read from TEAMS_WEBHOOK_URL env var.
+ * Never pass it as a positional argument — webhook URLs are permanent bearer tokens
+ * that show up in ps aux, Jenkins logs, and audit trails.
+ */
+
+import { readFileSync, existsSync, statSync } from 'fs'
+import { resolve } from 'path'
+import { getTeamsConfig } from '../lib/env.mjs'
+import { postMessage, postAdaptiveCard } from '../lib/teams/client.mjs'
+import { createMentionEntity, wrapCardWithMentions } from '../lib/teams/mentions.mjs'
+
+const args = process.argv.slice(2)
+
+if (args.includes('--help') || args.includes('-h') || args.length === 0) {
+  console.log(`teams-send — Send a message or adaptive card to Microsoft Teams
+
+Usage:
+  teams-send "Your message"
+  teams-send --card path/to/card.json
+  teams-send --mention user@company.com "Full Name" "message"
+
+Environment:
+  TEAMS_WEBHOOK_URL   Teams Incoming Webhook URL (required)
+
+Options:
+  --webhook URL       Override TEAMS_WEBHOOK_URL (testing only)
+  --card FILE         Send an adaptive card JSON file (max 28KB)
+  --mention EMAIL NAME  Add an @mention to the message
+  --help              Show this help
+`)
+  process.exit(0)
+}
+
+function parseArgs(args) {
+  const result = { message: null, cardFile: null, mentions: [], webhookOverride: null }
+  let i = 0
+  while (i < args.length) {
+    switch (args[i]) {
+      case '--webhook':
+        result.webhookOverride = args[++i]
+        break
+      case '--card':
+        result.cardFile = args[++i]
+        break
+      case '--mention':
+        result.mentions.push({ email: args[++i], name: args[++i] })
+        break
+      default:
+        if (!result.message) result.message = args[i]
+    }
+    i++
+  }
+  return result
+}
+
+function loadCardFile(filePath) {
+  const resolved = resolve(filePath)
+
+  if (!existsSync(resolved)) {
+    throw new Error(`Card file not found: ${resolved}`)
+  }
+
+  const stats = statSync(resolved)
+  if (stats.size > 28_000) {
+    throw new Error(`Card file too large: ${stats.size} bytes (max 28KB)`)
+  }
+
+  let card
+  try {
+    card = JSON.parse(readFileSync(resolved, 'utf8'))
+  } catch {
+    throw new Error(`Card file is not valid JSON: ${resolved}`)
+  }
+
+  if (card.type !== 'AdaptiveCard') {
+    throw new Error(`Card file must have "type": "AdaptiveCard". Got: ${card.type}`)
+  }
+
+  return card
+}
+
+async function main() {
+  const { message, cardFile, mentions, webhookOverride } = parseArgs(args)
+
+  let webhookUrl
+  if (webhookOverride) {
+    webhookUrl = webhookOverride
+  } else {
+    const config = getTeamsConfig()
+    webhookUrl = config.webhookUrl
+  }
+
+  const mentionEntities = mentions.map((m) => createMentionEntity(m.email, m.name))
+
+  if (cardFile) {
+    const card = loadCardFile(cardFile)
+    const wrapped = mentionEntities.length > 0
+      ? wrapCardWithMentions(card, mentionEntities)
+      : card
+    await postAdaptiveCard(webhookUrl, wrapped.body ?? [], wrapped.actions ?? [], mentionEntities)
+  } else if (message) {
+    await postMessage(webhookUrl, message)
+  } else {
+    console.error('Error: provide a message or --card file')
+    process.exit(1)
+  }
+
+  process.exit(0)
+}
+
+main().catch((err) => {
+  console.error(`teams-send: ${err.message ?? JSON.stringify(err)}`)
+  process.exit(1)
+})

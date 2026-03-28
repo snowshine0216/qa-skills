@@ -1,1 +1,164 @@
 # qa-skills
+
+Consolidated QA skills monorepo. Sends notifications via Microsoft Teams and Feishu, runs daily RCA analysis via Jenkins cron, and provides a CLI for discovering and running QA skills.
+
+Replaces OpenClaw as the orchestration layer for QA automation.
+
+## What's in here
+
+```
+bin/teams-send           Send a Teams message or adaptive card
+bin/feishu-send          Send a Feishu message
+bin/qa-skills            List, run, and manage QA skills
+lib/teams/               Teams notification library (adaptive cards, mentions)
+lib/feishu/              Feishu notification library
+skills/rca/              Root cause analysis skill (stub — Phase 2)
+skills/defects-analysis/ Defect analysis skill (stub — Phase 2)
+skills/qa-summary/       QA summary skill (stub — Phase 2)
+Jenkinsfile              Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
+```
+
+## Manual Prerequisites
+
+These steps must be done by hand before running `setup`:
+
+**1. Install nvm**
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
+# Then restart your terminal (or source ~/.zshrc / ~/.bashrc)
+nvm --version   # should print a version number
+```
+
+**2. Install Node.js via nvm**
+```bash
+nvm install 25
+nvm use 25
+node --version  # should print v25.x.x
+```
+
+**3. Create your notification endpoints**
+- Feishu: Create a custom app at https://open.feishu.cn/app, enable `im:message:send_as_bot`, get App ID + App Secret
+- Teams: Add an Incoming Webhook connector to your Teams channel, copy the webhook URL
+
+**4. Set up Jenkins credentials** (if using Jenkins cron)
+- `teams-webhook-url` — Teams Incoming Webhook URL
+- `feishu-app-id` — Feishu App ID
+- `feishu-app-secret` — Feishu App Secret
+- `feishu-chat-id` — Feishu chat/group ID
+- `jira-api-token` — Jira Personal Access Token
+- `jira-base-url` — e.g. `https://your-org.atlassian.net`
+
+> Corporate network note: If `uv` install fails, your proxy may block PyPI. Set `UV_INDEX_URL` or use a mirror.
+
+---
+
+## Install
+
+```bash
+# Clone to ~/.qa-skills and wire up PATH + Claude symlink
+bash <(curl -fsSL https://raw.githubusercontent.com/your-org/qa-skills/main/install.sh)
+```
+
+Or manually:
+```bash
+git clone https://github.com/your-org/qa-skills ~/.qa-skills
+cd ~/.qa-skills
+bash setup
+```
+
+---
+
+## Quick Start
+
+### Send a Teams message
+
+```bash
+# Set your webhook URL (do NOT pass as CLI arg — it's a bearer token)
+export TEAMS_WEBHOOK_URL="https://your-org.webhook.office.com/webhookb2/..."
+
+bin/teams-send "Daily QA report ready"
+```
+
+### Send an adaptive card
+
+```bash
+bin/teams-send --card path/to/card.json
+```
+
+### Send with @mention
+
+```bash
+bin/teams-send --mention user@company.com "User Name" "Hey, RCA is ready"
+```
+
+### Send a Feishu message
+
+```bash
+export FEISHU_APP_ID="cli_xxx"
+export FEISHU_APP_SECRET="xxx"
+
+bin/feishu-send oc_your_chat_id "Daily QA report ready"
+```
+
+### List available skills
+
+```bash
+bin/qa-skills list
+```
+
+### Run a skill
+
+```bash
+bin/qa-skills run rca
+```
+
+### Check dependencies
+
+```bash
+bin/qa-skills doctor
+```
+
+---
+
+## Configuration
+
+Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+cp .env.example .env
+# Edit .env with your credentials
+```
+
+Config precedence: **environment variables > `.env`**
+
+`config/settings.json` is human-readable reference only — it is not loaded at runtime.
+
+---
+
+## Development
+
+```bash
+# Run tests
+npm test
+
+# Watch mode
+npm run test:watch
+```
+
+Tests use [vitest](https://vitest.dev/). Test files mirror source: `lib/foo.mjs` → `lib/foo.test.mjs`.
+
+All coding follows TDD (red-green-refactor) and functional programming principles. See `CLAUDE.md`.
+
+---
+
+## Jenkins Cron
+
+The `Jenkinsfile` runs daily RCA at 8:00 AM Asia/Shanghai on weekdays. See `docs/jenkins-setup.md` for setup instructions.
+
+---
+
+## Adding a Skill
+
+1. Create `skills/your-skill/SKILL.md` with frontmatter including `command: scripts/run.sh`
+2. Implement the skill logic in `skills/your-skill/`
+3. `bin/qa-skills list` will discover it automatically
