@@ -19,7 +19,7 @@ bash skills/explain-defect/scripts/run.sh https://company.atlassian.net/browse/P
 
 ## Output
 
-Written to `skills/explain-defect/runs/<ISSUE_KEY>/explanation.md`.
+Written to `output/explain-defect/<ISSUE_KEY>/explanation.md`.
 
 The explanation document contains:
 
