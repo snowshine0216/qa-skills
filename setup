@@ -60,9 +60,16 @@ else
 fi
 
 # ── 5. uv sync (gated — only if Python skills exist) ─────────────────────────
-if ls "$SCRIPT_DIR"/skills/*/pyproject.toml 2>/dev/null | grep -q .; then
-  echo "Found Python skills — running uv sync..."
-  uv sync
+PYTHON_SKILLS=()
+for pyproject in "$SCRIPT_DIR"/skills/*/pyproject.toml; do
+  [ -f "$pyproject" ] && PYTHON_SKILLS+=("$(dirname "$pyproject")")
+done
+
+if [ ${#PYTHON_SKILLS[@]} -gt 0 ]; then
+  for skill_dir in "${PYTHON_SKILLS[@]}"; do
+    echo "Found Python skill — running uv sync in $skill_dir..."
+    (cd "$skill_dir" && uv sync)
+  done
 else
   echo "No Python skills found — skipping uv sync"
 fi
