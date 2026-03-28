@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.1] - 2026-03-28
+
+### Added
+- `spawn-stub.mjs`: multi-backend spawn bridge — `copilot` (GitHub Models API via GITHUB_TOKEN), `api` (Anthropic Messages API or any OpenAI-compat endpoint via LLM_API_KEY/LLM_BASE_URL/LLM_MODEL), and `auto` (auto-detects best available backend from environment)
+- `spawn-stub.mjs`: exported `callAnthropicAPI` and `callOpenAICompat` helpers for direct API calls with native fetch
+- `spawn-stub.mjs`: `detectBridge()` — auto-detects available bridge: claude CLI → codex CLI → API keys → GitHub token → stub
+- `detect-bridge.test.mjs`: full unit test coverage for `detectBridge()` auto-detection (all 5 branches, mocking `spawnSync`)
+
+### Changed
+- `env.mjs`: `getTeamsConfig`, `getFeishuConfig`, `getJiraConfig` now accept optional injectable `config` parameter (default: `loadConfig()`) — enables test isolation without environment mutation
+- `env.test.mjs`: updated error-path tests to use injectable config instead of mutating `process.env`
+- `spawn-stub.mjs`: `processManifest` is now `async`, `runTask` extracted as private async helper, `mkdirSync` creates parent directories for output files
+- `setup`: per-skill `uv sync` — each Python skill gets its own `uv sync` in its own directory instead of a single monorepo-level sync
+- `vitest.config.js`: excluded `.claude/worktrees/**` from Vitest test run to prevent worktree test noise
+- `SKILL.md`: expanded SPAWN_BRIDGE documentation with full option table, copilot/api usage examples, and environment variable reference
+
 ## [0.2.0] - 2026-03-28
 
 ### Added
