@@ -3,7 +3,7 @@ set -euo pipefail
 
 ISSUE_KEY="${1:-}"
 RUN_DIR="${2:-}"
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 [[ -n "$ISSUE_KEY" && -n "$RUN_DIR" ]] || { echo "Usage: phase0.sh <issue_key> <run_dir>" >&2; exit 1; }
 mkdir -p "$RUN_DIR/context" "$RUN_DIR/drafts"

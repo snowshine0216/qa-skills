@@ -7,8 +7,7 @@ CHAT_ID="${3:-${FEISHU_CHAT_ID:-}}"
 [[ -n "$RUN_DIR" && -n "$PAYLOAD_JSON" ]] || { echo "Usage: notify_feishu.sh <run_dir> <payload_json> [chat_id]" >&2; exit 1; }
 [[ -f "$RUN_DIR/run.json" ]] || echo '{"notification_pending":null}' >"$RUN_DIR/run.json"
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT=$(cd "$SCRIPT_DIR/../../../.." && pwd)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 TMP_PAYLOAD="$(mktemp)"
 printf '%s\n' "$PAYLOAD_JSON" >"$TMP_PAYLOAD"

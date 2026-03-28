@@ -3,7 +3,7 @@ set -euo pipefail
 
 ISSUE_KEY="${1:-}"
 RUN_DIR="${2:-}"
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 CONTEXT_DIR="$RUN_DIR/context"
 PLAN_FILE="$RUN_DIR/${ISSUE_KEY}_TESTING_PLAN.md"
