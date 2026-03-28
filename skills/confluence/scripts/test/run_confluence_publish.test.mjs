@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, '../../../../..');
+const repoRoot = path.resolve(__dirname, '../../../../');
 const scriptPath = path.join(
   repoRoot,
   'skills/confluence/scripts/run-confluence-publish.sh',

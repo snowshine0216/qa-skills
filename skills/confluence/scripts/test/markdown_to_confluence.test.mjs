@@ -3,7 +3,7 @@ import assert from 'assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { markdownToConfluence } from '../../../lib/confluence/markdown.mjs';
+import { markdownToConfluence } from '../../../../lib/confluence/markdown.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixtureDir = path.join(__dirname, 'fixtures');
