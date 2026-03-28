@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.0] - 2026-03-28
+
+### Added
+- Phase 2 skills migration: 9 skills ported from openclaw-qa-workspace, all openclaw runtime dependencies removed
+- `lib/jira/adf.mjs` — pure ADF (Atlassian Document Format) builders: `markdownToAdf`, `buildCommentPayload`, `normalizeMentions`
+- `lib/jira/client.mjs` — Jira REST client using native fetch: `getIssue`, `addComment`, `searchIssues`
+- `lib/confluence/markdown.mjs` — pure Markdown → Confluence storage format converter
+- `lib/env.mjs` — extended with `getJiraConfig()` (JIRA_BASE_URL, JIRA_API_TOKEN, JIRA_USER_EMAIL)
+- `skills/agent-idempotency/` — agent idempotency patterns doc-skill
+- `skills/github/` — GitHub workflow doc-skill
+- `skills/markxmind/` — XMindMark validator with CLI and tests
+- `skills/tavily-search/` — Tavily search wrapper (hardcoded API key removed, reads TAVILY_API_KEY from env)
+- `skills/jira-cli/` — Jira CLI wrapper with ADF comment builder and pure user-cache module
+- `skills/confluence/` — Confluence publish skill wired to `lib/confluence/markdown.mjs`
+- `skills/ai-ppt-generator/` — AI PPT generator (Python/uv, X-Appbuilder-From openclaw header removed)
+- `skills/pptx/` — PPTX toolkit (Python/uv, pyproject.toml)
+- `skills/ppt-agent/` — presentation agent (CJS, isolated from root vitest via vitest.config.js)
+- `skills/single-defects-analysis/` — defect analysis skill with SPAWN_BRIDGE escape-hatch stub and Feishu notification wiring
+- `vitest.config.js` — root vitest config excluding CJS skills/ppt-agent from ESM test run
+
 ## [0.1.1] - 2026-03-28
 
 ### Fixed
