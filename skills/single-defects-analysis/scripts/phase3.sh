@@ -3,7 +3,7 @@ set -euo pipefail
 
 ISSUE_KEY="${1:-}"
 RUN_DIR="${2:-}"
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONTEXT_DIR="$RUN_DIR/context"
 ISSUE_SUM="$CONTEXT_DIR/issue_summary.json"
 DOMAINS="$CONTEXT_DIR/affected_domains.json"

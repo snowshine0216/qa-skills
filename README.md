@@ -31,7 +31,7 @@ nvm --version   # should print a version number
 
 **2. Install Node.js via nvm**
 ```bash
-nvm install 24
+nvm install 25
 nvm use 25
 node --version  # should print v25.x.x
 ```

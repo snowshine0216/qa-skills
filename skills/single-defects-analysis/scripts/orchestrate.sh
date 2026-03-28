@@ -3,7 +3,7 @@ set -euo pipefail
 
 RAW_INPUT="${1:-}"
 REFRESH_MODE="${2:-}"
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Normalize input: accept Jira browse URLs (e.g. https://jira.example.com/browse/ABC-123) or issue key

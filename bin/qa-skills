@@ -61,7 +61,7 @@ _run() {
     exit 1
   fi
 
-  cd "$skill_dir"
+  cd "$(dirname "${BASH_SOURCE[0]}")/.."
   echo "Running skill: $skill_name"
   if ! bash -c "$command"; then
     echo '{"status":"error","skill":"'"$skill_name"'","message":"skill exited non-zero"}' >&2
