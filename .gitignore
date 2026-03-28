@@ -8,6 +8,7 @@ yarn-error.log*
 .env
 .envrc
 
+.claude
 # Output (preserve .gitkeep)
 output/*
 !output/.gitkeep

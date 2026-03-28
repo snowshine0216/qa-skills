@@ -31,7 +31,7 @@ nvm --version   # should print a version number
 
 **2. Install Node.js via nvm**
 ```bash
-nvm install 25
+nvm install 24
 nvm use 25
 node --version  # should print v25.x.x
 ```
@@ -54,14 +54,9 @@ node --version  # should print v25.x.x
 
 ## Install
 
-```bash
-# Clone to ~/.qa-skills and wire up PATH + Claude symlink
-bash <(curl -fsSL https://raw.githubusercontent.com/your-org/qa-skills/main/install.sh)
-```
 
-Or manually:
 ```bash
-git clone https://github.com/your-org/qa-skills ~/.qa-skills
+git clone git@github.com:xuyin_mstr/qa-skills.git ~/.qa-skills
 cd ~/.qa-skills
 bash setup
 ```
