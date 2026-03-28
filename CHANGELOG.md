@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.1] - 2026-03-28
+
+### Fixed
+- `bin/feishu-send`: invalid `receive_id` error when calling Feishu API — chatId arg
+  is now optional; when omitted, `FEISHU_CHAT_ID` env var is used as the default chat ID
+
+### Added
+- `bin/feishu-send`: supports single-arg form `feishu-send "message"` using `FEISHU_CHAT_ID`
+- `bin/feishu-send.test.mjs`: 3 new tests covering the 1-arg (env default) and 2-arg
+  (explicit chatId) dispatch paths
+
 ## [0.1.0] - 2026-03-28
 
 ### Added
