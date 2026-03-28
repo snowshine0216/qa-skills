@@ -34,9 +34,45 @@ bash skills/single-defects-analysis/scripts/orchestrate.sh <issue_key|jira_brows
 
 ## Environment Variables
 
+### Spawn bridge selection (`SPAWN_BRIDGE`)
+
+| Value | Behaviour | Requires |
+|---|---|---|
+| _(unset)_ | Auto-detect: tries `claude` CLI → `codex` CLI → API keys → stub | — |
+| `stub` | Write placeholder files — no AI call | — |
+| `claude` | Subprocess: `claude --print <task>` | Claude Code CLI |
+| `codex` | Subprocess: `codex <task>` | Codex CLI |
+| `copilot` | GitHub Models API (`gpt-4o` by default) | `GITHUB_TOKEN` |
+| `api` | Direct LLM API — Anthropic or any OpenAI-compat endpoint | `LLM_API_KEY` or `ANTHROPIC_API_KEY` |
+| `<path>` | Custom binary — receives manifest path as argument | executable at path |
+
+**Copilot environment (VS Code / GitHub Copilot):**
+```bash
+# GITHUB_TOKEN is already set by Copilot — just set the bridge:
+SPAWN_BRIDGE=copilot bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
+
+# Override model (default: gpt-4o):
+COPILOT_MODEL=gpt-4o-mini SPAWN_BRIDGE=copilot bash ...
+```
+
+**Direct API (Claude Code without CLI / any environment with API key):**
+```bash
+# Anthropic (default when LLM_BASE_URL not set):
+SPAWN_BRIDGE=api LLM_API_KEY=sk-ant-... bash ...
+
+# OpenAI-compatible endpoint:
+SPAWN_BRIDGE=api LLM_API_KEY=<key> LLM_BASE_URL=https://custom.endpoint.com LLM_MODEL=gpt-4o bash ...
+```
+
+### Other variables
+
 | Variable | Required | Description |
 |---|---|---|
-| `SPAWN_BRIDGE` | No | Controls PR impact analysis backend. `stub` (default) — writes placeholder files. `claude` — uses `claude --print`. `codex` — uses `codex`. Any other value — treated as path to custom binary. |
+| `LLM_API_KEY` | When `SPAWN_BRIDGE=api` | API key (Anthropic or OpenAI-compat). Falls back to `ANTHROPIC_API_KEY`. |
+| `LLM_BASE_URL` | No | API base URL for `SPAWN_BRIDGE=api`. Defaults to `https://api.anthropic.com`. |
+| `LLM_MODEL` | No | Model name for `SPAWN_BRIDGE=api`. Defaults to `claude-sonnet-4-6`. |
+| `GITHUB_TOKEN` | When `SPAWN_BRIDGE=copilot` | GitHub token for GitHub Models API. |
+| `COPILOT_MODEL` | No | Model for `SPAWN_BRIDGE=copilot`. Defaults to `gpt-4o`. |
 | `FEISHU_APP_ID` | No | Feishu app ID. If absent, notification step is silently skipped. |
 | `FEISHU_APP_SECRET` | No | Feishu app secret. If absent, notification step is silently skipped. |
 | `FEISHU_CHAT_ID` | No | Feishu chat ID to send the notification to. If absent, notification step is silently skipped. |
