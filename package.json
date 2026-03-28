@@ -1,0 +1,20 @@
+{
+  "name": "qa-skills",
+  "version": "0.1.0",
+  "description": "Consolidated QA skills monorepo — dual-channel notifications (Feishu + Teams), CLI utilities, Jenkins cron",
+  "type": "module",
+  "engines": {
+    "node": ">=25"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.40.0",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "vitest": "^3.1.1"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "_comment": "Human-readable config reference. This file is NOT a live config source — all values are loaded from environment variables or .env. Copy to settings.json for local reference only.",
+  "feishu": {
+    "appId": "cli_xxxxxxxxxxxxxxxx",
+    "appSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "defaultChatId": "oc_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "teams": {
+    "webhookUrl": "https://your-org.webhook.office.com/webhookb2/...",
+    "timeoutMs": 10000,
+    "maxRetries": 3
+  },
+  "jira": {
+    "baseUrl": "https://your-org.atlassian.net",
+    "apiToken": "your_jira_api_token",
+    "project": "QA"
+  },
+  "llm": {
+    "apiKey": "sk-ant-...",
+    "baseUrl": "https://api.anthropic.com",
+    "model": "claude-sonnet-4-6"
+  },
+  "qaSkillsHome": "~/.qa-skills"
+}

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# setup — Bootstrap qa-skills dependencies
+# Usage: bash setup [--ci]
+#
+# Prerequisites (manual — see README.md):
+#   1. Install nvm from https://github.com/nvm-sh/nvm
+#   2. Restart your terminal so nvm is available
+
+set -euo pipefail
+
+CI_MODE=false
+for arg in "$@"; do
+  [ "$arg" = "--ci" ] && CI_MODE=true
+done
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# ── 1. Source nvm ─────────────────────────────────────────────────────────────
+# nvm appends to .zshrc/.bashrc but does NOT export to current process.
+# We must source it explicitly here.
+export NVM_DIR="$HOME/.nvm"
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+  # shellcheck source=/dev/null
+  \. "$NVM_DIR/nvm.sh"
+elif command -v nvm &>/dev/null; then
+  : # already available (e.g. CI environment with nvm pre-loaded)
+else
+  echo "Error: nvm not found."
+  echo "Install nvm first: https://github.com/nvm-sh/nvm"
+  echo "Then restart your terminal and re-run setup."
+  exit 2
+fi
+
+# ── 2. Install and use correct Node version ───────────────────────────────────
+echo "Setting up Node.js via nvm..."
+nvm install 25
+nvm use 25
+echo "Using Node $(node --version)"
+
+# ── 3. Install Node.js dependencies ───────────────────────────────────────────
+echo "Installing npm dependencies..."
+cd "$SCRIPT_DIR"
+# No --production: devDependencies (vitest) must be available in CI
+npm install
+
+# ── 4. Install uv (Python package manager) ───────────────────────────────────
+echo "Checking uv..."
+if ! command -v uv &>/dev/null; then
+  echo "Installing uv..."
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  # Add uv to PATH for remainder of script
+  export PATH="$HOME/.cargo/bin:$PATH"
+  if ! command -v uv &>/dev/null; then
+    echo "Warning: uv install may have succeeded but is not in PATH."
+    echo "Restart your terminal or add ~/.cargo/bin to PATH."
+    echo "Corporate networks: set UV_INDEX_URL or use a PyPI mirror."
+  fi
+else
+  echo "uv $(uv --version 2>/dev/null | head -1) already installed"
+fi
+
+# ── 5. uv sync (gated — only if Python skills exist) ─────────────────────────
+if ls "$SCRIPT_DIR"/skills/*/pyproject.toml 2>/dev/null | grep -q .; then
+  echo "Found Python skills — running uv sync..."
+  uv sync
+else
+  echo "No Python skills found — skipping uv sync"
+fi
+
+# ── 6. Check for quarto ───────────────────────────────────────────────────────
+if ! command -v quarto &>/dev/null; then
+  echo "Warning: quarto not found (optional — needed for report rendering)"
+  echo "Install from https://quarto.org/docs/get-started/"
+fi
+
+# ── 7. Create config/settings.json from template ─────────────────────────────
+SETTINGS="$SCRIPT_DIR/config/settings.json"
+SETTINGS_EXAMPLE="$SCRIPT_DIR/config/settings.example.json"
+if [ ! -f "$SETTINGS" ] && [ -f "$SETTINGS_EXAMPLE" ]; then
+  cp "$SETTINGS_EXAMPLE" "$SETTINGS"
+  echo "Created config/settings.json from template"
+  if [ "$CI_MODE" = false ]; then
+    echo "Edit config/settings.json with your credentials (or use .env instead)"
+  fi
+fi
+
+echo ""
+echo "Setup complete. Next steps:"
+echo "  1. Copy .env.example to .env and fill in your credentials"
+echo "  2. Run: bin/qa-skills doctor"
+echo "  3. Run: npm test"

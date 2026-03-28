@@ -1,0 +1,68 @@
+# AGENTS.md — AI Tool Instructions for qa-skills
+
+This file configures AI coding assistants (Claude Code, Codex, etc.) working in this repository.
+
+## Scope
+
+These instructions apply to the entire repository. Subdirectory-specific overrides take precedence if present.
+
+## Core Rules
+
+1. **Follow CLAUDE.md** — functional programming, TDD, immutability, no shared mutable state
+2. **TDD is mandatory** — write failing test before implementation
+3. **Flat skills directory** — `skills/<name>/`, never nested subdirectories
+4. **Never commit secrets** — `.env`, credentials, webhook URLs
+
+## Skills Loading
+
+Skills are discovered via `SKILL.md` files in `skills/*/SKILL.md`.
+
+Required SKILL.md frontmatter:
+```yaml
+---
+name: skill-name
+description: One-line description of what this skill does
+version: 0.1.0
+command: scripts/run.sh
+---
+```
+
+The `command:` field is executed by `bin/qa-skills run <name>`. It runs from the skill directory. Exit codes: 0=success, 1=usage error, 2=dependency missing, 3=execution failed.
+
+## Notification Channel Selection
+
+| Use case | Channel |
+|----------|---------|
+| RCA results | Teams (primary) |
+| Cross-team QA alerts | Teams |
+| Internal China team | Feishu |
+| Daily summary | Both |
+
+**Never pass webhook URL as CLI positional arg.** Always read from `TEAMS_WEBHOOK_URL` env var.
+
+## Quality Gates
+
+Before committing:
+- [ ] `npm test` passes
+- [ ] No module > 200 lines
+- [ ] No function > 50 lines
+- [ ] Pure functions have no I/O side effects
+- [ ] New skills have `SKILL.md` with valid frontmatter including `command:`
+
+## Mandatory Libraries
+
+- `lib/env.mjs` — config loading (all skills use this for credentials)
+- `lib/output.mjs` — output directory resolution
+- `lib/teams/client.mjs` — Teams notifications
+- `lib/feishu/client.mjs` — Feishu notifications
+
+Do not duplicate these — import from `lib/`.
+
+## What NOT to Do
+
+- Do not add GitHub Actions workflows (Jenkins is the cron scheduler)
+- Do not use classes with mutable state
+- Do not use axios — use native `fetch`
+- Do not install Node via brew — use `nvm install 25`
+- Do not use pip or poetry — use `uv`
+- Do not add a `skills/github/` skill — deferred to Phase 2

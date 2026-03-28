@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+/**
+ * feishu-send — Send a message to a Feishu chat
+ *
+ * Usage:
+ *   feishu-send <chatId> "Your message"
+ *
+ * Environment:
+ *   FEISHU_APP_ID      Feishu App ID
+ *   FEISHU_APP_SECRET  Feishu App Secret
+ */
+
+import { getFeishuConfig } from '../lib/env.mjs'
+import { createFeishuClient, sendMessage } from '../lib/feishu/client.mjs'
+
+const args = process.argv.slice(2)
+
+if (args.includes('--help') || args.includes('-h') || args.length === 0) {
+  console.log(`feishu-send — Send a message to a Feishu chat
+
+Usage:
+  feishu-send <chatId> "Your message"
+
+Arguments:
+  chatId   Feishu chat or group ID (e.g. oc_xxxxxxxxxxxxxxxx)
+  message  Message text to send
+
+Environment:
+  FEISHU_APP_ID      Feishu App ID (required)
+  FEISHU_APP_SECRET  Feishu App Secret (required)
+`)
+  process.exit(0)
+}
+
+if (args.length < 2) {
+  console.error('Error: feishu-send requires <chatId> and <message>')
+  console.error('Usage: feishu-send <chatId> "message"')
+  process.exit(1)
+}
+
+const [chatId, message] = args
+
+async function main() {
+  const config = getFeishuConfig()
+  const client = createFeishuClient(config.appId, config.appSecret)
+  await sendMessage(client, chatId, message)
+  process.exit(0)
+}
+
+main().catch((err) => {
+  const msg = err.message ?? (typeof err === 'object' ? JSON.stringify(err) : String(err))
+  console.error(`feishu-send: ${msg}`)
+  process.exit(1)
+})
