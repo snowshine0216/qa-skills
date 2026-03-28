@@ -49,16 +49,20 @@ fi
 bash "$INSTALL_DIR/setup" --ci
 
 # ── 5. Symlink for Claude Code skills discovery ───────────────────────────────
+# ~/.claude/skills/ must contain skill directories directly (each with SKILL.md),
+# so we link each individual skill rather than the whole repo.
 CLAUDE_SKILLS_DIR="$HOME/.claude/skills"
-if [ -d "$CLAUDE_SKILLS_DIR" ] || mkdir -p "$CLAUDE_SKILLS_DIR" 2>/dev/null; then
-  SYMLINK="$CLAUDE_SKILLS_DIR/qa-skills"
-  if [ -L "$SYMLINK" ]; then
-    echo "Claude symlink already exists: $SYMLINK"
+mkdir -p "$CLAUDE_SKILLS_DIR"
+for skill_dir in "$INSTALL_DIR/skills"/*/; do
+  skill_name=$(basename "$skill_dir")
+  symlink="$CLAUDE_SKILLS_DIR/$skill_name"
+  if [ -L "$symlink" ]; then
+    echo "Claude symlink already exists: $symlink"
   else
-    ln -s "$INSTALL_DIR" "$SYMLINK"
-    echo "Created Claude symlink: $SYMLINK → $INSTALL_DIR"
+    ln -s "$skill_dir" "$symlink"
+    echo "Created Claude symlink: $symlink → $skill_dir"
   fi
-fi
+done
 
 # ── 6. Add bin/ to PATH ───────────────────────────────────────────────────────
 BIN_DIR="$INSTALL_DIR/bin"

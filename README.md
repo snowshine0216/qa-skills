@@ -157,6 +157,32 @@ The `Jenkinsfile` runs daily RCA at 8:00 AM Asia/Shanghai on weekdays. See `docs
 
 ---
 
+## IDE Integration
+
+Skills are stored in `skills/` but IDEs and AI assistants look for them in specific directories. Use symlinks to expose them without moving files.
+
+### GitHub Copilot / Claude Code (repo-level)
+
+`.github/skills` is already symlinked to `skills/` in this repo. Skills appear as `/` slash commands in Copilot Chat and the Claude Code VS Code extension automatically.
+
+To recreate if missing:
+```bash
+ln -s ../skills .github/skills
+```
+
+### Claude Code (global — all projects)
+
+Link each skill into `~/.claude/skills/` so they're available across all repos:
+```bash
+for skill_dir in ~/.qa-skills/skills/*/; do
+  ln -s "$skill_dir" ~/.claude/skills/$(basename "$skill_dir")
+done
+```
+
+`install.sh` does this automatically when installing from remote.
+
+---
+
 ## Adding a Skill
 
 1. Create `skills/your-skill/SKILL.md` with frontmatter including `command: scripts/run.sh`
