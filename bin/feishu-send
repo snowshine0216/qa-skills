@@ -4,10 +4,12 @@
  *
  * Usage:
  *   feishu-send <chatId> "Your message"
+ *   feishu-send "Your message"          (uses FEISHU_CHAT_ID from env)
  *
  * Environment:
- *   FEISHU_APP_ID      Feishu App ID
- *   FEISHU_APP_SECRET  Feishu App Secret
+ *   FEISHU_APP_ID      Feishu App ID (required)
+ *   FEISHU_APP_SECRET  Feishu App Secret (required)
+ *   FEISHU_CHAT_ID     Default chat/group ID (used when chatId is omitted)
  */
 
 import { getFeishuConfig } from '../lib/env.mjs'
@@ -20,28 +22,37 @@ if (args.includes('--help') || args.includes('-h') || args.length === 0) {
 
 Usage:
   feishu-send <chatId> "Your message"
+  feishu-send "Your message"          (uses FEISHU_CHAT_ID from env)
 
 Arguments:
   chatId   Feishu chat or group ID (e.g. oc_xxxxxxxxxxxxxxxx)
+           Omit to use FEISHU_CHAT_ID from environment / .env file
   message  Message text to send
 
 Environment:
   FEISHU_APP_ID      Feishu App ID (required)
   FEISHU_APP_SECRET  Feishu App Secret (required)
+  FEISHU_CHAT_ID     Default chat/group ID (used when chatId is omitted)
 `)
   process.exit(0)
 }
 
-if (args.length < 2) {
-  console.error('Error: feishu-send requires <chatId> and <message>')
-  console.error('Usage: feishu-send <chatId> "message"')
-  process.exit(1)
-}
-
-const [chatId, message] = args
-
 async function main() {
   const config = getFeishuConfig()
+
+  let chatId, message
+  if (args.length === 1) {
+    if (!config.defaultChatId) {
+      console.error('Error: FEISHU_CHAT_ID is not set — provide a chatId argument or set FEISHU_CHAT_ID in .env')
+      process.exit(1)
+    }
+    chatId = config.defaultChatId
+    message = args[0]
+  } else if (args.length >= 2) {
+    chatId = args[0]
+    message = args[1]
+  }
+
   const client = createFeishuClient(config.appId, config.appSecret)
   await sendMessage(client, chatId, message)
   process.exit(0)
