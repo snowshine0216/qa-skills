@@ -120,15 +120,17 @@ describe('processManifest (copilot mode)', () => {
     expect(body.model).toBe('gpt-4o-mini')
   })
 
-  it('throws when GITHUB_TOKEN is missing', async () => {
+  it('reports failed: 1 when GITHUB_TOKEN is missing', async () => {
     delete process.env.GITHUB_TOKEN
     const manifest = {
       requests: [{ openclaw: { args: { label: 'pr-1', task: 'task', output_file: join(tmpDir, 'out.md') } } }],
     }
-    await expect(processManifest(manifest)).rejects.toThrow('GITHUB_TOKEN')
+    const result = await processManifest(manifest)
+    expect(result.failed).toBe(1)
+    expect(result.processed).toBe(0)
   })
 
-  it('throws when GitHub Models API returns non-ok response', async () => {
+  it('reports failed: 1 when GitHub Models API returns non-ok response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false,
       status: 401,
@@ -138,7 +140,9 @@ describe('processManifest (copilot mode)', () => {
     const manifest = {
       requests: [{ openclaw: { args: { label: 'pr-1', task: 'task', output_file: join(tmpDir, 'out.md') } } }],
     }
-    await expect(processManifest(manifest)).rejects.toThrow('API error 401')
+    const result = await processManifest(manifest)
+    expect(result.failed).toBe(1)
+    expect(result.processed).toBe(0)
   })
 })
 
@@ -202,13 +206,15 @@ describe('processManifest (api mode — Anthropic)', () => {
     )
   })
 
-  it('throws when no API key is set', async () => {
+  it('reports failed: 1 when no API key is set', async () => {
     delete process.env.LLM_API_KEY
     delete process.env.ANTHROPIC_API_KEY
     const manifest = {
       requests: [{ openclaw: { args: { label: 'pr-1', task: 'task', output_file: join(tmpDir, 'out.md') } } }],
     }
-    await expect(processManifest(manifest)).rejects.toThrow('LLM_API_KEY')
+    const result = await processManifest(manifest)
+    expect(result.failed).toBe(1)
+    expect(result.processed).toBe(0)
   })
 })
 

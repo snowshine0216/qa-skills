@@ -70,13 +70,13 @@ async function runTask(bridge, task, outputFile, label) {
 
   if (bridge === 'claude') {
     console.log(`[spawn-bridge] Running claude for ${label}...`)
-    const res = spawnSync('claude', ['--print', task], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 })
+    const res = spawnSync('claude', ['--print', task], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024, timeout: 30_000 })
     if (res.error) throw res.error
     if (res.status !== 0) throw new Error(`claude exited ${res.status}: ${res.stderr}`)
     writeFileSync(outputFile, res.stdout, 'utf8')
   } else if (bridge === 'codex') {
     console.log(`[spawn-bridge] Running codex for ${label}...`)
-    const res = spawnSync('codex', [task], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 })
+    const res = spawnSync('codex', [task], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024, timeout: 30_000 })
     if (res.error) throw res.error
     if (res.status !== 0) throw new Error(`codex exited ${res.status}: ${res.stderr}`)
     writeFileSync(outputFile, res.stdout, 'utf8')
@@ -121,14 +121,20 @@ export async function processManifest(manifest) {
   console.log(`[spawn-bridge] Using bridge: ${bridge}`)
 
   let processed = 0
+  let failed = 0
   for (const req of requests) {
     const args = req?.openclaw?.args ?? {}
     const { label = 'pr', task, output_file: outputFile } = args
     if (!outputFile) continue
-    await runTask(bridge, task, outputFile, label)
-    processed++
+    try {
+      await runTask(bridge, task, outputFile, label)
+      processed++
+    } catch (err) {
+      console.error(`[spawn-bridge] Error processing ${label}: ${err.message}`)
+      failed++
+    }
   }
-  return { processed }
+  return { processed, failed }
 }
 
 // CLI entry point (top-level await — Node 25 ESM)
