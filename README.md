@@ -96,8 +96,13 @@ bin/teams-send --mention user@company.com "User Name" "Hey, RCA is ready"
 ```bash
 export FEISHU_APP_ID="cli_xxx"
 export FEISHU_APP_SECRET="xxx"
+export FEISHU_CHAT_ID="oc_your_chat_id"   # optional default chat ID
 
+# With explicit chat ID
 bin/feishu-send oc_your_chat_id "Daily QA report ready"
+
+# Using FEISHU_CHAT_ID from env (or .env file)
+bin/feishu-send "Daily QA report ready"
 ```
 
 ### List available skills
