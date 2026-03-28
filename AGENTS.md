@@ -27,7 +27,7 @@ command: scripts/run.sh
 ---
 ```
 
-The `command:` field is executed by `bin/qa-skills run <name>`. It runs from the skill directory. Exit codes: 0=success, 1=usage error, 2=dependency missing, 3=execution failed.
+The `command:` field is executed by `bin/qa-skills run <name>`. It runs from the repo root (not the skill directory). Exit codes: 0=success, 1=usage error, 2=dependency missing, 3=execution failed.
 
 ## Notification Channel Selection
 
@@ -65,4 +65,3 @@ Do not duplicate these — import from `lib/`.
 - Do not use axios — use native `fetch`
 - Do not install Node via brew — use `nvm install 25`
 - Do not use pip or poetry — use `uv`
-- Do not add a `skills/github/` skill — deferred to Phase 2
