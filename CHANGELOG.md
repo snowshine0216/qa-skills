@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.3] - 2026-03-28
+## [0.2.4] - 2026-03-28
 
 ### Changed
 - `lib/output.mjs`: added `buildSkillRunPath` (pure) and `resolveSkillRunDir` (I/O) exports for per-issue skills; added inline comments distinguishing date-based vs issue-key-based output strategies
@@ -11,6 +11,16 @@
 
 ### Tests
 - `lib/output.test.mjs`: 3 new tests for `buildSkillRunPath` (correct path structure, hyphenated skill names, determinism)
+
+## [0.2.3] - 2026-03-28
+
+### Added
+- `.github/skills`: symlink to `skills/` so GitHub Copilot Chat and Claude Code VS Code extension discover skills as `/` slash commands
+- `README.md`: IDE Integration section documenting the `.github/skills` symlink and manual `~/.claude/skills/` linking for global access
+
+### Fixed
+- `install.sh`: global Claude Code symlink now links each skill directory individually into `~/.claude/skills/<name>/` instead of symlinking the whole repo
+- `vitest.config.js`: added `.github/**` to test exclusions to prevent duplicate test discovery via the new symlink
 
 ## [0.2.2] - 2026-03-28
 
