@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+
+jira_repo_root() {
+  if [[ -n "${JIRA_SKILL_REPO_ROOT:-}" ]]; then
+    printf '%s\n' "$JIRA_SKILL_REPO_ROOT"
+    return
+  fi
+  local script_dir
+  script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  cd "$script_dir/../../../.." && pwd
+}
+
+jira_env_file() {
+  local script_dir repo_root
+  script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  JIRA_ENV_FILE="${JIRA_ENV_FILE:-$script_dir/../.env}"
+  [ -f "$JIRA_ENV_FILE" ] || JIRA_ENV_FILE="$(cd "$script_dir/../../../.." && pwd)/.env"
+  [[ -f "$JIRA_ENV_FILE" ]] && printf '%s\n' "$JIRA_ENV_FILE"
+}
+
+jira_read_env_var() {
+  local key=$1
+  local file=$2
+  awk -F= -v key="$key" '
+    $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+      value = substr($0, index($0, "=") + 1)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+      gsub(/^"|"$/, "", value)
+      gsub(/^'"'"'|'"'"'$/, "", value)
+      print value
+    }
+  ' "$file" | tail -n1
+}
+
+load_jira_env() {
+  local env_file token base_url
+  env_file=$(jira_env_file)
+  [[ -n "$env_file" ]] || {
+    echo "Unable to find Jira .env file in skill folder or repo root" >&2
+    return 1
+  }
+  token=$(jira_read_env_var JIRA_API_TOKEN "$env_file")
+  base_url=$(jira_read_env_var JIRA_BASE_URL "$env_file")
+  [[ -n "$token" ]] || {
+    echo "JIRA_API_TOKEN is missing from $env_file" >&2
+    return 1
+  }
+  export JIRA_API_TOKEN="$token"
+  [[ -n "$base_url" ]] && export JIRA_BASE_URL="$base_url"
+}
