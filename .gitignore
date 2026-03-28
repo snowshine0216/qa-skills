@@ -49,3 +49,5 @@ build/
 .ruff_cache/
 coverage/
 *.cover
+
+**/runs/
