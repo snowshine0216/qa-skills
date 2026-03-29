@@ -36,6 +36,7 @@ A raw `context.json` is also saved for debugging and resume.
 | Variable | Required | Description |
 |---|---|---|
 | `JIRA_BASE_URL` | Yes | e.g. `https://company.atlassian.net` |
+| `JIRA_EMAIL` | Yes | Atlassian account email (used with API token for Basic auth) |
 | `JIRA_API_TOKEN` | Yes | Jira API token (user settings → security) |
 | `SPAWN_BRIDGE` | No | `claude` / `codex` / `api` / `stub`; auto-detected if unset |
 | `LLM_API_KEY` | When `SPAWN_BRIDGE=api` | Anthropic or OpenAI-compat API key |

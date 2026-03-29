@@ -12,6 +12,11 @@
 - `phase2.sh`: idempotency guard — skips manifest re-emission if `affected_domains.json` already exists (unless `SELECTED_MODE=smart_refresh` or `full_regenerate`)
 - `SKILL.md` auto-detect row and Copilot env docs updated to reflect new priority (no explicit `SPAWN_BRIDGE` needed in Copilot/VS Code)
 
+### Fixed
+- `lib/jira/client.mjs`: reverted Jira auth back to HTTP Basic (`Authorization: Basic base64(email:token)`); `buildAuthHeader` now takes `(email, token)` — Bearer tokens are rejected by Jira Cloud REST API v3 with "Failed to parse Connect Session Auth Token"
+- `lib/env.mjs`: `getJiraConfig` now requires and returns `JIRA_EMAIL`; add `JIRA_EMAIL=<your-atlassian-account-email>` to `.env`
+- `.env.example`: added `JIRA_EMAIL` field with documentation
+
 ### Tests
 - `detect-bridge.test.mjs`: 3 new regression tests for `detectBridge()` priority order (GITHUB_TOKEN beats claude CLI, GITHUB_TOKEN beats ANTHROPIC_API_KEY, ANTHROPIC_API_KEY beats claude CLI when no token set)
 - Renamed: "prefers claude over codex" → "falls back to claude before codex when no API key or GITHUB_TOKEN"
