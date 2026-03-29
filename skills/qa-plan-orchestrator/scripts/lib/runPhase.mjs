@@ -58,7 +58,7 @@ import {
   getApprovedSkillForFamily,
   getDisallowedToolsForFamily,
 } from './promptBuilders.mjs'
-import { runSourceFamilyAgents, runSingleAgent } from './spawnAgents.mjs'
+import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal } from './spawnAgents.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 
@@ -109,6 +109,10 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       throw new Error(`Unsupported phase: ${phaseId}`)
     }
   } catch (error) {
+    if (error instanceof OrchestratorSpawnSignal) {
+      process.stdout.write(`SPAWN_MANIFEST: ${error.manifestPath}\n`)
+      process.exit(0)
+    }
     console.error(error.message)
     process.exit(error.code || 1)
   }
@@ -254,7 +258,7 @@ async function runSpawnPhase(featureId, runDir, phaseId) {
     await spawnPhase1Agents(featureId, runDir, state)
   } else {
     const agent = await buildSinglePhaseAgent(phaseId, featureId, runDir, state.task)
-    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile)
+    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId })
   }
 
   // Post-validation (replaces --post callback in source)
