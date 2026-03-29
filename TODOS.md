@@ -14,4 +14,16 @@
 **Priority:** P2
 **Depends on:** None
 
+## jenkins skill
+
+### Non-zero exit code when jobs are failing
+
+**What:** Add `--fail-on-failures` flag that exits non-zero when `summary.failing > 0`
+
+**Why:** Would enable CI pipeline consumption (`bash run.sh jobs --view SNOW_JOBS --fail-on-failures || alert`)
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None
+
 ## Completed

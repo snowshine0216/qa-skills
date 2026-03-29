@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildAuthHeader, resolveConfig, parseArgs } from './jenkins.mjs'
+import { buildAuthHeader, resolveConfig, parseArgs, buildJobsPath, summarizeJobs } from './jenkins.mjs'
 
 describe('buildAuthHeader', () => {
   it('returns Basic base64-encoded user:token', () => {
@@ -81,5 +81,70 @@ describe('parseArgs', () => {
   it('detects --help flag', () => {
     const result = parseArgs(['--help'])
     expect(result.help).toBe(true)
+  })
+
+  it('parses --view flag', () => {
+    expect(parseArgs(['--ci', 'foo', 'jobs', '--view', 'SNOW_JOBS'])).toMatchObject({ view: 'SNOW_JOBS' })
+  })
+
+  it('view defaults to null when omitted', () => {
+    expect(parseArgs(['jobs'])).toMatchObject({ view: null })
+  })
+
+  it('--view with no value silently returns null (consistent with other flags)', () => {
+    expect(parseArgs(['jobs', '--view'])).toMatchObject({ view: null })
+  })
+
+  it('--view and --pattern compose correctly', () => {
+    expect(parseArgs(['jobs', '--view', 'SNOW_JOBS', '--pattern', 'deploy-*']))
+      .toMatchObject({ view: 'SNOW_JOBS', pattern: 'deploy-*' })
+  })
+})
+
+describe('buildJobsPath', () => {
+  it('returns empty string for null view', () => {
+    expect(buildJobsPath(null)).toBe('')
+  })
+
+  it('returns view path for simple name', () => {
+    expect(buildJobsPath('SNOW_JOBS')).toBe('/view/SNOW_JOBS')
+  })
+
+  it('encodes spaces in view name', () => {
+    expect(buildJobsPath('My View')).toBe('/view/My%20View')
+  })
+
+  it('returns empty string for empty string view (falsy)', () => {
+    expect(buildJobsPath('')).toBe('')
+  })
+})
+
+describe('summarizeJobs', () => {
+  it('counts failing and passing jobs by lastBuild.result', () => {
+    const jobs = [
+      { color: 'red',  lastBuild: { result: 'FAILURE' } },
+      { color: 'blue', lastBuild: { result: 'SUCCESS' } },
+    ]
+    expect(summarizeJobs(jobs)).toMatchObject({ failing: 1, passing: 1 })
+  })
+
+  it('uses color _anime suffix for in-progress builds, not result', () => {
+    // In-progress: result is null — must not count as failing
+    const jobs = [{ color: 'red_anime', lastBuild: { result: null } }]
+    expect(summarizeJobs(jobs)).toMatchObject({ building: 1, failing: 0 })
+  })
+
+  it('counts disabled jobs via color field', () => {
+    const jobs = [{ color: 'disabled', lastBuild: null }]
+    expect(summarizeJobs(jobs)).toMatchObject({ disabled: 1, never_run: 0 })
+  })
+
+  it('counts never-run jobs (lastBuild null, not disabled)', () => {
+    const jobs = [{ color: 'notbuilt', lastBuild: null }]
+    expect(summarizeJobs(jobs)).toMatchObject({ never_run: 1 })
+  })
+
+  it('returns all zeros for empty array', () => {
+    expect(summarizeJobs([])).toMatchObject({ failing: 0, passing: 0, building: 0, disabled: 0, never_run: 0 })
   })
 })
