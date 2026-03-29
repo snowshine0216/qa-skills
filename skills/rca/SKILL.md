@@ -66,7 +66,6 @@ The skill finds PRs via three sources, deduplicating across all:
 |---|---|---|
 | `JIRA_BASE_URL` | Yes | e.g. `https://company.atlassian.net` |
 | `JIRA_API_TOKEN` | Yes | Jira API token (user settings → security) |
-| `JIRA_USER_EMAIL` | Yes | Account email associated with the token |
 | `SPAWN_BRIDGE` | No | `claude` / `codex` / `api` / `stub`; auto-detected if unset |
 | `LLM_API_KEY` | When `SPAWN_BRIDGE=api` | Anthropic or OpenAI-compat API key |
 | `ANTHROPIC_API_KEY` | Fallback for `SPAWN_BRIDGE=api` | |
