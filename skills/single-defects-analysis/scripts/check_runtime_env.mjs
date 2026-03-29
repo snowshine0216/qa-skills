@@ -22,7 +22,8 @@ function normalizeRequestedSources(input) {
 }
 
 function resolveDefaultOutputDir(runKey) {
-  return resolve(process.cwd(), 'runs', runKey, 'context');
+  const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
+  return join(repoRoot, 'output', 'single-defects-analysis', runKey, 'context');
 }
 
 function runCheck(source) {
