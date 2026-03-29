@@ -28,6 +28,32 @@
 
 ## Completed
 
+### Add --feature-family CLI flag to run.sh
+
+**What:** Add `--feature-family <key>` flag to `run.sh` and wire it into `task.feature_family` in
+`runPhase0()` before `resolveKnowledgePackForTask` runs. Also add `benchmarks/qa-plan-v2/cases.json`
+to auto-resolve known feature IDs without the flag.
+
+**Why:** Knowledge pack resolution falls back to `general` (which doesn't exist) when
+`task.feature_family` is null and no `cases.json` maps the feature ID. The `report-editor`
+pack exists at `knowledge-packs/report-editor/` but is never selected. BCIN-7289 silently
+runs in null-pack mode.
+
+**Root cause:** `knowledgePackResolver.mjs:resolveKnowledgePackKey()` — no path to
+`report-editor` without an explicit family or cases.json entry. `benchmarks/qa-plan-v2/` dir
+didn't exist so `loadQaPlanCases()` returned `[]`.
+
+**Done in:** `claude/friendly-liskov` — `run.sh`, `runPhase.mjs`, `benchmarks/qa-plan-v2/cases.json`, `SKILL.md`
+**Completed:** v0.2.19 (2026-03-29)
+
+### Add unit tests for knowledgePackResolver.mjs
+
+**What:** Added `scripts/test/knowledgePackResolver.test.mjs` — 12 tests covering featureFamily
+resolution, cases.json lookup, default_general fallback, normalization, guard condition, and real BCIN-7289 mapping.
+
+**Done in:** `claude/friendly-liskov` — `scripts/test/knowledgePackResolver.test.mjs`
+**Completed:** v0.2.19 (2026-03-29)
+
 ### Non-zero exit code when jobs are failing
 
 **What:** Added `--fail-on-failures` flag that exits non-zero when `summary.failing > 0`.

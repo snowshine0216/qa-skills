@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.19] - 2026-03-29
+
+### Added
+- `skills/qa-plan-orchestrator/scripts/run.sh`: `--feature-family <key>` CLI flag — sets the knowledge pack key for the run; exported as `FEATURE_FAMILY` env var for child phase scripts
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs`: `runPhase0()` reads `FEATURE_FAMILY` env var and sets `task.feature_family` when not already populated — persisted to `task.json` so subsequent phases and `--resume` pick it up without re-passing the flag
+- `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/cases.json`: auto-resolution table mapping `BCIN-7289` → `report-editor` knowledge pack; resolver already supported this path via `loadQaPlanCases()`, just needed the file
+- `skills/qa-plan-orchestrator/scripts/test/knowledgePackResolver.test.mjs`: 12 unit tests covering `featureFamily` resolution, `cases.json` lookup, `default_general` fallback, normalization, and the real BCIN-7289 → report-editor mapping
+
+### Fixed
+- `skills/qa-plan-orchestrator`: BCIN-7289 (and any report-editor feature) silently ran in null-pack mode because `task.feature_family` was never set and `benchmarks/qa-plan-v2/` didn't exist — resolver defaulted to `general` pack which also doesn't exist, producing `null_pack` in `knowledge_pack_summary_BCIN-7289.json`
+- `skills/qa-plan-orchestrator/scripts/lib/knowledgePackResolver.mjs`: conflicting `cases.json` entries for the same feature ID now emit a `warning` field instead of silently falling to `default_general`
+- `skills/qa-plan-orchestrator/scripts/run.sh`: `--feature-family` with no value now exits with an error instead of silently no-oping
+
+### Changed
+- `skills/qa-plan-orchestrator/SKILL.md`: documented `--feature-family` flag in usage line, arguments section, and examples
+- `TODOS.md`: added `## qa-plan-orchestrator` section documenting the CLI flag fix (done) and `knowledgePackResolver.mjs` unit tests (P2 follow-up)
+
 ## [0.2.18] - 2026-03-29
 
 ### Fixed
