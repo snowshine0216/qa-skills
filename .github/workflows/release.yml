@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract version and changelog
+        id: meta
+        run: |
+          NEW_VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+
+          # Extract CHANGELOG section for this version
+          # Headers are: ## [0.2.18] - 2026-03-29 (no v prefix inside brackets)
+          BODY="$(awk "/^## \[${NEW_VERSION}\]/{found=1; next} found && /^## \[/{exit} found{print}" CHANGELOG.md)"
+
+          if [ -z "$BODY" ]; then
+            BODY="Version ${NEW_VERSION} — see CHANGELOG.md for details."
+          fi
+
+          # Write body to a file to avoid quoting issues
+          printf '%s' "$BODY" > /tmp/release_body.md
+
+      - name: Create GitHub release
+        run: |
+          if gh release view "$GITHUB_REF_NAME" &>/dev/null; then
+            echo "Release $GITHUB_REF_NAME already exists — skipping."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file /tmp/release_body.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
