@@ -7,12 +7,11 @@ POST_FLAG="${3:-}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONTEXT_DIR="$RUN_DIR/context"
 TS="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 
 [[ -n "$RAW_INPUT" && -n "$RUN_DIR" ]] || { echo "Usage: phase5.sh <input> <run-dir> [--post]" >&2; exit 1; }
 if [[ -f "$RUN_DIR/task.json" ]] && command -v jq >/dev/null 2>&1; then
-  RUN_KEY="$(jq -r '.run_key // empty' "$RUN_DIR/task.json")"
-  ROUTE_KIND="$(jq -r '.route_kind // empty' "$RUN_DIR/task.json")"
+  RUN_KEY="$(jq -r '.run_key // empty' "$RUN_DIR/task.json" 2>/dev/null || true)"
+  ROUTE_KIND="$(jq -r '.route_kind // empty' "$RUN_DIR/task.json" 2>/dev/null || true)"
 fi
 RUN_KEY="${RUN_KEY:-$(basename "$RUN_DIR")}"
 ROUTE_KIND="${ROUTE_KIND:-$(jq -r '.route_kind // empty' "$CONTEXT_DIR/route_decision.json" 2>/dev/null || true)}"
