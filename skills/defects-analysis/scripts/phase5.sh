@@ -39,14 +39,6 @@ load_jira_server() {
       return
     fi
   fi
-  if [[ -f "$REPO_ROOT/workspace-reporter/.env" ]]; then
-    local workspace_server
-    workspace_server="$(grep -E '^JIRA_SERVER=' "$REPO_ROOT/workspace-reporter/.env" | cut -d= -f2- | tr -d '"' | tr -d "'" | head -n1)"
-    if [[ -n "$workspace_server" ]]; then
-      printf '%s\n' "${workspace_server%/}"
-      return
-    fi
-  fi
   printf '%s\n' "https://jira.example.com"
 }
 

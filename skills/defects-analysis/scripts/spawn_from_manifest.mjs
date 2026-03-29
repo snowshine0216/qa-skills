@@ -22,10 +22,6 @@ function parseRequiredOutputPaths(taskText) {
   return paths
 }
 
-function parseRunKeyFromTaskText(taskText) {
-  const m = taskText.match(/- Run key: `([^`]+)`/)
-  return m ? m[1] : null
-}
 
 async function stubContentFor(filePath, taskText) {
   const base = filePath.split('/').pop()
