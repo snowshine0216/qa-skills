@@ -229,12 +229,25 @@ export async function runPhase2(featureKey, runDir, mode = 'main') {
         'scripts',
         'orchestrate.sh'
       );
+      const { existsSync } = await import('node:fs');
+      if (!existsSync(defectsOrchestratorPath)) {
+        console.error(
+          `BLOCKED: defects-analysis orchestrator not found at ${defectsOrchestratorPath}. Ensure skills/defects-analysis is present.`
+        );
+        return 2;
+      }
       console.log(`[phase2] Invoking defects-analysis for ${featureKey}...`);
       const result = spawnSync('bash', [defectsOrchestratorPath, featureKey], {
         stdio: 'inherit',
         cwd: repoRoot,
         timeout: 300_000, // 5-minute watchdog
       });
+      if (result.error) {
+        console.error(
+          `BLOCKED: defects-analysis failed to spawn: ${result.error.message}`
+        );
+        return 2;
+      }
       if (result.status !== 0) {
         console.error(
           `BLOCKED: defects-analysis failed (exit ${result.status}). Fix defects-analysis run then retry.`
