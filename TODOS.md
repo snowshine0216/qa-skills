@@ -16,14 +16,20 @@
 
 ## jenkins skill
 
-### Non-zero exit code when jobs are failing
+### Mock LLM server for vision pipeline integration tests
 
-**What:** Add `--fail-on-failures` flag that exits non-zero when `summary.failing > 0`
+**What:** Build a lightweight HTTP server that mimics Anthropic/OpenAI vision API responses for deterministic testing of the analyze pipeline end-to-end.
 
-**Why:** Would enable CI pipeline consumption (`bash run.sh jobs --view SNOW_JOBS --fail-on-failures || alert`)
+**Why:** The vision pipeline (`analyze-image.mjs` → `callBridgeVision`) uses dependency injection for unit tests, but there's no integration test that exercises the full `analyze.mjs` orchestrator with real HTTP calls. A mock server returning canned classifications would catch wiring bugs between modules.
 
-**Effort:** S
-**Priority:** P3
+**Effort:** M
+**Priority:** P2
 **Depends on:** None
 
 ## Completed
+
+### Non-zero exit code when jobs are failing
+
+**What:** Added `--fail-on-failures` flag that exits non-zero when `summary.failing > 0`.
+
+**Done in:** `claude/exciting-rhodes` branch — `jenkins.mjs` parseArgs + jobs command handler.
