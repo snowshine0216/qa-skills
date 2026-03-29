@@ -57,7 +57,7 @@ Evaluate each criterion. Record verdict as `pass` or `fail` with a brief explana
 
 ### C9 — QA focus areas are actionable (no filler)
 - **Check**: Section 8 does not contain phrases like "Review open defects and prioritize", "Continue monitoring", "Address remaining issues", "Ensure thorough testing"
-- **Pass**: Each item maps to a specific defect key or PR
+- **Pass**: No filler phrase found in Section 8
 - **Fail**: Any filler phrase found
 
 ### C10 — Verification checklist covers all blocking defects
@@ -75,13 +75,18 @@ Evaluate each criterion. Record verdict as `pass` or `fail` with a brief explana
 - **Pass**: None found
 - **Fail**: Any found
 
+### C13 — Section 8 priority tiers are data-justified
+- **Check**: (1) No Low or Lowest priority defect appears in P0 or P1 without an explicit escalation note. (2) Each P0 item references either a defect with High/Critical priority or a PR with HIGH risk level (i.e. not just any defect key — the priority or risk level must justify P0).
+- **Pass**: All P0 items traceable to High/Critical defect or HIGH-risk PR; Low/Lowest defects appear in P2 only (or escalation note present explaining why a release gate requires them).
+- **Fail**: Any Low or Lowest priority defect in P0 or P1 without documented escalation reason; any P0 item whose referenced defect has Low/Lowest priority and no HIGH-risk PR is cited.
+
 ---
 
 ## Pass / Return Rules
 
 After evaluating all criteria:
 
-- **`accept`**: All 12 criteria pass
+- **`accept`**: All 13 criteria pass
 - **`return phase5`**: Any criterion fails — list the failing criteria IDs and explanations in `report_review_delta.md`
 
 Only one terminal verdict is allowed. Do not write both.

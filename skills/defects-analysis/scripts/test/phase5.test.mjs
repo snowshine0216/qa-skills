@@ -146,8 +146,14 @@ it('post: finalizes report and sends Teams notification when delta is accept', a
   expect(task.overall_status).toBe('completed');
   expect(task.notification_status).toBe('sent');
 
+  const reviewSummary = await readFile(join(runDir, 'BCIN-5809_REVIEW_SUMMARY.md'), 'utf8');
+  expect(reviewSummary).toMatch(/Review Summary/);
+  expect(reviewSummary).toMatch(/BCIN-5809/);
+  expect(reviewSummary).toMatch(/Report Review Notes/);
+
   await rm(runDir, { recursive: true, force: true });
 });
+
 
 it('post: exits 0 without finalizing when delta is return phase5', async () => {
   const runDir = await setupBaseRun({ taskExtra: { phase5_round: 0 } });
