@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.6] - 2026-03-29
+
+### Fixed
+- `lib/jira/client.mjs`: reverted Jira auth back to HTTP Basic (`Authorization: Basic base64(email:token)`); `buildAuthHeader` now takes `(email, token)` — Bearer tokens are rejected by Jira Cloud REST API v3 with "Failed to parse Connect Session Auth Token"
+- `lib/env.mjs`: `getJiraConfig` now requires and returns `JIRA_EMAIL`; add `JIRA_EMAIL=<your-atlassian-account-email>` to `.env`
+- `.env.example`: added `JIRA_EMAIL` field with documentation
+
 ## [0.2.5] - 2026-03-29
 
 ### Changed
