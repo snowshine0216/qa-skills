@@ -1,0 +1,10 @@
+{
+  "name": "@qa-skills/qa-plan-orchestrator",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=25" },
+  "scripts": { "test": "vitest run" },
+  "dependencies": {
+    "@tobilu/qmd": "2.0.1"
+  }
+}

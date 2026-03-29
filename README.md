@@ -7,15 +7,19 @@ Replaces OpenClaw as the orchestration layer for QA automation.
 ## What's in here
 
 ```
-bin/teams-send           Send a Teams message or adaptive card
-bin/feishu-send          Send a Feishu message
-bin/qa-skills            List, run, and manage QA skills
-lib/teams/               Teams notification library (adaptive cards, mentions)
-lib/feishu/              Feishu notification library
-skills/rca/              Root cause analysis skill (stub — Phase 2)
-skills/defects-analysis/ Defect analysis skill (stub — Phase 2)
-skills/qa-summary/       QA summary skill (stub — Phase 2)
-Jenkinsfile              Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
+bin/teams-send               Send a Teams message or adaptive card
+bin/feishu-send              Send a Feishu message
+bin/qa-skills                List, run, and manage QA skills
+lib/teams/                   Teams notification library (adaptive cards, mentions)
+lib/feishu/                  Feishu notification library
+skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
+skills/rca-orchestrator/     Multi-phase root cause analysis orchestrator
+skills/qa-plan-orchestrator/ 7-phase QA test plan generator for Jira feature tickets
+skills/single-defects-analysis/ Single-defect analysis skill
+skills/jira-cli/             Jira CLI integration
+skills/confluence/           Confluence page publish/update
+skills/github/               GitHub PR and issue integration
+Jenkinsfile                  Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
 ```
 
 ## Manual Prerequisites

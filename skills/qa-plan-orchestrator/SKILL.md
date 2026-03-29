@@ -1,0 +1,97 @@
+---
+name: qa-plan-orchestrator
+description: >
+  7-phase QA test plan generator for Jira feature tickets — source-family analysis,
+  coverage ledger, scenario drafting, review, and Teams notification.
+command: bash skills/qa-plan-orchestrator/scripts/run.sh
+---
+
+# qa-plan-orchestrator
+
+Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases:
+
+| Phase | Name | Description |
+|-------|------|-------------|
+| 0 | Runtime Setup | Load task state, resolve knowledge pack, write runtime setup artifacts |
+| 1 | Evidence Gathering | Spawn source-family agents (Jira, Confluence, GitHub, Figma) in parallel |
+| 2 | Artifact Index | Build artifact lookup table from context directory |
+| 3 | Coverage Mapping | Generate coverage ledger from evidence artifacts |
+| 4a | Subcategory Draft | Produce subcategory-only QA plan draft |
+| 4b | Top-Category Draft | Group Phase 4a output into canonical top-layer labels |
+| 5a | Review & Refactor | Audit context artifacts, refactor draft, produce review notes |
+| 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
+| 6 | Quality Refactor | Final layering, few-shot cleanup, promotion-readiness |
+| 7 | Finalization | Promote best draft to `qa_plan_final.md`, send Teams notification |
+
+## Usage
+
+```bash
+bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume]
+```
+
+### Arguments
+
+- `ISSUE_KEY` — Jira issue key (e.g. `BCIN-1234`) — **required**
+- `--dry-run` — Run phases but skip Teams notification
+- `--resume` — Resume from last completed phase (skips phases already in `task.json`)
+
+### Examples
+
+```bash
+# Full run
+bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234
+
+# Dry run (no Teams notification)
+bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --dry-run
+
+# Resume after interruption
+bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --resume
+```
+
+## Output
+
+All artifacts are written under `output/qa-plan-orchestrator/<ISSUE_KEY>/`:
+
+```
+output/qa-plan-orchestrator/BCIN-1234/
+├── task.json                         ← workflow state
+├── run.json                          ← run metadata
+├── qa_plan_final.md                  ← promoted final plan
+├── context/                          ← evidence and review artifacts
+│   ├── jira_issue_BCIN-1234.md
+│   ├── coverage_ledger_BCIN-1234.md
+│   ├── artifact_lookup_BCIN-1234.md
+│   ├── review_notes_BCIN-1234.md
+│   └── final_plan_summary_BCIN-1234.md
+└── drafts/                           ← versioned draft files
+    ├── qa_plan_phase4a_r1.md
+    ├── qa_plan_phase4b_r1.md
+    ├── qa_plan_phase5a_r1.md
+    ├── qa_plan_phase5b_r1.md
+    └── qa_plan_phase6_r1.md
+```
+
+## Required Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `JIRA_BASE_URL` | Jira instance base URL (e.g. `https://org.atlassian.net`) |
+| `JIRA_EMAIL` | Jira account email |
+| `JIRA_API_TOKEN` | Jira API token |
+| `TEAMS_WEBHOOK_URL` | Microsoft Teams incoming webhook URL for Phase 7 notification |
+| `SPAWN_BRIDGE` | Agent bridge: `claude`, `codex`, `api`, `copilot`, `stub`, or `auto` (default: `auto`) |
+
+### Optional
+
+| Variable | Description |
+|----------|-------------|
+| `FQPO_RUN_DIR` | Override the default output directory |
+| `FQPO_RUN_KEY` | Explicit run key (UUID) |
+| `FQPO_CANONICAL_SKILL_ROOT` | Override skill root for snapshot runs |
+
+## Parallelism Note
+
+Phase 1 spawns multiple source-family agents concurrently using `Promise.all()`. With
+`SPAWN_BRIDGE=claude` or `SPAWN_BRIDGE=codex`, `callBridge()` uses `spawnSync` (blocking),
+so parallelism is serialized. True parallel execution requires `SPAWN_BRIDGE=api` or
+`SPAWN_BRIDGE=copilot`.
