@@ -2,15 +2,24 @@
 
 ## [0.2.11] - 2026-03-29
 
-### Fixed
-- `lib/spawn-bridge.mjs`: `detectBridge()` now prioritises `copilot` (GITHUB_TOKEN) first, then `api` (API keys), then `claude` CLI, then `codex` CLI — matching the `single-defects-analysis` auto-detect order and ensuring Copilot is always preferred over claude/codex
-- `lib/spawn-bridge.mjs`: `detectBridge()` accepts injectable `(env, hasCmd)` parameters for deterministic unit testing
-
 ### Added
+- `skills/defects-analysis`: full 6-phase defect analysis orchestrator migrated from openclaw-qa-workspace — analyzes QA defects for a Jira issue, feature, or release and generates a risk/defect report with PR impact, gap analysis, and Teams notification
+- `skills/defects-analysis/scripts/spawn_from_manifest.mjs`: sub-agent spawning rewritten to use `callBridge()` from `lib/spawn-bridge.mjs`, replacing openclaw/codex spawning; supports `output_format` hint, per-request error accumulation, and test materialize mode
+- `skills/defects-analysis/scripts/notify_teams.mjs`: Teams notification for Phase 5 finalization, replacing Feishu notification from source workspace
+- `lib/teams/templates/defects-report.mjs`: Teams Adaptive Card template for defects analysis completion — shows Run Key, Feature title, and report file path
+- `skills/defects-analysis/scripts/test/`: 29 vitest test files (unit + integration) covering all phases, lib modules, and the full orchestration flow; 453 tests pass
 - `lib/spawn-bridge.test.mjs`: 11 unit tests covering the full `detectBridge()` priority chain
 
 ### Changed
+- `skills/defects-analysis/scripts/orchestrate.sh`: REPO_ROOT now resolved via `git rev-parse --show-toplevel` (was old-workspace-specific `artifactRoots.mjs` helper); output goes to `output/defects-analysis/<RUN_KEY>` at repo root
+- `skills/defects-analysis/scripts/phase5.sh`: notification block replaced — Feishu → Teams with `TEAMS_WEBHOOK_URL` guard; hardened jq reads with `|| true` guards; removed stale workspace-reporter path lookup
+- `skills/defects-analysis/SKILL.md`: `FEISHU_CHAT_ID`/`FEISHU_APP_ID`/`FEISHU_APP_SECRET` replaced with `TEAMS_WEBHOOK_URL`
+- `vitest.config.js`: added `testTimeout: 30000` for integration test stability under parallel load
 - `skills/qa-plan-orchestrator/SKILL.md`: updated `SPAWN_BRIDGE` docs to document auto-detect priority order explicitly
+
+### Fixed
+- `lib/spawn-bridge.mjs`: `detectBridge()` now prioritises `copilot` (GITHUB_TOKEN) first, then `api` (API keys), then `claude` CLI, then `codex` CLI — matching the `single-defects-analysis` auto-detect order and ensuring Copilot is always preferred over claude/codex
+- `lib/spawn-bridge.mjs`: `detectBridge()` accepts injectable `(env, hasCmd)` parameters for deterministic unit testing
 
 ## [0.2.10] - 2026-03-29
 

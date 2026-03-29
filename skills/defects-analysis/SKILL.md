@@ -1,35 +1,126 @@
 ---
 name: defects-analysis
-description: Analyze open defects — group by component, prioritize by severity, trend against previous periods
-version: 0.1.0
-command: echo "defects-analysis skill stub — Phase 2 implementation pending"
+description: Runs defect analysis for a Jira issue, feature, story, epic, JQL query, or release version. Use this whenever the task is to analyze defects and produce QA risk report.
+version: 0.2.0
+command: scripts/orchestrate.sh
 ---
 
 # Defects Analysis Skill
 
-Queries Jira for open defects, groups by component and priority, computes trend against the prior period, and sends a summary alert to Teams and Feishu.
+This skill is the canonical entrypoint for defect analysis. It runs a 6-phase orchestrator that analyzes QA defects for a Jira issue, feature, or release and generates a risk report.
 
-## Status
+The orchestrator has exactly three responsibilities:
 
-**Phase 1 stub.** Full implementation is Phase 2.
+1. Call `phaseN.sh`.
+2. Handle blocking user interaction only when a phase returns a blocking condition that cannot be resolved safely by defaults.
+3. When any phase prints `SPAWN_MANIFEST: <path>`, spawn subagents from that manifest, wait for completion, then call the same phase with `--post`.
 
-## Planned Output
+## Required References
 
+Always read:
+
+- `reference.md`
+
+When the route decision is `issue_class`, also respect:
+
+- shared skill: `single-defect-analysis`
+
+## Runtime Layout
+
+All artifacts for one run live under `<repo-root>/output/defects-analysis/<run-key>/`:
+
+```text
+output/defects-analysis/<run-key>/
+  context/
+  drafts/
+  reports/
+  archive/
+  task.json
+  run.json
+  phase4_spawn_manifest.json
+  <run-key>_REPORT_DRAFT.md
+  <run-key>_REVIEW_SUMMARY.md
+  <run-key>_REPORT_FINAL.md
 ```
-output/defects-analysis/<YYYY-MM-DD>/
-├── defects.json          Raw Jira query results
-├── summary.json          Grouped and ranked defect summary
-└── notification.json     Card payload sent to Teams/Feishu
-```
 
-## Inputs
+## Orchestrator Loop
 
-| Env Var | Required | Description |
-|---------|----------|-------------|
-| `JIRA_BASE_URL` | Yes | Jira base URL |
+For each phase `0..5`:
+
+1. Run `scripts/phaseN.sh <raw-input> <run-dir>`.
+   - For release inputs, **always** pass `--qa-owner` to `phase0.sh` and `phase1.sh`:
+     - Default (no explicit owner given): pass `--qa-owner current_user`
+     - Explicit owner given by user: pass the value as-is (e.g. `--qa-owner me` or `--qa-owner user@example.com`)
+   - Example: `phase0.sh "26.04" <run-dir> --qa-owner current_user`
+2. If stdout includes `SPAWN_MANIFEST: <path>`:
+   - run `node scripts/spawn_from_manifest.mjs <path>`
+   - rerun `scripts/phaseN.sh <raw-input> <run-dir> --post`
+3. If stdout includes `DELEGATED_RUN: <path>`, record the delegated path and stop successfully.
+4. Stop immediately on non-zero exit.
+
+### Phase 5 Review Loop
+
+Phase 5 uses a subagent spawn pattern. After `phase5.sh --post` returns exit 0, read `task.json`:
+
+- If `task.return_to_phase === "phase5"`:
+  - If `task.phase5_round >= 3`: stop with error "Phase 5 failed to converge after 3 rounds"
+  - Otherwise: re-run Phase 5 from the beginning (pre-spawn → spawn subagent → --post)
+- If `task.return_to_phase` is absent, null, or empty: Phase 5 is complete, continue normally
+
+## Input Contract
+
+Provide exactly one primary input:
+
+- `issue_key` or `issue_url`
+- `feature_key`
+- `release_version`
+- `jql_query`
+
+Optional inputs:
+
+- `refresh_mode` — `use_existing`, `resume`, `generate_from_cache`, `smart_refresh`, `full_regenerate`
+- `qa_owner` — release-scope filter (`current_user`/`me` or explicit account value)
+- `qa_owner_field` — optional Jira field label override; default `QA Owner`
+- `invoked_by`
+- `skip_notification`
+
+## Environment Variables
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `JIRA_BASE_URL` | Yes | Jira instance base URL |
+| `JIRA_EMAIL` | Yes | Jira account email |
 | `JIRA_API_TOKEN` | Yes | Jira API token |
-| `JIRA_PROJECT` | Yes | Jira project key |
-| `TEAMS_WEBHOOK_URL` | Yes | Teams notification target |
-| `FEISHU_APP_ID` | Yes | Feishu credentials |
-| `FEISHU_APP_SECRET` | Yes | Feishu credentials |
-| `FEISHU_CHAT_ID` | Yes | Feishu chat to notify |
+| `TEAMS_WEBHOOK_URL` | Yes | Teams webhook for completion notification |
+| `SPAWN_BRIDGE` | No | LLM bridge: `claude`, `codex`, `api`, `stub` (default: auto-detect) |
+
+## Output Contract
+
+Always:
+
+- `output/defects-analysis/<run-key>/task.json`
+- `output/defects-analysis/<run-key>/run.json`
+- `output/defects-analysis/<run-key>/context/runtime_setup_<run-key>.json`
+- `output/defects-analysis/<run-key>/context/route_decision.json`
+- `output/defects-analysis/<run-key>/context/scope_query.json`
+
+On reporter-local runs:
+
+- `output/defects-analysis/<run-key>/<run-key>_REPORT_DRAFT.md`
+- `output/defects-analysis/<run-key>/<run-key>_REVIEW_SUMMARY.md`
+- `output/defects-analysis/<run-key>/<run-key>_REPORT_FINAL.md`
+
+## Automated Resume Policy
+
+Unless the caller overrides the mode explicitly:
+
+- `FINAL_EXISTS` → `use_existing`
+- `DRAFT_EXISTS` → `resume`
+- `CONTEXT_ONLY` → `generate_from_cache` only when `context/jira_raw.json` exists
+- `FRESH` → `proceed`
+
+## Boundary Exclusions
+
+- No Confluence publishing
+- No QA summary generation
+- No Jira mutation as part of normal completion
