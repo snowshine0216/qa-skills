@@ -67,7 +67,11 @@ if phase_not_done "${RUN_DATE}" "fetch_issues"; then
 fi
 
 if phase_not_done "${RUN_DATE}" "generate_rcas"; then
-  bash "${SCRIPT_DIR}/phase3_generate_rcas.sh" "${RUN_DATE}"
+  phase3_out=$(bash "${SCRIPT_DIR}/phase3_generate_rcas.sh" "${RUN_DATE}" 2>&1)
+  printf '%s\n' "${phase3_out}"
+  if printf '%s\n' "${phase3_out}" | grep -q '^SPAWN_MANIFEST:'; then
+    exit 0
+  fi
 fi
 
 if phase_not_done "${RUN_DATE}" "publish_jira"; then
