@@ -100,7 +100,7 @@ else
   while IFS= read -r feature_key; do
     [[ -n "$feature_key" ]] || continue
     # Fetch defect children
-    /bin/bash "$jira_runner" issue list --jql "project in (${project_keys}) AND issuetype = Defect AND (issue in linkedIssues(\"${feature_key}\") OR parent = \"${feature_key}\" OR \"Parent Link\" = \"${feature_key}\")" --raw --paginate 0:200 >"$tmp_dir/${feature_key}.json" 2>/dev/null || printf '{"issues":[]}\n' >"$tmp_dir/${feature_key}.json"
+    /bin/bash "$jira_runner" issue list --jql "project in (${project_keys}) AND issuetype = Defect AND (issue in linkedIssues(\"${feature_key}\") OR parent = \"${feature_key}\" OR \"Parent Link\" = \"${feature_key}\")" --raw --paginate 0:100 >"$tmp_dir/${feature_key}.json" 2>/dev/null || printf '{"issues":[]}\n' >"$tmp_dir/${feature_key}.json"
     # Also fetch the feature issue itself so we can resolve its title
     /bin/bash "$jira_runner" issue list --jql "issue = \"${feature_key}\"" --raw >"$tmp_dir/${feature_key}_parent.json" 2>/dev/null || printf '{"issues":[]}\n' >"$tmp_dir/${feature_key}_parent.json"
   done < <(jq -r '.feature_keys[]' "$CONTEXT_DIR/feature_keys.json")
