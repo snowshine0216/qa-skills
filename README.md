@@ -90,7 +90,7 @@ ln -s /path/to/qa-skills/skills .github/skills
 
 | Slash command | What it does |
 |---|---|
-| `/qa-plan-orchestrator PROJ-1234` | Generate a 7-phase QA test plan for a Jira feature ticket |
+| `/qa-plan-orchestrator PROJ-1234 <confluence-link-to-design>` | Generate a 7-phase QA test plan for a Jira feature ticket |
 | `/qa-summary PROJ-1234, <path-to-md-formatted-qa-plan>, <confluence-link-to-create-child-page-or-to-update>` | Generate a QA summary report and publish to Confluence |
 
 **Defect investigation:**
