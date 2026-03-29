@@ -12,6 +12,9 @@ yarn-error.log*
 # Output (preserve .gitkeep)
 output/*
 !output/.gitkeep
+**/output
+**/run
+**/runs
 
 # Config (settings.json is user-local, not committed)
 config/settings.json
