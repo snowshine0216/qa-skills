@@ -1,6 +1,28 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { callBridge } from '../../../../lib/spawn-bridge.mjs'
+import { callBridge, resolveBridge } from '../../../../lib/spawn-bridge.mjs'
+
+export class OrchestratorSpawnSignal extends Error {
+  constructor(manifestPath) {
+    super(`SPAWN_MANIFEST: ${manifestPath}`)
+    this.manifestPath = manifestPath
+  }
+}
+
+async function writeManifestFile(manifestPath, manifest) {
+  await mkdir(dirname(manifestPath), { recursive: true })
+  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+}
+
+function buildOrchManifest(agents) {
+  return {
+    requests: agents.map((a) => ({
+      openclaw: {
+        args: { task: a.prompt, label: a.agentId, mode: 'run', runtime: 'subagent', output_file: a.outputFile },
+      },
+    })),
+  }
+}
 
 // I/O: run one agent and write output to outputFile
 async function runOneAgent(agentId, prompt, outputFile, opts = {}) {
@@ -18,10 +40,21 @@ async function runOneAgent(agentId, prompt, outputFile, opts = {}) {
 // Note: with SPAWN_BRIDGE=claude or codex, callBridge() uses spawnSync (blocking),
 // so Promise.all serializes them. True parallelism requires SPAWN_BRIDGE=api or copilot.
 export async function runSourceFamilyAgents(agents, opts = {}) {
+  if (resolveBridge() === 'orchestrator') {
+    const manifestPath = opts.manifestPath ?? (dirname(agents[0].outputFile) + '/.orch-phase1-manifest.json')
+    await writeManifestFile(manifestPath, buildOrchManifest(agents))
+    throw new OrchestratorSpawnSignal(manifestPath)
+  }
   return Promise.all(agents.map((a) => runOneAgent(a.agentId, a.prompt, a.outputFile, opts)))
 }
 
 // I/O: Phases 3–6 — run a single agent
 export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
+  if (resolveBridge() === 'orchestrator') {
+    const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
+    const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
+    await writeManifestFile(manifestPath, buildOrchManifest([{ agentId, prompt, outputFile }]))
+    throw new OrchestratorSpawnSignal(manifestPath)
+  }
   return runOneAgent(agentId, prompt, outputFile, opts)
 }

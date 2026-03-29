@@ -66,6 +66,22 @@ FEISHU_CHAT_ID=oc_xxx
 
 Every Jira comment tags the manager(s) defined in `config/owner-manager-mapping.json`.
 
+## Orchestrator Loop
+
+Always invoke with `SPAWN_BRIDGE=orchestrator` so Claude handles subagent spawning natively:
+
+```bash
+SPAWN_BRIDGE=orchestrator bash skills/rca-orchestrator/scripts/run.sh [YYYY-MM-DD]
+```
+
+Phases 0–2 and 4–5 run non-interactively. Phase 3 (RCA generation) emits a `SPAWN_MANIFEST:` signal.
+
+1. Run `bash skills/rca-orchestrator/scripts/run.sh <date>` — it will exit 0 after emitting `SPAWN_MANIFEST: <path>`.
+2. Read the manifest. Each entry: `entry.openclaw.args.task` = RCA prompt, `entry.openclaw.args.output_file` = where to write the markdown. Spawn one Agent per issue. All can run in parallel.
+3. Wait for all subagents to complete.
+4. Run `bash skills/rca-orchestrator/scripts/phase3_generate_rcas.sh <date> --post` to verify outputs and mark the phase done.
+5. Run `bash skills/rca-orchestrator/scripts/run.sh <date> --reuse` to continue phases 4–5.
+
 ## Error Policy
 
 - Phase failures are persisted to `task.json` and `run.json.last_error`.

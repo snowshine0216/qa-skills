@@ -79,9 +79,9 @@ SPAWN_BRIDGE=api LLM_API_KEY=<key> LLM_BASE_URL=https://custom.endpoint.com LLM_
 | `JIRA_CLI_SCRIPT` | No | Path to jira-cli script (overrides `jira` command). |
 | `JIRA_ISSUE_JSON_OVERRIDE` | No | Path to a pre-fetched issue JSON file (skips Jira API call). |
 
-## Orchestrator Instructions (Claude Code — native agent spawning)
+## Orchestrator Loop
 
-To use native agent spawning instead of subprocess CLI, run with `SPAWN_BRIDGE=orchestrator`:
+Always invoke `orchestrate.sh` with `SPAWN_BRIDGE=orchestrator` so the shell script knows the agent is handling subagent spawning natively:
 
 ```bash
 SPAWN_BRIDGE=orchestrator bash skills/single-defects-analysis/scripts/orchestrate.sh <issue_key>

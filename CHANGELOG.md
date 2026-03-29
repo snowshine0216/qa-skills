@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.22] - 2026-03-29
+## [0.2.23] - 2026-03-29
 
 ### Added
 - `qa-skills clean --older-than <duration> [--force]` — new command to prune old `output/` run directories; dry-run by default, `--force` to delete; supports `d` (days) and `w` (weeks) units; resolves paths from repo root regardless of CWD
@@ -15,6 +15,24 @@
 
 ### Fixed
 - `.github/workflows/release.yml` duplicate release guard merged into create step so `exit 0` actually prevents double-release
+- `.github/workflows/release.yml` awk regex injection — tag metacharacters now safely passed via `-v ver=` flag; `/tmp` collision fixed with `mktemp`; empty semver validation added
+- `bin/qa-skills _clean()` symlink safety — skip symlinks before `rm -rf` to prevent attacker-controlled symlink deletion
+
+## [0.2.22] - 2026-03-29
+
+### Added
+- `skills/qa-plan-orchestrator/scripts/lib/spawnAgents.mjs`: `OrchestratorSpawnSignal` error class; `runSourceFamilyAgents()` and `runSingleAgent()` now write an openclaw-format manifest and throw the signal when `SPAWN_BRIDGE=orchestrator`, enabling Claude to handle subagent spawning natively
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs`: Outer catch imports and handles `OrchestratorSpawnSignal` — emits `SPAWN_MANIFEST: <path>` to stdout and exits 0
+- `skills/qa-plan-orchestrator/scripts/lib/spawnAgents.test.mjs`: 4 unit tests (TDD) covering orchestrator signal, phaseId manifest prefix, and non-orchestrator regression guard
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.test.mjs`: Unit test for `OrchestratorSpawnSignal` propagation through `runPhaseCli` outer catch
+- `skills/qa-plan-orchestrator/scripts/run.sh`: `run_phase()` helper captures node output, detects `SPAWN_MANIFEST:` signal, and exits 0 for the orchestrator
+- `skills/qa-plan-orchestrator/SKILL.md`: `## Orchestrator Loop` section documenting `SPAWN_BRIDGE=orchestrator` invocation and spawn/resume cycle
+- `skills/qa-summary/scripts/orchestrate.sh`: `handle_phase_completion()` now emits `SPAWN_MANIFEST: <path>` and exits 0 when `SPAWN_BRIDGE=orchestrator`, bypassing `spawn_from_manifest.mjs`
+- `skills/qa-summary/SKILL.md`: `## Orchestrator Loop` section
+- `skills/rca-orchestrator/scripts/phase3_generate_rcas.sh`: Extracted `run_state_machine()` helper; added `--post` handler (synthesizes `spawn-results.json` from file existence, no in_progress re-stamp); added orchestrator manifest emission path; E-2 fix — 0-issue case writes empty spawn-results before the SPAWN_BRIDGE gate
+- `skills/rca-orchestrator/scripts/run.sh`: Captures phase3 output, detects `SPAWN_MANIFEST:`, exits 0 for orchestrator
+- `skills/rca-orchestrator/SKILL.md`: `## Orchestrator Loop` section with 5-step resume flow
+- `skills/single-defects-analysis/SKILL.md`: Renamed `## Orchestrator Instructions` to `## Orchestrator Loop`; opening now states mandatory `SPAWN_BRIDGE=orchestrator` usage
 
 ## [0.2.21] - 2026-03-29
 

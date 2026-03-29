@@ -78,34 +78,44 @@ mkdir -p "${RUN_DIR}"
 
 log_info "=== QA Plan Orchestrator: ${ISSUE_KEY} [dry_run=${RUN_MODE:-no}] ==="
 
+run_phase() {
+  local phase_name="$1"; shift
+  local out
+  out=$(node "${SCRIPT_DIR}/lib/runPhase.mjs" "${phase_name}" "${ISSUE_KEY}" "${RUN_DIR}" "$@")
+  printf '%s\n' "${out}"
+  if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then
+    exit 0
+  fi
+}
+
 log_info "--- Phase 0: Runtime Setup ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase0 "${ISSUE_KEY}" "${RUN_DIR}"
+run_phase phase0
 
 log_info "--- Phase 1: Evidence Gathering ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase1 "${ISSUE_KEY}" "${RUN_DIR}"
+run_phase phase1
 
 log_info "--- Phase 2: Artifact Index ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase2 "${ISSUE_KEY}" "${RUN_DIR}"
+run_phase phase2
 
 log_info "--- Phase 3: Coverage Mapping ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase3 "${ISSUE_KEY}" "${RUN_DIR}"
+run_phase phase3
 
 log_info "--- Phase 4a: Subcategory Draft ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase4a "${ISSUE_KEY}" "${RUN_DIR}"
+run_phase phase4a
 
 log_info "--- Phase 4b: Top-Category Draft ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase4b "${ISSUE_KEY}" "${RUN_DIR}"
+run_phase phase4b
 
 log_info "--- Phase 5a: Review & Refactor ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase5a "${ISSUE_KEY}" "${RUN_DIR}"
+run_phase phase5a
 
 log_info "--- Phase 5b: Checkpoint Refactor ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase5b "${ISSUE_KEY}" "${RUN_DIR}"
+run_phase phase5b
 
 log_info "--- Phase 6: Quality Refactor ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase6 "${ISSUE_KEY}" "${RUN_DIR}"
+run_phase phase6
 
 log_info "--- Phase 7: Finalization ---"
-node "${SCRIPT_DIR}/lib/runPhase.mjs" phase7 "${ISSUE_KEY}" "${RUN_DIR}" ${DRY_RUN_FLAG:-}
+run_phase phase7 ${DRY_RUN_FLAG:-}
 
 log_info "=== QA Plan Orchestrator Complete: ${ISSUE_KEY} ==="

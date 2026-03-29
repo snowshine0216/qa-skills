@@ -14,6 +14,28 @@
 **Priority:** P2
 **Depends on:** None
 
+## orchestrator loop (multi-skill)
+
+### Bash integration tests for orchestrator paths
+
+**What:** Add bash integration tests covering: `phase3_generate_rcas.sh --post`, `rca-orchestrator/run.sh` SPAWN_MANIFEST detection, `qa-summary/orchestrate.sh` SPAWN_BRIDGE branch.
+
+**Why:** The orchestrator paths in bash scripts (phase3 --post handler, SPAWN_MANIFEST detection) have no test coverage. A regression would only surface when Claude tries to use orchestrator mode. Unit testing bash requires infrastructure not currently in the project.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** bash testing infrastructure (vitest equivalent for shell)
+
+### Automate .github/skills/ sync
+
+**What:** Add a Makefile target or script that diffs `skills/` vs `.github/skills/` and copies diverged files.
+
+**Why:** Currently the two directories are manually kept in sync. Drift will accumulate over time.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None
+
 ## jenkins skill
 
 ### Mock LLM server for vision pipeline integration tests

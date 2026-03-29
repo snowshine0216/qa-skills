@@ -83,6 +83,10 @@ handle_phase_completion() {
     fi
 
     rm -f "$current_output_file"
+    if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
+      echo "SPAWN_MANIFEST: $manifest_path"
+      exit 0
+    fi
     node "$SCRIPT_DIR/spawn_from_manifest.mjs" "$manifest_path" --cwd "$run_dir" || exit $?
     if run_phase_script "$phase_script" --post; then
       current_status=0
