@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.18] - 2026-03-29
+
+### Fixed
+- `lib/spawn-bridge.mjs`: removed `GITHUB_TOKEN` from `detectBridge()` auto-selection — VS Code Copilot sessions inject `GITHUB_TOKEN` for general GitHub API access, not for GitHub Models, causing false-positive routing to the GitHub Models REST API
+- `lib/spawn-bridge.mjs`: added `orchestrator` bridge implementation that throws a clear error directing callers to use `runSubagent` in agent context instead of `callBridge`
+
+### Changed
+- `skills/defects-analysis/SKILL.md`: Orchestrator Loop now uses the Agent tool (runSubagent) for spawn manifest processing; standardized invocation with `SPAWN_BRIDGE=orchestrator`
+- `skills/defects-analysis/scripts/orchestrate.sh`: added `SPAWN_BRIDGE=orchestrator` guard — exits after emitting `SPAWN_MANIFEST:` so the parent agent handles subagent spawning natively
+
 ## [0.2.17] - 2026-03-29
 
 ### Added
