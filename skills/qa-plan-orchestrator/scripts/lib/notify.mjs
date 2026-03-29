@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises'
-import { getTeamsConfig, mergeConfig, loadDotenv } from '../../../../lib/env.mjs'
+import { getTeamsConfig, getFeishuConfig, mergeConfig, loadDotenv } from '../../../../lib/env.mjs'
 import { postAdaptiveCard } from '../../../../lib/teams/client.mjs'
+import { createFeishuClient, sendInteractiveCard } from '../../../../lib/feishu/client.mjs'
 import { buildQaPlanCard } from './buildQaPlanCard.mjs'
+import { buildQaPlanFeishuCardFromRunDir } from './buildQaPlanFeishuCard.mjs'
 
 // I/O: notify Teams about a completed QA plan; non-throwing when dryRun=true
 export async function notifyTeams(issueKey, summaryFile, planUrl = '', dryRun = false) {
@@ -20,6 +22,21 @@ export async function notifyTeams(issueKey, summaryFile, planUrl = '', dryRun = 
   const { webhookUrl } = getTeamsConfig(mergeConfig(process.env, loadDotenv()))
   const { body, actions, mentionEntities } = buildQaPlanCard({ issueKey, summaryContent, planUrl: planUrl || '' })
   await postAdaptiveCard(webhookUrl, body, actions, mentionEntities)
+}
+
+// I/O: notify Feishu about a completed QA plan using an interactive card
+export async function notifyFeishu(issueKey, runDir, dryRun = false) {
+  if (dryRun) {
+    console.log(`[dry-run] Feishu notification skipped for ${issueKey}`)
+    return
+  }
+  const { appId, appSecret, defaultChatId } = getFeishuConfig(mergeConfig(process.env, loadDotenv()))
+  if (!defaultChatId) {
+    throw new Error('FEISHU_CHAT_ID is not set — set it in your environment or .env file')
+  }
+  const card = await buildQaPlanFeishuCardFromRunDir(issueKey, runDir)
+  const client = createFeishuClient(appId, appSecret)
+  await sendInteractiveCard(client, defaultChatId, card)
 }
 
 // CLI entrypoint: node notify.mjs <issueKey> <summaryFile> [planUrl] [--dry-run]
