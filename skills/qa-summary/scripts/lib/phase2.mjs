@@ -246,6 +246,17 @@ export async function runPhase2(featureKey, runDir, mode = 'main') {
       task.phase2_step = 'defects_analysis_spawned';
       task.updated_at = ts;
       await writeFile(taskPath, `${JSON.stringify(task, null, 2)}\n`, 'utf8');
+
+      // Re-classify defect state so downstream reads see accurate kind (not stale 'no_defect_artifacts')
+      const freshState = await classifyDefectContext(
+        defectsRunDir,
+        join(defectsRunDir, `${featureKey}_REPORT_FINAL.md`)
+      );
+      await writeFile(
+        join(runDir, 'context', 'defect_context_state.json'),
+        `${JSON.stringify(freshState, null, 2)}\n`,
+        'utf8'
+      );
     }
   }
 
