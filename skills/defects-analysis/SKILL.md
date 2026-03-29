@@ -45,6 +45,12 @@ output/defects-analysis/<run-key>/
 
 ## Orchestrator Loop
 
+Always invoke `orchestrate.sh` with `SPAWN_BRIDGE=orchestrator` so the shell script knows the agent is handling subagent spawning natively:
+
+```
+SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh <input>
+```
+
 For each phase `0..5`:
 
 1. Run `scripts/phaseN.sh <raw-input> <run-dir>`.
@@ -53,7 +59,9 @@ For each phase `0..5`:
      - Explicit owner given by user: pass the value as-is (e.g. `--qa-owner me` or `--qa-owner user@example.com`)
    - Example: `phase0.sh "26.04" <run-dir> --qa-owner current_user`
 2. If stdout includes `SPAWN_MANIFEST: <path>`:
-   - run `node scripts/spawn_from_manifest.mjs <path>`
+   - Read the manifest JSON at `<path>`. Each entry has the shape `{ "openclaw": { "args": { "task": "...", "output_file": "relative/path" } } }`.
+   - For each entry in `requests`, extract `entry.openclaw.args.task` (the prompt) and `entry.openclaw.args.output_file` (relative to the manifest file's directory). Spawn a subagent (Agent tool) with the task prompt and write its response to the resolved absolute path.
+   - Wait for all subagents to complete.
    - rerun `scripts/phaseN.sh <raw-input> <run-dir> --post`
 3. If stdout includes `DELEGATED_RUN: <path>`, record the delegated path and stop successfully.
 4. Stop immediately on non-zero exit.
