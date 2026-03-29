@@ -88,8 +88,9 @@ async function publishMergedMarkdown({
   if (publishMode === 'update_existing' && resolvedPageId) {
     publishArgs.push('--page-id', resolvedPageId);
   } else if (publishMode === 'create_new' && parentPageId) {
-    // Use create-child when a parent page ID is available
-    publishArgs.push('--parent-id', parentPageId, '--title', publishTitle || `QA Summary — ${featureKey}`);
+    // Use create-child when a parent page ID is available; --space is required by the script
+    const spaceArg = publishSpace || 'CQT';
+    publishArgs.push('--space', spaceArg, '--title', publishTitle || `QA Summary — ${featureKey}`, '--parent-id', parentPageId);
   } else if (publishMode === 'create_new' && publishSpace) {
     publishArgs.push('--space', publishSpace, '--title', publishTitle || `QA Summary — ${featureKey}`);
   }
