@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.13] - 2026-03-29
+
+### Fixed
+- `skills/defects-analysis/scripts/check_runtime_env.mjs`: fix REPO_ROOT depth (`../../..` instead of `../../../..`) after workspace migration from `.agents/skills/` to `skills/`; fix jira script path to `skills/jira-cli/scripts/jira-run.sh`; add `existsSync` pre-flight so "script not found" gives a clear message instead of a ENOENT crash; github auth failure no longer hard-blocks jira-only workflows (`blocked` now excludes `source === 'github'`); add `TEST_GITHUB_BLOCKED` env var for independent github test fixture control
+- `skills/defects-analysis/scripts/phase0.sh`: fix REPO_ROOT using `git rev-parse --show-toplevel` (depth-independent); add direct `skills/jira-cli/scripts/jira-run.sh` fallback as primary jira resolver (registrar becomes secondary)
+- `skills/defects-analysis/scripts/phase1.sh`: same REPO_ROOT fix; change `RUNS_ROOT` from `workspace-reporter/skills/defects-analysis/runs` to `output/defects-analysis`; fix `load_jira_env` to source workspace-relative `.env` files before home fallback; fix `resolve_jira_runner` to try direct path first
+- `skills/defects-analysis/scripts/phase2.sh`: same REPO_ROOT, `load_jira_env`, and `resolve_jira_runner` fixes as phase1
+- `skills/defects-analysis/scripts/phase3.sh`: remove dead `node --input-type=module` invocation of missing `.agents/skills/lib/artifactRoots.mjs`; use `RUNS_ROOT` directly for `ARTIFACT_FEATURE_RUNS_ROOT`
+- `skills/defects-analysis/scripts/phase5.sh`: fix `load_jira_server` to check workspace-relative `.env` files (`skills/jira-cli/.env`, `.env`) before home fallback; switch `cut -d=` to `sed 's/^[^=]*//'` for env value extraction (handles `=` in values)
+
+### Tests
+- `skills/defects-analysis/scripts/test/check_runtime_env_mjs.test.mjs`: add test verifying github-only failure does not set `blocked: true`
+- `skills/defects-analysis/scripts/test/phase1.test.mjs`: update two tests to use `output/defects-analysis` directory structure matching the new `RUNS_ROOT`
+
 ## [0.2.12] - 2026-03-29
 
 ### Added
