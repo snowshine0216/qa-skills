@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.22] - 2026-03-29
+
+### Added
+- `qa-skills clean --older-than <duration> [--force]` — new command to prune old `output/` run directories; dry-run by default, `--force` to delete; supports `d` (days) and `w` (weeks) units; resolves paths from repo root regardless of CWD
+- `qa-skills doctor` credential checks — verifies gh CLI auth, Jira API token, Feishu app credentials, Confluence access via lightweight real API calls; `--offline` flag skips all network checks
+- `.github/workflows/release.yml` — auto-release CI workflow triggered on `v*` tag push; extracts CHANGELOG section, guards against duplicate releases, requires `contents: write` permission
+- `bin/qa-skills-update-check.test.mjs` and `bin/qa-skills.test.mjs` — vitest test suites (16 cases total) covering update-check format/v-prefix/network-failure, clean dry-run/force/REPO_ROOT/duration-parsing, doctor --offline, and update dirty-tree guard
+
+### Changed
+- `bin/qa-skills-update-check` output format changed to machine-readable `UPGRADE_AVAILABLE <local> <remote>` (exit 1); silent exit 0 on match or network failure; strips leading `v` from remote version; `QA_SKILLS_REMOTE_VERSION_URL` is now required — silently skips if empty
+- `qa-skills update` now guards against dirty working tree (exits 1 with message), captures rollback hash before pull, shows before/after version, wraps git pull and setup in error handlers with recovery instructions
+- `qa-skills doctor` loads `.env` from repo root before credential checks; adds curl availability guard; all dispatch cases now forward args so `--offline` and `--older-than` reach their handlers
+
+### Fixed
+- `.github/workflows/release.yml` duplicate release guard merged into create step so `exit 0` actually prevents double-release
+
 ## [0.2.21] - 2026-03-29
 
 ### Changed
