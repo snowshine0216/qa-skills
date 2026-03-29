@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
 import { resolveKnowledgePackKey, isQaPlanTarget } from '../lib/knowledgePackResolver.mjs'
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 
 const QA_PLAN_PATH = 'skills/qa-plan-orchestrator'
 
@@ -101,7 +104,7 @@ describe('resolveKnowledgePackKey', () => {
 
   it('returns cases_lookup using the repo actual cases.json for BCIN-7289', () => {
     const result = resolveKnowledgePackKey({
-      repoRoot: '/Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/friendly-liskov',
+      repoRoot: REPO_ROOT,
       targetSkillPath: QA_PLAN_PATH,
       featureId: 'BCIN-7289',
     })
