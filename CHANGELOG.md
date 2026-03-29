@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.7] - 2026-03-29
+
+### Fixed
+- `skills/single-defects-analysis/scripts/orchestrate.sh`: output path migrated from `skills/single-defects-analysis/runs/<issue_key>/` to `output/single-defects-analysis/<issue_key>/` at repo root — matches `rca` and `explain-defect` output convention
+- `skills/single-defects-analysis/scripts/orchestrate.sh`: `SPAWN_RESUME_CMD` now uses absolute `$SCRIPT_DIR`-based paths for `phase2.sh`, `phase3.sh`, `phase4.sh` — prevents breakage when caller's cwd is not the repo root
+- `skills/single-defects-analysis/scripts/check_runtime_env.mjs`: `resolveDefaultOutputDir` now anchors to `import.meta.url` instead of `process.cwd()` — output path is stable regardless of invocation directory
+
+### Added
+- `skills/single-defects-analysis/scripts/test/check_runtime_env_mjs.test.mjs`: new unit tests for `resolveDefaultOutputDir` (path anchoring) and `buildRuntimeSetup` (writes to provided outputDir)
+
+### Changed
+- `skills/single-defects-analysis/reference.md`: Runtime Root Convention updated from `<skill-root>/runs/<issue_key>/` to `<repo-root>/output/single-defects-analysis/<issue_key>/`; Validation Commands updated from stale `.agents/` paths to `npm test --` with correct paths
+- `skills/single-defects-analysis/SKILL.md`: Outputs section and resume cmd example updated to reflect new `output/` path
+- `skills/single-defects-analysis/evals/evals.json`: all `runs/` path references updated to `output/single-defects-analysis/`
+- `.gitignore`: removed `**/runs/` entry (existed solely for `single-defects-analysis/runs/`; `output/*` already covers new location)
+- `CLAUDE.md`: added Per-issue shell skills output convention under Skill Design Principles
+
 ## [0.2.6] - 2026-03-29
 
 ### Added

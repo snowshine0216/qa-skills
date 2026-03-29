@@ -5,6 +5,7 @@ RAW_INPUT="${1:-}"
 REFRESH_MODE="${2:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 
 # Normalize input: accept Jira browse URLs (e.g. https://jira.example.com/browse/ABC-123) or issue key
 ISSUE_KEY=""
@@ -19,7 +20,7 @@ fi
 
 [[ -n "$ISSUE_KEY" ]] || { echo "Usage: orchestrate.sh <issue_key|jira_browse_url> [refresh_mode]" >&2; exit 1; }
 
-RUN_DIR="${SKILL_ROOT}/runs/${ISSUE_KEY}"
+RUN_DIR="${REPO_ROOT}/output/single-defects-analysis/${ISSUE_KEY}"
 mkdir -p "$RUN_DIR/context" "$RUN_DIR/drafts"
 
 export FEISHU_CHAT_ID="${FEISHU_CHAT_ID:-}"
@@ -41,7 +42,7 @@ for PHASE in 0 1 2 3 4; do
     if [[ -n "$MANIFEST_PATH" ]]; then
       if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
         echo "SPAWN_ORCHESTRATOR: $MANIFEST_PATH"
-        echo "SPAWN_RESUME_CMD: bash skills/single-defects-analysis/scripts/phase2.sh $ISSUE_KEY $RUN_DIR --post && bash skills/single-defects-analysis/scripts/phase3.sh $ISSUE_KEY $RUN_DIR && bash skills/single-defects-analysis/scripts/phase4.sh $ISSUE_KEY $RUN_DIR"
+        echo "SPAWN_RESUME_CMD: bash $SCRIPT_DIR/phase2.sh $ISSUE_KEY $RUN_DIR --post && bash $SCRIPT_DIR/phase3.sh $ISSUE_KEY $RUN_DIR && bash $SCRIPT_DIR/phase4.sh $ISSUE_KEY $RUN_DIR"
         exit 0
       fi
       node "${SCRIPT_DIR}/lib/spawn-stub.mjs" "$MANIFEST_PATH"

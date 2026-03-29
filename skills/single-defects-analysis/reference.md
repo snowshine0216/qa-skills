@@ -19,7 +19,7 @@
 All artifacts live under:
 
 ```text
-<skill-root>/runs/<issue_key>/
+<repo-root>/output/single-defects-analysis/<issue_key>/
 ```
 
 ## Additive State Schemas
@@ -54,9 +54,9 @@ All artifacts live under:
 
 ## Validation Commands
 
-- `node --test .agents/skills/single-defect-analysis/scripts/test/check_resume.test.js`
-- `node --test .agents/skills/single-defect-analysis/scripts/test/check_runtime_env_mjs.test.js`
-- `node --test .agents/skills/single-defect-analysis/scripts/test/phase4.test.js`
+- `npm test -- skills/single-defects-analysis/scripts/test/check_resume.test.mjs`
+- `npm test -- skills/single-defects-analysis/scripts/test/check_runtime_env_mjs.test.mjs`
+- `npm test -- skills/single-defects-analysis/scripts/test/phase4.test.js`
 
 ## Skill-Level Evals
 

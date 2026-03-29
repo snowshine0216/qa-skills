@@ -71,6 +71,9 @@
 - Each skill should do one thing well (single responsibility)
 - Skills should be composable: output of one can feed into another
 - Clear inputs and outputs with no hidden dependencies
+- **Per-issue shell skills:** Output goes to `output/<skill-name>/<issue_key>/` at repo root.
+  In bash: `REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"` then
+  `RUN_DIR="${REPO_ROOT}/output/<skill-name>/${ISSUE_KEY}"`.
 
 ### Shared vs Skill-Specific Code
 - Shared code → `lib/` (notification clients, env loader, output resolver)

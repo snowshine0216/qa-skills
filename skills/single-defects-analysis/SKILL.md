@@ -106,7 +106,7 @@ When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator
    - If an agent fails, write a stub: `# PR Impact\n\nAgent failed for <label>. Risk: unknown.\n`
 4. The output also includes `SPAWN_RESUME_CMD:` with the exact commands to run. Execute them sequentially. Or manually:
    ```bash
-   RUN_DIR=skills/single-defects-analysis/runs/<issue_key>
+   RUN_DIR=output/single-defects-analysis/<issue_key>
    bash skills/single-defects-analysis/scripts/phase2.sh <issue_key> "$RUN_DIR" --post
    bash skills/single-defects-analysis/scripts/phase3.sh <issue_key> "$RUN_DIR"
    bash skills/single-defects-analysis/scripts/phase4.sh <issue_key> "$RUN_DIR"
@@ -122,7 +122,7 @@ When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator
 
 ## Outputs
 
-All artifacts are written to `skills/single-defects-analysis/runs/<issue_key>/`:
+All artifacts are written to `output/single-defects-analysis/<issue_key>/`:
 
 - `<issue_key>_TESTING_PLAN.md` — final testing plan
 - `tester_handoff.json` — structured handoff for downstream QA tools

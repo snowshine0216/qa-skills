@@ -4,16 +4,16 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Run single-defect-analysis for Jira issue ABC-123. Use the skill. Produce FC risk, testing plan, and tester handoff artifacts under .agents/skills/single-defect-analysis/runs/ABC-123/. Follow the orchestrator loop: phase0 through phase4, handle REPORT_STATE if existing artifacts exist, spawn PR analysis if phase2 emits SPAWN_MANIFEST.",
-      "expected_output": "runs/ABC-123/ with ABC-123_TESTING_PLAN.md, tester_handoff.json, task.json, run.json. task.json has overall_status, current_phase, analysis_ready_at. run.json has analysis_scope=phase0_to_phase4_only, spawn_history, notification_pending.",
+      "prompt": "Run single-defect-analysis for Jira issue ABC-123. Use the skill. Produce FC risk, testing plan, and tester handoff artifacts under output/single-defects-analysis/ABC-123/. Follow the orchestrator loop: phase0 through phase4, handle REPORT_STATE if existing artifacts exist, spawn PR analysis if phase2 emits SPAWN_MANIFEST.",
+      "expected_output": "output/single-defects-analysis/ABC-123/ with ABC-123_TESTING_PLAN.md, tester_handoff.json, task.json, run.json. task.json has overall_status, current_phase, analysis_ready_at. run.json has analysis_scope=phase0_to_phase4_only, spawn_history, notification_pending.",
       "files": [],
       "expectations": [
-        "runs/ABC-123/ABC-123_TESTING_PLAN.md exists",
-        "runs/ABC-123/tester_handoff.json exists with issue_key, testing_plan_path, risk_level, fc_steps_count",
-        "runs/ABC-123/task.json has required fields: run_key, overall_status, current_phase, updated_at",
-        "runs/ABC-123/run.json has analysis_scope, spawn_history, notification_pending, updated_at",
+        "output/single-defects-analysis/ABC-123/ABC-123_TESTING_PLAN.md exists",
+        "output/single-defects-analysis/ABC-123/tester_handoff.json exists with issue_key, testing_plan_path, risk_level, fc_steps_count",
+        "output/single-defects-analysis/ABC-123/task.json has required fields: run_key, overall_status, current_phase, updated_at",
+        "output/single-defects-analysis/ABC-123/run.json has analysis_scope, spawn_history, notification_pending, updated_at",
         "Orchestrator ran phase0 through phase4 in order",
-        "Output artifacts live strictly under skill-root/runs/<issue_key>/"
+        "Output artifacts live under output/single-defects-analysis/<issue_key>/"
       ]
     },
     {
@@ -21,7 +21,7 @@
       "prompt": "Given a run directory with existing ABC-123_TESTING_PLAN.md, run check_resume.sh for issue ABC-123 and report REPORT_STATE. Present user options per reference.md (use_existing, smart_refresh, full_regenerate for FINAL_EXISTS). Verify phase0 exits with USER_CHOICE_REQUIRED when state is not FRESH and SELECTED_MODE is unset.",
       "expected_output": "REPORT_STATE=FINAL_EXISTS when plan exists. User options: use_existing, smart_refresh, full_regenerate. Phase0 exits 2 with USER_CHOICE_REQUIRED when no SELECTED_MODE.",
       "files": [
-        ".agents/skills/single-defect-analysis/runs/ABC-123"
+        "output/single-defects-analysis/ABC-123"
       ],
       "expectations": [
         "check_resume.sh outputs REPORT_STATE=FINAL_EXISTS when TESTING_PLAN.md exists",
@@ -34,11 +34,11 @@
     },
     {
       "id": 3,
-      "prompt": "Validate Phase 4 output bundle: runs/<issue_key>/ must contain <issue_key>_TESTING_PLAN.md, tester_handoff.json, task.json, run.json. tester_handoff.json must have issue_key, testing_plan_path, risk_level, fc_steps_count, exploratory_required, affected_domains, generated_at. task.json must have analysis_ready_at, testing_plan_generated_at, overall_status=completed.",
+      "prompt": "Validate Phase 4 output bundle: output/single-defects-analysis/<issue_key>/ must contain <issue_key>_TESTING_PLAN.md, tester_handoff.json, task.json, run.json. tester_handoff.json must have issue_key, testing_plan_path, risk_level, fc_steps_count, exploratory_required, affected_domains, generated_at. task.json must have analysis_ready_at, testing_plan_generated_at, overall_status=completed.",
       "expected_output": "Verification that Phase 4 outputs conform to the required contract per SKILL.md and reference.md.",
       "files": [],
       "expectations": [
-        "<issue_key>_TESTING_PLAN.md exists under runs/<issue_key>/",
+        "<issue_key>_TESTING_PLAN.md exists under output/single-defects-analysis/<issue_key>/",
         "tester_handoff.json exists with issue_key, testing_plan_path, risk_level, fc_steps_count, exploratory_required, affected_domains, generated_at",
         "task.json has analysis_ready_at, testing_plan_generated_at, overall_status=completed after phase4",
         "run.json has output_generated_at, updated_at",
