@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # qa-skills-update-check — Compare local VERSION to remote and print upgrade notice
 # Exits 0 if up-to-date, 1 if upgrade available
+#
+# Output format (machine-readable, consumed by skill preambles):
+#   UPGRADE_AVAILABLE <local_version> <remote_version>
+#
+# Setup: set QA_SKILLS_REMOTE_VERSION_URL to the raw VERSION file URL for your fork.
+# Example: export QA_SKILLS_REMOTE_VERSION_URL=https://raw.githubusercontent.com/your-org/qa-skills/main/VERSION
+# If unset or empty, this check silently skips (exits 0).
 
 set -euo pipefail
 
@@ -8,17 +15,24 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCAL_VERSION="$(cat "$SCRIPT_DIR/VERSION" 2>/dev/null || echo "0.0.0")"
 
 # Fetch remote VERSION (timeout 5s to avoid blocking startup)
-REMOTE_URL="${QA_SKILLS_REMOTE_VERSION_URL:-https://raw.githubusercontent.com/your-org/qa-skills/main/VERSION}"
-REMOTE_VERSION="$(curl -fsSL --max-time 5 "$REMOTE_URL" 2>/dev/null | tr -d '[:space:]' || echo "")"
+REMOTE_URL="${QA_SKILLS_REMOTE_VERSION_URL:-}"
+
+if [ -z "$REMOTE_URL" ]; then
+  exit 0
+fi
+
+REMOTE_VERSION="$(curl -fsSL --max-time 5 --noproxy 'localhost,127.0.0.1,::1' "$REMOTE_URL" 2>/dev/null | tr -d '[:space:]' || echo "")"
+
+# Strip leading v-prefix (e.g. v0.2.19 → 0.2.19)
+REMOTE_VERSION="${REMOTE_VERSION#v}"
 
 if [ -z "$REMOTE_VERSION" ]; then
-  # Network unavailable or repo not configured — silently exit
+  # Network unavailable or empty response — silently exit
   exit 0
 fi
 
 if [ "$LOCAL_VERSION" != "$REMOTE_VERSION" ]; then
-  echo "qa-skills upgrade available: $LOCAL_VERSION → $REMOTE_VERSION"
-  echo "Run: qa-skills update"
+  echo "UPGRADE_AVAILABLE $LOCAL_VERSION $REMOTE_VERSION"
   exit 1
 fi
 

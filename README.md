@@ -169,8 +169,18 @@ bin/teams-send "Daily QA report ready"
 # Send a Feishu message
 bin/feishu-send "Daily QA report ready"
 
-# Check dependencies
+# Check dependencies (includes credential checks for Jira, Feishu, Confluence, gh)
 bin/qa-skills doctor
+
+# Check dependencies without network calls
+bin/qa-skills doctor --offline
+
+# Update to the latest version
+bin/qa-skills update
+
+# Clean up old output run directories (dry-run by default)
+bin/qa-skills clean --older-than 30d
+bin/qa-skills clean --older-than 2w --force
 ```
 
 ---
