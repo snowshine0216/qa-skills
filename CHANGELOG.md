@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.10] - 2026-03-29
+
+### Added
+- `skills/qa-plan-orchestrator`: new 7-phase QA test plan generator for Jira feature tickets — source-family evidence gathering (Jira, Confluence, GitHub, Figma), coverage ledger, subcategory/top-category drafting, multi-round review, and Teams notification
+- `skills/qa-plan-orchestrator/scripts/lib/spawnAgents.mjs`: inline `callBridge()` wrapper replacing external spawn-manifest protocol — phases run agents directly without writing JSON manifest files or awaiting `--post` callbacks
+- `skills/qa-plan-orchestrator/scripts/lib/buildQaPlanCard.mjs`: pure Teams Adaptive Card builder for QA plan finalization notification
+- `skills/qa-plan-orchestrator/scripts/lib/notify.mjs`: Teams notification for Phase 7 finalization, replacing Feishu notification from source workspace
+- `skills/qa-plan-orchestrator/scripts/test/buildQaPlanCard.test.mjs`: 7 tests for `buildQaPlanCard` (heading, truncation, actions, scenario count)
+
+### Changed
+- `skills/qa-plan-orchestrator/scripts/lib/workflowState.mjs`: REPO_ROOT resolved 2 levels up from skill root (was 3 in source workspace); output path uses `output/qa-plan-orchestrator/<issueKey>`
+- `skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs`: adapted from `spawnManifestBuilders.mjs` — removed manifest write/emit, added `buildPhase1Agents()`, `buildSinglePhaseAgent()`, `getSourceFamilyArtifactPaths()`, `getApprovedSkillForFamily()`, `getDisallowedToolsForFamily()`
+
+### Fixed
+- `skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs`: phase1 reference path corrected from non-existent `reference.md` to `SKILL.md`
+- `skills/qa-plan-orchestrator/scripts/lib/common.sh`: removed dead shell functions (`timestamp_utc`, `log_error`, `phase_not_done`) that were never called after phase shell scripts were replaced by direct `node runPhase.mjs` invocations
+
 ## [0.2.9] - 2026-03-29
 
 ### Added
