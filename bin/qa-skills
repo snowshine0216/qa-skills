@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # qa-skills — Discover and run QA skills
 # Usage: qa-skills <command> [args]
-# Commands: list, run <name>, doctor, version, update
+# Commands: list, run <name>, doctor, version, update, clean
 
 set -euo pipefail
 
-VERSION_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/VERSION"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VERSION_FILE="$SCRIPT_DIR/VERSION"
 QA_SKILLS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
-SKILLS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/skills"
+SKILLS_ROOT="$SCRIPT_DIR/skills"
 
 _version() {
   cat "$VERSION_FILE" 2>/dev/null || echo "unknown"
@@ -61,7 +62,7 @@ _run() {
     exit 1
   fi
 
-  cd "$(dirname "${BASH_SOURCE[0]}")/.."
+  cd "$SCRIPT_DIR"
   echo "Running skill: $skill_name"
   if ! bash -c "$command"; then
     echo '{"status":"error","skill":"'"$skill_name"'","message":"skill exited non-zero"}' >&2
@@ -70,6 +71,14 @@ _run() {
 }
 
 _doctor() {
+  local offline=false
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --offline) offline=true ;;
+    esac
+    shift
+  done
+
   echo "qa-skills doctor — checking dependencies"
   echo ""
   local ok=true
@@ -106,11 +115,112 @@ _doctor() {
   fi
 
   # config/settings.json
-  local settings="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/config/settings.json"
+  local settings="$SCRIPT_DIR/config/settings.json"
   if [ -f "$settings" ]; then
     echo "  [OK] config/settings.json exists"
   else
     echo "  [WARN] config/settings.json not found (run: cp config/settings.example.json config/settings.json)"
+  fi
+
+  if [ "$offline" = true ]; then
+    echo ""
+    echo "Skipping network checks (--offline)."
+    echo ""
+    if [ "$ok" = true ]; then
+      echo "All required dependencies OK."
+    else
+      echo "Some required dependencies are missing. See above."
+      exit 2
+    fi
+    return
+  fi
+
+  # Load .env if present (so credential checks work without manual export)
+  if [ -f "$SCRIPT_DIR/.env" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$SCRIPT_DIR/.env"
+    set +a
+  fi
+
+  echo ""
+  echo "  Credential checks:"
+
+  # curl availability guard
+  if ! command -v curl &>/dev/null; then
+    echo "  [WARN] curl not found — skipping network checks"
+    echo ""
+    if [ "$ok" = true ]; then
+      echo "All required dependencies OK."
+    else
+      echo "Some required dependencies are missing. See above."
+      exit 2
+    fi
+    return
+  fi
+
+  # gh CLI
+  if command -v gh &>/dev/null; then
+    if gh auth status &>/dev/null 2>&1; then
+      echo "  [OK] gh authenticated"
+    else
+      echo "  [WARN] gh not authenticated — run: gh auth login"
+    fi
+  else
+    echo "  [WARN] gh not found (optional — needed for releases)"
+  fi
+
+  # Jira
+  if [ -z "${JIRA_BASE_URL:-}" ] || [ -z "${JIRA_EMAIL:-}" ] || [ -z "${JIRA_API_TOKEN:-}" ]; then
+    echo "  [MISSING] Jira credentials not configured (JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN)"
+  else
+    local jira_http
+    jira_http="$(curl -o /dev/null -s -w "%{http_code}" \
+      --max-time 10 \
+      -u "${JIRA_EMAIL}:${JIRA_API_TOKEN}" \
+      "${JIRA_BASE_URL}/rest/api/3/myself" 2>/dev/null || echo "000")"
+    case "$jira_http" in
+      2*) echo "  [OK] Jira authenticated" ;;
+      401|403) echo "  [FAIL] Jira credentials invalid (HTTP $jira_http)" ; ok=false ;;
+      000) echo "  [WARN] Jira credentials configured but unreachable" ;;
+      *) echo "  [WARN] Jira API returned HTTP $jira_http — possibly rate-limited" ;;
+    esac
+  fi
+
+  # Feishu — POST to tenant access token endpoint (verified: /open-apis/auth/v3/tenant_access_token/internal)
+  if [ -z "${FEISHU_APP_ID:-}" ] || [ -z "${FEISHU_APP_SECRET:-}" ]; then
+    echo "  [MISSING] Feishu credentials not configured (FEISHU_APP_ID, FEISHU_APP_SECRET)"
+  else
+    local feishu_http
+    feishu_http="$(curl -o /dev/null -s -w "%{http_code}" \
+      --max-time 10 \
+      -X POST \
+      -H "Content-Type: application/json; charset=utf-8" \
+      -d "{\"app_id\":\"${FEISHU_APP_ID}\",\"app_secret\":\"${FEISHU_APP_SECRET}\"}" \
+      "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal" 2>/dev/null || echo "000")"
+    case "$feishu_http" in
+      2*) echo "  [OK] Feishu authenticated" ;;
+      401|403) echo "  [FAIL] Feishu credentials invalid (HTTP $feishu_http)" ; ok=false ;;
+      000) echo "  [WARN] Feishu credentials configured but unreachable" ;;
+      *) echo "  [WARN] Feishu API returned HTTP $feishu_http — possibly rate-limited" ;;
+    esac
+  fi
+
+  # Confluence — reuses Jira token, independent check (not gated on Jira success)
+  if [ -z "${JIRA_BASE_URL:-}" ] || [ -z "${JIRA_EMAIL:-}" ] || [ -z "${JIRA_API_TOKEN:-}" ]; then
+    echo "  [MISSING] Confluence credentials not configured (requires JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN)"
+  else
+    local confluence_http
+    confluence_http="$(curl -o /dev/null -s -w "%{http_code}" \
+      --max-time 10 \
+      -u "${JIRA_EMAIL}:${JIRA_API_TOKEN}" \
+      "${JIRA_BASE_URL}/wiki/rest/api/user/current" 2>/dev/null || echo "000")"
+    case "$confluence_http" in
+      2*) echo "  [OK] Confluence authenticated" ;;
+      401|403) echo "  [FAIL] Confluence credentials invalid (HTTP $confluence_http)" ; ok=false ;;
+      000) echo "  [WARN] Confluence credentials configured but unreachable" ;;
+      *) echo "  [WARN] Confluence API returned HTTP $confluence_http — possibly rate-limited" ;;
+    esac
   fi
 
   echo ""
@@ -123,21 +233,150 @@ _doctor() {
 }
 
 _update() {
-  local script_dir
-  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  local script_dir="$SCRIPT_DIR"
+
+  # Guard: refuse to update over uncommitted changes
+  if [ -n "$(git -C "$script_dir" status --porcelain 2>/dev/null)" ]; then
+    echo "Error: uncommitted changes in working tree. Stash or commit before updating." >&2
+    exit 1
+  fi
+
+  local pre_pull
+  pre_pull="$(git -C "$script_dir" rev-parse HEAD 2>/dev/null || echo "unknown")"
+  local before_version
+  before_version="$(cat "$VERSION_FILE" 2>/dev/null || echo "unknown")"
+
   echo "Pulling latest changes..."
-  git -C "$script_dir" pull
+  if ! git -C "$script_dir" pull; then
+    echo "Error: git pull failed. To restore: git reset --hard $pre_pull" >&2
+    exit 1
+  fi
+
+  local after_version
+  after_version="$(cat "$VERSION_FILE" 2>/dev/null || echo "unknown")"
+
+  if [ "$before_version" = "$after_version" ]; then
+    echo "Already up to date ($before_version)."
+  else
+    echo "  before: $before_version"
+    echo "  after:  $after_version"
+  fi
+
   echo "Running setup..."
-  bash "$script_dir/setup" --ci
+  if ! bash "$script_dir/setup" --ci; then
+    echo "Error: setup failed. To restore: git reset --hard $pre_pull" >&2
+    exit 1
+  fi
+}
+
+_clean() {
+  local older_than=""
+  local force=false
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --older-than)
+        older_than="${2:-}"
+        shift 2
+        ;;
+      --force)
+        force=true
+        shift
+        ;;
+      *)
+        echo "Error: unknown option: $1" >&2
+        echo "Usage: qa-skills clean --older-than <duration> [--force]" >&2
+        exit 1
+        ;;
+    esac
+  done
+
+  if [ -z "$older_than" ]; then
+    echo "Usage: qa-skills clean --older-than <duration> [--force]" >&2
+    echo "  Duration: e.g. 30d (days), 2w (weeks)" >&2
+    exit 1
+  fi
+
+  # Parse duration: NNd or NNw
+  local unit="${older_than: -1}"
+  local num="${older_than%?}"
+  local days
+
+  case "$unit" in
+    d) days="$num" ;;
+    w) days="$(( num * 7 ))" ;;
+    *)
+      echo "Error: unknown unit '${unit}' in '${older_than}'. Use d (days) or w (weeks)." >&2
+      echo "Usage: qa-skills clean --older-than <duration> [--force]" >&2
+      exit 1
+      ;;
+  esac
+
+  # Validate num is a non-negative integer
+  if ! [[ "$num" =~ ^[0-9]+$ ]]; then
+    echo "Error: invalid duration '${older_than}'. Use format like 30d or 2w." >&2
+    exit 1
+  fi
+
+  # Determine repo root
+  local repo_root
+  repo_root="$(git rev-parse --show-toplevel 2>/dev/null || echo "")"
+  if [ -z "$repo_root" ]; then
+    echo "Error: could not determine repo root (not in a git repo)" >&2
+    exit 1
+  fi
+
+  local output_dir="$repo_root/output"
+
+  if [ ! -d "$output_dir" ]; then
+    echo "Nothing to clean."
+    exit 0
+  fi
+
+  # Find run dirs: output/<skill-name>/<run-key>/ (depth 2)
+  # days=0 means "everything" — no mtime filter (find -mtime +0 skips fresh dirs on macOS)
+  local -a matched_dirs=()
+  if [ "$days" -eq 0 ]; then
+    while IFS= read -r d; do
+      matched_dirs+=("$d")
+    done < <(find "$output_dir" -maxdepth 2 -mindepth 2 -type d 2>/dev/null | sort)
+  else
+    while IFS= read -r d; do
+      matched_dirs+=("$d")
+    done < <(find "$output_dir" -maxdepth 2 -mindepth 2 -type d -mtime "+${days}" 2>/dev/null | sort)
+  fi
+
+  if [ "${#matched_dirs[@]}" -eq 0 ]; then
+    echo "Nothing to clean."
+    exit 0
+  fi
+
+  if [ "$force" = false ]; then
+    echo "Would delete (older than ${older_than}):"
+    for d in "${matched_dirs[@]}"; do
+      echo "  $d"
+    done
+    echo ""
+    echo "Total: ${#matched_dirs[@]} run(s) matched. Run with --force to delete."
+    exit 0
+  fi
+
+  local count=0
+  for d in "${matched_dirs[@]}"; do
+    rm -rf "$d"
+    (( count++ )) || true
+  done
+  echo "Deleted $count run(s)."
 }
 
 # Main dispatch
 case "${1:-}" in
   list)    _list ;;
   run)     _run "${2:-}" ;;
-  doctor)  _doctor ;;
+  doctor)  _doctor "${@:2}" ;;
   version) _version ;;
   update)  _update ;;
+  clean)   _clean "${@:2}" ;;
   "")
     echo "qa-skills $(_version)"
     echo ""
@@ -146,9 +385,10 @@ case "${1:-}" in
     echo "Commands:"
     echo "  list              List available skills"
     echo "  run <name>        Run a skill by name"
-    echo "  doctor            Check dependencies"
+    echo "  doctor            Check dependencies and credentials"
     echo "  version           Print version"
     echo "  update            Pull latest and re-run setup"
+    echo "  clean             Prune old output directories"
     ;;
   *)
     echo "Unknown command: $1" >&2
