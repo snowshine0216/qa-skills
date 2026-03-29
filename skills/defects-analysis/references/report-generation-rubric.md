@@ -56,8 +56,23 @@ Must contain ALL of:
 
 ### `## 8. Recommended QA Focus Areas`
 - Prioritized list: P0 (must verify), P1 (should verify), P2 (nice to have)
-- Each P0 item must map to a specific open defect key or PR
-- Use concrete test scenario descriptions, not generic phrases like "test the feature thoroughly"
+- **Priority is driven by PR impact + defect severity — not by open status alone.**
+
+Examples (use these as a template — not generic descriptions):
+
+  CORRECT P0: `- [ ] Save-as flow (BCIN-7669 / #22596): PR touched +248/-66 lines in ReportSaveAs.js — verify new report save, save-as, overwrite, template save`
+  CORRECT P2: `- [ ] BCIN-7709 (Lowest): confirm-close popup stacks on multiple X clicks — verify only one popup appears`
+  WRONG:      `- [ ] BCIN-7709 (Lowest) [P0 — must verify]: cosmetic UX edge case` ← Lowest priority MUST NOT be P0
+
+Priority-mapping algorithm (apply after studying the examples above):
+  - **P0**: open defect with Critical or High priority, OR a PR with `risk_level: HIGH` that touches a code path adjacent to open defects. Must include the PR number if PR-driven.
+  - **P1**: open defect with Medium priority, OR a PR with `risk_level: MEDIUM` touching active areas.
+  - **P2**: open defect with Low or Lowest priority; cosmetic / UX edge cases; nice-to-have regression checks.
+  - If a defect has no priority value, treat it as Medium (P1) and note the missing field.
+  - **SHOULD NOT elevate a Low or Lowest priority defect to P0 or P1 solely because it is open.** An open Lowest defect is P2 unless an explicit escalation note is provided (e.g. "product owner sign-off required for release gate").
+
+Each P0 and P1 item must trace to its source: defect key + Jira priority, or PR number + risk level.
+Use concrete test scenario descriptions, not generic phrases like "test the feature thoroughly".
 
 ### `## 9. Test Environment Recommendations`
 - Specific environment setup relevant to the feature (locale, browser version, data fixtures, etc.)
