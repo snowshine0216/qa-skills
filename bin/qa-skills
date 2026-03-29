@@ -363,6 +363,8 @@ _clean() {
 
   local count=0
   for d in "${matched_dirs[@]}"; do
+    # Skip symlinks — never follow them during cleanup
+    [ -L "$d" ] && continue
     rm -rf "$d"
     (( count++ )) || true
   done
