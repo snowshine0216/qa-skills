@@ -79,7 +79,7 @@ output/qa-plan-orchestrator/BCIN-1234/
 | `JIRA_EMAIL` | Jira account email |
 | `JIRA_API_TOKEN` | Jira API token |
 | `TEAMS_WEBHOOK_URL` | Microsoft Teams incoming webhook URL for Phase 7 notification |
-| `SPAWN_BRIDGE` | Agent bridge: `claude`, `codex`, `api`, `copilot`, `stub`, or `auto` (default: `auto`) |
+| `SPAWN_BRIDGE` | Agent bridge: `copilot`, `api`, `claude`, `codex`, `stub`, or `auto` (default: `auto`). Auto-detect order: `GITHUB_TOKEN` → API keys → `claude` CLI → `codex` CLI → `stub`. |
 
 ### Optional
 

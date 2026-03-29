@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.11] - 2026-03-29
+
+### Fixed
+- `lib/spawn-bridge.mjs`: `detectBridge()` now prioritises `copilot` (GITHUB_TOKEN) first, then `api` (API keys), then `claude` CLI, then `codex` CLI — matching the `single-defects-analysis` auto-detect order and ensuring Copilot is always preferred over claude/codex
+- `lib/spawn-bridge.mjs`: `detectBridge()` accepts injectable `(env, hasCmd)` parameters for deterministic unit testing
+
+### Added
+- `lib/spawn-bridge.test.mjs`: 11 unit tests covering the full `detectBridge()` priority chain
+
+### Changed
+- `skills/qa-plan-orchestrator/SKILL.md`: updated `SPAWN_BRIDGE` docs to document auto-detect priority order explicitly
+
 ## [0.2.10] - 2026-03-29
 
 ### Added
