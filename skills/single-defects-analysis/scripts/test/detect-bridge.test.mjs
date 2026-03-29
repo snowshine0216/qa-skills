@@ -65,8 +65,27 @@ describe('detectBridge', () => {
     expect(detectBridge()).toBe('stub')
   })
 
-  it('prefers claude over codex when both are available', () => {
+  it('falls back to claude before codex when no API key or GITHUB_TOKEN', () => {
     mockCmdExists(['claude', 'codex'])
     expect(detectBridge()).toBe('claude')
+  })
+
+  it('prefers copilot over claude CLI when GITHUB_TOKEN is set', () => {
+    mockCmdExists(['claude'])
+    process.env.GITHUB_TOKEN = 'ghp_test'
+    expect(detectBridge()).toBe('copilot')
+  })
+
+  it('prefers copilot over api when both GITHUB_TOKEN and ANTHROPIC_API_KEY are set', () => {
+    mockCmdExists([])
+    process.env.GITHUB_TOKEN = 'ghp_test'
+    process.env.ANTHROPIC_API_KEY = 'sk-ant-test'
+    expect(detectBridge()).toBe('copilot')
+  })
+
+  it('prefers api over claude CLI when ANTHROPIC_API_KEY is set and no GITHUB_TOKEN', () => {
+    mockCmdExists(['claude'])
+    process.env.ANTHROPIC_API_KEY = 'sk-ant-test'
+    expect(detectBridge()).toBe('api')
   })
 })

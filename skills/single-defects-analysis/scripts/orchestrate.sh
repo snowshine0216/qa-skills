@@ -39,6 +39,11 @@ for PHASE in 0 1 2 3 4; do
   if [[ "$PHASE" == "2" ]] && echo "$OUTPUT" | grep -q "SPAWN_MANIFEST:"; then
     MANIFEST_PATH="$(echo "$OUTPUT" | sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1)"
     if [[ -n "$MANIFEST_PATH" ]]; then
+      if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
+        echo "SPAWN_ORCHESTRATOR: $MANIFEST_PATH"
+        echo "SPAWN_RESUME_CMD: bash skills/single-defects-analysis/scripts/phase2.sh $ISSUE_KEY $RUN_DIR --post && bash skills/single-defects-analysis/scripts/phase3.sh $ISSUE_KEY $RUN_DIR && bash skills/single-defects-analysis/scripts/phase4.sh $ISSUE_KEY $RUN_DIR"
+        exit 0
+      fi
       node "${SCRIPT_DIR}/lib/spawn-stub.mjs" "$MANIFEST_PATH"
       "$PHASE_SCRIPT" "$ISSUE_KEY" "$RUN_DIR" --post
     fi

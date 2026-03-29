@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-const KNOWN_BRIDGES = new Set(['stub', 'claude', 'codex', 'copilot', 'api', 'auto'])
+const KNOWN_BRIDGES = new Set(['stub', 'claude', 'codex', 'copilot', 'api', 'auto', 'orchestrator'])
 
 // Check if a CLI binary is available (ENOENT → not installed)
 function cmdExists(bin) {
@@ -13,10 +13,10 @@ function cmdExists(bin) {
 
 // Auto-detect best available bridge from environment
 export function detectBridge() {
+  if (process.env.GITHUB_TOKEN) return 'copilot'
+  if (process.env.ANTHROPIC_API_KEY || process.env.LLM_API_KEY) return 'api'
   if (cmdExists('claude')) return 'claude'
   if (cmdExists('codex')) return 'codex'
-  if (process.env.ANTHROPIC_API_KEY || process.env.LLM_API_KEY) return 'api'
-  if (process.env.GITHUB_TOKEN) return 'copilot'
   return 'stub'
 }
 
@@ -56,6 +56,10 @@ export async function callOpenAICompat(task, baseUrl, apiKey, model) {
 
 async function runTask(bridge, task, outputFile, label) {
   mkdirSync(dirname(outputFile), { recursive: true })
+
+  if (bridge === 'orchestrator') {
+    throw new Error('orchestrator bridge cannot be used via processManifest — use SPAWN_BRIDGE=orchestrator in orchestrate.sh')
+  }
 
   if (bridge === 'stub' || !task) {
     writeFileSync(

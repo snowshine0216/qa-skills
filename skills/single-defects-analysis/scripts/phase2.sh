@@ -32,6 +32,14 @@ fi
 
 # ── Initial run: build spawn manifest from PR links ───────────────────────────
 mkdir -p "$PR_DIR"
+# NOTE: affected_domains.json is a dual-purpose sentinel:
+#   1. Written below (0-PRs path) when no PRs exist to analyze
+#   2. Written by --post mode after orchestrator/spawn-stub completes
+# If it already exists, phase 2 has fully completed — skip re-processing.
+if [[ -f "$CONTEXT_DIR/affected_domains.json" ]] && [[ "${SELECTED_MODE:-}" != "smart_refresh" && "${SELECTED_MODE:-}" != "full_regenerate" ]]; then
+  echo "PHASE2_DONE (affected_domains already exists)"
+  exit 0
+fi
 PR_LINKS_FILE="$CONTEXT_DIR/pr_links.json"
 [[ -f "$PR_LINKS_FILE" ]] || echo '[]' > "$PR_LINKS_FILE"
 
