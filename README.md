@@ -59,67 +59,118 @@ node --version  # should print v25.x.x
 
 ## Install
 
-
 ```bash
-git clone git@github.com:xuyin_mstr/qa-skills.git ~/.qa-skills
-cd ~/.qa-skills
+git clone git@github.com:xuyin_mstr/qa-skills.git
+cd qa-skills
 bash setup
+cp .env.example .env
+# Edit .env with your credentials — see Configuration below
 ```
 
 ---
 
 ## Quick Start
 
-### Send a Teams message
+### Usage in GitHub Copilot
+
+Skills appear as `/` slash commands in GitHub Copilot Chat (VS Code) and Claude Code.
+
+**If you cloned `qa-skills` directly** — `.github/skills` is already symlinked, skills appear immediately after opening the repo.
+
+**If you want to use these skills in another repo** — run once in that repo, then reload VS Code:
 
 ```bash
-# Set your webhook URL (do NOT pass as CLI arg — it's a bearer token)
-export TEAMS_WEBHOOK_URL="https://your-org.webhook.office.com/webhookb2/..."
-
-bin/teams-send "Daily QA report ready"
+mkdir -p .github
+ln -s /path/to/qa-skills/skills .github/skills
 ```
 
-### Send an adaptive card
+#### Primary skills (6 of 17)
 
-```bash
-bin/teams-send --card path/to/card.json
+**QA planning & summary:**
+
+| Slash command | What it does |
+|---|---|
+| `/qa-plan-orchestrator PROJ-1234` | Generate a 7-phase QA test plan for a Jira feature ticket |
+| `/qa-summary PROJ-1234` | Generate a QA summary report and publish to Confluence |
+
+**Defect investigation:**
+
+| Slash command | What it does |
+|---|---|
+| `/defects-analysis PROJ-1234` | 6-phase risk report for a ticket, feature, or release (also accepts JQL or release version) |
+| `/rca PROJ-5678` | Root cause analysis: incident summary, five-whys, corrective actions, automation status |
+| `/explain-defect PROJ-5678` | Structured defect breakdown: what happened, reproduction steps, actual vs expected result, related PRs |
+| `/single-defects-analysis PROJ-5678` | FC risk score + testing plan for a single defect |
+
+**Notes:**
+- `/qa-summary` requires a QA plan from `/qa-plan-orchestrator` at `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`. Run that first.
+- `/qa-summary` will run `/defects-analysis` automatically if none exists — ensure `GITHUB_TOKEN` is set, or set `PLANNER_PLAN_PATH` to skip auto-invocation.
+- `rca` generates a single-issue RCA document. `rca-orchestrator` (separate skill) handles multi-issue batch runs.
+
+#### Setup required per skill
+
+The table below shows which integrations each skill uses. Teams webhook (`TEAMS_WEBHOOK_URL`) is optional across all skills — notifications are skipped if absent.
+
+| Skill | Jira | GitHub | Confluence |
+|---|---|---|---|
+| qa-plan-orchestrator | required | optional (PR links) | optional (evidence enrichment) |
+| qa-summary | required | — | **required on first run** (Phase 0 blocks without it) |
+| defects-analysis | required | required (PR impact analysis) | — |
+| rca | required | optional (PR links) | — |
+| explain-defect | required | optional (PR links) | — |
+| single-defects-analysis | required | optional (PR impact) | — |
+
+**GitHub:** run `gh auth login` and set `GITHUB_TOKEN` in `.env`.
+
+**Confluence:** set `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN` in `.env`. For `qa-summary`, also set one of: `CONFLUENCE_PAGE_URL` (update existing page) or `CONFLUENCE_PARENT_URL` (create new child page).
+
+**Feishu:** `qa-summary` requires `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_CHAT_ID`. `single-defects-analysis` uses Feishu optionally (skipped if absent).
+
+### Running skills via Jenkins
+
+Skills can be triggered from Jenkins pipelines. Follow the `environment {}` block pattern from the existing `Jenkinsfile`:
+
+```groovy
+pipeline {
+    environment {
+        JIRA_BASE_URL       = credentials('jira-base-url')
+        JIRA_EMAIL          = credentials('jira-email')
+        JIRA_API_TOKEN      = credentials('jira-api-token')
+        FEISHU_APP_ID       = credentials('feishu-app-id')
+        FEISHU_APP_SECRET   = credentials('feishu-app-secret')
+        FEISHU_CHAT_ID      = credentials('feishu-chat-id')
+        CONFLUENCE_PAGE_URL = credentials('confluence-qa-summary-page-url')
+        // TEAMS_WEBHOOK_URL = credentials('teams-webhook-url')  // optional
+    }
+    stages {
+        stage('QA Summary') {
+            steps {
+                sh 'bash skills/qa-summary/scripts/orchestrate.sh PROJ-1234'
+            }
+        }
+    }
+}
 ```
 
-### Send with @mention
+For scheduled cron runs without a dynamic issue key (like the daily RCA), use `bin/qa-skills run <skill>`. See `Jenkinsfile` for the existing daily RCA setup and `docs/jenkins-setup.md` for full configuration.
+
+### Other CLI commands
 
 ```bash
-bin/teams-send --mention user@company.com "User Name" "Hey, RCA is ready"
-```
-
-### Send a Feishu message
-
-```bash
-export FEISHU_APP_ID="cli_xxx"
-export FEISHU_APP_SECRET="xxx"
-export FEISHU_CHAT_ID="oc_your_chat_id"   # optional default chat ID
-
-# With explicit chat ID
-bin/feishu-send oc_your_chat_id "Daily QA report ready"
-
-# Using FEISHU_CHAT_ID from env (or .env file)
-bin/feishu-send "Daily QA report ready"
-```
-
-### List available skills
-
-```bash
+# List all available skills
 bin/qa-skills list
-```
 
-### Run a skill
-
-```bash
+# Run a skill (for cron-style use without dynamic args)
 bin/qa-skills run rca
-```
 
-### Check dependencies
+# Send a Teams message
+export TEAMS_WEBHOOK_URL="https://your-org.webhook.office.com/webhookb2/..."
+bin/teams-send "Daily QA report ready"
 
-```bash
+# Send a Feishu message
+bin/feishu-send "Daily QA report ready"
+
+# Check dependencies
 bin/qa-skills doctor
 ```
 
@@ -193,3 +244,9 @@ done
 1. Create `skills/your-skill/SKILL.md` with frontmatter including `command: scripts/run.sh`
 2. Implement the skill logic in `skills/your-skill/`
 3. `bin/qa-skills list` will discover it automatically
+
+---
+
+## TODO
+
+- [ ] **Analyze CI results** — skill to parse Jenkins/GitHub Actions test results (JUnit XML, test summaries) and generate a defect-risk report. Would feed into `defects-analysis` as an additional context source alongside Jira.

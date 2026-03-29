@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.21] - 2026-03-29
+
+### Changed
+- `README.md`: Rewrote Quick Start section with GitHub Copilot slash command examples for all 6 primary skills (`/qa-plan-orchestrator`, `/qa-summary`, `/defects-analysis`, `/rca`, `/explain-defect`, `/single-defects-analysis`)
+- `README.md`: Install section now shows plain `git clone` without `~/.qa-skills` home-dir convention
+- `README.md`: Added per-skill setup table (Jira/GitHub/Confluence requirements) and Jenkins pipeline example matching the existing `Jenkinsfile` pattern
+
+### Added
+- `README.md`: TODO section noting planned CI results analysis skill (JUnit XML / GitHub Actions test summary parsing)
+
 ## [0.2.20] - 2026-03-29
 
 ### Fixed
