@@ -81,7 +81,9 @@ export function parseArgs(argv) {
 
 // Pure: sanitize artifact filename to prevent path traversal
 export function sanitizeFilename(name) {
-  const cleaned = name.replace(/\.\.\//g, '').replace(/^\//g, '').replace(/[^a-zA-Z0-9._-]/g, '_')
+  // Extract basename first (strips all directory components), then filter characters
+  const base = name.split('/').pop().split('\\').pop() ?? ''
+  const cleaned = base.replace(/[^a-zA-Z0-9._-]/g, '_')
   if (!cleaned) throw new Error(`Invalid artifact filename: ${name}`)
   return cleaned
 }

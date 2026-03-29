@@ -187,12 +187,16 @@ describe('parseArgs — new flags', () => {
 })
 
 describe('sanitizeFilename', () => {
-  it('strips ../ from filenames', () => {
-    expect(sanitizeFilename('../../etc/passwd')).toBe('etc_passwd')
+  it('extracts basename and strips path traversal', () => {
+    expect(sanitizeFilename('../../etc/passwd')).toBe('passwd')
   })
 
-  it('strips leading /', () => {
-    expect(sanitizeFilename('/etc/passwd')).toBe('etc_passwd')
+  it('extracts basename from absolute path', () => {
+    expect(sanitizeFilename('/etc/passwd')).toBe('passwd')
+  })
+
+  it('handles backslash path separators', () => {
+    expect(sanitizeFilename('..\\..\\etc\\passwd')).toBe('passwd')
   })
 
   it('replaces special chars but keeps alphanumeric, dash, underscore, dot', () => {
