@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.8] - 2026-03-29
+
+### Added
+- `skills/jenkins`: new skill for querying Jenkins CI — multi-instance support via `JENKINS_<LABEL>_URL/USER/TOKEN` env vars, commands: `jobs`, `build`, `status`, `console`, `stop`, `queue`, `nodes`
+- `skills/rca-orchestrator`: new skill for automated daily RCA generation — 5-phase pipeline (fetch candidates, fetch issues, generate RCAs via LLM, publish to Jira, finalize + notify Feishu), supports `--dry-run` and `--reuse` flags
+- `lib/env.mjs`: `getJenkinsConfig(config, ciLabel)` — pure function for multi-CI Jenkins config resolution with uppercase normalization and hyphen-to-underscore conversion
+- `.env.example`: Jenkins multi-CI section and RCA Orchestrator section
+
+### Tests
+- 6 new tests for `getJenkinsConfig` in `lib/env.test.mjs`
+- 12 new tests for `skills/jenkins` (`buildAuthHeader`, `resolveConfig`, `parseArgs`)
+- 5 new tests for `skills/rca-orchestrator` `notify.mjs` (`buildNotificationText`)
+- 3 new tests for `skills/rca-orchestrator` `generate-rcas.mjs` (`shouldReuse`, `normalizeResult`)
+- `skills/rca-orchestrator/scripts/lib/publish-jira.mjs`: `buildExecutiveSummary` covered by unit tests
+
 ## [0.2.7] - 2026-03-29
 
 ### Fixed
