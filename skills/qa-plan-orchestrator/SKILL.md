@@ -89,6 +89,23 @@ output/qa-plan-orchestrator/BCIN-1234/
 | `FQPO_RUN_KEY` | Explicit run key (UUID) |
 | `FQPO_CANONICAL_SKILL_ROOT` | Override skill root for snapshot runs |
 
+## Orchestrator Loop
+
+Always invoke with `SPAWN_BRIDGE=orchestrator` so Claude handles subagent spawning natively:
+
+```bash
+SPAWN_BRIDGE=orchestrator bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>
+```
+
+Each phase that spawns agents emits `SPAWN_MANIFEST: <path>` and exits 0.
+
+For each spawn point:
+1. Run `bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>` (or `--resume` on continuation).
+2. When `SPAWN_MANIFEST: <path>` appears: read the manifest, spawn one Agent per request (`entry.openclaw.args.task` → write to `entry.openclaw.args.output_file`). All can run in parallel.
+3. Wait for all subagents to complete.
+4. Re-run `bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --resume` to continue to the next spawn point or completion.
+5. Repeat until no more `SPAWN_MANIFEST:` signals are emitted.
+
 ## Parallelism Note
 
 Phase 1 spawns multiple source-family agents concurrently using `Promise.all()`. With
