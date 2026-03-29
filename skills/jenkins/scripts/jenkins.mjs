@@ -13,6 +13,30 @@ export function resolveConfig(env, ciLabel) {
   return { ...cfg, url: cfg.url.replace(/\/$/, '') }
 }
 
+// Pure: build the base path for the jobs API endpoint, scoped to a view if specified
+// Pass the raw view name as shown in the Jenkins UI (not URL-encoded).
+// NOTE: Other commands (status, build, console, stop) reference job paths directly and
+// do not need view scoping — jobs inside views are accessed by name regardless of view.
+// A future buildJobPath(name) helper could DRY up the job-name encoding pattern.
+export function buildJobsPath(view) {
+  return view ? `/view/${encodeURIComponent(view)}` : ''
+}
+
+// Pure: compute a status summary from a jobs array
+// Uses the color field (not lastBuild.result) for in-progress detection:
+// Jenkins sets color to '<color>_anime' (e.g. 'red_anime', 'blue_anime') while a build
+// is running. result is null while running and only populated on completion.
+export function summarizeJobs(jobs) {
+  const building = jobs.filter(j => j.color?.endsWith('_anime')).length
+  const disabled = jobs.filter(j => j.color === 'disabled').length
+  const neverRun = jobs.filter(j => j.lastBuild === null && j.color !== 'disabled').length
+  // Exclude in-progress jobs from failing/passing — their result is null (not yet final)
+  const settled = jobs.filter(j => !j.color?.endsWith('_anime') && j.color !== 'disabled')
+  const failing = settled.filter(j => j.lastBuild?.result === 'FAILURE').length
+  const passing = settled.filter(j => j.lastBuild?.result === 'SUCCESS').length
+  return { failing, passing, building, disabled, never_run: neverRun }
+}
+
 // Pure: parse CLI arguments into a structured options object
 export function parseArgs(argv) {
   const result = {
@@ -25,6 +49,7 @@ export function parseArgs(argv) {
     pattern: null,
     params: null,
     tail: null,
+    view: null,
   }
 
   let i = 0
@@ -37,6 +62,7 @@ export function parseArgs(argv) {
     if (arg === '--pattern') { result.pattern = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--params') { result.params = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--tail') { result.tail = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--view') { result.view = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--last') { result.last = true; i += 1; continue }
     if (!arg.startsWith('-') && result.command === null) { result.command = arg; i += 1; continue }
     i += 1
@@ -121,10 +147,11 @@ async function main() {
   const auth = buildAuthHeader(user, token)
 
   if (opts.command === 'jobs') {
-    const data = await requestJson(url, auth, '/api/json?tree=jobs[name,url,color,lastBuild[number,result,timestamp]]')
+    const basePath = buildJobsPath(opts.view)
+    const data = await requestJson(url, auth, `${basePath}/api/json?tree=jobs[name,url,color,lastBuild[number,result,timestamp]]`)
     const jobs = data.jobs || []
     const filtered = opts.pattern ? jobs.filter(j => matchPattern(j.name, opts.pattern)) : jobs
-    console.log(JSON.stringify({ jobs: filtered, total: filtered.length }, null, 2))
+    console.log(JSON.stringify({ jobs: filtered, total: filtered.length, summary: summarizeJobs(filtered) }, null, 2))
     return
   }
 

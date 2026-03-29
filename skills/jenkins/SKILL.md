@@ -41,8 +41,15 @@ bash skills/jenkins/scripts/run.sh --ci android_ci jobs
 ### List jobs
 
 ```bash
-jenkins.mjs --ci <label> jobs [--pattern <glob>]
+jenkins.mjs --ci <label> jobs [--pattern <glob>] [--view <viewName>]
 ```
+
+`--view` scopes the job list to a named Jenkins view (e.g., `SNOW_JOBS`).
+`--view` and `--pattern` can be combined — `--pattern` filters within the view's job list.
+Pass the raw view name as shown in the Jenkins UI, not URL-encoded (`SNOW JOBS` not `SNOW%20JOBS`).
+
+The output includes a `summary` field: `{ failing, passing, building, disabled, never_run }`.
+Flat views only — nested folder views are not recursed.
 
 ### Trigger build
 
@@ -84,8 +91,26 @@ jenkins.mjs --ci <label> queue
 jenkins.mjs --ci <label> nodes
 ```
 
+## Execution Rules (for Claude)
+
+**All HTTP calls to Jenkins must go through `jenkins.mjs`** — not curl, wget, Python
+requests, httpie, or any inline script. The Jenkins server may require proxy or TLS
+settings that only Node's fetch stack provides. Bypassing jenkins.mjs with any external
+HTTP client will hang silently or fail on auth.
+
+**Never use heredoc (`<<'EOF'`) for inline scripts.** If a temp script is needed,
+write it to a file with the Write tool, then execute it as a separate command.
+
+**To query a specific Jenkins view and count failing jobs:**
+```bash
+bash skills/jenkins/scripts/run.sh --ci <label> jobs --view SNOW_JOBS
+```
+The output includes `summary.failing` directly — no JSON parsing needed.
+
 ## Notes
 
-- API responses are output as JSON.
+- `--view` lists jobs in a named view (flat views only; nested folder views are not recursed).
+- API responses are output as JSON. The `jobs` command includes a `summary` field:
+  `{ failing, passing, building, disabled, never_run }`.
 - For parameterized builds, use `--params` with a JSON string.
 - See `docs/entrypoints.md` for runtime entrypoint reference.

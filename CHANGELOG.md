@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.9] - 2026-03-29
+
+### Added
+- `skills/jenkins`: `--view <viewName>` flag on `jobs` command — scopes job listing to a named Jenkins view (e.g., `--view SNOW_JOBS`)
+- `skills/jenkins`: `summary` field in `jobs` output — `{ failing, passing, building, disabled, never_run }` counts; no JSON parsing needed to check failing count
+- `skills/jenkins/SKILL.md`: "Execution Rules (for Claude)" section — prohibits curl/wget/heredoc workarounds, documents that all HTTP must go through `jenkins.mjs`
+- `TODOS.md`: P3 item for `--fail-on-failures` flag (CI pipeline consumption)
+
+### Changed
+- `skills/jenkins/scripts/jenkins.mjs`: `buildJobsPath(view)` exported pure function for view-scoped URL path construction
+- `skills/jenkins/scripts/jenkins.mjs`: `summarizeJobs(jobs)` exported pure function; uses `color.endsWith('_anime')` for in-progress detection (not `result`, which is `null` while running)
+
+### Tests
+- 13 new tests in `skills/jenkins/scripts/jenkins.test.mjs`: `buildJobsPath` (4), `summarizeJobs` (5), `parseArgs --view` (4) — 25 total passing
+
 ## [0.2.8] - 2026-03-29
 
 ### Added
