@@ -5,7 +5,6 @@ feature_key="$1"
 run_dir="${2:-}"
 MODE="${3:-}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SKILL_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 
 [[ -n "$feature_key" ]] || { echo "Usage: phase2.sh <feature-key> [run-dir] [--post]" >&2; exit 1; }
