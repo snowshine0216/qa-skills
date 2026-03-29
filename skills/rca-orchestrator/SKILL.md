@@ -1,0 +1,73 @@
+---
+name: rca-orchestrator
+description: Orchestrate daily RCA workflow — fetch Jira candidates, generate RCAs via LLM bridge, publish to Jira, notify Feishu. Supports --dry-run and --reuse flags.
+command: bash skills/rca-orchestrator/scripts/run.sh
+---
+
+# RCA Orchestrator
+
+Orchestrate the date-scoped RCA workflow: fetch candidate Jira issues, generate RCAs via LLM, publish results to Jira, and send a Feishu summary.
+
+## Entry Point
+
+```bash
+bash skills/rca-orchestrator/scripts/run.sh [YYYY-MM-DD] [--dry-run] [--reuse]
+```
+
+## Flags
+
+| Flag | Effect |
+|------|--------|
+| `--dry-run` | Phases 0–3 run normally; phases 4–5 log what WOULD happen without making API calls |
+| `--reuse` | Phase 3: skip RCA generation for issues where `output/<date>/rca/ISSUE_KEY.md` already exists |
+
+## Phases
+
+| Phase | Script | What it does |
+|-------|--------|-------------|
+| 0 | `phase0_check_resume.sh` | Classify run state; decide stop/resume/reset |
+| 1 | `phase1_fetch_candidates.sh` | Call owner REST API → `manifest.json` |
+| 2 | `phase2_fetch_issues.sh` | Fetch Jira details + GitHub PR diffs → `rca-input/*.json` |
+| 3 | `phase3_generate_rcas.sh` | Spawn rca subagent per issue → `rca/*.md`; skip if `--reuse` |
+| 4 | `phase4_publish_jira.sh` | Update Jira description + add comment; skipped in `--dry-run` |
+| 5 | `phase5_finalize.sh` | Write `summary.md`; send Feishu; skipped in `--dry-run` |
+
+## Output Directory
+
+All artifacts go under `output/rca-orchestrator/<YYYY-MM-DD>/`:
+
+```
+output/rca-orchestrator/2026-03-29/
+├── manifest.json
+├── task.json
+├── run.json
+├── rca-input/
+│   ├── QA-1234.json
+│   └── QA-1235.json
+├── rca/
+│   ├── QA-1234.md
+│   └── QA-1235.md
+└── summary.md
+```
+
+## Required Environment Variables
+
+```bash
+RCA_ORCHESTRATOR_OWNER_API_URL=http://your-owner-api:8070/api/jira/...
+JIRA_BASE_URL=https://your-org.atlassian.net
+JIRA_EMAIL=your_email@example.com
+JIRA_API_TOKEN=your_jira_api_token
+FEISHU_APP_ID=cli_xxx
+FEISHU_APP_SECRET=xxx
+FEISHU_CHAT_ID=oc_xxx
+```
+
+## Manager Tagging
+
+Every Jira comment tags the manager(s) defined in `config/owner-manager-mapping.json`.
+
+## Error Policy
+
+- Phase failures are persisted to `task.json` and `run.json.last_error`.
+- Per-issue failures don't block other issues.
+- Feishu notification failure is non-blocking; payload stored in `run.json.notification_pending`.

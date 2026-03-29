@@ -1,0 +1,202 @@
+#!/usr/bin/env node
+
+import { getJenkinsConfig, mergeConfig, loadDotenv } from '../../../lib/env.mjs'
+
+// Pure: build Basic auth header from user + token
+export function buildAuthHeader(user, token) {
+  return 'Basic ' + Buffer.from(`${user}:${token}`).toString('base64')
+}
+
+// Pure: resolve Jenkins config for a named CI instance from env vars
+export function resolveConfig(env, ciLabel) {
+  const cfg = getJenkinsConfig(env, ciLabel)
+  return { ...cfg, url: cfg.url.replace(/\/$/, '') }
+}
+
+// Pure: parse CLI arguments into a structured options object
+export function parseArgs(argv) {
+  const result = {
+    ci: null,
+    command: null,
+    help: false,
+    job: null,
+    build: null,
+    last: false,
+    pattern: null,
+    params: null,
+    tail: null,
+  }
+
+  let i = 0
+  while (i < argv.length) {
+    const arg = argv[i]
+    if (arg === '--help' || arg === '-h') { result.help = true; i += 1; continue }
+    if (arg === '--ci') { result.ci = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--job') { result.job = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--build') { result.build = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--pattern') { result.pattern = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--params') { result.params = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--tail') { result.tail = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--last') { result.last = true; i += 1; continue }
+    if (!arg.startsWith('-') && result.command === null) { result.command = arg; i += 1; continue }
+    i += 1
+  }
+
+  return result
+}
+
+const COMMANDS = ['jobs', 'build', 'status', 'console', 'stop', 'queue', 'nodes']
+
+function usage() {
+  return `Usage:
+  jenkins.mjs --ci <label> jobs [--pattern <glob>]
+  jenkins.mjs --ci <label> build --job <jobName> [--params '<json>']
+  jenkins.mjs --ci <label> status --job <jobName> [--build <number>] [--last]
+  jenkins.mjs --ci <label> console --job <jobName> [--build <number>] [--last] [--tail <lines>]
+  jenkins.mjs --ci <label> stop --job <jobName> --build <number>
+  jenkins.mjs --ci <label> queue
+  jenkins.mjs --ci <label> nodes
+
+  --ci <label>  Jenkins instance label. Env prefix: JENKINS_<LABEL>_URL/USER/TOKEN
+                Omit to use JENKINS_DEFAULT_CI env var.`
+}
+
+// Pure: simple glob matching (* = any chars)
+function matchPattern(str, pattern) {
+  if (!pattern) return true
+  const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$')
+  return regex.test(str)
+}
+
+async function request(baseUrl, authHeader, path, { method = 'GET', body = undefined } = {}) {
+  const url = `${baseUrl}${path}`
+  const res = await fetch(url, {
+    method,
+    headers: {
+      Authorization: authHeader,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  })
+
+  const text = await res.text()
+  if (!res.ok) {
+    console.error(JSON.stringify({ ok: false, status: res.status, url, error: text }, null, 2))
+    process.exit(10)
+  }
+
+  try { return JSON.parse(text) } catch { return text }
+}
+
+async function requestJson(baseUrl, authHeader, path, options = {}) {
+  const result = await request(baseUrl, authHeader, path, options)
+  return typeof result === 'string' ? { raw: result } : result
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2))
+
+  if (opts.help) {
+    console.log(usage())
+    process.exit(0)
+  }
+
+  if (!opts.command || !COMMANDS.includes(opts.command)) {
+    console.error(usage())
+    process.exit(1)
+  }
+
+  const config = mergeConfig(process.env, loadDotenv())
+  const ciLabel = opts.ci ?? config.JENKINS_DEFAULT_CI
+  if (!ciLabel) {
+    const availableKeys = Object.keys(config).filter(k => k.match(/^JENKINS_.+_URL$/))
+    const available = availableKeys.map(k => k.replace(/^JENKINS_/, '').replace(/_URL$/, '').toLowerCase())
+    console.error(`Missing --ci flag and JENKINS_DEFAULT_CI is not set.\n`)
+    if (available.length > 0) console.error(`Available instances: ${available.join(', ')}`)
+    process.exit(2)
+  }
+
+  const { url, user, token } = resolveConfig(config, ciLabel)
+  const auth = buildAuthHeader(user, token)
+
+  if (opts.command === 'jobs') {
+    const data = await requestJson(url, auth, '/api/json?tree=jobs[name,url,color,lastBuild[number,result,timestamp]]')
+    const jobs = data.jobs || []
+    const filtered = opts.pattern ? jobs.filter(j => matchPattern(j.name, opts.pattern)) : jobs
+    console.log(JSON.stringify({ jobs: filtered, total: filtered.length }, null, 2))
+    return
+  }
+
+  if (opts.command === 'build') {
+    if (!opts.job) { console.error(usage()); process.exit(1) }
+    const params = opts.params ? JSON.parse(opts.params) : null
+    let buildPath
+    if (params && Object.keys(params).length > 0) {
+      const crumb = await requestJson(url, auth, '/crumbIssuer/api/json')
+      const headers = { [crumb.crumbRequestField]: crumb.crumb }
+      buildPath = `/job/${encodeURIComponent(opts.job)}/buildWithParameters?${new URLSearchParams(params)}`
+      await fetch(`${url}${buildPath}`, { method: 'POST', headers: { Authorization: auth, ...headers } })
+    } else {
+      buildPath = `/job/${encodeURIComponent(opts.job)}/build`
+      await request(url, auth, buildPath, { method: 'POST' })
+    }
+    const queue = await requestJson(url, auth, '/queue/api/json')
+    console.log(JSON.stringify({ ok: true, job: opts.job, triggered: true, queueItem: queue.items?.[0] || null }, null, 2))
+    return
+  }
+
+  if (opts.command === 'status') {
+    if (!opts.job) { console.error(usage()); process.exit(1) }
+    if (!opts.build && !opts.last) {
+      const data = await requestJson(url, auth, `/job/${encodeURIComponent(opts.job)}/api/json?tree=name,url,color,lastBuild[number,result,timestamp,duration,building]`)
+      console.log(JSON.stringify(data, null, 2))
+      return
+    }
+    const buildPath = opts.last
+      ? `/job/${encodeURIComponent(opts.job)}/lastBuild/api/json`
+      : `/job/${encodeURIComponent(opts.job)}/${opts.build}/api/json`
+    const data = await requestJson(url, auth, buildPath)
+    console.log(JSON.stringify(data, null, 2))
+    return
+  }
+
+  if (opts.command === 'console') {
+    if (!opts.job) { console.error(usage()); process.exit(1) }
+    const buildBase = opts.last
+      ? `/job/${encodeURIComponent(opts.job)}/lastBuild`
+      : `/job/${encodeURIComponent(opts.job)}/${opts.build}`
+    const consoleText = await request(url, auth, `${buildBase}/consoleText`)
+    let output = typeof consoleText === 'string' ? consoleText : consoleText.raw || ''
+    if (opts.tail) {
+      const lines = output.split('\n')
+      output = lines.slice(-parseInt(opts.tail, 10)).join('\n')
+    }
+    console.log(JSON.stringify({ job: opts.job, build: opts.last ? 'last' : opts.build, console: output }, null, 2))
+    return
+  }
+
+  if (opts.command === 'stop') {
+    if (!opts.job || !opts.build) { console.error(usage()); process.exit(1) }
+    await request(url, auth, `/job/${encodeURIComponent(opts.job)}/${opts.build}/stop`, { method: 'POST' })
+    console.log(JSON.stringify({ ok: true, job: opts.job, build: opts.build, stopped: true }, null, 2))
+    return
+  }
+
+  if (opts.command === 'queue') {
+    const data = await requestJson(url, auth, '/queue/api/json')
+    console.log(JSON.stringify(data, null, 2))
+    return
+  }
+
+  if (opts.command === 'nodes') {
+    const data = await requestJson(url, auth, '/computer/api/json?tree=computer[displayName,offline,offlineCauseReason,idle,jnlpAgent,launchSupported,manualLaunchReason,numExecutors]')
+    console.log(JSON.stringify(data, null, 2))
+    return
+  }
+}
+
+// Only run main when executed directly (not imported by tests)
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(err => { console.error(err.message); process.exit(1) })
+}
