@@ -57,4 +57,14 @@ describe('parseAnalyzeArgs', () => {
   it('defaults threshold to 0.7', () => {
     expect(parseAnalyzeArgs(['--ci', 'x'])).toMatchObject({ threshold: 0.7 })
   })
+
+  it('parses --last flag', () => {
+    const result = parseAnalyzeArgs(['--ci', 'x', '--job', 'MyJob', '--last'])
+    expect(result).toMatchObject({ ci: 'x', job: 'MyJob', last: true })
+  })
+
+  it('parses --build and --job flags', () => {
+    const result = parseAnalyzeArgs(['--ci', 'x', '--job', 'MyJob', '--build', '42'])
+    expect(result).toMatchObject({ job: 'MyJob', build: '42' })
+  })
 })
