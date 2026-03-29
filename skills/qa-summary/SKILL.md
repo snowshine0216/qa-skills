@@ -32,6 +32,21 @@ output/qa-summary/<ISSUE_KEY>/
 └── <ISSUE_KEY>_QA_SUMMARY_FINAL.md
 ```
 
+## Orchestrator Loop
+
+Always invoke with `SPAWN_BRIDGE=orchestrator` so Claude handles subagent spawning natively:
+
+```bash
+SPAWN_BRIDGE=orchestrator bash skills/qa-summary/scripts/orchestrate.sh <ISSUE_KEY>
+```
+
+For each phase `0..6`:
+1. Run `scripts/phaseN.sh <feature_key> <run_dir>`.
+2. If stdout includes `SPAWN_MANIFEST: <path>`: read the manifest, spawn one Agent per request (prompts in `entry.openclaw.args.task`, write response to `entry.openclaw.args.output_file`). Wait for all to complete. Re-run the same phase with `--post`.
+3. If stdout includes `PHASE0_USE_EXISTING`: stop successfully (cached result).
+4. If stdout includes `BLOCKED:` or `Awaiting APPROVE`: stop and surface the block to the user.
+5. Stop immediately on non-zero exit.
+
 ## Inputs
 
 | Env Var | Required | Description |
