@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.20] - 2026-03-29
+
+### Fixed
+- `skills/qa-summary/scripts/lib/phase5.mjs`: Confluence page title now always derives from Jira feature ID + summary (`<key> <summary>`) regardless of publish mode or `PUBLISH_TITLE` override — previously `update_existing` mode skipped the lookup entirely, and an explicit `PUBLISH_TITLE` could override the Jira-derived format
+- `skills/qa-summary/scripts/lib/phase5.mjs`: Removed unused `publishTitle` variable left over from the conditional title resolution logic
+- `skills/qa-plan-orchestrator/scripts/test/knowledgePackResolver.test.mjs`: Replaced hardcoded `friendly-liskov` worktree path with a dynamic `REPO_ROOT` derived from `import.meta.url` — test was failing in all worktrees except the one it was written in
+
+### Added
+- `skills/qa-summary/scripts/lib/phase5.test.mjs`: 4 unit tests covering title resolution for `create_new` mode, `update_existing` mode, override-ignored behavior, and Jira-unavailable fallback
+
 ## [0.2.19] - 2026-03-29
 
 ### Added
