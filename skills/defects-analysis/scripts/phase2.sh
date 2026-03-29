@@ -7,7 +7,6 @@ CONTEXT_DIR="$RUN_DIR/context"
 TS="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="${REPO_ROOT:-$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)}"
-REGISTRAR_SH="$REPO_ROOT/.agents/skills/skill-path-registrar/scripts/skill_path_registrar.sh"
 
 [[ -n "$RAW_INPUT" && -n "$RUN_DIR" ]] || { echo "Usage: phase2.sh <input> <run-dir>" >&2; exit 1; }
 [[ -f "$CONTEXT_DIR/feature_keys.json" ]] || { echo "Missing feature_keys.json" >&2; exit 1; }
@@ -26,8 +25,6 @@ load_jira_env() {
   # Workspace-relative (highest priority, most specific)
   [[ -f "$REPO_ROOT/skills/jira-cli/.env" ]] && source "$REPO_ROOT/skills/jira-cli/.env" >/dev/null 2>&1 || true
   [[ -f "$REPO_ROOT/.env" ]] && source "$REPO_ROOT/.env" >/dev/null 2>&1 || true
-  # Legacy home path (lowest priority, may not exist)
-  [[ -f "$HOME/.agents/skills/jira-cli/.env" ]] && source "$HOME/.agents/skills/jira-cli/.env" >/dev/null 2>&1 || true
 }
 
 resolve_jira_runner() {
@@ -35,19 +32,11 @@ resolve_jira_runner() {
     echo "$JIRA_CLI_SCRIPT"
     return
   fi
-  # Direct fallback first (workspace-local), registrar secondary
+  # Direct fallback: workspace-local
   local fallback="$REPO_ROOT/skills/jira-cli/scripts/jira-run.sh"
   if [[ -x "$fallback" ]]; then
     echo "$fallback"
     return
-  fi
-  # Legacy: try registrar if available
-  if [[ -f "$REGISTRAR_SH" ]]; then
-    source "$REGISTRAR_SH"
-    if resolve_shared_skill_script jira-cli scripts/jira-run.sh && [[ -x "$RESOLVED_SKILL_SCRIPT" ]]; then
-      echo "$RESOLVED_SKILL_SCRIPT"
-      return
-    fi
   fi
   [[ -f "$fallback" ]] && echo "WARN: jira-run.sh not executable: $fallback" >&2
   echo ""

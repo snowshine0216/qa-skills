@@ -18,11 +18,10 @@ const SOURCE_COMMANDS = {
       if (envPath) return { command: envPath, args: ['me'] };
       const candidates = [];
       if (repoRoot) {
-        candidates.push(join(repoRoot, '.agents/skills/jira-cli/scripts/jira-run.sh'));
+        candidates.push(join(repoRoot, 'skills/jira-cli/scripts/jira-run.sh'));
       }
       const home = homedir();
       if (home) {
-        candidates.push(join(home, '.agents/skills/jira-cli/scripts/jira-run.sh'));
         candidates.push(join(home, '.openclaw/skills/jira-cli/scripts/jira-run.sh'));
       }
       for (const candidate of candidates) {
@@ -256,7 +255,7 @@ async function findRepoRoot(startDir) {
 }
 
 async function hasRepoMarkers(dir) {
-  const markers = ['.agents', 'AGENTS.md'];
+  const markers = ['.git', 'package.json', 'AGENTS.md'];
   for (const marker of markers) {
     try {
       await access(join(dir, marker), constants.F_OK);

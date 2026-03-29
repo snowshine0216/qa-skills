@@ -10,7 +10,7 @@
 ## Relationship to qa-plan-evolution
 
 - **Canonical campaign (this spec):** `workspace-planner/skills/qa-plan-orchestrator/benchmarks/<benchmark-version>/` is the frozen, aggregateable source for `skill-creator` tooling and the eval viewer.
-- **Evolution workflow root:** `qa-plan-evolution` stores run state and working files under `.agents/skills/qa-plan-evolution/runs/<run-key>/` (including `benchmarks/scoreboard_<run-key>.json` during a run).
+- **Evolution workflow root:** `qa-plan-evolution` stores run state and working files under `output/qa-plan-evolution/runs/<run-key>/` (including `benchmarks/scoreboard_<run-key>.json` during a run).
 - **Consistency rule:** When evolving `qa-plan-orchestrator`, Phases 4–6 must publish per-iteration results into this spec’s `benchmarks/<benchmark-version>/iteration-<n>/` layout so manifests, `benchmark.json`, and `scorecard.json` have a single authoritative location. The evolution run directory remains the idempotency and resume root.
 
 See [QA_PLAN_EVOLUTION_DESIGN.md](../docs/QA_PLAN_EVOLUTION_DESIGN.md) (section *Benchmark layout: canonical vs evolution run*).

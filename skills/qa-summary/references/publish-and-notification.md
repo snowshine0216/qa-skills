@@ -38,7 +38,7 @@ FEISHU_NOTIFY: chat_id=<id> feature=<feature-key> final=<path> page=<url-or-none
 Fallback path:
 
 - `scripts/notify_feishu.sh` invokes the shared `feishu-notify` skill
-- **Path resolution:** Resolve `skill-path-registrar` first using this fallback order: `SKILL_PATH_REGISTRAR_SCRIPT`, repo-local `.agents/skills/skill-path-registrar`, `$CODEX_HOME/skills/skill-path-registrar`, `~/.agents/skills/skill-path-registrar`, `~/.openclaw/skills/skill-path-registrar`. Then use the registrar to resolve `feishu-notify/scripts/send-feishu-notification.js` with the canonical shared-skill fallback order.
+- **Path resolution:** Resolve `skill-path-registrar` first using this fallback order: `SKILL_PATH_REGISTRAR_SCRIPT`, `$CODEX_HOME/skills/skill-path-registrar`, `~/.openclaw/skills/skill-path-registrar`. Then use the registrar to resolve `feishu-notify/scripts/send-feishu-notification.js` with the canonical shared-skill fallback order.
 - on failure, persist the retry payload under `run.json.notification_pending`
 
 ## Validation Commands

@@ -185,8 +185,8 @@ export function deriveRouteDecision({
       runKey: issueKey,
       routeKind: 'issue_class',
       jiraIssueType: issueType,
-      delegatesTo: '.agents/skills/single-defect-analysis',
-      reason: `${issueType} inputs delegate to shared single-defect-analysis`,
+      delegatesTo: 'skills/single-defects-analysis',
+      reason: `${issueType} inputs delegate to shared single-defects-analysis`,
     });
   }
 

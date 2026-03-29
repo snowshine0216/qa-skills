@@ -9,7 +9,7 @@
 
 | Condition | Route |
 |---|---|
-| exactly one Jira key or Jira URL resolves to issue type `Issue`, `Bug`, or `Defect` | `issue_class` -> delegate to `.agents/skills/single-defect-analysis` |
+| exactly one Jira key or Jira URL resolves to issue type `Issue`, `Bug`, or `Defect` | `issue_class` -> delegate to `skills/single-defects-analysis` |
 | exactly one Jira key or Jira URL resolves to issue type `Story`, `Feature`, or `Epic` | `reporter_scope_single_key` |
 | explicit `feature_key` input | `reporter_scope_single_key` |
 | explicit `release_version` input (optionally with `qa_owner`) | `reporter_scope_release` |

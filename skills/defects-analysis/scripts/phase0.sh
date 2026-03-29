@@ -7,7 +7,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 RUN_KEY="$(basename "$RUN_DIR")"
 CONTEXT_DIR="$RUN_DIR/context"
 REPO_ROOT="${REPO_ROOT:-$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)}"
-REGISTRAR_SH="$REPO_ROOT/.agents/skills/skill-path-registrar/scripts/skill_path_registrar.sh"
 FEATURE_KEY_INPUT="${FEATURE_KEY_INPUT:-}"
 RELEASE_VERSION_INPUT="${RELEASE_VERSION_INPUT:-}"
 JQL_QUERY_INPUT="${JQL_QUERY_INPUT:-}"
@@ -86,9 +85,6 @@ fetch_issue_type() {
     local fallback="$REPO_ROOT/skills/jira-cli/scripts/jira-run.sh"
     if [[ -x "$fallback" ]]; then
       jira_script="$fallback"
-    elif [[ -f "$REGISTRAR_SH" ]]; then
-      source "$REGISTRAR_SH"
-      resolve_shared_skill_script jira-cli scripts/jira-run.sh && jira_script="$RESOLVED_SKILL_SCRIPT"
     fi
   fi
   if [[ -n "$jira_script" && -x "$jira_script" ]]; then
@@ -103,13 +99,13 @@ fetch_issue_type() {
 
 if [[ "$MODE" == "--post" ]]; then
   issue_key="$(node --input-type=module -e "import { readFileSync } from 'node:fs'; const file=process.argv[1]; const route=JSON.parse(readFileSync(file,'utf8')); console.log(route.issue_key || route.run_key);" "$CONTEXT_DIR/route_decision.json")"
-  delegated_path=".agents/skills/single-defect-analysis/runs/${issue_key}"
+  delegated_path="skills/single-defects-analysis/runs/${issue_key}"
   ts="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
   write_json_file "$CONTEXT_DIR/delegated_run.json" "$(cat <<EOF
 {
   "run_key": "${issue_key}",
   "route_kind": "issue_class",
-  "delegated_skill": ".agents/skills/single-defect-analysis",
+  "delegated_skill": "skills/single-defects-analysis",
   "delegated_run_dir": "${delegated_path}",
   "delegated_at": "${ts}"
 }
@@ -210,13 +206,13 @@ if [[ "$route_kind" == "issue_class" ]]; then
 {
   "run_key": "${issue_key}",
   "route_kind": "issue_class",
-  "delegated_skill": ".agents/skills/single-defect-analysis",
-  "delegated_run_dir": ".agents/skills/single-defect-analysis/runs/${issue_key}",
+  "delegated_skill": "skills/single-defects-analysis",
+  "delegated_run_dir": "skills/single-defects-analysis/runs/${issue_key}",
   "delegated_at": "${ts}"
 }
 EOF
 )"
-    echo "DELEGATED_RUN: .agents/skills/single-defect-analysis/runs/${issue_key}"
+    echo "DELEGATED_RUN: skills/single-defects-analysis/runs/${issue_key}"
     exit 0
   fi
 
