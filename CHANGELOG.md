@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.12] - 2026-03-29
+
+### Added
+- `skills/jenkins/scripts/analyze-view.sh`: shell orchestrator for Jenkins failed-job analysis — lists failing jobs in a view, fetches console log + image artifacts per job, generates spawn manifest, runs `lib/spawn-bridge.mjs` for LLM classification, assembles report; supports `SPAWN_BRIDGE=orchestrator` mode for parallel Claude sub-agents
+- `skills/jenkins/scripts/analyze-job.mjs`: data fetcher — downloads console log, lists and downloads image comparison artifacts (PNG/JPG/JPEG) to `output/`, applies rubrics, writes `analysis.json`; path-traversal guard, auth-failure recovery (401/403 → partial analysis, exit 0)
+- `skills/jenkins/scripts/rubrics.mjs`: configurable false-alarm rubric engine with `extractPixelCount`, `evaluateImageComparison`, `mergeRubrics`, and `DEFAULT_RUBRICS` (100px threshold)
+- `skills/jenkins/scripts/generate-manifest.mjs`: reads per-job `analysis.json` files, builds spawn manifest with inline analysis prompts including `needsVisualInspection` flag for image-based jobs
+- `skills/jenkins/scripts/generate-report.mjs`: aggregates per-job `verdict.json` + `analysis.json` verdicts into `report.json`; sends Feishu interactive card and Teams Adaptive Card when env vars are set
+- `lib/feishu/templates/jenkins-report.mjs`: Feishu card for Jenkins analysis report — red/orange/green header by verdict, stats row, per-category job lists with reasons
+- `lib/teams/templates/jenkins-report.mjs`: Teams Adaptive Card for Jenkins analysis report with matching structure
+- `skills/jenkins/scripts/rubrics.test.mjs`: 18 unit tests for rubric engine
+- `skills/jenkins/scripts/analyze-job.test.mjs`: 27 unit tests for pure functions (encodeJobPath, buildArtifactUrl, filterImageArtifacts, sanitizeArtifactPath, parseConsoleFailures, computeVerdict)
+- `skills/jenkins/scripts/generate-report.test.mjs`: 9 unit tests for parseVerdictFile and aggregateVerdicts
+
+### Changed
+- `skills/jenkins/SKILL.md`: added `## Analyze Failed Jobs` section documenting `analyze-view.sh` usage, rubric format, and `SPAWN_ORCHESTRATOR` handling instructions for Claude sub-agent parallel execution
+- `lib/spawn-bridge.mjs`: added `'orchestrator'` to `KNOWN_BRIDGES` set (prevents custom binary delegation when orchestrator mode is used)
+
 ## [0.2.11] - 2026-03-29
 
 ### Added
