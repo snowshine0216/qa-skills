@@ -81,7 +81,7 @@ log_info "=== QA Plan Orchestrator: ${ISSUE_KEY} [dry_run=${RUN_MODE:-no}] ==="
 run_phase() {
   local phase_name="$1"; shift
   local out
-  out=$(node "${SCRIPT_DIR}/lib/runPhase.mjs" "${phase_name}" "${ISSUE_KEY}" "${RUN_DIR}" "$@" 2>&1)
+  out=$(node "${SCRIPT_DIR}/lib/runPhase.mjs" "${phase_name}" "${ISSUE_KEY}" "${RUN_DIR}" "$@")
   printf '%s\n' "${out}"
   if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then
     exit 0
