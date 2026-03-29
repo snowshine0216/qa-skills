@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.5] - 2026-03-29
+
+### Changed
+- `lib/jira/client.mjs`: switched Jira auth from HTTP Basic (`base64(email:token)`) to Bearer token (`Authorization: Bearer <token>`); `buildAuthHeader` now takes a single `token` argument
+- `lib/env.mjs`: `getJiraConfig` no longer requires or returns `userEmail` — `.env` now only needs `JIRA_BASE_URL` and `JIRA_API_TOKEN`
+- `skills/rca/SKILL.md`, `skills/explain-defect/SKILL.md`: removed `JIRA_USER_EMAIL` from required env vars table
+
+### Tests
+- `lib/jira/tests/client.test.mjs`: updated `buildAuthHeader` test to expect Bearer format; removed `userEmail` from all config fixtures
+- `lib/env.test.mjs`: removed `JIRA_USER_EMAIL` from all `getJiraConfig` tests; deleted the "throws when JIRA_USER_EMAIL is missing" test
+
 ## [0.2.4] - 2026-03-28
 
 ### Changed
