@@ -41,15 +41,6 @@ load_jira_server() {
       fi
     fi
   done
-  # Legacy home path
-  if [[ -f "$HOME/.agents/skills/jira-cli/.env" ]]; then
-    local env_server
-    env_server="$(grep -E '^JIRA_SERVER=' "$HOME/.agents/skills/jira-cli/.env" | sed 's/^[^=]*=//' | tr -d '"' | tr -d "'" | head -n1)"
-    if [[ -n "$env_server" ]]; then
-      printf '%s\n' "${env_server%/}"
-      return
-    fi
-  fi
   printf '%s\n' "https://jira.example.com"
 }
 

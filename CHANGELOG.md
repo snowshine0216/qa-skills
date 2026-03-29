@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.15] - 2026-03-29
+## [0.2.17] - 2026-03-29
 
 ### Added
 - `skills/qa-summary/scripts/lib/phase0.mjs`: early validation in FRESH runs — BLOCKED with actionable message if QA plan file or Confluence target is missing, so pipeline fails fast instead of crashing deep in phase 1/5
@@ -8,6 +8,39 @@
 - `skills/qa-summary/scripts/lib/phase0.mjs`: defects-analysis preview log at phase 0 — informs user whether phase 2 will auto-generate or ask to reuse/regenerate
 - `skills/qa-summary/scripts/lib/phase0.mjs`: `planner_plan_resolved_path` now populated in `task.json` when plan is found, so downstream phases don't re-derive the path
 - `skills/qa-summary/scripts/lib/phase0.test.mjs`: 13 tests covering all new validation, inference, and informational log behaviors
+
+## [0.2.16] - 2026-03-29
+
+### Changed
+- `skills/defects-analysis/scripts/phase0.sh`: remove dead `REGISTRAR_SH` declaration and legacy registrar `elif` fallback block; fix `delegated_skill` and `delegated_run_dir` paths to `skills/single-defects-analysis`
+- `skills/defects-analysis/scripts/phase1.sh`: remove `REGISTRAR_SH` declaration, legacy home jira-cli `.env` fallback, and dead registrar block from `resolve_jira_runner()`; update stale comment
+- `skills/defects-analysis/scripts/phase2.sh`: same three removals as phase1 — `REGISTRAR_SH`, home `.env` fallback, registrar block; update stale comment
+- `skills/defects-analysis/scripts/phase5.sh`: remove legacy home jira-cli `.env` block from `load_jira_server()`
+- `skills/defects-analysis/scripts/lib/classify_input.mjs`: fix `delegatesTo` to `skills/single-defects-analysis`; fix stale `reason` string to match
+- `skills/defects-analysis/reference.md`: update route classification table to reference `skills/single-defects-analysis`
+- `skills/qa-plan-orchestrator/scripts/lib/runtimeEnv.mjs`: fix jira-cli candidate path under `repoRoot` to `skills/jira-cli/...`; remove legacy home candidate; replace legacy directory marker in `hasRepoMarkers()` with `.git` and `package.json`
+- `skills/qa-plan-orchestrator/references/qa-plan-benchmark-spec.md`: fix `qa-plan-evolution` run root to `output/qa-plan-evolution/runs/`
+- `skills/qa-summary/references/publish-and-notification.md`: remove stale legacy registrar path entries from path resolution fallback order
+- `CHANGELOG.md`: update historical entries to remove stale legacy path vocabulary
+
+## [0.2.15] - 2026-03-29
+
+### Added
+- `lib/spawn-bridge.mjs`: `callBridgeVision()` for LLM image analysis — supports Anthropic and OpenAI-compatible vision APIs via `api` and `copilot` bridges; `resolveBridge()` extracted as shared helper
+- `skills/jenkins/scripts/jenkins.mjs`: `artifacts` command — list and download build artifacts with `--pattern` filtering and `--download <dir>` mode; `requestBinary()` for binary file downloads; `sanitizeFilename()` to prevent path traversal; `buildRequestHeaders()` — fixes Content-Type on GET requests; `--fail-on-failures` flag exits code 3 when `summary.failing > 0`
+- `skills/jenkins/scripts/extract-failures.mjs`: parse Jenkins console output for failed tests using provisional pattern matching
+- `skills/jenkins/scripts/analyze-image.mjs`: LLM vision analysis of baseline vs actual screenshot pairs — classifies as real_regression, environment_flake, false_alarm, or needs_human_review
+- `skills/jenkins/scripts/build-report.mjs`: structured markdown report generator — Overview → Needs Human Review → Real Regressions → Environment/False Alarms, all with Jenkins URLs
+- `skills/jenkins/scripts/analyze.mjs`: orchestrator pipeline — fetches failing jobs, downloads artifacts, pairs images, dispatches LLM vision in batches of 5, generates report, sends Feishu notification
+- `lib/feishu/templates/jenkins-analysis.mjs`: Feishu interactive card for analysis results — red/green header based on regression count
+- `skills/jenkins/scripts/run.sh`: routes `analyze` subcommand to `analyze.mjs`
+
+### Changed
+- `skills/jenkins/SKILL.md`: documented artifacts command, --fail-on-failures flag, and analyze workflow
+- `TODOS.md`: marked --fail-on-failures as completed, added mock LLM server TODO
+
+### Tests
+- 7 new test files, 102+ new tests covering all new modules (spawn-bridge vision, artifacts, extract-failures, analyze-image, build-report, analyze orchestrator, Feishu template)
 
 ## [0.2.14] - 2026-03-29
 
@@ -18,7 +51,7 @@
 - `skills/qa-summary/scripts/orchestrate.sh`: main orchestrator — resolves REPO_ROOT via `git rev-parse`, runs phases 0–6 with SPAWN_MANIFEST delegation loop, handles BLOCKED markers and exit-code propagation
 - `skills/qa-summary/scripts/lib/phase0.mjs` through `phase6.mjs`: phase implementations — phase0 resolves QA plan from `output/qa-plan-orchestrator/`, phase2 auto-invokes defects-analysis via `spawnSync` when no defect artifacts found, phase5 propagates Confluence publish failures as exit 2, phase6 sends Feishu notification via `notify_feishu.mjs`
 - `skills/qa-summary/scripts/lib/resolveQaSummaryRepoRoot.mjs`: repo root resolver — finds root via `/output/qa-summary` marker in runDir path (4 levels up from `lib/`), with git fallback
-- `skills/qa-summary/scripts/lib/sharedSkillPaths.mjs`: cross-skill path resolver — resolves skills from `skills/<name>/` in this repo (replaces openclaw `.agents/skills/` registrar)
+- `skills/qa-summary/scripts/lib/sharedSkillPaths.mjs`: cross-skill path resolver — resolves skills from `skills/<name>/` in this repo (replaces legacy `skills/` registrar)
 - `skills/qa-summary/scripts/spawn_from_manifest.mjs`: LLM spawn loop using `callBridge()` from `lib/spawn-bridge.mjs`, replacing openclaw CLI spawning; supports `output_format` hint and test materialize mode
 - `skills/qa-summary/scripts/notify_feishu.mjs`: Feishu notification script replacing `notify_feishu.sh` — reads `FEISHU_*` env vars, sends `buildFeishuQaSummaryPublishedCard` interactive card, updates `run.json` with notification state
 - `skills/qa-summary/references/`: 6 markdown reference docs for planner artifacts, defect context, summary formatting, generation rubric, review rubric, and publish/notification
@@ -40,11 +73,11 @@
 ## [0.2.13] - 2026-03-29
 
 ### Fixed
-- `skills/defects-analysis/scripts/check_runtime_env.mjs`: fix REPO_ROOT depth (`../../..` instead of `../../../..`) after workspace migration from `.agents/skills/` to `skills/`; fix jira script path to `skills/jira-cli/scripts/jira-run.sh`; add `existsSync` pre-flight so "script not found" gives a clear message instead of a ENOENT crash; github auth failure no longer hard-blocks jira-only workflows (`blocked` now excludes `source === 'github'`); add `TEST_GITHUB_BLOCKED` env var for independent github test fixture control
+- `skills/defects-analysis/scripts/check_runtime_env.mjs`: fix REPO_ROOT depth (`../../..` instead of `../../../..`) after workspace migration to `skills/`; fix jira script path to `skills/jira-cli/scripts/jira-run.sh`; add `existsSync` pre-flight so "script not found" gives a clear message instead of a ENOENT crash; github auth failure no longer hard-blocks jira-only workflows (`blocked` now excludes `source === 'github'`); add `TEST_GITHUB_BLOCKED` env var for independent github test fixture control
 - `skills/defects-analysis/scripts/phase0.sh`: fix REPO_ROOT using `git rev-parse --show-toplevel` (depth-independent); add direct `skills/jira-cli/scripts/jira-run.sh` fallback as primary jira resolver (registrar becomes secondary)
 - `skills/defects-analysis/scripts/phase1.sh`: same REPO_ROOT fix; change `RUNS_ROOT` from `workspace-reporter/skills/defects-analysis/runs` to `output/defects-analysis`; fix `load_jira_env` to source workspace-relative `.env` files before home fallback; fix `resolve_jira_runner` to try direct path first
 - `skills/defects-analysis/scripts/phase2.sh`: same REPO_ROOT, `load_jira_env`, and `resolve_jira_runner` fixes as phase1
-- `skills/defects-analysis/scripts/phase3.sh`: remove dead `node --input-type=module` invocation of missing `.agents/skills/lib/artifactRoots.mjs`; use `RUNS_ROOT` directly for `ARTIFACT_FEATURE_RUNS_ROOT`
+- `skills/defects-analysis/scripts/phase3.sh`: remove dead `node --input-type=module` invocation of missing `skills/lib/artifactRoots.mjs`; use `RUNS_ROOT` directly for `ARTIFACT_FEATURE_RUNS_ROOT`
 - `skills/defects-analysis/scripts/phase5.sh`: fix `load_jira_server` to check workspace-relative `.env` files (`skills/jira-cli/.env`, `.env`) before home fallback; switch `cut -d=` to `sed 's/^[^=]*//'` for env value extraction (handles `=` in values)
 
 ### Tests
@@ -148,7 +181,7 @@
 - `skills/single-defects-analysis/scripts/test/check_runtime_env_mjs.test.mjs`: new unit tests for `resolveDefaultOutputDir` (path anchoring) and `buildRuntimeSetup` (writes to provided outputDir)
 
 ### Changed
-- `skills/single-defects-analysis/reference.md`: Runtime Root Convention updated from `<skill-root>/runs/<issue_key>/` to `<repo-root>/output/single-defects-analysis/<issue_key>/`; Validation Commands updated from stale `.agents/` paths to `npm test --` with correct paths
+- `skills/single-defects-analysis/reference.md`: Runtime Root Convention updated from `<skill-root>/runs/<issue_key>/` to `<repo-root>/output/single-defects-analysis/<issue_key>/`; Validation Commands updated from stale legacy paths to `npm test --` with correct paths
 - `skills/single-defects-analysis/SKILL.md`: Outputs section and resume cmd example updated to reflect new `output/` path
 - `skills/single-defects-analysis/evals/evals.json`: all `runs/` path references updated to `output/single-defects-analysis/`
 - `.gitignore`: removed `**/runs/` entry (existed solely for `single-defects-analysis/runs/`; `output/*` already covers new location)
