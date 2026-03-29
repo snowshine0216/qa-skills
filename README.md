@@ -91,7 +91,7 @@ ln -s /path/to/qa-skills/skills .github/skills
 | Slash command | What it does |
 |---|---|
 | `/qa-plan-orchestrator PROJ-1234` | Generate a 7-phase QA test plan for a Jira feature ticket |
-| `/qa-summary PROJ-1234` | Generate a QA summary report and publish to Confluence |
+| `/qa-summary PROJ-1234, <path-to-md-formatted-qa-plan>, <confluence-link-to-create-child-page-or-to-update>` | Generate a QA summary report and publish to Confluence |
 
 **Defect investigation:**
 
@@ -103,7 +103,7 @@ ln -s /path/to/qa-skills/skills .github/skills
 | `/single-defects-analysis PROJ-5678` | FC risk score + testing plan for a single defect |
 
 **Notes:**
-- `/qa-summary` requires a QA plan from `/qa-plan-orchestrator` at `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`. Run that first.
+- `/qa-summary` requires a QA plan, it will by default look from `/qa-plan-orchestrator` at `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`. If there is no, you need to provide it.
 - `/qa-summary` will run `/defects-analysis` automatically if none exists — ensure `GITHUB_TOKEN` is set, or set `PLANNER_PLAN_PATH` to skip auto-invocation.
 - `rca` generates a single-issue RCA document. `rca-orchestrator` (separate skill) handles multi-issue batch runs.
 
