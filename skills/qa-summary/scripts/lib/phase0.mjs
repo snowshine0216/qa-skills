@@ -4,9 +4,10 @@
  */
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detectReportState } from './detectReportState.mjs';
+import { resolveQaSummaryRepoRoot } from './resolveQaSummaryRepoRoot.mjs';
 
 const _dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -126,6 +127,72 @@ export async function runPhase0(featureKey, runDir, input = {}) {
     await archiveRun(runDir, featureKey);
   }
 
+  let resolvedPlanPath = null;
+
+  if (selectedMode === 'proceed') {
+    const { existsSync } = await import('node:fs');
+    const repoRoot = resolveQaSummaryRepoRoot(runDir);
+
+    // 1a. QA plan check
+    const planPath = input.planner_plan_path
+      ? resolve(input.planner_plan_path)
+      : join(repoRoot, plannerRunRoot, featureKey, 'qa_plan_final.md');
+    const planFound = existsSync(planPath);
+
+    // 1b. Confluence info check
+    const hasPageUrl   = !!(process.env.CONFLUENCE_PAGE_URL   || input.confluence_page_url);
+    const hasPageId    = !!(process.env.CONFLUENCE_PAGE_ID    || input.confluence_page_id);
+    const hasParentUrl = !!(process.env.CONFLUENCE_PARENT_URL || input.confluence_parent_url);
+    const hasParentId  = !!(process.env.PARENT_PAGE_ID        || parentPageId);
+    const confluenceProvided = hasPageUrl || hasPageId || hasParentUrl || hasParentId;
+
+    // BLOCKED if either missing
+    const blockers = [];
+    if (!planFound) blockers.push(
+      `QA plan not found: ${planPath}\n` +
+      `  → Run qa-plan-orchestrator for ${featureKey}, or set PLANNER_PLAN_PATH=<path>`
+    );
+    if (!confluenceProvided) blockers.push(
+      `Confluence page not provided\n` +
+      `  → To update existing page: CONFLUENCE_PAGE_URL=<url>\n` +
+      `  → To create new child page: CONFLUENCE_PARENT_URL=<parent-url>`
+    );
+    if (blockers.length > 0) {
+      console.error(
+        `BLOCKED: Missing required inputs:\n` +
+        blockers.map((b, i) => `  ${i + 1}. ${b}`).join('\n')
+      );
+      return 2;
+    }
+
+    resolvedPlanPath = planPath;
+
+    // 2. Infer publish_mode from which confluence info was supplied
+    if (!input.publish_mode && !process.env.PUBLISH_MODE) {
+      if (hasPageUrl || hasPageId) {
+        input = { ...input, publish_mode: 'update_existing' };
+      } else if (hasParentUrl || hasParentId) {
+        input = { ...input, publish_mode: 'create_new' };
+      }
+    }
+
+    // 3. Defects-analysis preview (informational)
+    const defectsDir = join(repoRoot, defectsRunRoot, featureKey);
+    const defectFinal = join(defectsDir, `${featureKey}_REPORT_FINAL.md`);
+    const defectDraft = join(defectsDir, `${featureKey}_REPORT_DRAFT.md`);
+    if (existsSync(defectFinal) || existsSync(defectDraft)) {
+      console.log(
+        `[phase0] Found existing defects-analysis for ${featureKey}. ` +
+        `Phase 2 will ask: reuse or regenerate? ` +
+        `(set DEFECT_REUSE_CHOICE=reuse_existing_defects or regenerate_defects)`
+      );
+    } else {
+      console.log(
+        `[phase0] No defects-analysis found for ${featureKey}. Phase 2 will auto-generate one.`
+      );
+    }
+  }
+
   await mkdir(join(runDir, 'context'), { recursive: true });
   await mkdir(join(runDir, 'drafts'), { recursive: true });
   await mkdir(join(runDir, 'archive'), { recursive: true });
@@ -139,7 +206,7 @@ export async function runPhase0(featureKey, runDir, input = {}) {
     selected_mode: selectedMode,
     planner_run_root: plannerRunRoot,
     planner_plan_path: input.planner_plan_path || null,
-    planner_plan_resolved_path: null,
+    planner_plan_resolved_path: resolvedPlanPath,
     planner_summary_path: null,
     feature_overview_table_path: null,
     feature_overview_source: null,
@@ -210,6 +277,8 @@ async function main() {
     publish_mode: process.env.PUBLISH_MODE,
     parent_page_id: process.env.PARENT_PAGE_ID,
     confluence_parent_url: process.env.CONFLUENCE_PARENT_URL,
+    confluence_page_url: process.env.CONFLUENCE_PAGE_URL,
+    confluence_page_id: process.env.CONFLUENCE_PAGE_ID,
     notification_target: process.env.NOTIFICATION_TARGET,
     skip_notification: process.env.SKIP_NOTIFICATION,
   };
