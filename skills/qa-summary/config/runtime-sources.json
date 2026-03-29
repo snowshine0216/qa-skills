@@ -1,0 +1,4 @@
+{
+  "planner_run_root": "output/qa-plan-orchestrator",
+  "defects_run_root": "output/defects-analysis"
+}
