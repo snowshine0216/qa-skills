@@ -2,10 +2,24 @@
 
 ## [0.2.6] - 2026-03-29
 
+### Added
+- `skills/single-defects-analysis`: native orchestrator spawning via `SPAWN_BRIDGE=orchestrator` — bash script emits `SPAWN_ORCHESTRATOR: <manifest_path>` and `SPAWN_RESUME_CMD:` signals and exits; orchestrator (e.g. Claude Code Agent tool) handles Phase 2 natively then resumes phases 3–4
+- `skills/single-defects-analysis/SKILL.md`: new `## Orchestrator Instructions` section documenting native spawning flow, manifest schema, and environment override table
+
+### Changed
+- `spawn-stub.mjs`: `detectBridge()` priority reordered — `GITHUB_TOKEN` (copilot) first, then API keys, then CLI detection; auto-detect now routes to GitHub Models in Copilot/VS Code without any explicit `SPAWN_BRIDGE` setting
+- `spawn-stub.mjs`: `orchestrator` added to `KNOWN_BRIDGES`; explicit error thrown if orchestrator bridge reaches `processManifest` (defense-in-depth)
+- `phase2.sh`: idempotency guard — skips manifest re-emission if `affected_domains.json` already exists (unless `SELECTED_MODE=smart_refresh` or `full_regenerate`)
+- `SKILL.md` auto-detect row and Copilot env docs updated to reflect new priority (no explicit `SPAWN_BRIDGE` needed in Copilot/VS Code)
+
 ### Fixed
 - `lib/jira/client.mjs`: reverted Jira auth back to HTTP Basic (`Authorization: Basic base64(email:token)`); `buildAuthHeader` now takes `(email, token)` — Bearer tokens are rejected by Jira Cloud REST API v3 with "Failed to parse Connect Session Auth Token"
 - `lib/env.mjs`: `getJiraConfig` now requires and returns `JIRA_EMAIL`; add `JIRA_EMAIL=<your-atlassian-account-email>` to `.env`
 - `.env.example`: added `JIRA_EMAIL` field with documentation
+
+### Tests
+- `detect-bridge.test.mjs`: 3 new regression tests for `detectBridge()` priority order (GITHUB_TOKEN beats claude CLI, GITHUB_TOKEN beats ANTHROPIC_API_KEY, ANTHROPIC_API_KEY beats claude CLI when no token set)
+- Renamed: "prefers claude over codex" → "falls back to claude before codex when no API key or GITHUB_TOKEN"
 
 ## [0.2.5] - 2026-03-29
 
