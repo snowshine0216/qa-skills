@@ -11,11 +11,13 @@ export NVM_DIR="$HOME/.nvm"
 
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume]
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--feature-family <key>]
 
-  ISSUE_KEY   Jira issue key (e.g. BCIN-1234)   required
-  --dry-run   Skip Teams notification in Phase 7
-  --resume    Continue from last completed phase (phases handle their own idempotency)
+  ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
+  --dry-run              Skip Teams notification in Phase 7
+  --resume               Continue from last completed phase (phases handle their own idempotency)
+  --feature-family <key> Knowledge pack key to load (e.g. report-editor). Optional when
+                         cases.json has an entry for the feature ID.
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN, TEAMS_WEBHOOK_URL
 Optional env vars: SPAWN_BRIDGE (auto|claude|codex|api|copilot|stub)
@@ -30,22 +32,33 @@ fi
 # Parse args
 ISSUE_KEY=""
 DRY_RUN=""
+FEATURE_FAMILY=""
 
-for arg in "$@"; do
-  case "${arg}" in
+while [[ $# -gt 0 ]]; do
+  case "${1}" in
     --dry-run) DRY_RUN="true" ;;
     --resume) ;;  # phases handle their own idempotency
+    --feature-family)
+      shift
+      FEATURE_FAMILY="${1:-}"
+      if [[ -z "${FEATURE_FAMILY}" ]]; then
+        printf 'Error: --feature-family requires a value\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
     --*)
-      printf 'Unknown option: %s\n\n' "${arg}" >&2
+      printf 'Unknown option: %s\n\n' "${1}" >&2
       usage >&2
       exit 1
       ;;
     *)
       if [[ -z "${ISSUE_KEY}" ]]; then
-        ISSUE_KEY="${arg}"
+        ISSUE_KEY="${1}"
       fi
       ;;
   esac
+  shift
 done
 
 if [[ -z "${ISSUE_KEY}" ]]; then
@@ -58,6 +71,7 @@ fi
 export RUN_MODE="${DRY_RUN:+dry_run}"
 export DRY_RUN_FLAG="${DRY_RUN:+--dry-run}"
 export ISSUE_KEY
+export FEATURE_FAMILY
 
 RUN_DIR="$(run_dir "${ISSUE_KEY}")"
 mkdir -p "${RUN_DIR}"

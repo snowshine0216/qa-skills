@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.2.21] - 2026-03-29
+
+### Changed
+- `README.md`: Rewrote Quick Start section with GitHub Copilot slash command examples for all 6 primary skills (`/qa-plan-orchestrator`, `/qa-summary`, `/defects-analysis`, `/rca`, `/explain-defect`, `/single-defects-analysis`)
+- `README.md`: Install section now shows plain `git clone` without `~/.qa-skills` home-dir convention
+- `README.md`: Added per-skill setup table (Jira/GitHub/Confluence requirements) and Jenkins pipeline example matching the existing `Jenkinsfile` pattern
+
+### Added
+- `README.md`: TODO section noting planned CI results analysis skill (JUnit XML / GitHub Actions test summary parsing)
+
+## [0.2.20] - 2026-03-29
+
+### Fixed
+- `skills/qa-summary/scripts/lib/phase5.mjs`: Confluence page title now always derives from Jira feature ID + summary (`<key> <summary>`) regardless of publish mode or `PUBLISH_TITLE` override — previously `update_existing` mode skipped the lookup entirely, and an explicit `PUBLISH_TITLE` could override the Jira-derived format
+- `skills/qa-summary/scripts/lib/phase5.mjs`: Removed unused `publishTitle` variable left over from the conditional title resolution logic
+- `skills/qa-plan-orchestrator/scripts/test/knowledgePackResolver.test.mjs`: Replaced hardcoded `friendly-liskov` worktree path with a dynamic `REPO_ROOT` derived from `import.meta.url` — test was failing in all worktrees except the one it was written in
+
+### Added
+- `skills/qa-summary/scripts/lib/phase5.test.mjs`: 4 unit tests covering title resolution for `create_new` mode, `update_existing` mode, override-ignored behavior, and Jira-unavailable fallback
+
+## [0.2.19] - 2026-03-29
+
+### Added
+- `skills/qa-plan-orchestrator/scripts/run.sh`: `--feature-family <key>` CLI flag — sets the knowledge pack key for the run; exported as `FEATURE_FAMILY` env var for child phase scripts
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs`: `runPhase0()` reads `FEATURE_FAMILY` env var and sets `task.feature_family` when not already populated — persisted to `task.json` so subsequent phases and `--resume` pick it up without re-passing the flag
+- `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/cases.json`: auto-resolution table mapping `BCIN-7289` → `report-editor` knowledge pack; resolver already supported this path via `loadQaPlanCases()`, just needed the file
+- `skills/qa-plan-orchestrator/scripts/test/knowledgePackResolver.test.mjs`: 12 unit tests covering `featureFamily` resolution, `cases.json` lookup, `default_general` fallback, normalization, and the real BCIN-7289 → report-editor mapping
+
+### Fixed
+- `skills/qa-plan-orchestrator`: BCIN-7289 (and any report-editor feature) silently ran in null-pack mode because `task.feature_family` was never set and `benchmarks/qa-plan-v2/` didn't exist — resolver defaulted to `general` pack which also doesn't exist, producing `null_pack` in `knowledge_pack_summary_BCIN-7289.json`
+- `skills/qa-plan-orchestrator/scripts/lib/knowledgePackResolver.mjs`: conflicting `cases.json` entries for the same feature ID now emit a `warning` field instead of silently falling to `default_general`
+- `skills/qa-plan-orchestrator/scripts/run.sh`: `--feature-family` with no value now exits with an error instead of silently no-oping
+
+### Changed
+- `skills/qa-plan-orchestrator/SKILL.md`: documented `--feature-family` flag in usage line, arguments section, and examples
+- `TODOS.md`: added `## qa-plan-orchestrator` section documenting the CLI flag fix (done) and `knowledgePackResolver.mjs` unit tests (P2 follow-up)
+
 ## [0.2.18] - 2026-03-29
 
 ### Fixed

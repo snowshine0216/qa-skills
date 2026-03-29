@@ -88,8 +88,9 @@ async function publishMergedMarkdown({
   if (publishMode === 'update_existing' && resolvedPageId) {
     publishArgs.push('--page-id', resolvedPageId);
   } else if (publishMode === 'create_new' && parentPageId) {
-    // Use create-child when a parent page ID is available
-    publishArgs.push('--parent-id', parentPageId, '--title', publishTitle || `QA Summary — ${featureKey}`);
+    // Use create-child when a parent page ID is available; --space is required by the script
+    const spaceArg = publishSpace || 'CQT';
+    publishArgs.push('--space', spaceArg, '--title', publishTitle || `QA Summary — ${featureKey}`, '--parent-id', parentPageId);
   } else if (publishMode === 'create_new' && publishSpace) {
     publishArgs.push('--space', publishSpace, '--title', publishTitle || `QA Summary — ${featureKey}`);
   }
@@ -295,7 +296,6 @@ export async function runPhase5(featureKey, runDir, input = {}, deps = {}) {
   const pageId = input.confluence_page_id || process.env.CONFLUENCE_PAGE_ID || persistedTarget.pageId;
   const pageUrl = input.confluence_page_url || process.env.CONFLUENCE_PAGE_URL || persistedTarget.pageUrl;
   let publishSpace = input.publish_space || process.env.PUBLISH_SPACE || persistedTarget.publishSpace;
-  const publishTitle = input.publish_title || process.env.PUBLISH_TITLE || persistedTarget.publishTitle;
   const parentPageId =
     input.parent_page_id ||
     process.env.PARENT_PAGE_ID ||
@@ -320,11 +320,8 @@ export async function runPhase5(featureKey, runDir, input = {}, deps = {}) {
     publishSpace = process.env.PUBLISH_SPACE || process.env.DEFAULT_PUBLISH_SPACE || defaultSpace;
   }
 
-  let resolvedTitle = publishTitle;
-  if (publishMode === 'create_new' && !resolvedTitle) {
-    const featureSummary = await resolveFeatureSummary(featureKey, runDir, deps.fetchFeatureSummary);
-    resolvedTitle = featureSummary ? `${featureKey} ${featureSummary}` : `QA Summary — ${featureKey}`;
-  }
+  const featureSummary = await resolveFeatureSummary(featureKey, runDir, deps.fetchFeatureSummary);
+  const resolvedTitle = featureSummary ? `${featureKey} ${featureSummary}` : `QA Summary — ${featureKey}`;
 
   const target = {
     pageId,

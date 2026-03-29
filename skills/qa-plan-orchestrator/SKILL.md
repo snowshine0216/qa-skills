@@ -26,7 +26,7 @@ Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases
 ## Usage
 
 ```bash
-bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume]
+bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--feature-family <key>]
 ```
 
 ### Arguments
@@ -34,6 +34,7 @@ bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resum
 - `ISSUE_KEY` — Jira issue key (e.g. `BCIN-1234`) — **required**
 - `--dry-run` — Run phases but skip Teams notification
 - `--resume` — Resume from last completed phase (skips phases already in `task.json`)
+- `--feature-family <key>` — Knowledge pack key to load (e.g. `report-editor`). Optional when `benchmarks/qa-plan-v2/cases.json` has an entry for the feature ID.
 
 ### Examples
 
@@ -46,6 +47,9 @@ bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --dry-run
 
 # Resume after interruption
 bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --resume
+
+# Explicit knowledge pack (for features not in cases.json)
+bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-9999 --feature-family report-editor
 ```
 
 ## Output
