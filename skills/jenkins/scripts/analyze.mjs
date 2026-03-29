@@ -126,6 +126,12 @@ async function main() {
   const imagesDir = resolve(outputDir, 'images')
   mkdirSync(imagesDir, { recursive: true })
 
+  // Require --view or --job
+  if (!args.view && !args.job) {
+    console.error('Must specify --view <viewName> or --job <jobName>.')
+    process.exit(1)
+  }
+
   // Step 1: Get failing jobs
   let failingJobs = []
   if (args.view) {
@@ -150,7 +156,7 @@ async function main() {
   // Step 2: For each failing job, fetch console + artifacts + download images
   const allImagePairs = []
   for (const job of failingJobs) {
-    const jobName = job.name
+    const jobName = sanitizeFilename(job.name)
     const buildNum = job.lastBuild?.number ?? 'lastBuild'
     const buildBase = `/job/${encodeURIComponent(jobName)}/${buildNum}`
     const jobUrl = `${jenkinsUrl}${buildBase}`
