@@ -41,7 +41,7 @@ async function runOneAgent(agentId, prompt, outputFile, opts = {}) {
 // so Promise.all serializes them. True parallelism requires SPAWN_BRIDGE=api or copilot.
 export async function runSourceFamilyAgents(agents, opts = {}) {
   if (resolveBridge() === 'orchestrator') {
-    const manifestPath = opts.manifestPath ?? (agents[0].outputFile.replace(/\/[^/]+$/, '') + '/.orch-phase1-manifest.json')
+    const manifestPath = opts.manifestPath ?? (dirname(agents[0].outputFile) + '/.orch-phase1-manifest.json')
     await writeManifestFile(manifestPath, buildOrchManifest(agents))
     throw new OrchestratorSpawnSignal(manifestPath)
   }
@@ -52,7 +52,7 @@ export async function runSourceFamilyAgents(agents, opts = {}) {
 export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
   if (resolveBridge() === 'orchestrator') {
     const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
-    const manifestPath = outputFile.replace(/\/[^/]+$/, '') + `/.orch-${phasePrefix}${agentId}-manifest.json`
+    const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
     await writeManifestFile(manifestPath, buildOrchManifest([{ agentId, prompt, outputFile }]))
     throw new OrchestratorSpawnSignal(manifestPath)
   }
