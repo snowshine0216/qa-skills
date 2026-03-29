@@ -44,9 +44,18 @@ output/qa-summary/<ISSUE_KEY>/
 | `JIRA_BASE_URL` | Yes | Jira instance base URL |
 | `JIRA_EMAIL` | Yes | Jira account email |
 | `JIRA_API_TOKEN` | Yes | Jira API token |
+| `CONFLUENCE_PAGE_URL` | Yes* | URL of existing Confluence page to update (sets `publish_mode=update_existing`) |
+| `CONFLUENCE_PAGE_ID` | Yes* | ID of existing Confluence page to update (sets `publish_mode=update_existing`) |
+| `CONFLUENCE_PARENT_URL` | Yes* | URL of parent Confluence page under which to create a new page (sets `publish_mode=create_new`) |
+| `PARENT_PAGE_ID` | Yes* | ID of parent Confluence page under which to create a new page (sets `publish_mode=create_new`) |
+| `PLANNER_PLAN_PATH` | No | Override path to `qa_plan_final.md` (skips default lookup under `output/qa-plan-orchestrator/`) |
+
+\* At least one Confluence env var must be provided on a fresh run (`FRESH` report state). Phase 0 will BLOCK with an actionable message if none are set. `publish_mode` is auto-inferred from which variable is supplied — no need to set it manually.
 
 ## Prerequisites
 
 - QA plan must exist at `output/qa-plan-orchestrator/<ISSUE_KEY>/qa_plan_final.md`
-  (run `qa-plan-orchestrator` first, or pass `--planner-plan-path <path>` to override)
+  (run `qa-plan-orchestrator` first, or set `PLANNER_PLAN_PATH=<path>` to override)
+- A Confluence target must be provided via one of the Confluence env vars above (fresh runs only)
+- Phase 0 performs early validation on fresh runs and exits with `BLOCKED` if either the QA plan or Confluence target is missing, preventing a crash deep in later phases
 - If defect analysis is missing, it will be auto-invoked via `defects-analysis` skill

@@ -27,6 +27,20 @@ Rules:
 - Existing-page updates require user-provided page identity. The workflow must not guess a target page.
 - If Confluence access validation fails, stop and keep local final artifacts intact.
 
+## publish_mode Auto-inference (Phase 0)
+
+Phase 0 sets `publish_mode` in `task.json` automatically based on which Confluence env var is supplied — no manual `PUBLISH_MODE` override is needed in the common case:
+
+| Env var supplied | Inferred publish_mode |
+|---|---|
+| `CONFLUENCE_PAGE_URL` or `CONFLUENCE_PAGE_ID` | `update_existing` |
+| `CONFLUENCE_PARENT_URL` or `PARENT_PAGE_ID` | `create_new` |
+
+Rules:
+
+- Auto-inference only runs when `PUBLISH_MODE` is not already set explicitly.
+- Phase 0 blocks (exits 2) on fresh runs if none of these variables are set, before reaching any later phase.
+
 ## Notification Contract
 
 Preferred agent-orchestrated path:
