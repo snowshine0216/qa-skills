@@ -71,6 +71,9 @@ export function resolveKnowledgePackKey({
     if (matchingKeys.length === 1) {
       return { key: matchingKeys[0], source: 'cases_lookup' };
     }
+    if (matchingKeys.length > 1) {
+      return { key: 'general', source: 'default_general', warning: `cases.json has conflicting keys for ${normalizedFeatureId}: [${matchingKeys.join(', ')}]` };
+    }
   }
 
   return { key: 'general', source: 'default_general' };

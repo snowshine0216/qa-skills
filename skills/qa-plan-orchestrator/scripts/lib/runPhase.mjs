@@ -124,6 +124,11 @@ async function runPhase0(featureId, runDir) {
     throw new Error(`CONCURRENT_RUN_BLOCKED: active run ${task.run_key} detected; resolve it before starting a new run`)
   }
 
+  const envFeatureFamily = String(process.env.FEATURE_FAMILY || '').trim().toLowerCase() || null
+  if (envFeatureFamily && !task.feature_family) {
+    task.feature_family = envFeatureFamily
+  }
+
   const requestedSources = normalizeRequestedSourceFamilies(task.requested_source_families).length > 0
     ? normalizeRequestedSourceFamilies(task.requested_source_families)
     : ['jira']
