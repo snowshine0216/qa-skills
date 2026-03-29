@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.14] - 2026-03-29
+
+### Added
+- `skills/qa-summary`: full 7-phase QA summary report orchestrator migrated from openclaw-qa-workspace — orchestrates planner artifact lookup, defect analysis, LLM draft generation, internal review, Confluence publish, and Feishu notification; output goes to `output/qa-summary/<ISSUE_KEY>/` at repo root
+- `skills/qa-summary/scripts/orchestrate.sh`: main orchestrator — resolves REPO_ROOT via `git rev-parse`, runs phases 0–6 with SPAWN_MANIFEST delegation loop, handles BLOCKED markers and exit-code propagation
+- `skills/qa-summary/scripts/lib/phase0.mjs` through `phase6.mjs`: phase implementations — phase0 resolves QA plan from `output/qa-plan-orchestrator/`, phase2 auto-invokes defects-analysis via `spawnSync` when no defect artifacts found, phase5 propagates Confluence publish failures as exit 2, phase6 sends Feishu notification via `notify_feishu.mjs`
+- `skills/qa-summary/scripts/lib/resolveQaSummaryRepoRoot.mjs`: repo root resolver — finds root via `/output/qa-summary` marker in runDir path (4 levels up from `lib/`), with git fallback
+- `skills/qa-summary/scripts/lib/sharedSkillPaths.mjs`: cross-skill path resolver — resolves skills from `skills/<name>/` in this repo (replaces openclaw `.agents/skills/` registrar)
+- `skills/qa-summary/scripts/spawn_from_manifest.mjs`: LLM spawn loop using `callBridge()` from `lib/spawn-bridge.mjs`, replacing openclaw CLI spawning; supports `output_format` hint and test materialize mode
+- `skills/qa-summary/scripts/notify_feishu.mjs`: Feishu notification script replacing `notify_feishu.sh` — reads `FEISHU_*` env vars, sends `buildFeishuQaSummaryPublishedCard` interactive card, updates `run.json` with notification state
+- `skills/qa-summary/references/`: 6 markdown reference docs for planner artifacts, defect context, summary formatting, generation rubric, review rubric, and publish/notification
+- `skills/qa-summary/config/runtime-sources.json`: points `planner_run_root` and `defects_run_root` to repo-root `output/` layout
+- `lib/feishu/templates/qa-summary.mjs`: added `buildFeishuQaSummaryPublishedCard` export — green card with feature key, status, and optional Confluence URL
+- `lib/feishu/templates/qa-summary.test.mjs`: added 7 unit tests for `buildFeishuQaSummaryPublishedCard` (URL present/absent/none, header template, purity)
+
 ## [0.2.13] - 2026-03-29
 
 ### Fixed
