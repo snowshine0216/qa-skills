@@ -71,3 +71,16 @@ it('marks setup as blocked when a required source fails', async () => {
 
   await rm(outDir, { recursive: true, force: true });
 });
+
+it('marks setup as not blocked when only github fails', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'defects-analysis-runtime-'));
+  const result = await buildRuntimeSetup('BCIN-5809', ['jira', 'github'], outDir, {
+    env: { TEST_RUNTIME_ENV_OK: '1', TEST_GITHUB_BLOCKED: '1' },
+  });
+
+  expect(result.blocked).toBe(false);
+  const githubEntry = result.setup_entries.find((e) => e.source === 'github');
+  expect(githubEntry.status).toBe('blocked');
+
+  await rm(outDir, { recursive: true, force: true });
+});

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { mkdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..');
+const REPO_ROOT = resolve(SCRIPT_DIR, '../../..');
 
 function normalizeSources(rawSources) {
   return rawSources.map((entry) => entry.trim()).filter(Boolean);
@@ -15,7 +16,10 @@ function resolveJiraCommand(env) {
   if (env.JIRA_CLI_SCRIPT) {
     return { command: env.JIRA_CLI_SCRIPT, args: ['me'], shellScript: true };
   }
-  const repoScript = resolve(REPO_ROOT, '.agents/skills/jira-cli/scripts/jira-run.sh');
+  const repoScript = resolve(REPO_ROOT, 'skills/jira-cli/scripts/jira-run.sh');
+  if (!existsSync(repoScript)) {
+    return { command: repoScript, args: ['me'], shellScript: true, notFound: true };
+  }
   return { command: repoScript, args: ['me'], shellScript: true };
 }
 
@@ -26,6 +30,9 @@ function getTestEnvOk(env) {
 
 function checkGithub(env) {
   const testOk = getTestEnvOk(env);
+  if (testOk === 'ok' && env.TEST_GITHUB_BLOCKED === '1') {
+    return { source: 'github', status: 'blocked', command: 'test-fixture', message: 'GitHub auth mocked as unavailable' };
+  }
   if (testOk === 'ok') {
     return { source: 'github', status: 'ok', command: 'test-fixture', message: 'GitHub auth mocked as available' };
   }
@@ -50,6 +57,14 @@ function checkJira(env) {
     return { source: 'jira', status: 'blocked', command: 'test-fixture', message: 'Jira auth mocked as unavailable' };
   }
   const jiraCommand = resolveJiraCommand(env);
+  if (jiraCommand.notFound) {
+    return {
+      source: 'jira',
+      status: 'blocked',
+      command: jiraCommand.command,
+      message: `Jira script not found: ${jiraCommand.command}`,
+    };
+  }
   const jiraResult = spawnSync('/bin/bash', [jiraCommand.command, ...jiraCommand.args], {
     encoding: 'utf8',
     env,
@@ -96,7 +111,7 @@ export async function buildRuntimeSetup(runKey, sources, outDir, options = {}) {
   const env = options.env ?? process.env;
   const sourceList = normalizeSources(sources);
   const setupEntries = sourceList.map((source) => buildEntry(source, env));
-  const blocked = setupEntries.some((entry) => entry.status === 'blocked');
+  const blocked = setupEntries.some((entry) => entry.status === 'blocked' && entry.source !== 'github');
   const payload = {
     run_key: runKey,
     blocked,

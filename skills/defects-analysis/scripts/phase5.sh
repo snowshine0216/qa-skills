@@ -30,9 +30,21 @@ load_jira_server() {
     printf '%s\n' "${JIRA_SERVER%/}"
     return
   fi
+  # Workspace-relative env files first
+  for env_candidate in "$SCRIPT_DIR/../../../skills/jira-cli/.env" "$SCRIPT_DIR/../../../.env"; do
+    if [[ -f "$env_candidate" ]]; then
+      local val
+      val="$(grep -E '^JIRA_SERVER=' "$env_candidate" | sed 's/^[^=]*=//' | tr -d '"' | tr -d "'" | head -n1)"
+      if [[ -n "$val" ]]; then
+        printf '%s\n' "${val%/}"
+        return
+      fi
+    fi
+  done
+  # Legacy home path
   if [[ -f "$HOME/.agents/skills/jira-cli/.env" ]]; then
     local env_server
-    env_server="$(grep -E '^JIRA_SERVER=' "$HOME/.agents/skills/jira-cli/.env" | cut -d= -f2- | tr -d '"' | tr -d "'" | head -n1)"
+    env_server="$(grep -E '^JIRA_SERVER=' "$HOME/.agents/skills/jira-cli/.env" | sed 's/^[^=]*=//' | tr -d '"' | tr -d "'" | head -n1)"
     if [[ -n "$env_server" ]]; then
       printf '%s\n' "${env_server%/}"
       return

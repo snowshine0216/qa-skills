@@ -6,7 +6,7 @@ RUN_DIR="${2:-}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 RUN_KEY="$(basename "$RUN_DIR")"
 CONTEXT_DIR="$RUN_DIR/context"
-REPO_ROOT="${REPO_ROOT:-$(cd "$SCRIPT_DIR/../../../.." && pwd)}"
+REPO_ROOT="${REPO_ROOT:-$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)}"
 REGISTRAR_SH="$REPO_ROOT/.agents/skills/skill-path-registrar/scripts/skill_path_registrar.sh"
 FEATURE_KEY_INPUT="${FEATURE_KEY_INPUT:-}"
 RELEASE_VERSION_INPUT="${RELEASE_VERSION_INPUT:-}"
@@ -82,9 +82,14 @@ fetch_issue_type() {
     return
   fi
   jira_script="${JIRA_CLI_SCRIPT:-}"
-  if [[ -z "$jira_script" && -f "$REGISTRAR_SH" ]]; then
-    source "$REGISTRAR_SH"
-    resolve_shared_skill_script jira-cli scripts/jira-run.sh && jira_script="$RESOLVED_SKILL_SCRIPT"
+  if [[ -z "$jira_script" ]]; then
+    local fallback="$REPO_ROOT/skills/jira-cli/scripts/jira-run.sh"
+    if [[ -x "$fallback" ]]; then
+      jira_script="$fallback"
+    elif [[ -f "$REGISTRAR_SH" ]]; then
+      source "$REGISTRAR_SH"
+      resolve_shared_skill_script jira-cli scripts/jira-run.sh && jira_script="$RESOLVED_SKILL_SCRIPT"
+    fi
   fi
   if [[ -n "$jira_script" && -x "$jira_script" ]]; then
     set +e
