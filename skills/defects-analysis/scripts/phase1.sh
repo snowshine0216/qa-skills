@@ -6,9 +6,9 @@ RUN_DIR="${2:-}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONTEXT_DIR="$RUN_DIR/context"
 RUN_KEY="$(basename "$RUN_DIR")"
-REPO_ROOT="${REPO_ROOT:-$(cd "$SCRIPT_DIR/../../../.." && pwd)}"
+REPO_ROOT="${REPO_ROOT:-$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)}"
 REGISTRAR_SH="$REPO_ROOT/.agents/skills/skill-path-registrar/scripts/skill_path_registrar.sh"
-RUNS_ROOT="$REPO_ROOT/workspace-reporter/skills/defects-analysis/runs"
+RUNS_ROOT="$REPO_ROOT/output/defects-analysis"
 
 # Parse named args after positional $1/$2
 QA_OWNER_CLI=""
@@ -43,12 +43,11 @@ fi
 [[ -f "$CONTEXT_DIR/route_decision.json" ]] || { echo "Missing route_decision.json" >&2; exit 1; }
 
 load_jira_env() {
+  # Workspace-relative (highest priority, most specific)
+  [[ -f "$REPO_ROOT/skills/jira-cli/.env" ]] && source "$REPO_ROOT/skills/jira-cli/.env" >/dev/null 2>&1 || true
+  [[ -f "$REPO_ROOT/.env" ]] && source "$REPO_ROOT/.env" >/dev/null 2>&1 || true
+  # Legacy home path (lowest priority, may not exist)
   [[ -f "$HOME/.agents/skills/jira-cli/.env" ]] && source "$HOME/.agents/skills/jira-cli/.env" >/dev/null 2>&1 || true
-  if [[ -f "$REPO_ROOT/workspace-reporter/.env" ]]; then
-    export JIRA_API_TOKEN="${JIRA_API_TOKEN:-$(grep -E '^JIRA_API_TOKEN=' "$REPO_ROOT/workspace-reporter/.env" | cut -d= -f2- | tr -d '"' | tr -d "'")}"
-    export JIRA_SERVER="${JIRA_SERVER:-$(grep -E '^JIRA_SERVER=' "$REPO_ROOT/workspace-reporter/.env" | cut -d= -f2- | tr -d '"' | tr -d "'")}"
-    export JIRA_EMAIL="${JIRA_EMAIL:-$(grep -E '^JIRA_EMAIL=' "$REPO_ROOT/workspace-reporter/.env" | cut -d= -f2- | tr -d '"' | tr -d "'")}"
-  fi
 }
 
 resolve_jira_runner() {
@@ -56,6 +55,13 @@ resolve_jira_runner() {
     echo "$JIRA_CLI_SCRIPT"
     return
   fi
+  # Direct fallback first (workspace-local), registrar secondary
+  local fallback="$REPO_ROOT/skills/jira-cli/scripts/jira-run.sh"
+  if [[ -x "$fallback" ]]; then
+    echo "$fallback"
+    return
+  fi
+  # Legacy: try registrar if available
   if [[ -f "$REGISTRAR_SH" ]]; then
     source "$REGISTRAR_SH"
     if resolve_shared_skill_script jira-cli scripts/jira-run.sh && [[ -x "$RESOLVED_SKILL_SCRIPT" ]]; then
@@ -63,6 +69,7 @@ resolve_jira_runner() {
       return
     fi
   fi
+  [[ -f "$fallback" ]] && echo "WARN: jira-run.sh not executable: $fallback" >&2
   echo ""
 }
 

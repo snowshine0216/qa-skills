@@ -60,7 +60,7 @@ import {
 } from './promptBuilders.mjs'
 import { runSourceFamilyAgents, runSingleAgent } from './spawnAgents.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
-import { notifyTeams } from './notify.mjs'
+import { notifyFeishu, notifyTeams } from './notify.mjs'
 
 const PHASE_TO_GATE = {
   phase1: 'phase_1_evidence_gathering',
@@ -146,6 +146,16 @@ async function runPhase0(featureId, runDir) {
   }
   run.knowledge_pack_summary_generated_at = new Date().toISOString()
 
+  const hasSupportingIssues = normalizeIssueKeys(task.supporting_issue_keys).length > 0
+  const hasDeepResearch = Array.isArray(task.deep_research_topics) && task.deep_research_topics.length > 0
+  if (!hasSupportingIssues && !hasDeepResearch) {
+    console.log(
+      'COVERAGE_WARNING: task.json has no supporting_issue_keys and no deep_research_topics. ' +
+      'QA plan coverage will be based solely on primary source artifacts. ' +
+      'Consider adding a supporting issue (prior release of same feature) and deep research topics to improve coverage depth.'
+    )
+  }
+
   task.report_state = await classifyReportState(runDir)
   task.current_phase = 'phase_0_runtime_setup'
   task.requested_source_families = requestedSources
@@ -196,20 +206,28 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   state.task.overall_status = 'completed'
   state.run.finalized_at = new Date().toISOString()
 
-  const summaryFile = join(runDir, 'context', `final_plan_summary_${featureId}.md`)
-  let teamsWarning = ''
+  let notifyWarning = ''
   try {
-    await notifyTeams(featureId, summaryFile, '', dryRun)
+    await notifyFeishu(featureId, runDir, dryRun)
     state.run.notification_pending = false
   } catch (error) {
-    teamsWarning = `TEAMS_NOTIFY_FAILED: ${error.message}`
+    notifyWarning = `FEISHU_NOTIFY_FAILED: ${error.message}`
     state.run.notification_pending = {
       feature_id: featureId,
-      final_path: finalPath,
+      channel: 'feishu',
       error: error.message,
       queued_at: new Date().toISOString(),
     }
-    console.log(teamsWarning)
+    console.log(notifyWarning)
+  }
+
+  if (process.env.NOTIFY_TEAMS === 'true') {
+    const summaryFile = join(runDir, 'context', `final_plan_summary_${featureId}.md`)
+    try {
+      await notifyTeams(featureId, summaryFile, '', dryRun)
+    } catch (error) {
+      console.log(`TEAMS_NOTIFY_FAILED: ${error.message}`)
+    }
   }
 
   await saveState(state)
@@ -265,6 +283,22 @@ async function spawnPhase1Agents(featureId, runDir, state) {
   // Reload state (agents may have written task/run via other processes in future)
   const freshState = await loadState(featureId, runDir)
   freshState.run.spawn_history = spawnHistory
+
+  // Warn (non-blocking) when expected artifacts were not written by phase1 agents
+  const missingArtifacts = []
+  for (const sourceFamily of requestedSources) {
+    const expectedPaths = getSourceFamilyArtifactPaths(sourceFamily, featureId).map((p) => join(runDir, p))
+    for (const p of expectedPaths) {
+      if (!(await fileExists(p))) missingArtifacts.push(p)
+    }
+  }
+  if (missingArtifacts.length > 0) {
+    console.log(
+      `PHASE_1_ARTIFACT_WARNING: expected artifacts not found:\n${missingArtifacts.map((p) => `  - ${p}`).join('\n')}\nQA plan coverage will be reduced. Fix source authentication or check agent logs.`
+    )
+    freshState.run.missing_phase1_artifacts = missingArtifacts
+  }
+
   await saveState(freshState)
 }
 

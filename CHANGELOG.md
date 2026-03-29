@@ -1,5 +1,65 @@
 # Changelog
 
+## [0.2.14] - 2026-03-29
+
+### Added
+- `skills/qa-plan-orchestrator/scripts/lib/buildQaPlanFeishuCard.mjs`: new pure Feishu card builder with green header, feature info block, artifact table, and coverage area table; I/O extraction helpers for feature title, parent key, artifact list, coverage areas, and scenario count from run directory artifacts
+- `skills/qa-plan-orchestrator/scripts/lib/notify.mjs`: `notifyFeishu()` — sends interactive Feishu card notification at phase 7 completion; Feishu is now the default channel, Teams becomes opt-in via `NOTIFY_TEAMS=true`
+- `skills/qa-summary`: full 7-phase QA summary report orchestrator migrated from openclaw-qa-workspace — orchestrates planner artifact lookup, defect analysis, LLM draft generation, internal review, Confluence publish, and Feishu notification; output goes to `output/qa-summary/<ISSUE_KEY>/` at repo root
+- `skills/qa-summary/scripts/orchestrate.sh`: main orchestrator — resolves REPO_ROOT via `git rev-parse`, runs phases 0–6 with SPAWN_MANIFEST delegation loop, handles BLOCKED markers and exit-code propagation
+- `skills/qa-summary/scripts/lib/phase0.mjs` through `phase6.mjs`: phase implementations — phase0 resolves QA plan from `output/qa-plan-orchestrator/`, phase2 auto-invokes defects-analysis via `spawnSync` when no defect artifacts found, phase5 propagates Confluence publish failures as exit 2, phase6 sends Feishu notification via `notify_feishu.mjs`
+- `skills/qa-summary/scripts/lib/resolveQaSummaryRepoRoot.mjs`: repo root resolver — finds root via `/output/qa-summary` marker in runDir path (4 levels up from `lib/`), with git fallback
+- `skills/qa-summary/scripts/lib/sharedSkillPaths.mjs`: cross-skill path resolver — resolves skills from `skills/<name>/` in this repo (replaces openclaw `.agents/skills/` registrar)
+- `skills/qa-summary/scripts/spawn_from_manifest.mjs`: LLM spawn loop using `callBridge()` from `lib/spawn-bridge.mjs`, replacing openclaw CLI spawning; supports `output_format` hint and test materialize mode
+- `skills/qa-summary/scripts/notify_feishu.mjs`: Feishu notification script replacing `notify_feishu.sh` — reads `FEISHU_*` env vars, sends `buildFeishuQaSummaryPublishedCard` interactive card, updates `run.json` with notification state
+- `skills/qa-summary/references/`: 6 markdown reference docs for planner artifacts, defect context, summary formatting, generation rubric, review rubric, and publish/notification
+- `skills/qa-summary/config/runtime-sources.json`: points `planner_run_root` and `defects_run_root` to repo-root `output/` layout
+- `lib/feishu/templates/qa-summary.mjs`: added `buildFeishuQaSummaryPublishedCard` export — green card with feature key, status, and optional Confluence URL
+- `lib/feishu/templates/qa-summary.test.mjs`: added 7 unit tests for `buildFeishuQaSummaryPublishedCard` (URL present/absent/none, header template, purity)
+
+### Changed
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs` Phase 7: switched from Teams-default to Feishu-default notification; Teams notification only fires when `NOTIFY_TEAMS=true`; Feishu failure stored in `notification_pending` with `channel: feishu`
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs` Phase 0: emit `COVERAGE_WARNING` when `task.json` has no `supporting_issue_keys` and no `deep_research_topics` — warns operator that coverage will be limited to primary source artifacts only
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs` Phase 1: after agents complete, check expected artifact paths and emit `PHASE_1_ARTIFACT_WARNING` with list of missing files; stores `missing_phase1_artifacts` in `run.json` for downstream visibility
+- `skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs` Phase 1 Jira prompt: mandate jira-cli (not browser), require ALL child issues with QA-relevance notes, require ALL customer and internal defects, require post-write file verification
+- `skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs` Phase 4a prompt: added explicit source artifact list, coverage mandate requiring exhaustive extraction from all source evidence (not just coverage ledger), i18n/privilege/version-gate coverage requirements
+- `skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs` Phase 5a prompt: added source evidence artifact count step before section-by-section audit — agent must add missing scenarios if draft has fewer than evidence-backed behaviors
+
+### Tests
+- `skills/qa-plan-orchestrator/scripts/test/buildQaPlanFeishuCard.test.mjs`: 15 unit tests for `buildQaPlanFeishuCard` pure function (header, fields, artifacts, coverage areas, edge cases)
+
+## [0.2.13] - 2026-03-29
+
+### Fixed
+- `skills/defects-analysis/scripts/check_runtime_env.mjs`: fix REPO_ROOT depth (`../../..` instead of `../../../..`) after workspace migration from `.agents/skills/` to `skills/`; fix jira script path to `skills/jira-cli/scripts/jira-run.sh`; add `existsSync` pre-flight so "script not found" gives a clear message instead of a ENOENT crash; github auth failure no longer hard-blocks jira-only workflows (`blocked` now excludes `source === 'github'`); add `TEST_GITHUB_BLOCKED` env var for independent github test fixture control
+- `skills/defects-analysis/scripts/phase0.sh`: fix REPO_ROOT using `git rev-parse --show-toplevel` (depth-independent); add direct `skills/jira-cli/scripts/jira-run.sh` fallback as primary jira resolver (registrar becomes secondary)
+- `skills/defects-analysis/scripts/phase1.sh`: same REPO_ROOT fix; change `RUNS_ROOT` from `workspace-reporter/skills/defects-analysis/runs` to `output/defects-analysis`; fix `load_jira_env` to source workspace-relative `.env` files before home fallback; fix `resolve_jira_runner` to try direct path first
+- `skills/defects-analysis/scripts/phase2.sh`: same REPO_ROOT, `load_jira_env`, and `resolve_jira_runner` fixes as phase1
+- `skills/defects-analysis/scripts/phase3.sh`: remove dead `node --input-type=module` invocation of missing `.agents/skills/lib/artifactRoots.mjs`; use `RUNS_ROOT` directly for `ARTIFACT_FEATURE_RUNS_ROOT`
+- `skills/defects-analysis/scripts/phase5.sh`: fix `load_jira_server` to check workspace-relative `.env` files (`skills/jira-cli/.env`, `.env`) before home fallback; switch `cut -d=` to `sed 's/^[^=]*//'` for env value extraction (handles `=` in values)
+
+### Tests
+- `skills/defects-analysis/scripts/test/check_runtime_env_mjs.test.mjs`: add test verifying github-only failure does not set `blocked: true`
+- `skills/defects-analysis/scripts/test/phase1.test.mjs`: update two tests to use `output/defects-analysis` directory structure matching the new `RUNS_ROOT`
+
+## [0.2.12] - 2026-03-29
+
+### Added
+- `skills/jenkins/scripts/analyze-view.sh`: shell orchestrator for Jenkins failed-job analysis — lists failing jobs in a view, fetches console log + image artifacts per job, generates spawn manifest, runs `lib/spawn-bridge.mjs` for LLM classification, assembles report; supports `SPAWN_BRIDGE=orchestrator` mode for parallel Claude sub-agents
+- `skills/jenkins/scripts/analyze-job.mjs`: data fetcher — downloads console log, lists and downloads image comparison artifacts (PNG/JPG/JPEG) to `output/`, applies rubrics, writes `analysis.json`; path-traversal guard, auth-failure recovery (401/403 → partial analysis, exit 0)
+- `skills/jenkins/scripts/rubrics.mjs`: configurable false-alarm rubric engine with `extractPixelCount`, `evaluateImageComparison`, `mergeRubrics`, and `DEFAULT_RUBRICS` (100px threshold)
+- `skills/jenkins/scripts/generate-manifest.mjs`: reads per-job `analysis.json` files, builds spawn manifest with inline analysis prompts including `needsVisualInspection` flag for image-based jobs
+- `skills/jenkins/scripts/generate-report.mjs`: aggregates per-job `verdict.json` + `analysis.json` verdicts into `report.json`; sends Feishu interactive card and Teams Adaptive Card when env vars are set
+- `lib/feishu/templates/jenkins-report.mjs`: Feishu card for Jenkins analysis report — red/orange/green header by verdict, stats row, per-category job lists with reasons
+- `lib/teams/templates/jenkins-report.mjs`: Teams Adaptive Card for Jenkins analysis report with matching structure
+- `skills/jenkins/scripts/rubrics.test.mjs`: 18 unit tests for rubric engine
+- `skills/jenkins/scripts/analyze-job.test.mjs`: 27 unit tests for pure functions (encodeJobPath, buildArtifactUrl, filterImageArtifacts, sanitizeArtifactPath, parseConsoleFailures, computeVerdict)
+- `skills/jenkins/scripts/generate-report.test.mjs`: 9 unit tests for parseVerdictFile and aggregateVerdicts
+
+### Changed
+- `skills/jenkins/SKILL.md`: added `## Analyze Failed Jobs` section documenting `analyze-view.sh` usage, rubric format, and `SPAWN_ORCHESTRATOR` handling instructions for Claude sub-agent parallel execution
+- `lib/spawn-bridge.mjs`: added `'orchestrator'` to `KNOWN_BRIDGES` set (prevents custom binary delegation when orchestrator mode is used)
+
 ## [0.2.11] - 2026-03-29
 
 ### Added

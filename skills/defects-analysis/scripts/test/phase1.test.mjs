@@ -38,8 +38,8 @@ it('expands release scope into feature keys and default actions', async () => {
 
 it('maps release feature states from canonical child runs', async () => {
   const root = await mkdtemp(join(tmpdir(), 'defects-analysis-phase1-plan-root-'));
-  const runDir = join(root, 'workspace-reporter', 'skills', 'defects-analysis', 'runs', 'release_26.03');
-  const skillRunsDir = join(root, 'workspace-reporter', 'skills', 'defects-analysis', 'runs');
+  const runDir = join(root, 'output', 'defects-analysis', 'release_26.03');
+  const skillRunsDir = join(root, 'output', 'defects-analysis');
   await mkdir(join(runDir, 'context'), { recursive: true });
   await mkdir(join(skillRunsDir, 'BCIN-5809', 'context'), { recursive: true });
   await mkdir(join(skillRunsDir, 'BCIN-5810', 'context'), { recursive: true });
@@ -85,8 +85,8 @@ it('maps release feature states from canonical child runs', async () => {
 
 it('applies explicit release refresh mode to every child selected action', async () => {
   const root = await mkdtemp(join(tmpdir(), 'defects-analysis-phase1-refresh-root-'));
-  const runDir = join(root, 'workspace-reporter', 'skills', 'defects-analysis', 'runs', 'release_26.03');
-  const skillRunsDir = join(root, 'workspace-reporter', 'skills', 'defects-analysis', 'runs');
+  const runDir = join(root, 'output', 'defects-analysis', 'release_26.03');
+  const skillRunsDir = join(root, 'output', 'defects-analysis');
   await mkdir(join(runDir, 'context'), { recursive: true });
   await mkdir(join(skillRunsDir, 'BCIN-5809', 'context'), { recursive: true });
   await mkdir(join(skillRunsDir, 'BCIN-5810', 'context'), { recursive: true });

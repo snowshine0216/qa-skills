@@ -143,6 +143,93 @@ bash skills/jenkins/scripts/run.sh --ci <label> jobs --view SNOW_JOBS
 ```
 The output includes `summary.failing` directly — no JSON parsing needed.
 
+## Analyze Failed Jobs
+
+Analyzes all failing jobs in a Jenkins view: fetches console logs and image comparison
+artifacts, applies configurable rubrics to auto-classify false alarms, then assembles
+a report with optional Feishu + Teams notifications.
+
+### Run
+
+```bash
+bash skills/jenkins/scripts/analyze-view.sh --ci <label> [--view <viewName>] [--rubrics '<json>']
+```
+
+**Examples:**
+```bash
+# Analyze all failing jobs in SNOW_JOBS view
+bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
+
+# Custom pixel threshold
+bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS \
+  --rubrics '{"imageComparison":{"maxDiffPixels":50,"maxDriftPercent":1.0,"pixelCountPatterns":[]}}'
+
+# Force use of a specific bridge
+SPAWN_BRIDGE=api bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
+
+# Dry-run (stub bridge — no LLM calls)
+SPAWN_BRIDGE=stub bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
+```
+
+### Notifications
+
+Set `FEISHU_CHAT_ID` and/or `TEAMS_WEBHOOK_URL` in `.env` for automatic notifications.
+
+### Output
+
+Results are written to `output/jenkins/<view>/<YYYY-MM-DD-HHMMSS>/`:
+- Per-job `analysis.json` — console failures, image comparison results, downloaded images
+- Per-job `verdict.json` — LLM classification result
+- `report.json` — aggregated summary with `realFailures`, `falseAlarms`, `unknowns`
+
+### SPAWN_ORCHESTRATOR Mode (parallel Agent sub-agents)
+
+When `SPAWN_BRIDGE=orchestrator`, the script emits two special lines and exits:
+
+```
+SPAWN_ORCHESTRATOR: /path/to/spawn_manifest.json
+SPAWN_RESUME_CMD: node .../generate-report.mjs /path/to/runDir --view ... --ci ...
+```
+
+**When you see `SPAWN_ORCHESTRATOR:` in the output, follow these steps exactly:**
+
+1. Read the manifest file at the path shown after `SPAWN_ORCHESTRATOR:`.
+
+2. Spawn parallel sub-agents via the Agent tool — **all in one message, one agent per
+   entry in `manifest.requests`**. Each sub-agent receives:
+   - The `task` string from `manifest.requests[N].openclaw.args.task`
+   - The `output_file` path from `manifest.requests[N].openclaw.args.output_file`
+
+3. Each sub-agent must:
+   a. Read the task prompt carefully.
+   b. If the prompt says `needsVisualInspection: true`, also use the Read tool to view
+      the image files listed in the task (multimodal visual inspection of PNG diffs).
+   c. Write a verdict JSON file to `output_file`:
+      ```json
+      {"verdict":"false_alarm|real_failure|unknown","reason":"one sentence explanation"}
+      ```
+
+4. After **all** sub-agents complete, run the `SPAWN_RESUME_CMD` shown in the output.
+
+### Rubrics
+
+Default rubric (pixel-drift threshold):
+```json
+{
+  "imageComparison": {
+    "maxDiffPixels": 100,
+    "maxDriftPercent": 1.0,
+    "falseAlarmKeywords": ["anti-aliasing", "sub-pixel", "rendering difference"]
+  }
+}
+```
+
+Verdict logic:
+- `false_alarm` — pixel count < `maxDiffPixels`, or a `falseAlarmKeyword` matched
+- `real_failure` — pixel count >= `maxDiffPixels`, or general console failures present
+- `unknown` — could not determine pixel count AND no keyword matched (needs human review)
+- `unknown` — ZERO failures detected in a red build (unrecognized failure mode)
+
 ## Notes
 
 - `--view` lists jobs in a named view (flat views only; nested folder views are not recursed).
