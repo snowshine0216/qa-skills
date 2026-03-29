@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.15] - 2026-03-29
+
+### Added
+- `skills/qa-summary/scripts/lib/phase0.mjs`: early validation in FRESH runs — BLOCKED with actionable message if QA plan file or Confluence target is missing, so pipeline fails fast instead of crashing deep in phase 1/5
+- `skills/qa-summary/scripts/lib/phase0.mjs`: `publish_mode` auto-inferred from which Confluence input type is supplied (`CONFLUENCE_PAGE_URL`/`CONFLUENCE_PAGE_ID` → `update_existing`; `CONFLUENCE_PARENT_URL`/`PARENT_PAGE_ID` → `create_new`) and stored in `task.json` for downstream phases
+- `skills/qa-summary/scripts/lib/phase0.mjs`: defects-analysis preview log at phase 0 — informs user whether phase 2 will auto-generate or ask to reuse/regenerate
+- `skills/qa-summary/scripts/lib/phase0.mjs`: `planner_plan_resolved_path` now populated in `task.json` when plan is found, so downstream phases don't re-derive the path
+- `skills/qa-summary/scripts/lib/phase0.test.mjs`: 13 tests covering all new validation, inference, and informational log behaviors
+
 ## [0.2.14] - 2026-03-29
 
 ### Added
