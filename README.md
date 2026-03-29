@@ -45,7 +45,8 @@ node --version  # should print v25.x.x
 - `feishu-app-id` — Feishu App ID
 - `feishu-app-secret` — Feishu App Secret
 - `feishu-chat-id` — Feishu chat/group ID
-- `jira-api-token` — Jira Personal Access Token
+- `jira-email` — Atlassian account email for Basic auth
+- `jira-api-token` — Jira Personal API token
 - `jira-base-url` — e.g. `https://your-org.atlassian.net`
 
 > Corporate network note: If `uv` install fails, your proxy may block PyPI. Set `UV_INDEX_URL` or use a mirror.
