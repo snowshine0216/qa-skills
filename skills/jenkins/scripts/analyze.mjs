@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { writeFileSync, mkdirSync, statSync } from 'node:fs'
-import { resolve, basename, dirname } from 'node:path'
+import { resolve, dirname } from 'node:path'
 import { resolveConfig, buildAuthHeader, summarizeJobs, matchPattern, sanitizeFilename } from './jenkins.mjs'
 import { extractFailures, matchArtifactsToTests } from './extract-failures.mjs'
 import { analyzeImagePair } from './analyze-image.mjs'
