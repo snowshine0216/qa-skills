@@ -2,7 +2,6 @@
 
 Consolidated QA skills monorepo. Sends notifications via Microsoft Teams and Feishu, runs daily RCA analysis via Jenkins cron, and provides a CLI for discovering and running QA skills.
 
-Replaces OpenClaw as the orchestration layer for QA automation.
 
 ## What's in here
 
