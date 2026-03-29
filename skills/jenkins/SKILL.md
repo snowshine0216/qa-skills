@@ -41,7 +41,7 @@ bash skills/jenkins/scripts/run.sh --ci android_ci jobs
 ### List jobs
 
 ```bash
-jenkins.mjs --ci <label> jobs [--pattern <glob>] [--view <viewName>]
+jenkins.mjs --ci <label> jobs [--pattern <glob>] [--view <viewName>] [--fail-on-failures]
 ```
 
 `--view` scopes the job list to a named Jenkins view (e.g., `SNOW_JOBS`).
@@ -50,6 +50,11 @@ Pass the raw view name as shown in the Jenkins UI, not URL-encoded (`SNOW JOBS` 
 
 The output includes a `summary` field: `{ failing, passing, building, disabled, never_run }`.
 Flat views only — nested folder views are not recursed.
+
+`--fail-on-failures` exits with code 3 when `summary.failing > 0`. Useful for CI pipelines:
+```bash
+bash skills/jenkins/scripts/run.sh --ci android_ci jobs --view SNOW_JOBS --fail-on-failures || alert
+```
 
 ### Trigger build
 
@@ -90,6 +95,37 @@ jenkins.mjs --ci <label> queue
 ```bash
 jenkins.mjs --ci <label> nodes
 ```
+
+### List/download artifacts
+
+```bash
+jenkins.mjs --ci <label> artifacts --job "my-job" --last
+jenkins.mjs --ci <label> artifacts --job "my-job" --build 123 --pattern "*.png"
+jenkins.mjs --ci <label> artifacts --job "my-job" --last --download /tmp/artifacts
+```
+
+Lists build artifacts. `--pattern` filters by filename glob. `--download <dir>` saves matching artifacts to disk. Filenames are sanitized to prevent path traversal. Partial download failures are reported (not fatal).
+
+### Analyze failures (vision pipeline)
+
+```bash
+bash skills/jenkins/scripts/run.sh analyze --ci <label> --view SNOW_JOBS
+bash skills/jenkins/scripts/run.sh analyze --ci <label> --job "specific-job" --last --threshold 0.7
+```
+
+Runs the full analysis pipeline:
+1. Fetches failing jobs (or a specific job's build)
+2. Downloads console output and artifacts
+3. Pairs baseline/actual screenshot artifacts
+4. Analyzes each pair via LLM vision (batches of 5)
+5. Generates a structured markdown report in `output/jenkins/<run-key>/`
+6. Sends Feishu notification if `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, and `FEISHU_CHAT_ID` are configured
+
+Classifications: `real_regression`, `environment_flake`, `false_alarm`, `needs_human_review`.
+
+Report structure: Overview (counts, root cause summary) → Needs Human Review → Real Regressions → Environment/False Alarm details. All sections include Jenkins URLs.
+
+Requires a vision-capable LLM bridge (`api` or `copilot`). Set `SPAWN_BRIDGE=api` with `ANTHROPIC_API_KEY`, or `SPAWN_BRIDGE=copilot` with appropriate config.
 
 ## Execution Rules (for Claude)
 

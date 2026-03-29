@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import { writeFileSync, mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { getJenkinsConfig, mergeConfig, loadDotenv } from '../../../lib/env.mjs'
 
 // Pure: build Basic auth header from user + token
@@ -50,6 +52,9 @@ export function parseArgs(argv) {
     params: null,
     tail: null,
     view: null,
+    download: null,
+    failOnFailures: false,
+    threshold: null,
   }
 
   let i = 0
@@ -64,6 +69,9 @@ export function parseArgs(argv) {
     if (arg === '--tail') { result.tail = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--view') { result.view = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--last') { result.last = true; i += 1; continue }
+    if (arg === '--download') { result.download = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--fail-on-failures') { result.failOnFailures = true; i += 1; continue }
+    if (arg === '--threshold') { result.threshold = argv[i + 1] ?? null; i += 2; continue }
     if (!arg.startsWith('-') && result.command === null) { result.command = arg; i += 1; continue }
     i += 1
   }
@@ -71,20 +79,54 @@ export function parseArgs(argv) {
   return result
 }
 
-const COMMANDS = ['jobs', 'build', 'status', 'console', 'stop', 'queue', 'nodes']
+// Pure: sanitize artifact filename to prevent path traversal
+export function sanitizeFilename(name) {
+  const cleaned = name.replace(/\.\.\//g, '').replace(/^\//g, '').replace(/[^a-zA-Z0-9._-]/g, '_')
+  if (!cleaned) throw new Error(`Invalid artifact filename: ${name}`)
+  return cleaned
+}
+
+// Pure: build request headers — only include Content-Type for POST/PUT
+export function buildRequestHeaders(authHeader, method) {
+  const headers = { Authorization: authHeader, Accept: 'application/json' }
+  if (method === 'POST' || method === 'PUT') {
+    headers['Content-Type'] = 'application/json'
+  }
+  return headers
+}
+
+// Effect: download binary content and write to disk
+export async function requestBinary(baseUrl, authHeader, path, destPath) {
+  const url = `${baseUrl}${path}`
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: { Authorization: authHeader },
+  })
+  if (!res.ok) throw new Error(`Download failed ${res.status}: ${url}`)
+  const buf = Buffer.from(await res.arrayBuffer())
+  mkdirSync(dirname(destPath), { recursive: true })
+  writeFileSync(destPath, buf)
+  return destPath
+}
+
+const COMMANDS = ['jobs', 'build', 'status', 'console', 'stop', 'queue', 'nodes', 'artifacts']
 
 function usage() {
   return `Usage:
-  jenkins.mjs --ci <label> jobs [--pattern <glob>]
+  jenkins.mjs --ci <label> jobs [--pattern <glob>] [--view <name>] [--fail-on-failures]
   jenkins.mjs --ci <label> build --job <jobName> [--params '<json>']
   jenkins.mjs --ci <label> status --job <jobName> [--build <number>] [--last]
   jenkins.mjs --ci <label> console --job <jobName> [--build <number>] [--last] [--tail <lines>]
   jenkins.mjs --ci <label> stop --job <jobName> --build <number>
   jenkins.mjs --ci <label> queue
   jenkins.mjs --ci <label> nodes
+  jenkins.mjs --ci <label> artifacts --job <jobName> [--build <number>] [--last] [--pattern <glob>] [--download <dir>]
 
-  --ci <label>  Jenkins instance label. Env prefix: JENKINS_<LABEL>_URL/USER/TOKEN
-                Omit to use JENKINS_DEFAULT_CI env var.`
+  --ci <label>            Jenkins instance label. Env prefix: JENKINS_<LABEL>_URL/USER/TOKEN
+                          Omit to use JENKINS_DEFAULT_CI env var.
+  --fail-on-failures      Exit code 3 if any jobs are failing (jobs command).
+  --download <dir>        Download matching artifacts to <dir> (artifacts command).
+  --threshold <value>     Threshold value for filtering.`
 }
 
 // Pure: simple glob matching (* = any chars)
@@ -98,11 +140,7 @@ async function request(baseUrl, authHeader, path, { method = 'GET', body = undef
   const url = `${baseUrl}${path}`
   const res = await fetch(url, {
     method,
-    headers: {
-      Authorization: authHeader,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
+    headers: buildRequestHeaders(authHeader, method),
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   })
 
@@ -152,6 +190,9 @@ async function main() {
     const jobs = data.jobs || []
     const filtered = opts.pattern ? jobs.filter(j => matchPattern(j.name, opts.pattern)) : jobs
     console.log(JSON.stringify({ jobs: filtered, total: filtered.length, summary: summarizeJobs(filtered) }, null, 2))
+    if (opts.failOnFailures && summarizeJobs(filtered).failing > 0) {
+      process.exit(3)
+    }
     return
   }
 
@@ -219,6 +260,36 @@ async function main() {
   if (opts.command === 'nodes') {
     const data = await requestJson(url, auth, '/computer/api/json?tree=computer[displayName,offline,offlineCauseReason,idle,jnlpAgent,launchSupported,manualLaunchReason,numExecutors]')
     console.log(JSON.stringify(data, null, 2))
+    return
+  }
+
+  if (opts.command === 'artifacts') {
+    if (!opts.job) { console.error(usage()); process.exit(1) }
+    const buildBase = opts.last
+      ? `/job/${encodeURIComponent(opts.job)}/lastBuild`
+      : `/job/${encodeURIComponent(opts.job)}/${opts.build}`
+    const data = await requestJson(url, auth, `${buildBase}/api/json`)
+    const artifacts = data.artifacts || []
+    const filtered = opts.pattern
+      ? artifacts.filter(a => matchPattern(a.fileName, opts.pattern))
+      : artifacts
+
+    if (opts.download) {
+      mkdirSync(opts.download, { recursive: true })
+      const results = await Promise.allSettled(
+        filtered.map(a => {
+          const safeName = sanitizeFilename(a.fileName)
+          const destPath = `${opts.download}/${safeName}`
+          return requestBinary(url, auth, `${buildBase}/artifact/${a.relativePath}`, destPath)
+            .then(p => ({ ok: true, file: safeName, path: p }))
+        })
+      )
+      const downloaded = results.filter(r => r.status === 'fulfilled').map(r => r.value)
+      const failed = results.filter(r => r.status === 'rejected').map(r => ({ ok: false, error: r.reason.message }))
+      console.log(JSON.stringify({ artifacts: filtered, total: filtered.length, downloaded, failed }, null, 2))
+    } else {
+      console.log(JSON.stringify({ artifacts: filtered, total: filtered.length, matched: filtered.length }, null, 2))
+    }
     return
   }
 }
