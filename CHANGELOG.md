@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.15] - 2026-03-29
+
+### Added
+- `lib/spawn-bridge.mjs`: `callBridgeVision()` for LLM image analysis — supports Anthropic and OpenAI-compatible vision APIs via `api` and `copilot` bridges; `resolveBridge()` extracted as shared helper
+- `skills/jenkins/scripts/jenkins.mjs`: `artifacts` command — list and download build artifacts with `--pattern` filtering and `--download <dir>` mode; `requestBinary()` for binary file downloads; `sanitizeFilename()` to prevent path traversal; `buildRequestHeaders()` — fixes Content-Type on GET requests; `--fail-on-failures` flag exits code 3 when `summary.failing > 0`
+- `skills/jenkins/scripts/extract-failures.mjs`: parse Jenkins console output for failed tests using provisional pattern matching
+- `skills/jenkins/scripts/analyze-image.mjs`: LLM vision analysis of baseline vs actual screenshot pairs — classifies as real_regression, environment_flake, false_alarm, or needs_human_review
+- `skills/jenkins/scripts/build-report.mjs`: structured markdown report generator — Overview → Needs Human Review → Real Regressions → Environment/False Alarms, all with Jenkins URLs
+- `skills/jenkins/scripts/analyze.mjs`: orchestrator pipeline — fetches failing jobs, downloads artifacts, pairs images, dispatches LLM vision in batches of 5, generates report, sends Feishu notification
+- `lib/feishu/templates/jenkins-analysis.mjs`: Feishu interactive card for analysis results — red/green header based on regression count
+- `skills/jenkins/scripts/run.sh`: routes `analyze` subcommand to `analyze.mjs`
+
+### Changed
+- `skills/jenkins/SKILL.md`: documented artifacts command, --fail-on-failures flag, and analyze workflow
+- `TODOS.md`: marked --fail-on-failures as completed, added mock LLM server TODO
+
+### Tests
+- 7 new test files, 102+ new tests covering all new modules (spawn-bridge vision, artifacts, extract-failures, analyze-image, build-report, analyze orchestrator, Feishu template)
+
 ## [0.2.14] - 2026-03-29
 
 ### Added

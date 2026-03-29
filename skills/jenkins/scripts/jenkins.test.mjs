@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { buildAuthHeader, resolveConfig, parseArgs, buildJobsPath, summarizeJobs } from './jenkins.mjs'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { buildAuthHeader, resolveConfig, parseArgs, buildJobsPath, summarizeJobs, sanitizeFilename, requestBinary, buildRequestHeaders } from './jenkins.mjs'
 
 describe('buildAuthHeader', () => {
   it('returns Basic base64-encoded user:token', () => {
@@ -151,5 +151,121 @@ describe('summarizeJobs', () => {
 
   it('returns all zeros for empty array', () => {
     expect(summarizeJobs([])).toMatchObject({ failing: 0, passing: 0, building: 0, disabled: 0, never_run: 0 })
+  })
+})
+
+describe('parseArgs — new flags', () => {
+  it('parses --download flag with path', () => {
+    const result = parseArgs(['artifacts', '--job', 'X', '--download', '/tmp/imgs'])
+    expect(result.download).toBe('/tmp/imgs')
+  })
+
+  it('parses --fail-on-failures flag', () => {
+    const result = parseArgs(['jobs', '--fail-on-failures'])
+    expect(result.failOnFailures).toBe(true)
+  })
+
+  it('parses --threshold flag', () => {
+    const result = parseArgs(['--threshold', '0.5'])
+    expect(result.threshold).toBe('0.5')
+  })
+
+  it('download defaults to null', () => {
+    const result = parseArgs(['artifacts', '--job', 'X'])
+    expect(result.download).toBeNull()
+  })
+
+  it('failOnFailures defaults to false', () => {
+    const result = parseArgs(['jobs'])
+    expect(result.failOnFailures).toBe(false)
+  })
+
+  it('threshold defaults to null', () => {
+    const result = parseArgs(['jobs'])
+    expect(result.threshold).toBeNull()
+  })
+})
+
+describe('sanitizeFilename', () => {
+  it('strips ../ from filenames', () => {
+    expect(sanitizeFilename('../../etc/passwd')).toBe('etc_passwd')
+  })
+
+  it('strips leading /', () => {
+    expect(sanitizeFilename('/etc/passwd')).toBe('etc_passwd')
+  })
+
+  it('replaces special chars but keeps alphanumeric, dash, underscore, dot', () => {
+    expect(sanitizeFilename('report (2).xml')).toBe('report__2_.xml')
+  })
+
+  it('preserves normal filenames', () => {
+    expect(sanitizeFilename('test-results.xml')).toBe('test-results.xml')
+  })
+
+  it('throws on empty string after sanitization', () => {
+    expect(() => sanitizeFilename('../../')).toThrow('Invalid artifact filename')
+  })
+})
+
+vi.mock('node:fs', () => ({
+  writeFileSync: vi.fn(),
+  mkdirSync: vi.fn(),
+}))
+
+describe('requestBinary', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('downloads binary data and writes to file', async () => {
+    const fakeBuffer = new Uint8Array([1, 2, 3]).buffer
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(fakeBuffer),
+    })
+    vi.stubGlobal('fetch', mockFetch)
+
+    const fs = await import('node:fs')
+
+    const result = await requestBinary('http://ci.test', 'Basic abc', '/artifact/file.bin', '/tmp/out/file.bin')
+
+    expect(result).toBe('/tmp/out/file.bin')
+    expect(mockFetch).toHaveBeenCalledWith('http://ci.test/artifact/file.bin', {
+      method: 'GET',
+      headers: { Authorization: 'Basic abc' },
+    })
+    expect(fs.writeFileSync).toHaveBeenCalledWith('/tmp/out/file.bin', expect.any(Buffer))
+    expect(fs.mkdirSync).toHaveBeenCalledWith('/tmp/out', { recursive: true })
+  })
+
+  it('throws on HTTP 404', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({ ok: false, status: 404 })
+    vi.stubGlobal('fetch', mockFetch)
+
+    await expect(requestBinary('http://ci.test', 'Basic abc', '/missing', '/tmp/x'))
+      .rejects.toThrow('Download failed 404')
+  })
+})
+
+describe('buildRequestHeaders', () => {
+  it('GET requests should NOT include Content-Type', () => {
+    const headers = buildRequestHeaders('Basic abc', 'GET')
+    expect(headers).toEqual({ Authorization: 'Basic abc', Accept: 'application/json' })
+    expect(headers['Content-Type']).toBeUndefined()
+  })
+
+  it('POST requests should include Content-Type: application/json', () => {
+    const headers = buildRequestHeaders('Basic abc', 'POST')
+    expect(headers).toEqual({
+      Authorization: 'Basic abc',
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    })
+  })
+
+  it('PUT requests should include Content-Type: application/json', () => {
+    const headers = buildRequestHeaders('Basic abc', 'PUT')
+    expect(headers['Content-Type']).toBe('application/json')
   })
 })
