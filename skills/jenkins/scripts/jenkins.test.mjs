@@ -139,6 +139,11 @@ describe('summarizeJobs', () => {
     expect(summarizeJobs(jobs)).toMatchObject({ disabled: 1, never_run: 0 })
   })
 
+  it('disabled job with prior FAILURE does not inflate failing count', () => {
+    const jobs = [{ color: 'disabled', lastBuild: { result: 'FAILURE' } }]
+    expect(summarizeJobs(jobs)).toMatchObject({ disabled: 1, failing: 0 })
+  })
+
   it('counts never-run jobs (lastBuild null, not disabled)', () => {
     const jobs = [{ color: 'notbuilt', lastBuild: null }]
     expect(summarizeJobs(jobs)).toMatchObject({ never_run: 1 })

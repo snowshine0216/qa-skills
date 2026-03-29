@@ -31,7 +31,7 @@ export function summarizeJobs(jobs) {
   const disabled = jobs.filter(j => j.color === 'disabled').length
   const neverRun = jobs.filter(j => j.lastBuild === null && j.color !== 'disabled').length
   // Exclude in-progress jobs from failing/passing — their result is null (not yet final)
-  const settled = jobs.filter(j => !j.color?.endsWith('_anime'))
+  const settled = jobs.filter(j => !j.color?.endsWith('_anime') && j.color !== 'disabled')
   const failing = settled.filter(j => j.lastBuild?.result === 'FAILURE').length
   const passing = settled.filter(j => j.lastBuild?.result === 'SUCCESS').length
   return { failing, passing, building, disabled, never_run: neverRun }
