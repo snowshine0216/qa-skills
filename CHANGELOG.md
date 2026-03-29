@@ -3,6 +3,8 @@
 ## [0.2.14] - 2026-03-29
 
 ### Added
+- `skills/qa-plan-orchestrator/scripts/lib/buildQaPlanFeishuCard.mjs`: new pure Feishu card builder with green header, feature info block, artifact table, and coverage area table; I/O extraction helpers for feature title, parent key, artifact list, coverage areas, and scenario count from run directory artifacts
+- `skills/qa-plan-orchestrator/scripts/lib/notify.mjs`: `notifyFeishu()` — sends interactive Feishu card notification at phase 7 completion; Feishu is now the default channel, Teams becomes opt-in via `NOTIFY_TEAMS=true`
 - `skills/qa-summary`: full 7-phase QA summary report orchestrator migrated from openclaw-qa-workspace — orchestrates planner artifact lookup, defect analysis, LLM draft generation, internal review, Confluence publish, and Feishu notification; output goes to `output/qa-summary/<ISSUE_KEY>/` at repo root
 - `skills/qa-summary/scripts/orchestrate.sh`: main orchestrator — resolves REPO_ROOT via `git rev-parse`, runs phases 0–6 with SPAWN_MANIFEST delegation loop, handles BLOCKED markers and exit-code propagation
 - `skills/qa-summary/scripts/lib/phase0.mjs` through `phase6.mjs`: phase implementations — phase0 resolves QA plan from `output/qa-plan-orchestrator/`, phase2 auto-invokes defects-analysis via `spawnSync` when no defect artifacts found, phase5 propagates Confluence publish failures as exit 2, phase6 sends Feishu notification via `notify_feishu.mjs`
@@ -14,6 +16,17 @@
 - `skills/qa-summary/config/runtime-sources.json`: points `planner_run_root` and `defects_run_root` to repo-root `output/` layout
 - `lib/feishu/templates/qa-summary.mjs`: added `buildFeishuQaSummaryPublishedCard` export — green card with feature key, status, and optional Confluence URL
 - `lib/feishu/templates/qa-summary.test.mjs`: added 7 unit tests for `buildFeishuQaSummaryPublishedCard` (URL present/absent/none, header template, purity)
+
+### Changed
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs` Phase 7: switched from Teams-default to Feishu-default notification; Teams notification only fires when `NOTIFY_TEAMS=true`; Feishu failure stored in `notification_pending` with `channel: feishu`
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs` Phase 0: emit `COVERAGE_WARNING` when `task.json` has no `supporting_issue_keys` and no `deep_research_topics` — warns operator that coverage will be limited to primary source artifacts only
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs` Phase 1: after agents complete, check expected artifact paths and emit `PHASE_1_ARTIFACT_WARNING` with list of missing files; stores `missing_phase1_artifacts` in `run.json` for downstream visibility
+- `skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs` Phase 1 Jira prompt: mandate jira-cli (not browser), require ALL child issues with QA-relevance notes, require ALL customer and internal defects, require post-write file verification
+- `skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs` Phase 4a prompt: added explicit source artifact list, coverage mandate requiring exhaustive extraction from all source evidence (not just coverage ledger), i18n/privilege/version-gate coverage requirements
+- `skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs` Phase 5a prompt: added source evidence artifact count step before section-by-section audit — agent must add missing scenarios if draft has fewer than evidence-backed behaviors
+
+### Tests
+- `skills/qa-plan-orchestrator/scripts/test/buildQaPlanFeishuCard.test.mjs`: 15 unit tests for `buildQaPlanFeishuCard` pure function (header, fields, artifacts, coverage areas, edge cases)
 
 ## [0.2.13] - 2026-03-29
 

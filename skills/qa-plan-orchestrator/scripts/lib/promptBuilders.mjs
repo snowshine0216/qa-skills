@@ -190,8 +190,18 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
   const normalized = String(sourceFamily || '').trim().toLowerCase()
   if (normalized === 'jira') {
     const required = [
-      `1. Main issue: ${ctx(`jira_issue_${featureId}.md`)} — fetch the primary feature issue.`,
-      `2. Related issues: ${ctx(`jira_related_issues_${featureId}.md`)} — linked, parent, child, and blocks/blocked-by issues relevant to ${featureId}. Include concise summaries for future reuse.`,
+      `1. Main issue: ${ctx(`jira_issue_${featureId}.md`)}
+   — Fetch via jira-cli (NOT browser exploration). If jira-cli fails, write "FETCH_FAILED: <reason>" and halt.
+   — Include: key, type, status, summary, full description, assignee, priority, fix versions, components, comments.
+   — Include ALL child issues table: key, type, summary, status, assignee, and a QA-relevance note for each.
+   — Include ALL linked customer defects (typically BCIN-* or similar, linked via "is caused by" / "relates to"): affected behavior, reported symptoms.
+   — Include ALL linked internal defects (typically DE-*, linked similarly): root cause, regression risk.
+   — After writing, verify the file exists at ${ctx(`jira_issue_${featureId}.md`)} before returning.`,
+      `2. Related issues: ${ctx(`jira_related_issues_${featureId}.md`)}
+   — For EACH child issue: write a QA-relevance section explaining testable behaviors introduced or changed by that story.
+   — For EACH customer defect: note the affected behavior and expected resolution behavior.
+   — For EACH internal defect: note the root cause and regression risk for QA purposes.
+   — After writing, verify the file exists before returning.`,
     ]
     if (hasSupportingArtifacts) {
       required.push(
@@ -245,9 +255,28 @@ function buildPhaseTaskText(phaseId, featureId, runDir, task) {
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
   const descriptions = {
     phase3: buildPhase3Description(featureId, runDir, task),
-    phase4a: `Read current context artifacts, stay below canonical top-layer grouping, and write ${paths.outputDraftPath}. You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.`,
+    phase4a: `Read the following source evidence artifacts completely before drafting — these are your primary coverage inputs:
+- ${runDir}/context/confluence_design_${featureId}.md (if present)
+- ${runDir}/context/jira_issue_${featureId}.md (if present)
+- ${runDir}/context/jira_related_issues_${featureId}.md (if present)
+- ${runDir}/context/deep_research_*.md (all, if present)
+- ${runDir}/context/coverage_ledger_${featureId}.md — this is the floor (minimum coverage), NOT the ceiling
+- ${runDir}/context/knowledge_pack_summary_${featureId}.md and knowledge_pack_retrieval_${featureId}.md (when a knowledge pack is active)
+
+Then write a COMPREHENSIVE subcategory-only QA draft at ${paths.outputDraftPath}.
+
+Coverage mandate:
+- Extract EVERY distinct user-facing behavior from every source artifact, no matter how minor.
+- For each behavior: cover all entry points, all user types, all data variants, all error/recovery paths.
+- If confluence_design describes 20 behaviors, produce at least 20 scenario chains in the draft.
+- Cover i18n: locale-aware verification for each dialog string added/changed in this release.
+- Cover privilege boundaries: include scenarios for users with and without required privileges.
+- Cover version/compatibility gates: scenarios for each version path mentioned in evidence.
+- Do not stop once you exhaust coverage_ledger rows — continue until ALL evidence-backed behaviors are represented.
+
+Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.`,
     phase4b: `Read ${paths.inputDraftPath}, group Phase 4a output into canonical top-layer labels, preserve subcategory and scenario granularity, and write ${paths.outputDraftPath}. Grouping and refactor may not silently shrink coverage. If a scenario does not fit a canonical layer, keep the local grouping and add an explicit HTML exception comment. Few-shot cleanup belongs to Phase 6, not this phase. You may do one bounded supplemental research pass when grouping evidence is insufficient.`,
-    phase5a: `Read every intermediate context artifact already present under ${runDir}/context, audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review, refactor ${paths.inputDraftPath}, and write ${runDir}/context/review_notes_${featureId}.md, ${runDir}/context/review_delta_${featureId}.md, and ${paths.outputDraftPath}. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. The pass must preserve or enrich evidence-backed coverage, self-review against the Phase 5a rubric, may do one bounded supplemental research pass when evidence is insufficient, and must end with an explicit review_delta disposition of either accept or return phase5a.`,
+    phase5a: `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. If the current draft has materially fewer scenario chains than behaviors found in source artifacts, add the missing scenarios before proceeding with the section-by-section audit. Then: read every intermediate context artifact already present under ${runDir}/context, audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review, refactor ${paths.inputDraftPath}, and write ${runDir}/context/review_notes_${featureId}.md, ${runDir}/context/review_delta_${featureId}.md, and ${paths.outputDraftPath}. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. The pass must preserve or enrich evidence-backed coverage, self-review against the Phase 5a rubric, may do one bounded supplemental research pass when evidence is insufficient, and must end with an explicit review_delta disposition of either accept or return phase5a.`,
     phase5b: `Read ${paths.inputDraftPath}, ${runDir}/context/review_notes_${featureId}.md, and ${runDir}/context/review_delta_${featureId}.md. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, refactor the plan when checkpoint gaps are fixable, and write ${runDir}/context/checkpoint_audit_${featureId}.md, ${runDir}/context/checkpoint_delta_${featureId}.md, and ${paths.outputDraftPath}. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`,
     phase6: `Read ${paths.inputDraftPath}, ${runDir}/context/review_notes_${featureId}.md, ${runDir}/context/review_delta_${featureId}.md, ${runDir}/context/checkpoint_audit_${featureId}.md, and ${runDir}/context/checkpoint_delta_${featureId}.md. Produce ${paths.outputDraftPath} plus ${runDir}/context/quality_delta_${featureId}.md. The final draft must preserve reviewed coverage scope, canonical top-layer grouping, subcategory layering, atomic nested steps, and final few-shot cleanup. One bounded supplemental research pass is allowed only when final-quality evidence is insufficient.`,
   }
