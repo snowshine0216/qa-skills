@@ -296,7 +296,6 @@ export async function runPhase5(featureKey, runDir, input = {}, deps = {}) {
   const pageId = input.confluence_page_id || process.env.CONFLUENCE_PAGE_ID || persistedTarget.pageId;
   const pageUrl = input.confluence_page_url || process.env.CONFLUENCE_PAGE_URL || persistedTarget.pageUrl;
   let publishSpace = input.publish_space || process.env.PUBLISH_SPACE || persistedTarget.publishSpace;
-  const publishTitle = input.publish_title || process.env.PUBLISH_TITLE || persistedTarget.publishTitle;
   const parentPageId =
     input.parent_page_id ||
     process.env.PARENT_PAGE_ID ||
@@ -321,11 +320,8 @@ export async function runPhase5(featureKey, runDir, input = {}, deps = {}) {
     publishSpace = process.env.PUBLISH_SPACE || process.env.DEFAULT_PUBLISH_SPACE || defaultSpace;
   }
 
-  let resolvedTitle = publishTitle;
-  if (publishMode === 'create_new' && !resolvedTitle) {
-    const featureSummary = await resolveFeatureSummary(featureKey, runDir, deps.fetchFeatureSummary);
-    resolvedTitle = featureSummary ? `${featureKey} ${featureSummary}` : `QA Summary — ${featureKey}`;
-  }
+  const featureSummary = await resolveFeatureSummary(featureKey, runDir, deps.fetchFeatureSummary);
+  const resolvedTitle = featureSummary ? `${featureKey} ${featureSummary}` : `QA Summary — ${featureKey}`;
 
   const target = {
     pageId,
