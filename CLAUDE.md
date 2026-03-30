@@ -76,6 +76,13 @@
   `RUN_DIR="${REPO_ROOT}/output/<skill-name>/${ISSUE_KEY}"`.
 - **Always reuse existing skill:** For jira / conflunce / github related command, always check existing scripts to see if it can be re-used. They are in `skills/jira-cli`, `skills/confluence`, `skills/github`
 
+### Spawn Subagent Pattern (Copilot way)
+- Always define the agent in `.github/agents/<name>.agent.md` with a `model:` field
+- Use `runSubagent({ agentName: "<name>", prompt: "..." })` — never pass model directly in the manifest
+- Add `agentName: "<name>"` to `openclaw` entry in spawn manifests; omit `model`
+- The `model:` field in `.agent.md` is only respected when invoked by `agentName`
+- Built-in platform agents (Explore, etc.) are not configurable — create a custom `.agent.md`
+
 ### Shared vs Skill-Specific Code
 - Shared code → `lib/` (notification clients, env loader, output resolver)
 - Skill-specific code → `skills/<name>/`
@@ -101,7 +108,10 @@ All coding must follow TDD. Tests are written before implementation.
 ### Test Structure
 - Unit tests for pure functions (no mocks needed)
 - Integration tests only at I/O boundaries
-- Test file mirrors source file: `foo.mjs` → `foo.test.mjs`
+- Tests live in a dedicated subfolder, NOT colocated with source:
+  - Skill scripts: `skills/<name>/scripts/test/*.test.mjs`
+  - Lib modules: `lib/tests/*.test.mjs` (or `lib/<module>/tests/*.test.mjs`)
+  - Test file names mirror source: `foo.mjs` → `test/foo.test.mjs`
 
 ---
 
