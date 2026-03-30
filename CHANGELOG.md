@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.0] - 2026-03-30
+
+### Added
+- `qa-skills setup` — interactive credential wizard; walks through Jira, LLM, Feishu, Teams, RCA Orchestrator, and Jenkins credential groups; skips already-set values; detects placeholder patterns (`xxx`, `your_`, `your-`, `...`); masks secret inputs with `read -rs`; runs `qa-skills doctor` at the end to validate
+- `_write_env_var` — pure bash helper for atomic `.env` writes: `mktemp` in same dir for same-filesystem rename, `printf %q` for safe sourcing of values with spaces/pipes/backticks, `chmod 600` on temp file before write
+- `_prompt_var` — interactive wrapper with explicit `env_file` parameter, `stty echo` SIGINT restore trap, `sed`-based value parser (handles `=` in values), `|| true` guards against `grep` exit codes under `set -euo pipefail`
+- `tests/write_env_var.sh` — 6 bash unit tests (create, update, special-chars round-trip, `[SET]` skip, `your-` placeholder, single-var regression)
+- Install one-liner in README: `[ -d ~/.qa-skills ] && git -C ~/.qa-skills pull || gh repo clone xuyin_mstr/qa-skills ~/.qa-skills` with `gh auth status` prereq guard
+- bash 5 prerequisite documented (macOS ships bash 3.2; `printf %q` requires bash 5+)
+
+### Changed
+- README Prerequisites section replaced with `gh`-based install flow; `Manual Prerequisites` removed
+- `install.sh` post-install "Next steps" now says `qa-skills setup` instead of `cp .env.example`
+
+### Fixed
+- `_write_env_var`: `grep -v ... > "$tmp" || true` prevents `set -e` abort when updating a single-var `.env` file (grep exits 1 when all lines match)
+- `_prompt_var`: `current="..." || current=""` prevents abort when var is absent from `.env`
+- `_setup`: `chmod 600 "$env_file"` applied to pre-existing `.env` files (not only on first create)
+
 ## [0.2.25] - 2026-03-30
 
 ### Added

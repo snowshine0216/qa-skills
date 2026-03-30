@@ -44,6 +44,7 @@ The `command:` field is executed by `bin/qa-skills run <name>`. It runs from the
 
 Before committing:
 - [ ] `npm test` passes
+- [ ] Bash scripts: `bash tests/<name>.sh` passes (if a corresponding test exists)
 - [ ] No module > 200 lines
 - [ ] No function > 50 lines
 - [ ] Pure functions have no I/O side effects

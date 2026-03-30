@@ -48,6 +48,38 @@
 **Priority:** P2
 **Depends on:** None
 
+## setup wizard / credentials
+
+### Validate LLM API key in doctor
+
+**What:** Add LLM validation to `qa-skills doctor` — make a lightweight test call to the configured `LLM_BASE_URL` with the `LLM_API_KEY` and report pass/fail.
+
+**Why:** `qa-skills setup` runs doctor at the end, but doctor doesn't validate LLM or Jenkins tokens. Users get a false "all clear" when their LLM key is wrong.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None
+
+### Org-specific .env.example defaults
+
+**What:** Pre-fill `.env.example` with org-specific values (e.g. real Jira base URL, real Jenkins CI label) so `qa-skills setup` shows fewer prompts for new team members.
+
+**Why:** The wizard skips vars that already have real-looking values. If `.env.example` ships with real org defaults, the first-run wizard becomes even lighter.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None
+
+### Automated SIGINT cleanup test
+
+**What:** Add a test using `expect` or `pexpect` that sends SIGINT during `read -rs` and verifies terminal echo is restored.
+
+**Why:** The `stty echo` SIGINT trap is untested. A regression would leave the user's terminal silently broken.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** bash testing infrastructure with expect/pexpect support
+
 ## Completed
 
 ### Add --feature-family CLI flag to run.sh

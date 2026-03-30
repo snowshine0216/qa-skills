@@ -115,6 +115,7 @@ All coding must follow TDD. Tests are written before implementation.
     - `skills/<name>/scripts/lib/foo.mjs` → `skills/<name>/scripts/test/foo.test.mjs`
     - `lib/foo.mjs` → `lib/tests/foo.test.mjs`
     - `lib/<module>/foo.mjs` → `lib/<module>/tests/foo.test.mjs`
+- Bash scripts are tested with bash unit tests in `tests/`: `bash tests/<name>.sh`
 
 ---
 
