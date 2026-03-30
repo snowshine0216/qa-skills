@@ -54,6 +54,7 @@ import {
 import {
   buildPhase1Agents,
   buildSinglePhaseAgent,
+  buildSinglePhaseReviewAgent,
   getSourceFamilyArtifactPaths,
   getApprovedSkillForFamily,
   getDisallowedToolsForFamily,
@@ -261,6 +262,9 @@ async function runSpawnPhase(featureId, runDir, phaseId) {
 
   if (phaseId === 'phase1') {
     await spawnPhase1Agents(featureId, runDir, state)
+  } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
+    const agent = await buildSinglePhaseReviewAgent(phaseId, featureId, runDir, state.task)
+    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, agentName: agent.agentName, outputDraftPath: agent.outputDraftPath })
   } else {
     const agent = await buildSinglePhaseAgent(phaseId, featureId, runDir, state.task)
     await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId })
@@ -449,8 +453,9 @@ async function postValidatePhase5a(featureId, runDir, state) {
   const reviewDeltaContent = await readRequiredText(reviewDeltaPath)
   const beforeContent = await readRequiredText(beforePath)
   const afterContent = await readRequiredText(afterPath)
-  if (beforeContent === afterContent) {
-    throw new Error('phase5a requires the latest draft to differ from the input draft')
+  // On 'accept' verdict the orchestrator may pass through the draft unchanged
+  if (beforeContent === afterContent && !/^accept\s*$/mi.test(reviewDeltaContent)) {
+    throw new Error('phase5a requires the latest draft to differ from the input draft when verdict is not accept')
   }
 
   const auditReqs = await listContextAuditRequirements(runDir, featureId)
@@ -499,8 +504,9 @@ async function postValidatePhase5b(featureId, runDir, state) {
     readRequiredText(beforePath),
     readRequiredText(draftPath),
   ])
-  if (beforeContent === afterContent) {
-    throw new Error('phase5b requires the latest draft to differ from the input draft')
+  // On 'accept' verdict the orchestrator may pass through the draft unchanged
+  if (beforeContent === afterContent && !/^accept\s*$/mi.test(checkpointDeltaContent)) {
+    throw new Error('phase5b requires the latest draft to differ from the input draft when verdict is not accept')
   }
 
   assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase5b round progression')

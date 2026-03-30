@@ -457,6 +457,53 @@ export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task) {
   }
 }
 
+// Build a review-only agent descriptor for phase5a and phase5b.
+// The subagent writes review/delta artifacts only — it does NOT write the output draft.
+// The orchestrator (Claude) reads the delta and applies fixes to the draft directly.
+export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, task) {
+  if (phaseId !== 'phase5a' && phaseId !== 'phase5b') {
+    throw new Error(`buildSinglePhaseReviewAgent only supports phase5a and phase5b, got: ${phaseId}`)
+  }
+  await assertPhasePrerequisites(phaseId, featureId, runDir)
+  const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
+  const refBlock = getPhaseReferenceInstructions(phaseId, SKILL_ROOT)
+  const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
+
+  let description
+  if (phaseId === 'phase5a') {
+    description = `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${runDir}/context/review_notes_${featureId}.md and ${runDir}/context/review_delta_${featureId}.md. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.`
+  } else {
+    description = `Read ${paths.inputDraftPath}, ${runDir}/context/review_notes_${featureId}.md, and ${runDir}/context/review_delta_${featureId}.md. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${runDir}/context/checkpoint_audit_${featureId}.md and ${runDir}/context/checkpoint_delta_${featureId}.md. Do NOT write or modify the draft — findings only. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`
+  }
+
+  const prompt = `Role: ${phaseId} reviewer for feature QA planning (report-only).
+
+Feature ID: ${featureId}
+Run directory: ${runDir}
+
+${refBlock}
+
+Requirements:
+- Write findings only — do NOT edit or write the draft file.
+- Update artifact lookup columns for artifacts you read when applicable.
+- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- Return the written artifact paths in the session result.
+
+Preflight before you write or return any artifact:
+- Read ${checklistPath} and apply it as a short validator-safe self-check.
+
+Task:
+${description}`
+
+  return {
+    agentId: phaseId,
+    agentName: 'qa-reviewer',
+    prompt,
+    outputFile: join(runDir, `${phaseId}_review_output.md`),
+    outputDraftPath: paths.outputDraftPath || '',
+  }
+}
+
 // Return per-source-family artifact paths for spawn_history recording
 export function getSourceFamilyArtifactPaths(sourceFamily, featureId) {
   const normalized = String(sourceFamily || '').trim().toLowerCase()

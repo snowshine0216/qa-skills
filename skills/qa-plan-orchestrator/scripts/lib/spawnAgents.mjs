@@ -18,7 +18,8 @@ function buildOrchManifest(agents) {
   return {
     requests: agents.map((a) => ({
       openclaw: {
-        args: { task: a.prompt, label: a.agentId, mode: 'run', runtime: 'subagent', output_file: a.outputFile },
+        ...(a.agentName ? { agentName: a.agentName } : {}),
+        args: { task: a.prompt, label: a.agentId, mode: 'run', runtime: 'subagent', output_file: a.outputFile, ...(a.outputDraftPath ? { output_draft_path: a.outputDraftPath } : {}) },
       },
     })),
   }
@@ -53,7 +54,7 @@ export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
   if (resolveBridge() === 'orchestrator') {
     const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
     const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
-    await writeManifestFile(manifestPath, buildOrchManifest([{ agentId, prompt, outputFile }]))
+    await writeManifestFile(manifestPath, buildOrchManifest([{ agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }]))
     throw new OrchestratorSpawnSignal(manifestPath)
   }
   return runOneAgent(agentId, prompt, outputFile, opts)
