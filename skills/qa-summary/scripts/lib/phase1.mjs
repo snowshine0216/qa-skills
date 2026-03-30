@@ -11,6 +11,49 @@ import { persistPlannerResolution } from './persistPlannerResolution.mjs';
 import { extractBackgroundSolutionSeed } from './extractBackgroundSolution.mjs';
 import { extractKnownLimitationsSeed } from './extractKnownLimitations.mjs';
 
+/**
+ * Extract prose from the Jira plain-text view between "**1. Description**" and the next
+ * bold-numbered section (e.g. "**2. Use Cases**").  Returns empty string on any failure.
+ */
+async function fetchJiraDescriptionText(featureKey) {
+  try {
+    const { spawnSync } = await import('node:child_process');
+    const result = spawnSync('jira', ['issue', 'view', featureKey], {
+      encoding: 'utf8',
+      env: { ...process.env },
+    });
+    if (result.status !== 0 || !result.stdout) return '';
+    const text = result.stdout;
+    // Match the block starting at "**1. Description**" up to the next "**<digits>." section
+    const m = text.match(/\*\*1\.\s+Description\*\*[^\n]*\n([\s\S]*?)(?=\*\*\d+\.\s|$)/i);
+    if (!m) return '';
+    return m[1]
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('(')).// drop parenthetical instruction lines
+      join(' ')
+      .trim();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Build a minimal background/solution seed object from raw Jira description prose.
+ */
+function buildSeedFromJiraDescription(descriptionText) {
+  if (!descriptionText) return { backgroundText: '', problemText: '', solutionText: '', outOfScopeText: '', outOfScopeLines: [], raw: '' };
+  const raw = `## Background\n\n${descriptionText}`;
+  return {
+    backgroundText: descriptionText,
+    problemText: descriptionText,
+    solutionText: '',
+    outOfScopeText: '',
+    outOfScopeLines: [],
+    raw,
+  };
+}
+
 async function fetchJiraFeatureMeta(featureKey, deps = {}) {
   try {
     if (deps.spawnJira) return deps.spawnJira(featureKey);
@@ -147,7 +190,18 @@ export async function runPhase1(featureKey, runDir) {
   const combinedForSeed = [confluenceDesignText, deepResearchSynthesisText]
     .filter(Boolean)
     .join('\n\n');
-  const bgSeed = extractBackgroundSolutionSeed(combinedForSeed || resolved.seedMarkdown || '');
+  let bgSeed = extractBackgroundSolutionSeed(combinedForSeed || resolved.seedMarkdown || '');
+
+  // Fallback: if the planner sources yielded no background/solution content, fetch the
+  // Jira issue description directly. This happens when PLANNER_PLAN_PATH points to a
+  // standalone QA plan file that contains only test cases (no Background/Solution headings).
+  if (!bgSeed.backgroundText && !bgSeed.solutionText) {
+    const jiraDescText = await fetchJiraDescriptionText(featureKey);
+    if (jiraDescText) {
+      bgSeed = buildSeedFromJiraDescription(jiraDescText);
+    }
+  }
+
   await writeFile(
     join(runDir, 'context', 'background_solution_seed.md'),
     bgSeed.raw || '',
