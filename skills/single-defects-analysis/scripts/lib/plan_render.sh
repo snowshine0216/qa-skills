@@ -34,16 +34,51 @@ echo "- Priority: ${PRIORITY}"
 echo "- Risk Level: ${RISK_LEVEL}"
 echo
 echo "## Functional Coverage (FC) Steps"
-i=1
-while [[ "$i" -le "$FC_STEPS_COUNT" ]]; do
-  echo "${i}. Validate core behavior path ${i} for ${ISSUE_KEY}."
-  i=$((i+1))
-done
+
+# Extract Key Testing Areas from PR impact files (numbered list items)
+PR_STEPS=""
+if ls "$CONTEXT_DIR"/prs/*_impact.md >/dev/null 2>&1; then
+  PR_STEPS="$(
+    for f in "$CONTEXT_DIR"/prs/*_impact.md; do
+      awk '
+        /^## Key Testing Areas/ { in_section=1; next }
+        in_section && /^## / { in_section=0 }
+        in_section && /^[0-9]+\./ { print }
+      ' "$f"
+    done
+  )"
+fi
+
+if [[ -n "$PR_STEPS" ]]; then
+  echo "$PR_STEPS"
+else
+  # Fallback: generic numbered steps when no PR impact available
+  i=1
+  while [[ "$i" -le "$FC_STEPS_COUNT" ]]; do
+    echo "${i}. Verify behavior path ${i} for ${ISSUE_KEY}."
+    i=$((i+1))
+  done
+fi
 
 if [[ "$RISK_LEVEL" == "medium" || "$RISK_LEVEL" == "high" || "$RISK_LEVEL" == "critical" ]]; then
   echo
   echo "## Exploratory Testing"
-  if [[ "$RISK_LEVEL" == "medium" ]]; then
+  # Extract affected domains from PR impact files
+  DOMAINS=""
+  if ls "$CONTEXT_DIR"/prs/*_impact.md >/dev/null 2>&1; then
+    DOMAINS="$(
+      for f in "$CONTEXT_DIR"/prs/*_impact.md; do
+        awk '
+          /^## Affected Components/ { in_section=1; next }
+          in_section && /^## / { in_section=0 }
+          in_section && /^- / { print }
+        ' "$f"
+      done | head -5
+    )"
+  fi
+  if [[ -n "$DOMAINS" ]]; then
+    echo "$DOMAINS"
+  elif [[ "$RISK_LEVEL" == "medium" ]]; then
     echo "- Smoke test core flows; targeted exploratory on affected areas."
   else
     echo "- Validate adjacent modules for regression risk."

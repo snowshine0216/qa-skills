@@ -1,0 +1,100 @@
+import { describe, it, expect } from 'vitest';
+import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const { runPhase1 } = await import('../lib/phase1.mjs');
+
+async function makeRunDir(root, featureKey) {
+  const runDir = join(root, 'output', 'qa-summary', featureKey);
+  await mkdir(join(runDir, 'context'), { recursive: true });
+  await mkdir(join(runDir, 'drafts'), { recursive: true });
+  await mkdir(join(runDir, 'archive'), { recursive: true });
+  return runDir;
+}
+
+async function makePlannerArtifacts(root, featureKey) {
+  const plannerDir = join(root, 'output', 'qa-plan-orchestrator', featureKey);
+  await mkdir(plannerDir, { recursive: true });
+  await writeFile(
+    join(plannerDir, 'qa_plan_final.md'),
+    [
+      '# QA Plan',
+      '',
+      '- Test case: verify happy path',
+      '- Test case: verify error handling',
+    ].join('\n'),
+    'utf8'
+  );
+}
+
+async function makeJiraStub(binDir) {
+  const jiraPath = join(binDir, 'jira');
+  const jiraScript = [
+    '#!/usr/bin/env bash',
+    'set -euo pipefail',
+    'if [[ "${1:-}" == "issue" && "${2:-}" == "view" && "${4:-}" == "--output" && "${5:-}" == "json" ]]; then',
+    "  cat <<'JSON'",
+    '{"fields":{"summary":"Feature summary from Jira","fixVersions":[{"name":"11.6.0400.0100"}],"customfield_qa_owner":{"displayName":"QA Owner Name"}}}',
+    'JSON',
+    '  exit 0',
+    'fi',
+    "cat <<'TEXT'",
+    '**1. Description**',
+    'This release improves first-time setup reliability.',
+    '(Write clear acceptance criteria and add links.)',
+    'It also adds smarter retries for flaky integrations.',
+    '**2. Use Cases**',
+    '- Case 1',
+    'TEXT',
+  ].join('\n');
+  await writeFile(jiraPath, jiraScript, 'utf8');
+  await chmod(jiraPath, 0o755);
+}
+
+describe('phase1', () => {
+  it('falls back to Jira description text when planner seed has no background/solution sections', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase1-'));
+    const featureKey = 'FEAT-5001';
+    const runDir = await makeRunDir(root, featureKey);
+    const binDir = join(root, 'bin');
+    await mkdir(binDir, { recursive: true });
+    await makePlannerArtifacts(root, featureKey);
+    await makeJiraStub(binDir);
+
+    const originalPath = process.env.PATH || '';
+    process.env.PATH = `${binDir}:${originalPath}`;
+
+    try {
+      await writeFile(
+        join(runDir, 'task.json'),
+        JSON.stringify({ planner_run_root: 'output/qa-plan-orchestrator' }, null, 2),
+        'utf8'
+      );
+      await writeFile(join(runDir, 'run.json'), JSON.stringify({}, null, 2), 'utf8');
+
+      const code = await runPhase1(featureKey, runDir);
+      expect(code).toBe(0);
+
+      const seedJson = JSON.parse(
+        await readFile(join(runDir, 'context', 'background_solution_seed.json'), 'utf8')
+      );
+      expect(seedJson.backgroundText).toBe(
+        'This release improves first-time setup reliability. It also adds smarter retries for flaky integrations.'
+      );
+      expect(seedJson.problemText).toBe(seedJson.backgroundText);
+      expect(seedJson.solutionText).toBe('');
+      expect(seedJson.backgroundText).not.toContain('acceptance criteria');
+
+      const seedMarkdown = await readFile(
+        join(runDir, 'context', 'background_solution_seed.md'),
+        'utf8'
+      );
+      expect(seedMarkdown).toContain('## Background');
+      expect(seedMarkdown).toContain('This release improves first-time setup reliability.');
+    } finally {
+      process.env.PATH = originalPath;
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
