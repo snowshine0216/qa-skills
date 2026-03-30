@@ -454,8 +454,8 @@ async function postValidatePhase5a(featureId, runDir, state) {
   const reviewDeltaContent = await readRequiredText(reviewDeltaPath)
   const beforeContent = await readRequiredText(beforePath)
   const afterContent = await readRequiredText(afterPath)
-  // On 'accept' verdict the orchestrator may pass through the draft unchanged
-  if (beforeContent === afterContent && !/^accept\s*$/mi.test(reviewDeltaContent)) {
+  // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
+  if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(reviewDeltaContent)) {
     throw new Error('phase5a requires the latest draft to differ from the input draft when verdict is not accept')
   }
 
@@ -505,8 +505,8 @@ async function postValidatePhase5b(featureId, runDir, state) {
     readRequiredText(beforePath),
     readRequiredText(draftPath),
   ])
-  // On 'accept' verdict the orchestrator may pass through the draft unchanged
-  if (beforeContent === afterContent && !/^accept\s*$/mi.test(checkpointDeltaContent)) {
+  // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
+  if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(checkpointDeltaContent)) {
     throw new Error('phase5b requires the latest draft to differ from the input draft when verdict is not accept')
   }
 

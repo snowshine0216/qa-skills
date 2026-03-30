@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from '../lib/spawnAgents.mjs'
 
 async function captureManifest(agentId, prompt, outputFile, opts = {}) {
+  const prev = process.env.SPAWN_BRIDGE
   process.env.SPAWN_BRIDGE = 'orchestrator'
   try {
     await runSingleAgent(agentId, prompt, outputFile, opts)
@@ -19,7 +20,11 @@ async function captureManifest(agentId, prompt, outputFile, opts = {}) {
     const raw = await readFile(err.manifestPath, 'utf8')
     return JSON.parse(raw)
   } finally {
-    delete process.env.SPAWN_BRIDGE
+    if (prev === undefined) {
+      delete process.env.SPAWN_BRIDGE
+    } else {
+      process.env.SPAWN_BRIDGE = prev
+    }
   }
 }
 

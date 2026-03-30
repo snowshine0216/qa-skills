@@ -59,8 +59,8 @@ For each phase `0..5`:
      - Explicit owner given by user: pass the value as-is (e.g. `--qa-owner me` or `--qa-owner user@example.com`)
    - Example: `phase0.sh "26.04" <run-dir> --qa-owner current_user`
 2. If stdout includes `SPAWN_MANIFEST: <path>`:
-   - Read the manifest JSON at `<path>`. Each entry has the shape `{ "openclaw": { "agentName": "...", "args": { "task": "...", "output_file": "relative/path" } } }`.
-   - For each entry in `requests`: if `entry.openclaw.agentName` is present, spawn via `runSubagent({ agentName: entry.openclaw.agentName, prompt: entry.openclaw.args.task })`; otherwise spawn a general-purpose Agent with the task text. Write the agent response to `entry.openclaw.args.output_file` (resolved relative to the manifest file's directory).
+   - Read the manifest JSON at `<path>`. Each entry has the shape `{ "openclaw": { "agentName": "...(optional)", "args": { "task": "...", "output_file": "relative/path (optional)" } } }`.
+   - For each entry in `requests`: if `entry.openclaw.agentName` is present, spawn via `runSubagent({ agentName: entry.openclaw.agentName, prompt: entry.openclaw.args.task })`; otherwise spawn a general-purpose Agent with the task text. If `entry.openclaw.args.output_file` is present, write the agent response to the resolved absolute path; if absent, the agent writes its own required output files as specified in the task prompt.
    - Wait for all subagents to complete.
    - rerun `scripts/phaseN.sh <raw-input> <run-dir> --post`
 3. If stdout includes `DELEGATED_RUN: <path>`, record the delegated path and stop successfully.

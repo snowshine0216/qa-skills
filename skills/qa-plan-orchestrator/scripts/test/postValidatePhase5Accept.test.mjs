@@ -6,31 +6,31 @@ import { describe, it, expect } from 'vitest'
 
 function requiresDraftChange(beforeContent, afterContent, deltaContent) {
   // Mirrors the condition in postValidatePhase5a / postValidatePhase5b
-  return beforeContent === afterContent && !/^accept\s*$/mi.test(deltaContent)
+  return beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(deltaContent)
 }
 
 describe('phase5a/5b draft-change requirement', () => {
   it('requires change when before === after and verdict is not accept', () => {
-    expect(requiresDraftChange('draft', 'draft', '## Final Disposition\nreturn phase5a')).toBe(true)
+    expect(requiresDraftChange('draft', 'draft', '## Final Disposition\n- return phase5a')).toBe(true)
   })
 
   it('does not require change when before === after and verdict is accept', () => {
-    expect(requiresDraftChange('draft', 'draft', '## Final Disposition\naccept')).toBe(false)
+    expect(requiresDraftChange('draft', 'draft', '## Final Disposition\n- accept')).toBe(false)
   })
 
   it('does not require change when draft actually changed', () => {
-    expect(requiresDraftChange('old draft', 'new draft', 'return phase5a')).toBe(false)
+    expect(requiresDraftChange('old draft', 'new draft', '- return phase5a')).toBe(false)
   })
 
   it('does not require change when draft changed and verdict is accept', () => {
-    expect(requiresDraftChange('old', 'new', 'accept')).toBe(false)
+    expect(requiresDraftChange('old', 'new', '- accept')).toBe(false)
   })
 
-  it('requires change when delta contains "unacceptable" but no bare accept line', () => {
+  it('requires change when delta contains "unacceptable" but no accept bullet', () => {
     expect(requiresDraftChange('draft', 'draft', '## Final Disposition\nThe draft is unacceptable')).toBe(true)
   })
 
   it('requires change when delta says "not accept"', () => {
-    expect(requiresDraftChange('draft', 'draft', 'return phase5a (acceptance criteria not met)')).toBe(true)
+    expect(requiresDraftChange('draft', 'draft', '- return phase5a (acceptance criteria not met)')).toBe(true)
   })
 })
