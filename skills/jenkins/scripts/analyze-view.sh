@@ -62,9 +62,16 @@ while IFS= read -r JOB; do
   ARGS=(--ci "$CI_LABEL" --job "$JOB" --last --output-dir "$JOB_DIR")
   [[ -n "$RUBRICS" ]] && ARGS+=(--rubrics "$RUBRICS")
   echo "Analyzing: $JOB"
-  node "$SCRIPT_DIR/analyze-job.mjs" "${ARGS[@]}" || {
-    echo "Warning: analyze-job failed for $JOB, continuing..."
-  }
+  SUCCEEDED=false
+  for attempt in 1 2 3; do
+    if node "$SCRIPT_DIR/analyze-job.mjs" "${ARGS[@]}"; then
+      SUCCEEDED=true
+      break
+    fi
+    echo "Warning: attempt $attempt failed for $JOB, retrying in 5s..."
+    sleep 5
+  done
+  [[ "$SUCCEEDED" == "true" ]] || echo "Warning: all attempts failed for $JOB, skipping."
 done <<< "$FAILING_JOBS"
 
 # 4. Generate spawn manifest

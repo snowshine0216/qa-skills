@@ -1,6 +1,4 @@
-import { describe, it, expect } from 'vitest'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   parseConsoleFailures,
   buildArtifactUrl,
@@ -8,6 +6,8 @@ import {
   filterImageArtifacts,
   sanitizeArtifactPath,
   computeVerdict,
+  parseHtmlMismatchImages,
+  fetchHtmlReportImages,
 } from './analyze-job.mjs'
 
 // ── encodeJobPath ──────────────────────────────────────────────────────────────
@@ -188,5 +188,103 @@ describe('computeVerdict', () => {
       { verdict: 'unknown', reason: 'Could not determine' },
     ]
     expect(computeVerdict([], imageComparison)).toBe('unknown')
+  })
+})
+
+// ── parseHtmlMismatchImages ────────────────────────────────────────────────────
+
+describe('parseHtmlMismatchImages', () => {
+  it('returns empty array for HTML with no mismatch images', () => {
+    expect(parseHtmlMismatchImages('<html><body>no images here</body></html>')).toEqual([])
+  })
+
+  it('extracts testName and imageIndex from mismatch src', () => {
+    const html = `<img src="./mismatch/01_run_and_rerun_dossier/0.png" alt="">`
+    const result = parseHtmlMismatchImages(html)
+    expect(result).toHaveLength(1)
+    expect(result[0].testName).toBe('01_run_and_rerun_dossier')
+    expect(result[0].imageIndex).toBe(0)
+  })
+
+  it('extracts multiple images across different test cases', () => {
+    const html = [
+      `<img src="./mismatch/test_a/0.png" alt="">`,
+      `<img src="./mismatch/test_a/1.png" alt="">`,
+      `<img src="./mismatch/test_b/0.png" alt="">`,
+    ].join('\n')
+    const result = parseHtmlMismatchImages(html)
+    expect(result).toHaveLength(3)
+    expect(result.map(r => r.testName)).toEqual(['test_a', 'test_a', 'test_b'])
+    expect(result.map(r => r.imageIndex)).toEqual([0, 1, 0])
+  })
+
+  it('extracts percentDiff from nearby imageCompareDiff text', () => {
+    const html = `<p>imageCompareDiff={fullCompare_0=0.6701718534035936, fastCompare_0=0.011}</p><img src="./mismatch/test_case/0.png" alt="">`
+    const result = parseHtmlMismatchImages(html)
+    expect(result[0].percentDiff).toBeCloseTo(0.6701718534035936)
+  })
+
+  it('sets percentDiff to null when no imageCompareDiff text is nearby', () => {
+    const html = `<img src="./mismatch/test_case/0.png" alt="">`
+    const result = parseHtmlMismatchImages(html)
+    expect(result[0].percentDiff).toBeNull()
+  })
+})
+
+// ── fetchHtmlReportImages ──────────────────────────────────────────────────────
+
+describe('fetchHtmlReportImages', () => {
+  const originalFetch = globalThis.fetch
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  it('returns empty arrays when result.html returns 404', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 404 })
+    const result = await fetchHtmlReportImages('http://ci:8080', 'MyJob', 42, 'Basic auth', '/tmp/out')
+    expect(result).toEqual({ imageArtifacts: [], imageComparison: [] })
+  })
+
+  it('returns empty arrays when result.html has no mismatch images', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => '<html><body>no images</body></html>',
+    })
+    const result = await fetchHtmlReportImages('http://ci:8080', 'MyJob', 42, 'Basic auth', '/tmp/out')
+    expect(result).toEqual({ imageArtifacts: [], imageComparison: [] })
+  })
+
+  it('builds correct result.html URL from baseUrl, job, and build', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => '<html><body>no images</body></html>',
+    })
+    await fetchHtmlReportImages('http://ci:8080', 'MyJob', 99, 'Basic auth', '/tmp/out')
+    expect(globalThis.fetch.mock.calls[0][0]).toBe('http://ci:8080/job/MyJob/99/HTML_20Report/result.html')
+  })
+
+  it('uses custom reportName when provided', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => '<html><body>no images</body></html>',
+    })
+    await fetchHtmlReportImages('http://ci:8080', 'MyJob', 5, 'Basic auth', '/tmp/out', 'CustomReport')
+    expect(globalThis.fetch.mock.calls[0][0]).toBe('http://ci:8080/job/MyJob/5/CustomReport/result.html')
+  })
+
+  it('returns one imageArtifact and one imageComparison entry per mismatch image', async () => {
+    const html = `<img src="./mismatch/test_x/0.png" alt="">`
+    // First fetch: result.html. Second: image download (will fail but that's ok)
+    globalThis.fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, text: async () => html })
+      .mockRejectedValueOnce(new Error('network'))
+    const result = await fetchHtmlReportImages('http://ci:8080', 'MyJob', 1, 'Basic auth', '/tmp/out')
+    expect(result.imageArtifacts).toHaveLength(1)
+    expect(result.imageArtifacts[0].name).toBe('test_x_0.png')
+    expect(result.imageArtifacts[0].relativePath).toBe('mismatch/test_x/0.png')
+    expect(result.imageComparison).toHaveLength(1)
+    expect(result.imageComparison[0].testName).toBe('test_x')
+    expect(result.imageComparison[0].imageIndex).toBe(0)
   })
 })

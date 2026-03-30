@@ -119,25 +119,16 @@ export async function mergeConfluenceMarkdown({
   target,
   readPageContent = readConfluencePageContent,
 }) {
-  const planner = await loadPlannerMarkdown(runDir);
   const summary = await loadSummaryDraft(runDir, featureKey);
 
-  if (publishMode === 'create_new') {
-    // Publish only the QA Summary — do not embed the full QA plan.
+  // For both create_new and update_existing dedicated QA-summary pages:
+  // always publish the summary directly — the Confluence update API replaces
+  // the full page body, so merging with existing content (returned as plain
+  // text by `confluence read`) would produce garbled output.
+  if (publishMode === 'create_new' || publishMode === 'update_existing') {
     return summary.trim() + '\n';
   }
 
-  if (publishMode === 'update_existing' && (target?.pageId || target?.pageUrl)) {
-    const pageId = target.pageId || extractPageIdFromUrl(target.pageUrl);
-    if (!pageId) {
-      throw new Error('Unable to determine Confluence page ID for update_existing publish');
-    }
-    const currentPage = await readPageContent(pageId);
-    if (!currentPage || !currentPage.trim()) {
-      throw new Error(`Unable to read existing Confluence page content for page ${pageId}`);
-    }
-    return mergeExistingPageWithSummary(currentPage, summary);
-  }
-
+  const planner = await loadPlannerMarkdown(runDir);
   return mergeFallbackContent(planner, summary);
 }

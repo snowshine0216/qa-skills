@@ -85,6 +85,27 @@ function extractTestName(line) {
   return match ? match[1].replace(/:$/, '') : null
 }
 
+// Pure: parse mismatch images from an HTML Publisher report's result.html.
+// Returns [{ testName, imageIndex, percentDiff }] for each failing screenshot.
+// percentDiff is 0–1 (fullCompare value) or null if not parseable.
+export function parseHtmlMismatchImages(html) {
+  const results = []
+  // Match: src="./mismatch/<testName>/<index>.png"
+  const imgRe = /src="\.\/mismatch\/([^/]+)\/(\d+)\.png"/g
+  // For each image, also try to find the nearest imageCompareDiff text before it
+  let match
+  while ((match = imgRe.exec(html)) !== null) {
+    const testName = match[1]
+    const imageIndex = parseInt(match[2], 10)
+    // Search backward from image position for the nearest imageCompareDiff value
+    const before = html.slice(Math.max(0, match.index - 800), match.index)
+    const diffMatches = [...before.matchAll(/fullCompare_\d+=([0-9.]+)/g)]
+    const percentDiff = diffMatches.length > 0 ? parseFloat(diffMatches[diffMatches.length - 1][1]) : null
+    results.push({ testName, imageIndex, percentDiff })
+  }
+  return results
+}
+
 // Compute overall verdict from parsed failures
 // ZERO failures AND no image comparison → 'unknown' (build may be broken in unrecognized way)
 export function computeVerdict(generalFailures, imageComparison) {
@@ -136,6 +157,50 @@ async function downloadBinary(url, authHeader, localPath) {
   }
   const buf = await res.arrayBuffer()
   writeFileSync(localPath, Buffer.from(buf))
+}
+
+// I/O: fetch mismatch images from a Jenkins HTML Publisher report (HTML_20Report).
+// Returns { imageArtifacts, imageComparison } to merge into the analysis.
+// reportName defaults to 'HTML_20Report' (the urlName Jenkins assigns to "HTML Report").
+export async function fetchHtmlReportImages(baseUrl, job, buildNum, auth, outputDir, reportName = 'HTML_20Report') {
+  const jobPath = encodeJobPath(job)
+  const reportBaseUrl = `${baseUrl}/job/${jobPath}/${buildNum}/${reportName}`
+  const resultHtmlUrl = `${reportBaseUrl}/result.html`
+
+  let html
+  try {
+    html = await requestText(resultHtmlUrl, auth)
+  } catch (err) {
+    if (err.status === 404 || err.status === 403 || err.status === 401) return { imageArtifacts: [], imageComparison: [] }
+    throw err
+  }
+
+  const parsed = parseHtmlMismatchImages(html)
+  if (parsed.length === 0) return { imageArtifacts: [], imageComparison: [] }
+
+  const imagesDir = join(outputDir, 'images', 'html_report')
+  const imageArtifacts = []
+  const imageComparison = []
+
+  for (const { testName, imageIndex, percentDiff } of parsed) {
+    const relativePath = `mismatch/${testName}/${imageIndex}.png`
+    const imageUrl = `${reportBaseUrl}/${relativePath}`
+    let localPath = null
+
+    try {
+      localPath = sanitizeArtifactPath(imagesDir, relativePath)
+      await downloadBinary(imageUrl, auth, localPath)
+    } catch (err) {
+      console.error(`[analyze-job] Warning: could not download html report image ${relativePath}: ${err.message}`)
+      localPath = null
+    }
+
+    const name = `${testName}_${imageIndex}.png`
+    imageArtifacts.push({ name, relativePath, localPath, url: imageUrl })
+    imageComparison.push({ testName, imageIndex, percentDiff, consoleLines: [] })
+  }
+
+  return { imageArtifacts, imageComparison }
 }
 
 async function main() {
@@ -243,8 +308,18 @@ async function main() {
     // 404 or artifact fetch failure: continue with empty artifacts
   }
 
+  // Also fetch mismatch images from HTML Publisher report (HTML_20Report).
+  // These jobs publish side-by-side comparison PNGs there rather than as standalone artifacts.
+  try {
+    const htmlReport = await fetchHtmlReportImages(baseUrl, args.job, buildNum, auth, args.outputDir)
+    imageArtifacts.push(...htmlReport.imageArtifacts)
+    imageComparison.push(...htmlReport.imageComparison)
+  } catch (err) {
+    console.error(`[analyze-job] Warning: could not fetch html report images: ${err.message}`)
+  }
+
   const verdict = computeVerdict(general, imageComparison)
-  const needsVisualInspection = verdict === 'unknown' && imageArtifacts.length > 0
+  const needsVisualInspection = imageArtifacts.length > 0
 
   const analysis = {
     job: args.job,

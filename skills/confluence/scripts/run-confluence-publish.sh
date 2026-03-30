@@ -96,13 +96,19 @@ publish_by_title() {
 
   [ "$find_status" -eq 1 ] || return "$find_status"
   if [ -n "$PARENT_ID" ]; then
-    create_child_page_from_storage "$PAGE_TITLE" "$PARENT_ID" "$OUTPUT_HTML" >/dev/null
-    printf 'page_id=\nhtml=%s\naction=create-child\n' "$OUTPUT_HTML"
+    local create_out
+    create_out="$(create_child_page_from_storage "$PAGE_TITLE" "$PARENT_ID" "$OUTPUT_HTML" 2>/dev/null)"
+    local created_id
+    created_id="$(printf '%s\n' "$create_out" | grep -Eo '[0-9]{5,}' | head -1 || true)"
+    printf 'page_id=%s\nhtml=%s\naction=create-child\n' "$created_id" "$OUTPUT_HTML"
     return 0
   fi
 
-  create_page_from_storage "$PAGE_TITLE" "$SPACE_KEY" "$OUTPUT_HTML" >/dev/null
-  printf 'page_id=\nhtml=%s\naction=create\n' "$OUTPUT_HTML"
+  local create_out
+  create_out="$(create_page_from_storage "$PAGE_TITLE" "$SPACE_KEY" "$OUTPUT_HTML" 2>/dev/null)"
+  local created_id
+  created_id="$(printf '%s\n' "$create_out" | grep -Eo '[0-9]{5,}' | head -1 || true)"
+  printf 'page_id=%s\nhtml=%s\naction=create\n' "$created_id" "$OUTPUT_HTML"
 }
 
 main() {
