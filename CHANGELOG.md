@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.25] - 2026-03-30
+
+### Added
+- `.github/agents/qa-reviewer.agent.md` — Copilot agent definition for Phase 4 QA Summary review; model selection now lives in the agent file (`model: gpt-5.4`) and is resolved by `runSubagent({ agentName: "qa-reviewer" })` rather than a manifest field
+- `CLAUDE.md`: "Spawn Subagent Pattern (Copilot way)" guideline — documents `agentName`-based dispatch, `.agent.md` model resolution, and why passing `model` directly in manifests is silently ignored
+
+### Changed
+- `build_summary_review_spawn_manifest.mjs`: replaced `openclaw.model` with `openclaw.agentName: 'qa-reviewer'` — model is now resolved from `.github/agents/qa-reviewer.agent.md` by the Copilot runtime; `QA_SUMMARY_REVIEW_MODEL` env var no longer has any effect
+- `SKILL.md`: orchestrator loop now uses `runSubagent({ agentName, prompt })` pattern; `agentName` is optional (phases without it spawn a general-purpose agent); `QA_SUMMARY_REVIEW_MODEL` removed from inputs table
+- `CLAUDE.md` test structure rule: tests must live in a dedicated subfolder (`skills/<name>/scripts/test/`, `lib/tests/`) — colocating test files with source is no longer allowed
+
+### Removed
+- `MODEL_MAP` and `resolveReviewModel()` from `build_summary_review_spawn_manifest.mjs` — model selection is now purely via `.agent.md`; `QA_SUMMARY_REVIEW_MODEL` env var is removed
+
+### Fixed
+- Test files colocated with source in `skills/qa-summary/scripts/lib/` and `lib/` — moved to `skills/qa-summary/scripts/test/` and `lib/tests/` respectively; import paths updated (`./foo.mjs` → `../lib/foo.mjs` or `../foo.mjs`)
+- `build_summary_review_spawn_manifest.test.mjs`: replaced stale model-env-var assertions with `agentName` contract tests; added round > 1 prior-review-notes block coverage
+
 ## [0.2.24] - 2026-03-30
 
 ### Added
