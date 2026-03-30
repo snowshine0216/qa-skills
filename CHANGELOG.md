@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.1] - 2026-03-30
+
+### Changed
+- `defects-analysis` Phase 5 review subagent now spawns via `agentName: "qa-reviewer"` so `.github/agents/qa-reviewer.agent.md` is always used — consistent report-only review contract across skills
+- `qa-plan-orchestrator` phases 5a and 5b rearchitected to two-pass split pattern: qa-reviewer subagent writes findings only (review notes + delta artifacts), orchestrator applies fixes directly to the draft and loops up to 3 rounds per phase
+- `qa-plan-orchestrator` SKILL.md orchestrator loop updated with explicit `agentName`/`runSubagent` instructions and a full Phase 5a/5b review loop section
+- Accept-verdict bypass condition strengthened from substring match to exact line match `/^accept\s*$/mi` — prevents "unacceptable" or "not accept" prose from bypassing the draft-change requirement
+- Manifest `output_draft_path` field added alongside `output_file` so orchestrator writes phase drafts to the correct path rather than clobbering review artifacts
+
+### Added
+- `buildSinglePhaseReviewAgent()` in `promptBuilders.mjs` — builds review-only agent descriptors for phase5a/5b with report-only prompts and `agentName: "qa-reviewer"` on the descriptor
+- 12 new tests across `spawnAgents.test.mjs`, `promptBuilders.test.mjs`, and `postValidatePhase5Accept.test.mjs` covering agentName manifest contract, review agent descriptor shape, and accept-verdict logic including "unacceptable" false-positive regression cases
+
 ## [0.3.0] - 2026-03-30
 
 ### Added
