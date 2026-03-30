@@ -22,7 +22,7 @@ const MODEL_MAP = {
 };
 
 function resolveReviewModel() {
-  const key = (process.env.QA_SUMMARY_REVIEW_MODEL ?? 'haiku').toLowerCase();
+  const key = (process.env.QA_SUMMARY_REVIEW_MODEL ?? 'haiku').trim().toLowerCase();
   if (process.env.QA_SUMMARY_REVIEW_MODEL && !MODEL_MAP[key]) {
     process.stderr.write(
       `[qa-summary] Unknown QA_SUMMARY_REVIEW_MODEL "${process.env.QA_SUMMARY_REVIEW_MODEL}" — falling back to haiku\n`

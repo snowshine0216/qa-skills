@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { buildManifest, buildSubagentPrompt } from './build_summary_review_spawn_manifest.mjs';
 
 describe('build_summary_review_spawn_manifest — model field', () => {
@@ -42,6 +42,12 @@ describe('build_summary_review_spawn_manifest — model field', () => {
     const entry = manifest.requests[0];
     expect(entry.openclaw.model).toBeDefined();
     expect(entry.openclaw.args.model).toBeUndefined();
+  });
+
+  it('trims whitespace from QA_SUMMARY_REVIEW_MODEL before lookup', () => {
+    process.env.QA_SUMMARY_REVIEW_MODEL = '  sonnet  ';
+    const manifest = buildManifest('test prompt');
+    expect(manifest.requests[0].openclaw.model).toBe('claude-sonnet-4-6');
   });
 
   it('prompt is report-only — does not mention structural fix instructions', () => {

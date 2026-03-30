@@ -109,13 +109,14 @@ function buildRowLookup(rows) {
 }
 
 function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown, jiraMetadata, jiraBaseUrl }) {
+  const baseUrl = jiraBaseUrl ? jiraBaseUrl.replace(/\/+$/, '') : null;
   const planRowsByKey = buildRowLookup(parsedRows);
   const summaryRowsByKey = buildRowLookup(parseSummaryMetadataRows(summaryMarkdown));
   const result = [];
   for (const { label, key } of REQUIRED_ROWS) {
     if (key === 'feature') {
-      const featureValue = jiraBaseUrl
-        ? `[${featureKey}](${jiraBaseUrl}/browse/${featureKey})`
+      const featureValue = baseUrl
+        ? `[${featureKey}](${baseUrl}/browse/${featureKey})`
         : featureKey;
       result.push({ label, value: featureValue, usedPending: false });
       continue;
@@ -133,8 +134,8 @@ function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown,
       result.push({ label, value: pendingMsg, usedPending: true });
     }
   }
-  const featureFallbackValue = jiraBaseUrl
-    ? `[${featureKey}](${jiraBaseUrl}/browse/${featureKey})`
+  const featureFallbackValue = baseUrl
+    ? `[${featureKey}](${baseUrl}/browse/${featureKey})`
     : featureKey;
   if (result.length === 0) {
     result.push({ label: 'Feature', value: featureFallbackValue, usedPending: false });

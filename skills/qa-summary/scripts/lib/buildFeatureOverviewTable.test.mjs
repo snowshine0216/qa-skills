@@ -46,6 +46,18 @@ describe('buildFeatureOverviewTable — feature key hyperlink', () => {
     expect(result.markdown).toContain('| UX Design | Carol Jones |');
   });
 
+  it('strips trailing slash from jiraBaseUrl to avoid double-slash in URL', async () => {
+    const result = await buildFeatureOverviewTable({
+      featureKey: 'BCIN-7001',
+      planPath: null,
+      summaryPath: null,
+      jiraMetadata: null,
+      jiraBaseUrl: 'https://strategyagile.atlassian.net/',
+    });
+    expect(result.markdown).toContain('[BCIN-7001](https://strategyagile.atlassian.net/browse/BCIN-7001)');
+    expect(result.markdown).not.toContain('//browse/');
+  });
+
   it('shows PENDING placeholder for se_design and ux_design when not in jiraMetadata', async () => {
     const result = await buildFeatureOverviewTable({
       featureKey: 'FEAT-2',

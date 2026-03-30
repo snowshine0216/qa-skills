@@ -30,9 +30,9 @@ Use this rubric to self-review a generated QA Summary draft. Evaluate every crit
 
 ### C2 — Section 1 has a populated Feature Overview table
 
-**Pass**: Section 1 contains a Markdown table with rows for `Feature`, `Release`, `QA Owner`, `SE Design`, `UX Design`. Values may be `[PENDING — ...]` but must be present. The `Feature` row value must be a hyperlink (`[KEY](url)` format).
+**Pass**: Section 1 contains a Markdown table with rows for `Feature`, `Release`, `QA Owner`, `SE Design`, `UX Design`. Values may be `[PENDING — ...]` but must be present. If `JIRA_BASE_URL` was set during generation, the `Feature` row value must be a hyperlink (`[KEY](url)` format); if `JIRA_BASE_URL` was absent, plain text is acceptable.
 
-**Fail**: No table, table missing required rows, table has empty cells without a PENDING placeholder, or Feature row is plain text (not a hyperlink).
+**Fail**: No table, table missing required rows, or table has empty cells without a PENDING placeholder.
 
 ---
 
