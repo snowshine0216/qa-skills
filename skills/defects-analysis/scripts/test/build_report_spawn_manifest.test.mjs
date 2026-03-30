@@ -1,4 +1,4 @@
-import { it, expect } from 'vitest'
+import { it, describe, expect } from 'vitest'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -250,6 +250,18 @@ it('buildManifest produces valid JSON with count=1 and one request', () => {
   expect(manifest.requests[0].openclaw).toBeTruthy();
   expect(manifest.requests[0].openclaw.args).toBeTruthy();
   expect(manifest.requests[0].openclaw.args.task).toMatch(/Do the task/);
+});
+
+describe('buildManifest — agentName contract', () => {
+  it('returns agentName qa-reviewer', () => {
+    const manifest = buildManifest('test prompt');
+    expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer');
+  });
+
+  it('has no model field', () => {
+    const manifest = buildManifest('test prompt');
+    expect(manifest.requests[0].openclaw).not.toHaveProperty('model');
+  });
 });
 
 it('build_report_spawn_manifest.mjs CLI writes manifest file and prints SPAWN_MANIFEST', async () => {
