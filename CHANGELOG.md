@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.24] - 2026-03-30
+
+### Added
+- `ready-defects` skill — orchestrates analysis of all ready defects assigned to or reported by the current user; 4-phase bash orchestrator (resume detection, Jira fetch + spawn, aggregate report, Feishu notification); state machine via `task.json` resumes within-day runs without re-fetching; risk-sorted aggregate report (Critical first) with exact test steps and exploratory areas per defect
+- `lib/feishu/templates/ready-defects-card.mjs` — new Feishu interactive card template for multi-defect aggregate summaries; distinct from `defect-alert.mjs` which handles single-priority push notifications
+- 7 new test files (70 test cases) covering `normalizeIssue`, `buildSearchBody`, `riskRank`, `extractSection`, `computeRiskCounts`, `topRisk`, `buildTextSummary`, `computeAction`, `readExistingRisk`, `buildReadyDefectsCard`, all 5 `check_resume.sh` states, and 4 orchestrator E2E scenarios
+
+### Fixed
+- `send_feishu_card.mjs` — replaced `execSync` with template-literal shell command (shell injection risk) with `spawnSync` array args
+
 ## [0.2.23] - 2026-03-29
 
 ### Added
