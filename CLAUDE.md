@@ -111,7 +111,10 @@ All coding must follow TDD. Tests are written before implementation.
 - Tests live in a dedicated subfolder, NOT colocated with source:
   - Skill scripts: `skills/<name>/scripts/test/*.test.mjs`
   - Lib modules: `lib/tests/*.test.mjs` (or `lib/<module>/tests/*.test.mjs`)
-  - Test file names mirror source: `foo.mjs` → `test/foo.test.mjs`
+  - Test file paths mirror source paths, keeping the same filename and moving into the appropriate `test(s)` folder, for example:
+    - `skills/<name>/scripts/lib/foo.mjs` → `skills/<name>/scripts/test/foo.test.mjs`
+    - `lib/foo.mjs` → `lib/tests/foo.test.mjs`
+    - `lib/<module>/foo.mjs` → `lib/<module>/tests/foo.test.mjs`
 
 ---
 

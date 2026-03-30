@@ -76,6 +76,10 @@ export async function runFromManifest(manifestPath, opts = {}) {
       try {
         const task = buildSpawnTask(args)
         const model = request?.openclaw?.model ?? null
+        const agentName = request?.openclaw?.agentName ?? null
+        if (agentName && process.env.SPAWN_BRIDGE !== 'orchestrator') {
+          console.warn(`[spawn_from_manifest] agentName '${agentName}' ignored — use SPAWN_BRIDGE=orchestrator for named-agent routing`)
+        }
         const spawnOpts = model ? { ...opts, model } : opts
         const text = await callBridge(task, spawnOpts)
         if (!text || text.trim() === '') throw new Error('callBridge returned empty response')
