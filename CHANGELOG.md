@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.24] - 2026-03-30
+
+### Added
+- `buildFeatureOverviewTable`: `jiraBaseUrl` parameter — Feature row now renders as a Jira hyperlink `[KEY](JIRA_BASE_URL/browse/KEY)` when `JIRA_BASE_URL` env var is set
+- `phase1.mjs`: extracts `se_design` and `ux_design` fields from Jira (`customfield_se_design`, `customfield_ux_design`, and human-name aliases with `displayName`/`name` fallbacks); passes `JIRA_BASE_URL` to `buildFeatureOverviewTable`
+- `build_summary_review_spawn_manifest.mjs`: `QA_SUMMARY_REVIEW_MODEL` env var — controls Phase 4 review subagent model (`haiku` default, `sonnet`, `opus`); model ID embedded in spawn manifest at `entry.openclaw.model`; emits stderr warning for unrecognised values
+- `spawn_from_manifest.mjs`: reads `entry.openclaw.model` from manifest and forwards to `callBridge` opts
+- `buildFeatureOverviewTable.test.mjs` and `build_summary_review_spawn_manifest.test.mjs` — 11 new unit tests covering hyperlink generation, se/ux design PENDING placeholders, model env var resolution, and report-only prompt validation
+
+### Changed
+- `phase5.mjs`: `update_existing` mode now passes `--title` to the Confluence publish script when `publishTitle` is set (was omitted, leaving pages with stale titles after updates)
+- `qa-summary` Phase 4 review loop redesigned: review subagent is now **report-only** (writes findings to `phase4_review_notes.md`, no inline edits); orchestrator reads notes and applies fixes directly to the draft between rounds; max 3 rounds
+- `summary-formatting.md`, `summary-generation-rubric.md`, `summary-review-rubric.md`: Section 6 (Resolved Defects Detail) removed; sections 7–12 renumbered to 6–11; Section 4 restructured (Test Status + Open Defects replaces Risk Level); Section 5 adds priority mapping blockquote; Section 6 (Test Coverage) organized by QA plan sections; Section 7 (Performance) changed to table format; Section 8 (Security) refocused on coverage gaps
+
+### Fixed
+- `phase1.mjs`: added missing `fields['SE Design']?.name` and `fields['UX Design']?.name` fallback aliases for Jira instances that return human-name aliases without `displayName`
+- `buildFeatureOverviewTable.mjs`: dead-code fallback paths now respect `jiraBaseUrl` to preserve hyperlink invariant if ever reached
+- `build_summary_draft_spawn_manifest.mjs`: stale "Section 12" comment updated to "Section 11" after renumber
+
 ## [0.2.23] - 2026-03-29
 
 ### Added
