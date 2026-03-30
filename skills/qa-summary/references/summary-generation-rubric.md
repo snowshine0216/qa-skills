@@ -10,7 +10,7 @@ The draft must open with exactly this heading:
 ## 📊 QA Summary
 ```
 
-Followed immediately by exactly 12 numbered sections in this order:
+Followed immediately by exactly 11 numbered sections in this order:
 
 ```markdown
 ### 1. Feature Overview
@@ -18,13 +18,12 @@ Followed immediately by exactly 12 numbered sections in this order:
 ### 3. Code Changes Summary
 ### 4. Overall QA Status
 ### 5. Defect Status Summary
-### 6. Resolved Defects Detail
-### 7. Test Coverage
-### 8. Performance
-### 9. Security / Compliance
-### 10. Regression Testing
-### 11. Automation Coverage
-### 12. Known Limitations
+### 6. Test Coverage
+### 7. Performance
+### 8. Security / Compliance
+### 9. Regression Testing
+### 10. Automation Coverage
+### 11. Known Limitations
 ```
 
 No section may be omitted. No additional top-level sections may be inserted between them.
@@ -37,6 +36,7 @@ No section may be omitted. No additional top-level sections may be inserted betw
 
 - **Required**: Markdown table with exactly these rows: `Feature`, `Release`, `QA Owner`, `SE Design`, `UX Design`.
 - Source: `context/feature_overview_table.md` — copy it verbatim.
+- `Feature` row value must be a hyperlink: `[KEY](JIRA_BASE_URL/browse/KEY)`.
 - If a row value is missing in the source: use `[PENDING — <field> not available in planner artifact.]`.
 - Do not add prose above or below the table.
 
@@ -60,7 +60,15 @@ No section may be omitted. No additional top-level sections may be inserted betw
 ### Section 4. Overall QA Status
 
 - **Required**: Bullet list only (no tables, no prose paragraphs).
-- Must state all four of: current risk level, total defect count, open defect count, release recommendation.
+- Replace "Risk Level" with **"Test Status"** bullet:
+  - Value: `Pass`, `Pass with Conditions`, or `Fail`
+  - If `Pass with Conditions`, include a justification sentence on the same or following bullet
+- Add **Open Defects** subsection:
+  1. A 1–2 sentence summary of what open defects exist and their impact
+  2. A table: `Issue Key | Issue Summary | Priority`
+     - Issue Key must be a hyperlink: `[KEY](JIRA_BASE_URL/browse/KEY)`
+     - Source: `context/defect_summary.json` → `defects` array filtered to `status != Resolved`
+  3. If no open defects: state "No open defects."
 - When no defects: state explicitly that no feature defects were found in the chosen scope.
 - **Hard constraint**: No vague bullets like "Continue monitoring" or "Review open defects". Every bullet must reference specific data.
 
@@ -70,42 +78,48 @@ No section may be omitted. No additional top-level sections may be inserted betw
 - Rows: `Open`, `Resolved`, `Total`.
 - Values must come from `defect_summary.json` counters. Zero counts are fine — use `0`, not `—`.
 - When no defects: render the table with all zeros.
+- After the table, append a blockquote priority mapping note:
+  ```
+  > **Note:** Priority mapping — High defects are treated as P1; Low defects as P3. No P0/Critical or P2/Medium defects were identified in this batch.
+  ```
+- Adjust the note dynamically: if P0 defects exist, state which P0s were found; if P2 defects exist, include them.
 
-### Section 6. Resolved Defects Detail
-
-- **Required**: Markdown table with columns: `Defect ID | Summary | Priority | Resolution | Notes`.
-- Include only P0 and P1 resolved defects.
-- When P2/P3 resolved defects were omitted: append a trailing line `_N lower-priority resolved defects omitted._`
-- When no defects exist: one row with a single explanatory cell explaining no defects were found.
-- Defect ID must be a hyperlink: `[KEY](url)`.
-
-### Section 7. Test Coverage
+### Section 6. Test Coverage
 
 - **Required**: Bullet list only.
-- Source: planner artifact test coverage sections + defect-analysis context.
-- If no coverage data: `- [PENDING — No test coverage data available from planner or defect context.]`
+- Organize bullets by each section found in the QA plan (e.g., E2E Testing, Core Functionalities, Error Handling, Performance, Regression, etc.).
+- Source: `context/planner_summary_seed.md` — scan for section headings and produce one bullet group per section.
+- High-level summary per section — do not enumerate individual test cases.
+- If a section is absent from the QA plan: `- [PENDING — QA plan section not available.]`
+- If no coverage data at all: `- [PENDING — No test coverage data available from planner or defect context.]`
 
-### Section 8. Performance
+### Section 7. Performance
+
+- **Required**: Markdown table with columns: `Core Function | Previous Time | Current Time`.
+- If no performance stats are available, leave time cells empty with a note row: "To be filled by QA owner".
+- **Hard constraint**: Table format required — do not use a bullet list.
+
+### Section 8. Security / Compliance
 
 - **Required**: Bullet list only.
-- If no performance data: `- [PENDING — No performance data available.]`
-
-### Section 9. Security / Compliance
-
-- **Required**: Bullet list only.
+- Focus specifically on:
+  1. What security scenarios were tested (from QA plan's permissions/security section)
+  2. Coverage gaps — what was NOT tested and why
+  3. Any open security issues found
+- Source: QA plan's security/permissions sections from `context/planner_summary_seed.md`.
 - If no security data: `- [PENDING — No security or compliance data available.]`
 
-### Section 10. Regression Testing
+### Section 9. Regression Testing
 
 - **Required**: Bullet list only.
 - If no regression evidence: `- [PENDING — Regression execution evidence was not provided.]`
 
-### Section 11. Automation Coverage
+### Section 10. Automation Coverage
 
 - **Required**: Bullet list only.
 - If no coverage data: `- [PENDING — Automation coverage data is not available.]`
 
-### Section 12. Known Limitations
+### Section 11. Known Limitations
 
 - **Required**: Bullet list only.
 - Source: `context/known_limitations_seed.json` — use the `lines` array. Each line becomes one bullet.
@@ -129,5 +143,6 @@ No section may be omitted. No additional top-level sections may be inserted betw
 - ❌ No delegation to file paths in the draft content
 - ❌ No fabricated defect keys, PR numbers, or counts not present in source artifacts
 - ❌ No uniform risk levels — `Risk Level` must differ across PRs when source data differs
-- ❌ No missing section headings — all 12 `### N. Title` headings must appear
+- ❌ No missing section headings — all 11 `### N. Title` headings must appear
+- ❌ No bullet list in Section 7 (Performance) — table format required
 - ✅ Use only data from `context/defect_summary.json`, `context/no_defects.json`, `context/feature_overview_table.md`, `context/planner_summary_seed.md`, `context/background_solution_seed.md`, and `context/known_limitations_seed.json`
