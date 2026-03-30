@@ -14,6 +14,130 @@ _version() {
   cat "$VERSION_FILE" 2>/dev/null || echo "unknown"
 }
 
+# _write_env_var ENV_FILE VAR_NAME VALUE
+# Writes or updates VAR_NAME=VALUE in ENV_FILE.
+# Uses printf %q for safe sourcing (handles spaces, pipes, $, backticks).
+# Uses mktemp in same dir for atomic rename (same filesystem = atomic mv).
+# NOTE: printf %q requires bash 5+. Guard in _setup enforces this.
+_write_env_var() {
+  local env_file="$1" var_name="$2" value="$3"
+  if grep -q "^${var_name}=" "$env_file" 2>/dev/null; then
+    local tmp
+    tmp=$(mktemp "${env_file}.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    chmod 600 "$tmp"
+    grep -v "^${var_name}=" "$env_file" > "$tmp" || true
+    printf '%s=%q\n' "$var_name" "$value" >> "$tmp"
+    mv "$tmp" "$env_file"
+    trap - EXIT
+  else
+    printf '%s=%q\n' "$var_name" "$value" >> "$env_file"
+  fi
+}
+
+# _prompt_var ENV_FILE VAR_NAME DESCRIPTION [is_secret=false]
+# Prompts for a value if current value is absent or a placeholder.
+# Placeholder patterns: xxx, your_ (underscore), your- (hyphen), ...
+# Restores terminal echo on SIGINT (no stray silent terminal).
+_prompt_var() {
+  local env_file="$1" var_name="$2" description="$3" is_secret="${4:-false}"
+  local current
+  current="$(grep "^${var_name}=" "$env_file" 2>/dev/null | head -1 | sed 's/^[^=]*=//')" || current=""
+  if [ -n "$current" ] && [[ "$current" != *"xxx"* ]] && \
+     [[ "$current" != *"your_"* ]] && [[ "$current" != *"your-"* ]] && \
+     [[ "$current" != *"..."* ]]; then
+    echo "  [SET] $var_name"
+    return
+  fi
+  echo "  $description"
+  printf "  %s: " "$var_name"
+  local value
+  if [ "$is_secret" = "true" ]; then
+    trap 'stty echo 2>/dev/null; exit 130' INT TERM
+    read -rs value
+    echo
+    trap - INT TERM
+  else
+    read -r value
+  fi
+  if [ -n "$value" ]; then
+    _write_env_var "$env_file" "$var_name" "$value"
+    echo "  [SAVED]"
+  else
+    echo "  [SKIPPED]"
+  fi
+}
+
+_setup() {
+  # Require bash 5+ for reliable printf %q behavior (macOS ships bash 3.2 by default)
+  if (( BASH_VERSINFO[0] < 5 )); then
+    echo "Error: qa-skills setup requires bash 5 or later."
+    echo "Install via Homebrew: brew install bash"
+    echo "Then run: /usr/local/bin/bash $(command -v qa-skills) setup"
+    exit 1
+  fi
+
+  local env_file="$SCRIPT_DIR/.env"
+  local example_file="$SCRIPT_DIR/.env.example"
+
+  [ -d "$SCRIPT_DIR" ] || { echo "Error: SCRIPT_DIR is not set correctly"; exit 1; }
+  [ -f "$example_file" ] || { echo "Error: $example_file not found — is the repo intact?"; exit 1; }
+
+  echo "qa-skills setup — configure credentials"
+  echo ""
+  if [ ! -f "$env_file" ]; then
+    cp "$example_file" "$env_file"
+    chmod 600 "$env_file"
+    echo "Created .env (permissions: 600)"
+    echo ""
+  else
+    chmod 600 "$env_file"  # enforce 600 even if .env pre-exists with wrong perms
+  fi
+
+  echo "── Jira (required) ──────────────────────────────────────────"
+  _prompt_var "$env_file" "JIRA_BASE_URL"  "Atlassian base URL (e.g. https://yourcompany.atlassian.net)"
+  _prompt_var "$env_file" "JIRA_EMAIL"     "Atlassian account email"
+  _prompt_var "$env_file" "JIRA_API_TOKEN" "Jira API token — https://id.atlassian.com/manage-profile/security/api-tokens" "true"
+  _prompt_var "$env_file" "JIRA_PROJECT"   "Default Jira project key (e.g. QA)"
+
+  echo "── LLM (required for AI analysis) ───────────────────────────"
+  _prompt_var "$env_file" "LLM_API_KEY"  "Anthropic API key (sk-ant-...)" "true"
+  _prompt_var "$env_file" "LLM_BASE_URL" "LLM base URL (default: https://api.anthropic.com)"
+  _prompt_var "$env_file" "LLM_MODEL"    "LLM model (default: claude-sonnet-4-6)"
+
+  echo "── Feishu (optional) ────────────────────────────────────────"
+  _prompt_var "$env_file" "FEISHU_APP_ID"     "Feishu App ID — https://open.feishu.cn/app"
+  _prompt_var "$env_file" "FEISHU_APP_SECRET" "Feishu App Secret" "true"
+  _prompt_var "$env_file" "FEISHU_CHAT_ID"    "Feishu Chat ID (oc_...)"
+
+  echo "── Teams (optional) ─────────────────────────────────────────"
+  _prompt_var "$env_file" "TEAMS_WEBHOOK_URL" "Teams Incoming Webhook URL" "true"
+
+  echo "── RCA Orchestrator (optional) ──────────────────────────────"
+  _prompt_var "$env_file" "RCA_ORCHESTRATOR_OWNER_API_URL" "Owner API URL (e.g. http://your-api:8070/...)"
+
+  echo "── Jenkins (optional) ───────────────────────────────────────"
+  printf "  Configure Jenkins? [y/N]: "
+  local configure_jenkins
+  read -r configure_jenkins
+  if [[ "$configure_jenkins" =~ ^[Yy]$ ]]; then
+    _prompt_var "$env_file" "JENKINS_DEFAULT_CI"       "Default CI label (e.g. android_ci)"
+    _prompt_var "$env_file" "JENKINS_ANDROID_CI_URL"   "Jenkins URL (e.g. http://ci-master.example.com:8011)"
+    _prompt_var "$env_file" "JENKINS_ANDROID_CI_USER"  "Jenkins username"
+    _prompt_var "$env_file" "JENKINS_ANDROID_CI_TOKEN" "Jenkins API token" "true"
+  else
+    echo "  [SKIPPED]"
+  fi
+  echo ""
+  echo "Setup complete."
+  echo ""
+  echo "Note: Running doctor to validate Jira, Feishu, Confluence, and gh auth."
+  echo "LLM API key and Jenkins tokens are saved but NOT validated by doctor."
+  echo "They will be tested when you first run a skill that requires them."
+  echo ""
+  _doctor
+}
+
 _list() {
   echo "Available skills:"
   echo ""
@@ -371,11 +495,17 @@ _clean() {
   echo "Deleted $count run(s)."
 }
 
+# Allow sourcing for unit tests — skip dispatch if _QA_SKILLS_TEST_SOURCE=1
+if [ "${_QA_SKILLS_TEST_SOURCE:-}" = "1" ]; then
+  return 0 2>/dev/null || true
+fi
+
 # Main dispatch
 case "${1:-}" in
   list)    _list ;;
   run)     _run "${2:-}" ;;
   doctor)  _doctor "${@:2}" ;;
+  setup)   _setup ;;
   version) _version ;;
   update)  _update ;;
   clean)   _clean "${@:2}" ;;
@@ -388,6 +518,7 @@ case "${1:-}" in
     echo "  list              List available skills"
     echo "  run <name>        Run a skill by name"
     echo "  doctor            Check dependencies and credentials"
+    echo "  setup             Configure credentials interactively"
     echo "  version           Print version"
     echo "  update            Pull latest and re-run setup"
     echo "  clean             Prune old output directories"
