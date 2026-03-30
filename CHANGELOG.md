@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.2] - 2026-03-30
+
+### Added
+- `parseHtmlMismatchImages` and `fetchHtmlReportImages` in `analyze-job.mjs` — extracts screenshot comparison failures from Jenkins HTML Publisher reports, downloading mismatch PNGs as artifacts
+- `parseVerdictResponse` and `runManifest` in `spawn-bridge.mjs` — parses LLM verdict JSON (with markdown fence and freetext fallback) and runs all entries in a spawn manifest, writing `verdict.json` per entry
+- Tests for `parseHtmlMismatchImages`, `fetchHtmlReportImages`, `parseVerdictResponse`, `runManifest`, and `analyze-view.sh` retry logic (2 new test files, 27 new test cases)
+
+### Changed
+- `analyze-view.sh` now retries `analyze-job.mjs` up to 3 times (5s sleep between attempts) before skipping a job, improving resilience to transient Jenkins API failures
+- `mergeConfluenceMarkdown` simplifies `update_existing` mode to return the QA summary directly, avoiding garbled output when the Confluence update API replaces the full page body
+- `phase5.mjs` Confluence page lookup now tries the REST content search API before falling back to the `confluence find` CLI
+- `phase5.mjs` no longer passes `--title` when updating an existing page (page ID already uniquely identifies the target)
+- `run-confluence-publish.sh` now captures and returns the created page ID from `create` and `create-child` commands
+
+### Fixed
+- `analyze-job.mjs` CLI: `const args = parseArgs(...)` was accidentally removed from `main()`, causing `ReferenceError` on CLI invocation — restored
+- `spawn-bridge.mjs` `runManifest`: malformed manifest entries now count as `failed` instead of aborting the entire batch
+- `needsVisualInspection` flag in `analyze-job.mjs` now reflects any image artifacts (previously required `verdict === 'unknown'`, missing visual failures with known verdict)
+
 ## [0.3.1] - 2026-03-30
 
 ### Changed
