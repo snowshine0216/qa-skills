@@ -58,7 +58,7 @@ export function buildManifest(runDir, analyses) {
     const outputFile = join(runDir, jobSlug, 'verdict.json')
     return {
       openclaw: {
-        ...(analysis.imageComparison?.length > 0 && { agentName: IMAGE_COMPARISON_AGENT }),
+        ...(analysis.imageComparison?.length > 0 ? { agentName: IMAGE_COMPARISON_AGENT } : {}),
         args: {
           label,
           task: buildJobAnalysisPrompt(analysis),
