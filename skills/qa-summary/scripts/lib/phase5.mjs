@@ -87,6 +87,7 @@ async function publishMergedMarkdown({
   const publishArgs = ['--input', mergedPath];
   if (publishMode === 'update_existing' && resolvedPageId) {
     publishArgs.push('--page-id', resolvedPageId);
+    if (publishTitle) publishArgs.push('--title', publishTitle);
   } else if (publishMode === 'create_new' && parentPageId) {
     // Use create-child when a parent page ID is available; --space is required by the script
     const spaceArg = publishSpace || 'CQT';
