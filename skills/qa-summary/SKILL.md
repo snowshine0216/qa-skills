@@ -40,12 +40,23 @@ Always invoke with `SPAWN_BRIDGE=orchestrator` so Claude handles subagent spawni
 SPAWN_BRIDGE=orchestrator bash skills/qa-summary/scripts/orchestrate.sh <ISSUE_KEY>
 ```
 
-For each phase `0..6`:
+For phases `0..3` and `5..6`:
 1. Run `scripts/phaseN.sh <feature_key> <run_dir>`.
-2. If stdout includes `SPAWN_MANIFEST: <path>`: read the manifest, spawn one Agent per request (prompts in `entry.openclaw.args.task`, write response to `entry.openclaw.args.output_file`). Wait for all to complete. Re-run the same phase with `--post`.
+2. If stdout includes `SPAWN_MANIFEST: <path>`: read the manifest, spawn one Agent per request (prompts in `entry.openclaw.args.task`, model in `entry.openclaw.model` if present, write response to `entry.openclaw.args.output_file`). Wait for all to complete. Re-run the same phase with `--post`.
 3. If stdout includes `PHASE0_USE_EXISTING`: stop successfully (cached result).
 4. If stdout includes `BLOCKED:` or `Awaiting APPROVE`: stop and surface the block to the user.
 5. Stop immediately on non-zero exit.
+
+**Phase 4 review loop (max 3 rounds):**
+1. Run `scripts/phase4.sh <feature_key> <run_dir>` → emits `SPAWN_MANIFEST: <path>`.
+2. Spawn review subagent using `entry.openclaw.args.task` and model from `entry.openclaw.model`. Subagent is **report-only** — it writes findings but does NOT edit the draft.
+3. Read `context/phase4_review_delta.md` for the verdict.
+4. If verdict is `accept`: proceed to phase 5.
+5. If verdict is `return phase4`:
+   a. Read `context/phase4_review_notes.md` for specific failing criteria.
+   b. **YOU (the orchestrator) apply fixes** directly to `drafts/<KEY>_QA_SUMMARY_DRAFT.md`.
+   c. Loop back to step 1.
+6. If 3 rounds exhausted without `accept`: surface remaining issues to user and halt.
 
 ## Inputs
 
@@ -56,6 +67,7 @@ For each phase `0..6`:
 | `FEISHU_CHAT_ID` | Yes | Feishu chat/group ID (oc_xxxxxxx) |
 | `TEAMS_WEBHOOK_URL` | No | Teams webhook for additional notification |
 | `SPAWN_BRIDGE` | No | LLM bridge: claude\|codex\|api\|stub\|auto (default: auto) |
+| `QA_SUMMARY_REVIEW_MODEL` | No | Model for Phase 4 review subagent: `haiku` (default) \| `sonnet` \| `opus` |
 | `JIRA_BASE_URL` | Yes | Jira instance base URL |
 | `JIRA_EMAIL` | Yes | Jira account email |
 | `JIRA_API_TOKEN` | Yes | Jira API token |

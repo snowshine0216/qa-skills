@@ -32,7 +32,19 @@ async function fetchJiraFeatureMeta(featureKey, deps = {}) {
       fields.qa_owner ||
       null;
     const summary = fields.summary || null;
-    return { release, qa_owner: qaOwner, summary };
+    const seDesign =
+      fields.customfield_se_design?.displayName ||
+      fields['SE Design']?.displayName ||
+      fields.customfield_se_design?.name ||
+      fields['SE Design']?.name ||
+      null;
+    const uxDesign =
+      fields.customfield_ux_design?.displayName ||
+      fields['UX Design']?.displayName ||
+      fields.customfield_ux_design?.name ||
+      fields['UX Design']?.name ||
+      null;
+    return { release, qa_owner: qaOwner, summary, se_design: seDesign, ux_design: uxDesign };
   } catch {
     return null;
   }
@@ -84,6 +96,7 @@ export async function runPhase1(featureKey, runDir) {
     planPath: resolved.planPath,
     summaryPath: resolved.summaryPath,
     jiraMetadata: jiraMeta,
+    jiraBaseUrl: process.env.JIRA_BASE_URL,
   });
 
   resolved.featureOverviewSource = featureOverview.metadata.source;

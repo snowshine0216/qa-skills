@@ -75,7 +75,9 @@ export async function runFromManifest(manifestPath, opts = {}) {
       const label = args.label ?? 'spawn'
       try {
         const task = buildSpawnTask(args)
-        const text = await callBridge(task, opts)
+        const model = request?.openclaw?.model ?? null
+        const spawnOpts = model ? { ...opts, model } : opts
+        const text = await callBridge(task, spawnOpts)
         if (!text || text.trim() === '') throw new Error('callBridge returned empty response')
         if (outputFile) {
           await mkdir(dirname(outputFile), { recursive: true })
