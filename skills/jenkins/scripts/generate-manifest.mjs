@@ -3,6 +3,8 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+const IMAGE_COMPARISON_AGENT = 'image-comparison-reviewer'
+
 // Pure: build the LLM task prompt for a single job analysis
 export function buildJobAnalysisPrompt(analysis) {
   const lines = [
@@ -56,6 +58,7 @@ export function buildManifest(runDir, analyses) {
     const outputFile = join(runDir, jobSlug, 'verdict.json')
     return {
       openclaw: {
+        ...(analysis.imageComparison?.length > 0 ? { agentName: IMAGE_COMPARISON_AGENT } : {}),
         args: {
           label,
           task: buildJobAnalysisPrompt(analysis),

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1] - 2026-03-30
+
+### Added
+- `image-comparison-reviewer` subagent — Jenkins image comparison failures are now routed to `claude-haiku-4-5` via a dedicated agent definition (`.github/agents/image-comparison-reviewer.agent.md`). Jobs with visual diff failures get classified by a model optimized for that task; console-only jobs continue to use the default model.
+
 ## [0.3.0] - 2026-03-30
 
 ### Added
