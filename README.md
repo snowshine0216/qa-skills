@@ -15,6 +15,7 @@ skills/jenkins/              Jenkins job monitor — list jobs, view status, sum
 skills/rca-orchestrator/     Multi-phase root cause analysis orchestrator
 skills/qa-plan-orchestrator/ 7-phase QA test plan generator for Jira feature tickets
 skills/single-defects-analysis/ Single-defect analysis skill
+skills/ready-defects/        Aggregate analysis of all ready defects for current user
 skills/jira-cli/             Jira CLI integration
 skills/confluence/           Confluence page publish/update
 skills/github/               GitHub PR and issue integration
@@ -100,6 +101,7 @@ ln -s /path/to/qa-skills/skills .github/skills
 | `/rca PROJ-5678` | Root cause analysis: incident summary, five-whys, corrective actions, automation status |
 | `/explain-defect PROJ-5678` | Structured defect breakdown: what happened, reproduction steps, actual vs expected result, related PRs |
 | `/single-defects-analysis PROJ-5678` | FC risk score + testing plan for a single defect |
+| `/ready-defects` | Aggregate analysis of all ready defects assigned to or reported by current user — risk-sorted report with exact test steps |
 
 **Notes:**
 - `/qa-summary` requires a QA plan, it will by default look from `/qa-plan-orchestrator` at `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`. If there is no, you need to provide it.
@@ -118,12 +120,13 @@ The table below shows which integrations each skill uses. Teams webhook (`TEAMS_
 | rca | required | optional (PR links) | — |
 | explain-defect | required | optional (PR links) | — |
 | single-defects-analysis | required | optional (PR impact) | — |
+| ready-defects | required | — | — |
 
 **GitHub:** run `gh auth login` and set `GITHUB_TOKEN` in `.env`.
 
 **Confluence:** set `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN` in `.env`. For `qa-summary`, also set one of: `CONFLUENCE_PAGE_URL` (update existing page) or `CONFLUENCE_PARENT_URL` (create new child page).
 
-**Feishu:** `qa-summary` requires `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_CHAT_ID`. `single-defects-analysis` uses Feishu optionally (skipped if absent).
+**Feishu:** `qa-summary` requires `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_CHAT_ID`. `single-defects-analysis` and `ready-defects` use Feishu optionally (notifications skipped if absent).
 
 ### Running skills via Jenkins
 
