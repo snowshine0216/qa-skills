@@ -22,36 +22,12 @@ skills/github/               GitHub PR and issue integration
 Jenkinsfile                  Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
 ```
 
-## Manual Prerequisites
+## Prerequisites
 
-These steps must be done by hand before running `setup`:
-
-**1. Install nvm**
-```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
-# Then restart your terminal (or source ~/.zshrc / ~/.bashrc)
-nvm --version   # should print a version number
-```
-
-**2. Install Node.js via nvm**
-```bash
-nvm install 25
-nvm use 25
-node --version  # should print v25.x.x
-```
-
-**3. Create your notification endpoints**
-- Feishu: Create a custom app at https://open.feishu.cn/app, enable `im:message:send_as_bot`, get App ID + App Secret
-- Teams: Add an Incoming Webhook connector to your Teams channel, copy the webhook URL
-
-**4. Set up Jenkins credentials** (if using Jenkins cron)
-- `teams-webhook-url` — Teams Incoming Webhook URL
-- `feishu-app-id` — Feishu App ID
-- `feishu-app-secret` — Feishu App Secret
-- `feishu-chat-id` — Feishu chat/group ID
-- `jira-email` — Atlassian account email for Basic auth
-- `jira-api-token` — Jira Personal API token
-- `jira-base-url` — e.g. `https://your-org.atlassian.net`
+1. **nvm** — install from https://github.com/nvm-sh/nvm, then restart terminal
+2. **GitHub CLI** — install from https://cli.github.com, then run `gh auth login`
+3. **bash 5** (macOS only) — macOS ships bash 3.2; install bash 5 via Homebrew:
+   `brew install bash`
 
 > Corporate network note: If `uv` install fails, your proxy may block PyPI. Set `UV_INDEX_URL` or use a mirror.
 
@@ -59,12 +35,35 @@ node --version  # should print v25.x.x
 
 ## Install
 
+Verify GitHub auth first:
 ```bash
-git clone git@github.com:xuyin_mstr/qa-skills.git
-cd qa-skills
-bash setup
-cp .env.example .env
-# Edit .env with your credentials — see Configuration below
+gh auth status  # must succeed before cloning
+```
+
+Then install (safe to re-run — existing installs get `git pull` instead of a fresh clone):
+```bash
+[ -d ~/.qa-skills ] && git -C ~/.qa-skills pull || gh repo clone xuyin_mstr/qa-skills ~/.qa-skills
+bash ~/.qa-skills/install.sh
+```
+
+## Configure credentials
+
+Run the interactive setup wizard:
+```bash
+qa-skills setup
+```
+
+It walks through every credential group, skips ones already set, and runs `doctor`
+at the end to validate Jira, Feishu, Confluence, and gh auth.
+
+Note: LLM API key and Jenkins tokens are saved but validated only when you first run
+a skill that uses them.
+
+To configure manually instead:
+```bash
+cp ~/.qa-skills/.env.example ~/.qa-skills/.env
+chmod 600 ~/.qa-skills/.env
+# then edit ~/.qa-skills/.env
 ```
 
 ---
