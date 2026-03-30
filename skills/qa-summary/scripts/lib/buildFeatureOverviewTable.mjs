@@ -108,19 +108,24 @@ function buildRowLookup(rows) {
   return byLabel;
 }
 
-function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown, jiraMetadata }) {
+function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown, jiraMetadata, jiraBaseUrl }) {
   const planRowsByKey = buildRowLookup(parsedRows);
   const summaryRowsByKey = buildRowLookup(parseSummaryMetadataRows(summaryMarkdown));
   const result = [];
   for (const { label, key } of REQUIRED_ROWS) {
+    if (key === 'feature') {
+      const featureValue = jiraBaseUrl
+        ? `[${featureKey}](${jiraBaseUrl}/browse/${featureKey})`
+        : featureKey;
+      result.push({ label, value: featureValue, usedPending: false });
+      continue;
+    }
     const existing = planRowsByKey[key] ?? summaryRowsByKey[key];
     const jiraValue = jiraMetadata?.[key] ?? null;
     if (existing && existing.value && !existing.value.includes('[PENDING]')) {
       result.push({ ...existing, usedPending: false });
     } else if (jiraValue) {
       result.push({ label, value: String(jiraValue), usedPending: false });
-    } else if (key === 'feature') {
-      result.push({ label, value: featureKey, usedPending: false });
     } else {
       const pendingMsg = key === 'se_design' || key === 'ux_design'
         ? '[PENDING — No SE Design or UX Design available.]'
@@ -128,12 +133,15 @@ function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown,
       result.push({ label, value: pendingMsg, usedPending: true });
     }
   }
+  const featureFallbackValue = jiraBaseUrl
+    ? `[${featureKey}](${jiraBaseUrl}/browse/${featureKey})`
+    : featureKey;
   if (result.length === 0) {
-    result.push({ label: 'Feature', value: featureKey, usedPending: false });
+    result.push({ label: 'Feature', value: featureFallbackValue, usedPending: false });
   }
   const first = result[0];
   if (!first || first.label !== 'Feature') {
-    const featRow = result.find((r) => r.label === 'Feature') ?? { label: 'Feature', value: featureKey, usedPending: false };
+    const featRow = result.find((r) => r.label === 'Feature') ?? { label: 'Feature', value: featureFallbackValue, usedPending: false };
     const others = result.filter((r) => r.label !== 'Feature');
     return [featRow, ...others];
   }
@@ -148,7 +156,7 @@ function renderFeatureOverviewSection(rows) {
   return `${header}\n\n${tableHeader}\n${tableSep}\n${tableRows}\n`;
 }
 
-export async function buildFeatureOverviewTable({ featureKey, planPath, summaryPath, jiraMetadata }) {
+export async function buildFeatureOverviewTable({ featureKey, planPath, summaryPath, jiraMetadata, jiraBaseUrl }) {
   let planMarkdown = '';
   let summaryMarkdown = '';
   if (planPath) {
@@ -174,6 +182,7 @@ export async function buildFeatureOverviewTable({ featureKey, planPath, summaryP
     parsedRows,
     summaryMarkdown,
     jiraMetadata,
+    jiraBaseUrl,
   });
 
   const usedSection = !!section;
