@@ -42,14 +42,14 @@ SPAWN_BRIDGE=orchestrator bash skills/qa-summary/scripts/orchestrate.sh <ISSUE_K
 
 For phases `0..3` and `5..6`:
 1. Run `scripts/phaseN.sh <feature_key> <run_dir>`.
-2. If stdout includes `SPAWN_MANIFEST: <path>`: read the manifest, spawn one Agent per request (prompts in `entry.openclaw.args.task`, model in `entry.openclaw.model` if present, write response to `entry.openclaw.args.output_file`). Wait for all to complete. Re-run the same phase with `--post`.
+2. If stdout includes `SPAWN_MANIFEST: <path>`: read the manifest, spawn one Agent per request — if `request.openclaw.agentName` is present use `runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })`, otherwise spawn a general-purpose agent with just the task text. For outputs, support both patterns: (1) if `request.openclaw.args.output_file` is set, write the agent response to that file; (2) otherwise rely on the prompt/manifest "Required Output Files" (the subagent writes those paths itself, e.g., under `context/` or `drafts/`). Wait for all to complete. Re-run the same phase with `--post`.
 3. If stdout includes `PHASE0_USE_EXISTING`: stop successfully (cached result).
 4. If stdout includes `BLOCKED:` or `Awaiting APPROVE`: stop and surface the block to the user.
 5. Stop immediately on non-zero exit.
 
 **Phase 4 review loop (max 3 rounds):**
 1. Run `scripts/phase4.sh <feature_key> <run_dir>` → emits `SPAWN_MANIFEST: <path>`.
-2. Spawn review subagent using `entry.openclaw.args.task` and model from `entry.openclaw.model`. Subagent is **report-only** — it writes findings but does NOT edit the draft.
+2. Spawn review subagent via `runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })`. Subagent is **report-only** — it writes findings but does NOT edit the draft.
 3. Read `context/phase4_review_delta.md` for the verdict.
 4. If verdict is `accept`: proceed to phase 5.
 5. If verdict is `return phase4`:
@@ -67,7 +67,6 @@ For phases `0..3` and `5..6`:
 | `FEISHU_CHAT_ID` | Yes | Feishu chat/group ID (oc_xxxxxxx) |
 | `TEAMS_WEBHOOK_URL` | No | Teams webhook for additional notification |
 | `SPAWN_BRIDGE` | No | LLM bridge: claude\|codex\|api\|stub\|auto (default: auto) |
-| `QA_SUMMARY_REVIEW_MODEL` | No | Model for Phase 4 review subagent: `haiku` (default) \| `sonnet` \| `opus` |
 | `JIRA_BASE_URL` | Yes | Jira instance base URL |
 | `JIRA_EMAIL` | Yes | Jira account email |
 | `JIRA_API_TOKEN` | Yes | Jira API token |

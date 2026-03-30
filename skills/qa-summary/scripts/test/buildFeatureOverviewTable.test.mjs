@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildFeatureOverviewTable } from './buildFeatureOverviewTable.mjs';
+import { buildFeatureOverviewTable } from '../lib/buildFeatureOverviewTable.mjs';
 
 describe('buildFeatureOverviewTable — feature key hyperlink', () => {
   it('renders Feature row as hyperlink when jiraBaseUrl is provided', async () => {
