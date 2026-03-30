@@ -140,6 +140,7 @@ export function buildManifest(prompt) {
     requests: [
       {
         openclaw: {
+          agentName: 'qa-reviewer',
           args: {
             task: prompt,
             mode: 'run',

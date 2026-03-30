@@ -59,8 +59,8 @@ For each phase `0..5`:
      - Explicit owner given by user: pass the value as-is (e.g. `--qa-owner me` or `--qa-owner user@example.com`)
    - Example: `phase0.sh "26.04" <run-dir> --qa-owner current_user`
 2. If stdout includes `SPAWN_MANIFEST: <path>`:
-   - Read the manifest JSON at `<path>`. Each entry has the shape `{ "openclaw": { "args": { "task": "...", "output_file": "relative/path" } } }`.
-   - For each entry in `requests`, extract `entry.openclaw.args.task` (the prompt) and `entry.openclaw.args.output_file` (relative to the manifest file's directory). Spawn a subagent (Agent tool) with the task prompt and write its response to the resolved absolute path.
+   - Read the manifest JSON at `<path>`. Each entry has the shape `{ "openclaw": { "agentName": "...(optional)", "args": { "task": "...", "output_file": "relative/path (optional)" } } }`.
+   - For each entry in `requests`: if `entry.openclaw.agentName` is present, spawn via `runSubagent({ agentName: entry.openclaw.agentName, prompt: entry.openclaw.args.task })`; otherwise spawn a general-purpose Agent with the task text. If `entry.openclaw.args.output_file` is present, write the agent response to the resolved absolute path; if absent, the agent writes its own required output files as specified in the task prompt.
    - Wait for all subagents to complete.
    - rerun `scripts/phaseN.sh <raw-input> <run-dir> --post`
 3. If stdout includes `DELEGATED_RUN: <path>`, record the delegated path and stop successfully.
@@ -68,7 +68,7 @@ For each phase `0..5`:
 
 ### Phase 5 Review Loop
 
-Phase 5 uses a subagent spawn pattern. After `phase5.sh --post` returns exit 0, read `task.json`:
+Phase 5 uses a subagent spawn pattern. The review subagent is spawned using `runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })` — the manifest sets `agentName: "qa-reviewer"` so `.github/agents/qa-reviewer.agent.md` is always used. After `phase5.sh --post` returns exit 0, read `task.json`:
 
 - If `task.return_to_phase === "phase5"`:
   - If `task.phase5_round >= 3`: stop with error "Phase 5 failed to converge after 3 rounds"

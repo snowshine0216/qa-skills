@@ -18,7 +18,8 @@ function buildOrchManifest(agents) {
   return {
     requests: agents.map((a) => ({
       openclaw: {
-        args: { task: a.prompt, label: a.agentId, mode: 'run', runtime: 'subagent', output_file: a.outputFile },
+        ...(a.agentName ? { agentName: a.agentName } : {}),
+        args: { task: a.prompt, label: a.agentId, mode: 'run', runtime: 'subagent', output_file: a.outputFile, ...(a.outputDraftPath ? { output_draft_path: a.outputDraftPath } : {}) },
       },
     })),
   }
@@ -53,8 +54,22 @@ export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
   if (resolveBridge() === 'orchestrator') {
     const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
     const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
-    await writeManifestFile(manifestPath, buildOrchManifest([{ agentId, prompt, outputFile }]))
+    await writeManifestFile(manifestPath, buildOrchManifest([{ agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }]))
     throw new OrchestratorSpawnSignal(manifestPath)
   }
   return runOneAgent(agentId, prompt, outputFile, opts)
+}
+
+// Guard: phases 5a and 5b require SPAWN_BRIDGE=orchestrator because the review subagent
+// only writes findings — the orchestrator must apply fixes and write the output draft.
+// Non-orchestrator bridges have no such apply-fixes step, so the draft would never exist.
+export function requireOrchestratorBridge(phaseId) {
+  const bridge = resolveBridge()
+  if (bridge !== 'orchestrator') {
+    throw new Error(
+      `${phaseId} requires SPAWN_BRIDGE=orchestrator (got: ${bridge}). ` +
+      'Phases 5a and 5b use a split review pattern where the orchestrator applies fixes. ' +
+      'Run with: SPAWN_BRIDGE=orchestrator bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>'
+    )
+  }
 }

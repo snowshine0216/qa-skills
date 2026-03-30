@@ -105,10 +105,29 @@ Each phase that spawns agents emits `SPAWN_MANIFEST: <path>` and exits 0.
 
 For each spawn point:
 1. Run `bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>` (or `--resume` on continuation).
-2. When `SPAWN_MANIFEST: <path>` appears: read the manifest, spawn one Agent per request (`entry.openclaw.args.task` → write to `entry.openclaw.args.output_file`). All can run in parallel.
+2. When `SPAWN_MANIFEST: <path>` appears: read the manifest, spawn one Agent per request — if `entry.openclaw.agentName` is present, use `runSubagent({ agentName: entry.openclaw.agentName, prompt: entry.openclaw.args.task })`; otherwise spawn a general-purpose Agent with the task text. Write response to `entry.openclaw.args.output_file`. All can run in parallel.
 3. Wait for all subagents to complete.
 4. Re-run `bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --resume` to continue to the next spawn point or completion.
 5. Repeat until no more `SPAWN_MANIFEST:` signals are emitted.
+
+### Phase 5a/5b Review Loop (max 3 rounds each)
+
+Phases 5a and 5b use the split review pattern — qa-reviewer writes findings only, orchestrator applies fixes:
+
+1. Run `bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --resume` → emits `SPAWN_MANIFEST: <path>` with `agentName: "qa-reviewer"`.
+2. Spawn qa-reviewer via `runSubagent({ agentName: "qa-reviewer", prompt: entry.openclaw.args.task })`. Subagent is **report-only** — writes review/delta artifacts but does NOT edit the draft.
+3. Read the delta artifact:
+   - Phase 5a: `output/qa-plan-orchestrator/<ISSUE_KEY>/context/review_delta_<ISSUE_KEY>.md`
+   - Phase 5b: `output/qa-plan-orchestrator/<ISSUE_KEY>/context/checkpoint_delta_<ISSUE_KEY>.md`
+4. If verdict is `accept`: write the output draft (to `entry.openclaw.args.output_draft_path`) as a copy of the current draft (unchanged). `output_file` is the review log — do NOT write the draft there. Re-run `--resume` for post-validation. Proceed to next phase.
+5. If verdict is `return phase5a` or `return phase5b`:
+   a. Read the review notes for specific failing criteria:
+      - Phase 5a: `context/review_notes_<ISSUE_KEY>.md`
+      - Phase 5b: `context/checkpoint_audit_<ISSUE_KEY>.md`
+   b. **YOU (the orchestrator) apply fixes** directly to the current draft.
+   c. Write the revised draft to `entry.openclaw.args.output_draft_path` for this round.
+   d. Re-run `--resume` for post-validation and loop back to step 1.
+6. If 3 rounds exhausted without `accept`: surface remaining issues to user and halt.
 
 ## Parallelism Note
 
