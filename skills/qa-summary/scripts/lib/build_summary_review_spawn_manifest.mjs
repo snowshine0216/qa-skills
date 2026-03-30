@@ -15,21 +15,6 @@ import { fileURLToPath } from 'node:url';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const MODEL_MAP = {
-  haiku: 'claude-haiku-4-5',
-  sonnet: 'claude-sonnet-4-6',
-  opus: 'claude-opus-4-6',
-};
-
-function resolveReviewModel() {
-  const key = (process.env.QA_SUMMARY_REVIEW_MODEL ?? 'haiku').trim().toLowerCase();
-  if (process.env.QA_SUMMARY_REVIEW_MODEL && !MODEL_MAP[key]) {
-    process.stderr.write(
-      `[qa-summary] Unknown QA_SUMMARY_REVIEW_MODEL "${process.env.QA_SUMMARY_REVIEW_MODEL}" — falling back to haiku\n`
-    );
-  }
-  return MODEL_MAP[key] ?? MODEL_MAP.haiku;
-}
 
 export function buildSubagentPrompt({
   runDir,
@@ -103,7 +88,6 @@ The verdict must be the **only** bullet in the \`## Verdict\` section.
 }
 
 export function buildManifest(prompt) {
-  const model = resolveReviewModel();
   return {
     version: 1,
     source_kind: 'qa-summary-review',
@@ -111,12 +95,12 @@ export function buildManifest(prompt) {
     requests: [
       {
         openclaw: {
+          agentName: 'qa-reviewer',
           args: {
             task: prompt,
             mode: 'run',
             runtime: 'subagent',
           },
-          model,
         },
       },
     ],
