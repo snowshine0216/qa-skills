@@ -102,6 +102,7 @@ All coding must follow TDD. Tests are written before implementation.
 - Unit tests for pure functions (no mocks needed)
 - Integration tests only at I/O boundaries
 - Test file mirrors source file: `foo.mjs` → `foo.test.mjs`
+- Bash scripts are tested with bash unit tests in `tests/`: `bash tests/<name>.sh`
 
 ---
 

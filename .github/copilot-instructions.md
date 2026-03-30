@@ -46,4 +46,4 @@ qa-skills is a QA automation monorepo with dual-channel notifications (Teams + F
 | `lib/feishu/client.mjs` | Feishu SDK wrapper |
 | `bin/teams-send` | CLI: send Teams message or card |
 | `bin/feishu-send` | CLI: send Feishu message |
-| `bin/qa-skills` | CLI: list, run, doctor, version |
+| `bin/qa-skills` | CLI: list, run, setup, doctor, version |
