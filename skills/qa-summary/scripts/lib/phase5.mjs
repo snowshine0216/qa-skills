@@ -87,7 +87,6 @@ async function publishMergedMarkdown({
   const publishArgs = ['--input', mergedPath];
   if (publishMode === 'update_existing' && resolvedPageId) {
     publishArgs.push('--page-id', resolvedPageId);
-    if (publishTitle) publishArgs.push('--title', publishTitle);
   } else if (publishMode === 'create_new' && parentPageId) {
     // Use create-child when a parent page ID is available; --space is required by the script
     const spaceArg = publishSpace || 'CQT';
@@ -187,6 +186,38 @@ async function findConfluencePageIdByTitle({
     return findConfluencePageId({ publishTitle, publishSpace, skillRoot });
   }
 
+  // Primary: use Confluence content search API (reliable, no dependency on `confluence find` CLI)
+  try {
+    const configPath = join(
+      String(process.env.HOME || ''),
+      '.confluence-cli',
+      'config.json'
+    );
+    const { readFile: rf } = await import('node:fs/promises');
+    const cfgRaw = await rf(configPath, 'utf8');
+    const cfg = JSON.parse(cfgRaw);
+    const baseUrl = `https://${cfg.domain}${cfg.apiPath}`;
+    const spaceClause = publishSpace ? ` AND space="${publishSpace}"` : '';
+    const cql = `title="${publishTitle.replace(/"/g, '\\"')}"${spaceClause}`;
+    const { default: https } = await import('node:https');
+    const token = Buffer.from(`${cfg.email}:${cfg.token}`).toString('base64');
+    const url = `${baseUrl}/content/search?cql=${encodeURIComponent(cql)}&limit=5`;
+    const body = await new Promise((resolve, reject) => {
+      const req = https.get(url, { headers: { Authorization: `Basic ${token}`, 'Content-Type': 'application/json' } }, (res) => {
+        let data = '';
+        res.on('data', (c) => { data += c; });
+        res.on('end', () => resolve(data));
+      });
+      req.on('error', reject);
+    });
+    const parsed = JSON.parse(body);
+    const results = parsed.results ?? [];
+    if (results.length === 1) return String(results[0].id);
+  } catch {
+    /* fall through to CLI fallback */
+  }
+
+  // Fallback: `confluence find` CLI
   const args = ['find', publishTitle];
   if (publishSpace) args.push('--space', publishSpace);
 
