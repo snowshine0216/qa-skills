@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Phase 4: Build spawn manifest for LLM-driven QA Summary review and structural refactor.
+ * Phase 4: Build spawn manifest for LLM-driven QA Summary review (report-only).
  *
- * The subagent reviews the draft against the review rubric. When issues are found
- * it applies structural fixes in-place and re-reviews before writing the verdict.
+ * The subagent reviews the draft against the review rubric and writes findings.
+ * It does NOT apply any fixes — the main orchestrator applies fixes after reading
+ * the review notes.
  *
  * CLI: build_summary_review_spawn_manifest.mjs <run-dir> <feature-key>
  */
@@ -13,6 +14,22 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+const MODEL_MAP = {
+  haiku: 'claude-haiku-4-5',
+  sonnet: 'claude-sonnet-4-6',
+  opus: 'claude-opus-4-6',
+};
+
+function resolveReviewModel() {
+  const key = (process.env.QA_SUMMARY_REVIEW_MODEL ?? 'haiku').toLowerCase();
+  if (process.env.QA_SUMMARY_REVIEW_MODEL && !MODEL_MAP[key]) {
+    process.stderr.write(
+      `[qa-summary] Unknown QA_SUMMARY_REVIEW_MODEL "${process.env.QA_SUMMARY_REVIEW_MODEL}" — falling back to haiku\n`
+    );
+  }
+  return MODEL_MAP[key] ?? MODEL_MAP.haiku;
+}
 
 export function buildSubagentPrompt({
   runDir,
@@ -31,10 +48,10 @@ export function buildSubagentPrompt({
     ? `\n## Approval Feedback\n\nThe user requested revisions. Read the feedback at: \`${runDir}/${approvalFeedbackPath}\`\nAddress every required fix listed before reviewing.\n`
     : '';
 
-  return `# QA Summary Review + Structural Refactor Task (Round ${round})
+  return `# QA Summary Review Task (Round ${round})
 
 ## Role
-You are a QA lead reviewing a draft QA Summary for completeness, structure, and accuracy. When you find structural issues (missing sections, wrong format), apply the minimal fix directly to the draft file before writing your verdict.
+You are a QA lead reviewing a draft QA Summary for completeness, structure, and accuracy. Your role is **report-only**: identify all issues (structural and analytical) and write your findings. Do NOT apply any fixes to the draft file.
 ${priorReviewBlock}${approvalFeedbackBlock}
 ## Required References (read before reviewing)
 
@@ -50,29 +67,16 @@ ${priorReviewBlock}${approvalFeedbackBlock}
 Write exactly these four files:
 
 1. \`${runDir}/${featureKey}_QA_SUMMARY_REVIEW.md\` — review findings (full criterion assessment)
-2. \`${runDir}/context/phase4_review_notes.md\` — per-criterion verdict table (C1–C10)
+2. \`${runDir}/context/phase4_review_notes.md\` — per-criterion verdict table (C1–C11)
 3. \`${runDir}/context/phase4_review_delta.md\` — blocking findings and terminal verdict
 4. \`${runDir}/context/review_result.json\` — machine-readable result (schema below)
-
-## Structural Fix Rules
-
-You may only apply these deterministic structural fixes to the draft:
-
-- Add a missing section heading with a PENDING placeholder body
-- Add a missing required table with a PENDING row
-- Add a missing bullet list with a single PENDING bullet
-
-**Do not** rewrite prose, change data, or add analytical content. Structural fixes only.
-
-When a fix requires analytical judgment (e.g. "Section 3 is vague"), mark as fail and let the verdict be \`return phase4\` — do not attempt to rewrite analytical content.
 
 ## Review Workflow
 
 1. Read the draft and both reference files.
-2. Evaluate all 10 criteria from the review rubric.
-3. For any failing criterion that is a **structural** issue (missing section, missing table, missing bullet): apply the fix to \`${runDir}/drafts/${featureKey}_QA_SUMMARY_DRAFT.md\` and mark as fixed in your notes.
-4. For any failing criterion that is **analytical** (wrong counts, vague prose, missing data): do NOT fix — record as fail.
-5. Write all four output files with your findings.
+2. Evaluate all 11 criteria from the review rubric.
+3. For every failing criterion — structural or analytical — record it as fail in your notes. Do NOT edit the draft file.
+4. Write all four output files with your findings.
 
 ## review_result.json Schema
 
@@ -85,20 +89,21 @@ When a fix requires analytical judgment (e.g. "Section 3 is vague"), mark as fai
 }
 \`\`\`
 
-- \`verdict\` is \`"pass"\` when all criteria pass (after any structural fixes applied).
-- \`requiresRefactor\` is always \`false\` — refactoring is done inline by this agent.
+- \`verdict\` is \`"pass"\` when all criteria pass.
+- \`requiresRefactor\` is always \`false\` — fixes are applied by the orchestrator.
 
 ## Verdict in phase4_review_delta.md
 
 Write:
-- \`- accept\` if all criteria pass after structural fixes
-- \`- return phase4\` if any analytical criterion fails
+- \`- accept\` if all criteria pass
+- \`- return phase4\` if any criterion fails
 
 The verdict must be the **only** bullet in the \`## Verdict\` section.
 `;
 }
 
 export function buildManifest(prompt) {
+  const model = resolveReviewModel();
   return {
     version: 1,
     source_kind: 'qa-summary-review',
@@ -111,6 +116,7 @@ export function buildManifest(prompt) {
             mode: 'run',
             runtime: 'subagent',
           },
+          model,
         },
       },
     ],
