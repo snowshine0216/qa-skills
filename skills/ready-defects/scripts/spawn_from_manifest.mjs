@@ -1,0 +1,1 @@
+../../defects-analysis/scripts/spawn_from_manifest.mjs
