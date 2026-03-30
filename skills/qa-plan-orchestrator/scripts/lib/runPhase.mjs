@@ -59,7 +59,7 @@ import {
   getApprovedSkillForFamily,
   getDisallowedToolsForFamily,
 } from './promptBuilders.mjs'
-import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal } from './spawnAgents.mjs'
+import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 
@@ -263,6 +263,7 @@ async function runSpawnPhase(featureId, runDir, phaseId) {
   if (phaseId === 'phase1') {
     await spawnPhase1Agents(featureId, runDir, state)
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
+    requireOrchestratorBridge(phaseId)
     const agent = await buildSinglePhaseReviewAgent(phaseId, featureId, runDir, state.task)
     await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, agentName: agent.agentName, outputDraftPath: agent.outputDraftPath })
   } else {

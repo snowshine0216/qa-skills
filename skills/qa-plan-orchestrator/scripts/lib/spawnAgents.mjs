@@ -59,3 +59,17 @@ export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
   }
   return runOneAgent(agentId, prompt, outputFile, opts)
 }
+
+// Guard: phases 5a and 5b require SPAWN_BRIDGE=orchestrator because the review subagent
+// only writes findings — the orchestrator must apply fixes and write the output draft.
+// Non-orchestrator bridges have no such apply-fixes step, so the draft would never exist.
+export function requireOrchestratorBridge(phaseId) {
+  const bridge = resolveBridge()
+  if (bridge !== 'orchestrator') {
+    throw new Error(
+      `${phaseId} requires SPAWN_BRIDGE=orchestrator (got: ${bridge}). ` +
+      'Phases 5a and 5b use a split review pattern where the orchestrator applies fixes. ' +
+      'Run with: SPAWN_BRIDGE=orchestrator bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>'
+    )
+  }
+}

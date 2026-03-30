@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { runSingleAgent, OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
+import { runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from '../lib/spawnAgents.mjs'
 
 async function captureManifest(agentId, prompt, outputFile, opts = {}) {
   process.env.SPAWN_BRIDGE = 'orchestrator'
@@ -73,6 +73,27 @@ describe('buildOrchManifest — agentName field', () => {
       expect(manifest.requests[0].openclaw.args.runtime).toBe('subagent')
     } finally {
       await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('requireOrchestratorBridge', () => {
+  it('throws when bridge is not orchestrator', () => {
+    process.env.SPAWN_BRIDGE = 'claude'
+    try {
+      expect(() => requireOrchestratorBridge('phase5a')).toThrow('SPAWN_BRIDGE=orchestrator')
+      expect(() => requireOrchestratorBridge('phase5a')).toThrow('phase5a')
+    } finally {
+      delete process.env.SPAWN_BRIDGE
+    }
+  })
+
+  it('does not throw when bridge is orchestrator', () => {
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    try {
+      expect(() => requireOrchestratorBridge('phase5a')).not.toThrow()
+    } finally {
+      delete process.env.SPAWN_BRIDGE
     }
   })
 })
