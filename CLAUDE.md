@@ -74,6 +74,7 @@
 - **Per-issue shell skills:** Output goes to `output/<skill-name>/<issue_key>/` at repo root.
   In bash: `REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"` then
   `RUN_DIR="${REPO_ROOT}/output/<skill-name>/${ISSUE_KEY}"`.
+- **Always reuse existing skill:** For jira / conflunce / github related command, always check existing scripts to see if it can be re-used. They are in `skills/jira-cli`, `skills/confluence`, `skills/github`
 
 ### Shared vs Skill-Specific Code
 - Shared code → `lib/` (notification clients, env loader, output resolver)

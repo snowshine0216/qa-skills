@@ -15,7 +15,7 @@ output/*
 **/output
 **/run
 **/runs
-
+tmp
 # Config (settings.json is user-local, not committed)
 config/settings.json
 

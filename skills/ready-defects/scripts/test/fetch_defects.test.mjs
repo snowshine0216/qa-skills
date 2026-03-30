@@ -1,19 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeIssue, buildSearchBody } from '../lib/fetch_defects.mjs'
+import { normalizeIssue, searchJiraScript } from '../lib/fetch_defects.mjs'
+import { resolve } from 'node:path'
 
-describe('buildSearchBody', () => {
-  it('includes jql, startAt, maxResults, and fields', () => {
-    const body = buildSearchBody('type = Defect', 0, 50)
-    expect(body.jql).toBe('type = Defect')
-    expect(body.startAt).toBe(0)
-    expect(body.maxResults).toBe(50)
-    expect(body.fields).toEqual(['*all'])
-  })
-
-  it('passes startAt and maxResults through unchanged', () => {
-    const body = buildSearchBody('jql', 50, 100)
-    expect(body.startAt).toBe(50)
-    expect(body.maxResults).toBe(100)
+describe('searchJiraScript', () => {
+  it('resolves to jira-cli search script path', () => {
+    expect(searchJiraScript()).toBe(
+      resolve(process.cwd(), 'skills/jira-cli/scripts/search-jira.sh'),
+    )
   })
 })
 
@@ -69,10 +62,24 @@ describe('normalizeIssue', () => {
     expect(normalizeIssue(makeIssue()).labels).toEqual(['regression', 'login'])
   })
 
+  it('extracts reporter emailAddress preferring email over displayName', () => {
+    expect(normalizeIssue(makeIssue()).reporter).toBe('reporter@example.com')
+  })
+
+  it('serializes description as JSON string', () => {
+    expect(normalizeIssue(makeIssue()).description).toBe('{"version":1,"content":[]}')
+  })
+
   it('handles null assignee gracefully', () => {
     const issue = makeIssue()
     issue.fields.assignee = null
     expect(normalizeIssue(issue).assignee).toBe('')
+  })
+
+  it('falls back to displayName when emailAddress is absent for reporter', () => {
+    const issue = makeIssue()
+    issue.fields.reporter = { displayName: 'Reporter' }
+    expect(normalizeIssue(issue).reporter).toBe('Reporter')
   })
 
   it('defaults priority to "Medium" when absent', () => {
@@ -100,6 +107,11 @@ describe('normalizeIssue', () => {
     expect(result.summary).toBe('')
     expect(result.status).toBe('')
     expect(result.priority).toBe('Medium')
+    expect(result.assignee).toBe('')
+    expect(result.reporter).toBe('')
+    expect(result.description).toBe('""')
+    expect(result.updated).toBe('')
+    expect(result.created).toBe('')
     expect(result.components).toEqual([])
     expect(result.labels).toEqual([])
   })

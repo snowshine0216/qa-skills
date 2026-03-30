@@ -1,20 +1,18 @@
 #!/usr/bin/env node
 import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { mergeConfig, loadDotenv, requireConfig } from '../../../../lib/env.mjs'
-import { buildAuthHeader, buildRequestOptions } from '../../../../lib/jira/client.mjs'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { execSync } from 'node:child_process'
+import { mergeConfig, loadDotenv } from '../../../../lib/env.mjs'
 
-const isMain = process.argv[1] === new URL(import.meta.url).pathname
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const isMain = process.argv[1] === fileURLToPath(import.meta.url)
 
-// Pure: build paginated search options
-export const buildSearchBody = (jql, startAt, maxResults) => ({
-  jql,
-  startAt,
-  maxResults,
-  fields: ['*all'],
-})
+// Pure: locate search-jira.sh relative to this file
+export const searchJiraScript = () =>
+  resolve(__dirname, '../../../../skills/jira-cli/scripts/search-jira.sh')
 
-// Pure: normalize one Jira issue to a flat object
+// Pure: normalize one Jira issue (jira CLI --raw format) to a flat object
 export const normalizeIssue = (issue) => ({
   key: issue.key,
   summary: issue.fields?.summary ?? '',
@@ -37,59 +35,31 @@ if (isMain) {
   }
 
   const config = mergeConfig(process.env, loadDotenv())
-  const baseUrl = requireConfig(config, 'JIRA_BASE_URL')
-  const email = requireConfig(config, 'JIRA_EMAIL')
-  const token = requireConfig(config, 'JIRA_API_TOKEN')
-
   const readyStateField = config.JIRA_READY_STATE_FIELD ?? 'Ready State'
   const readyStateValue = config.JIRA_READY_STATE_VALUE ?? 'Yes'
+  const project = config.JIRA_PROJECT ?? 'BCIN'
 
-  if (!baseUrl || !email || !token) {
-    console.error('Missing required Jira configuration')
-    process.exit(1)
-  }
+  // Strip ORDER BY — jira CLI handles ordering separately and the project-wrapping
+  // in search-jira.sh would break if ORDER BY appears inside the wrapped JQL.
+  const baseJql = config.JIRA_READY_DEFECTS_JQL ??
+    `type = Defect AND (assignee = currentUser() OR reporter = currentUser()) AND status != Done AND "${readyStateField}" = ${readyStateValue}`
 
-  const jql = config.JIRA_READY_DEFECTS_JQL ??
-    `type = Defect AND (assignee = currentUser() OR reporter = currentUser()) AND status != Done AND "${readyStateField}" = ${readyStateValue} ORDER BY updatedDate ASC`
+  // I/O: shell out to search-jira.sh which uses the jira CLI (avoids REST 404/405 issues)
+  const scriptPath = searchJiraScript()
+  const cmd = `bash "${scriptPath}" --jql ${JSON.stringify(baseJql)} --project ${project} --raw`
+  const rawOutput = execSync(cmd, { encoding: 'utf8' })
+  const issues = JSON.parse(rawOutput)
 
-  // I/O: fetch one page of issues
-  const fetchPage = async (bUrl, auth, q, startAt, maxResults = 50) => {
-    const opts = buildRequestOptions('POST', auth, buildSearchBody(q, startAt, maxResults))
-    const res = await fetch(`${bUrl}/rest/api/3/issue/search`, opts)
-    if (!res.ok) {
-      const text = await res.text()
-      throw Object.assign(new Error(`Jira search failed: ${text}`), { status: res.status })
-    }
-    return res.json()
-  }
-
-  // I/O: fetch all pages
-  const fetchAllIssues = async (bUrl, em, tok, q) => {
-    const auth = buildAuthHeader(em, tok)
-    const allIssues = []
-    let startAt = 0
-    const maxResults = 50
-
-    while (true) {
-      const page = await fetchPage(bUrl, auth, q, startAt, maxResults)
-      allIssues.push(...(page.issues ?? []))
-      if (allIssues.length >= page.total || (page.issues ?? []).length === 0) break
-      startAt += page.issues.length
-    }
-
-    return { issues: allIssues, total: allIssues.length }
-  }
-
-  const raw = await fetchAllIssues(baseUrl, email, token, jql)
-
-  if (raw.total === 0) {
-    console.error(`WARN: Jira returned 0 defects. JQL: ${jql}`)
+  if (!Array.isArray(issues) || issues.length === 0) {
+    console.error(`WARN: Jira returned 0 defects. JQL: ${baseJql}`)
     console.error(`WARN: Check that field "${readyStateField}" = "${readyStateValue}" is correct for your Jira instance.`)
   }
 
+  const raw = { issues: issues ?? [], total: (issues ?? []).length }
+
   const defectIndex = {
     fetched_at: new Date().toISOString(),
-    jql,
+    jql: baseJql,
     total: raw.total,
     defects: raw.issues.map(normalizeIssue),
   }
