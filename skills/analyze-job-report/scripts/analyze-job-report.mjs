@@ -41,45 +41,32 @@ export function parseJenkinsJobUrl(rawUrl) {
  */
 export function resolveJenkinsAuth(baseUrl, config) {
   const urlKeyPattern = /^JENKINS_(.+)_URL$/
-  const labels = Object.keys(config)
-    .map(k => urlKeyPattern.exec(k))
-    .filter(Boolean)
-    .map(m => m[1].toLowerCase())
+  const labels = []
 
-  // Attempt direct origin match
-  for (const key of Object.keys(config)) {
-    const match = urlKeyPattern.exec(key)
-    if (!match) continue
-    const label = match[1]
-    const configUrl = config[key]
+  // First pass: try origin match
+  for (const [key, val] of Object.entries(config)) {
+    const m = key.match(urlKeyPattern)
+    if (!m || !val) continue
+    const label = m[1]
+    labels.push(label.toLowerCase())
     try {
-      if (new URL(configUrl).origin === new URL(baseUrl).origin) {
+      if (new URL(val).origin === new URL(baseUrl).origin) {
         return {
-          user: config[`JENKINS_${label}_USER`],
-          token: config[`JENKINS_${label}_TOKEN`],
+          user: config[`JENKINS_${label}_USER`] ?? '',
+          token: config[`JENKINS_${label}_TOKEN`] ?? '',
         }
       }
-    } catch {
-      // skip malformed URLs
-    }
+    } catch { /* invalid URL in config — skip */ }
   }
 
-  // Fallback: JENKINS_DEFAULT_CI
-  const defaultCi = config['JENKINS_DEFAULT_CI']
-  if (defaultCi) {
-    const label = defaultCi.toUpperCase()
-    const fallbackUrl = config[`JENKINS_${label}_URL`]
-    if (fallbackUrl) {
-      try {
-        if (new URL(fallbackUrl).origin === new URL(baseUrl).origin) {
-          return {
-            user: config[`JENKINS_${label}_USER`],
-            token: config[`JENKINS_${label}_TOKEN`],
-          }
-        }
-      } catch {
-        // skip
-      }
+  // Second pass: DEFAULT_CI fallback (no URL match required)
+  const defaultLabel = config.JENKINS_DEFAULT_CI
+  if (defaultLabel) {
+    const upperLabel = defaultLabel.toUpperCase().replace(/-/g, '_')
+    const user = config[`JENKINS_${upperLabel}_USER`]
+    const token = config[`JENKINS_${upperLabel}_TOKEN`]
+    if (user && token) {
+      return { user, token }
     }
   }
 

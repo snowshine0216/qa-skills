@@ -105,4 +105,16 @@ describe('resolveJenkinsAuth', () => {
     const result = resolveJenkinsAuth('http://host2:8080', config)
     expect(result).toEqual({ user: 'u2', token: 't2' })
   })
+
+  it('falls back to JENKINS_DEFAULT_CI when baseUrl does not match any known URL', () => {
+    const config = {
+      JENKINS_CI1_URL: 'http://ci1:8080',
+      JENKINS_CI1_USER: 'user1',
+      JENKINS_CI1_TOKEN: 'tok1',
+      JENKINS_DEFAULT_CI: 'ci1',
+    }
+    // baseUrl is completely unknown — not in any JENKINS_*_URL
+    const auth = resolveJenkinsAuth('http://unknown-host:9999', config)
+    expect(auth).toEqual({ user: 'user1', token: 'tok1' })
+  })
 })
