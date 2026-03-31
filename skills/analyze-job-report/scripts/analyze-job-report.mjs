@@ -63,12 +63,20 @@ export function resolveJenkinsAuth(baseUrl, config) {
     labels.push(label.toLowerCase())
     try {
       if (new URL(val).origin === new URL(baseUrl).origin) {
-        return {
-          user: config[`JENKINS_${label}_USER`] ?? '',
-          token: config[`JENKINS_${label}_TOKEN`] ?? '',
+        const user = config[`JENKINS_${label}_USER`] ?? ''
+        const token = config[`JENKINS_${label}_TOKEN`] ?? ''
+        if (!user || !token) {
+          throw new Error(
+            `Jenkins instance "${label.toLowerCase()}" matches ${baseUrl} but credentials are incomplete` +
+            ` (JENKINS_${label}_USER / JENKINS_${label}_TOKEN not set)`
+          )
         }
+        return { user, token }
       }
-    } catch { /* invalid URL in config — skip */ }
+    } catch (e) {
+      if (e.message.includes('credentials are incomplete')) throw e
+      /* invalid URL in config — skip */
+    }
   }
 
   // Second pass: DEFAULT_CI fallback (no URL match required)
@@ -109,6 +117,9 @@ export async function fetchConsoleLog(baseUrl, jobPath, buildNumber, auth) {
   if (!response.ok) {
     throw new Error(`Failed to fetch console log: ${response.status} ${response.statusText}`)
   }
+  // Best-effort size guard: only enforced when the server sends Content-Length.
+  // Chunked-encoded responses (common in Jenkins) bypass this check and are read
+  // fully into memory. Streaming enforcement is a future improvement.
   const contentLength = response.headers.get('content-length')
   if (contentLength && parseInt(contentLength, 10) > CONSOLE_LOG_MAX_BYTES) {
     throw new Error(`Console log too large: ${contentLength} bytes (max ${CONSOLE_LOG_MAX_BYTES})`)

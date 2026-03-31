@@ -105,7 +105,7 @@ Failed test cases: TC_NEW_01
     expect(result[0].errorMsg).toBe('new error')
   })
 
-  it('extracts Spectre URL from TC block', () => {
+  it('extracts Spectre URL from TC block including fragment', () => {
     const log = `
 ====== Failed Summary ======
 - Report_undoredo.spec.js (1 failed)
@@ -123,10 +123,11 @@ Failed test cases: TC97485_17
 `
     const result = parseConsoleSummary(log)
     expect(result).toHaveLength(1)
-    expect(result[0].spectreUrl).toBe('http://10.23.33.4:3000/projects/wdio_ci/suites/123/runs/456')
+    // Fragment preserved so fetchSpectreImages can select the correct test entry
+    expect(result[0].spectreUrl).toBe('http://10.23.33.4:3000/projects/wdio_ci/suites/123/runs/456#test_6382357')
   })
 
-  it('strips URL fragment from Spectre URL', () => {
+  it('preserves URL fragment in Spectre URL for correct test selection', () => {
     const log = `
 ====== Failed Summary ======
 - Foo.spec.js (1 failed)
@@ -142,8 +143,8 @@ Failed test cases: TC555_01
 `
     const result = parseConsoleSummary(log)
     expect(result).toHaveLength(1)
-    expect(result[0].spectreUrl).toBe('http://spectre.internal/projects/proj/suites/10/runs/99')
-    expect(result[0].spectreUrl).not.toContain('#')
+    expect(result[0].spectreUrl).toBe('http://spectre.internal/projects/proj/suites/10/runs/99#test_12345')
+    expect(result[0].spectreUrl).toContain('#test_12345')
   })
 
   it('parses TC IDs using hyphen separator (TC-ID format)', () => {

@@ -68,10 +68,11 @@ export async function fetchSpectreImages(spectreUrl, screenshotDir) {
       return null
     })
 
-    return { baselineImg, actualImg, diffImg, spectreStatus: 'ok' }
+    const allImagesAvailable = Boolean(baselineImg && actualImg && diffImg)
+    return { baselineImg, actualImg, diffImg, spectreStatus: allImagesAvailable ? 'ok' : 'partial' }
   } catch (err) {
-    // Network/timeout errors are transient — return unavailable so report can still be generated.
-    // Programmer errors (TypeError, RangeError, etc.) indicate a bug — re-throw so they surface.
+    // TypeError (fetch network failure), TimeoutError, AbortError are transient — return unavailable
+    // so the report can still be generated. Any other error is unexpected and re-thrown so it surfaces.
     if (err instanceof TypeError || err.name === 'TimeoutError' || err.name === 'AbortError') {
       console.error('fetch-spectre: network error fetching spectre images', err)
       return unavailable

@@ -113,21 +113,14 @@ function extractSpectreUrl(lines) {
   const spectrePattern = /\/projects\/.+\/runs\/\d+/
   for (const line of lines) {
     const urlMatch = line.match(/https?:\/\/\S+/)
+    // Return the raw URL including any #test_N fragment so fetchSpectreImages
+    // can select the correct test entry from the Spectre JSON. The report
+    // renderer strips the fragment for display.
     if (urlMatch && spectrePattern.test(urlMatch[0])) {
-      return stripFragment(urlMatch[0])
+      return urlMatch[0]
     }
   }
   return undefined
-}
-
-function stripFragment(rawUrl) {
-  try {
-    const u = new URL(rawUrl)
-    u.hash = ''
-    return u.toString()
-  } catch {
-    return rawUrl.split('#')[0]
-  }
 }
 
 // ---------------------------------------------------------------------------
