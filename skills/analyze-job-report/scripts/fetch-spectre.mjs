@@ -19,35 +19,34 @@ export async function fetchSpectreImages(spectreUrl, screenshotDir) {
   const unavailable = { spectreStatus: 'unavailable', baselineImg: null, actualImg: null, diffImg: null }
 
   try {
-    const jsonUrl = toSpectreJsonUrl(spectreUrl)
-    const res = await fetch(jsonUrl, { signal: AbortSignal.timeout(30_000) })
+    const { origin, hash } = new URL(spectreUrl)
+    const uid = hash.replace('#', '').replace(/^test_/, '')
+
+    // Spectre uses Dragonfly-signed /media/<base64>?sha=<hmac> URLs that cannot be
+    // reconstructed from UIDs alone. Fetch the HTML run page which contains the
+    // pre-signed hrefs, then extract them from the matching test row.
+    const runUrl = new URL(spectreUrl)
+    runUrl.hash = ''
+    const res = await fetch(runUrl.href, { signal: AbortSignal.timeout(30_000) })
 
     if (!res.ok) return unavailable
 
-    const data = await res.json()
-    const { origin } = new URL(spectreUrl)
+    const html = await res.text()
 
-    const fragment = new URL(spectreUrl).hash.replace('#', '')
-    const uid = fragment.replace(/^test_/, '')
+    // Find the correct test row by id="test_<uid>"; fall back to first row.
+    const rowPattern = uid
+      ? new RegExp(`<tr[^>]*id="test_${uid}"[^>]*>([\\s\\S]*?)</tr>`)
+      : /<tr[^>]*id="test_\d+"[^>]*>([\s\S]*?)<\/tr>/
+    const rowMatch = html.match(rowPattern)
+    if (!rowMatch) return unavailable
 
-    const test = uid
-      ? (data.tests ?? []).find(t => String(t.id) === uid) ?? data.tests?.[0]
-      : data.tests?.[0]
+    // Column order in Spectre: baseline (col 2), actual/candidate (col 3), diff (col 4)
+    const mediaLinks = [...rowMatch[1].matchAll(/href="(\/media\/[^"]+)"/g)].map(m => m[1])
+    if (mediaLinks.length < 3) return unavailable
 
-    if (!test) return unavailable
+    const [baselineUrl, actualUrl, diffUrl] = mediaLinks.map(path => `${origin}${path}`)
 
     mkdirSync(screenshotDir, { recursive: true })
-
-    const resolve = (path) => {
-      if (!path) return null
-      return path.startsWith('http') ? path : `${origin}${path}`
-    }
-
-    const baselineUrl = resolve(test.baseline?.screenshot?.image_url)
-    const actualUrl = resolve(test.candidate?.screenshot?.image_url)
-    const diffUrl = resolve(test.diff?.image_url)
-
-    if (!baselineUrl || !actualUrl || !diffUrl) return unavailable
 
     const baselinePath = join(screenshotDir, 'baseline.png')
     const actualPath = join(screenshotDir, 'actual.png')

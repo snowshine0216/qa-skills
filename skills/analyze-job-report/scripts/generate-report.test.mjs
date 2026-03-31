@@ -244,13 +244,12 @@ describe('generateReport', () => {
     })
   })
 
-  describe('justification truncation', () => {
-    it('truncates errorMsg to 100 chars when no verdict reason', () => {
+  describe('justification fallback', () => {
+    it('uses full errorMsg when no verdict reason', () => {
       const longMsg = 'A'.repeat(150)
       const failure = { tcId: 'TC00001', specFile: 'foo.spec.js', errorMsg: longMsg }
       const report = generateReport(JOB_URL, DATE, [failure])
-      expect(report).toContain('A'.repeat(100))
-      expect(report).not.toContain('A'.repeat(101))
+      expect(report).toContain(longMsg)
     })
   })
 })

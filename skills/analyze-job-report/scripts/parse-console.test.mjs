@@ -214,4 +214,92 @@ Failed test cases: TC_GHOST_01, TC_DETAIL_02
     const detailed = result.find(r => r.tcId === 'TC_DETAIL_02')
     expect(detailed.errorMsg).toBe('detail error')
   })
+
+  it('parses BCIN-style IDs (no TC prefix) from summary bullet list', () => {
+    const log = `
+============================== Failed Summary ==============================
+Failed Spec Files:
+mdx/ReportEditor_mdxReportFilter.spec.js(2 failed)
+- BCIN-6512_01
+- BCIN-6512_02
+
+------------------------------ Failed Detail ------------------------------
+specs/regression/reportEditor/mdx/ReportEditor_mdxReportFilter.spec.js(2 failed)
+  [BCIN-6512_01] Drag unmapped mdx object into report filter:
+    ✗ run_1
+      - Failed: Screenshot "foo" doesn't match the baseline.
+        at takeScreenshot (/home/jenkins/tests/TakeScreenshot.ts:36:30)
+    ✗ run_2
+      - Failed: Screenshot "foo" doesn't match the baseline.
+        at takeScreenshot (/home/jenkins/tests/TakeScreenshot.ts:36:30)
+  [BCIN-6512_02] Drag mapped mdx object into report filter:
+    ✗ run_1
+      - Failed: Screenshot "bar" doesn't match the baseline.
+        at takeScreenshot (/home/jenkins/tests/TakeScreenshot.ts:36:30)
+`
+    const result = parseConsoleSummary(log)
+    expect(result).toHaveLength(2)
+    expect(result[0].tcId).toBe('BCIN-6512_01')
+    expect(result[0].specFile).toBe('mdx/ReportEditor_mdxReportFilter.spec.js')
+    expect(result[0].errorMsg).toBe('Screenshot "foo" doesn\'t match the baseline.')
+    expect(result[1].tcId).toBe('BCIN-6512_02')
+    expect(result[1].errorMsg).toBe('Screenshot "bar" doesn\'t match the baseline.')
+  })
+
+  it('parses BCIN-style IDs with corrupted run marker (U+FFFD replacement chars)', () => {
+    // Jenkins sometimes sends ✗ (U+2717) bytes that Node decodes as U+FFFD when encoding mismatches
+    const corruptedMark = '\ufffd\ufffd\ufffd'
+    const log = `
+============================== Failed Summary ==============================
+mdx/ReportEditor_mdxReportFilter.spec.js(1 failed)
+- BCIN-6512_01
+
+------------------------------ Failed Detail ------------------------------
+  [BCIN-6512_01] Drag unmapped mdx object into report filter:
+    ${corruptedMark} run_1
+      - Failed: Screenshot doesn't match. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/mdx-report-filter/runs/271#test_6377684 for details.
+    ${corruptedMark} run_2
+      - Failed: Screenshot doesn't match. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/mdx-report-filter/runs/273#test_6378137 for details.
+`
+    const result = parseConsoleSummary(log)
+    expect(result).toHaveLength(1)
+    expect(result[0].tcId).toBe('BCIN-6512_01')
+    // Picks the LAST failed run (run_2)
+    expect(result[0].spectreUrl).toBe('http://10.23.33.4:3000/projects/wdio_ci/suites/mdx-report-filter/runs/273#test_6378137')
+  })
+
+  it('parses bare TC ID with no separator (TC followed by digits only)', () => {
+    const log = `
+====== Failed Summary ======
+- Bare.spec.js (1 failed)
+  - TC97485
+Failed test cases: TC97485
+
+====== Failed Detail ======
+[TC97485]
+- ✗ run_1
+  - Failed: bare id failure
+    at Context.<anonymous> (specs/Bare.spec.js:5:3)
+`
+    const result = parseConsoleSummary(log)
+    expect(result).toHaveLength(1)
+    expect(result[0].tcId).toBe('TC97485')
+    expect(result[0].errorMsg).toBe('bare id failure')
+  })
+
+  it('strips leading "Error: " from failed message text', () => {
+    const log = `
+====== Failed Summary ======
+- Foo.spec.js (1 failed)
+  - TC10001
+
+====== Failed Detail ======
+[TC10001]
+  ✗ run_1
+    - Failed: Error: visual mismatch at toolbar
+`
+    const result = parseConsoleSummary(log)
+    expect(result).toHaveLength(1)
+    expect(result[0].errorMsg).toBe('visual mismatch at toolbar')
+  })
 })

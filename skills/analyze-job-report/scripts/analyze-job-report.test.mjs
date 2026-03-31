@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { parseJenkinsJobUrl, resolveJenkinsAuth, fetchConsoleLog } from './analyze-job-report.mjs'
+import {
+  parseJenkinsJobUrl,
+  resolveJenkinsAuth,
+  fetchConsoleLog,
+  buildOrchestratorManifest,
+  applyOrchestratorPendingVerdicts,
+} from './analyze-job-report.mjs'
 
 // ── fetchConsoleLog ───────────────────────────────────────────────────────────
 
@@ -164,5 +170,39 @@ describe('resolveJenkinsAuth', () => {
     // baseUrl is completely unknown — not in any JENKINS_*_URL
     const auth = resolveJenkinsAuth('http://unknown-host:9999', config)
     expect(auth).toEqual({ user: 'user1', token: 'tok1' })
+  })
+})
+
+describe('orchestrator vision helpers', () => {
+  it('buildOrchestratorManifest includes only spectre failures', () => {
+    const failures = [
+      { tcId: 'TC1', specFile: 'a.spec.js', errorMsg: 'script fail' },
+      {
+        tcId: 'TC2',
+        specFile: 'b.spec.js',
+        errorMsg: 'img fail',
+        spectreUrl: 'http://spectre/runs/1#test_1',
+        images: { baselineImg: '/tmp/b.png', actualImg: '/tmp/a.png', diffImg: '/tmp/d.png', spectreStatus: 'ok' },
+      },
+      { tcId: 'TC3', specFile: 'c.spec.js', errorMsg: 'img fail2', spectreUrl: 'http://spectre/runs/2#test_2' },
+    ]
+
+    const manifest = buildOrchestratorManifest(failures)
+
+    expect(manifest).toHaveLength(2)
+    expect(manifest[0]).toMatchObject({ tcId: 'TC2', spectreUrl: 'http://spectre/runs/1#test_1' })
+    expect(manifest[1]).toMatchObject({ tcId: 'TC3', spectreUrl: 'http://spectre/runs/2#test_2', images: null })
+  })
+
+  it('applyOrchestratorPendingVerdicts marks only image failures as pending', () => {
+    const failures = [
+      { tcId: 'TC1', specFile: 'a.spec.js', errorMsg: 'script fail' },
+      { tcId: 'TC2', specFile: 'b.spec.js', errorMsg: 'img fail', spectreUrl: 'http://spectre/runs/1#test_1' },
+    ]
+
+    const result = applyOrchestratorPendingVerdicts(failures)
+
+    expect(result[0].verdict).toBeUndefined()
+    expect(result[1].verdict).toEqual({ verdict: 'pending', reason: 'awaiting orchestrator vision analysis' })
   })
 })

@@ -23,10 +23,13 @@ export function parseConsoleSummary(consoleText) {
 
 /** Returns the text of the LAST occurrence of a named section. */
 function extractLastSection(text, sectionName) {
-  const marker = `====== ${sectionName} ======`
-  const idx = text.lastIndexOf(marker)
-  if (idx === -1) return null
-  return text.slice(idx + marker.length)
+  // Match lines like "=== Failed Summary ===" or "--- Failed Detail ---" (any number of = or -)
+  const pattern = new RegExp(`^[ =\\-]*${sectionName}[ =\\-]*$`, 'gm')
+  let lastMatch = null
+  let m
+  while ((m = pattern.exec(text)) !== null) lastMatch = m
+  if (!lastMatch) return null
+  return text.slice(lastMatch.index + lastMatch[0].length)
 }
 
 // ---------------------------------------------------------------------------
@@ -42,10 +45,11 @@ function extractTcToSpecMap(summaryText) {
   const lines = summaryText.split('\n')
   const { map } = lines.reduce(
     ({ map, currentSpec }, line) => {
-      const specMatch = line.match(/^\s*-\s+(\S+\.spec\.[jt]s)\s+\(\d+ failed\)/)
+      const specMatch = line.match(/(\S+\.spec\.[jt]s)\s*\(\d+ failed\)/)
       if (specMatch) return { map, currentSpec: specMatch[1] }
 
-      const tcMatch = line.match(/^\s{2,}-\s+(TC\S+)/)
+      // Match TC IDs in several formats: TCXXX, TCXXX_01, TCXXX-01, BCIN-6512_01, BCIN-6512
+      const tcMatch = line.match(/^\s*-\s+([A-Z][A-Z0-9]*[-_][\w-]+|TC\d+)/)
       if (tcMatch) return { map: { ...map, [tcMatch[1]]: currentSpec }, currentSpec }
 
       return { map, currentSpec }
@@ -71,7 +75,8 @@ function extractTcBlock(detailText, tcId) {
 
   const afterStart = detailText.slice(startIdx + startMarker.length)
   // Match next block header exactly: [TC<digits><_|-> ...] to avoid cutting on TC refs in error text
-  const nextBlockIdx = afterStart.search(/\n\[TC\d+[_-][\w-]+\]/)
+  // Handle both old (no indent) and new (indented) block headers, with optional trailing description
+  const nextBlockIdx = afterStart.search(/\n[ \t]*\[[A-Z][A-Z0-9]*[-_][\w-]+\]/)
   return nextBlockIdx === -1 ? afterStart : afterStart.slice(0, nextBlockIdx)
 }
 
@@ -87,7 +92,8 @@ function extractRunDetails(tcBlock) {
   let lastFailIdx = -1
 
   for (let i = 0; i < lines.length; i++) {
-    if (/✗\s+run_\d+/.test(lines[i])) {
+    // Match ✗ (U+2717) or its UTF-8 corrupted form (one or more U+FFFD replacement chars)
+    if (/(?:✗|\ufffd+)\s+run_\d+/.test(lines[i])) {
       lastFailIdx = i
     }
   }
@@ -103,8 +109,11 @@ function extractRunDetails(tcBlock) {
 
 function extractErrorMsg(lines) {
   for (const line of lines) {
-    const m = line.match(/^\s*-\s+Failed:\s+(.+)$/)
-    if (m) return m[1].trim()
+    const m = line.match(/^\s*-\s+Failed:\s*(.+)$/)
+    if (m) {
+      // Strip leading "Error: " wrapper if present, keep just the message
+      return m[1].trim().replace(/^Error:\s*/, '')
+    }
   }
   return ''
 }

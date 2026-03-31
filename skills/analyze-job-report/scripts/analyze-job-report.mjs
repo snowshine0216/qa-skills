@@ -6,7 +6,7 @@ import { encodeJobPath } from '../../jenkins/scripts/analyze-job.mjs'
 import { buildAuthHeader } from '../../jenkins/scripts/jenkins.mjs'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
-import { callBridgeVision, parseVerdictResponse } from '../../../lib/spawn-bridge.mjs'
+import { callBridgeVision, parseVerdictResponse, resolveBridge } from '../../../lib/spawn-bridge.mjs'
 import { parseConsoleSummary } from './parse-console.mjs'
 import { fetchSpectreImages } from './fetch-spectre.mjs'
 import { generateReport } from './generate-report.mjs'
@@ -146,6 +146,26 @@ async function withConcurrencyLimit(items, limit, fn) {
   return results
 }
 
+export function buildOrchestratorManifest(enrichedFailures) {
+  return enrichedFailures
+    .filter(f => f.spectreUrl)
+    .map(f => ({
+      tcId: f.tcId,
+      specFile: f.specFile,
+      errorMsg: f.errorMsg,
+      spectreUrl: f.spectreUrl,
+      images: f.images ?? null,
+    }))
+}
+
+export function applyOrchestratorPendingVerdicts(enrichedFailures) {
+  return enrichedFailures.map(f =>
+    f.spectreUrl
+      ? { ...f, verdict: { verdict: 'pending', reason: 'awaiting orchestrator vision analysis' } }
+      : f
+  )
+}
+
 // ── Orchestration ─────────────────────────────────────────────────────────────
 
 async function main() {
@@ -188,26 +208,40 @@ async function main() {
   })
 
   // Step 4: Vision analysis for image failures with all 3 screenshots
-  const finalFailures = await Promise.all(enrichedFailures.map(async (failure) => {
-    if (!failure.spectreUrl) return failure
-    const { baselineImg, actualImg, diffImg } = failure.images ?? {}
-    if (!baselineImg || !actualImg || !diffImg) {
-      return { ...failure, verdict: { verdict: 'unknown', reason: 'screenshots unavailable' } }
-    }
-    try {
-      const images = [
-        { mediaType: 'image/png', data: readFileSync(baselineImg) },
-        { mediaType: 'image/png', data: readFileSync(actualImg) },
-        { mediaType: 'image/png', data: readFileSync(diffImg) },
-      ]
-      const textPrompt = `TC ${failure.tcId}: ${failure.errorMsg || 'image comparison failure'}. Spectre: ${failure.spectreUrl}`
-      const result = await callBridgeVision(textPrompt, images)
-      return { ...failure, verdict: parseVerdictResponse(result) }
-    } catch (err) {
-      console.error(`[analyze-job-report] Vision failed for ${failure.tcId}: ${err.message}`)
-      return { ...failure, verdict: { verdict: 'unknown', reason: 'vision bridge unavailable' } }
-    }
-  }))
+  const bridge = resolveBridge()
+  let finalFailures
+
+  if (bridge === 'orchestrator') {
+    // In orchestrator mode the agent performs vision natively.
+    // Write a manifest so the agent can read image paths and update verdicts.
+    const manifest = buildOrchestratorManifest(enrichedFailures)
+    const manifestPath = join(runDir, 'vision-manifest.json')
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
+    console.log(`[analyze-job-report] Vision manifest written to ${manifestPath}`)
+    console.log('[analyze-job-report] ORCHESTRATOR_ACTION: read vision-manifest.json, view each baseline/actual/diff image, and update report.md verdicts')
+    finalFailures = applyOrchestratorPendingVerdicts(enrichedFailures)
+  } else {
+    finalFailures = await Promise.all(enrichedFailures.map(async (failure) => {
+      if (!failure.spectreUrl) return failure
+      const { baselineImg, actualImg, diffImg } = failure.images ?? {}
+      if (!baselineImg || !actualImg || !diffImg) {
+        return { ...failure, verdict: { verdict: 'unknown', reason: 'screenshots unavailable' } }
+      }
+      try {
+        const images = [
+          { mediaType: 'image/png', data: readFileSync(baselineImg) },
+          { mediaType: 'image/png', data: readFileSync(actualImg) },
+          { mediaType: 'image/png', data: readFileSync(diffImg) },
+        ]
+        const textPrompt = `TC ${failure.tcId}: ${failure.errorMsg || 'image comparison failure'}. Spectre: ${failure.spectreUrl}`
+        const result = await callBridgeVision(textPrompt, images)
+        return { ...failure, verdict: parseVerdictResponse(result) }
+      } catch (err) {
+        console.error(`[analyze-job-report] Vision failed for ${failure.tcId}: ${err.message}`)
+        return { ...failure, verdict: { verdict: 'unknown', reason: 'vision bridge unavailable' } }
+      }
+    }))
+  }
 
   // Step 5: Generate report
   const report = generateReport(jobUrl, new Date().toISOString().slice(0, 10), finalFailures)
