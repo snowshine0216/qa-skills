@@ -34,7 +34,7 @@ fi
 mkdir -p "$PR_DIR"
 # NOTE: affected_domains.json is a dual-purpose sentinel:
 #   1. Written below (0-PRs path) when no PRs exist to analyze
-#   2. Written by --post mode after orchestrator/spawn-stub completes
+#   2. Written by --post mode after orchestrator/spawn_from_manifest completes
 # If it already exists, phase 2 has fully completed — skip re-processing.
 if [[ -f "$CONTEXT_DIR/affected_domains.json" ]] && [[ "${SELECTED_MODE:-}" != "smart_refresh" && "${SELECTED_MODE:-}" != "full_regenerate" ]]; then
   echo "PHASE2_DONE (affected_domains already exists)"

@@ -45,7 +45,7 @@ for PHASE in 0 1 2 3 4; do
         echo "SPAWN_RESUME_CMD: bash $SCRIPT_DIR/phase2.sh $ISSUE_KEY $RUN_DIR --post && bash $SCRIPT_DIR/phase3.sh $ISSUE_KEY $RUN_DIR && bash $SCRIPT_DIR/phase4.sh $ISSUE_KEY $RUN_DIR"
         exit 0
       fi
-      node "${SCRIPT_DIR}/lib/spawn-stub.mjs" "$MANIFEST_PATH"
+      node "${SCRIPT_DIR}/spawn_from_manifest.mjs" "$MANIFEST_PATH" --cwd "$RUN_DIR"
       "$PHASE_SCRIPT" "$ISSUE_KEY" "$RUN_DIR" --post
     fi
   fi
