@@ -38,11 +38,16 @@ export async function fetchSpectreImages(spectreUrl, screenshotDir) {
 
     mkdirSync(screenshotDir, { recursive: true })
 
-    const resolve = (path) => path?.startsWith('http') ? path : `${origin}${path}`
+    const resolve = (path) => {
+      if (!path) return null
+      return path.startsWith('http') ? path : `${origin}${path}`
+    }
 
     const baselineUrl = resolve(test.baseline?.screenshot?.image_url)
     const actualUrl = resolve(test.candidate?.screenshot?.image_url)
     const diffUrl = resolve(test.diff?.image_url)
+
+    if (!baselineUrl || !actualUrl || !diffUrl) return unavailable
 
     const baselinePath = join(screenshotDir, 'baseline.png')
     const actualPath = join(screenshotDir, 'actual.png')

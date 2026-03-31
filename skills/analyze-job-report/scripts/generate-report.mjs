@@ -88,7 +88,7 @@ function resolveAction(failure) {
 
 function resolveJustification(failure) {
   if (failure.verdict?.reason) return failure.verdict.reason
-  return failure.errorMsg.slice(0, 100)
+  return (failure.errorMsg ?? '').slice(0, 100)
 }
 
 function resolveSpectreLink(failure) {

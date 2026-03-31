@@ -40,22 +40,19 @@ function extractLastSection(text, sectionName) {
  */
 function extractTcToSpecMap(summaryText) {
   const lines = summaryText.split('\n')
-  const result = {}
-  let currentSpec = ''
+  const { map } = lines.reduce(
+    ({ map, currentSpec }, line) => {
+      const specMatch = line.match(/^\s*-\s+(\S+\.spec\.[jt]s)\s+\(\d+ failed\)/)
+      if (specMatch) return { map, currentSpec: specMatch[1] }
 
-  for (const line of lines) {
-    const specMatch = line.match(/^\s*-\s+(\S+\.spec\.[jt]s)\s+\(\d+ failed\)/)
-    if (specMatch) {
-      currentSpec = specMatch[1]
-      continue
-    }
-    const tcMatch = line.match(/^\s{2,}-\s+(TC\S+)/)
-    if (tcMatch) {
-      result[tcMatch[1]] = currentSpec
-    }
-  }
+      const tcMatch = line.match(/^\s{2,}-\s+(TC\S+)/)
+      if (tcMatch) return { map: { ...map, [tcMatch[1]]: currentSpec }, currentSpec }
 
-  return result
+      return { map, currentSpec }
+    },
+    { map: {}, currentSpec: '' }
+  )
+  return map
 }
 
 // ---------------------------------------------------------------------------
