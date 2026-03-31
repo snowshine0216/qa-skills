@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.3] - 2026-03-31
+
+### Changed
+- `single-defects-analysis`: PR analysis now uses `spawn_from_manifest.mjs` + `lib/spawn-bridge.mjs` instead of a local stub, enabling real LLM analysis via copilot/api/claude/codex modes
+- `single-defects-analysis`: `SPAWN_BRIDGE=orchestrator` is now the canonical agent-session mode; `SPAWN_BRIDGE=stub` removed from all usage examples
+
+### Removed
+- `skills/single-defects-analysis/scripts/lib/spawn-stub.mjs` — replaced by shared `lib/spawn-bridge.mjs`
+- `SPAWN_BRIDGE=stub` examples from `skills/jenkins/SKILL.md` and `skills/single-defects-analysis/SKILL.md`
+
 ## [0.3.2] - 2026-03-30
 
 ### Added

@@ -92,8 +92,6 @@ it('returns empty results immediately for empty manifest', async () => {
   const manifestPath = join(runDir, 'manifest.json')
   await writeFile(manifestPath, JSON.stringify({ requests: [] }))
 
-  const originalBridge = process.env.SPAWN_BRIDGE
-  process.env.SPAWN_BRIDGE = 'stub'
   try {
     const result = await runFromManifest(manifestPath)
     expect(result.failed).toBe(false)
@@ -101,13 +99,12 @@ it('returns empty results immediately for empty manifest', async () => {
     const spawnResults = JSON.parse(await readFile(join(runDir, 'spawn_results.json'), 'utf8'))
     expect(spawnResults.results).toHaveLength(0)
   } finally {
-    process.env.SPAWN_BRIDGE = originalBridge
     await rm(runDir, { recursive: true, force: true })
   }
 })
 
-it('uses SPAWN_BRIDGE=stub and records completed result', async () => {
-  const runDir = await mkdtemp(join(tmpdir(), 'defects-spawn-stub-'))
+it('records completed result in TEST_SPAWN_OUTPUT_MODE=materialize', async () => {
+  const runDir = await mkdtemp(join(tmpdir(), 'defects-spawn-materialize-result-'))
   const manifestPath = join(runDir, 'manifest.json')
   await writeFile(manifestPath, JSON.stringify({
     requests: [
@@ -122,16 +119,15 @@ it('uses SPAWN_BRIDGE=stub and records completed result', async () => {
     ],
   }))
 
-  const originalBridge = process.env.SPAWN_BRIDGE
-  process.env.SPAWN_BRIDGE = 'stub'
+  const originalMode = process.env.TEST_SPAWN_OUTPUT_MODE
+  process.env.TEST_SPAWN_OUTPUT_MODE = 'materialize'
   try {
     const result = await runFromManifest(manifestPath)
     expect(result.failed).toBe(false)
     const spawnResults = JSON.parse(await readFile(join(runDir, 'spawn_results.json'), 'utf8'))
     expect(spawnResults.results[0].status).toBe('completed')
-    expect(spawnResults.results[0].kind).toBe('bridge')
   } finally {
-    process.env.SPAWN_BRIDGE = originalBridge
+    process.env.TEST_SPAWN_OUTPUT_MODE = originalMode
     await rm(runDir, { recursive: true, force: true })
   }
 })

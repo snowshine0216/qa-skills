@@ -167,8 +167,6 @@ bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS \
 # Force use of a specific bridge
 SPAWN_BRIDGE=api bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
 
-# Dry-run (stub bridge — no LLM calls)
-SPAWN_BRIDGE=stub bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
 ```
 
 ### Notifications
