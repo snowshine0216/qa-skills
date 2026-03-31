@@ -54,24 +54,14 @@ bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
 COPILOT_MODEL=gpt-4o-mini bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
 ```
 
-**Direct API (Claude Code without CLI / any environment with API key):**
+**Agent session (Claude Code / orchestrator loop):**
 ```bash
-# Anthropic (default when LLM_BASE_URL not set):
-SPAWN_BRIDGE=api LLM_API_KEY=sk-ant-... bash ...
-
-# OpenAI-compatible endpoint:
-SPAWN_BRIDGE=api LLM_API_KEY=<key> LLM_BASE_URL=https://custom.endpoint.com LLM_MODEL=gpt-4o bash ...
+SPAWN_BRIDGE=orchestrator bash ...
 ```
 
 ### Other variables
 
 | Variable | Required | Description |
-|---|---|---|
-| `LLM_API_KEY` | When `SPAWN_BRIDGE=api` | API key (Anthropic or OpenAI-compat). Falls back to `ANTHROPIC_API_KEY`. |
-| `LLM_BASE_URL` | No | API base URL for `SPAWN_BRIDGE=api`. Defaults to `https://api.anthropic.com`. |
-| `LLM_MODEL` | No | Model name for `SPAWN_BRIDGE=api`. Defaults to `claude-sonnet-4-6`. |
-| `GITHUB_TOKEN` | When `SPAWN_BRIDGE=copilot` | GitHub token for GitHub Models API. |
-| `COPILOT_MODEL` | No | Model for `SPAWN_BRIDGE=copilot`. Defaults to `gpt-4o`. |
 | `FEISHU_APP_ID` | No | Feishu app ID. If absent, notification step is silently skipped. |
 | `FEISHU_APP_SECRET` | No | Feishu app secret. If absent, notification step is silently skipped. |
 | `FEISHU_CHAT_ID` | No | Feishu chat ID to send the notification to. If absent, notification step is silently skipped. |
@@ -150,8 +140,7 @@ This promotes the draft to the final plan, appends reviewer notes, updates `test
 
 | Environment | Command |
 |-------------|---------|
-| GitHub Copilot (VS Code) | `SPAWN_BRIDGE=copilot bash ... <issue_key>` (`GITHUB_TOKEN` is auto-injected by Copilot) |
-| Direct API (any env) | `SPAWN_BRIDGE=api LLM_API_KEY=<key> bash ... <issue_key>` |
+| Agent session (Claude Code) | `SPAWN_BRIDGE=orchestrator bash ... <issue_key>` |
 
 ## Outputs
 

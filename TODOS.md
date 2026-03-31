@@ -10,7 +10,7 @@
 
 **Effort:** S
 **Priority:** P2
-**Depends on:** Stub cleanup PR merged
+**Depends on:** ~~Stub cleanup PR merged~~ unblocked (api/copilot bridges removed in v0.3.4)
 
 ### Integration tests for claude/codex subprocess bridges
 
@@ -48,11 +48,11 @@
 
 ## jenkins skill
 
-### Mock LLM server for vision pipeline integration tests
+### Integration test for analyze.mjs manifest spawn flow
 
-**What:** Build a lightweight HTTP server that mimics Anthropic/OpenAI vision API responses for deterministic testing of the analyze pipeline end-to-end.
+**What:** Add an integration test that exercises `analyze.mjs` → `buildImagePairRequest` → `runFromManifest` with `TEST_SPAWN_OUTPUT_MODE=materialize` to verify the full image analysis pipeline end-to-end without real LLM calls.
 
-**Why:** The vision pipeline (`analyze-image.mjs` → `callBridgeVision`) uses dependency injection for unit tests, but there's no integration test that exercises the full `analyze.mjs` orchestrator with real HTTP calls. A mock server returning canned classifications would catch wiring bugs between modules.
+**Why:** The manifest-based spawn refactor (v0.3.4) removed `callBridgeVision`. A wiring regression in the analyze → image pair → runFromManifest flow would only surface in production. A `materialize`-mode test would be fast and deterministic.
 
 **Effort:** M
 **Priority:** P2
