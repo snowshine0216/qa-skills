@@ -70,19 +70,54 @@ export async function runFromManifest(manifestPath, opts = {}) {
   return { results, failed: results.some(r => r.status !== 'completed') }
 }
 
-async function main() {
-  const argv = process.argv.slice(2)
-  const manifestPath = argv[0]
+export function parseCliArgs(argv) {
+  const [manifestPath, ...rest] = argv
   if (!manifestPath) {
-    console.error('Usage: spawn_from_manifest.mjs <manifest-path> [--cwd <dir>]')
-    process.exit(1)
+    return {
+      error: 'Usage: spawn_from_manifest.mjs <manifest-path> [--cwd <dir>]',
+      exitCode: 1,
+    }
   }
-  const result = await runFromManifest(manifestPath)
+
+  let cwd
+  for (let i = 0; i < rest.length; i += 1) {
+    if (rest[i] === '--cwd') {
+      const value = rest[i + 1]
+      if (!value) {
+        return {
+          error: 'Error: --cwd flag requires a directory argument',
+          exitCode: 1,
+        }
+      }
+      cwd = value
+      i += 1
+    }
+  }
+
+  return { manifestPath, cwd }
+}
+
+async function main() {
+  const parsed = parseCliArgs(process.argv.slice(2))
+  if (parsed.error) {
+    console.error(parsed.error)
+    process.exit(parsed.exitCode ?? 1)
+  }
+
+  const opts = parsed.cwd ? { cwd: parsed.cwd } : {}
+  if (parsed.cwd) {
+    process.chdir(parsed.cwd)
+  }
+
+  const result = await runFromManifest(parsed.manifestPath, opts)
   process.exit(result.failed ? 1 : 0)
 }
 
 const currentPath = fileURLToPath(import.meta.url)
 const executedPath = process.argv[1] ? resolve(process.argv[1]) : ''
 if (currentPath === executedPath) {
-  main().catch(err => { console.error(err.message); process.exit(1) })
+  main().catch(err => {
+    console.error(err.message)
+    process.exit(1)
+  })
 }

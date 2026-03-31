@@ -38,7 +38,7 @@ bash skills/single-defects-analysis/scripts/orchestrate.sh <issue_key|jira_brows
 
 | Value | Behaviour | Requires |
 |---|---|---|
-| _(unset)_ | Auto-detect: `GITHUB_TOKEN` → API keys → `claude` CLI → `codex` CLI. Override with explicit `SPAWN_BRIDGE=<value>`. | — |
+| _(unset)_ | Auto-detect: API keys → `GITHUB_TOKEN`/gh auth → `claude` CLI → `codex` CLI → `stub` (fallback; not recommended for CI). Override with explicit `SPAWN_BRIDGE=<value>`. | — |
 | `claude` | Subprocess: `claude --print <task>` | Claude Code CLI |
 | `codex` | Subprocess: `codex <task>` | Codex CLI |
 | `copilot` | GitHub Models API (`gpt-4o` by default) | `GITHUB_TOKEN` |

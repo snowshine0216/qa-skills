@@ -2,7 +2,7 @@ import { it, describe, expect, afterEach, vi } from 'vitest'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { buildSpawnTask, runFromManifest } from '../spawn_from_manifest.mjs'
+import { buildSpawnTask, runFromManifest, parseCliArgs } from '../spawn_from_manifest.mjs'
 
 // ── buildSpawnTask ────────────────────────────────────────────────────────────
 
@@ -59,6 +59,38 @@ it('materializes output files in TEST_SPAWN_OUTPUT_MODE=materialize', async () =
   }
 })
 
+it('materializes JSON output files in TEST_SPAWN_OUTPUT_MODE=materialize', async () => {
+  const runDir = await mkdtemp(join(tmpdir(), 'sda-spawn-materialize-json-'))
+  await mkdir(join(runDir, 'context', 'prs'), { recursive: true })
+  const manifestPath = join(runDir, 'phase2_spawn_manifest.json')
+  await writeFile(manifestPath, JSON.stringify({
+    requests: [
+      {
+        openclaw: {
+          args: {
+            task: 'Analyze PR 12',
+            label: 'pr-1',
+            output_file: 'context/prs/pr-1_impact.json',
+            output_format: 'json',
+          },
+        },
+      },
+    ],
+  }))
+
+  const originalMode = process.env.TEST_SPAWN_OUTPUT_MODE
+  process.env.TEST_SPAWN_OUTPUT_MODE = 'materialize'
+  try {
+    const result = await runFromManifest(manifestPath)
+    expect(result.failed).toBe(false)
+    const output = JSON.parse(await readFile(join(runDir, 'context', 'prs', 'pr-1_impact.json'), 'utf8'))
+    expect(output).toEqual({ run_key: 'TEST-RUN' })
+  } finally {
+    process.env.TEST_SPAWN_OUTPUT_MODE = originalMode
+    await rm(runDir, { recursive: true, force: true })
+  }
+})
+
 it('returns empty results immediately for empty manifest', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'sda-spawn-empty-'))
   const manifestPath = join(runDir, 'manifest.json')
@@ -73,6 +105,21 @@ it('returns empty results immediately for empty manifest', async () => {
   } finally {
     await rm(runDir, { recursive: true, force: true })
   }
+})
+
+// ── parseCliArgs ──────────────────────────────────────────────────────────────
+
+it('parseCliArgs parses manifest path and optional --cwd', () => {
+  const parsed = parseCliArgs(['manifest.json', '--cwd', '/tmp/run-dir'])
+  expect(parsed).toEqual({ manifestPath: 'manifest.json', cwd: '/tmp/run-dir' })
+})
+
+it('parseCliArgs returns error when --cwd value is missing', () => {
+  const parsed = parseCliArgs(['manifest.json', '--cwd'])
+  expect(parsed).toEqual({
+    error: 'Error: --cwd flag requires a directory argument',
+    exitCode: 1,
+  })
 })
 
 // ── empty bridge response ─────────────────────────────────────────────────────
