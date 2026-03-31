@@ -146,6 +146,51 @@ Failed test cases: TC555_01
     expect(result[0].spectreUrl).not.toContain('#')
   })
 
+  it('parses TC IDs using hyphen separator (TC-ID format)', () => {
+    const log = `
+====== Failed Summary ======
+- Dash.spec.js (1 failed)
+  - TC97485-21
+Failed test cases: TC97485-21
+
+====== Failed Detail ======
+[TC97485-21]
+- ✓ run_1
+- ✗ run_2
+  - Failed: hyphenated TC ID failure
+    at Context.<anonymous> (specs/Dash.spec.js:10:5)
+`
+    const result = parseConsoleSummary(log)
+    expect(result).toHaveLength(1)
+    expect(result[0].tcId).toBe('TC97485-21')
+    expect(result[0].errorMsg).toBe('hyphenated TC ID failure')
+  })
+
+  it('does not cut block early when error text contains "[TC" substring', () => {
+    const log = `
+====== Failed Summary ======
+- Ref.spec.js (2 failed)
+  - TC111_01
+  - TC222_01
+Failed test cases: TC111_01, TC222_01
+
+====== Failed Detail ======
+[TC111_01]
+- ✗ run_1
+  - Failed: expected [TC element] to be visible
+    at Context.<anonymous> (specs/Ref.spec.js:5:3)
+
+[TC222_01]
+- ✗ run_1
+  - Failed: different error
+    at Context.<anonymous> (specs/Ref.spec.js:10:3)
+`
+    const result = parseConsoleSummary(log)
+    expect(result).toHaveLength(2)
+    const tc111 = result.find(r => r.tcId === 'TC111_01')
+    expect(tc111.errorMsg).toBe('expected [TC element] to be visible')
+  })
+
   it('includes TC with empty errorMsg when TC is in Summary but not in Detail', () => {
     const log = `
 ====== Failed Summary ======

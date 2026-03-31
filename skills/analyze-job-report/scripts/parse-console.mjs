@@ -70,7 +70,8 @@ function extractTcBlock(detailText, tcId) {
   if (startIdx === -1) return null
 
   const afterStart = detailText.slice(startIdx + startMarker.length)
-  const nextBlockIdx = afterStart.search(/\n\[TC/)
+  // Match next block header exactly: [TC<digits><_|-> ...] to avoid cutting on TC refs in error text
+  const nextBlockIdx = afterStart.search(/\n\[TC\d+[_-][\w-]+\]/)
   return nextBlockIdx === -1 ? afterStart : afterStart.slice(0, nextBlockIdx)
 }
 

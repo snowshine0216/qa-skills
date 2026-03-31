@@ -1,5 +1,53 @@
-import { describe, it, expect } from 'vitest'
-import { parseJenkinsJobUrl, resolveJenkinsAuth } from './analyze-job-report.mjs'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { parseJenkinsJobUrl, resolveJenkinsAuth, fetchConsoleLog } from './analyze-job-report.mjs'
+
+// ── fetchConsoleLog ───────────────────────────────────────────────────────────
+
+describe('fetchConsoleLog', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('returns console text on success', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => null },
+      text: () => Promise.resolve('log content'),
+    }))
+    const result = await fetchConsoleLog('http://host:8080', 'MyJob', 42, { user: 'u', token: 't' })
+    expect(result).toBe('log content')
+  })
+
+  it('throws when console log exceeds 50 MB', async () => {
+    const fiftyOneMB = String(51 * 1024 * 1024)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: (h) => h === 'content-length' ? fiftyOneMB : null },
+      text: () => Promise.resolve(''),
+    }))
+    await expect(fetchConsoleLog('http://host:8080', 'MyJob', 42, { user: 'u', token: 't' }))
+      .rejects.toThrow(/too large/)
+  })
+
+  it('does not throw when console log is under 50 MB', async () => {
+    const fortyNineMB = String(49 * 1024 * 1024)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: (h) => h === 'content-length' ? fortyNineMB : null },
+      text: () => Promise.resolve('small log'),
+    }))
+    const result = await fetchConsoleLog('http://host:8080', 'MyJob', 42, { user: 'u', token: 't' })
+    expect(result).toBe('small log')
+  })
+
+  it('skips size check when no content-length header', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => null },
+      text: () => Promise.resolve('no header'),
+    }))
+    const result = await fetchConsoleLog('http://host:8080', 'MyJob', 42, { user: 'u', token: 't' })
+    expect(result).toBe('no header')
+  })
+})
 
 // ── parseJenkinsJobUrl ────────────────────────────────────────────────────────
 

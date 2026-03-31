@@ -97,6 +97,8 @@ export function resolveJenkinsAuth(baseUrl, config) {
  * @param {{ user: string, token: string }} auth
  * @returns {Promise<string>}
  */
+const CONSOLE_LOG_MAX_BYTES = 50 * 1024 * 1024 // 50 MB
+
 export async function fetchConsoleLog(baseUrl, jobPath, buildNumber, auth) {
   const encodedPath = encodeJobPath(jobPath)
   const url = `${baseUrl}/job/${encodedPath}/${buildNumber}/consoleText`
@@ -107,7 +109,30 @@ export async function fetchConsoleLog(baseUrl, jobPath, buildNumber, auth) {
   if (!response.ok) {
     throw new Error(`Failed to fetch console log: ${response.status} ${response.statusText}`)
   }
+  const contentLength = response.headers.get('content-length')
+  if (contentLength && parseInt(contentLength, 10) > CONSOLE_LOG_MAX_BYTES) {
+    throw new Error(`Console log too large: ${contentLength} bytes (max ${CONSOLE_LOG_MAX_BYTES})`)
+  }
   return response.text()
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+/**
+ * Run async fn over items with at most `limit` concurrent executions.
+ * @template T, R
+ * @param {T[]} items
+ * @param {number} limit
+ * @param {(item: T) => Promise<R>} fn
+ * @returns {Promise<R[]>}
+ */
+async function withConcurrencyLimit(items, limit, fn) {
+  const results = []
+  for (let i = 0; i < items.length; i += limit) {
+    const batch = items.slice(i, i + limit)
+    results.push(...await Promise.all(batch.map(fn)))
+  }
+  return results
 }
 
 // ── Orchestration ─────────────────────────────────────────────────────────────
@@ -143,13 +168,13 @@ async function main() {
     return
   }
 
-  // Step 3: Fetch Spectre images for image comparison failures
-  const enrichedFailures = await Promise.all(failures.map(async (failure) => {
+  // Step 3: Fetch Spectre images for image comparison failures (max 5 concurrent)
+  const enrichedFailures = await withConcurrencyLimit(failures, 5, async (failure) => {
     if (!failure.spectreUrl) return failure
     const screenshotDir = join(runDir, 'screenshots', failure.tcId)
     const { baselineImg, actualImg, diffImg, spectreStatus } = await fetchSpectreImages(failure.spectreUrl, screenshotDir)
     return { ...failure, images: { baselineImg, actualImg, diffImg, spectreStatus } }
-  }))
+  })
 
   // Step 4: Vision analysis for image failures with all 3 screenshots
   const finalFailures = await Promise.all(enrichedFailures.map(async (failure) => {
