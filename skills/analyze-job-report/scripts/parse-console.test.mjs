@@ -287,6 +287,54 @@ Failed test cases: TC97485
     expect(result[0].errorMsg).toBe('bare id failure')
   })
 
+  it('captures spectreUrl from earlier run when last run is a script error', () => {
+    const log = `
+====== Failed Summary ======
+- Foo.spec.js (1 failed)
+  - TC123_01
+
+====== Failed Detail ======
+[TC123_01]
+- ✗ run_1
+  - Failed: Screenshot "toolbar" doesn't match the baseline.
+  - Spectre: http://spectre.internal/projects/proj/suites/10/runs/99#test_1
+    at takeScreenshot (TakeScreenshot.ts:36:30)
+- ✗ run_2
+  - Failed: Error: element is not clickable at this point
+    at Context.<anonymous> (specs/Foo.spec.js:50:5)
+`
+    const result = parseConsoleSummary(log)
+    expect(result).toHaveLength(1)
+    expect(result[0].errorMsg).toBe('element is not clickable at this point')
+    expect(result[0].spectreUrl).toBe('http://spectre.internal/projects/proj/suites/10/runs/99#test_1')
+  })
+
+  it('returns spectreUrl from most recent run that has one when last run has no URL', () => {
+    const log = `
+====== Failed Summary ======
+- Foo.spec.js (1 failed)
+  - TC123_01
+
+====== Failed Detail ======
+[TC123_01]
+- ✗ run_1
+  - Failed: Screenshot "toolbar" doesn't match the baseline.
+  - Spectre: http://spectre.internal/projects/proj/suites/10/runs/99#test_1
+    at takeScreenshot (TakeScreenshot.ts:36:30)
+- ✗ run_2
+  - Failed: Screenshot "toolbar" doesn't match the baseline.
+  - Spectre: http://spectre.internal/projects/proj/suites/10/runs/100#test_2
+    at takeScreenshot (TakeScreenshot.ts:36:30)
+- ✗ run_3
+  - Failed: Error: element is not clickable at this point
+    at Context.<anonymous> (specs/Foo.spec.js:50:5)
+`
+    const result = parseConsoleSummary(log)
+    expect(result).toHaveLength(1)
+    expect(result[0].spectreUrl).toBe('http://spectre.internal/projects/proj/suites/10/runs/100#test_2')
+    expect(result[0].errorMsg).toBe('element is not clickable at this point')
+  })
+
   it('strips leading "Error: " from failed message text', () => {
     const log = `
 ====== Failed Summary ======

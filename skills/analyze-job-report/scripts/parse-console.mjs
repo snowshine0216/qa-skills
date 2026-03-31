@@ -81,28 +81,38 @@ function extractTcBlock(detailText, tcId) {
 }
 
 /**
- * Within a TC block, finds the LAST failing run line (✗ run_N),
- * then extracts the "Failed:" message and optional Spectre URL
- * from the lines that follow it.
+ * Within a TC block, collects all failing run lines (✗ run_N), then:
+ * - extracts "Failed:" message from the LAST failing run
+ * - extracts Spectre URL from the MOST RECENT failing run that has one
+ *   (scanning in reverse so earlier image failures aren't lost when the
+ *   final retry fails with a plain script error)
  */
 function extractRunDetails(tcBlock) {
   if (!tcBlock) return { errorMsg: '', spectreUrl: undefined }
 
   const lines = tcBlock.split('\n')
-  let lastFailIdx = -1
+  const failRunIndices = []
 
   for (let i = 0; i < lines.length; i++) {
     // Match ✗ (U+2717) or its UTF-8 corrupted form (one or more U+FFFD replacement chars)
     if (/(?:✗|\ufffd+)\s+run_\d+/.test(lines[i])) {
-      lastFailIdx = i
+      failRunIndices.push(i)
     }
   }
 
-  if (lastFailIdx === -1) return { errorMsg: '', spectreUrl: undefined }
+  if (failRunIndices.length === 0) return { errorMsg: '', spectreUrl: undefined }
 
+  const lastFailIdx = failRunIndices[failRunIndices.length - 1]
   const afterLines = lines.slice(lastFailIdx + 1)
   const errorMsg = extractErrorMsg(afterLines)
-  const spectreUrl = extractSpectreUrl(afterLines)
+
+  let spectreUrl
+  for (let i = failRunIndices.length - 1; i >= 0; i--) {
+    const nextRunIdx = i + 1 < failRunIndices.length ? failRunIndices[i + 1] : lines.length
+    const runLines = lines.slice(failRunIndices[i] + 1, nextRunIdx)
+    spectreUrl = extractSpectreUrl(runLines)
+    if (spectreUrl !== undefined) break
+  }
 
   return { errorMsg, spectreUrl }
 }
