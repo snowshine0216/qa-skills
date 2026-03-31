@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.6] - 2026-03-31
+
+### Added
+- **`analyze-job-report` — auto-update Spectre baselines for intentional UI changes** — when the vision AI determines a visual regression is an intentional product change (new feature, redesign), the report now shows verdict "Intentional change" / action "update baseline". The orchestrator is instructed to run `update-spectre-baselines.mjs <run-dir>` which POSTs to `POST /tests/:uid` on the Spectre service to update each affected baseline image, then writes `baselines-updated.json` as an audit trail.
+- **`update-spectre-baselines.mjs`** — new CLI module: reads `final-failures.json`, POSTs to Spectre for every `update_baseline` verdict, retries once on 5xx, supports `SPECTRE_API_TOKEN` Bearer auth, and enforces an SSRF guard via `SPECTRE_BASE_URL`.
+- **`final-failures.json` artifact** — `analyze-job-report.mjs` now writes this file after the vision step so the CLI can read verdicts from disk.
+- **`update_baseline` verdict** — added to the agent contract (`image-comparison-reviewer.agent.md`), verdict schema in `generate-manifest.mjs`, freetext regex in `spawn-bridge.mjs`, and report resolvers in `generate-report.mjs`. Mixed-case variants (e.g. `Update_Baseline`) are normalized.
+- **`extractSpectreTestUid`** exported from `fetch-spectre.mjs` — pure function extracting numeric UID from Spectre URL fragment; includes path-traversal guard (digits-only validation).
+
 ## [0.3.5] - 2026-03-31
 
 ### Fixed

@@ -223,8 +223,17 @@ async function main() {
   const manifestPath = join(runDir, 'vision-manifest.json')
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
   console.log(`[analyze-job-report] Vision manifest written to ${manifestPath}`)
-  console.log('[analyze-job-report] ORCHESTRATOR_ACTION: read vision-manifest.json, view each baseline/actual/diff image, and update report.md verdicts')
   const finalFailures = applyOrchestratorPendingVerdicts(enrichedFailures)
+
+  // Write final-failures.json so the CLI can read verdicts from disk after orchestrator updates them
+  writeFileSync(join(runDir, 'final-failures.json'), JSON.stringify(finalFailures, null, 2))
+
+  const runDirAbs = runDir
+  console.log(`[analyze-job-report] ORCHESTRATOR_ACTION:
+  1. Read vision-manifest.json, view each baseline/actual/diff image, update verdicts in report.md and final-failures.json
+  2. For any TC where verdict is 'update_baseline': run:
+     node skills/analyze-job-report/scripts/update-spectre-baselines.mjs ${runDirAbs}
+  This will POST to Spectre to update the baseline image and write baselines-updated.json`)
 
   // Step 5: Generate report
   const report = generateReport(jobUrl, new Date().toISOString().slice(0, 10), finalFailures, testBaseUrl)

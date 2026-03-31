@@ -1,5 +1,43 @@
 # TODOS
 
+## analyze-job-report / update-spectre-baselines
+
+### Dry-run flag for baseline updates
+
+**What:** Add `--dry-run` flag to `update-spectre-baselines.mjs` that logs which baselines would be updated without actually POSTing to Spectre.
+
+**Why:** First production sprint safety net — lets QA verify the tool's selections before committing to irreversible baseline changes.
+
+**Effort:** S
+**Priority:** P3
+
+### Re-trigger CI after baseline update
+
+**What:** After `baselines-updated.json` is written with successful updates, automatically re-trigger the Jenkins job so the updated baselines are validated.
+
+**Why:** Without re-triggering, the job stays red even after the baseline is fixed. The dev has to manually re-run.
+
+**Effort:** M
+**Priority:** P3
+
+### Confidence threshold gate for auto-update
+
+**What:** Only auto-update baselines when the agent's `confidence` is `"high"`. Skip or flag `"medium"` and `"low"` confidence verdicts for human review.
+
+**Why:** Prevents low-confidence false positives from silently overwriting correct baselines.
+
+**Effort:** S
+**Priority:** P3
+
+### Integration test for update-spectre-baselines with mock Spectre endpoint
+
+**What:** E2E test that spins up a mock HTTP server, writes a `final-failures.json`, runs the CLI, and verifies the POST was made and `baselines-updated.json` was written correctly.
+
+**Why:** The unit tests mock fetch. An integration test would catch real HTTP behavior differences.
+
+**Effort:** M
+**Priority:** P4
+
 ## spawn-stub / single-defects-analysis
 
 ### CI guardrail: fail on SPAWN_BRIDGE=stub in non-test contexts

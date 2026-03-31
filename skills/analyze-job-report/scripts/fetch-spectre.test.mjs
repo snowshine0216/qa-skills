@@ -1,5 +1,23 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { toSpectreJsonUrl, fetchSpectreImages } from './fetch-spectre.mjs'
+import { toSpectreJsonUrl, fetchSpectreImages, extractSpectreTestUid } from './fetch-spectre.mjs'
+
+describe('extractSpectreTestUid', () => {
+  it('extracts uid from #test_<n> fragment', () => {
+    expect(extractSpectreTestUid('http://10.23.33.4:3000/projects/p/runs/887#test_6382336')).toBe('6382336')
+  })
+
+  it('returns null when no fragment', () => {
+    expect(extractSpectreTestUid('http://10.23.33.4:3000/projects/p/runs/887')).toBeNull()
+  })
+
+  it('returns null when fragment is just #test_ with no uid', () => {
+    expect(extractSpectreTestUid('http://10.23.33.4:3000/projects/p/runs/887#test_')).toBeNull()
+  })
+
+  it('returns null for non-numeric uid (path traversal guard)', () => {
+    expect(extractSpectreTestUid('http://10.23.33.4:3000/projects/p/runs/887#test_../admin')).toBeNull()
+  })
+})
 
 describe('toSpectreJsonUrl', () => {
   it('strips fragment and appends .json', () => {
