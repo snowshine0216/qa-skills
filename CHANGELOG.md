@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.7] - 2026-03-31
+
+### Fixed
+- **`generate-report` — Spectre link now includes numeric fragment anchor** — `resolveSpectreLink` previously stripped the URL fragment entirely, showing `[view](http://...runs/887)`. It now preserves the numeric ID as a fragment anchor: `[view](http://...runs/887#6382336)`. The `test_` prefix is stripped so the anchor matches what Spectre renders in its HTML while producing a cleaner URL.
+- **`spawnAgents` test — regression guard no longer hangs in CI** — the non-orchestrator mode test was unintentionally invoking the real `claude` CLI (because `detectBridge()` finds `claude` on `PATH`) causing a 30-second timeout. Changed `beforeEach` to `SPAWN_BRIDGE=stub` so the test completes instantly.
+
 ## [0.3.6] - 2026-03-31
 
 ### Added

@@ -104,7 +104,8 @@ describe('runSourceFamilyAgents — non-orchestrator mode (regression guard)', (
   const origBridge = process.env.SPAWN_BRIDGE
 
   beforeEach(() => {
-    delete process.env.SPAWN_BRIDGE
+    // Use stub bridge to avoid invoking real CLI (claude/codex) which would hang in CI
+    process.env.SPAWN_BRIDGE = 'stub'
   })
 
   afterEach(() => {
@@ -115,8 +116,8 @@ describe('runSourceFamilyAgents — non-orchestrator mode (regression guard)', (
     }
   })
 
-  it('does NOT throw OrchestratorSpawnSignal when SPAWN_BRIDGE is not set', async () => {
-    // With SPAWN_BRIDGE unset, callBridge() will be attempted.
+  it('does NOT throw OrchestratorSpawnSignal when SPAWN_BRIDGE is not orchestrator', async () => {
+    // With SPAWN_BRIDGE=stub, callBridge() is called but returns immediately.
     // The function resolves (returns results array) or rejects with a non-OrchestratorSpawnSignal error.
     // Either way, OrchestratorSpawnSignal must NOT be thrown.
     const agents = [{ agentId: 'agent-a', prompt: 'Prompt', outputFile: '/tmp/out.md' }]
