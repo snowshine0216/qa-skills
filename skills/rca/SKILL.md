@@ -67,12 +67,8 @@ The skill finds PRs via three sources, deduplicating across all:
 | `JIRA_BASE_URL` | Yes | e.g. `https://company.atlassian.net` |
 | `JIRA_EMAIL` | Yes | Atlassian account email (used with API token for Basic auth) |
 | `JIRA_API_TOKEN` | Yes | Jira API token (user settings → security) |
-| `SPAWN_BRIDGE` | No | `claude` / `codex` / `api` / `stub`; auto-detected if unset |
-| `LLM_API_KEY` | When `SPAWN_BRIDGE=api` | Anthropic or OpenAI-compat API key |
-| `ANTHROPIC_API_KEY` | Fallback for `SPAWN_BRIDGE=api` | |
-| `LLM_BASE_URL` | No | API base URL for `SPAWN_BRIDGE=api`; defaults to Anthropic |
+| `SPAWN_BRIDGE` | No | `orchestrator` (recommended for agent sessions) / `claude` / `codex` / `stub`; if unset, auto-detected from available CLIs |
 | `LLM_MODEL` | No | Model name; defaults to `claude-sonnet-4-6` |
-| `GITHUB_TOKEN` | When `SPAWN_BRIDGE=copilot` | GitHub token for GitHub Models API |
 
 ## Bridge Auto-Detection
 

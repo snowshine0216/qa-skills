@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildVisionPrompt, parseClassification, analyzeImagePair } from './analyze-image.mjs'
+import { buildVisionPrompt, parseClassification, buildImagePairRequest } from './analyze-image.mjs'
 
 describe('buildVisionPrompt', () => {
   it('includes test context in the prompt', () => {
@@ -40,34 +40,28 @@ describe('parseClassification', () => {
   })
 })
 
-describe('analyzeImagePair', () => {
-  it('throws when baseline file does not exist', async () => {
-    const callVisionFn = async () => '{}'
-    await expect(
-      analyzeImagePair('/nonexistent/baseline.png', '/nonexistent/actual.png', {}, callVisionFn)
-    ).rejects.toThrow('Baseline image not found')
+describe('buildImagePairRequest', () => {
+  it('returns an openclaw manifest entry with agentName: image-comparison-reviewer', () => {
+    const req = buildImagePairRequest('/baseline.png', '/actual.png', { testName: 'myTest' }, '/out/result.json')
+    expect(req.openclaw.agentName).toBe('image-comparison-reviewer')
   })
 
-  it('calls vision function and returns parsed classification', async () => {
-    const { writeFileSync, mkdirSync } = await import('node:fs')
-    const { tmpdir } = await import('node:os')
-    const { join } = await import('node:path')
+  it('includes both image paths in the task text', () => {
+    const req = buildImagePairRequest('/path/to/baseline.png', '/path/to/actual.png', {}, '/out.json')
+    expect(req.openclaw.args.task).toContain('/path/to/baseline.png')
+    expect(req.openclaw.args.task).toContain('/path/to/actual.png')
+  })
 
-    const dir = join(tmpdir(), `analyze-image-test-${Date.now()}`)
-    mkdirSync(dir, { recursive: true })
-    const baselinePath = join(dir, 'baseline.png')
-    const actualPath = join(dir, 'actual.png')
-    writeFileSync(baselinePath, Buffer.from('fake-baseline'))
-    writeFileSync(actualPath, Buffer.from('fake-actual'))
+  it('uses context.testName as label, falls back to image-pair', () => {
+    const withName = buildImagePairRequest('/b.png', '/a.png', { testName: 'loginTest' }, '/out.json')
+    expect(withName.openclaw.args.label).toBe('loginTest')
 
-    const mockVision = async () => '{"classification": "false_alarm", "confidence": 0.9, "reasoning": "No diff", "diffDetails": ""}'
-    const result = await analyzeImagePair(baselinePath, actualPath, { testName: 'test1', suiteName: 'suite1' }, mockVision)
+    const withoutName = buildImagePairRequest('/b.png', '/a.png', {}, '/out.json')
+    expect(withoutName.openclaw.args.label).toBe('image-pair')
+  })
 
-    expect(result.classification).toBe('false_alarm')
-    expect(result.confidence).toBe(0.9)
-    expect(result.testName).toBe('test1')
-
-    const { rmSync } = await import('node:fs')
-    rmSync(dir, { recursive: true })
+  it('sets output_file in args', () => {
+    const req = buildImagePairRequest('/b.png', '/a.png', {}, '/output/verdict.json')
+    expect(req.openclaw.args.output_file).toBe('/output/verdict.json')
   })
 })

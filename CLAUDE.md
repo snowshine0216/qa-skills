@@ -77,16 +77,16 @@
 - **Always reuse existing skill:** For jira / conflunce / github related command, always check existing scripts to see if it can be re-used. They are in `skills/jira-cli`, `skills/confluence`, `skills/github`
 
 ### Spawn Bridge
-- In an agent session (Claude Code, orchestrator loop): use `SPAWN_BRIDGE=orchestrator` —
-  the agent handles subagent spawning natively via orchestrate.sh
-- In CI or non-agent environments: use `SPAWN_BRIDGE=api`, `SPAWN_BRIDGE=copilot`,
-  or a custom bridge path — never `SPAWN_BRIDGE=stub`
+- Always use `SPAWN_BRIDGE=orchestrator` — the agent handles subagent spawning natively
+  via orchestrate.sh. Never use `SPAWN_BRIDGE=api` or `SPAWN_BRIDGE=copilot`.
 - Tests: use `TEST_SPAWN_OUTPUT_MODE=materialize` or `SPAWN_BRIDGE=/path/to/script.sh`
   instead of `SPAWN_BRIDGE=stub`
-- Note: `lib/spawn-bridge.mjs` retains stub as a library fallback for environments
-  with no AI provider — this is intentional and not in conflict with the above rules
+- Note: `lib/spawn-bridge.mjs` retains stub, claude, codex as fallback bridges —
+  stub is a non-AI fallback; it is NOT valid for production spawning
 
 ### Spawn Subagent Pattern (Copilot way)
+- Use `lib/spawn-from-manifest.mjs` as the unified entry for all skills — do not
+  create per-skill spawn_from_manifest.mjs unless you need a custom stubContentFor for tests
 - Always define the agent in `.github/agents/<name>.agent.md` with a `model:` field
 - Use `runSubagent({ agentName: "<name>", prompt: "..." })` — never pass model directly in the manifest
 - Add `agentName: "<name>"` to `openclaw` entry in spawn manifests; omit `model`

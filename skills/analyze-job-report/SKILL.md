@@ -38,4 +38,4 @@ Jenkins auth is resolved by matching the job URL's origin against known `JENKINS
 
 ## Vision Analysis
 
-Set `SPAWN_BRIDGE=api` with `ANTHROPIC_API_KEY` (or `SPAWN_BRIDGE=copilot`) to enable image comparison vision analysis.
+Set `SPAWN_BRIDGE=orchestrator` (agent session) to enable vision analysis via the orchestrator's native image capabilities.

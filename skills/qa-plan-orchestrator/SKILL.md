@@ -133,5 +133,4 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
 
 Phase 1 spawns multiple source-family agents concurrently using `Promise.all()`. With
 `SPAWN_BRIDGE=claude` or `SPAWN_BRIDGE=codex`, `callBridge()` uses `spawnSync` (blocking),
-so parallelism is serialized. True parallel execution requires `SPAWN_BRIDGE=api` or
-`SPAWN_BRIDGE=copilot`.
+so parallelism is serialized. True parallel execution requires `SPAWN_BRIDGE=orchestrator`.

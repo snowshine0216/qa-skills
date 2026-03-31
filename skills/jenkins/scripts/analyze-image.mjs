@@ -1,5 +1,3 @@
-import { readFileSync, existsSync } from 'node:fs'
-
 // Pure: build the vision prompt for comparing two screenshots
 export function buildVisionPrompt(context = {}) {
   return `You are a QA image comparison analyst. Compare these two screenshots:
@@ -45,20 +43,19 @@ export function parseClassification(response, context = {}) {
   }
 }
 
-// I/O: analyze a single image pair via LLM vision
-export async function analyzeImagePair(baselinePath, actualPath, context, callVisionFn) {
-  if (!existsSync(baselinePath)) throw new Error(`Baseline image not found: ${baselinePath}`)
-  if (!existsSync(actualPath)) throw new Error(`Actual image not found: ${actualPath}`)
-
-  const baseline = readFileSync(baselinePath)
-  const actual = readFileSync(actualPath)
+// Pure: build openclaw manifest request for an image pair
+export function buildImagePairRequest(baselinePath, actualPath, context, outputFile) {
   const prompt = buildVisionPrompt(context)
-
-  const images = [
-    { data: baseline, mediaType: 'image/png' },
-    { data: actual, mediaType: 'image/png' },
-  ]
-
-  const response = await callVisionFn(prompt, images)
-  return parseClassification(response, context)
+  const task = `${prompt}\n\nBaseline image path: ${baselinePath}\nActual image path: ${actualPath}`
+  return {
+    openclaw: {
+      agentName: 'image-comparison-reviewer',
+      args: {
+        label: context.testName ?? 'image-pair',
+        task,
+        output_file: outputFile,
+        output_format: 'json',
+      },
+    },
+  }
 }

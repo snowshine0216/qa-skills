@@ -100,7 +100,7 @@ Optional inputs:
 | `JIRA_EMAIL` | Yes | Jira account email |
 | `JIRA_API_TOKEN` | Yes | Jira API token |
 | `TEAMS_WEBHOOK_URL` | Yes | Teams webhook for completion notification |
-| `SPAWN_BRIDGE` | No | LLM bridge: `claude`, `codex`, `api`, `stub` (default: auto-detect) |
+| `SPAWN_BRIDGE` | No | LLM bridge: `orchestrator` (recommended for agent sessions), `claude`, `codex`, `stub`; if unset, auto-detected from available CLIs |
 
 ## Output Contract
 

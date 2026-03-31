@@ -38,40 +38,26 @@ bash skills/single-defects-analysis/scripts/orchestrate.sh <issue_key|jira_brows
 
 | Value | Behaviour | Requires |
 |---|---|---|
-| _(unset)_ | Auto-detect: API keys → `GITHUB_TOKEN`/gh auth → `claude` CLI → `codex` CLI → `stub` (fallback; not recommended for CI). Override with explicit `SPAWN_BRIDGE=<value>`. | — |
+| _(unset)_ | Auto-detect: `claude` CLI → `codex` CLI → `stub` (fallback; not for production). Override with explicit `SPAWN_BRIDGE=<value>`. | — |
+| `orchestrator` | Agent handles subagent spawning natively via orchestrate.sh | Claude Code agent session |
 | `claude` | Subprocess: `claude --print <task>` | Claude Code CLI |
 | `codex` | Subprocess: `codex <task>` | Codex CLI |
-| `copilot` | GitHub Models API (`gpt-4o` by default) | `GITHUB_TOKEN` |
-| `api` | Direct LLM API — Anthropic or any OpenAI-compat endpoint | `LLM_API_KEY` or `ANTHROPIC_API_KEY` |
+| `stub` | Non-AI fallback; returns placeholder output | — |
 | `<path>` | Custom binary — receives manifest path as argument | executable at path |
 
-**Copilot environment (VS Code / GitHub Copilot):**
+**Agent session (Claude Code / orchestrator loop):**
 ```bash
-# GITHUB_TOKEN is auto-injected by Copilot — auto-detect picks copilot by default:
-bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
-
-# Override model (default: gpt-4o):
-COPILOT_MODEL=gpt-4o-mini bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
+SPAWN_BRIDGE=orchestrator bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
 ```
 
-**Direct API (Claude Code without CLI / any environment with API key):**
+**CLI / local dev:**
 ```bash
-# Anthropic (default when LLM_BASE_URL not set):
-SPAWN_BRIDGE=api LLM_API_KEY=sk-ant-... bash ...
-
-# OpenAI-compatible endpoint:
-SPAWN_BRIDGE=api LLM_API_KEY=<key> LLM_BASE_URL=https://custom.endpoint.com LLM_MODEL=gpt-4o bash ...
+SPAWN_BRIDGE=claude bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
 ```
 
 ### Other variables
 
 | Variable | Required | Description |
-|---|---|---|
-| `LLM_API_KEY` | When `SPAWN_BRIDGE=api` | API key (Anthropic or OpenAI-compat). Falls back to `ANTHROPIC_API_KEY`. |
-| `LLM_BASE_URL` | No | API base URL for `SPAWN_BRIDGE=api`. Defaults to `https://api.anthropic.com`. |
-| `LLM_MODEL` | No | Model name for `SPAWN_BRIDGE=api`. Defaults to `claude-sonnet-4-6`. |
-| `GITHUB_TOKEN` | When `SPAWN_BRIDGE=copilot` | GitHub token for GitHub Models API. |
-| `COPILOT_MODEL` | No | Model for `SPAWN_BRIDGE=copilot`. Defaults to `gpt-4o`. |
 | `FEISHU_APP_ID` | No | Feishu app ID. If absent, notification step is silently skipped. |
 | `FEISHU_APP_SECRET` | No | Feishu app secret. If absent, notification step is silently skipped. |
 | `FEISHU_CHAT_ID` | No | Feishu chat ID to send the notification to. If absent, notification step is silently skipped. |
@@ -150,8 +136,7 @@ This promotes the draft to the final plan, appends reviewer notes, updates `test
 
 | Environment | Command |
 |-------------|---------|
-| GitHub Copilot (VS Code) | `SPAWN_BRIDGE=copilot bash ... <issue_key>` (`GITHUB_TOKEN` is auto-injected by Copilot) |
-| Direct API (any env) | `SPAWN_BRIDGE=api LLM_API_KEY=<key> bash ... <issue_key>` |
+| Agent session (Claude Code) | `SPAWN_BRIDGE=orchestrator bash ... <issue_key>` |
 
 ## Outputs
 

@@ -3,20 +3,38 @@
 ## [0.3.4] - 2026-03-31
 
 ### Added
+- **`lib/spawn-from-manifest.mjs`** — unified spawn entry point extracted from three per-skill copies; single source of truth for `buildSpawnTask`, `parseCliArgs`, `stubContentFor`, `runFromManifest`, `runCli`
+- **`buildImagePairRequest`** in `skills/jenkins/scripts/analyze-image.mjs` — pure function building an orchestrator manifest entry for image comparison; replaces I/O-heavy `analyzeImagePair`
+
+### Changed
+- **`lib/spawn-bridge.mjs`** — removed `api`, `copilot` bridges and all vision helpers (`callBridgeVision`, `callAnthropicAPIVision`, `callOpenAICompatVision`, `resolveGitHubToken`); `detectBridge` now returns `claude | codex | stub` only; explicit error thrown when `api` or `copilot` is requested
+- **`skills/jenkins/scripts/analyze.mjs`** — replaced direct vision API calls with manifest-based spawn via `runFromManifest`; emits `SPAWN_ORCHESTRATOR:` signal and exits when `SPAWN_BRIDGE=orchestrator` so the agent handles subagent dispatch natively
+- **`skills/analyze-job-report/scripts/analyze-job-report.mjs`** — removed non-orchestrator fallback branch; only orchestrator path remains
+- **Per-skill `spawn_from_manifest.mjs`** wrappers (`defects-analysis`, `single-defects-analysis`, `qa-summary`) now re-export from `lib/spawn-from-manifest.mjs`; `defects-analysis` keeps a custom `stubContentFor` for report-path-specific stub content
+- **Agent definition** `.github/agents/image-comparison-reviewer.agent.md` — schema aligned to `parseClassification` expectations (`classification`/`confidence` float/`reasoning`/`diffDetails` instead of `verdict`/`reason`/`confidence` string)
+- **`CLAUDE.md`** — Spawn Bridge and Spawn Subagent Pattern sections updated: orchestrator is the only production bridge; `lib/spawn-from-manifest.mjs` is the unified entry
+- **SKILL.md files** (jenkins, single-defects-analysis, rca, defects-analysis, qa-plan-orchestrator, analyze-job-report) — replaced `SPAWN_BRIDGE=api/copilot` examples with `SPAWN_BRIDGE=orchestrator`
+
+### Removed
+- Per-skill bridge detection logic and api/copilot bridge variants
+- `analyzeImagePair` from `skills/jenkins/scripts/analyze-image.mjs`
+- Vision bridge tests from `lib/tests/spawn-bridge.test.mjs` (~50 tests removed; 16 new spawn-from-manifest tests added)
+
+## [0.3.3] - 2026-03-31
+
+### Added
 - **`analyze-job-report` skill** — new end-to-end CI failure analysis workflow
   - Given a single Jenkins job URL, fetches the console log and parses TC failures from `Failed Summary` / `Failed Detail` sections (always uses the last occurrence, safe for retried builds)
   - Downloads Spectre image comparison screenshots (baseline, actual, diff) for visual failures
-  - Runs vision analysis via `callBridgeVision` to classify each image failure as `false_alarm` or `real_failure`
+  - Runs vision analysis to classify each image failure as `false_alarm` or `real_failure`
   - Produces a markdown report table with TC ID, spec file, failure type, verdict, recommended action, justification, and Spectre link
   - `parseJenkinsJobUrl`: handles nested folder paths, `/view/<name>` prefixes, percent-encoded segments
   - `resolveJenkinsAuth`: two-pass lookup — URL origin match first, then `JENKINS_DEFAULT_CI` catch-all fallback
   - Safety: console log capped at 50 MB, Spectre fetches limited to 5 concurrent, TC block boundaries use exact `[TC<N>_/-<name>]` regex to prevent false cuts
   - `fetchSpectreImages`: non-network errors re-thrown so programmer bugs surface; network/timeout errors return unavailable gracefully
 
-## [0.3.3] - 2026-03-31
-
 ### Changed
-- `single-defects-analysis`: PR analysis now uses `spawn_from_manifest.mjs` + `lib/spawn-bridge.mjs` instead of a local stub, enabling real LLM analysis via copilot/api/claude/codex modes
+- `single-defects-analysis`: PR analysis now uses `spawn_from_manifest.mjs` + `lib/spawn-bridge.mjs` instead of a local stub, enabling real LLM analysis via claude/codex modes
 - `single-defects-analysis`: `SPAWN_BRIDGE=orchestrator` is now the canonical agent-session mode; `SPAWN_BRIDGE=stub` removed from all usage examples
 
 ### Removed

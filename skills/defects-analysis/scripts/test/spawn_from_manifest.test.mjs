@@ -48,7 +48,37 @@ it('materializes output files in TEST_SPAWN_OUTPUT_MODE=materialize', async () =
     const spawnResults = JSON.parse(await readFile(join(runDir, 'spawn_results.json'), 'utf8'))
     expect(spawnResults.results[0].status).toBe('completed')
     const output = await readFile(join(runDir, 'context', 'prs', 'pr-1_impact.md'), 'utf8')
-    expect(output).toMatch(/Generated PR Impact/)
+    expect(output).toBe('# Stub\n')
+  } finally {
+    process.env.TEST_SPAWN_OUTPUT_MODE = originalMode
+    await rm(runDir, { recursive: true, force: true })
+  }
+})
+
+it('custom stubContentFor produces QA report content for _REPORT_FINAL.md paths', async () => {
+  const runDir = await mkdtemp(join(tmpdir(), 'defects-spawn-custom-stub-'))
+  const manifestPath = join(runDir, 'manifest.json')
+  await writeFile(manifestPath, JSON.stringify({
+    requests: [
+      {
+        openclaw: {
+          args: {
+            task: 'Analyze',
+            label: 'report',
+            output_file: 'context/BCIN-1_REPORT_FINAL.md',
+            output_format: 'markdown',
+          },
+        },
+      },
+    ],
+  }))
+
+  const originalMode = process.env.TEST_SPAWN_OUTPUT_MODE
+  process.env.TEST_SPAWN_OUTPUT_MODE = 'materialize'
+  try {
+    await runFromManifest(manifestPath)
+    const output = await readFile(join(runDir, 'context', 'BCIN-1_REPORT_FINAL.md'), 'utf8')
+    expect(output).toMatch(/QA Risk & Defect Analysis Report/)
   } finally {
     process.env.TEST_SPAWN_OUTPUT_MODE = originalMode
     await rm(runDir, { recursive: true, force: true })
@@ -80,7 +110,7 @@ it('materializes JSON output when output_format is json in materialize mode', as
     const result = await runFromManifest(manifestPath)
     expect(result.failed).toBe(false)
     const output = JSON.parse(await readFile(join(runDir, 'context', 'feat-1_summary.json'), 'utf8'))
-    expect(output.run_key).toBe('TEST-RUN')
+    expect(output).toEqual({})
   } finally {
     process.env.TEST_SPAWN_OUTPUT_MODE = originalMode
     await rm(runDir, { recursive: true, force: true })

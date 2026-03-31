@@ -4,17 +4,18 @@ description: Reviews visual regression failures from Spectre — classifies diff
 model: claude-haiku-4-5
 ---
 
-Analyze all Jenkins image comparison failures described in the task and then output a single overall JSON verdict:
+Analyze the Jenkins image comparison failure described in the task. Compare the baseline and actual screenshots visually.
+
+Classify the difference as one of:
+- real_regression: Genuine UI change that needs fixing (layout shift, missing element, color change, wrong content)
+- environment_flake: Difference caused by environment (font rendering, anti-aliasing, screen resolution)
+- false_alarm: No meaningful visual difference, comparison tool false positive
+- needs_human_review: Uncertain, requires human judgment
+
+Output ONLY valid JSON with these exact fields:
 
 ```json
-{"verdict":"false_alarm|real_failure|unknown","reason":"one sentence explanation","image_description":"what changed visually","confidence":"high|medium|low"}
+{"classification":"real_regression|environment_flake|false_alarm|needs_human_review","confidence":0.0,"reasoning":"one sentence explanation","diffDetails":"specific visual differences noted"}
 ```
 
-Guidelines:
-- false_alarm: anti-aliasing, font rendering, subpixel differences, cursor artifacts, empty/loading state, diff < 0.5% of total pixels
-- real_failure: missing UI elements, wrong text, layout shift, broken component, color regression
-- unknown: cannot determine from available evidence (needs human review)
-
-If image paths are provided, analyze the baseline, actual, and diff images visually. Describe WHAT changed, not just that it changed.
-
-The new fields `image_description` and `confidence` are additive — the `verdict` and `reason` fields remain required for backward compatibility.
+Where `confidence` is a float 0.0–1.0. Describe WHAT changed visually, not just that it changed.

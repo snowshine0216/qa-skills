@@ -125,7 +125,7 @@ Classifications: `real_regression`, `environment_flake`, `false_alarm`, `needs_h
 
 Report structure: Overview (counts, root cause summary) → Needs Human Review → Real Regressions → Environment/False Alarm details. All sections include Jenkins URLs.
 
-Requires a vision-capable LLM bridge (`api` or `copilot`). Set `SPAWN_BRIDGE=api` with `ANTHROPIC_API_KEY`, or `SPAWN_BRIDGE=copilot` with appropriate config.
+Image analysis uses manifest-based spawn via `image-comparison-reviewer` agent. Set `SPAWN_BRIDGE=orchestrator` (agent session) for real analysis.
 
 ## Execution Rules (for Claude)
 
@@ -164,8 +164,8 @@ bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
 bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS \
   --rubrics '{"imageComparison":{"maxDiffPixels":50,"maxDriftPercent":1.0,"pixelCountPatterns":[]}}'
 
-# Force use of a specific bridge
-SPAWN_BRIDGE=api bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
+# Use orchestrator bridge (agent session)
+SPAWN_BRIDGE=orchestrator bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
 
 ```
 
