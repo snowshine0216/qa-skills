@@ -3,7 +3,7 @@ import { buildManifest, buildPrompt } from '../lib/build_review_spawn_manifest.m
 
 const RUN_DIR = '/tmp/test-run'
 const ISSUE_KEY = 'BCIN-7838'
-const DRAFT_PATH = `${RUN_DIR}/drafts/${ISSUE_KEY}_TESTING_PLAN_DRAFT.md`
+const DRAFT_CONTENT = '## FC Steps\n\n1. Open the page\n2. Verify the result'
 const REVIEW_OUTPUT = `${RUN_DIR}/context/plan_review_notes.md`
 
 it('buildManifest: uses qa-reviewer agentName', () => {
@@ -24,13 +24,15 @@ it('buildManifest: version is 1', () => {
   expect(manifest.version).toBe(1)
 })
 
-it('buildPrompt: includes draft plan path', () => {
-  const prompt = buildPrompt(DRAFT_PATH, RUN_DIR, ISSUE_KEY)
-  expect(prompt).toContain(DRAFT_PATH)
+it('buildPrompt: inlines draft content inside <draft-content> delimiters', () => {
+  const prompt = buildPrompt(DRAFT_CONTENT, RUN_DIR, ISSUE_KEY)
+  expect(prompt).toContain('<draft-content>')
+  expect(prompt).toContain(DRAFT_CONTENT)
+  expect(prompt).toContain('</draft-content>')
 })
 
 it('buildPrompt: includes all 5 rubric criteria', () => {
-  const prompt = buildPrompt(DRAFT_PATH, RUN_DIR, ISSUE_KEY)
+  const prompt = buildPrompt(DRAFT_CONTENT, RUN_DIR, ISSUE_KEY)
   expect(prompt).toContain('Coverage')
   expect(prompt).toContain('Duplication')
   expect(prompt).toContain('Clarity')
@@ -39,11 +41,11 @@ it('buildPrompt: includes all 5 rubric criteria', () => {
 })
 
 it('buildPrompt: instructs to write only to output file', () => {
-  const prompt = buildPrompt(DRAFT_PATH, RUN_DIR, ISSUE_KEY)
+  const prompt = buildPrompt(DRAFT_CONTENT, RUN_DIR, ISSUE_KEY)
   expect(prompt).toMatch(/write only to the output file|do not edit the draft/i)
 })
 
 it('buildPrompt: instructs to output a score', () => {
-  const prompt = buildPrompt(DRAFT_PATH, RUN_DIR, ISSUE_KEY)
+  const prompt = buildPrompt(DRAFT_CONTENT, RUN_DIR, ISSUE_KEY)
   expect(prompt).toMatch(/score/i)
 })

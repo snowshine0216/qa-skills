@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -7,9 +7,13 @@ import { fileURLToPath } from 'node:url'
  * output_file must be inside openclaw.args for spawn-stub.mjs compatibility
  * (spawn-stub reads req.openclaw.args.output_file and skips if falsy).
  */
-export function buildPrompt(draftPath, runDir, issueKey) {
+export function buildPrompt(draftContent, runDir, issueKey) {
   const outputFile = join(runDir, 'context', 'plan_review_notes.md')
-  return `Review the testing plan at: \`${draftPath}\`
+  return `Review this testing plan draft:
+
+<draft-content>
+${draftContent}
+</draft-content>
 
 Evaluate against these criteria. For each criterion, write PASS or list specific issues with line references.
 
@@ -63,7 +67,8 @@ async function main() {
   }
 
   const draftPath = join(runDir, 'drafts', `${issueKey}_TESTING_PLAN_DRAFT.md`)
-  const task = buildPrompt(draftPath, runDir, issueKey)
+  const draftContent = await readFile(draftPath, 'utf8')
+  const task = buildPrompt(draftContent, runDir, issueKey)
   const manifest = buildManifest(task, runDir, issueKey)
 
   const manifestPath = join(runDir, 'context', 'phase5_spawn_manifest.json')

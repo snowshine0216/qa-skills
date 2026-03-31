@@ -37,8 +37,13 @@ if [[ "$POST_MODE" == "--post" ]]; then
     REVIEW_SCORE=null
     REVIEW_NOTES_PATH=null
     if [[ -f "$REVIEW_NOTES" ]]; then
-      SCORE_RAW="$(grep -oE 'Score: [0-9]+/10' "$REVIEW_NOTES" | head -n1 | grep -oE '[0-9]+' | head -n1 || true)"
-      [[ -n "$SCORE_RAW" ]] && REVIEW_SCORE="$SCORE_RAW" || REVIEW_SCORE=null
+      SCORE_LINE="$(grep -iE 'Score[[:space:]]*[:\-][[:space:]]*[0-9]{1,2}[[:space:]]*/[[:space:]]*10' "$REVIEW_NOTES" | head -n1 || true)"
+      SCORE_RAW="$(printf '%s\n' "$SCORE_LINE" | grep -oE '[0-9]{1,2}' | head -n1 || true)"
+      if [[ "$SCORE_RAW" =~ ^[0-9]{1,2}$ ]] && (( SCORE_RAW >= 1 && SCORE_RAW <= 10 )); then
+        REVIEW_SCORE="$SCORE_RAW"
+      else
+        REVIEW_SCORE=null
+      fi
       REVIEW_NOTES_PATH="$REVIEW_NOTES"
     fi
 
@@ -70,20 +75,22 @@ if [[ "$POST_MODE" == "--post" ]]; then
     if [[ -d "$REPO_ROOT/workspace-reporter" ]]; then
       mkdir -p "$LEGACY_DIR"
       cp "$PLAN_FILE" "$LEGACY_PLAN_PATH"
-      LEGACY_SCORE_ARG="${REVIEW_SCORE:-null}"
-      if [[ "$LEGACY_SCORE_ARG" == "null" ]]; then
-        jq --arg plan_path "$LEGACY_PLAN_PATH" \
-           --arg notes_path "${REVIEW_NOTES_PATH:-}" \
-           --arg ts "$TS" \
-           '.testing_plan_path = $plan_path | .review_notes_path = (if $notes_path == "" then null else $notes_path end) | .review_score = null | .updated_at = $ts' \
-           "$HANDOFF_FILE" >"$LEGACY_DIR/tester_handoff.json.tmp" && mv "$LEGACY_DIR/tester_handoff.json.tmp" "$LEGACY_DIR/tester_handoff.json"
-      else
-        jq --arg plan_path "$LEGACY_PLAN_PATH" \
-           --arg notes_path "$REVIEW_NOTES_PATH" \
-           --argjson score "$LEGACY_SCORE_ARG" \
-           --arg ts "$TS" \
-           '.testing_plan_path = $plan_path | .review_notes_path = $notes_path | .review_score = $score | .updated_at = $ts' \
-           "$HANDOFF_FILE" >"$LEGACY_DIR/tester_handoff.json.tmp" && mv "$LEGACY_DIR/tester_handoff.json.tmp" "$LEGACY_DIR/tester_handoff.json"
+      if [[ -f "$HANDOFF_FILE" ]]; then
+        LEGACY_SCORE_ARG="${REVIEW_SCORE:-null}"
+        if [[ "$LEGACY_SCORE_ARG" == "null" ]]; then
+          jq --arg plan_path "$LEGACY_PLAN_PATH" \
+             --arg notes_path "${REVIEW_NOTES_PATH:-}" \
+             --arg ts "$TS" \
+             '.testing_plan_path = $plan_path | .review_notes_path = (if $notes_path == "" then null else $notes_path end) | .review_score = null | .updated_at = $ts' \
+             "$HANDOFF_FILE" >"$LEGACY_DIR/tester_handoff.json.tmp" && mv "$LEGACY_DIR/tester_handoff.json.tmp" "$LEGACY_DIR/tester_handoff.json"
+        else
+          jq --arg plan_path "$LEGACY_PLAN_PATH" \
+             --arg notes_path "$REVIEW_NOTES_PATH" \
+             --argjson score "$LEGACY_SCORE_ARG" \
+             --arg ts "$TS" \
+             '.testing_plan_path = $plan_path | .review_notes_path = $notes_path | .review_score = $score | .updated_at = $ts' \
+             "$HANDOFF_FILE" >"$LEGACY_DIR/tester_handoff.json.tmp" && mv "$LEGACY_DIR/tester_handoff.json.tmp" "$LEGACY_DIR/tester_handoff.json"
+        fi
       fi
     fi
   else

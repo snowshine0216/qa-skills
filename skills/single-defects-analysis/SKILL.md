@@ -89,7 +89,7 @@ SPAWN_BRIDGE=orchestrator bash skills/single-defects-analysis/scripts/orchestrat
 
 When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator must handle Phase 2 natively.
 
-**If the command exits 0 WITHOUT emitting `SPAWN_ORCHESTRATOR:` (0-PR case):** the issue had no PRs to analyze. Phases 3 and 4 already ran inside the script. Nothing further needed — check the output directory for results.
+**If the command exits 0 WITHOUT emitting `SPAWN_ORCHESTRATOR:` (0-PR case):** the issue had no PRs to analyze, so Phase 2 is a no-op. The script finishes all non-agent work and writes its outputs, but the orchestrator is still responsible for running any remaining Phase 4/5 agent-driven steps described below before treating the workflow as complete.
 
 **If the command exits non-zero:** treat as a pipeline failure. Do not proceed to phases 2–5.
 

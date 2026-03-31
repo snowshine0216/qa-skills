@@ -87,6 +87,10 @@ function extractListItemText(listItem) {
   return parts.join('\n')
 }
 
+function escapeXml(str) {
+  return str.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
 /**
  * Build the testing plan generation prompt.
  */
@@ -94,11 +98,11 @@ export function buildPrompt(issueSummary, fcRisk, prImpactContents) {
   const key = issueSummary.issue_key ?? issueSummary.key
   const { summary, status, priority, description } = issueSummary
   const { risk_level: riskLevel } = fcRisk
-  const descriptionText = extractTextFromADF(description)
+  const descriptionText = escapeXml(extractTextFromADF(description))
 
   const prSection =
     prImpactContents.length > 0
-      ? `## PR Impact Analysis (consolidate — do not duplicate steps across PRs)\n\n<pr-impacts>\n${prImpactContents.join('\n---\n')}\n</pr-impacts>`
+      ? `## PR Impact Analysis (consolidate — do not duplicate steps across PRs)\n\n<pr-impacts>\n${prImpactContents.map(escapeXml).join('\n---\n')}\n</pr-impacts>`
       : '## PR Impact Analysis\n\n_No PRs linked to this issue._'
 
   return `You are generating a QA testing plan for Jira issue ${key}: ${summary}
