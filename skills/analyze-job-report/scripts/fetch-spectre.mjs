@@ -7,6 +7,19 @@ export function toSpectreJsonUrl(spectreUrl) {
   return url.href + '.json'
 }
 
+/**
+ * Pure: extract the numeric test UID from a Spectre URL fragment.
+ * e.g. "http://10.23.33.4:3000/.../runs/887#test_6382336" → "6382336"
+ * Returns null if no fragment or empty uid.
+ */
+export function extractSpectreTestUid(spectreUrl) {
+  const { hash } = new URL(spectreUrl)
+  if (!hash) return null
+  const uid = hash.replace('#', '').replace(/^test_/, '')
+  if (!uid || !/^\d+$/.test(uid)) return null
+  return uid
+}
+
 async function downloadImage(imageUrl, destPath) {
   const res = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) })
   if (!res.ok) throw new Error(`Failed to download image ${imageUrl}: ${res.status}`)
@@ -19,8 +32,8 @@ export async function fetchSpectreImages(spectreUrl, screenshotDir) {
   const unavailable = { spectreStatus: 'unavailable', baselineImg: null, actualImg: null, diffImg: null }
 
   try {
-    const { origin, hash } = new URL(spectreUrl)
-    const uid = hash.replace('#', '').replace(/^test_/, '')
+    const { origin } = new URL(spectreUrl)
+    const uid = extractSpectreTestUid(spectreUrl)
 
     // Spectre uses Dragonfly-signed /media/<base64>?sha=<hmac> URLs that cannot be
     // reconstructed from UIDs alone. Fetch the HTML run page which contains the
