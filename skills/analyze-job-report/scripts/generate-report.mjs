@@ -82,6 +82,8 @@ function resolveVerdict(failure) {
   const v = failure.verdict?.verdict
   if (v === 'false_alarm') return 'False alarm'
   if (v === 'real_failure') return 'True failure'
+  // update_baseline: intentional product UI change — baseline will be auto-updated via Spectre POST
+  if (v === 'update_baseline') return 'Intentional change'
   return 'Unknown'
 }
 
@@ -89,8 +91,11 @@ function resolveAction(failure) {
   if (!failure.spectreUrl) return 'fix script'
 
   const v = failure.verdict?.verdict
+  // false_alarm: comparison is noise, baseline is correct — just dismiss/re-run
   if (v === 'false_alarm') return 'update image'
   if (v === 'real_failure') return 'fix script'
+  // update_baseline: intentional product UI change — POST to Spectre to update baseline
+  if (v === 'update_baseline') return 'update baseline'
   return 'log issue'
 }
 

@@ -53,6 +53,19 @@ const imageUnknownVerdict = {
   },
 }
 
+const imageUpdateBaseline = {
+  tcId: 'TC85654',
+  specFile: 'Menubar_visual.spec.js',
+  errorMsg: 'Image comparison failed',
+  spectreUrl: 'http://10.23.33.4:3000/projects/wdio_ci/runs/887#test_6382336',
+  verdict: {
+    verdict: 'update_baseline',
+    reason: 'New menubar design shipped in this release',
+    image_description: 'Menubar layout redesigned',
+    confidence: 'high',
+  },
+}
+
 const imageNoVerdict = {
   tcId: 'TC22222',
   specFile: 'Canvas_visual.spec.js',
@@ -170,6 +183,25 @@ describe('generateReport', () => {
     it('uses verdict.reason as Justification', () => {
       const report = generateReport(JOB_URL, DATE, [imageFalseAlarm])
       expect(report).toContain('Minor pixel diff within threshold')
+    })
+  })
+
+  describe('image update_baseline row', () => {
+    it('has Verdict = "Intentional change"', () => {
+      const report = generateReport(JOB_URL, DATE, [imageUpdateBaseline])
+      const rows = tableRows(report)
+      expect(rows[0]).toContain('Intentional change')
+    })
+
+    it('has Action = "update baseline"', () => {
+      const report = generateReport(JOB_URL, DATE, [imageUpdateBaseline])
+      const rows = tableRows(report)
+      expect(rows[0]).toContain('update baseline')
+    })
+
+    it('uses verdict.reason as Justification', () => {
+      const report = generateReport(JOB_URL, DATE, [imageUpdateBaseline])
+      expect(report).toContain('New menubar design shipped in this release')
     })
   })
 
