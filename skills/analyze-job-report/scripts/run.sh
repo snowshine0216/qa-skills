@@ -7,7 +7,7 @@ export NVM_DIR="$HOME/.nvm"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 if [ -z "${1:-}" ]; then
-  echo "Usage: run.sh <jenkins_job_url>" >&2
+  echo "Usage: run.sh <jenkins_job_url> [--base-url <url>]" >&2
   exit 1
 fi
 
@@ -18,4 +18,20 @@ fi
 
 export SPAWN_BRIDGE="orchestrator"
 
-node "$SCRIPT_DIR/analyze-job-report.mjs" "$@"
+# Parse optional --base-url flag
+JOB_URL="$1"
+shift
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --base-url)
+      export BASE_URL="$2"
+      shift 2
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+node "$SCRIPT_DIR/analyze-job-report.mjs" "$JOB_URL"

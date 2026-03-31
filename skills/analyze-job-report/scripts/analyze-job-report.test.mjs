@@ -5,6 +5,7 @@ import {
   fetchConsoleLog,
   buildOrchestratorManifest,
   applyOrchestratorPendingVerdicts,
+  extractBaseUrlFromConsole,
 } from './analyze-job-report.mjs'
 
 // ── fetchConsoleLog ───────────────────────────────────────────────────────────
@@ -204,5 +205,17 @@ describe('orchestrator vision helpers', () => {
 
     expect(result[0].verdict).toBeUndefined()
     expect(result[1].verdict).toEqual({ verdict: 'pending', reason: 'awaiting orchestrator vision analysis' })
+  })
+})
+
+describe('extractBaseUrlFromConsole', () => {
+  it('extracts --baseUrl value from command line', () => {
+    const log = 'npm run regression-CI -- --baseUrl=https://test.example.com --spec=foo'
+    expect(extractBaseUrlFromConsole(log)).toBe('https://test.example.com')
+  })
+
+  it('returns empty string when --baseUrl is missing', () => {
+    const log = 'npm run regression-CI -- --spec=foo'
+    expect(extractBaseUrlFromConsole(log)).toBe('')
   })
 })

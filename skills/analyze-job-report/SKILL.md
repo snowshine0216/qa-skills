@@ -11,13 +11,16 @@ Given a single Jenkins job URL, fetches the console log, extracts all test case 
 ## Usage
 
 ```bash
-bash skills/analyze-job-report/scripts/run.sh <jenkins_job_url>
+bash skills/analyze-job-report/scripts/run.sh <jenkins_job_url> [--base-url <env_url>]
 ```
 
 Example:
 ```bash
-bash skills/analyze-job-report/scripts/run.sh "http://jenkins:8080/view/ReportEditor/job/LibraryWeb_Report/924"
+bash skills/analyze-job-report/scripts/run.sh "http://jenkins:8080/view/ReportEditor/job/LibraryWeb_Report/924" \
+  --base-url "https://myenv.microstrategy.com/MicroStrategyLibrary/"
 ```
+
+The `--base-url` value is written as `**Base URL:**` in the report header so downstream skills (e.g. `fix-script-failure`) can open the correct environment without asking the user. It can also be set via the `BASE_URL` env var.
 
 ## Output
 

@@ -168,6 +168,16 @@ export function applyOrchestratorPendingVerdicts(enrichedFailures) {
 
 // ── Orchestration ─────────────────────────────────────────────────────────────
 
+/**
+ * Extract the --baseUrl value from an npm regression-CI command in the console log.
+ * @param {string} consoleText
+ * @returns {string}
+ */
+export function extractBaseUrlFromConsole(consoleText) {
+  const m = consoleText.match(/--baseUrl=(\S+)/)
+  return m ? m[1] : ''
+}
+
 async function main() {
   const jobUrl = process.argv[2]
   if (!jobUrl) {
@@ -192,8 +202,10 @@ async function main() {
   const failures = parseConsoleSummary(consoleText)
   writeFileSync(join(runDir, 'failures.json'), JSON.stringify(failures, null, 2))
 
+  const testBaseUrl = config.BASE_URL || extractBaseUrlFromConsole(consoleText)
+
   if (failures.length === 0) {
-    const report = generateReport(jobUrl, new Date().toISOString().slice(0, 10), [])
+    const report = generateReport(jobUrl, new Date().toISOString().slice(0, 10), [], testBaseUrl)
     writeFileSync(join(runDir, 'report.md'), report)
     console.log(`[analyze-job-report] No failures found. Report: ${join(runDir, 'report.md')}`)
     return
@@ -244,7 +256,7 @@ async function main() {
   }
 
   // Step 5: Generate report
-  const report = generateReport(jobUrl, new Date().toISOString().slice(0, 10), finalFailures)
+  const report = generateReport(jobUrl, new Date().toISOString().slice(0, 10), finalFailures, testBaseUrl)
   writeFileSync(join(runDir, 'report.md'), report)
   console.log(`[analyze-job-report] Report written to ${join(runDir, 'report.md')}`)
 }

@@ -266,3 +266,15 @@ function tableRows(report) {
     .filter(line => !line.includes('TC ID'))     // skip header row
     .filter(line => !/^\|[-| ]+\|$/.test(line))  // skip separator row
 }
+
+describe('base URL header', () => {
+  it('includes base URL in header when provided', () => {
+    const report = generateReport(JOB_URL, DATE, [scriptFailure], 'https://test.example.com')
+    expect(report).toContain('**Base URL:** https://test.example.com')
+  })
+
+  it('does not include base URL line when omitted', () => {
+    const report = generateReport(JOB_URL, DATE, [scriptFailure])
+    expect(report).not.toContain('**Base URL:**')
+  })
+})
