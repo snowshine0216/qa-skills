@@ -1,7 +1,15 @@
 #!/usr/bin/env node
 
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { encodeJobPath } from '../../jenkins/scripts/analyze-job.mjs'
 import { buildAuthHeader } from '../../jenkins/scripts/jenkins.mjs'
+import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
+import { resolveSkillRunDir } from '../../../lib/output.mjs'
+import { callBridgeVision, parseVerdictResponse } from '../../../lib/spawn-bridge.mjs'
+import { parseConsoleSummary } from './parse-console.mjs'
+import { fetchSpectreImages } from './fetch-spectre.mjs'
+import { generateReport } from './generate-report.mjs'
 
 // ── Pure functions ────────────────────────────────────────────────────────────
 
@@ -96,4 +104,76 @@ export async function fetchConsoleLog(baseUrl, jobPath, buildNumber, auth) {
     throw new Error(`Failed to fetch console log: ${response.status} ${response.statusText}`)
   }
   return response.text()
+}
+
+// ── Orchestration ─────────────────────────────────────────────────────────────
+
+async function main() {
+  const jobUrl = process.argv[2]
+  if (!jobUrl) {
+    console.error('Usage: analyze-job-report.mjs <jenkins_job_url>')
+    process.exit(1)
+  }
+
+  const config = mergeConfig(process.env, loadDotenv())
+
+  const { baseUrl, jobPath, buildNumber } = parseJenkinsJobUrl(jobUrl)
+  const auth = resolveJenkinsAuth(baseUrl, config)
+
+  const runKey = `${jobPath.replace(/\//g, '_')}_${buildNumber}`
+  const runDir = resolveSkillRunDir('analyze-job-report', runKey)
+
+  // Step 1: Fetch console log
+  const consoleText = await fetchConsoleLog(baseUrl, jobPath, buildNumber, auth)
+  writeFileSync(join(runDir, 'console_log.txt'), consoleText)
+
+  // Step 2: Parse failures
+  const failures = parseConsoleSummary(consoleText)
+  writeFileSync(join(runDir, 'failures.json'), JSON.stringify(failures, null, 2))
+
+  if (failures.length === 0) {
+    const report = generateReport(jobUrl, new Date().toISOString().slice(0, 10), [])
+    writeFileSync(join(runDir, 'report.md'), report)
+    console.log(`[analyze-job-report] No failures found. Report: ${join(runDir, 'report.md')}`)
+    return
+  }
+
+  // Step 3: Fetch Spectre images for image comparison failures
+  const enrichedFailures = await Promise.all(failures.map(async (failure) => {
+    if (!failure.spectreUrl) return failure
+    const screenshotDir = join(runDir, 'screenshots', failure.tcId)
+    const { baselineImg, actualImg, diffImg, spectreStatus } = await fetchSpectreImages(failure.spectreUrl, screenshotDir)
+    return { ...failure, images: { baselineImg, actualImg, diffImg, spectreStatus } }
+  }))
+
+  // Step 4: Vision analysis for image failures with all 3 screenshots
+  const finalFailures = await Promise.all(enrichedFailures.map(async (failure) => {
+    if (!failure.spectreUrl) return failure
+    const { baselineImg, actualImg, diffImg } = failure.images ?? {}
+    if (!baselineImg || !actualImg || !diffImg) {
+      return { ...failure, verdict: { verdict: 'unknown', reason: 'screenshots unavailable' } }
+    }
+    try {
+      const images = [
+        { mediaType: 'image/png', data: readFileSync(baselineImg) },
+        { mediaType: 'image/png', data: readFileSync(actualImg) },
+        { mediaType: 'image/png', data: readFileSync(diffImg) },
+      ]
+      const textPrompt = `TC ${failure.tcId}: ${failure.errorMsg || 'image comparison failure'}. Spectre: ${failure.spectreUrl}`
+      const result = await callBridgeVision(textPrompt, images)
+      return { ...failure, verdict: parseVerdictResponse(result) }
+    } catch (err) {
+      console.error(`[analyze-job-report] Vision failed for ${failure.tcId}: ${err.message}`)
+      return { ...failure, verdict: { verdict: 'unknown', reason: 'vision bridge unavailable' } }
+    }
+  }))
+
+  // Step 5: Generate report
+  const report = generateReport(jobUrl, new Date().toISOString().slice(0, 10), finalFailures)
+  writeFileSync(join(runDir, 'report.md'), report)
+  console.log(`[analyze-job-report] Report written to ${join(runDir, 'report.md')}`)
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(err => { console.error(err.message); process.exit(1) })
 }
