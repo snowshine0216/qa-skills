@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.5] - 2026-03-31
+
+### Fixed
+- **`analyze-job-report` — image failures no longer hidden by script errors** — when a TC has multiple retry runs and an earlier run failed with an image comparison (Spectre URL), but the final run failed with a plain script error (no URL), the Spectre URL was silently dropped. `extractRunDetails()` now reverse-scans failing run sub-blocks so the most recent run with a Spectre URL is always captured, while `errorMsg` still comes from the last run.
+
 ## [0.3.4] - 2026-03-31
 
 ### Added
