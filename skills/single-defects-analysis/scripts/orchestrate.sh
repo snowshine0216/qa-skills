@@ -54,6 +54,11 @@ for PHASE in 0 1 2 3 4 5; do
   if echo "$OUTPUT" | grep -q "SPAWN_MANIFEST:" && [[ "$PHASE" == "4" || "$PHASE" == "5" ]]; then
     MANIFEST_PATH="$(echo "$OUTPUT" | sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1)"
     if [[ -n "$MANIFEST_PATH" ]]; then
+      if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
+        echo "SPAWN_ORCHESTRATOR: $MANIFEST_PATH"
+        echo "SPAWN_RESUME_CMD: bash $SCRIPT_DIR/phase${PHASE}.sh $ISSUE_KEY $RUN_DIR --post"
+        exit 0
+      fi
       node "${SCRIPT_DIR}/lib/spawn-stub.mjs" "$MANIFEST_PATH"
       "$PHASE_SCRIPT" "$ISSUE_KEY" "$RUN_DIR" --post
     fi

@@ -43,7 +43,7 @@ const BCIN_7722_ADF = {
 }
 
 const ISSUE_SUMMARY = {
-  key: 'BCIN-7722',
+  issue_key: 'BCIN-7722',
   summary: 'Intelligent Cube creation fails on dataset RMC',
   status: 'In Progress',
   priority: 'High',
@@ -167,6 +167,19 @@ it('extractTextFromADF: handles nested ordered list with indentation', () => {
   expect(text).toContain('1. Parent step')
   expect(text).toContain('  1. Sub-step A')
   expect(text).toContain('  2. Sub-step B')
+})
+
+it('buildPrompt: reads issue_key field (real phase1 schema) — not key', () => {
+  const prompt = buildPrompt(ISSUE_SUMMARY, FC_RISK, [])
+  expect(prompt).toContain('BCIN-7722')
+  expect(prompt).not.toContain('undefined')
+})
+
+it('buildPrompt: reads legacy key field as fallback', () => {
+  const legacySummary = { key: 'BCIN-9999', summary: 'test', status: 'Open', priority: 'Low', description: null }
+  const prompt = buildPrompt(legacySummary, FC_RISK, [])
+  expect(prompt).toContain('BCIN-9999')
+  expect(prompt).not.toContain('undefined')
 })
 
 it('buildPrompt: wraps issue description in XML delimiters to mitigate prompt injection', () => {

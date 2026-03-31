@@ -91,7 +91,8 @@ function extractListItemText(listItem) {
  * Build the testing plan generation prompt.
  */
 export function buildPrompt(issueSummary, fcRisk, prImpactContents) {
-  const { key, summary, status, priority, description } = issueSummary
+  const key = issueSummary.issue_key ?? issueSummary.key
+  const { summary, status, priority, description } = issueSummary
   const { risk_level: riskLevel } = fcRisk
   const descriptionText = extractTextFromADF(description)
 
