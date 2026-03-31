@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-import { writeFileSync, mkdirSync, statSync } from 'node:fs'
+import { writeFileSync, mkdirSync, statSync, readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { resolveConfig, buildAuthHeader, summarizeJobs, matchPattern, sanitizeFilename } from './jenkins.mjs'
 import { extractFailures, matchArtifactsToTests } from './extract-failures.mjs'
-import { analyzeImagePair } from './analyze-image.mjs'
+import { buildImagePairRequest, parseClassification } from './analyze-image.mjs'
 import { buildReport, buildOverview, categorizeResults } from './build-report.mjs'
-import { callBridgeVision, resolveBridge } from '../../../lib/spawn-bridge.mjs'
+import { runFromManifest } from '../../../lib/spawn-from-manifest.mjs'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
 import { buildJenkinsAnalysisCard } from '../../../lib/feishu/templates/jenkins-analysis.mjs'
@@ -101,21 +101,11 @@ async function main() {
     process.exit(1)
   }
 
-  // Check vision bridge support upfront
-  const bridge = resolveBridge()
-  if (!['api', 'copilot'].includes(bridge)) {
-    console.error(`Bridge '${bridge}' does not support vision. Set SPAWN_BRIDGE=api or SPAWN_BRIDGE=copilot, or set ANTHROPIC_API_KEY/GITHUB_TOKEN.`)
-    process.exit(1)
-  }
-
   // Check Feishu config upfront
   const feishu = checkFeishuConfig(config)
   if (!feishu) {
     console.log('Feishu not fully configured (need FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID). Skipping notification.')
   }
-
-  // Data privacy warning
-  console.log(`Note: Screenshots will be sent to ${bridge} API for analysis. Ensure compliance with your org data policy.`)
 
   const { url: jenkinsUrl, user, token } = resolveConfig(config, ciLabel)
   const authHeader = buildAuthHeader(user, token)
@@ -223,36 +213,41 @@ async function main() {
 
   console.log(`Found ${allImagePairs.length} image pair(s) to analyze.`)
 
-  // Step 3: Analyze image pairs in batches
-  const BATCH_SIZE = 5
+  // Step 3: Analyze image pairs via manifest-based spawn
   const allResults = []
-  const batches = chunkArray(allImagePairs, BATCH_SIZE)
+  if (allImagePairs.length > 0) {
+    const manifestRequests = allImagePairs.map((pair, i) => {
+      const outputFile = resolve(outputDir, `image-verdict-${i}.json`)
+      return buildImagePairRequest(pair.baselinePath, pair.actualPath, pair.context, outputFile)
+    })
+    const manifest = { requests: manifestRequests }
+    const manifestPath = resolve(outputDir, 'image-analysis-manifest.json')
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
 
-  for (let batchIdx = 0; batchIdx < batches.length; batchIdx++) {
-    const batch = batches[batchIdx]
-    console.log(`Analyzing batch ${batchIdx + 1}/${batches.length} (${batch.length} images)...`)
+    if (process.env.SPAWN_BRIDGE === 'orchestrator') {
+      console.log(`SPAWN_ORCHESTRATOR: ${manifestPath}`)
+      process.exit(0)
+    }
 
-    const batchResults = await Promise.allSettled(
-      batch.map(pair => analyzeImagePair(
-        pair.baselinePath,
-        pair.actualPath,
-        pair.context,
-        (prompt, images) => callBridgeVision(prompt, images),
-      ).then(result => ({ ...result, jobName: pair.context.jobName, jobUrl: pair.context.jobUrl })))
-    )
+    const { failed } = await runFromManifest(manifestPath)
+    if (failed) console.warn('[jenkins] Some image pair analyses failed — check spawn_results.json')
 
-    for (const r of batchResults) {
-      if (r.status === 'fulfilled') {
-        allResults.push(r.value)
-      } else {
+    for (let i = 0; i < allImagePairs.length; i++) {
+      const pair = allImagePairs[i]
+      const outputFile = resolve(outputDir, `image-verdict-${i}.json`)
+      try {
+        const text = readFileSync(outputFile, 'utf8')
+        const result = parseClassification(text, pair.context)
+        allResults.push({ ...result, jobName: pair.context.jobName, jobUrl: pair.context.jobUrl })
+      } catch {
         allResults.push({
           classification: 'needs_human_review',
           confidence: 0.0,
-          reasoning: `Analysis failed: ${r.reason?.message ?? 'unknown error'}`,
-          testName: 'unknown',
-          suiteName: 'unknown',
-          jobName: 'unknown',
-          jobUrl: '',
+          reasoning: 'Failed to read or parse verdict',
+          testName: pair.context.testName,
+          suiteName: pair.context.suiteName,
+          jobName: pair.context.jobName,
+          jobUrl: pair.context.jobUrl,
         })
       }
     }
@@ -279,7 +274,7 @@ async function main() {
     ci: ciLabel,
     view: args.view,
     job: args.job,
-    bridge,
+    bridge: process.env.SPAWN_BRIDGE ?? 'orchestrator',
     failingJobs: failingJobs.length,
     imagePairsAnalyzed: allImagePairs.length,
     resultsCount: allResults.length,
