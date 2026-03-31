@@ -40,6 +40,11 @@ If the user is in a different workspace, infer from the spec file path.
 
 ## Phase 2 — Locate the failure in the spec
 
+> **Path resolution**: the report uses paths relative to `specs/` (e.g.
+> `customapp/CustomApp_Content_disableTime.spec.js`). Always prepend
+> `{wdioRoot}/specs/regression/` **or** use `file_search` to resolve the exact
+> absolute path before reading. Do not guess.
+
 Read `{wdioRoot}/{specFile}`.
 
 1. Find the `it('[{tcId}]…')` block.
@@ -53,9 +58,28 @@ Read `{wdioRoot}/{specFile}`.
 Also read the spec's imports to find the credentials constant and the dossier
 ID / project ID constants used in `beforeAll` / the failing `it` block.
 
+### 2b — Classify the error type immediately
+
+| Error message pattern | Fix strategy |
+|----------------------|--------------|
+| `element ("...") still not displayed after Nms` | Tooltip/assertion text changed — inspect actual UI label |
+| `toContain('...')` / `toMatch('...')` assertion failure | Text changed — inspect actual tooltip or element text |
+| `regex_... .test(...) toBe(true)` failure | Regex too strict — update pattern to allow new format |
+| XPath `text='...'` not found | Menu/button label changed — inspect actual UI |
+
+**If the error is a regex or assertion mismatch (not an XPath element-not-found),
+skip Phase 3 browser reproduction and go directly to Phase 4 tooltip inspection.**
+This avoids unnecessary `beforeAll` API setup.
+
 ---
 
 ## Phase 3 — Reproduce in the VS Code internal browser
+
+> **Skip this phase** if the error is a tooltip/assertion text mismatch (not an
+> XPath element-not-found). For tooltip changes, jump straight to Phase 4.  
+> **Skip this phase** if the spec's `beforeAll` requires `createCustomApp` or
+> other heavy API setup — instead create the required resources via `curl`
+> directly (see Phase 3-alt below).
 
 Use the `open_browser_page`, `navigate_page`, `read_page`, `type_in_page`,
 `click_element`, and `run_playwright_code` tools.
@@ -100,9 +124,92 @@ Stop just **before** the step whose string could not be found.
 
 ---
 
+## Phase 3-alt — API setup via curl (when beforeAll has createCustomApp / setTemplate)
+
+When the spec's `beforeAll` calls `createCustomApp`, `setTemplate`, or similar
+API helpers, replicate them with curl instead of running the test:
+
+**Step 1 — Get an auth token (with cookie capture):**
+```bash
+TOKEN=$(curl -s -D - -X POST "{baseUrl}api/auth/login" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"{mstrUser}","password":"{password}","loginMode":1}' \
+  -c /tmp/mstr_cookies.txt 2>/dev/null \
+  | grep -i 'x-mstr-authtoken:' | awk '{print $2}' | tr -d '\r')
+```
+> Always use `-c /tmp/mstr_cookies.txt` and `-b /tmp/mstr_cookies.txt` on
+> subsequent calls — the server requires both the token **and** the session cookie.
+
+**Step 2 — setTemplate (type=55 for dossier):**
+```bash
+curl -s -b /tmp/mstr_cookies.txt \
+  -X PUT "{baseUrl}api/objects/{dossierId}?type=55" \
+  -H "Content-Type: application/json" \
+  -H "X-MSTR-AuthToken: $TOKEN" \
+  -H "X-MSTR-ProjectID: {projectId}" \
+  -d '{"template":true}' -o /dev/null -w "HTTP: %{http_code}\n"
+```
+
+**Step 3 — createCustomApp:**
+```bash
+# First export the customAppInfo body from constants via node
+node --input-type=module << 'EOF'
+import * as consts from './constants/customApp/info.js';
+import fs from 'fs';
+fs.writeFileSync('/tmp/customapp_body.json', JSON.stringify(consts.disableContentCreator));
+EOF
+
+APP_ID=$(curl -s -b /tmp/mstr_cookies.txt -D - \
+  -X POST "{baseUrl}api/v2/applications" \
+  -H "Content-Type: application/json" \
+  -H "X-MSTR-AuthToken: $TOKEN" \
+  -d @/tmp/customapp_body.json 2>/dev/null \
+  | grep -i '^location:' | awk -F'/' '{print $NF}' | tr -d '\r')
+echo "App ID: $APP_ID"
+```
+
+**Step 4 — Navigate the browser to the custom app:**
+```
+{baseUrl}app/{APP_ID}
+```
+
+**Step 5 — After inspection, clean up:**
+```bash
+curl -s -b /tmp/mstr_cookies.txt \
+  -X DELETE "{baseUrl}api/v2/applications/{APP_ID}" \
+  -H "X-MSTR-AuthToken: $TOKEN" -o /dev/null -w "HTTP: %{http_code}\n"
+```
+
+---
+
 ## Phase 4 — Inspect the actual UI
 
-### 4a. Open the context menu
+### 4a. Tooltip inspection (for text/assertion mismatches)
+
+**Always use `run_playwright_code` with a `return` statement** (not `console.log`) — only `return` values are visible in output:
+
+```js
+// CORRECT - returns the value
+const text = await page.locator('.ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-inner').textContent();
+return `Tooltip: ${text}`;
+
+// WRONG - console.log output is not visible
+console.log(text);
+```
+
+To hover and read a tooltip:
+```js
+const icon = page.locator('.mstrd-TemplateIcon').first();
+await icon.hover();
+await page.waitForTimeout(2000);
+const tip = await page.locator('.ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-inner').textContent();
+return tip;
+```
+
+Alternatively, use `read_page()` after hover — the snapshot shows tooltips inline as
+`tooltip "..." [ref=eN]`.
+
+### 4c. Open the context menu (for XPath element-not-found errors)
 
 If the failing step opens a context menu (e.g. `sortByOption`, `clickContextMenuOption`):
 
@@ -166,6 +273,10 @@ Fixed: specs/regression/reportEditor/ReportEditor_sort.spec.js
 | Context menu never appears | Try waiting 2 s and retrying; if still absent, screenshot and escalate |
 | The broken element is not a menu item (e.g. a dialog field, button) | Adapt Phase 4 to `read_page()` and find the matching element by role/text |
 | Multiple TCs in the report have "fix script" verdict | Ask user which to fix first, or process all in sequence |
+| `run_playwright_code` console.log returns nothing | Use `return value` instead of `console.log` — only return values are visible |
+| `navigate_page` to library times out | Use `page.reload()` in `run_playwright_code` and wait for content |
+| API setup needed (createCustomApp, setTemplate) | Use Phase 3-alt curl approach; do NOT attempt to use the browser's fetch from inside `run_playwright_code` (CORS blocks it) |
+| spec file path in report is relative to `specs/` | Use `file_search` to find the absolute path before reading |
 
 ---
 
