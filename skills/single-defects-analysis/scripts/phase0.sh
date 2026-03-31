@@ -40,10 +40,10 @@ EOF
 fi
 
 if command -v jq >/dev/null 2>&1 && [[ -f "$RUN_DIR/run.json" ]]; then
-  jq '.analysis_scope = "phase0_to_phase4_only" | .notification_pending = (.notification_pending // null) | .spawn_history = (.spawn_history // {}) | .updated_at = "'"$TS"'"' "$RUN_DIR/run.json" > "$RUN_DIR/run.json.tmp" && mv "$RUN_DIR/run.json.tmp" "$RUN_DIR/run.json"
+  jq '.analysis_scope = "phase0_to_phase5" | .notification_pending = (.notification_pending // null) | .spawn_history = (.spawn_history // {}) | .updated_at = "'"$TS"'"' "$RUN_DIR/run.json" > "$RUN_DIR/run.json.tmp" && mv "$RUN_DIR/run.json.tmp" "$RUN_DIR/run.json"
 else
   cat >"$RUN_DIR/run.json" <<EOF
-{"analysis_scope":"phase0_to_phase4_only","spawn_history":{},"notification_pending":null,"updated_at":"$TS"}
+{"analysis_scope":"phase0_to_phase5","spawn_history":{},"notification_pending":null,"updated_at":"$TS"}
 EOF
 fi
 

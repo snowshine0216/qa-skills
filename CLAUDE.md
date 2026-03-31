@@ -172,6 +172,8 @@ Node 18 reached EOL April 2025. Node 22 LTS reached EOL October 2025. Use Node 2
 - ❌ Shared mutable state between modules
 - ❌ `this.key = val` in fluent builders (breaks immutability)
 - ❌ Passing webhook URLs as CLI positional args (bearer token exposure)
+- ❌ Script-generated reports or documents — use agents for all structured report/document generation
+- ✅ Agent-generated reports: build a spawn manifest with full context; let the agent synthesize, deduplicate, and produce the final document
 - ✅ Return new values instead of mutating
 - ✅ Separate computation from effects
 - ✅ Small, focused functions with early returns
