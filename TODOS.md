@@ -2,6 +2,16 @@
 
 ## spawn-stub / single-defects-analysis
 
+### CI guardrail: fail on SPAWN_BRIDGE=stub in non-test contexts
+
+**What:** Add a lint/CI check that fails if `SPAWN_BRIDGE=stub` appears in orchestrate.sh, SKILL.md, or other production-path files (excluding lib/spawn-bridge.mjs which retains it intentionally).
+
+**Why:** After the stub cleanup PR, future developers could re-introduce stub accidentally. The CLAUDE.md rule documents intent but doesn't enforce it. A grep-based pre-commit hook or CI step would catch regressions.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** Stub cleanup PR merged
+
 ### Integration tests for claude/codex subprocess bridges
 
 **What:** Add integration tests that run `SPAWN_BRIDGE=claude` and `SPAWN_BRIDGE=codex` against a real task.
