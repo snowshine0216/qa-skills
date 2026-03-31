@@ -203,6 +203,11 @@ describe('generateReport', () => {
       const report = generateReport(JOB_URL, DATE, [imageUpdateBaseline])
       expect(report).toContain('New menubar design shipped in this release')
     })
+
+    it('has Spectre Link with numeric fragment (no test_ prefix)', () => {
+      const report = generateReport(JOB_URL, DATE, [imageUpdateBaseline])
+      expect(report).toContain('[view](http://10.23.33.4:3000/projects/wdio_ci/runs/887#6382336)')
+    })
   })
 
   describe('image real failure row', () => {

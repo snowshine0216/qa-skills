@@ -106,8 +106,8 @@ function resolveJustification(failure) {
 
 function resolveSpectreLink(failure) {
   if (!failure.spectreUrl) return '—'
-  // Strip fragment for display — the full URL (with fragment) is kept on failure.spectreUrl
-  // so fetchSpectreImages can still select the correct test entry from the Spectre JSON.
-  const displayUrl = failure.spectreUrl.split('#')[0]
+  const [baseUrl, fragment] = failure.spectreUrl.split('#')
+  const uid = fragment ? fragment.replace(/^test_/, '') : ''
+  const displayUrl = uid ? `${baseUrl}#${uid}` : baseUrl
   return `[view](${displayUrl})`
 }
