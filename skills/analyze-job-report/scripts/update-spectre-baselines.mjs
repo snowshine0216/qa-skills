@@ -23,7 +23,14 @@ export function buildUpdateBaselineUrl(spectreUrl, config = {}) {
 export async function updateSpectreBaseline(spectreUrl, config = {}) {
   const uid = extractSpectreTestUid(spectreUrl)
   if (!uid) throw new Error(`Cannot extract test UID from spectreUrl: ${spectreUrl}`)
-  const url = buildUpdateBaselineUrl(spectreUrl, config)
+  const origin = new URL(spectreUrl).origin
+  if (config.SPECTRE_BASE_URL) {
+    const allowedOrigin = new URL(config.SPECTRE_BASE_URL).origin
+    if (origin !== allowedOrigin) {
+      throw new Error(`SSRF guard: spectreUrl origin "${origin}" is not the configured SPECTRE_BASE_URL "${allowedOrigin}"`)
+    }
+  }
+  const url = `${origin}/tests/${uid}`
   const headers = {}
   if (config.SPECTRE_API_TOKEN) headers['Authorization'] = `Bearer ${config.SPECTRE_API_TOKEN}`
   const doPost = () => fetch(url, { method: 'POST', headers, signal: AbortSignal.timeout(15_000) })
@@ -36,18 +43,30 @@ export async function updateSpectreBaseline(spectreUrl, config = {}) {
   return { uid, url, status: res.status }
 }
 
+// Pure: run async fn over items with at most `limit` concurrent executions.
+function withConcurrencyLimit(items, limit, fn) {
+  const results = []
+  const run = async () => {
+    for (let i = 0; i < items.length; i += limit) {
+      const batch = items.slice(i, i + limit)
+      results.push(...await Promise.all(batch.map(fn)))
+    }
+  }
+  return run().then(() => results)
+}
+
 // I/O: iterate failures, POST to Spectre for each update_baseline verdict with a spectreUrl.
 // Returns array of { tcId, uid, url, status, error? }. Never throws — errors are captured per entry.
 export async function updateBaselineForFailures(failures, config = {}) {
   const candidates = failures.filter(f => f.verdict?.verdict === 'update_baseline' && f.spectreUrl)
-  return Promise.all(candidates.map(async f => {
+  return withConcurrencyLimit(candidates, 5, async f => {
     try {
       const { uid, url, status } = await updateSpectreBaseline(f.spectreUrl, config)
       return { tcId: f.tcId, uid, url, status }
     } catch (err) {
       return { tcId: f.tcId, uid: null, url: null, status: null, error: err.message }
     }
-  }))
+  })
 }
 
 // CLI entry point: node update-spectre-baselines.mjs <run-dir>
@@ -68,7 +87,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const failed = results.filter(r => r.error).length
   console.log(`[update-spectre-baselines] done: ${succeeded} updated, ${failed} failed`)
   for (const r of results.filter(r => r.error)) {
-    console.error(`  TC${r.tcId}: ${r.error}`)
+    console.error(`  ${r.tcId}: ${r.error}`)
   }
   if (failed > 0) process.exit(1)
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { buildUpdateBaselineUrl, updateSpectreBaseline, updateBaselineForFailures } from '../update-spectre-baselines.mjs'
 
 const SPECTRE_URL = 'http://10.23.33.4:3000/projects/wdio_ci/suites/1/runs/887#test_6382336'
@@ -52,18 +52,33 @@ describe('updateSpectreBaseline', () => {
   })
 
   it('retries once on 5xx and returns 200 on second attempt', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Internal Server Error' })
-      .mockResolvedValueOnce({ ok: true, status: 200 })
-    vi.stubGlobal('fetch', fetchMock)
-    const result = await updateSpectreBaseline(SPECTRE_URL)
-    expect(result.status).toBe(200)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    vi.useFakeTimers()
+    try {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Internal Server Error' })
+        .mockResolvedValueOnce({ ok: true, status: 200 })
+      vi.stubGlobal('fetch', fetchMock)
+      const resultPromise = updateSpectreBaseline(SPECTRE_URL)
+      await vi.runAllTimersAsync()
+      expect((await resultPromise).status).toBe(200)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('throws after retry when both attempts return 5xx', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503, statusText: 'Service Unavailable' }))
-    await expect(updateSpectreBaseline(SPECTRE_URL)).rejects.toThrow('503')
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503, statusText: 'Service Unavailable' }))
+      const resultPromise = updateSpectreBaseline(SPECTRE_URL)
+      // Attach rejection handler before advancing timers to avoid unhandled rejection
+      const assertion = expect(resultPromise).rejects.toThrow('503')
+      await vi.runAllTimersAsync()
+      await assertion
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('throws on network timeout', async () => {
@@ -117,14 +132,22 @@ describe('updateBaselineForFailures', () => {
   })
 
   it('returns error entry without throwing when one POST fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, statusText: 'Error' }))
-    const failures = [
-      { tcId: 'TC001', verdict: { verdict: 'update_baseline' }, spectreUrl: SPECTRE_URL },
-    ]
-    const results = await updateBaselineForFailures(failures)
-    expect(results).toHaveLength(1)
-    expect(results[0].error).toBeTruthy()
-    expect(results[0].tcId).toBe('TC001')
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, statusText: 'Error' }))
+      const failures = [
+        { tcId: 'TC001', verdict: { verdict: 'update_baseline' }, spectreUrl: SPECTRE_URL },
+      ]
+      const resultPromise = updateBaselineForFailures(failures)
+      // Attach handler before advancing timers to avoid unhandled rejection inside the per-item catch
+      await vi.runAllTimersAsync()
+      const results = await resultPromise
+      expect(results).toHaveLength(1)
+      expect(results[0].error).toBeTruthy()
+      expect(results[0].tcId).toBe('TC001')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('returns results array with uid, url, status for successful updates', async () => {
