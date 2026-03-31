@@ -239,11 +239,12 @@ async function main() {
         const text = readFileSync(outputFile, 'utf8')
         const result = parseClassification(text, pair.context)
         allResults.push({ ...result, jobName: pair.context.jobName, jobUrl: pair.context.jobUrl })
-      } catch {
+      } catch (err) {
+        console.error(`[jenkins] verdict read/parse failed for ${outputFile}: ${err.message}`)
         allResults.push({
           classification: 'needs_human_review',
           confidence: 0.0,
-          reasoning: 'Failed to read or parse verdict',
+          reasoning: `Failed to read or parse verdict: ${err.message}`,
           testName: pair.context.testName,
           suiteName: pair.context.suiteName,
           jobName: pair.context.jobName,

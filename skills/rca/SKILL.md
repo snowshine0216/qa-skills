@@ -67,7 +67,7 @@ The skill finds PRs via three sources, deduplicating across all:
 | `JIRA_BASE_URL` | Yes | e.g. `https://company.atlassian.net` |
 | `JIRA_EMAIL` | Yes | Atlassian account email (used with API token for Basic auth) |
 | `JIRA_API_TOKEN` | Yes | Jira API token (user settings → security) |
-| `SPAWN_BRIDGE` | No | `orchestrator` (agent session) / `claude` / `codex` / `stub`; defaults to `orchestrator` |
+| `SPAWN_BRIDGE` | No | `orchestrator` (recommended for agent sessions) / `claude` / `codex` / `stub`; if unset, auto-detected from available CLIs |
 | `LLM_MODEL` | No | Model name; defaults to `claude-sonnet-4-6` |
 
 ## Bridge Auto-Detection

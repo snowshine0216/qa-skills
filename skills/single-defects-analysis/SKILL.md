@@ -38,25 +38,21 @@ bash skills/single-defects-analysis/scripts/orchestrate.sh <issue_key|jira_brows
 
 | Value | Behaviour | Requires |
 |---|---|---|
-| _(unset)_ | Auto-detect: API keys → `GITHUB_TOKEN`/gh auth → `claude` CLI → `codex` CLI → `stub` (fallback; not recommended for CI). Override with explicit `SPAWN_BRIDGE=<value>`. | — |
+| _(unset)_ | Auto-detect: `claude` CLI → `codex` CLI → `stub` (fallback; not for production). Override with explicit `SPAWN_BRIDGE=<value>`. | — |
+| `orchestrator` | Agent handles subagent spawning natively via orchestrate.sh | Claude Code agent session |
 | `claude` | Subprocess: `claude --print <task>` | Claude Code CLI |
 | `codex` | Subprocess: `codex <task>` | Codex CLI |
-| `copilot` | GitHub Models API (`gpt-4o` by default) | `GITHUB_TOKEN` |
-| `api` | Direct LLM API — Anthropic or any OpenAI-compat endpoint | `LLM_API_KEY` or `ANTHROPIC_API_KEY` |
+| `stub` | Non-AI fallback; returns placeholder output | — |
 | `<path>` | Custom binary — receives manifest path as argument | executable at path |
-
-**Copilot environment (VS Code / GitHub Copilot):**
-```bash
-# GITHUB_TOKEN is auto-injected by Copilot — auto-detect picks copilot by default:
-bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
-
-# Override model (default: gpt-4o):
-COPILOT_MODEL=gpt-4o-mini bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
-```
 
 **Agent session (Claude Code / orchestrator loop):**
 ```bash
-SPAWN_BRIDGE=orchestrator bash ...
+SPAWN_BRIDGE=orchestrator bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
+```
+
+**CLI / local dev:**
+```bash
+SPAWN_BRIDGE=claude bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
 ```
 
 ### Other variables
