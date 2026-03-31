@@ -50,7 +50,7 @@ function extractTcToSpecMap(summaryText) {
 
       return { map, currentSpec }
     },
-    { map: {}, currentSpec: '' }
+    { map: {}, currentSpec: '(unknown)' }
   )
   return map
 }

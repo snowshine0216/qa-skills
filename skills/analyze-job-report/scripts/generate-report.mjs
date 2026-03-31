@@ -49,6 +49,11 @@ function buildTable(failures) {
   return `${TABLE_HEADER}\n${rows}\n`
 }
 
+// Escape pipe characters and strip newlines to prevent table corruption
+function escapeCell(text) {
+  return String(text ?? '').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')
+}
+
 function buildRow(failure) {
   const { tcId, specFile } = failure
   const failureType = resolveFailureType(failure)
@@ -57,7 +62,7 @@ function buildRow(failure) {
   const justification = resolveJustification(failure)
   const spectreLink = resolveSpectreLink(failure)
 
-  return `| ${tcId} | ${specFile} | ${failureType} | ${verdict} | ${action} | ${justification} | ${spectreLink} |`
+  return `| ${escapeCell(tcId)} | ${escapeCell(specFile)} | ${failureType} | ${verdict} | ${action} | ${escapeCell(justification)} | ${spectreLink} |`
 }
 
 // ---------------------------------------------------------------------------

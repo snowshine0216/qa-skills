@@ -36,9 +36,13 @@ export function parseJenkinsJobUrl(rawUrl) {
       i++
     }
   }
-  const buildNumber = jobSegments.pop()
+  const rawBuildNumber = jobSegments.pop()
+  const buildNumber = parseInt(rawBuildNumber, 10)
+  if (!buildNumber) {
+    throw new Error(`Could not parse build number from URL: "${rawBuildNumber}". Pass a specific build URL like /job/MyJob/924`)
+  }
   const jobPath = jobSegments.join('/')
-  return { baseUrl, jobPath, buildNumber: parseInt(buildNumber, 10) || buildNumber }
+  return { baseUrl, jobPath, buildNumber }
 }
 
 /**
@@ -120,7 +124,8 @@ async function main() {
   const { baseUrl, jobPath, buildNumber } = parseJenkinsJobUrl(jobUrl)
   const auth = resolveJenkinsAuth(baseUrl, config)
 
-  const runKey = `${jobPath.replace(/\//g, '_')}_${buildNumber}`
+  // Sanitize runKey: replace path separators and dots to prevent directory traversal
+  const runKey = `${jobPath.replace(/[^a-zA-Z0-9_-]/g, '_')}_${buildNumber}`
   const runDir = resolveSkillRunDir('analyze-job-report', runKey)
 
   // Step 1: Fetch console log
