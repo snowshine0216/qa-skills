@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.4] - 2026-03-31
+
+### Added
+- **`analyze-job-report` skill** — new end-to-end CI failure analysis workflow
+  - Given a single Jenkins job URL, fetches the console log and parses TC failures from `Failed Summary` / `Failed Detail` sections (always uses the last occurrence, safe for retried builds)
+  - Downloads Spectre image comparison screenshots (baseline, actual, diff) for visual failures
+  - Runs vision analysis via `callBridgeVision` to classify each image failure as `false_alarm` or `real_failure`
+  - Produces a markdown report table with TC ID, spec file, failure type, verdict, recommended action, justification, and Spectre link
+  - `parseJenkinsJobUrl`: handles nested folder paths, `/view/<name>` prefixes, percent-encoded segments
+  - `resolveJenkinsAuth`: two-pass lookup — URL origin match first, then `JENKINS_DEFAULT_CI` catch-all fallback
+  - Safety: console log capped at 50 MB, Spectre fetches limited to 5 concurrent, TC block boundaries use exact `[TC<N>_/-<name>]` regex to prevent false cuts
+  - `fetchSpectreImages`: non-network errors re-thrown so programmer bugs surface; network/timeout errors return unavailable gracefully
+
 ## [0.3.3] - 2026-03-31
 
 ### Changed
