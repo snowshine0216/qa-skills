@@ -26,7 +26,7 @@ mkdir -p "$RUN_DIR/context" "$RUN_DIR/drafts"
 export FEISHU_CHAT_ID="${FEISHU_CHAT_ID:-}"
 export SELECTED_MODE="$REFRESH_MODE"
 
-for PHASE in 0 1 2 3 4; do
+for PHASE in 0 1 2 3 4 5; do
   PHASE_SCRIPT="${SCRIPT_DIR}/phase${PHASE}.sh"
   [[ -x "$PHASE_SCRIPT" ]] || { echo "Missing phase script: $PHASE_SCRIPT" >&2; exit 1; }
   OUTPUT="$("$PHASE_SCRIPT" "$ISSUE_KEY" "$RUN_DIR" 2>&1)" || { echo "$OUTPUT"; exit 1; }
@@ -42,9 +42,18 @@ for PHASE in 0 1 2 3 4; do
     if [[ -n "$MANIFEST_PATH" ]]; then
       if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
         echo "SPAWN_ORCHESTRATOR: $MANIFEST_PATH"
-        echo "SPAWN_RESUME_CMD: bash $SCRIPT_DIR/phase2.sh $ISSUE_KEY $RUN_DIR --post && bash $SCRIPT_DIR/phase3.sh $ISSUE_KEY $RUN_DIR && bash $SCRIPT_DIR/phase4.sh $ISSUE_KEY $RUN_DIR"
+        # Phase 4 and 5 are handled by the orchestrating agent per SKILL.md — excluded from SPAWN_RESUME_CMD
+        echo "SPAWN_RESUME_CMD: bash $SCRIPT_DIR/phase2.sh $ISSUE_KEY $RUN_DIR --post && bash $SCRIPT_DIR/phase3.sh $ISSUE_KEY $RUN_DIR"
         exit 0
       fi
+      node "${SCRIPT_DIR}/lib/spawn-stub.mjs" "$MANIFEST_PATH"
+      "$PHASE_SCRIPT" "$ISSUE_KEY" "$RUN_DIR" --post
+    fi
+  fi
+
+  if echo "$OUTPUT" | grep -q "SPAWN_MANIFEST:" && [[ "$PHASE" == "4" || "$PHASE" == "5" ]]; then
+    MANIFEST_PATH="$(echo "$OUTPUT" | sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1)"
+    if [[ -n "$MANIFEST_PATH" ]]; then
       node "${SCRIPT_DIR}/lib/spawn-stub.mjs" "$MANIFEST_PATH"
       "$PHASE_SCRIPT" "$ISSUE_KEY" "$RUN_DIR" --post
     fi

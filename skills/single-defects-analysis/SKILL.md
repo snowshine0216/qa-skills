@@ -91,7 +91,7 @@ When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator
 
 **If the command exits 0 WITHOUT emitting `SPAWN_ORCHESTRATOR:` (0-PR case):** the issue had no PRs to analyze. Phases 3 and 4 already ran inside the script. Nothing further needed — check the output directory for results.
 
-**If the command exits non-zero:** treat as a pipeline failure. Do not proceed to phases 2–4.
+**If the command exits non-zero:** treat as a pipeline failure. Do not proceed to phases 2–5.
 
 **If `SPAWN_ORCHESTRATOR:` was emitted:**
 
@@ -104,13 +104,48 @@ When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator
    - Write the agent's markdown output to `output_file`
    - Create parent directories if missing
    - If an agent fails, write a stub: `# PR Impact\n\nAgent failed for <label>. Risk: unknown.\n`
-4. The output also includes `SPAWN_RESUME_CMD:` with the exact commands to run. Execute them sequentially. Or manually:
+4. Run the `SPAWN_RESUME_CMD:` commands sequentially:
    ```bash
    RUN_DIR=output/single-defects-analysis/<issue_key>
    bash skills/single-defects-analysis/scripts/phase2.sh <issue_key> "$RUN_DIR" --post
    bash skills/single-defects-analysis/scripts/phase3.sh <issue_key> "$RUN_DIR"
-   bash skills/single-defects-analysis/scripts/phase4.sh <issue_key> "$RUN_DIR"
    ```
+
+**Phase 4 — Agent-generated testing plan:**
+
+```bash
+bash skills/single-defects-analysis/scripts/phase4.sh <issue_key> "$RUN_DIR"
+```
+
+This emits `SPAWN_MANIFEST: <path>`. Read the manifest at that path and extract from `requests[0].openclaw.args`:
+- `task` — the testing plan generation prompt (includes issue description, ADF repro steps, PR impacts)
+- `output_file` — path to write the draft plan
+
+Generate the testing plan yourself (you are the agent — no subagent needed) and write it to `output_file`. Create parent directories if missing.
+
+Then run:
+```bash
+bash skills/single-defects-analysis/scripts/phase4.sh <issue_key> "$RUN_DIR" --post
+```
+
+**Phase 5 — QA review:**
+
+```bash
+bash skills/single-defects-analysis/scripts/phase5.sh <issue_key> "$RUN_DIR"
+```
+
+This emits `SPAWN_MANIFEST: <path>` with `agentName: "qa-reviewer"`. Extract from `requests[0].openclaw.args`:
+- `task` — the review prompt (includes draft path and 5-criterion rubric)
+- `output_file` — path to write the review notes (`context/plan_review_notes.md`)
+
+Spawn a qa-reviewer subagent using the Agent tool; write the agent's output to `output_file`.
+
+Then run:
+```bash
+bash skills/single-defects-analysis/scripts/phase5.sh <issue_key> "$RUN_DIR" --post
+```
+
+This promotes the draft to the final plan, appends reviewer notes, updates `tester_handoff.json`, and handles the legacy workspace-reporter copy.
 
 **Other environments — override `SPAWN_BRIDGE`:**
 
@@ -124,7 +159,11 @@ When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator
 
 All artifacts are written to `output/single-defects-analysis/<issue_key>/`:
 
-- `<issue_key>_TESTING_PLAN.md` — final testing plan
-- `tester_handoff.json` — structured handoff for downstream QA tools
+- `<issue_key>_TESTING_PLAN.md` — final testing plan (with reviewer notes appended)
+- `drafts/<issue_key>_TESTING_PLAN_DRAFT.md` — agent-generated draft before review
+- `tester_handoff.json` — structured handoff for downstream QA tools (includes `review_score`, `review_notes_path`)
 - `context/fc_risk.json` — FC risk score and rationale
 - `context/issue_summary.json` — parsed Jira issue summary
+- `context/plan_review_notes.md` — QA reviewer notes and score
+- `context/phase4_spawn_manifest.json` — spawn manifest for plan generation agent
+- `context/phase5_spawn_manifest.json` — spawn manifest for review agent

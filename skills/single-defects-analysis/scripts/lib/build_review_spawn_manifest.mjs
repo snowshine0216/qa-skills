@@ -1,0 +1,80 @@
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/**
+ * Build the QA review prompt for the testing plan draft.
+ * output_file must be inside openclaw.args for spawn-stub.mjs compatibility
+ * (spawn-stub reads req.openclaw.args.output_file and skips if falsy).
+ */
+export function buildPrompt(draftPath, runDir, issueKey) {
+  const outputFile = join(runDir, 'context', 'plan_review_notes.md')
+  return `Review the testing plan at: \`${draftPath}\`
+
+Evaluate against these criteria. For each criterion, write PASS or list specific issues with line references.
+
+1. **Coverage** — All functionality mentioned in the issue description is represented in FC or Exploratory steps. Repro steps from the issue are present.
+2. **No Duplication** — No test step appears more than once. No duplicate section headings. Similar scenarios from multiple PRs are merged into a single step.
+3. **Clarity** — Each FC step specifies an action AND expected outcome. Steps are unambiguous — a new tester can follow without asking questions.
+4. **Reproducibility** — If the issue description contains numbered reproduction steps, they appear verbatim in the "Reproduction Steps" section.
+5. **Risk Proportionality** — Step count matches risk level (critical: 6+, high: 4+, medium: 2+, low: 1+).
+
+Output:
+- A summary score 1–10 in the format "Score: N/10"
+- A "## Reviewer Notes" block listing only failing criteria with specific line references
+
+Write ONLY to the output file \`${outputFile}\` — do not edit the draft.
+`
+}
+
+/**
+ * Build the review spawn manifest.
+ * Deviates from build_report_spawn_manifest.mjs reference intentionally:
+ * output_file is in openclaw.args so spawn-stub.mjs processes the request.
+ */
+export function buildManifest(task, runDir, issueKey) {
+  const outputFile = join(runDir, 'context', 'plan_review_notes.md')
+  return {
+    version: 1,
+    source_kind: 'single-defects-analysis-review',
+    count: 1,
+    requests: [
+      {
+        openclaw: {
+          agentName: 'qa-reviewer',
+          args: {
+            label: `${issueKey}-review`,
+            task,
+            output_file: outputFile,
+            mode: 'run',
+            runtime: 'subagent',
+          },
+        },
+      },
+    ],
+  }
+}
+
+async function main() {
+  const [issueKey, runDir] = process.argv.slice(2)
+  if (!issueKey || !runDir) {
+    process.stderr.write('Usage: build_review_spawn_manifest.mjs <issue_key> <run_dir>\n')
+    process.exit(1)
+  }
+
+  const draftPath = join(runDir, 'drafts', `${issueKey}_TESTING_PLAN_DRAFT.md`)
+  const task = buildPrompt(draftPath, runDir, issueKey)
+  const manifest = buildManifest(task, runDir, issueKey)
+
+  const manifestPath = join(runDir, 'context', 'phase5_spawn_manifest.json')
+  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+
+  process.stdout.write(`SPAWN_MANIFEST: ${manifestPath}\n`)
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch((err) => {
+    process.stderr.write(`${err.message}\n`)
+    process.exit(1)
+  })
+}
