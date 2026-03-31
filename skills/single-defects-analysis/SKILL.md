@@ -38,8 +38,7 @@ bash skills/single-defects-analysis/scripts/orchestrate.sh <issue_key|jira_brows
 
 | Value | Behaviour | Requires |
 |---|---|---|
-| _(unset)_ | Auto-detect: `GITHUB_TOKEN` → API keys → `claude` CLI → `codex` CLI → stub. Override with explicit `SPAWN_BRIDGE=<value>`. | — |
-| `stub` | Write placeholder files — no AI call | — |
+| _(unset)_ | Auto-detect: `GITHUB_TOKEN` → API keys → `claude` CLI → `codex` CLI. Override with explicit `SPAWN_BRIDGE=<value>`. | — |
 | `claude` | Subprocess: `claude --print <task>` | Claude Code CLI |
 | `codex` | Subprocess: `codex <task>` | Codex CLI |
 | `copilot` | GitHub Models API (`gpt-4o` by default) | `GITHUB_TOKEN` |
@@ -118,7 +117,6 @@ When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator
 |-------------|---------|
 | GitHub Copilot (VS Code) | `SPAWN_BRIDGE=copilot bash ... <issue_key>` (`GITHUB_TOKEN` is auto-injected by Copilot) |
 | Direct API (any env) | `SPAWN_BRIDGE=api LLM_API_KEY=<key> bash ... <issue_key>` |
-| No AI available | `SPAWN_BRIDGE=stub bash ... <issue_key>` |
 
 ## Outputs
 
