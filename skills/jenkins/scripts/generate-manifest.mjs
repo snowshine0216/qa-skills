@@ -44,7 +44,7 @@ export function buildJobAnalysisPrompt(analysis) {
 
   lines.push(
     'Respond with ONLY a JSON object on a single line (no markdown, no explanation):',
-    '{"verdict":"false_alarm|real_failure|unknown","reason":"one sentence explanation"}'
+    '{"verdict":"false_alarm|real_failure|update_baseline|unknown","reason":"one sentence explanation","image_description":"...","confidence":"high|medium|low"}'
   )
 
   return lines.join('\n')
