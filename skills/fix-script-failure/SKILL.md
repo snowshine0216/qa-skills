@@ -148,14 +148,19 @@ column header interactions, sort dialogs, and design mode toggles.
 > action mapping before proceeding. If the spec is not a report/grid spec,
 > adapt by reading the actual page state with `read_page()` after each step.
 
-**Phase 3-alt — API setup via curl:** See **Reference: API setup via curl** below.
-Cleanup (Step 5): `rm -f /tmp/mstr_cookies.txt`
+**Phase 3-alt — API setup via curl:**
+
+> Read `references/phase3-alt-api-setup.md` for the full curl commands (auth token,
+> setTemplate, createCustomApp, cleanup).
 
 ---
 
 ## Phase 4 — Inspect the actual UI
 
-**Tooltip inspection** — See **Reference: Playwright snippets** below.
+**Tooltip inspection:**
+
+> Read `references/phase4-playwright-snippets.md` for hover + read, context menu
+> extraction, and screenshot snippets.
 
 **Context menu extraction** (for XPath element-not-found errors):
 1. Open the context menu on the target column header.
@@ -284,86 +289,16 @@ git -C "$SPEC_REPO" worktree remove "$WORKTREE"
 
 ---
 
-## Reference: API setup via curl
+## References
 
-**Get auth token:**
-```bash
-TOKEN=$(curl -s -D - -X POST "{baseUrl}api/auth/login" \
-  -H "Content-Type: application/json" \
-  -d '{"username":"{mstrUser}","password":"{password}","loginMode":1}' \
-  -c /tmp/mstr_cookies.txt 2>/dev/null \
-  | grep -i 'x-mstr-authtoken:' | awk '{print $2}' | tr -d '\r')
-```
-Always use `-c /tmp/mstr_cookies.txt` and `-b /tmp/mstr_cookies.txt` on subsequent calls.
+See `references/README.md` for the full index. Read the relevant file at the start
+of each phase — they are actively loaded, not just documentation.
 
-**setTemplate (type=55):**
-```bash
-curl -s -b /tmp/mstr_cookies.txt \
-  -X PUT "{baseUrl}api/objects/{dossierId}?type=55" \
-  -H "Content-Type: application/json" \
-  -H "X-MSTR-AuthToken: $TOKEN" \
-  -H "X-MSTR-ProjectID: {projectId}" \
-  -d '{"template":true}' -o /dev/null -w "HTTP: %{http_code}\n"
-```
-
-**createCustomApp:**
-```bash
-node --input-type=module << 'EOF'
-import * as consts from './constants/customApp/info.js';
-import fs from 'fs';
-fs.writeFileSync('/tmp/customapp_body.json', JSON.stringify(consts.disableContentCreator));
-EOF
-APP_ID=$(curl -s -b /tmp/mstr_cookies.txt -D - \
-  -X POST "{baseUrl}api/v2/applications" \
-  -H "Content-Type: application/json" \
-  -H "X-MSTR-AuthToken: $TOKEN" \
-  -d @/tmp/customapp_body.json 2>/dev/null \
-  | grep -i '^location:' | awk -F'/' '{print $NF}' | tr -d '\r')
-```
-
-**Cleanup:**
-```bash
-curl -s -b /tmp/mstr_cookies.txt \
-  -X DELETE "{baseUrl}api/v2/applications/{APP_ID}" \
-  -H "X-MSTR-AuthToken: $TOKEN" -o /dev/null -w "HTTP: %{http_code}\n"
-rm -f /tmp/mstr_cookies.txt
-```
-
----
-
-## Reference: Playwright snippets
-
-**Tooltip hover + read:**
-```js
-const icon = page.locator('.mstrd-TemplateIcon').first();
-await icon.hover();
-await page.waitForTimeout(2000);
-const tip = await page.locator('.ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-inner').textContent();
-return tip;
-```
-
-**Context menu extraction:**
-```js
-const items = await page.$$eval(
-  "div[class*='mstrmojo-ui-Menu-item-container'] a:not(.disabled) div",
-  els => els.map(el => el.textContent.trim()).filter(Boolean)
-);
-return JSON.stringify(items);
-```
-Fallback selector: `[role='menuitem'], [class*='Menu-item'] [class*='label'], [class*='menu'] li`
-
-**Screenshot:**
-```js
-await page.screenshot({ path: '/tmp/fix-script-failure-menu.png' });
-```
-Then `view_image('/tmp/fix-script-failure-menu.png')`.
-
----
-
-## Reference: Credentials lookup
-
-1. Find the `import` in the spec that references a constants file.
-2. Read `{wdioRoot}/constants/{file}` to extract `username` and `password`.
-3. If password is an empty string: the environment uses SSO — submit with username only.
-
-> Read `references/phase3a-login.md` for the full login form interaction patterns.
+| Phase | Read |
+|-------|------|
+| 1 / 3a | `references/credentials-lookup.md` |
+| 3a | `references/phase3a-login.md` |
+| 3b | `references/phase3b-navigation.md` |
+| 3c | `references/phase3c-report-step-actions.md` |
+| 3-alt | `references/phase3-alt-api-setup.md` |
+| 4 | `references/phase4-playwright-snippets.md` |
