@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sanitizeJobRunKey } from '../../../lib/jenkins-auth.mjs'
-import { TABLE_HEADER, buildFailureRow } from '../../../lib/report-columns.mjs'
+import { TABLE_HEADER, buildFailureRow, resolveAction } from '../../../lib/report-columns.mjs'
 
 // Pure: count jobs by status
 function countByStatus(jobResults, status) {
@@ -33,7 +33,8 @@ function buildFailedSection(jobResults) {
     return (
       `### ${job.group} / ${job.jobName}\n` +
       `- **CI:** ${job.ciUrl}\n` +
-      `- **Build:** ${job.buildUrl}` +
+      `- **Build:** ${job.buildUrl}\n` +
+      `- **Base URL:** ${job.baseUrl ?? '—'}` +
       buildFailuresTable(failures)
     )
   }).join('\n\n')
@@ -117,7 +118,7 @@ export function buildConsolidatedReport(jobResults, version, timestamp) {
   const running = countByStatus(jobResults, 'running')
   const aborted = countByStatus(jobResults, 'aborted')
   const notFound = countByStatus(jobResults, 'not_found')
-  const scriptFixes = countVerdict(jobResults, 'fix_script')
+  const scriptFixes = countScriptFixes(jobResults)
   const updateBaselines = countVerdict(jobResults, 'update_baseline')
 
   const statsTable =
@@ -144,6 +145,30 @@ export function buildConsolidatedReport(jobResults, version, timestamp) {
   ].filter(Boolean)
 
   return sections.join('\n\n').trimEnd() + '\n'
+}
+
+// Effect: load metadata.json from output directory relative to repo root
+export function loadMetadata(repoRoot, jobName, buildNumber) {
+  const runKey = sanitizeJobRunKey(jobName, buildNumber)
+  const filePath = join(repoRoot, `output/analyze-job-report/${runKey}/metadata.json`)
+  try {
+    const raw = readFileSync(filePath, 'utf8')
+    if (!raw.trim()) return {}
+    return JSON.parse(raw)
+  } catch (err) {
+    if (err.code === 'ENOENT') return {}
+    console.warn(`[ci-batch-report] Could not parse ${filePath}: ${err.message}`)
+    return {}
+  }
+}
+
+// Pure: count script-fix failures across failed/running job results
+export function countScriptFixes(jobResults) {
+  return jobResults.reduce((sum, job) => {
+    if (job.status !== 'failed' && job.status !== 'running') return sum
+    const failures = job.failures ?? []
+    return sum + failures.filter(f => resolveAction(f) === 'fix script').length
+  }, 0)
 }
 
 // Effect: load final-failures.json from output directory relative to repo root

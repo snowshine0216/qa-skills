@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, it, expect } from 'vitest'
-import { buildConsolidatedReport, loadFinalFailures } from '../consolidate-reports.mjs'
+import { buildConsolidatedReport, loadFinalFailures, loadMetadata, countScriptFixes } from '../consolidate-reports.mjs'
 
 const makeJob = (overrides = {}) => ({
   group: 'web-dossier',
@@ -16,6 +16,13 @@ const makeJob = (overrides = {}) => ({
 })
 
 const makeFailure = (tcId, verdict) => ({ tcId, verdict: { verdict } })
+
+// With spectreUrl → resolveAction uses verdict branch
+const makeImageFailure = ({ tcId = 'tc1', specFile = 'foo.spec.js', verdict = 'false_alarm', reason = 'reason' } = {}) => ({
+  tcId, specFile,
+  spectreUrl: 'http://spectre.example.com/runs/1',
+  verdict: { verdict, reason },
+})
 
 describe('buildConsolidatedReport — overall statistics', () => {
   it('counts all statuses correctly', () => {
@@ -54,8 +61,8 @@ describe('buildConsolidatedReport — overall statistics', () => {
     expect(report).toContain('| Update Baselines | 2 |')
   })
 
-  it('shows 0 script fixes when no failures have fix_script verdict', () => {
-    const jobs = [makeJob({ status: 'failed', failures: [makeFailure('tc1', 'known_flake')] })]
+  it('shows 0 script fixes when no failures have fix_script action', () => {
+    const jobs = [makeJob({ status: 'failed', failures: [makeImageFailure({ verdict: 'false_alarm' })] })]
     const report = buildConsolidatedReport(jobs, '1.0', '2026-04-01T00:00:00.000Z')
     expect(report).toContain('| Script Fixes  | 0 |')
   })
@@ -203,5 +210,113 @@ describe('loadFinalFailures', () => {
     const data = [{ tcId: 'tc1', verdict: { verdict: 'fix_script' } }]
     writeFileSync(join(dir, 'final-failures.json'), JSON.stringify(data))
     expect(loadFinalFailures(root, 'MyJob', 10)).toEqual(data)
+  })
+})
+
+describe('loadMetadata', () => {
+  it('returns {} when file does not exist (ENOENT)', () => {
+    expect(loadMetadata('/nonexistent/path', 'SomeJob', 42)).toEqual({})
+  })
+
+  it('returns {} when file is empty', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-test-'))
+    const dir = join(root, 'output/analyze-job-report/SomeJob_1')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'metadata.json'), '')
+    expect(loadMetadata(root, 'SomeJob', 1)).toEqual({})
+  })
+
+  it('returns {} when file contains invalid JSON', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-test-'))
+    const dir = join(root, 'output/analyze-job-report/SomeJob_2')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'metadata.json'), 'not json')
+    expect(loadMetadata(root, 'SomeJob', 2)).toEqual({})
+  })
+
+  it('returns parsed object when file is valid', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_10')
+    mkdirSync(dir, { recursive: true })
+    const data = { baseUrl: 'https://app.example.com', version: '11.3.0' }
+    writeFileSync(join(dir, 'metadata.json'), JSON.stringify(data))
+    expect(loadMetadata(root, 'MyJob', 10)).toEqual(data)
+  })
+
+  it('returns {} when buildNumber is null', () => {
+    expect(loadMetadata('/nonexistent/path', 'SomeJob', null)).toEqual({})
+  })
+})
+
+describe('buildConsolidatedReport — Base URL', () => {
+  it('renders Base URL when set', () => {
+    const jobs = [makeJob({
+      status: 'failed',
+      baseUrl: 'https://myapp.example.com',
+      failures: [],
+    })]
+    const report = buildConsolidatedReport(jobs, '1.0', '2026-04-01T00:00:00.000Z')
+    expect(report).toContain('- **Base URL:** https://myapp.example.com')
+  })
+
+  it('renders — when baseUrl is null', () => {
+    const jobs = [makeJob({ status: 'failed', baseUrl: null, failures: [] })]
+    const report = buildConsolidatedReport(jobs, '1.0', '2026-04-01T00:00:00.000Z')
+    expect(report).toContain('- **Base URL:** —')
+  })
+
+  it('renders — when baseUrl key is absent from job object', () => {
+    const { baseUrl: _omitted, ...jobWithoutBaseUrl } = makeJob({ status: 'failed', failures: [] })
+    const report = buildConsolidatedReport([jobWithoutBaseUrl], '1.0', '2026-04-01T00:00:00.000Z')
+    expect(report).toContain('- **Base URL:** —')
+  })
+})
+
+describe('countScriptFixes', () => {
+  it('counts script errors (no spectreUrl) in failed jobs', () => {
+    const jobs = [
+      makeJob({ status: 'failed', failures: [{ tcId: 'tc1' }, { tcId: 'tc2' }] }),
+    ]
+    expect(countScriptFixes(jobs)).toBe(2)
+  })
+
+  it('counts real_failure image comparisons in failed jobs', () => {
+    const jobs = [
+      makeJob({ status: 'failed', failures: [makeImageFailure({ verdict: 'real_failure' })] }),
+    ]
+    expect(countScriptFixes(jobs)).toBe(1)
+  })
+
+  it('skips false_alarm image failures', () => {
+    const jobs = [
+      makeJob({ status: 'failed', failures: [makeImageFailure({ verdict: 'false_alarm' })] }),
+    ]
+    expect(countScriptFixes(jobs)).toBe(0)
+  })
+
+  it('skips update_baseline image failures', () => {
+    const jobs = [
+      makeJob({ status: 'failed', failures: [makeImageFailure({ verdict: 'update_baseline' })] }),
+    ]
+    expect(countScriptFixes(jobs)).toBe(0)
+  })
+
+  it('skips passed jobs', () => {
+    const jobs = [makeJob({ status: 'passed', failures: [{ tcId: 'tc1' }] })]
+    expect(countScriptFixes(jobs)).toBe(0)
+  })
+
+  it('skips aborted jobs', () => {
+    const jobs = [makeJob({ status: 'aborted', failures: [{ tcId: 'tc1' }] })]
+    expect(countScriptFixes(jobs)).toBe(0)
+  })
+
+  it('counts across failed and running jobs', () => {
+    const jobs = [
+      makeJob({ status: 'failed', failures: [{ tcId: 'tc1' }, { tcId: 'tc2' }] }),
+      makeJob({ status: 'running', failures: [{ tcId: 'tc3' }] }),
+      makeJob({ status: 'passed', failures: [{ tcId: 'tc4' }] }),
+    ]
+    expect(countScriptFixes(jobs)).toBe(3)
   })
 })
