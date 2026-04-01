@@ -18,6 +18,8 @@ output/*
 tmp
 # Config (settings.json is user-local, not committed)
 config/settings.json
+# Skill user-local config (copy from *.example.json, never commit real URLs/jobs)
+skills/**/jobs.json
 
 # macOS
 .DS_Store

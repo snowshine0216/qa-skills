@@ -1,0 +1,9 @@
+{
+  "web-dossier": {
+    "url": "http://your-jenkins-host:8080/",
+    "jobs": [
+      "LibraryWeb_Report_CancelExecution",
+      "LibraryWeb_Report_Execution"
+    ]
+  }
+}

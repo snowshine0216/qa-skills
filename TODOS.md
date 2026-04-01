@@ -128,6 +128,28 @@
 **Priority:** P3
 **Depends on:** bash testing infrastructure with expect/pexpect support
 
+## ci-batch-report
+
+### Markdown table injection guard in consolidated report
+
+**What:** Sanitize values that flow into Markdown table cells in `consolidate-reports.mjs` — strip `|` and newline characters from job names, group names, tcIds, and URLs before interpolation.
+
+**Why:** A Jenkins job name or tcId containing `|` breaks the Markdown table. The report is human-read and potentially parsed by downstream scripts; a rogue row from an injected newline could cause silent mis-analysis.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None
+
+### Concurrency-aware batch scheduling in phase 1
+
+**What:** Replace the fixed-batch-of-5 approach in `resolveJobsBatched` with a proper semaphore that starts the next job as soon as one slot opens, rather than waiting for the entire batch of 5.
+
+**Why:** Current batching is safe but inefficient for uneven Jenkins response times. A sliding-window semaphore would maximize throughput while still capping concurrency.
+
+**Effort:** S
+**Priority:** P4
+**Depends on:** None
+
 ## Completed
 
 ### Add --feature-family CLI flag to run.sh

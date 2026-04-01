@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { parseJenkinsJobUrl, resolveJenkinsAuth } from '../../../lib/jenkins-auth.mjs'
 import {
-  parseJenkinsJobUrl,
-  resolveJenkinsAuth,
   fetchConsoleLog,
   buildOrchestratorManifest,
   applyOrchestratorPendingVerdicts,

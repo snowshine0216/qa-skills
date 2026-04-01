@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0] - 2026-04-01
+
+### Added
+- **`ci-batch-report` skill** — run `analyze-job-report` for every job in a `jobs.json` config in parallel, then consolidate all results into a single `consolidated-report.md` and a `progress.json` tracking file for fix-script-verdict jobs. Invoke with `bash skills/ci-batch-report/scripts/run.sh --version 11.60400.0106`.
+- **`--dry-run` mode** — resolve all Jenkins builds and print their status without spawning any subagents.
+- **`--resume <dir>` mode** — skip phases 1-2 and consolidate from an existing run directory, useful after subagents complete.
+- **`ci-batch-report-analyzer` subagent** — dedicated agent definition (`.github/agents/ci-batch-report-analyzer.agent.md`) that handles `ORCHESTRATOR_ACTION` vision analysis and updates `final-failures.json` with real verdicts.
+- **`lib/jenkins-auth.mjs`** — shared pure functions for Jenkins URL parsing (`parseJenkinsJobUrl`) and credential resolution (`resolveJenkinsAuth`), extracted from `analyze-job-report` and reused across skills.
+
+### Fixed
+- **`analyze-job-report` — jenkins-auth functions now live in shared lib** — `parseJenkinsJobUrl` and `resolveJenkinsAuth` extracted to `lib/jenkins-auth.mjs`; build number NaN guard uses `Number.isNaN` (not falsiness) so build #0 is handled correctly; URL comparison in auth resolution moved out of catch block to avoid fragile error-message matching.
+- **defects-analysis integration test timeout** — release coordinator flow test now has a 120s per-test timeout (was using the global 30s default and flaking).
+
 ## [0.3.7] - 2026-03-31
 
 ### Fixed

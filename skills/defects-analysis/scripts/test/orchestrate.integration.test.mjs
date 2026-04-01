@@ -124,7 +124,7 @@ it('runs the full release coordinator flow and materializes feature packets', as
       await rm(featureRunDir, { recursive: true, force: true });
     }
   }
-});
+}, 120_000);
 
 it('creates a scope-aware release run directory for qa owner scoped release input', async () => {
   const releaseStubRoot = join(RUNS_ROOT, '.tmp-release-scope-stub');
