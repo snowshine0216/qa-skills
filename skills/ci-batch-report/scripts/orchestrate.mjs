@@ -1,0 +1,193 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
+import { resolveSkillRunDir } from '../../../lib/output.mjs'
+import { runFromManifest } from '../../../lib/spawn-from-manifest.mjs'
+import { buildAuthHeader } from '../../jenkins/scripts/jenkins.mjs'
+import { resolveJenkinsAuth } from '../../../lib/jenkins-auth.mjs'
+import { loadJobs } from './load-jobs.mjs'
+import { findBuildByVersion, fetchBuildsForJob } from './find-build.mjs'
+import { buildSpawnManifest } from './build-spawn-manifest.mjs'
+import { buildConsolidatedReport, loadFinalFailures } from './consolidate-reports.mjs'
+import { writeProgress } from './progress.mjs'
+
+const repoRoot = new URL('../../../', import.meta.url).pathname
+
+// Pure: parse CLI arguments
+function parseArgs(argv) {
+  const args = argv.slice(2)
+  const result = {
+    version: null,
+    jobsFile: null,
+    dryRun: false,
+    resume: null,
+  }
+
+  let i = 0
+  while (i < args.length) {
+    const arg = args[i]
+    if (arg === '--version' && i + 1 < args.length) {
+      result.version = args[++i]
+    } else if (arg === '--jobs-file' && i + 1 < args.length) {
+      result.jobsFile = args[++i]
+    } else if (arg === '--dry-run') {
+      result.dryRun = true
+    } else if (arg === '--resume' && i + 1 < args.length) {
+      result.resume = args[++i]
+    } else {
+      console.error(`[ci-batch-report] Unknown argument: ${arg}`)
+      process.exit(1)
+    }
+    i++
+  }
+
+  return result
+}
+
+// Pure: classify a Jenkins build into a status string
+function classifyBuildStatus(build) {
+  if (build === null) return 'not_found'
+  if (build.building === true) return 'running'
+  if (build.result === 'SUCCESS') return 'passed'
+  if (build.result === 'FAILURE') return 'failed'
+  if (build.result === 'ABORTED') return 'aborted'
+  return 'failed'
+}
+
+// Pure: build a timestamp string
+function buildTimestamp() {
+  return new Date().toISOString().replace(/[:.]/g, '').slice(0, 15)
+}
+
+// Effect: resolve and enrich a single job
+async function resolveJob(job, version, config) {
+  const { user, token } = resolveJenkinsAuth(job.ciUrl, config)
+  const authHeader = buildAuthHeader(user, token)
+  const { builds } = await fetchBuildsForJob(job.ciUrl, authHeader, job.jobName)
+  const build = findBuildByVersion(builds, version)
+  const status = classifyBuildStatus(build)
+
+  if (status === 'not_found') {
+    console.warn(`[ci-batch-report] Warning: no build found for job=${job.jobName} version=${version}`)
+  }
+
+  const buildNumber = build?.number ?? null
+  const buildUrl = build?.url ?? null
+
+  console.log(
+    `[ci-batch-report] Resolved job=${job.jobName} build=${buildNumber} status=${status} version=${version}`
+  )
+
+  return { ...job, buildNumber, buildUrl, status }
+}
+
+// Effect: phase 1 — load jobs and resolve builds
+async function phase1(version, jobsFilePath, config) {
+  const jobs = loadJobs(jobsFilePath)
+  const jobResults = await Promise.all(
+    jobs.map(job => resolveJob(job, version, config))
+  )
+  return jobResults
+}
+
+// Effect: phase 2 — spawn subagents
+async function phase2(jobResults, runDir) {
+  const manifest = buildSpawnManifest(jobResults)
+  const manifestPath = join(runDir, 'spawn-manifest.json')
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+
+  const spawnCount = manifest.requests.length
+  console.log(`[ci-batch-report] Spawning ${spawnCount} subagents for failed/running jobs`)
+
+  if (process.env.SPAWN_BRIDGE === 'orchestrator') {
+    console.log(`SPAWN_MANIFEST: ${manifestPath}`)
+    console.log(`SPAWN_RESUME_CMD: bash skills/ci-batch-report/scripts/run.sh --resume ${runDir}`)
+    process.exit(0)
+  }
+
+  // fallback for testing (TEST_SPAWN_OUTPUT_MODE=materialize or other)
+  await runFromManifest(manifestPath)
+}
+
+// Effect: phases 3-4 — consolidate reports and write progress
+async function resumePhases(runDir) {
+  const taskJson = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+  const { version, jobs: jobData } = taskJson
+  const timestamp = buildTimestamp()
+
+  console.log(`[ci-batch-report] Consolidating ${jobData.length} results`)
+
+  const enrichedJobResults = jobData.map(job => {
+    const failures = loadFinalFailures(repoRoot, job.jobName, job.buildNumber)
+    return { ...job, failures }
+  })
+
+  const report = buildConsolidatedReport(enrichedJobResults, version, timestamp)
+  const reportPath = join(runDir, 'consolidated-report.md')
+  writeFileSync(reportPath, report, 'utf8')
+
+  const progressPath = join(runDir, 'progress.json')
+  writeProgress(progressPath, version, enrichedJobResults)
+
+  console.log(`[ci-batch-report] Progress file written to ${progressPath}`)
+  console.log(`[ci-batch-report] Done. Report: ${reportPath}`)
+}
+
+// Main
+async function main() {
+  const { version, jobsFile, dryRun, resume } = parseArgs(process.argv)
+
+  if (!version && !resume) {
+    console.error('[ci-batch-report] Error: --version or --resume is required')
+    process.exit(1)
+  }
+
+  // --resume: skip phases 1-2, go straight to phases 3-4
+  if (resume) {
+    const runDir = resolve(resume)
+    await resumePhases(runDir)
+    return
+  }
+
+  const timestamp = buildTimestamp()
+  const runDir = resolveSkillRunDir('ci-batch-report', `${version}-${timestamp}`)
+
+  const dotenv = loadDotenv(join(repoRoot, '.env'))
+  const config = mergeConfig(process.env, dotenv)
+
+  const defaultJobsFile = join(repoRoot, 'skills/ci-batch-report/jobs.json')
+  const jobsFilePath = jobsFile ? resolve(jobsFile) : defaultJobsFile
+
+  // Phase 1: Load & Resolve Builds
+  const jobResults = await phase1(version, jobsFilePath, config)
+
+  // Write task.json
+  const taskJson = {
+    phase: 'phase1_complete',
+    version,
+    generated_at: new Date().toISOString(),
+    jobs: jobResults,
+  }
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(taskJson, null, 2) + '\n', 'utf8')
+
+  // --dry-run: print resolved jobs and exit
+  if (dryRun) {
+    console.log('[ci-batch-report] Dry run — resolved jobs:')
+    for (const job of jobResults) {
+      console.log(`  ${job.group} / ${job.jobName}: build=${job.buildNumber} status=${job.status}`)
+    }
+    process.exit(0)
+  }
+
+  // Phase 2: Spawn Subagents
+  await phase2(jobResults, runDir)
+
+  // Phases 3-4 are reached only in non-orchestrator mode (e.g. testing)
+  await resumePhases(runDir)
+}
+
+main().catch(err => {
+  console.error('[ci-batch-report] Fatal error:', err.message)
+  process.exit(1)
+})
