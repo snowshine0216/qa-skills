@@ -2,7 +2,6 @@
 
 Consolidated QA skills monorepo. Sends notifications via Microsoft Teams and Feishu, runs daily RCA analysis via Jenkins cron, and provides a CLI for discovering and running QA skills.
 
-
 ## What's in here
 
 ```
@@ -39,11 +38,13 @@ Jenkinsfile                  Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
 ## Install
 
 Verify GitHub auth first:
+
 ```bash
 gh auth status  # must succeed before cloning
 ```
 
 Then install (safe to re-run — existing installs get `git pull` instead of a fresh clone):
+
 ```bash
 [ -d ~/.qa-skills ] && git -C ~/.qa-skills pull || gh repo clone xuyin_mstr/qa-skills ~/.qa-skills
 bash ~/.qa-skills/install.sh
@@ -52,6 +53,7 @@ bash ~/.qa-skills/install.sh
 ## Configure credentials
 
 Run the interactive setup wizard:
+
 ```bash
 qa-skills setup
 ```
@@ -63,6 +65,7 @@ Note: LLM API key and Jenkins tokens are saved but validated only when you first
 a skill that uses them.
 
 To configure manually instead:
+
 ```bash
 cp ~/.qa-skills/.env.example ~/.qa-skills/.env
 chmod 600 ~/.qa-skills/.env
@@ -90,22 +93,25 @@ ln -s /path/to/qa-skills/skills .github/skills
 
 **QA planning & summary:**
 
-| Slash command | What it does |
-|---|---|
-| `/qa-plan-orchestrator PROJ-1234 <confluence-link-to-design>` | Generate a 7-phase QA test plan for a Jira feature ticket |
-| `/qa-summary PROJ-1234, <path-to-md-formatted-qa-plan>, <confluence-link-to-create-child-page-or-to-update>` | Generate a QA summary report and publish to Confluence |
+
+| Slash command                                                                                                | What it does                                              |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `/qa-plan-orchestrator PROJ-1234 <confluence-link-to-design>`                                                | Generate a 7-phase QA test plan for a Jira feature ticket |
+| `/qa-summary PROJ-1234, <path-to-md-formatted-qa-plan>, <confluence-link-to-create-child-page-or-to-update>` | Generate a QA summary report and publish to Confluence    |
 
 **Defect investigation:**
 
-| Slash command | What it does |
-|---|---|
-| `/defects-analysis PROJ-1234` | 6-phase risk report for a ticket, feature, or release (also accepts JQL or release version) |
-| `/rca PROJ-5678` | Root cause analysis: incident summary, five-whys, corrective actions, automation status |
-| `/explain-defect PROJ-5678` | Structured defect breakdown: what happened, reproduction steps, actual vs expected result, related PRs |
-| `/single-defects-analysis PROJ-5678` | FC risk score + testing plan for a single defect |
-| `/ready-defects` | Aggregate analysis of all ready defects assigned to or reported by current user — risk-sorted report with exact test steps |
+
+| Slash command                        | What it does                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `/defects-analysis PROJ-1234`        | 6-phase risk report for a ticket, feature, or release (also accepts JQL or release version)                                 |
+| `/rca PROJ-5678`                     | Root cause analysis: incident summary, five-whys, corrective actions, automation status                                     |
+| `/explain-defect PROJ-5678`          | Structured defect breakdown: what happened, reproduction steps, actual vs expected result, related PRs                      |
+| `/single-defects-analysis PROJ-5678` | FC risk score + testing plan for a single defect                                                                            |
+| `/ready-defects`                     | Aggregate analysis of all ready defects assigned to or reported by current user — risk-sorted report with exact test steps |
 
 **Notes:**
+
 - `/qa-summary` requires a QA plan, it will by default look from `/qa-plan-orchestrator` at `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`. If there is no, you need to provide it.
 - `/qa-summary` will run `/defects-analysis` automatically if none exists — ensure `GITHUB_TOKEN` is set, or set `PLANNER_PLAN_PATH` to skip auto-invocation.
 - `rca` generates a single-issue RCA document. `rca-orchestrator` (separate skill) handles multi-issue batch runs.
@@ -114,18 +120,20 @@ ln -s /path/to/qa-skills/skills .github/skills
 
 > These three skills form a pipeline: `/ci-batch-report` → `/analyze-job-report` → `/fix-script-failure`
 
-| Slash command | What it does |
-|---|---|
-| `/ci-batch-report 11.6.0400.0117` | Run analyze-job-report in parallel for all jobs in `jobs.json`; build number is required |
-| `/analyze-job-report http://ci:8080/job/LibraryWeb_Report/924` | Analyze a single Jenkins build; full build URL is required |
-| `/fix-script-failure output/analyze-job-report/LibraryWeb_Report_924/report.md` | Reproduce and fix a failing WDIO spec; path to `report.md` is required (relative or absolute) |
+
+| Slash command                                                                   | What it does                                                                                 |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `/ci-batch-report 11.6.0400.0117`                                               | Run analyze-job-report in parallel for all jobs in`jobs.json`; build number is required      |
+| `/analyze-job-report http://ci:8080/job/LibraryWeb_Report/924`                  | Analyze a single Jenkins build; full build URL is required                                   |
+| `/fix-script-failure output/analyze-job-report/LibraryWeb_Report_924/report.md` | Reproduce and fix a failing WDIO spec; path to`report.md` is required (relative or absolute) |
 
 **Notes:**
+
 - `/ci-batch-report` — build number is required. Format: `11.6.0400.0117` (major.minor.patch.build).
-- `/analyze-job-report` — full Jenkins build URL is required (e.g. `http://ci.example.com:8080/job/LibraryWeb_Report/924`). Optionally append `--base-url <env-url>` so downstream `/fix-script-failure` knows the target environment.
+- `/analyze-job-report` — full Jenkins build URL is required (e.g. `http://ci.example.com:8080/job/LibraryWeb_Report/924`).
 - `/fix-script-failure` — path to `report.md` is required (relative or absolute path accepted). The report is produced by `/analyze-job-report`; default output path is `output/analyze-job-report/<job>_<build>/report.md`.
 
-Before running `/ci-batch-report` for the first time, generate `skills/ci-batch-report/jobs.json`. In Claude Code (or Copilot Chat), type the full prompt:
+Before running `/ci-batch-report` for the first time, generate `skills/ci-batch-report/jobs.json`. In Claude Code (or Copilot Chat), type the full prompt like below:
 
 ```
 /jenkins update jobs.json. the job list to fetch job name from <your-jenkins-url>, job start with LibraryWeb_Report or LibraryWeb_CustomApp or Snapshots_
@@ -137,15 +145,16 @@ Replace `<your-jenkins-url>` with the value of `JENKINS_WEB_DOSSIER_CI_URL` from
 
 The table below shows which integrations each skill uses. Teams webhook (`TEAMS_WEBHOOK_URL`) is optional across all skills — notifications are skipped if absent.
 
-| Skill | Jira | GitHub | Confluence |
-|---|---|---|---|
-| qa-plan-orchestrator | required | optional (PR links) | optional (evidence enrichment) |
-| qa-summary | required | — | **required on first run** (Phase 0 blocks without it) |
-| defects-analysis | required | required (PR impact analysis) | — |
-| rca | required | optional (PR links) | — |
-| explain-defect | required | optional (PR links) | — |
-| single-defects-analysis | required | optional (PR impact) | — |
-| ready-defects | required | — | — |
+
+| Skill                   | Jira     | GitHub                        | Confluence                                            |
+| ----------------------- | -------- | ----------------------------- | ----------------------------------------------------- |
+| qa-plan-orchestrator    | required | optional (PR links)           | optional (evidence enrichment)                        |
+| qa-summary              | required | —                            | **required on first run** (Phase 0 blocks without it) |
+| defects-analysis        | required | required (PR impact analysis) | —                                                    |
+| rca                     | required | optional (PR links)           | —                                                    |
+| explain-defect          | required | optional (PR links)           | —                                                    |
+| single-defects-analysis | required | optional (PR impact)          | —                                                    |
+| ready-defects           | required | —                            | —                                                    |
 
 **GitHub:** run `gh auth login` and set `GITHUB_TOKEN` in `.env`.
 
@@ -259,6 +268,7 @@ Skills are stored in `skills/` but IDEs and AI assistants look for them in speci
 `.github/skills` is already symlinked to `skills/` in this repo. Skills appear as `/` slash commands in Copilot Chat and the Claude Code VS Code extension automatically.
 
 To recreate if missing:
+
 ```bash
 ln -s ../skills .github/skills
 ```
@@ -266,6 +276,7 @@ ln -s ../skills .github/skills
 ### Claude Code (global — all projects)
 
 Link each skill into `~/.claude/skills/` so they're available across all repos:
+
 ```bash
 for skill_dir in ~/.qa-skills/skills/*/; do
   ln -s "$skill_dir" ~/.claude/skills/$(basename "$skill_dir")
@@ -313,4 +324,4 @@ ln -sf "$QA_SKILLS/.github/agents" "$WEB_DOSSIER/.github/agents"
 
 ## TODO
 
-- [ ] **Analyze CI results** — skill to parse Jenkins/GitHub Actions test results (JUnit XML, test summaries) and generate a defect-risk report. Would feed into `defects-analysis` as an additional context source alongside Jira.
+- [ ]  **Analyze CI results** — skill to parse Jenkins/GitHub Actions test results (JUnit XML, test summaries) and generate a defect-risk report. Would feed into `defects-analysis` as an additional context source alongside Jira.
