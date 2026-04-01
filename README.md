@@ -12,6 +12,8 @@ bin/qa-skills                List, run, and manage QA skills
 lib/teams/                   Teams notification library (adaptive cards, mentions)
 lib/feishu/                  Feishu notification library
 skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
+skills/analyze-job-report/   End-to-end CI failure analysis — fetch console log, classify image failures, produce 7-column report
+skills/ci-batch-report/      Batch-analyze all jobs in a jobs.json config in parallel, then consolidate into a single report
 skills/rca-orchestrator/     Multi-phase root cause analysis orchestrator
 skills/qa-plan-orchestrator/ 7-phase QA test plan generator for Jira feature tickets
 skills/single-defects-analysis/ Single-defect analysis skill

@@ -3,19 +3,21 @@
 ## [0.4.2] - 2026-04-01
 
 ### Added
-- **`lib/report-columns.mjs`** — shared column resolver functions (`resolveVerdict`, `resolveAction`, `resolveSpectreLink`, `buildFailureRow`, `TABLE_HEADER`, etc.) extracted from `generate-report.mjs` and reused by both `analyze-job-report` and `ci-batch-report`, eliminating duplication.
-- **`regenerate-report.mjs`** (`analyze-job-report`) — new script that re-generates `report.md` from `metadata.json` + `final-failures.json` after the orchestrator updates verdicts, so reports show real verdicts instead of "Unknown".
-- **`--skip-not-found` flag** (`ci-batch-report`) — continue even if some jobs were not found for the given version. Default behaviour is now to stop and list missing jobs so the version can be verified.
+- **`lib/report-columns.mjs`** — shared column resolvers (`resolveVerdict`, `resolveAction`, `resolveSpectreLink`, `buildFailureRow`, `TABLE_HEADER`) now live in one place, used by both `analyze-job-report` and `ci-batch-report`.
+- **`regenerate-report.mjs`** (`analyze-job-report`) — you can now regenerate `report.md` from `metadata.json` + `final-failures.json` after the orchestrator updates verdicts. Reports show real verdicts instead of "Unknown".
+- **`--skip-not-found` flag** (`ci-batch-report`) — pass `--skip-not-found` to continue even when some jobs weren't found for the requested version. Without it, the run stops and lists missing jobs so you can verify the version string first.
 
 ### Fixed
-- **`ci-batch-report` — `--version` missing now shows actionable usage** — previously printed a generic error; now shows usage, example, and next steps.
-- **`ci-batch-report` — missing `jobs.json` now fails fast** — if the jobs config file does not exist, the script exits immediately with a clear error pointing to `jobs.example.json`, instead of crashing deep inside a Jenkins call.
-- **`ci-batch-report` — placeholder Jenkins URLs now detected early** — `parseJobsConfig` throws if any URL matches `your-jenkins-host` or `example.com` (hostname-anchored, not substring), preventing silent failures when users forget to update the example config.
-- **`ci-batch-report` — not-found jobs now stop the run** — after resolving builds, if any job is not found for the requested version the script stops with a list of missing jobs and instructs the user to verify the version string or use `--skip-not-found`.
-- **`ci-batch-report` — failure table now matches `analyze-job-report` 7-column format** — the consolidated report's failure table previously showed only TC ID and verdict; it now shows all 7 columns (TC ID, Spec File, Failure Type, Verdict, Action, Justification, Spectre Link), consistent with individual job reports.
-- **`analyze-job-report` — report regeneration after orchestrator verdict updates** — `metadata.json` is now written at the start of the run, `ORCHESTRATOR_ACTION` instructs the orchestrator to call `regenerate-report.mjs` after updating verdicts, and `generate-report.mjs` imports column resolvers from the shared lib.
-- **`update-spectre-baselines` — `uid` now preserved in error entries** — the catch block previously returned `uid: null` for all errors; `extractSpectreTestUid` is now called before the `try` block (with its own safety wrapper for malformed URLs) so `uid` is always present in the result even when the POST fails.
-- **`orchestrate.mjs` — testable via exports** — `parseArgs` and `shouldStopForNotFoundJobs` are now exported pure functions, and the `main()` call is guarded with `import.meta.url` to prevent it running on import during tests.
+- **`ci-batch-report` — missing `--version` now shows clear usage** — instead of a generic error, you get usage text, an example command, and next steps.
+- **`ci-batch-report` — missing `jobs.json` fails fast with a clear message** — no more crash deep inside a Jenkins call. The script exits immediately and points you to `jobs.example.json`.
+- **`ci-batch-report` — placeholder Jenkins URLs caught at startup** — if any URL in `jobs.json` still has `your-jenkins-host` or `example.com`, the run stops before touching Jenkins. No more silent failures from a forgotten config.
+- **`ci-batch-report` — not-found jobs stop the run by default** — after resolving builds, any job not found for the requested version causes a stop with a list of what's missing. Use `--skip-not-found` to override.
+- **`ci-batch-report` — consolidated report failure table now shows all 7 columns** — TC ID, Spec File, Failure Type, Verdict, Action, Justification, Spectre Link. Previously only TC ID and verdict appeared.
+- **`analyze-job-report` — report now reflects real verdicts after orchestrator runs** — `metadata.json` written at run start, orchestrator calls `regenerate-report.mjs` after updating verdicts, so the final report has real classifications instead of placeholder text.
+- **`update-spectre-baselines` — `uid` preserved in error entries** — previously `uid: null` for any failed POST. Now `uid` is extracted before the request so audit entries are always traceable, even when the update fails.
+
+### For contributors
+- **`orchestrate.mjs` — now testable via exports** — `parseArgs` and `shouldStopForNotFoundJobs` are exported pure functions; `main()` is guarded with `import.meta.url` to prevent it running on import during tests.
 
 ## [0.4.0] - 2026-04-01
 
