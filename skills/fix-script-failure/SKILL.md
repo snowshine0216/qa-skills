@@ -39,9 +39,32 @@ fix-batch: `tcId`, `specFile`, `errorMsg`, `baseUrl`, `mstrUser`, `worktreePath`
 
 If `baseUrl` is missing: ask the user once for it.
 
-Resolve `wdioRoot` from environment assumptions. Also resolve `mstrUser` from the
-credentials constant for the target environment — needed by Phase 6 even if
-Phase 3 is skipped.
+### Resolve wdioRoot dynamically
+
+```bash
+# 1. Check config cache
+WDIO_ROOT=$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null)
+
+# 2. Auto-detect from CWD
+if [ -z "$WDIO_ROOT" ]; then
+  REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+  if [ -f "$REPO_ROOT/tests/wdio/wdio.conf.js" ] || [ -f "$REPO_ROOT/tests/wdio/wdio.conf.ts" ]; then
+    WDIO_ROOT="$REPO_ROOT/tests/wdio"
+  elif [ -f "$REPO_ROOT/wdio.conf.js" ] || [ -f "$REPO_ROOT/wdio.conf.ts" ]; then
+    WDIO_ROOT="$REPO_ROOT"
+  fi
+fi
+
+# 3. Ask user if still not found
+# If WDIO_ROOT is still empty: ask once:
+# "Where is your wdio root? (e.g. /path/to/web-dossier/tests/wdio)"
+
+# 4. Persist for next time
+echo '{"wdioRoot":"'"$WDIO_ROOT"'"}' > ~/.qa-skills-config.json
+```
+
+Also resolve `mstrUser` from the credentials constant for the target environment —
+needed by Phase 6 even if Phase 3 is skipped.
 
 ---
 
@@ -79,11 +102,21 @@ Use `open_browser_page`, `navigate_page`, `read_page`, `click_element`,
 `run_playwright_code`.
 
 **3a.** Open `baseUrl`, log in with `mstrUser` / password from credentials constants.
+If the password constant is an empty string, the environment uses SSO — submit with
+username only.
 
-**3b.** Navigate to `{baseUrl}app/{projectId}/{dossierId}`. Wait up to 8 s for grid.
+> Read `references/phase3a-login.md` for the full login interaction patterns
+> before proceeding.
+
+**3b.** Navigate to `{baseUrl}app/{projectId}/{dossierId}`. Wait up to **8 s** for
+grid (`read_page` must show `grid` or `columnheader`).
+
+> Read `references/phase3b-navigation.md` for URL patterns and retry logic.
 
 **3c.** Execute prerequisite steps from spec (stop just before the failing one).
-See **Reference: Common step → browser action mappings** below.
+
+> Read `references/phase3c-report-step-actions.md` for the full step→browser
+> action mapping before proceeding.
 
 **Phase 3-alt — API setup via curl:** See **Reference: API setup via curl** below.
 Cleanup (Step 5): `rm -f /tmp/mstr_cookies.txt`
@@ -124,7 +157,7 @@ Report PASS if exit code 0, FAIL + last 20 lines of output if non-zero, TIMEOUT 
 ```
 
 Where `{verifyRoot}` is:
-- **Single-report mode:** `{wdioRoot}` (e.g. `/Users/xuyin/Documents/Repository/web-dossier/tests/wdio`)
+- **Single-report mode:** `{wdioRoot}`
 - **Batch mode:** `{worktreePath}/tests/wdio` — run from the worktree so the patched spec is tested, not the original
 
 **On PASS:** proceed to Phase 7.
@@ -133,11 +166,10 @@ Where `{verifyRoot}` is:
 - Single-report: `git -C {wdioRoot} checkout -- specs/regression/{specFile}`
 - Batch: `git -C {worktreePath} checkout -- $(realpath --relative-to={worktreePath} {resolvedSpecPath})`
 
-Then treat
-the new WDIO error output as `errorMsg`, re-run Phase 2b classification with it,
-and re-enter Phase 5. Allow up to 3 fix+verify cycles. After 3 failures: output
-`VERIFICATION FAILED after 3 attempts` with last error excerpt, then stop (caller
-updates progress.json).
+Then treat the new WDIO error output as `errorMsg`, re-run Phase 2b classification
+with it, and re-enter Phase 5. Allow up to 3 fix+verify cycles. After 3 failures:
+output `VERIFICATION FAILED after 3 attempts` with last error excerpt, then stop
+(caller updates progress.json).
 
 **Prod issue detection:** If during Phase 3 or Phase 6 the target element is
 structurally absent (not renamed — truly missing from the DOM) OR the feature
@@ -155,11 +187,7 @@ Then stop (caller updates progress.json as `prod_issue`).
 
 ---
 
-## Phase 7 — Commit (batch mode only)
-
-**Single-report mode:** skip this phase. Output fix summary only. Do NOT infer
-`worktreePath` from `wdioRoot` or any other environment assumption — Phase 7
-runs only when fix-batch explicitly passes `worktreePath` as a parameter.
+## Phase 7 — Commit
 
 **Batch mode** (fix-batch sets `worktreePath` and `branch`):
 
@@ -174,6 +202,59 @@ If push fails: output the error. The caller (fix-batch) handles progress.json
 `push_error` update and includes it in the handoff prompt.
 
 Output the commit SHA for the caller to record.
+
+**Single-report mode** — worktree commit + verify loop:
+
+```bash
+# Prerequisites
+SPEC_REPO=$(git -C "$(dirname {absoluteSpecPath})" rev-parse --show-toplevel)
+QA_SKILLS_ROOT=$(git -C "$(pwd)" rev-parse --show-toplevel)
+SAFE_TC=$(echo "$tcId" | tr ' []' '-' | tr -cd 'A-Za-z0-9._-')
+
+# Guard: abort if spec repo is dirty
+git -C "$SPEC_REPO" status --porcelain | grep -q . && echo "DIRTY — stash or commit first" && exit 1
+
+# Create worktree (skip if already exists)
+if ! git -C "$SPEC_REPO" worktree list | grep -q "fix/$SAFE_TC"; then
+  mkdir -p "$SPEC_REPO/.claude/worktrees"
+  git -C "$SPEC_REPO" worktree add "$SPEC_REPO/.claude/worktrees/fix-$SAFE_TC" -b "fix/$SAFE_TC"
+fi
+
+# Commit the fix
+git -C "$SPEC_REPO" add "{absoluteSpecPath}"
+git -C "$SPEC_REPO" commit -m "fix: $tcId — {fix_summary}"
+```
+
+Spawn `wdio-verify` agent:
+```
+Run: cd $WDIO_ROOT && npm run wdio -- --spec {absoluteSpecPath}
+Working directory: $WDIO_ROOT
+Report PASS, FAIL, or TIMEOUT.
+```
+
+On **FAIL**: reset the fix commit and re-enter Phase 5:
+```bash
+git -C "$SPEC_REPO" reset HEAD~1
+git -C "$SPEC_REPO" checkout -- "{absoluteSpecPath}"
+```
+Max 3 attempts. After 3:
+```
+ESCALATION: fix/$SAFE_TC failed after 3 attempts.
+Last error: {last_wdio_error}
+Action: File a defect report for {tcId} and assign to spec author for manual investigation.
+```
+
+On **PASS**: capture learnings and push:
+```bash
+# Append new step→action patterns to references (deduplicated)
+# grep -q "{spec_method_name}" "$QA_SKILLS_ROOT/skills/fix-script-failure/references/phase3c-report-step-actions.md" || append row
+git -C "$QA_SKILLS_ROOT" add skills/fix-script-failure/references/
+git -C "$QA_SKILLS_ROOT" commit -m "fix(refs): record learnings from $tcId" 2>/dev/null || true
+
+# Push spec fix and clean up
+git -C "$SPEC_REPO" push -u origin "fix/$SAFE_TC"
+git -C "$SPEC_REPO" worktree remove "$SPEC_REPO/.claude/worktrees/fix-$SAFE_TC"
+```
 
 ---
 
@@ -193,6 +274,8 @@ Output the commit SHA for the caller to record.
 | git push fails (batch mode) | Output push error; caller records `push_error` and includes in handoff |
 | Phase 3 skipped (assertion/regex) | `mstrUser` still resolved in Phase 2 for use in Phase 6 |
 | Phase 6 FAIL loop | Revert spec using mode-specific command (see Phase 6 On FAIL) before each retry |
+| SPEC_REPO dirty at Phase 7 start (single) | Abort with "DIRTY — stash or commit first" |
+| worktree fix/$SAFE_TC already exists (single) | Skip `git worktree add`; proceed with existing worktree |
 
 ---
 
@@ -201,32 +284,11 @@ Output the commit SHA for the caller to record.
 **Single-report mode:**
 - Patched spec file with fix applied
 - `Fixed {file} line {N}: '{old}' → '{new}'`
+- Phase 7 result: `PASS — pushed fix/$SAFE_TC` or `ESCALATION: ...`
 
 **Batch mode (called by fix-batch):**
 - `fix_summary`: one-line description
 - Commit SHA (after Phase 7)
-
----
-
-## Environment assumptions
-
-- `wdioRoot`: `/Users/xuyin/Documents/Repository/web-dossier/tests/wdio`
-- Credentials constants: `{wdioRoot}/constants/`
-- Page objects: `{wdioRoot}/pageObjects/`
-- VS Code internal browser (`open_browser_page`) is available
-
----
-
-## Reference: Common step → browser action
-
-| Spec call | Browser action |
-|-----------|---------------|
-| `reportToolbar.switchToDesignMode()` | Click "Design" toolbar button |
-| `reportGridView.openGridColumnHeaderContextMenu(name)` | Left-click then right-click column header |
-| `vizPanelForGrid.addAdvancedSortParameter(…)` | Interact with Advanced Sort dialog |
-| `vizPanelForGrid.saveAndCloseSortEditor()` | Click "OK" in sort dialog |
-| `reportGridView.sortAscendingBySortIcon(name)` | Open context menu on header, click sort-asc icon |
-| `vizPanelForGrid.dismissContextMenu()` | Click outside the menu |
 
 ---
 
@@ -311,3 +373,5 @@ Then `view_image('/tmp/fix-script-failure-menu.png')`.
 1. Find the `import` in the spec that references a constants file.
 2. Read `{wdioRoot}/constants/{file}` to extract `username` and `password`.
 3. If password is an empty string: the environment uses SSO — submit with username only.
+
+> Read `references/phase3a-login.md` for the full login form interaction patterns.
