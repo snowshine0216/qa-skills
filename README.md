@@ -74,6 +74,21 @@ chmod 600 ~/.qa-skills/.env
 
 ---
 
+## Configuration
+
+Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+cp .env.example .env
+# Edit .env with your credentials
+```
+
+Config precedence: **environment variables > `.env`**
+
+`config/settings.json` is human-readable reference only — it is not loaded at runtime.
+
+---
+
 ## Quick Start
 
 ### Usage in GitHub Copilot
@@ -89,7 +104,60 @@ mkdir -p .github
 ln -s /path/to/qa-skills/skills .github/skills
 ```
 
-#### Primary skills
+### IDE Integration
+
+Skills are stored in `skills/` but IDEs and AI assistants look for them in specific directories. Use symlinks to expose them without moving files.
+
+#### GitHub Copilot / Claude Code (repo-level)
+
+`.github/skills` is already symlinked to `skills/` in this repo. Skills appear as `/` slash commands in Copilot Chat and the Claude Code VS Code extension automatically.
+
+To recreate if missing:
+
+```bash
+ln -s ../skills .github/skills
+```
+
+#### Claude Code (global — all projects)
+
+Link each skill into `~/.claude/skills/` so they're available across all repos:
+
+```bash
+for skill_dir in ~/.qa-skills/skills/*/; do
+  ln -s "$skill_dir" ~/.claude/skills/$(basename "$skill_dir")
+done
+```
+
+`install.sh` does this automatically when installing from remote.
+
+#### Using CI skills in another repo (e.g. web-dossier)
+
+`analyze-job-report` and `ci-batch-report` reference the skills and agents from this repo. Link them into your target project once, then reload VS Code:
+
+```bash
+QA_SKILLS=/path/to/qa-skills     # set to your qa-skills clone path
+WEB_DOSSIER=/path/to/web-dossier # set to your web-dossier path
+
+# Create .github parent if missing (do NOT mkdir the symlink targets themselves)
+mkdir -p "$WEB_DOSSIER/.github"
+
+# Guard: fail if target is a real directory (not a symlink) to avoid nesting
+for target in "$WEB_DOSSIER/.github/skills" "$WEB_DOSSIER/.github/agents"; do
+  if [ -e "$target" ] && [ ! -L "$target" ]; then
+    echo "ERROR: $target is a real directory. Remove or rename it first." && exit 1
+  fi
+done
+
+# Link skills and agents
+ln -sf "$QA_SKILLS/skills" "$WEB_DOSSIER/.github/skills"
+ln -sf "$QA_SKILLS/.github/agents" "$WEB_DOSSIER/.github/agents"
+```
+
+> Safe to re-run — replaces symlinks if they already exist.
+>
+> Note: `.env` is **not** symlinked. Copy your Jenkins credentials into the web-dossier repo's own `.env` or export them in your shell profile.
+
+### Primary skills
 
 **QA planning & summary:**
 
@@ -141,7 +209,7 @@ Before running `/ci-batch-report` for the first time, generate `skills/ci-batch-
 
 Replace `<your-jenkins-url>` with the value of `JENKINS_WEB_DOSSIER_CI_URL` from your `.env`. The AI will copy `jobs.example.json`, fetch the job list, filter for matching names, and write the result to `skills/ci-batch-report/jobs.json`.
 
-#### Setup required per skill
+### Setup required per skill
 
 The table below shows which integrations each skill uses. Teams webhook (`TEAMS_WEBHOOK_URL`) is optional across all skills — notifications are skipped if absent.
 
@@ -222,21 +290,6 @@ bin/qa-skills clean --older-than 2w --force
 
 ---
 
-## Configuration
-
-Copy `.env.example` to `.env` and fill in your values:
-
-```bash
-cp .env.example .env
-# Edit .env with your credentials
-```
-
-Config precedence: **environment variables > `.env`**
-
-`config/settings.json` is human-readable reference only — it is not loaded at runtime.
-
----
-
 ## Development
 
 ```bash
@@ -256,61 +309,6 @@ All coding follows TDD (red-green-refactor) and functional programming principle
 ## Jenkins Cron
 
 The `Jenkinsfile` runs daily RCA at 8:00 AM Asia/Shanghai on weekdays. See `docs/jenkins-setup.md` for setup instructions.
-
----
-
-## IDE Integration
-
-Skills are stored in `skills/` but IDEs and AI assistants look for them in specific directories. Use symlinks to expose them without moving files.
-
-### GitHub Copilot / Claude Code (repo-level)
-
-`.github/skills` is already symlinked to `skills/` in this repo. Skills appear as `/` slash commands in Copilot Chat and the Claude Code VS Code extension automatically.
-
-To recreate if missing:
-
-```bash
-ln -s ../skills .github/skills
-```
-
-### Claude Code (global — all projects)
-
-Link each skill into `~/.claude/skills/` so they're available across all repos:
-
-```bash
-for skill_dir in ~/.qa-skills/skills/*/; do
-  ln -s "$skill_dir" ~/.claude/skills/$(basename "$skill_dir")
-done
-```
-
-`install.sh` does this automatically when installing from remote.
-
-### Using CI skills in another repo (e.g. web-dossier)
-
-`analyze-job-report` and `ci-batch-report` reference the skills and agents from this repo. Link them into your target project once, then reload VS Code:
-
-```bash
-QA_SKILLS=/path/to/qa-skills     # set to your qa-skills clone path
-WEB_DOSSIER=/path/to/web-dossier # set to your web-dossier path
-
-# Create .github parent if missing (do NOT mkdir the symlink targets themselves)
-mkdir -p "$WEB_DOSSIER/.github"
-
-# Guard: fail if target is a real directory (not a symlink) to avoid nesting
-for target in "$WEB_DOSSIER/.github/skills" "$WEB_DOSSIER/.github/agents"; do
-  if [ -e "$target" ] && [ ! -L "$target" ]; then
-    echo "ERROR: $target is a real directory. Remove or rename it first." && exit 1
-  fi
-done
-
-# Link skills and agents
-ln -sf "$QA_SKILLS/skills" "$WEB_DOSSIER/.github/skills"
-ln -sf "$QA_SKILLS/.github/agents" "$WEB_DOSSIER/.github/agents"
-```
-
-> Safe to re-run — replaces symlinks if they already exist.
->
-> Note: `.env` is **not** symlinked. Copy your Jenkins credentials into the web-dossier repo's own `.env` or export them in your shell profile.
 
 ---
 
