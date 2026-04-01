@@ -13,7 +13,8 @@ lib/feishu/                  Feishu notification library
 skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
 skills/ci-batch-report/      Run analyze-job-report in batch for all Jenkins jobs in a version
 skills/analyze-job-report/   Analyze a single Jenkins build for CI failures — extracts TCs, fetches Spectre data, produces MD report
-skills/fix-script-failure/   Diagnose and repair a WDIO spec that fails with element-not-found
+skills/fix-script-failure/   Diagnose and repair a failing WDIO spec (element not found, label mismatch, assertion, regex); verifies fix via WDIO replay; commits in batch mode
+skills/fix-batch/            Batch orchestrator: reads progress.json, creates worktree in web-dossier, calls fix-script-failure, updates progress.json, outputs next-session handoff
 skills/rca-orchestrator/     Multi-phase root cause analysis orchestrator
 skills/qa-plan-orchestrator/ 7-phase QA test plan generator for Jira feature tickets
 skills/single-defects-analysis/ Single-defect analysis skill
@@ -186,20 +187,22 @@ ln -sf "$QA_SKILLS/.github/agents" "$WEB_DOSSIER/.github/agents"
 
 **CI failure analysis:**
 
-> These three skills form a pipeline: `/ci-batch-report` → `/analyze-job-report` → `/fix-script-failure`
+> These skills form a pipeline: `/ci-batch-report` → `/analyze-job-report` → `/fix-script-failure` (single) or `/fix-batch` (batch)
 
 
 | Slash command                                                                   | What it does                                                                                 |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `/ci-batch-report 11.6.0400.0117`                                               | Run analyze-job-report in parallel for all jobs in`jobs.json`; build number is required      |
+| `/ci-batch-report 11.6.0400.0117`                                               | Run analyze-job-report in parallel for all jobs in `jobs.json`; build number is required     |
 | `/analyze-job-report http://ci:8080/job/LibraryWeb_Report/924`                  | Analyze a single Jenkins build; full build URL is required                                   |
-| `/fix-script-failure output/analyze-job-report/LibraryWeb_Report_924/report.md` | Reproduce and fix a failing WDIO spec; path to`report.md` is required (relative or absolute) |
+| `/fix-script-failure output/analyze-job-report/LibraryWeb_Report_924/report.md` | Diagnose and fix a single failing WDIO spec; verifies fix via WDIO replay before committing  |
+| `/fix-batch output/ci-batch-report/11.6.0400.0117-20260401/progress.json`      | Fix one pending failure from a batch progress.json; outputs handoff prompt for next session  |
 
 **Notes:**
 
 - `/ci-batch-report` — build number is required. Format: `11.6.0400.0117` (major.minor.patch.build).
 - `/analyze-job-report` — full Jenkins build URL is required (e.g. `http://ci.example.com:8080/job/LibraryWeb_Report/924`).
-- `/fix-script-failure` — path to `report.md` is required (relative or absolute path accepted). The report is produced by `/analyze-job-report`; default output path is `output/analyze-job-report/<job>_<build>/report.md`. OR for bacth analysis report, the output path is `output/ci-batch-report/<build_number>-<time-stamp>/progress.json`
+- `/fix-script-failure` — path to `report.md` is required (relative or absolute). Produced by `/analyze-job-report` at `output/analyze-job-report/<job>_<build>/report.md`. Handles all failure types: element not found, label/text mismatch, assertion failure, regex mismatch.
+- `/fix-batch` — path to `progress.json` is required. Produced by `/ci-batch-report`. Fixes one TC per session; paste the handoff prompt into the next session to continue.
 
 Before running `/ci-batch-report` for the first time, generate `skills/ci-batch-report/jobs.json`. In Claude Code (or Copilot Chat), type the full prompt like below:
 
