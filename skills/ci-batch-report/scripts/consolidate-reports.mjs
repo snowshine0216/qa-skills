@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sanitizeJobRunKey } from '../../../lib/jenkins-auth.mjs'
+import { TABLE_HEADER, buildFailureRow } from '../../../lib/report-columns.mjs'
 
 // Pure: count jobs by status
 function countByStatus(jobResults, status) {
@@ -18,8 +19,8 @@ function countVerdict(jobResults, verdict) {
 // Pure: build the failures table rows for a job
 function buildFailuresTable(failures) {
   if (!failures || failures.length === 0) return ''
-  const rows = failures.map(f => `| ${f.tcId} | ${f.verdict?.verdict ?? ''} |`).join('\n')
-  return `\n| TC ID | Verdict |\n|-------|---------|${'\n' + rows}`
+  const rows = failures.map(buildFailureRow).join('\n')
+  return `\n${TABLE_HEADER}\n${rows}`
 }
 
 // Pure: build the Failed Job Details section

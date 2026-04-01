@@ -51,4 +51,14 @@ describe('parseJobsConfig', () => {
     const result = parseJobsConfig({})
     expect(result).toEqual([])
   })
+
+  it('throws when url is the example placeholder (your-jenkins-host)', () => {
+    const config = { group: { url: 'http://your-jenkins-host:8080/', jobs: ['Job1'] } }
+    expect(() => parseJobsConfig(config)).toThrow(/placeholder/)
+  })
+
+  it('throws when url contains example.com', () => {
+    const config = { group: { url: 'http://example.com/', jobs: ['Job1'] } }
+    expect(() => parseJobsConfig(config)).toThrow(/placeholder/)
+  })
 })

@@ -14,13 +14,14 @@ import { writeProgress } from './progress.mjs'
 const repoRoot = new URL('../../../', import.meta.url).pathname
 
 // Pure: parse CLI arguments
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const args = argv.slice(2)
   const result = {
     version: null,
     jobsFile: null,
     dryRun: false,
     resume: null,
+    skipNotFound: false,
   }
 
   let i = 0
@@ -38,6 +39,8 @@ function parseArgs(argv) {
       result.dryRun = true
     } else if (arg === '--resume' && i + 1 < args.length) {
       result.resume = args[++i]
+    } else if (arg === '--skip-not-found') {
+      result.skipNotFound = true
     } else {
       console.error(`[ci-batch-report] Unknown argument: ${arg}`)
       process.exit(1)
@@ -46,6 +49,12 @@ function parseArgs(argv) {
   }
 
   return result
+}
+
+// Pure: returns true if any not-found jobs should stop the run
+export function shouldStopForNotFoundJobs(jobs, skipNotFound) {
+  if (skipNotFound) return false
+  return jobs.some(j => j.status === 'not_found')
 }
 
 // Pure: classify a Jenkins build into a status string
@@ -148,10 +157,13 @@ async function resumePhases(runDir) {
 
 // Main
 async function main() {
-  const { version, jobsFile, dryRun, resume } = parseArgs(process.argv)
+  const { version, jobsFile, dryRun, resume, skipNotFound } = parseArgs(process.argv)
 
   if (!version && !resume) {
-    console.error('[ci-batch-report] Error: --version or --resume is required')
+    console.error('[ci-batch-report] Error: build version is required.')
+    console.error('[ci-batch-report] Usage: bash skills/ci-batch-report/scripts/run.sh --version <version>')
+    console.error('[ci-batch-report] Example: --version 11.60400.0106')
+    console.error('[ci-batch-report] Please provide the correct build number and try again.')
     process.exit(1)
   }
 
@@ -175,8 +187,30 @@ async function main() {
   const defaultJobsFile = join(repoRoot, 'skills/ci-batch-report/jobs.json')
   const jobsFilePath = jobsFile ? resolve(jobsFile) : defaultJobsFile
 
+  if (!existsSync(jobsFilePath)) {
+    console.error(`[ci-batch-report] Error: jobs configuration file not found: ${jobsFilePath}`)
+    if (jobsFile) {
+      console.error('[ci-batch-report] The file specified with --jobs-file does not exist.')
+    } else {
+      console.error('[ci-batch-report] Please create jobs.json at that path.')
+      console.error('[ci-batch-report] Use skills/ci-batch-report/jobs.example.json as a reference.')
+    }
+    process.exit(1)
+  }
+
   // Phase 1: Load & Resolve Builds
   const jobResults = await phase1(version, jobsFilePath, config)
+
+  if (shouldStopForNotFoundJobs(jobResults, skipNotFound)) {
+    const notFoundJobs = jobResults.filter(j => j.status === 'not_found')
+    console.error(`[ci-batch-report] STOPPED: ${notFoundJobs.length} job(s) not found for version ${version}:`)
+    for (const job of notFoundJobs) {
+      console.error(`  - ${job.group} / ${job.jobName}`)
+    }
+    console.error('[ci-batch-report] The version string may be wrong, or those jobs have not run yet.')
+    console.error('[ci-batch-report] Re-run with --skip-not-found to proceed with available jobs.')
+    process.exit(1)
+  }
 
   // Write task.json
   const taskJson = {
@@ -203,7 +237,9 @@ async function main() {
   await resumePhases(runDir)
 }
 
-main().catch(err => {
-  console.error('[ci-batch-report] Fatal error:', err.message)
-  process.exit(1)
-})
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(err => {
+    console.error('[ci-batch-report] Fatal error:', err.message)
+    process.exit(1)
+  })
+}
