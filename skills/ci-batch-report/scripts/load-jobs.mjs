@@ -1,0 +1,34 @@
+import { readFileSync } from 'node:fs'
+
+// Pure: validate and flatten a parsed jobs config object into an array of job entries
+export function parseJobsConfig(obj) {
+  const keys = Object.keys(obj)
+  if (keys.length === 0) {
+    console.warn('Warning: jobs config has no groups defined')
+    return []
+  }
+
+  return keys.flatMap(group => {
+    const entry = obj[group]
+    if (!entry.url || typeof entry.url !== 'string') {
+      throw new Error(`Group "${group}" is missing a valid "url" field`)
+    }
+    if (!Object.prototype.hasOwnProperty.call(entry, 'jobs')) {
+      throw new Error(`Group "${group}" is missing a "jobs" field`)
+    }
+    if (!Array.isArray(entry.jobs)) {
+      throw new Error(`Group "${group}": "jobs" must be an array`)
+    }
+    if (entry.jobs.length === 0) {
+      throw new Error(`Group "${group}": "jobs" array is empty — at least one job is required`)
+    }
+    return entry.jobs.map(jobName => ({ group, jobName, ciUrl: entry.url }))
+  })
+}
+
+// Effect: read a JSON file and return flattened job entries
+export function loadJobs(filePath) {
+  const raw = readFileSync(filePath, 'utf8')
+  const obj = JSON.parse(raw)
+  return parseJobsConfig(obj)
+}
