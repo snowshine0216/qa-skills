@@ -11,7 +11,7 @@ Run `analyze-job-report` for every job defined in `jobs.json`, resolving each bu
 ## Usage
 
 ```bash
-bash skills/ci-batch-report/scripts/run.sh --version 11.60400.0106
+bash skills/ci-batch-report/scripts/run.sh --version 11.6.0400.0117
 ```
 
 ## Options
@@ -32,6 +32,14 @@ Copy the example config and add your Jenkins instances:
 cp skills/ci-batch-report/jobs.example.json skills/ci-batch-report/jobs.json
 # Edit jobs.json — add real Jenkins URLs and job names
 ```
+
+Or let the AI populate it automatically. In Claude Code (or Copilot Chat), type:
+
+```
+/jenkins update jobs.json. the job list to fetch job name from <your-jenkins-url>, job start with LibraryWeb_Report or LibraryWeb_CustomApp or Snapshots_
+```
+
+Replace `<your-jenkins-url>` with the value of `JENKINS_WEB_DOSSIER_CI_URL` from your `.env`.
 
 ## Output
 

@@ -1,4 +1,4 @@
-import { escapeCell, buildFailureRow, TABLE_HEADER } from '../../../lib/report-columns.mjs'
+import { buildFailureRow, TABLE_HEADER } from '../../../lib/report-columns.mjs'
 
 /**
  * generateReport — pure function, no I/O, no side effects.

@@ -13,7 +13,7 @@ import { writeProgress } from './progress.mjs'
 
 const repoRoot = new URL('../../../', import.meta.url).pathname
 
-// Pure: parse CLI arguments
+// Pure: parse CLI arguments — throws Error on invalid input, no side effects
 export function parseArgs(argv) {
   const args = argv.slice(2)
   const result = {
@@ -30,8 +30,7 @@ export function parseArgs(argv) {
     if (arg === '--version' && i + 1 < args.length) {
       result.version = args[++i]
       if (!/^[\d.]+$/.test(result.version)) {
-        console.error('[ci-batch-report] --version must be a numeric version string (e.g. 11.60400.0106)')
-        process.exit(1)
+        throw new Error(`--version must be a numeric version string (e.g. 11.60400.0106), got: ${result.version}`)
       }
     } else if (arg === '--jobs-file' && i + 1 < args.length) {
       result.jobsFile = args[++i]
@@ -42,8 +41,7 @@ export function parseArgs(argv) {
     } else if (arg === '--skip-not-found') {
       result.skipNotFound = true
     } else {
-      console.error(`[ci-batch-report] Unknown argument: ${arg}`)
-      process.exit(1)
+      throw new Error(`Unknown argument: ${arg}`)
     }
     i++
   }
@@ -157,7 +155,14 @@ async function resumePhases(runDir) {
 
 // Main
 async function main() {
-  const { version, jobsFile, dryRun, resume, skipNotFound } = parseArgs(process.argv)
+  let parsed
+  try {
+    parsed = parseArgs(process.argv)
+  } catch (err) {
+    console.error(`[ci-batch-report] ${err.message}`)
+    process.exit(1)
+  }
+  const { version, jobsFile, dryRun, resume, skipNotFound } = parsed
 
   if (!version && !resume) {
     console.error('[ci-batch-report] Error: build version is required.')

@@ -2,7 +2,6 @@
 
 Consolidated QA skills monorepo. Sends notifications via Microsoft Teams and Feishu, runs daily RCA analysis via Jenkins cron, and provides a CLI for discovering and running QA skills.
 
-
 ## What's in here
 
 ```
@@ -14,6 +13,7 @@ lib/feishu/                  Feishu notification library
 skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
 skills/analyze-job-report/   End-to-end CI failure analysis — fetch console log, classify image failures, produce 7-column report
 skills/ci-batch-report/      Batch-analyze all jobs in a jobs.json config in parallel, then consolidate into a single report
+skills/fix-script-failure/   Diagnose and repair a WDIO spec that fails with element-not-found
 skills/rca-orchestrator/     Multi-phase root cause analysis orchestrator
 skills/qa-plan-orchestrator/ 7-phase QA test plan generator for Jira feature tickets
 skills/single-defects-analysis/ Single-defect analysis skill
@@ -38,11 +38,13 @@ Jenkinsfile                  Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
 ## Install
 
 Verify GitHub auth first:
+
 ```bash
 gh auth status  # must succeed before cloning
 ```
 
 Then install (safe to re-run — existing installs get `git pull` instead of a fresh clone):
+
 ```bash
 [ -d ~/.qa-skills ] && git -C ~/.qa-skills pull || gh repo clone xuyin_mstr/qa-skills ~/.qa-skills
 bash ~/.qa-skills/install.sh
@@ -51,6 +53,7 @@ bash ~/.qa-skills/install.sh
 ## Configure credentials
 
 Run the interactive setup wizard:
+
 ```bash
 qa-skills setup
 ```
@@ -62,11 +65,27 @@ Note: LLM API key and Jenkins tokens are saved but validated only when you first
 a skill that uses them.
 
 To configure manually instead:
+
 ```bash
 cp ~/.qa-skills/.env.example ~/.qa-skills/.env
 chmod 600 ~/.qa-skills/.env
 # then edit ~/.qa-skills/.env
 ```
+
+---
+
+## Configuration
+
+Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+cp .env.example .env
+# Edit .env with your credentials
+```
+
+Config precedence: **environment variables > `.env`**
+
+`config/settings.json` is human-readable reference only — it is not loaded at runtime.
 
 ---
 
@@ -85,43 +104,125 @@ mkdir -p .github
 ln -s /path/to/qa-skills/skills .github/skills
 ```
 
-#### Primary skills (6 of 17)
+### IDE Integration
+
+Skills are stored in `skills/` but IDEs and AI assistants look for them in specific directories. Use symlinks to expose them without moving files.
+
+#### GitHub Copilot / Claude Code (repo-level)
+
+`.github/skills` is already symlinked to `skills/` in this repo. Skills appear as `/` slash commands in Copilot Chat and the Claude Code VS Code extension automatically.
+
+To recreate if missing:
+
+```bash
+ln -s ../skills .github/skills
+```
+
+#### Claude Code (global — all projects)
+
+Link each skill into `~/.claude/skills/` so they're available across all repos:
+
+```bash
+for skill_dir in ~/.qa-skills/skills/*/; do
+  ln -s "$skill_dir" ~/.claude/skills/$(basename "$skill_dir")
+done
+```
+
+`install.sh` does this automatically when installing from remote.
+
+#### Using CI skills in another repo (e.g. web-dossier)
+
+`analyze-job-report` and `ci-batch-report` reference the skills and agents from this repo. Link them into your target project once, then reload VS Code:
+
+```bash
+QA_SKILLS=/path/to/qa-skills     # set to your qa-skills clone path
+WEB_DOSSIER=/path/to/web-dossier # set to your web-dossier path
+
+# Create .github parent if missing (do NOT mkdir the symlink targets themselves)
+mkdir -p "$WEB_DOSSIER/.github"
+
+# Guard: fail if target is a real directory (not a symlink) to avoid nesting
+for target in "$WEB_DOSSIER/.github/skills" "$WEB_DOSSIER/.github/agents"; do
+  if [ -e "$target" ] && [ ! -L "$target" ]; then
+    echo "ERROR: $target is a real directory. Remove or rename it first." && exit 1
+  fi
+done
+
+# Link skills and agents
+ln -sf "$QA_SKILLS/skills" "$WEB_DOSSIER/.github/skills"
+ln -sf "$QA_SKILLS/.github/agents" "$WEB_DOSSIER/.github/agents"
+```
+
+> Safe to re-run — replaces symlinks if they already exist.
+>
+> Note: `.env` is **not** symlinked. Copy your Jenkins credentials into the web-dossier repo's own `.env` or export them in your shell profile.
+
+### Primary skills
 
 **QA planning & summary:**
 
-| Slash command | What it does |
-|---|---|
-| `/qa-plan-orchestrator PROJ-1234 <confluence-link-to-design>` | Generate a 7-phase QA test plan for a Jira feature ticket |
-| `/qa-summary PROJ-1234, <path-to-md-formatted-qa-plan>, <confluence-link-to-create-child-page-or-to-update>` | Generate a QA summary report and publish to Confluence |
+
+| Slash command                                                                                                | What it does                                              |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `/qa-plan-orchestrator PROJ-1234 <confluence-link-to-design>`                                                | Generate a 7-phase QA test plan for a Jira feature ticket |
+| `/qa-summary PROJ-1234, <path-to-md-formatted-qa-plan>, <confluence-link-to-create-child-page-or-to-update>` | Generate a QA summary report and publish to Confluence    |
 
 **Defect investigation:**
 
-| Slash command | What it does |
-|---|---|
-| `/defects-analysis PROJ-1234` | 6-phase risk report for a ticket, feature, or release (also accepts JQL or release version) |
-| `/rca PROJ-5678` | Root cause analysis: incident summary, five-whys, corrective actions, automation status |
-| `/explain-defect PROJ-5678` | Structured defect breakdown: what happened, reproduction steps, actual vs expected result, related PRs |
-| `/single-defects-analysis PROJ-5678` | FC risk score + testing plan for a single defect |
-| `/ready-defects` | Aggregate analysis of all ready defects assigned to or reported by current user — risk-sorted report with exact test steps |
+
+| Slash command                        | What it does                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `/defects-analysis PROJ-1234`        | 6-phase risk report for a ticket, feature, or release (also accepts JQL or release version)                                 |
+| `/rca PROJ-5678`                     | Root cause analysis: incident summary, five-whys, corrective actions, automation status                                     |
+| `/explain-defect PROJ-5678`          | Structured defect breakdown: what happened, reproduction steps, actual vs expected result, related PRs                      |
+| `/single-defects-analysis PROJ-5678` | FC risk score + testing plan for a single defect                                                                            |
+| `/ready-defects`                     | Aggregate analysis of all ready defects assigned to or reported by current user — risk-sorted report with exact test steps |
 
 **Notes:**
+
 - `/qa-summary` requires a QA plan, it will by default look from `/qa-plan-orchestrator` at `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`. If there is no, you need to provide it.
 - `/qa-summary` will run `/defects-analysis` automatically if none exists — ensure `GITHUB_TOKEN` is set, or set `PLANNER_PLAN_PATH` to skip auto-invocation.
 - `rca` generates a single-issue RCA document. `rca-orchestrator` (separate skill) handles multi-issue batch runs.
 
-#### Setup required per skill
+**CI failure analysis:**
+
+> These three skills form a pipeline: `/ci-batch-report` → `/analyze-job-report` → `/fix-script-failure`
+
+
+| Slash command                                                                   | What it does                                                                                 |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `/ci-batch-report 11.6.0400.0117`                                               | Run analyze-job-report in parallel for all jobs in`jobs.json`; build number is required      |
+| `/analyze-job-report http://ci:8080/job/LibraryWeb_Report/924`                  | Analyze a single Jenkins build; full build URL is required                                   |
+| `/fix-script-failure output/analyze-job-report/LibraryWeb_Report_924/report.md` | Reproduce and fix a failing WDIO spec; path to`report.md` is required (relative or absolute) |
+
+**Notes:**
+
+- `/ci-batch-report` — build number is required. Format: `11.6.0400.0117` (major.minor.patch.build).
+- `/analyze-job-report` — full Jenkins build URL is required (e.g. `http://ci.example.com:8080/job/LibraryWeb_Report/924`).
+- `/fix-script-failure` — path to `report.md` is required (relative or absolute path accepted). The report is produced by `/analyze-job-report`; default output path is `output/analyze-job-report/<job>_<build>/report.md`.
+
+Before running `/ci-batch-report` for the first time, generate `skills/ci-batch-report/jobs.json`. In Claude Code (or Copilot Chat), type the full prompt like below:
+
+```
+/jenkins update jobs.json. the job list to fetch job name from <your-jenkins-url>, job start with LibraryWeb_Report or LibraryWeb_CustomApp or Snapshots_
+```
+
+Replace `<your-jenkins-url>` with the value of `JENKINS_WEB_DOSSIER_CI_URL` from your `.env`. The AI will copy `jobs.example.json`, fetch the job list, filter for matching names, and write the result to `skills/ci-batch-report/jobs.json`.
+
+### Setup required per skill
 
 The table below shows which integrations each skill uses. Teams webhook (`TEAMS_WEBHOOK_URL`) is optional across all skills — notifications are skipped if absent.
 
-| Skill | Jira | GitHub | Confluence |
-|---|---|---|---|
-| qa-plan-orchestrator | required | optional (PR links) | optional (evidence enrichment) |
-| qa-summary | required | — | **required on first run** (Phase 0 blocks without it) |
-| defects-analysis | required | required (PR impact analysis) | — |
-| rca | required | optional (PR links) | — |
-| explain-defect | required | optional (PR links) | — |
-| single-defects-analysis | required | optional (PR impact) | — |
-| ready-defects | required | — | — |
+
+| Skill                   | Jira     | GitHub                        | Confluence                                            |
+| ----------------------- | -------- | ----------------------------- | ----------------------------------------------------- |
+| qa-plan-orchestrator    | required | optional (PR links)           | optional (evidence enrichment)                        |
+| qa-summary              | required | —                            | **required on first run** (Phase 0 blocks without it) |
+| defects-analysis        | required | required (PR impact analysis) | —                                                    |
+| rca                     | required | optional (PR links)           | —                                                    |
+| explain-defect          | required | optional (PR links)           | —                                                    |
+| single-defects-analysis | required | optional (PR impact)          | —                                                    |
+| ready-defects           | required | —                            | —                                                    |
 
 **GitHub:** run `gh auth login` and set `GITHUB_TOKEN` in `.env`.
 
@@ -189,21 +290,6 @@ bin/qa-skills clean --older-than 2w --force
 
 ---
 
-## Configuration
-
-Copy `.env.example` to `.env` and fill in your values:
-
-```bash
-cp .env.example .env
-# Edit .env with your credentials
-```
-
-Config precedence: **environment variables > `.env`**
-
-`config/settings.json` is human-readable reference only — it is not loaded at runtime.
-
----
-
 ## Development
 
 ```bash
@@ -226,32 +312,6 @@ The `Jenkinsfile` runs daily RCA at 8:00 AM Asia/Shanghai on weekdays. See `docs
 
 ---
 
-## IDE Integration
-
-Skills are stored in `skills/` but IDEs and AI assistants look for them in specific directories. Use symlinks to expose them without moving files.
-
-### GitHub Copilot / Claude Code (repo-level)
-
-`.github/skills` is already symlinked to `skills/` in this repo. Skills appear as `/` slash commands in Copilot Chat and the Claude Code VS Code extension automatically.
-
-To recreate if missing:
-```bash
-ln -s ../skills .github/skills
-```
-
-### Claude Code (global — all projects)
-
-Link each skill into `~/.claude/skills/` so they're available across all repos:
-```bash
-for skill_dir in ~/.qa-skills/skills/*/; do
-  ln -s "$skill_dir" ~/.claude/skills/$(basename "$skill_dir")
-done
-```
-
-`install.sh` does this automatically when installing from remote.
-
----
-
 ## Adding a Skill
 
 1. Create `skills/your-skill/SKILL.md` with frontmatter including `command: scripts/run.sh`
@@ -262,4 +322,4 @@ done
 
 ## TODO
 
-- [ ] **Analyze CI results** — skill to parse Jenkins/GitHub Actions test results (JUnit XML, test summaries) and generate a defect-risk report. Would feed into `defects-analysis` as an additional context source alongside Jira.
+- [ ]  **Analyze CI results** — skill to parse Jenkins/GitHub Actions test results (JUnit XML, test summaries) and generate a defect-risk report. Would feed into `defects-analysis` as an additional context source alongside Jira.
