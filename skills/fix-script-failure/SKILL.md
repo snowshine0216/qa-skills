@@ -1,265 +1,258 @@
 ---
 name: fix-script-failure
 description: >
-  Given an analyze-job-report report.md with a "fix script" verdict, launches
-  the VS Code internal browser, reproduces the failing test steps up to the
-  broken step, inspects the actual UI state (e.g. exact context menu labels),
-  and applies the correct fix to the spec file. Use whenever a report.md shows
-  Action = "fix script" and the error is an element-not-found timeout
-  (element still not displayed after Nms). Also triggers when the user says
-  "fix the failing test", "repair the script", or "the element was not found".
+  Given a failing WDIO spec (via report.md or invoked by fix-batch with extracted
+  fields), diagnoses the root cause — element not found, label/text mismatch,
+  assertion failure, regex mismatch — applies the correct fix, and verifies it by
+  replaying the spec. Also detects potential product bugs: if the UI element is
+  structurally absent (not just renamed), reproduces evidence and reports it rather
+  than silently patching. In batch mode (called by fix-batch), commits the fix
+  inside the shared worktree and pushes. Trigger: report.md with Action = "fix
+  script", or user says "fix the failing test" / "repair the script".
 ---
 
 # Fix Script Failure
 
-Diagnose and repair a WDIO spec that fails because an element could not be
-found. Operates in 5 phases: parse → locate → reproduce → inspect → fix.
+Diagnose and repair a WDIO spec that is failing. Phases: parse → locate →
+reproduce → inspect → fix → commit → verify → push.
 
 ---
 
 ## Phase 1 — Parse the report
 
-Read the `report.md` provided by the user (or the path they give).
+Read the `report.md` provided by the user (or use fields already extracted by
+fix-batch: `tcId`, `specFile`, `errorMsg`, `baseUrl`, `mstrUser`, `worktreePath`,
+`branch`).
 
-Extract:
+> `errorMsg` is populated by the caller — from the report.md "Justification"
+> column (single mode) or from progress.json `justification` (batch mode). All
+> phases below use `errorMsg` exclusively.
+
+**From report.md**, extract:
+
 | Field | Where |
 |-------|-------|
 | `tcId` | Table column "TC ID" |
-| `specFile` | Table column "Spec File" (relative to wdio root) |
+| `specFile` | Table column "Spec File" (relative to `specs/regression/`) |
 | `errorMsg` | Table column "Justification" |
 | `baseUrl` | Header line `**Base URL:**` |
 
-If `baseUrl` is missing from the report, ask the user once:
-> "What is the base URL of the environment? (e.g. https://myenv.microstrategy.com/MicroStrategyLibrary/)"
+If `baseUrl` is missing: ask the user once for it.
 
-Resolve `wdioRoot` — the absolute path of the wdio workspace. Default:
-`/Users/xuyin/Documents/Repository/web-dossier/tests/wdio`
-If the user is in a different workspace, infer from the spec file path.
+### Resolve wdioRoot dynamically
+
+```bash
+# 1. Check config cache
+WDIO_ROOT=$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null)
+
+# 2. Auto-detect from CWD
+if [ -z "$WDIO_ROOT" ]; then
+  REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+  if [ -f "$REPO_ROOT/tests/wdio/wdio.conf.js" ] || [ -f "$REPO_ROOT/tests/wdio/wdio.conf.ts" ]; then
+    WDIO_ROOT="$REPO_ROOT/tests/wdio"
+  elif [ -f "$REPO_ROOT/wdio.conf.js" ] || [ -f "$REPO_ROOT/wdio.conf.ts" ]; then
+    WDIO_ROOT="$REPO_ROOT"
+  fi
+fi
+
+# 3. Ask user if still not found
+# If WDIO_ROOT is still empty: ask once:
+# "Where is your wdio root? (e.g. /path/to/web-dossier/tests/wdio)"
+
+# 4. Persist for next time
+echo '{"wdioRoot":"'"$WDIO_ROOT"'"}' > ~/.qa-skills-config.json
+```
+
+Also resolve `mstrUser` from the credentials constant for the target environment —
+needed by Phase 6 even if Phase 3 is skipped.
+
+### Phase 1b — Create worktree (single-report mode only)
+
+In batch mode, fix-batch already provides `worktreePath` and `branch` — skip this.
+
+In single-report mode, create the worktree immediately so all subsequent phases
+read and edit the spec inside the isolated branch:
+
+```bash
+SPEC_REPO=$(git -C "$WDIO_ROOT" rev-parse --show-toplevel)
+QA_SKILLS_ROOT=$(git -C "$(pwd)" rev-parse --show-toplevel)
+SAFE_TC=$(echo "$tcId" | tr ' []' '-' | tr -cd 'A-Za-z0-9._-')
+WORKTREE="$SPEC_REPO/.claude/worktrees/fix-$SAFE_TC"
+BRANCH="fix/$SAFE_TC"
+
+# Guard: abort if spec repo has uncommitted changes
+git -C "$SPEC_REPO" status --porcelain | grep -q . && echo "DIRTY — stash or commit first" && exit 1
+
+# Create worktree (skip if already exists)
+if ! git -C "$SPEC_REPO" worktree list | grep -q "$WORKTREE"; then
+  mkdir -p "$SPEC_REPO/.claude/worktrees"
+  git -C "$SPEC_REPO" worktree add "$WORKTREE" -b "$BRANCH"
+fi
+```
+
+From this point `worktreePath = $WORKTREE` and `branch = $BRANCH` — the same
+variables used by batch mode. All phases below refer to these variables uniformly.
 
 ---
 
 ## Phase 2 — Locate the failure in the spec
 
-> **Path resolution**: the report uses paths relative to `specs/` (e.g.
-> `customapp/CustomApp_Content_disableTime.spec.js`). Always prepend
-> `{wdioRoot}/specs/regression/` **or** use `file_search` to resolve the exact
-> absolute path before reading. Do not guess.
-
-Read `{wdioRoot}/{specFile}`.
+Read the spec file. Path resolution depends on mode:
+- **Single-report mode:** `{worktreePath}/tests/wdio/specs/regression/{specFile}`
+- **Batch mode** (fix-batch passes `worktreePath`): use `specFile` directly as an absolute path — fix-batch already resolved it to `{worktreePath}/specs/regression/...` and passes it as-is. Do NOT prepend any prefix.
 
 1. Find the `it('[{tcId}]…')` block.
-2. Scan for the step that passes the text from `errorMsg` — the fragment inside
-   `text='…'` in the XPath, or the string argument to a helper method.
-3. Identify:
-   - **method** called (e.g. `sortByOption`, `clickContextMenuOption`)
-   - **current expected value** (the string that could not be found)
-   - **line number** in the spec
+2. Locate the step matching `errorMsg` (text fragment in XPath or helper argument).
+3. Record: **method**, **current expected value**, **line number**.
+4. Read imports for credentials constant and dossier/project IDs.
+5. Record `mstrUser` from the credentials constant (needed by Phase 6).
 
-Also read the spec's imports to find the credentials constant and the dossier
-ID / project ID constants used in `beforeAll` / the failing `it` block.
-
-### 2b — Classify the error type immediately
+### 2b — Classify the error
 
 | Error message pattern | Fix strategy |
 |----------------------|--------------|
-| `element ("...") still not displayed after Nms` | Tooltip/assertion text changed — inspect actual UI label |
-| `toContain('...')` / `toMatch('...')` assertion failure | Text changed — inspect actual tooltip or element text |
-| `regex_... .test(...) toBe(true)` failure | Regex too strict — update pattern to allow new format |
-| XPath `text='...'` not found | Menu/button label changed — inspect actual UI |
+| `element ("...") still not displayed after Nms` | Label/element changed — inspect actual UI |
+| `toContain('...')` / `toMatch('...')` assertion failure | Text changed — inspect tooltip or element |
+| `regex_... .test(...) toBe(true)` failure | Regex too strict — update pattern |
+| XPath `text='...'` not found | Menu/button label changed — inspect UI |
 
-**If the error is a regex or assertion mismatch (not an XPath element-not-found),
-skip Phase 3 browser reproduction and go directly to Phase 4 tooltip inspection.**
-This avoids unnecessary `beforeAll` API setup.
+**If regex or assertion mismatch (not XPath element-not-found): skip Phase 3, go directly to Phase 4.**
 
 ---
 
 ## Phase 3 — Reproduce in the VS Code internal browser
 
-> **Skip this phase** if the error is a tooltip/assertion text mismatch (not an
-> XPath element-not-found). For tooltip changes, jump straight to Phase 4.  
-> **Skip this phase** if the spec's `beforeAll` requires `createCustomApp` or
-> other heavy API setup — instead create the required resources via `curl`
-> directly (see Phase 3-alt below).
+> Skip if error is tooltip/assertion mismatch. Skip if `beforeAll` requires
+> `createCustomApp` or `setTemplate` — use Phase 3-alt instead.
 
-Use the `open_browser_page`, `navigate_page`, `read_page`, `type_in_page`,
-`click_element`, and `run_playwright_code` tools.
+Use `open_browser_page`, `navigate_page`, `read_page`, `click_element`,
+`run_playwright_code`.
 
-### 3a. Open and log in
+**3a.** Open `baseUrl`, log in with `mstrUser` / password from credentials constants.
+If the password constant is an empty string, the environment uses SSO — submit with
+username only.
 
-```
-open_browser_page(baseUrl)
-```
+> Read `references/phase3a-login.md` for the full login interaction patterns
+> before proceeding.
 
-Read the login form. Fill username and password from the credentials constant
-resolved in Phase 2 (look up the constant in `{wdioRoot}/constants/`).
+**3b.** Navigate to `{baseUrl}app/{projectId}/{dossierId}`. Wait up to **8 s** for
+grid (`read_page` must show `grid` or `columnheader`).
 
-> Password handling: if the constant has an empty password string, the
-> environment uses SSO or no-password login — just submit with the username.
+> Read `references/phase3b-navigation.md` for URL patterns and retry logic.
 
-### 3b. Navigate to the target report/dossier
+**3c.** Execute prerequisite steps from spec (stop just before the failing one).
+These steps are specific to **report/dossier grid specs** — the mapping covers
+column header interactions, sort dialogs, and design mode toggles.
 
-Build the direct URL:
-```
-{baseUrl}app/{projectId}/{dossierId}
-```
+> Read `references/phase3c-report-step-actions.md` for the full step→browser
+> action mapping before proceeding. If the spec is not a report/grid spec,
+> adapt by reading the actual page state with `read_page()` after each step.
 
-Use `navigate_page` to go there. Wait up to 8 s for the grid to appear
-(`read_page` should show `grid` or `columnheader` elements).
+**Phase 3-alt — API setup via curl:**
 
-### 3c. Reproduce prerequisite steps
-
-Execute **only the steps before the failing one** (in order from the spec).
-Common steps:
-
-| Spec call | Browser action |
-|-----------|---------------|
-| `reportToolbar.switchToDesignMode()` | Click the "Design" toolbar button |
-| `reportGridView.openGridColumnHeaderContextMenu(name)` | Left-click then right-click the column header whose text matches `name` |
-| `vizPanelForGrid.addAdvancedSortParameter(…)` | Interact with the Advanced Sort dialog |
-| `vizPanelForGrid.saveAndCloseSortEditor()` | Click the "OK" button in the sort dialog |
-| `reportGridView.sortAscendingBySortIcon(name)` | Open context menu on header, click sort-asc icon |
-| `vizPanelForGrid.dismissContextMenu()` | Click outside the menu |
-
-Stop just **before** the step whose string could not be found.
-
----
-
-## Phase 3-alt — API setup via curl (when beforeAll has createCustomApp / setTemplate)
-
-When the spec's `beforeAll` calls `createCustomApp`, `setTemplate`, or similar
-API helpers, replicate them with curl instead of running the test:
-
-**Step 1 — Get an auth token (with cookie capture):**
-```bash
-TOKEN=$(curl -s -D - -X POST "{baseUrl}api/auth/login" \
-  -H "Content-Type: application/json" \
-  -d '{"username":"{mstrUser}","password":"{password}","loginMode":1}' \
-  -c /tmp/mstr_cookies.txt 2>/dev/null \
-  | grep -i 'x-mstr-authtoken:' | awk '{print $2}' | tr -d '\r')
-```
-> Always use `-c /tmp/mstr_cookies.txt` and `-b /tmp/mstr_cookies.txt` on
-> subsequent calls — the server requires both the token **and** the session cookie.
-
-**Step 2 — setTemplate (type=55 for dossier):**
-```bash
-curl -s -b /tmp/mstr_cookies.txt \
-  -X PUT "{baseUrl}api/objects/{dossierId}?type=55" \
-  -H "Content-Type: application/json" \
-  -H "X-MSTR-AuthToken: $TOKEN" \
-  -H "X-MSTR-ProjectID: {projectId}" \
-  -d '{"template":true}' -o /dev/null -w "HTTP: %{http_code}\n"
-```
-
-**Step 3 — createCustomApp:**
-```bash
-# First export the customAppInfo body from constants via node
-node --input-type=module << 'EOF'
-import * as consts from './constants/customApp/info.js';
-import fs from 'fs';
-fs.writeFileSync('/tmp/customapp_body.json', JSON.stringify(consts.disableContentCreator));
-EOF
-
-APP_ID=$(curl -s -b /tmp/mstr_cookies.txt -D - \
-  -X POST "{baseUrl}api/v2/applications" \
-  -H "Content-Type: application/json" \
-  -H "X-MSTR-AuthToken: $TOKEN" \
-  -d @/tmp/customapp_body.json 2>/dev/null \
-  | grep -i '^location:' | awk -F'/' '{print $NF}' | tr -d '\r')
-echo "App ID: $APP_ID"
-```
-
-**Step 4 — Navigate the browser to the custom app:**
-```
-{baseUrl}app/{APP_ID}
-```
-
-**Step 5 — After inspection, clean up:**
-```bash
-curl -s -b /tmp/mstr_cookies.txt \
-  -X DELETE "{baseUrl}api/v2/applications/{APP_ID}" \
-  -H "X-MSTR-AuthToken: $TOKEN" -o /dev/null -w "HTTP: %{http_code}\n"
-```
+> Read `references/phase3-alt-api-setup.md` for the full curl commands (auth token,
+> setTemplate, createCustomApp, cleanup).
 
 ---
 
 ## Phase 4 — Inspect the actual UI
 
-### 4a. Tooltip inspection (for text/assertion mismatches)
+**Tooltip inspection:**
 
-**Always use `run_playwright_code` with a `return` statement** (not `console.log`) — only `return` values are visible in output:
+> Read `references/phase4-playwright-snippets.md` for hover + read, context menu
+> extraction, and screenshot snippets.
 
-```js
-// CORRECT - returns the value
-const text = await page.locator('.ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-inner').textContent();
-return `Tooltip: ${text}`;
-
-// WRONG - console.log output is not visible
-console.log(text);
-```
-
-To hover and read a tooltip:
-```js
-const icon = page.locator('.mstrd-TemplateIcon').first();
-await icon.hover();
-await page.waitForTimeout(2000);
-const tip = await page.locator('.ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-inner').textContent();
-return tip;
-```
-
-Alternatively, use `read_page()` after hover — the snapshot shows tooltips inline as
-`tooltip "..." [ref=eN]`.
-
-### 4c. Open the context menu (for XPath element-not-found errors)
-
-If the failing step opens a context menu (e.g. `sortByOption`, `clickContextMenuOption`):
-
-1. Open the context menu on the target column header (left-click then right-click).
-2. Use `run_playwright_code` to extract all visible menu item texts:
-
-```js
-const items = await page.$$eval(
-  "div[class*='mstrmojo-ui-Menu-item-container'] a:not(.disabled) div",
-  els => els.map(el => el.textContent.trim()).filter(Boolean)
-);
-console.log(JSON.stringify(items));
-```
-
-If that selector returns nothing, try a broader fallback:
-```js
-const items = await page.$$eval(
-  "[role='menuitem'], [class*='Menu-item'] [class*='label'], [class*='menu'] li",
-  els => els.map(el => el.textContent.trim()).filter(Boolean)
-);
-console.log(JSON.stringify(items));
-```
-
-### 4b. Match the expected label
-
-Compare the extracted list against the current expected value in the spec.
-Find the closest match (exact > prefix > contains).
-
-If no close match exists, take a screenshot for evidence:
-```js
-await page.screenshot({ path: '/tmp/fix-script-failure-menu.png' });
-```
-Then show it with `view_image('/tmp/fix-script-failure-menu.png')` and ask the
-user to identify the correct label.
+**Context menu extraction** (for XPath element-not-found errors):
+1. Open the context menu on the target column header.
+2. Extract all visible menu item texts via `run_playwright_code`.
+3. Match against current expected value (exact > prefix > contains).
+4. If no match: take a screenshot, show it, ask user to identify the correct label.
 
 ---
 
-## Phase 5 — Apply the fix
+## Phase 5 — Apply, commit, verify, push
 
-Once the correct label is confirmed:
+Repeat up to **3 attempts**:
 
-1. Use `replace_string_in_file` to update the spec — replace the old string
-   with the real one. Include 3–5 lines of context before and after.
-2. If **multiple calls** in the same spec use the same wrong string,
-   use `multi_replace_string_in_file` for all of them at once.
-3. Report the fix:
+### Step 1: Apply the fix
+
+Use `replace_string_in_file` to patch any file that needs updating (spec file,
+page object, constants, or helper — wherever the wrong value lives). Include 3–5
+lines of context. If multiple occurrences share the same wrong string, use
+`multi_replace_string_in_file` for all at once.
+
+Record `fix_summary` — one-line description, e.g.:
+`Updated label 'Sort All Values' → 'Sort All Values (Default)' at specs/.../ReportEditor_sort.spec.js:127`
+
+### Step 2: Commit
+
+```bash
+git -C {worktreePath} add {changed_files}
+git -C {worktreePath} commit -m "fix: {tcId} — {fix_summary}"
+```
+
+### Step 3: Verify
+
+Spawn `wdio-verify` subagent with a fully-resolved prompt:
 
 ```
-Fixed: specs/regression/reportEditor/ReportEditor_sort.spec.js
-  Line 127: 'Sort All Values' → 'Sort All Values (Default)'
+Run: npm run wdio -- --baseUrl={baseUrl} --params.credentials.username={mstrUser} --tcList={tcId}
+Working directory: {worktreePath}/tests/wdio
+Report PASS if exit code 0, FAIL + last 20 lines if non-zero, TIMEOUT if >5 min.
+```
+
+### Step 4: On FAIL — revert and retry
+
+```bash
+git -C {worktreePath} reset HEAD~1
+```
+
+Treat the new WDIO error as `errorMsg`, re-run Phase 2b classification, return to
+Step 1. After 3 failures:
+
+```
+ESCALATION: fix/{SAFE_TC} failed after 3 attempts.
+Last error: {last_wdio_error}
+Action: File a defect for {tcId} and assign to spec author for manual investigation.
+```
+Stop. (Batch mode: caller updates progress.json.)
+
+### Step 4b: Prod issue detection
+
+If the target element is structurally absent (truly missing from DOM, not just
+renamed) or the feature behaves fundamentally differently from spec intent — do NOT
+patch. Output:
+
+```
+POSSIBLE PROD ISSUE: {tcId}
+Evidence: {screenshot path}
+Observation: {what the UI actually shows}
+Expected: {what the spec expects}
+Recommendation: investigate whether this is a product regression before patching.
+```
+Stop. (Batch mode: caller updates progress.json as `prod_issue`.)
+
+**On TIMEOUT (>5 min):** output `TIMEOUT: {tcId}` and stop.
+
+### Step 5: On PASS — push
+
+**Batch mode:**
+```bash
+git -C {worktreePath} pull --rebase origin {branch}
+git -C {worktreePath} push -u origin {branch}
+```
+If push fails: output the error. Caller records `push_error`.
+Output the commit SHA.
+
+**Single-report mode:**
+```bash
+# Record learnings in qa-skills (deduplicated)
+# grep -q "{spec_method_name}" "$QA_SKILLS_ROOT/skills/fix-script-failure/references/phase3c-report-step-actions.md" || append row
+git -C "$QA_SKILLS_ROOT" add skills/fix-script-failure/references/
+git -C "$QA_SKILLS_ROOT" commit -m "fix(refs): record learnings from $tcId" 2>/dev/null || true
+
+git -C "$SPEC_REPO" push -u origin "$BRANCH"
+git -C "$SPEC_REPO" worktree remove "$WORKTREE"
 ```
 
 ---
@@ -268,29 +261,44 @@ Fixed: specs/regression/reportEditor/ReportEditor_sort.spec.js
 
 | Situation | Handling |
 |-----------|----------|
-| Login requires a non-empty password that isn't in constants | Ask user once |
-| Prerequisite steps fail before reaching the broken step | Report which step failed and what was visible; ask user if they want to fix that step first |
-| Context menu never appears | Try waiting 2 s and retrying; if still absent, screenshot and escalate |
-| The broken element is not a menu item (e.g. a dialog field, button) | Adapt Phase 4 to `read_page()` and find the matching element by role/text |
-| Multiple TCs in the report have "fix script" verdict | Ask user which to fix first, or process all in sequence |
-| `run_playwright_code` console.log returns nothing | Use `return value` instead of `console.log` — only return values are visible |
-| `navigate_page` to library times out | Use `page.reload()` in `run_playwright_code` and wait for content |
-| API setup needed (createCustomApp, setTemplate) | Use Phase 3-alt curl approach; do NOT attempt to use the browser's fetch from inside `run_playwright_code` (CORS blocks it) |
-| spec file path in report is relative to `specs/` | Use `file_search` to find the absolute path before reading |
+| Login requires password not in constants | Ask user once |
+| Prerequisite steps fail before broken step | Report which step failed; ask user |
+| Context menu never appears | Wait 2 s and retry; if still absent, screenshot and escalate |
+| Broken element is not a menu item | Adapt Phase 4 to `read_page()` by role/text |
+| `run_playwright_code` console.log returns nothing | Use `return value` instead |
+| `navigate_page` to library times out | Use `page.reload()` in `run_playwright_code` |
+| API setup needed | Use Phase 3-alt curl approach |
+| spec file path is relative to `specs/` | Prepend `{wdioRoot}/specs/regression/` or use `file_search` |
+| wdio replay times out after 5 min | Output TIMEOUT; caller marks `failed` in progress.json |
+| git push fails (batch mode) | Output push error; caller records `push_error` and includes in handoff |
+| Phase 3 skipped (assertion/regex) | `mstrUser` still resolved in Phase 2 for use in Phase 5 verify |
+| SPEC_REPO dirty at Phase 1b (single) | Abort with "DIRTY — stash or commit first" |
+| worktree fix/$SAFE_TC already exists (single) | Skip `git worktree add` in Phase 1b; proceed with existing worktree |
 
 ---
 
 ## Output
 
-- Patched spec file(s) with the fix applied
-- One-line summary: `Fixed {file} line {N}: '{old}' → '{new}'`
+**Single-report mode:**
+- `Fixed {file} line {N}: '{old}' → '{new}'`
+- `PASS — pushed fix/$SAFE_TC` or `ESCALATION: ...`
+
+**Batch mode (called by fix-batch):**
+- `fix_summary`: one-line description
+- Commit SHA and push result
 
 ---
 
-## Environment assumptions
+## References
 
-- wdio workspace: `/Users/xuyin/Documents/Repository/web-dossier/tests/wdio`
-- Credentials constants live in `{wdioRoot}/constants/`
-- Page objects live in `{wdioRoot}/pageObjects/`
-- The VS Code internal browser (`open_browser_page`) is available and
-  `workbench.browser.enableChatTools` is enabled
+See `references/README.md` for the full index. Read the relevant file at the start
+of each phase — they are actively loaded, not just documentation.
+
+| Phase | Read |
+|-------|------|
+| 1 / 3a | `references/credentials-lookup.md` |
+| 3a | `references/phase3a-login.md` |
+| 3b | `references/phase3b-navigation.md` |
+| 3c | `references/phase3c-report-step-actions.md` |
+| 3-alt | `references/phase3-alt-api-setup.md` |
+| 4 | `references/phase4-playwright-snippets.md` |
