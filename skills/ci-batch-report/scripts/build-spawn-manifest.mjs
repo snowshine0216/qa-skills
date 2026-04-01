@@ -1,8 +1,15 @@
+// Pure: strip control characters from a URL to prevent prompt injection
+function sanitizeBuildUrl(url) {
+  if (typeof url !== 'string') return ''
+  return url.replace(/[\r\n\t\x00-\x1f]/g, '').trim()
+}
+
 // Pure: build an openclaw manifest entry for a single job
 function buildManifestEntry(job) {
   const { jobName, buildUrl, buildNumber, status } = job
+  const safeUrl = sanitizeBuildUrl(buildUrl)
   const baseTask =
-    `Execute: bash skills/analyze-job-report/scripts/run.sh ${buildUrl}\n\n` +
+    `Execute: bash skills/analyze-job-report/scripts/run.sh ${safeUrl}\n\n` +
     `After the script runs:\n` +
     `1. Check stdout for a line starting with ORCHESTRATOR_ACTION:\n` +
     `2. If present, read the full instructions that follow\n` +

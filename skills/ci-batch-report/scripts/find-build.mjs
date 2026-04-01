@@ -40,5 +40,9 @@ export async function fetchBuildsForJob(ciUrl, authHeader, jobName) {
     throw new Error(`Jenkins API error: ${res.status} ${res.statusText}`)
   }
 
-  return res.json()
+  const data = await res.json()
+  if (!data || !Array.isArray(data.builds)) {
+    throw new Error(`Jenkins API returned unexpected shape for job ${jobName} — missing 'builds' array`)
+  }
+  return data
 }

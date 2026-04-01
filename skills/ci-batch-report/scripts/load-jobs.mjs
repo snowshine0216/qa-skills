@@ -26,7 +26,12 @@ export function parseJobsConfig(obj) {
 // Effect: read a JSON file and return flattened job entries
 export function loadJobs(filePath) {
   const raw = readFileSync(filePath, 'utf8')
-  const obj = JSON.parse(raw)
+  let obj
+  try {
+    obj = JSON.parse(raw)
+  } catch {
+    throw new Error(`[ci-batch-report] Could not parse jobs config at ${filePath} — check for JSON syntax errors`)
+  }
   const jobs = parseJobsConfig(obj)
   if (jobs.length === 0) console.warn('[ci-batch-report] Warning: jobs config has no groups defined')
   return jobs

@@ -86,12 +86,21 @@ async function resolveJob(job, version, config) {
   return { ...job, buildNumber, buildUrl, status }
 }
 
+// Effect: resolve jobs in batches to avoid hammering Jenkins with too many concurrent requests
+async function resolveJobsBatched(jobs, version, config, batchSize = 5) {
+  const results = []
+  for (let i = 0; i < jobs.length; i += batchSize) {
+    const batch = jobs.slice(i, i + batchSize)
+    const batchResults = await Promise.all(batch.map(job => resolveJob(job, version, config)))
+    results.push(...batchResults)
+  }
+  return results
+}
+
 // Effect: phase 1 — load jobs and resolve builds
 async function phase1(version, jobsFilePath, config) {
   const jobs = loadJobs(jobsFilePath)
-  const jobResults = await Promise.all(
-    jobs.map(job => resolveJob(job, version, config))
-  )
+  const jobResults = await resolveJobsBatched(jobs, version, config)
   return jobResults
 }
 
