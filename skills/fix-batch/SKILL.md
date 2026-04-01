@@ -60,8 +60,27 @@ Mark the entry `"status":"in_progress"` and add `"started_at": <ISO timestamp>`.
 
 ### 0c. Create or reuse worktree in web-dossier
 
+Resolve `WEB_DOSSIER_ROOT` dynamically (same logic as fix-script-failure's wdioRoot,
+but one level up — the repo root containing `tests/wdio/`):
+
 ```bash
-WEB_DOSSIER_ROOT="/Users/xuyin/Documents/Repository/web-dossier"
+# 1. Check config cache
+WEB_DOSSIER_ROOT=$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null \
+  | sed 's|/tests/wdio$||')
+
+# 2. Auto-detect from CWD
+if [ -z "$WEB_DOSSIER_ROOT" ]; then
+  REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+  if [ -f "$REPO_ROOT/tests/wdio/wdio.conf.js" ] || [ -f "$REPO_ROOT/tests/wdio/wdio.conf.ts" ]; then
+    WEB_DOSSIER_ROOT="$REPO_ROOT"
+  fi
+fi
+
+# 3. Ask user if still not found
+# "Where is your web-dossier repo root? (e.g. /path/to/web-dossier)"
+```
+
+```bash
 BRANCH="fix/batch-${VERSION}"
 WORKTREE="${WEB_DOSSIER_ROOT}/.claude/worktrees/fix-batch-${VERSION}"
 
