@@ -66,12 +66,39 @@ echo '{"wdioRoot":"'"$WDIO_ROOT"'"}' > ~/.qa-skills-config.json
 Also resolve `mstrUser` from the credentials constant for the target environment —
 needed by Phase 6 even if Phase 3 is skipped.
 
+### Phase 1b — Create worktree (single-report mode only)
+
+In batch mode, fix-batch already provides `worktreePath` and `branch` — skip this.
+
+In single-report mode, create the worktree immediately so all subsequent phases
+read and edit the spec inside the isolated branch:
+
+```bash
+SPEC_REPO=$(git -C "$WDIO_ROOT" rev-parse --show-toplevel)
+QA_SKILLS_ROOT=$(git -C "$(pwd)" rev-parse --show-toplevel)
+SAFE_TC=$(echo "$tcId" | tr ' []' '-' | tr -cd 'A-Za-z0-9._-')
+WORKTREE="$SPEC_REPO/.claude/worktrees/fix-$SAFE_TC"
+BRANCH="fix/$SAFE_TC"
+
+# Guard: abort if spec repo has uncommitted changes
+git -C "$SPEC_REPO" status --porcelain | grep -q . && echo "DIRTY — stash or commit first" && exit 1
+
+# Create worktree (skip if already exists)
+if ! git -C "$SPEC_REPO" worktree list | grep -q "$WORKTREE"; then
+  mkdir -p "$SPEC_REPO/.claude/worktrees"
+  git -C "$SPEC_REPO" worktree add "$WORKTREE" -b "$BRANCH"
+fi
+```
+
+From this point `worktreePath = $WORKTREE` and `branch = $BRANCH` — the same
+variables used by batch mode. All phases below refer to these variables uniformly.
+
 ---
 
 ## Phase 2 — Locate the failure in the spec
 
 Read the spec file. Path resolution depends on mode:
-- **Single-report mode:** `{wdioRoot}/specs/regression/{specFile}` (specFile is a relative path from report.md)
+- **Single-report mode:** `{worktreePath}/tests/wdio/specs/regression/{specFile}`
 - **Batch mode** (fix-batch passes `worktreePath`): use `specFile` directly as an absolute path — fix-batch already resolved it to `{worktreePath}/specs/regression/...` and passes it as-is. Do NOT prepend any prefix.
 
 1. Find the `it('[{tcId}]…')` block.
@@ -114,9 +141,12 @@ grid (`read_page` must show `grid` or `columnheader`).
 > Read `references/phase3b-navigation.md` for URL patterns and retry logic.
 
 **3c.** Execute prerequisite steps from spec (stop just before the failing one).
+These steps are specific to **report/dossier grid specs** — the mapping covers
+column header interactions, sort dialogs, and design mode toggles.
 
 > Read `references/phase3c-report-step-actions.md` for the full step→browser
-> action mapping before proceeding.
+> action mapping before proceeding. If the spec is not a report/grid spec,
+> adapt by reading the actual page state with `read_page()` after each step.
 
 **Phase 3-alt — API setup via curl:** See **Reference: API setup via curl** below.
 Cleanup (Step 5): `rm -f /tmp/mstr_cookies.txt`
@@ -156,15 +186,18 @@ from directory: {verifyRoot}
 Report PASS if exit code 0, FAIL + last 20 lines of output if non-zero, TIMEOUT if >5 min."
 ```
 
-Where `{verifyRoot}` is:
-- **Single-report mode:** `{wdioRoot}`
-- **Batch mode:** `{worktreePath}/tests/wdio` — run from the worktree so the patched spec is tested, not the original
+Both modes now run from the worktree:
+
+```
+verifyRoot = {worktreePath}/tests/wdio
+```
 
 **On PASS:** proceed to Phase 7.
 
-**On FAIL:** revert the spec:
-- Single-report: `git -C {wdioRoot} checkout -- specs/regression/{specFile}`
-- Batch: `git -C {worktreePath} checkout -- $(realpath --relative-to={worktreePath} {resolvedSpecPath})`
+**On FAIL:** revert the spec (same for both modes):
+```bash
+git -C {worktreePath} checkout -- $(realpath --relative-to={worktreePath} {resolvedSpecPath})
+```
 
 Then treat the new WDIO error output as `errorMsg`, re-run Phase 2b classification
 with it, and re-enter Phase 5. Allow up to 3 fix+verify cycles. After 3 failures:
@@ -203,57 +236,22 @@ If push fails: output the error. The caller (fix-batch) handles progress.json
 
 Output the commit SHA for the caller to record.
 
-**Single-report mode** — worktree commit + verify loop:
+**Single-report mode** — worktree was already created in Phase 1b. Commit and push:
 
 ```bash
-# Prerequisites
-SPEC_REPO=$(git -C "$(dirname {absoluteSpecPath})" rev-parse --show-toplevel)
-QA_SKILLS_ROOT=$(git -C "$(pwd)" rev-parse --show-toplevel)
-SAFE_TC=$(echo "$tcId" | tr ' []' '-' | tr -cd 'A-Za-z0-9._-')
-
-# Guard: abort if spec repo is dirty
-git -C "$SPEC_REPO" status --porcelain | grep -q . && echo "DIRTY — stash or commit first" && exit 1
-
-# Create worktree (skip if already exists)
-if ! git -C "$SPEC_REPO" worktree list | grep -q "fix/$SAFE_TC"; then
-  mkdir -p "$SPEC_REPO/.claude/worktrees"
-  git -C "$SPEC_REPO" worktree add "$SPEC_REPO/.claude/worktrees/fix-$SAFE_TC" -b "fix/$SAFE_TC"
-fi
-
-# Commit the fix
-git -C "$SPEC_REPO" add "{absoluteSpecPath}"
-git -C "$SPEC_REPO" commit -m "fix: $tcId — {fix_summary}"
+git -C {worktreePath} add "{resolvedSpecPath}"
+git -C {worktreePath} commit -m "fix: $tcId — {fix_summary}"
+git -C {worktreePath} push -u origin "$BRANCH"
 ```
 
-Spawn `wdio-verify` agent:
-```
-Run: cd $WDIO_ROOT && npm run wdio -- --spec {absoluteSpecPath}
-Working directory: $WDIO_ROOT
-Report PASS, FAIL, or TIMEOUT.
-```
-
-On **FAIL**: reset the fix commit and re-enter Phase 5:
-```bash
-git -C "$SPEC_REPO" reset HEAD~1
-git -C "$SPEC_REPO" checkout -- "{absoluteSpecPath}"
-```
-Max 3 attempts. After 3:
-```
-ESCALATION: fix/$SAFE_TC failed after 3 attempts.
-Last error: {last_wdio_error}
-Action: File a defect report for {tcId} and assign to spec author for manual investigation.
-```
-
-On **PASS**: capture learnings and push:
+On **PASS**: capture learnings and clean up:
 ```bash
 # Append new step→action patterns to references (deduplicated)
 # grep -q "{spec_method_name}" "$QA_SKILLS_ROOT/skills/fix-script-failure/references/phase3c-report-step-actions.md" || append row
 git -C "$QA_SKILLS_ROOT" add skills/fix-script-failure/references/
 git -C "$QA_SKILLS_ROOT" commit -m "fix(refs): record learnings from $tcId" 2>/dev/null || true
 
-# Push spec fix and clean up
-git -C "$SPEC_REPO" push -u origin "fix/$SAFE_TC"
-git -C "$SPEC_REPO" worktree remove "$SPEC_REPO/.claude/worktrees/fix-$SAFE_TC"
+git -C "$SPEC_REPO" worktree remove "$WORKTREE"
 ```
 
 ---
@@ -274,8 +272,8 @@ git -C "$SPEC_REPO" worktree remove "$SPEC_REPO/.claude/worktrees/fix-$SAFE_TC"
 | git push fails (batch mode) | Output push error; caller records `push_error` and includes in handoff |
 | Phase 3 skipped (assertion/regex) | `mstrUser` still resolved in Phase 2 for use in Phase 6 |
 | Phase 6 FAIL loop | Revert spec using mode-specific command (see Phase 6 On FAIL) before each retry |
-| SPEC_REPO dirty at Phase 7 start (single) | Abort with "DIRTY — stash or commit first" |
-| worktree fix/$SAFE_TC already exists (single) | Skip `git worktree add`; proceed with existing worktree |
+| SPEC_REPO dirty at Phase 1b (single) | Abort with "DIRTY — stash or commit first" |
+| worktree fix/$SAFE_TC already exists (single) | Skip `git worktree add` in Phase 1b; proceed with existing worktree |
 
 ---
 
