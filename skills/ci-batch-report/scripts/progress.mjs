@@ -21,7 +21,7 @@ export function buildProgressEntries(jobResults) {
 }
 
 // Effect: write progress JSON to filePath
-export function writeProgress(filePath, version, buildNumber, jobResults) {
+export function writeProgress(filePath, version, jobResults) {
   const content = {
     mstr_platform_version: version,
     generated_at: new Date().toISOString(),

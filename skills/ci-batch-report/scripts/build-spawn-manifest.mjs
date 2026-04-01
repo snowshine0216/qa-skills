@@ -32,7 +32,7 @@ function buildManifestEntry(job) {
 }
 
 // Pure: build the full spawn manifest from job results
-export function buildSpawnManifest(jobResults, _runDir) {
+export function buildSpawnManifest(jobResults) {
   const includedJobs = jobResults.filter(
     job => job.status === 'failed' || job.status === 'running'
   )

@@ -151,7 +151,9 @@ export function loadFinalFailures(repoRoot, jobName, buildNumber) {
     const raw = readFileSync(filePath, 'utf8')
     if (!raw.trim()) return []
     return JSON.parse(raw)
-  } catch {
+  } catch (err) {
+    if (err.code === 'ENOENT') return []
+    console.warn(`[ci-batch-report] Could not parse ${filePath}: ${err.message}`)
     return []
   }
 }

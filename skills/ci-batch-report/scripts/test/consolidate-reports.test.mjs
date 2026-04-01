@@ -1,5 +1,8 @@
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { describe, it, expect } from 'vitest'
-import { buildConsolidatedReport } from '../consolidate-reports.mjs'
+import { buildConsolidatedReport, loadFinalFailures } from '../consolidate-reports.mjs'
 
 const makeJob = (overrides = {}) => ({
   group: 'web-dossier',
@@ -142,5 +145,37 @@ describe('buildConsolidatedReport — conditional sections', () => {
     expect(report).toContain('## Not Found Jobs')
     expect(report).not.toContain('## Running Job Details')
     expect(report).not.toContain('## Aborted Job Details')
+  })
+})
+
+describe('loadFinalFailures', () => {
+  it('returns [] when file does not exist', () => {
+    const result = loadFinalFailures('/nonexistent/path', 'SomeJob', 42)
+    expect(result).toEqual([])
+  })
+
+  it('returns [] when file is empty', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-test-'))
+    const dir = join(root, 'output/analyze-job-report/SomeJob_1')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'final-failures.json'), '')
+    expect(loadFinalFailures(root, 'SomeJob', 1)).toEqual([])
+  })
+
+  it('returns [] when file contains invalid JSON', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-test-'))
+    const dir = join(root, 'output/analyze-job-report/SomeJob_2')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'final-failures.json'), 'not json')
+    expect(loadFinalFailures(root, 'SomeJob', 2)).toEqual([])
+  })
+
+  it('returns parsed array when file is valid', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_10')
+    mkdirSync(dir, { recursive: true })
+    const data = [{ tcId: 'tc1', verdict: { verdict: 'fix_script' } }]
+    writeFileSync(join(dir, 'final-failures.json'), JSON.stringify(data))
+    expect(loadFinalFailures(root, 'MyJob', 10)).toEqual(data)
   })
 })

@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { buildProgressEntries } from '../progress.mjs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { buildProgressEntries, writeProgress } from '../progress.mjs'
 
 const makeJob = (overrides = {}) => ({
   group: 'web-dossier',
@@ -109,5 +112,41 @@ describe('buildProgressEntries', () => {
 
   it('returns empty array when jobs list is empty', () => {
     expect(buildProgressEntries([])).toEqual([])
+  })
+})
+
+describe('writeProgress', () => {
+  it('writes a valid JSON file with mstr_platform_version, generated_at, and jobs fields', () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), 'ci-batch-progress-'))
+    try {
+      const filePath = join(tmpDir, 'progress.json')
+      const job = {
+        group: 'smoke-tests',
+        jobName: 'SmokeJob',
+        buildNumber: 3,
+        buildUrl: 'http://ci/job/SmokeJob/3/',
+        status: 'failed',
+        failures: [{ tcId: 'tc1', verdict: { verdict: 'fix_script' } }],
+      }
+
+      writeProgress(filePath, '11.3.0', [job])
+
+      const raw = readFileSync(filePath, 'utf8')
+      const parsed = JSON.parse(raw)
+
+      expect(parsed).toHaveProperty('mstr_platform_version', '11.3.0')
+      expect(parsed).toHaveProperty('generated_at')
+      expect(typeof parsed.generated_at).toBe('string')
+      expect(parsed).toHaveProperty('jobs')
+      expect(parsed.jobs).toHaveLength(1)
+      expect(parsed.jobs[0]).toMatchObject({
+        job_name: 'SmokeJob',
+        verdict: 'fix_script',
+        fix_status: 'pending',
+        fix_completed_at: null,
+      })
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true })
+    }
   })
 })
