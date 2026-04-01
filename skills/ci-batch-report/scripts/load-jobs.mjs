@@ -3,10 +3,7 @@ import { readFileSync } from 'node:fs'
 // Pure: validate and flatten a parsed jobs config object into an array of job entries
 export function parseJobsConfig(obj) {
   const keys = Object.keys(obj)
-  if (keys.length === 0) {
-    console.warn('Warning: jobs config has no groups defined')
-    return []
-  }
+  if (keys.length === 0) return []
 
   return keys.flatMap(group => {
     const entry = obj[group]
@@ -30,5 +27,7 @@ export function parseJobsConfig(obj) {
 export function loadJobs(filePath) {
   const raw = readFileSync(filePath, 'utf8')
   const obj = JSON.parse(raw)
-  return parseJobsConfig(obj)
+  const jobs = parseJobsConfig(obj)
+  if (jobs.length === 0) console.warn('[ci-batch-report] Warning: jobs config has no groups defined')
+  return jobs
 }

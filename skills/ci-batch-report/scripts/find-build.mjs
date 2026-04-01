@@ -1,5 +1,3 @@
-import { buildAuthHeader } from '../../jenkins/scripts/jenkins.mjs'
-
 // Pure: extract parameters from a single build's actions array
 function extractParams(actions) {
   if (!actions || !Array.isArray(actions)) return []
