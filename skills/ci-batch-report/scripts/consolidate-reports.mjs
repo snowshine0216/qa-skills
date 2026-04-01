@@ -1,0 +1,157 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// Pure: count jobs by status
+function countByStatus(jobResults, status) {
+  return jobResults.filter(j => j.status === status).length
+}
+
+// Pure: count verdict occurrences across all jobs' failures
+function countVerdict(jobResults, verdict) {
+  return jobResults.reduce((sum, job) => {
+    const failures = job.failures ?? []
+    return sum + failures.filter(f => f.verdict?.verdict === verdict).length
+  }, 0)
+}
+
+// Pure: build the failures table rows for a job
+function buildFailuresTable(failures) {
+  if (!failures || failures.length === 0) return ''
+  const rows = failures.map(f => `| ${f.tcId} | ${f.verdict?.verdict ?? ''} |`).join('\n')
+  return `\n| TC ID | Verdict |\n|-------|---------|${'\n' + rows}`
+}
+
+// Pure: build the Failed Job Details section
+function buildFailedSection(jobResults) {
+  const failedJobs = jobResults.filter(j => j.status === 'failed')
+  if (failedJobs.length === 0) return ''
+
+  const details = failedJobs.map(job => {
+    const failures = job.failures ?? []
+    return (
+      `### ${job.group} / ${job.jobName}\n` +
+      `- **CI:** ${job.ciUrl}\n` +
+      `- **Build:** ${job.buildUrl}` +
+      buildFailuresTable(failures)
+    )
+  }).join('\n\n')
+
+  return `\n## Failed Job Details\n${details}`
+}
+
+// Pure: build the Running Job Details section
+function buildRunningSection(jobResults) {
+  const runningJobs = jobResults.filter(j => j.status === 'running')
+  if (runningJobs.length === 0) return ''
+
+  const rows = runningJobs.map(
+    job => `| ${job.group} | ${job.jobName} | ${job.buildUrl} | Build in progress — partial analysis |`
+  ).join('\n')
+
+  return (
+    '\n## Running Job Details\n' +
+    '| Group | Job | Build Link | Note |\n' +
+    '|-------|-----|------------|------|\n' +
+    rows
+  )
+}
+
+// Pure: build the Aborted Job Details section
+function buildAbortedSection(jobResults) {
+  const abortedJobs = jobResults.filter(j => j.status === 'aborted')
+  if (abortedJobs.length === 0) return ''
+
+  const rows = abortedJobs.map(
+    job => `| ${job.group} | ${job.jobName} | ${job.buildUrl} | Build aborted — may indicate infra flake |`
+  ).join('\n')
+
+  return (
+    '\n## Aborted Job Details\n' +
+    '| Group | Job | Build Link | Note |\n' +
+    '|-------|-----|------------|------|\n' +
+    rows
+  )
+}
+
+// Pure: build the Not Found Jobs section
+function buildNotFoundSection(jobResults, version) {
+  const notFoundJobs = jobResults.filter(j => j.status === 'not_found')
+  if (notFoundJobs.length === 0) return ''
+
+  const rows = notFoundJobs.map(
+    job => `| ${job.group} | ${job.jobName} | No build found for version ${version} in last 50 builds |`
+  ).join('\n')
+
+  return (
+    '\n## Not Found Jobs\n' +
+    '| Group | Job | Note |\n' +
+    '|-------|-----|------|\n' +
+    rows
+  )
+}
+
+// Pure: build the Passed Job Details section
+function buildPassedSection(jobResults) {
+  const passedJobs = jobResults.filter(j => j.status === 'passed')
+  if (passedJobs.length === 0) return ''
+
+  const rows = passedJobs.map(
+    job => `| ${job.group} | ${job.jobName} | ${job.buildUrl} |`
+  ).join('\n')
+
+  return (
+    '\n## Passed Job Details\n' +
+    '| Group | Job | Build Link |\n' +
+    '|-------|-----|------------|\n' +
+    rows
+  )
+}
+
+// Pure: build the consolidated markdown report
+export function buildConsolidatedReport(jobResults, version, timestamp) {
+  const total = jobResults.length
+  const passed = countByStatus(jobResults, 'passed')
+  const failed = countByStatus(jobResults, 'failed')
+  const running = countByStatus(jobResults, 'running')
+  const aborted = countByStatus(jobResults, 'aborted')
+  const notFound = countByStatus(jobResults, 'not_found')
+  const scriptFixes = countVerdict(jobResults, 'fix_script')
+  const updateBaselines = countVerdict(jobResults, 'update_baseline')
+
+  const statsTable =
+    '## Overall Statistics\n' +
+    '| Metric        | Count |\n' +
+    '|---------------|-------|\n' +
+    `| Total Jobs    | ${total} |\n` +
+    `| Passed        | ${passed} |\n` +
+    `| Failed        | ${failed} |\n` +
+    `| Running       | ${running} |\n` +
+    `| Aborted       | ${aborted} |\n` +
+    `| Not Found     | ${notFound} |\n` +
+    `| Script Fixes  | ${scriptFixes} |\n` +
+    `| Update Baselines | ${updateBaselines} |`
+
+  const sections = [
+    `# CI Batch Report — v${version} — ${timestamp}`,
+    statsTable,
+    buildFailedSection(jobResults),
+    buildRunningSection(jobResults),
+    buildAbortedSection(jobResults),
+    buildNotFoundSection(jobResults, version),
+    buildPassedSection(jobResults),
+  ].filter(Boolean)
+
+  return sections.join('\n\n').trimEnd() + '\n'
+}
+
+// Effect: load final-failures.json from output directory relative to repo root
+export function loadFinalFailures(repoRoot, jobName, buildNumber) {
+  const filePath = join(repoRoot, `output/analyze-job-report/${jobName}_${buildNumber}/final-failures.json`)
+  try {
+    const raw = readFileSync(filePath, 'utf8')
+    if (!raw.trim()) return []
+    return JSON.parse(raw)
+  } catch {
+    return []
+  }
+}
