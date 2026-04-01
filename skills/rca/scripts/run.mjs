@@ -33,11 +33,7 @@ async function main() {
   const bridge = process.env.SPAWN_BRIDGE ?? detectBridge()
   console.log(`[rca] Calling bridge: ${bridge}`)
 
-  const rca = await callBridge(prompt)
-
   const rcaFile = resolve(outputDir, 'rca.md')
-  await writeFile(rcaFile, rca)
-
   const runMeta = {
     issueKey,
     bridge,
@@ -47,6 +43,31 @@ async function main() {
     outputFile: rcaFile,
   }
   await writeFile(resolve(outputDir, 'run.json'), JSON.stringify(runMeta, null, 2))
+
+  if (bridge === 'orchestrator') {
+    const manifestPath = resolve(outputDir, 'spawn_manifest.json')
+    const manifest = {
+      requests: [{
+        openclaw: {
+          args: {
+            task: prompt,
+            label: issueKey,
+            mode: 'run',
+            runtime: 'subagent',
+            output_file: 'rca.md',
+            agentName: 'rca-writer',
+          },
+        },
+      }],
+    }
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
+    console.log(`SPAWN_MANIFEST: ${manifestPath}`)
+    process.exit(0)
+  }
+
+  const rca = await callBridge(prompt, { bridge })
+
+  await writeFile(rcaFile, rca)
 
   console.log(`\n[rca] Done. Output: ${rcaFile}\n`)
   console.log(rca)

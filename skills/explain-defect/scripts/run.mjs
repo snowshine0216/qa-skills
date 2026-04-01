@@ -29,9 +29,31 @@ async function main() {
   const bridge = process.env.SPAWN_BRIDGE ?? detectBridge()
   console.log(`[explain-defect] Calling bridge: ${bridge}`)
 
-  const explanation = await callBridge(prompt)
-
   const outputFile = resolve(outputDir, 'explanation.md')
+
+  if (bridge === 'orchestrator') {
+    const manifestPath = resolve(outputDir, 'spawn_manifest.json')
+    const manifest = {
+      requests: [{
+        openclaw: {
+          args: {
+            task: prompt,
+            label: issueKey,
+            mode: 'run',
+            runtime: 'subagent',
+            output_file: 'explanation.md',
+            agentName: 'explain-defect-writer',
+          },
+        },
+      }],
+    }
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
+    console.log(`SPAWN_MANIFEST: ${manifestPath}`)
+    process.exit(0)
+  }
+
+  const explanation = await callBridge(prompt, { bridge })
+
   await writeFile(outputFile, explanation)
 
   console.log(`\n[explain-defect] Done. Output: ${outputFile}\n`)
