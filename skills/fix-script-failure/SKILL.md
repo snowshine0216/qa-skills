@@ -14,7 +14,7 @@ description: >
 # Fix Script Failure
 
 Diagnose and repair a WDIO spec that is failing. Phases: parse → locate →
-reproduce → inspect → fix → verify → commit.
+reproduce → inspect → fix → commit → verify → push.
 
 ---
 
@@ -165,48 +165,59 @@ Cleanup (Step 5): `rm -f /tmp/mstr_cookies.txt`
 
 ---
 
-## Phase 5 — Apply the fix
+## Phase 5 — Apply, commit, verify, push
 
-1. Use `replace_string_in_file` to patch the spec (3–5 lines of context).
-2. If multiple calls use the same wrong string: use `multi_replace_string_in_file`.
-3. After applying: record `fix_summary` — one-line description of what changed,
-   e.g. `Updated label 'Sort All Values' → 'Sort All Values (Default)' at line 127`.
-4. Report: `Fixed: {specFile} Line {N}: '{old}' → '{new}'`
+Repeat up to **3 attempts**:
 
----
+### Step 1: Apply the fix
 
-## Phase 6 — Verify the fix
+Use `replace_string_in_file` to patch any file that needs updating (spec file,
+page object, constants, or helper — wherever the wrong value lives). Include 3–5
+lines of context. If multiple occurrences share the same wrong string, use
+`multi_replace_string_in_file` for all at once.
 
-Spawn `wdio-verify` subagent. Pass a fully-resolved prompt (do NOT rely on template
-variables in the agent.md itself):
+Record `fix_summary` — one-line description, e.g.:
+`Updated label 'Sort All Values' → 'Sort All Values (Default)' at specs/.../ReportEditor_sort.spec.js:127`
 
-```
-Prompt: "Run: npm run wdio -- --baseUrl={baseUrl} --params.credentials.username={mstrUser} --tcList={tcId}
-from directory: {verifyRoot}
-Report PASS if exit code 0, FAIL + last 20 lines of output if non-zero, TIMEOUT if >5 min."
-```
+### Step 2: Commit
 
-Both modes now run from the worktree:
-
-```
-verifyRoot = {worktreePath}/tests/wdio
-```
-
-**On PASS:** proceed to Phase 7.
-
-**On FAIL:** revert the spec (same for both modes):
 ```bash
-git -C {worktreePath} checkout -- $(realpath --relative-to={worktreePath} {resolvedSpecPath})
+git -C {worktreePath} add {changed_files}
+git -C {worktreePath} commit -m "fix: {tcId} — {fix_summary}"
 ```
 
-Then treat the new WDIO error output as `errorMsg`, re-run Phase 2b classification
-with it, and re-enter Phase 5. Allow up to 3 fix+verify cycles. After 3 failures:
-output `VERIFICATION FAILED after 3 attempts` with last error excerpt, then stop
-(caller updates progress.json).
+### Step 3: Verify
 
-**Prod issue detection:** If during Phase 3 or Phase 6 the target element is
-structurally absent (not renamed — truly missing from the DOM) OR the feature
-behaves fundamentally differently from spec intent: do NOT patch. Output:
+Spawn `wdio-verify` subagent with a fully-resolved prompt:
+
+```
+Run: npm run wdio -- --baseUrl={baseUrl} --params.credentials.username={mstrUser} --tcList={tcId}
+Working directory: {worktreePath}/tests/wdio
+Report PASS if exit code 0, FAIL + last 20 lines if non-zero, TIMEOUT if >5 min.
+```
+
+### Step 4: On FAIL — revert and retry
+
+```bash
+git -C {worktreePath} reset HEAD~1
+```
+
+Treat the new WDIO error as `errorMsg`, re-run Phase 2b classification, return to
+Step 1. After 3 failures:
+
+```
+ESCALATION: fix/{SAFE_TC} failed after 3 attempts.
+Last error: {last_wdio_error}
+Action: File a defect for {tcId} and assign to spec author for manual investigation.
+```
+Stop. (Batch mode: caller updates progress.json.)
+
+### Step 4b: Prod issue detection
+
+If the target element is structurally absent (truly missing from DOM, not just
+renamed) or the feature behaves fundamentally differently from spec intent — do NOT
+patch. Output:
+
 ```
 POSSIBLE PROD ISSUE: {tcId}
 Evidence: {screenshot path}
@@ -214,43 +225,28 @@ Observation: {what the UI actually shows}
 Expected: {what the spec expects}
 Recommendation: investigate whether this is a product regression before patching.
 ```
-Then stop (caller updates progress.json as `prod_issue`).
+Stop. (Batch mode: caller updates progress.json as `prod_issue`.)
 
-**On TIMEOUT (>5 min):** output `TIMEOUT: {tcId}` and stop (caller handles).
+**On TIMEOUT (>5 min):** output `TIMEOUT: {tcId}` and stop.
 
----
+### Step 5: On PASS — push
 
-## Phase 7 — Commit
-
-**Batch mode** (fix-batch sets `worktreePath` and `branch`):
-
+**Batch mode:**
 ```bash
 git -C {worktreePath} pull --rebase origin {branch}
-git -C {worktreePath} add $(realpath --relative-to={worktreePath} {resolvedSpecPath})
-git -C {worktreePath} commit -m "fix(spec): {tcId} — {fix_summary}"
 git -C {worktreePath} push -u origin {branch}
 ```
+If push fails: output the error. Caller records `push_error`.
+Output the commit SHA.
 
-If push fails: output the error. The caller (fix-batch) handles progress.json
-`push_error` update and includes it in the handoff prompt.
-
-Output the commit SHA for the caller to record.
-
-**Single-report mode** — worktree was already created in Phase 1b. Commit and push:
-
+**Single-report mode:**
 ```bash
-git -C {worktreePath} add "{resolvedSpecPath}"
-git -C {worktreePath} commit -m "fix: $tcId — {fix_summary}"
-git -C {worktreePath} push -u origin "$BRANCH"
-```
-
-On **PASS**: capture learnings and clean up:
-```bash
-# Append new step→action patterns to references (deduplicated)
+# Record learnings in qa-skills (deduplicated)
 # grep -q "{spec_method_name}" "$QA_SKILLS_ROOT/skills/fix-script-failure/references/phase3c-report-step-actions.md" || append row
 git -C "$QA_SKILLS_ROOT" add skills/fix-script-failure/references/
 git -C "$QA_SKILLS_ROOT" commit -m "fix(refs): record learnings from $tcId" 2>/dev/null || true
 
+git -C "$SPEC_REPO" push -u origin "$BRANCH"
 git -C "$SPEC_REPO" worktree remove "$WORKTREE"
 ```
 
@@ -270,8 +266,7 @@ git -C "$SPEC_REPO" worktree remove "$WORKTREE"
 | spec file path is relative to `specs/` | Prepend `{wdioRoot}/specs/regression/` or use `file_search` |
 | wdio replay times out after 5 min | Output TIMEOUT; caller marks `failed` in progress.json |
 | git push fails (batch mode) | Output push error; caller records `push_error` and includes in handoff |
-| Phase 3 skipped (assertion/regex) | `mstrUser` still resolved in Phase 2 for use in Phase 6 |
-| Phase 6 FAIL loop | Revert spec using mode-specific command (see Phase 6 On FAIL) before each retry |
+| Phase 3 skipped (assertion/regex) | `mstrUser` still resolved in Phase 2 for use in Phase 5 verify |
 | SPEC_REPO dirty at Phase 1b (single) | Abort with "DIRTY — stash or commit first" |
 | worktree fix/$SAFE_TC already exists (single) | Skip `git worktree add` in Phase 1b; proceed with existing worktree |
 
@@ -280,13 +275,12 @@ git -C "$SPEC_REPO" worktree remove "$WORKTREE"
 ## Output
 
 **Single-report mode:**
-- Patched spec file with fix applied
 - `Fixed {file} line {N}: '{old}' → '{new}'`
-- Phase 7 result: `PASS — pushed fix/$SAFE_TC` or `ESCALATION: ...`
+- `PASS — pushed fix/$SAFE_TC` or `ESCALATION: ...`
 
 **Batch mode (called by fix-batch):**
 - `fix_summary`: one-line description
-- Commit SHA (after Phase 7)
+- Commit SHA and push result
 
 ---
 
