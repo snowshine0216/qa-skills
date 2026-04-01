@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3] - 2026-04-01
+
+### Fixed
+- **`ci-batch-report` — Base URL now appears in consolidated report** — each failed job section in the report now shows the app URL under test. Previously `metadata.json` (written by `analyze-job-report`) contained `baseUrl` but `consolidate-reports.mjs` never read it, so the field was always blank.
+- **`ci-batch-report` — Script Fixes counter no longer always 0** — the stat previously filtered for the literal verdict string `'fix_script'`, which no failure ever has. It now uses `resolveAction()` from `lib/report-columns.mjs`, matching the real derived action.
+- **`ci-batch-report` — `progress.json` no longer always empty** — same wrong filter caused the `jobs` array to always be empty. The output now uses per-failure entries (renamed to `failures`) and `schema_version: 2`, with each entry containing `base_url`, `tc_id`, `job`, `spec_file`, `justification`, and `status: 'pending'`.
+
 ## [0.4.2] - 2026-04-01
 
 ### Added

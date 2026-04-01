@@ -140,6 +140,16 @@
 **Priority:** P3
 **Depends on:** None
 
+### Cross-skill output contract for analyze-job-report artifacts
+
+**What:** Add JSDoc types or a schema file in `lib/` for `analyze-job-report` artifacts (`metadata.json`, `final-failures.json`) so the expected shape is documented in one place and coupling drift between `ci-batch-report` and `analyze-job-report` is detectable at read time.
+
+**Why:** `ci-batch-report` reads `metadata.json` (for `baseUrl`) and `final-failures.json` (for failures) written by `analyze-job-report`. Without a shared contract, either side can change the shape silently. Deferred from v0.4.3 bug fix — no immediate breakage, but the risk grows as both skills evolve.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None
+
 ### Concurrency-aware batch scheduling in phase 1
 
 **What:** Replace the fixed-batch-of-5 approach in `resolveJobsBatched` with a proper semaphore that starts the next job as soon as one slot opens, rather than waiting for the entire batch of 5.

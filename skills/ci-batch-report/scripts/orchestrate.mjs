@@ -8,7 +8,7 @@ import { resolveJenkinsAuth } from '../../../lib/jenkins-auth.mjs'
 import { loadJobs } from './load-jobs.mjs'
 import { findBuildByVersion, fetchBuildsForJob } from './find-build.mjs'
 import { buildSpawnManifest } from './build-spawn-manifest.mjs'
-import { buildConsolidatedReport, loadFinalFailures } from './consolidate-reports.mjs'
+import { buildConsolidatedReport, loadFinalFailures, loadMetadata } from './consolidate-reports.mjs'
 import { writeProgress } from './progress.mjs'
 
 const repoRoot = new URL('../../../', import.meta.url).pathname
@@ -139,7 +139,10 @@ async function resumePhases(runDir) {
 
   const enrichedJobResults = jobData.map(job => {
     const failures = loadFinalFailures(repoRoot, job.jobName, job.buildNumber)
-    return { ...job, failures }
+    const metadata = loadMetadata(repoRoot, job.jobName, job.buildNumber)
+    const rawBaseUrl = metadata && typeof metadata.baseUrl === 'string' ? metadata.baseUrl.trim() : null
+    const normalizedBaseUrl = rawBaseUrl === '' ? null : rawBaseUrl
+    return { ...job, failures, baseUrl: normalizedBaseUrl }
   })
 
   const report = buildConsolidatedReport(enrichedJobResults, version, timestamp)
