@@ -11,8 +11,8 @@ bin/qa-skills                List, run, and manage QA skills
 lib/teams/                   Teams notification library (adaptive cards, mentions)
 lib/feishu/                  Feishu notification library
 skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
-skills/analyze-job-report/   End-to-end CI failure analysis — fetch console log, classify image failures, produce 7-column report
-skills/ci-batch-report/      Batch-analyze all jobs in a jobs.json config in parallel, then consolidate into a single report
+skills/ci-batch-report/      Run analyze-job-report in batch for all Jenkins jobs in a version
+skills/analyze-job-report/   Analyze a single Jenkins build for CI failures — extracts TCs, fetches Spectre data, produces MD report
 skills/fix-script-failure/   Diagnose and repair a WDIO spec that fails with element-not-found
 skills/rca-orchestrator/     Multi-phase root cause analysis orchestrator
 skills/qa-plan-orchestrator/ 7-phase QA test plan generator for Jira feature tickets
@@ -199,7 +199,7 @@ ln -sf "$QA_SKILLS/.github/agents" "$WEB_DOSSIER/.github/agents"
 
 - `/ci-batch-report` — build number is required. Format: `11.6.0400.0117` (major.minor.patch.build).
 - `/analyze-job-report` — full Jenkins build URL is required (e.g. `http://ci.example.com:8080/job/LibraryWeb_Report/924`).
-- `/fix-script-failure` — path to `report.md` is required (relative or absolute path accepted). The report is produced by `/analyze-job-report`; default output path is `output/analyze-job-report/<job>_<build>/report.md`.
+- `/fix-script-failure` — path to `report.md` is required (relative or absolute path accepted). The report is produced by `/analyze-job-report`; default output path is `output/analyze-job-report/<job>_<build>/report.md`. OR for bacth analysis report, the output path is `output/ci-batch-report/<build_number>-<time-stamp>/progress.json`
 
 Before running `/ci-batch-report` for the first time, generate `skills/ci-batch-report/jobs.json`. In Claude Code (or Copilot Chat), type the full prompt like below:
 
