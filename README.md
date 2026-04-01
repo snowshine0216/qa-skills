@@ -282,9 +282,8 @@ done
 QA_SKILLS=/path/to/qa-skills     # set to your qa-skills clone path
 WEB_DOSSIER=/path/to/web-dossier # set to your web-dossier path
 
-# Create target dirs if missing
-mkdir -p "$WEB_DOSSIER/.github/skills"
-mkdir -p "$WEB_DOSSIER/.github/agents"
+# Create .github parent if missing (do NOT mkdir the symlink targets themselves)
+mkdir -p "$WEB_DOSSIER/.github"
 
 # Guard: fail if target is a real directory (not a symlink) to avoid nesting
 for target in "$WEB_DOSSIER/.github/skills" "$WEB_DOSSIER/.github/agents"; do
