@@ -90,7 +90,7 @@ locate the actual absolute path.
 ## Phase 1 — Invoke fix-script-failure
 
 Pass the following to fix-script-failure as if it received a single-report input:
-- `tcId`, `specFile` (as `resolvedSpecPath`), `errorMsg`, `baseUrl`
+- `tcId`, `specFile` = `{resolvedSpecPath}` (absolute path — fix-script-failure Phase 2 will use it directly, no path prefix added), `errorMsg`, `baseUrl`
 - `worktreePath` = `{WORKTREE}`, `branch` = `{BRANCH}` (enables Phase 7 in fix-skill)
 
 Run fix-script-failure phases 1 through 7 inline.
@@ -157,7 +157,7 @@ If N > 0 pending, also output the ready-to-paste next-session prompt:
 NEXT SESSION PROMPT (paste into a new Copilot/Claude session):
 ─────────────────────────────────────────────────────────────
 Continue fixing WDIO script failures from:
-{absolutePathToProgressJson}
+{path to the progress.json provided by the user at session start}
 
 Last session fixed {tcId} (status: {outcome}).
 Worktree already exists at: {WORKTREE} (branch: {BRANCH})

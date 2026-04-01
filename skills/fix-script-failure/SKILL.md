@@ -47,7 +47,9 @@ Phase 3 is skipped.
 
 ## Phase 2 — Locate the failure in the spec
 
-Read `{wdioRoot}/specs/regression/{specFile}` (or `{worktreePath}/specs/regression/{specFile}` in batch mode — use whichever is the live copy being edited).
+Read the spec file. Path resolution depends on mode:
+- **Single-report mode:** `{wdioRoot}/specs/regression/{specFile}` (specFile is a relative path from report.md)
+- **Batch mode** (fix-batch passes `worktreePath`): use `specFile` directly as an absolute path — fix-batch already resolved it to `{worktreePath}/specs/regression/...` and passes it as-is. Do NOT prepend any prefix.
 
 1. Find the `it('[{tcId}]…')` block.
 2. Locate the step matching `errorMsg` (text fragment in XPath or helper argument).
@@ -117,13 +119,21 @@ variables in the agent.md itself):
 
 ```
 Prompt: "Run: npm run wdio -- --baseUrl={baseUrl} --params.credentials.username={mstrUser} --tcList={tcId}
-from directory: {wdioRoot}
+from directory: {verifyRoot}
 Report PASS if exit code 0, FAIL + last 20 lines of output if non-zero, TIMEOUT if >5 min."
 ```
 
+Where `{verifyRoot}` is:
+- **Single-report mode:** `{wdioRoot}` (e.g. `/Users/xuyin/Documents/Repository/web-dossier/tests/wdio`)
+- **Batch mode:** `{worktreePath}/tests/wdio` — run from the worktree so the patched spec is tested, not the original
+
 **On PASS:** proceed to Phase 7.
 
-**On FAIL:** revert the spec (`git checkout -- {resolvedSpecPath}`), then treat
+**On FAIL:** revert the spec:
+- Single-report: `git -C {wdioRoot} checkout -- specs/regression/{specFile}`
+- Batch: `git -C {worktreePath} checkout -- $(realpath --relative-to={worktreePath} {resolvedSpecPath})`
+
+Then treat
 the new WDIO error output as `errorMsg`, re-run Phase 2b classification with it,
 and re-enter Phase 5. Allow up to 3 fix+verify cycles. After 3 failures: output
 `VERIFICATION FAILED after 3 attempts` with last error excerpt, then stop (caller
@@ -154,8 +164,8 @@ runs only when fix-batch explicitly passes `worktreePath` as a parameter.
 **Batch mode** (fix-batch sets `worktreePath` and `branch`):
 
 ```bash
-git -C {worktreePath} add $(realpath --relative-to={worktreePath} {resolvedSpecPath})
 git -C {worktreePath} pull --rebase origin {branch}
+git -C {worktreePath} add $(realpath --relative-to={worktreePath} {resolvedSpecPath})
 git -C {worktreePath} commit -m "fix(spec): {tcId} — {fix_summary}"
 git -C {worktreePath} push -u origin {branch}
 ```
@@ -182,7 +192,7 @@ Output the commit SHA for the caller to record.
 | wdio replay times out after 5 min | Output TIMEOUT; caller marks `failed` in progress.json |
 | git push fails (batch mode) | Output push error; caller records `push_error` and includes in handoff |
 | Phase 3 skipped (assertion/regex) | `mstrUser` still resolved in Phase 2 for use in Phase 6 |
-| Phase 6 FAIL loop | Revert spec with `git checkout -- {resolvedSpecPath}` before each retry |
+| Phase 6 FAIL loop | Revert spec using mode-specific command (see Phase 6 On FAIL) before each retry |
 
 ---
 
