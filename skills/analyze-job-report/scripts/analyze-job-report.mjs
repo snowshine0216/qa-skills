@@ -120,6 +120,11 @@ async function main() {
 
   const testBaseUrl = config.BASE_URL || extractBaseUrlFromConsole(consoleText)
 
+  writeFileSync(
+    join(runDir, 'metadata.json'),
+    JSON.stringify({ jobUrl, date: new Date().toISOString().slice(0, 10), baseUrl: testBaseUrl }, null, 2)
+  )
+
   if (failures.length === 0) {
     const report = generateReport(jobUrl, new Date().toISOString().slice(0, 10), [], testBaseUrl)
     writeFileSync(join(runDir, 'report.md'), report)
@@ -147,8 +152,11 @@ async function main() {
 
   const runDirAbs = runDir
   console.log(`[analyze-job-report] ORCHESTRATOR_ACTION:
-  1. Read vision-manifest.json, view each baseline/actual/diff image, update verdicts in report.md and final-failures.json
-  2. For any TC where verdict is 'update_baseline': run:
+  1. Read vision-manifest.json, view each baseline/actual/diff image
+  2. Update verdicts in final-failures.json (set verdict.verdict to false_alarm, real_failure, or update_baseline)
+  3. Regenerate report.md after updating verdicts:
+     node skills/analyze-job-report/scripts/regenerate-report.mjs ${runDirAbs}
+  4. For any TC where verdict is 'update_baseline': run:
      node skills/analyze-job-report/scripts/update-spectre-baselines.mjs ${runDirAbs}
   This will POST to Spectre to update the baseline image and write baselines-updated.json`)
 

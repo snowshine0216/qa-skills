@@ -60,11 +60,14 @@ function withConcurrencyLimit(items, limit, fn) {
 export async function updateBaselineForFailures(failures, config = {}) {
   const candidates = failures.filter(f => f.verdict?.verdict === 'update_baseline' && f.spectreUrl)
   return withConcurrencyLimit(candidates, 5, async f => {
+    let uid
+    try { uid = extractSpectreTestUid(f.spectreUrl) } catch { uid = null }
     try {
-      const { uid, url, status } = await updateSpectreBaseline(f.spectreUrl, config)
-      return { tcId: f.tcId, uid, url, status }
+      const result = await updateSpectreBaseline(f.spectreUrl, config)
+      return { tcId: f.tcId, uid: result.uid, url: result.url, status: result.status }
     } catch (err) {
-      return { tcId: f.tcId, uid: null, url: null, status: null, error: err.message }
+      // uid available (extracted before try); url not available if error thrown inside try
+      return { tcId: f.tcId, uid, url: null, status: null, error: err.message }
     }
   })
 }

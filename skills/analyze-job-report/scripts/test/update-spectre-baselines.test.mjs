@@ -145,6 +145,8 @@ describe('updateBaselineForFailures', () => {
       expect(results).toHaveLength(1)
       expect(results[0].error).toBeTruthy()
       expect(results[0].tcId).toBe('TC001')
+      expect(results[0].uid).toBe('6382336')       // uid always extracted (pure, no throws)
+      expect(results[0].url).toBeNull()             // url is null when error thrown inside try
     } finally {
       vi.useRealTimers()
     }
