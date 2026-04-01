@@ -11,17 +11,22 @@ export const riskRank = (level) => RISK_ORDER[(level ?? 'unknown').toLowerCase()
 // Pure: extract a section from a markdown document by heading text
 export const extractSection = (markdown, heading) => {
   const lines = markdown.split('\n')
-  const headingPattern = new RegExp(`^#{1,3}\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i')
+  const headingPattern = new RegExp(`^#{1,3}\\s+.*${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i')
   let inSection = false
+  let sectionLevel = 0
   const sectionLines = []
 
   for (const line of lines) {
     if (headingPattern.test(line)) {
       inSection = true
+      sectionLevel = (line.match(/^(#+)/)?.[1] ?? '').length
       continue
     }
-    if (inSection && /^#{1,3}\s/.test(line)) break
-    if (inSection) sectionLines.push(line)
+    if (inSection) {
+      const levelMatch = line.match(/^(#+)\s/)
+      if (levelMatch && levelMatch[1].length <= sectionLevel) break
+      sectionLines.push(line)
+    }
   }
 
   return sectionLines.join('\n').trim()
