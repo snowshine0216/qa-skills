@@ -1,3 +1,5 @@
+import { sanitizeJobRunKey } from '../../../lib/jenkins-auth.mjs'
+
 // Pure: strip control characters from a URL to prevent prompt injection
 function sanitizeBuildUrl(url) {
   if (typeof url !== 'string') return ''
@@ -17,7 +19,7 @@ function buildManifestEntry(job) {
     `4. For each image comparison entry: view baseline, actual, and diff images; assign a verdict\n` +
     `5. Update final-failures.json with the real verdicts (replacing 'pending')\n` +
     `6. Do not return until final-failures.json contains no 'pending' verdicts\n\n` +
-    `Output ends up at: output/analyze-job-report/${jobName}_${buildNumber}/final-failures.json`
+    `Output ends up at: output/analyze-job-report/${sanitizeJobRunKey(jobName, buildNumber)}/final-failures.json`
 
   const task =
     status === 'running'
@@ -32,7 +34,7 @@ function buildManifestEntry(job) {
         label: jobName,
         mode: 'run',
         runtime: 'subagent',
-        output_file: `output/analyze-job-report/${jobName}_${buildNumber}/final-failures.json`,
+        output_file: `output/analyze-job-report/${sanitizeJobRunKey(jobName, buildNumber)}/final-failures.json`,
       },
     },
   }

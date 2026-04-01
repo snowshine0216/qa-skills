@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
 import { runFromManifest } from '../../../lib/spawn-from-manifest.mjs'
@@ -59,9 +58,9 @@ function classifyBuildStatus(build) {
   return 'failed'
 }
 
-// Pure: build a timestamp string
+// Pure: build a timestamp string (format: 20260401T123456)
 function buildTimestamp() {
-  return new Date().toISOString().replace(/[:.]/g, '').slice(0, 15)
+  return new Date().toISOString().replace(/[-:.]/g, '').slice(0, 15)
 }
 
 // Effect: resolve and enrich a single job

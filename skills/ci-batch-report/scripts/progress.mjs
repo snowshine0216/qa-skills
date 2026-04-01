@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs'
+import { sanitizeJobRunKey } from '../../../lib/jenkins-auth.mjs'
 
 // Pure: build progress entries from job results
 export function buildProgressEntries(jobResults) {
@@ -13,7 +14,7 @@ export function buildProgressEntries(jobResults) {
       group: job.group,
       job_name: job.jobName,
       job_url: job.buildUrl,
-      report_path: `output/analyze-job-report/${job.jobName}_${job.buildNumber}/report.md`,
+      report_path: `output/analyze-job-report/${sanitizeJobRunKey(job.jobName, job.buildNumber)}/report.md`,
       verdict: 'fix_script',
       fix_status: 'pending',
       fix_completed_at: null,

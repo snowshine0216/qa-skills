@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { sanitizeJobRunKey } from '../../../lib/jenkins-auth.mjs'
 
 // Pure: count jobs by status
 function countByStatus(jobResults, status) {
@@ -146,7 +147,8 @@ export function buildConsolidatedReport(jobResults, version, timestamp) {
 
 // Effect: load final-failures.json from output directory relative to repo root
 export function loadFinalFailures(repoRoot, jobName, buildNumber) {
-  const filePath = join(repoRoot, `output/analyze-job-report/${jobName}_${buildNumber}/final-failures.json`)
+  const runKey = sanitizeJobRunKey(jobName, buildNumber)
+  const filePath = join(repoRoot, `output/analyze-job-report/${runKey}/final-failures.json`)
   try {
     const raw = readFileSync(filePath, 'utf8')
     if (!raw.trim()) return []
