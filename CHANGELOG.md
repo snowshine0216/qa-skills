@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.2] - 2026-04-01
+
+### Added
+- **`lib/report-columns.mjs`** — shared column resolvers (`resolveVerdict`, `resolveAction`, `resolveSpectreLink`, `buildFailureRow`, `TABLE_HEADER`) now live in one place, used by both `analyze-job-report` and `ci-batch-report`.
+- **`regenerate-report.mjs`** (`analyze-job-report`) — you can now regenerate `report.md` from `metadata.json` + `final-failures.json` after the orchestrator updates verdicts. Reports show real verdicts instead of "Unknown".
+- **`--skip-not-found` flag** (`ci-batch-report`) — pass `--skip-not-found` to continue even when some jobs weren't found for the requested version. Without it, the run stops and lists missing jobs so you can verify the version string first.
+
+### Fixed
+- **`ci-batch-report` — missing `--version` now shows clear usage** — instead of a generic error, you get usage text, an example command, and next steps.
+- **`ci-batch-report` — missing `jobs.json` fails fast with a clear message** — no more crash deep inside a Jenkins call. The script exits immediately and points you to `jobs.example.json`.
+- **`ci-batch-report` — placeholder Jenkins URLs caught at startup** — if any URL in `jobs.json` still has `your-jenkins-host` or `example.com`, the run stops before touching Jenkins. No more silent failures from a forgotten config.
+- **`ci-batch-report` — not-found jobs stop the run by default** — after resolving builds, any job not found for the requested version causes a stop with a list of what's missing. Use `--skip-not-found` to override.
+- **`ci-batch-report` — consolidated report failure table now shows all 7 columns** — TC ID, Spec File, Failure Type, Verdict, Action, Justification, Spectre Link. Previously only TC ID and verdict appeared.
+- **`analyze-job-report` — report now reflects real verdicts after orchestrator runs** — `metadata.json` written at run start, orchestrator calls `regenerate-report.mjs` after updating verdicts, so the final report has real classifications instead of placeholder text.
+- **`update-spectre-baselines` — `uid` preserved in error entries** — previously `uid: null` for any failed POST. Now `uid` is extracted before the request so audit entries are always traceable, even when the update fails.
+
+### For contributors
+- **`orchestrate.mjs` — now testable via exports** — `parseArgs` and `shouldStopForNotFoundJobs` are exported pure functions; `main()` is guarded with `import.meta.url` to prevent it running on import during tests.
+
 ## [0.4.1] - 2026-04-01
 
 ### Added

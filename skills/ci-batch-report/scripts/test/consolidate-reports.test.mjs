@@ -103,7 +103,33 @@ describe('buildConsolidatedReport — conditional sections', () => {
     const report = buildConsolidatedReport(jobs, '1.0', '2026-04-01T00:00:00.000Z')
     expect(report).toContain('## Failed Job Details')
     expect(report).toContain('### g1 / FailJob')
-    expect(report).toContain('| tc99 | fix_script |')
+    expect(report).toContain('| TC ID | Spec File | Failure Type | Verdict | Action | Justification | Spectre Link |')
+    expect(report).toContain('tc99')
+    expect(report).toContain('Script error')
+    expect(report).toContain('True failure')
+    expect(report).toContain('fix script')
+  })
+
+  it('renders 7-column table with image comparison failure details', () => {
+    const failure = {
+      tcId: 'TC001',
+      specFile: 'foo.spec.js',
+      errorMsg: 'image diff',
+      spectreUrl: 'http://spectre.example.com/projects/x/runs/1#test_999',
+      verdict: { verdict: 'update_baseline', reason: 'intentional UI change' },
+    }
+    const jobs = [makeJob({ status: 'failed', failures: [failure] })]
+    const report = buildConsolidatedReport(jobs, '1.0', '2026-04-01T00:00:00.000Z')
+    expect(report).toContain('| TC001 | foo.spec.js | Image comparison | Intentional change | update baseline | intentional UI change | [view](http://spectre.example.com/projects/x/runs/1#999) |')
+  })
+
+  it('non-spectre failure always returns True failure verdict regardless of verdict.verdict value', () => {
+    const failure = { tcId: 'TC002', specFile: 'bar.spec.js', verdict: { verdict: 'update_baseline' } }
+    const jobs = [makeJob({ status: 'failed', failures: [failure] })]
+    const report = buildConsolidatedReport(jobs, '1.0', '2026-04-01T00:00:00.000Z')
+    expect(report).toContain('True failure')
+    expect(report).toContain('fix script')
+    expect(report).not.toContain('Intentional change')
   })
 
   it('renders running section when there are running jobs', () => {

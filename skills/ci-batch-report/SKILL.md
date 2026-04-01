@@ -22,6 +22,7 @@ bash skills/ci-batch-report/scripts/run.sh --version 11.6.0400.0117
 | `--jobs-file <path>` | Path to jobs config JSON | `skills/ci-batch-report/jobs.json` |
 | `--dry-run` | Resolve builds and print statuses without spawning agents | — |
 | `--resume <dir>` | Skip Phases 1-2, consolidate from an existing run directory | — |
+| `--skip-not-found` | Continue even if some jobs were not found for the given version. Default: stop with a list of missing jobs so you can verify the version. | — |
 
 ## Setup
 
