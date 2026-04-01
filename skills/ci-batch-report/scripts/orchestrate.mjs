@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
@@ -29,6 +29,10 @@ function parseArgs(argv) {
     const arg = args[i]
     if (arg === '--version' && i + 1 < args.length) {
       result.version = args[++i]
+      if (!/^[\d.]+$/.test(result.version)) {
+        console.error('[ci-batch-report] --version must be a numeric version string (e.g. 11.60400.0106)')
+        process.exit(1)
+      }
     } else if (arg === '--jobs-file' && i + 1 < args.length) {
       result.jobsFile = args[++i]
     } else if (arg === '--dry-run') {
@@ -146,6 +150,10 @@ async function main() {
   // --resume: skip phases 1-2, go straight to phases 3-4
   if (resume) {
     const runDir = resolve(resume)
+    if (!existsSync(join(runDir, 'task.json'))) {
+      console.error(`[ci-batch-report] Resume directory invalid or task.json missing: ${runDir}`)
+      process.exit(1)
+    }
     await resumePhases(runDir)
     return
   }

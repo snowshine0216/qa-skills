@@ -24,7 +24,7 @@ export function findBuildByVersion(builds, version) {
 
 // Effect: fetch build list for a single job from Jenkins API
 export async function fetchBuildsForJob(ciUrl, authHeader, jobName) {
-  const url = `${ciUrl}/job/${jobName}/api/json?tree=builds[number,result,building,url,actions[parameters[name,value]]]{0,50}`
+  const url = `${ciUrl}/job/${encodeURIComponent(jobName)}/api/json?tree=builds[number,result,building,url,actions[parameters[name,value]]]{0,50}`
   const res = await fetch(url, {
     headers: { Authorization: authHeader },
     signal: AbortSignal.timeout(15_000),
