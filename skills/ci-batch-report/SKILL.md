@@ -48,5 +48,5 @@ output/ci-batch-report/<version>-<timestamp>/
 ├── task.json               — workflow state
 ├── spawn-manifest.json     — openclaw manifest for subagents
 ├── consolidated-report.md  — master report
-└── progress.json           — fix_script jobs tracking
+└── progress.json           — per-failure tracking (schema_version: 2; key: failures)
 ```
