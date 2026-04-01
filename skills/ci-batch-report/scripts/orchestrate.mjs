@@ -140,7 +140,9 @@ async function resumePhases(runDir) {
   const enrichedJobResults = jobData.map(job => {
     const failures = loadFinalFailures(repoRoot, job.jobName, job.buildNumber)
     const metadata = loadMetadata(repoRoot, job.jobName, job.buildNumber)
-    return { ...job, failures, baseUrl: metadata.baseUrl ?? null }
+    const rawBaseUrl = metadata && typeof metadata.baseUrl === 'string' ? metadata.baseUrl.trim() : null
+    const normalizedBaseUrl = rawBaseUrl === '' ? null : rawBaseUrl
+    return { ...job, failures, baseUrl: normalizedBaseUrl }
   })
 
   const report = buildConsolidatedReport(enrichedJobResults, version, timestamp)
