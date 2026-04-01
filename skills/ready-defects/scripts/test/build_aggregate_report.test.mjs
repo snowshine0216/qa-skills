@@ -84,4 +84,19 @@ Risk is high.
   it('returns empty string for empty markdown', () => {
     expect(extractSection('', 'Anything')).toBe('')
   })
+
+  it('matches numbered headings (e.g. "## 3. Functional Coverage (FC) Steps")', () => {
+    const md = `## 3. Functional Coverage (FC) Steps\n\nStep 1\nStep 2\n\n## 4. Exploratory Testing\n\nExplore.`
+    const result = extractSection(md, 'Functional Coverage')
+    expect(result).toContain('Step 1')
+    expect(result).not.toContain('Exploratory Testing')
+  })
+
+  it('includes sub-headings and their content within the section', () => {
+    const md = `## 3. Functional Coverage (FC) Steps\n\n### Core Fix Verification\n\n1. Test item one\n2. Test item two\n\n## 4. Exploratory Testing\n\nExplore.`
+    const result = extractSection(md, 'Functional Coverage')
+    expect(result).toContain('Core Fix Verification')
+    expect(result).toContain('Test item one')
+    expect(result).not.toContain('Exploratory Testing')
+  })
 })
