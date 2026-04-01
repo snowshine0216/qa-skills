@@ -46,6 +46,31 @@ jobs:
           printf '%s' "$BODY" > "$RELEASE_BODY_FILE"
           echo "body_file=$RELEASE_BODY_FILE" >> "$GITHUB_OUTPUT"
 
+      - name: Append skills list to release body
+        run: |
+          BODY_FILE="${{ steps.meta.outputs.body_file }}"
+          printf '\n## Available Skills\n\n' >> "$BODY_FILE"
+          for skill_dir in skills/*/; do
+            # Skip dirs without a SKILL.md (not a real skill)
+            [ -f "$skill_dir/SKILL.md" ] || continue
+            skill_name=$(basename "$skill_dir")
+            # Extract description from YAML front matter only (between --- delimiters)
+            # Handles both single-line and block scalar (description: >) formats
+            desc=$(awk '
+              /^---/{fm++; next}
+              fm!=1{next}
+              /^description:[ \t]*>[[:space:]]*$/{in_block=1; next}
+              /^description:[ \t]+[^>]/{gsub(/^description:[ \t]+/,""); printf "%s", $0; exit}
+              in_block && /^[ \t]+/{gsub(/^[ \t]+/,""); gsub(/[[:space:]]+$/,""); printf "%s ", $0; next}
+              in_block && /^[^ \t]/{exit}
+            ' "$skill_dir/SKILL.md" 2>/dev/null | sed "s/ $//" | head -c 200 || echo "")
+            if [ -n "$desc" ]; then
+              printf '- `/%s` \xe2\x80\x94 %s\n' "$skill_name" "$desc" >> "$BODY_FILE"
+            else
+              printf '- `/%s`\n' "$skill_name" >> "$BODY_FILE"
+            fi
+          done
+
       - name: Create GitHub release
         run: |
           if gh release view "$GITHUB_REF_NAME" &>/dev/null; then

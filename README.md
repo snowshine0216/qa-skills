@@ -12,6 +12,9 @@ bin/qa-skills                List, run, and manage QA skills
 lib/teams/                   Teams notification library (adaptive cards, mentions)
 lib/feishu/                  Feishu notification library
 skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
+skills/ci-batch-report/      Run analyze-job-report in batch for all Jenkins jobs in a version
+skills/analyze-job-report/   Analyze a single Jenkins build for CI failures — extracts TCs, fetches Spectre data, produces MD report
+skills/fix-script-failure/   Diagnose and repair a WDIO spec that fails with element-not-found
 skills/rca-orchestrator/     Multi-phase root cause analysis orchestrator
 skills/qa-plan-orchestrator/ 7-phase QA test plan generator for Jira feature tickets
 skills/single-defects-analysis/ Single-defect analysis skill
@@ -83,7 +86,7 @@ mkdir -p .github
 ln -s /path/to/qa-skills/skills .github/skills
 ```
 
-#### Primary skills (6 of 17)
+#### Primary skills
 
 **QA planning & summary:**
 
@@ -106,6 +109,29 @@ ln -s /path/to/qa-skills/skills .github/skills
 - `/qa-summary` requires a QA plan, it will by default look from `/qa-plan-orchestrator` at `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`. If there is no, you need to provide it.
 - `/qa-summary` will run `/defects-analysis` automatically if none exists — ensure `GITHUB_TOKEN` is set, or set `PLANNER_PLAN_PATH` to skip auto-invocation.
 - `rca` generates a single-issue RCA document. `rca-orchestrator` (separate skill) handles multi-issue batch runs.
+
+**CI failure analysis:**
+
+> These three skills form a pipeline: `/ci-batch-report` → `/analyze-job-report` → `/fix-script-failure`
+
+| Slash command | What it does |
+|---|---|
+| `/ci-batch-report 11.6.0400.0117` | Run analyze-job-report in parallel for all jobs in `jobs.json`; build number is required |
+| `/analyze-job-report http://ci:8080/job/LibraryWeb_Report/924` | Analyze a single Jenkins build; full build URL is required |
+| `/fix-script-failure output/analyze-job-report/LibraryWeb_Report_924/report.md` | Reproduce and fix a failing WDIO spec; path to `report.md` is required (relative or absolute) |
+
+**Notes:**
+- `/ci-batch-report` — build number is required. Format: `11.6.0400.0117` (major.minor.patch.build).
+- `/analyze-job-report` — full Jenkins build URL is required (e.g. `http://ci.example.com:8080/job/LibraryWeb_Report/924`). Optionally append `--base-url <env-url>` so downstream `/fix-script-failure` knows the target environment.
+- `/fix-script-failure` — path to `report.md` is required (relative or absolute path accepted). The report is produced by `/analyze-job-report`; default output path is `output/analyze-job-report/<job>_<build>/report.md`.
+
+Before running `/ci-batch-report` for the first time, generate `skills/ci-batch-report/jobs.json`. In Claude Code (or Copilot Chat), type the full prompt:
+
+```
+/jenkins update jobs.json. the job list to fetch job name from <your-jenkins-url>, job start with LibraryWeb_Report or LibraryWeb_CustomApp or Snapshots_
+```
+
+Replace `<your-jenkins-url>` with the value of `JENKINS_WEB_DOSSIER_CI_URL` from your `.env`. The AI will copy `jobs.example.json`, fetch the job list, filter for matching names, and write the result to `skills/ci-batch-report/jobs.json`.
 
 #### Setup required per skill
 
@@ -247,6 +273,33 @@ done
 ```
 
 `install.sh` does this automatically when installing from remote.
+
+### Using CI skills in another repo (e.g. web-dossier)
+
+`analyze-job-report` and `ci-batch-report` reference the skills and agents from this repo. Link them into your target project once, then reload VS Code:
+
+```bash
+QA_SKILLS=/path/to/qa-skills     # set to your qa-skills clone path
+WEB_DOSSIER=/path/to/web-dossier # set to your web-dossier path
+
+# Create .github parent if missing (do NOT mkdir the symlink targets themselves)
+mkdir -p "$WEB_DOSSIER/.github"
+
+# Guard: fail if target is a real directory (not a symlink) to avoid nesting
+for target in "$WEB_DOSSIER/.github/skills" "$WEB_DOSSIER/.github/agents"; do
+  if [ -e "$target" ] && [ ! -L "$target" ]; then
+    echo "ERROR: $target is a real directory. Remove or rename it first." && exit 1
+  fi
+done
+
+# Link skills and agents
+ln -sf "$QA_SKILLS/skills" "$WEB_DOSSIER/.github/skills"
+ln -sf "$QA_SKILLS/.github/agents" "$WEB_DOSSIER/.github/agents"
+```
+
+> Safe to re-run — replaces symlinks if they already exist.
+>
+> Note: `.env` is **not** symlinked. Copy your Jenkins credentials into the web-dossier repo's own `.env` or export them in your shell profile.
 
 ---
 

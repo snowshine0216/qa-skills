@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.1] - 2026-04-01
+
+### Added
+- **README: CI failure analysis pipeline** — documented the `/ci-batch-report` → `/analyze-job-report` → `/fix-script-failure` pipeline with usage examples, required args, and jobs.json bootstrap instructions.
+- **README: Cross-repo symlink setup** — added "Using CI skills in another repo" section with a guarded `ln -sf` script that links `skills/` and `.github/agents/` into a target repo.
+- **Release notes: Available Skills list** — `release.yml` now appends a `## Available Skills` section to every GitHub release body, auto-generated from each skill's `SKILL.md` front matter.
+
+### Changed
+- **`ci-batch-report` SKILL.md** — corrected version format example (`11.6.0400.0117`) and added `/jenkins update jobs.json` bootstrap prompt for generating `jobs.json`.
+
 ## [0.4.0] - 2026-04-01
 
 ### Added
