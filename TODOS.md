@@ -1,5 +1,22 @@
 # TODOS
 
+## fix-script-failure / fix-batch
+
+### Upstream label-drift detection skill
+
+**What:** Build a skill that proactively detects WDIO spec label drift before it
+causes CI failures — by crawling the live UI for all context menu labels, tooltip
+text, and element text, then diffing against what the specs currently expect.
+
+**Why:** Identified by CEO + Eng review (autoplan, 2026-04-01) as 10x leverage
+item. Every `fix-script-failure` run is a reactive fix; this skill would catch
+renames the moment they ship to the environment, before a spec run fails. Estimated
+impact: eliminate ~80% of `fix-script-failure` invocations.
+
+**Priority:** P2
+
+---
+
 ## analyze-job-report / update-spectre-baselines
 
 ### Dry-run flag for baseline updates

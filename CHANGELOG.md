@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.5.0] - 2026-04-01
+
+### Added
+- **`fix-batch` skill** — new batch orchestrator that reads a `ci-batch-report`
+  `progress.json`, picks the first pending failure, creates or reuses a shared
+  git worktree in the `web-dossier` repo, runs `fix-script-failure` for that TC,
+  updates `progress.json`, and outputs a ready-to-paste next-session handoff prompt.
+  Supports stale `in_progress` recovery (entries stuck >30 min are re-queued),
+  zero-pending early exit, and three-way worktree creation (handles existing
+  worktree, branch-only, and neither cases).
+- **`wdio-verify` agent** — lightweight Haiku subagent that runs a single WDIO test
+  case and reports exactly one of PASS / FAIL (with last 20 lines) / TIMEOUT.
+  Spawned by `fix-script-failure` Phase 6 with a fully-resolved command (no
+  template variables in the agent definition itself).
+
+### Changed
+- **`fix-script-failure` skill** — broadened from element-not-found only to all
+  WDIO failure types: label/element changed, text mismatch, assertion failure, and
+  regex mismatch. Added Phase 6 (verify fix via WDIO replay with up to 3 retry
+  cycles, reverting the spec before each retry) and Phase 7 (commit + push in batch
+  mode, skipped in single-report mode). Phase 2 now resolves `mstrUser` before
+  Phase 3 runs so verification works even when Phase 3 is skipped. Reference
+  sections consolidate browser action mappings, API curl setup, Playwright snippets,
+  and credentials lookup at the bottom of the file.
+
 ## [0.4.3] - 2026-04-01
 
 ### Fixed
