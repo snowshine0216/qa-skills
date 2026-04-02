@@ -63,33 +63,13 @@ Proceed to **Phase 3**.
 ---
 
 ## Phase 3 — Browser Verify + Apply Fix
+Important: DO NOT launch wdio script in this phase. 
 
 After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 
 1. Read `context/fix_plan.json` and `context/init.json`
 
-2. **Run wdio to get objective failure output:**
-
-   ```bash
-   # WDIO_ROOT from ~/.qa-skills-config.json → wdioRoot field
-   # (e.g. /Users/xuyin/Documents/Repository/web-dossier/tests/wdio)
-   WDIO_ROOT=$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null)
-   [[ -n "$WDIO_ROOT" ]] || { echo "ERROR: wdioRoot not set in ~/.qa-skills-config.json" >&2; exit 1; }
-   cd "$WDIO_ROOT"
-   # Note: nvm use 20 — the wdio repo targets Node 20, separate from qa-skills' Node 25
-   export NVM_DIR="$HOME/.nvm" && [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" && nvm use 20 \
-     || { echo "ERROR: nvm use 20 failed — ensure Node 20 is installed via: nvm install 20" >&2; exit 1; }
-   WDIO_BASEURL_FLAG=""
-   [[ -n "$BASE_URL" ]] && WDIO_BASEURL_FLAG="--baseUrl $BASE_URL"
-   HEADLESS=true npm run wdio -- \
-     --spec "$SPEC_FILE" \
-     $WDIO_BASEURL_FLAG \
-     --grep "$TC_ID"
-   ```
-
-   Parse the wdio output to extract `actual:` / `expected:` values. Update `fix_plan.json` with these observed values alongside the plan's `oldValue`/`newValue`.
-
-3. **Open browser and navigate to the failing UI state:**
+2. **Open browser and navigate to the failing UI state by following the steps defined in failed spec file:**
    - Read `references/credentials-lookup.md` → look up login credentials
    - Read `references/phase3a-login.md` → log in
    - Read `references/phase3b-navigation.md` → navigate to dashboard/dossier/report
@@ -97,40 +77,40 @@ After `phase2.sh --post` completes and `context/fix_plan.json` is written:
    - Read `references/phase3-alt-api-setup.md` → call API if needed
    - Read `references/phase4-playwright-snippets.md` → for other UI manipulations
 
-4. Observe actual UI state at the point of failure (screenshot, read_page, run_playwright_code)
+3. Observe actual UI state at the point of failure (screenshot, read_page, run_playwright_code)
 
-5. Cross-check both signals (wdio output + MCP browser observation) against plan's `oldValue`/`newValue` — update plan if actual value differs from either
+4. Cross-check both signals (error output + MCP browser observation) against plan's `oldValue`/`newValue` — update plan if actual value differs from either
 
-6. If element is structurally absent from DOM and cannot be found by switching locators →
+5. If element is structurally absent from DOM and cannot be found by switching locators →
    emit `POSSIBLE_PROD_ISSUE:` with screenshot evidence, update progress.json, stop
 
-7. Determine all files to modify (spec, locator, constants, helper — any file the plan touches)
+6. Determine all files to modify (spec, locator, constants, helper — any file the plan touches)
 
 **Guardrails — confirm only for:**
 - Editing a `.spec.js` file: emit `CONFIRM_SPEC_CHANGE:` signal and wait for user confirmation
 - Reverting a previous commit: emit `CONFIRM_REVERT:` signal and wait for user confirmation
 - All other files (page objects, locators, helpers, constants): apply directly, no confirmation
 
-8. Apply edits using the `locatorSnippet` to uniquely locate the target (not line numbers)
+7. Apply edits using the `locatorSnippet` to uniquely locate the target (not line numbers)
 
-9. After all edits, commit:
+8. After all edits, commit:
    ```bash
    git -C "$SPEC_REPO" add <files>
    git -C "$SPEC_REPO" commit -m "fix(iter-N): $TC_ID — $fix_summary"
    ```
 
-10. Write the commit SHA to `context/iteration.json` history entry:
+9. Write the commit SHA to `context/iteration.json` history entry:
     ```bash
     jq '.history[-1].commitSha = "<sha>"' context/iteration.json > context/iteration.json.tmp
     mv context/iteration.json.tmp context/iteration.json
     ```
 
-11. Update progress.json (batch mode):
+10. Update progress.json (batch mode):
     ```bash
     update_progress.sh "$TC_ID" "{\"fix_summary\":\"$fix_summary\",\"commit\":\"$sha\",\"fix_attempts\":$iter}"
     ```
 
-12. Call `phase4.sh`:
+11. Call `phase4.sh`:
     ```bash
     bash scripts/phase4.sh "$RUN_DIR"
     ```

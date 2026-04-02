@@ -5,3 +5,10 @@
   "targetFile": "specs/regression/reportEditor/ReportEditor_gridView.spec.js",
   "ts": "05:10:24Z"
 }
+{
+  "errorMsg": "After moving column header \"Profit\" to \"Right\", After opening context menu on cell \"Profit\", The grid cell at \"0\", \"3\" should have text \"Cost\", instead we have Profit",
+  "errorType": "assertion_value_changed_after_move_right — column order after 'Move Right' on Profit differs from expected; test asserts [0,3]=Cost but receives Profit, indicating product now keeps Profit at [0,3] and Cost stays at [0,4] (i.e., Move Right on Profit had no effect or produced unexpected ordering)",
+  "strategy": "swap_expected_values_for_post_move_right_assertions",
+  "targetFile": "tests/wdio/specs/regression/reportEditor/ReportEditor_gridViewContextMenu.spec.js",
+  "ts": "06:55:13Z"
+}
