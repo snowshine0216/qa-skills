@@ -12,3 +12,17 @@
   "targetFile": "tests/wdio/specs/regression/reportEditor/ReportEditor_gridViewContextMenu.spec.js",
   "ts": "06:55:13Z"
 }
+{
+  "errorMsg": "element not found",
+  "errorType": "xpath_text_mismatch",
+  "strategy": "update_label",
+  "targetFile": "regression/login.spec.js",
+  "ts": "10:38:17Z"
+}
+{
+  "errorMsg": "element not found",
+  "errorType": "xpath_text_mismatch",
+  "strategy": "update_label",
+  "targetFile": "regression/login.spec.js",
+  "ts": "10:38:23Z"
+}

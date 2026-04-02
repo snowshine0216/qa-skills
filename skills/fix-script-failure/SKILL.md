@@ -94,6 +94,7 @@ After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 **Guardrails — confirm only for:**
 - Editing a `.spec.js` file: emit `CONFIRM_SPEC_CHANGE:` signal and wait for user confirmation
 - Reverting a previous commit: emit `CONFIRM_REVERT:` signal and wait for user confirmation
+- Editing any file under `utils/`: emit `CONFIRM_UTILS_CHANGE:` signal and wait for user confirmation
 - All other files (page objects, locators, helpers, constants): apply directly, no confirmation
 
 7. Apply edits using the `locatorSnippet` to uniquely locate the target (not line numbers)
@@ -178,6 +179,18 @@ Show the proposed spec.js edit to the user. AskUserQuestion:
 > "Apply this spec.js change? (yes/no/edit)"
 
 - **yes**: proceed with apply (Phase 3 continues with spec change approved)
+- **no**: stop this TC, mark as `manual_review_needed`
+- **edit**: allow user to provide corrected value, then apply
+
+### `CONFIRM_UTILS_CHANGE: file=<f> line=<N>`
+  `  old: <old>`
+  `  new: <new>`
+  `  reason: <rationale>`
+
+Show the proposed utils file edit to the user. AskUserQuestion:
+> "This change affects a shared utils file. Apply? (yes/no/edit)"
+
+- **yes**: proceed with apply
 - **no**: stop this TC, mark as `manual_review_needed`
 - **edit**: allow user to provide corrected value, then apply
 
