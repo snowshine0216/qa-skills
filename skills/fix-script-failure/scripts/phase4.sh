@@ -169,7 +169,7 @@ WDIO_ROOT="${WDIO_ROOT:-$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>
 
 WDIO_BASEURL_FLAG=""
 [[ -n "$BASE_URL" ]] && WDIO_BASEURL_FLAG="--baseUrl ${BASE_URL}"
-WDIO_CMD="timeout 300 npm run wdio -- --spec ${SPEC_FILE} ${WDIO_BASEURL_FLAG} --grep \"${TC_ID}\""
+WDIO_CMD="HEADLESS=true npm run wdio -- --spec ${SPEC_FILE} ${WDIO_BASEURL_FLAG} --grep \"${TC_ID}\""
 
 TASK_PROMPT="Run the following WDIO test command and report the result.
 

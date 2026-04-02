@@ -37,10 +37,12 @@ After orchestrate.sh exits, check its output for these signals:
 
 ### `SPAWN_MANIFEST: <path>`
 
-Run the spawn manifest:
-```bash
-node scripts/spawn_from_manifest.mjs <path> --cwd <run_dir>
+Read the manifest JSON at `<path>`. For each request in `requests[]`, call:
+```js
+runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
 ```
+Write the result text to the file named in `request.openclaw.args.output_file` (resolved relative to `<run_dir>`).
+Write `spawn_results.json` to `<run_dir>/context/` with `{ results: [{ label, status: "completed" }] }`.
 Then call `phase2.sh <run_dir> --post` to validate fix_plan.json.
 Then proceed to **Phase 3** (browser + apply) below.
 
@@ -139,10 +141,12 @@ After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 
 ## Phase 4 — Verify + Push
 
-After `phase4.sh` outputs `SPAWN_MANIFEST:`, run the spawn:
-```bash
-node scripts/spawn_from_manifest.mjs <manifest_path> --cwd <run_dir>
+After `phase4.sh` outputs `SPAWN_MANIFEST:`, read the manifest JSON at the emitted path. For each request in `requests[]`, call:
+```js
+runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
 ```
+Write the result text to `request.openclaw.args.output_file` (resolved relative to `<run_dir>`).
+Write `spawn_results.json` to `<run_dir>/context/`.
 Then call `phase4.sh <run_dir> --post` to parse the result.
 
 Handle the output signal from `phase4.sh --post`:
