@@ -3,27 +3,32 @@
 ## Core Functional Programming Principles
 
 ### Pure Functions
+
 - Functions must be deterministic: same input always produces same output
 - No side effects: no mutations, no I/O, no logging inside pure functions
 - Separate pure logic from effects (API calls, file operations, network requests)
 
 ### Immutability
+
 - Use `const` by default; avoid `let` unless mutation is truly necessary
 - Never mutate function arguments or objects passed as parameters
 - Use spread operator, map, filter, reduce instead of push, splice, pop
 - Fluent builders return new objects via spread: `{ ...state, key: val }` (NOT `this.key = val`)
 
 ### Composition
+
 - Build complex behavior from small, composable functions
 - Each function should do one thing well
 - Prefer function composition over inheritance or large classes
 
 ### Explicit Data Flow
+
 - Make dependencies visible in function signatures
 - Pass data explicitly through parameters
 - Return transformed data rather than mutating in place
 
 ### Avoid Shared Mutable State
+
 - No global variables or module-level mutable state
 - Isolate state changes to explicit boundaries (I/O layer)
 
@@ -32,26 +37,31 @@
 ## Code Organization
 
 ### Module Boundaries
+
 - Each module should have a single, clear purpose
 - Keep modules small and focused (< 200 lines ideal)
 - Define clear interfaces between modules
 
 ### Data Flow Architecture
+
 - Separate pure logic from side effects
 - Structure code as: Input → Transform → Output
 - Keep I/O operations at the edges
 
 ### File Organization
+
 - Group by feature/domain, not by technical layer
 - Example: `lib/teams/`, `lib/feishu/`, `skills/rca/`
 - Keep related code together
 
 ### Function Size
+
 - Keep functions small (< 20 lines ideal)
 - Extract complex logic into named helper functions
 - Use early returns to reduce nesting
 
 ### Avoid Classes with Mutable State
+
 - Prefer modules of pure functions over classes
 - Use classes only when you need polymorphism
 
@@ -60,6 +70,7 @@
 ## Skills Development Guidelines
 
 ### Skill Structure
+
 - Each skill lives in `skills/<name>/SKILL.md`
 - SKILL.md frontmatter must include:
   - `name:` — skill identifier
@@ -68,6 +79,7 @@
 - Flat directory: `skills/rca/`, NOT `skills/daily/rca/`
 
 ### Skill Design Principles
+
 - Each skill should do one thing well (single responsibility)
 - Skills should be composable: output of one can feed into another
 - Clear inputs and outputs with no hidden dependencies
@@ -77,6 +89,7 @@
 - **Always reuse existing skill:** For jira / conflunce / github related command, always check existing scripts to see if it can be re-used. They are in `skills/jira-cli`, `skills/confluence`, `skills/github`
 
 ### Spawn Bridge
+
 - Always use `SPAWN_BRIDGE=orchestrator` — the agent handles subagent spawning natively
   via orchestrate.sh. Never use `SPAWN_BRIDGE=api` or `SPAWN_BRIDGE=copilot`.
 - Tests: use `TEST_SPAWN_OUTPUT_MODE=materialize` or `SPAWN_BRIDGE=/path/to/script.sh`
@@ -85,15 +98,15 @@
   stub is a non-AI fallback; it is NOT valid for production spawning
 
 ### Spawn Subagent Pattern (Copilot way)
-- Use `lib/spawn-from-manifest.mjs` as the unified entry for all skills — do not
-  create per-skill spawn_from_manifest.mjs unless you need a custom stubContentFor for tests
+
 - Always define the agent in `.github/agents/<name>.agent.md` with a `model:` field
-- Use `runSubagent({ agentName: "<name>", prompt: "..." })` — never pass model directly in the manifest
+- Update Skill.md to use `runSubagent({ agentName: "<name>", prompt: "..." })` — never pass model directly in the manifest A
 - Add `agentName: "<name>"` to `openclaw` entry in spawn manifests; omit `model`
 - The `model:` field in `.agent.md` is only respected when invoked by `agentName`
 - Built-in platform agents (Explore, etc.) are not configurable — create a custom `.agent.md`
 
 ### Shared vs Skill-Specific Code
+
 - Shared code → `lib/` (notification clients, env loader, output resolver)
 - Skill-specific code → `skills/<name>/`
 
@@ -104,11 +117,13 @@
 All coding must follow TDD. Tests are written before implementation.
 
 ### Red-Green-Refactor Cycle
+
 1. **Red**: Write a failing test that specifies the desired behavior
 2. **Green**: Write the minimum code to make the test pass
 3. **Refactor**: Clean up the code while keeping tests green
 
 ### Rules
+
 - Never write implementation code without a failing test first
 - Write the simplest code that makes the test pass — no more
 - Each test covers one behavior or scenario
@@ -116,6 +131,7 @@ All coding must follow TDD. Tests are written before implementation.
 - Keep test code as clean as production code
 
 ### Test Structure
+
 - Unit tests for pure functions (no mocks needed)
 - Integration tests only at I/O boundaries
 - Tests live in a dedicated subfolder, NOT colocated with source:
@@ -184,14 +200,17 @@ Node 18 reached EOL April 2025. Node 22 LTS reached EOL October 2025. Use Node 2
 ## Quick Decision Guides
 
 **Should this be in lib/ or skills/?**
+
 - `lib/` if: Used by 2+ skills or it's infrastructure (clients, templates, config)
 - `skills/<name>/` if: Specific to one skill's logic
 
 **Should this function be pure?**
+
 - Yes if: It computes or transforms data
 - No if: It performs I/O, network calls, or file operations
 
 **Should I create a class?**
+
 - Prefer: Modules of pure functions
 - Use classes only if: You need polymorphism or true encapsulation
 
@@ -202,6 +221,7 @@ tool as your FIRST action. Do NOT answer directly, do NOT use other tools first.
 The skill has specialized workflows that produce better results than ad-hoc answers.
 
 Key routing rules:
+
 - Product ideas, "is this worth building", brainstorming → invoke office-hours
 - Bugs, errors, "why is this broken", 500 errors → invoke investigate
 - Ship, deploy, push, create PR → invoke ship
