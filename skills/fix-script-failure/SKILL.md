@@ -13,292 +13,168 @@ description: >
 
 # Fix Script Failure
 
-Diagnose and repair a WDIO spec that is failing. Phases: parse → locate →
-reproduce → inspect → fix → commit → verify → push.
+Script-driven skill. Invoke orchestrate.sh which handles Phase 1 (init + branch)
+and Phase 2 (fix planning spawn), then this agent handles Phase 3 (browser + apply)
+and calls phase4.sh directly.
 
 ---
 
-## Phase 1 — Parse the report
-
-Read the `report.md` provided by the user (or use fields already extracted by
-fix-batch: `tcId`, `specFile`, `errorMsg`, `baseUrl`, `mstrUser`, `worktreePath`,
-`branch`).
-
-> `errorMsg` is populated by the caller — from the report.md "Justification"
-> column (single mode) or from progress.json `justification` (batch mode). All
-> phases below use `errorMsg` exclusively.
-
-**From report.md**, extract:
-
-| Field | Where |
-|-------|-------|
-| `tcId` | Table column "TC ID" |
-| `specFile` | Table column "Spec File" (relative to `specs/regression/`) |
-| `errorMsg` | Table column "Justification" |
-| `baseUrl` | Header line `**Base URL:**` |
-
-If `baseUrl` is missing: ask the user once for it.
-
-### Resolve wdioRoot dynamically
+## Invoke
 
 ```bash
-# 1. Check config cache
-WDIO_ROOT=$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null)
-
-# 2. Auto-detect from CWD
-if [ -z "$WDIO_ROOT" ]; then
-  REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
-  if [ -f "$REPO_ROOT/tests/wdio/wdio.conf.js" ] || [ -f "$REPO_ROOT/tests/wdio/wdio.conf.ts" ]; then
-    WDIO_ROOT="$REPO_ROOT/tests/wdio"
-  elif [ -f "$REPO_ROOT/wdio.conf.js" ] || [ -f "$REPO_ROOT/wdio.conf.ts" ]; then
-    WDIO_ROOT="$REPO_ROOT"
-  fi
-fi
-
-# 3. Ask user if still not found
-# If WDIO_ROOT is still empty: ask once:
-# "Where is your wdio root? (e.g. /path/to/web-dossier/tests/wdio)"
-
-# 4. Persist for next time
-echo '{"wdioRoot":"'"$WDIO_ROOT"'"}' > ~/.qa-skills-config.json
+SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh <input> [--batch <progress_json>]
 ```
 
-Also resolve `mstrUser` from the credentials constant for the target environment —
-needed by Phase 6 even if Phase 3 is skipped.
+- `<input>`: path to `report.md` (single mode) OR empty string (batch mode — uses TC_ID/SPEC_FILE/ERROR_MSG/BASE_URL env vars)
+- `--batch <progress_json>`: path to fix-batch progress.json (batch mode)
+- `--iteration N`: re-entry after FAIL+revert (N = current iteration count)
 
-### Phase 1b — Create worktree (single-report mode only)
+---
 
-In batch mode, fix-batch already provides `worktreePath` and `branch` — skip this.
+## Signal Handling
 
-In single-report mode, create the worktree immediately so all subsequent phases
-read and edit the spec inside the isolated branch:
+After orchestrate.sh exits, check its output for these signals:
 
+### `SPAWN_MANIFEST: <path>`
+
+Run the spawn manifest:
 ```bash
-SPEC_REPO=$(git -C "$WDIO_ROOT" rev-parse --show-toplevel)
-QA_SKILLS_ROOT=$(git -C "$(pwd)" rev-parse --show-toplevel)
-SAFE_TC=$(echo "$tcId" | tr ' []' '-' | tr -cd 'A-Za-z0-9._-')
-WORKTREE="$SPEC_REPO/.claude/worktrees/fix-$SAFE_TC"
-BRANCH="fix/$SAFE_TC"
+node scripts/spawn_from_manifest.mjs <path> --cwd <run_dir>
+```
+Then call `phase2.sh <run_dir> --post` to validate fix_plan.json.
+Then proceed to **Phase 3** (browser + apply) below.
 
-# Guard: abort if spec repo has uncommitted changes
-git -C "$SPEC_REPO" status --porcelain | grep -q . && echo "DIRTY — stash or commit first" && exit 1
+### `CONFIRM_SPEC_CHANGE: file=<f> line=<N>`
+  `  old: <old>`
+  `  new: <new>`
+  `  reason: <rationale>`
 
-# Create worktree (skip if already exists)
-if ! git -C "$SPEC_REPO" worktree list | grep -q "$WORKTREE"; then
-  mkdir -p "$SPEC_REPO/.claude/worktrees"
-  git -C "$SPEC_REPO" worktree add "$WORKTREE" -b "$BRANCH"
-fi
+Show the proposed spec.js edit to the user. AskUserQuestion:
+> "Apply this spec.js change? (yes/no/edit)"
+
+- **yes**: proceed with apply (Phase 3 continues with spec change approved)
+- **no**: stop this TC, mark as `manual_review_needed`
+- **edit**: allow user to provide corrected value, then apply
+
+### `CONFIRM_REVERT: commit=<sha> attempt=<N>/3`
+  `  justification: <last_error>`
+
+Show user the commit SHA, attempt number, and last error. AskUserQuestion:
+> "Revert commit <sha> and try a different approach? (yes/no)"
+
+- **yes**: `git -C $SPEC_REPO revert --no-edit <sha>`, then re-invoke `orchestrate.sh --iteration N`
+- **no**: stop, mark as `manual_review_needed`
+
+### `SERVICE_UNAVAILABLE: <detail>`
+
+AskUserQuestion:
+> "Service unavailable: <detail>. Wait for recovery and retry, or mark this TC as pending_verification?"
+
+- **retry**: wait and re-run from Phase 4
+- **pending**: mark TC done for now, move to next
+
+### `ESCALATION_CHOICE: tc=<tcId>`
+```
+Attempt 1: <plan summary> → <last error>
+Attempt 2: <plan summary> → <last error>
+Attempt 3: <plan summary> → <last error>
+
+Options: continue-manual | mark-failed | assign-to-author
 ```
 
-From this point `worktreePath = $WORKTREE` and `branch = $BRANCH` — the same
-variables used by batch mode. All phases below refer to these variables uniformly.
+Present all 3 attempts to user via AskUserQuestion. Apply their choice.
+
+### `POSSIBLE_PROD_ISSUE: <detail>`
+
+Show browser evidence to user. Do NOT apply any further edits. Report:
+> "This appears to be a product issue, not a test script issue. Evidence: <detail>"
 
 ---
 
-## Phase 2 — Locate the failure in the spec
+## Phase 3 — Browser + Apply Fix (this agent runs this directly)
 
-Read the spec file. Path resolution depends on mode:
-- **Single-report mode:** `{worktreePath}/tests/wdio/specs/regression/{specFile}`
-- **Batch mode** (fix-batch passes `worktreePath`): use `specFile` directly as an absolute path — fix-batch already resolved it to `{worktreePath}/specs/regression/...` and passes it as-is. Do NOT prepend any prefix.
+After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 
-1. Find the `it('[{tcId}]…')` block.
-2. Locate the step matching `errorMsg` (text fragment in XPath or helper argument).
-3. Record: **method**, **current expected value**, **line number**.
-4. Read imports for credentials constant and dossier/project IDs.
-5. Record `mstrUser` from the credentials constant (needed by Phase 6).
+1. Read `context/fix_plan.json`
+2. **Open browser and follow spec.js steps to reach the failing UI state:**
+   - Read `references/credentials-lookup.md` → look up login credentials
+   - Read `references/phase3a-login.md` → log in
+   - Read `references/phase3b-navigation.md` → navigate to dashboard/dossier/report
+   - Read `references/phase3c-report-step-actions.md` → execute prerequisite steps up to the failing one
+   - Read `references/phase3-alt-api-setup.md` → call API if needed
+   - Read `references/phase4-playwright-snippets.md` → for other UI manipulations
+3. Observe actual UI at the point of failure (screenshot, read_page, run_playwright_code)
+4. Compare observed state to plan's `oldValue`/`newValue` — update plan if actual value differs
+5. If element is structurally absent from DOM and cannot be found by switching locators →
+   emit `POSSIBLE_PROD_ISSUE:` with screenshot evidence, update progress.json, stop
+6. Determine all files to modify (spec, locator, constants, helper — any file the plan touches)
 
-### 2b — Classify the error
+**Guardrails — confirm only for:**
+- Editing a `.spec.js` file: emit `CONFIRM_SPEC_CHANGE:` signal and wait for user confirmation
+- Reverting a previous commit: emit `CONFIRM_REVERT:` signal and wait for user confirmation
+- All other files (page objects, locators, helpers, constants): apply directly, no confirmation
 
-| Error message pattern | Fix strategy |
-|----------------------|--------------|
-| `element ("...") still not displayed after Nms` | Label/element changed — inspect actual UI |
-| `toContain('...')` / `toMatch('...')` assertion failure | Text changed — inspect tooltip or element |
-| `regex_... .test(...) toBe(true)` failure | Regex too strict — update pattern |
-| XPath `text='...'` not found | Menu/button label changed — inspect UI |
-
-**If regex or assertion mismatch (not XPath element-not-found): skip Phase 3, go directly to Phase 4.**
-
----
-
-## Phase 3 — Reproduce in the VS Code internal browser
-
-> Skip if error is tooltip/assertion mismatch. Skip if `beforeAll` requires
-> `createCustomApp` or `setTemplate` — use Phase 3-alt instead.
-
-Use `open_browser_page`, `navigate_page`, `read_page`, `click_element`,
-`run_playwright_code`.
-
-**3a.** Open `baseUrl`, log in with `mstrUser` / password from credentials constants.
-If the password constant is an empty string, the environment uses SSO — submit with
-username only.
-
-> Read `references/phase3a-login.md` for the full login interaction patterns
-> before proceeding.
-
-**3b.** Navigate to `{baseUrl}app/{projectId}/{dossierId}`. Wait up to **8 s** for
-grid (`read_page` must show `grid` or `columnheader`).
-
-> Read `references/phase3b-navigation.md` for URL patterns and retry logic.
-
-**3c.** Execute prerequisite steps from spec (stop just before the failing one).
-These steps are specific to **report/dossier grid specs** — the mapping covers
-column header interactions, sort dialogs, and design mode toggles.
-
-> Read `references/phase3c-report-step-actions.md` for the full step→browser
-> action mapping before proceeding. If the spec is not a report/grid spec,
-> adapt by reading the actual page state with `read_page()` after each step.
-
-**Phase 3-alt — API setup via curl:**
-
-> Read `references/phase3-alt-api-setup.md` for the full curl commands (auth token,
-> setTemplate, createCustomApp, cleanup).
+7. Apply edits using the `locatorSnippet` to uniquely locate the target (not line numbers)
+8. After all edits, commit:
+   ```bash
+   git -C "$SPEC_REPO" add <files>
+   git -C "$SPEC_REPO" commit -m "fix(iter-N): $TC_ID — $fix_summary"
+   ```
+9. Write the commit SHA to `context/iteration.json` history entry:
+   ```bash
+   # Update last history entry with commitSha
+   jq '.history[-1].commitSha = "<sha>"' context/iteration.json > context/iteration.json.tmp
+   mv context/iteration.json.tmp context/iteration.json
+   ```
+10. Update progress.json (batch mode):
+    ```bash
+    update_progress.sh "$TC_ID" "{\"fix_summary\":\"$fix_summary\",\"commit\":\"$sha\",\"fix_attempts\":$iter}"
+    ```
+11. Call `phase4.sh`:
+    ```bash
+    bash scripts/phase4.sh "$RUN_DIR"
+    ```
 
 ---
 
-## Phase 4 — Inspect the actual UI
+## Phase 4 — Verify + Push
 
-**Tooltip inspection:**
-
-> Read `references/phase4-playwright-snippets.md` for hover + read, context menu
-> extraction, and screenshot snippets.
-
-**Context menu extraction** (for XPath element-not-found errors):
-1. Open the context menu on the target column header.
-2. Extract all visible menu item texts via `run_playwright_code`.
-3. Match against current expected value (exact > prefix > contains).
-4. If no match: take a screenshot, show it, ask user to identify the correct label.
-
----
-
-## Phase 5 — Apply, commit, verify, push
-
-Repeat up to **3 attempts**:
-
-### Step 1: Apply the fix
-
-Use `replace_string_in_file` to patch any file that needs updating (spec file,
-page object, constants, or helper — wherever the wrong value lives). Include 3–5
-lines of context. If multiple occurrences share the same wrong string, use
-`multi_replace_string_in_file` for all at once.
-
-Record `fix_summary` — one-line description, e.g.:
-`Updated label 'Sort All Values' → 'Sort All Values (Default)' at specs/.../ReportEditor_sort.spec.js:127`
-
-### Step 2: Commit
-
+After `phase4.sh` outputs `SPAWN_MANIFEST:`, run the spawn:
 ```bash
-git -C {worktreePath} add {changed_files}
-git -C {worktreePath} commit -m "fix: {tcId} — {fix_summary}"
+node scripts/spawn_from_manifest.mjs <manifest_path> --cwd <run_dir>
 ```
+Then call `phase4.sh <run_dir> --post` to parse the result.
 
-### Step 3: Verify
-
-Spawn `wdio-verify` subagent with a fully-resolved prompt:
-
-```
-Run: npm run wdio -- --baseUrl={baseUrl} --params.credentials.username={mstrUser} --tcList={tcId}
-Working directory: {worktreePath}/tests/wdio
-Report PASS if exit code 0, FAIL + last 20 lines if non-zero, TIMEOUT if >5 min.
-```
-
-### Step 4: On FAIL — revert and retry
-
-```bash
-git -C {worktreePath} reset HEAD~1
-```
-
-Treat the new WDIO error as `errorMsg`, re-run Phase 2b classification, return to
-Step 1. After 3 failures:
-
-```
-ESCALATION: fix/{SAFE_TC} failed after 3 attempts.
-Last error: {last_wdio_error}
-Action: File a defect for {tcId} and assign to spec author for manual investigation.
-```
-Stop. (Batch mode: caller updates progress.json.)
-
-### Step 4b: Prod issue detection
-
-If the target element is structurally absent (truly missing from DOM, not just
-renamed) or the feature behaves fundamentally differently from spec intent — do NOT
-patch. Output:
-
-```
-POSSIBLE PROD ISSUE: {tcId}
-Evidence: {screenshot path}
-Observation: {what the UI actually shows}
-Expected: {what the spec expects}
-Recommendation: investigate whether this is a product regression before patching.
-```
-Stop. (Batch mode: caller updates progress.json as `prod_issue`.)
-
-**On TIMEOUT (>5 min):** output `TIMEOUT: {tcId}` and stop.
-
-### Step 5: On PASS — push
-
-**Batch mode:**
-```bash
-git -C {worktreePath} pull --rebase origin {branch}
-git -C {worktreePath} push -u origin {branch}
-```
-If push fails: output the error. Caller records `push_error`.
-Output the commit SHA.
-
-**Single-report mode:**
-```bash
-# Record learnings in qa-skills (deduplicated)
-# grep -q "{spec_method_name}" "$QA_SKILLS_ROOT/skills/fix-script-failure/references/phase3c-report-step-actions.md" || append row
-git -C "$QA_SKILLS_ROOT" add skills/fix-script-failure/references/
-git -C "$QA_SKILLS_ROOT" commit -m "fix(refs): record learnings from $tcId" 2>/dev/null || true
-
-git -C "$SPEC_REPO" push -u origin "$BRANCH"
-git -C "$SPEC_REPO" worktree remove "$WORKTREE"
-```
+Handle the output signal from `phase4.sh --post`:
+- `PASS` → done for this TC
+- `CONFIRM_REVERT:` → handle as described above in Signal Handling
+- `ESCALATION_CHOICE:` → handle as described above
+- `SERVICE_UNAVAILABLE:` → handle as described above
+- `LOGIN_ERROR:` → retry verify (up to 3 times with 5s/15s/30s back-off)
+- `TIMEOUT` → mark TC as failed, move on
 
 ---
 
-## Edge cases
+## Re-entry on FAIL + Revert
 
-| Situation | Handling |
-|-----------|----------|
-| Login requires password not in constants | Ask user once |
-| Prerequisite steps fail before broken step | Report which step failed; ask user |
-| Context menu never appears | Wait 2 s and retry; if still absent, screenshot and escalate |
-| Broken element is not a menu item | Adapt Phase 4 to `read_page()` by role/text |
-| `run_playwright_code` console.log returns nothing | Use `return value` instead |
-| `navigate_page` to library times out | Use `page.reload()` in `run_playwright_code` |
-| API setup needed | Use Phase 3-alt curl approach |
-| spec file path is relative to `specs/` | Prepend `{wdioRoot}/specs/regression/` or use `file_search` |
-| wdio replay times out after 5 min | Output TIMEOUT; caller marks `failed` in progress.json |
-| git push fails (batch mode) | Output push error; caller records `push_error` and includes in handoff |
-| Phase 3 skipped (assertion/regex) | `mstrUser` still resolved in Phase 2 for use in Phase 5 verify |
-| SPEC_REPO dirty at Phase 1b (single) | Abort with "DIRTY — stash or commit first" |
-| worktree fix/$SAFE_TC already exists (single) | Skip `git worktree add` in Phase 1b; proceed with existing worktree |
+After user confirms CONFIRM_REVERT:
+```bash
+git -C "$SPEC_REPO" revert --no-edit "$COMMIT_SHA"
+SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh "$INPUT" --iteration $NEXT_ITER [--batch "$PROGRESS_JSON"]
+```
 
----
-
-## Output
-
-**Single-report mode:**
-- `Fixed {file} line {N}: '{old}' → '{new}'`
-- `PASS — pushed fix/$SAFE_TC` or `ESCALATION: ...`
-
-**Batch mode (called by fix-batch):**
-- `fix_summary`: one-line description
-- Commit SHA and push result
+The `--iteration N` flag causes orchestrate.sh to skip phase1 and jump to phase2 (re-plan with retry_error.json context).
 
 ---
 
 ## References
 
-See `references/README.md` for the full index. Read the relevant file at the start
-of each phase — they are actively loaded, not just documentation.
-
 | Phase | Read |
 |-------|------|
-| 1 / 3a | `references/credentials-lookup.md` |
-| 3a | `references/phase3a-login.md` |
-| 3b | `references/phase3b-navigation.md` |
-| 3c | `references/phase3c-report-step-actions.md` |
-| 3-alt | `references/phase3-alt-api-setup.md` |
-| 4 | `references/phase4-playwright-snippets.md` |
+| Phase 3 login | `references/phase3a-login.md` |
+| Phase 3 navigation | `references/phase3b-navigation.md` |
+| Phase 3 steps | `references/phase3c-report-step-actions.md` |
+| Phase 3 API | `references/phase3-alt-api-setup.md` |
+| Phase 3/4 browser | `references/phase4-playwright-snippets.md` |
+| Credentials | `references/credentials-lookup.md` |
+| Fix heuristics | `references/fix-rubrics.md` |

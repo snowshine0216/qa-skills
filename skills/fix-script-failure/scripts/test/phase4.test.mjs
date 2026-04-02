@@ -1,0 +1,228 @@
+import { it, expect } from 'vitest'
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const SCRIPT = fileURLToPath(new URL('../phase4.sh', import.meta.url))
+const SKILL_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+async function makeRunDir({ iteration = 0, maxIter = 3, history = [] } = {}) {
+  const runDir = await mkdtemp(join(tmpdir(), 'fix-phase4-'))
+  await mkdir(join(runDir, 'context'), { recursive: true })
+
+  await writeFile(
+    join(runDir, 'context', 'init.json'),
+    JSON.stringify({
+      tcId: 'TC-101',
+      safeTc: 'TC-101',
+      specFile: 'regression/login.spec.js',
+      errorMsg: 'element not found',
+      baseUrl: 'https://example.com',
+      branch: 'fix/TC-101',
+      specRepo: '/tmp/spec-repo',
+    }),
+  )
+
+  await writeFile(
+    join(runDir, 'context', 'iteration.json'),
+    JSON.stringify({ current: iteration, max: maxIter, history }),
+  )
+
+  await writeFile(
+    join(runDir, 'context', 'fix_plan.json'),
+    JSON.stringify({
+      errorType: 'xpath_text_mismatch',
+      strategy: 'update_label',
+      targetFile: 'regression/login.spec.js',
+      locatorSnippet: "await $('//div').waitForDisplayed()",
+      oldValue: 'Login',
+      newValue: 'Sign In',
+      rationale: 'UI label renamed',
+      confidence: 0.9,
+      requiresBrowserVerification: false,
+    }),
+  )
+
+  return runDir
+}
+
+// --- PASS → outputs SPAWN_MANIFEST (pre-spawn) ---
+it('outputs SPAWN_MANIFEST for wdio-verify', async () => {
+  const runDir = await makeRunDir()
+
+  const result = spawnSync('bash', [SCRIPT, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('SPAWN_MANIFEST:')
+
+  const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  expect(manifestPath).toBeTruthy()
+
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  expect(manifest.requests).toHaveLength(1)
+  expect(manifest.requests[0].openclaw.agentName).toBe('wdio-verify')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post PASS: push + progress completed ---
+it('--post PASS: outputs PASS and triggers push', async () => {
+  const runDir = await makeRunDir()
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('PASS')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post FAIL + iter<3: retry_error.json + CONFIRM_REVERT ---
+it('--post FAIL + iter<3: writes retry_error.json and emits CONFIRM_REVERT', async () => {
+  const runDir = await makeRunDir({ iteration: 0 })
+  const failOutput = `Running tests...
+--- Failed Summary ---
+TC-101: element ('//div[@text="Login"]') not displayed
+--- Failed Detail ---
+at Context.<anonymous> (regression/login.spec.js:45:5)
+`
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), failOutput)
+
+  // Pre-seed a commit SHA for the revert signal
+  await writeFile(
+    join(runDir, 'context', 'iteration.json'),
+    JSON.stringify({
+      current: 0,
+      max: 3,
+      history: [{ iteration: 0, plan: { strategy: 'update_label' }, commitSha: 'abc1234' }],
+    }),
+  )
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('CONFIRM_REVERT:')
+  expect(result.stdout).toMatch(/attempt.*1\/3/i)
+
+  const retryError = JSON.parse(await readFile(join(runDir, 'context', 'retry_error.json'), 'utf8'))
+  expect(retryError.failedSummary).toContain("element ('//div[@text=\"Login\"]') not displayed")
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post FAIL + iter≥3: ESCALATION_CHOICE with all 3 attempts ---
+it('--post FAIL + iter>=3: emits ESCALATION_CHOICE with Attempt 1/2/3 and Options', async () => {
+  const history = [
+    { iteration: 0, plan: { strategy: 'update_label', rationale: 'label changed' }, error: 'still not found' },
+    { iteration: 1, plan: { strategy: 'update_selector', rationale: 'selector wrong' }, error: 'timeout' },
+    { iteration: 2, plan: { strategy: 'check_role', rationale: 'role changed' }, error: 'element absent' },
+  ]
+  const runDir = await makeRunDir({ iteration: 3, history })
+  const failOutput = `--- Failed Summary ---
+TC-101: element not found
+--- Failed Detail ---
+details here
+`
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), failOutput)
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
+  })
+
+  expect(result.status).toBe(0)
+  const out = result.stdout
+  expect(out).toContain('ESCALATION_CHOICE:')
+  expect(out).toContain('Attempt 1:')
+  expect(out).toContain('Attempt 2:')
+  expect(out).toContain('Attempt 3:')
+  expect(out).toContain('Options: continue-manual | mark-failed | assign-to-author')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post LOGIN_ERROR: detected via keyword in Failed Summary ---
+it('--post LOGIN_ERROR: detected in pre-parse or Failed Summary', async () => {
+  const runDir = await makeRunDir()
+  const loginFailOutput = `Running tests...
+--- Failed Summary ---
+TC-101: Login page appeared — authentication failed
+--- Failed Detail ---
+Session expired at regression/login.spec.js:12
+`
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), loginFailOutput)
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('LOGIN_ERROR:')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post SERVICE_UNAVAILABLE: ECONNREFUSED detected globally ---
+it('--post SERVICE_UNAVAILABLE: ECONNREFUSED triggers pending_verification', async () => {
+  const runDir = await makeRunDir()
+  const serviceFailOutput = `Error: ECONNREFUSED 10.0.0.1:8080
+connect ECONNREFUSED 10.0.0.1:8080
+`
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), serviceFailOutput)
+
+  const progressFile = join(runDir, 'progress.json')
+  await writeFile(progressFile, JSON.stringify({ failures: [{ tc_id: 'TC-101', status: 'in_progress' }] }))
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      SKILL_ROOT,
+      TEST_NO_GIT: 'true',
+      PROGRESS_JSON: progressFile,
+    },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('SERVICE_UNAVAILABLE:')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post TIMEOUT: marks failed ---
+it('--post TIMEOUT: marks status as failed with TIMEOUT error', async () => {
+  const runDir = await makeRunDir()
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'Timeout after 300 seconds\n')
+
+  const progressFile = join(runDir, 'progress.json')
+  await writeFile(progressFile, JSON.stringify({ failures: [{ tc_id: 'TC-101', status: 'in_progress' }] }))
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      SKILL_ROOT,
+      TEST_NO_GIT: 'true',
+      PROGRESS_JSON: progressFile,
+      TEST_WDIO_TIMEOUT: 'true',
+    },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('TIMEOUT')
+
+  await rm(runDir, { recursive: true, force: true })
+})

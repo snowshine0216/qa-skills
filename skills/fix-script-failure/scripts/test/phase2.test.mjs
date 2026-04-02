@@ -1,0 +1,202 @@
+import { it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const SCRIPT = fileURLToPath(new URL('../phase2.sh', import.meta.url))
+const SKILL_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+const VALID_PLAN = JSON.stringify({
+  errorType: 'xpath_text_mismatch',
+  strategy: 'update_label',
+  targetFile: 'regression/login.spec.js',
+  locatorSnippet: "await $('//div[@text=\"Login\"]').waitForDisplayed()",
+  oldValue: 'Login',
+  newValue: 'Sign In',
+  rationale: 'UI label renamed',
+  confidence: 0.9,
+})
+
+async function makeRunDir(iter = 0) {
+  const runDir = await mkdtemp(join(tmpdir(), 'fix-phase2-'))
+  await mkdir(join(runDir, 'context'), { recursive: true })
+
+  const init = {
+    tcId: 'TC-101',
+    safeTc: 'TC-101',
+    specFile: 'regression/login.spec.js',
+    errorMsg: "element ('//div[@text=\"Login\"]') not found",
+    baseUrl: 'https://example.com',
+    branch: 'fix/TC-101',
+    specRepo: '/tmp/spec-repo',
+  }
+  await writeFile(join(runDir, 'context', 'init.json'), JSON.stringify(init))
+  await writeFile(
+    join(runDir, 'context', 'iteration.json'),
+    JSON.stringify({ current: iter, max: 3, history: [] }),
+  )
+
+  if (iter > 0) {
+    await writeFile(
+      join(runDir, 'context', 'retry_error.json'),
+      JSON.stringify({
+        iteration: iter,
+        failedSummary: 'element not found after fix',
+        failedDetail: 'Expected element at line 45',
+      }),
+    )
+  }
+
+  return runDir
+}
+
+// --- iter=0: reads init.json, builds manifest, outputs SPAWN_MANIFEST ---
+it('iter=0: reads init.json and outputs SPAWN_MANIFEST', async () => {
+  const runDir = await makeRunDir(0)
+
+  const result = spawnSync('bash', [SCRIPT, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('SPAWN_MANIFEST:')
+
+  const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  expect(manifestPath).toBeTruthy()
+
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  expect(manifest.requests).toHaveLength(1)
+
+  const args = manifest.requests[0].openclaw.args
+  expect(args.task).toContain('TC-101')
+  expect(args.task).toContain('element')
+  expect(args.output_file).toContain('fix_plan')
+  expect(args.output_format).toBe('json')
+  expect(manifest.requests[0].openclaw.agentName).toBe('wdio-fix-planner')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- iter>0: reads retry_error.json, iteration history visible to planner ---
+it('iter>0: reads retry_error.json and includes iteration history in task', async () => {
+  const runDir = await makeRunDir(1)
+  // Add prior history
+  await writeFile(
+    join(runDir, 'context', 'iteration.json'),
+    JSON.stringify({
+      current: 1,
+      max: 3,
+      history: [{ iteration: 0, plan: { strategy: 'update_label' }, error: 'still failing' }],
+    }),
+  )
+
+  const result = spawnSync('bash', [SCRIPT, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('SPAWN_MANIFEST:')
+
+  const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const task = manifest.requests[0].openclaw.args.task
+
+  // Must include retry error context
+  expect(task).toContain('element not found after fix')
+  // Must include prior iteration history
+  expect(task).toContain('update_label')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post: validates all required fields, writes fix_plan.json ---
+it('--post: validates plan and writes fix_plan.json', async () => {
+  const runDir = await makeRunDir(0)
+  await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), VALID_PLAN)
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+
+  expect(result.status).toBe(0)
+
+  const plan = JSON.parse(await readFile(join(runDir, 'context', 'fix_plan.json'), 'utf8'))
+  expect(plan.errorType).toBe('xpath_text_mismatch')
+  expect(plan.strategy).toBe('update_label')
+  expect(plan.locatorSnippet).toBeTruthy()
+  expect(plan.confidence).toBe(0.9)
+
+  // iteration.json history appended
+  const iter = JSON.parse(await readFile(join(runDir, 'context', 'iteration.json'), 'utf8'))
+  expect(iter.history).toHaveLength(1)
+  expect(iter.history[0].plan.strategy).toBe('update_label')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post: malformed plan (missing required field) → clear error ---
+it('--post: missing required field gives clear error', async () => {
+  const runDir = await makeRunDir(0)
+  const badPlan = JSON.stringify({ errorType: 'test', strategy: 'test' }) // missing fields
+  await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), badPlan)
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+
+  expect(result.status).not.toBe(0)
+  expect(result.stderr + result.stdout).toMatch(/missing.*field|required.*field|locatorSnippet|targetFile/i)
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post: sentinel <VERIFY_IN_BROWSER> passes validation, sets requiresBrowserVerification ---
+it('--post: sentinel VERIFY_IN_BROWSER passes validation and tags plan', async () => {
+  const runDir = await makeRunDir(0)
+  const sentinelPlan = JSON.stringify({
+    errorType: 'xpath_text_mismatch',
+    strategy: 'update_label',
+    targetFile: 'regression/login.spec.js',
+    locatorSnippet: "await $('//div').waitForDisplayed()",
+    oldValue: 'Login',
+    newValue: '<VERIFY_IN_BROWSER>',
+    rationale: 'Browser will confirm new label',
+    confidence: 0.85,
+  })
+  await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), sentinelPlan)
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+
+  expect(result.status).toBe(0)
+
+  const plan = JSON.parse(await readFile(join(runDir, 'context', 'fix_plan.json'), 'utf8'))
+  expect(plan.newValue).toBe('<VERIFY_IN_BROWSER>')
+  expect(plan.requiresBrowserVerification).toBe(true)
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- --post: malformed JSON from planner → clear error, not opaque crash ---
+it('--post: invalid JSON from planner gives clear error', async () => {
+  const runDir = await makeRunDir(0)
+  await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), 'not valid json {{{')
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+
+  expect(result.status).not.toBe(0)
+  expect(result.stderr + result.stdout).toMatch(/invalid json|parse|malformed|invalid/i)
+
+  await rm(runDir, { recursive: true, force: true })
+})

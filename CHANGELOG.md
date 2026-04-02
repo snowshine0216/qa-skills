@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.6.0] - 2026-04-02
+
+### Added
+- **`fix-script-failure` — script-driven refactor** — converted from a monolithic SKILL.md to the `defects-analysis` script-driver pattern with 4 bash phases + orchestrate.sh + spawn manifests.
+  - `scripts/orchestrate.sh` — drives phase1→phase2, handles all signals (SPAWN_MANIFEST, CONFIRM_SPEC_CHANGE, CONFIRM_REVERT, SERVICE_UNAVAILABLE, ESCALATION_CHOICE); supports `--batch` and `--iteration N` re-entry flag for retry cycles.
+  - `scripts/phase1.sh` — init.json + iteration.json + branch setup; single mode reads report.md; batch mode uses TC_ID/SPEC_FILE/ERROR_MSG/BASE_URL env vars; SAFE_TC sanitization.
+  - `scripts/phase2.sh` — builds SPAWN_MANIFEST for `wdio-fix-planner`; post-spawn validates all 8 required fields (errorType, strategy, targetFile, locatorSnippet, oldValue, newValue, rationale, confidence); handles sentinels (`<VERIFY_IN_BROWSER>`, `<INSPECT_IN_BROWSER: ...>`); appends to iteration.json history.
+  - `scripts/phase4.sh` — builds SPAWN_MANIFEST for `wdio-verify`; pre-parse global keywords (TIMEOUT/ECONNREFUSED before sectional parse); routes PASS/FAIL/LOGIN_ERROR/SERVICE_UNAVAILABLE/TIMEOUT; writes `references/fix-learnings.jsonl` on PASS; ESCALATION_CHOICE after 3 failed iterations with full attempt history.
+  - `scripts/update_progress.sh` — atomic progress.json updates; no-op if PROGRESS_JSON unset; injection-safe via `jq --arg`/`--argjson`.
+  - `scripts/spawn_from_manifest.mjs` — thin wrapper over `lib/spawn-from-manifest.mjs` with fix-specific test stubs.
+- **`wdio-fix-planner` agent** (`.github/agents/wdio-fix-planner.agent.md`) — new Sonnet subagent that diagnoses WDIO failure root cause and outputs structured fix plan with `locatorSnippet` for robust edit targeting; 3 few-shot examples.
+- **`references/fix-rubrics.md`** — heuristic error-pattern → diagnosis table for `wdio-fix-planner`; DOM-absent → POSSIBLE_PROD_ISSUE decision path; confidence thresholds; sentinel usage guidance.
+- **`references/fix-learnings.jsonl`** — runtime log of successful fixes (errorType, strategy, targetFile, ts); populated by phase4.sh on PASS.
+- **40 tests** — full TDD coverage: bash unit tests for update_progress.sh (9) and phase1.sh (16); vitest tests for phase2.sh (6), phase4.sh (7), and end-to-end iteration loop (2).
+
+### Changed
+- **`wdio-verify` agent** — added pre-parse global keyword scan before sectional parse; LOGIN_ERROR and SERVICE_UNAVAILABLE detection patterns; sectional parse writes only `--- Failed Summary ---` / `--- Failed Detail ---` sections; 4 few-shot examples.
+- **`fix-script-failure` SKILL.md** — simplified to: invoke orchestrate.sh, handle 6 signal types, Phase 3 browser+apply instructions with reference table; all phase logic moved to scripts.
+
 ## [0.5.0] - 2026-04-01
 
 ### Added
