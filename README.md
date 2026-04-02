@@ -31,6 +31,17 @@ Jenkinsfile                  Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
 2. **GitHub CLI** — install from https://cli.github.com, then run `gh auth login`
 3. **bash 5** (macOS only) — macOS ships bash 3.2; install bash 5 via Homebrew:
    `brew install bash`
+4. **jira-cli** — required by `jira-cli` skills:
+   ```bash
+   brew install go-jira  # or: go install github.com/ankitpokhrel/jira-cli/cmd/jira@latest
+   jira --version        # verify
+   ```
+   > Note: jira-cli does **not** need `jira init` — `qa-skills setup` handles credentials.
+5. **confluence-cli** — required by `confluence` skills:
+   ```bash
+   npm install -g @atlassian/confluence-cli
+   confluence-cli --version  # verify
+   ```
 
 > Corporate network note: If `uv` install fails, your proxy may block PyPI. Set `UV_INDEX_URL` or use a mirror.
 
@@ -88,6 +99,10 @@ Config precedence: **environment variables > `.env`**
 
 `config/settings.json` is human-readable reference only — it is not loaded at runtime.
 
+**Optional update check:**
+
+- `QA_SKILLS_REMOTE_VERSION_URL` — set to a raw VERSION file URL to use `curl` instead of `gh api` for fork/mirror installations (e.g. `https://raw.githubusercontent.com/your-org/qa-skills/main/VERSION`). If unset, the default path uses `gh api` to fetch from the private repo.
+
 ---
 
 ## Quick Start
@@ -98,12 +113,17 @@ Skills appear as `/` slash commands in GitHub Copilot Chat (VS Code) and Claude 
 
 **If you cloned `qa-skills` directly** — `.github/skills` is already symlinked, skills appear immediately after opening the repo.
 
-**If you want to use these skills in another repo** — run once in that repo, then reload VS Code:
+**If you want to use these skills in another repo** — run once (globally), then reload VS Code:
 
 ```bash
-mkdir -p .github
-ln -s /path/to/qa-skills/skills .github/skills
+qa-skills link   # creates global ~/.copilot/skills and ~/.copilot/agents symlinks
 ```
+
+Credentials are auto-resolved from `~/.qa-skills/.env` — no per-repo `.env` copying needed.
+
+> **Claude Code users:** no `link` needed — `install.sh` already links all skills to `~/.claude/skills/` globally.
+>
+> **GitHub Copilot Chat users:** run `qa-skills link` once — works across all repos.
 
 ### IDE Integration
 
@@ -133,30 +153,18 @@ done
 
 #### Using CI skills in another repo (e.g. web-dossier)
 
-`analyze-job-report` and `ci-batch-report` reference the skills and agents from this repo. Link them into your target project once, then reload VS Code:
+`analyze-job-report` and `ci-batch-report` reference the skills and agents from this repo.
+
+**One command — works globally across all repos:**
 
 ```bash
-QA_SKILLS=/path/to/qa-skills     # set to your qa-skills clone path
-WEB_DOSSIER=/path/to/web-dossier # set to your web-dossier path
-
-# Create .github parent if missing (do NOT mkdir the symlink targets themselves)
-mkdir -p "$WEB_DOSSIER/.github"
-
-# Guard: fail if target is a real directory (not a symlink) to avoid nesting
-for target in "$WEB_DOSSIER/.github/skills" "$WEB_DOSSIER/.github/agents"; do
-  if [ -e "$target" ] && [ ! -L "$target" ]; then
-    echo "ERROR: $target is a real directory. Remove or rename it first." && exit 1
-  fi
-done
-
-# Link skills and agents
-ln -sf "$QA_SKILLS/skills" "$WEB_DOSSIER/.github/skills"
-ln -sf "$QA_SKILLS/.github/agents" "$WEB_DOSSIER/.github/agents"
+qa-skills link
+# Reload VS Code to see skills in Copilot Chat
 ```
 
-> Safe to re-run — replaces symlinks if they already exist.
->
-> Note: `.env` is **not** symlinked. Copy your Jenkins credentials into the web-dossier repo's own `.env` or export them in your shell profile.
+This creates `~/.copilot/skills` and `~/.copilot/agents` symlinks pointing to this install. No repo path needed.
+
+**Credentials:** auto-resolved from `~/.qa-skills/.env` — no per-repo `.env` copying or symlinking needed.
 
 ### Primary skills
 
@@ -285,6 +293,9 @@ bin/qa-skills doctor --offline
 
 # Update to the latest version
 bin/qa-skills update
+
+# Link skills/agents globally for GitHub Copilot Chat (run once; Claude Code users don't need this)
+bin/qa-skills link
 
 # Clean up old output run directories (dry-run by default)
 bin/qa-skills clean --older-than 30d

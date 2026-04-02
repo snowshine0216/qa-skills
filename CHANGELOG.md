@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.0] - 2026-04-02
+
+### Added
+- **`qa-skills link`** — new CLI command that creates `~/.copilot/skills` → `skills/` and `~/.copilot/agents` → `.github/agents/` symlinks, registering all skills globally for GitHub Copilot Chat. Uses `ln -sfn` to prevent macOS symlink-dereference on re-run. Creates `~/.copilot/` with mode 700 if absent.
+- **`skills/qa-skills-upgrade/SKILL.md`** — new inline upgrade skill invoked by the update preamble; prompts user to upgrade now (A) or skip (B) when `UPGRADE_AVAILABLE` is detected.
+- **Update preamble** added to 5 primary skills (`qa-plan-orchestrator`, `fix-script-failure`, `analyze-job-report`, `ci-batch-report`, `fix-batch`) — runs `qa-skills-update-check` and routes to `qa-skills-upgrade` if a new version is available.
+- **`tests/qa-skills-link.sh`** — 12 bash unit tests for `qa-skills link` (symlink creation, agents symlink, directory creation, re-run idempotency, no spurious nested symlinks, mode 700).
+- **`tests/qa-skills-update-check.sh`** — 5 bash unit tests for `qa-skills-update-check` (gh not installed, gh auth expired, URL escape hatch).
+
+### Changed
+- **`jira-env.sh` `load_jira_env()`** — skips `.env` file loading when both `JIRA_API_TOKEN` and `JIRA_BASE_URL` are already exported, avoiding credential clobbering in shared environments.
+- **`jira-env.sh` `jira_env_file()`** — added `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env` as 3rd fallback, so credentials in `~/.qa-skills/.env` are found even when the skill is invoked from an unrelated repo.
+- **`lib/env.mjs` `loadDotenv()`** — falls back to `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env` when the local `.env` is absent, matching `jira-env.sh` resolution order.
+- **`bin/qa-skills-update-check`** — uses `gh api` by default to fetch `VERSION` from the private GitHub repo; falls back silently when `gh` is absent or unauthenticated. `QA_SKILLS_REMOTE_VERSION_URL` env var remains as an escape hatch for forks.
+- **`README.md`** — documents `jira-cli` and `confluence-cli` prerequisites (items 4–5 in quickstart), replaces the 10-line manual symlink block with `qa-skills link`, and documents `QA_SKILLS_REMOTE_VERSION_URL`.
+
 ## [0.6.2] - 2026-04-03
 
 ### Fixed

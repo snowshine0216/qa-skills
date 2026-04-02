@@ -393,6 +393,21 @@ _update() {
   fi
 }
 
+_link() {
+  local copilot_dir="$HOME/.copilot"
+  mkdir -p "$copilot_dir"
+  chmod 700 "$copilot_dir"
+  ln -sfn "$SCRIPT_DIR/skills" "$copilot_dir/skills"
+  ln -sfn "$SCRIPT_DIR/.github/agents" "$copilot_dir/agents"
+
+  echo "Linked qa-skills globally for GitHub Copilot:"
+  echo "  ~/.copilot/skills → $SCRIPT_DIR/skills"
+  echo "  ~/.copilot/agents → $SCRIPT_DIR/.github/agents"
+  echo ""
+  echo "Credentials: auto-resolved from ~/.qa-skills/.env — no per-repo .env needed."
+  echo "Reload VS Code to see skills in Copilot Chat."
+}
+
 _clean() {
   local older_than=""
   local force=false
@@ -509,6 +524,7 @@ case "${1:-}" in
   version) _version ;;
   update)  _update ;;
   clean)   _clean "${@:2}" ;;
+  link)    _link ;;
   "")
     echo "qa-skills $(_version)"
     echo ""
@@ -522,6 +538,7 @@ case "${1:-}" in
     echo "  version           Print version"
     echo "  update            Pull latest and re-run setup"
     echo "  clean             Prune old output directories"
+    echo "  link              Link skills/agents globally for GitHub Copilot Chat"
     ;;
   *)
     echo "Unknown command: $1" >&2

@@ -5,9 +5,10 @@
 # Output format (machine-readable, consumed by skill preambles):
 #   UPGRADE_AVAILABLE <local_version> <remote_version>
 #
-# Setup: set QA_SKILLS_REMOTE_VERSION_URL to the raw VERSION file URL for your fork.
+# Default: uses `gh api` to fetch VERSION from the private repo (reuses gh auth session).
+# Fork override: set QA_SKILLS_REMOTE_VERSION_URL to use curl instead.
 # Example: export QA_SKILLS_REMOTE_VERSION_URL=https://raw.githubusercontent.com/your-org/qa-skills/main/VERSION
-# If unset or empty, this check silently skips (exits 0).
+# If gh is unavailable or not authenticated, exits 0 silently.
 
 set -euo pipefail
 
@@ -16,12 +17,18 @@ LOCAL_VERSION="$(cat "$SCRIPT_DIR/VERSION" 2>/dev/null || echo "0.0.0")"
 
 # Fetch remote VERSION (timeout 5s to avoid blocking startup)
 REMOTE_URL="${QA_SKILLS_REMOTE_VERSION_URL:-}"
+REMOTE_VERSION=""
 
-if [ -z "$REMOTE_URL" ]; then
-  exit 0
+if [ -n "$REMOTE_URL" ]; then
+  # Fork escape hatch: use curl with the provided URL
+  REMOTE_VERSION="$(curl -fsSL --max-time 5 --noproxy 'localhost,127.0.0.1,::1' "$REMOTE_URL" 2>/dev/null | tr -d '[:space:]' || echo "")"
+elif command -v gh &>/dev/null; then
+  # Default: fetch from private repo via gh api (reuses existing gh auth session)
+  REMOTE_VERSION="$(gh api repos/xuyin_mstr/qa-skills/contents/VERSION \
+    --jq '.content' 2>/dev/null \
+    | base64 -d 2>/dev/null \
+    | tr -d '[:space:]' || echo "")"
 fi
-
-REMOTE_VERSION="$(curl -fsSL --max-time 5 --noproxy 'localhost,127.0.0.1,::1' "$REMOTE_URL" 2>/dev/null | tr -d '[:space:]' || echo "")"
 
 # Strip leading v-prefix (e.g. v0.2.19 → 0.2.19)
 REMOTE_VERSION="${REMOTE_VERSION#v}"

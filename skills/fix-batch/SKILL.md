@@ -8,6 +8,16 @@ description: >
   progress.json is the shared state. Trigger: user says "continue fixing from
   progress.json" or provides a progress.json path.
 ---
+
+## Preamble (run first)
+
+```bash
+_UPD=$(~/.qa-skills/bin/qa-skills-update-check 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `~/.qa-skills/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 # Fix Batch
 
 Process one pending WDIO failure from a ci-batch-report progress.json.

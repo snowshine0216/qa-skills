@@ -15,6 +15,7 @@ jira_env_file() {
   script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   JIRA_ENV_FILE="${JIRA_ENV_FILE:-$script_dir/../.env}"
   [ -f "$JIRA_ENV_FILE" ] || JIRA_ENV_FILE="$(cd "$script_dir/../../../.." && pwd)/.env"
+  [ -f "$JIRA_ENV_FILE" ] || JIRA_ENV_FILE="${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env"
   [[ -f "$JIRA_ENV_FILE" ]] && printf '%s\n' "$JIRA_ENV_FILE"
 }
 
@@ -33,6 +34,10 @@ jira_read_env_var() {
 }
 
 load_jira_env() {
+  # Only skip file loading if BOTH token AND base URL are already exported
+  if [[ -n "${JIRA_API_TOKEN:-}" && -n "${JIRA_BASE_URL:-}" ]]; then
+    return 0
+  fi
   local env_file token base_url
   env_file=$(jira_env_file)
   [[ -n "$env_file" ]] || {

@@ -4,6 +4,15 @@ description: Analyze a single Jenkins job build for CI failures — extracts TC 
 command: scripts/run.sh
 ---
 
+## Preamble (run first)
+
+```bash
+_UPD=$(~/.qa-skills/bin/qa-skills-update-check 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `~/.qa-skills/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 # Analyze Job Report
 
 Given a single Jenkins job URL, fetches the console log, extracts all test case (TC) failures with their error messages and Spectre image comparison URLs, spawns vision analysis for image comparison failures, and produces a clean markdown report table.
