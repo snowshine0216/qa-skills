@@ -1,0 +1,7 @@
+{
+  "errorMsg": "After dragging \"Metrics\" to the left of 2014, Zone \"Columns\" should be [\"Year\",\"Metric Names\"], instead we have [\"Year\"]",
+  "errorType": "assertion_expected_value_stale — the expected Columns zone after dragging 'Metrics' left of '2014' lists only ['Year','Metric Names'], but the actual result is ['Year']; the drag operation likely moves 'Metric Names' into Columns but the product now places it differently, OR the drag target '2014' is a column header and the resulting Columns zone no longer includes 'Metric Names'",
+  "strategy": "update_expected_value",
+  "targetFile": "specs/regression/reportEditor/ReportEditor_gridView.spec.js",
+  "ts": "05:10:24Z"
+}
