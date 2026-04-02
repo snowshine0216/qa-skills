@@ -14,7 +14,7 @@ description: >
 # Fix Script Failure
 
 Script-driven skill. Invoke orchestrate.sh which handles Phase 1 (init + branch)
-and Phase 2 (fix planning spawn), then this agent handles Phase 3 (browser + apply)
+and Phase 2 (fix planning spawn), then this agent handles Phase 3 (browser verify + apply)
 and calls phase4.sh directly.
 
 ---
@@ -31,9 +31,149 @@ SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh <input> [--batch <progress_json
 
 ---
 
+## Phase 1 — Init + Branch Setup
+
+Handled entirely by `orchestrate.sh → phase1.sh`. No agent action needed.
+
+**What it does:**
+- Creates or reuses the run directory (`output/fix-script-failure/<TC_ID>/`)
+- Sets up or reuses the fix branch in the spec repo
+- Writes `context/init.json` with TC_ID, SPEC_FILE, ERROR_MSG, BASE_URL
+
+**Output:** `context/init.json` ready; orchestrate.sh proceeds to Phase 2.
+
+---
+
+## Phase 2 — Fix Planning
+
+After orchestrate.sh emits `SPAWN_MANIFEST: <path>`, read the manifest and spawn the fix-planner agent:
+
+```js
+runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+```
+
+Write result text to `request.openclaw.args.output_file` (relative to `<run_dir>`).
+Write `spawn_results.json` to `<run_dir>/context/` with `{ results: [{ label, status: "completed" }] }`.
+Then call `phase2.sh <run_dir> --post` to validate `fix_plan.json`.
+
+**Output:** `context/fix_plan.json` with errorType, strategy, targetFile, locatorSnippet, oldValue, newValue, rationale, confidence.
+
+Proceed to **Phase 3**.
+
+---
+
+## Phase 3 — Browser Verify + Apply Fix
+
+After `phase2.sh --post` completes and `context/fix_plan.json` is written:
+
+1. Read `context/fix_plan.json` and `context/init.json`
+
+2. **Run wdio to get objective failure output:**
+
+   ```bash
+   # WDIO_ROOT from ~/.qa-skills-config.json → wdioRoot field
+   # (e.g. /Users/xuyin/Documents/Repository/web-dossier/tests/wdio)
+   WDIO_ROOT=$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null)
+   [[ -n "$WDIO_ROOT" ]] || { echo "ERROR: wdioRoot not set in ~/.qa-skills-config.json" >&2; exit 1; }
+   cd "$WDIO_ROOT"
+   # Note: nvm use 20 — the wdio repo targets Node 20, separate from qa-skills' Node 25
+   export NVM_DIR="$HOME/.nvm" && [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" && nvm use 20 \
+     || { echo "ERROR: nvm use 20 failed — ensure Node 20 is installed via: nvm install 20" >&2; exit 1; }
+   WDIO_BASEURL_FLAG=""
+   [[ -n "$BASE_URL" ]] && WDIO_BASEURL_FLAG="--baseUrl $BASE_URL"
+   HEADLESS=true npm run wdio -- \
+     --spec "$SPEC_FILE" \
+     $WDIO_BASEURL_FLAG \
+     --grep "$TC_ID"
+   ```
+
+   Parse the wdio output to extract `actual:` / `expected:` values. Update `fix_plan.json` with these observed values alongside the plan's `oldValue`/`newValue`.
+
+3. **Open browser and navigate to the failing UI state:**
+   - Read `references/credentials-lookup.md` → look up login credentials
+   - Read `references/phase3a-login.md` → log in
+   - Read `references/phase3b-navigation.md` → navigate to dashboard/dossier/report
+   - Read `references/phase3c-report-step-actions.md` → execute prerequisite steps up to the failing one
+   - Read `references/phase3-alt-api-setup.md` → call API if needed
+   - Read `references/phase4-playwright-snippets.md` → for other UI manipulations
+
+4. Observe actual UI state at the point of failure (screenshot, read_page, run_playwright_code)
+
+5. Cross-check both signals (wdio output + MCP browser observation) against plan's `oldValue`/`newValue` — update plan if actual value differs from either
+
+6. If element is structurally absent from DOM and cannot be found by switching locators →
+   emit `POSSIBLE_PROD_ISSUE:` with screenshot evidence, update progress.json, stop
+
+7. Determine all files to modify (spec, locator, constants, helper — any file the plan touches)
+
+**Guardrails — confirm only for:**
+- Editing a `.spec.js` file: emit `CONFIRM_SPEC_CHANGE:` signal and wait for user confirmation
+- Reverting a previous commit: emit `CONFIRM_REVERT:` signal and wait for user confirmation
+- All other files (page objects, locators, helpers, constants): apply directly, no confirmation
+
+8. Apply edits using the `locatorSnippet` to uniquely locate the target (not line numbers)
+
+9. After all edits, commit:
+   ```bash
+   git -C "$SPEC_REPO" add <files>
+   git -C "$SPEC_REPO" commit -m "fix(iter-N): $TC_ID — $fix_summary"
+   ```
+
+10. Write the commit SHA to `context/iteration.json` history entry:
+    ```bash
+    jq '.history[-1].commitSha = "<sha>"' context/iteration.json > context/iteration.json.tmp
+    mv context/iteration.json.tmp context/iteration.json
+    ```
+
+11. Update progress.json (batch mode):
+    ```bash
+    update_progress.sh "$TC_ID" "{\"fix_summary\":\"$fix_summary\",\"commit\":\"$sha\",\"fix_attempts\":$iter}"
+    ```
+
+12. Call `phase4.sh`:
+    ```bash
+    bash scripts/phase4.sh "$RUN_DIR"
+    ```
+
+---
+
+## Phase 4 — Verify + Push
+
+After `phase4.sh` emits `SPAWN_MANIFEST:`, read the manifest and spawn the wdio-verify agent:
+
+```js
+runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+```
+
+Write result text to `request.openclaw.args.output_file` (relative to `<run_dir>`).
+Write `spawn_results.json` to `<run_dir>/context/`.
+Then call `phase4.sh <run_dir> --post` to parse the result.
+
+Handle the output signal from `phase4.sh --post`:
+- `PASS` → done for this TC
+- `CONFIRM_REVERT:` → handle as described in Signal Handling
+- `ESCALATION_CHOICE:` → handle as described in Signal Handling
+- `SERVICE_UNAVAILABLE:` → handle as described in Signal Handling
+- `LOGIN_ERROR:` → retry verify (up to 3 times with 5s/15s/30s back-off)
+- `TIMEOUT` → mark TC as failed, move on
+
+---
+
+## Re-entry on FAIL + Revert
+
+After user confirms `CONFIRM_REVERT:`:
+```bash
+git -C "$SPEC_REPO" revert --no-edit "$COMMIT_SHA"
+SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh "$INPUT" --iteration $NEXT_ITER [--batch "$PROGRESS_JSON"]
+```
+
+The `--iteration N` flag causes orchestrate.sh to skip Phase 1 and jump to Phase 2 (re-plan with retry_error.json context).
+
+---
+
 ## Signal Handling
 
-After orchestrate.sh exits, check its output for these signals:
+Signals emitted by orchestrate.sh and phase scripts. Handle after each script exits.
 
 ### `SPAWN_MANIFEST: <path>`
 
@@ -43,8 +183,6 @@ runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.ar
 ```
 Write the result text to the file named in `request.openclaw.args.output_file` (resolved relative to `<run_dir>`).
 Write `spawn_results.json` to `<run_dir>/context/` with `{ results: [{ label, status: "completed" }] }`.
-Then call `phase2.sh <run_dir> --post` to validate fix_plan.json.
-Then proceed to **Phase 3** (browser + apply) below.
 
 ### `CONFIRM_SPEC_CHANGE: file=<f> line=<N>`
   `  old: <old>`
@@ -90,84 +228,6 @@ Present all 3 attempts to user via AskUserQuestion. Apply their choice.
 
 Show browser evidence to user. Do NOT apply any further edits. Report:
 > "This appears to be a product issue, not a test script issue. Evidence: <detail>"
-
----
-
-## Phase 3 — Browser + Apply Fix (this agent runs this directly)
-
-After `phase2.sh --post` completes and `context/fix_plan.json` is written:
-
-1. Read `context/fix_plan.json`
-2. **Open browser and follow spec.js steps to reach the failing UI state:**
-   - Read `references/credentials-lookup.md` → look up login credentials
-   - Read `references/phase3a-login.md` → log in
-   - Read `references/phase3b-navigation.md` → navigate to dashboard/dossier/report
-   - Read `references/phase3c-report-step-actions.md` → execute prerequisite steps up to the failing one
-   - Read `references/phase3-alt-api-setup.md` → call API if needed
-   - Read `references/phase4-playwright-snippets.md` → for other UI manipulations
-3. Observe actual UI at the point of failure (screenshot, read_page, run_playwright_code)
-4. Compare observed state to plan's `oldValue`/`newValue` — update plan if actual value differs
-5. If element is structurally absent from DOM and cannot be found by switching locators →
-   emit `POSSIBLE_PROD_ISSUE:` with screenshot evidence, update progress.json, stop
-6. Determine all files to modify (spec, locator, constants, helper — any file the plan touches)
-
-**Guardrails — confirm only for:**
-- Editing a `.spec.js` file: emit `CONFIRM_SPEC_CHANGE:` signal and wait for user confirmation
-- Reverting a previous commit: emit `CONFIRM_REVERT:` signal and wait for user confirmation
-- All other files (page objects, locators, helpers, constants): apply directly, no confirmation
-
-7. Apply edits using the `locatorSnippet` to uniquely locate the target (not line numbers)
-8. After all edits, commit:
-   ```bash
-   git -C "$SPEC_REPO" add <files>
-   git -C "$SPEC_REPO" commit -m "fix(iter-N): $TC_ID — $fix_summary"
-   ```
-9. Write the commit SHA to `context/iteration.json` history entry:
-   ```bash
-   # Update last history entry with commitSha
-   jq '.history[-1].commitSha = "<sha>"' context/iteration.json > context/iteration.json.tmp
-   mv context/iteration.json.tmp context/iteration.json
-   ```
-10. Update progress.json (batch mode):
-    ```bash
-    update_progress.sh "$TC_ID" "{\"fix_summary\":\"$fix_summary\",\"commit\":\"$sha\",\"fix_attempts\":$iter}"
-    ```
-11. Call `phase4.sh`:
-    ```bash
-    bash scripts/phase4.sh "$RUN_DIR"
-    ```
-
----
-
-## Phase 4 — Verify + Push
-
-After `phase4.sh` outputs `SPAWN_MANIFEST:`, read the manifest JSON at the emitted path. For each request in `requests[]`, call:
-```js
-runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
-```
-Write the result text to `request.openclaw.args.output_file` (resolved relative to `<run_dir>`).
-Write `spawn_results.json` to `<run_dir>/context/`.
-Then call `phase4.sh <run_dir> --post` to parse the result.
-
-Handle the output signal from `phase4.sh --post`:
-- `PASS` → done for this TC
-- `CONFIRM_REVERT:` → handle as described above in Signal Handling
-- `ESCALATION_CHOICE:` → handle as described above
-- `SERVICE_UNAVAILABLE:` → handle as described above
-- `LOGIN_ERROR:` → retry verify (up to 3 times with 5s/15s/30s back-off)
-- `TIMEOUT` → mark TC as failed, move on
-
----
-
-## Re-entry on FAIL + Revert
-
-After user confirms CONFIRM_REVERT:
-```bash
-git -C "$SPEC_REPO" revert --no-edit "$COMMIT_SHA"
-SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh "$INPUT" --iteration $NEXT_ITER [--batch "$PROGRESS_JSON"]
-```
-
-The `--iteration N` flag causes orchestrate.sh to skip phase1 and jump to phase2 (re-plan with retry_error.json context).
 
 ---
 
