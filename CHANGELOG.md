@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.1] - 2026-04-02
+
+### Changed
+- **`fix-script-failure` SKILL.md** — restructured into explicit Phase 1/2/3/4 sections for readability. Phase 3 now documents a direct wdio run (reading `WDIO_ROOT` from `~/.qa-skills-config.json`) alongside MCP browser verify, giving two independent signals on actual UI state. Fixes wdio snippet to use conditional `--baseUrl`, no `specs/regression/` prefix on `--spec`, and error guards for missing config and failed `nvm use 20` (aligns with phase4.sh). Signal Handling moved to a reference appendix at the bottom.
+- **`fix-script-failure/scripts/spawn_from_manifest.mjs`** — deleted. No test files imported it; `runSubagent()` is called directly in SKILL.md.
+
 ## [0.6.0] - 2026-04-02
 
 ### Added
