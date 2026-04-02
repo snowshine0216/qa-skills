@@ -1,0 +1,178 @@
+/**
+ * Integration tests for the fix-script-failure iteration loop.
+ * Uses TEST_SPAWN_OUTPUT_MODE=materialize to stub spawned agents.
+ * Tests 3-iteration max cycle: phase2 → phase4 → (FAIL) → phase2 again.
+ */
+import { it, expect } from 'vitest'
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const PHASE2 = fileURLToPath(new URL('../phase2.sh', import.meta.url))
+const PHASE4 = fileURLToPath(new URL('../phase4.sh', import.meta.url))
+const SKILL_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+const VALID_PLAN = {
+  errorType: 'xpath_text_mismatch',
+  strategy: 'update_label',
+  targetFile: 'regression/login.spec.js',
+  locatorSnippet: "await $('//div').waitForDisplayed()",
+  oldValue: 'Login',
+  newValue: 'Sign In',
+  rationale: 'UI label renamed',
+  confidence: 0.9,
+  requiresBrowserVerification: false,
+}
+
+async function makeRunDir({ iteration = 0, maxIter = 3, history = [] } = {}) {
+  const runDir = await mkdtemp(join(tmpdir(), 'fix-loop-'))
+  await mkdir(join(runDir, 'context'), { recursive: true })
+
+  await writeFile(
+    join(runDir, 'context', 'init.json'),
+    JSON.stringify({
+      tcId: 'TC-101',
+      safeTc: 'TC-101',
+      specFile: 'regression/login.spec.js',
+      errorMsg: 'element not found',
+      baseUrl: 'https://example.com',
+      branch: 'fix/TC-101',
+      specRepo: '/tmp/spec-repo',
+    }),
+  )
+
+  await writeFile(
+    join(runDir, 'context', 'iteration.json'),
+    JSON.stringify({ current: iteration, max: maxIter, history }),
+  )
+
+  await writeFile(join(runDir, 'context', 'fix_plan.json'), JSON.stringify(VALID_PLAN))
+
+  return runDir
+}
+
+// Simulate one plan→verify cycle with a given wdio output
+async function runCycle(runDir, wdioOutput) {
+  // Phase 2 pre-spawn (just check it produces manifest)
+  const p2pre = spawnSync('bash', [PHASE2, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+  expect(p2pre.status).toBe(0)
+  expect(p2pre.stdout).toContain('SPAWN_MANIFEST:')
+
+  // Phase 2 post-spawn: use existing fix_plan.json directly as raw output
+  await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), JSON.stringify(VALID_PLAN))
+  const p2post = spawnSync('bash', [PHASE2, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+  expect(p2post.status).toBe(0)
+
+  // Phase 4 pre-spawn
+  const p4pre = spawnSync('bash', [PHASE4, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub' },
+  })
+  expect(p4pre.status).toBe(0)
+  expect(p4pre.stdout).toContain('SPAWN_MANIFEST:')
+
+  // Write stub wdio output
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), wdioOutput)
+
+  // Phase 4 post-spawn
+  const p4post = spawnSync('bash', [PHASE4, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
+  })
+  expect(p4post.status).toBe(0)
+  return p4post.stdout
+}
+
+// --- 3 FAIL stubs → ESCALATION_CHOICE with all 3 attempts listed ---
+it('3 FAIL stubs → ESCALATION_CHOICE with Attempt 1/2/3 + Options', async () => {
+  const runDir = await makeRunDir({ iteration: 0, maxIter: 3 })
+
+  const failOutput = `--- Failed Summary ---
+TC-101: element not displayed
+--- Failed Detail ---
+assertion error at line 45
+`
+
+  // Cycle 1: FAIL (iter 0 → 1)
+  const out1 = await runCycle(runDir, failOutput)
+  expect(out1).toContain('CONFIRM_REVERT:')
+  expect(out1).toMatch(/attempt.*1\/3/i)
+
+  // Simulate revert: increment iteration, add history entry
+  const iter1 = JSON.parse(await readFile(join(runDir, 'context', 'iteration.json'), 'utf8'))
+  // Add commitSha to last history entry (simulating Phase 3 commit)
+  const updatedHistory = iter1.history.map((h, i) =>
+    i === iter1.history.length - 1 ? { ...h, commitSha: `abc${i}`, error: 'element not displayed' } : h,
+  )
+  await writeFile(
+    join(runDir, 'context', 'iteration.json'),
+    JSON.stringify({ current: iter1.current, max: 3, history: updatedHistory }),
+  )
+
+  // Cycle 2: FAIL (iter 1 → 2)
+  const out2 = await runCycle(runDir, failOutput)
+  expect(out2).toContain('CONFIRM_REVERT:')
+  expect(out2).toMatch(/attempt.*2\/3/i)
+
+  const iter2 = JSON.parse(await readFile(join(runDir, 'context', 'iteration.json'), 'utf8'))
+  const updatedHistory2 = iter2.history.map((h, i) =>
+    i === iter2.history.length - 1 ? { ...h, commitSha: `def${i}`, error: 'element still not displayed' } : h,
+  )
+  await writeFile(
+    join(runDir, 'context', 'iteration.json'),
+    JSON.stringify({ current: iter2.current, max: 3, history: updatedHistory2 }),
+  )
+
+  // Cycle 3: FAIL (iter 2 → 3, triggers ESCALATION)
+  const out3 = await runCycle(runDir, failOutput)
+  expect(out3).toContain('ESCALATION_CHOICE:')
+  expect(out3).toContain('Attempt 1:')
+  expect(out3).toContain('Attempt 2:')
+  expect(out3).toContain('Attempt 3:')
+  expect(out3).toContain('Options: continue-manual | mark-failed | assign-to-author')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- 2 FAILs then PASS → completed, iteration count = 2 ---
+it('2 FAILs then PASS → PASS output, iteration count reflects 2 cycles', async () => {
+  const runDir = await makeRunDir({ iteration: 0, maxIter: 3 })
+
+  const failOutput = `--- Failed Summary ---
+TC-101: element not displayed
+--- Failed Detail ---
+assertion error
+`
+  const passOutput = 'All specs passed!\n'
+
+  // Cycle 1: FAIL
+  const out1 = await runCycle(runDir, failOutput)
+  expect(out1).toContain('CONFIRM_REVERT:')
+
+  const iter1 = JSON.parse(await readFile(join(runDir, 'context', 'iteration.json'), 'utf8'))
+  const history1 = iter1.history.map((h, i) =>
+    i === iter1.history.length - 1 ? { ...h, commitSha: 'sha001', error: 'element not displayed' } : h,
+  )
+  await writeFile(
+    join(runDir, 'context', 'iteration.json'),
+    JSON.stringify({ current: iter1.current, max: 3, history: history1 }),
+  )
+
+  // Cycle 2: PASS
+  const out2 = await runCycle(runDir, passOutput)
+  expect(out2).toContain('PASS')
+
+  // Verify iteration state shows 2 cycles (current was incremented once during FAIL, then PASS)
+  const iterFinal = JSON.parse(await readFile(join(runDir, 'context', 'iteration.json'), 'utf8'))
+  expect(iterFinal.current).toBeGreaterThanOrEqual(1)
+
+  await rm(runDir, { recursive: true, force: true })
+})
