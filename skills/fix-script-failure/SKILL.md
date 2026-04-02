@@ -82,7 +82,8 @@ After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 4. Cross-check both signals (error output + MCP browser observation) against plan's `oldValue`/`newValue` — update plan if actual value differs from either
 
 5. If element is structurally absent from DOM and cannot be found by switching locators →
-   emit `POSSIBLE_PROD_ISSUE:` with screenshot evidence, update progress.json, stop
+   emit `POSSIBLE_PROD_ISSUE:` with screenshot evidence and reproduce steps, then **STOP**.
+   Do NOT update progress.json yet — wait for user confirmation (see Signal Handling).
 
 6. Determine all files to modify (spec, locator, constants, helper — any file the plan touches)
 
@@ -206,8 +207,33 @@ Present all 3 attempts to user via AskUserQuestion. Apply their choice.
 
 ### `POSSIBLE_PROD_ISSUE: <detail>`
 
-Show browser evidence to user. Do NOT apply any further edits. Report:
-> "This appears to be a product issue, not a test script issue. Evidence: <detail>"
+**STOP immediately. Do NOT update progress.json yet.**
+
+Present the following to the user via AskUserQuestion:
+
+```
+Possible product issue detected — no script change applied.
+
+Justification:
+  <explain why this is a product issue, not a test script issue>
+  e.g. "Element '<selector>' is absent from the DOM at this URL. Switching locators
+  (id, aria-label, text, xpath) all failed. The UI state matches the error exactly —
+  the element was removed or never rendered."
+
+Reproduce steps:
+  1. Log in as <role> at <BASE_URL>
+  2. Navigate to <path / screen>
+  3. <Any prerequisite actions from the spec>
+  4. Observe: <what is missing or broken>
+
+Screenshot: <path or MCP evidence>
+
+Confirm: mark TC as prod_issue and record in progress.json? (yes / no / investigate-more)
+```
+
+- **yes**: call `update_progress.sh "$TC_ID" '{"status":"prod_issue","justification":"<detail>"}'`, then stop this TC
+- **no**: stop without updating progress.json; user will handle manually
+- **investigate-more**: continue Phase 3 browser investigation before deciding
 
 ---
 
