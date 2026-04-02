@@ -112,7 +112,13 @@ fi
 # Read spec block (100 lines around the TC's it() block) if SPEC_REPO available
 SPEC_BLOCK=""
 if [[ -n "$SPEC_REPO" && -d "$SPEC_REPO" ]]; then
-  SPEC_PATH="$SPEC_REPO/tests/wdio/specs/$SPEC_FILE"
+  if [[ "$SPEC_FILE" = /* ]]; then
+    SPEC_PATH="$SPEC_FILE"
+  elif [[ "$SPEC_FILE" == *"/specs/"* ]]; then
+    SPEC_PATH="$SPEC_REPO/$SPEC_FILE"
+  else
+    SPEC_PATH="$SPEC_REPO/tests/wdio/specs/$SPEC_FILE"
+  fi
   if [[ -f "$SPEC_PATH" ]]; then
     # Find line number of the it('[TC_ID]...') block and extract context
     TC_LINE=$(grep -n "it\(.*$TC_ID" "$SPEC_PATH" | head -n1 | cut -d: -f1)

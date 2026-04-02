@@ -74,7 +74,7 @@ async function runCycle(runDir, wdioOutput) {
   // Phase 4 pre-spawn
   const p4pre = spawnSync('bash', [PHASE4, runDir], {
     encoding: 'utf8',
-    env: { ...process.env, SKILL_ROOT },
+    env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub' },
   })
   expect(p4pre.status).toBe(0)
   expect(p4pre.stdout).toContain('SPAWN_MANIFEST:')

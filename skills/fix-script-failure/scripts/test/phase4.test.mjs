@@ -54,7 +54,7 @@ it('outputs SPAWN_MANIFEST for wdio-verify', async () => {
 
   const result = spawnSync('bash', [SCRIPT, runDir], {
     encoding: 'utf8',
-    env: { ...process.env, SKILL_ROOT },
+    env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub' },
   })
 
   expect(result.status).toBe(0)

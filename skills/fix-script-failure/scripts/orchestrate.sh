@@ -78,12 +78,9 @@ run_phase() {
 
   # Check for agent-exit signals
   if echo "$output" | grep -q "^SPAWN_MANIFEST:"; then
-    if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
-      exit 0
-    fi
-    local manifest_path
-    manifest_path="$(echo "$output" | sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1)"
-    node "$SCRIPT_DIR/spawn_from_manifest.mjs" "$manifest_path" --cwd "$RUN_DIR"
+    # Always hand control back — caller is responsible for spawning from the manifest
+    # and running the corresponding phase --post step (phase2 validation, phase4, etc.)
+    exit 0
   fi
 
   if echo "$output" | grep -q "^CONFIRM_SPEC_CHANGE:"; then

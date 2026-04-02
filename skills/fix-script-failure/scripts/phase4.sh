@@ -45,10 +45,7 @@ if [[ "$POST_MODE" == "true" ]]; then
   if echo "$RAW_OUTPUT" | grep -qiE "ECONNREFUSED|503 Service|net::ERR_CONNECTION_REFUSED|ETIMEDOUT"; then
     detail=$(echo "$RAW_OUTPUT" | grep -iE "ECONNREFUSED|503 Service|ERR_CONNECTION_REFUSED|ETIMEDOUT" | head -n1)
     echo "SERVICE_UNAVAILABLE: $detail"
-    PROGRESS_JSON="${PROGRESS_JSON:-}"
-    if [[ -n "$PROGRESS_JSON" && -f "$PROGRESS_JSON" ]]; then
-      bash "$SCRIPT_DIR/update_progress.sh" "$TC_ID" '{"status":"pending_verification"}'
-    fi
+    # Do not update progress here — caller applies status based on user's retry/pending choice
     exit 0
   fi
 
@@ -69,7 +66,14 @@ if [[ "$POST_MODE" == "true" ]]; then
     echo "PASS"
     if [[ -z "${TEST_NO_GIT:-}" && -n "$SPEC_REPO" && -d "$SPEC_REPO" ]]; then
       git -C "$SPEC_REPO" pull --rebase origin "$BRANCH" 2>/dev/null || true
-      git -C "$SPEC_REPO" push -u origin "$BRANCH"
+      if ! git -C "$SPEC_REPO" push -u origin "$BRANCH"; then
+        echo "PUSH_ERROR"
+        PROGRESS_JSON="${PROGRESS_JSON:-}"
+        if [[ -n "$PROGRESS_JSON" && -f "$PROGRESS_JSON" ]]; then
+          bash "$SCRIPT_DIR/update_progress.sh" "$TC_ID" '{"status":"push_error"}'
+        fi
+        exit 0
+      fi
     fi
     PROGRESS_JSON="${PROGRESS_JSON:-}"
     if [[ -n "$PROGRESS_JSON" && -f "$PROGRESS_JSON" ]]; then
@@ -135,10 +139,7 @@ if [[ "$POST_MODE" == "true" ]]; then
     done
     echo ""
     echo "Options: continue-manual | mark-failed | assign-to-author"
-    PROGRESS_JSON="${PROGRESS_JSON:-}"
-    if [[ -n "$PROGRESS_JSON" && -f "$PROGRESS_JSON" ]]; then
-      bash "$SCRIPT_DIR/update_progress.sh" "$TC_ID" '{"status":"failed","error":"max_iterations_reached"}'
-    fi
+    # Do not update progress here — caller applies final status based on user's chosen option
   else
     # CONFIRM_REVERT: get commit SHA from latest history entry
     commit_sha=$(jq -r '.history[-1].commitSha // "unknown"' "$CONTEXT_DIR/iteration.json")
@@ -164,7 +165,11 @@ CURRENT_ITER=$(jq -r '.current' "$CONTEXT_DIR/iteration.json")
 
 # Build wdio run command
 WDIO_ROOT="${WDIO_ROOT:-$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null || echo "")}"
-WDIO_CMD="timeout 300 npm run wdio -- --spec ${SPEC_FILE} --baseUrl ${BASE_URL} --grep \"${TC_ID}\""
+[[ -n "$WDIO_ROOT" ]] || { echo "ERROR: wdioRoot is not set in WDIO_ROOT env or ~/.qa-skills-config.json" >&2; exit 1; }
+
+WDIO_BASEURL_FLAG=""
+[[ -n "$BASE_URL" ]] && WDIO_BASEURL_FLAG="--baseUrl ${BASE_URL}"
+WDIO_CMD="timeout 300 npm run wdio -- --spec ${SPEC_FILE} ${WDIO_BASEURL_FLAG} --grep \"${TC_ID}\""
 
 TASK_PROMPT="Run the following WDIO test command and report the result.
 
