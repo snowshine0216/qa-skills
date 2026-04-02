@@ -56,3 +56,7 @@ build/
 coverage/
 *.cover
 
+
+# Symlinks accidentally created inside skill folders by install scripts
+skills/*/*
+!skills/*/SKILL.md
