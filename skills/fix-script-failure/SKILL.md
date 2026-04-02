@@ -17,6 +17,8 @@ Script-driven skill. Invoke orchestrate.sh which handles Phase 1 (init + branch)
 and Phase 2 (fix planning spawn), then this agent handles Phase 3 (browser verify + apply)
 and calls phase4.sh directly.
 
+> **RULE: `npm run wdio` may ONLY be called in Phase 4. NEVER call it in Phases 1, 2, or 3.**
+
 ---
 
 ## Invoke
@@ -32,6 +34,7 @@ SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh <input> [--batch <progress_json
 ---
 
 ## Phase 1 — Init + Branch Setup
+**NEVER run `npm run wdio` in this phase.**
 
 Handled entirely by `orchestrate.sh → phase1.sh`. No agent action needed.
 
@@ -45,6 +48,7 @@ Handled entirely by `orchestrate.sh → phase1.sh`. No agent action needed.
 ---
 
 ## Phase 2 — Fix Planning
+**NEVER run `npm run wdio` in this phase.**
 
 After orchestrate.sh emits `SPAWN_MANIFEST: <path>`, read the manifest and spawn the fix-planner agent:
 
@@ -63,7 +67,7 @@ Proceed to **Phase 3**.
 ---
 
 ## Phase 3 — Browser Verify + Apply Fix
-Important: DO NOT launch wdio script in this phase. 
+**CRITICAL: NEVER run `npm run wdio` in this phase. WDIO execution is strictly reserved for Phase 4 only.**
 
 After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 
