@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1] - 2026-04-03
+
+### Added
+- **`validate-report.mjs`** — new Phase 5 for `ci-batch-report`: validates consolidated report markdown table formatting after generation. Auto-fixes missing blank lines before tables (validate → fix → recheck loop, up to 3 iterations). Non-blocking: unfixable issues are logged as warnings, not failures.
+
+### Fixed
+- **`ci-batch-report` table rendering** — failure tables were generated with only one newline after the Base URL list item, causing them to render as plain text in some markdown viewers. Fixed `buildFailuresTable()` to emit `\n\n` (blank line) before the table header.
+
 ## [0.7.0] - 2026-04-02
 
 ### Added

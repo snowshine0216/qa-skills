@@ -320,3 +320,13 @@ describe('countScriptFixes', () => {
     expect(countScriptFixes(jobs)).toBe(3)
   })
 })
+
+describe('buildConsolidatedReport — table formatting (regression)', () => {
+  it('failures table has a blank line before the header row (not directly after list item)', () => {
+    const failure = { tcId: 'tc1', specFile: 'foo.spec.js' }
+    const jobs = [makeJob({ status: 'failed', failures: [failure], baseUrl: 'http://app.example.com' })]
+    const report = buildConsolidatedReport(jobs, '1.0', '2026-04-01T00:00:00.000Z')
+    // The Base URL list item must be followed by a blank line before the table starts
+    expect(report).toContain('- **Base URL:** http://app.example.com\n\n| TC ID')
+  })
+})
