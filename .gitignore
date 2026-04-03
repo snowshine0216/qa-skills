@@ -8,7 +8,7 @@ yarn-error.log*
 .env
 .envrc
 
-.claude
+.claude/settings.local.json
 # Output (preserve .gitkeep)
 output/*
 !output/.gitkeep

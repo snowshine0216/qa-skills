@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.2] - 2026-04-03
+
+### Added
+- **`employee-review` skill** — new Claude Code skill at `.claude/skills/employee-review/SKILL.md`. Automates annual Workday performance review workflow: imports browser cookies, navigates to the review URL, discovers form structure, gathers evidence from GitHub PRs and Jira tickets, drafts comments per question, waits for user approval, then fills the form field by field. Output saved to `output/employee-review/<date>/`.
+- **`.claude/skills/` tracked in git** — updated `.gitignore` to track `.claude/skills/` while keeping `settings.local.json` private, so project-level Claude Code skills can be synced to GitHub.
+
 ## [0.7.1] - 2026-04-03
 
 ### Added
