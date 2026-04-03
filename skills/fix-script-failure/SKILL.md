@@ -32,12 +32,12 @@ Create the file if it doesn't exist:
 {
   "wdioRoot": "/path/to/your/wdio/project",
   "nodeVersion": "20.20.2",
-  "specKind": "demo"
+  "specKind": "regression"
 }
 ```
 
 All fields can also be provided as environment variables (`WDIO_ROOT`, `NODE_VERSION`, `SPEC_KIND`).
-`wdioRoot` is required; `nodeVersion` and `specKind` have defaults (`20.20.2` and `demo`).
+`wdioRoot` is required; `nodeVersion` and `specKind` have defaults (`20.20.2` and `regression`).
 
 ---
 
