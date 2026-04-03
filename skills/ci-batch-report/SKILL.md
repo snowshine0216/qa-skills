@@ -4,6 +4,16 @@ description: Run analyze-job-report in parallel for a batch of Jenkins jobs and 
 command: scripts/run.sh
 ---
 
+## Preamble (run first)
+
+```bash
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 Run `analyze-job-report` for every job defined in `jobs.json`, resolving each build by
 `MSTR_PLATFORM_VERSION`, spawning subagents in parallel, then consolidating all
 `final-failures.json` outputs into a single report and a `progress.json` tracking file.

@@ -6,6 +6,16 @@ description: >
 command: bash skills/qa-plan-orchestrator/scripts/run.sh
 ---
 
+## Preamble (run first)
+
+```bash
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 # qa-plan-orchestrator
 
 Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases:
