@@ -10,6 +10,7 @@ import { findBuildByVersion, fetchBuildsForJob } from './find-build.mjs'
 import { buildSpawnManifest } from './build-spawn-manifest.mjs'
 import { buildConsolidatedReport, loadFinalFailures, loadMetadata } from './consolidate-reports.mjs'
 import { writeProgress } from './progress.mjs'
+import { validateAndFixReport } from './validate-report.mjs'
 
 const repoRoot = new URL('../../../', import.meta.url).pathname
 
@@ -148,6 +149,16 @@ async function resumePhases(runDir) {
   const report = buildConsolidatedReport(enrichedJobResults, version, timestamp)
   const reportPath = join(runDir, 'consolidated-report.md')
   writeFileSync(reportPath, report, 'utf8')
+
+  // Phase 5: validate and auto-fix markdown table formatting
+  const { fixed, iterations, remaining } = validateAndFixReport(reportPath)
+  if (fixed) {
+    console.log(`[ci-batch-report] Phase 5: Report formatting fixed in ${iterations} iteration(s)`)
+  }
+  if (remaining.length > 0) {
+    console.warn(`[ci-batch-report] Phase 5: ${remaining.length} formatting issue(s) not auto-fixable — review report manually`)
+    for (const r of remaining) console.warn(`  - ${r}`)
+  }
 
   const progressPath = join(runDir, 'progress.json')
   writeProgress(progressPath, version, enrichedJobResults)

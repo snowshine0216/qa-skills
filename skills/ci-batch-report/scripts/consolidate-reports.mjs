@@ -20,7 +20,7 @@ function countVerdict(jobResults, verdict) {
 function buildFailuresTable(failures) {
   if (!failures || failures.length === 0) return ''
   const rows = failures.map(buildFailureRow).join('\n')
-  return `\n${TABLE_HEADER}\n${rows}`
+  return `\n\n${TABLE_HEADER}\n${rows}`
 }
 
 // Pure: build the Failed Job Details section
