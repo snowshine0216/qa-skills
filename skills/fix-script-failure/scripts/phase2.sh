@@ -60,7 +60,7 @@ if [[ "$POST_MODE" == "true" ]]; then
   # Append to iteration.json history
   ITER_FILE="$CONTEXT_DIR/iteration.json"
   if [[ -f "$ITER_FILE" ]]; then
-    current_iter=$(jq -r '.current' "$ITER_FILE")
+    current_iter=$(jq -r '.history | length' "$ITER_FILE")
     plan_summary=$(jq -c '.' "$CONTEXT_DIR/fix_plan.json")
     tmp_iter="${ITER_FILE}.tmp"
     jq -n \
@@ -97,7 +97,7 @@ fi
 TC_ID=$(jq -r '.tcId' "$CONTEXT_DIR/init.json")
 SPEC_FILE=$(jq -r '.specFile' "$CONTEXT_DIR/init.json")
 SPEC_REPO=$(jq -r '.specRepo // empty' "$CONTEXT_DIR/init.json")
-CURRENT_ITER=$(jq -r '.current' "$CONTEXT_DIR/iteration.json")
+CURRENT_ITER=$(jq -r '.history | length' "$CONTEXT_DIR/iteration.json")
 ITER_HISTORY=$(jq -c '.history' "$CONTEXT_DIR/iteration.json")
 
 # Read error message: use retry_error.json on iter>0, else init.json
