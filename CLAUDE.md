@@ -110,6 +110,7 @@
 - Shared code → `lib/` (notification clients, env loader, output resolver)
 - Skill-specific code → `skills/<name>/`
 
+
 ---
 
 ## Test-Driven Development
@@ -129,6 +130,7 @@ All coding must follow TDD. Tests are written before implementation.
 - Each test covers one behavior or scenario
 - Tests must be fast, isolated, and deterministic
 - Keep test code as clean as production code
+- When executing a plan, minimize time in planning/design mode. If the plan has been reviewed and approved, proceed directly to implementation. Do not re-enter plan mode unless explicitly asked.
 
 ### Test Structure
 
@@ -169,6 +171,9 @@ Node 18 reached EOL April 2025. Node 22 LTS reached EOL October 2025. Use Node 2
 - **Shell invocation**: `source '.venv/bin/activate' && python -m <module>`
 
 ---
+## CLI Environment
+- **gh**: The `gh` CLI is installed at `/opt/homebrew/bin/gh`. If `gh` is not found, check `/opt/homebrew/bin/` before reporting it as unavailable.
+---
 
 ## Notification Channels
 
@@ -198,6 +203,9 @@ Node 18 reached EOL April 2025. Node 22 LTS reached EOL October 2025. Use Node 2
 ---
 
 ## Quick Decision Guides
+
+**Show plan path**
+- After completing a plan review or autoplan workflow, clearly state where the output file was saved (full path).
 
 **Should this be in lib/ or skills/?**
 

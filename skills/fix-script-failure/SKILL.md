@@ -52,7 +52,6 @@ SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh <input> [--batch <progress_json
 ---
 
 ## Phase 1 — Init + Branch Setup
-**NEVER run `npm run wdio` in this phase.**
 
 Handled entirely by `orchestrate.sh → phase1.sh`. No agent action needed.
 
@@ -66,7 +65,6 @@ Handled entirely by `orchestrate.sh → phase1.sh`. No agent action needed.
 ---
 
 ## Phase 2 — Fix Planning
-**NEVER run `npm run wdio` in this phase.**
 
 After orchestrate.sh emits `SPAWN_MANIFEST: <path>`, read the manifest and spawn the fix-planner agent:
 
@@ -85,7 +83,6 @@ Proceed to **Phase 3**.
 ---
 
 ## Phase 3 — Browser Verify + Apply Fix
-**CRITICAL: NEVER run `npm run wdio` in this phase. WDIO execution is strictly reserved for Phase 4 only.**
 
 After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 
