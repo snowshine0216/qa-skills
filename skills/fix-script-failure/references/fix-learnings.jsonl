@@ -26,3 +26,9 @@
   "targetFile": "regression/login.spec.js",
   "ts": "10:38:23Z"
 }
+{"ts":"2026-04-03T05:06:16Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
+{"ts":"2026-04-03T05:06:25Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
+{"ts":"2026-04-03T05:10:23Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
+{"ts":"2026-04-03T05:10:25Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
+{"ts":"2026-04-03T05:13:50Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
+{"ts":"2026-04-03T05:13:53Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}

@@ -170,9 +170,48 @@ assertion error
   const out2 = await runCycle(runDir, passOutput)
   expect(out2).toContain('PASS')
 
-  // Verify iteration state shows 2 cycles (current was incremented once during FAIL, then PASS)
+  // Verify iteration state shows 2 cycles (phase2 appended 2 history entries)
   const iterFinal = JSON.parse(await readFile(join(runDir, 'context', 'iteration.json'), 'utf8'))
-  expect(iterFinal.current).toBeGreaterThanOrEqual(1)
+  expect(iterFinal.history.length).toBeGreaterThanOrEqual(2)
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- phase4 FAIL twice without phase2 does not advance history length ---
+it('phase4 FAIL twice without phase2 does not advance history length', async () => {
+  // Setup: 1 history entry (after one phase2 cycle)
+  const runDir = await makeRunDir({
+    iteration: 0,
+    history: [{ iteration: 0, plan: { strategy: 'update_label' }, commitSha: 'abc1234' }],
+  })
+  const failOutput = `--- Failed Summary ---
+TC-101: element not found
+--- Failed Detail ---
+details`
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), failOutput)
+
+  // First phase4 FAIL (no phase2 in between)
+  const r1 = spawnSync('bash', [PHASE4, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
+  })
+  expect(r1.status).toBe(0)
+  expect(r1.stdout).toContain('CONFIRM_REVERT:')
+  expect(r1.stdout).toMatch(/attempt.*1\/3/i) // history_len=1
+
+  // Second phase4 FAIL (still no phase2 in between)
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), failOutput)
+  const r2 = spawnSync('bash', [PHASE4, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
+  })
+  expect(r2.status).toBe(0)
+  expect(r2.stdout).toContain('CONFIRM_REVERT:')
+  expect(r2.stdout).toMatch(/attempt.*1\/3/i) // history_len still 1 — no divergence
+
+  // Verify history length is still 1 (phase4 FAIL does NOT advance it)
+  const iter = JSON.parse(await readFile(join(runDir, 'context', 'iteration.json'), 'utf8'))
+  expect(iter.history).toHaveLength(1)
 
   await rm(runDir, { recursive: true, force: true })
 })

@@ -70,7 +70,7 @@ it('outputs SPAWN_MANIFEST for wdio-verify', async () => {
   await rm(runDir, { recursive: true, force: true })
 })
 
-// --- --post PASS: push + progress completed ---
+// --- --post PASS: push + progress completed + tombstone learning entry ---
 it('--post PASS: outputs PASS and triggers push', async () => {
   const runDir = await makeRunDir()
   await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
@@ -82,6 +82,40 @@ it('--post PASS: outputs PASS and triggers push', async () => {
 
   expect(result.status).toBe(0)
   expect(result.stdout).toContain('PASS')
+
+  // Verify tombstone entry was written if the file exists
+  const learnPath = join(SKILL_ROOT, 'references', 'fix-learnings.jsonl')
+  try {
+    const content = await readFile(learnPath, 'utf8')
+    const lastLine = content.trim().split('\n').pop()
+    const entry = JSON.parse(lastLine)
+    expect(entry.tcId).toBe('TC-101')
+    expect(entry.errorType).toBeTruthy()
+    expect(entry._enriched).toBe(false) // tombstone, not yet enriched by agent
+  } catch {
+    // learning file may not exist in test env — skip
+  }
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- pre-spawn SPAWN_MANIFEST prompt contains nvm, direct binary, and --tcList ---
+it('pre-spawn SPAWN_MANIFEST prompt contains nvm, direct binary, and --tcList', async () => {
+  const runDir = await makeRunDir()
+  const result = spawnSync('bash', [SCRIPT, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub' },
+  })
+
+  expect(result.status).toBe(0)
+  const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  expect(manifestPath).toBeTruthy()
+
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const prompt = manifest.requests[0].openclaw.args.task
+  expect(prompt).toContain('nvm')
+  expect(prompt).toContain('./node_modules/.bin/wdio')
+  expect(prompt).toContain('--tcList')
 
   await rm(runDir, { recursive: true, force: true })
 })

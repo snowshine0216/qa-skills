@@ -27,7 +27,7 @@ if [[ "$POST_MODE" == "true" ]]; then
   TC_ID=$(jq -r '.tcId' "$CONTEXT_DIR/init.json")
   BRANCH=$(jq -r '.branch' "$CONTEXT_DIR/init.json")
   SPEC_REPO=$(jq -r '.specRepo // empty' "$CONTEXT_DIR/init.json")
-  CURRENT_ITER=$(jq -r '.current' "$CONTEXT_DIR/iteration.json")
+  CURRENT_ITER=$(jq -r '.history | length' "$CONTEXT_DIR/iteration.json")
 
   # --- Pre-parse step: scan full output for global service/login keywords ---
   # (before sectional parse — login failures may appear in preamble)
@@ -81,26 +81,20 @@ if [[ "$POST_MODE" == "true" ]]; then
       bash "$SCRIPT_DIR/update_progress.sh" "$TC_ID" \
         "$(jq -n --arg t "$pushed_at" '{"status":"completed","pushed_at":$t}')"
     fi
-    # Write fix-learnings.jsonl
+    # Write tombstone fix-learnings entry (agent enriches after reviewing fix_plan.json)
+    tc_id=$(jq -r '.tcId' "$CONTEXT_DIR/init.json" 2>/dev/null || echo "")
     error_type=$(jq -r '.errorType // empty' "$CONTEXT_DIR/fix_plan.json" 2>/dev/null || echo "")
-    strategy=$(jq -r '.strategy // empty' "$CONTEXT_DIR/fix_plan.json" 2>/dev/null || echo "")
-    target_file=$(jq -r '.targetFile // empty' "$CONTEXT_DIR/fix_plan.json" 2>/dev/null || echo "")
-    error_msg=$(jq -r '.errorMsg // empty' "$CONTEXT_DIR/init.json" 2>/dev/null || echo "")
-    ts=$(date -u +"%H:%M:%SZ")
-    jq -n \
-      --arg em "$error_msg" \
-      --arg et "$error_type" \
-      --arg s "$strategy" \
-      --arg tf "$target_file" \
-      --arg ts "$ts" \
-      '{"errorMsg":$em,"errorType":$et,"strategy":$s,"targetFile":$tf,"ts":$ts}' \
+    ts=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    jq -cn --arg ts "$ts" --arg tcId "$tc_id" --arg et "$error_type" \
+      '{"ts":$ts,"tcId":$tcId,"errorType":$et,"_enriched":false}' \
       >> "$SKILL_ROOT/references/fix-learnings.jsonl" 2>/dev/null || true
     exit 0
   fi
 
-  # FAIL: increment iteration counter
+  # FAIL: derive current iteration from history length
   next_iter=$((CURRENT_ITER + 1))
   iter_max=$(jq -r '.max' "$CONTEXT_DIR/iteration.json")
+  history_len=$(jq -r '.history | length' "$CONTEXT_DIR/iteration.json")
 
   # Write retry_error.json
   jq -n \
@@ -110,27 +104,24 @@ if [[ "$POST_MODE" == "true" ]]; then
     '{"iteration": ($iter | tonumber), "failedSummary": $summary, "failedDetail": $detail}' \
     > "$CONTEXT_DIR/retry_error.json"
 
-  # Update iteration counter and annotate last history entry with error
+  # Annotate last history entry with error (do not update .current)
   tmp_iter="$CONTEXT_DIR/iteration.json.tmp"
   err_snippet=$(echo "$FAILED_SUMMARY" | head -n2)
   jq -n \
     --slurpfile iter "$CONTEXT_DIR/iteration.json" \
-    --argjson n "$next_iter" \
     --arg err "$err_snippet" \
     '
     $iter[0]
-    | .current = $n
     | if (.history | length) > 0 then
         .history[-1].error = $err
       else . end
     ' > "$tmp_iter" && mv "$tmp_iter" "$CONTEXT_DIR/iteration.json"
 
-  if [[ "$next_iter" -ge "$iter_max" ]]; then
-    # ESCALATION: show all 3 attempts
+  if [[ "$history_len" -ge "$iter_max" ]]; then
+    # ESCALATION: show all committed attempts
     HISTORY=$(jq -c '.history' "$CONTEXT_DIR/iteration.json")
     echo "ESCALATION_CHOICE: tc=${TC_ID}"
     # Emit one line per attempt from history
-    history_len=$(echo "$HISTORY" | jq 'length')
     for ((i=0; i<history_len; i++)); do
       attempt_num=$((i + 1))
       plan_summary=$(echo "$HISTORY" | jq -r --argjson i "$i" '.[$i].plan.strategy + " — " + (.[$i].plan.rationale // "no rationale")')
@@ -143,8 +134,8 @@ if [[ "$POST_MODE" == "true" ]]; then
   else
     # CONFIRM_REVERT: get commit SHA from latest history entry
     commit_sha=$(jq -r '.history[-1].commitSha // "unknown"' "$CONTEXT_DIR/iteration.json")
-    attempt_n="${next_iter}"
-    echo "CONFIRM_REVERT: commit=${commit_sha} attempt=${attempt_n}/3"
+    attempt_n="${history_len}"
+    echo "CONFIRM_REVERT: commit=${commit_sha} attempt=${attempt_n}/${iter_max}"
     echo "  justification: ${FAILED_SUMMARY}"
   fi
 
@@ -161,15 +152,27 @@ BRANCH=$(jq -r '.branch' "$CONTEXT_DIR/init.json")
 TC_ID=$(jq -r '.tcId' "$CONTEXT_DIR/init.json")
 SPEC_FILE=$(jq -r '.specFile' "$CONTEXT_DIR/init.json")
 BASE_URL=$(jq -r '.baseUrl // empty' "$CONTEXT_DIR/init.json")
-CURRENT_ITER=$(jq -r '.current' "$CONTEXT_DIR/iteration.json")
+CURRENT_ITER=$(jq -r '.history | length' "$CONTEXT_DIR/iteration.json")
 
 # Build wdio run command
 WDIO_ROOT="${WDIO_ROOT:-$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null || echo "")}"
 [[ -n "$WDIO_ROOT" ]] || { echo "ERROR: wdioRoot is not set in WDIO_ROOT env or ~/.qa-skills-config.json" >&2; exit 1; }
 
+NODE_VERSION="${NODE_VERSION:-$(jq -r '.nodeVersion // "20.20.2"' ~/.qa-skills-config.json 2>/dev/null || echo "20.20.2")}"
+SPEC_KIND="${SPEC_KIND:-$(jq -r '.specKind // "demo"' ~/.qa-skills-config.json 2>/dev/null || echo "demo")}"
+SAFE_TC=$(jq -r '.safeTc // .tcId' "$CONTEXT_DIR/init.json")
+
+# Normalize spec path: prepend specs/ if not already absolute or prefixed
+if [[ "$SPEC_FILE" == /* || "$SPEC_FILE" == specs/* || "$SPEC_FILE" == tests/wdio/* ]]; then
+  SPEC_ARG="$SPEC_FILE"
+else
+  SPEC_ARG="specs/$SPEC_FILE"
+fi
+
 WDIO_BASEURL_FLAG=""
 [[ -n "$BASE_URL" ]] && WDIO_BASEURL_FLAG="--baseUrl ${BASE_URL}"
-WDIO_CMD="HEADLESS=true npm run wdio -- --spec ${SPEC_FILE} ${WDIO_BASEURL_FLAG} --grep \"${TC_ID}\""
+
+WDIO_CMD='export NVM_DIR="$HOME/.nvm" && [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" && nvm use '"${NODE_VERSION}"' 2>&1 | tail -1 && node --version && HEADLESS=true RETRY=1 MAX_INSTANCES=2 ./node_modules/.bin/wdio run ./wdio.conf.ts --specKind '"${SPEC_KIND}"' --spec "'"${SPEC_ARG}"'" '"${WDIO_BASEURL_FLAG}"' --tcList='"${SAFE_TC}"' --grep "'"${SAFE_TC}"'"'
 
 TASK_PROMPT="Run the following WDIO test command and report the result.
 

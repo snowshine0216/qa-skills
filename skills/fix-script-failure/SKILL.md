@@ -13,6 +13,24 @@ description: >
 
 # Fix Script Failure
 
+## Configuration
+
+This skill reads `~/.qa-skills-config.json` for environment-specific settings.
+Create the file if it doesn't exist:
+
+```json
+{
+  "wdioRoot": "/path/to/your/wdio/project",
+  "nodeVersion": "20.20.2",
+  "specKind": "demo"
+}
+```
+
+All fields can also be provided as environment variables (`WDIO_ROOT`, `NODE_VERSION`, `SPEC_KIND`).
+`wdioRoot` is required; `nodeVersion` and `specKind` have defaults (`20.20.2` and `demo`).
+
+---
+
 Script-driven skill. Invoke orchestrate.sh which handles Phase 1 (init + branch)
 and Phase 2 (fix planning spawn), then this agent handles Phase 3 (browser verify + apply)
 and calls phase4.sh directly.
@@ -85,9 +103,29 @@ After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 
 4. Cross-check both signals (error output + MCP browser observation) against plan's `oldValue`/`newValue` — update plan if actual value differs from either
 
-5. If element is structurally absent from DOM and cannot be found by switching locators →
-   emit `POSSIBLE_PROD_ISSUE:` with screenshot evidence and reproduce steps, then **STOP**.
-   Do NOT update progress.json yet — wait for user confirmation (see Signal Handling).
+5. Evaluate whether observed failures indicate a product issue using this rubric:
+
+   **Trigger `POSSIBLE_PROD_ISSUE:` if ANY of the following:**
+   - Element is structurally absent from DOM and cannot be found by switching locators
+     (id, aria-label, text content, xpath) — the element was removed or never rendered
+   - You have manually executed all spec steps in the browser, element IS present and
+     interactable, but the actual UI outcome (value/state/navigation) differs from the
+     spec's expected value in a way that is NOT a locator or selector problem —
+     the product behavior itself is wrong
+
+   **Do NOT trigger `POSSIBLE_PROD_ISSUE:` for:**
+   - Locator broken or selector out of date (element exists, wrong selector)
+   - Timing issue (element not yet displayed/enabled, retry would pass)
+   - Missing prerequisite step in the spec
+   - Environment, auth, or network issue
+
+   When emitting `POSSIBLE_PROD_ISSUE:`:
+   - Include all manual reproduce steps taken in the browser
+   - Include a screenshot showing actual vs expected state
+   - State clearly whether the element was absent OR present-but-wrong-behavior
+   - For absent-element: confirm that locator switching was attempted
+
+   After emitting, **STOP** and wait for user confirmation. Do NOT update progress.json yet.
 
 6. Determine all files to modify (spec, locator, constants, helper — any file the plan touches)
 
@@ -136,7 +174,28 @@ Write `spawn_results.json` to `<run_dir>/context/`.
 Then call `phase4.sh <run_dir> --post` to parse the result.
 
 Handle the output signal from `phase4.sh --post`:
-- `PASS` → done for this TC
+- `PASS` → enrich the fix-learning entry, then mark TC done:
+  1. Read `context/fix_plan.json` and `context/init.json`
+  2. Read the last line of `$SKILL_ROOT/references/fix-learnings.jsonl` (the tombstone just written)
+  3. Replace it with a rich entry containing ALL these fields:
+     - `ts` — from tombstone
+     - `tcId`, `specFile`, `errorMsg` — from init.json
+     - `errorType`, `strategy`, `targetFile`, `locatorSnippet`,
+       `oldValue`, `newValue`, `rationale`, `confidence` — from fix_plan.json
+     - `additionalEdits` — from fix_plan.json (omit key if absent)
+     - `rootCause` — your synthesis: 2–3 technical sentences explaining WHY this
+       class of error occurs (the mechanism, not a restatement of the error message)
+     - `recognitionTip` — 1–2 sentences on how to spot this pattern quickly in
+       future error messages
+     - `generalizability` — 1–2 sentences on how broadly the fix pattern applies
+     - `_enriched`: true
+  4. Use `jq -c` to compact to a single line, replace the last line:
+     ```bash
+     # Remove last line (tombstone) and append rich entry
+     head -n -1 "$SKILL_ROOT/references/fix-learnings.jsonl" > /tmp/fl_tmp && mv /tmp/fl_tmp "$SKILL_ROOT/references/fix-learnings.jsonl"
+     echo '<rich_json_line>' >> "$SKILL_ROOT/references/fix-learnings.jsonl"
+     ```
+  5. TC is done
 - `CONFIRM_REVERT:` → handle as described in Signal Handling
 - `ESCALATION_CHOICE:` → handle as described in Signal Handling
 - `SERVICE_UNAVAILABLE:` → handle as described in Signal Handling
@@ -249,7 +308,9 @@ Confirm: mark TC as prod_issue and record in progress.json? (yes / no / investig
 ```
 
 - **yes**: call `update_progress.sh "$TC_ID" '{"status":"prod_issue","justification":"<detail>"}'`, then stop this TC
-- **no**: stop without updating progress.json; user will handle manually
+- **no**: treat as a script or environment issue, not a product issue. Resume from
+  Phase 3 step 6 (apply the fix from fix_plan.json) → Phase 4 verification.
+  Do NOT update progress.json with prod_issue status.
 - **investigate-more**: continue Phase 3 browser investigation before deciding
 
 ---
