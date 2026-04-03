@@ -121,7 +121,7 @@ if [[ -n "$SPEC_REPO" && -d "$SPEC_REPO" ]]; then
   fi
   if [[ -f "$SPEC_PATH" ]]; then
     # Find line number of the it('[TC_ID]...') block and extract context
-    TC_LINE=$(grep -n "it\(.*$TC_ID" "$SPEC_PATH" | head -n1 | cut -d: -f1)
+    TC_LINE=$(grep -nE "it\(.*$TC_ID" "$SPEC_PATH" | head -n1 | cut -d: -f1)
     if [[ -n "$TC_LINE" ]]; then
       START=$((TC_LINE > 50 ? TC_LINE - 50 : 1))
       SPEC_BLOCK=$(awk "NR>=$START && NR<=$((TC_LINE + 50))" "$SPEC_PATH")
