@@ -26,14 +26,6 @@
   "targetFile": "regression/login.spec.js",
   "ts": "10:38:23Z"
 }
-<<<<<<< Updated upstream
-{"ts":"2026-04-03T05:06:16Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
-{"ts":"2026-04-03T05:06:25Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
-{"ts":"2026-04-03T05:10:23Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
-{"ts":"2026-04-03T05:10:25Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
-{"ts":"2026-04-03T05:13:50Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
-{"ts":"2026-04-03T05:13:53Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
-=======
 {
   "errorMsg": "element (\"[role=\\\"dialog\\\"] .mstrd-Button--outline\") still not displayed after 60000ms",
   "errorType": "dialog_confirm_button_class_changed",
@@ -41,4 +33,3 @@
   "targetFile": "tests/wdio/pageObjects/snapshots/SnapshotsAction.js",
   "ts": "01:40:17Z"
 }
->>>>>>> Stashed changes
