@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.2] - 2026-04-03
+
+### Fixed
+- **`fix-script-failure` iteration counter** — `phase4.sh` and `phase2.sh` now derive the current iteration from `history | length` instead of the `.current` field. Previously, `phase4.sh` incremented `.current` on every FAIL path even without a new fix plan, causing false ESCALATION and incorrect CONFIRM_REVERT targeting (e.g., TC99505_02 showed `current:3` with only 1 history entry). The `.current` field is now semantically inert and no longer mutated.
+- **`fix-script-failure` WDIO_CMD** — The wdio-verify command now sources NVM, uses `./node_modules/.bin/wdio run` directly (instead of `npm run wdio`), and passes `--tcList` and `--grep` using the sanitized `safeTc` field. `NODE_VERSION` and `SPEC_KIND` are configurable via env var or `~/.qa-skills-config.json`.
+- **`fix-script-failure` product issue "no" path** — When a user denies a `POSSIBLE_PROD_ISSUE`, the skill now continues to Phase 3 step 6 (apply fix) → Phase 4 verification, instead of dead-ending. The product issue rubric now covers both element-absent and behavior-mismatch cases.
+- **`fix-script-failure` CONFIRM_REVERT display** — The attempt counter now uses `${iter_max}` instead of the hardcoded `/3`, matching the actual configured max.
+
+### Changed
+- **`fix-script-failure` fix-learnings.jsonl** — On PASS, `phase4.sh` now writes a minimal tombstone entry (`{ts, tcId, errorType, _enriched: false}`) instead of a 5-field shell-generated record. The agent enriches it post-PASS with full rationale, rootCause, recognitionTip, and generalizability fields.
+- **`fix-script-failure` SKILL.md** — Added `## Configuration` section documenting `~/.qa-skills-config.json` schema (`wdioRoot`, `nodeVersion`, `specKind`).
+
 ## [0.6.1] - 2026-04-02
 
 ### Changed
