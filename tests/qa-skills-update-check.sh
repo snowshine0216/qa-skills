@@ -26,28 +26,22 @@ chmod +x "$MOCK_DIR/gh"
 # ── Test 1: gh not installed → exits 0 silently ───────────────────────────────
 echo ""
 echo "=== 1. gh not installed → exits 0 silently ==="
-# Create a fake gh that exits 127 (simulates command not found at the OS level)
-cat > "$MOCK_DIR/gh-missing" << 'EOF'
-#!/usr/bin/env bash
-exit 127
-EOF
-chmod +x "$MOCK_DIR/gh-missing"
-# Rename to gh temporarily (use a separate mock dir so test 2 is unaffected)
-MOCK_DIR_NO_GH=$(mktemp -d)
-cat > "$MOCK_DIR_NO_GH/gh" << 'EOF'
-#!/usr/bin/env bash
-exit 127
-EOF
-chmod +x "$MOCK_DIR_NO_GH/gh"
-OUTPUT=$(PATH="$MOCK_DIR_NO_GH:$PATH" bash "$UPDATE_CHECK" 2>&1 || true)
-EXIT_CODE=$(PATH="$MOCK_DIR_NO_GH:$PATH" bash "$UPDATE_CHECK" 2>/dev/null; echo $?)
+# Build a PATH with gh's directory removed so command -v gh truly fails
+GH_BIN=$(command -v gh 2>/dev/null || true)
+if [ -n "$GH_BIN" ]; then
+  GH_DIR=$(dirname "$GH_BIN")
+  PATH_NO_GH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -v "^${GH_DIR}$" | paste -sd ':')
+else
+  PATH_NO_GH="$PATH"
+fi
+OUTPUT=$(PATH="$PATH_NO_GH" bash "$UPDATE_CHECK" 2>&1 || true)
+EXIT_CODE=$(PATH="$PATH_NO_GH" bash "$UPDATE_CHECK" 2>/dev/null; echo $?)
 [ "$EXIT_CODE" = "0" ] \
   && ok "exits 0 when gh not installed" \
   || nok "exits 0 when gh not installed (exit: $EXIT_CODE)"
 [ -z "$OUTPUT" ] \
   && ok "no output when gh not installed" \
   || nok "no output when gh not installed (got: $OUTPUT)"
-rm -rf "$MOCK_DIR_NO_GH"
 
 # ── Test 2: gh auth expired (gh exits non-zero) → exits 0 silently ───────────
 echo ""

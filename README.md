@@ -119,7 +119,7 @@ Skills appear as `/` slash commands in GitHub Copilot Chat (VS Code) and Claude 
 qa-skills link   # creates global ~/.copilot/skills and ~/.copilot/agents symlinks
 ```
 
-Credentials are auto-resolved from `~/.qa-skills/.env` — no per-repo `.env` copying needed.
+Credentials are auto-resolved from `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env` — no per-repo `.env` copying needed.
 
 > **Claude Code users:** no `link` needed — `install.sh` already links all skills to `~/.claude/skills/` globally.
 >
@@ -164,7 +164,7 @@ qa-skills link
 
 This creates `~/.copilot/skills` and `~/.copilot/agents` symlinks pointing to this install. No repo path needed.
 
-**Credentials:** auto-resolved from `~/.qa-skills/.env` — no per-repo `.env` copying or symlinking needed.
+**Credentials:** auto-resolved from `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env` — no per-repo `.env` copying or symlinking needed.
 
 ### Primary skills
 
