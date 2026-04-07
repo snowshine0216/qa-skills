@@ -49,19 +49,28 @@ export function buildJobEntry(job, imagePairs) {
   }
 }
 
+// Pure: sanitize a test name for safe use in filenames (strips path traversal chars)
+export function sanitizeTestNameForFile(testName) {
+  return String(testName).replace(/[^a-zA-Z0-9_.-]/g, '_')
+}
+
 // Pure: map HTML report mismatch images to image pairs for downstream analysis
 export function buildMismatchImagePairs(mismatchImages) {
-  return mismatchImages.map(({ testName, imageIndex }) => ({
-    label: `${testName}_${imageIndex}`,
-    baselineFile: null,
-    actualFile: `${testName}_${imageIndex}.png`,
-  }))
+  return mismatchImages.map(({ testName, imageIndex }) => {
+    const safeName = sanitizeTestNameForFile(testName)
+    return {
+      label: `${safeName}_${imageIndex}`,
+      baselineFile: null,
+      actualFile: `${safeName}_${imageIndex}.png`,
+    }
+  })
 }
 
 // Effect: sanitize job name for use as directory name
 function sanitizeJobName(name) {
   return String(name).replace(/[^a-zA-Z0-9_-]/g, '_')
 }
+
 
 // Effect: download mismatch images from HTML Publisher report + console for a single job
 export async function downloadJobImages(job, runDir, config, ciLabel, fetchFn = fetch) {
@@ -75,10 +84,16 @@ export async function downloadJobImages(job, runDir, config, ciLabel, fetchFn = 
   const buildBaseUrl = job.buildUrl.replace(/\/$/, '')
   const reportBaseUrl = `${buildBaseUrl}/HTML_20Report`
 
+  const fetchOpts = (extra = {}) => ({
+    headers: { Authorization: authHeader },
+    signal: AbortSignal.timeout(30_000),
+    ...extra,
+  })
+
   // Fetch HTML Publisher report and parse mismatch image locations
   let mismatchImages = []
   try {
-    const htmlRes = await fetchFn(`${reportBaseUrl}/result.html`, { headers: { Authorization: authHeader } })
+    const htmlRes = await fetchFn(`${reportBaseUrl}/result.html`, fetchOpts())
     if (htmlRes.ok) {
       const html = await htmlRes.text()
       mismatchImages = parseHtmlMismatchImages(html)
@@ -93,24 +108,24 @@ export async function downloadJobImages(job, runDir, config, ciLabel, fetchFn = 
   const succeeded = []
   const failed = []
   for (const { testName, imageIndex } of mismatchImages) {
-    const relativePath = `mismatch/${testName}/${imageIndex}.png`
-    const imageUrl = `${reportBaseUrl}/${relativePath}`
-    const fileName = `${testName}_${imageIndex}.png`
+    const safeName = sanitizeTestNameForFile(testName)
+    const fileName = `${safeName}_${imageIndex}.png`
+    const imageUrl = `${reportBaseUrl}/mismatch/${testName}/${imageIndex}.png`
     try {
-      const res = await fetchFn(imageUrl, { headers: { Authorization: authHeader } })
+      const res = await fetchFn(imageUrl, fetchOpts())
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const buffer = Buffer.from(await res.arrayBuffer())
       writeFileSync(join(imagesDir, fileName), buffer)
       succeeded.push(fileName)
     } catch (err) {
-      console.warn(`[android-jobs-analyze] Failed to download ${relativePath} for ${job.jobName}: ${err.message}`)
-      failed.push(relativePath)
+      console.warn(`[android-jobs-analyze] Failed to download mismatch/${testName}/${imageIndex}.png for ${job.jobName}: ${err.message}`)
+      failed.push(fileName)
     }
   }
 
   // Fetch console log (best-effort)
   try {
-    const consoleRes = await fetchFn(`${buildBaseUrl}/consoleText`, { headers: { Authorization: authHeader } })
+    const consoleRes = await fetchFn(`${buildBaseUrl}/consoleText`, fetchOpts())
     if (consoleRes.ok) {
       writeFileSync(join(jobDir, 'console.txt'), await consoleRes.text(), 'utf8')
     }

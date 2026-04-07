@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { findImagePairs, buildJobEntry, buildMismatchImagePairs, downloadJobImages } from '../download-job-images.mjs'
+import { findImagePairs, buildJobEntry, buildMismatchImagePairs, downloadJobImages, sanitizeTestNameForFile } from '../download-job-images.mjs'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -59,6 +59,23 @@ describe('findImagePairs', () => {
       baselineFile: 'baseline-login.png',
       actualFile: 'actual-login.png',
     })
+  })
+})
+
+// ─── sanitizeTestNameForFile ─────────────────────────────────────────────────
+
+describe('sanitizeTestNameForFile', () => {
+  it('passes through safe names unchanged', () => {
+    expect(sanitizeTestNameForFile('testLogin')).toBe('testLogin')
+    expect(sanitizeTestNameForFile('test_home.v2')).toBe('test_home.v2')
+  })
+
+  it('replaces path traversal sequences', () => {
+    expect(sanitizeTestNameForFile('../etc/passwd')).toBe('.._etc_passwd')
+  })
+
+  it('replaces spaces and special chars', () => {
+    expect(sanitizeTestNameForFile('test login!')).toBe('test_login_')
   })
 })
 
