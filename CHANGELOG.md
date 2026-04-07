@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.5] - 2026-04-07
+
+### Fixed
+- **`android-jobs-analyze`** — image downloads now use the Jenkins HTML Publisher report (`HTML_20Report/result.html`) instead of the Jenkins artifacts API, which was never correct since mismatch screenshots are not stored as Jenkins artifacts. Images are fetched from `HTML_20Report/mismatch/{testName}/{imageIndex}.png` by parsing the report HTML with `parseHtmlMismatchImages`.
+- **`android-jobs-analyze`** — `testName` values from the HTML report are sanitized before use in both filenames and URLs to prevent path traversal and URL injection.
+- **`android-jobs-analyze`** — duplicate `(testName, imageIndex)` entries from the HTML report are deduplicated before download to prevent silent file overwrites.
+- **`android-jobs-analyze`** — all fetch calls now include a 30-second timeout via `AbortSignal.timeout(30_000)`.
+
 ## [0.7.4] - 2026-04-07
 
 ### Added
