@@ -7,6 +7,7 @@ import { fetchViewJobs } from './fetch-view-jobs.mjs'
 import { downloadJobImages } from './download-job-images.mjs'
 import { buildSpawnManifest } from './build-spawn-manifest.mjs'
 import { loadVerdicts, buildReport } from './consolidate-report.mjs'
+import { createTask, updateJob } from './task-tracker.mjs'
 
 const repoRoot = new URL('../../../', import.meta.url).pathname
 const scriptDir = new URL('.', import.meta.url).pathname
@@ -49,6 +50,11 @@ function sanitizeViewName(name) {
   return String(name).replace(/[^a-zA-Z0-9_-]/g, '_')
 }
 
+// Effect: write task.json to runDir
+function writeTaskJson(runDir, task) {
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(task, null, 2) + '\n', 'utf8')
+}
+
 // Effect: phases 1-3 — fetch jobs, download images, emit spawn manifest
 async function runPhases123(view, ciLabel, dryRun, config) {
   // Phase 1: fetch failing jobs from Jenkins view
@@ -70,7 +76,7 @@ async function runPhases123(view, ciLabel, dryRun, config) {
   const runKey = `${sanitizeViewName(view)}-${timestamp}`
   const runDir = resolveSkillRunDir('android-jobs-analyze', runKey)
 
-  // Write phase 1 run.json
+  // Write phase 1 run.json and initial task.json
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({
     phase: 'phase1_complete',
     view,
@@ -78,6 +84,8 @@ async function runPhases123(view, ciLabel, dryRun, config) {
     generated_at: new Date().toISOString(),
     jobs: failingJobs,
   }, null, 2) + '\n', 'utf8')
+  let task = createTask(view, ciLabel, failingJobs)
+  writeTaskJson(runDir, task)
 
   if (allGreen) {
     const report = buildReport([], [], { view, ciLabel, runDir, timestamp })
@@ -91,8 +99,15 @@ async function runPhases123(view, ciLabel, dryRun, config) {
   // Phase 2: download images for each failing job
   const jobAnalyses = []
   for (const job of failingJobs) {
+    task = updateJob(task, job.jobName, { status: 'pending' })
+    writeTaskJson(runDir, task)
     const { entry } = await downloadJobImages(job, runDir, config, ciLabel)
     jobAnalyses.push(entry)
+    task = updateJob(task, job.jobName, {
+      status: entry.noImages ? 'no_images' : 'downloaded',
+      image_pairs: entry.imagePairs?.length ?? 0,
+    })
+    writeTaskJson(runDir, task)
   }
 
   // Phase 3: build spawn manifest
@@ -108,6 +123,10 @@ async function runPhases123(view, ciLabel, dryRun, config) {
     generated_at: new Date().toISOString(),
     jobs: jobAnalyses,
   }, null, 2) + '\n', 'utf8')
+
+  task = updateJob(task, null, { status: 'awaiting_agents' })
+  writeTaskJson(runDir, task)
+  console.log(`[android-jobs-analyze] task.json: ${task.summary.total_jobs} job(s), ${task.summary.verdicts_expected} verdict(s) expected`)
 
   const absoluteScriptDir = resolve(scriptDir)
   console.log(`SPAWN_MANIFEST: ${manifestPath}`)
@@ -140,6 +159,14 @@ async function resumePhases(runDir) {
 
   const reportPath = join(runDir, 'consolidated-report.md')
   writeFileSync(reportPath, report, 'utf8')
+
+  // Mark task done
+  const taskJsonPath = join(runDir, 'task.json')
+  if (existsSync(taskJsonPath)) {
+    const currentTask = JSON.parse(readFileSync(taskJsonPath, 'utf8'))
+    const doneTask = updateJob(currentTask, null, { status: 'done', completed_at: new Date().toISOString() })
+    writeFileSync(taskJsonPath, JSON.stringify(doneTask, null, 2) + '\n', 'utf8')
+  }
 
   // Phase 5: validate and auto-fix markdown format
   const { fixed, iterations, remaining } = validateAndFixReport(reportPath)
