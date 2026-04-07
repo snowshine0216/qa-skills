@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.7] - 2026-04-07
+
+### Fixed
+- **`android-jobs-analyze`** — image comparison analysis now correctly handles Jenkins HTML Publisher mismatch composite images. Previously the agent received `Baseline: (none)` and classified every comparison failure as `unknown`. Now the agent receives a `Mismatch image:` prompt explaining that the single image is a side-by-side composite — left side is the baseline (with red outline marking the mismatch region), right side is the actual test result — and produces a meaningful verdict.
+
 ## [0.7.6] - 2026-04-07
 
 ### Added

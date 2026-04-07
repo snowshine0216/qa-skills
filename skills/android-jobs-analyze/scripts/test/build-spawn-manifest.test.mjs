@@ -50,11 +50,23 @@ describe('buildManifestEntry', () => {
     expect(task).toContain('actual-login.png')
   })
 
-  it('handles actual-only pair (no baseline)', () => {
+  it('handles mismatch-only pair (no baseline) with composite image description', () => {
     const pair = { label: 'splash', baselineFile: null, actualFile: 'actual-splash.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    expect(entry.openclaw.args.task).toContain('actual-splash.png')
-    expect(entry.openclaw.args.task).not.toContain('null')
+    const { task } = entry.openclaw.args
+    expect(task).toContain('Mismatch image:')
+    expect(task).toContain('actual-splash.png')
+    expect(task).toContain('left side is the baseline')
+    expect(task).toContain('right side is the actual test result')
+    expect(task).not.toContain('Baseline: (none')
+    expect(task).not.toContain('null')
+  })
+
+  it('mismatch-only task prompt does not use "none" or "unknown" language', () => {
+    const pair = { label: 'splash', baselineFile: null, actualFile: 'actual-splash.png' }
+    const entry = buildManifestEntry(sampleJob, pair, imagesDir)
+    expect(entry.openclaw.args.task).not.toContain('none')
+    expect(entry.openclaw.args.task).not.toContain('unknown')
   })
 
   it('output_format is json', () => {
