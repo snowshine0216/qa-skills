@@ -1,5 +1,21 @@
 # TODOS
 
+## Pre-existing test failures (noticed on claude/xenodochial-bohr, 2026-04-07)
+
+### Fix pre-existing broken test suites
+
+**What:** Four test files fail with errors unrelated to android-jobs-analyze:
+- `bin/qa-skills-update-check.test.mjs` — TC-01 and TC-04 fail
+- `skills/defects-analysis/scripts/test/orchestrate.integration.test.mjs` — integration test fails
+- `skills/fix-script-failure/scripts/test/iteration-loop.test.mjs` — "3 FAIL stubs" test fails
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.test.mjs` — missing `../test/runPhase.mjs` module
+
+**Why:** These are pre-existing failures that were present before android-jobs-analyze was added. They should be fixed so the test suite is clean.
+
+**Priority:** P0
+
+---
+
 ## fix-script-failure / fix-batch
 
 ### Upstream label-drift detection skill
