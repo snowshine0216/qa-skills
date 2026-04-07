@@ -158,18 +158,34 @@ mkdir -p "${EDIR}"
 
 ### Jira (reuse existing skill scripts)
 
-```bash
-JIRA_SCRIPT="${REPO_ROOT}/skills/jira-cli/scripts/search-jira.sh"
-JIRA_NAME="<jira-display-name-or-email>"
+For **self-evaluations** (employee reviewing their own work), use `currentUser()`:
 
-# Tickets assigned in the past year
-bash "${JIRA_SCRIPT}" \
-  --jql "assignee = '${JIRA_NAME}' AND updated >= -365d ORDER BY updated DESC" \
+```bash
+JIRA_RUN="${REPO_ROOT}/skills/jira-cli/scripts/jira-run.sh"
+
+bash "${JIRA_RUN}" issue list \
+  -q "assignee = currentUser()" \
   --plain > "${EDIR}/jira-assigned.txt" 2>/dev/null || echo "no results" > "${EDIR}/jira-assigned.txt"
 
-# Tickets they reported
-bash "${JIRA_SCRIPT}" \
-  --jql "reporter = '${JIRA_NAME}' AND updated >= -365d ORDER BY updated DESC" \
+bash "${JIRA_RUN}" issue list \
+  -q "reporter = currentUser()" \
+  --plain > "${EDIR}/jira-reported.txt" 2>/dev/null || echo "no results" > "${EDIR}/jira-reported.txt"
+```
+
+For **manager reviews** (reviewing a direct report), use the display name or email.
+Do NOT use `search-jira.sh` with ORDER BY — it wraps JQL with project filters that
+break the ORDER BY clause, causing a 400 error:
+
+```bash
+JIRA_RUN="${REPO_ROOT}/skills/jira-cli/scripts/jira-run.sh"
+JIRA_NAME="<display-name-or-email>"
+
+bash "${JIRA_RUN}" issue list \
+  -q "assignee = '${JIRA_NAME}'" \
+  --plain > "${EDIR}/jira-assigned.txt" 2>/dev/null || echo "no results" > "${EDIR}/jira-assigned.txt"
+
+bash "${JIRA_RUN}" issue list \
+  -q "reporter = '${JIRA_NAME}'" \
   --plain > "${EDIR}/jira-reported.txt" 2>/dev/null || echo "no results" > "${EDIR}/jira-reported.txt"
 ```
 
@@ -209,7 +225,8 @@ comment grounded in the evidence from Step 2.
 - Name actual PRs or Jira tickets where relevant ("Completed the ci-batch-report
   Phase 5 work in PR #55, adding markdown validation and fixing table rendering")
 - Strengths first, growth areas framed as opportunities
-- 3-6 sentences per comment field — Workday text areas are not essays
+- **Write each comment as 3–5 bullet points** — one concrete achievement or observation
+  per bullet. This maps directly to the bullet format used when filling Workday.
 - Do not fabricate work. If evidence is thin, write what you have and flag it with
   `<!-- LOW EVIDENCE: review before approving -->`
 - Match tone to the section (Goals = concrete outcomes, Overall = holistic summary)
@@ -226,7 +243,10 @@ Evidence: <N> PRs, <M> Jira tickets
 ## <Section Name>
 
 ### <Question Text>
-<Draft comment here>
+- <First bullet: concrete achievement with PR or ticket reference>
+- <Second bullet: another outcome or behavior>
+- <Third bullet: cross-team or process impact>
+- <Fourth bullet (optional): growth area framed as opportunity>
 
 ### Rating (if applicable)
 Suggested: Meets/Exceeds/Below Expectations
@@ -286,29 +306,63 @@ $B screenshot "${RUN_DIR}/filling-<employee>.png"
 
 Read the screenshot to verify before filling.
 
-### Fill each field
+### Fill each comment field (with bullet formatting)
 
-Match each question in the draft to a text area `@ref` in the snapshot. Fill one by one:
+Each Workday comment field has a rich-text toolbar above it. Always activate bullet
+formatting before filling, so the content renders as a bulleted list.
+
+**Sequence for each comment field:**
 
 ```bash
 $B snapshot -i
-# e.g., @e12 is the "Goals" comment text area
-$B fill @e12 "<draft comment text>"
-$B snapshot -D   # verify the fill took
-```
+# 1. Click the comment textbox to focus it
+$B click @e<comment-ref>
+sleep 1
 
-For rating dropdowns:
+# 2. Find the Bullets button in this field's toolbar (it appears just above the
+#    comment box — look for [button] "Bullets" in the snapshot near the comment ref).
+#    Example: if comment is @e51, Bullets is typically @e<nearby> labeled "Bullets"
+$B click @e<bullets-ref>
+sleep 0.5
 
-```bash
-$B select @e15 "<rating value>"
+# 3. Fill with newline-separated lines — each line becomes one bullet
+$B fill @e<comment-ref> "First bullet text
+Second bullet text
+Third bullet text"
+sleep 1
+
+# 4. Verify with diff snapshot
 $B snapshot -D
 ```
 
-If a fill produces no change, try clicking first:
+**Finding the Bullets button:** Run `$B snapshot -i` and look for `[button] "Bullets"`
+in the group directly above the comment `[textbox]`. Each goal section has its own
+toolbar; match by proximity in the snapshot tree.
+
+For rating dropdowns (Workday uses custom div comboboxes, NOT standard `<select>`):
 
 ```bash
-$B click @e12
-$B fill @e12 "<text>"
+# 1. Click the combobox to open the listbox
+$B click @e<rating-ref>
+sleep 1
+
+# 2. Find the listbox options in the snapshot
+$B snapshot -i   # look for [listbox] "Rating" with [option] entries
+
+# 3. Click the target option directly
+$B click @e<option-ref>
+sleep 0.5
+```
+
+Do NOT use `$B select` — Workday dropdowns are div-based and will fail with
+"Element is not a <select> element".
+
+If a fill produces no change, retry:
+
+```bash
+$B click @e<comment-ref>
+sleep 1
+$B fill @e<comment-ref> "<text>"
 ```
 
 If it still fails after 3 attempts, use AskUserQuestion: "I couldn't fill the
@@ -317,18 +371,27 @@ Record `status: "manual"` in run.json for this field.
 
 ### Save draft (not submit)
 
-Find and click the Save button — do NOT click Submit or Finalize:
+Workday auto-saves every 30 seconds when a field is active — a banner confirms
+"Autosave is enabled for this task". The Save button in the action bar may stay
+disabled between interactions; that is expected. To trigger a manual save:
 
 ```bash
 $B snapshot -i
-# Find save/draft button ref, e.g. @e20
-$B click @e20
+# Find the Save button ref (e.g. @e185). If it is [disabled], click More first
+# to re-enable it, then click Save.
+$B click @e<more-ref>    # opens More menu — this re-enables Save
+sleep 0.5
+$B snapshot -i           # get fresh refs
+$B click @e<save-ref>    # click Save (should now be enabled)
 $B wait --networkidle
-$B snapshot -D
 $B screenshot "${RUN_DIR}/saved-<employee>.png"
 ```
 
-If you cannot find a Save button, use AskUserQuestion rather than guessing.
+**IMPORTANT:** Do NOT click "Close" from the More menu — it navigates away from
+the form and discards unsaved changes. Only click Save.
+
+If Save remains disabled after three attempts, rely on autosave: wait 35 seconds,
+then take a screenshot to confirm the banner shows "Autosaved".
 
 ---
 

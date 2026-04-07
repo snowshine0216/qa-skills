@@ -71,25 +71,92 @@ Mark the entry `"status":"in_progress"` and add `"started_at": <ISO timestamp>`.
 
 ---
 
-## Phase 1 — Invoke fix-script-failure
+## Phase 0c — Bootstrap Run Directory (REQUIRED before Phase 1)
+
+Before any fix work, create the run directory and context files that `phase4.sh` requires.
+Read `~/.qa-skills-config.json` for `wdioRoot` and `specKind`.
+
+```bash
+SKILL_ROOT="${QA_SKILLS_HOME:-$HOME/.qa-skills}/.github/skills/fix-script-failure"
+WDIO_ROOT=$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null)
+SPEC_REPO=$(jq -r '.specRepo // empty' ~/.qa-skills-config.json 2>/dev/null || echo "$WDIO_ROOT")
+
+RUN_DIR="$SKILL_ROOT/../../../output/fix-script-failure/{tcId}"
+mkdir -p "$RUN_DIR/context"
+
+export TC_ID="{tcId}"
+export SPEC_FILE="{specFile}"          # bare path, e.g. snapshot/Foo.spec.js
+export ERROR_MSG="{errorMsg}"
+export BASE_URL="{baseUrl}"
+export SPEC_REPO="$SPEC_REPO"
+export PROGRESS_JSON="{absolute path to progress.json}"
+
+bash "$SKILL_ROOT/scripts/phase1.sh" "" "$RUN_DIR"
+```
+
+`phase1.sh` writes `$RUN_DIR/context/init.json` and `context/iteration.json`, checks out the
+branch in SPEC_REPO, and marks the entry `in_progress` in progress.json.
+
+> If `$RUN_DIR/context/init.json` already exists (resumed session), pass `--resume` to
+> `phase1.sh` to skip the branch checkout and iteration.json reset.
+
+---
+
+## Phase 1 — Invoke fix-script-failure (diagnosis + fix)
 
 Pass the following to fix-script-failure as if it received a single-report input:
 
 - `tcId`, `specFile` = `{resolvedSpecPath}` (absolute path — fix-script-failure will use it directly, no path prefix added), `errorMsg`, `baseUrl`
 - `branch` = `{BRANCH}` (fix-script-failure checks out this branch in specRepoRoot)
+- `RUN_DIR` = path written in Phase 0c (pass to every subsequent script)
 
-Run fix-script-failure phases 1 through 7 inline.
+Run fix-script-failure **phases 2 and 3 only** (Phase 1 / init already done in Phase 0c):
+- Phase 2: fix planning (spawn `wdio-fix-planner` agent via SPAWN_MANIFEST from `phase2.sh`)
+- Phase 3: browser verify + apply fix + commit + write `context/iteration.json` history entry
+
+After the commit is made, update progress.json with the commit SHA:
+```bash
+bash "$SKILL_ROOT/scripts/update_progress.sh" "$TC_ID" \
+  "$(jq -n --arg s "$fix_summary" --arg c "$commit_sha" --argjson n $fix_attempts \
+    '{"fix_summary":$s,"commit":$c,"fix_attempts":$n}')"
+```
+
+---
+
+## Phase 1b — Verify via phase4.sh + wdio-verify agent
+
+**ALWAYS use phase4.sh — never craft the wdio command manually.**
+`phase4.sh` reads `context/init.json` and builds the correct `--baseUrl`, `HEADLESS=true`,
+`--specKind`, `nvm use`, `--tcList`, and `--grep` flags automatically.
+
+```bash
+# Pre-spawn: build SPAWN_MANIFEST
+bash "$SKILL_ROOT/scripts/phase4.sh" "$RUN_DIR"
+# → emits: SPAWN_MANIFEST: $RUN_DIR/context/phase4_spawn_manifest.json
+
+# Read manifest and spawn wdio-verify
+MANIFEST=$(cat "$RUN_DIR/context/phase4_spawn_manifest.json")
+# runSubagent({ agentName: "wdio-verify", prompt: <manifest requests[0].openclaw.args.task> })
+# Write result text to: $RUN_DIR/context/wdio_raw.txt
+# Write spawn_results.json to: $RUN_DIR/context/
+
+# Post-spawn: parse result + update progress.json + push branch
+bash "$SKILL_ROOT/scripts/phase4.sh" "$RUN_DIR" --post
+# → emits: PASS | CONFIRM_REVERT: | ESCALATION_CHOICE: | SERVICE_UNAVAILABLE: | LOGIN_ERROR:
+```
+
+Handle each signal from `phase4.sh --post` as described in fix-script-failure SKILL.md Phase 4.
 
 **On completion, record the outcome:**
 
-
-| fix-script-failure result        | This phase action                         |
+| `phase4.sh --post` signal        | This phase action                         |
 | -------------------------------- | ----------------------------------------- |
-| PASS + commit SHA                | outcome =`completed`; record SHA          |
-| VERIFICATION FAILED (3 attempts) | outcome =`failed`; record last error      |
-| POSSIBLE PROD ISSUE              | outcome =`prod_issue`; record observation |
-| TIMEOUT                          | outcome =`failed`; record `"timeout"`     |
-| git push error                   | outcome =`push_error`; record error text  |
+| `PASS`                           | outcome = `completed`; record SHA         |
+| `CONFIRM_REVERT:` (3× attempts)  | outcome = `failed`; record last error     |
+| `ESCALATION_CHOICE:`             | outcome = `failed`; record last error     |
+| `POSSIBLE_PROD_ISSUE:` (Phase 3) | outcome = `prod_issue`; record observation|
+| `TIMEOUT`                        | outcome = `failed`; record `"timeout"`    |
+| `PUSH_ERROR`                     | outcome = `push_error`; record error text |
 
 ---
 
