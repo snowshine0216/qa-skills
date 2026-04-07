@@ -281,7 +281,12 @@ async function spawnPhase1Agents(featureId, runDir, state) {
 
   // Record spawn history for post-validation checks
   const requestedSources = normalizeRequestedSourceFamilies(state.task.requested_source_families)
-  const spawnHistory = Array.isArray(state.run.spawn_history) ? [...state.run.spawn_history] : []
+  const existingHistory = Array.isArray(state.run.spawn_history) ? [...state.run.spawn_history] : []
+  const keepHistory = existingHistory.filter((entry) => {
+    const family = normalizeRequestedSourceFamilies([entry.source_family || entry.sourceFamily])
+    return family.length === 0 || !requestedSources.includes(family[0])
+  })
+  const spawnHistory = [...keepHistory]
 
   for (const sourceFamily of requestedSources) {
     const result = results.find((r) => r.agentId === sourceFamily)
