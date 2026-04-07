@@ -173,6 +173,8 @@ Node 18 reached EOL April 2025. Node 22 LTS reached EOL October 2025. Use Node 2
 ---
 ## CLI Environment
 - **gh**: The `gh` CLI is installed at `/opt/homebrew/bin/gh`. If `gh` is not found, check `/opt/homebrew/bin/` before reporting it as unavailable.
+- **bun**: location: `/Users/xuyin/.bun/bin/bun`
+
 ---
 
 ## Notification Channels
