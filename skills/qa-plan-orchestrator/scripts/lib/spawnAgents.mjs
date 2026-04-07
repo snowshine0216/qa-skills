@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { callBridge, resolveBridge } from '../../../../lib/spawn-bridge.mjs'
 
@@ -12,6 +12,15 @@ export class OrchestratorSpawnSignal extends Error {
 async function writeManifestFile(manifestPath, manifest) {
   await mkdir(dirname(manifestPath), { recursive: true })
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+}
+
+async function readExistingOutputIfReady(outputFile) {
+  try {
+    const content = await readFile(outputFile, 'utf8')
+    return content.trim().length > 0 ? content : null
+  } catch {
+    return null
+  }
 }
 
 function buildOrchManifest(agents) {
@@ -42,6 +51,21 @@ async function runOneAgent(agentId, prompt, outputFile, opts = {}) {
 // so Promise.all serializes them. True parallelism requires SPAWN_BRIDGE=api or copilot.
 export async function runSourceFamilyAgents(agents, opts = {}) {
   if (resolveBridge() === 'orchestrator') {
+    const precomputed = await Promise.all(
+      agents.map(async (a) => ({
+        agentId: a.agentId,
+        outputFile: a.outputFile,
+        output: await readExistingOutputIfReady(a.outputFile),
+      }))
+    )
+    if (precomputed.every((entry) => entry.output !== null)) {
+      return precomputed.map((entry) => ({
+        agentId: entry.agentId,
+        outputFile: entry.outputFile,
+        status: 'completed',
+        output: entry.output,
+      }))
+    }
     const manifestPath = opts.manifestPath ?? (dirname(agents[0].outputFile) + '/.orch-phase1-manifest.json')
     await writeManifestFile(manifestPath, buildOrchManifest(agents))
     throw new OrchestratorSpawnSignal(manifestPath)
@@ -52,6 +76,15 @@ export async function runSourceFamilyAgents(agents, opts = {}) {
 // I/O: Phases 3–6 — run a single agent
 export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
   if (resolveBridge() === 'orchestrator') {
+    const existingOutput = await readExistingOutputIfReady(outputFile)
+    if (existingOutput !== null) {
+      return {
+        agentId,
+        outputFile,
+        status: 'completed',
+        output: existingOutput,
+      }
+    }
     const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
     const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
     await writeManifestFile(manifestPath, buildOrchManifest([{ agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }]))

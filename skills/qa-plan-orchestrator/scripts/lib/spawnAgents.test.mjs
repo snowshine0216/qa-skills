@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { OrchestratorSpawnSignal, runSourceFamilyAgents, runSingleAgent } from './spawnAgents.mjs'
@@ -61,6 +61,24 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
     expect(manifest.requests[0].openclaw.args.mode).toBe('run')
     expect(manifest.requests[0].openclaw.args.runtime).toBe('subagent')
   })
+
+  it('reuses existing output files and does not emit a manifest', async () => {
+    const aPath = join(tmpDir, 'a.md')
+    const bPath = join(tmpDir, 'b.md')
+    await writeFile(aPath, 'done A\n', 'utf8')
+    await writeFile(bPath, 'done B\n', 'utf8')
+
+    const results = await runSourceFamilyAgents([
+      { agentId: 'agent-a', prompt: 'Prompt A', outputFile: aPath },
+      { agentId: 'agent-b', prompt: 'Prompt B', outputFile: bPath },
+    ])
+
+    expect(results).toHaveLength(2)
+    expect(results[0].status).toBe('completed')
+    expect(results[0].output).toContain('done A')
+    expect(results[1].status).toBe('completed')
+    expect(results[1].output).toContain('done B')
+  })
 })
 
 describe('runSingleAgent — orchestrator mode', () => {
@@ -97,6 +115,15 @@ describe('runSingleAgent — orchestrator mode', () => {
     expect(manifest.requests[0].openclaw.args.task).toBe('Test prompt')
     expect(manifest.requests[0].openclaw.args.label).toBe('my-agent')
     expect(manifest.requests[0].openclaw.args.output_file).toBe(outputFile)
+  })
+
+  it('reuses an existing single-agent output and does not emit a manifest', async () => {
+    const outputFile = join(tmpDir, 'out.md')
+    await writeFile(outputFile, 'precomputed output\n', 'utf8')
+
+    const result = await runSingleAgent('my-agent', 'Test prompt', outputFile, { phaseId: 'phase3' })
+    expect(result.status).toBe('completed')
+    expect(result.output).toContain('precomputed output')
   })
 })
 
