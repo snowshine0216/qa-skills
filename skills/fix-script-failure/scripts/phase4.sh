@@ -159,7 +159,7 @@ WDIO_ROOT="${WDIO_ROOT:-$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>
 [[ -n "$WDIO_ROOT" ]] || { echo "ERROR: wdioRoot is not set in WDIO_ROOT env or ~/.qa-skills-config.json" >&2; exit 1; }
 
 NODE_VERSION="${NODE_VERSION:-$(jq -r '.nodeVersion // "20.20.2"' ~/.qa-skills-config.json 2>/dev/null || echo "20.20.2")}"
-SPEC_KIND="${SPEC_KIND:-$(jq -r '.specKind // "demo"' ~/.qa-skills-config.json 2>/dev/null || echo "demo")}"
+SPEC_KIND="${SPEC_KIND:-$(jq -r '.specKind // "regression"' ~/.qa-skills-config.json 2>/dev/null || echo "regression")}"
 SAFE_TC=$(jq -r '.safeTc // .tcId' "$CONTEXT_DIR/init.json")
 
 # Normalize spec path: prepend specs/ if not already absolute or prefixed
