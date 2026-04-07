@@ -46,10 +46,22 @@ This skill uses the OpenClaw orchestrator to run image comparisons in parallel:
    SPAWN_MANIFEST: output/android-jobs-analyze/<runDir>/spawn-manifest.json
    SPAWN_RESUME_CMD: bash <absolute-path>/run.sh --resume <absolute-runDir>
    ```
-2. **Agent phase** — The orchestrator spawns one `android-image-comparison-reviewer` agent per image pair and waits for all to complete.
+2. **Agent phase** — Spawn one `android-image-comparison-reviewer` agent per image pair and wait for all to complete (see **Copilot Agent Workflow** below).
 3. **Phase 4–5** — Run the `SPAWN_RESUME_CMD` to consolidate verdicts into `consolidated-report.md`.
 
-When running inside a Claude Code agent session, the orchestrator handles steps 2 and 3 automatically.
+## Copilot Agent Workflow
+
+After Phase 1–3 prints `SPAWN_MANIFEST:` and `SPAWN_RESUME_CMD:`, Copilot **must** execute the agent phase manually:
+
+1. **Read the manifest** — parse the JSON file at the `SPAWN_MANIFEST:` path.
+2. **Spawn subagents** — for each entry in `manifest.requests`, call `runSubagent` with:
+   - `agentName`: `"android-image-comparison-reviewer"`
+   - `prompt`: the entry's `openclaw.args.task` value (includes image path and label)
+   - The subagent writes its verdict JSON to `openclaw.args.output_file`
+3. **Run all subagents** — process them in parallel batches (e.g. 10 at a time) until all `requests` are done. If `requests` is empty, skip this step.
+4. **Run the resume command** — execute the `SPAWN_RESUME_CMD` line verbatim to consolidate verdicts into `consolidated-report.md`.
+
+**Do not skip the agent phase.** If you skip it, the resume command will produce an empty report because no verdict files exist yet.
 
 ## Output
 
