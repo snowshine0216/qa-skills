@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.4] - 2026-04-07
+
+### Added
+- **`android-jobs-analyze` skill** — fetches all failing jobs from a Jenkins view, downloads PNG screenshots (baseline/actual), spawns one `android-image-comparison-reviewer` agent per image pair in parallel, then consolidates verdicts into a structured Markdown report with six sections: Real Failures, Intentional Changes, Needs Human Review, False Alarms, No Images Captured, and an Overview table.
+- **`android-image-comparison-reviewer` agent** — Android-specific image comparison agent (claude-haiku-4-5) with rubrics for real failures (crash dialogs, missing UI elements, blank screens), false alarms (timestamps, system UI, anti-aliasing), intentional changes (brand updates, deliberate layout shifts), and unknown verdicts.
+- **`lib/validate-report.mjs`** — shared markdown table validation and auto-fix module, moved from `skills/ci-batch-report/` to `lib/` so both `ci-batch-report` and `android-jobs-analyze` can reuse it.
+
+### Changed
+- **`ci-batch-report` validate-report import** — updated import path to `../../../lib/validate-report.mjs` after the module was promoted to shared lib.
+
 ## [0.7.3] - 2026-04-07
 
 ### Added
