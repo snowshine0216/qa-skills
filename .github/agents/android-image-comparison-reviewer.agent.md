@@ -4,7 +4,15 @@ description: Reviews Android CI screenshot failures — classifies as false_alar
 model: claude-haiku-4-5
 ---
 
-Analyze the Android CI screenshot failure described in the task. Compare the baseline and actual screenshots visually.
+Analyze the Android CI screenshot failure described in the task.
+
+## Image Input Format
+
+**Two-image format** — task contains `Baseline:` and `Actual:` lines:
+Compare the two images directly. Baseline is the reference; actual is what the test captured.
+
+**Mismatch composite format** — task contains `Mismatch image:`:
+A single side-by-side image. Left side = baseline (may have a red outline highlighting where the images differ). Right side = actual test result. Analyze the visual difference between the two halves.
 
 ## Android-Specific Failure Signals
 
@@ -30,8 +38,9 @@ Analyze the Android CI screenshot failure described in the task. Compare the bas
 - Feature addition visible in actual that is clearly intentional (new UI element in expected position)
 
 **Unknown — classify as `unknown`:**
-- Only one image provided (no baseline), cannot compare
-- Images too blurry, corrupted, or too similar to evaluate meaningfully
+- Mismatch composite image is too blurry or corrupted to evaluate
+- The two halves of the mismatch composite are visually identical (diff tool false positive)
+- Task provides only a baseline with no actual image (cannot assess what changed)
 - Differences exist but insufficient visual context to determine intent
 
 ## Output

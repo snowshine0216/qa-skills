@@ -10,18 +10,29 @@ function sanitizeForPrompt(name) {
 export function buildManifestEntry(job, pair, imagesDir) {
   const verdictPath = resolve(join(imagesDir, `verdict-${pair.label}.json`))
 
-  const baselineLine = pair.baselineFile
-    ? `Baseline: ${join(imagesDir, pair.baselineFile)}`
-    : 'Baseline: (none — only actual image available)'
-  const actualLine = pair.actualFile
-    ? `Actual: ${join(imagesDir, pair.actualFile)}`
-    : 'Actual: (none — only baseline image available)'
-
-  const task = [
-    `Analyze this Android test failure for job '${sanitizeForPrompt(job.jobName)}'.`,
-    baselineLine,
-    actualLine,
-  ].join('\n')
+  let task
+  if (!pair.baselineFile && pair.actualFile) {
+    // Mismatch composite: single side-by-side image from Jenkins HTML Publisher
+    // Left side = baseline (with red outline marking the mismatch region)
+    // Right side = actual test result
+    task = [
+      `Analyze this Android test failure for job '${sanitizeForPrompt(job.jobName)}'.`,
+      `Mismatch image: ${join(imagesDir, pair.actualFile)}`,
+      `(This is a side-by-side composite: left side is the baseline with a red outline marking the mismatch region, right side is the actual test result.)`,
+    ].join('\n')
+  } else {
+    const baselineLine = pair.baselineFile
+      ? `Baseline: ${join(imagesDir, pair.baselineFile)}`
+      : 'Baseline: (none — only actual image available)'
+    const actualLine = pair.actualFile
+      ? `Actual: ${join(imagesDir, pair.actualFile)}`
+      : 'Actual: (none — only baseline image available)'
+    task = [
+      `Analyze this Android test failure for job '${sanitizeForPrompt(job.jobName)}'.`,
+      baselineLine,
+      actualLine,
+    ].join('\n')
+  }
 
   return {
     openclaw: {
