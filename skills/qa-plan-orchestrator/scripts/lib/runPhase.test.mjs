@@ -31,7 +31,7 @@ describe('runPhaseCli — OrchestratorSpawnSignal outer catch', () => {
 
   it('emits SPAWN_MANIFEST to stdout and calls process.exit(0) when OrchestratorSpawnSignal is thrown', async () => {
     // Import the module under test and the spawn module (mocked)
-    const { runPhaseCli } = await import('./runPhase.mjs')
+    const { runPhaseCli } = await import('../test/runPhase.mjs')
     const spawnModule = await import('./spawnAgents.mjs')
 
     // Make the spawn function throw OrchestratorSpawnSignal with a known manifest path

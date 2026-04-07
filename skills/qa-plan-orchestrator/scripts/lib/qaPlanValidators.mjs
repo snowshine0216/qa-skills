@@ -263,6 +263,29 @@ function topLevelBullets(content) {
     .map((line) => line.replace(/^\s*[-*]\s+/, '').trim());
 }
 
+function topLevelBulletEntries(content) {
+  const lines = normalizeContent(content).split('\n');
+  const entries = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!/^- [^\s]/.test(line)) continue;
+    entries.push({
+      label: line.replace(/^\s*[-*]\s+/, '').trim(),
+      index,
+    });
+  }
+  return { lines, entries };
+}
+
+function hasAdjacentTopLayerExceptionComment(lines, bulletIndex) {
+  let index = bulletIndex - 1;
+  while (index >= 0 && String(lines[index] || '').trim() === '') {
+    index -= 1;
+  }
+  if (index < 0) return false;
+  return /^<!--\s*top_layer_exception(?::|\s|>).*/i.test(String(lines[index] || '').trim());
+}
+
 function nestedBlocks(content) {
   const lines = normalizeContent(content).split('\n');
   const blocks = [];
@@ -896,11 +919,19 @@ export function validatePhase4bCategoryLayering(content) {
   const options = arguments[1] || {};
   const failures = [];
   const text = normalizeContent(content);
-  const hasExceptionComment = text.includes('top_layer_exception');
-  const topLayers = topLevelBullets(content);
-  const nonCanonical = topLayers.filter((label) => !CANONICAL_TOP_LAYERS.includes(label));
-  if (nonCanonical.length > 0 && !hasExceptionComment) {
-    failures.push(`Phase 4b uses non-canonical top-layer labels without exception comment: ${nonCanonical.join(', ')}`);
+  const { lines, entries } = topLevelBulletEntries(content);
+  const topLayers = entries.map((entry) => entry.label);
+  const canonicalTopLayers = topLayers.filter((label) => CANONICAL_TOP_LAYERS.includes(label));
+  if (canonicalTopLayers.length === 0) {
+    failures.push('Phase 4b must include canonical top-layer categories; output cannot stay entirely in original non-canonical grouping.');
+  }
+
+  const nonCanonicalEntries = entries.filter((entry) => !CANONICAL_TOP_LAYERS.includes(entry.label));
+  const nonCanonicalWithoutException = nonCanonicalEntries
+    .filter((entry) => !hasAdjacentTopLayerExceptionComment(lines, entry.index))
+    .map((entry) => entry.label);
+  if (nonCanonicalWithoutException.length > 0) {
+    failures.push(`Phase 4b uses non-canonical top-layer labels without adjacent exception comment: ${nonCanonicalWithoutException.join(', ')}`);
   }
 
   const blocks = nestedBlocks(content);
