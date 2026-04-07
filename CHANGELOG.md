@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.6] - 2026-04-07
+
+### Added
+- **`android-jobs-analyze`** — `task.json` progress file written incrementally to the run directory alongside `run.json`. Tracks per-job download status (`pending` → `downloaded` / `no_images`) so a mid-phase-2 crash leaves a readable trail of what completed. After phase 3 the status flips to `awaiting_agents` with a `verdicts_expected` count. After `--resume` consolidation the status is set to `done` with a `completed_at` timestamp.
+- **`android-jobs-analyze`** — `task-tracker.mjs` pure module with `createTask`, `updateJob`, and `computeSummary` — all functions are deterministic with no I/O, fully covered by 16 unit tests.
+
 ## [0.7.5] - 2026-04-07
 
 ### Fixed
