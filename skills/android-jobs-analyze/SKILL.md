@@ -1,0 +1,86 @@
+---
+name: android-jobs-analyze
+description: Analyze failing Android CI jobs from a Jenkins view — downloads screenshots and runs AI image comparison to classify real failures vs flakes
+command: scripts/run.sh
+---
+
+## Setup
+
+This skill reuses the Jenkins credentials already configured for the `android_ci` instance.
+No new environment variables are needed if you have already set up the `jenkins` or `ci-batch-report` skills.
+
+Required variables in `.env` (see `.env.example`):
+```
+JENKINS_ANDROID_CI_URL=https://your-android-ci.example.com
+JENKINS_ANDROID_CI_USER=your-username
+JENKINS_ANDROID_CI_TOKEN=your-api-token
+```
+
+If `JENKINS_DEFAULT_CI=android_ci` is set in `.env`, the `--ci` flag can be omitted.
+
+## Usage
+
+```bash
+# Dry run — list failing jobs without downloading anything
+bash skills/android-jobs-analyze/scripts/run.sh --view "MY_VIEW" --ci android_ci --dry-run
+
+# Full run — downloads images and emits spawn manifest for agent analysis
+bash skills/android-jobs-analyze/scripts/run.sh --view "MY_VIEW" --ci android_ci
+
+# Resume — consolidate agent verdicts into the final report
+bash skills/android-jobs-analyze/scripts/run.sh --resume output/android-jobs-analyze/MY_VIEW-20260407T123456
+```
+
+Flags:
+- `--view <name>` (required) — Jenkins view name exactly as shown in the UI. Quote names with spaces: `--view "Android Nightly"`
+- `--ci <label>` (optional) — CI instance label (e.g. `android_ci`). Falls back to `JENKINS_DEFAULT_CI`
+- `--dry-run` — fetch failing jobs and exit without downloading images or spawning agents
+- `--resume <runDir>` — skip Phases 1–3; consolidate existing verdicts into the final report
+
+## Two-Phase Flow
+
+This skill uses the OpenClaw orchestrator to run image comparisons in parallel:
+
+1. **Phase 1–3** — Run the initial command. It fetches failing jobs, downloads screenshots, and exits after printing:
+   ```
+   SPAWN_MANIFEST: output/android-jobs-analyze/<runDir>/spawn-manifest.json
+   SPAWN_RESUME_CMD: bash <absolute-path>/run.sh --resume <absolute-runDir>
+   ```
+2. **Agent phase** — The orchestrator spawns one `android-image-comparison-reviewer` agent per image pair and waits for all to complete.
+3. **Phase 4–5** — Run the `SPAWN_RESUME_CMD` to consolidate verdicts into `consolidated-report.md`.
+
+When running inside a Claude Code agent session, the orchestrator handles steps 2 and 3 automatically.
+
+## Output
+
+```
+output/android-jobs-analyze/<viewName>-<timestamp>/
+├── run.json                    # resolved failing jobs + phase marker
+├── spawn-manifest.json         # one entry per image pair
+├── consolidated-report.md      # final analysis report
+└── jobs/
+    └── <jobName>/
+        ├── console.txt
+        ├── job-manifest.json   # artifact metadata
+        └── images/
+            ├── baseline-*.png
+            ├── actual-*.png
+            └── verdict-*.json  # written by android-image-comparison-reviewer agents
+```
+
+## Report Sections
+
+- **Overview** — statistics table (total jobs, real failures, intentional changes, false alarms, needs review, no images)
+- **Real Failures** — genuine regressions that need fixing, with per-image verdict and reason
+- **Intentional Changes — Baseline Updates Required** — `update_baseline` verdicts; screenshots that need their baseline refreshed
+- **Needs Human Review** — `unknown` verdicts where the agent could not determine intent
+- **False Alarms** — flakes: timing differences, system UI changes, anti-aliasing noise
+- **No Images Captured** — jobs where no PNG artifacts were found (check CI artifact configuration)
+
+## Troubleshooting
+
+**Auth error (401):** Check `JENKINS_ANDROID_CI_TOKEN` in `.env`. Tokens expire — regenerate in Jenkins → your profile → API Token.
+
+**View returns 0 jobs:** Verify the view exists: open `$JENKINS_ANDROID_CI_URL/view/<name>/` in your browser. Check spelling and quoting — view names are case-sensitive.
+
+**No Images Captured for all jobs:** The skill looks for `baseline-*.png` / `actual-*.png` artifacts. If your Android CI uses a different naming convention, pass `--baseline-prefix` / `--actual-prefix` flags, or check artifact paths in the Jenkins build's artifact browser.
