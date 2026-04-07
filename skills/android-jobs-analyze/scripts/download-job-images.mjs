@@ -104,13 +104,23 @@ export async function downloadJobImages(job, runDir, config, ciLabel, fetchFn = 
     console.warn(`[android-jobs-analyze] Failed to fetch HTML report for ${job.jobName}: ${err.message}`)
   }
 
+  // Deduplicate mismatch images by (testName, imageIndex) to avoid silent overwrites
+  const seen = new Set()
+  const uniqueMismatchImages = mismatchImages.filter(({ testName, imageIndex }) => {
+    const key = `${testName}:${imageIndex}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+
   // Download each mismatch image
   const succeeded = []
   const failed = []
-  for (const { testName, imageIndex } of mismatchImages) {
+  for (const { testName, imageIndex } of uniqueMismatchImages) {
     const safeName = sanitizeTestNameForFile(testName)
     const fileName = `${safeName}_${imageIndex}.png`
-    const imageUrl = `${reportBaseUrl}/mismatch/${testName}/${imageIndex}.png`
+    // Use safeName in URL too — prevents URL injection via crafted testName values
+    const imageUrl = `${reportBaseUrl}/mismatch/${encodeURIComponent(safeName)}/${imageIndex}.png`
     try {
       const res = await fetchFn(imageUrl, fetchOpts())
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
