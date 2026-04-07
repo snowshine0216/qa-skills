@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.7.3] - 2026-04-07
+
+### Added
+- **Notification banner** — every `qa-skills` command now shows an update-available banner when a newer version is on `main`. Suppressed in CI (`CI=true`) and with `QA_SKILLS_QUIET=1`. Check is throttled via a 1-hour cache at `~/.qa-skills/.update-check-ts` to avoid hitting the GitHub API on every keystroke.
+- **`qa-skills telemetry`** — new command to manage opt-in anonymous usage telemetry. Subcommands: `on`, `off`, `status`, `show` (last 20 events), `preview` (what the next event would look like), `stats` (top skills, status breakdown, total count).
+- **`qa-skills stats`** — shorthand for `qa-skills telemetry stats`.
+- **Supabase edge function** (`supabase/functions/telemetry/index.ts`) — Deno edge function that receives telemetry events via HTTP POST and writes them to a Supabase `telemetry` table. Validates required fields; returns 204 on success, 405 for non-POST, 400 for bad JSON or missing fields.
+- **Telemetry consent in `qa-skills setup`** — interactive prompt asks whether to enable telemetry; writes `QA_SKILLS_TELEMETRY` and `QA_SKILLS_TELEMETRY_URL` to `.env`. Skipped in CI.
+
+### Changed
+- **`.env` sourced at top level** — `bin/qa-skills` now sources `.env` at the top of the script so `QA_SKILLS_TELEMETRY` and other vars are visible to all subcommands, not just `doctor`.
+- **`base64 --decode` portability** — `bin/qa-skills-update-check` now uses `base64 --decode` (works on both macOS BSD and GNU/Linux). The previous `-d` flag caused the update banner to silently never fire on macOS.
+- **`_run()` skill name validation** — rejects skill names that don't match `^[a-zA-Z0-9_-]+$` to prevent JSON injection into telemetry events.
+- **`curl` uses stdin** — telemetry remote push uses `printf '%s' "$event" | curl --data-binary @-` instead of `-d`, avoiding process list exposure of the JSON payload.
+
+### Fixed
+- **`date +%s%3N` macOS crash** — replaced with a `python3` millisecond fallback (`_ms()` helper) that works correctly on both BSD and GNU date.
+- **`set -e` propagation** — `_record_telemetry` uses `|| true` on all write operations so a disk-full or permission error never aborts the parent `_run()`.
+- **Log rotation** — `telemetry.jsonl` is capped at 10,000 lines via atomic `mktemp`+`mv` rotation to prevent unbounded growth.
+- **Background curl `disown`** — telemetry remote push uses `& disown` so the background job isn't killed by SIGHUP when the terminal closes in CI.
+
 ## [0.7.2] - 2026-04-03
 
 ### Added
