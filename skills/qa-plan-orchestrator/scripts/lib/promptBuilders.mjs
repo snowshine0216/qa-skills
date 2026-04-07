@@ -18,6 +18,10 @@ const DEFAULT_AGENT_ID = 'qa-plan-orchestrator'
 const DEFAULT_RUNTIME = 'subagent'
 const DEFAULT_MODE = 'run'
 
+function getNormalizedTaskText(request) {
+  return request?.request?.task || ''
+}
+
 function getPhaseReferenceInstructions(phaseId, skillRoot) {
   const ref = (p) => join(skillRoot, p)
   const blocks = {
@@ -428,7 +432,7 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
     const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task)
     return {
       agentId: sourceFamily,
-      prompt: request.task,
+      prompt: getNormalizedTaskText(request),
       outputFile: join(runDir, `phase1_${sourceFamily}_output.md`),
     }
   })
@@ -437,7 +441,7 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
     const request = buildSupportingIssueSpawnRequest({ featureId, supportingIssueKey, runDir })
     return {
       agentId: `supporting-${supportingIssueKey}`,
-      prompt: request.task,
+      prompt: getNormalizedTaskText(request),
       outputFile: join(runDir, `phase1_supporting_${supportingIssueKey}_output.md`),
     }
   })
@@ -451,7 +455,7 @@ export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task) {
   const request = buildSingleRequest(phaseId, featureId, runDir, task)
   return {
     agentId: phaseId,
-    prompt: request.task,
+    prompt: getNormalizedTaskText(request),
     outputFile: join(runDir, `${phaseId}_output.md`),
     outputDraftPath: request.source?.output_draft_path || '',
   }
