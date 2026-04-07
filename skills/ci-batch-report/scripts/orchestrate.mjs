@@ -10,7 +10,7 @@ import { findBuildByVersion, fetchBuildsForJob } from './find-build.mjs'
 import { buildSpawnManifest } from './build-spawn-manifest.mjs'
 import { buildConsolidatedReport, loadFinalFailures, loadMetadata } from './consolidate-reports.mjs'
 import { writeProgress } from './progress.mjs'
-import { validateAndFixReport } from './validate-report.mjs'
+import { validateAndFixReport } from '../../../lib/validate-report.mjs'
 
 const repoRoot = new URL('../../../', import.meta.url).pathname
 
