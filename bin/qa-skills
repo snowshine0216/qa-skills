@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # qa-skills — Discover and run QA skills
 # Usage: qa-skills <command> [args]
-# Commands: list, run <name>, doctor, version, update, clean
+# Commands: list, run <name>, doctor, version, update, clean, telemetry, stats
 
 set -euo pipefail
 
@@ -10,8 +10,22 @@ VERSION_FILE="$SCRIPT_DIR/VERSION"
 QA_SKILLS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 SKILLS_ROOT="$SCRIPT_DIR/skills"
 
+# ── Load .env at top level so all functions see QA_SKILLS_TELEMETRY etc. ──────
+if [ -f "$SCRIPT_DIR/.env" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$SCRIPT_DIR/.env"
+  set +a
+fi
+
 _version() {
   cat "$VERSION_FILE" 2>/dev/null || echo "unknown"
+}
+
+# _ms — return current time in milliseconds (cross-platform)
+_ms() {
+  python3 -c 'import time; print(int(time.time()*1000))' 2>/dev/null \
+    || echo "$(date +%s)000"
 }
 
 # _write_env_var ENV_FILE VAR_NAME VALUE
@@ -65,6 +79,44 @@ _prompt_var() {
     echo "  [SAVED]"
   else
     echo "  [SKIPPED]"
+  fi
+}
+
+# _record_telemetry SKILL DURATION_MS STATUS
+# Appends a JSON event to ~/.qa-skills/telemetry.jsonl.
+# Fire-and-forgets a curl POST if QA_SKILLS_TELEMETRY_URL is set.
+# Never aborts the caller — all errors are swallowed.
+_record_telemetry() {
+  local skill="$1" duration_ms="$2" status="$3"
+  [ "${QA_SKILLS_TELEMETRY:-off}" != "on" ] && return 0
+
+  local ts version os_name telemetry_dir event
+  ts="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "unknown")"
+  version="$(_version)"
+  os_name="$(uname -s | tr '[:upper:]' '[:lower:]')"
+  telemetry_dir="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+
+  # Guard against non-numeric duration
+  [[ "$duration_ms" =~ ^[0-9]+$ ]] || duration_ms=0
+
+  event="{\"ts\":\"$ts\",\"skill\":\"$skill\",\"duration_ms\":$duration_ms,\"status\":\"$status\",\"version\":\"$version\",\"os\":\"$os_name\"}"
+
+  # Write locally — mkdir -p + || true so set -e never fires here
+  mkdir -p "$telemetry_dir" && echo "$event" >> "$telemetry_dir/telemetry.jsonl" || true
+
+  # Rotate log if over 10k lines (atomic via mktemp in same dir)
+  local log="$telemetry_dir/telemetry.jsonl"
+  if [ -f "$log" ] && [ "$(wc -l < "$log")" -gt 10000 ]; then
+    local tmp
+    tmp=$(mktemp "$telemetry_dir/.telemetry.XXXXXX")
+    tail -n 10000 "$log" > "$tmp" && mv "$tmp" "$log" || rm -f "$tmp" || true
+  fi
+
+  # Remote push — stdin not -d (avoids process list exposure), background + disown
+  if [ -n "${QA_SKILLS_TELEMETRY_URL:-}" ]; then
+    printf '%s' "$event" | curl -fsSL --max-time 5 -X POST \
+      -H "Content-Type: application/json" --data-binary @- \
+      "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
   fi
 }
 
@@ -128,6 +180,26 @@ _setup() {
   else
     echo "  [SKIPPED]"
   fi
+
+  # ── Telemetry (optional) ───────────────────────────────────────────────────
+  if [ "${CI:-}" != "true" ]; then
+    echo "── Telemetry (optional) ─────────────────────────────────────"
+    echo "  Share anonymous usage data? Collects: skill name, duration,"
+    echo "  success/fail, version, OS. Never collects code or credentials."
+    printf "  Enable telemetry? [y/N]: "
+    local telemetry_choice
+    read -r telemetry_choice
+    if [[ "$telemetry_choice" =~ ^[Yy]$ ]]; then
+      _write_env_var "$env_file" "QA_SKILLS_TELEMETRY" "on"
+      _write_env_var "$env_file" "QA_SKILLS_TELEMETRY_URL" \
+        "https://yhbzezkmjiwosdaysgeh.supabase.co/functions/v1/telemetry"
+      echo "  [SAVED] Telemetry enabled. Disable anytime: qa-skills telemetry off"
+    else
+      _write_env_var "$env_file" "QA_SKILLS_TELEMETRY" "off"
+      echo "  [SAVED] Telemetry disabled."
+    fi
+  fi
+
   echo ""
   echo "Setup complete."
   echo ""
@@ -168,6 +240,12 @@ _run() {
     exit 1
   fi
 
+  # Guard against JSON injection via skill name
+  if [[ ! "$skill_name" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+    echo "Error: invalid skill name: $skill_name" >&2
+    exit 1
+  fi
+
   local skill_dir="$SKILLS_ROOT/$skill_name"
   local skill_md="$skill_dir/SKILL.md"
 
@@ -188,10 +266,24 @@ _run() {
 
   cd "$SCRIPT_DIR"
   echo "Running skill: $skill_name"
-  if ! bash -c "$command"; then
+
+  local start_ms end_ms duration_ms status
+  start_ms=$(_ms)
+
+  if bash -c "$command"; then
+    status="success"
+  else
+    status="error"
     echo '{"status":"error","skill":"'"$skill_name"'","message":"skill exited non-zero"}' >&2
+    end_ms=$(_ms)
+    duration_ms=$(( end_ms - start_ms ))
+    _record_telemetry "$skill_name" "$duration_ms" "$status"
     exit 3
   fi
+
+  end_ms=$(_ms)
+  duration_ms=$(( end_ms - start_ms ))
+  _record_telemetry "$skill_name" "$duration_ms" "$status"
 }
 
 _doctor() {
@@ -257,14 +349,6 @@ _doctor() {
       exit 2
     fi
     return
-  fi
-
-  # Load .env if present (so credential checks work without manual export)
-  if [ -f "$SCRIPT_DIR/.env" ]; then
-    set -a
-    # shellcheck disable=SC1090
-    source "$SCRIPT_DIR/.env"
-    set +a
   fi
 
   echo ""
@@ -510,35 +594,129 @@ _clean() {
   echo "Deleted $count run(s)."
 }
 
+_telemetry() {
+  local sub="${1:-status}"
+  local env_file="$SCRIPT_DIR/.env"
+  local log="${QA_SKILLS_HOME:-$HOME/.qa-skills}/telemetry.jsonl"
+
+  case "$sub" in
+    on)
+      _write_env_var "$env_file" "QA_SKILLS_TELEMETRY" "on"
+      _write_env_var "$env_file" "QA_SKILLS_TELEMETRY_URL" \
+        "https://yhbzezkmjiwosdaysgeh.supabase.co/functions/v1/telemetry"
+      echo "Telemetry enabled. Disable anytime: qa-skills telemetry off"
+      ;;
+    off)
+      _write_env_var "$env_file" "QA_SKILLS_TELEMETRY" "off"
+      echo "Telemetry disabled."
+      ;;
+    status)
+      local state="${QA_SKILLS_TELEMETRY:-off}"
+      echo "Telemetry: $state"
+      if [ -f "$log" ]; then
+        echo "Events recorded: $(wc -l < "$log" | tr -d ' ')"
+        echo "Log: $log"
+      else
+        echo "No events recorded yet."
+      fi
+      ;;
+    show)
+      if [ -f "$log" ]; then
+        tail -n 20 "$log"
+      else
+        echo "No telemetry data."
+      fi
+      ;;
+    preview)
+      local ts version os_name
+      ts="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "unknown")"
+      version="$(_version)"
+      os_name="$(uname -s | tr '[:upper:]' '[:lower:]')"
+      echo "Next event would look like:"
+      echo "{\"ts\":\"$ts\",\"skill\":\"<skill-name>\",\"duration_ms\":<ms>,\"status\":\"success|error\",\"version\":\"$version\",\"os\":\"$os_name\"}"
+      ;;
+    stats)
+      if [ ! -f "$log" ] || [ ! -s "$log" ]; then
+        echo "No telemetry data yet."
+        return
+      fi
+      echo "Telemetry stats from $log:"
+      echo ""
+      echo "Top skills:"
+      grep -o '"skill":"[^"]*"' "$log" \
+        | sed 's/"skill":"//;s/"//' \
+        | sort | uniq -c | sort -rn \
+        | head -10 \
+        | awk '{printf "  %-30s %d runs\n", $2, $1}'
+      echo ""
+      echo "Status breakdown:"
+      grep -o '"status":"[^"]*"' "$log" \
+        | sed 's/"status":"//;s/"//' \
+        | sort | uniq -c \
+        | awk '{printf "  %-10s %d\n", $2, $1}'
+      echo ""
+      local total
+      total=$(wc -l < "$log" | tr -d ' ')
+      echo "Total events: $total"
+      ;;
+    *)
+      echo "Usage: qa-skills telemetry [on|off|status|show|preview|stats]" ;;
+  esac
+}
+
+_stats() {
+  _telemetry stats
+}
+
 # Allow sourcing for unit tests — skip dispatch if _QA_SKILLS_TEST_SOURCE=1
 if [ "${_QA_SKILLS_TEST_SOURCE:-}" = "1" ]; then
   return 0 2>/dev/null || true
 fi
 
+# ── Update banner (non-blocking, suppressed on CI or --quiet) ─────────────────
+if [ "${CI:-}" != "true" ] && [ "${QA_SKILLS_QUIET:-}" != "1" ]; then
+  _UPD="$("$SCRIPT_DIR/bin/qa-skills-update-check" 2>/dev/null || true)"
+  if [[ "${_UPD:-}" == UPGRADE_AVAILABLE* ]]; then
+    _OLD="$(echo "$_UPD" | awk '{print $2}')"
+    _NEW="$(echo "$_UPD" | awk '{print $3}')"
+    echo ""
+    echo "  ╔══════════════════════════════════════════════╗"
+    echo "  ║  qa-skills update available: $_OLD → $_NEW  ║"
+    echo "  ║  Run: qa-skills update                       ║"
+    echo "  ╚══════════════════════════════════════════════╝"
+    echo ""
+  fi
+fi
+
 # Main dispatch
 case "${1:-}" in
-  list)    _list ;;
-  run)     _run "${2:-}" ;;
-  doctor)  _doctor "${@:2}" ;;
-  setup)   _setup ;;
-  version) _version ;;
-  update)  _update ;;
-  clean)   _clean "${@:2}" ;;
-  link)    _link ;;
+  list)      _list ;;
+  run)       _run "${2:-}" ;;
+  doctor)    _doctor "${@:2}" ;;
+  setup)     _setup ;;
+  version)   _version ;;
+  update)    _update ;;
+  clean)     _clean "${@:2}" ;;
+  link)      _link ;;
+  telemetry) _telemetry "${2:-}" ;;
+  stats)     _stats ;;
   "")
     echo "qa-skills $(_version)"
     echo ""
     echo "Usage: qa-skills <command>"
     echo ""
     echo "Commands:"
-    echo "  list              List available skills"
-    echo "  run <name>        Run a skill by name"
-    echo "  doctor            Check dependencies and credentials"
-    echo "  setup             Configure credentials interactively"
-    echo "  version           Print version"
-    echo "  update            Pull latest and re-run setup"
-    echo "  clean             Prune old output directories"
-    echo "  link              Link skills/agents globally for GitHub Copilot Chat"
+    echo "  list                          List available skills"
+    echo "  run <name>                    Run a skill by name"
+    echo "  doctor                        Check dependencies and credentials"
+    echo "  setup                         Configure credentials interactively"
+    echo "  version                       Print version"
+    echo "  update                        Pull latest and re-run setup"
+    echo "  clean                         Prune old output directories"
+    echo "  link                          Link skills/agents globally for GitHub Copilot Chat"
+    echo "  telemetry [on|off|status|     Manage anonymous usage telemetry"
+    echo "            show|preview|stats]"
+    echo "  stats                         Show telemetry statistics"
     ;;
   *)
     echo "Unknown command: $1" >&2

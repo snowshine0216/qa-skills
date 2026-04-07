@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # qa-skills-update-check — Compare local VERSION to remote and print upgrade notice
-# Exits 0 if up-to-date, 1 if upgrade available
+# Exits 0 if up-to-date or skipped, 1 if upgrade available
 #
 # Output format (machine-readable, consumed by skill preambles):
 #   UPGRADE_AVAILABLE <local_version> <remote_version>
@@ -15,6 +15,20 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCAL_VERSION="$(cat "$SCRIPT_DIR/VERSION" 2>/dev/null || echo "0.0.0")"
 
+# ── 1-hour throttle cache ─────────────────────────────────────────────────────
+QA_SKILLS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+CACHE_FILE="$QA_SKILLS_HOME/.update-check-ts"
+mkdir -p "$QA_SKILLS_HOME"
+NOW=$(date +%s)
+if [ -f "$CACHE_FILE" ]; then
+  LAST=$(cat "$CACHE_FILE" 2>/dev/null || echo 0)
+  if (( NOW - LAST < 3600 )); then
+    exit 0  # checked recently, skip
+  fi
+fi
+# Write timestamp BEFORE API call so a flaky network doesn't hammer the API
+echo "$NOW" > "$CACHE_FILE"
+
 # Fetch remote VERSION (timeout 5s to avoid blocking startup)
 REMOTE_URL="${QA_SKILLS_REMOTE_VERSION_URL:-}"
 REMOTE_VERSION=""
@@ -26,7 +40,7 @@ elif command -v gh &>/dev/null; then
   # Default: fetch from private repo via gh api (reuses existing gh auth session)
   REMOTE_VERSION="$(gh api repos/xuyin_mstr/qa-skills/contents/VERSION \
     --jq '.content' 2>/dev/null \
-    | base64 -d 2>/dev/null \
+    | base64 --decode 2>/dev/null \
     | tr -d '[:space:]' || echo "")"
 fi
 

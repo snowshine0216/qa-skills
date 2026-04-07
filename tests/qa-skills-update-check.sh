@@ -78,6 +78,71 @@ EXIT_CODE=$(PATH="$MOCK_DIR:$PATH" QA_SKILLS_REMOTE_VERSION_URL="http://fake-url
   || nok "exits 0 when version matches via URL escape hatch (exit: $EXIT_CODE)"
 rm -f "$MOCK_VERSION_FILE"
 
+# ── Test 4: Throttle cache skips API call when checked within 1 hour ──────────
+echo ""
+echo "=== 4. Throttle cache: skips API call when cache is fresh ==="
+THROTTLE_HOME=$(mktemp -d)
+CACHE_FILE="$THROTTLE_HOME/.update-check-ts"
+# Write a timestamp from 60 seconds ago (within 1 hour)
+NOW=$(date +%s)
+RECENT=$(( NOW - 60 ))
+echo "$RECENT" > "$CACHE_FILE"
+
+# gh mock that would output UPGRADE_AVAILABLE if called
+cat > "$MOCK_DIR/gh_upgrade" << 'EOF'
+#!/usr/bin/env bash
+# If throttle is working, this should never be called
+echo '{"content":"MC43LjMK"}' # base64 for "0.7.3\n"
+EOF
+chmod +x "$MOCK_DIR/gh_upgrade"
+
+OUTPUT=$(QA_SKILLS_HOME="$THROTTLE_HOME" PATH="$MOCK_DIR:$PATH" bash "$UPDATE_CHECK" 2>&1 || true)
+EXIT_CODE=$(QA_SKILLS_HOME="$THROTTLE_HOME" PATH="$MOCK_DIR:$PATH" bash "$UPDATE_CHECK" 2>/dev/null; echo $?)
+# Should exit 0 (skipped due to fresh cache)
+[ "$EXIT_CODE" = "0" ] \
+  && ok "exits 0 immediately when cache is fresh (skips API call)" \
+  || nok "exits 0 immediately when cache is fresh (exit: $EXIT_CODE)"
+rm -rf "$THROTTLE_HOME"
+
+# ── Test 5: Throttle cache runs check when cache is expired ───────────────────
+echo ""
+echo "=== 5. Throttle cache: runs API call when cache is expired ==="
+THROTTLE_HOME2=$(mktemp -d)
+CACHE_FILE2="$THROTTLE_HOME2/.update-check-ts"
+# Write a timestamp from 2 hours ago (expired)
+OLD_TS=$(( NOW - 7200 ))
+echo "$OLD_TS" > "$CACHE_FILE2"
+
+# gh mock that exits 1 (auth fail) — we just need to confirm the API path was attempted
+# by checking the cache file is updated
+ORIGINAL_CACHE_TS=$(cat "$CACHE_FILE2")
+QA_SKILLS_HOME="$THROTTLE_HOME2" PATH="$MOCK_DIR:$PATH" bash "$UPDATE_CHECK" 2>/dev/null || true
+NEW_CACHE_TS=$(cat "$CACHE_FILE2" 2>/dev/null || echo "$ORIGINAL_CACHE_TS")
+if [ "$NEW_CACHE_TS" != "$ORIGINAL_CACHE_TS" ]; then
+  ok "cache timestamp updated when expired (API call proceeded)"
+else
+  nok "cache timestamp updated when expired"
+fi
+rm -rf "$THROTTLE_HOME2"
+
+# ── Test 6: base64 --decode portability (not -d) ──────────────────────────────
+echo ""
+echo "=== 6. base64 --decode works on macOS (not -d) ==="
+# Test that base64 --decode works in this environment
+ENCODED=$(printf "0.7.3\n" | base64)
+DECODED=$(echo "$ENCODED" | base64 --decode 2>/dev/null | tr -d '[:space:]' || echo "FAILED")
+if [ "$DECODED" = "0.7.3" ]; then
+  ok "base64 --decode works on this platform"
+else
+  nok "base64 --decode works on this platform (got: $DECODED)"
+fi
+# Also verify the script uses --decode not -d
+if grep -q "base64 --decode" "$UPDATE_CHECK"; then
+  ok "update-check script uses 'base64 --decode' (not -d)"
+else
+  nok "update-check script uses 'base64 --decode' (found: $(grep 'base64' "$UPDATE_CHECK"))"
+fi
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ] && exit 0 || exit 1

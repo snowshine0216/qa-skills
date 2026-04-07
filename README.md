@@ -105,6 +105,71 @@ Config precedence: **environment variables > `.env`**
 
 ---
 
+## Telemetry (optional, opt-in)
+
+qa-skills can send anonymous usage data to help improve the tool.
+**Nothing is sent unless you explicitly enable it.**
+
+**Data collected:** skill name, duration (ms), success/error status, version, OS.
+**Never collected:** code, file paths, Jira keys, credentials, prompts.
+
+### Enable / disable
+
+```bash
+qa-skills telemetry on      # enable (writes to .env + sends to Supabase)
+qa-skills telemetry off     # disable
+qa-skills telemetry status  # show current state + event count
+qa-skills telemetry show    # print last 20 local events
+qa-skills telemetry preview # show what the next event would look like
+qa-skills telemetry stats   # top skills, status breakdown, total count
+```
+
+Or set in `~/.qa-skills/.env`:
+
+```bash
+QA_SKILLS_TELEMETRY=on
+QA_SKILLS_TELEMETRY_URL=https://yhbzezkmjiwosdaysgeh.supabase.co/functions/v1/telemetry
+```
+
+`qa-skills setup` also prompts you to opt in during initial configuration.
+
+Events are always written locally to `~/.qa-skills/telemetry.jsonl` (permissions 600)
+regardless of whether the remote URL is set. The JSONL log is capped at 10,000 lines.
+
+### Data trust model
+
+- The remote endpoint (`supabase.co`) is controlled by the repo owner (xuyin_mstr/qa-skills).
+- If you forked this repo, update `QA_SKILLS_TELEMETRY_URL` in `.env.example` to your own endpoint before distributing — otherwise your users' events go to the upstream owner's Supabase project.
+- All events are insert-only: the edge function uses row-level security that prohibits SELECT by anonymous users.
+
+### Supabase setup (repo owner, one-time)
+
+1. Create a free project at https://supabase.com
+
+2. Run this SQL in the Supabase dashboard → SQL editor:
+   ```sql
+   create table telemetry (
+     id bigint generated always as identity primary key,
+     ts timestamptz not null,
+     skill text not null,
+     duration_ms int not null,
+     status text not null,
+     version text not null,
+     os text not null
+   );
+   alter table telemetry enable row level security;
+   create policy "insert only" on telemetry for insert to anon with check (true);
+   ```
+
+3. Deploy the edge function:
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref yhbzezkmjiwosdaysgeh
+   npx supabase functions deploy telemetry
+   ```
+
+---
+
 ## Quick Start
 
 ### Usage in GitHub Copilot
