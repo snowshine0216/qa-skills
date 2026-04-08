@@ -19,6 +19,7 @@ export function buildManifestEntry(job, pair, imagesDir) {
       `Analyze this Android test failure for job '${sanitizeForPrompt(job.jobName)}'.`,
       `Mismatch image: ${join(imagesDir, pair.actualFile)}`,
       `(This is a side-by-side composite: left side is the baseline with a red outline marking the mismatch region, right side is the actual test result.)`,
+      `IMPORTANT: Both baseline and actual images are present in this single composite image. Do NOT report "no baseline provided."`,
     ].join('\n')
   } else {
     const baselineLine = pair.baselineFile
@@ -49,12 +50,44 @@ export function buildManifestEntry(job, pair, imagesDir) {
   }
 }
 
+// Pure: build one openclaw manifest entry for console log analysis
+export function buildConsoleManifestEntry(job, jobDir) {
+  const consolePath = join(jobDir, 'console.txt')
+  const verdictPath = resolve(join(jobDir, 'console-verdict.json'))
+
+  const task = [
+    `Analyze this Android CI console log for job '${sanitizeForPrompt(job.jobName)}'.`,
+    `Console log: ${consolePath}`,
+    `This job failed but produced no HTML screenshot report. Determine why.`,
+  ].join('\n')
+
+  return {
+    openclaw: {
+      agentName: 'android-console-log-analyzer',
+      args: {
+        task,
+        label: `console/${job.jobName}`,
+        output_file: verdictPath,
+        output_format: 'json',
+        mode: 'run',
+        runtime: 'subagent',
+      },
+    },
+  }
+}
+
 // Pure: build the full spawn manifest from all job analyses
 export function buildSpawnManifest(jobAnalyses, runDir) {
   const requests = []
 
   for (const job of jobAnalyses) {
-    if (job.noImages || job.imagePairs.length === 0) continue
+    if (job.noImages || job.imagePairs.length === 0) {
+      if (job.noImages) {
+        const jobDir = join(runDir, 'jobs', sanitizeJobName(job.jobName))
+        requests.push(buildConsoleManifestEntry(job, jobDir))
+      }
+      continue
+    }
     const imagesDir = join(runDir, 'jobs', sanitizeJobName(job.jobName), 'images')
     for (const pair of job.imagePairs) {
       requests.push(buildManifestEntry(job, pair, imagesDir))
