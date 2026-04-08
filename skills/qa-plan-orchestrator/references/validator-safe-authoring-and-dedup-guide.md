@@ -13,10 +13,10 @@ validator-safe beats prose-pretty
 1. never put priority tags on grouping bullets
 2. never use `all sections` in context audits
 3. deduplicate by unique trigger, risk, and outcome
-4. use exact checkpoint labels from `Checkpoint 1` through `Checkpoint 15`
+4. use exact checkpoint labels from `Checkpoint 1` through `Checkpoint 17`
 
 Checkpoint 1
 
-Checkpoint 15
+Checkpoint 17
 
 Use the archived guide for the full rulebook and examples.

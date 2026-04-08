@@ -119,7 +119,7 @@ Keep them separate.
 - Does `## Checkpoint Summary` use exact labels:
   - `Checkpoint 1`
   - ...
-  - `Checkpoint 15`
+  - `Checkpoint 17`
 - Does every checkpoint row include evidence and required action or `none`?
 
 ### Checkpoint delta
