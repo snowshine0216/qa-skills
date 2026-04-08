@@ -335,6 +335,29 @@ Failed test cases: TC97485
     expect(result[0].errorMsg).toBe('element is not clickable at this point')
   })
 
+  it('prefers assertion error over screenshot error when both appear in the same run', () => {
+    const log = `
+====== Failed Summary ======
+- customapp/CustomAppShowToolBar.spec.js (1 failed)
+  - TC76714
+
+====== Failed Detail ======
+[TC76714]
+- ✗ run_1
+  - Failed: Screenshot "TC78888_01 - Custom info window" doesn't match the baseline. Visit http://spectre.internal/projects/p/suites/1/runs/1#test_1 for details.
+  - Failed: In default app, Download Dossier button shows up is expected to be true, instead we have false
+    at Context.<anonymous> (specs/customapp/CustomAppShowToolBar.spec.js:45:5)
+`
+    const result = parseConsoleSummary(log)
+    expect(result).toHaveLength(1)
+    expect(result[0].errorMsg).toBe(
+      'In default app, Download Dossier button shows up is expected to be true, instead we have false'
+    )
+    expect(result[0].spectreUrl).toBe(
+      'http://spectre.internal/projects/p/suites/1/runs/1#test_1'
+    )
+  })
+
   it('strips leading "Error: " from failed message text', () => {
     const log = `
 ====== Failed Summary ======
