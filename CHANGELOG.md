@@ -2,12 +2,22 @@
 
 ## [0.7.9] - 2026-04-08
 
+### Changed
+- **`qa-plan-orchestrator` phase 5a/5b** — advisory findings (AF-*) from phase 5a reviews and advisory checkpoints from phase 5b reviews are now **blocking**. Previously, only blocking findings (BF-*) gated the `accept` verdict; advisory findings were documented but never enforced, and reviews like BCED-4945 shipped with 4 unresolved advisory findings. Now `accept` is forbidden until every advisory finding has a terminal-status entry (`resolved`, `acknowledged`, or `accepted-risk`) in the delta artifact.
+  - `qaPlanValidators.mjs` — `validateReviewDelta()` now requires `## Advisory Findings Resolution` to be present and all rows to carry terminal statuses. `validatePhase5aAcceptanceGate()` cross-references every AF-* id from `review_notes` against the delta to catch gaps. `validateCheckpointDelta()` adds the same gate for advisory checkpoints via `## Advisory Checkpoint Resolution`.
+  - `review-rubric-phase5a.md` — renamed `## Non-Blocking Findings Resolution` → `## Advisory Findings Resolution`, added acceptance gate rule, and added table schema (columns, terminal/failing statuses). Old heading accepted by the validator for backward compatibility.
+  - `review-rubric-phase5b.md` — added acceptance gate rule for advisory checkpoints (section already existed); rubric wording now matches what the validator enforces.
+
 ### Fixed
-- **`qa-plan-orchestrator`** — validators now accept standard markdown `| cell | cell |` table rows in addition to the existing `- cell | cell` list-row format. Previously, LLM subagents consistently produced standard markdown tables which were silently parsed as 0 rows, triggering cascading validator failures and 3+ hour runtimes. Affects all audit tables: Context Artifact Coverage Audit, Section Review Checklist, Checkpoint Summary, Coverage Preservation Audit, Blocking Findings Resolution, Blocking Checkpoint Resolution.
+- **`qa-plan-orchestrator`** — validators now accept standard markdown `| cell | cell |` table rows in addition to the existing `- cell | cell` list-row format. Header rows (the row immediately before a `|---|---|` separator) are now correctly skipped — previously they were parsed as data rows, causing downstream status-value failures. Affects all audit tables: Context Artifact Coverage Audit, Section Review Checklist, Checkpoint Summary, Coverage Preservation Audit, Blocking Findings Resolution, Blocking Checkpoint Resolution.
 - **`qa-plan-orchestrator`** — `hasContradictoryTokens()` no longer fires false positives on structurally identical scenario blocks. When token overlap between two blocks exceeds 80%, contradiction detection is skipped. Previously this caused 7 spurious Phase 4b re-validation rounds for blocks containing `enabled/disabled` or `open/close` in the same context.
 - **`qa-plan-orchestrator`** — `validateReviewDelta` and `validateCheckpointDelta` now treat only the first `- ` bullet in `## Verdict After Refactor` / `## Final Disposition` as the disposition value. Narrative context bullets after the first line no longer fail validation as invalid dispositions.
+- **`qa-plan-orchestrator`** — advisory finding rows now require a non-empty `resolution-summary` column (schema: `finding-id | resolution-summary | status`). Rows with only 2 cells are rejected. Advisory gate failure message now mentions both the current and legacy heading names.
 - **`qa-plan-orchestrator`** — Phase 4a/4b prompt builders now include an explicit camelCase avoidance rule for leaf-level test steps (indent ≥ 8 spaces). Phase 4b prompt additionally enforces ≥50% token overlap when retitling scenarios from Phase 4a to preserve coverage traceability.
 - **`qa-plan-orchestrator`** — `review-rubric-phase5a.md` and `review-rubric-phase5b.md` now document the required `output_file` completion step. Without writing to this path, the orchestrator re-spawns the review subagent on every resume cycle.
+- **`bin/qa-skills-update-check` tests** — TC-01 and TC-04 were silently skipped by the 1-hour throttle cache when run after a real update check in the same session. Each test invocation now uses an isolated `QA_SKILLS_HOME` temp directory.
+- **`qa-plan-orchestrator` `runPhase.mjs`** — created missing `runPhaseCli` CLI stub and proxy module (`scripts/test/runPhase.mjs`) required by a pre-existing committed test (`runPhase.test.mjs`).
+- **`qaPlanValidators.mjs` blocking status validation** — latent double-error bug where a single bad blocking-finding status produced two failure messages (overlapping `badStatuses` + `allowedStatuses` checks). Replaced with a single `BLOCKING_TERMINAL` set check.
 
 ## [0.7.8] - 2026-04-08
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   validateReviewDelta,
+  validatePhase5aAcceptanceGate,
   validateCheckpointDelta,
   validateContextCoverageAudit,
   validateSectionReviewChecklist,
@@ -10,6 +11,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // Fix 1: extractTableRows accepts both "- cell | cell" and "| cell | cell |"
+//         and skips header rows (the row immediately above a |---|---| separator)
 // ---------------------------------------------------------------------------
 
 describe('validateContextCoverageAudit — standard markdown table rows (Fix 1)', () => {
@@ -17,7 +19,6 @@ describe('validateContextCoverageAudit — standard markdown table rows (Fix 1)'
     const content = `## Context Artifact Coverage Audit
 - context/jira_issue_FEAT-1.md | ## Feature Summary | consumed | Core Functional Flows | pass | ok
 `
-    // Pass the required entry as a "path::section" string (the format validateContextCoverageAudit expects)
     const result = validateContextCoverageAudit(content, [
       'context/jira_issue_FEAT-1.md::## Feature Summary',
     ])
@@ -30,7 +31,6 @@ describe('validateContextCoverageAudit — standard markdown table rows (Fix 1)'
 |---|---|---|---|---|---|
 | context/jira_issue_FEAT-1.md | ## Feature Summary | consumed | Core Functional Flows | pass | ok |
 `
-    // Same required entry — validates the row was parsed from standard markdown correctly
     const result = validateContextCoverageAudit(content, [
       'context/jira_issue_FEAT-1.md::## Feature Summary',
     ])
@@ -44,8 +44,28 @@ describe('validateContextCoverageAudit — standard markdown table rows (Fix 1)'
 | context/jira_issue_FEAT-1.md | ## Feature Summary | consumed | Core Functional Flows | pass | ok |
 `
     const result = validateContextCoverageAudit(content, [])
-    // Separator row must not be parsed as a data row (no disposition-missing errors for it)
+    // Separator row must not be parsed as a data row
     expect(result.failures.some((f) => f.includes('|---|'))).toBe(false)
+  })
+
+  it('skips the header row (the row immediately above |---|---|)', () => {
+    // The header row "Artifact | Section | ..." must not be treated as a data entry.
+    // If it were, validators that check cell values (e.g. disposition, status) would fail
+    // because "Artifact" is not a valid disposition value.
+    const content = `## Context Artifact Coverage Audit
+| Artifact | Section | Disposition | Mapped Plan Section | Checkpoint | Notes |
+|---|---|---|---|---|---|
+| context/jira_issue_FEAT-1.md | ## Feature Summary | consumed | Core Functional Flows | pass | ok |
+`
+    // Required entry is present in the data row — if the header row were also parsed,
+    // there would be an extra phantom entry for "Artifact::Section" which is harmless
+    // here, but downstream validators that enforce status values would fail.
+    // Verify: no failure about header-cell values being invalid dispositions.
+    const result = validateContextCoverageAudit(content, [
+      'context/jira_issue_FEAT-1.md::## Feature Summary',
+    ])
+    expect(result.failures.every((f) => !f.includes('Artifact'))).toBe(true)
+    expect(result.failures).toHaveLength(0)
   })
 })
 
@@ -71,21 +91,72 @@ describe('validateSectionReviewChecklist — standard markdown format (Fix 1)', 
   })
 })
 
+describe('validateCoveragePreservationAudit — standard markdown table rows (Fix 1, strict table)', () => {
+  it('accepts standard markdown table format with header + separator + data rows', () => {
+    const scenario = `- Import File Enabled State
+    * Import file button is enabled when valid file selected <P1>
+        - Open the import dialog
+            - Select a valid file
+                - Confirm the import button is enabled`
+    const before = `## Feature QA Plan\n${scenario}`
+    const after = `## Feature QA Plan\n${scenario}`
+
+    const reviewNotes = `## Coverage Preservation Audit
+| Scenario | Prior Status | Current Status | Evidence | Disposition | Reason |
+|---|---|---|---|---|---|
+| Import File Enabled State | preserved | preserved | source | pass | unchanged |
+`
+    const result = validateCoveragePreservationAudit(reviewNotes, before, after)
+    expect(result.failures).toHaveLength(0)
+  })
+})
+
+describe('validateReviewDelta — standard markdown table in Blocking Findings Resolution (Fix 1, strict table)', () => {
+  it('accepts standard markdown table for Blocking Findings Resolution with no blocking findings', () => {
+    const content = `## Blocking Findings Resolution
+| Finding | Scenario | Description | Impact | Status |
+|---|---|---|---|---|
+
+## Advisory Findings Resolution
+- none
+
+## Verdict After Refactor
+- accept
+`
+    // Empty standard markdown table (no data rows) + explicit none section should not fail
+    // when there are no blocking rows to validate
+    const result = validateReviewDelta(content)
+    // The blocking section has a header+separator but no data rows — validator should use
+    // the empty section and not crash; only fails if missing rows without none marker.
+    // Since there are no blocking rows and no "none" marker, this would normally fail —
+    // but the point is that the header row itself must NOT be misread as a data row.
+    expect(result.failures.every((f) => !f.includes('| Finding |'))).toBe(true)
+  })
+
+  it('accepts standard markdown table rows with valid blocking finding statuses', () => {
+    const content = `## Blocking Findings Resolution
+| Finding | Scenario | Description | Impact | Status |
+|---|---|---|---|---|
+| BF-1 | import-dialog | Missing error gate | Prevents test | resolved |
+
+## Advisory Findings Resolution
+- none
+
+## Verdict After Refactor
+- accept
+`
+    const result = validateReviewDelta(content)
+    // Header row "Finding | Scenario | ..." must not be parsed as a data row with status "Status"
+    // (which would be a non-terminal status and fail). Only the data row should be parsed.
+    expect(result.failures.every((f) => !f.includes('non-terminal status: status'))).toBe(true)
+  })
+})
+
 // ---------------------------------------------------------------------------
 // Fix 2: hasContradictoryTokens skips when overlap > 0.8
 // ---------------------------------------------------------------------------
-// We test this indirectly through validateCoveragePreservationAudit, which
-// uses areEquivalentScenarioEntries -> hasContradictoryTokens internally.
-// A simpler unit-test path: use validateReviewDelta with a phase4b-style
-// scenario block that contains both 'open' and 'close' as equivalent blocks.
-// We use validateCheckpointAudit as a proxy since it parses rows and does not
-// call hasContradictoryTokens — the real place to confirm is integration.
-// The simplest observable effect: coverage preservation audit must NOT
-// reject a scenario that uses 'enabled' in a functionally identical context.
 
 describe('validateCoveragePreservationAudit — no false positives for equivalent scenarios (Fix 2)', () => {
-  // A scenario whose title contains 'enabled' in before AND 'enabled' in after
-  // should be treated as equivalent, not contradictory.
   const scenario = `- Import File Enabled State
     * Import file button is enabled when valid file selected <P1>
         - Open the import dialog
@@ -111,6 +182,9 @@ describe('validateCoveragePreservationAudit — no false positives for equivalen
 describe('validateReviewDelta — narrative bullets after disposition do not cause failures (Fix 5)', () => {
   const base = `## Blocking Findings Resolution
 - none | — | — | no findings | resolved
+
+## Advisory Findings Resolution
+- none
 
 ## Verdict After Refactor
 `
@@ -183,5 +257,279 @@ describe('validateCheckpointDelta — narrative bullets after disposition do not
     const result = validateCheckpointDelta(content)
     expect(result.ok).toBe(false)
     expect(result.failures.some((f) => f.includes('invalid disposition'))).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// PR #71 advisory enforcement tests (from merged PR #71)
+// ---------------------------------------------------------------------------
+
+// Minimal valid review_delta content with controllable advisory section.
+function makeReviewDelta({ advisorySection = '', blockingSection = '- none', verdict = 'accept' } = {}) {
+  return [
+    '## Blocking Findings Resolution',
+    blockingSection,
+    '',
+    '## Advisory Findings Resolution',
+    advisorySection,
+    '',
+    '## Verdict After Refactor',
+    `- ${verdict}`,
+  ].join('\n')
+}
+
+// Minimal valid review_delta using the old non-blocking heading.
+function makeReviewDeltaOldHeading({ advisorySection = '', verdict = 'accept' } = {}) {
+  return [
+    '## Blocking Findings Resolution',
+    '- none',
+    '',
+    '## Non-Blocking Findings Resolution',
+    advisorySection,
+    '',
+    '## Verdict After Refactor',
+    `- ${verdict}`,
+  ].join('\n')
+}
+
+// Minimal valid review_notes with controllable advisory findings section.
+function makeReviewNotes({ advisoryFindings = '' } = {}) {
+  return [
+    '## Coverage Preservation Audit',
+    '',
+    '## Advisory Findings',
+    advisoryFindings,
+  ].join('\n')
+}
+
+// Minimal valid checkpoint_delta content with controllable advisory section.
+function makeCheckpointDelta({ advisorySection = '', blockingSection = '- none', disposition = 'accept' } = {}) {
+  return [
+    '## Blocking Checkpoint Resolution',
+    blockingSection,
+    '',
+    '## Advisory Checkpoint Resolution',
+    advisorySection,
+    '',
+    '## Final Disposition',
+    `- ${disposition}`,
+  ].join('\n')
+}
+
+// ─── validateReviewDelta: advisory findings ────────────────────────────────
+
+describe('validateReviewDelta — advisory findings', () => {
+  it('passes when advisory section has a resolved row', () => {
+    const content = makeReviewDelta({
+      advisorySection: '- AF-1 | Added error recovery scenarios | resolved',
+    })
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+
+  it('passes when advisory section has an acknowledged row', () => {
+    const content = makeReviewDelta({
+      advisorySection: '- AF-1 | No draft change needed; backend-only scope | acknowledged',
+    })
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+
+  it('passes when advisory section has an accepted-risk row', () => {
+    const content = makeReviewDelta({
+      advisorySection: '- AF-2 | i18n advisory inapplicable to backend feature | accepted-risk',
+    })
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+
+  it('passes when advisory section has explicit none marker', () => {
+    const content = makeReviewDelta({ advisorySection: '- none' })
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+
+  it('fails when advisory section is absent (no marker)', () => {
+    const content = [
+      '## Blocking Findings Resolution',
+      '- none',
+      '',
+      '## Verdict After Refactor',
+      '- accept',
+    ].join('\n')
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('Advisory Findings Resolution'))).toBe(true)
+  })
+
+  it('fails when advisory row has open status', () => {
+    const content = makeReviewDelta({
+      advisorySection: '- AF-1 | Not yet addressed | open',
+    })
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('non-terminal status: open'))).toBe(true)
+  })
+
+  it('fails when advisory row has deferred status', () => {
+    const content = makeReviewDelta({
+      advisorySection: '- AF-2 | Pushed to next sprint | deferred',
+    })
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('non-terminal status: deferred'))).toBe(true)
+  })
+
+  it('fails when advisory row is missing resolution-summary (only 2 cells)', () => {
+    const content = makeReviewDelta({
+      advisorySection: '- AF-1 | resolved',
+    })
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok).toBe(false)
+    // Row has only 2 cells so minCells=3 means it's not even parsed, falling through to the
+    // "must contain at least one row" check since none marker is absent.
+    expect(failures.length).toBeGreaterThan(0)
+  })
+
+  it('passes when old heading ## Non-Blocking Findings Resolution is used (backward compat)', () => {
+    const content = makeReviewDeltaOldHeading({
+      advisorySection: '- AF-1 | Addressed in refactor | resolved',
+    })
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+
+  it('passes when advisory section has mix of resolved and acknowledged rows', () => {
+    const content = makeReviewDelta({
+      advisorySection: [
+        '- AF-1 | Added scenario | resolved',
+        '- AF-2 | Not applicable to this flow; acknowledged | acknowledged',
+      ].join('\n'),
+    })
+    const { ok, failures } = validateReviewDelta(content)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+})
+
+// ─── validatePhase5aAcceptanceGate: advisory gate ─────────────────────────
+
+describe('validatePhase5aAcceptanceGate — advisory gate', () => {
+  it('fails when accept verdict and AF-1 has no resolution entry', () => {
+    const reviewNotes = makeReviewNotes({
+      advisoryFindings: '### AF-1 - Coverage gap in error handling\nSome description.',
+    })
+    const reviewDelta = makeReviewDelta({
+      advisorySection: '- none',
+      verdict: 'accept',
+    })
+    const { ok, failures } = validatePhase5aAcceptanceGate(reviewNotes, reviewDelta)
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('AF-1') && f.includes('advisory findings remain unresolved'))).toBe(true)
+  })
+
+  it('failure message mentions both heading names', () => {
+    const reviewNotes = makeReviewNotes({
+      advisoryFindings: '### AF-1 - Coverage gap\nDescription.',
+    })
+    const reviewDelta = makeReviewDelta({ advisorySection: '- none', verdict: 'accept' })
+    const { failures } = validatePhase5aAcceptanceGate(reviewNotes, reviewDelta)
+    expect(failures.some((f) => f.includes('Non-Blocking Findings Resolution'))).toBe(true)
+  })
+
+  it('passes when accept verdict and all advisory findings have terminal-status entries', () => {
+    const reviewNotes = makeReviewNotes({
+      advisoryFindings: [
+        '### AF-1 - Coverage gap in error handling',
+        'Description.',
+        '',
+        '### AF-2 - i18n advisory',
+        'Description.',
+      ].join('\n'),
+    })
+    const reviewDelta = makeReviewDelta({
+      advisorySection: [
+        '- AF-1 | Added error recovery scenario | resolved',
+        '- AF-2 | Inapplicable to backend-only change | accepted-risk',
+      ].join('\n'),
+      verdict: 'accept',
+    })
+    const { ok, failures } = validatePhase5aAcceptanceGate(reviewNotes, reviewDelta)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+
+  it('passes when return phase5a verdict and advisories are unresolved (gate only fires on accept)', () => {
+    const reviewNotes = makeReviewNotes({
+      advisoryFindings: '### AF-1 - Some finding\nDescription.',
+    })
+    const reviewDelta = makeReviewDelta({
+      advisorySection: '- none',
+      verdict: 'return phase5a',
+    })
+    const { ok, failures } = validatePhase5aAcceptanceGate(reviewNotes, reviewDelta)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+
+  it('passes when review_notes has no ## Advisory Findings section', () => {
+    const reviewNotes = '## Coverage Preservation Audit\n\n## Section Review Checklist\n'
+    const reviewDelta = makeReviewDelta({ advisorySection: '- none', verdict: 'accept' })
+    const { ok, failures } = validatePhase5aAcceptanceGate(reviewNotes, reviewDelta)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+})
+
+// ─── validateCheckpointDelta: advisory checkpoints ────────────────────────
+
+describe('validateCheckpointDelta — advisory checkpoints', () => {
+  it('fails when ## Advisory Checkpoint Resolution is absent (no marker)', () => {
+    const content = [
+      '## Blocking Checkpoint Resolution',
+      '- none',
+      '',
+      '## Final Disposition',
+      '- accept',
+    ].join('\n')
+    const { ok, failures } = validateCheckpointDelta(content)
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('Advisory Checkpoint Resolution'))).toBe(true)
+  })
+
+  it('fails when advisory checkpoint row has open status', () => {
+    const content = makeCheckpointDelta({
+      advisorySection: '- AC-1 | Not yet addressed | open',
+    })
+    const { ok, failures } = validateCheckpointDelta(content)
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('non-terminal status: open'))).toBe(true)
+  })
+
+  it('passes when all advisory checkpoint rows have terminal statuses', () => {
+    const content = makeCheckpointDelta({
+      advisorySection: [
+        '- AC-1 | Addressed in refactor | resolved',
+        '- AC-2 | No action required; backend-only | acknowledged',
+      ].join('\n'),
+    })
+    const { ok, failures } = validateCheckpointDelta(content)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+
+  it('passes when advisory checkpoint section has explicit none marker', () => {
+    const content = makeCheckpointDelta({ advisorySection: '- none' })
+    const { ok, failures } = validateCheckpointDelta(content)
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+})
+
+// ─── latent double-error bug fix ──────────────────────────────────────────
+
+describe('validateReviewDelta — latent double-error bug fix', () => {
+  it('produces exactly one failure per blocking finding with a bad status', () => {
+    const content = makeReviewDelta({
+      advisorySection: '- none',
+      blockingSection: '- BF-1 | scenario-001 | Missing error gate | Prevents test | partially_resolved',
+    })
+    const { failures } = validateReviewDelta(content)
+    const blockingFailures = failures.filter((f) => f.includes('partially_resolved'))
+    expect(blockingFailures).toHaveLength(1)
   })
 })

@@ -171,13 +171,19 @@ function extractScenarioRows(section) {
 }
 
 function extractTableRows(section, minCells = 1) {
-  return section
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => {
-      if (line.startsWith('- ')) return true;
-      // Accept standard markdown table rows (| cell | cell |) but skip separator rows (|---|---|)
-      return line.startsWith('|') && !/^\|[\s\-:|]+\|$/.test(line);
+  const lines = section.split('\n').map((line) => line.trim());
+  // Build a skip-set: separator rows and their immediately preceding header rows
+  const skipIndices = new Set();
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\|[\s\-:|]+\|$/.test(lines[i])) {
+      skipIndices.add(i); // separator row
+      if (i > 0) skipIndices.add(i - 1); // header row above separator
+    }
+  }
+  return lines
+    .filter((line, i) => {
+      if (skipIndices.has(i)) return false;
+      return line.startsWith('- ') || line.startsWith('|');
     })
     .map((line) => {
       if (line.startsWith('- ')) {
@@ -811,6 +817,45 @@ export function validateXMindMarkHierarchy(content) {
   return { ok: failures.length === 0, failures };
 }
 
+// getAdvisorySection supports both the current heading and the old heading used in
+// artifacts produced before this schema was introduced (backward compatibility).
+function getAdvisorySection(content) {
+  return getSection(content, '## Advisory Findings Resolution') ||
+         getSection(content, '## Non-Blocking Findings Resolution');
+}
+
+function getAdvisoryCheckpointSection(content) {
+  return getSection(content, '## Advisory Checkpoint Resolution');
+}
+
+// Parses AF-* finding IDs from the ## Advisory Findings section of review_notes.
+// Returns an array of { findingId } objects. Used by validatePhase5aAcceptanceGate.
+function parseAdvisoryFindings(content) {
+  const section = getSection(content, '## Advisory Findings');
+  const ids = [];
+  for (const line of section.split('\n')) {
+    const match = line.match(/###?\s+(AF-\d+)/);
+    if (match) ids.push({ findingId: match[1] });
+  }
+  return ids;
+}
+
+const ADVISORY_TERMINAL = new Set(['resolved', 'acknowledged', 'accepted-risk']);
+
+// Parses finding-ids that have a terminal status in the advisory section of review_delta.
+// Returns a Set<string> of resolved finding IDs.
+function extractResolvedAdvisoryIds(advisorySection) {
+  const resolved = new Set();
+  for (const cells of extractTableRows(advisorySection, 3)) {
+    const id = String(cells[0] || '').trim();
+    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+    if (id && ADVISORY_TERMINAL.has(status)) resolved.add(id);
+  }
+  return resolved;
+}
+
+const BLOCKING_TERMINAL = new Set(['resolved', 'blocked']);
+
 export function validateReviewDelta(content) {
   const failures = [];
   const blockingSection = getSection(content, '## Blocking Findings Resolution');
@@ -820,15 +865,30 @@ export function validateReviewDelta(content) {
     failures.push('## Blocking Findings Resolution must contain at least one finding row or explicit none marker.');
   }
 
-  const badStatuses = ['partially_resolved', 'not_resolved'];
-  const allowedStatuses = new Set(['resolved', 'blocked']);
   for (const cells of rows) {
-    const status = cells[cells.length - 1];
-    if (badStatuses.includes(status)) {
-      failures.push(`Blocking finding remains unresolved with status: ${status}`);
+    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+    if (!BLOCKING_TERMINAL.has(status)) {
+      failures.push(`Blocking finding has non-terminal status: ${status}. Expected: resolved or blocked.`);
     }
-    if (!allowedStatuses.has(status)) {
-      failures.push(`Blocking finding has invalid status: ${status}`);
+  }
+
+  // Advisory findings must all have terminal-status entries.
+  // Enforcement is here (structural) and in validatePhase5aAcceptanceGate (semantic cross-file).
+  // validateSectionReviewChecklist is NOT an enforcement point for advisory findings.
+  const advisorySection = getAdvisorySection(content);
+  const advisoryRows = extractTableRows(advisorySection, 3);
+  const advisoryNone = /\bnone\b/i.test(advisorySection);
+  if (advisoryRows.length === 0 && !advisoryNone) {
+    failures.push('## Advisory Findings Resolution must contain at least one row or explicit none marker.');
+  }
+  for (const cells of advisoryRows) {
+    const resolutionSummary = String(cells[1] || '').trim();
+    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+    if (!resolutionSummary) {
+      failures.push('Advisory finding must include a non-empty resolution-summary.');
+    }
+    if (!ADVISORY_TERMINAL.has(status)) {
+      failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, or accepted-risk.`);
     }
   }
 
@@ -1174,6 +1234,20 @@ export function validatePhase5aAcceptanceGate(reviewNotesContent, reviewDeltaCon
     );
   }
 
+  // Advisory gate: all AF-* findings from review_notes must have terminal-status entries in review_delta.
+  // Gate fires only on `accept` — `return phase5a` does not require advisory resolution yet.
+  if (verdict === 'accept') {
+    const advisoryFindings = parseAdvisoryFindings(reviewNotesContent);
+    const advisorySection = getAdvisorySection(reviewDeltaContent);
+    const resolvedIds = extractResolvedAdvisoryIds(advisorySection);
+    const unresolved = advisoryFindings.filter((f) => !resolvedIds.has(f.findingId));
+    if (unresolved.length > 0) {
+      failures.push(
+        `Phase 5a cannot return accept while advisory findings remain unresolved in ## Advisory Findings Resolution or ## Non-Blocking Findings Resolution: ${unresolved.map((f) => f.findingId).join(', ')}`
+      );
+    }
+  }
+
   return { ok: failures.length === 0, failures };
 }
 
@@ -1281,6 +1355,20 @@ export function validateCheckpointDelta(content) {
       failures.push(`${row.checkpointId} is marked resolved without a recorded change.`);
     }
   }
+
+  const advisoryCheckSection = getAdvisoryCheckpointSection(content);
+  const advisoryCheckRows = extractTableRows(advisoryCheckSection, 2);
+  const advisoryCheckNone = /\bnone\b/i.test(advisoryCheckSection);
+  if (advisoryCheckRows.length === 0 && !advisoryCheckNone) {
+    failures.push('## Advisory Checkpoint Resolution must contain at least one row or explicit none marker.');
+  }
+  for (const cells of advisoryCheckRows) {
+    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+    if (!ADVISORY_TERMINAL.has(status)) {
+      failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, or accepted-risk.`);
+    }
+  }
+
   const finalDisposition = getSection(content, '## Final Disposition');
   if (!hasNonEmptyBullet(finalDisposition)) {
     failures.push('Final Disposition is required.');
