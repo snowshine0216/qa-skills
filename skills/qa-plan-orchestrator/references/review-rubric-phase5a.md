@@ -101,3 +101,20 @@ Each affected node must record:
 - `Knowledge Pack Coverage Audit` rows must cite the concrete `knowledge_pack_row_id` values that were preserved, mapped, gated, or explicitly excluded.
 - `accept` is forbidden while any `interaction_pairs` entry from the active knowledge pack lacks a cross-section scenario audit entry in `## Cross-Section Interaction Audit`.
 - `accept` is forbidden while any `state_transitions` entry from the active knowledge pack lacks a mapped scenario chain (from-state → trigger → to-state → observable outcome) in the plan.
+
+## Required Final Step — output_file
+
+After writing all context artifacts (`review_notes_<feature-id>.md`, `review_delta_<feature-id>.md`,
+and the updated draft), write a brief completion summary to the `output_file` path specified in your
+task arguments. This is the signal the orchestrator reads to confirm subagent completion.
+
+**Without this file the orchestrator will re-spawn you on every resume cycle.**
+
+Minimum content:
+```
+## Review Complete
+- review_notes: context/review_notes_<feature-id>.md
+- review_delta: context/review_delta_<feature-id>.md
+- draft: drafts/qa_plan_phase5a_r<round>.md
+- Disposition: accept   (or: return phase5a)
+```

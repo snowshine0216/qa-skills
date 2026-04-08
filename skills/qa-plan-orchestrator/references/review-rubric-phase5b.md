@@ -83,3 +83,21 @@ When a knowledge pack is active, analog-gate evidence and release recommendation
 - `## Blocking Checkpoint Resolution`
 - `## Advisory Checkpoint Resolution`
 - `## Final Disposition`
+
+## Required Final Step — output_file
+
+After writing all context artifacts (`checkpoint_audit_<feature-id>.md`,
+`checkpoint_delta_<feature-id>.md`, and the updated draft), write a brief completion summary to
+the `output_file` path specified in your task arguments. This is the signal the orchestrator reads
+to confirm subagent completion.
+
+**Without this file the orchestrator will re-spawn you on every resume cycle.**
+
+Minimum content:
+```
+## Review Complete
+- checkpoint_audit: context/checkpoint_audit_<feature-id>.md
+- checkpoint_delta: context/checkpoint_delta_<feature-id>.md
+- draft: drafts/qa_plan_phase5b_r<round>.md
+- Disposition: accept   (or: return phase5a / return phase5b)
+```

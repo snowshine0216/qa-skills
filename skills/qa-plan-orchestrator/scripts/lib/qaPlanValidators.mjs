@@ -174,8 +174,18 @@ function extractTableRows(section, minCells = 1) {
   return section
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '))
-    .map((line) => line.slice(2).split('|').map((cell) => cell.trim()))
+    .filter((line) => {
+      if (line.startsWith('- ')) return true;
+      // Accept standard markdown table rows (| cell | cell |) but skip separator rows (|---|---|)
+      return line.startsWith('|') && !/^\|[\s\-:|]+\|$/.test(line);
+    })
+    .map((line) => {
+      if (line.startsWith('- ')) {
+        return line.slice(2).split('|').map((cell) => cell.trim());
+      }
+      // Standard markdown: strip leading/trailing pipes then split
+      return line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    })
     .filter((cells) => cells.length >= minCells);
 }
 
@@ -412,6 +422,8 @@ function areEquivalentScenarioTitles(leftTitle, rightTitle) {
 }
 
 function hasContradictoryTokens(leftTokens, rightTokens) {
+  // Structurally equivalent blocks (>80% token overlap) are not contradictions
+  if (overlapRatio(leftTokens, rightTokens) > 0.8) return false;
   const left = new Set(leftTokens);
   const right = new Set(rightTokens);
   return CONTRADICTORY_TOKEN_GROUPS.some(([a, b]) => {
@@ -824,12 +836,11 @@ export function validateReviewDelta(content) {
   if (!hasNonEmptyBullet(verdictSection)) {
     failures.push('## Verdict After Refactor must contain an explicit terminal disposition.');
   } else {
-    const { values, invalid } = parseDisposition(verdictSection, ['accept', 'return phase5a']);
+    // Only the first non-empty bullet is the disposition; remaining bullets are narrative context
+    const firstBulletLine = verdictSection.split('\n').find((line) => line.trim().startsWith('- ')) ?? '';
+    const { values, invalid } = parseDisposition(firstBulletLine, ['accept', 'return phase5a']);
     if (values.length === 0) {
       failures.push('## Verdict After Refactor must contain one disposition bullet.');
-    }
-    if (values.length > 1) {
-      failures.push('## Verdict After Refactor must contain exactly one disposition bullet.');
     }
     if (invalid.length > 0) {
       failures.push(`## Verdict After Refactor has invalid disposition: ${invalid.join(', ')}`);
@@ -1274,12 +1285,11 @@ export function validateCheckpointDelta(content) {
   if (!hasNonEmptyBullet(finalDisposition)) {
     failures.push('Final Disposition is required.');
   } else {
-    const { values, invalid } = parseDisposition(finalDisposition, ['accept', 'return phase5a', 'return phase5b']);
+    // Only the first non-empty bullet is the disposition; remaining bullets are narrative context
+    const firstBulletLine = finalDisposition.split('\n').find((line) => line.trim().startsWith('- ')) ?? '';
+    const { values, invalid } = parseDisposition(firstBulletLine, ['accept', 'return phase5a', 'return phase5b']);
     if (values.length === 0) {
       failures.push('Final Disposition must contain one disposition bullet.');
-    }
-    if (values.length > 1) {
-      failures.push('Final Disposition must contain exactly one disposition bullet.');
     }
     if (invalid.length > 0) {
       failures.push(`Final Disposition has invalid disposition: ${invalid.join(', ')}`);

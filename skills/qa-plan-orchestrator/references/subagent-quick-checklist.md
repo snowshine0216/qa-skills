@@ -17,6 +17,39 @@ This is intentionally short and operational. For detailed reasoning, read:
 - Did I avoid compressed arrow wording like `A -> B -> C`?
 - Did I keep freeform commentary outside validator-critical rows?
 
+### Table format (CRITICAL)
+
+All audit tables (Context Artifact Coverage Audit, Coverage Preservation Audit, Section Review
+Checklist, Checkpoint Summary, Blocking Findings Resolution, Blocking Checkpoint Resolution)
+accept both formats — but only one format per table. Choose one and be consistent.
+
+**List-row format** (original):
+```
+- context/file.md | ## Section | consumed | Core Flows | pass | note
+```
+
+**Standard markdown format** (also accepted):
+```
+| context/file.md | ## Section | consumed | Core Flows | pass | note |
+```
+
+Never mix formats in the same table. Never write prose sentences where rows are expected.
+
+### Verdict / disposition sections (CRITICAL)
+
+`## Verdict After Refactor` and `## Final Disposition` must contain **exactly one** disposition
+bullet as the first non-empty `- ` line. Any additional `- ` bullets after the first are treated
+as narrative context — they do not affect validation.
+
+```
+## Verdict After Refactor
+- accept
+- BF-1 resolved: added missing section    ← narrative context, safe to include
+```
+
+Do NOT write the disposition itself as narrative prose. The first `- ` line must be exactly one
+of: `accept`, `return phase5a`, `return phase5b`.
+
 ---
 
 ## Draft structure checks
@@ -34,10 +67,15 @@ This is intentionally short and operational. For detailed reasoning, read:
 ### For Phase 4a specifically
 - Did I avoid canonical top-layer grouping?
 - Did I stay at subcategory → scenario → atomic steps only?
+- Do all leaf steps (indent ≥ 8) use plain user-observable language with no camelCase identifiers or SDK tokens?
+  - WRONG: `Open ExpressionConstantPopup and verify X-MSTR-AuthToken`
+  - RIGHT: `Open the expression constant dialog and verify the authentication token header`
 
 ### For Phase 4b and later
 - Did I use only canonical top-layer labels?
 - Did I avoid duplicating the same label as both a grouping node and a scenario node unless truly required?
+- When retitling a scenario from Phase 4a, did I keep at least 50% token overlap with the original title?
+- Do all leaf steps (indent ≥ 8) use plain user-observable language with no camelCase identifiers?
 
 ---
 
@@ -106,11 +144,27 @@ then confirm:
 
 ---
 
+## output_file (CRITICAL for review phases)
+
+For Phase 5a and Phase 5b: after writing all context artifacts and the updated draft, write a
+completion summary to the `output_file` path from your task arguments.
+
+**Without this file the orchestrator re-spawns you on every resume cycle.**
+
+```
+## Review Complete
+- Artifacts written: context/review_notes_FEAT-1.md, context/review_delta_FEAT-1.md, drafts/qa_plan_phase5a_r1.md
+- Disposition: accept
+```
+
+---
+
 ## Final self-check before return
 
 Ask yourself:
 - If I hand this file to the validator, will it fail on shape?
 - If I hand this file to a QA tester, will they know exactly what to do?
 - If I hand this file to a reviewer, will they see preserved coverage without obvious duplication?
+- Did I write the `output_file` if this is a review phase?
 
 If any answer is no, fix it before returning.
