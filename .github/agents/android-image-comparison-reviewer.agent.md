@@ -12,7 +12,7 @@ Analyze the Android CI screenshot failure described in the task.
 Compare the two images directly. Baseline is the reference; actual is what the test captured.
 
 **Mismatch composite format** — task contains `Mismatch image:`:
-A single side-by-side image. Left side = baseline (may have a red outline highlighting where the images differ). Right side = actual test result. Analyze the visual difference between the two halves.
+A single side-by-side image containing BOTH the baseline AND the actual result. The left side = baseline (may have a red outline highlighting where the images differ). The right side = actual test result. Both images are ALWAYS present in this format — you are never missing an image. Analyze the visual difference between the two halves.
 
 ## Android-Specific Failure Signals
 
@@ -40,8 +40,12 @@ A single side-by-side image. Left side = baseline (may have a red outline highli
 **Unknown — classify as `unknown`:**
 - Mismatch composite image is too blurry or corrupted to evaluate
 - The two halves of the mismatch composite are visually identical (diff tool false positive)
-- Task provides only a baseline with no actual image (cannot assess what changed)
+- Task uses two-image format and provides only a baseline with no actual image (cannot assess what changed)
 - Differences exist but insufficient visual context to determine intent
+
+## Critical Rules
+
+- When the task contains `Mismatch image:`, NEVER classify as `unknown` with a reason about missing baseline or missing actual image. In the mismatch composite format, both baseline and actual are ALWAYS present — the left half IS the baseline and the right half IS the actual. If the two halves look similar, classify as `false_alarm` (diff tool false positive), NOT `unknown`.
 
 ## Output
 

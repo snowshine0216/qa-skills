@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.8] - 2026-04-08
+
+### Added
+- **`android-jobs-analyze`** — jobs with no HTML screenshot report now get console log analysis in parallel. A new `android-console-log-analyzer` subagent (Haiku 4.5) reads each failing job's `console.txt`, classifies the root cause (`build_failure`, `crash`, `timeout`, `config_error`, `infra_error`, `test_framework_error`, or `unknown`), and surfaces the key error lines. The "No Images Captured" report section now shows failure category, root cause, and key errors instead of a bare "No PNG artifacts found" placeholder.
+
+### Fixed
+- **`android-jobs-analyze`** — mismatch composite images no longer produce false "No baseline image provided" observations. The image comparison agent previously misread Jenkins HTML Publisher side-by-side images as missing-baseline cases. The task prompt now explicitly states that both baseline and actual are present in the single composite image, and the agent definition adds a Critical Rules section reinforcing this.
+
 ## [0.7.7] - 2026-04-07
 
 ### Fixed

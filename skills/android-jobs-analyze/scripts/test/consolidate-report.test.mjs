@@ -109,3 +109,48 @@ describe('buildReport', () => {
     expect(report).toContain(`| Total Failing Jobs | ${total} |`)
   })
 })
+
+// ─── buildReport with console verdicts ──────────────────────────────────────
+
+describe('buildReport with console verdicts', () => {
+  it('shows failure category and reason for no-image jobs with console verdicts', () => {
+    const noImgJobs = [{ jobName: 'CrashJob', buildUrl: 'http://ci/job/CrashJob/10/' }]
+    const consoleVerdicts = [{
+      jobName: 'CrashJob',
+      failure_reason: 'Gradle build failed due to missing dependency',
+      category: 'build_failure',
+      key_errors: ['Could not resolve com.example:lib:1.0'],
+      confidence: 'high',
+    }]
+    const report = buildReport([], noImgJobs, meta, consoleVerdicts)
+    const section = report.split('## No Images Captured')[1] ?? ''
+    expect(section).toContain('build_failure')
+    expect(section).toContain('Gradle build failed')
+  })
+
+  it('falls back to "No PNG artifacts found" when no console verdict exists', () => {
+    const noImgJobs = [{ jobName: 'MissingJob', buildUrl: 'http://ci/job/MissingJob/5/' }]
+    const report = buildReport([], noImgJobs, meta, [])
+    const section = report.split('## No Images Captured')[1] ?? ''
+    expect(section).toContain('No PNG artifacts found')
+  })
+
+  it('backward compatible — works without consoleVerdicts argument', () => {
+    const noImgJobs = [{ jobName: 'OldJob', buildUrl: 'http://ci/job/OldJob/1/' }]
+    const report = buildReport([], noImgJobs, meta)
+    expect(report).toContain('No PNG artifacts found')
+  })
+
+  it('overview includes Console Logs Analyzed count', () => {
+    const noImgJobs = [{ jobName: 'CrashJob', buildUrl: 'http://ci/job/CrashJob/10/' }]
+    const consoleVerdicts = [{
+      jobName: 'CrashJob',
+      failure_reason: 'crash',
+      category: 'crash',
+      key_errors: [],
+      confidence: 'high',
+    }]
+    const report = buildReport([], noImgJobs, meta, consoleVerdicts)
+    expect(report).toContain('| Console Logs Analyzed | 1 |')
+  })
+})

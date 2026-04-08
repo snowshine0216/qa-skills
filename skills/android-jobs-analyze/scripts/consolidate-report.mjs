@@ -20,7 +20,7 @@ export function groupByVerdict(verdicts) {
 }
 
 // Pure: build the consolidated markdown report
-export function buildReport(verdicts, noImagesJobs, meta) {
+export function buildReport(verdicts, noImagesJobs, meta, consoleVerdicts = []) {
   const grouped = groupByVerdict(verdicts)
   const uniqueJobsWithVerdicts = new Set(verdicts.map(v => v.jobName)).size
   const totalJobs = uniqueJobsWithVerdicts + noImagesJobs.length
@@ -40,6 +40,7 @@ export function buildReport(verdicts, noImagesJobs, meta) {
     `| False Alarms | ${grouped.false_alarm.length} |`,
     `| Needs Human Review | ${grouped.unknown.length} |`,
     `| Jobs with No Images | ${noImagesJobs.length} |`,
+    `| Console Logs Analyzed | ${consoleVerdicts.length} |`,
     '',
     '## Real Failures',
     '',
@@ -96,10 +97,17 @@ export function buildReport(verdicts, noImagesJobs, meta) {
   if (noImagesJobs.length === 0) {
     lines.push('_All jobs had images._', '')
   } else {
-    lines.push('| Job | Build | Note |')
-    lines.push('|-----|-------|------|')
+    const consoleByJob = new Map(consoleVerdicts.map(v => [v.jobName, v]))
+    lines.push('| Job | Build | Failure Category | Reason | Key Errors |')
+    lines.push('|-----|-------|-----------------|--------|------------|')
     for (const job of noImagesJobs) {
-      lines.push(`| ${mdCell(job.jobName)} | ${mdCell(job.buildUrl)} | No PNG artifacts found |`)
+      const cv = consoleByJob.get(job.jobName)
+      if (cv) {
+        const keyErrors = cv.key_errors.slice(0, 3).join('; ') || '—'
+        lines.push(`| ${mdCell(job.jobName)} | ${mdCell(job.buildUrl)} | ${mdCell(cv.category)} | ${mdCell(cv.failure_reason)} | ${mdCell(keyErrors)} |`)
+      } else {
+        lines.push(`| ${mdCell(job.jobName)} | ${mdCell(job.buildUrl)} | — | No PNG artifacts found | — |`)
+      }
     }
     lines.push('')
   }
@@ -135,6 +143,32 @@ export function loadVerdicts(runDir, jobAnalyses) {
       } catch (err) {
         console.warn(`[android-jobs-analyze] Failed to parse verdict for ${job.jobName}/${pair.label}: ${err.message}`)
       }
+    }
+  }
+  return verdicts
+}
+
+// Effect: load console verdict JSON files for noImages jobs
+export function loadConsoleVerdicts(runDir, noImagesJobs) {
+  const verdicts = []
+  for (const job of noImagesJobs) {
+    const jobDir = join(runDir, 'jobs', sanitizeJobName(job.jobName))
+    const verdictPath = join(jobDir, 'console-verdict.json')
+    if (!existsSync(verdictPath)) {
+      console.warn(`[android-jobs-analyze] Missing console verdict for ${job.jobName}`)
+      continue
+    }
+    try {
+      const raw = JSON.parse(readFileSync(verdictPath, 'utf8'))
+      verdicts.push({
+        failure_reason: String(raw.failure_reason ?? ''),
+        category: String(raw.category ?? 'unknown'),
+        key_errors: Array.isArray(raw.key_errors) ? raw.key_errors.map(String) : [],
+        confidence: String(raw.confidence ?? ''),
+        jobName: job.jobName,
+      })
+    } catch (err) {
+      console.warn(`[android-jobs-analyze] Failed to parse console verdict for ${job.jobName}: ${err.message}`)
     }
   }
   return verdicts
