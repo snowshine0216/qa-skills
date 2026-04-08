@@ -44,6 +44,8 @@ Run explicit shipment-readiness checkpoints after Phase 5a and before the final 
 - `accept` means the round passes and can hand off to Phase 6.
 - `return phase5a` means checkpoint review found foundational issues that require another Phase 5a review/refactor round.
 - `return phase5b` means shipment-checkpoint fixes are still incomplete and Phase 5b must run again.
+- `accept` is forbidden while any advisory checkpoint listed in `## Advisory Checkpoints` of `checkpoint_audit_<feature-id>.md` lacks a terminal-status entry in `## Advisory Checkpoint Resolution` of `checkpoint_delta_<feature-id>.md`.
+  Terminal statuses: `resolved`, `acknowledged` (explicit justification required), `accepted-risk` (reason required). Failing statuses: `open`, `deferred`, `not_resolved`.
 
 ## Required Checkpoints
 

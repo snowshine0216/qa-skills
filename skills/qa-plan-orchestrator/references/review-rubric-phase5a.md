@@ -43,6 +43,7 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - `return phase5a` means the round needs another bounded Phase 5a review/refactor pass before handing off to Phase 5b.
 - Phase 5a Acceptance Gate: `accept` is forbidden while any round-integrity or coverage-preservation item remains `rewrite_required` or otherwise unresolved.
 - `accept` is forbidden while any required pack-backed row in `coverage_ledger_<feature-id>.json` remains `unmapped`.
+- `accept` is forbidden while any advisory finding listed in `## Advisory Findings` of `review_notes_<feature-id>.md` lacks a terminal-status entry in `## Advisory Findings Resolution` of `review_delta_<feature-id>.md`.
 
 ## Required Sections
 
@@ -63,10 +64,24 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 
 - `## Source Review`
 - `## Blocking Findings Resolution`
-- `## Non-Blocking Findings Resolution`
+- `## Advisory Findings Resolution`
 - `## Still Open`
 - `## Evidence Added / Removed`
 - `## Verdict After Refactor`
+
+## Advisory Findings Resolution Schema
+
+`## Advisory Findings Resolution` table columns: `finding-id | resolution-summary | status`
+
+Terminal statuses (acceptance gate passes):
+- `resolved` — scenario added or draft edited to address the finding
+- `acknowledged` — no draft change; explicit justification required explaining why the finding does not warrant a change
+- `accepted-risk` — finding is inapplicable in this context; reason required
+
+Failing statuses (acceptance gate blocks `accept`):
+- `open`, `deferred`, `not_resolved`, or any other value
+
+Old heading `## Non-Blocking Findings Resolution` is accepted by the validator for backward compatibility with artifacts produced before this schema was introduced.
 
 ## Section Review Checklist
 
