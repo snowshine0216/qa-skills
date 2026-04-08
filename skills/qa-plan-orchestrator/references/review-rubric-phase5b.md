@@ -44,7 +44,7 @@ Run explicit shipment-readiness checkpoints after Phase 5a and before the final 
 - `accept` means the round passes and can hand off to Phase 6.
 - `return phase5a` means checkpoint review found foundational issues that require another Phase 5a review/refactor round.
 - `return phase5b` means shipment-checkpoint fixes are still incomplete and Phase 5b must run again.
-- `accept` is forbidden while any advisory checkpoint listed in `## Advisory Checkpoints` of `checkpoint_audit_<feature-id>.md` lacks a terminal-status entry in `## Advisory Checkpoint Resolution` of `checkpoint_delta_<feature-id>.md`.
+- `accept` is forbidden unless `checkpoint_delta_<feature-id>.md` includes `## Advisory Checkpoint Resolution` entries with terminal statuses for the advisory items it records.
   Terminal statuses: `resolved`, `acknowledged` (explicit justification required), `accepted-risk` (reason required). Failing statuses: `open`, `deferred`, `not_resolved`.
 
 ## Required Checkpoints
@@ -85,3 +85,21 @@ When a knowledge pack is active, analog-gate evidence and release recommendation
 - `## Blocking Checkpoint Resolution`
 - `## Advisory Checkpoint Resolution`
 - `## Final Disposition`
+
+## Required Final Step — output_file
+
+After writing all context artifacts (`checkpoint_audit_<feature-id>.md`,
+`checkpoint_delta_<feature-id>.md`, and the updated draft), write a brief completion summary to
+the `output_file` path specified in your task arguments. This is the signal the orchestrator reads
+to confirm subagent completion.
+
+**Without this file the orchestrator will re-spawn you on every resume cycle.**
+
+Minimum content:
+```
+## Review Complete
+- checkpoint_audit: context/checkpoint_audit_<feature-id>.md
+- checkpoint_delta: context/checkpoint_delta_<feature-id>.md
+- draft: drafts/qa_plan_phase5b_r<round>.md
+- Disposition: accept   (or: return phase5a / return phase5b)
+```

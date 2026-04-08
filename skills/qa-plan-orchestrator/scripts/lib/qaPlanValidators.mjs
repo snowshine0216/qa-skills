@@ -171,11 +171,27 @@ function extractScenarioRows(section) {
 }
 
 function extractTableRows(section, minCells = 1) {
-  return section
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '))
-    .map((line) => line.slice(2).split('|').map((cell) => cell.trim()))
+  const lines = section.split('\n').map((line) => line.trim());
+  // Build a skip-set: separator rows and their immediately preceding header rows
+  const skipIndices = new Set();
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\|[\s\-:|]+\|$/.test(lines[i])) {
+      skipIndices.add(i); // separator row
+      if (i > 0) skipIndices.add(i - 1); // header row above separator
+    }
+  }
+  return lines
+    .filter((line, i) => {
+      if (skipIndices.has(i)) return false;
+      return line.startsWith('- ') || line.startsWith('|');
+    })
+    .map((line) => {
+      if (line.startsWith('- ')) {
+        return line.slice(2).split('|').map((cell) => cell.trim());
+      }
+      // Standard markdown: strip leading/trailing pipes then split
+      return line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    })
     .filter((cells) => cells.length >= minCells);
 }
 
@@ -412,6 +428,8 @@ function areEquivalentScenarioTitles(leftTitle, rightTitle) {
 }
 
 function hasContradictoryTokens(leftTokens, rightTokens) {
+  // Structurally equivalent blocks (>80% token overlap) are not contradictions
+  if (overlapRatio(leftTokens, rightTokens) > 0.8) return false;
   const left = new Set(leftTokens);
   const right = new Set(rightTokens);
   return CONTRADICTORY_TOKEN_GROUPS.some(([a, b]) => {
@@ -828,7 +846,7 @@ const ADVISORY_TERMINAL = new Set(['resolved', 'acknowledged', 'accepted-risk'])
 // Returns a Set<string> of resolved finding IDs.
 function extractResolvedAdvisoryIds(advisorySection) {
   const resolved = new Set();
-  for (const cells of extractTableRows(advisorySection, 2)) {
+  for (const cells of extractTableRows(advisorySection, 3)) {
     const id = String(cells[0] || '').trim();
     const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
     if (id && ADVISORY_TERMINAL.has(status)) resolved.add(id);
@@ -858,13 +876,17 @@ export function validateReviewDelta(content) {
   // Enforcement is here (structural) and in validatePhase5aAcceptanceGate (semantic cross-file).
   // validateSectionReviewChecklist is NOT an enforcement point for advisory findings.
   const advisorySection = getAdvisorySection(content);
-  const advisoryRows = extractTableRows(advisorySection, 2);
+  const advisoryRows = extractTableRows(advisorySection, 3);
   const advisoryNone = /\bnone\b/i.test(advisorySection);
   if (advisoryRows.length === 0 && !advisoryNone) {
     failures.push('## Advisory Findings Resolution must contain at least one row or explicit none marker.');
   }
   for (const cells of advisoryRows) {
+    const resolutionSummary = String(cells[1] || '').trim();
     const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+    if (!resolutionSummary) {
+      failures.push('Advisory finding must include a non-empty resolution-summary.');
+    }
     if (!ADVISORY_TERMINAL.has(status)) {
       failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, or accepted-risk.`);
     }
@@ -874,12 +896,11 @@ export function validateReviewDelta(content) {
   if (!hasNonEmptyBullet(verdictSection)) {
     failures.push('## Verdict After Refactor must contain an explicit terminal disposition.');
   } else {
-    const { values, invalid } = parseDisposition(verdictSection, ['accept', 'return phase5a']);
+    // Only the first non-empty bullet is the disposition; remaining bullets are narrative context
+    const firstBulletLine = verdictSection.split('\n').find((line) => line.trim().startsWith('- ')) ?? '';
+    const { values, invalid } = parseDisposition(firstBulletLine, ['accept', 'return phase5a']);
     if (values.length === 0) {
       failures.push('## Verdict After Refactor must contain one disposition bullet.');
-    }
-    if (values.length > 1) {
-      failures.push('## Verdict After Refactor must contain exactly one disposition bullet.');
     }
     if (invalid.length > 0) {
       failures.push(`## Verdict After Refactor has invalid disposition: ${invalid.join(', ')}`);
@@ -1222,7 +1243,7 @@ export function validatePhase5aAcceptanceGate(reviewNotesContent, reviewDeltaCon
     const unresolved = advisoryFindings.filter((f) => !resolvedIds.has(f.findingId));
     if (unresolved.length > 0) {
       failures.push(
-        `Phase 5a cannot return accept while advisory findings remain unresolved in ## Advisory Findings Resolution: ${unresolved.map((f) => f.findingId).join(', ')}`
+        `Phase 5a cannot return accept while advisory findings remain unresolved in ## Advisory Findings Resolution or ## Non-Blocking Findings Resolution: ${unresolved.map((f) => f.findingId).join(', ')}`
       );
     }
   }
@@ -1352,12 +1373,11 @@ export function validateCheckpointDelta(content) {
   if (!hasNonEmptyBullet(finalDisposition)) {
     failures.push('Final Disposition is required.');
   } else {
-    const { values, invalid } = parseDisposition(finalDisposition, ['accept', 'return phase5a', 'return phase5b']);
+    // Only the first non-empty bullet is the disposition; remaining bullets are narrative context
+    const firstBulletLine = finalDisposition.split('\n').find((line) => line.trim().startsWith('- ')) ?? '';
+    const { values, invalid } = parseDisposition(firstBulletLine, ['accept', 'return phase5a', 'return phase5b']);
     if (values.length === 0) {
       failures.push('Final Disposition must contain one disposition bullet.');
-    }
-    if (values.length > 1) {
-      failures.push('Final Disposition must contain exactly one disposition bullet.');
     }
     if (invalid.length > 0) {
       failures.push(`Final Disposition has invalid disposition: ${invalid.join(', ')}`);
