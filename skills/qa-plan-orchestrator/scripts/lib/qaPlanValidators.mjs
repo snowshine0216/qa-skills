@@ -89,6 +89,18 @@ const STANDARD_QA_CHECKLIST_SECTIONS = ['Platform', 'Upgrade', 'Pendo'];
 const CONDITIONAL_QA_CHECKLIST_SECTIONS = [{ label: 'UI Responsive', condition: 'has_ui' }];
 const ALLOWED_TOP_LAYERS = [...CANONICAL_TOP_LAYERS, ...STANDARD_QA_CHECKLIST_SECTIONS, 'UI Responsive'];
 
+// Required sub-items for always-present checklist sections.
+// null means "any sub-item is acceptable" (version-range stub).
+const STANDARD_QA_CHECKLIST_REQUIRED_SUBITEMS = {
+  Platform: ['Workstation'],
+  Upgrade: null,
+  Pendo: ['Analytics Tracking Verification'],
+};
+// Required sub-items for conditional checklist sections.
+const CONDITIONAL_QA_CHECKLIST_REQUIRED_SUBITEMS = {
+  'UI Responsive': ['Mobile View', 'Tablet View'],
+};
+
 const REQUIRED_CHECKPOINTS = [
   'Checkpoint 1',
   'Checkpoint 2',
@@ -1514,14 +1526,8 @@ export function validateSubcategoryCohesion(phase4aContent, phase4bContent) {
 
   for (const [label, topLayers] of subcategoryMap.entries()) {
     if (topLayers.size <= 1) continue;
-    // Check if there are other labels in the map that are em-dash variants of this one.
-    // If so, splitting is intentional.
-    const allLabels = [...subcategoryMap.keys()];
-    const hasDistinctVariant = allLabels.some(
-      (other) => other !== label && areEmDashVariants(label, other)
-    );
-    if (hasDistinctVariant) continue;
-    // Also check against Phase 4a labels — only report if the label appeared in Phase 4a.
+    // Only report if the label appeared in Phase 4a — subcategories introduced by Phase 4b
+    // grouping are out of scope for this check.
     if (phase4aLabels.size > 0 && !phase4aLabels.has(label)) continue;
     splitSubcategories.push(label);
     failures.push(
@@ -1540,19 +1546,48 @@ export function validateStandardQaChecklist(content, options = {}) {
   const failures = [];
   const missingSections = [];
   const presentTopLayers = new Set(topLevelBullets(content));
+  const blocks = nestedBlocks(content);
+
+  const getSubItems = (sectionLabel) => {
+    const block = blocks.find((b) => b.title === sectionLabel);
+    if (!block) return new Set();
+    return new Set(
+      block.lines
+        .filter((line) => bulletIndent(line) === 4)
+        .map((line) => line.replace(/^\s*\*\s+/, '').replace(/<P\d+>/gi, '').trim())
+    );
+  };
+
+  const checkSubItems = (sectionLabel, requiredSubItems, context = '') => {
+    if (!requiredSubItems) return; // null = any sub-item acceptable
+    const present = getSubItems(sectionLabel);
+    for (const required of requiredSubItems) {
+      if (!present.has(required)) {
+        failures.push(
+          `Standard QA checklist section "${sectionLabel}" is missing required sub-item "${required}"${context}.`
+        );
+      }
+    }
+  };
 
   for (const section of STANDARD_QA_CHECKLIST_SECTIONS) {
     if (!presentTopLayers.has(section)) {
       missingSections.push(section);
       failures.push(`Standard QA checklist section "${section}" is missing from the plan.`);
+    } else {
+      checkSubItems(section, STANDARD_QA_CHECKLIST_REQUIRED_SUBITEMS[section]);
     }
   }
 
   for (const { label, condition } of CONDITIONAL_QA_CHECKLIST_SECTIONS) {
     const conditionMet = condition === 'has_ui' ? hasUi : false;
-    if (conditionMet && !presentTopLayers.has(label)) {
-      missingSections.push(label);
-      failures.push(`Standard QA checklist section "${label}" is missing from the plan (feature has UI).`);
+    if (conditionMet) {
+      if (!presentTopLayers.has(label)) {
+        missingSections.push(label);
+        failures.push(`Standard QA checklist section "${label}" is missing from the plan (feature has UI).`);
+      } else {
+        checkSubItems(label, CONDITIONAL_QA_CHECKLIST_REQUIRED_SUBITEMS[label], ' (feature has UI)');
+      }
     }
   }
 

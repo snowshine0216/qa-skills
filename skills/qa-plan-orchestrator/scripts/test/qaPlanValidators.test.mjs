@@ -621,6 +621,33 @@ describe('validateSubcategoryCohesion', () => {
     const { ok } = validateSubcategoryCohesion(phase4a, phase4b)
     expect(ok).toBe(true)
   })
+
+  it('fails when a dash-variant family exists but one variant label is itself split across layers', () => {
+    // "Upload States — Error" is a valid em-dash variant, BUT it appears under two top layers.
+    // A split variant label is still a violation — the em-dash exception only covers distinct
+    // variant labels each going to their own layer, not the same label appearing in multiple layers.
+    const phase4a = makePhase4a(['Upload States — Error', 'Upload States — Success'])
+    const phase4b = [
+      'Feature QA Plan (FEAT-1)',
+      '- Core Functional Flows',
+      '    * Upload States — Success',
+      '        - SUCCESS state <P1>',
+      '            - Trigger import',
+      '                - Verify success',
+      '    * Upload States — Error',
+      '        - ERROR state <P1>',
+      '            - Trigger error',
+      '                - Verify error message',
+      '- Error Handling / Recovery',
+      '    * Upload States — Error',
+      '        - RETRY state <P1>',
+      '            - Trigger retry',
+      '                - Verify retry',
+    ].join('\n') + '\n'
+    const { ok, splitSubcategories } = validateSubcategoryCohesion(phase4a, phase4b)
+    expect(ok).toBe(false)
+    expect(splitSubcategories).toContain('Upload States — Error')
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -637,8 +664,29 @@ describe('validateStandardQaChecklist', () => {
     return lines.join('\n') + '\n'
   }
 
+  // Helper that builds a full-valid plan with all required sub-items present.
+  const makeFullContent = ({ hasUi = false } = {}) => {
+    const lines = [
+      'Feature QA Plan (FEAT-1)',
+      '- Platform',
+      '    * Workstation',
+      '- Upgrade',
+      '    * pre26.04',
+      '- Pendo',
+      '    * Analytics Tracking Verification',
+    ]
+    if (hasUi) {
+      lines.push('- UI Responsive')
+      lines.push('    * Mobile View')
+      lines.push('    * Tablet View')
+    }
+    lines.push('- Core Functional Flows')
+    lines.push('    * Some scenario')
+    return lines.join('\n') + '\n'
+  }
+
   it('passes when all required sections present for user_facing feature', () => {
-    const content = makeContent(['Platform', 'Upgrade', 'Pendo', 'Core Functional Flows'])
+    const content = makeFullContent()
     const { ok, failures } = validateStandardQaChecklist(content, {
       featureClassification: 'user_facing',
     })
@@ -674,7 +722,7 @@ describe('validateStandardQaChecklist', () => {
   })
 
   it('passes when UI Responsive missing but hasUi is false', () => {
-    const content = makeContent(['Platform', 'Upgrade', 'Pendo'])
+    const content = makeFullContent({ hasUi: false })
     const { ok } = validateStandardQaChecklist(content, {
       featureClassification: 'user_facing',
       hasUi: false,
@@ -683,7 +731,7 @@ describe('validateStandardQaChecklist', () => {
   })
 
   it('fails when UI Responsive missing and hasUi is true', () => {
-    const content = makeContent(['Platform', 'Upgrade', 'Pendo'])
+    const content = makeFullContent({ hasUi: false }) // no UI Responsive section
     const { ok, failures } = validateStandardQaChecklist(content, {
       featureClassification: 'user_facing',
       hasUi: true,
@@ -693,7 +741,7 @@ describe('validateStandardQaChecklist', () => {
   })
 
   it('passes for UI Responsive when it is present and hasUi is true', () => {
-    const content = makeContent(['Platform', 'Upgrade', 'Pendo', 'UI Responsive'])
+    const content = makeFullContent({ hasUi: true })
     const { ok } = validateStandardQaChecklist(content, {
       featureClassification: 'user_facing',
       hasUi: true,
@@ -708,6 +756,99 @@ describe('validateStandardQaChecklist', () => {
     })
     expect(ok).toBe(true)
     expect(failures).toHaveLength(0)
+  })
+
+  // --- sub-item validation ---
+
+  it('passes when UI Responsive has Mobile View and Tablet View sub-items', () => {
+    const content = makeFullContent({ hasUi: true })
+    const { ok } = validateStandardQaChecklist(content, {
+      featureClassification: 'user_facing',
+      hasUi: true,
+    })
+    expect(ok).toBe(true)
+  })
+
+  it('fails when Platform section is missing required Workstation sub-item', () => {
+    const content = [
+      'Feature QA Plan (FEAT-1)',
+      '- Platform',
+      '    * iOS',         // Workstation missing
+      '- Upgrade',
+      '    * pre26.04',
+      '- Pendo',
+      '    * Analytics Tracking Verification',
+    ].join('\n') + '\n'
+    const { ok, failures } = validateStandardQaChecklist(content, {
+      featureClassification: 'user_facing',
+    })
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('Platform') && f.includes('Workstation'))).toBe(true)
+  })
+
+  it('fails when Pendo section is missing required Analytics Tracking Verification sub-item', () => {
+    const content = [
+      'Feature QA Plan (FEAT-1)',
+      '- Platform',
+      '    * Workstation',
+      '- Upgrade',
+      '    * pre26.04',
+      '- Pendo',
+      '    * Some other item',  // Analytics Tracking Verification missing
+    ].join('\n') + '\n'
+    const { ok, failures } = validateStandardQaChecklist(content, {
+      featureClassification: 'user_facing',
+    })
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('Pendo') && f.includes('Analytics Tracking Verification'))).toBe(true)
+  })
+
+  it('fails when UI Responsive is missing Mobile View sub-item', () => {
+    const content = [
+      'Feature QA Plan (FEAT-1)',
+      '- Platform',
+      '    * Workstation',
+      '- Upgrade',
+      '    * pre26.04',
+      '- Pendo',
+      '    * Analytics Tracking Verification',
+      '- UI Responsive',
+      '    * Tablet View',  // Mobile View missing
+    ].join('\n') + '\n'
+    const { ok, failures } = validateStandardQaChecklist(content, {
+      featureClassification: 'user_facing',
+      hasUi: true,
+    })
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('UI Responsive') && f.includes('Mobile View'))).toBe(true)
+  })
+
+  it('fails when UI Responsive is missing Tablet View sub-item', () => {
+    const content = [
+      'Feature QA Plan (FEAT-1)',
+      '- Platform',
+      '    * Workstation',
+      '- Upgrade',
+      '    * pre26.04',
+      '- Pendo',
+      '    * Analytics Tracking Verification',
+      '- UI Responsive',
+      '    * Mobile View',  // Tablet View missing
+    ].join('\n') + '\n'
+    const { ok, failures } = validateStandardQaChecklist(content, {
+      featureClassification: 'user_facing',
+      hasUi: true,
+    })
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('UI Responsive') && f.includes('Tablet View'))).toBe(true)
+  })
+
+  it('passes when Upgrade has any sub-item (version-range stub)', () => {
+    const content = makeFullContent()
+    const { ok } = validateStandardQaChecklist(content, {
+      featureClassification: 'user_facing',
+    })
+    expect(ok).toBe(true)
   })
 })
 
