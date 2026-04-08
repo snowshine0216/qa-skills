@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.9] - 2026-04-08
+
+### Fixed
+- **`qa-plan-orchestrator`** — validators now accept standard markdown `| cell | cell |` table rows in addition to the existing `- cell | cell` list-row format. Previously, LLM subagents consistently produced standard markdown tables which were silently parsed as 0 rows, triggering cascading validator failures and 3+ hour runtimes. Affects all audit tables: Context Artifact Coverage Audit, Section Review Checklist, Checkpoint Summary, Coverage Preservation Audit, Blocking Findings Resolution, Blocking Checkpoint Resolution.
+- **`qa-plan-orchestrator`** — `hasContradictoryTokens()` no longer fires false positives on structurally identical scenario blocks. When token overlap between two blocks exceeds 80%, contradiction detection is skipped. Previously this caused 7 spurious Phase 4b re-validation rounds for blocks containing `enabled/disabled` or `open/close` in the same context.
+- **`qa-plan-orchestrator`** — `validateReviewDelta` and `validateCheckpointDelta` now treat only the first `- ` bullet in `## Verdict After Refactor` / `## Final Disposition` as the disposition value. Narrative context bullets after the first line no longer fail validation as invalid dispositions.
+- **`qa-plan-orchestrator`** — Phase 4a/4b prompt builders now include an explicit camelCase avoidance rule for leaf-level test steps (indent ≥ 8 spaces). Phase 4b prompt additionally enforces ≥50% token overlap when retitling scenarios from Phase 4a to preserve coverage traceability.
+- **`qa-plan-orchestrator`** — `review-rubric-phase5a.md` and `review-rubric-phase5b.md` now document the required `output_file` completion step. Without writing to this path, the orchestrator re-spawns the review subagent on every resume cycle.
+
 ## [0.7.8] - 2026-04-08
 
 ### Fixed
