@@ -21,6 +21,7 @@ printf '%s' "$RESP"
 `
 
 let fakeBinDir
+const perTestHomeDirs = []
 
 beforeAll(() => {
   fakeBinDir = mkdtempSync(join(tmpdir(), 'qa-skills-fake-bin-'))
@@ -29,14 +30,22 @@ beforeAll(() => {
 
 afterAll(() => {
   rmSync(fakeBinDir, { recursive: true, force: true })
+  for (const dir of perTestHomeDirs) {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 function runUpdateCheck(env = {}) {
+  // Each invocation gets its own QA_SKILLS_HOME so the 1-hour throttle cache
+  // from a prior run in the same test suite never causes a false-silent exit.
+  const freshHome = mkdtempSync(join(tmpdir(), 'qa-skills-home-'))
+  perTestHomeDirs.push(freshHome)
   return spawnSync('bash', [SCRIPT], {
     env: {
       ...process.env,
       PATH: `${fakeBinDir}:${process.env.PATH}`,
       QA_SKILLS_REMOTE_VERSION_URL: 'http://example.test/VERSION',
+      QA_SKILLS_HOME: freshHome,
       ...env,
     },
     encoding: 'utf8',

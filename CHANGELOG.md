@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.9] - 2026-04-08
+
+### Changed
+- **`qa-plan-orchestrator` phase 5a/5b** — advisory findings (AF-*) from phase 5a reviews and advisory checkpoints from phase 5b reviews are now **blocking**. Previously, only blocking findings (BF-*) gated the `accept` verdict; advisory findings were documented but never enforced, and reviews like BCED-4945 shipped with 4 unresolved advisory findings. Now `accept` is forbidden until every advisory finding has a terminal-status entry (`resolved`, `acknowledged`, or `accepted-risk`) in the delta artifact.
+  - `qaPlanValidators.mjs` — `validateReviewDelta()` now requires `## Advisory Findings Resolution` to be present and all rows to carry terminal statuses. `validatePhase5aAcceptanceGate()` cross-references every AF-* id from `review_notes` against the delta to catch gaps. `validateCheckpointDelta()` adds the same gate for advisory checkpoints via `## Advisory Checkpoint Resolution`.
+  - `review-rubric-phase5a.md` — renamed `## Non-Blocking Findings Resolution` → `## Advisory Findings Resolution`, added acceptance gate rule, and added table schema (columns, terminal/failing statuses). Old heading accepted by the validator for backward compatibility.
+  - `review-rubric-phase5b.md` — added acceptance gate rule for advisory checkpoints (section already existed).
+
+### Fixed
+- **`bin/qa-skills-update-check` tests** — TC-01 and TC-04 were silently skipped by the 1-hour throttle cache when run after a real update check in the same session. Each test invocation now uses an isolated `QA_SKILLS_HOME` temp directory.
+- **`qa-plan-orchestrator` `runPhase.mjs`** — created missing `runPhaseCli` CLI stub and proxy module (`scripts/test/runPhase.mjs`) required by a pre-existing committed test (`runPhase.test.mjs`).
+- **`qaPlanValidators.mjs` blocking status validation** — latent double-error bug where a single bad blocking-finding status produced two failure messages (overlapping `badStatuses` + `allowedStatuses` checks). Replaced with a single `BLOCKING_TERMINAL` set check.
+
 ## [0.7.8] - 2026-04-08
 
 ### Fixed

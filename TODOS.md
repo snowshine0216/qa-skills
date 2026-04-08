@@ -1,18 +1,24 @@
 # TODOS
 
-## Pre-existing test failures (noticed on claude/xenodochial-bohr, 2026-04-07)
+## qa-plan-orchestrator advisory gate
 
-### Fix pre-existing broken test suites
+### Emergency bypass mechanism for advisory gate
 
-**What:** Four test files fail with errors unrelated to android-jobs-analyze:
-- `bin/qa-skills-update-check.test.mjs` — TC-01 and TC-04 fail
-- `skills/defects-analysis/scripts/test/orchestrate.integration.test.mjs` — integration test fails
-- `skills/fix-script-failure/scripts/test/iteration-loop.test.mjs` — "3 FAIL stubs" test fails
-- `skills/qa-plan-orchestrator/scripts/lib/runPhase.test.mjs` — missing `../test/runPhase.mjs` module
+**What:** Add an escape hatch for cases where an advisory finding is genuinely inapplicable and `accepted-risk` is not expressive enough (e.g., AI hallucination flags on scope-correct content). Without a bypass, an advisory finding that can't be dismissed blocks all `accept` verdicts.
 
-**Why:** These are pre-existing failures that were present before android-jobs-analyze was added. They should be fixed so the test suite is clean.
+**Why:** Flagged by both CEO and DX reviewers during autoplan review on `claude/stoic-raman`. Current mitigation: use `accepted-risk` status with a reason. Bypass mechanism would allow per-run override with an explicit justification trail.
 
-**Priority:** P0
+**Priority:** P2
+
+---
+
+### Advisory severity tiers (minor/significant)
+
+**What:** Introduce `minor` and `significant` tiers for advisory findings. Gate `accept` only on `significant` advisories; `minor` advisories can ship with `acknowledged`.
+
+**Why:** Not all advisory findings carry the same risk. A coverage gap in a rarely-used error state is minor; a coverage gap in a payment flow is significant. Current policy blocks both equally.
+
+**Priority:** P3
 
 ---
 
@@ -194,6 +200,19 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 **Depends on:** None
 
 ## Completed
+
+### Fix pre-existing broken test suites
+
+**What:** Four test files failed with errors unrelated to android-jobs-analyze:
+- `bin/qa-skills-update-check.test.mjs` — TC-01 and TC-04 silently exited 0 due to 1-hour throttle cache
+- `skills/defects-analysis/scripts/test/orchestrate.integration.test.mjs` — fixed in an earlier PR
+- `skills/fix-script-failure/scripts/test/iteration-loop.test.mjs` — fixed in an earlier PR
+- `skills/qa-plan-orchestrator/scripts/lib/runPhase.test.mjs` — missing `../test/runPhase.mjs` proxy module
+
+**Done in:** `claude/stoic-raman` — isolated `QA_SKILLS_HOME` per test invocation; created `runPhase.mjs` + proxy module
+**Completed:** v0.7.9 (2026-04-08)
+
+---
 
 ### Add --feature-family CLI flag to run.sh
 
