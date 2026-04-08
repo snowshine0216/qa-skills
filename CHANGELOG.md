@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.8] - 2026-04-08
+
+### Fixed
+- **`analyze-job-report` / `ci-batch-report`** — test failures with both an assertion error and a screenshot comparison error in the same run are now correctly classified as **Script error** instead of Image comparison. Previously, when a test failed an assertion check *and* triggered a Spectre screenshot diff in the same run, the assertion message was discarded and the failure was misclassified as an image comparison — leading to wrong verdicts, wrong actions, and misleading report justifications (e.g. TC76714 showing toolbar icon analysis instead of the real assertion failure message).
+  - `parse-console.mjs` (`extractErrorMsg`) now scans all `- Failed:` lines in a run and returns the first non-screenshot error, falling back to the screenshot error only when no assertion error exists.
+  - `report-columns.mjs` (`isImageComparisonFailure`) now requires both a `spectreUrl` **and** a screenshot-format `errorMsg` before classifying a failure as Image comparison — a `spectreUrl` alone is insufficient when the error message is an assertion failure.
+  - `SCREENSHOT_ERROR_RE` is now a single shared export from `lib/report-columns.mjs` used by both the parser and classifier for consistent pattern matching.
+
 ## [0.7.7] - 2026-04-07
 
 ### Fixed
