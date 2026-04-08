@@ -35,3 +35,5 @@
 }
 {"ts":"2026-04-07T07:57:08Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
 {"ts":"2026-04-07T07:57:17Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
+{"ts":"2026-04-08T01:57:49Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
+{"ts":"2026-04-08T01:57:59Z","tcId":"TC-101","errorType":"xpath_text_mismatch","_enriched":false}
