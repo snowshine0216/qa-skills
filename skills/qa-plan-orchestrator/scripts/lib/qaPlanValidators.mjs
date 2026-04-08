@@ -85,6 +85,10 @@ const CANONICAL_TOP_LAYERS = [
   'Out of Scope / Assumptions',
 ];
 
+const STANDARD_QA_CHECKLIST_SECTIONS = ['Platform', 'Upgrade', 'Pendo'];
+const CONDITIONAL_QA_CHECKLIST_SECTIONS = [{ label: 'UI Responsive', condition: 'has_ui' }];
+const ALLOWED_TOP_LAYERS = [...CANONICAL_TOP_LAYERS, ...STANDARD_QA_CHECKLIST_SECTIONS, 'UI Responsive'];
+
 const REQUIRED_CHECKPOINTS = [
   'Checkpoint 1',
   'Checkpoint 2',
@@ -101,6 +105,8 @@ const REQUIRED_CHECKPOINTS = [
   'Checkpoint 13',
   'Checkpoint 14',
   'Checkpoint 15',
+  'Checkpoint 16',
+  'Checkpoint 17',
 ];
 
 function normalizeContent(content) {
@@ -997,7 +1003,7 @@ export function validatePhase4bCategoryLayering(content) {
     failures.push('Phase 4b must include canonical top-layer categories; output cannot stay entirely in original non-canonical grouping.');
   }
 
-  const nonCanonicalEntries = entries.filter((entry) => !CANONICAL_TOP_LAYERS.includes(entry.label));
+  const nonCanonicalEntries = entries.filter((entry) => !ALLOWED_TOP_LAYERS.includes(entry.label));
   const nonCanonicalWithoutException = nonCanonicalEntries
     .filter((entry) => !hasAdjacentTopLayerExceptionComment(lines, entry.index))
     .map((entry) => entry.label);
@@ -1007,6 +1013,9 @@ export function validatePhase4bCategoryLayering(content) {
 
   const blocks = nestedBlocks(content);
   for (const block of blocks) {
+    if (STANDARD_QA_CHECKLIST_SECTIONS.includes(block.title) || block.title === 'UI Responsive') {
+      continue;
+    }
     const subcategoryLines = block.lines.filter((line) => bulletIndent(line) === 4);
     const scenarioLines = block.lines.filter((line) => bulletIndent(line) === 8);
     const hasSubcategoryLayer = subcategoryLines.some((line) => !/<P\d+>/i.test(line));
@@ -1394,6 +1403,10 @@ export function validateFinalLayering(content) {
 
   const blocks = nestedBlocks(content);
   for (const block of blocks) {
+    const isStandardChecklist = STANDARD_QA_CHECKLIST_SECTIONS.includes(block.title) || block.title === 'UI Responsive';
+    if (isStandardChecklist) {
+      continue;
+    }
     const isCanonical = CANONICAL_TOP_LAYERS.includes(block.title);
     const subcategoryLines = block.lines.filter((line) => bulletIndent(line) === 4);
     const scenarioLines = block.lines.filter((line) => bulletIndent(line) === 8);
@@ -1446,4 +1459,102 @@ export function validateQualityDelta(content) {
     failures.push('Quality delta must explicitly record preservation of pack-backed scenarios.');
   }
   return { ok: failures.length === 0, failures };
+}
+
+// Returns true when two subcategory labels are em-dash/en-dash/double-dash variants sharing a
+// common prefix but differing in their suffix — these are intentionally distinct subcategories.
+function areEmDashVariants(labelA, labelB) {
+  const separatorRe = /\s+(?:—|–|--|-)(\s+)/;
+  const matchA = separatorRe.exec(labelA);
+  const matchB = separatorRe.exec(labelB);
+  if (!matchA || !matchB) return false;
+  const prefixA = labelA.slice(0, matchA.index).trim().toLowerCase();
+  const prefixB = labelB.slice(0, matchB.index).trim().toLowerCase();
+  const suffixA = labelA.slice(matchA.index + matchA[0].length).trim().toLowerCase();
+  const suffixB = labelB.slice(matchB.index + matchB[0].length).trim().toLowerCase();
+  return prefixA === prefixB && suffixA !== suffixB;
+}
+
+// Parse indent-4 subcategory labels from a Phase 4b block along with their indent-0 parent.
+// Standard QA checklist top layers are excluded — their sub-items (Workstation, iOS, etc.)
+// are checklist entries, not groupable subcategories.
+// Returns Map<subcategoryLabel, Set<topLayerLabel>>.
+function buildSubcategoryTopLayerMap(content) {
+  const lines = normalizeContent(content).split('\n');
+  const map = new Map();
+  let currentTopLayer = null;
+  let skipCurrentLayer = false;
+  for (const line of lines) {
+    if (/^- [^\s]/.test(line)) {
+      currentTopLayer = line.replace(/^-\s+/, '').trim();
+      skipCurrentLayer = STANDARD_QA_CHECKLIST_SECTIONS.includes(currentTopLayer) || currentTopLayer === 'UI Responsive';
+    } else if (/^    \* /.test(line) && currentTopLayer && !skipCurrentLayer) {
+      const label = line.replace(/^\s*\*\s+/, '').replace(/<P\d+>/gi, '').trim();
+      if (!map.has(label)) map.set(label, new Set());
+      map.get(label).add(currentTopLayer);
+    }
+  }
+  return map;
+}
+
+// Parse indent-0 subcategory labels from a Phase 4a draft (subcategory-only, no top layers).
+function extractPhase4aSubcategoryLabels(content) {
+  return normalizeContent(content)
+    .split('\n')
+    .filter((line) => /^- [^\s]/.test(line))
+    .map((line) => line.replace(/^-\s+/, '').trim())
+    .filter(Boolean);
+}
+
+export function validateSubcategoryCohesion(phase4aContent, phase4bContent) {
+  const failures = [];
+  const splitSubcategories = [];
+  const phase4aLabels = new Set(extractPhase4aSubcategoryLabels(phase4aContent));
+  const subcategoryMap = buildSubcategoryTopLayerMap(phase4bContent);
+
+  for (const [label, topLayers] of subcategoryMap.entries()) {
+    if (topLayers.size <= 1) continue;
+    // Check if there are other labels in the map that are em-dash variants of this one.
+    // If so, splitting is intentional.
+    const allLabels = [...subcategoryMap.keys()];
+    const hasDistinctVariant = allLabels.some(
+      (other) => other !== label && areEmDashVariants(label, other)
+    );
+    if (hasDistinctVariant) continue;
+    // Also check against Phase 4a labels — only report if the label appeared in Phase 4a.
+    if (phase4aLabels.size > 0 && !phase4aLabels.has(label)) continue;
+    splitSubcategories.push(label);
+    failures.push(
+      `Subcategory "${label}" is split across ${[...topLayers].join(', ')}. Keep entire subcategory under one top layer.`
+    );
+  }
+
+  return { ok: failures.length === 0, failures, splitSubcategories };
+}
+
+export function validateStandardQaChecklist(content, options = {}) {
+  const { featureClassification, hasUi = false } = options;
+  if (featureClassification !== 'user_facing') {
+    return { ok: true, failures: [], missingSections: [] };
+  }
+  const failures = [];
+  const missingSections = [];
+  const presentTopLayers = new Set(topLevelBullets(content));
+
+  for (const section of STANDARD_QA_CHECKLIST_SECTIONS) {
+    if (!presentTopLayers.has(section)) {
+      missingSections.push(section);
+      failures.push(`Standard QA checklist section "${section}" is missing from the plan.`);
+    }
+  }
+
+  for (const { label, condition } of CONDITIONAL_QA_CHECKLIST_SECTIONS) {
+    const conditionMet = condition === 'has_ui' ? hasUi : false;
+    if (conditionMet && !presentTopLayers.has(label)) {
+      missingSections.push(label);
+      failures.push(`Standard QA checklist section "${label}" is missing from the plan (feature has UI).`);
+    }
+  }
+
+  return { ok: failures.length === 0, failures, missingSections };
 }
