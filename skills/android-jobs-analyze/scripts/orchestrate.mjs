@@ -6,7 +6,7 @@ import { validateAndFixReport } from '../../../lib/validate-report.mjs'
 import { fetchViewJobs } from './fetch-view-jobs.mjs'
 import { downloadJobImages } from './download-job-images.mjs'
 import { buildSpawnManifest } from './build-spawn-manifest.mjs'
-import { loadVerdicts, buildReport } from './consolidate-report.mjs'
+import { loadVerdicts, loadConsoleVerdicts, buildReport } from './consolidate-report.mjs'
 import { createTask, updateJob } from './task-tracker.mjs'
 
 const repoRoot = new URL('../../../', import.meta.url).pathname
@@ -155,7 +155,8 @@ async function resumePhases(runDir) {
 
   const verdicts = loadVerdicts(runDir, jobAnalyses)
   const noImagesJobs = jobAnalyses.filter(j => j.noImages)
-  const report = buildReport(verdicts, noImagesJobs, { view, ciLabel, runDir, timestamp })
+  const consoleVerdicts = loadConsoleVerdicts(runDir, noImagesJobs)
+  const report = buildReport(verdicts, noImagesJobs, { view, ciLabel, runDir, timestamp }, consoleVerdicts)
 
   const reportPath = join(runDir, 'consolidated-report.md')
   writeFileSync(reportPath, report, 'utf8')

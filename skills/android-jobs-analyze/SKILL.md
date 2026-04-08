@@ -46,7 +46,9 @@ This skill uses the OpenClaw orchestrator to run image comparisons in parallel:
    SPAWN_MANIFEST: output/android-jobs-analyze/<runDir>/spawn-manifest.json
    SPAWN_RESUME_CMD: bash <absolute-path>/run.sh --resume <absolute-runDir>
    ```
-2. **Agent phase** — Spawn one `android-image-comparison-reviewer` agent per image pair and wait for all to complete (see **Copilot Agent Workflow** below).
+2. **Agent phase** — Spawn agents from the manifest in parallel and wait for all to complete (see **Copilot Agent Workflow** below):
+   - `android-image-comparison-reviewer` — one per image pair (jobs with screenshots)
+   - `android-console-log-analyzer` — one per job with no HTML report (jobs with no screenshots)
 3. **Phase 4–5** — Run the `SPAWN_RESUME_CMD` to consolidate verdicts into `consolidated-report.md`.
 
 ## Copilot Agent Workflow
@@ -55,8 +57,8 @@ After Phase 1–3 prints `SPAWN_MANIFEST:` and `SPAWN_RESUME_CMD:`, Copilot **mu
 
 1. **Read the manifest** — parse the JSON file at the `SPAWN_MANIFEST:` path.
 2. **Spawn subagents** — for each entry in `manifest.requests`, call `runSubagent` with:
-   - `agentName`: `"android-image-comparison-reviewer"`
-   - `prompt`: the entry's `openclaw.args.task` value (includes image path and label)
+   - `agentName`: the entry's `openclaw.agentName` value (`"android-image-comparison-reviewer"` for image pairs, `"android-console-log-analyzer"` for no-image jobs)
+   - `prompt`: the entry's `openclaw.args.task` value
    - The subagent writes its verdict JSON to `openclaw.args.output_file`
 3. **Run all subagents** — process them in parallel batches (e.g. 10 at a time) until all `requests` are done. If `requests` is empty, skip this step.
 4. **Run the resume command** — execute the `SPAWN_RESUME_CMD` line verbatim to consolidate verdicts into `consolidated-report.md`.
@@ -73,11 +75,12 @@ output/android-jobs-analyze/<viewName>-<timestamp>/
 └── jobs/
     └── <jobName>/
         ├── console.txt
-        ├── job-manifest.json   # artifact metadata
+        ├── console-verdict.json  # written by android-console-log-analyzer (no-image jobs only)
+        ├── job-manifest.json     # artifact metadata
         └── images/
             ├── baseline-*.png
             ├── actual-*.png
-            └── verdict-*.json  # written by android-image-comparison-reviewer agents
+            └── verdict-*.json    # written by android-image-comparison-reviewer agents
 ```
 
 ## Report Sections
@@ -87,7 +90,7 @@ output/android-jobs-analyze/<viewName>-<timestamp>/
 - **Intentional Changes — Baseline Updates Required** — `update_baseline` verdicts; screenshots that need their baseline refreshed
 - **Needs Human Review** — `unknown` verdicts where the agent could not determine intent
 - **False Alarms** — flakes: timing differences, system UI changes, anti-aliasing noise
-- **No Images Captured** — jobs where no PNG artifacts were found (check CI artifact configuration)
+- **No Images Captured** — jobs where no PNG artifacts were found; includes console log analysis with failure category and root cause (build failure, crash, timeout, etc.)
 
 ## Troubleshooting
 
