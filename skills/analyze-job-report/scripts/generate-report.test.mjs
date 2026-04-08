@@ -251,7 +251,7 @@ describe('generateReport', () => {
       expect(rows[0]).toContain('log issue')
     })
 
-    it('uses truncated errorMsg as Justification', () => {
+    it('uses errorMsg as Justification', () => {
       const report = generateReport(JOB_URL, DATE, [imageNoVerdict])
       expect(report).toContain(imageNoVerdict.errorMsg)
     })

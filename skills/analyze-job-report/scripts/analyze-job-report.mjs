@@ -8,6 +8,7 @@ import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
 import { parseJenkinsJobUrl, resolveJenkinsAuth } from '../../../lib/jenkins-auth.mjs'
 import { parseConsoleSummary } from './parse-console.mjs'
+import { isImageComparisonFailure } from '../../../lib/report-columns.mjs'
 import { fetchSpectreImages } from './fetch-spectre.mjs'
 import { generateReport } from './generate-report.mjs'
 
@@ -64,7 +65,7 @@ async function withConcurrencyLimit(items, limit, fn) {
 
 export function buildOrchestratorManifest(enrichedFailures) {
   return enrichedFailures
-    .filter(f => f.spectreUrl)
+    .filter(f => isImageComparisonFailure(f))
     .map(f => ({
       tcId: f.tcId,
       specFile: f.specFile,
@@ -76,7 +77,7 @@ export function buildOrchestratorManifest(enrichedFailures) {
 
 export function applyOrchestratorPendingVerdicts(enrichedFailures) {
   return enrichedFailures.map(f =>
-    f.spectreUrl
+    isImageComparisonFailure(f)
       ? { ...f, verdict: { verdict: 'pending', reason: 'awaiting orchestrator vision analysis' } }
       : f
   )
