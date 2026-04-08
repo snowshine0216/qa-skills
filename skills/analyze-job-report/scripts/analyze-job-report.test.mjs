@@ -174,17 +174,21 @@ describe('resolveJenkinsAuth', () => {
 })
 
 describe('orchestrator vision helpers', () => {
-  it('buildOrchestratorManifest includes only spectre failures', () => {
+  it('buildOrchestratorManifest includes only pure image comparison failures', () => {
+    const screenshotMsg1 = 'Screenshot "foo" doesn\'t match the baseline. Visit http://spectre/runs/1#test_1 for details.'
+    const screenshotMsg2 = 'Screenshot doesn\'t match. Visit http://spectre/runs/2#test_2 for details.'
     const failures = [
       { tcId: 'TC1', specFile: 'a.spec.js', errorMsg: 'script fail' },
       {
         tcId: 'TC2',
         specFile: 'b.spec.js',
-        errorMsg: 'img fail',
+        errorMsg: screenshotMsg1,
         spectreUrl: 'http://spectre/runs/1#test_1',
         images: { baselineImg: '/tmp/b.png', actualImg: '/tmp/a.png', diffImg: '/tmp/d.png', spectreStatus: 'ok' },
       },
-      { tcId: 'TC3', specFile: 'c.spec.js', errorMsg: 'img fail2', spectreUrl: 'http://spectre/runs/2#test_2' },
+      { tcId: 'TC3', specFile: 'c.spec.js', errorMsg: screenshotMsg2, spectreUrl: 'http://spectre/runs/2#test_2' },
+      // mixed error: spectreUrl present but errorMsg is an assertion — excluded from manifest
+      { tcId: 'TC4', specFile: 'd.spec.js', errorMsg: 'Button not visible', spectreUrl: 'http://spectre/runs/3#test_3' },
     ]
 
     const manifest = buildOrchestratorManifest(failures)
@@ -194,16 +198,20 @@ describe('orchestrator vision helpers', () => {
     expect(manifest[1]).toMatchObject({ tcId: 'TC3', spectreUrl: 'http://spectre/runs/2#test_2', images: null })
   })
 
-  it('applyOrchestratorPendingVerdicts marks only image failures as pending', () => {
+  it('applyOrchestratorPendingVerdicts marks only pure image failures as pending', () => {
+    const screenshotMsg = 'Screenshot "toolbar" doesn\'t match the baseline. Visit http://spectre/runs/1#test_1 for details.'
     const failures = [
       { tcId: 'TC1', specFile: 'a.spec.js', errorMsg: 'script fail' },
-      { tcId: 'TC2', specFile: 'b.spec.js', errorMsg: 'img fail', spectreUrl: 'http://spectre/runs/1#test_1' },
+      { tcId: 'TC2', specFile: 'b.spec.js', errorMsg: screenshotMsg, spectreUrl: 'http://spectre/runs/1#test_1' },
+      // mixed error: excluded from pending
+      { tcId: 'TC3', specFile: 'c.spec.js', errorMsg: 'Assertion failed', spectreUrl: 'http://spectre/runs/2#test_2' },
     ]
 
     const result = applyOrchestratorPendingVerdicts(failures)
 
     expect(result[0].verdict).toBeUndefined()
     expect(result[1].verdict).toEqual({ verdict: 'pending', reason: 'awaiting orchestrator vision analysis' })
+    expect(result[2].verdict).toBeUndefined()
   })
 })
 

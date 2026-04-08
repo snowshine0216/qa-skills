@@ -1,4 +1,4 @@
-import { buildFailureRow, TABLE_HEADER } from '../../../lib/report-columns.mjs'
+import { buildFailureRow, TABLE_HEADER, isImageComparisonFailure } from '../../../lib/report-columns.mjs'
 
 /**
  * generateReport — pure function, no I/O, no side effects.
@@ -25,8 +25,8 @@ export function generateReport(jobUrl, date, failures, baseUrl = '') {
 // ---------------------------------------------------------------------------
 
 function buildHeader(jobUrl, date, failures, baseUrl = '') {
-  const scriptCount = failures.filter(f => !f.spectreUrl).length
-  const imageCount = failures.filter(f => f.spectreUrl).length
+  const scriptCount = failures.filter(f => !isImageComparisonFailure(f)).length
+  const imageCount = failures.filter(f => isImageComparisonFailure(f)).length
   const countLine = `**Total failures:** ${failures.length} (${scriptCount} script, ${imageCount} image comparison)`
 
   const lines = [

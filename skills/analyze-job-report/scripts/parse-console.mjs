@@ -117,15 +117,21 @@ function extractRunDetails(tcBlock) {
   return { errorMsg, spectreUrl }
 }
 
+import { SCREENSHOT_ERROR_RE } from '../../../lib/report-columns.mjs'
+
 function extractErrorMsg(lines) {
+  let firstMsg = ''
   for (const line of lines) {
     const m = line.match(/^\s*-\s+Failed:\s*(.+)$/)
     if (m) {
-      // Strip leading "Error: " wrapper if present, keep just the message
-      return m[1].trim().replace(/^Error:\s*/, '')
+      const msg = m[1].trim().replace(/^Error:\s*/, '')
+      if (!firstMsg) firstMsg = msg
+      // Prefer assertion errors over screenshot comparison errors:
+      // when both appear in the same run, the assertion is the root cause.
+      if (!SCREENSHOT_ERROR_RE.test(msg)) return msg
     }
   }
-  return ''
+  return firstMsg
 }
 
 function extractSpectreUrl(lines) {

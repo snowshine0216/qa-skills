@@ -17,7 +17,7 @@ const scriptFailure = {
 const imageFalseAlarm = {
   tcId: 'TC12345',
   specFile: 'ObjectsPanel_visual.spec.js',
-  errorMsg: 'Image comparison failed',
+  errorMsg: 'Screenshot "ObjectsPanel baseline" doesn\'t match the baseline. Visit http://spectre/projects/wdio_ci/runs/1034 for details.',
   spectreUrl: 'http://spectre/projects/wdio_ci/runs/1034',
   verdict: {
     verdict: 'false_alarm',
@@ -30,7 +30,7 @@ const imageFalseAlarm = {
 const imageRealFailure = {
   tcId: 'TC99999',
   specFile: 'SomePanel_visual.spec.js',
-  errorMsg: 'Image comparison failed',
+  errorMsg: 'Screenshot "SomePanel layout" doesn\'t match the baseline. Visit http://spectre/projects/wdio_ci/runs/2000 for details.',
   spectreUrl: 'http://spectre/projects/wdio_ci/runs/2000',
   verdict: {
     verdict: 'real_failure',
@@ -43,7 +43,7 @@ const imageRealFailure = {
 const imageUnknownVerdict = {
   tcId: 'TC11111',
   specFile: 'Toolbar_visual.spec.js',
-  errorMsg: 'Image comparison failed: baseline mismatch',
+  errorMsg: 'Screenshot "Toolbar state" doesn\'t match the baseline. Visit http://spectre/projects/wdio_ci/runs/3000 for details.',
   spectreUrl: 'http://spectre/projects/wdio_ci/runs/3000',
   verdict: {
     verdict: 'unknown',
@@ -56,7 +56,7 @@ const imageUnknownVerdict = {
 const imageUpdateBaseline = {
   tcId: 'TC85654',
   specFile: 'Menubar_visual.spec.js',
-  errorMsg: 'Image comparison failed',
+  errorMsg: 'Screenshot "Menubar layout" doesn\'t match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/runs/887#test_6382336 for details.',
   spectreUrl: 'http://10.23.33.4:3000/projects/wdio_ci/runs/887#test_6382336',
   verdict: {
     verdict: 'update_baseline',
@@ -69,7 +69,7 @@ const imageUpdateBaseline = {
 const imageNoVerdict = {
   tcId: 'TC22222',
   specFile: 'Canvas_visual.spec.js',
-  errorMsg: 'Image comparison failed: pixel diff',
+  errorMsg: 'Screenshot "Canvas render" doesn\'t match the baseline. Visit http://spectre/projects/wdio_ci/runs/4000 for details.',
   spectreUrl: 'http://spectre/projects/wdio_ci/runs/4000',
 }
 
@@ -251,9 +251,9 @@ describe('generateReport', () => {
       expect(rows[0]).toContain('log issue')
     })
 
-    it('uses truncated errorMsg as Justification', () => {
+    it('uses errorMsg as Justification', () => {
       const report = generateReport(JOB_URL, DATE, [imageNoVerdict])
-      expect(report).toContain('Image comparison failed: pixel diff')
+      expect(report).toContain(imageNoVerdict.errorMsg)
     })
   })
 

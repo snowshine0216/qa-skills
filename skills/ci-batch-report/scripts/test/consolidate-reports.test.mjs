@@ -121,7 +121,7 @@ describe('buildConsolidatedReport — conditional sections', () => {
     const failure = {
       tcId: 'TC001',
       specFile: 'foo.spec.js',
-      errorMsg: 'image diff',
+      errorMsg: 'Screenshot "foo baseline" doesn\'t match the baseline. Visit http://spectre.example.com/projects/x/runs/1#test_999 for details.',
       spectreUrl: 'http://spectre.example.com/projects/x/runs/1#test_999',
       verdict: { verdict: 'update_baseline', reason: 'intentional UI change' },
     }

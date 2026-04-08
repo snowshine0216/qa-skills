@@ -22,6 +22,8 @@ config/settings.json
 # Skill user-local config (copy from *.example.json, never commit real URLs/jobs)
 skills/**/jobs.json
 skills/**/jobs.all.json
+# Runtime append-only learnings log (local, not shared)
+skills/fix-script-failure/references/fix-learnings.jsonl
 
 # macOS
 .DS_Store
