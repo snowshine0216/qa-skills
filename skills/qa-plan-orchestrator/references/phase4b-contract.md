@@ -62,3 +62,32 @@ When a scenario does not fit a canonical layer, preserve the original grouping a
 ```md
 <!-- top_layer_exception: kept under original grouping because no canonical layer fit without losing meaning -->
 ```
+
+## Subcategory Cohesion Rule
+
+- When a subcategory name from the Phase 4a input contains scenarios touching multiple
+  concerns (e.g., happy-path states + error states), keep the ENTIRE subcategory under
+  ONE canonical top layer based on its primary concern.
+- Do not split a Phase 4a subcategory across multiple top layers.
+- Exception: em-dash variant subcategories share a prefix but differ after ` — ` (e.g.,
+  "File Type Validation — Supported Types" vs "File Type Validation — Unsupported
+  Extensions"). These are distinct subcategories and may go to different top layers.
+- The primary concern of a subcategory is the concern that the majority of its scenarios
+  address, or the concern matching its name (e.g., "File Upload States" primarily concerns
+  upload state management, not error handling, even when some states are error states).
+
+## Standard QA Checklist Sections
+
+After grouping all Phase 4a scenarios, append the following stub sections if not already
+covered by evidence-derived content. Read `references/standard-qa-checklist.md` for
+full requirements.
+
+Required for `user_facing` features:
+- `Platform` — sub-items: Workstation (always), iOS and Android (when mobile-applicable)
+- `Upgrade` — sub-item: version-range stub (e.g., `pre26.04`)
+- `UI Responsive` — sub-items: Mobile View, Tablet View (when the feature has UI)
+- `Pendo` — sub-item: Analytics Tracking Verification
+
+These sections use stub format (subcategory labels only, no `<P1>/<P2>` scenarios required)
+unless source evidence warrants full scenario chains. Stubs do not require exception
+comments — they are allowed top-layer labels alongside the canonical set.
