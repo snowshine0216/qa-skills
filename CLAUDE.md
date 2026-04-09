@@ -145,6 +145,15 @@ All coding must follow TDD. Tests are written before implementation.
     - `lib/<module>/foo.mjs` → `lib/<module>/tests/foo.test.mjs`
 - Bash scripts are tested with bash unit tests in `tests/`: `bash tests/<name>.sh`
 
+### Mocking
+
+- **Minimum mocks** — mock only at true system boundaries (network, filesystem, spawned processes, external CLIs)
+- Unit tests for pure functions need no mocks — pass real values, assert real outputs
+- Integration tests at I/O boundaries may use real temp dirs (`mkdtempSync`) and real env vars rather than mocking the I/O layer
+- **Never mock the module under test** — if a test mocks `runPhaseCli`, write a separate subprocess test to cover the main guard and real execution path
+- **Subprocess smoke tests** for CLI entry points: use `spawnSync(process.execPath, ['scripts/lib/entry.mjs', ...args], { cwd: SKILL_ROOT })` to verify the main guard fires and the process exits with the expected code
+- `vi.spyOn` is acceptable to observe side effects without replacing behavior; `vi.mock` is acceptable only for external I/O modules that cannot be controlled via env vars or real temp state
+
 ---
 
 ## Node.js Environment
