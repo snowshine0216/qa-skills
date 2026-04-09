@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-// Tests the FQPO_SEED_CONFLUENCE_URL env var logic added to runPhase0.
+// Tests the FQPO_SEED_CONFLUENCE_URL env var logic in runPhase0.
 //
-// The 3 lines added before applyRequestModel in runPhase0:
-//   const envConfluenceUrl = String(process.env.FQPO_SEED_CONFLUENCE_URL || '').trim()
-//   if (envConfluenceUrl && !task.seed_confluence_url) {
-//     task.seed_confluence_url = envConfluenceUrl
-//   }
+// applySeedConfluenceUrl(task, rawEnvValue) is exported from runPhase.mjs so
+// tests exercise the real production function, not a local copy. The function:
+//   1. Trims the raw env value.
+//   2. Validates scheme (must be http/https) and structure (new URL() must succeed).
+//   3. Writes to task.seed_confluence_url only when it is currently falsy.
 //
-// We test this logic in isolation using workflowState.mjs helpers (applyRequestModel,
-// normalizeRequestedSourceFamilies) to verify the end-to-end data flow.
+// applyRequestModel (from workflowState.mjs) is called after to verify end-to-end
+// data flow: seed_confluence_url set → 'confluence' added to requested_source_families.
 
+import { applySeedConfluenceUrl } from '../lib/runPhase.mjs'
 import { applyRequestModel, normalizeRequestedSourceFamilies } from '../lib/workflowState.mjs'
 
 function makeTask(overrides = {}) {
@@ -63,22 +64,12 @@ function makeTask(overrides = {}) {
   }
 }
 
-// Simulates the env var block added to runPhase0 before applyRequestModel.
-function applyEnvConfluenceUrl(task, envValue) {
-  const envConfluenceUrl = String(envValue || '').trim()
-  if (envConfluenceUrl) {
-    if (!/^https?:\/\//.test(envConfluenceUrl)) throw new Error(`FQPO_SEED_CONFLUENCE_URL must be an http/https URL, got: "${envConfluenceUrl}"`)
-    try { new URL(envConfluenceUrl) } catch { throw new Error(`FQPO_SEED_CONFLUENCE_URL is not a valid URL: "${envConfluenceUrl}"`) }
-    if (!task.seed_confluence_url) task.seed_confluence_url = envConfluenceUrl
-  }
-}
-
 describe('runPhase0 — FQPO_SEED_CONFLUENCE_URL logic', () => {
   it('sets seed_confluence_url from env when task has none', () => {
     const task = makeTask({ seed_confluence_url: null })
     const envUrl = 'https://microstrategy.atlassian.net/wiki/spaces/BEC/pages/5744918780'
 
-    applyEnvConfluenceUrl(task, envUrl)
+    applySeedConfluenceUrl(task, envUrl)
     applyRequestModel(task, 'TEST-1')
 
     expect(task.seed_confluence_url).toBe(envUrl)
@@ -90,7 +81,7 @@ describe('runPhase0 — FQPO_SEED_CONFLUENCE_URL logic', () => {
     const task = makeTask({ seed_confluence_url: existingUrl })
     const envUrl = 'https://new.atlassian.net/wiki/spaces/NEW/pages/111'
 
-    applyEnvConfluenceUrl(task, envUrl)
+    applySeedConfluenceUrl(task, envUrl)
     applyRequestModel(task, 'TEST-1')
 
     expect(task.seed_confluence_url).toBe(existingUrl)
@@ -99,7 +90,7 @@ describe('runPhase0 — FQPO_SEED_CONFLUENCE_URL logic', () => {
   it('leaves seed_confluence_url null when env var is not set', () => {
     const task = makeTask({ seed_confluence_url: null })
 
-    applyEnvConfluenceUrl(task, undefined)
+    applySeedConfluenceUrl(task, undefined)
     applyRequestModel(task, 'TEST-1')
 
     expect(task.seed_confluence_url).toBeNull()
@@ -110,7 +101,7 @@ describe('runPhase0 — FQPO_SEED_CONFLUENCE_URL logic', () => {
     const task = makeTask({ seed_confluence_url: null })
     const envUrl = '  https://microstrategy.atlassian.net/wiki/spaces/BEC/pages/123  '
 
-    applyEnvConfluenceUrl(task, envUrl)
+    applySeedConfluenceUrl(task, envUrl)
 
     expect(task.seed_confluence_url).toBe('https://microstrategy.atlassian.net/wiki/spaces/BEC/pages/123')
   })
@@ -118,7 +109,7 @@ describe('runPhase0 — FQPO_SEED_CONFLUENCE_URL logic', () => {
   it('ignores empty env var string', () => {
     const task = makeTask({ seed_confluence_url: null })
 
-    applyEnvConfluenceUrl(task, '   ')
+    applySeedConfluenceUrl(task, '   ')
 
     expect(task.seed_confluence_url).toBeNull()
   })
@@ -126,12 +117,12 @@ describe('runPhase0 — FQPO_SEED_CONFLUENCE_URL logic', () => {
   it('throws on non-http/https URL', () => {
     const task = makeTask({ seed_confluence_url: null })
 
-    expect(() => applyEnvConfluenceUrl(task, 'htps://typo.example.com/page')).toThrow('must be an http/https URL')
+    expect(() => applySeedConfluenceUrl(task, 'htps://typo.example.com/page')).toThrow('must be an http/https URL')
   })
 
   it('throws on structurally invalid URL (e.g. bare https://)', () => {
     const task = makeTask({ seed_confluence_url: null })
 
-    expect(() => applyEnvConfluenceUrl(task, 'https://')).toThrow('is not a valid URL')
+    expect(() => applySeedConfluenceUrl(task, 'https://')).toThrow('is not a valid URL')
   })
 })

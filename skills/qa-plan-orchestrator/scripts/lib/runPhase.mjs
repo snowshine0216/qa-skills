@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   applyRequestModel,
   buildRequestFulfillmentModel,
@@ -115,19 +116,38 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       process.exit(0)
     }
     console.error(error.message)
-    process.exit(error.code || 1)
+    process.exit(Number.isFinite(error.code) ? error.code : 1)
   }
+}
+
+// Returns scheme://host, or a truncated raw value when structural parsing fails.
+// Prevents credential/token leakage from URLs like https://host?token=secret.
+function safeUrlDisplay(raw) {
+  try {
+    const u = new URL(raw)
+    return `${u.protocol}//${u.host}`
+  } catch {
+    return raw.length > 50 ? `${raw.slice(0, 50)}…` : raw
+  }
+}
+
+// Exported so tests can exercise the real validation logic directly.
+export function applySeedConfluenceUrl(task, rawEnvValue) {
+  const envConfluenceUrl = String(rawEnvValue || '').trim()
+  if (!envConfluenceUrl) return
+  if (!/^https?:\/\//.test(envConfluenceUrl)) {
+    throw new Error(`FQPO_SEED_CONFLUENCE_URL must be an http/https URL, got: "${safeUrlDisplay(envConfluenceUrl)}"`)
+  }
+  try { new URL(envConfluenceUrl) } catch {
+    throw new Error(`FQPO_SEED_CONFLUENCE_URL is not a valid URL: "${safeUrlDisplay(envConfluenceUrl)}"`)
+  }
+  if (!task.seed_confluence_url) task.seed_confluence_url = envConfluenceUrl
 }
 
 async function runPhase0(featureId, runDir) {
   const state = await loadState(featureId, runDir)
   const { task, run } = state
-  const envConfluenceUrl = String(process.env.FQPO_SEED_CONFLUENCE_URL || '').trim()
-  if (envConfluenceUrl) {
-    if (!/^https?:\/\//.test(envConfluenceUrl)) throw new Error(`FQPO_SEED_CONFLUENCE_URL must be an http/https URL, got: "${envConfluenceUrl}"`)
-    try { new URL(envConfluenceUrl) } catch { throw new Error(`FQPO_SEED_CONFLUENCE_URL is not a valid URL: "${envConfluenceUrl}"`) }
-    if (!task.seed_confluence_url) task.seed_confluence_url = envConfluenceUrl
-  }
+  applySeedConfluenceUrl(task, process.env.FQPO_SEED_CONFLUENCE_URL)
   applyRequestModel(task, featureId)
   assertSupportOnlyMode(task)
   const nextRunKey = String(process.env.FQPO_RUN_KEY || task.run_key || '').trim()
@@ -1193,6 +1213,6 @@ function researchArtifactFilename(kind, topic, featureId) {
   return `deep_research_${kind}_${topic}_${featureId}.md`
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   runPhaseCli()
 }
