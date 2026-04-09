@@ -36,7 +36,7 @@ Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases
 ## Usage
 
 ```bash
-bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--feature-family <key>]
+bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--feature-family <key>] [--confluence-url <url>]
 ```
 
 ### Arguments
@@ -45,6 +45,7 @@ bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resum
 - `--dry-run` — Run phases but skip Teams notification
 - `--resume` — Resume from last completed phase (skips phases already in `task.json`)
 - `--feature-family <key>` — Knowledge pack key to load (e.g. `report-editor`). Optional when `benchmarks/qa-plan-v2/cases.json` has an entry for the feature ID.
+- `--confluence-url <url>` — Seed Confluence page URL for Phase 0. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run.
 
 ### Examples
 
@@ -60,6 +61,9 @@ bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --resume
 
 # Explicit knowledge pack (for features not in cases.json)
 bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-9999 --feature-family report-editor
+
+# With seed Confluence URL (triggers confluence source-family agent in Phase 1)
+bash skills/qa-plan-orchestrator/scripts/run.sh BCED-4080 --confluence-url https://microstrategy.atlassian.net/wiki/spaces/BEC/pages/5744918780
 ```
 
 ## Output

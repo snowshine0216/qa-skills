@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.11] - 2026-04-09
+
+### Fixed
+- **`qa-plan-orchestrator` runPhase.mjs regression** — restored full phase runner from commit `05af8bd`. A prior commit had gutted the file to a 21-line stub that exported `runPhaseCli` but never invoked it when executed as a script, causing every phase to exit 0 silently with no state written and no SPAWN_MANIFEST emitted.
+
+### Added
+- **`qa-plan-orchestrator` run.sh `--confluence-url <url>` flag** — pass a seed Confluence page URL from the CLI. The URL is exported as `FQPO_SEED_CONFLUENCE_URL`, picked up by Phase 0, and written to `task.seed_confluence_url`, which triggers the confluence source-family agent in Phase 1. URL must be a valid `http/https` address; invalid values are rejected at startup.
+
 ## [0.7.10] - 2026-04-08
 
 ### Added
