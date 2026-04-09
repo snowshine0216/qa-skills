@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.12] - 2026-04-09
+
+### Added
+- **`qa-plan-orchestrator` CLI smoke tests** — two subprocess tests (`runPhaseCli.smoke.test.mjs`) guard against the silent-exit-0 regression: an unsupported phase triggers the error path (non-zero exit, no `task.json` written), and missing args test the arg guard directly. Both tests catch the stub regression without mocking anything.
+- **CLAUDE.md minimum-mock guidance** — new `### Mocking` section under Test-Driven Development: mock only at system boundaries, never mock the module under test, prefer `spawnSync` subprocess smoke tests for CLI entry points over `vi.mock` on the entry module.
+
 ## [0.7.11] - 2026-04-09
 
 ### Fixed
