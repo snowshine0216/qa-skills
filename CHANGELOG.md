@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.10] - 2026-04-08
+
+### Added
+- **`qa-plan-orchestrator` Phase 4b** — subcategory cohesion rule: Phase 4b now keeps entire subcategories under one canonical top layer instead of splitting them. For example, "File Upload States" (WAITING, SUCCESS, ERROR, TIMEOUT, CANCELLED) stays under `Core Functional Flows` rather than having error states moved to `Error Handling / Recovery`. Em-dash variant subcategories (e.g., "File Type Validation — Supported Types" vs "— Unsupported Extensions") are treated as distinct and may still go to different top layers.
+- **`qa-plan-orchestrator` Phase 4b** — standard QA checklist injection: Phase 4b now appends `Platform`, `Upgrade`, `UI Responsive`, and `Pendo` stub sections to every `user_facing` QA plan if not already covered by evidence-derived content. These sections ensure the QA team always tests platform compatibility, upgrade paths, responsive UI, and analytics tracking regardless of what source evidence mentions.
+- **`qa-plan-orchestrator` Phase 5b Checkpoint 17** — new shipment-readiness checkpoint validates that all required standard QA checklist sections are present for `user_facing` features. Missing sections are treated as release blockers.
+- **`references/standard-qa-checklist.md`** — new reference file defining required stub sections, applicability rules, and injection point for the standard QA checklist.
+
+### Changed
+- **`qaPlanValidators.mjs`** — `validatePhase4bCategoryLayering` and `validateFinalLayering` now accept `Platform`, `Upgrade`, `Pendo`, and `UI Responsive` as valid top-layer labels without requiring exception comments. These sections use stub format and are exempt from the subcategory+scenario structure requirement.
+- **`qaPlanValidators.mjs`** — `REQUIRED_CHECKPOINTS` now includes Checkpoint 16 (i18n Dialog Coverage) and Checkpoint 17 (Standard QA Checklist Coverage).
+- **`phase4b-contract.md`** — added Subcategory Cohesion Rule and Standard QA Checklist Sections guidance.
+
 ## [0.7.9] - 2026-04-08
 
 ### Changed

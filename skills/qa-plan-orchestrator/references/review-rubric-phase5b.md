@@ -65,6 +65,7 @@ Run explicit shipment-readiness checkpoints after Phase 5a and before the final 
 - `Checkpoint 14` Shift-Right Monitoring
 - `Checkpoint 15` Final Release Gate
 - `Checkpoint 16` i18n Dialog Coverage
+- `Checkpoint 17` Standard QA Checklist Coverage
 - `supporting_context_and_gap_readiness`
 
 ## Required Sections

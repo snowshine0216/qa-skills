@@ -102,3 +102,17 @@
 - Why it matters: A checklist only matters if it drives shipping decisions.
 - How to run it: Hold a release gate review with engineering, QA, and owner sign-off. Explicitly list blockers, accepted risks, mitigation, and rollback plan.
 - Release blocker: Block release if sign-off depends on “we’ll watch production” instead of pre-agreed thresholds and recovery plans.
+
+### Checkpoint 16 — i18n Dialog Coverage
+
+- What to verify: Verify all user-facing dialog content is covered by i18n entries and no hardcoded strings appear in affected dialogs.
+- Why it matters: Missing i18n entries produce empty or broken dialogs in non-English locales, which are often not caught in English-only testing environments.
+- How to run it: Enumerate new or modified dialogs; cross-check each user-visible string against the active i18n key catalog; confirm locale files for all shipped languages include the new keys.
+- Release blocker: Block release if any dialog string in a shipped locale is missing or hardcoded.
+
+### Checkpoint 17 — Standard QA Checklist Coverage
+
+- What to verify: Verify the plan includes all required standard QA checklist sections (Platform, Upgrade, UI Responsive when the feature has UI, and Pendo) as defined in `references/standard-qa-checklist.md`.
+- Why it matters: Standard testing areas — platform compatibility, upgrade paths, responsive UI, and analytics tracking — must be covered on every release regardless of whether source evidence explicitly calls them out. QA teams always verify these areas.
+- How to run it: Check that `Platform`, `Upgrade`, and `Pendo` top-layer stub sections exist for `user_facing` features. Check that `UI Responsive` exists when the feature has a UI component. Verify each section has at minimum the required sub-items from `standard-qa-checklist.md`.
+- Release blocker: Block release if any always-required standard checklist section is absent for a `user_facing` feature.
