@@ -15,9 +15,7 @@ describe('runPhase.mjs CLI smoke test', () => {
       ['scripts/lib/runPhase.mjs', 'phaseXXX', 'TEST-1', runDir],
       { cwd: SKILL_ROOT, timeout: 10_000, env: { ...process.env } }
     )
-    // A stub that exits 0 silently fails here
     expect(result.status).not.toBe(0)
-    // task.json must NOT be created — error fires before saveState
     expect(existsSync(join(runDir, 'task.json'))).toBe(false)
   })
 
@@ -27,7 +25,6 @@ describe('runPhase.mjs CLI smoke test', () => {
       ['scripts/lib/runPhase.mjs'],
       { cwd: SKILL_ROOT, timeout: 5_000, env: { ...process.env } }
     )
-    // A stub with no main guard never calls runPhaseCli → exits 0 → this fails
     expect(result.status).toBe(1)
   })
 })
