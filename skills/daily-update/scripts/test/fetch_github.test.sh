@@ -77,13 +77,17 @@ assert_eq "non-array returns empty array" '[]' "${result}"
 # ---- Test 6: fetch_prs jq filter since-filter ----
 printf '\nTest: PRs since-filter keeps recent PRs\n'
 SINCE="2026-04-10T00:00:00Z"
+UNTIL="2026-04-11T00:00:00Z"
 RAW='[
   {"number":1,"title":"Old PR","state":"merged","url":"https://github.com/x/p/pull/1","createdAt":"2026-04-09T00:00:00Z","mergedAt":null,"reviewDecision":null},
   {"number":2,"title":"New PR","state":"open","url":"https://github.com/x/p/pull/2","createdAt":"2026-04-10T01:00:00Z","mergedAt":null,"reviewDecision":null}
 ]'
-result=$(safe_jq_filter --arg since "${SINCE}" '
+result=$(safe_jq_filter --arg since "${SINCE}" --arg until "${UNTIL}" '
     if type == "array" then
-      [.[] | select(.createdAt >= $since or (.mergedAt != null and .mergedAt >= $since))]
+      [.[] | select(
+        (.createdAt >= $since and .createdAt < $until) or
+        (.mergedAt != null and .mergedAt >= $since and .mergedAt < $until)
+      )]
     else [] end' <<< "${RAW}")
 assert_contains "recent PR included" '"New PR"' "${result}"
 # Old PR should not appear
@@ -100,11 +104,34 @@ printf '\nTest: PRs since-filter includes PR merged after SINCE\n'
 RAW='[
   {"number":3,"title":"Recently Merged","state":"merged","url":"https://github.com/x/p/pull/3","createdAt":"2026-04-09T00:00:00Z","mergedAt":"2026-04-10T05:00:00Z","reviewDecision":null}
 ]'
-result=$(safe_jq_filter --arg since "${SINCE}" '
+result=$(safe_jq_filter --arg since "${SINCE}" --arg until "${UNTIL}" '
     if type == "array" then
-      [.[] | select(.createdAt >= $since or (.mergedAt != null and .mergedAt >= $since))]
+      [.[] | select(
+        (.createdAt >= $since and .createdAt < $until) or
+        (.mergedAt != null and .mergedAt >= $since and .mergedAt < $until)
+      )]
     else [] end' <<< "${RAW}")
 assert_contains "recently merged PR included" '"Recently Merged"' "${result}"
+
+# ---- Test 7b: fetch_prs jq filter excludes PR merged after UNTIL ----
+printf '\nTest: PRs since-filter excludes PR merged after UNTIL\n'
+RAW='[
+  {"number":4,"title":"Future Merged","state":"merged","url":"https://github.com/x/p/pull/4","createdAt":"2026-04-09T00:00:00Z","mergedAt":"2026-04-11T05:00:00Z","reviewDecision":null}
+]'
+result=$(safe_jq_filter --arg since "${SINCE}" --arg until "${UNTIL}" '
+    if type == "array" then
+      [.[] | select(
+        (.createdAt >= $since and .createdAt < $until) or
+        (.mergedAt != null and .mergedAt >= $since and .mergedAt < $until)
+      )]
+    else [] end' <<< "${RAW}")
+if printf '%s' "${result}" | grep -qF '"Future Merged"'; then
+  printf '  FAIL: PR merged after UNTIL should be excluded\n' >&2
+  FAIL=$((FAIL + 1))
+else
+  printf '  PASS: PR merged after UNTIL excluded\n'
+  PASS=$((PASS + 1))
+fi
 
 # ---- Test 8: fetch_issue_comments jq filter user-filter ----
 printf '\nTest: issue comments filtered by user login\n'

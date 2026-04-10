@@ -14,7 +14,6 @@ GH="${GH_BIN:-/opt/homebrew/bin/gh}"
 GH_USER="${DAILY_UPDATE_GH_USER:-$(jq -r '.github.default_user // "xuyin_mstr"' "${SOURCES_CONFIG}")}"
 GH_COMMITS_LIMIT="${GH_COMMITS_LIMIT:-50}"
 GH_PRS_LIMIT="${GH_PRS_LIMIT:-25}"
-GH_REVIEWS_LIMIT="${GH_REVIEWS_LIMIT:-30}"
 GH_COMMENTS_LIMIT="${GH_COMMENTS_LIMIT:-50}"
 SINCE="${RUN_DATE}T00:00:00Z"
 UNTIL="$(date -j -f '%Y-%m-%d' -v+1d "${RUN_DATE}" +%Y-%m-%d 2>/dev/null \
@@ -53,23 +52,15 @@ fetch_prs() {
   raw=$(gh_run '[]' "${GH}" pr list \
     --repo "${repo}" \
     --author "${GH_USER}" \
+    --state all \
     --json number,title,state,url,createdAt,mergedAt,reviewDecision \
     --limit "${GH_PRS_LIMIT}")
-  safe_jq_filter --arg since "${SINCE}" '
+  safe_jq_filter --arg since "${SINCE}" --arg until "${UNTIL}" '
     if type == "array" then
-      [.[] | select(.createdAt >= $since or (.mergedAt != null and .mergedAt >= $since))]
-    else [] end' <<< "${raw}"
-}
-
-fetch_reviews() {
-  local repo="$1"
-  local raw
-  raw=$(gh_run '[]' "${GH}" api \
-    "repos/${repo}/pulls?state=all&sort=updated&direction=desc&per_page=${GH_REVIEWS_LIMIT}")
-  safe_jq_filter --arg since "${SINCE}" '
-    if type == "array" then
-      [.[] | select(.updated_at >= $since) |
-        {number: .number, title: .title, url: .html_url, state: .state}]
+      [.[] | select(
+        (.createdAt >= $since and .createdAt < $until) or
+        (.mergedAt != null and .mergedAt >= $since and .mergedAt < $until)
+      )]
     else [] end' <<< "${raw}"
 }
 
@@ -93,22 +84,19 @@ while IFS= read -r repo; do
 
   commits=$(fetch_commits "${repo}")
   prs=$(fetch_prs "${repo}")
-  reviews=$(fetch_reviews "${repo}")
   comments=$(fetch_issue_comments "${repo}")
 
   # Ensure all vars are non-empty valid JSON before passing to --argjson
   commits="${commits:-[]}"
   prs="${prs:-[]}"
-  reviews="${reviews:-[]}"
   comments="${comments:-[]}"
 
   entry=$(jq -n \
     --arg repo "${repo}" \
     --argjson commits "${commits}" \
     --argjson pull_requests "${prs}" \
-    --argjson reviews "${reviews}" \
     --argjson comments "${comments}" \
-    '{repo: $repo, commits: $commits, pull_requests: $pull_requests, reviews: $reviews, comments: $comments}')
+    '{repo: $repo, commits: $commits, pull_requests: $pull_requests, comments: $comments}')
 
   all_activity=$(printf '%s' "${all_activity}" | jq --argjson e "${entry}" '. += [$e]')
 done < <(printf '%s' "${REPOS_JSON}" | jq -r '.[]')
