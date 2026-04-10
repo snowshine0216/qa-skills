@@ -23,9 +23,17 @@ printf '%s' "$RESP"
 let fakeBinDir
 const perTestHomeDirs = []
 
+// Fake gh binary — always exits 1 (simulates gh unavailable / not authenticated).
+// This ensures tests that don't set QA_SKILLS_REMOTE_VERSION_URL don't leak
+// through to the real gh API and pick up the actual remote VERSION.
+const FAKE_GH_SCRIPT = `#!/usr/bin/env bash
+exit 1
+`
+
 beforeAll(() => {
   fakeBinDir = mkdtempSync(join(tmpdir(), 'qa-skills-fake-bin-'))
   writeFileSync(join(fakeBinDir, 'curl'), FAKE_CURL_SCRIPT, { mode: 0o755 })
+  writeFileSync(join(fakeBinDir, 'gh'), FAKE_GH_SCRIPT, { mode: 0o755 })
 })
 
 afterAll(() => {
