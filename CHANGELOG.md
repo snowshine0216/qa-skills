@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.13] - 2026-04-10
+
+### Added
+- **`daily-update` skill** — new skill that generates a stats-driven daily activity update by fetching commits, PRs, Jira issues, and Confluence pages for a given date. Run `bash skills/daily-update/scripts/run.sh [YYYY-MM-DD] [--repo owner/repo]... [--materials /path] [--dry-run]`. Defaults to today (Asia/Shanghai timezone) and the repos in `skills/daily-update/config/sources.json`.
+- **GitHub activity fetch** — per-repo parallel fetch of commits, authored PRs, recently-reviewed PRs, and issue comments via `gh` CLI, with resilient `gh_run()` helper that prevents error-output concatenation and `if type == "array"` jq guards on all API responses.
+- **Jira and Confluence activity fetch** — JQL-scoped issue fetch with changelog transitions; Confluence CQL scoped to `RUN_DATE` (not `now(-1d)`), with graceful fallback to empty array when Confluence is unavailable.
+- **User-provided materials support** — pass `--materials /path` to a folder of notes, files, or documents; text content is embedded in the LLM synthesis prompt (40 KB aggregate cap, 4 KB per file, binary extensions skipped, symlinks not followed).
+- **LLM synthesis via `daily-update-writer` agent** — `build_spawn_manifest.mjs` assembles a structured prompt and emits a spawn manifest for the `claude-sonnet-4-6`-powered agent defined in `.github/agents/daily-update-writer.agent.md`. Output is a Markdown document with Key Metrics table, Highlights, Detailed Activity (by category), In Progress, and Notes sections.
+- **Idempotent 4-phase orchestrator** — phases (setup, fetch_sources, build_context, generate_update, finalize) are tracked in `task.json`/`run.json`; re-running skips completed phases and guards against duplicate LLM spawns.
+- **Configurable pagination limits** — `GH_COMMITS_LIMIT`, `GH_PRS_LIMIT`, `GH_REVIEWS_LIMIT`, `GH_COMMENTS_LIMIT` env vars override the `fetch_github.sh` defaults.
+- **`--repo` format validation** — ad-hoc repos passed via `--repo` are validated against `owner/repo` format before use; invalid values exit with a clear error.
+
 ## [0.7.12] - 2026-04-09
 
 ### Added
