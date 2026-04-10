@@ -11,7 +11,11 @@
     "user": "currentUser"
   },
   "confluence": {
-    "user": "currentUser"
+    "user": "currentUser",
+    "publish": {
+      "space_key": "~731938131",
+      "parent_page_id": "6116475115"
+    }
   },
   "timezone": "Asia/Shanghai"
 }

@@ -198,7 +198,39 @@ if phase_not_done "${RUN_DATE}" "generate_update"; then
   trap - ERR
 fi
 
-# ---- Phase 4: Finalize ----
+# ---- Phase 4: Publish to Confluence ----
+if [[ "${DRY_RUN}" != "true" ]] && phase_not_done "${RUN_DATE}" "publish_confluence"; then
+  trap 'mark_phase_failed "${RUN_DATE}" "publish_confluence" "$?" "${BASH_COMMAND}"' ERR
+  set_task_phase "${RUN_DATE}" "publish_confluence" "in_progress"
+
+  CONF_SPACE=$(jq -r '.confluence.publish.space_key // ""' "${SOURCES_CONFIG}")
+  CONF_PARENT=$(jq -r '.confluence.publish.parent_page_id // ""' "${SOURCES_CONFIG}")
+  CONF_PUBLISH_SCRIPT="${SCRIPT_DIR}/../../confluence/scripts/run-confluence-publish.sh"
+
+  if [[ -z "${CONF_SPACE}" || -z "${CONF_PARENT}" ]]; then
+    log_info "Phase 4: confluence.publish not configured in sources.json — skipping"
+    set_task_phase "${RUN_DATE}" "publish_confluence" "skipped"
+  elif [[ ! -f "${CONF_PUBLISH_SCRIPT}" ]]; then
+    log_info "Phase 4: confluence publish script not found — skipping"
+    set_task_phase "${RUN_DATE}" "publish_confluence" "skipped"
+  else
+    PAGE_TITLE="Daily Update ${RUN_DATE}"
+    HTML_OUT="${RUN_DIR}/context/daily-update.html"
+    publish_out=$(bash "${CONF_PUBLISH_SCRIPT}" \
+      --input "${RUN_DIR}/daily-update.md" \
+      --space "${CONF_SPACE}" \
+      --title "${PAGE_TITLE}" \
+      --parent-id "${CONF_PARENT}" \
+      --output-html "${HTML_OUT}" 2>&1)
+    page_id=$(printf '%s' "${publish_out}" | grep '^page_id=' | cut -d= -f2)
+    log_info "Phase 4: published to Confluence page ${page_id} (title: ${PAGE_TITLE})"
+    set_run_field "${RUN_DATE}" ".confluence_page_id = \"${page_id}\""
+    set_task_phase "${RUN_DATE}" "publish_confluence" "completed"
+  fi
+  trap - ERR
+fi
+
+# ---- Phase 5: Finalize ----
 if phase_not_done "${RUN_DATE}" "finalize"; then
   trap 'mark_phase_failed "${RUN_DATE}" "finalize" "$?" "${BASH_COMMAND}"' ERR
   set_task_phase "${RUN_DATE}" "finalize" "in_progress"
@@ -211,5 +243,7 @@ log_info "=== Daily Update Complete: ${RUN_DATE} ==="
 if [[ "${DRY_RUN}" == "true" ]]; then
   log_info "Context: ${RUN_DIR}/context/context.json (dry-run, no daily-update.md generated)"
 else
+  CONF_PAGE_ID=$(jq -r '.confluence_page_id // ""' "${RUN_DIR}/run.json" 2>/dev/null || true)
   log_info "Output: ${RUN_DIR}/daily-update.md"
+  [[ -n "${CONF_PAGE_ID}" ]] && log_info "Confluence: https://microstrategy.atlassian.net/wiki/pages/viewpage.action?pageId=${CONF_PAGE_ID}"
 fi
