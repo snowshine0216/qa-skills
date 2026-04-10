@@ -11,6 +11,7 @@ qa-skills is a QA automation monorepo with dual-channel notifications (Teams + F
 | `rca` | `skills/rca/` | Root cause analysis — identify defect patterns and generate recommendations |
 | `defects-analysis` | `skills/defects-analysis/` | Analyze open defects, group by component, prioritize by severity |
 | `qa-summary` | `skills/qa-summary/` | Generate daily QA health summary with trend analysis |
+| `daily-update` | `skills/daily-update/` | Stats-driven daily activity update from Jira, Confluence, and GitHub |
 
 ## Example Prompts
 

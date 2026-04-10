@@ -1,0 +1,87 @@
+---
+name: daily-update
+description: Generate a stats-driven daily activity update by fetching Jira, Confluence, and GitHub activity, then synthesizing highlights and impact via an LLM agent.
+version: 1.0.0
+command: bash skills/daily-update/scripts/run.sh
+---
+
+# Daily Update Skill
+
+Generates a daily activity update aggregating Jira issues touched, Confluence pages edited, and GitHub commits/PRs/reviews. The LLM agent synthesizes a stats-driven report with impact framing (cost savings, efficiency gains, risk reduction).
+
+## Usage
+
+```bash
+bash skills/daily-update/scripts/run.sh [YYYY-MM-DD] [--repo owner/repo]... [--materials /path] [--dry-run]
+```
+
+### Arguments
+
+| Argument | Description |
+|----------|-------------|
+| `YYYY-MM-DD` | Date to generate update for (default: today in `Asia/Shanghai`) |
+| `--repo owner/repo` | Ad-hoc repo to include (repeatable; appended to config defaults) |
+| `--materials /path` | Folder of user-provided context (meeting notes, screenshots, etc.) |
+| `--dry-run` | Fetch data and build context, but skip LLM synthesis |
+
+## Orchestrator Loop
+
+Always invoke with `SPAWN_BRIDGE=orchestrator`:
+
+```bash
+SPAWN_BRIDGE=orchestrator bash skills/daily-update/scripts/run.sh [YYYY-MM-DD]
+```
+
+1. Run `bash skills/daily-update/scripts/run.sh <date>` — it exits 0 after emitting `SPAWN_MANIFEST: <path>`.
+2. Read the manifest. One request: `entry.openclaw.args.task` = synthesis prompt, `entry.openclaw.args.output_file` = where to write `daily-update.md`.
+3. Spawn the agent. Wait for it to write `daily-update.md`.
+4. Re-run `bash skills/daily-update/scripts/run.sh <date> --post` to mark phase complete.
+5. Run `bash skills/daily-update/scripts/run.sh <date>` to continue to finalize.
+
+## Phases
+
+| Phase | What it does |
+|-------|-------------|
+| 0 | Parse args, load config, setup dirs, validate env |
+| 1 | Fetch Jira, Confluence, GitHub in parallel; collect user materials |
+| 2 | Assemble `context.json` from all sources |
+| 3 | Build spawn manifest → LLM agent writes `daily-update.md` |
+| 4 | Finalize (mark complete, log output path) |
+
+## Output Directory
+
+```
+output/daily-update/<YYYY-MM-DD>/
+  context/
+    jira_activity.json
+    confluence_activity.json
+    github_activity.json
+    context.json
+    user_materials/          (if --materials used)
+    user_materials_index.txt (if --materials used)
+  spawn_manifest.json
+  daily-update.md            ← final deliverable
+  task.json
+  run.json
+```
+
+## Configuration
+
+Edit `skills/daily-update/config/sources.json` to set default repos and users.
+
+## Required Environment Variables
+
+```bash
+JIRA_BASE_URL=https://your-org.atlassian.net
+JIRA_EMAIL=your_email@example.com
+JIRA_API_TOKEN=your_jira_api_token
+```
+
+GitHub auth uses the `gh` CLI — run `gh auth login` once.
+
+## Optional Environment Variables
+
+```bash
+DAILY_UPDATE_TZ=Asia/Shanghai    # Timezone for default date (default: Asia/Shanghai)
+DAILY_UPDATE_GH_USER=xuyin_mstr  # Override GitHub username from config
+```

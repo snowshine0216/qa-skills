@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.13] - 2026-04-10
+
+### Added
+- **`daily-update` skill** — generate a stats-driven daily activity update from Jira, Confluence, and GitHub in one command. Run `bash skills/daily-update/scripts/run.sh [YYYY-MM-DD] [--repo owner/repo]... [--materials /path] [--dry-run]`. Defaults to today (Asia/Shanghai timezone) with repos from `skills/daily-update/config/sources.json`.
+- **Parallel data fetch** — Jira issues (with changelog transitions), Confluence pages (CQL-scoped to run date, not wall clock), and GitHub commits/PRs/reviews/comments fetched concurrently. Confluence failure is non-fatal; the GitHub fetch uses a resilient `gh_run()` helper with `if type == "array"` jq guards to prevent error payloads from corrupting output.
+- **User-provided materials** — pass `--materials /path` to embed notes, meeting docs, or any text files into the LLM synthesis prompt (40 KB aggregate cap, 4 KB per file; binary files and symlinks excluded).
+- **`daily-update-writer` agent** — `claude-sonnet-4-6` agent produces a Markdown report with a Key Metrics table, Highlights (with impact framing), Detailed Activity grouped by category, In Progress carry-forwards, and a Notes section from user materials.
+- **Idempotent phases** — setup, fetch, build context, generate, and finalize are each tracked in `task.json`; re-running safely resumes from the last incomplete phase and guards against duplicate LLM spawns.
+- **Configurable pagination** — override `GH_COMMITS_LIMIT`, `GH_PRS_LIMIT`, `GH_REVIEWS_LIMIT`, `GH_COMMENTS_LIMIT` per run.
+- **`--repo` validation** — ad-hoc repos passed via `--repo` must match `owner/repo` format; invalid values exit immediately with a clear error.
+
 ## [0.7.12] - 2026-04-09
 
 ### Added

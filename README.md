@@ -22,6 +22,7 @@ skills/ready-defects/        Aggregate analysis of all ready defects for current
 skills/jira-cli/             Jira CLI integration
 skills/confluence/           Confluence page publish/update
 skills/github/               GitHub PR and issue integration
+skills/daily-update/         Daily activity update — fetches Jira, Confluence, and GitHub data and generates a stats-driven Markdown report
 Jenkinsfile                  Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
 ```
 
@@ -252,6 +253,12 @@ This creates `~/.copilot/skills` and `~/.copilot/agents` symlinks pointing to th
 | `/single-defects-analysis PROJ-5678` | FC risk score + testing plan for a single defect                                                                            |
 | `/ready-defects`                     | Aggregate analysis of all ready defects assigned to or reported by current user — risk-sorted report with exact test steps |
 
+**Daily updates:**
+
+| Slash command | What it does |
+| ------------- | ------------ |
+| `/daily-update [YYYY-MM-DD] [--repo owner/repo]... [--materials /path] [--dry-run]` | Generate a stats-driven daily activity update from Jira, Confluence, and GitHub |
+
 **Notes:**
 
 - `/qa-summary` requires a QA plan, it will by default look from `/qa-plan-orchestrator` at `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`. If there is no, you need to provide it.
@@ -292,6 +299,7 @@ The table below shows which integrations each skill uses. Teams webhook (`TEAMS_
 
 | Skill                   | Jira     | GitHub                        | Confluence                                            |
 | ----------------------- | -------- | ----------------------------- | ----------------------------------------------------- |
+| daily-update            | required | required (commits, PRs)       | optional (pages edited; empty array on failure)       |
 | qa-plan-orchestrator    | required | optional (PR links)           | optional (evidence enrichment)                        |
 | qa-summary              | required | —                            | **required on first run** (Phase 0 blocks without it) |
 | defects-analysis        | required | required (PR impact analysis) | —                                                    |
