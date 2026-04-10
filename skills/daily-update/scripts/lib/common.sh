@@ -4,7 +4,8 @@ COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_ROOT="$(cd "${COMMON_DIR}/../.." && pwd)"
 REPO_ROOT="$(cd "${SKILL_ROOT}/../.." && pwd)"
 
-RUNS_ROOT="${REPO_ROOT}/output/daily-update"
+# Allow test overrides via env var
+RUNS_ROOT="${RUNS_ROOT:-${REPO_ROOT}/output/daily-update}"
 
 DEFAULT_RUN_TZ="${DAILY_UPDATE_TZ:-Asia/Shanghai}"
 
@@ -36,7 +37,8 @@ setup_run_dirs() {
   base="$(run_dir "$1")"
   mkdir -p \
     "${base}/context" \
-    "${base}/context/user_materials"
+    "${base}/context/user_materials" \
+    "${base}/materials"
 }
 
 phase_not_done() {

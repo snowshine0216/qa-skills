@@ -12,7 +12,11 @@ DEST="${RUN_DIR}/context/user_materials"
 INDEX="${RUN_DIR}/context/user_materials_index.txt"
 
 if [[ ! -d "${MATERIALS_PATH}" && ! -f "${MATERIALS_PATH}" ]]; then
-  log_warn "Materials path not found: ${MATERIALS_PATH}"
+  exit 0
+fi
+
+# Skip silently if the directory exists but is empty
+if [[ -d "${MATERIALS_PATH}" ]] && [[ -z "$(ls -A "${MATERIALS_PATH}" 2>/dev/null)" ]]; then
   exit 0
 fi
 
@@ -28,7 +32,7 @@ fi
 {
   find "${DEST}" -type f | sort | while read -r f; do
     size=$(wc -c < "${f}" | tr -d ' ')
-    printf '- %s (%s bytes)\n' "$(basename "${f}")" "${size}"
+    printf -- '- %s (%s bytes)\n' "$(basename "${f}")" "${size}"
   done
 } > "${INDEX}"
 

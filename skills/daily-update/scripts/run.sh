@@ -18,6 +18,7 @@ Usage: bash skills/daily-update/scripts/run.sh [YYYY-MM-DD] [--repo owner/repo].
   YYYY-MM-DD      Date to generate update for (default: today in Asia/Shanghai)
   --repo          Ad-hoc GitHub repo to include (repeatable)
   --materials     Path to folder of user-provided context files
+                  (default: output/daily-update/<date>/materials/ — drop files there)
   --dry-run       Fetch data and build context but skip LLM synthesis
   --post          Phase 3 post-handler: verify agent output and mark complete
 EOF
@@ -76,6 +77,11 @@ done
 
 RUN_DATE="${RUN_DATE:-$(TZ="${DEFAULT_RUN_TZ}" date +%Y-%m-%d)}"
 RUN_DIR="$(run_dir "${RUN_DATE}")"
+
+# Default materials path to the in-repo materials folder for this run
+if [[ -z "${MATERIALS_PATH}" ]]; then
+  MATERIALS_PATH="${RUN_DIR}/materials"
+fi
 
 # ---- Phase 3 --post handler ----
 if [[ "${POST_MODE}" == "true" ]]; then
@@ -154,9 +160,7 @@ if phase_not_done "${RUN_DATE}" "fetch_sources"; then
   wait "${pid_gh}"; rc_gh=$?
   (( rc_jira + rc_conf + rc_gh == 0 )) || { log_error "One or more fetch jobs failed"; exit 1; }
 
-  if [[ -n "${MATERIALS_PATH}" ]]; then
-    bash "${SCRIPT_DIR}/lib/collect_materials.sh" "${RUN_DATE}" "${MATERIALS_PATH}"
-  fi
+  bash "${SCRIPT_DIR}/lib/collect_materials.sh" "${RUN_DATE}" "${MATERIALS_PATH}"
 
   set_run_field "${RUN_DATE}" '.data_fetched_at = "'"$(timestamp_utc)"'"'
   set_task_phase "${RUN_DATE}" "fetch_sources" "completed"

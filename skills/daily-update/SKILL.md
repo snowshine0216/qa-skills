@@ -21,7 +21,7 @@ bash skills/daily-update/scripts/run.sh [YYYY-MM-DD] [--repo owner/repo]... [--m
 |----------|-------------|
 | `YYYY-MM-DD` | Date to generate update for (default: today in `Asia/Shanghai`) |
 | `--repo owner/repo` | Ad-hoc repo to include (repeatable; appended to config defaults) |
-| `--materials /path` | Folder of user-provided context (meeting notes, screenshots, etc.) |
+| `--materials /path` | Folder of user-provided context (default: `output/daily-update/<date>/materials/` — drop files there) |
 | `--dry-run` | Fetch data and build context, but skip LLM synthesis |
 
 ## Orchestrator Loop
