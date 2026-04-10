@@ -1,0 +1,17 @@
+{
+  "_comment": "Default sources for daily-update skill. Add repos to monitor under github.repos. Use --repo flag for ad-hoc additions.",
+  "github": {
+    "default_user": "xuyin_mstr",
+    "repos": [
+      "mstr-kiai/qa-skills",
+      "mstr-kiai/web-dossier"
+    ]
+  },
+  "jira": {
+    "user": "currentUser"
+  },
+  "confluence": {
+    "user": "currentUser"
+  },
+  "timezone": "Asia/Shanghai"
+}
