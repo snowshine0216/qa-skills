@@ -66,7 +66,9 @@ setup_fixtures() {
 # ---- Test 1: context.json is created ----
 printf '\nTest: context.json is created\n'
 TMP1="$(mktemp -d)"
-trap 'rm -rf "${TMP1}"' EXIT
+TMP2=""
+cleanup() { rm -rf "${TMP1}" "${TMP2}"; }
+trap cleanup EXIT
 setup_fixtures "${TMP1}"
 
 bash "${BUILD_CONTEXT}" "2026-04-10" "${TMP1}"
@@ -94,7 +96,6 @@ assert_contains "github activity present" 'mstr-kiai/qa-skills' "${CTX}"
 # ---- Test 5: handles empty sources gracefully ----
 printf '\nTest: handles empty sources gracefully\n'
 TMP2="$(mktemp -d)"
-trap 'rm -rf "${TMP1}" "${TMP2}"' EXIT
 mkdir -p "${TMP2}/context"
 echo '[]' > "${TMP2}/context/jira_activity.json"
 echo '[]' > "${TMP2}/context/confluence_activity.json"

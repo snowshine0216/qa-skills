@@ -59,6 +59,11 @@ describe('buildTaskPrompt', () => {
     const prompt = buildTaskPrompt(SAMPLE_CONTEXT, null)
     expect(prompt).toContain('None provided')
   })
+
+  it('says "None provided" when materials is empty string', () => {
+    const prompt = buildTaskPrompt(SAMPLE_CONTEXT, '')
+    expect(prompt).toContain('None provided')
+  })
 })
 
 describe('buildManifest', () => {
