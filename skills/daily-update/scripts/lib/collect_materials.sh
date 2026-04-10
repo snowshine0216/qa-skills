@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Copy user-provided materials folder into the run's context directory.
-# Generates a text index; binary files are listed by name only.
-# Output: $RUN_DIR/context/user_materials/ + $RUN_DIR/context/user_materials_index.txt
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,7 +25,6 @@ else
   cp -P "${MATERIALS_PATH}" "${DEST}/"
 fi
 
-# Build index listing all files with sizes
 {
   find "${DEST}" -type f | sort | while read -r f; do
     size=$(wc -c < "${f}" | tr -d ' ')

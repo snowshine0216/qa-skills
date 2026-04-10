@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Fetch Confluence pages edited by the current user today.
-# Output: $RUN_DIR/context/confluence_activity.json
-# Falls back to empty array on auth failure — Confluence data is optional.
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,7 +13,6 @@ OUT="${RUN_DIR}/context/confluence_activity.json"
 
 load_jira_env
 
-# Skip if already fetched
 [[ -f "${OUT}" ]] && { log_info "Confluence: using cached ${OUT}"; exit 0; }
 
 AUTH_HEADER="Authorization: Basic $(printf '%s:%s' "${JIRA_EMAIL}" "${JIRA_API_TOKEN}" | base64)"
@@ -34,7 +30,6 @@ response=$(curl -sS \
   "${CONFLUENCE_BASE}/rest/api/content/search?cql=${ENCODED_CQL}&limit=25&expand=version,space,_links" \
   2>/dev/null || echo '{"error":"request_failed"}')
 
-# Graceful fallback on error
 if printf '%s' "${response}" | jq -e '.error' > /dev/null 2>&1; then
   log_warn "Confluence: search failed ($(printf '%s' "${response}" | jq -r '.error // "unknown"')), falling back to empty"
   echo '[]' > "${OUT}"

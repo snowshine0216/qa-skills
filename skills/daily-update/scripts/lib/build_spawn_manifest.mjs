@@ -1,7 +1,6 @@
 import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join } from 'path'
 
-// Pure: build the LLM task prompt from context and optional materials text
 export function buildTaskPrompt(context, materialsText) {
   const materialsSection = materialsText?.trim()
     ? materialsText.trim()
@@ -42,7 +41,6 @@ Write a Markdown document with these sections:
 Write only the Markdown document. No preamble.`
 }
 
-// Pure: build the spawn manifest JSON
 export function buildManifest(context, materialsText, outputFile) {
   const task = buildTaskPrompt(context, materialsText)
   return {
@@ -61,7 +59,6 @@ export function buildManifest(context, materialsText, outputFile) {
   }
 }
 
-// Read text content from user_materials files (skip binaries)
 function readMaterialsText(runDir) {
   const materialsDir = join(runDir, 'context', 'user_materials')
   const indexFile = join(runDir, 'context', 'user_materials_index.txt')

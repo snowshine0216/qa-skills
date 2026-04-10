@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Fetch GitHub activity (commits, PRs, reviews, issue comments) for today.
-# Output: $RUN_DIR/context/github_activity.json
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,10 +20,8 @@ SINCE="${RUN_DATE}T00:00:00Z"
 UNTIL="$(date -j -f '%Y-%m-%d' -v+1d "${RUN_DATE}" +%Y-%m-%d 2>/dev/null \
   || date -d "${RUN_DATE} + 1 day" +%Y-%m-%d)T00:00:00Z"
 
-# Skip if already fetched
 [[ -f "${OUT}" ]] && { log_info "GitHub: using cached ${OUT}"; exit 0; }
 
-# Run a command and return its stdout if exit 0, or DEFAULT if non-zero.
 # Prevents the || pattern from concatenating error output with the default.
 gh_run() {
   local default="$1"; shift
@@ -37,7 +33,6 @@ gh_run() {
   fi
 }
 
-# Apply a jq filter; on failure return [].
 safe_jq_filter() {
   jq "$@" 2>/dev/null || echo '[]'
 }

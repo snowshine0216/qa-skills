@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Fetch Jira activity for the current user on RUN_DATE.
-# Output: $RUN_DIR/context/jira_activity.json
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,7 +13,6 @@ OUT="${RUN_DIR}/context/jira_activity.json"
 
 load_jira_env
 
-# Skip if already fetched
 [[ -f "${OUT}" ]] && { log_info "Jira: using cached ${OUT}"; exit 0; }
 
 TODAY_START="${RUN_DATE}T00:00:00"

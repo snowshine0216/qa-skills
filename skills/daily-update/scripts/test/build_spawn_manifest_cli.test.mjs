@@ -1,7 +1,3 @@
-/**
- * Subprocess smoke tests for build_spawn_manifest.mjs CLI entry point
- * and readMaterialsText helper (via integration with real temp dirs).
- */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'fs'
 import { join } from 'path'
