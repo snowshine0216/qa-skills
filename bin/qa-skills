@@ -470,10 +470,14 @@ _update() {
     echo "  after:  $after_version"
   fi
 
-  echo "Running setup..."
-  if ! bash "$script_dir/setup" --ci; then
-    echo "Error: setup failed. To restore: git reset --hard $pre_pull" >&2
-    exit 1
+  if [ "$pre_pull" = "$(git -C "$script_dir" rev-parse HEAD 2>/dev/null)" ]; then
+    echo "No changes — skipping setup."
+  else
+    echo "Running setup..."
+    if ! bash "$script_dir/setup" --ci; then
+      echo "Error: setup failed. To restore: git reset --hard $pre_pull" >&2
+      exit 1
+    fi
   fi
 }
 
