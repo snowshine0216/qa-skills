@@ -2,7 +2,23 @@
 
 ## qa-plan-orchestrator advisory gate
 
-### Emergency bypass mechanism for advisory gate
+### Fix @tobilu/qmd package exports in qa-plan-orchestrator
+
+**Priority:** P0
+
+**What:** `skills/qa-plan-orchestrator/scripts/lib/runPhase.test.mjs` fails with:
+`Error: Failed to resolve entry for package "@tobilu/qmd"` — the package's `exports` field is missing or malformed, causing vite's import-analysis plugin to reject the dynamic import in `knowledgePackRetrieval.mjs:35`.
+
+**Error:** `Failed to resolve entry for package "@tobilu/qmd". The package may have incorrect main/module/exports specified in its package.json.`
+
+**Root cause:** `@tobilu/qmd` 2.0.1 does not expose a valid `main`/`module`/`exports` entry that vite can resolve. The package itself may need to be patched or replaced, or a vite alias/resolve override needs to be added to `vitest.config.js`.
+
+**Noticed on:** `worktree-crystalline-cuddling-squirrel` branch — v0.7.14
+
+**Fix options:**
+1. Pin `@tobilu/qmd` to a working version in `skills/qa-plan-orchestrator/package.json`
+2. Add a vite resolve alias for `@tobilu/qmd` pointing to the correct entrypoint
+3. Replace the dynamic import in `knowledgePackRetrieval.mjs` with a static import
 
 **What:** Add an escape hatch for cases where an advisory finding is genuinely inapplicable and `accepted-risk` is not expressive enough (e.g., AI hallucination flags on scope-correct content). Without a bypass, an advisory finding that can't be dismissed blocks all `accept` verdicts.
 
