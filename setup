@@ -33,8 +33,48 @@ fi
 
 # ── 2. Install and use correct Node version ───────────────────────────────────
 echo "Setting up Node.js via nvm..."
-nvm install 25
-nvm use 25
+NODE_FLOOR=22
+NVMRC_VER=$(cat "$SCRIPT_DIR/.nvmrc" 2>/dev/null | tr -d '[:space:]')
+
+# If .nvmrc specifies a version below the floor, ignore it and use the floor.
+_nvmrc_major="${NVMRC_VER%%.*}"
+if [ -n "$_nvmrc_major" ] && echo "$_nvmrc_major" | grep -qE '^[0-9]+$' && [ "$_nvmrc_major" -lt "$NODE_FLOOR" ]; then
+  echo "Warning: .nvmrc specifies Node $_nvmrc_major which is below the minimum floor $NODE_FLOOR. Using $NODE_FLOOR."
+  TARGET_VER="$NODE_FLOOR"
+else
+  TARGET_VER="${NVMRC_VER:-$NODE_FLOOR}"
+fi
+
+# Check if nvm already has a compatible version installed (>= floor).
+# nvm is already sourced in section 1.
+_HAS_COMPAT=false
+_COMPAT_VER=""
+for _v in $(nvm ls --no-colors 2>/dev/null | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/v//' || true); do
+  _major="${_v%%.*}"
+  [ -z "$_major" ] && continue
+  echo "$_major" | grep -qE '^[0-9]+$' || continue
+  if [ "$_major" -ge "$NODE_FLOOR" ]; then
+    _HAS_COMPAT=true
+    _COMPAT_VER="$_v"
+    break
+  fi
+done
+
+if [ "$_HAS_COMPAT" = true ]; then
+  # Try the requested version first; fall back to the compatible version we found.
+  echo "Compatible Node >= $NODE_FLOOR found — switching to $TARGET_VER..."
+  if ! nvm use "$TARGET_VER" 2>/dev/null; then
+    _FALLBACK_MAJOR="${_COMPAT_VER%%.*}"
+    echo "Note: Node $TARGET_VER not installed — falling back to Node $_FALLBACK_MAJOR"
+    nvm use "$_FALLBACK_MAJOR" 2>/dev/null || \
+      nvm use "$_COMPAT_VER" 2>/dev/null || \
+      { echo "Error: could not activate Node $TARGET_VER or any compatible version. Run 'nvm install $TARGET_VER' first."; exit 1; }
+  fi
+else
+  echo "No compatible Node >= $NODE_FLOOR found — installing Node $TARGET_VER..."
+  nvm install "$TARGET_VER"
+  nvm use "$TARGET_VER"
+fi
 echo "Using Node $(node --version)"
 
 # ── 3. Install Node.js dependencies ───────────────────────────────────────────
@@ -90,6 +130,40 @@ if [ ! -f "$SETTINGS" ] && [ -f "$SETTINGS_EXAMPLE" ]; then
     echo "Edit config/settings.json with your credentials (or use .env instead)"
   fi
 fi
+
+# ── 8. Link skills into ~/.claude/skills/ ─────────────────────────────────────
+# Creates symlinks so Claude Code discovers skills automatically.
+# Idempotent: safe to re-run. Skips dirs without SKILL.md silently.
+# Preserves real directories (collision = user installed skill separately).
+echo ""
+echo "Linking skills into ~/.claude/skills/..."
+mkdir -p "$HOME/.claude/skills"
+
+_linked=0
+_updated=0
+_skipped=0
+
+for _skill_dir in "$SCRIPT_DIR"/skills/*/; do
+  _skill_dir="${_skill_dir%/}"  # strip trailing slash — prevents ln -sfn linking contents
+  _name=$(basename "$_skill_dir")
+  [ -f "$_skill_dir/SKILL.md" ] || continue
+  _target="$HOME/.claude/skills/$_name"
+
+  if [ -L "$_target" ]; then
+    ln -sfn "$_skill_dir" "$_target"
+    echo "  updated: $_name"
+    _updated=$(( _updated + 1 ))
+  elif [ -d "$_target" ]; then
+    echo "  SKIP (real dir already exists at ~/.claude/skills/$_name — remove it manually to link from this repo)"
+    _skipped=$(( _skipped + 1 ))
+  else
+    ln -sfn "$_skill_dir" "$_target"
+    echo "  linked:  $_name"
+    _linked=$(( _linked + 1 ))
+  fi
+done
+
+echo "Skills: $_linked linked, $_updated updated, $_skipped skipped (real dirs)"
 
 echo ""
 echo "Setup complete. Next steps:"

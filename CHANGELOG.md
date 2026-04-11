@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.14] - 2026-04-11
+
+### Added
+- **Smart Node version detection in `setup`** — skips `nvm install` if a compatible Node (>=22) is already installed. Falls back to the compatible version found rather than repeating a failing `nvm use` call. Saves 30-90 seconds on every `bash setup` run when Node is already present.
+- **Skill auto-linking in `setup`** — idempotently symlinks every `skills/<name>/` directory (that contains a `SKILL.md`) into `~/.claude/skills/` so Claude Code discovers them automatically. Reports linked / updated / skipped (real dir collision) counts. Safe to re-run.
+- **`tests/setup.sh`** — 7 bash unit/integration tests covering Node version detection, `.nvmrc` floor guard, skill linking happy path, real-dir collision skip, idempotent re-run (no nesting), and SKILL.md filter. Single consolidated EXIT trap prevents temp dir leaks.
+
+### Changed
+- **`.nvmrc`** — pinned version lowered from `25` to `22` to match the Node floor (`>=22`), so developers on Node 22/23/24 benefit from the skip-install optimization without `.nvmrc` triggering a redundant install.
+- **`package.json` + `skills/qa-plan-orchestrator/package.json`** — `engines.node` updated from `>=25` to `>=22` to match the new floor.
+- **`CLAUDE.md`** — Node.js Environment section updated: minimum 22, prefer 25+, EOL dates clarified.
+- **`README.md`** — install section notes that `setup` links skills into `~/.claude/skills/` for Claude Code discovery.
+
 ## [0.7.13] - 2026-04-10
 
 ### Added
