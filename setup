@@ -88,11 +88,11 @@ echo "Checking uv..."
 if ! command -v uv &>/dev/null; then
   echo "Installing uv..."
   curl -LsSf https://astral.sh/uv/install.sh | sh
-  # Add uv to PATH for remainder of script
-  export PATH="$HOME/.cargo/bin:$PATH"
+  # uv installs to ~/.local/bin (not ~/.cargo/bin) — add both to cover all versions
+  export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
   if ! command -v uv &>/dev/null; then
     echo "Warning: uv install may have succeeded but is not in PATH."
-    echo "Restart your terminal or add ~/.cargo/bin to PATH."
+    echo "Restart your terminal or add ~/.local/bin to PATH."
     echo "Corporate networks: set UV_INDEX_URL or use a PyPI mirror."
   fi
 else
@@ -106,10 +106,15 @@ for pyproject in "$SCRIPT_DIR"/skills/*/pyproject.toml; do
 done
 
 if [ ${#PYTHON_SKILLS[@]} -gt 0 ]; then
-  for skill_dir in "${PYTHON_SKILLS[@]}"; do
-    echo "Found Python skill — running uv sync in $skill_dir..."
-    (cd "$skill_dir" && uv sync)
-  done
+  if command -v uv &>/dev/null; then
+    for skill_dir in "${PYTHON_SKILLS[@]}"; do
+      echo "Found Python skill — running uv sync in $skill_dir..."
+      (cd "$skill_dir" && uv sync)
+    done
+  else
+    echo "Warning: Python skills found but uv is not in PATH — skipping uv sync."
+    echo "Install uv or add ~/.local/bin to PATH, then re-run setup."
+  fi
 else
   echo "No Python skills found — skipping uv sync"
 fi

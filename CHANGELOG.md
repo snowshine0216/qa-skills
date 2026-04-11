@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.15] - 2026-04-11
+
+### Fixed
+- **`setup` uv PATH bug** — uv installs to `~/.local/bin` but setup only added `~/.cargo/bin` to PATH, so `uv sync` would fail on fresh installs. Now adds both `~/.local/bin` and `~/.cargo/bin` to cover all uv versions.
+- **`setup` crash on missing uv** — if uv is still not in PATH after install (e.g. corporate proxy, non-standard location), `uv sync` crashed the entire setup under `set -euo pipefail`, preventing `install.sh` from completing (including adding `qa-skills` to shell PATH). Now gracefully skips `uv sync` with a warning instead of aborting.
+
 ## [0.7.14] - 2026-04-11
 
 ### Added
