@@ -21,7 +21,7 @@ Create `~/Library/LaunchAgents/com.qa-skills.daily-rca.plist`:
     <array>
         <string>/bin/bash</string>
         <string>-c</string>
-        <string>source "$HOME/.nvm/nvm.sh" &amp;&amp; nvm use 25 &amp;&amp; cd "$HOME/.qa-skills" &amp;&amp; bin/qa-skills run rca</string>
+        <string>source "$HOME/.nvm/nvm.sh" &amp;&amp; nvm use 22 &amp;&amp; cd "$HOME/.qa-skills" &amp;&amp; bin/qa-skills run rca</string>
     </array>
 
     <key>EnvironmentVariables</key>
@@ -84,7 +84,7 @@ crontab -e
 Add this line (adjust path and credentials):
 ```cron
 # Daily RCA at 8:00 AM (server must be in Asia/Shanghai timezone)
-0 8 * * 1-5 source "$HOME/.nvm/nvm.sh" && nvm use 25 && cd "$HOME/.qa-skills" && bin/qa-skills run rca >> /tmp/qa-skills-rca.log 2>&1
+0 8 * * 1-5 source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd "$HOME/.qa-skills" && bin/qa-skills run rca >> /tmp/qa-skills-rca.log 2>&1
 ```
 
 To set the timezone for cron on Linux, either:
@@ -94,7 +94,7 @@ To set the timezone for cron on Linux, either:
 Recommended approach:
 ```cron
 TZ=Asia/Shanghai
-0 8 * * 1-5 source "$HOME/.nvm/nvm.sh" && nvm use 25 && cd "$HOME/.qa-skills" && TEAMS_WEBHOOK_URL="..." bin/qa-skills run rca
+0 8 * * 1-5 source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd "$HOME/.qa-skills" && TEAMS_WEBHOOK_URL="..." bin/qa-skills run rca
 ```
 
 > **Security:** Store credentials in a `.env` file at `~/.qa-skills/.env` rather than embedding in crontab. The `setup` and `bin/qa-skills` scripts load `.env` automatically.

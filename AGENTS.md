@@ -64,5 +64,5 @@ Do not duplicate these — import from `lib/`.
 - Do not add GitHub Actions workflows (Jenkins is the cron scheduler)
 - Do not use classes with mutable state
 - Do not use axios — use native `fetch`
-- Do not install Node via brew — use `nvm install 25`
+- Do not install Node via brew — use `nvm install 22` (minimum; prefer 25+)
 - Do not use pip or poetry — use `uv`
