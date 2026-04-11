@@ -25,6 +25,9 @@ skills/**/jobs.all.json
 # Runtime append-only learnings log (local, not shared)
 skills/fix-script-failure/references/fix-learnings.jsonl
 
+# Update-check throttle cache (written by qa-skills-update-check)
+.update-check-ts
+
 # macOS
 .DS_Store
 .AppleDouble
