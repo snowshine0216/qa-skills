@@ -49,7 +49,7 @@ fi
 # nvm is already sourced in section 1.
 _HAS_COMPAT=false
 _COMPAT_VER=""
-for _v in $(nvm ls --no-colors 2>/dev/null | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/v//'); do
+for _v in $(nvm ls --no-colors 2>/dev/null | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/v//' || true); do
   _major="${_v%%.*}"
   [ -z "$_major" ] && continue
   echo "$_major" | grep -qE '^[0-9]+$' || continue

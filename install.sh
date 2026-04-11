@@ -31,9 +31,32 @@ else
   exit 2
 fi
 
-# ── 2. Node 25 ────────────────────────────────────────────────────────────────
-nvm install 25
-nvm use 25
+# ── 2. Node (>=22, skip install if already present) ──────────────────────────
+NODE_FLOOR=22
+_INSTALL_NVMRC="$(cat "${QA_SKILLS_HOME:-$HOME/.qa-skills}/.nvmrc" 2>/dev/null | tr -d '[:space:]')"
+TARGET_VER="${_INSTALL_NVMRC:-$NODE_FLOOR}"
+_nvmrc_major="${TARGET_VER%%.*}"
+if echo "$_nvmrc_major" | grep -qE '^[0-9]+$' && [ "$_nvmrc_major" -lt "$NODE_FLOOR" ]; then
+  TARGET_VER="$NODE_FLOOR"
+fi
+
+_HAS_COMPAT=false
+_COMPAT_VER=""
+for _v in $(nvm ls --no-colors 2>/dev/null | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/v//' || true); do
+  _major="${_v%%.*}"
+  echo "$_major" | grep -qE '^[0-9]+$' || continue
+  if [ "$_major" -ge "$NODE_FLOOR" ]; then
+    _HAS_COMPAT=true; _COMPAT_VER="$_v"; break
+  fi
+done
+
+if [ "$_HAS_COMPAT" = true ]; then
+  nvm use "$TARGET_VER" 2>/dev/null || nvm use "${_COMPAT_VER%%.*}" 2>/dev/null || \
+    { echo "Error: could not activate Node $TARGET_VER. Run 'nvm install $TARGET_VER' first."; exit 1; }
+else
+  nvm install "$TARGET_VER"
+  nvm use "$TARGET_VER"
+fi
 echo "Using Node $(node --version)"
 
 # ── 3. Clone or update ───────────────────────────────────────────────────────

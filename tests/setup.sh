@@ -9,8 +9,6 @@ FAIL=0
 ok()  { echo "  [PASS] $1"; (( PASS++ )) || true; }
 nok() { echo "  [FAIL] $1"; (( FAIL++ )) || true; }
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Cleanup — single EXIT trap collects all temp dirs
 # ─────────────────────────────────────────────────────────────────────────────
