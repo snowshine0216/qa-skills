@@ -63,6 +63,8 @@ Then install (safe to re-run — existing installs get `git pull` instead of a f
 bash ~/.qa-skills/install.sh
 ```
 
+The setup script also links all skills from `skills/` into `~/.claude/skills/` so Claude Code can discover and invoke them directly.
+
 ## Configure credentials
 
 Run the interactive setup wizard:
