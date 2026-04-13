@@ -1,0 +1,126 @@
+import { describe, it, expect } from 'vitest'
+import {
+  sortByDependency,
+  filterTestable,
+  buildScenarioPrompt,
+  buildScenarioManifest,
+  buildExecutionPlan,
+} from '../lib/scenarioRunner.mjs'
+
+const SCENARIOS = [
+  {
+    id: 'scenario-01',
+    title: 'Login test',
+    priority: 'P1',
+    testable: true,
+    depends_on: [],
+    steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'Page loads', blocking: true }],
+  },
+  {
+    id: 'scenario-02',
+    title: 'Dashboard test',
+    priority: 'P1',
+    testable: true,
+    depends_on: ['scenario-01'],
+    steps: [{ action: 'click dashboard', selector_hint: '.dashboard', expected_result: 'Dashboard loads', blocking: false }],
+  },
+  {
+    id: 'scenario-03',
+    title: 'Untestable scenario',
+    priority: 'P3',
+    testable: 'Requires physical device',
+    depends_on: [],
+    steps: [],
+  },
+]
+
+const ENV_INFO = {
+  url: 'https://test.example.com/Library/',
+  user: 'testuser',
+  project: 'BCIN-2681',
+}
+
+const BROWSER_REF = 'goto, snapshot, click, fill, screenshot'
+
+describe('scenarioRunner', () => {
+  describe('sortByDependency', () => {
+    it('sorts scenarios so dependencies come first', () => {
+      const reversed = [SCENARIOS[1], SCENARIOS[0], SCENARIOS[2]]
+      const sorted = sortByDependency(reversed)
+      const ids = sorted.map((s) => s.id)
+      expect(ids.indexOf('scenario-01')).toBeLessThan(ids.indexOf('scenario-02'))
+    })
+
+    it('handles scenarios with no dependencies', () => {
+      const noDeps = [
+        { id: 'a', depends_on: [] },
+        { id: 'b', depends_on: [] },
+      ]
+      const sorted = sortByDependency(noDeps)
+      expect(sorted).toHaveLength(2)
+    })
+
+    it('throws on circular dependency', () => {
+      const circular = [
+        { id: 'a', depends_on: ['b'] },
+        { id: 'b', depends_on: ['a'] },
+      ]
+      expect(() => sortByDependency(circular)).toThrow(/circular/i)
+    })
+  })
+
+  describe('filterTestable', () => {
+    it('returns only testable scenarios', () => {
+      const result = filterTestable(SCENARIOS)
+      expect(result).toHaveLength(2)
+      expect(result.every((s) => s.testable === true)).toBe(true)
+    })
+
+    it('filters out string-testable (reason) scenarios', () => {
+      const result = filterTestable(SCENARIOS)
+      expect(result.find((s) => s.id === 'scenario-03')).toBeUndefined()
+    })
+  })
+
+  describe('buildScenarioPrompt', () => {
+    it('includes scenario details', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF)
+      expect(prompt).toContain('Login test')
+      expect(prompt).toContain('https://test.example.com/Library/')
+      expect(prompt).toContain('goto')
+    })
+
+    it('includes lessons when provided', () => {
+      const lessons = '## Lessons\n- Save button needs double click'
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, lessons, BROWSER_REF)
+      expect(prompt).toContain('Save button needs double click')
+    })
+
+    it('includes step details', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF)
+      expect(prompt).toContain('goto login')
+      expect(prompt).toContain('#login')
+    })
+  })
+
+  describe('buildScenarioManifest', () => {
+    it('returns valid spawn manifest with scenario id in label', () => {
+      const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
+      expect(manifest.requests).toHaveLength(1)
+      const req = manifest.requests[0]
+      expect(req.openclaw.agentName).toBe('qa-scenario-executor')
+      expect(req.openclaw.args.label).toContain('scenario-01')
+      expect(req.openclaw.args.task).toBe('prompt text')
+    })
+  })
+
+  describe('buildExecutionPlan', () => {
+    it('returns sorted, filtered scenarios with run order', () => {
+      const plan = buildExecutionPlan(SCENARIOS)
+      expect(plan.testable).toHaveLength(2)
+      expect(plan.skipped).toHaveLength(1)
+      expect(plan.testable[0].id).toBe('scenario-01')
+      expect(plan.testable[1].id).toBe('scenario-02')
+    })
+  })
+})

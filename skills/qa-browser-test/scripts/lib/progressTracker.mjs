@@ -1,0 +1,99 @@
+// Pure + I/O: progress tracking for test_progress.md.
+//
+// Pure functions build table rows and detail sections.
+// I/O functions initialize and update the progress file.
+
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+// Pure: extract numeric test number from scenario id
+function testNumber(scenarioId) {
+  const match = scenarioId.match(/(\d+)$/)
+  return match ? Number(match[1]) : 0
+}
+
+// Pure: build a table row for one scenario result
+export function buildProgressRow(result) {
+  const num = testNumber(result.id)
+  const status = result.status.toUpperCase()
+  return `| ${num} | ${result.title} | ${result.priority} | Done | ${status} | ${result.notes || ''} |`
+}
+
+// Pure: build full markdown table from rows
+export function buildProgressTable(rows) {
+  const header = '| # | Test Case | Priority | Status | Result | Notes |'
+  const separator = '|---|-----------|----------|--------|--------|-------|'
+  return [header, separator, ...rows].join('\n')
+}
+
+// Pure: build detailed result section for one scenario
+export function buildDetailSection(result) {
+  const num = testNumber(result.id)
+  const status = result.status.toUpperCase()
+  const lines = [
+    `### Test ${num}: ${result.title} (${result.priority})`,
+    `**Status:** ${status}`,
+  ]
+
+  if (result.steps && result.steps.length > 0) {
+    lines.push('**Steps Taken:**')
+    result.steps.forEach((step, i) => {
+      lines.push(`${i + 1}. ${step.action}`)
+    })
+    lines.push('**Observations:**')
+    result.steps
+      .filter((s) => s.observation)
+      .forEach((step) => {
+        lines.push(`- ${step.observation}`)
+      })
+  }
+
+  lines.push(`**Result:** ${status}`)
+  lines.push('')
+  return lines.join('\n')
+}
+
+// I/O: create the initial progress file with environment header and empty table
+export async function initProgressFile(filePath, envInfo) {
+  await mkdir(dirname(filePath), { recursive: true })
+  const header = `# Test Progress
+
+## Environment
+- URL: ${envInfo.url}
+- User: ${envInfo.user}
+- Date: ${envInfo.date}
+
+## Test Execution Log
+
+| # | Test Case | Priority | Status | Result | Notes |
+|---|-----------|----------|--------|--------|-------|
+
+## Detailed Test Results
+
+`
+  await writeFile(filePath, header, 'utf8')
+}
+
+// I/O: append a scenario result to the progress file (row + detail section)
+export async function updateProgressFile(filePath, result) {
+  const content = await readFile(filePath, 'utf8')
+  const row = buildProgressRow(result)
+  const detail = buildDetailSection(result)
+
+  // Insert table row before "## Detailed Test Results"
+  const detailMarker = '## Detailed Test Results'
+  const markerIndex = content.indexOf(detailMarker)
+
+  if (markerIndex === -1) {
+    // No marker, just append
+    await writeFile(filePath, `${content}\n${row}\n\n${detail}`, 'utf8')
+    return
+  }
+
+  const beforeDetail = content.slice(0, markerIndex)
+  const afterDetail = content.slice(markerIndex)
+
+  // Add row to the table (before the detail section) and detail after the marker
+  const updated = `${beforeDetail.trimEnd()}\n${row}\n\n${afterDetail.trimEnd()}\n\n${detail}`
+  await writeFile(filePath, updated, 'utf8')
+}
