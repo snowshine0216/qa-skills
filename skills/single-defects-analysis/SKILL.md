@@ -5,6 +5,18 @@ version: 1.0.0
 command: bash skills/single-defects-analysis/scripts/orchestrate.sh
 ---
 
+## Preamble (run first)
+
+```bash
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-single-defects-analysis" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-single-defects-analysis" 2>/dev/null || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 ## Overview
 
 Runs a phased analysis pipeline for a single Jira defect:
@@ -150,3 +162,14 @@ All artifacts are written to `output/single-defects-analysis/<issue_key>/`:
 - `context/plan_review_notes.md` — QA reviewer notes and score
 - `context/phase4_spawn_manifest.json` — spawn manifest for plan generation agent
 - `context/phase5_spawn_manifest.json` — spawn manifest for review agent
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "single-defects-analysis" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

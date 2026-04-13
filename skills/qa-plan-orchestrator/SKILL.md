@@ -10,6 +10,8 @@ command: bash skills/qa-plan-orchestrator/scripts/run.sh
 
 ```bash
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-qa-plan-orchestrator" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-qa-plan-orchestrator" 2>/dev/null || true
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
 ```
@@ -148,3 +150,14 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
 Phase 1 spawns multiple source-family agents concurrently using `Promise.all()`. With
 `SPAWN_BRIDGE=claude` or `SPAWN_BRIDGE=codex`, `callBridge()` uses `spawnSync` (blocking),
 so parallelism is serialized. True parallel execution requires `SPAWN_BRIDGE=orchestrator`.
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "qa-plan-orchestrator" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

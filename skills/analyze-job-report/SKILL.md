@@ -8,6 +8,8 @@ command: scripts/run.sh
 
 ```bash
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-analyze-job-report" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-analyze-job-report" 2>/dev/null || true
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
 ```
@@ -49,3 +51,14 @@ Jenkins auth is resolved by matching the job URL's origin against known `JENKINS
 ## Vision Analysis
 
 Set `SPAWN_BRIDGE=orchestrator` (agent session) to enable vision analysis via the orchestrator's native image capabilities.
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "analyze-job-report" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

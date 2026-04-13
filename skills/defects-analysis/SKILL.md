@@ -5,6 +5,18 @@ version: 0.2.0
 command: scripts/orchestrate.sh
 ---
 
+## Preamble (run first)
+
+```bash
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-defects-analysis" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-defects-analysis" 2>/dev/null || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 # Defects Analysis Skill
 
 This skill is the canonical entrypoint for defect analysis. It runs a 6-phase orchestrator that analyzes QA defects for a Jira issue, feature, or release and generates a risk report.
@@ -132,3 +144,14 @@ Unless the caller overrides the mode explicitly:
 - No Confluence publishing
 - No QA summary generation
 - No Jira mutation as part of normal completion
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "defects-analysis" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.
