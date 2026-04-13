@@ -39,6 +39,23 @@ const NO_PRIORITY_PLAN = `BCIN-5555 No Priority Plan
                 - Result
 `
 
+const STAR_BULLET_PLAN = `# Feature QA Plan (BCED-4080)
+
+- EndToEnd
+    * Library Web — Legend Consumption
+        - Library Web users can view the Global Legend on a dossier page <P1>
+            - Publish a dossier to Library
+                - Open the dossier in Library Web
+                    - The Global Legend is visible
+        - Library Web users can interact with the Global Legend <P1>
+            - Click a legend element when the legend is set to filter mode
+                - Target visualizations update to show only filtered data
+    * Library Mobile — Legend Consumption
+        - Library Mobile users can view the Global Legend <P1>
+            - Open a dossier in Library mobile app
+                - The Global Legend is visible
+`
+
 describe('parseQaPlan', () => {
   it('parses a minimal plan into one scenario', () => {
     const result = parseQaPlan(MINIMAL_PLAN)
@@ -115,5 +132,34 @@ describe('parseQaPlan', () => {
     const result = parseQaPlan(MINIMAL_PLAN)
     expect(result.scenarios[0].rawText).toContain('Step 1 action')
     expect(result.scenarios[0].rawText).toContain('Expected result 1')
+  })
+
+  it('parses plans using * bullets for subcategories', () => {
+    const result = parseQaPlan(STAR_BULLET_PLAN)
+    expect(result.categories).toEqual(['EndToEnd'])
+    expect(result.scenarios).toHaveLength(3)
+    expect(result.scenarios[0].title).toBe('Library Web users can view the Global Legend on a dossier page')
+    expect(result.scenarios[0].subcategory).toContain('Library Web')
+    expect(result.scenarios[0].priority).toBe('P1')
+    expect(result.scenarios[2].subcategory).toContain('Library Mobile')
+  })
+
+  it('extracts priority from subcategory line and propagates to child scenarios', () => {
+    const planWithSubPriority = `Test Plan
+- Category
+    * Subcategory with priority <P1>
+        - Scenario inherits from subcategory
+            - Step
+                - Result
+        - Scenario with own priority <P3>
+            - Step
+                - Result
+`
+    const result = parseQaPlan(planWithSubPriority)
+    expect(result.scenarios).toHaveLength(2)
+    // Inherits P1 from subcategory
+    expect(result.scenarios[0].priority).toBe('P1')
+    // Own P3 overrides subcategory P1
+    expect(result.scenarios[1].priority).toBe('P3')
   })
 })

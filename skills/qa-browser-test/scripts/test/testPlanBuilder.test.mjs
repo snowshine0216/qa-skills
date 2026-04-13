@@ -80,22 +80,28 @@ describe('testPlanBuilder', () => {
   })
 
   describe('buildTestPlanManifest', () => {
-    it('returns a valid spawn manifest entry', () => {
+    it('returns a valid spawn manifest with markdown and json requests', () => {
       const prompt = 'test prompt'
       const manifest = buildTestPlanManifest('/output/dir', prompt)
       expect(manifest).toHaveProperty('requests')
-      expect(manifest.requests).toHaveLength(1)
+      expect(manifest.requests).toHaveLength(2)
 
-      const req = manifest.requests[0]
-      expect(req.openclaw.args.task).toBe(prompt)
-      expect(req.openclaw.args.label).toBe('test-plan-creation')
-      expect(req.openclaw.agentName).toBe('qa-test-planner')
+      const mdReq = manifest.requests[0]
+      expect(mdReq.openclaw.args.task).toBe(prompt)
+      expect(mdReq.openclaw.args.label).toBe('test-plan-creation')
+      expect(mdReq.openclaw.agentName).toBe('qa-test-planner')
+      expect(mdReq.openclaw.args.output_format).toBe('markdown')
+
+      const jsonReq = manifest.requests[1]
+      expect(jsonReq.openclaw.args.label).toBe('test-plan-json')
+      expect(jsonReq.openclaw.agentName).toBe('qa-test-planner')
+      expect(jsonReq.openclaw.args.output_format).toBe('json')
     })
 
-    it('sets output file paths relative to output dir', () => {
+    it('sets output file paths for both md and json', () => {
       const manifest = buildTestPlanManifest('/out/BCIN-1234', 'prompt')
-      const args = manifest.requests[0].openclaw.args
-      expect(args.output_file).toContain('test_plan.md')
+      expect(manifest.requests[0].openclaw.args.output_file).toContain('test_plan.md')
+      expect(manifest.requests[1].openclaw.args.output_file).toContain('test_plan.json')
     })
   })
 })

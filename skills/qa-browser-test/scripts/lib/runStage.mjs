@@ -10,15 +10,15 @@
 import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadState, saveState, defaultTask, defaultRun, updateStageStatus, isRunCompleted, STAGE_ORDER } from './workflowState.mjs'
+import { loadState, saveState, defaultTask, defaultRun, updateStageStatus, updateScenarioStatus, isRunCompleted, STAGE_ORDER } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest } from './testPlanBuilder.mjs'
 import { buildRubrics, formatReviewPrompt } from './reviewRubrics.mjs'
 import { buildObjectManifest } from './objectManifest.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest } from './scenarioRunner.mjs'
-import { readLessonsForPropagation, buildLessonEntry, buildFinalLessonsFile } from './learningCapture.mjs'
+import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLessonsFile } from './learningCapture.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
-import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -91,6 +91,17 @@ async function runTestPlan(state, opts) {
   const { task, run } = state
   if (task.stages.test_plan.status === 'completed') return state
 
+  // Resume check: if stage is in_progress and outputs exist, mark completed
+  if (task.stages.test_plan.status === 'in_progress') {
+    const mdExists = await fileExists(join(opts.runDir, 'test_plan.md'))
+    const jsonExists = await fileExists(join(opts.runDir, 'test_plan.json'))
+    if (mdExists && jsonExists) {
+      const completedTask = updateStageStatus(task, 'test_plan', 'completed')
+      const updatedRun = { ...run, test_plan_completed_at: nowIso() }
+      return { ...state, task: completedTask, run: updatedRun }
+    }
+  }
+
   // Read QA plan
   const qaPlanPath = join(opts.runDir, 'context', 'qa_plan_input.md')
   const qaPlanText = await readFile(qaPlanPath, 'utf8')
@@ -120,6 +131,16 @@ async function runTestPlan(state, opts) {
 async function runReview(state, opts) {
   const { task, run } = state
   if (task.stages.review.status === 'completed') return state
+
+  // Resume check: if stage is in_progress and review output exists, mark completed
+  if (task.stages.review.status === 'in_progress') {
+    const reviewExists = await fileExists(join(opts.runDir, 'review_result.md'))
+    if (reviewExists) {
+      const completedTask = updateStageStatus(task, 'review', 'completed')
+      const updatedRun = { ...run, review_completed_at: nowIso() }
+      return { ...state, task: completedTask, run: updatedRun }
+    }
+  }
 
   const testPlanPath = join(opts.runDir, 'test_plan.md')
   const testPlanText = await readFile(testPlanPath, 'utf8')
@@ -164,6 +185,26 @@ async function runObjectCreation(state, opts) {
   if (!task.flags?.create_objects) {
     const updatedTask = updateStageStatus(task, 'object_creation', 'skipped')
     return { ...state, task: updatedTask }
+  }
+
+  // Resume check: if stage is in_progress and all object results exist, mark completed
+  if (task.stages.object_creation.status === 'in_progress') {
+    const manifestData = await readJson(join(opts.runDir, 'object_manifest.json'), null)
+    if (manifestData) {
+      const total = manifestData.total || 0
+      let allDone = total > 0
+      for (let i = 1; i <= total; i += 1) {
+        if (!(await fileExists(join(opts.runDir, `object_result_${i}.json`)))) {
+          allDone = false
+          break
+        }
+      }
+      if (allDone) {
+        const completedTask = updateStageStatus(task, 'object_creation', 'completed')
+        const updatedRun = { ...run, object_creation_completed_at: nowIso() }
+        return { ...state, task: completedTask, run: updatedRun }
+      }
+    }
   }
 
   // Load test plan JSON for object inventory
@@ -228,6 +269,51 @@ async function runExecution(state, opts) {
     }
   }
 
+  // Consume any completed scenario results (from prior subagent runs)
+  for (const scenario of updatedTask.scenarios) {
+    if (scenario.status !== 'pending' && scenario.status !== 'error') continue
+    const resultPath = join(opts.runDir, `scenario_result_${scenario.id}.json`)
+    const result = await readJson(resultPath, null)
+    if (!result) continue
+
+    // Update scenario status from result
+    updatedTask = updateScenarioStatus(updatedTask, scenario.id, result.status || 'pass', {
+      steps_pass: result.steps_pass || 0,
+      lessons_captured: (result.lessons || []).length,
+      knowledge_required: result.knowledge_required || '',
+      lessons: result.lessons || [],
+      screenshots: result.screenshots || [],
+      observations: result.observations || [],
+    })
+
+    // Append lessons
+    if (result.lessons && result.lessons.length > 0) {
+      const lessonEntry = buildLessonEntry({
+        id: scenario.id,
+        title: scenario.title,
+        priority: scenario.priority,
+        status: result.status || 'pass',
+        knowledgeRequired: result.knowledge_required || '',
+        lessons: result.lessons,
+      })
+      await appendLesson(join(opts.runDir, 'lessons_learned.md'), lessonEntry)
+    }
+
+    // Update progress file
+    const progressPath = join(opts.runDir, 'test_progress.md')
+    if (await fileExists(progressPath)) {
+      await updateProgressFile(progressPath, {
+        id: scenario.id,
+        title: scenario.title,
+        priority: scenario.priority,
+        status: result.status || 'pass',
+        steps: result.steps || [],
+        observations: result.observations || [],
+        notes: result.notes || '',
+      })
+    }
+  }
+
   updatedTask = updateStageStatus(updatedTask, 'execution', 'in_progress')
 
   // Find next pending/error scenario
@@ -262,19 +348,14 @@ async function runExecution(state, opts) {
     ],
   }
 
-  // Init progress file if first scenario
+  // Init progress file if it does not exist
   const progressPath = join(opts.runDir, 'test_progress.md')
-  const progressExists = await readJson(progressPath, null).then(() => true).catch(() => false)
-  if (!progressExists) {
-    try {
-      await readFile(progressPath, 'utf8')
-    } catch {
-      await initProgressFile(progressPath, {
-        url: envInfo.url,
-        user: envInfo.user,
-        date: new Date().toISOString().slice(0, 10),
-      })
-    }
+  if (!(await fileExists(progressPath))) {
+    await initProgressFile(progressPath, {
+      url: envInfo.url,
+      user: envInfo.user,
+      date: new Date().toISOString().slice(0, 10),
+    })
   }
 
   await saveState({ ...state, task: updatedTask, run: updatedRun })

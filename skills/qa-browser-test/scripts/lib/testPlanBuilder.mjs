@@ -94,6 +94,17 @@ export function buildTestPlanManifest(outputDir, prompt) {
           },
         },
       },
+      {
+        openclaw: {
+          agentName: 'qa-test-planner',
+          args: {
+            label: 'test-plan-json',
+            task: `${prompt}\n\nIMPORTANT: For this request, output ONLY the test_plan.json content — a JSON array of scenario objects. No markdown wrapping.`,
+            output_file: join(outputDir, 'test_plan.json'),
+            output_format: 'json',
+          },
+        },
+      },
     ],
   }
 }

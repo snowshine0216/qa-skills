@@ -10,17 +10,19 @@
 
 const PRIORITY_RE = /<(P[123])>\s*$/
 const INDENT_UNIT = 4
+const BULLET_RE = /^(\s*)[-*] /
 
 // Pure: determine indentation level (each 4 spaces = 1 level)
+// Recognizes both "- " and "* " bullets.
 function indentLevel(line) {
-  const match = line.match(/^(\s*)- /)
+  const match = line.match(BULLET_RE)
   if (!match) return -1
   return Math.round(match[1].length / INDENT_UNIT)
 }
 
-// Pure: strip leading "- " and whitespace from a line
+// Pure: strip leading "- " or "* " and whitespace from a line
 function stripBullet(line) {
-  return line.replace(/^\s*- /, '').trim()
+  return line.replace(/^\s*[-*] /, '').trim()
 }
 
 // Pure: extract priority tag from a scenario title line
@@ -66,6 +68,7 @@ export function parseQaPlan(markdownText) {
   const scenarios = []
   let currentCategory = ''
   let currentSubcategory = ''
+  let subcategoryPriority = null
   let scenarioCount = 0
 
   for (let i = 0; i < lines.length; i += 1) {
@@ -79,14 +82,23 @@ export function parseQaPlan(markdownText) {
         categories.push(currentCategory)
       }
       currentSubcategory = ''
+      subcategoryPriority = null
     } else if (level === 1) {
-      // Subcategory
-      currentSubcategory = stripBullet(line)
+      // Subcategory — may also carry a priority tag that applies to child scenarios
+      const rawSub = stripBullet(line)
+      const subParsed = extractPriority(rawSub)
+      currentSubcategory = subParsed.title
+      // If the subcategory line has an explicit priority, record it for child scenarios
+      subcategoryPriority = subParsed.title !== rawSub.trim() ? subParsed.priority : null
     } else if (level === 2) {
       // Scenario title line
       scenarioCount += 1
       const rawTitle = stripBullet(line)
-      const { title, priority } = extractPriority(rawTitle)
+      const { title, priority: scenarioPriority } = extractPriority(rawTitle)
+      // Priority precedence: scenario-level > subcategory-level > default P2
+      const priority = (scenarioPriority !== 'P2' || rawTitle.match(PRIORITY_RE))
+        ? scenarioPriority
+        : (subcategoryPriority || 'P2')
       const steps = parseSteps(lines, i + 1)
 
       // Collect rawText: everything from this line until next level <= 2
