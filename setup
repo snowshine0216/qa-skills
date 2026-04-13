@@ -83,49 +83,13 @@ cd "$SCRIPT_DIR"
 # No --production: devDependencies (vitest) must be available in CI
 npm install
 
-# ── 4. Install uv (Python package manager) ───────────────────────────────────
-echo "Checking uv..."
-if ! command -v uv &>/dev/null; then
-  echo "Installing uv..."
-  curl -LsSf https://astral.sh/uv/install.sh | sh
-  # uv installs to ~/.local/bin (not ~/.cargo/bin) — add both to cover all versions
-  export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-  if ! command -v uv &>/dev/null; then
-    echo "Warning: uv install may have succeeded but is not in PATH."
-    echo "Restart your terminal or add ~/.local/bin to PATH."
-    echo "Corporate networks: set UV_INDEX_URL or use a PyPI mirror."
-  fi
-else
-  echo "uv $(uv --version 2>/dev/null | head -1) already installed"
-fi
-
-# ── 5. uv sync (gated — only if Python skills exist) ─────────────────────────
-PYTHON_SKILLS=()
-for pyproject in "$SCRIPT_DIR"/skills/*/pyproject.toml; do
-  [ -f "$pyproject" ] && PYTHON_SKILLS+=("$(dirname "$pyproject")")
-done
-
-if [ ${#PYTHON_SKILLS[@]} -gt 0 ]; then
-  if command -v uv &>/dev/null; then
-    for skill_dir in "${PYTHON_SKILLS[@]}"; do
-      echo "Found Python skill — running uv sync in $skill_dir..."
-      (cd "$skill_dir" && uv sync)
-    done
-  else
-    echo "Warning: Python skills found but uv is not in PATH — skipping uv sync."
-    echo "Install uv or add ~/.local/bin to PATH, then re-run setup."
-  fi
-else
-  echo "No Python skills found — skipping uv sync"
-fi
-
-# ── 6. Check for quarto ───────────────────────────────────────────────────────
+# ── 4. Check for quarto ───────────────────────────────────────────────────────
 if ! command -v quarto &>/dev/null; then
   echo "Warning: quarto not found (optional — needed for report rendering)"
   echo "Install from https://quarto.org/docs/get-started/"
 fi
 
-# ── 7. Create config/settings.json from template ─────────────────────────────
+# ── 5. Create config/settings.json from template ─────────────────────────────
 SETTINGS="$SCRIPT_DIR/config/settings.json"
 SETTINGS_EXAMPLE="$SCRIPT_DIR/config/settings.example.json"
 if [ ! -f "$SETTINGS" ] && [ -f "$SETTINGS_EXAMPLE" ]; then
@@ -136,7 +100,7 @@ if [ ! -f "$SETTINGS" ] && [ -f "$SETTINGS_EXAMPLE" ]; then
   fi
 fi
 
-# ── 8. Link skills into ~/.claude/skills/ ─────────────────────────────────────
+# ── 6. Link skills into ~/.claude/skills/ ─────────────────────────────────────
 # Creates symlinks so Claude Code discovers skills automatically.
 # Idempotent: safe to re-run. Skips dirs without SKILL.md silently.
 # Preserves real directories (collision = user installed skill separately).
@@ -169,6 +133,11 @@ for _skill_dir in "$SCRIPT_DIR"/skills/*/; do
 done
 
 echo "Skills: $_linked linked, $_updated updated, $_skipped skipped (real dirs)"
+
+# Prune dead symlinks (skills removed from repo)
+for _link in "$HOME/.claude/skills"/*; do
+  [ -L "$_link" ] && [ ! -e "$_link" ] && rm -f "$_link" && echo "  pruned: $(basename "$_link")"
+done
 
 echo ""
 echo "Setup complete. Next steps:"
