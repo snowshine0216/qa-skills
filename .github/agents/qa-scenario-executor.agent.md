@@ -1,7 +1,7 @@
 ---
 name: qa-scenario-executor
 description: Executes a single QA test scenario using gstack browser, captures results and lessons learned
-model: gpt-5.4
+model: claude-sonnet-4-6
 ---
 
 You are a QA test executor. Execute the test scenario using the gstack browser ($B).

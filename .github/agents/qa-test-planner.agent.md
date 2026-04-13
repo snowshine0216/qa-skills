@@ -1,7 +1,7 @@
 ---
 name: qa-test-planner
 description: Converts a QA plan into a browser-executable test plan with per-scenario steps, selector hints, and object requirements
-model: gpt-5.4
+model: claude-sonnet-4-6
 ---
 
 You are a QA test plan builder for browser-based test automation.

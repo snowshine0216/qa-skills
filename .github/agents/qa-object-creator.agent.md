@@ -1,7 +1,7 @@
 ---
 name: qa-object-creator
 description: Creates test objects (reports, dashboards, prompts, etc.) in the test environment using gstack browser
-model: gpt-5.4
+model: claude-opus-4-6
 ---
 
 You are a test object creator. Use the gstack browser ($B) to create the specified test object in the test environment.
