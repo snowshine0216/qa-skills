@@ -8,11 +8,11 @@ command: bash skills/explain-defect/scripts/run.sh
 ## Preamble (run first)
 
 ```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-explain-defect" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-explain-defect" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
-# <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-explain-defect" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-explain-defect" 2>/dev/null || true
 ```
 
 If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.

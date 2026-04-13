@@ -1,11 +1,21 @@
 # Changelog
 
-## [0.7.17] - 2026-04-13
+## [0.7.18] - 2026-04-13
 
 ### Added
 - **Claude Code telemetry** — skills invoked via Claude Code's Skill tool now record telemetry events (duration, status, invocation source) to the same `~/.qa-skills/telemetry.jsonl` and Supabase endpoint as the CLI path. New `bin/qa-skills-telemetry` standalone script handles recording; every SKILL.md now has preamble (timestamp) and epilogue (telemetry call) blocks. Events include an `invocation_source` field (`"skill-tool"` vs `"cli"`) for analytics segmentation.
 - **Telemetry injection script** — `scripts/inject-telemetry-blocks.sh` idempotently adds telemetry preamble/epilogue to all SKILL.md files. Detects existing preambles and injects the timestamp line without duplicating the update-check block.
-- **Telemetry test suites** — 16 standalone unit tests (`tests/qa-skills-telemetry-standalone.sh`) and 7 E2E tests (`tests/qa-skills-telemetry-e2e.sh`) covering the full preamble→epilogue flow, schema sync with `_record_telemetry()`, graceful degradation, and log rotation.
+- **Telemetry test suites** — 16 standalone unit tests (`tests/qa-skills-telemetry-standalone.sh`) and 7 E2E tests (`tests/qa-skills-telemetry-e2e.sh`) covering the full preamble-to-epilogue flow, schema sync with `_record_telemetry()`, graceful degradation, and log rotation.
+
+## [0.7.17] - 2026-04-13
+
+### Removed
+- **`setup` no longer installs or runs uv** — Sections 4-5 (uv install + uv sync for Python skills) removed entirely. Setup is now Node-only. Python skills with `pyproject.toml` (e.g. `pptx`) require manual dependency management.
+- **`qa-skills doctor` no longer checks for uv** — The uv dependency check that flagged `[MISSING]` is removed. Doctor now checks: nvm, node, quarto (optional), config/settings.json, and credentials.
+- **`skills/ai-ppt-generator/` skill deleted** — Baidu AI PPT generator skill removed (9 files, ~88KB). No other skills depended on it.
+
+### Added
+- **Dead-symlink pruning in `setup`** — After linking skills into `~/.claude/skills/`, setup now prunes symlinks that point to nonexistent targets. Automatically cleans up removed skills on all machines after `git pull` + `bash setup`.
 
 ## [0.7.16] - 2026-04-13
 

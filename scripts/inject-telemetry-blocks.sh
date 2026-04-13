@@ -54,9 +54,9 @@ This is fire-and-forget, opt-in, and never blocks your workflow."
     # Find the line number of the first ```bash after ## Preamble
     PREAMBLE_LINE_NUM=$(grep -n '## Preamble' "$SKILL_MD" | head -1 | cut -d: -f1)
     BASH_LINE_NUM=$(tail -n +"$PREAMBLE_LINE_NUM" "$SKILL_MD" | grep -n '```bash' | head -1 | cut -d: -f1)
-    INSERT_AT=$(( PREAMBLE_LINE_NUM + BASH_LINE_NUM ))
+    INSERT_AT=$(( PREAMBLE_LINE_NUM + BASH_LINE_NUM - 1 ))
 
-    # Use sed to insert after the ```bash line
+    # Insert immediately after the ```bash line
     TEMP=$(mktemp)
     head -n "$INSERT_AT" "$SKILL_MD" > "$TEMP"
     echo "$PREAMBLE_LINE" >> "$TEMP"
@@ -67,16 +67,17 @@ This is fire-and-forget, opt-in, and never blocks your workflow."
     # Find the closing --- of frontmatter (second ---)
     FRONTMATTER_END=$(grep -n '^---$' "$SKILL_MD" | sed -n '2p' | cut -d: -f1)
     if [ -z "$FRONTMATTER_END" ]; then
-      echo "  [WARN] $SKILL_NAME: no frontmatter closing --- found, skipping preamble injection"
+      echo "  [WARN] $SKILL_NAME: no frontmatter closing --- found, skipping"
+      continue
     else
       NEW_PREAMBLE="
 ## Preamble (run first)
 
 \`\`\`bash
+$PREAMBLE_LINE
 _QS_HOME=\"\${QA_SKILLS_HOME:-\$HOME/.qa-skills}\"
 _UPD=\$(\"\$_QS_HOME/bin/qa-skills-update-check\" 2>/dev/null || true)
 [ -n \"\$_UPD\" ] && echo \"\$_UPD\" || true
-$PREAMBLE_LINE
 \`\`\`
 
 If output shows \`UPGRADE_AVAILABLE <old> <new>\`: read \`\${QA_SKILLS_HOME:-\$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md\` and follow the inline upgrade flow before continuing."

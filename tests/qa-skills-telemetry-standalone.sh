@@ -18,9 +18,6 @@ trap cleanup EXIT
 MOCK_QA_HOME="$MOCK_HOME/.qa-skills"
 mkdir -p "$MOCK_QA_HOME"
 
-# Write a minimal .env so the script can source it
-MOCK_ENV="$SCRIPT_DIR/.env"
-
 # ── Test 1: Skips when QA_SKILLS_TELEMETRY=off ──────────────────────────────
 echo ""
 echo "=== 1. Skips when QA_SKILLS_TELEMETRY=off ==="
