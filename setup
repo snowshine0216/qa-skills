@@ -139,6 +139,45 @@ for _link in "$HOME/.claude/skills"/*; do
   [ -L "$_link" ] && [ ! -e "$_link" ] && rm -f "$_link" && echo "  pruned: $(basename "$_link")"
 done
 
+# ── 7. Link agents into ~/.claude/agents/ ────────────────────────────────────
+# Creates symlinks so Claude Code discovers agents automatically.
+# Idempotent: safe to re-run. Preserves real directories.
+echo ""
+echo "Linking agents into ~/.claude/agents/..."
+mkdir -p "$HOME/.claude/agents"
+
+_agents_linked=0
+_agents_updated=0
+_agents_skipped=0
+
+AGENTS_SRC="$SCRIPT_DIR/.github/agents"
+if [ -d "$AGENTS_SRC" ]; then
+  for _agent_file in "$AGENTS_SRC"/*.agent.md; do
+    [ -f "$_agent_file" ] || continue
+    _name=$(basename "$_agent_file")
+    _target="$HOME/.claude/agents/$_name"
+
+    if [ -L "$_target" ]; then
+      ln -sfn "$_agent_file" "$_target"
+      _agents_updated=$(( _agents_updated + 1 ))
+    elif [ -f "$_target" ]; then
+      echo "  SKIP (real file already exists at ~/.claude/agents/$_name — remove it manually to link from this repo)"
+      _agents_skipped=$(( _agents_skipped + 1 ))
+    else
+      ln -sfn "$_agent_file" "$_target"
+      echo "  linked:  $_name"
+      _agents_linked=$(( _agents_linked + 1 ))
+    fi
+  done
+fi
+
+echo "Agents: $_agents_linked linked, $_agents_updated updated, $_agents_skipped skipped (real files)"
+
+# Prune dead agent symlinks (agents removed from repo)
+for _link in "$HOME/.claude/agents"/*; do
+  [ -L "$_link" ] && [ ! -e "$_link" ] && rm -f "$_link" && echo "  pruned: $(basename "$_link")"
+done
+
 echo ""
 echo "Setup complete. Next steps:"
 echo "  1. Copy .env.example to .env and fill in your credentials"

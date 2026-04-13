@@ -80,14 +80,32 @@ for skill_dir in "$INSTALL_DIR/skills"/*/; do
   skill_name=$(basename "$skill_dir")
   symlink="$CLAUDE_SKILLS_DIR/$skill_name"
   if [ -L "$symlink" ]; then
-    echo "Claude symlink already exists: $symlink"
+    echo "Claude skill symlink already exists: $symlink"
   else
     ln -s "$skill_dir" "$symlink"
-    echo "Created Claude symlink: $symlink → $skill_dir"
+    echo "Created Claude skill symlink: $symlink → $skill_dir"
   fi
 done
 
-# ── 6. Add bin/ to PATH ───────────────────────────────────────────────────────
+# ── 6. Symlink for Claude Code agents discovery ──────────────────────────────
+CLAUDE_AGENTS_DIR="$HOME/.claude/agents"
+mkdir -p "$CLAUDE_AGENTS_DIR"
+AGENTS_SRC="$INSTALL_DIR/.github/agents"
+if [ -d "$AGENTS_SRC" ]; then
+  for agent_file in "$AGENTS_SRC"/*.agent.md; do
+    [ -f "$agent_file" ] || continue
+    agent_name=$(basename "$agent_file")
+    symlink="$CLAUDE_AGENTS_DIR/$agent_name"
+    if [ -L "$symlink" ]; then
+      echo "Claude agent symlink already exists: $symlink"
+    else
+      ln -s "$agent_file" "$symlink"
+      echo "Created Claude agent symlink: $symlink → $agent_file"
+    fi
+  done
+fi
+
+# ── 7. Add bin/ to PATH ───────────────────────────────────────────────────────
 BIN_DIR="$INSTALL_DIR/bin"
 SHELL_RC=""
 if [ -f "$HOME/.zshrc" ]; then

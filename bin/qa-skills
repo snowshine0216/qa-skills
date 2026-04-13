@@ -474,18 +474,37 @@ _update() {
 }
 
 _link() {
-  local copilot_dir="$HOME/.copilot"
-  mkdir -p "$copilot_dir"
-  chmod 700 "$copilot_dir"
-  ln -sfn "$SCRIPT_DIR/skills" "$copilot_dir/skills"
-  ln -sfn "$SCRIPT_DIR/.github/agents" "$copilot_dir/agents"
+  local claude_dir="$HOME/.claude"
+  mkdir -p "$claude_dir/skills" "$claude_dir/agents"
 
-  echo "Linked qa-skills globally for GitHub Copilot:"
-  echo "  ~/.copilot/skills → $SCRIPT_DIR/skills"
-  echo "  ~/.copilot/agents → $SCRIPT_DIR/.github/agents"
+  # Link individual skills (each dir with SKILL.md)
+  local _linked=0
+  for _skill_dir in "$SCRIPT_DIR"/skills/*/; do
+    _skill_dir="${_skill_dir%/}"
+    local _name
+    _name=$(basename "$_skill_dir")
+    [ -f "$_skill_dir/SKILL.md" ] || continue
+    ln -sfn "$_skill_dir" "$claude_dir/skills/$_name"
+    _linked=$(( _linked + 1 ))
+  done
+
+  # Link individual agents (each .agent.md file)
+  local _agents_linked=0
+  if [ -d "$SCRIPT_DIR/.github/agents" ]; then
+    for _agent_file in "$SCRIPT_DIR/.github/agents"/*.agent.md; do
+      [ -f "$_agent_file" ] || continue
+      local _aname
+      _aname=$(basename "$_agent_file")
+      ln -sfn "$_agent_file" "$claude_dir/agents/$_aname"
+      _agents_linked=$(( _agents_linked + 1 ))
+    done
+  fi
+
+  echo "Linked qa-skills globally for Claude Code:"
+  echo "  $_linked skills → ~/.claude/skills/"
+  echo "  $_agents_linked agents → ~/.claude/agents/"
   echo ""
   echo "Credentials: auto-resolved from ~/.qa-skills/.env — no per-repo .env needed."
-  echo "Reload VS Code to see skills in Copilot Chat."
 }
 
 _clean() {
@@ -709,7 +728,7 @@ case "${1:-}" in
     echo "  version                       Print version"
     echo "  update                        Pull latest and re-run setup"
     echo "  clean                         Prune old output directories"
-    echo "  link                          Link skills/agents globally for GitHub Copilot Chat"
+    echo "  link                          Link skills/agents globally to ~/.claude/"
     echo "  telemetry [on|off|status|     Manage anonymous usage telemetry"
     echo "            show|preview|stats]"
     echo "  stats                         Show telemetry statistics"

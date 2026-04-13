@@ -22,42 +22,46 @@ run_link_in() {
   "
 }
 
-# ── Test 1: creates ~/.copilot/skills symlink → REPO_ROOT/skills ─────────────
+# ── Test 1: creates ~/.claude/skills symlinks ────────────────────────────────
 echo ""
-echo "=== 1. link creates ~/.copilot/skills symlink ==="
+echo "=== 1. link creates ~/.claude/skills/ symlinks ==="
 T1=$(mktemp -d)
 trap 'rm -rf "$T1"' EXIT
 run_link_in "$T1" > /dev/null 2>&1
-SKILLS_LINK="$T1/.copilot/skills"
-[ -L "$SKILLS_LINK" ] \
-  && ok "~/.copilot/skills is a symlink" \
-  || nok "~/.copilot/skills is a symlink"
-[ "$(readlink "$SKILLS_LINK")" = "$REPO_ROOT/skills" ] \
-  && ok "~/.copilot/skills points to REPO_ROOT/skills" \
-  || nok "~/.copilot/skills points to REPO_ROOT/skills (got: $(readlink "$SKILLS_LINK" 2>/dev/null))"
+SKILLS_DIR="$T1/.claude/skills"
+[ -d "$SKILLS_DIR" ] \
+  && ok "~/.claude/skills/ directory exists" \
+  || nok "~/.claude/skills/ directory exists"
+# Check at least one skill symlink was created
+_skill_count=$(find "$SKILLS_DIR" -maxdepth 1 -type l 2>/dev/null | wc -l | tr -d ' ')
+[ "$_skill_count" -gt 0 ] \
+  && ok "~/.claude/skills/ contains $_skill_count skill symlinks" \
+  || nok "~/.claude/skills/ contains skill symlinks (got: $_skill_count)"
 
-# ── Test 2: creates ~/.copilot/agents symlink → REPO_ROOT/.github/agents ─────
+# ── Test 2: creates ~/.claude/agents symlinks ────────────────────────────────
 echo ""
-echo "=== 2. link creates ~/.copilot/agents symlink ==="
-AGENTS_LINK="$T1/.copilot/agents"
-[ -L "$AGENTS_LINK" ] \
-  && ok "~/.copilot/agents is a symlink" \
-  || nok "~/.copilot/agents is a symlink"
-[ "$(readlink "$AGENTS_LINK")" = "$REPO_ROOT/.github/agents" ] \
-  && ok "~/.copilot/agents points to REPO_ROOT/.github/agents" \
-  || nok "~/.copilot/agents points to REPO_ROOT/.github/agents (got: $(readlink "$AGENTS_LINK" 2>/dev/null))"
+echo "=== 2. link creates ~/.claude/agents/ symlinks ==="
+AGENTS_DIR="$T1/.claude/agents"
+[ -d "$AGENTS_DIR" ] \
+  && ok "~/.claude/agents/ directory exists" \
+  || nok "~/.claude/agents/ directory exists"
+# Check at least one agent symlink was created
+_agent_count=$(find "$AGENTS_DIR" -maxdepth 1 -type l 2>/dev/null | wc -l | tr -d ' ')
+[ "$_agent_count" -gt 0 ] \
+  && ok "~/.claude/agents/ contains $_agent_count agent symlinks" \
+  || nok "~/.claude/agents/ contains agent symlinks (got: $_agent_count)"
 
-# ── Test 3: creates ~/.copilot/ directory if it doesn't exist ────────────────
+# ── Test 3: creates ~/.claude/ directory if it doesn't exist ─────────────────
 echo ""
-echo "=== 3. creates ~/.copilot/ when it doesn't exist ==="
+echo "=== 3. creates ~/.claude/ when it doesn't exist ==="
 T3=$(mktemp -d)
-[ ! -d "$T3/.copilot" ] \
-  && ok "~/.copilot/ does not exist before link" \
-  || nok "~/.copilot/ does not exist before link"
+[ ! -d "$T3/.claude" ] \
+  && ok "~/.claude/ does not exist before link" \
+  || nok "~/.claude/ does not exist before link"
 run_link_in "$T3" > /dev/null 2>&1
-[ -d "$T3/.copilot" ] \
-  && ok "~/.copilot/ created by link" \
-  || nok "~/.copilot/ created by link"
+[ -d "$T3/.claude" ] \
+  && ok "~/.claude/ created by link" \
+  || nok "~/.claude/ created by link"
 rm -rf "$T3"
 
 # ── Test 4: safe to re-run — -sfn does not create spurious nested symlinks ───
@@ -65,28 +69,72 @@ echo ""
 echo "=== 4. safe to re-run — no spurious nested symlinks ==="
 T4=$(mktemp -d)
 run_link_in "$T4" > /dev/null 2>&1
-[ -L "$T4/.copilot/skills" ] && ok "first run created symlink" || nok "first run created symlink"
+_first_count=$(find "$T4/.claude/skills" -maxdepth 1 -type l 2>/dev/null | wc -l | tr -d ' ')
+[ "$_first_count" -gt 0 ] && ok "first run created symlinks" || nok "first run created symlinks"
 if run_link_in "$T4" > /dev/null 2>&1; then
   ok "second run (re-link) succeeds"
 else
   nok "second run (re-link) succeeds"
 fi
-[ -L "$T4/.copilot/skills" ] && ok "symlink still valid after re-run" || nok "symlink still valid after re-run"
-[ ! -e "$T4/.copilot/skills/skills" ] \
-  && ok "no spurious skills/skills nested symlink" \
-  || nok "no spurious skills/skills nested symlink"
-[ ! -e "$T4/.copilot/agents/agents" ] \
-  && ok "no spurious agents/agents nested symlink" \
-  || nok "no spurious agents/agents nested symlink"
+_second_count=$(find "$T4/.claude/skills" -maxdepth 1 -type l 2>/dev/null | wc -l | tr -d ' ')
+[ "$_first_count" = "$_second_count" ] \
+  && ok "symlink count unchanged after re-run ($_second_count)" \
+  || nok "symlink count changed after re-run (first: $_first_count, second: $_second_count)"
+# Check no nested symlinks inside skill dirs
+_nested=$(find "$T4/.claude/skills" -mindepth 2 -name "skills" -type l 2>/dev/null | wc -l | tr -d ' ')
+[ "$_nested" -eq 0 ] \
+  && ok "no spurious nested skills symlinks" \
+  || nok "no spurious nested skills symlinks"
+_nested_agents=$(find "$T4/.claude/agents" -mindepth 2 -name "agents" -type l 2>/dev/null | wc -l | tr -d ' ')
+[ "$_nested_agents" -eq 0 ] \
+  && ok "no spurious nested agents symlinks" \
+  || nok "no spurious nested agents symlinks"
 rm -rf "$T4"
 
-# ── Test 5: ~/.copilot/ directory has mode 700 ────────────────────────────────
+# ── Test 5: skill symlinks point to correct source ──────────────────────────
 echo ""
-echo "=== 5. ~/.copilot/ has mode 700 ==="
-COPILOT_PERMS=$(stat -f "%OLp" "$T1/.copilot" 2>/dev/null || stat -c "%a" "$T1/.copilot" 2>/dev/null)
-[ "$COPILOT_PERMS" = "700" ] \
-  && ok "~/.copilot/ has mode 700" \
-  || nok "~/.copilot/ has mode 700 (got: $COPILOT_PERMS)"
+echo "=== 5. skill symlinks point to repo skills dir ==="
+T5=$(mktemp -d)
+run_link_in "$T5" > /dev/null 2>&1
+_sample_link=$(find "$T5/.claude/skills" -maxdepth 1 -type l 2>/dev/null | head -1)
+if [ -n "$_sample_link" ]; then
+  _target=$(readlink "$_sample_link")
+  case "$_target" in
+    "$REPO_ROOT/skills/"*)
+      ok "skill symlink points to repo/skills/ ($_target)" ;;
+    *)
+      nok "skill symlink points to repo/skills/ (got: $_target)" ;;
+  esac
+else
+  nok "no skill symlinks found to verify"
+fi
+
+# ── Test 6: agent symlinks point to correct source ──────────────────────────
+echo ""
+echo "=== 6. agent symlinks point to repo .github/agents/ ==="
+_sample_agent=$(find "$T5/.claude/agents" -maxdepth 1 -type l 2>/dev/null | head -1)
+if [ -n "$_sample_agent" ]; then
+  _target=$(readlink "$_sample_agent")
+  case "$_target" in
+    "$REPO_ROOT/.github/agents/"*)
+      ok "agent symlink points to repo/.github/agents/ ($_target)" ;;
+    *)
+      nok "agent symlink points to repo/.github/agents/ (got: $_target)" ;;
+  esac
+else
+  nok "no agent symlinks found to verify"
+fi
+rm -rf "$T5"
+
+# ── Test 7: no ~/.copilot/ created ──────────────────────────────────────────
+echo ""
+echo "=== 7. does NOT create ~/.copilot/ ==="
+T7=$(mktemp -d)
+run_link_in "$T7" > /dev/null 2>&1
+[ ! -d "$T7/.copilot" ] \
+  && ok "~/.copilot/ was NOT created" \
+  || nok "~/.copilot/ was created (should not be)"
+rm -rf "$T7"
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

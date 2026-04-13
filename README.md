@@ -190,17 +190,16 @@ Skills appear as `/` slash commands in GitHub Copilot Chat (VS Code) and Claude 
 
 **If you cloned `qa-skills` directly** — `.github/skills` is already symlinked, skills appear immediately after opening the repo.
 
-**If you want to use these skills in another repo** — run once (globally), then reload VS Code:
+**If you want to use these skills in another repo** — run once (globally):
 
 ```bash
-qa-skills link   # creates global ~/.copilot/skills and ~/.copilot/agents symlinks
+qa-skills link   # creates global ~/.claude/skills and ~/.claude/agents symlinks
 ```
 
 Credentials are auto-resolved from `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env` — no per-repo `.env` copying needed.
 
-> **Claude Code users:** no `link` needed — `install.sh` already links all skills to `~/.claude/skills/` globally.
->
-> **GitHub Copilot Chat users:** run `qa-skills link` once — works across all repos.
+> `install.sh` and `setup` already link skills and agents to `~/.claude/` globally.
+> Run `qa-skills link` to re-link if needed.
 
 ### IDE Integration
 
@@ -218,15 +217,13 @@ ln -s ../skills .github/skills
 
 #### Claude Code (global — all projects)
 
-Link each skill into `~/.claude/skills/` so they're available across all repos:
+`setup` and `install.sh` automatically link each skill into `~/.claude/skills/` and each agent into `~/.claude/agents/` so they're available across all repos.
+
+To re-link manually:
 
 ```bash
-for skill_dir in ~/.qa-skills/skills/*/; do
-  ln -s "$skill_dir" ~/.claude/skills/$(basename "$skill_dir")
-done
+qa-skills link
 ```
-
-`install.sh` does this automatically when installing from remote.
 
 #### Using CI skills in another repo (e.g. web-dossier)
 
@@ -236,10 +233,9 @@ done
 
 ```bash
 qa-skills link
-# Reload VS Code to see skills in Copilot Chat
 ```
 
-This creates `~/.copilot/skills` and `~/.copilot/agents` symlinks pointing to this install. No repo path needed.
+This creates individual symlinks in `~/.claude/skills/` and `~/.claude/agents/` pointing to this install. No repo path needed.
 
 **Credentials:** auto-resolved from `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env` — no per-repo `.env` copying or symlinking needed.
 
@@ -378,7 +374,7 @@ bin/qa-skills doctor --offline
 # Update to the latest version
 bin/qa-skills update
 
-# Link skills/agents globally for GitHub Copilot Chat (run once; Claude Code users don't need this)
+# Link skills/agents globally to ~/.claude/ (re-run to refresh)
 bin/qa-skills link
 
 # Clean up old output run directories (dry-run by default)
