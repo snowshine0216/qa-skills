@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.19] - 2026-04-13
+
+### Added
+- **`qa-browser-test` skill** — 6-stage pipeline that takes a QA plan (from `qa-plan-orchestrator`) and executes browser-based test scenarios using gstack's headless browser. Stages: init → test plan creation (subagent) → review (mandatory, 6 rubrics) → object creation (opt-in) → per-scenario execution with lesson propagation → learning capture. Supports `--resume` for interrupted runs, `--create-objects` for test data setup, and `--no-headless` for debugging.
+- **Shared JSON I/O utilities** — Extracted `readJson`, `writeJson`, `fileExists`, `nowIso` from `qa-plan-orchestrator` into `lib/json-io.mjs` for reuse across skills. Backward-compatible re-exports in `qa-plan-orchestrator`.
+- **4 subagent definitions** — `qa-test-planner` (converts QA plan to browser-executable steps), `qa-test-reviewer` (scores test plans against 6 weighted rubrics), `qa-object-creator` (creates test objects via browser), `qa-scenario-executor` (executes individual scenarios with recovery and lesson capture).
+- **89 new tests** — Full TDD coverage across 9 modules: parseQaPlan, reviewRubrics, objectManifest, testPlanBuilder, learningCapture, progressTracker, workflowState, scenarioRunner, and json-io.
+
 ## [0.7.18] - 2026-04-13
 
 ### Added
