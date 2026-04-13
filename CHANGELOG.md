@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.20] - 2026-04-13
+
+### Changed
+- **`setup`** — now links agents from `.github/agents/` into `~/.claude/agents/` as individual symlinks (mirrors existing skill linking). Includes idempotency, collision detection, and dead symlink pruning.
+- **`install.sh`** — adds agent symlink creation to `~/.claude/agents/` during fresh installs.
+- **`qa-skills link`** — replaced `~/.copilot/` bulk-directory symlinks with individual per-skill and per-agent symlinks into `~/.claude/skills/` and `~/.claude/agents/`. All linking now targets Claude Code exclusively.
+- **`tests/qa-skills-link.sh`** — rewritten for `~/.claude/` targets with 14 assertions covering skills, agents, idempotency, correct symlink targets, and no `~/.copilot/` creation.
+
+### Removed
+- All `~/.copilot/` symlink creation. Linking targets `~/.claude/` only.
+
 ## [0.7.19] - 2026-04-13
 
 ### Added

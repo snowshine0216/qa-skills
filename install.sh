@@ -71,23 +71,25 @@ fi
 # ── 4. Run setup ──────────────────────────────────────────────────────────────
 bash "$INSTALL_DIR/setup" --ci
 
-# ── 5. Symlink for Claude Code skills discovery ───────────────────────────────
-# ~/.claude/skills/ must contain skill directories directly (each with SKILL.md),
-# so we link each individual skill rather than the whole repo.
-CLAUDE_SKILLS_DIR="$HOME/.claude/skills"
-mkdir -p "$CLAUDE_SKILLS_DIR"
-for skill_dir in "$INSTALL_DIR/skills"/*/; do
-  skill_name=$(basename "$skill_dir")
-  symlink="$CLAUDE_SKILLS_DIR/$skill_name"
-  if [ -L "$symlink" ]; then
-    echo "Claude symlink already exists: $symlink"
-  else
-    ln -s "$skill_dir" "$symlink"
-    echo "Created Claude symlink: $symlink → $skill_dir"
-  fi
-done
+# ── 5. Link skills and agents into ~/.claude/ ────────────────────────────────
+# Uses shared linking logic from lib/link-helpers.sh (same as setup).
+# shellcheck source=lib/link-helpers.sh
+source "$INSTALL_DIR/lib/link-helpers.sh"
 
-# ── 6. Add bin/ to PATH ───────────────────────────────────────────────────────
+echo ""
+echo "Linking skills into ~/.claude/skills/..."
+link_skills "$INSTALL_DIR"
+prune_dead_links "$HOME/.claude/skills" "$INSTALL_DIR"
+
+echo ""
+echo "Linking agents into ~/.claude/agents/..."
+link_agents "$INSTALL_DIR"
+prune_dead_links "$HOME/.claude/agents" "$INSTALL_DIR"
+
+# Migrate stale ~/.copilot/ symlinks from prior versions
+migrate_copilot "$INSTALL_DIR"
+
+# ── 7. Add bin/ to PATH ───────────────────────────────────────────────────────
 BIN_DIR="$INSTALL_DIR/bin"
 SHELL_RC=""
 if [ -f "$HOME/.zshrc" ]; then

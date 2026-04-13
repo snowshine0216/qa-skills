@@ -474,18 +474,23 @@ _update() {
 }
 
 _link() {
-  local copilot_dir="$HOME/.copilot"
-  mkdir -p "$copilot_dir"
-  chmod 700 "$copilot_dir"
-  ln -sfn "$SCRIPT_DIR/skills" "$copilot_dir/skills"
-  ln -sfn "$SCRIPT_DIR/.github/agents" "$copilot_dir/agents"
+  # shellcheck source=lib/link-helpers.sh
+  source "$SCRIPT_DIR/lib/link-helpers.sh"
 
-  echo "Linked qa-skills globally for GitHub Copilot:"
-  echo "  ~/.copilot/skills → $SCRIPT_DIR/skills"
-  echo "  ~/.copilot/agents → $SCRIPT_DIR/.github/agents"
+  echo "Linking skills into ~/.claude/skills/..."
+  link_skills "$SCRIPT_DIR"
+  prune_dead_links "$HOME/.claude/skills" "$SCRIPT_DIR"
+
+  echo ""
+  echo "Linking agents into ~/.claude/agents/..."
+  link_agents "$SCRIPT_DIR"
+  prune_dead_links "$HOME/.claude/agents" "$SCRIPT_DIR"
+
+  # Migrate stale ~/.copilot/ symlinks from prior versions
+  migrate_copilot "$SCRIPT_DIR"
+
   echo ""
   echo "Credentials: auto-resolved from ~/.qa-skills/.env — no per-repo .env needed."
-  echo "Reload VS Code to see skills in Copilot Chat."
 }
 
 _clean() {
@@ -709,7 +714,7 @@ case "${1:-}" in
     echo "  version                       Print version"
     echo "  update                        Pull latest and re-run setup"
     echo "  clean                         Prune old output directories"
-    echo "  link                          Link skills/agents globally for GitHub Copilot Chat"
+    echo "  link                          Link skills/agents globally to ~/.claude/"
     echo "  telemetry [on|off|status|     Manage anonymous usage telemetry"
     echo "            show|preview|stats]"
     echo "  stats                         Show telemetry statistics"
