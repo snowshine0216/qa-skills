@@ -1,10 +1,12 @@
 ---
 name: phase3b-navigation
-description: Navigation patterns for opening dossiers/reports in the VS Code internal browser — URL building, wait logic, loading spinner handling
+description: Navigation patterns for opening dossiers/reports — URL building, wait logic, loading spinner handling. Uses gstack browse ($B) as primary, MCP tools as fallback.
 type: reference
 ---
 
 # Phase 3b — Navigation Patterns
+
+Uses gstack browse (`$B`) as the primary browser tool. Each section includes an **MCP fallback** note for environments where `BROWSER_MODE=mcp`.
 
 ## Standard dossier URL
 
@@ -23,35 +25,65 @@ https://myenv.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9
 
 ## Navigating to the dossier
 
-```
-navigate_page({baseUrl}app/{projectId}/{dossierId})
+```bash
+$B goto "${baseUrl}app/${projectId}/${dossierId}"
 ```
 
-After navigation, immediately call `read_page()` to check what loaded.
+After navigation, immediately snapshot to check what loaded:
+
+```bash
+$B snapshot -i
+```
+
+> **MCP fallback:** `navigate_page({baseUrl}app/{projectId}/{dossierId})` then `read_page()`.
 
 ## Waiting for the grid to appear
 
-Wait up to **8 seconds** for the dossier grid. Signs of successful load in `read_page()`:
+Wait up to **8 seconds** for the dossier grid:
+
+```bash
+# Wait for grid element (up to 8s default)
+$B wait '[role="grid"]'
+$B snapshot -i
+```
+
+Signs of successful load in the snapshot output:
 - `grid` role element
 - `columnheader` role elements
 - `gridcell` role elements
 
 If not visible after 8s, try a page reload:
 
-```js
-await page.reload({ waitUntil: 'networkidle', timeout: 10000 });
+```bash
+$B reload
+$B wait --load
+$B snapshot -i
 ```
 
-Then `read_page()` again.
+> **MCP fallback:** `read_page()` to check for grid elements. If not visible, use
+> `run_playwright_code("await page.reload({ waitUntil: 'networkidle', timeout: 10000 })")`,
+> then `read_page()` again.
 
 ## Loading spinner handling
 
-If `read_page()` shows a spinner or loading indicator (e.g. `img "Loading"`,
+If the snapshot shows a spinner or loading indicator (e.g. `img "Loading"`,
 `progressbar`, or `status "Loading"`):
 
-1. Wait 3s: `await page.waitForTimeout(3000)` via `run_playwright_code`
-2. Call `read_page()` again
-3. If spinner persists after 10s total, take a screenshot and report to user
+```bash
+# 1. Wait 3 seconds
+$B wait --networkidle
+
+# 2. Snapshot again
+$B snapshot -i
+
+# 3. If spinner persists after 10s total, take screenshot and report
+$B screenshot /tmp/fix-spinner-timeout.png
+```
+
+> **MCP fallback:**
+> 1. `run_playwright_code("await page.waitForTimeout(3000)")` to wait 3s
+> 2. `read_page()` again
+> 3. If spinner persists after 10s total, `screenshot("/tmp/fix-spinner-timeout.png")` and report to user
 
 ## URL variations
 
@@ -64,15 +96,23 @@ If `read_page()` shows a spinner or loading indicator (e.g. `img "Loading"`,
 
 ## If navigation hangs
 
-`navigate_page` may time out on slow environments. Recovery:
+`$B goto` may time out on slow environments. Recovery:
 
-```js
-// In run_playwright_code:
-await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
-await page.waitForTimeout(2000);
-return await page.title();
+```bash
+# Navigate with DOM content loaded (faster than full load)
+$B js "await page.goto('${url}', { waitUntil: 'domcontentloaded', timeout: 15000 })"
+$B wait --load
+$B js "document.title"
 ```
 
 Then verify the title matches the dossier name.
+
+> **MCP fallback:**
+> ```js
+> // In run_playwright_code:
+> await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+> await page.waitForTimeout(2000);
+> return await page.title();
+> ```
 
 <!-- Added initial content from fix-script-failure skill authoring -->
