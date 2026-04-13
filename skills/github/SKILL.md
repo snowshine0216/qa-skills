@@ -5,6 +5,18 @@ version: 1.0.0
 command: echo "doc-only skill — no executable entry point"
 ---
 
+## Preamble (run first)
+
+```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-github" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-github" 2>/dev/null || true
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 # GitHub Skill
 
 Use the `gh` CLI to interact with GitHub. Always specify `--repo owner/repo` when not in a git directory, or use URLs directly.
@@ -47,3 +59,14 @@ Most commands support `--json` for structured output.  You can use `--jq` to fil
 ```bash
 gh issue list --repo owner/repo --json number,title --jq '.[] | "\(.number): \(.title)"'
 ```
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "github" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# bin/qa-skills-telemetry — Standalone telemetry recorder for Claude Code path
+#
+# Usage: bin/qa-skills-telemetry <skill-name> <status> [--source <invocation_source>]
+#
+# Records a telemetry event to ~/.qa-skills/telemetry.jsonl and optionally
+# POSTs to QA_SKILLS_TELEMETRY_URL. Fire-and-forget, opt-in, never blocks.
+#
+# Exit 0 always. Designed to be called from SKILL.md epilogue blocks.
+# Follows the same pattern as bin/qa-skills-update-check.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Source .env (same pattern as bin/qa-skills lines 13-19)
+if [ -f "$SCRIPT_DIR/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/.env" || true
+  set +a
+fi
+
+# ── Parse args ───────────────────────────────────────────────────────────────
+SKILL="${1:-}"
+STATUS="${2:-unknown}"
+SOURCE="skill-tool"
+
+# Shift past positional args safely
+shift 2 2>/dev/null || { [ -z "$SKILL" ] && exit 0; shift 1 2>/dev/null || true; }
+
+# Parse optional flags
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --source) SOURCE="${2:-skill-tool}"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+# ── Guards ───────────────────────────────────────────────────────────────────
+[ -z "$SKILL" ] && exit 0
+[ "${QA_SKILLS_TELEMETRY:-off}" != "on" ] && exit 0
+
+# ── Timestamp helper (same as _ms() in bin/qa-skills lines 25-29) ────────────
+_ms() {
+  python3 -c 'import time; print(int(time.time()*1000))' 2>/dev/null \
+    || echo "$(date +%s)000"
+}
+
+# ── Read start timestamp from temp file ─────────────────────────────────────
+TMPFILE="/tmp/.qa-skills-tel-${SKILL}"
+START_MS=0
+if [ -f "$TMPFILE" ]; then
+  START_MS=$(cat "$TMPFILE" 2>/dev/null || echo 0)
+  [[ "$START_MS" =~ ^[0-9]+$ ]] || START_MS=0
+  rm -f "$TMPFILE" 2>/dev/null || true
+fi
+
+END_MS=$(_ms)
+DURATION_MS=$(( END_MS - START_MS ))
+[ "$START_MS" -eq 0 ] && DURATION_MS=0
+
+# ── Build JSON event ────────────────────────────────────────────────────────
+# Schema: same 6 fields as _record_telemetry (bin/qa-skills:93-102)
+# plus invocation_source to distinguish CLI vs skill-tool path
+TS="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "unknown")"
+VERSION="$(cat "$SCRIPT_DIR/VERSION" 2>/dev/null || echo "unknown")"
+OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+
+# Guard against non-numeric duration (same as bin/qa-skills line 100)
+[[ "$DURATION_MS" =~ ^[0-9]+$ ]] || DURATION_MS=0
+
+EVENT="{\"ts\":\"$TS\",\"skill\":\"$SKILL\",\"duration_ms\":$DURATION_MS,\"status\":\"$STATUS\",\"version\":\"$VERSION\",\"os\":\"$OS\",\"invocation_source\":\"$SOURCE\"}"
+
+# ── Write locally ───────────────────────────────────────────────────────────
+TEL_DIR="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+mkdir -p "$TEL_DIR" && echo "$EVENT" >> "$TEL_DIR/telemetry.jsonl" || true
+
+# ── Rotate log if over 10k lines (same as bin/qa-skills lines 107-113) ──────
+LOG="$TEL_DIR/telemetry.jsonl"
+if [ -f "$LOG" ] && [ "$(wc -l < "$LOG")" -gt 10000 ]; then
+  TMP=$(mktemp "$TEL_DIR/.telemetry.XXXXXX")
+  tail -n 10000 "$LOG" > "$TMP" && mv "$TMP" "$LOG" || rm -f "$TMP" || true
+fi
+
+# ── Remote push (fire-and-forget, background) ──────────────────────────────
+# Same stdin approach as bin/qa-skills line 116-120 (avoids process list exposure)
+if [ -n "${QA_SKILLS_TELEMETRY_URL:-}" ]; then
+  printf '%s' "$EVENT" | curl -fsSL --max-time 5 -X POST \
+    -H "Content-Type: application/json" --data-binary @- \
+    "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
+fi
+
+exit 0

@@ -4,6 +4,18 @@ description: Orchestrate daily RCA workflow — fetch Jira candidates, generate 
 command: bash skills/rca-orchestrator/scripts/run.sh
 ---
 
+## Preamble (run first)
+
+```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-rca-orchestrator" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-rca-orchestrator" 2>/dev/null || true
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 # RCA Orchestrator
 
 Orchestrate the date-scoped RCA workflow: fetch candidate Jira issues, generate RCAs via LLM, publish results to Jira, and send a Feishu summary.
@@ -87,3 +99,14 @@ Phases 0–2 and 4–5 run non-interactively. Phase 3 (RCA generation) emits a `
 - Phase failures are persisted to `task.json` and `run.json.last_error`.
 - Per-issue failures don't block other issues.
 - Feishu notification failure is non-blocking; payload stored in `run.json.notification_pending`.
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "rca-orchestrator" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

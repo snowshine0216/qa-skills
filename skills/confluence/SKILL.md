@@ -5,6 +5,18 @@ version: 1.0.0
 command: bash skills/confluence/scripts/run-confluence-publish.sh
 ---
 
+## Preamble (run first)
+
+```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-confluence" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-confluence" 2>/dev/null || true
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 # Confluence
 
 Search, read, create, and update Confluence pages with `confluence-cli`.
@@ -204,3 +216,14 @@ confluence update <page-id> --file content.html --format storage
 - Keep the Markdown source as the authoring format and generated HTML as a publish artifact
 - Use `--output-html` with `--dry-run` so the generated storage payload is preserved on disk
 - If `find` returns multiple possible pages, prefer publishing by explicit page ID to avoid ambiguity
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "confluence" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

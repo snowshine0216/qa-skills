@@ -5,6 +5,18 @@ version: 1.0.0
 command: python skills/pptx/scripts/thumbnail.py
 ---
 
+## Preamble (run first)
+
+```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-pptx" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-pptx" 2>/dev/null || true
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 # PPTX Skill
 
 ## Quick Reference
@@ -231,3 +243,14 @@ pdftoppm -jpeg -r 150 -f N -l N output.pdf slide-fixed
 - `npm install -g pptxgenjs` - creating from scratch
 - LibreOffice (`soffice`) - PDF conversion (auto-configured for sandboxed environments via `scripts/office/soffice.py`)
 - Poppler (`pdftoppm`) - PDF to images
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "pptx" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

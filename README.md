@@ -139,6 +139,14 @@ QA_SKILLS_TELEMETRY_URL=https://yhbzezkmjiwosdaysgeh.supabase.co/functions/v1/te
 Events are always written locally to `~/.qa-skills/telemetry.jsonl` (permissions 600)
 regardless of whether the remote URL is set. The JSONL log is capped at 10,000 lines.
 
+### Claude Code / Skill tool path
+
+When skills are invoked via Claude Code's Skill tool (which reads SKILL.md directly),
+telemetry is recorded by `bin/qa-skills-telemetry` — a standalone script called from
+each SKILL.md's preamble/epilogue blocks. It uses the same event schema, same JSONL file,
+and same Supabase endpoint as the CLI path. Events include an `invocation_source` field
+(`"skill-tool"` or `"cli"`) so you can distinguish the two paths in analytics.
+
 ### Data trust model
 
 - The remote endpoint (`supabase.co`) is controlled by the repo owner (xuyin_mstr/qa-skills).

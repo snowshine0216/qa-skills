@@ -5,6 +5,18 @@ version: 1.0.0
 command: bash skills/jira-cli/scripts/jira-run.sh
 ---
 
+## Preamble (run first)
+
+```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-jira-cli" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-jira-cli" 2>/dev/null || true
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 # Jira CLI
 
 Use this skill for normal Jira CLI workflows and for Jira REST publish paths that need structured ADF payloads.
@@ -78,3 +90,14 @@ bash <skill-path>/scripts/jira-run.sh sprint list --current
 - Prefer explicit Jira `accountId` values for mentions; do not guess from free-form names.
 - When user resolution is ambiguous, keep the candidate list explicit and let the caller choose instead of silently tagging the first result.
 - For automation that updates description and adds a comment, treat the comment as a follow-up step after description publish succeeds.
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "jira-cli" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

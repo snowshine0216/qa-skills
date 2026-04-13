@@ -5,6 +5,18 @@ version: 1.0.0
 command: bash skills/rca/scripts/run.sh
 ---
 
+## Preamble (run first)
+
+```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-rca" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-rca" 2>/dev/null || true
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
 ## Overview
 
 Accepts one Jira issue key (or browse URL), fetches full context from Jira and GitHub, and produces a structured 8-section RCA document designed for engineering retrospectives and postmortems.
@@ -78,3 +90,14 @@ When `SPAWN_BRIDGE` is unset, the skill tries:
 3. Anthropic/OpenAI API (if `LLM_API_KEY` or `ANTHROPIC_API_KEY` is set)
 4. GitHub Copilot via `GITHUB_TOKEN`
 5. `stub` mode (writes placeholder output — useful for testing)
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "rca" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

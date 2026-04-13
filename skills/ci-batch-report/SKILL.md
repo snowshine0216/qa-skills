@@ -7,6 +7,8 @@ command: scripts/run.sh
 ## Preamble (run first)
 
 ```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-ci-batch-report" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-ci-batch-report" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -99,3 +101,14 @@ Write `spawn_results.json` with `{ results: [{ label, status: "completed" }] }`.
 
 After all subagent results are written, resume the consolidation phase:
 `bash skills/ci-batch-report/scripts/run.sh --resume <run_dir>`
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "ci-batch-report" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.

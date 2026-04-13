@@ -14,6 +14,8 @@ description: >
 ## Preamble (run first)
 
 ```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-fix-script-failure" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-fix-script-failure" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -421,3 +423,14 @@ Confirm: mark TC as prod_issue and record in progress.json? (yes / no / investig
 | Phase 3/4 browser | `references/phase4-playwright-snippets.md` |
 | Credentials | `references/credentials-lookup.md` |
 | Fix heuristics | `references/fix-rubrics.md` |
+
+## Telemetry (run last)
+
+After completing this skill's workflow, run this to record usage:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "fix-script-failure" "success" 2>/dev/null || true
+```
+
+If the skill errored, replace "success" with "error". If unsure, use "unknown".
+This is fire-and-forget, opt-in, and never blocks your workflow.
