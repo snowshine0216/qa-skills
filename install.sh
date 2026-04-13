@@ -77,14 +77,12 @@ bash "$INSTALL_DIR/setup" --ci
 CLAUDE_SKILLS_DIR="$HOME/.claude/skills"
 mkdir -p "$CLAUDE_SKILLS_DIR"
 for skill_dir in "$INSTALL_DIR/skills"/*/; do
+  skill_dir="${skill_dir%/}"  # strip trailing slash — prevents ln nesting
   skill_name=$(basename "$skill_dir")
+  [ -f "$skill_dir/SKILL.md" ] || continue
   symlink="$CLAUDE_SKILLS_DIR/$skill_name"
-  if [ -L "$symlink" ]; then
-    echo "Claude skill symlink already exists: $symlink"
-  else
-    ln -s "$skill_dir" "$symlink"
-    echo "Created Claude skill symlink: $symlink → $skill_dir"
-  fi
+  ln -sfn "$skill_dir" "$symlink"
+  echo "Linked Claude skill: $skill_name"
 done
 
 # ── 6. Symlink for Claude Code agents discovery ──────────────────────────────
@@ -96,12 +94,8 @@ if [ -d "$AGENTS_SRC" ]; then
     [ -f "$agent_file" ] || continue
     agent_name=$(basename "$agent_file")
     symlink="$CLAUDE_AGENTS_DIR/$agent_name"
-    if [ -L "$symlink" ]; then
-      echo "Claude agent symlink already exists: $symlink"
-    else
-      ln -s "$agent_file" "$symlink"
-      echo "Created Claude agent symlink: $symlink → $agent_file"
-    fi
+    ln -sfn "$agent_file" "$symlink"
+    echo "Linked Claude agent: $agent_name"
   done
 fi
 

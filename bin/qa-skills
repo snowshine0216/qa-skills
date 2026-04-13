@@ -500,6 +500,14 @@ _link() {
     done
   fi
 
+  # Prune dead symlinks (skills/agents removed from repo)
+  for _link in "$claude_dir/skills"/*; do
+    [ -L "$_link" ] && [ ! -e "$_link" ] && rm -f "$_link" && echo "  pruned skill: $(basename "$_link")"
+  done
+  for _link in "$claude_dir/agents"/*; do
+    [ -L "$_link" ] && [ ! -e "$_link" ] && rm -f "$_link" && echo "  pruned agent: $(basename "$_link")"
+  done
+
   echo "Linked qa-skills globally for Claude Code:"
   echo "  $_linked skills → ~/.claude/skills/"
   echo "  $_agents_linked agents → ~/.claude/agents/"
