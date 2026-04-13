@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { constants } from 'node:fs';
-import { access, cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs';
 
 export const PHASE_ORDER = [
   'phase_0_runtime_setup',
@@ -64,41 +64,16 @@ function resolveCanonicalSkillRoot() {
   return SKILL_ROOT;
 }
 
-export function nowIso() {
-  return new Date().toISOString();
-}
+// Re-export from shared lib for backward compatibility
+export { readJson, writeJson, fileExists, nowIso };
 
 export function nowCompactTimestamp() {
   return nowIso().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z').replace('T', '_');
 }
 
-export async function fileExists(path) {
-  try {
-    await access(path, constants.F_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function ensureRunDirs(runDir) {
   await mkdir(join(runDir, 'context'), { recursive: true });
   await mkdir(join(runDir, 'drafts'), { recursive: true });
-}
-
-export async function readJson(path, fallback = null) {
-  try {
-    const content = await readFile(path, 'utf8');
-    return JSON.parse(content);
-  } catch (error) {
-    if (error.code === 'ENOENT') return fallback;
-    throw error;
-  }
-}
-
-export async function writeJson(path, value) {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
 export function normalizeRequestedSourceFamilies(value) {
