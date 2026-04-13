@@ -315,14 +315,6 @@ _doctor() {
     ok=false
   fi
 
-  # uv
-  if command -v uv &>/dev/null; then
-    echo "  [OK] uv $(uv --version 2>/dev/null | head -1)"
-  else
-    echo "  [MISSING] uv — install from https://docs.astral.sh/uv/getting-started/installation/"
-    ok=false
-  fi
-
   # quarto (warn only, not required for Phase 1)
   if command -v quarto &>/dev/null; then
     echo "  [OK] quarto $(quarto --version 2>/dev/null | head -1)"
