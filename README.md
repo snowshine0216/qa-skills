@@ -17,6 +17,7 @@ skills/fix-script-failure/   Diagnose and repair a failing WDIO spec (element no
 skills/fix-batch/            Batch orchestrator: reads progress.json, creates worktree in web-dossier, calls fix-script-failure, updates progress.json, outputs next-session handoff
 skills/rca-orchestrator/     Multi-phase root cause analysis orchestrator
 skills/qa-plan-orchestrator/ 7-phase QA test plan generator for Jira feature tickets
+skills/qa-browser-test/      6-stage browser test execution pipeline — takes a QA plan, runs scenarios via gstack headless browser
 skills/single-defects-analysis/ Single-defect analysis skill
 skills/ready-defects/        Aggregate analysis of all ready defects for current user
 skills/jira-cli/             Jira CLI integration
