@@ -474,43 +474,21 @@ _update() {
 }
 
 _link() {
-  local claude_dir="$HOME/.claude"
-  mkdir -p "$claude_dir/skills" "$claude_dir/agents"
+  # shellcheck source=lib/link-helpers.sh
+  source "$SCRIPT_DIR/lib/link-helpers.sh"
 
-  # Link individual skills (each dir with SKILL.md)
-  local _linked=0
-  for _skill_dir in "$SCRIPT_DIR"/skills/*/; do
-    _skill_dir="${_skill_dir%/}"
-    local _name
-    _name=$(basename "$_skill_dir")
-    [ -f "$_skill_dir/SKILL.md" ] || continue
-    ln -sfn "$_skill_dir" "$claude_dir/skills/$_name"
-    _linked=$(( _linked + 1 ))
-  done
+  echo "Linking skills into ~/.claude/skills/..."
+  link_skills "$SCRIPT_DIR"
+  prune_dead_links "$HOME/.claude/skills" "$SCRIPT_DIR"
 
-  # Link individual agents (each .agent.md file)
-  local _agents_linked=0
-  if [ -d "$SCRIPT_DIR/.github/agents" ]; then
-    for _agent_file in "$SCRIPT_DIR/.github/agents"/*.agent.md; do
-      [ -f "$_agent_file" ] || continue
-      local _aname
-      _aname=$(basename "$_agent_file")
-      ln -sfn "$_agent_file" "$claude_dir/agents/$_aname"
-      _agents_linked=$(( _agents_linked + 1 ))
-    done
-  fi
+  echo ""
+  echo "Linking agents into ~/.claude/agents/..."
+  link_agents "$SCRIPT_DIR"
+  prune_dead_links "$HOME/.claude/agents" "$SCRIPT_DIR"
 
-  # Prune dead symlinks (skills/agents removed from repo)
-  for _link in "$claude_dir/skills"/*; do
-    [ -L "$_link" ] && [ ! -e "$_link" ] && rm -f "$_link" && echo "  pruned skill: $(basename "$_link")"
-  done
-  for _link in "$claude_dir/agents"/*; do
-    [ -L "$_link" ] && [ ! -e "$_link" ] && rm -f "$_link" && echo "  pruned agent: $(basename "$_link")"
-  done
+  # Migrate stale ~/.copilot/ symlinks from prior versions
+  migrate_copilot "$SCRIPT_DIR"
 
-  echo "Linked qa-skills globally for Claude Code:"
-  echo "  $_linked skills → ~/.claude/skills/"
-  echo "  $_agents_linked agents → ~/.claude/agents/"
   echo ""
   echo "Credentials: auto-resolved from ~/.qa-skills/.env — no per-repo .env needed."
 }

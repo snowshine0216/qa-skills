@@ -71,33 +71,23 @@ fi
 # ── 4. Run setup ──────────────────────────────────────────────────────────────
 bash "$INSTALL_DIR/setup" --ci
 
-# ── 5. Symlink for Claude Code skills discovery ───────────────────────────────
-# ~/.claude/skills/ must contain skill directories directly (each with SKILL.md),
-# so we link each individual skill rather than the whole repo.
-CLAUDE_SKILLS_DIR="$HOME/.claude/skills"
-mkdir -p "$CLAUDE_SKILLS_DIR"
-for skill_dir in "$INSTALL_DIR/skills"/*/; do
-  skill_dir="${skill_dir%/}"  # strip trailing slash — prevents ln nesting
-  skill_name=$(basename "$skill_dir")
-  [ -f "$skill_dir/SKILL.md" ] || continue
-  symlink="$CLAUDE_SKILLS_DIR/$skill_name"
-  ln -sfn "$skill_dir" "$symlink"
-  echo "Linked Claude skill: $skill_name"
-done
+# ── 5. Link skills and agents into ~/.claude/ ────────────────────────────────
+# Uses shared linking logic from lib/link-helpers.sh (same as setup).
+# shellcheck source=lib/link-helpers.sh
+source "$INSTALL_DIR/lib/link-helpers.sh"
 
-# ── 6. Symlink for Claude Code agents discovery ──────────────────────────────
-CLAUDE_AGENTS_DIR="$HOME/.claude/agents"
-mkdir -p "$CLAUDE_AGENTS_DIR"
-AGENTS_SRC="$INSTALL_DIR/.github/agents"
-if [ -d "$AGENTS_SRC" ]; then
-  for agent_file in "$AGENTS_SRC"/*.agent.md; do
-    [ -f "$agent_file" ] || continue
-    agent_name=$(basename "$agent_file")
-    symlink="$CLAUDE_AGENTS_DIR/$agent_name"
-    ln -sfn "$agent_file" "$symlink"
-    echo "Linked Claude agent: $agent_name"
-  done
-fi
+echo ""
+echo "Linking skills into ~/.claude/skills/..."
+link_skills "$INSTALL_DIR"
+prune_dead_links "$HOME/.claude/skills" "$INSTALL_DIR"
+
+echo ""
+echo "Linking agents into ~/.claude/agents/..."
+link_agents "$INSTALL_DIR"
+prune_dead_links "$HOME/.claude/agents" "$INSTALL_DIR"
+
+# Migrate stale ~/.copilot/ symlinks from prior versions
+migrate_copilot "$INSTALL_DIR"
 
 # ── 7. Add bin/ to PATH ───────────────────────────────────────────────────────
 BIN_DIR="$INSTALL_DIR/bin"

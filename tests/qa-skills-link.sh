@@ -11,22 +11,27 @@ nok() { echo "  [FAIL] $1"; (( FAIL++ )) || true; }
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 QA_SKILLS_BIN="$REPO_ROOT/bin/qa-skills"
 
+# Single parent temp dir for all tests — cleaned up via trap
+TEST_TMPDIR=$(mktemp -d)
+trap 'rm -rf "$TEST_TMPDIR"' EXIT
+
 # Helper: run _link in an isolated subshell with TEST_HOME as HOME
 # Usage: run_link_in <test_home>
+# Passes paths as positional args to bash -c to avoid interpolation issues (#9)
 run_link_in() {
   local test_home="$1"
-  bash -c "
-    export HOME='$test_home'
-    _QA_SKILLS_TEST_SOURCE=1 source '$QA_SKILLS_BIN'
+  bash -c '
+    export HOME="$1"
+    _QA_SKILLS_TEST_SOURCE=1 source "$2"
     _link
-  "
+  ' _ "$test_home" "$QA_SKILLS_BIN"
 }
 
 # ── Test 1: creates ~/.claude/skills symlinks ────────────────────────────────
 echo ""
 echo "=== 1. link creates ~/.claude/skills/ symlinks ==="
-T1=$(mktemp -d)
-trap 'rm -rf "$T1"' EXIT
+T1="$TEST_TMPDIR/t1"
+mkdir -p "$T1"
 run_link_in "$T1" > /dev/null 2>&1
 SKILLS_DIR="$T1/.claude/skills"
 [ -d "$SKILLS_DIR" ] \
@@ -54,7 +59,8 @@ _agent_count=$(find "$AGENTS_DIR" -maxdepth 1 -type l 2>/dev/null | wc -l | tr -
 # ── Test 3: creates ~/.claude/ directory if it doesn't exist ─────────────────
 echo ""
 echo "=== 3. creates ~/.claude/ when it doesn't exist ==="
-T3=$(mktemp -d)
+T3="$TEST_TMPDIR/t3"
+mkdir -p "$T3"
 [ ! -d "$T3/.claude" ] \
   && ok "~/.claude/ does not exist before link" \
   || nok "~/.claude/ does not exist before link"
@@ -62,12 +68,12 @@ run_link_in "$T3" > /dev/null 2>&1
 [ -d "$T3/.claude" ] \
   && ok "~/.claude/ created by link" \
   || nok "~/.claude/ created by link"
-rm -rf "$T3"
 
 # ── Test 4: safe to re-run — -sfn does not create spurious nested symlinks ───
 echo ""
 echo "=== 4. safe to re-run — no spurious nested symlinks ==="
-T4=$(mktemp -d)
+T4="$TEST_TMPDIR/t4"
+mkdir -p "$T4"
 run_link_in "$T4" > /dev/null 2>&1
 _first_count=$(find "$T4/.claude/skills" -maxdepth 1 -type l 2>/dev/null | wc -l | tr -d ' ')
 [ "$_first_count" -gt 0 ] && ok "first run created symlinks" || nok "first run created symlinks"
@@ -89,12 +95,12 @@ _nested_agents=$(find "$T4/.claude/agents" -mindepth 2 -name "agents" -type l 2>
 [ "$_nested_agents" -eq 0 ] \
   && ok "no spurious nested agents symlinks" \
   || nok "no spurious nested agents symlinks"
-rm -rf "$T4"
 
 # ── Test 5: skill symlinks point to correct source ──────────────────────────
 echo ""
 echo "=== 5. skill symlinks point to repo skills dir ==="
-T5=$(mktemp -d)
+T5="$TEST_TMPDIR/t5"
+mkdir -p "$T5"
 run_link_in "$T5" > /dev/null 2>&1
 _sample_link=$(find "$T5/.claude/skills" -maxdepth 1 -type l 2>/dev/null | head -1)
 if [ -n "$_sample_link" ]; then
@@ -124,17 +130,16 @@ if [ -n "$_sample_agent" ]; then
 else
   nok "no agent symlinks found to verify"
 fi
-rm -rf "$T5"
 
 # ── Test 7: no ~/.copilot/ created ──────────────────────────────────────────
 echo ""
 echo "=== 7. does NOT create ~/.copilot/ ==="
-T7=$(mktemp -d)
+T7="$TEST_TMPDIR/t7"
+mkdir -p "$T7"
 run_link_in "$T7" > /dev/null 2>&1
 [ ! -d "$T7/.copilot" ] \
   && ok "~/.copilot/ was NOT created" \
   || nok "~/.copilot/ was created (should not be)"
-rm -rf "$T7"
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
