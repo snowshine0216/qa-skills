@@ -60,3 +60,42 @@ output/ci-batch-report/<version>-<timestamp>/
 ├── consolidated-report.md  — master report
 └── progress.json           — per-failure tracking (schema_version: 2; key: failures)
 ```
+
+## Subagent Dispatch
+
+When the orchestrator script prints `SPAWN_MANIFEST: <path>`, read the manifest
+JSON and dispatch each request based on `SUBAGENT_RUNTIME` from `.env`.
+
+The orchestrating agent reads `SUBAGENT_RUNTIME` directly from the `.env` file
+at the repo root (the agent has file-read access), or from the shell environment
+if set externally (e.g., `SUBAGENT_RUNTIME=claude bash scripts/run.sh`).
+
+If `SUBAGENT_RUNTIME` is unset, empty, or any value other than `claude`, treat
+as `copilot` (default). Log the selected runtime before dispatching:
+`[ci-batch-report] Dispatching via SUBAGENT_RUNTIME=<value>`
+
+**If `SUBAGENT_RUNTIME=copilot` (default):**
+
+For each request in `manifest.requests[]`:
+```js
+runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+```
+Write result to `request.openclaw.args.output_file`.
+Write `spawn_results.json` with `{ results: [{ label, status: "completed" }] }`.
+
+**If `SUBAGENT_RUNTIME=claude`:**
+
+Dispatch ALL requests concurrently using the Claude Code Agent tool. For each
+request in `manifest.requests[]`, invoke in parallel (pseudocode representing
+a Claude Code tool invocation, not literal JavaScript):
+```
+Agent({
+  description: request.openclaw.args.label,
+  prompt: request.openclaw.args.task
+})
+```
+Write each agent's response to `request.openclaw.args.output_file`.
+Write `spawn_results.json` with `{ results: [{ label, status: "completed" }] }`.
+
+After all subagent results are written, resume the consolidation phase:
+`bash skills/ci-batch-report/scripts/run.sh --resume <run_dir>`

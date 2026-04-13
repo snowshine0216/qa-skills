@@ -76,10 +76,26 @@ Handled entirely by `orchestrate.sh → phase1.sh`. No agent action needed.
 
 ## Phase 2 — Fix Planning
 
-After orchestrate.sh emits `SPAWN_MANIFEST: <path>`, read the manifest and spawn the fix-planner agent:
+After orchestrate.sh emits `SPAWN_MANIFEST: <path>`, read the manifest and dispatch based on `SUBAGENT_RUNTIME` from `.env`.
 
+The orchestrating agent reads `SUBAGENT_RUNTIME` directly from the `.env` file
+at the repo root (the agent has file-read access), or from the shell environment
+if set externally. If `SUBAGENT_RUNTIME` is unset, empty, or any value other than
+`claude`, treat as `copilot` (default). Log:
+`[fix-script-failure] Dispatching via SUBAGENT_RUNTIME=<value>`
+
+**If `SUBAGENT_RUNTIME=copilot` (default):**
 ```js
 runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+```
+
+**If `SUBAGENT_RUNTIME=claude`:**
+(Pseudocode representing Claude Code tool invocation, not literal JavaScript)
+```
+Agent({
+  description: request.openclaw.args.label,
+  prompt: request.openclaw.args.task
+})
 ```
 
 Write result text to `request.openclaw.args.output_file` (relative to `<run_dir>`).
@@ -170,10 +186,20 @@ After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 
 ## Phase 4 — Verify + Push
 
-After `phase4.sh` emits `SPAWN_MANIFEST:`, read the manifest and spawn the wdio-verify agent:
+After `phase4.sh` emits `SPAWN_MANIFEST:`, read the manifest and dispatch based on `SUBAGENT_RUNTIME`:
 
+**If `SUBAGENT_RUNTIME=copilot` (default):**
 ```js
 runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+```
+
+**If `SUBAGENT_RUNTIME=claude`:**
+(Pseudocode representing Claude Code tool invocation, not literal JavaScript)
+```
+Agent({
+  description: request.openclaw.args.label,
+  prompt: request.openclaw.args.task
+})
 ```
 
 Write result text to `request.openclaw.args.output_file` (relative to `<run_dir>`).
@@ -229,10 +255,22 @@ Signals emitted by orchestrate.sh and phase scripts. Handle after each script ex
 
 ### `SPAWN_MANIFEST: <path>`
 
-Read the manifest JSON at `<path>`. For each request in `requests[]`, call:
+Read the manifest JSON at `<path>`. For each request in `requests[]`, dispatch based on `SUBAGENT_RUNTIME`:
+
+**If `SUBAGENT_RUNTIME=copilot` (default):**
 ```js
 runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
 ```
+
+**If `SUBAGENT_RUNTIME=claude`:**
+(Pseudocode representing Claude Code tool invocation, not literal JavaScript)
+```
+Agent({
+  description: request.openclaw.args.label,
+  prompt: request.openclaw.args.task
+})
+```
+
 Write the result text to the file named in `request.openclaw.args.output_file` (resolved relative to `<run_dir>`).
 Write `spawn_results.json` to `<run_dir>/context/` with `{ results: [{ label, status: "completed" }] }`.
 
