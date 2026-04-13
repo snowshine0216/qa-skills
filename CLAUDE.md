@@ -92,18 +92,27 @@
 
 - Always use `SPAWN_BRIDGE=orchestrator` — the agent handles subagent spawning natively
   via orchestrate.sh. Never use `SPAWN_BRIDGE=api` or `SPAWN_BRIDGE=copilot`.
+- Set `SUBAGENT_RUNTIME` in `.env` to control dispatch:
+  - `copilot` (default): `runSubagent()` with `.github/agents/*.agent.md`
+  - `claude`: Claude Code Agent tool with prompt dispatch
 - Tests: use `TEST_SPAWN_OUTPUT_MODE=materialize` or `SPAWN_BRIDGE=/path/to/script.sh`
   instead of `SPAWN_BRIDGE=stub`
 - Note: `lib/spawn-bridge.mjs` retains stub, claude, codex as fallback bridges —
   stub is a non-AI fallback; it is NOT valid for production spawning
 
-### Spawn Subagent Pattern (Copilot way)
+### Spawn Subagent Pattern
 
-- Always define the agent in `.github/agents/<name>.agent.md` with a `model:` field
-- Update Skill.md to use `runSubagent({ agentName: "<name>", prompt: "..." })` — never pass model directly in the manifest A
+**Copilot (default, SUBAGENT_RUNTIME=copilot):**
+- Define the agent in `.github/agents/<name>.agent.md` with a `model:` field
+- SKILL.md uses `runSubagent({ agentName: "<name>", prompt: "..." })`
 - Add `agentName: "<name>"` to `openclaw` entry in spawn manifests; omit `model`
 - The `model:` field in `.agent.md` is only respected when invoked by `agentName`
 - Built-in platform agents (Explore, etc.) are not configurable — create a custom `.agent.md`
+
+**Claude Code (SUBAGENT_RUNTIME=claude):**
+- No `.agent.md` files needed — dispatch via Claude Code Agent tool
+- SKILL.md reads manifest and calls Agent({ description: label, prompt: task })
+- The task prompt from the manifest contains all context the subagent needs
 
 ### Shared vs Skill-Specific Code
 
