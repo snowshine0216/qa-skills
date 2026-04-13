@@ -15,21 +15,20 @@ load_jira_env
 
 [[ -f "${OUT}" ]] && { log_info "Jira: using cached ${OUT}"; exit 0; }
 
-TODAY_START="${RUN_DATE}T00:00:00"
-TOMORROW_START="$(date -j -f '%Y-%m-%d' -v+1d "${RUN_DATE}" +%Y-%m-%d 2>/dev/null || date -d "${RUN_DATE} + 1 day" +%Y-%m-%d)T00:00:00"
+TODAY_START="${RUN_DATE}"
+TOMORROW_START="$(date -j -f '%Y-%m-%d' -v+1d "${RUN_DATE}" +%Y-%m-%d 2>/dev/null || date -d "${RUN_DATE} + 1 day" +%Y-%m-%d)"
 
-JQL="updated >= '${TODAY_START}' AND updated < '${TOMORROW_START}' AND (assignee = currentUser() OR reporter = currentUser()) ORDER BY updated DESC"
+JQL="updated >= \"${TODAY_START}\" AND updated < \"${TOMORROW_START}\" AND (assignee = currentUser() OR reporter = currentUser())"
 
 log_info "Jira: running JQL search for ${RUN_DATE}"
 
-# Fetch issue list (plain text, tab-separated: key + summary + status)
-raw_list=$(bash "${JIRA_CLI_SCRIPTS}/jira-run.sh" issue list \
+# Fetch issue list via search-jira.sh so project keys are auto-resolved across all projects
+raw_list=$(bash "${JIRA_CLI_SCRIPTS}/search-jira.sh" \
   --plain \
   --columns "key,summary,status,type,priority" \
   --no-headers \
-  -q "${JQL}" \
-  --paginate 0 \
-  --limit 50 2>/dev/null || true)
+  --jql "${JQL}" \
+  --paginate 0:50 2>/dev/null || true)
 
 if [[ -z "${raw_list}" ]]; then
   log_info "Jira: no issues found for ${RUN_DATE}"
