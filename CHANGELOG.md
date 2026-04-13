@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.16] - 2026-04-13
+
+### Changed
+- **`fix-script-failure` browser support** — Phase 3 browser interactions now use gstack browse (`$B`) as the primary tool in Claude Code, with automatic fallback to VS Code MCP tools (`open_browser_page`, `read_page`, etc.) when `$B` is unavailable. Added a Browser Tool Detection section to SKILL.md with a full command mapping table. Updated all Phase 3 reference docs (login, navigation, step actions, playwright snippets) with dual-mode syntax.
+
 ## [0.7.15] - 2026-04-11
 
 ### Fixed
