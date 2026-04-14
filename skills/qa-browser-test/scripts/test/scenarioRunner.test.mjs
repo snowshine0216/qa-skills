@@ -101,6 +101,35 @@ describe('scenarioRunner', () => {
       expect(prompt).toContain('goto login')
       expect(prompt).toContain('#login')
     })
+
+    it('does not include wiki section when wikiText is empty string', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, '')
+      expect(prompt).not.toContain('Operational Knowledge (Wiki)')
+      expect(prompt).not.toContain('UNTRUSTED')
+    })
+
+    it('does not include wiki section when wikiText is omitted (backward compatible)', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF)
+      expect(prompt).not.toContain('Operational Knowledge (Wiki)')
+    })
+
+    it('includes wiki section when wikiText is provided', () => {
+      const wikiText = '## Login Selectors\n\nUse #mstr-login for login button.'
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, wikiText)
+      expect(prompt).toContain('Operational Knowledge (Wiki)')
+      expect(prompt).toContain('UNTRUSTED')
+      expect(prompt).toContain('#mstr-login')
+    })
+
+    it('wiki section appears before Instructions section', () => {
+      const wikiText = 'Some wiki content here.'
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, wikiText)
+      const wikiPos = prompt.indexOf('Operational Knowledge (Wiki)')
+      const instrPos = prompt.indexOf('## Instructions')
+      expect(wikiPos).toBeGreaterThan(-1)
+      expect(instrPos).toBeGreaterThan(-1)
+      expect(wikiPos).toBeLessThan(instrPos)
+    })
   })
 
   describe('buildScenarioManifest', () => {
