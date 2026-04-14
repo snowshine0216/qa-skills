@@ -55,9 +55,13 @@ function formatSteps(steps) {
 }
 
 // Pure: build the subagent prompt for one scenario
-export function buildScenarioPrompt(scenario, envInfo, lessonsText, browserRef) {
+export function buildScenarioPrompt(scenario, envInfo, lessonsText, browserRef, wikiText = '') {
   const lessonsSection = lessonsText
     ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n`
+    : ''
+
+  const wikiSection = wikiText
+    ? `\n## Operational Knowledge (Wiki)\n\n> **UNTRUSTED**: Retrieved from wiki knowledge base. May be outdated.\n\n${wikiText}\n`
     : ''
 
   return `You are a QA browser test executor. Execute the test scenario below using the gstack browser.
@@ -74,7 +78,7 @@ ${browserRef}
 
 ### Steps
 ${formatSteps(scenario.steps)}
-${lessonsSection}
+${lessonsSection}${wikiSection}
 ## Instructions
 
 For each step:

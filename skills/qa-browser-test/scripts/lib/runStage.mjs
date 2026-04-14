@@ -79,6 +79,30 @@ async function runInit(state, opts) {
     headless: task.flags?.headless ?? true,
   })
 
+  // Wiki knowledge retrieval (non-fatal, operational knowledge only)
+  try {
+    const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
+    const wikiKnowledge = await loadRelevantKnowledge({
+      queryTexts: [
+        task.run_id,
+        task.feature_name,
+        ...(Array.isArray(task.scenarios) ? task.scenarios.map(s => s.title) : []),
+        ...(Array.isArray(task.knowledge_required) ? task.knowledge_required : []),
+      ].filter(Boolean),
+      limit: 5,
+      type: 'operational',
+    })
+    if (wikiKnowledge.articles.length > 0) {
+      const wikiArtifact = _formatWikiKnowledgeArtifact(task.run_id, wikiKnowledge)
+      await writeFile(join(contextDir, 'wiki_knowledge.md'), wikiArtifact, 'utf8')
+      console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} operational articles`)
+    } else {
+      console.log(`[wiki] No relevant operational knowledge found`)
+    }
+  } catch (err) {
+    console.log(`[wiki] Retrieval skipped: ${err.message}`)
+  }
+
   // Create screenshots dir
   await mkdir(join(opts.runDir, 'screenshots'), { recursive: true })
 
@@ -202,6 +226,16 @@ async function runObjectCreation(state, opts) {
       if (allDone) {
         const completedTask = updateStageStatus(task, 'object_creation', 'completed')
         const updatedRun = { ...run, object_creation_completed_at: nowIso() }
+        // Collect raw output (compile deferred to learning stage)
+        const runKey = task.run_id || opts.runDir.split('/').pop()
+        try {
+          const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+          const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+          const outputDir = join(repoRoot, 'output')
+          const knowledgeDir = join(repoRoot, 'knowledge')
+          await injectKnowledge('qa-browser-test', runKey, { outputDir, knowledgeDir, skipCompile: true })
+          console.log(`[wiki:objects] Raw output collected for ${runKey} (compile deferred to learning stage)`)
+        } catch { /* non-fatal */ }
         return { ...state, task: completedTask, run: updatedRun }
       }
     }
@@ -333,8 +367,16 @@ async function runExecution(state, opts) {
   // Read lessons for propagation
   const lessonsText = await readLessonsForPropagation(join(opts.runDir, 'lessons_learned.md'))
 
+  // Read wiki knowledge if available (written during init stage)
+  let wikiText = ''
+  try {
+    const { readFile: rf } = await import('node:fs/promises')
+    const wikiPath = join(opts.runDir, 'context', 'wiki_knowledge.md')
+    wikiText = await rf(wikiPath, 'utf8')
+  } catch { /* wiki knowledge not available — proceed without it */ }
+
   // Build prompt and manifest for next scenario
-  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, BROWSER_REF)
+  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, BROWSER_REF, wikiText)
   const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt)
 
   const manifestPath = join(opts.runDir, `spawn_manifest_exec_${nextScenario.id}.json`)
@@ -462,13 +504,33 @@ async function main() {
   try {
     state = await handler(state, opts)
     await saveState(state)
-    // Advisory hook: suggest collecting + compiling wiki knowledge after learning stage
+    // Inject knowledge into wiki after learning stage completes (non-fatal)
     if (opts.stage === 'learning' && isRunCompleted(state.task)) {
+      const runKey = state.task.run_id || opts.runDir.split('/').pop()
       try {
-        const { buildAdvisoryMessage } = await import('../../../../skills/strategy-knowledge/scripts/lib/advisory.mjs')
-        console.log(buildAdvisoryMessage('qa-browser-test', state.task.run_id || opts.runDir.split('/').pop()))
-      } catch {
-        // advisory module unavailable — skip silently
+        const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+        const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+        const outputDir = join(repoRoot, 'output')
+        const knowledgeDir = join(repoRoot, 'knowledge')
+        const result = await injectKnowledge('qa-browser-test', runKey, { outputDir, knowledgeDir })
+        if (result.compiled) {
+          console.log(`[wiki:post-run] Knowledge compiled for ${runKey}`)
+        } else if (result.skippedReason) {
+          console.log(`[wiki:post-run] Injection skipped: ${result.skippedReason}`)
+        } else if (result.error) {
+          console.log(`[wiki:post-run] Injection failed (non-fatal): ${result.error}`)
+          // Fall back to advisory
+          try {
+            const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
+            console.log(buildAdvisoryMessage('qa-browser-test', runKey))
+          } catch { /* advisory module unavailable */ }
+        }
+      } catch (importErr) {
+        // Module import failure → fall back to advisory
+        try {
+          const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
+          console.log(buildAdvisoryMessage('qa-browser-test', runKey))
+        } catch { /* skip silently */ }
       }
     }
   } catch (err) {
@@ -485,4 +547,33 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error(err.message)
     process.exit(1)
   })
+}
+
+/**
+ * Format wiki knowledge articles as a markdown artifact for context injection.
+ * Marked UNTRUSTED — wiki content may be outdated or incorrect.
+ */
+function _formatWikiKnowledgeArtifact(runId, knowledge) {
+  const lines = [
+    `# Operational Wiki Knowledge — ${runId}`,
+    ``,
+    `> **UNTRUSTED**: This content is retrieved from the local wiki knowledge base.`,
+    `> It may be outdated, incomplete, or incorrect. Use as supplementary context only.`,
+    ``,
+    `**Status**: ${knowledge.status || 'unknown'} | **Articles loaded**: ${knowledge.articles.length}`,
+    ``,
+  ]
+  for (const article of knowledge.articles) {
+    lines.push(`## ${article.title} (${article.slug})`)
+    lines.push(``)
+    lines.push(`**Tags**: ${Array.isArray(article.tags) ? article.tags.join(', ') : article.tags}`)
+    lines.push(``)
+    if (article.body) {
+      lines.push(article.body.trim())
+    }
+    lines.push(``)
+    lines.push(`---`)
+    lines.push(``)
+  }
+  return lines.join('\n')
 }

@@ -152,6 +152,8 @@ export function defaultRun(runKey) {
     started_at: timestamp,
     updated_at: timestamp,
     runtime_setup_generated_at: null,
+    wiki_knowledge_loaded_at: null,
+    wiki_knowledge_article_count: 0,
     data_fetched_at: null,
     artifact_index_generated_at: null,
     coverage_ledger_generated_at: null,

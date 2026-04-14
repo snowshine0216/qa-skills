@@ -26,6 +26,7 @@ import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnres
 import { loadKnowledgePackRuntime } from './knowledgePackLoader.mjs'
 import { buildKnowledgePackSummaryArtifacts } from './knowledgePackSummarizer.mjs'
 import { buildKnowledgePackQueryInputs, retrieveKnowledgePackCoverage } from './knowledgePackRetrieval.mjs'
+import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './wikiHelpers.mjs'
 import {
   evaluateEvidenceCompleteness,
   evaluateSourceArtifactCompleteness,
@@ -107,12 +108,26 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       await runSpawnPhase(featureId, runDir, 'phase6')
     } else if (phaseId === 'phase7') {
       await runPhase7(featureId, runDir, dryRun)
-      // Advisory hook: suggest collecting + compiling wiki knowledge
+      // Inject knowledge into wiki (non-fatal)
       try {
-        const { buildAdvisoryMessage } = await import('../../../../skills/strategy-knowledge/scripts/lib/advisory.mjs')
-        console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
-      } catch {
-        // advisory module unavailable — skip silently
+        const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+        const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir)
+        if (result.compiled) {
+          console.log(`[wiki] Knowledge compiled for ${featureId}`)
+        } else if (result.error) {
+          console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
+          // Fall back to advisory
+          try {
+            const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
+            console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
+          } catch { /* advisory module unavailable — skip silently */ }
+        }
+      } catch (importErr) {
+        // Module import failure → fall back to advisory
+        try {
+          const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
+          console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
+        } catch { /* advisory module unavailable — skip silently */ }
       }
     } else {
       throw new Error(`Unsupported phase: ${phaseId}`)
@@ -172,6 +187,32 @@ async function runPhase0(featureId, runDir) {
     : ['jira']
   const knowledgePackRuntime = await resolveKnowledgePackForTask(task, featureId)
   applyKnowledgePackRuntime(task, knowledgePackRuntime, featureId)
+
+  // Wiki knowledge retrieval (non-fatal)
+  try {
+    const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
+    const wikiKnowledge = await loadRelevantKnowledge({
+      queryTexts: buildWikiQueryTexts(task, featureId),
+      limit: 5,
+    })
+    if (wikiKnowledge.articles.length > 0) {
+      const contextDir = join(runDir, 'context')
+      await mkdir(contextDir, { recursive: true })
+      await writeFile(
+        join(contextDir, `wiki_knowledge_${featureId}.md`),
+        formatWikiKnowledgeArtifact(featureId, wikiKnowledge),
+        'utf8',
+      )
+      run.wiki_knowledge_loaded_at = new Date().toISOString()
+      run.wiki_knowledge_article_count = wikiKnowledge.articles.length
+      console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} articles for ${featureId}`)
+    } else {
+      console.log(`[wiki] No relevant knowledge found for ${featureId}`)
+    }
+  } catch (err) {
+    console.log(`[wiki] Retrieval skipped: ${err.message}`)
+  }
+
   const contextDir = join(runDir, 'context')
   const runtimeSetup = await buildRuntimeSetup(featureId, requestedSources, contextDir, {
     supportingIssuePolicy: task.supporting_issue_policy,
