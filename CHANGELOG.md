@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.21.1] - 2026-04-14
+
+### Added
+- **`strategy-knowledge` design plan** — complete architecture and implementation plan for a local wiki / vectorless RAG knowledge base. Captures domain and operational knowledge from qa-plan-orchestrator, qa-browser-test, and defects-analysis runs. Follows the Karpathy "LLM Knowledge Bases" pattern: raw output → LLM compile → wiki articles with `[[wikilinks]]` → keyword search retrieval. Zero new dependencies for retrieval.
+- **Design detail document** — full technical specification covering module boundaries, data flow, article format, catalog schema, and consumer integration points.
+- **Test plan** — 46 test scenarios covering CLI commands, edge cases, security (tar.gz path traversal, symlink rejection, LLM frontmatter injection), and the full collect → compile → reindex → retrieve pipeline.
+
 ## [0.7.21] - 2026-04-13
 
 ### Fixed
