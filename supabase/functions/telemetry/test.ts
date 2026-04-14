@@ -13,11 +13,13 @@ function makeHandler(insertFn: (row: Record<string, unknown>) => Promise<void>) 
     }
     try {
       const body = await req.json()
-      const { ts, skill, duration_ms, status, version, os } = body
+      const { ts, skill, duration_ms, status, version, os, invocation_source } = body
       if (!ts || !skill || duration_ms === undefined || !status || !version || !os) {
         return new Response(null, { status: 400 })
       }
-      await insertFn({ ts, skill, duration_ms, status, version, os })
+      const row: Record<string, unknown> = { ts, skill, duration_ms, status, version, os }
+      if (invocation_source) row.invocation_source = invocation_source
+      await insertFn(row)
       return new Response(null, { status: 204 })
     } catch {
       return new Response(null, { status: 400 })
@@ -34,6 +36,7 @@ const validPayload = {
   status: 'success',
   version: '0.7.2',
   os: 'darwin',
+  invocation_source: 'skill-tool',
 }
 
 Deno.test('POST with valid JSON → 204', async () => {
@@ -77,4 +80,30 @@ Deno.test('POST with missing required fields → 400', async () => {
   })
   const res = await handler(req)
   assertEquals(res.status, 400)
+})
+
+Deno.test('POST without invocation_source → 204 (backward compat)', async () => {
+  const handler = makeHandler(noopInsert)
+  const { invocation_source: _, ...payloadWithoutSource } = validPayload
+  const req = new Request('http://localhost/telemetry', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payloadWithoutSource),
+  })
+  const res = await handler(req)
+  assertEquals(res.status, 204)
+})
+
+Deno.test('POST with invocation_source passes it through to insert', async () => {
+  let inserted: Record<string, unknown> = {}
+  const captureInsert = async (row: Record<string, unknown>) => { inserted = row }
+  const handler = makeHandler(captureInsert)
+  const req = new Request('http://localhost/telemetry', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(validPayload),
+  })
+  const res = await handler(req)
+  assertEquals(res.status, 204)
+  assertEquals(inserted.invocation_source, 'skill-tool')
 })
