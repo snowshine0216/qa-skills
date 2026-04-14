@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// CLI command: collect
+// Copy raw output files from a source skill run into knowledge/raw/ staging.
+
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { collect } from './rawCollector.mjs'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+
+function usage() {
+  console.log('Usage: cmd-collect.mjs <knowledge-dir> --source <skill> --run <key>')
+  console.log('')
+  console.log('Options:')
+  console.log('  --source <skill>   Source skill: qa-plan-orchestrator | qa-browser-test | defects-analysis')
+  console.log('  --run <key>        Jira issue key (e.g., BCIN-2681)')
+  console.log('')
+  console.log('Examples:')
+  console.log('  run.sh collect --source qa-browser-test --run BCIN-2681')
+  console.log('  run.sh collect --source qa-plan-orchestrator --run BCED-4945')
+}
+
+const knowledgeDir = process.argv[2]
+
+if (!knowledgeDir || process.argv.includes('--help') || process.argv.includes('-h')) {
+  usage()
+  process.exit(process.argv.includes('--help') || process.argv.includes('-h') ? 0 : 1)
+}
+
+// Parse --source and --run
+const args = process.argv.slice(3)
+let source = null
+let runKey = null
+
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--source' && args[i + 1]) { source = args[++i] }
+  else if (args[i] === '--run' && args[i + 1]) { runKey = args[++i] }
+}
+
+if (!source || !runKey) {
+  console.error('Error: --source and --run are required')
+  console.error('')
+  usage()
+  process.exit(1)
+}
+
+// Resolve directories
+const repoRoot = join(knowledgeDir, '..')
+const outputDir = join(repoRoot, 'output')
+const rawDir = join(knowledgeDir, 'raw')
+
+try {
+  const result = await collect(outputDir, source, runKey, rawDir)
+
+  if (result.warnings.length > 0) {
+    for (const w of result.warnings) {
+      console.warn(`[collect] Warning: ${w}`)
+    }
+  }
+
+  if (result.collected.length === 0) {
+    console.log('[collect] No files collected.')
+    process.exit(0)
+  }
+
+  console.log(`[collect] Collected ${result.collected.length} file${result.collected.length === 1 ? '' : 's'} from ${source}/${runKey}`)
+  for (const f of result.collected) {
+    const rel = f.replace(knowledgeDir + '/', '')
+    console.log(`  → raw/${rel.replace(/^.*raw\//, '')}`)
+  }
+
+  console.log('')
+  console.log('[strategy-knowledge] New test lessons available.')
+  console.log(`  Run: bash skills/strategy-knowledge/scripts/run.sh compile --source ${source} --run ${runKey}`)
+
+} catch (err) {
+  console.error(`[collect] Error: ${err.message}`)
+  process.exit(1)
+}

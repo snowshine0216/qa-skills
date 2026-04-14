@@ -224,3 +224,9 @@ if [[ -f "$RUN_DIR/task.json" ]]; then
 fi
 
 echo "PHASE1_DONE"
+
+# Advisory hook: suggest collecting + compiling wiki knowledge
+# Only fires for single-key runs (not JQL/multi-feature) where RUN_KEY is a valid Jira key
+if [[ "$route_kind" == "reporter_scope_single_key" ]] && [[ "$RUN_KEY" =~ ^[A-Z][A-Z0-9]+-[0-9]+$ ]]; then
+  printf '[strategy-knowledge] New test lessons available.\n  Collect: bash skills/strategy-knowledge/scripts/run.sh collect --source defects-analysis --run %s\n  Compile: bash skills/strategy-knowledge/scripts/run.sh compile --source defects-analysis --run %s\n' "$RUN_KEY" "$RUN_KEY"
+fi
