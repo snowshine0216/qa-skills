@@ -24,6 +24,8 @@ skills/**/jobs.json
 skills/**/jobs.all.json
 # Runtime append-only learnings log (local, not shared)
 skills/fix-script-failure/references/fix-learnings.jsonl
+# Telemetry append-only log (generated at ~/.qa-skills/telemetry.jsonl, safety gitignore)
+telemetry.jsonl
 
 # Update-check throttle cache (written by qa-skills-update-check)
 .update-check-ts

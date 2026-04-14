@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.21] - 2026-04-13
+
+### Fixed
+- **Telemetry edge function** — now accepts and stores optional `invocation_source` field (e.g., "skill-tool", "cli", "copilot"). Previously the edge function silently dropped this field even though `bin/qa-skills-telemetry` was sending it.
+- **`.gitignore`** — added `telemetry.jsonl` as safety entry (file lives at `~/.qa-skills/telemetry.jsonl` outside the repo, but prevents accidental commits).
+
+### Added
+- **Universal telemetry hook in CLAUDE.md** — instructs AI agents (Claude Code and Copilot) to call `qa-skills-telemetry` after completing any skill invocation, including gstack skills. Bridges the coverage gap where only qa-skills-native SKILL.md epilogues were recording to the qa-skills Supabase.
+- **Reference SQL migration** — `supabase/migrations/001_add_invocation_source.sql` documents the `ALTER TABLE` needed before deploying the updated edge function. Apply via Supabase dashboard SQL editor.
+- **2 new Deno tests** — backward compatibility (POST without `invocation_source` → 204) and pass-through verification (`invocation_source` reaches the insert layer).
+
 ## [0.7.20] - 2026-04-13
 
 ### Changed

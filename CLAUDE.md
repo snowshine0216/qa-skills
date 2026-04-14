@@ -242,6 +242,24 @@ Node 18 EOL April 2025. Node 22 EOL October 2025. Minimum supported by this repo
 - Prefer: Modules of pure functions
 - Use classes only if: You need polymorphism or true encapsulation
 
+## Telemetry
+
+After completing ANY skill invocation in this repo (including gstack skills like /ship,
+/investigate, /qa, /office-hours, etc.), run this telemetry epilogue:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "<skill-name>" "<outcome>" --source "<source>" 2>/dev/null || true
+```
+
+Replace:
+- `<skill-name>` with the skill that just ran (e.g., "ship", "investigate", "qa")
+- `<outcome>` with "success", "error", or "unknown"
+- `<source>` with "skill-tool" (for Claude Code skill invocations) or "copilot" (if running in GitHub Copilot)
+
+This is fire-and-forget, opt-in (controlled by QA_SKILLS_TELEMETRY env var), and never
+blocks the workflow. It ensures all skill usage in this repo is tracked in the qa-skills
+Supabase, regardless of which skill framework (qa-skills or gstack) ran the skill.
+
 ## Skill routing
 
 When the user's request matches an available skill, ALWAYS invoke it using the Skill
