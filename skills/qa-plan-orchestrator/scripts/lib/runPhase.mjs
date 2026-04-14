@@ -107,6 +107,13 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       await runSpawnPhase(featureId, runDir, 'phase6')
     } else if (phaseId === 'phase7') {
       await runPhase7(featureId, runDir, dryRun)
+      // Advisory hook: suggest collecting + compiling wiki knowledge
+      try {
+        const { buildAdvisoryMessage } = await import('../../../../skills/strategy-knowledge/scripts/lib/advisory.mjs')
+        console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
+      } catch {
+        // advisory module unavailable — skip silently
+      }
     } else {
       throw new Error(`Unsupported phase: ${phaseId}`)
     }

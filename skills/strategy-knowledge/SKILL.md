@@ -1,0 +1,226 @@
+---
+name: strategy-knowledge
+description: >
+  Local wiki knowledge base for QA test plans. Collects operational and domain
+  knowledge from skill runs, compiles wiki articles, and serves them to consumer
+  skills via keyword search.
+command: bash skills/strategy-knowledge/scripts/run.sh
+---
+
+## Preamble (run first)
+
+```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-strategy-knowledge" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-strategy-knowledge" 2>/dev/null || true
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+
+# strategy-knowledge
+
+A local wiki knowledge base that captures QA domain and operational knowledge across skill runs. Follows the Karpathy "LLM Knowledge Bases" pattern: raw output from source skills gets compiled into wiki articles with `[[wikilinks]]`, indexed into `_catalog.json`, and served to consumer skills via keyword search.
+
+No vector DB. No external dependencies for retrieval. Pure JS keyword scorer over `_catalog.json`.
+
+## Quick Start
+
+```bash
+# Scaffold knowledge directory with sample articles + build index
+bash skills/strategy-knowledge/scripts/run.sh init
+
+# Search for articles
+bash skills/strategy-knowledge/scripts/run.sh retrieve --query "prompt import"
+
+# List all articles
+bash skills/strategy-knowledge/scripts/run.sh list
+
+# Rebuild index after adding/editing articles
+bash skills/strategy-knowledge/scripts/run.sh reindex
+
+# Scan for uncollected raw output
+bash skills/strategy-knowledge/scripts/run.sh scan
+
+# Collect raw output from a source skill run
+bash skills/strategy-knowledge/scripts/run.sh collect --source qa-browser-test --run BCIN-1234
+
+# Compile raw output into a wiki article (requires SPAWN_BRIDGE)
+bash skills/strategy-knowledge/scripts/run.sh compile --source qa-browser-test --run BCIN-1234
+```
+
+## Commands
+
+### `init`
+
+Scaffolds the `knowledge/` directory with sample articles and runs `reindex`.
+Safe to re-run: skips files that already exist.
+
+### `reindex`
+
+Scans `knowledge/domain/` and `knowledge/operational/`, parses article frontmatter,
+builds `_catalog.json` and `_index.md`. Both files are gitignored (derived artifacts).
+
+Prints summary: "Indexed N articles (X domain, Y operational). Z warnings."
+
+### `retrieve --query <text> [--limit N] [--type domain|operational] [--json]`
+
+Search the knowledge base by keyword. Returns ranked results.
+
+- `--query` (required): search text
+- `--limit`: max results (default: 5)
+- `--type`: filter by article type
+- `--json`: output as JSON instead of table
+
+### `list [--type domain|operational] [--tag <tag>] [--status <status>]`
+
+List all articles in the knowledge base. Reads from `_catalog.json`.
+
+- `--type`: filter by domain or operational
+- `--tag`: filter by tag
+- `--status`: filter by status (default: shows all)
+
+### `scan`
+
+Scan source skill output directories for uncollected raw output.
+Reports what can be collected without performing any action.
+
+### `collect --source <skill> --run <key>`
+
+Copy `.md` output files from a source skill run into `knowledge/raw/<source>/<key>/`.
+Also mirrors the `context/` subdirectory if present.
+
+- `--source`: source skill name (`qa-browser-test`, `qa-plan-orchestrator`, `defects-analysis`)
+- `--run`: Jira issue key (e.g. `BCIN-1234`)
+
+After a successful collect, prints an advisory with the next `compile` command.
+
+### `compile --source <skill> --run <key>`
+
+Send raw collected files to the LLM (via `SPAWN_BRIDGE`) and synthesize a wiki article.
+The output article is written to `knowledge/domain/` or `knowledge/operational/` with
+`status: draft` and must be reviewed before it is surfaced by default retrieval.
+
+- `--source`: source skill name
+- `--run`: Jira issue key
+- Requires `SPAWN_BRIDGE` env var to be set (e.g. `SPAWN_BRIDGE=orchestrator`)
+- On error, prints a copy-pasteable retry command
+
+After compile, run `reindex` to update `_catalog.json`.
+
+## Article Format
+
+Articles live in `knowledge/domain/` or `knowledge/operational/` as markdown files
+with YAML frontmatter:
+
+```markdown
+---
+title: "Article Title"
+type: domain
+tags: [report, authoring]
+source: "qa-plan-orchestrator/BCIN-1234"
+source_files:
+  - output/qa-plan-orchestrator/BCIN-1234/lessons.md
+status: draft
+created_at: "2026-04-14T10:00:00Z"
+updated_at: "2026-04-14T10:00:00Z"
+---
+
+# Article Title
+
+Content with [[wikilinks]] to other articles.
+```
+
+### Article Types
+
+- **domain**: How features work (prompt types, report behavior, API contracts)
+- **operational**: How to test them (selectors, navigation patterns, session handling)
+
+### Status Values
+
+- **draft**: New or unreviewed article
+- **reviewed**: Verified by a human
+- **deprecated**: No longer current. Excluded from retrieval by default.
+
+## Consumer Integration
+
+Consumer skills use the shared facade at `lib/wiki-retrieval.mjs`:
+
+```javascript
+import { loadRelevantKnowledge } from '../../lib/wiki-retrieval.mjs'
+
+const { articles, warnings } = await loadRelevantKnowledge({
+  queryTexts: ['prompt import progress'],
+  limit: 3,
+  type: 'operational',
+})
+```
+
+Consumer output includes `[wiki] Loaded N articles` or `[wiki] No knowledge loaded: reason`.
+
+## Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `KNOWLEDGE_DIR` | Override knowledge directory path | `${repoRoot}/knowledge` |
+| `SPAWN_BRIDGE` | LLM bridge for `compile` command | required for compile |
+
+## Lifecycle
+
+```bash
+# 1. Initialize (first time)
+bash skills/strategy-knowledge/scripts/run.sh init
+
+# 2a. Write articles manually
+#     Create .md files in knowledge/domain/ or knowledge/operational/
+
+# 2b. Or collect + compile from a source skill run (Phase 2 ingest)
+bash skills/strategy-knowledge/scripts/run.sh collect --source qa-browser-test --run BCIN-1234
+SPAWN_BRIDGE=orchestrator bash skills/strategy-knowledge/scripts/run.sh compile --source qa-browser-test --run BCIN-1234
+
+# 3. Rebuild index
+bash skills/strategy-knowledge/scripts/run.sh reindex
+
+# 4. Search
+bash skills/strategy-knowledge/scripts/run.sh retrieve --query "session timeout"
+```
+
+### Ingest pipeline (Phase 2)
+
+Source skills (`qa-browser-test`, `qa-plan-orchestrator`, `defects-analysis`) print an
+advisory at the end of their runs suggesting `collect` + `compile` commands. This is
+informational — you decide when to ingest.
+
+The full flow:
+
+```
+source skill run
+  → output/<skill>/<key>/*.md
+  → collect  → knowledge/raw/<skill>/<key>/*.md
+  → compile  → knowledge/operational/<slug>.md  (status: draft)
+  → reindex  → _catalog.json updated
+  → retrieve → article available in search
+```
+
+Compiled articles default to `status: draft`. Review and change to `reviewed` when verified.
+
+## Directory Structure
+
+```
+knowledge/
+  _catalog.json        # (gitignored) Search index, rebuilt by reindex
+  _index.md            # (gitignored) Human-readable table
+  _retrieval.log.jsonl # (gitignored) Retrieval telemetry
+  _template.md         # Article template
+  domain/              # Feature behavior articles
+  operational/         # Testing pattern articles
+  raw/                 # (gitignored) Staging area for collected output
+```
+
+## Epilogue (run last)
+
+```bash
+# <!-- qa-skills-telemetry -->
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "strategy-knowledge" "success" --source "skill-tool" 2>/dev/null || true
+```

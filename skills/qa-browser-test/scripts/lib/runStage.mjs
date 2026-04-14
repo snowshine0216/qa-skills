@@ -462,6 +462,15 @@ async function main() {
   try {
     state = await handler(state, opts)
     await saveState(state)
+    // Advisory hook: suggest collecting + compiling wiki knowledge after learning stage
+    if (opts.stage === 'learning' && isRunCompleted(state.task)) {
+      try {
+        const { buildAdvisoryMessage } = await import('../../../../skills/strategy-knowledge/scripts/lib/advisory.mjs')
+        console.log(buildAdvisoryMessage('qa-browser-test', state.task.run_id || opts.runDir.split('/').pop()))
+      } catch {
+        // advisory module unavailable — skip silently
+      }
+    }
   } catch (err) {
     if (err instanceof SpawnSignal) {
       console.log(`SPAWN_MANIFEST: ${err.manifestPath}`)

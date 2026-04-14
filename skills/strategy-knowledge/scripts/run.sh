@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
+KNOWLEDGE_DIR="${KNOWLEDGE_DIR:-${REPO_ROOT}/knowledge}"
+export KNOWLEDGE_DIR
+
+usage() {
+  cat <<'EOF'
+strategy-knowledge — local wiki knowledge base for QA test plans
+
+Usage:
+  run.sh <command> [options]
+
+Commands:
+  init                            Scaffold knowledge/ with sample articles + reindex
+  reindex                         Rebuild _catalog.json and _index.md from articles
+  retrieve --query <text>         Search the knowledge base by keyword
+  list                            List all articles in the knowledge base
+  scan                            Scan for uncollected raw output from source skills
+  collect --source <skill> --run <key>   Copy raw outputs to staging (no LLM)
+  compile --source <skill> --run <key>   Compile raw material into wiki article (LLM)
+
+Options:
+  --help, -h                Show this help message
+
+Environment (compile only):
+  SPAWN_BRIDGE              LLM bridge (e.g., SPAWN_BRIDGE=claude)
+
+Run 'run.sh <command> --help' for command-specific options.
+EOF
+}
+
+if [[ $# -eq 0 ]] || [[ "${1:-}" = "--help" ]] || [[ "${1:-}" = "-h" ]]; then
+  usage
+  exit 0
+fi
+
+COMMAND="$1"
+shift
+
+case "$COMMAND" in
+  init)
+    node "$SCRIPT_DIR/lib/cmd-init.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  reindex)
+    node "$SCRIPT_DIR/lib/cmd-reindex.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  retrieve)
+    node "$SCRIPT_DIR/lib/cmd-retrieve.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  list)
+    node "$SCRIPT_DIR/lib/cmd-list.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  scan)
+    node "$SCRIPT_DIR/lib/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  collect)
+    node "$SCRIPT_DIR/lib/cmd-collect.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  compile)
+    node "$SCRIPT_DIR/lib/cmd-compile.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  *)
+    echo "Error: Unknown command '$COMMAND'" >&2
+    echo "" >&2
+    echo "Run 'run.sh --help' for available commands." >&2
+    exit 1
+    ;;
+esac
