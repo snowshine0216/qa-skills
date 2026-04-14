@@ -254,7 +254,7 @@ After completing ANY skill invocation in this repo (including gstack skills like
 Replace:
 - `<skill-name>` with the skill that just ran (e.g., "ship", "investigate", "qa")
 - `<outcome>` with "success", "error", or "unknown"
-- `<source>` with "claude-code" (if running in Claude Code) or "copilot" (if running in GitHub Copilot)
+- `<source>` with "skill-tool" (for Claude Code skill invocations) or "copilot" (if running in GitHub Copilot)
 
 This is fire-and-forget, opt-in (controlled by QA_SKILLS_TELEMETRY env var), and never
 blocks the workflow. It ensures all skill usage in this repo is tracked in the qa-skills

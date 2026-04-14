@@ -18,7 +18,7 @@ function makeHandler(insertFn: (row: Record<string, unknown>) => Promise<void>) 
         return new Response(null, { status: 400 })
       }
       const row: Record<string, unknown> = { ts, skill, duration_ms, status, version, os }
-      if (invocation_source) row.invocation_source = invocation_source
+      if (typeof invocation_source === 'string' && invocation_source) row.invocation_source = invocation_source
       await insertFn(row)
       return new Response(null, { status: 204 })
     } catch {
@@ -106,4 +106,20 @@ Deno.test('POST with invocation_source passes it through to insert', async () =>
   const res = await handler(req)
   assertEquals(res.status, 204)
   assertEquals(inserted.invocation_source, 'skill-tool')
+})
+
+Deno.test('POST with non-string invocation_source ignores it', async () => {
+  let inserted: Record<string, unknown> = {}
+  const captureInsert = async (row: Record<string, unknown>) => { inserted = row }
+  const handler = makeHandler(captureInsert)
+  const { invocation_source: _, ...base } = validPayload
+  const payload = { ...base, invocation_source: 42 }
+  const req = new Request('http://localhost/telemetry', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const res = await handler(req)
+  assertEquals(res.status, 204)
+  assertEquals(inserted.invocation_source, undefined)
 })

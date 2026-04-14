@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
     )
 
     const row: Record<string, unknown> = { ts, skill, duration_ms, status, version, os }
-    if (invocation_source) row.invocation_source = invocation_source
+    if (typeof invocation_source === 'string' && invocation_source) row.invocation_source = invocation_source
 
     const { error } = await supabase
       .from('telemetry')
