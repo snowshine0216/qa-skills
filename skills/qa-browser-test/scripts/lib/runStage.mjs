@@ -229,7 +229,7 @@ async function runObjectCreation(state, opts) {
         // Collect raw output (compile deferred to learning stage)
         const runKey = task.run_id || opts.runDir.split('/').pop()
         try {
-          const { injectKnowledge } = await import('../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+          const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
           const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
           const outputDir = join(repoRoot, 'output')
           const knowledgeDir = join(repoRoot, 'knowledge')
@@ -508,7 +508,7 @@ async function main() {
     if (opts.stage === 'learning' && isRunCompleted(state.task)) {
       const runKey = state.task.run_id || opts.runDir.split('/').pop()
       try {
-        const { injectKnowledge } = await import('../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+        const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
         const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
         const outputDir = join(repoRoot, 'output')
         const knowledgeDir = join(repoRoot, 'knowledge')
@@ -521,14 +521,14 @@ async function main() {
           console.log(`[wiki:post-run] Injection failed (non-fatal): ${result.error}`)
           // Fall back to advisory
           try {
-            const { buildAdvisoryMessage } = await import('../../strategy-knowledge/scripts/lib/advisory.mjs')
+            const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
             console.log(buildAdvisoryMessage('qa-browser-test', runKey))
           } catch { /* advisory module unavailable */ }
         }
       } catch (importErr) {
         // Module import failure → fall back to advisory
         try {
-          const { buildAdvisoryMessage } = await import('../../strategy-knowledge/scripts/lib/advisory.mjs')
+          const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
           console.log(buildAdvisoryMessage('qa-browser-test', runKey))
         } catch { /* skip silently */ }
       }

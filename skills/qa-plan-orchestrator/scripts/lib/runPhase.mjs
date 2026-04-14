@@ -110,7 +110,7 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       await runPhase7(featureId, runDir, dryRun)
       // Inject knowledge into wiki (non-fatal)
       try {
-        const { injectKnowledge } = await import('../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+        const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
         const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir)
         if (result.compiled) {
           console.log(`[wiki] Knowledge compiled for ${featureId}`)
@@ -118,14 +118,14 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
           console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
           // Fall back to advisory
           try {
-            const { buildAdvisoryMessage } = await import('../../strategy-knowledge/scripts/lib/advisory.mjs')
+            const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
             console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
           } catch { /* advisory module unavailable — skip silently */ }
         }
       } catch (importErr) {
         // Module import failure → fall back to advisory
         try {
-          const { buildAdvisoryMessage } = await import('../../strategy-knowledge/scripts/lib/advisory.mjs')
+          const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
           console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
         } catch { /* advisory module unavailable — skip silently */ }
       }

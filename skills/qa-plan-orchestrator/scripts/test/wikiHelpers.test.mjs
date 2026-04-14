@@ -1,4 +1,4 @@
-// Unit tests for wiki helper functions exported from runPhase.mjs
+// Unit tests for wiki helper functions exported from ../lib/wikiHelpers.mjs
 import { describe, it, expect } from 'vitest'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from '../lib/wikiHelpers.mjs'
 
