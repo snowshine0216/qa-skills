@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os'
 import {
   buildLessonEntry,
   buildFinalLessonsFile,
-  truncateLessons,
   appendLesson,
   readLessonsForPropagation,
 } from '../lib/learningCapture.mjs'
@@ -78,31 +77,7 @@ describe('learningCapture', () => {
     })
   })
 
-  describe('truncateLessons', () => {
-    it('returns text unchanged when under limit', () => {
-      const short = 'Line 1\nLine 2\nLine 3'
-      expect(truncateLessons(short, 200)).toBe(short)
-    })
-
-    it('truncates to keep env knowledge + recent lessons', () => {
-      const envSection = '## Environment Knowledge\n- URL: test\n\n'
-      const lessonLines = Array.from({ length: 250 }, (_, i) => `- Lesson ${i + 1}`).join('\n')
-      const text = `${envSection}## Lessons Learned\n${lessonLines}`
-
-      const result = truncateLessons(text, 200)
-      const lines = result.split('\n')
-      expect(lines.length).toBeLessThanOrEqual(200)
-      expect(result).toContain('## Environment Knowledge')
-      // Should keep the most recent lessons
-      expect(result).toContain('Lesson 250')
-    })
-
-    it('returns empty string for empty input', () => {
-      expect(truncateLessons('', 200)).toBe('')
-    })
-  })
-
-  describe('appendLesson (I/O)', () => {
+  describe('readLessonsForPropagation (I/O)', () => {
     it('creates file and appends lesson entry', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'learn-test-'))
       try {

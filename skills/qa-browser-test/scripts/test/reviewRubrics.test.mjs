@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildRubrics, scoreReview, formatReviewPrompt } from '../lib/reviewRubrics.mjs'
+import { buildRubrics, scoreReview, formatReviewPrompt, parseReviewResult, buildRewriteFeedback } from '../lib/reviewRubrics.mjs'
 
 describe('reviewRubrics', () => {
   describe('buildRubrics', () => {
@@ -95,6 +95,148 @@ describe('reviewRubrics', () => {
       const prompt = formatReviewPrompt(rubrics, 'plan text')
       expect(prompt).toContain('0-10')
       expect(prompt).toContain('>= 7')
+    })
+  })
+
+  describe('parseReviewResult', () => {
+    it('extracts scores from markdown with json block', () => {
+      const markdown = `# Review Result
+
+Some preamble text.
+
+\`\`\`json
+{
+  "scores": {
+    "coverage_completeness": 8,
+    "skip_justification": 7,
+    "object_inventory": 9,
+    "step_specificity": 6,
+    "dependency_ordering": 8,
+    "environment_accuracy": 7
+  },
+  "findings": {
+    "coverage_completeness": "Good coverage",
+    "skip_justification": "Adequate",
+    "object_inventory": "Complete",
+    "step_specificity": "Needs more detail",
+    "dependency_ordering": "Correct",
+    "environment_accuracy": "Matches"
+  }
+}
+\`\`\`
+
+Final thoughts here.`
+      const result = parseReviewResult(markdown)
+      expect(result).not.toBeNull()
+      expect(result.scores.coverage_completeness).toBe(8)
+      expect(result.scores.step_specificity).toBe(6)
+      expect(result.findings.coverage_completeness).toBe('Good coverage')
+      expect(result.rawScore).toBeGreaterThan(0)
+      expect(typeof result.verdict).toBe('string')
+    })
+
+    it('extracts scores from raw JSON object without code fences', () => {
+      const markdown = `Review output:
+{
+  "scores": {
+    "coverage_completeness": 5,
+    "skip_justification": 4,
+    "object_inventory": 6,
+    "step_specificity": 3,
+    "dependency_ordering": 7,
+    "environment_accuracy": 5
+  },
+  "findings": {
+    "coverage_completeness": "Missing 3 scenarios",
+    "skip_justification": "No justification given",
+    "object_inventory": "Partial",
+    "step_specificity": "Too vague",
+    "dependency_ordering": "OK",
+    "environment_accuracy": "Wrong URL"
+  }
+}`
+      const result = parseReviewResult(markdown)
+      expect(result).not.toBeNull()
+      expect(result.scores.coverage_completeness).toBe(5)
+      expect(result.verdict).toBe('FAIL')
+    })
+
+    it('returns null for invalid markdown without scores', () => {
+      const markdown = `# Review
+This is just text with no JSON scores at all.
+The test plan looks good overall.`
+      const result = parseReviewResult(markdown)
+      expect(result).toBeNull()
+    })
+
+    it('returns null for empty input', () => {
+      expect(parseReviewResult('')).toBeNull()
+      expect(parseReviewResult(null)).toBeNull()
+      expect(parseReviewResult(undefined)).toBeNull()
+    })
+
+    it('computes correct verdict from scores', () => {
+      const markdown = `\`\`\`json
+{
+  "scores": {
+    "coverage_completeness": 10,
+    "skip_justification": 10,
+    "object_inventory": 10,
+    "step_specificity": 10,
+    "dependency_ordering": 10,
+    "environment_accuracy": 10
+  },
+  "findings": {}
+}
+\`\`\``
+      const result = parseReviewResult(markdown)
+      expect(result.verdict).toBe('PASS')
+      expect(result.rawScore).toBe(10)
+    })
+  })
+
+  describe('buildRewriteFeedback', () => {
+    it('includes only failing criteria (score < 7)', () => {
+      const reviewResult = {
+        scores: {
+          coverage_completeness: 8,
+          skip_justification: 5,
+          object_inventory: 9,
+          step_specificity: 4,
+          dependency_ordering: 8,
+          environment_accuracy: 6,
+        },
+        findings: {
+          coverage_completeness: 'Good coverage',
+          skip_justification: 'Missing justifications for 3 skipped scenarios',
+          object_inventory: 'Complete',
+          step_specificity: 'Steps too vague, no selector hints',
+          dependency_ordering: 'Correct',
+          environment_accuracy: 'URL path incorrect for 2 scenarios',
+        },
+        rawScore: 6.5,
+        verdict: 'FAIL',
+      }
+      const feedback = buildRewriteFeedback(reviewResult)
+      expect(feedback).toContain('skip_justification')
+      expect(feedback).toContain('step_specificity')
+      expect(feedback).toContain('environment_accuracy')
+      expect(feedback).not.toContain('coverage_completeness')
+      expect(feedback).not.toContain('object_inventory')
+      expect(feedback).not.toContain('dependency_ordering')
+      expect(feedback).toContain('Missing justifications')
+      expect(feedback).toContain('Steps too vague')
+    })
+
+    it('includes overall score in feedback', () => {
+      const reviewResult = {
+        scores: { coverage_completeness: 5 },
+        findings: { coverage_completeness: 'Incomplete' },
+        rawScore: 5.0,
+        verdict: 'FAIL',
+      }
+      const feedback = buildRewriteFeedback(reviewResult)
+      expect(feedback).toContain('5')
     })
   })
 })

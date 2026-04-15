@@ -28,8 +28,25 @@ check_browser_binary() {
     elif [[ -x "$HOME/.gstack/bin/browse" ]]; then
       export B="$HOME/.gstack/bin/browse"
     else
-      log_error "gstack browser binary (\$B) not found. Set \$B or install gstack browser."
-      return 1
+      # Try gstack skill's find-browse discovery
+      local found=""
+      for MARKER in .claude .codex .agents; do
+        local fb="$HOME/$MARKER/skills/gstack/browse/bin/find-browse"
+        if [[ -x "$fb" ]]; then
+          found="$("$fb" 2>/dev/null)" && break
+        fi
+        # Direct check for dist/browse
+        local direct="$HOME/$MARKER/skills/gstack/browse/dist/browse"
+        if [[ -x "$direct" ]]; then
+          found="$direct" && break
+        fi
+      done
+      if [[ -n "$found" ]]; then
+        export B="$found"
+      else
+        log_error "gstack browser binary (\$B) not found. Set \$B or install gstack browser."
+        return 1
+      fi
     fi
   fi
   if ! command -v "$B" &>/dev/null && [[ ! -x "$B" ]]; then

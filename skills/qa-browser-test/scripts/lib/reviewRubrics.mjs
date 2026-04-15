@@ -113,3 +113,65 @@ Return a JSON object:
 ${testPlanText}
 `
 }
+
+// Pure: extract review result from markdown output using multi-strategy parsing.
+// Strategy 1: extract ```json block. Strategy 2: find raw JSON with "scores" key.
+// Returns { scores, findings, rawScore, verdict } or null.
+export function parseReviewResult(markdown) {
+  if (!markdown) return null
+
+  let parsed = null
+
+  // Strategy 1: extract ```json ... ``` block
+  const jsonBlockMatch = markdown.match(/```json\s*([\s\S]*?)```/)
+  if (jsonBlockMatch) {
+    try {
+      parsed = JSON.parse(jsonBlockMatch[1].trim())
+    } catch { /* fall through to strategy 2 */ }
+  }
+
+  // Strategy 2: find raw JSON object with "scores" key
+  if (!parsed) {
+    const rawJsonMatch = markdown.match(/\{[\s\S]*"scores"[\s\S]*\}/)
+    if (rawJsonMatch) {
+      try {
+        parsed = JSON.parse(rawJsonMatch[0].trim())
+      } catch { /* not valid JSON */ }
+    }
+  }
+
+  if (!parsed || !parsed.scores) return null
+
+  // Compute score and verdict using scoreReview
+  const { score, verdict } = scoreReview(parsed.scores)
+
+  return {
+    scores: parsed.scores,
+    findings: parsed.findings || {},
+    rawScore: score,
+    verdict,
+  }
+}
+
+// Pure: build rewrite feedback from review result, including only failing criteria.
+export function buildRewriteFeedback(reviewResult) {
+  const rubrics = buildRubrics()
+  const failingCriteria = rubrics.filter(
+    (r) => (reviewResult.scores[r.id] ?? 0) < 7,
+  )
+
+  const lines = [
+    `## Review Feedback (Score: ${reviewResult.rawScore} — ${reviewResult.verdict})`,
+    '',
+    '### Failing Criteria',
+    '',
+  ]
+
+  for (const criterion of failingCriteria) {
+    const score = reviewResult.scores[criterion.id] ?? 0
+    const finding = reviewResult.findings[criterion.id] || 'No details provided'
+    lines.push(`**${criterion.id}** (score: ${score}/10): ${finding}`)
+  }
+
+  return lines.join('\n')
+}

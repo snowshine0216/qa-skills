@@ -63,6 +63,11 @@ describe('workflowState', () => {
       expect(task.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
       expect(task.updated_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     })
+
+    it('includes review_iteration defaulting to 0', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      expect(task.review_iteration).toBe(0)
+    })
   })
 
   describe('defaultRun', () => {
@@ -200,6 +205,34 @@ describe('workflowState', () => {
         })
         expect(state2.task.stages.init.status).toBe('completed')
         expect(state2.task.stages.test_plan.status).toBe('pending')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('review_iteration persists through saveState/loadState', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'wf-test-'))
+      try {
+        const state = await loadState(dir, {
+          runId: 'BCIN-REV',
+          qaPlanPath: '/plan.md',
+          envUrl: 'http://test.com',
+          user: 'u',
+          flags: { createObjects: false, headless: true },
+        })
+        expect(state.task.review_iteration).toBe(0)
+
+        const updatedTask = { ...state.task, review_iteration: 2 }
+        await saveState({ ...state, task: updatedTask })
+
+        const reloaded = await loadState(dir, {
+          runId: 'BCIN-REV',
+          qaPlanPath: '/plan.md',
+          envUrl: 'http://test.com',
+          user: 'u',
+          flags: { createObjects: false, headless: true },
+        })
+        expect(reloaded.task.review_iteration).toBe(2)
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }

@@ -12,13 +12,15 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadState, saveState, defaultTask, defaultRun, updateStageStatus, updateScenarioStatus, isRunCompleted, STAGE_ORDER } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
-import { buildTestPlanPrompt, buildTestPlanManifest } from './testPlanBuilder.mjs'
-import { buildRubrics, formatReviewPrompt } from './reviewRubrics.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
+import { buildRubrics, formatReviewPrompt, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
 import { buildObjectManifest } from './objectManifest.mjs'
-import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest } from './scenarioRunner.mjs'
+import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds } from './scenarioRunner.mjs'
 import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLessonsFile } from './learningCapture.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
+import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
+import { ensureBrowseDaemon, mintScopedToken, writeConnectionFile, readConnectionFile, buildBrowseApiReference } from './browseConnection.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -47,7 +49,10 @@ function parseArgs(argv) {
     else if (rest[i] === '--user') { opts.user = rest[++i] }
     else if (rest[i] === '--create-objects') { opts.createObjects = true }
     else if (rest[i] === '--scenario-timeout') { opts.scenarioTimeout = Number(rest[++i]) || 10 }
+    else if (rest[i] === '--scenario-filter') { opts.scenarioFilter = rest[++i] }
   }
+  // Also read from env vars (set by run.sh)
+  if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
   return opts
 }
 
@@ -64,6 +69,9 @@ async function runInit(state, opts) {
 
   const updatedTask = updateStageStatus(task, 'init', 'in_progress')
 
+  // Debug: initialize debug log
+  await debugInit(opts.runDir, task.run_id || 'unknown')
+
   // Copy QA plan to context/
   const contextDir = join(opts.runDir, 'context')
   await mkdir(contextDir, { recursive: true })
@@ -72,12 +80,16 @@ async function runInit(state, opts) {
   }
 
   // Write environment.json
-  await writeJson(join(contextDir, 'environment.json'), {
+  const envData = {
     url: opts.envUrl || task.env_url,
     user: opts.user || task.user,
     project: task.run_id,
     headless: task.flags?.headless ?? true,
-  })
+  }
+  await writeJson(join(contextDir, 'environment.json'), envData)
+
+  // Debug: env config
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
 
   // Wiki knowledge retrieval (non-fatal, operational knowledge only)
   try {
@@ -96,11 +108,43 @@ async function runInit(state, opts) {
       const wikiArtifact = _formatWikiKnowledgeArtifact(task.run_id, wikiKnowledge)
       await writeFile(join(contextDir, 'wiki_knowledge.md'), wikiArtifact, 'utf8')
       console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} operational articles`)
+      // Debug: wiki knowledge loaded
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:wiki', {
+        articlesFound: wikiKnowledge.articles.length,
+        query: task.run_id,
+        status: wikiKnowledge.status || 'ok',
+      }))
     } else {
       console.log(`[wiki] No relevant operational knowledge found`)
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:wiki', {
+        articlesFound: 0,
+        query: task.run_id,
+        status: 'empty',
+      }))
     }
   } catch (err) {
     console.log(`[wiki] Retrieval skipped: ${err.message}`)
+  }
+
+  // Start browse daemon and write connection file (non-fatal — falls back to $B)
+  const browseBinary = process.env.GSTACK_BROWSE_BINARY || 'browse'
+  try {
+    const daemonInfo = await ensureBrowseDaemon(browseBinary)
+    const scopedToken = await mintScopedToken(daemonInfo.baseUrl, daemonInfo.token, 'qa-browser-test')
+    const connectionInfo = { port: daemonInfo.port, token: scopedToken, baseUrl: daemonInfo.baseUrl }
+    await writeConnectionFile(opts.runDir, connectionInfo)
+    console.log(`[browse] Daemon running at ${daemonInfo.baseUrl} — HTTP mode enabled`)
+    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:browse', {
+      baseUrl: daemonInfo.baseUrl,
+      port: daemonInfo.port,
+      mode: 'http',
+    }))
+  } catch (err) {
+    console.log(`[browse] Daemon unavailable (${err.message}) — falling back to $B commands`)
+    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:browse', {
+      status: 'fallback',
+      reason: err.message,
+    }))
   }
 
   // Create screenshots dir
@@ -134,9 +178,29 @@ async function runTestPlan(state, opts) {
   // Read env info
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
-  // Build prompt and manifest
-  const prompt = buildTestPlanPrompt(parsedPlan, envInfo, BROWSER_REF)
+  // Read wiki knowledge if available (written during init stage)
+  let wikiKnowledge = ''
+  try {
+    wikiKnowledge = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
+  } catch { /* wiki knowledge not available — proceed without it */ }
+
+  // Check if this is a rewrite (review_feedback.md exists from prior review loop)
+  let feedback = ''
+  try {
+    feedback = await readFile(join(opts.runDir, 'review_feedback.md'), 'utf8')
+  } catch { /* no feedback — first write */ }
+
+  // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt
+  const prompt = feedback
+    ? buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge)
+    : buildTestPlanPrompt(parsedPlan, envInfo, BROWSER_REF, wikiKnowledge)
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
+
+  // Debug: test plan build
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'test_plan:build', {
+    scenarioCount: parsedPlan.scenarios?.length || 0,
+    promptLength: prompt.length,
+  }))
 
   // Write manifest
   const manifestPath = join(opts.runDir, 'spawn_manifest_test_plan.json')
@@ -156,13 +220,57 @@ async function runReview(state, opts) {
   const { task, run } = state
   if (task.stages.review.status === 'completed') return state
 
-  // Resume check: if stage is in_progress and review output exists, mark completed
+  const iteration = task.review_iteration ?? 0
+
+  // Resume check: if stage is in_progress and review output exists, parse and decide
   if (task.stages.review.status === 'in_progress') {
-    const reviewExists = await fileExists(join(opts.runDir, 'review_result.md'))
+    const reviewPath = join(opts.runDir, 'review_result.md')
+    const reviewExists = await fileExists(reviewPath)
     if (reviewExists) {
-      const completedTask = updateStageStatus(task, 'review', 'completed')
-      const updatedRun = { ...run, review_completed_at: nowIso() }
-      return { ...state, task: completedTask, run: updatedRun }
+      const reviewText = await readFile(reviewPath, 'utf8')
+      const reviewResult = parseReviewResult(reviewText)
+
+      // If unparseable or PASS or max iterations: proceed
+      if (!reviewResult || reviewResult.verdict === 'PASS' || iteration >= 3) {
+        if (!reviewResult) {
+          console.log(`[review:parse] Could not extract scores from review output. Treating as PASS.`)
+          await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+            'Could not parse review result. Treating as PASS.',
+            'Run with --debug for details.',
+          ))
+        }
+        if (iteration >= 3 && reviewResult && reviewResult.verdict === 'FAIL') {
+          console.log(`[review] Max iterations (3) reached with score ${reviewResult.rawScore}. Proceeding.`)
+        }
+        const completedTask = updateStageStatus(task, 'review', 'completed')
+        const updatedRun = { ...run, review_completed_at: nowIso() }
+        return { ...state, task: completedTask, run: updatedRun }
+      }
+
+      // FAIL and iterations < 3: write feedback and reset for rewrite
+      console.log(`[review] FAIL (score ${reviewResult.rawScore}, iteration ${iteration + 1}/3). Resetting for rewrite.`)
+      const feedback = buildRewriteFeedback(reviewResult)
+      await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
+
+      // Debug: review loop triggered
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:loop', {
+        score: reviewResult.rawScore,
+        verdict: reviewResult.verdict,
+        iteration: iteration + 1,
+        failingCriteria: Object.entries(reviewResult.scores)
+          .filter(([, v]) => v < 7)
+          .map(([k]) => k)
+          .join(', '),
+      }))
+
+      // Reset stages for rewrite
+      let resetTask = updateStageStatus(task, 'test_plan', 'pending')
+      resetTask = updateStageStatus(resetTask, 'review', 'pending')
+      resetTask = { ...resetTask, review_iteration: iteration + 1 }
+
+      await saveState({ ...state, task: resetTask, run })
+      // Return with reset state — next resume will trigger runTestPlan
+      return { ...state, task: resetTask, run }
     }
   }
 
@@ -171,6 +279,12 @@ async function runReview(state, opts) {
 
   const rubrics = buildRubrics()
   const prompt = formatReviewPrompt(rubrics, testPlanText)
+
+  // Debug: review dispatch
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:dispatch', {
+    rubricCount: rubrics.length,
+    iteration,
+  }))
 
   const manifest = {
     requests: [{
@@ -241,9 +355,10 @@ async function runObjectCreation(state, opts) {
     }
   }
 
-  // Load test plan JSON for object inventory
-  const testPlanJson = await readJson(join(opts.runDir, 'test_plan.json'), { scenarios: [] })
-  const { objects, total } = buildObjectManifest(testPlanJson.scenarios || [])
+  // Load test plan JSON for object inventory — normalize: JSON may be a plain array or { scenarios: [...] }
+  const testPlanRaw = await readJson(join(opts.runDir, 'test_plan.json'), [])
+  const testPlanScenarios = Array.isArray(testPlanRaw) ? testPlanRaw : (testPlanRaw.scenarios || [])
+  const { objects, total } = buildObjectManifest(testPlanScenarios)
 
   if (total === 0) {
     const updatedTask = updateStageStatus(task, 'object_creation', 'skipped')
@@ -281,16 +396,17 @@ async function runExecution(state, opts) {
   const { task, run } = state
   if (task.stages.execution.status === 'completed') return state
 
-  // Load test plan for scenarios
-  const testPlanJson = await readJson(join(opts.runDir, 'test_plan.json'), { scenarios: [] })
+  // Load test plan for scenarios — normalize: JSON may be a plain array or { scenarios: [...] }
+  const testPlanRaw = await readJson(join(opts.runDir, 'test_plan.json'), [])
+  const scenarios = Array.isArray(testPlanRaw) ? testPlanRaw : (testPlanRaw.scenarios || [])
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
   // If scenarios not yet in task, populate them
   let updatedTask = task
-  if (task.scenarios.length === 0 && testPlanJson.scenarios) {
+  if (task.scenarios.length === 0 && scenarios.length > 0) {
     updatedTask = {
       ...task,
-      scenarios: testPlanJson.scenarios.map((s) => ({
+      scenarios: scenarios.map((s) => ({
         id: s.id,
         title: s.title,
         priority: s.priority,
@@ -319,6 +435,13 @@ async function runExecution(state, opts) {
       screenshots: result.screenshots || [],
       observations: result.observations || [],
     })
+
+    // Debug: result consumption
+    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:result', {
+      scenarioId: scenario.id,
+      status: result.status || 'pass',
+      lessonCount: (result.lessons || []).length,
+    }))
 
     // Append lessons
     if (result.lessons && result.lessons.length > 0) {
@@ -350,8 +473,11 @@ async function runExecution(state, opts) {
 
   updatedTask = updateStageStatus(updatedTask, 'execution', 'in_progress')
 
-  // Find next pending/error scenario
-  const { testable } = buildExecutionPlan(testPlanJson.scenarios || [])
+  // Find next pending/error scenario (apply SCENARIO_FILTER if set)
+  const { testable: allTestable } = buildExecutionPlan(scenarios)
+  const testable = opts.scenarioFilter
+    ? filterByIds(allTestable, opts.scenarioFilter)
+    : allTestable
   const nextScenario = testable.find((s) => {
     const taskScenario = updatedTask.scenarios.find((ts) => ts.id === s.id)
     return taskScenario && (taskScenario.status === 'pending' || taskScenario.status === 'error')
@@ -375,9 +501,22 @@ async function runExecution(state, opts) {
     wikiText = await rf(wikiPath, 'utf8')
   } catch { /* wiki knowledge not available — proceed without it */ }
 
+  // Resolve browser reference: use HTTP API if daemon connection file exists, else $B fallback.
+  // The connection file is written by runInit; if the daemon dies mid-run the subagent will
+  // receive an HTTP error on the first command and can fall back gracefully.
+  const connectionInfo = await readConnectionFile(opts.runDir)
+  const browserRef = connectionInfo ? buildBrowseApiReference(connectionInfo) : BROWSER_REF
+
   // Build prompt and manifest for next scenario
-  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, BROWSER_REF, wikiText)
+  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, browserRef, wikiText)
   const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt)
+
+  // Debug: scenario selection
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
+    scenarioId: nextScenario.id,
+    batchIndex: 0,
+    position: testable.indexOf(nextScenario) + 1,
+  }))
 
   const manifestPath = join(opts.runDir, `spawn_manifest_exec_${nextScenario.id}.json`)
   await writeJson(manifestPath, manifest)
@@ -442,6 +581,14 @@ async function runLearning(state, opts) {
   )
 
   const updatedTask = updateStageStatus(task, 'learning', 'completed')
+
+  // Debug: learning summary
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'learning:summary', {
+    pass: counts.pass || 0,
+    fail: counts.fail || 0,
+    blocked: counts.blocked || 0,
+    totalLessons: lessonEntries.length,
+  }))
   const updatedRun = {
     ...run,
     learning_completed_at: nowIso(),
@@ -538,11 +685,23 @@ async function main() {
       console.log(`SPAWN_MANIFEST: ${err.manifestPath}`)
       return
     }
+    // Debug: error catch
+    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'error', {
+      stage: opts.stage,
+      message: err.message,
+      stack: err.stack?.split('\n').slice(0, 3).join(' | '),
+    }))
     throw err
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+import { realpathSync } from 'node:fs'
+
+// Resolve symlinks so the main guard works when invoked via a symlinked path.
+// Node resolves symlinks in import.meta.url but not in process.argv[1].
+const _realArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })()
+
+if (import.meta.url === `file://${_realArgv1}`) {
   main().catch((err) => {
     console.error(err.message)
     process.exit(1)
