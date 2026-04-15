@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -56,7 +57,11 @@ async function main() {
   process.stdout.write(`REPORT_REVIEW_RETURN:${newRound}\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Resolve symlinks so the main guard works when invoked via a symlinked path.
+// Node resolves symlinks in import.meta.url but not in process.argv[1].
+const _realArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })();
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === _realArgv1) {
   main().catch((err) => {
     process.stderr.write(`${err.message}\n`);
     process.exit(1);
