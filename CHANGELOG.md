@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.23] - 2026-04-15
+
+### Added
+- **`qa-plan-orchestrator`: `validateCanonicalLayerCompleteness`** — new Phase 4b post-validator that requires all 10 canonical top-layers to be present in the draft. For `feature_classification === 'non_user_facing'`, skips `EndToEnd` (matching `validateE2EMinimum`'s existing policy for justified omission), `i18n`, and `Accessibility`. The Phase 4b/6 `validateE2EMinimum` call now also reads `task.feature_classification` instead of hardcoding `user_facing`, so the non-user-facing justification branch actually fires. Left-shifts coverage gaps from the expensive Phase 5a review agent (~70% of BCED-4570's 170-min cost) to instant machine validation.
+- **`qa-plan-orchestrator`: all-caps acronym detection** — `validateExecutableSteps` now flags `DOM`, `API`, `CSS`, `SDK`, `XSS` as implementation-heavy wording via word-boundary regex. Catches the BCED-4570 BF-4 class of "Inspect the DOM for..." steps. Case-sensitive so natural-language words (domain, capital, assess) don't false-match.
+- **`qa-plan-orchestrator`: Wiki Knowledge Integration section in SKILL.md** — documents both the automatic read path (Phase 0 `loadRelevantKnowledge` → `context/wiki_knowledge_<FEATURE_ID>.md`) and the advisory write path (Phase 7 prints collect + compile commands). Surfaces the existing bidirectional integration that was previously invisible to Claude.
+- **`qa-plan-orchestrator`: Phase 7 wiki ingest advisory log** — after `qa_plan_final.md` promotion, prints the `strategy-knowledge` collect + compile command to feed lessons back into the wiki.
+
+### Removed
+- **`qa-plan-orchestrator`: legacy knowledge-pack subsystem** — deleted `knowledge-packs/` directory, `knowledgePack{Loader,Resolver,Retrieval,RowNormalizer,Summarizer}.mjs`, the `knowledgePackResolver.test.mjs` suite, the `--feature-family` CLI flag, and the `@tobilu/qmd` dependency (fixes the P0 vitest resolution failure tracked in TODOS.md). Coverage ledger now writes empty skeletons since retrieval candidates are no longer sourced from packs. `task.feature_family`, `task.knowledge_pack_*`, and `run.knowledge_pack_*` state fields removed from `workflowState.mjs`; associated runtime-setup metadata and Phase 1 prompt notes stripped.
+- **`@tobilu/qmd` dependency** — removed from `skills/qa-plan-orchestrator/package.json`; lockfile regenerated.
+
 ## [0.7.22] - 2026-04-15
 
 ### Added

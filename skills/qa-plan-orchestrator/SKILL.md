@@ -24,7 +24,7 @@ Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases
 
 | Phase | Name | Description |
 |-------|------|-------------|
-| 0 | Runtime Setup | Load task state, resolve knowledge pack, write runtime setup artifacts |
+| 0 | Runtime Setup | Load task state, retrieve wiki knowledge, write runtime setup artifacts |
 | 1 | Evidence Gathering | Spawn source-family agents (Jira, Confluence, GitHub, Figma) in parallel |
 | 2 | Artifact Index | Build artifact lookup table from context directory |
 | 3 | Coverage Mapping | Generate coverage ledger from evidence artifacts |
@@ -38,7 +38,7 @@ Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases
 ## Usage
 
 ```bash
-bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--feature-family <key>] [--confluence-url <url>]
+bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--confluence-url <url>]
 ```
 
 ### Arguments
@@ -46,7 +46,6 @@ bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resum
 - `ISSUE_KEY` — Jira issue key (e.g. `BCIN-1234`) — **required**
 - `--dry-run` — Run phases but skip Teams notification
 - `--resume` — Resume from last completed phase (skips phases already in `task.json`)
-- `--feature-family <key>` — Knowledge pack key to load (e.g. `report-editor`). Optional when `benchmarks/qa-plan-v2/cases.json` has an entry for the feature ID.
 - `--confluence-url <url>` — Seed Confluence page URL for Phase 0. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run.
 
 ### Examples
@@ -60,9 +59,6 @@ bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --dry-run
 
 # Resume after interruption
 bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --resume
-
-# Explicit knowledge pack (for features not in cases.json)
-bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-9999 --feature-family report-editor
 
 # With seed Confluence URL (triggers confluence source-family agent in Phase 1)
 bash skills/qa-plan-orchestrator/scripts/run.sh BCED-4080 --confluence-url https://microstrategy.atlassian.net/wiki/spaces/BEC/pages/5744918780
@@ -90,6 +86,43 @@ output/qa-plan-orchestrator/BCIN-1234/
     ├── qa_plan_phase5b_r1.md
     └── qa_plan_phase6_r1.md
 ```
+
+## Wiki Knowledge Integration (bidirectional)
+
+The orchestrator reads from and writes to the `strategy-knowledge` wiki. See
+`skills/strategy-knowledge/SKILL.md` for the full wiki lifecycle.
+
+### Read path (automatic, every run)
+
+In Phase 0, `runPhase.mjs` calls `loadRelevantKnowledge()` from `lib/wiki-retrieval.mjs`
+using query texts derived from `feature_id` and `deep_research_topics`. Up to 5 matching
+articles are rendered into `context/wiki_knowledge_<FEATURE_ID>.md` with an `UNTRUSTED`
+header. Downstream phases (4a/4b/5a) can reference this file as supplementary context.
+
+Logs:
+- `[wiki] Loaded N articles for <FEATURE_ID>` — articles found
+- `[wiki] No relevant knowledge found for <FEATURE_ID>` — empty search
+- `[wiki] Retrieval skipped: <reason>` — non-fatal failure (wiki never blocks a run)
+
+### Write path (advisory, post-run)
+
+After `qa_plan_final.md` is promoted in Phase 7, the orchestrator prints a wiki ingest
+advisory naming the commands to feed lessons learned back into the wiki:
+
+```
+[wiki] Ingest advisory: run
+  bash skills/strategy-knowledge/scripts/run.sh collect --source qa-plan-orchestrator --run <ISSUE_KEY>
+  bash skills/strategy-knowledge/scripts/run.sh compile --source qa-plan-orchestrator --run <ISSUE_KEY>
+```
+
+Collect + compile stay operator-driven (not automatic) so humans review what lands in the
+wiki. Compiled articles start as `status: draft` and must be reviewed before retrieval
+surfaces them by default.
+
+### Disabling retrieval
+
+Set `KNOWLEDGE_DIR` to an empty directory or delete the repo `knowledge/` directory.
+Retrieval falls through silently.
 
 ## Required Environment Variables
 

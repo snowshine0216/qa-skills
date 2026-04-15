@@ -44,6 +44,9 @@ const IMPLEMENTATION_TOKENS = [
   'updatefuncreactcomponent',
 ];
 
+const ALL_CAPS_ACRONYM_TOKENS = ['DOM', 'API', 'CSS', 'SDK', 'XSS'];
+const ALL_CAPS_ACRONYM_REGEX = new RegExp(`\\b(${ALL_CAPS_ACRONYM_TOKENS.join('|')})\\b`);
+
 const STOPWORDS = new Set([
   'the',
   'and',
@@ -289,6 +292,10 @@ function scenarioBlocks(content) {
 
 function hasCamelCaseImplementationToken(line) {
   return /[a-z]+[A-Z][A-Za-z0-9]+/.test(line);
+}
+
+function hasAllCapsAcronymToken(line) {
+  return ALL_CAPS_ACRONYM_REGEX.test(line);
 }
 
 function topLevelBullets(content) {
@@ -780,7 +787,7 @@ export function validateExecutableSteps(content) {
     if (bulletIndent(line) < 8) continue;
     const lower = line.toLowerCase();
     const matchedToken = IMPLEMENTATION_TOKENS.find((token) => lower.includes(token));
-    if (matchedToken || hasCamelCaseImplementationToken(line)) {
+    if (matchedToken || hasCamelCaseImplementationToken(line) || hasAllCapsAcronymToken(line)) {
       failures.push(`Implementation-heavy wording found in action step: ${line}`);
     }
   }
@@ -1002,6 +1009,16 @@ export function validatePhase4aSubcategoryDraft(content) {
   }
 
   return { ok: failures.length === 0, failures };
+}
+
+export function validateCanonicalLayerCompleteness(content, { skipLayers = [] } = {}) {
+  const required = CANONICAL_TOP_LAYERS.filter((layer) => !skipLayers.includes(layer));
+  const present = new Set(topLevelBullets(content));
+  const missing = required.filter((layer) => !present.has(layer));
+  return {
+    ok: missing.length === 0,
+    failures: missing.map((layer) => `Canonical top-layer "${layer}" is missing from Phase 4b draft.`),
+  };
 }
 
 export function validatePhase4bCategoryLayering(content) {

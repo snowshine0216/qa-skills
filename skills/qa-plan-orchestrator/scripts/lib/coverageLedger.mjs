@@ -21,16 +21,12 @@ function normalizeCandidate(candidate = {}) {
 
 export function buildCoverageLedgerArtifacts({
   featureId,
-  knowledgePackKey,
-  knowledgePackVersion,
   candidates = [],
 }) {
   const normalizedCandidates = candidates.map(normalizeCandidate);
   const json = {
     feature_id: featureId,
     generated_at: new Date().toISOString(),
-    knowledge_pack_key: knowledgePackKey || null,
-    knowledge_pack_version: knowledgePackVersion || null,
     candidates: normalizedCandidates,
   };
 
@@ -41,10 +37,6 @@ export function buildCoverageLedgerArtifacts({
     : '- none';
 
   const markdown = `# Coverage Ledger
-
-## Coverage Rules Used
-- knowledge_pack_key: ${knowledgePackKey || 'none'}
-- knowledge_pack_version: ${knowledgePackVersion || 'none'}
 
 ## Scenario Mapping Table
 ${rows}

@@ -8,11 +8,6 @@ describe('buildWikiQueryTexts', () => {
     expect(result).toContain('FEAT-1')
   })
 
-  it('includes feature_family when present', () => {
-    const result = buildWikiQueryTexts({ feature_family: 'payments' }, 'FEAT-1')
-    expect(result).toContain('payments')
-  })
-
   it('includes deep_research_topics', () => {
     const result = buildWikiQueryTexts({ deep_research_topics: ['auth', 'rbac'] }, 'FEAT-1')
     expect(result).toContain('auth')
@@ -20,13 +15,13 @@ describe('buildWikiQueryTexts', () => {
   })
 
   it('filters out null/undefined/empty values', () => {
-    const result = buildWikiQueryTexts({ feature_family: null, deep_research_topics: ['', null] }, 'FEAT-1')
+    const result = buildWikiQueryTexts({ deep_research_topics: ['', null] }, 'FEAT-1')
     expect(result).toEqual(['FEAT-1'])
   })
 
   it('handles missing deep_research_topics gracefully', () => {
-    const result = buildWikiQueryTexts({ feature_family: 'qa' }, 'KEY-99')
-    expect(result).toEqual(['KEY-99', 'qa'])
+    const result = buildWikiQueryTexts({}, 'KEY-99')
+    expect(result).toEqual(['KEY-99'])
   })
 })
 

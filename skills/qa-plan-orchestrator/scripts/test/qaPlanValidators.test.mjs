@@ -11,6 +11,8 @@ import {
   validateStandardQaChecklist,
   validatePhase4bCategoryLayering,
   validateFinalLayering,
+  validateCanonicalLayerCompleteness,
+  validateExecutableSteps,
 } from '../lib/qaPlanValidators.mjs'
 
 // ---------------------------------------------------------------------------
@@ -968,5 +970,128 @@ describe('validateFinalLayering — standard checklist stubs allowed without ful
     ].join('\n') + '\n'
     const { failures } = validateFinalLayering(content)
     expect(failures.some((f) => f.includes('Core Functional Flows'))).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// validateCanonicalLayerCompleteness — left-shifted from Phase 5a review agent
+// Catches BCED-4570-style BF-3 (missing canonical layers) at Phase 4b post-validation.
+// ---------------------------------------------------------------------------
+
+describe('validateCanonicalLayerCompleteness', () => {
+  const allTenLayers = [
+    '- EndToEnd',
+    '- Core Functional Flows',
+    '- Error Handling / Recovery',
+    '- Regression / Known Risks',
+    '- Compatibility',
+    '- Security',
+    '- i18n',
+    '- Accessibility',
+    '- Performance / Resilience',
+    '- Out of Scope / Assumptions',
+  ].join('\n') + '\n'
+
+  it('passes when all 10 canonical layers are present', () => {
+    const { ok, failures } = validateCanonicalLayerCompleteness(allTenLayers)
+    expect(ok).toBe(true)
+    expect(failures).toHaveLength(0)
+  })
+
+  it('fails when Performance / Resilience is missing (BF-3 repro)', () => {
+    const content = allTenLayers.replace('- Performance / Resilience\n', '')
+    const { ok, failures } = validateCanonicalLayerCompleteness(content)
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('Performance / Resilience'))).toBe(true)
+  })
+
+  it('fails when Regression / Known Risks is missing', () => {
+    const content = allTenLayers.replace('- Regression / Known Risks\n', '')
+    const { ok, failures } = validateCanonicalLayerCompleteness(content)
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('Regression / Known Risks'))).toBe(true)
+  })
+
+  it('skips layers listed in skipLayers option', () => {
+    const content = allTenLayers
+      .replace('- i18n\n', '')
+      .replace('- Accessibility\n', '')
+    const { ok, failures } = validateCanonicalLayerCompleteness(content, {
+      skipLayers: ['i18n', 'Accessibility'],
+    })
+    expect(ok).toBe(true)
+    expect(failures).toHaveLength(0)
+  })
+
+  it('reports every missing layer, not just the first', () => {
+    const content = '- Core Functional Flows\n- Compatibility\n'
+    const { ok, failures } = validateCanonicalLayerCompleteness(content)
+    expect(ok).toBe(false)
+    // 10 canonical - 2 present = 8 missing
+    expect(failures).toHaveLength(8)
+  })
+
+  it('non_user_facing skip list (EndToEnd + i18n + Accessibility) — matches validateE2EMinimum policy', () => {
+    // backend-only plan: no EndToEnd, no i18n, no Accessibility — should pass
+    const content = [
+      '- Core Functional Flows',
+      '- Error Handling / Recovery',
+      '- Regression / Known Risks',
+      '- Compatibility',
+      '- Security',
+      '- Performance / Resilience',
+      '- Out of Scope / Assumptions',
+    ].join('\n') + '\n'
+    const { ok } = validateCanonicalLayerCompleteness(content, {
+      skipLayers: ['EndToEnd', 'i18n', 'Accessibility'],
+    })
+    expect(ok).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// validateExecutableSteps — all-caps acronym detection (BF-4 from BCED-4570)
+// ---------------------------------------------------------------------------
+
+describe('validateExecutableSteps — all-caps acronym detection', () => {
+  const wrapStep = (text) => [
+    '- Core Functional Flows',
+    '    * A sub category',
+    '        - A scenario <P1>',
+    `            - ${text}`,
+    '                - Verify the expected outcome is visible',
+  ].join('\n') + '\n'
+
+  it('flags DOM as implementation-heavy (BF-4 repro)', () => {
+    const content = wrapStep('Inspect the DOM for the Upload Dashboard button')
+    const { failures } = validateExecutableSteps(content)
+    expect(failures.some((f) => f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+
+  it('flags API as implementation-heavy', () => {
+    const content = wrapStep('Check the REST API response payload')
+    const { failures } = validateExecutableSteps(content)
+    expect(failures.some((f) => f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+
+  it('flags CSS, SDK, XSS as implementation-heavy', () => {
+    const contentCss = wrapStep('Review the CSS cascade order')
+    const contentSdk = wrapStep('Inspect the SDK initialization path')
+    const contentXss = wrapStep('Test for XSS injection in the title field')
+    expect(validateExecutableSteps(contentCss).failures.some((f) => f.includes('Implementation-heavy wording'))).toBe(true)
+    expect(validateExecutableSteps(contentSdk).failures.some((f) => f.includes('Implementation-heavy wording'))).toBe(true)
+    expect(validateExecutableSteps(contentXss).failures.some((f) => f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+
+  it('does NOT flag substrings like domain, capital, rapid, assess', () => {
+    const content = [
+      '- Core Functional Flows',
+      '    * A sub category',
+      '        - A scenario <P1>',
+      '            - Use the domain name in the address bar and navigate rapidly',
+      '                - Confirm the page title updates to the new capital city',
+    ].join('\n') + '\n'
+    const { failures } = validateExecutableSteps(content)
+    expect(failures.every((f) => !f.includes('Implementation-heavy wording'))).toBe(true)
   })
 })
