@@ -50,11 +50,9 @@ function parseArgs(argv) {
     else if (rest[i] === '--create-objects') { opts.createObjects = true }
     else if (rest[i] === '--scenario-timeout') { opts.scenarioTimeout = Number(rest[++i]) || 10 }
     else if (rest[i] === '--scenario-filter') { opts.scenarioFilter = rest[++i] }
-    else if (rest[i] === '--batch-size') { opts.batchSize = Number(rest[++i]) || 8 }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
-  if (!opts.batchSize && process.env.BATCH_SIZE) { opts.batchSize = Number(process.env.BATCH_SIZE) || 8 }
   return opts
 }
 
@@ -503,7 +501,9 @@ async function runExecution(state, opts) {
     wikiText = await rf(wikiPath, 'utf8')
   } catch { /* wiki knowledge not available — proceed without it */ }
 
-  // Resolve browser reference: use HTTP API if daemon connection available, else $B fallback
+  // Resolve browser reference: use HTTP API if daemon connection file exists, else $B fallback.
+  // The connection file is written by runInit; if the daemon dies mid-run the subagent will
+  // receive an HTTP error on the first command and can fall back gracefully.
   const connectionInfo = await readConnectionFile(opts.runDir)
   const browserRef = connectionInfo ? buildBrowseApiReference(connectionInfo) : BROWSER_REF
 

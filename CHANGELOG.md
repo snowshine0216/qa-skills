@@ -5,7 +5,6 @@
 ### Added
 - **`qa-browser-test`: browse daemon HTTP mode** — `runInit` now starts the gstack browse daemon at stage init and writes `context/browse_connection.json` with a scoped token. When the connection file exists, `runExecution` injects the HTTP API reference into scenario prompts instead of `$B` fallback commands. Daemon unavailability is non-fatal (falls back gracefully to `$B`).
 - **`qa-browser-test`: SCENARIO_FILTER support** — `--scenario <ids>` CLI flag and `SCENARIO_FILTER` env var now filter execution to a comma-separated subset of scenario IDs. Previously parsed but never applied.
-- **`qa-browser-test`: BATCH_SIZE wiring** — `--batch-size <n>` CLI flag and `BATCH_SIZE` env var are now read into `opts.batchSize` for downstream use.
 - **`qa-browser-test`: wiki knowledge integration** — `runInit` retrieves relevant operational articles from the local wiki knowledge base and writes `context/wiki_knowledge.md`. Both test plan builder and scenario executor consume this as an `UNTRUSTED` reference section.
 - **`qa-browser-test`: NLG test plan steps** — `buildTestPlanPrompt` instructs the test plan subagent to write natural-language steps with selector hints rather than raw `$B` commands. Produces plans that read like human-written test cases.
 - **`qa-browser-test`: review loop** — `runReview` now parses reviewer scores and resets `test_plan` + `review` stages to `pending` on FAIL (up to 3 iterations) before writing `review_feedback.md`. Previously all reviews passed unconditionally.
@@ -17,7 +16,7 @@
 - **`browseConnection.mjs`: shell injection fix** — `ensureBrowseDaemon` now uses `spawnSync` array form instead of `execSync` template string. Eliminates shell injection risk from `GSTACK_BROWSE_BINARY` values with spaces or metacharacters. ENOENT detection updated to use `result.error.code`.
 - **`reviewRubrics.mjs`**: removed dead `testPlanText` parameter from `buildRewriteFeedback` signature and all call sites.
 - **`debugLog.mjs`**: `sanitizeValue` now uses `includes()` instead of exact equality, preventing partial-match password leakage in debug output.
-- **`learningCapture.mjs`**: `buildTestReport` and `buildKnowledgeArticle` accept optional `dateStr` parameter for testability. `truncateLessons` is now a private function (not exported).
+- **`learningCapture.mjs`**: internal cleanup only — `truncateLessons` is now a private function (not exported); `buildTestReport` and `buildKnowledgeArticle` removed (no production callers).
 - **Removed unused exports**: `buildBatchPlan`, `buildBatchSummary` from `scenarioRunner.mjs`; `buildTestReport`, `buildKnowledgeArticle` from `learningCapture.mjs`. Corresponding unit tests removed.
 
 ### Fixed

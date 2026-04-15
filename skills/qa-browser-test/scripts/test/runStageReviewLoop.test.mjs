@@ -7,14 +7,14 @@
  *   3. PASS result → stage moves to completed, no reset
  *
  * Isolation strategy:
- *   - Each test uses a real mkdtempSync temp dir (no filesystem mocks)
+ *   - Each test uses a real mkdtempSync temp dir (cleaned up in finally blocks)
  *   - Tests drive runStage.mjs via spawnSync (subprocess tests)
  *   - Pre-writes review_result.md with fixture content (simulates reviewer subagent output)
  *   - vi.mock is NOT used — mocks do not cross process boundaries in spawnSync tests
  */
 
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -96,95 +96,107 @@ function makeReviewInProgressTask(runId, iteration = 0) {
 describe('runStage — review loop (FAIL → feedback → reset)', () => {
   it('FAIL result with iteration 0 → writes review_feedback.md and resets test_plan + review to pending', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-review-loop-test-'))
-    mkdirSync(join(runDir, 'context'), { recursive: true })
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
 
-    // Pre-write test_plan.md (review stage needs to read it)
-    writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
+      // Pre-write test_plan.md (review stage needs to read it)
+      writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
 
-    // Pre-write FAIL review result (simulates reviewer subagent output)
-    writeFileSync(join(runDir, 'review_result.md'), FAIL_REVIEW_RESULT)
+      // Pre-write FAIL review result (simulates reviewer subagent output)
+      writeFileSync(join(runDir, 'review_result.md'), FAIL_REVIEW_RESULT)
 
-    // Write task.json with review = in_progress, iteration = 0
-    const task = makeReviewInProgressTask('REVIEW-LOOP-01', 0)
-    writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-    writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('REVIEW-LOOP-01')))
+      // Write task.json with review = in_progress, iteration = 0
+      const task = makeReviewInProgressTask('REVIEW-LOOP-01', 0)
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('REVIEW-LOOP-01')))
 
-    const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
-      env: { ...process.env },
-      timeout: 15000,
-    })
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
+        env: { ...process.env },
+        timeout: 15000,
+      })
 
-    const stderr = result.stderr?.toString() || ''
-    expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
-    expect(result.status).toBe(0)
+      const stderr = result.stderr?.toString() || ''
+      expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
+      expect(result.status).toBe(0)
 
-    // review_feedback.md must be written
-    expect(existsSync(join(runDir, 'review_feedback.md'))).toBe(true)
-    const feedback = readFileSync(join(runDir, 'review_feedback.md'), 'utf8')
-    expect(feedback).toContain('FAIL')
-    expect(feedback).toContain('Failing Criteria')
+      // review_feedback.md must be written
+      expect(existsSync(join(runDir, 'review_feedback.md'))).toBe(true)
+      const feedback = readFileSync(join(runDir, 'review_feedback.md'), 'utf8')
+      expect(feedback).toContain('FAIL')
+      expect(feedback).toContain('Failing Criteria')
 
-    // task.json must show test_plan and review reset to pending
-    const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-    expect(savedTask.stages.test_plan.status).toBe('pending')
-    expect(savedTask.stages.review.status).toBe('pending')
-    expect(savedTask.review_iteration).toBe(1)
+      // task.json must show test_plan and review reset to pending
+      const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(savedTask.stages.test_plan.status).toBe('pending')
+      expect(savedTask.stages.review.status).toBe('pending')
+      expect(savedTask.review_iteration).toBe(1)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 
   it('FAIL result at max iterations (3) → stage completed, no feedback file written', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-review-max-test-'))
-    mkdirSync(join(runDir, 'context'), { recursive: true })
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
 
-    writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
-    writeFileSync(join(runDir, 'review_result.md'), FAIL_REVIEW_RESULT)
+      writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
+      writeFileSync(join(runDir, 'review_result.md'), FAIL_REVIEW_RESULT)
 
-    // iteration = 3 → max reached, must proceed to completed
-    const task = makeReviewInProgressTask('REVIEW-LOOP-02', 3)
-    writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-    writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('REVIEW-LOOP-02')))
+      // iteration = 3 → max reached, must proceed to completed
+      const task = makeReviewInProgressTask('REVIEW-LOOP-02', 3)
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('REVIEW-LOOP-02')))
 
-    const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
-      env: { ...process.env },
-      timeout: 15000,
-    })
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
+        env: { ...process.env },
+        timeout: 15000,
+      })
 
-    const stderr = result.stderr?.toString() || ''
-    expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
-    expect(result.status).toBe(0)
+      const stderr = result.stderr?.toString() || ''
+      expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
+      expect(result.status).toBe(0)
 
-    // review_feedback.md must NOT be written (we're proceeding past max iterations)
-    expect(existsSync(join(runDir, 'review_feedback.md'))).toBe(false)
+      // review_feedback.md must NOT be written (we're proceeding past max iterations)
+      expect(existsSync(join(runDir, 'review_feedback.md'))).toBe(false)
 
-    // task.json must show review as completed
-    const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-    expect(savedTask.stages.review.status).toBe('completed')
+      // task.json must show review as completed
+      const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(savedTask.stages.review.status).toBe('completed')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 
   it('PASS result → stage completed, review_feedback.md not written', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-review-pass-test-'))
-    mkdirSync(join(runDir, 'context'), { recursive: true })
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
 
-    writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
-    writeFileSync(join(runDir, 'review_result.md'), PASS_REVIEW_RESULT)
+      writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
+      writeFileSync(join(runDir, 'review_result.md'), PASS_REVIEW_RESULT)
 
-    const task = makeReviewInProgressTask('REVIEW-LOOP-03', 0)
-    writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-    writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('REVIEW-LOOP-03')))
+      const task = makeReviewInProgressTask('REVIEW-LOOP-03', 0)
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('REVIEW-LOOP-03')))
 
-    const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
-      env: { ...process.env },
-      timeout: 15000,
-    })
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
+        env: { ...process.env },
+        timeout: 15000,
+      })
 
-    const stderr = result.stderr?.toString() || ''
-    expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
-    expect(result.status).toBe(0)
+      const stderr = result.stderr?.toString() || ''
+      expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
+      expect(result.status).toBe(0)
 
-    // No feedback file for PASS
-    expect(existsSync(join(runDir, 'review_feedback.md'))).toBe(false)
+      // No feedback file for PASS
+      expect(existsSync(join(runDir, 'review_feedback.md'))).toBe(false)
 
-    // task.json must show review as completed
-    const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-    expect(savedTask.stages.review.status).toBe('completed')
+      // task.json must show review as completed
+      const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(savedTask.stages.review.status).toBe('completed')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 })

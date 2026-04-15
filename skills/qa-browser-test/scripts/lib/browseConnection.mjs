@@ -55,22 +55,29 @@ export async function ensureBrowseDaemon(browseBinary, timeoutMs = 10000) {
   const { readFile: rf } = await import('node:fs/promises')
   const { homedir } = await import('node:os')
 
-  const stateFile = join(homedir(), '.gstack', 'browse.json')
+  const stateFile = process.env.GSTACK_BROWSE_STATE_FILE || join(homedir(), '.gstack', 'browse.json')
+  const explicitBinaryProvided = typeof process.env.GSTACK_BROWSE_BINARY === 'string' && process.env.GSTACK_BROWSE_BINARY.length > 0
+  const reuseExisting =
+    process.env.GSTACK_BROWSE_REUSE_EXISTING === '1' ||
+    process.env.GSTACK_BROWSE_REUSE_EXISTING === 'true' ||
+    !explicitBinaryProvided
 
-  // Check if daemon is already running
-  try {
-    const existing = JSON.parse(await rf(stateFile, 'utf8'))
-    if (existing.port && existing.token) {
-      // Verify it's alive
-      const resp = await fetch(`http://127.0.0.1:${existing.port}/health`, {
-        headers: { Authorization: `Bearer ${existing.token}` },
-        signal: AbortSignal.timeout(3000),
-      })
-      if (resp.ok) {
-        return { port: existing.port, token: existing.token, pid: existing.pid, baseUrl: `http://127.0.0.1:${existing.port}` }
+  // Check if daemon is already running (skip when an explicit binary override requests isolation)
+  if (reuseExisting) {
+    try {
+      const existing = JSON.parse(await rf(stateFile, 'utf8'))
+      if (existing.port && existing.token) {
+        // Verify it's alive
+        const resp = await fetch(`http://127.0.0.1:${existing.port}/health`, {
+          headers: { Authorization: `Bearer ${existing.token}` },
+          signal: AbortSignal.timeout(3000),
+        })
+        if (resp.ok) {
+          return { port: existing.port, token: existing.token, pid: existing.pid, baseUrl: `http://127.0.0.1:${existing.port}` }
+        }
       }
-    }
-  } catch { /* daemon not running, start it */ }
+    } catch { /* daemon not running, start it */ }
+  }
 
   // Start daemon by running a simple command (array form avoids shell injection)
   let binaryFound = true

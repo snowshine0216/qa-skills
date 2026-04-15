@@ -13,7 +13,7 @@ Steps:
 ${stepsText}`
 }
 
-export function buildTestPlanPrompt(parsedPlan, envInfo, browserRef, wikiKnowledge = '') {
+export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowledge = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
     .join('\n\n')
