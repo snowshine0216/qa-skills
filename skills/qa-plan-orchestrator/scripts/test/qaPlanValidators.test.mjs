@@ -1030,6 +1030,23 @@ describe('validateCanonicalLayerCompleteness', () => {
     // 10 canonical - 2 present = 8 missing
     expect(failures).toHaveLength(8)
   })
+
+  it('non_user_facing skip list (EndToEnd + i18n + Accessibility) — matches validateE2EMinimum policy', () => {
+    // backend-only plan: no EndToEnd, no i18n, no Accessibility — should pass
+    const content = [
+      '- Core Functional Flows',
+      '- Error Handling / Recovery',
+      '- Regression / Known Risks',
+      '- Compatibility',
+      '- Security',
+      '- Performance / Resilience',
+      '- Out of Scope / Assumptions',
+    ].join('\n') + '\n'
+    const { ok } = validateCanonicalLayerCompleteness(content, {
+      skipLayers: ['EndToEnd', 'i18n', 'Accessibility'],
+    })
+    expect(ok).toBe(true)
+  })
 })
 
 // ---------------------------------------------------------------------------

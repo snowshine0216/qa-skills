@@ -967,7 +967,12 @@ function buildDesignValidationContext(task) {
 
 function buildCanonicalCompletenessContext(task) {
   const classification = String(task.feature_classification || '').trim().toLowerCase()
-  const skipLayers = classification === 'non_user_facing' ? ['i18n', 'Accessibility'] : []
+  // Must match validateE2EMinimum's non_user_facing policy: EndToEnd can be omitted
+  // if justified in "Out of Scope / Assumptions". Also skip i18n/Accessibility for
+  // backend-only features that have no UI surface.
+  const skipLayers = classification === 'non_user_facing'
+    ? ['EndToEnd', 'i18n', 'Accessibility']
+    : []
   return { skipLayers }
 }
 
