@@ -133,11 +133,10 @@ Or set in `~/.qa-skills/.env`:
 ```bash
 QA_SKILLS_TELEMETRY=on
 QA_SKILLS_TELEMETRY_URL=https://yhbzezkmjiwosdaysgeh.supabase.co/functions/v1/telemetry
-# Supabase Publishable API Key (public — designed for client embedding). Required so
-# the Edge Function gateway doesn't reject POSTs with 401. Grab it from your Supabase
-# dashboard → Settings → API Keys → Publishable key (starts with sb_publishable_).
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-# Legacy fallback: SUPABASE_ANON_KEY is still accepted if only the old anon JWT is available.
+# Supabase anon key (public — designed for client embedding). Required so the
+# Edge Function gateway doesn't reject POSTs with 401. Grab it from your
+# Supabase dashboard → Settings → API → anon public.
+SUPABASE_ANON_KEY=eyJ...
 ```
 
 `qa-skills setup` also prompts you to opt in during initial configuration.

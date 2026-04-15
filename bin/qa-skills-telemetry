@@ -85,16 +85,14 @@ fi
 
 # ── Remote push (fire-and-forget, background) ──────────────────────────────
 # Same stdin approach as bin/qa-skills line 116-120 (avoids process list exposure).
-# Supabase Edge Functions require an apikey/Bearer header. Prefer the new
-# Publishable API Key (sb_publishable_...); fall back to legacy anon JWT if
-# only SUPABASE_ANON_KEY is set. Both are public by design.
+# Supabase Edge Functions require an apikey/Bearer header. The anon key is
+# public by design (safe to commit).
 if [ -n "${QA_SKILLS_TELEMETRY_URL:-}" ]; then
-  API_KEY="${SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_ANON_KEY:-}}"
-  if [ -n "$API_KEY" ]; then
+  if [ -n "${SUPABASE_ANON_KEY:-}" ]; then
     printf '%s' "$EVENT" | curl -fsSL --max-time 5 -X POST \
       -H "Content-Type: application/json" \
-      -H "apikey: ${API_KEY}" \
-      -H "Authorization: Bearer ${API_KEY}" \
+      -H "apikey: ${SUPABASE_ANON_KEY}" \
+      -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
       --data-binary @- \
       "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
   else

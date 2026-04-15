@@ -3,8 +3,8 @@
 ## [0.7.23.2] - 2026-04-15
 
 ### Fixed
-- **telemetry: 401 "Missing authorization header" on every remote POST** — Supabase Edge Functions reject requests that don't include an `apikey`/`Authorization: Bearer` header, and both telemetry callers (`bin/qa-skills` `_record_telemetry` and standalone `bin/qa-skills-telemetry`) were POSTing with no auth header at all. Every telemetry event hit the gateway and 401'd before reaching the function. Now both scripts read `SUPABASE_PUBLISHABLE_KEY` (new Supabase Publishable API Key format, `sb_publishable_...`) and fall back to `SUPABASE_ANON_KEY` (legacy anon JWT). When either is set, requests include `apikey:` + `Authorization: Bearer` headers; when neither is set, the previous no-auth POST is preserved for custom non-Supabase endpoints.
-- **`.env.example`: add `SUPABASE_PUBLISHABLE_KEY`** — documents where to grab the public key (Supabase dashboard → Settings → API Keys → Publishable) and that it is safe to commit.
+- **telemetry: 401 "Missing authorization header" on every remote POST** — Supabase Edge Functions reject requests without an `apikey`/`Authorization: Bearer` header, and both telemetry callers (`bin/qa-skills` `_record_telemetry` and standalone `bin/qa-skills-telemetry`) were POSTing with no auth header at all. Every event 401'd at the gateway before reaching the function. Both scripts now read `SUPABASE_ANON_KEY` and send it as both `apikey:` and `Authorization: Bearer` headers. When the var is unset, the previous no-auth POST is preserved for non-Supabase endpoints.
+- **`.env.example`: commit the upstream `SUPABASE_ANON_KEY`** — the anon key is public by design (Supabase ships them in clients), so committing it means new setups work out of the box.
 - **`README.md`: update telemetry setup** — the configuration example now shows the required auth env var alongside `QA_SKILLS_TELEMETRY_URL`.
 
 ## [0.7.23.1] - 2026-04-15

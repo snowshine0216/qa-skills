@@ -113,16 +113,14 @@ _record_telemetry() {
   fi
 
   # Remote push — stdin not -d (avoids process list exposure), background + disown.
-  # Supabase Edge Functions require an apikey/Bearer header. Prefer the new
-  # Publishable API Key (sb_publishable_...); fall back to legacy anon JWT if
-  # only SUPABASE_ANON_KEY is set. Both are public by design.
+  # Supabase Edge Functions require an apikey/Bearer header. The anon key is
+  # public by design (safe to commit).
   if [ -n "${QA_SKILLS_TELEMETRY_URL:-}" ]; then
-    local api_key="${SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_ANON_KEY:-}}"
-    if [ -n "$api_key" ]; then
+    if [ -n "${SUPABASE_ANON_KEY:-}" ]; then
       printf '%s' "$event" | curl -fsSL --max-time 5 -X POST \
         -H "Content-Type: application/json" \
-        -H "apikey: ${api_key}" \
-        -H "Authorization: Bearer ${api_key}" \
+        -H "apikey: ${SUPABASE_ANON_KEY}" \
+        -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
         --data-binary @- \
         "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
     else
