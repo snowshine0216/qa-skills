@@ -31,7 +31,7 @@ Optional:
 
 Debug:
   --debug                    Enable debug logging (writes debug.md to run dir)
-  --dry-run                  Run Stages 1-3 only (init, test plan, review); skip execution
+  --dry-run                  Run Stages 1-4 only (init, prereqs, test plan, review); skip execution
 
 Credentials: Set QA_BROWSER_TEST_USER and QA_BROWSER_TEST_PASS env vars (preferred),
              or use --credentials user:pass (visible in process list — less secure).

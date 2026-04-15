@@ -3,7 +3,7 @@
 // Pure functions: canAutoGenerate, buildTextFileContent, buildCsvContent
 // I/O functions: writeTestDataFile, generateStandaloneFiles, copyExistingFiles
 
-import { copyFile, mkdir, readdir } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
 const AUTO_GENERATE_EXTENSIONS = new Set(['.txt', '.csv'])
@@ -50,7 +50,6 @@ export async function writeTestDataFile(outputDir, fileName, content) {
     throw new Error(`path traversal detected: ${fileName}`)
   }
   await mkdir(outputDir, { recursive: true })
-  const { writeFile } = await import('node:fs/promises')
   await writeFile(resolvedPath, content, 'utf8')
 }
 

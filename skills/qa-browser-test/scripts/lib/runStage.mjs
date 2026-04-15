@@ -7,7 +7,7 @@
 // - Saves state
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
-import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, cp, mkdir, readdir } from 'node:fs/promises'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadState, saveState, defaultTask, defaultRun, updateStageStatus, updateScenarioStatus, isRunCompleted, STAGE_ORDER } from './workflowState.mjs'
@@ -202,7 +202,6 @@ async function runPrerequisiteAnalysis(state, opts) {
 
   let existingFiles = []
   try {
-    const { readdir } = await import('node:fs/promises')
     existingFiles = await readdir(orchestratorTestDataDir)
     console.error(`[prereq] Found ${existingFiles.length} existing test data files in qa-plan-orchestrator output`)
   } catch {

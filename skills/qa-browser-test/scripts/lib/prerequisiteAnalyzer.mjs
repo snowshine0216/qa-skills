@@ -24,11 +24,13 @@ export function extractImplicitPrerequisites(parsedPlan) {
   for (const scenario of parsedPlan.scenarios) {
     const steps = scenario.steps || []
     for (const step of steps) {
+      if (!step.action) continue
       const match = step.action.match(FILE_PATTERN_RE)
       if (!match) continue
 
       const extension = `.${match[1].toLowerCase()}`
       const description = step.action
+      const objectName = `implicit_${extension.slice(1)}_${seen.size + 1}`
 
       if (seen.has(description)) {
         seen.get(description).needed_by.push(scenario.id)
@@ -36,7 +38,7 @@ export function extractImplicitPrerequisites(parsedPlan) {
         seen.set(description, {
           prereq: {
             object_type: 'test_data_file',
-            object_name: '',
+            object_name: objectName,
             prereq_kind: 'standalone',
             file_extension: extension,
             description,
