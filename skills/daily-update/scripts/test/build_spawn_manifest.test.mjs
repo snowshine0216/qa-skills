@@ -64,6 +64,11 @@ describe('buildTaskPrompt', () => {
     const prompt = buildTaskPrompt(SAMPLE_CONTEXT, '')
     expect(prompt).toContain('None provided')
   })
+
+  it('instructs writer to use PR body_preview for summaries', () => {
+    const prompt = buildTaskPrompt(SAMPLE_CONTEXT, null)
+    expect(prompt).toContain('body_preview')
+  })
 })
 
 describe('buildManifest', () => {

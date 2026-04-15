@@ -53,14 +53,14 @@ fetch_prs() {
     --repo "${repo}" \
     --author "${GH_USER}" \
     --state all \
-    --json number,title,state,url,createdAt,mergedAt,reviewDecision \
+    --json number,title,body,state,url,createdAt,mergedAt,reviewDecision \
     --limit "${GH_PRS_LIMIT}")
   safe_jq_filter --arg since "${SINCE}" --arg until "${UNTIL}" '
     if type == "array" then
       [.[] | select(
         (.createdAt >= $since and .createdAt < $until) or
         (.mergedAt != null and .mergedAt >= $since and .mergedAt < $until)
-      )]
+      ) | . + {body_preview: (.body // "" | .[0:500])}]
     else [] end' <<< "${raw}"
 }
 

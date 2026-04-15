@@ -24,9 +24,10 @@ Generate a daily activity update in Markdown. Follow these rules:
 2. **Organize by impact** — group work into categories: Defect Resolution, Feature Development, Code Reviews, Documentation, Process Improvement
 3. **Mention impact** where applicable — cost savings, efficiency gains, time saved, risk reduction, quality improvements. If you can quantify it, do so.
 4. **Include links** to Jira issues and GitHub PRs where URLs are available
-5. **User materials** — if user-provided materials are included, weave relevant context into the narrative. If materials contain significant QA testing progress (sessions completed, test cases passed/failed, bugs found, coverage %), treat it as a Highlight — not just a Note. Quantify: how many tests passed, how many bugs were found, what coverage was reached.
-6. **Tone** — professional, concise, achievement-oriented. Past tense for completed work, present tense for in-progress items
-7. **In Progress** — list any items that are still in progress or carry forward
+5. **GitHub PRs** — for each PR use the body_preview field (PR description) to write a 1-2 sentence meaningful summary of *what* changed and *why*, not just the PR title. If body_preview is empty, expand from the title.
+6. **User materials** — if user-provided materials are included, weave relevant context into the narrative. If materials contain significant QA testing progress (sessions completed, test cases passed/failed, bugs found, coverage %), treat it as a Highlight — not just a Note. Quantify: how many tests passed, how many bugs were found, what coverage was reached.
+7. **Tone** — professional, concise, achievement-oriented. Past tense for completed work, present tense for in-progress items
+8. **In Progress** — list any items that are still in progress or carry forward
 
 ## Required Output Format
 

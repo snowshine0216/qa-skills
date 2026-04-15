@@ -79,15 +79,15 @@ printf '\nTest: PRs since-filter keeps recent PRs\n'
 SINCE="2026-04-10T00:00:00Z"
 UNTIL="2026-04-11T00:00:00Z"
 RAW='[
-  {"number":1,"title":"Old PR","state":"merged","url":"https://github.com/x/p/pull/1","createdAt":"2026-04-09T00:00:00Z","mergedAt":null,"reviewDecision":null},
-  {"number":2,"title":"New PR","state":"open","url":"https://github.com/x/p/pull/2","createdAt":"2026-04-10T01:00:00Z","mergedAt":null,"reviewDecision":null}
+  {"number":1,"title":"Old PR","body":"","state":"merged","url":"https://github.com/x/p/pull/1","createdAt":"2026-04-09T00:00:00Z","mergedAt":null,"reviewDecision":null},
+  {"number":2,"title":"New PR","body":"","state":"open","url":"https://github.com/x/p/pull/2","createdAt":"2026-04-10T01:00:00Z","mergedAt":null,"reviewDecision":null}
 ]'
 result=$(safe_jq_filter --arg since "${SINCE}" --arg until "${UNTIL}" '
     if type == "array" then
       [.[] | select(
         (.createdAt >= $since and .createdAt < $until) or
         (.mergedAt != null and .mergedAt >= $since and .mergedAt < $until)
-      )]
+      ) | . + {body_preview: (.body // "" | .[0:500])}]
     else [] end' <<< "${RAW}")
 assert_contains "recent PR included" '"New PR"' "${result}"
 # Old PR should not appear
@@ -102,28 +102,29 @@ fi
 # ---- Test 7: fetch_prs jq filter includes PR merged after SINCE ----
 printf '\nTest: PRs since-filter includes PR merged after SINCE\n'
 RAW='[
-  {"number":3,"title":"Recently Merged","state":"merged","url":"https://github.com/x/p/pull/3","createdAt":"2026-04-09T00:00:00Z","mergedAt":"2026-04-10T05:00:00Z","reviewDecision":null}
+  {"number":3,"title":"Recently Merged","body":"Fixes the flaky login test by waiting for the session cookie","state":"merged","url":"https://github.com/x/p/pull/3","createdAt":"2026-04-09T00:00:00Z","mergedAt":"2026-04-10T05:00:00Z","reviewDecision":null}
 ]'
 result=$(safe_jq_filter --arg since "${SINCE}" --arg until "${UNTIL}" '
     if type == "array" then
       [.[] | select(
         (.createdAt >= $since and .createdAt < $until) or
         (.mergedAt != null and .mergedAt >= $since and .mergedAt < $until)
-      )]
+      ) | . + {body_preview: (.body // "" | .[0:500])}]
     else [] end' <<< "${RAW}")
 assert_contains "recently merged PR included" '"Recently Merged"' "${result}"
+assert_contains "body_preview populated from body" '"body_preview": "Fixes the flaky login test by waiting for the session cookie"' "${result}"
 
 # ---- Test 7b: fetch_prs jq filter excludes PR merged after UNTIL ----
 printf '\nTest: PRs since-filter excludes PR merged after UNTIL\n'
 RAW='[
-  {"number":4,"title":"Future Merged","state":"merged","url":"https://github.com/x/p/pull/4","createdAt":"2026-04-09T00:00:00Z","mergedAt":"2026-04-11T05:00:00Z","reviewDecision":null}
+  {"number":4,"title":"Future Merged","body":"","state":"merged","url":"https://github.com/x/p/pull/4","createdAt":"2026-04-09T00:00:00Z","mergedAt":"2026-04-11T05:00:00Z","reviewDecision":null}
 ]'
 result=$(safe_jq_filter --arg since "${SINCE}" --arg until "${UNTIL}" '
     if type == "array" then
       [.[] | select(
         (.createdAt >= $since and .createdAt < $until) or
         (.mergedAt != null and .mergedAt >= $since and .mergedAt < $until)
-      )]
+      ) | . + {body_preview: (.body // "" | .[0:500])}]
     else [] end' <<< "${RAW}")
 if printf '%s' "${result}" | grep -qF '"Future Merged"'; then
   printf '  FAIL: PR merged after UNTIL should be excluded\n' >&2
@@ -132,6 +133,25 @@ else
   printf '  PASS: PR merged after UNTIL excluded\n'
   PASS=$((PASS + 1))
 fi
+
+# ---- Test 7c: body_preview truncated at 500 chars and defaults to "" when body is null ----
+printf '\nTest: body_preview truncation and null-body default\n'
+LONG_BODY=$(printf 'x%.0s' {1..600})
+RAW=$(jq -cn --arg body "${LONG_BODY}" '[
+  {number:5, title:"Long Body", body:$body, state:"open", url:"https://github.com/x/p/pull/5", createdAt:"2026-04-10T02:00:00Z", mergedAt:null, reviewDecision:null},
+  {number:6, title:"Null Body", body:null, state:"open", url:"https://github.com/x/p/pull/6", createdAt:"2026-04-10T03:00:00Z", mergedAt:null, reviewDecision:null}
+]')
+result=$(safe_jq_filter --arg since "${SINCE}" --arg until "${UNTIL}" '
+    if type == "array" then
+      [.[] | select(
+        (.createdAt >= $since and .createdAt < $until) or
+        (.mergedAt != null and .mergedAt >= $since and .mergedAt < $until)
+      ) | . + {body_preview: (.body // "" | .[0:500])}]
+    else [] end' <<< "${RAW}")
+long_preview_len=$(printf '%s' "${result}" | jq -r '.[] | select(.number == 5) | .body_preview | length')
+assert_eq "body_preview truncated to 500 chars" '500' "${long_preview_len}"
+null_preview=$(printf '%s' "${result}" | jq -r '.[] | select(.number == 6) | .body_preview')
+assert_eq "body_preview defaults to empty string for null body" '' "${null_preview}"
 
 # ---- Test 8: fetch_issue_comments jq filter user-filter ----
 printf '\nTest: issue comments filtered by user login\n'

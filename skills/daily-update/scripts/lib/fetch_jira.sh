@@ -17,8 +17,12 @@ load_jira_env
 
 TODAY_START="${RUN_DATE}"
 TOMORROW_START="$(date -j -f '%Y-%m-%d' -v+1d "${RUN_DATE}" +%Y-%m-%d 2>/dev/null || date -d "${RUN_DATE} + 1 day" +%Y-%m-%d)"
+# Jira server is UTC-4 (EDT); China is UTC+8 (CST) — 12 hours ahead.
+# Morning China activity falls on the previous calendar day in Jira's clock.
+# Extend the window back 1 day so we capture all of China's "today".
+JIRA_FETCH_START="$(date -j -f '%Y-%m-%d' -v-1d "${RUN_DATE}" +%Y-%m-%d 2>/dev/null || date -d "${RUN_DATE} - 1 day" +%Y-%m-%d)"
 
-JQL="updated >= \"${TODAY_START}\" AND updated < \"${TOMORROW_START}\" AND (assignee = currentUser() OR reporter = currentUser())"
+JQL="updated >= \"${JIRA_FETCH_START}\" AND updated < \"${TOMORROW_START}\" AND (assignee = currentUser() OR reporter = currentUser())"
 
 log_info "Jira: running JQL search for ${RUN_DATE}"
 
