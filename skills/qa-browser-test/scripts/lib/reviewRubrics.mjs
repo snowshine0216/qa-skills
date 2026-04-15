@@ -20,7 +20,7 @@ const RUBRICS = [
     id: 'object_inventory',
     name: 'Object inventory',
     weight: 20,
-    description: 'All required test objects are listed with creation instructions',
+    description: 'All required test objects are listed with creation instructions. Prerequisites from prerequisites.json are referenced by name, not as vague "Prepare file" steps.',
   },
   {
     id: 'step_specificity',
@@ -64,10 +64,22 @@ export function scoreReview(criterionScores) {
   return { score, verdict, breakdown }
 }
 
-export function formatReviewPrompt(rubrics, testPlanText) {
+export function formatReviewPrompt(rubrics, testPlanText, prerequisiteInventory = null) {
   const rubricTable = rubrics
     .map((r) => `| ${r.id} | ${r.name} | ${r.weight}% | ${r.description} |`)
     .join('\n')
+
+  const prereqSection = prerequisiteInventory && prerequisiteInventory.summary.total > 0
+    ? `\n## Available Prerequisites
+
+The following prerequisites were prepared by the prerequisite analysis stage. The test plan should reference these by name, not with vague "Prepare file" steps.
+
+**Standalone files:** ${prerequisiteInventory.standalone.map((p) => p.object_name).join(', ') || 'none'}
+**Platform objects:** ${prerequisiteInventory.platform.map((p) => p.object_name).join(', ') || 'none'}
+
+When scoring object_inventory, verify that the test plan references these prerequisites by their actual names.
+`
+    : ''
 
   return `You are a QA test plan reviewer. Review the test plan below against these rubrics.
 
@@ -76,7 +88,7 @@ export function formatReviewPrompt(rubrics, testPlanText) {
 | ID | Criterion | Weight | Description |
 |----|-----------|--------|-------------|
 ${rubricTable}
-
+${prereqSection}
 ## Scoring Instructions
 
 Score each criterion from 0-10.

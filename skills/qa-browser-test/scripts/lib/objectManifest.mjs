@@ -11,7 +11,8 @@ export function deduplicateObjects(objects) {
   })
 }
 
-// Pure: build object manifest from scenarios, tracking which scenarios need each object
+// Pure: build object manifest from scenarios, tracking which scenarios need each object.
+// Preserves prereq_kind field, defaulting to 'platform' when missing.
 export function buildObjectManifest(scenarios) {
   const objectMap = new Map() // key → { object, needed_by[] }
 
@@ -23,7 +24,7 @@ export function buildObjectManifest(scenarios) {
         objectMap.get(key).needed_by.push(scenario.id)
       } else {
         objectMap.set(key, {
-          object: { ...obj },
+          object: { ...obj, prereq_kind: obj.prereq_kind || 'platform' },
           needed_by: [scenario.id],
         })
       }
@@ -36,4 +37,14 @@ export function buildObjectManifest(scenarios) {
   }))
 
   return { objects, total: objects.length }
+}
+
+// Pure: filter to only platform objects (dashboards, reports, prompts, etc.)
+export function filterPlatformObjects(objects) {
+  return objects.filter((obj) => (obj.prereq_kind || 'platform') !== 'standalone')
+}
+
+// Pure: filter to only standalone objects (test data files)
+export function filterStandaloneObjects(objects) {
+  return objects.filter((obj) => obj.prereq_kind === 'standalone')
 }

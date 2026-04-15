@@ -9,6 +9,7 @@ import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
 
 export const STAGE_ORDER = [
   'init',
+  'prerequisite_analysis',
   'test_plan',
   'review',
   'object_creation',
@@ -36,6 +37,7 @@ export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
     },
     stages: {
       init: defaultStage(),
+      prerequisite_analysis: defaultStage(),
       test_plan: defaultStage(),
       review: defaultStage(),
       object_creation: defaultStage(flags.createObjects ? 'pending' : 'skipped'),
@@ -43,6 +45,7 @@ export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
       learning: defaultStage(),
     },
     review_iteration: 0,
+    prerequisites: [],
     scenarios: [],
     created_at: timestamp,
     updated_at: timestamp,
@@ -57,6 +60,7 @@ export function defaultRun(runId) {
     started_at: timestamp,
     updated_at: timestamp,
     init_completed_at: null,
+    prerequisite_analysis_completed_at: null,
     test_plan_completed_at: null,
     review_completed_at: null,
     object_creation_completed_at: null,

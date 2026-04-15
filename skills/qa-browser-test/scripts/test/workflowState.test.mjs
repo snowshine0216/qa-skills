@@ -15,9 +15,10 @@ import {
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {
-    it('has 6 stages in correct order', () => {
+    it('has 7 stages in correct order', () => {
       expect(STAGE_ORDER).toEqual([
         'init',
+        'prerequisite_analysis',
         'test_plan',
         'review',
         'object_creation',
@@ -68,6 +69,17 @@ describe('workflowState', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
       expect(task.review_iteration).toBe(0)
     })
+
+    it('includes prerequisite_analysis stage as pending', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      expect(task.stages.prerequisite_analysis).toBeDefined()
+      expect(task.stages.prerequisite_analysis.status).toBe('pending')
+    })
+
+    it('includes empty prerequisites array', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      expect(task.prerequisites).toEqual([])
+    })
   })
 
   describe('defaultRun', () => {
@@ -77,6 +89,11 @@ describe('workflowState', () => {
       expect(run.started_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
       expect(run.spawn_history).toEqual([])
       expect(run.summary).toBeNull()
+    })
+
+    it('includes prerequisite_analysis_completed_at as null', () => {
+      const run = defaultRun('X')
+      expect(run.prerequisite_analysis_completed_at).toBeNull()
     })
   })
 

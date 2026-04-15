@@ -119,6 +119,32 @@ describe('testPlanBuilder', () => {
       expect(prompt).toContain('fill inputs')
       expect(prompt).toContain('take screenshots')
     })
+
+    it('includes prerequisite context when provided', () => {
+      const prereqCtx = '## Test Prerequisites\n\n| File | Status |\n|------|--------|\n| test_5values.txt | Ready |'
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', prereqCtx)
+      expect(prompt).toContain('test_5values.txt')
+      expect(prompt).toContain('Test Prerequisites')
+    })
+
+    it('excludes prerequisite context when empty string', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '')
+      expect(prompt).not.toContain('Test Prerequisites')
+    })
+
+    it('backward compat: 4-arg call works without prerequisite context', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '')
+      expect(prompt).toContain('test_plan.md')
+      expect(prompt).not.toContain('Test Prerequisites')
+    })
+
+    it('places prerequisite context before Instructions section', () => {
+      const prereqCtx = '## Test Prerequisites\nDo NOT write Prepare file steps.'
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', prereqCtx)
+      const prereqIdx = prompt.indexOf('Test Prerequisites')
+      const instrIdx = prompt.indexOf('## Instructions')
+      expect(prereqIdx).toBeLessThan(instrIdx)
+    })
   })
 
   describe('buildTestPlanManifest', () => {
@@ -181,6 +207,21 @@ describe('testPlanBuilder', () => {
     it('excludes wiki section when not provided', () => {
       const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
       expect(prompt).not.toContain('Operational Knowledge')
+    })
+
+    it('includes prerequisite context when provided', () => {
+      const prereqCtx = '## Test Prerequisites\n| File | Status |\n| test.txt | Ready |'
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', prereqCtx)
+      expect(prompt).toContain('Test Prerequisites')
+      expect(prompt).toContain('test.txt')
+    })
+
+    it('places prerequisite context before review feedback', () => {
+      const prereqCtx = '## Test Prerequisites\nDo NOT write Prepare steps.'
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', prereqCtx)
+      const prereqIdx = prompt.indexOf('Test Prerequisites')
+      const feedbackIdx = prompt.indexOf('## Previous Review Feedback')
+      expect(prereqIdx).toBeLessThan(feedbackIdx)
     })
   })
 })
