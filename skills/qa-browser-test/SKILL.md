@@ -115,7 +115,8 @@ For each spawn point:
 2. When `SPAWN_MANIFEST: <path>` appears: read the manifest, spawn one Agent per request.
    - If `entry.openclaw.agentName` is present: use `runSubagent({ agentName: entry.openclaw.agentName, prompt: entry.openclaw.args.task })`
    - Otherwise: spawn a general-purpose Agent with the task text.
-   - Write response to `entry.openclaw.args.output_file`.
+   - **Write the agent's response to `entry.openclaw.args.output_file`.** The subagent may not have write permissions — the orchestrator is always responsible for writing output files.
+   - **If a subagent fails or returns without producing output:** append a debug entry to `<RUN_DIR>/debug.md` describing the failure, then write a stub file to `output_file` so the pipeline can detect the issue on resume. The pipeline has a retry guard (max 3 attempts per stage) and will error out if output remains missing after repeated spawns.
 3. Wait for all subagents to complete.
 4. Re-run with `--resume <RUN_ID>` to continue to the next stage.
 5. Repeat until no more `SPAWN_MANIFEST:` signals.

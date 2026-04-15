@@ -24,6 +24,9 @@ import { ensureBrowseDaemon, mintScopedToken, writeConnectionFile, readConnectio
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
+// Max times a stage can emit SPAWN_MANIFEST before erroring out
+const MAX_SPAWN_ATTEMPTS = 3
+
 const BROWSER_REF = `Available $B commands:
 - goto <url> — navigate to URL
 - snapshot — get page accessibility snapshot (text representation)
@@ -168,6 +171,21 @@ async function runTestPlan(state, opts) {
       const updatedRun = { ...run, test_plan_completed_at: nowIso() }
       return { ...state, task: completedTask, run: updatedRun }
     }
+
+    // Output files missing after prior spawn — check retry limit
+    const attempts = run.spawn_history.filter(s => s.stage === 'test_plan').length
+    const missingFiles = [!mdExists && 'test_plan.md', !jsonExists && 'test_plan.json'].filter(Boolean).join(', ')
+    if (attempts >= MAX_SPAWN_ATTEMPTS) {
+      const msg = `test_plan stage failed after ${attempts} spawn attempts. Missing: ${missingFiles}`
+      await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
+        'Manual intervention required. Subagent may lack write permissions — orchestrator must write output_file.'))
+      throw new Error(msg)
+    }
+    // Log the retry
+    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+      `test_plan output missing after spawn attempt ${attempts}. Missing: ${missingFiles}`,
+      `Re-emitting spawn manifest (attempt ${attempts + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+    ))
   }
 
   // Read QA plan
@@ -272,6 +290,20 @@ async function runReview(state, opts) {
       // Return with reset state — next resume will trigger runTestPlan
       return { ...state, task: resetTask, run }
     }
+
+    // Review output missing after prior spawn — check retry limit
+    const reviewAttempts = run.spawn_history.filter(s => s.stage === 'review').length
+    if (reviewAttempts >= MAX_SPAWN_ATTEMPTS) {
+      const msg = `review stage failed after ${reviewAttempts} spawn attempts. Missing: review_result.md`
+      await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
+        'Manual intervention required. Subagent may lack write permissions — orchestrator must write output_file.'))
+      throw new Error(msg)
+    }
+    // Log the retry
+    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+      `review output missing after spawn attempt ${reviewAttempts}. Missing: review_result.md`,
+      `Re-emitting spawn manifest (attempt ${reviewAttempts + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+    ))
   }
 
   const testPlanPath = join(opts.runDir, 'test_plan.md')
