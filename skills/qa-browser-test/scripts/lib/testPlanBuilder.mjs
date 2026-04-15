@@ -13,7 +13,7 @@ Steps:
 ${stepsText}`
 }
 
-export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowledge = '') {
+export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowledge = '', prerequisiteContext = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
     .join('\n\n')
@@ -28,6 +28,10 @@ export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowle
 
 ${wikiKnowledge}
 `
+    : ''
+
+  const prerequisiteSection = prerequisiteContext
+    ? `\n${prerequisiteContext}\n`
     : ''
 
   return `You are a QA test plan builder. Convert the QA plan below into a browser-executable test plan.
@@ -47,8 +51,7 @@ execute JavaScript, upload files, read cookies, press keyboard keys.
 ## QA Plan: ${parsedPlan.title}
 
 ${scenarioSummaries}
-${wikiSection}
-## Instructions
+${wikiSection}${prerequisiteSection}## Instructions
 
 Write each test step as a natural language instruction, not CLI command syntax.
 
@@ -131,7 +134,7 @@ export function buildTestPlanManifest(outputDir, prompt) {
 }
 
 // Pure: build a rewrite prompt that includes review feedback for re-generation.
-export function buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge = '') {
+export function buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge = '', prerequisiteContext = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
     .join('\n\n')
@@ -146,6 +149,10 @@ export function buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge 
 
 ${wikiKnowledge}
 `
+    : ''
+
+  const prerequisiteSection = prerequisiteContext
+    ? `\n${prerequisiteContext}\n`
     : ''
 
   return `You are REWRITING a QA test plan that failed review. Fix the issues identified below.
@@ -165,8 +172,7 @@ execute JavaScript, upload files, read cookies, press keyboard keys.
 ## QA Plan: ${parsedPlan.title}
 
 ${scenarioSummaries}
-${wikiSection}
-## Previous Review Feedback
+${wikiSection}${prerequisiteSection}## Previous Review Feedback
 
 ${feedback}
 

@@ -53,16 +53,55 @@ export function buildDetailSection(result) {
   return lines.join('\n')
 }
 
+// Pure: format prerequisite inventory as a progress section
+export function formatPrerequisiteProgressSection(inventory) {
+  if (!inventory || inventory.summary.total === 0) return ''
+
+  const lines = [
+    '## Test Prerequisites',
+    '',
+    `**Total:** ${inventory.summary.total} | **Ready:** ${inventory.summary.ready} | **Pending:** ${inventory.summary.pending}`,
+    '',
+  ]
+
+  if (inventory.standalone.length > 0) {
+    lines.push('### Test Data Files')
+    lines.push('| # | File Name | Type | Status |')
+    lines.push('|---|-----------|------|--------|')
+    inventory.standalone.forEach((item, i) => {
+      const status = item.ready ? 'Ready' : 'Pending'
+      lines.push(`| ${i + 1} | ${item.object_name} | ${item.file_extension || 'file'} | ${status} |`)
+    })
+    lines.push('')
+  }
+
+  if (inventory.platform.length > 0) {
+    lines.push('### Platform Objects')
+    lines.push('| # | Object Name | Type | Status |')
+    lines.push('|---|-------------|------|--------|')
+    inventory.platform.forEach((item, i) => {
+      const status = item.ready ? 'Created' : 'Pending'
+      lines.push(`| ${i + 1} | ${item.object_name} | ${item.object_type} | ${status} |`)
+    })
+    lines.push('')
+  }
+
+  return lines.join('\n')
+}
+
 // I/O: create the initial progress file with environment header and empty table
-export async function initProgressFile(filePath, envInfo) {
+export async function initProgressFile(filePath, envInfo, prerequisiteInventory = null) {
   await mkdir(dirname(filePath), { recursive: true })
+
+  const prereqSection = formatPrerequisiteProgressSection(prerequisiteInventory)
+
   const header = `# Test Progress
 
 ## Environment
 - URL: ${envInfo.url}
 - User: ${envInfo.user}
 - Date: ${envInfo.date}
-
+${prereqSection ? '\n' + prereqSection + '\n' : ''}
 ## Test Execution Log
 
 | # | Test Case | Priority | Status | Result | Notes |

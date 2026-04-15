@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.24.0] - 2026-04-15
+
+### Added
+- **`qa-browser-test`: prerequisite analysis layer** — new Stage 2 between Init and Test Plan that discovers test data files and platform objects referenced by QA plans. Scans step text for file patterns (e.g., "Prepare .xlsx file with 10,000 values"), copies pre-existing files from `qa-plan-orchestrator` output, generates missing .txt/.csv files, and writes a `prerequisites.json` inventory. Test plans now reference concrete file names instead of vague "Prepare file" steps.
+- **`qa-browser-test`: 7-stage pipeline** — pipeline expanded from 6 to 7 stages: init → prerequisite_analysis → test_plan → review → object_creation → execution → learning. All stage numbering updated across SKILL.md, run.sh, and runStage.mjs.
+- **`qa-browser-test`: `--platform-config` flag** — supply a JSON file with pre-resolved platform object info (URLs, accounts, object IDs) to skip interactive prompts during prerequisite analysis.
+- **`qa-browser-test`: prerequisite-aware downstream stages** — test plan prompt injects prerequisite context so subagents reference files by name. Review rubric checks prerequisite references. Object manifest excludes standalone files. Progress file includes prerequisite status tables.
+- **`qa-browser-test`: path traversal guard** — `writeTestDataFile` validates resolved paths with `startsWith()` check. `copyExistingFiles` handles ENOENT gracefully (missing source directory returns all files as failed, no throw).
+
 ## [0.7.23.2] - 2026-04-15
 
 ### Fixed

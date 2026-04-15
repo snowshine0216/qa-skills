@@ -8,6 +8,7 @@ import {
   buildDetailSection,
   initProgressFile,
   updateProgressFile,
+  formatPrerequisiteProgressSection,
 } from '../lib/progressTracker.mjs'
 
 const PASS_RESULT = {
@@ -142,6 +143,71 @@ describe('progressTracker', () => {
         const content = readFileSync(filePath, 'utf8')
         expect(content).toContain('PASS')
         expect(content).toContain('Admin configures schedule')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  })
+
+  describe('formatPrerequisiteProgressSection', () => {
+    it('formats inventory as markdown with tables', () => {
+      const inventory = {
+        standalone: [
+          { object_name: 'test_5values.txt', file_extension: '.txt', ready: true },
+          { object_name: 'test_10000values.xlsx', file_extension: '.xlsx', ready: false },
+        ],
+        platform: [
+          { object_name: 'Dashboard-1', object_type: 'dashboard', ready: true },
+        ],
+        summary: { total: 3, ready: 2, pending: 1 },
+      }
+      const section = formatPrerequisiteProgressSection(inventory)
+      expect(section).toContain('## Test Prerequisites')
+      expect(section).toContain('test_5values.txt')
+      expect(section).toContain('test_10000values.xlsx')
+      expect(section).toContain('Dashboard-1')
+      expect(section).toContain('Ready')
+      expect(section).toContain('Pending')
+    })
+
+    it('returns empty string for null inventory', () => {
+      expect(formatPrerequisiteProgressSection(null)).toBe('')
+    })
+
+    it('returns empty string for zero-total inventory', () => {
+      const inventory = { standalone: [], platform: [], summary: { total: 0, ready: 0, pending: 0 } }
+      expect(formatPrerequisiteProgressSection(inventory)).toBe('')
+    })
+  })
+
+  describe('initProgressFile with prerequisites (I/O)', () => {
+    it('includes prerequisite section when inventory provided', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'progress-test-'))
+      try {
+        const filePath = join(dir, 'test_progress.md')
+        const inventory = {
+          standalone: [{ object_name: 'test.txt', file_extension: '.txt', ready: true }],
+          platform: [],
+          summary: { total: 1, ready: 1, pending: 0 },
+        }
+        await initProgressFile(filePath, ENV_INFO, inventory)
+        const content = readFileSync(filePath, 'utf8')
+        expect(content).toContain('## Test Prerequisites')
+        expect(content).toContain('test.txt')
+        expect(content).toContain('## Test Execution Log')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('backward compat: works without inventory param', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'progress-test-'))
+      try {
+        const filePath = join(dir, 'test_progress.md')
+        await initProgressFile(filePath, ENV_INFO)
+        const content = readFileSync(filePath, 'utf8')
+        expect(content).toContain('## Environment')
+        expect(content).not.toContain('## Test Prerequisites')
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }

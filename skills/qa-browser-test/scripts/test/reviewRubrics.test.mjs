@@ -96,6 +96,38 @@ describe('reviewRubrics', () => {
       expect(prompt).toContain('0-10')
       expect(prompt).toContain('>= 7')
     })
+
+    it('includes prerequisite inventory when provided', () => {
+      const rubrics = buildRubrics()
+      const inventory = {
+        standalone: [{ object_name: 'test_5values.txt' }],
+        platform: [{ object_name: 'Dashboard-1' }],
+        summary: { total: 2, ready: 1, pending: 1 },
+      }
+      const prompt = formatReviewPrompt(rubrics, 'plan text', inventory)
+      expect(prompt).toContain('Available Prerequisites')
+      expect(prompt).toContain('test_5values.txt')
+      expect(prompt).toContain('Dashboard-1')
+    })
+
+    it('excludes prerequisite section when inventory is null', () => {
+      const rubrics = buildRubrics()
+      const prompt = formatReviewPrompt(rubrics, 'plan text', null)
+      expect(prompt).not.toContain('Available Prerequisites')
+    })
+
+    it('excludes prerequisite section when inventory has zero total', () => {
+      const rubrics = buildRubrics()
+      const inventory = { standalone: [], platform: [], summary: { total: 0, ready: 0, pending: 0 } }
+      const prompt = formatReviewPrompt(rubrics, 'plan text', inventory)
+      expect(prompt).not.toContain('Available Prerequisites')
+    })
+
+    it('object_inventory rubric mentions prerequisites', () => {
+      const rubrics = buildRubrics()
+      const objectInventory = rubrics.find((r) => r.id === 'object_inventory')
+      expect(objectInventory.description).toContain('prerequisites')
+    })
   })
 
   describe('parseReviewResult', () => {

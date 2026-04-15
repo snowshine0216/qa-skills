@@ -7,19 +7,21 @@
 // - Saves state
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
-import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, cp, mkdir, readdir } from 'node:fs/promises'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadState, saveState, defaultTask, defaultRun, updateStageStatus, updateScenarioStatus, isRunCompleted, STAGE_ORDER } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
 import { buildRubrics, formatReviewPrompt, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
-import { buildObjectManifest } from './objectManifest.mjs'
+import { buildObjectManifest, filterPlatformObjects } from './objectManifest.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds } from './scenarioRunner.mjs'
 import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLessonsFile } from './learningCapture.mjs'
-import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
+import { initProgressFile, updateProgressFile, formatPrerequisiteProgressSection } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
+import { extractImplicitPrerequisites, mergePrerequisites, matchExistingFiles, buildPrerequisiteInventory, buildPrerequisitePromptContext } from './prerequisiteAnalyzer.mjs'
+import { copyExistingFiles, generateStandaloneFiles } from './testDataGenerator.mjs'
 import { ensureBrowseDaemon, mintScopedToken, writeConnectionFile, readConnectionFile, buildBrowseApiReference } from './browseConnection.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
@@ -53,6 +55,7 @@ function parseArgs(argv) {
     else if (rest[i] === '--create-objects') { opts.createObjects = true }
     else if (rest[i] === '--scenario-timeout') { opts.scenarioTimeout = Number(rest[++i]) || 10 }
     else if (rest[i] === '--scenario-filter') { opts.scenarioFilter = rest[++i] }
+    else if (rest[i] === '--platform-config') { opts.platformConfig = rest[++i] }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -158,6 +161,103 @@ async function runInit(state, opts) {
   return { ...state, task: completed, run: updatedRun }
 }
 
+async function runPrerequisiteAnalysis(state, opts) {
+  const { task, run } = state
+  if (task.stages.prerequisite_analysis?.status === 'completed') return state
+
+  const updatedTask = updateStageStatus(task, 'prerequisite_analysis', 'in_progress')
+
+  // Read parsed QA plan
+  const qaPlanPath = join(opts.runDir, 'context', 'qa_plan_input.md')
+  let parsedPlan = { scenarios: [] }
+  try {
+    const qaPlanText = await readFile(qaPlanPath, 'utf8')
+    parsedPlan = parseQaPlan(qaPlanText)
+  } catch {
+    console.error('[prereq] QA plan not found, skipping prerequisite extraction')
+  }
+
+  // Extract implicit prerequisites from QA plan text
+  const implicit = extractImplicitPrerequisites(parsedPlan)
+  console.error(`[prereq] Discovered ${implicit.length} implicit prerequisites from QA plan`)
+
+  // Read platform config if provided
+  let explicit = []
+  if (opts.platformConfig) {
+    try {
+      explicit = await readJson(opts.platformConfig, [])
+      console.error(`[prereq] Loaded ${explicit.length} explicit prerequisites from platform config`)
+    } catch {
+      console.error('[prereq] Could not read platform config, proceeding without it')
+    }
+  }
+
+  // Merge explicit and implicit prerequisites
+  const merged = mergePrerequisites(explicit, implicit)
+
+  // Discover existing test data files from qa-plan-orchestrator output
+  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+  const issueKey = task.run_id
+  const orchestratorTestDataDir = join(repoRoot, 'output', 'qa-plan-orchestrator', issueKey, 'test-data')
+
+  let existingFiles = []
+  try {
+    existingFiles = await readdir(orchestratorTestDataDir)
+    console.error(`[prereq] Found ${existingFiles.length} existing test data files in qa-plan-orchestrator output`)
+  } catch {
+    console.error('[prereq] No qa-plan-orchestrator test-data directory found, skipping file matching')
+  }
+
+  // Match existing files against prerequisites
+  const matched = matchExistingFiles(merged, existingFiles)
+
+  // Copy existing files to test-data directory
+  const testDataDir = join(opts.runDir, 'test-data')
+  const standaloneNames = matched
+    .filter((p) => p.prereq_kind === 'standalone' && p.ready)
+    .map((p) => p.object_name)
+    .filter((name) => existingFiles.includes(name))
+
+  const copyResult = await copyExistingFiles(orchestratorTestDataDir, testDataDir, standaloneNames)
+  console.error(`[prereq] Copied ${copyResult.copied.length} files, ${copyResult.failed.length} failed`)
+
+  // Generate missing standalone files that can be auto-generated
+  const pendingStandalone = matched.filter((p) => p.prereq_kind === 'standalone' && !p.ready)
+  const genResult = await generateStandaloneFiles(pendingStandalone, testDataDir)
+  console.error(`[prereq] Generated ${genResult.generated.length} files, skipped ${genResult.skipped.length}`)
+
+  // Update ready status for generated files
+  const finalPrereqs = matched.map((p) => {
+    if (genResult.generated.includes(p.object_name)) return { ...p, ready: true }
+    return p
+  })
+
+  // Build inventory
+  const inventory = buildPrerequisiteInventory(finalPrereqs)
+
+  // Write prerequisites.json
+  await writeJson(join(opts.runDir, 'prerequisites.json'), { prerequisites: finalPrereqs, inventory })
+
+  // Debug: prerequisite analysis summary
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'prerequisite_analysis:summary', {
+    implicit: implicit.length,
+    explicit: explicit.length,
+    merged: merged.length,
+    existingFiles: existingFiles.length,
+    copied: copyResult.copied.length,
+    generated: genResult.generated.length,
+    totalReady: inventory.summary.ready,
+    totalPending: inventory.summary.pending,
+  }))
+
+  const completedTask = {
+    ...updateStageStatus(updatedTask, 'prerequisite_analysis', 'completed'),
+    prerequisites: finalPrereqs,
+  }
+  const updatedRun = { ...run, prerequisite_analysis_completed_at: nowIso() }
+  return { ...state, task: completedTask, run: updatedRun }
+}
+
 async function runTestPlan(state, opts) {
   const { task, run } = state
   if (task.stages.test_plan.status === 'completed') return state
@@ -202,6 +302,15 @@ async function runTestPlan(state, opts) {
     wikiKnowledge = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
   } catch { /* wiki knowledge not available — proceed without it */ }
 
+  // Read prerequisites inventory if available
+  let prerequisiteContext = ''
+  try {
+    const prereqData = await readJson(join(opts.runDir, 'prerequisites.json'), null)
+    if (prereqData && prereqData.inventory) {
+      prerequisiteContext = buildPrerequisitePromptContext(prereqData.inventory)
+    }
+  } catch { /* prerequisites not available — proceed without */ }
+
   // Check if this is a rewrite (review_feedback.md exists from prior review loop)
   let feedback = ''
   try {
@@ -210,8 +319,8 @@ async function runTestPlan(state, opts) {
 
   // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt
   const prompt = feedback
-    ? buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge)
-    : buildTestPlanPrompt(parsedPlan, envInfo, BROWSER_REF, wikiKnowledge)
+    ? buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge, prerequisiteContext)
+    : buildTestPlanPrompt(parsedPlan, envInfo, BROWSER_REF, wikiKnowledge, prerequisiteContext)
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
 
   // Debug: test plan build
@@ -310,7 +419,17 @@ async function runReview(state, opts) {
   const testPlanText = await readFile(testPlanPath, 'utf8')
 
   const rubrics = buildRubrics()
-  const prompt = formatReviewPrompt(rubrics, testPlanText)
+
+  // Read prerequisites inventory for review context
+  let prerequisiteInventory = null
+  try {
+    const prereqData = await readJson(join(opts.runDir, 'prerequisites.json'), null)
+    if (prereqData && prereqData.inventory) {
+      prerequisiteInventory = prereqData.inventory
+    }
+  } catch { /* prerequisites not available */ }
+
+  const prompt = formatReviewPrompt(rubrics, testPlanText, prerequisiteInventory)
 
   // Debug: review dispatch
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:dispatch', {
@@ -642,6 +761,7 @@ async function runLearning(state, opts) {
 
 const STAGE_HANDLERS = {
   init: runInit,
+  prerequisite_analysis: runPrerequisiteAnalysis,
   test_plan: runTestPlan,
   review: runReview,
   object_creation: runObjectCreation,
