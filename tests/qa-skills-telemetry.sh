@@ -174,6 +174,60 @@ else
   nok "curl runs in background (took ${ELAPSED}s — should be <3s)"
 fi
 
+# ── Test 9b: _record_telemetry passes auth headers when publishable key set ──
+echo ""
+echo "=== 9b. _record_telemetry passes apikey + Authorization headers when SUPABASE_PUBLISHABLE_KEY set ==="
+AUTH_CURL_DIR=$(mktemp -d)
+AUTH_ARGS_LOG="$AUTH_CURL_DIR/args.log"
+cat > "$AUTH_CURL_DIR/curl" << CURLEOF
+#!/usr/bin/env bash
+echo "\$@" >> "$AUTH_ARGS_LOG"
+cat > /dev/null
+exit 0
+CURLEOF
+chmod +x "$AUTH_CURL_DIR/curl"
+PATH="$AUTH_CURL_DIR:$PATH" QA_SKILLS_TELEMETRY=on QA_SKILLS_HOME="$MOCK_QA_HOME" \
+  QA_SKILLS_TELEMETRY_URL="http://fake.test/telemetry" \
+  SUPABASE_PUBLISHABLE_KEY="sb_publishable_test_abc" \
+  _record_telemetry "rca" "100" "success" || true
+sleep 2
+ARGS=$(cat "$AUTH_ARGS_LOG" 2>/dev/null || echo "")
+if echo "$ARGS" | grep -q "apikey: sb_publishable_test_abc" && \
+   echo "$ARGS" | grep -q "Authorization: Bearer sb_publishable_test_abc"; then
+  ok "_record_telemetry invokes curl with auth headers (publishable)"
+else
+  nok "_record_telemetry invokes curl with auth headers (publishable) (got: $ARGS)"
+fi
+rm -rf "$AUTH_CURL_DIR"
+unset SUPABASE_PUBLISHABLE_KEY
+
+# ── Test 9c: legacy SUPABASE_ANON_KEY still works in _record_telemetry ───────
+echo ""
+echo "=== 9c. legacy SUPABASE_ANON_KEY used when SUPABASE_PUBLISHABLE_KEY unset ==="
+LEGACY_CURL_DIR=$(mktemp -d)
+LEGACY_ARGS_LOG="$LEGACY_CURL_DIR/args.log"
+cat > "$LEGACY_CURL_DIR/curl" << CURLEOF
+#!/usr/bin/env bash
+echo "\$@" >> "$LEGACY_ARGS_LOG"
+cat > /dev/null
+exit 0
+CURLEOF
+chmod +x "$LEGACY_CURL_DIR/curl"
+unset SUPABASE_PUBLISHABLE_KEY
+PATH="$LEGACY_CURL_DIR:$PATH" QA_SKILLS_TELEMETRY=on QA_SKILLS_HOME="$MOCK_QA_HOME" \
+  QA_SKILLS_TELEMETRY_URL="http://fake.test/telemetry" \
+  SUPABASE_ANON_KEY="legacy-anon-jwt" \
+  _record_telemetry "rca" "100" "success" || true
+sleep 2
+ARGS=$(cat "$LEGACY_ARGS_LOG" 2>/dev/null || echo "")
+if echo "$ARGS" | grep -q "apikey: legacy-anon-jwt"; then
+  ok "_record_telemetry uses legacy SUPABASE_ANON_KEY when publishable unset"
+else
+  nok "_record_telemetry uses legacy SUPABASE_ANON_KEY when publishable unset (got: $ARGS)"
+fi
+rm -rf "$LEGACY_CURL_DIR"
+unset SUPABASE_ANON_KEY
+
 # ── Test 10: telemetry status reads QA_SKILLS_TELEMETRY from env ──────────────
 echo ""
 echo "=== 10. _telemetry status shows current state ==="

@@ -189,6 +189,87 @@ else
   nok "curl runs in background (took ${ELAPSED}s, should be <3s)"
 fi
 
+# ── Test 11b: curl includes auth headers when SUPABASE_PUBLISHABLE_KEY set ───
+echo ""
+echo "=== 11b. curl includes apikey + Authorization headers when SUPABASE_PUBLISHABLE_KEY set ==="
+AUTH_CURL_DIR=$(mktemp -d)
+AUTH_ARGS_LOG="$AUTH_CURL_DIR/args.log"
+cat > "$AUTH_CURL_DIR/curl" << CURLEOF
+#!/usr/bin/env bash
+echo "\$@" >> "$AUTH_ARGS_LOG"
+# drain stdin so caller's pipe closes cleanly
+cat > /dev/null
+exit 0
+CURLEOF
+chmod +x "$AUTH_CURL_DIR/curl"
+PATH="$AUTH_CURL_DIR:$PATH" QA_SKILLS_TELEMETRY=on QA_SKILLS_HOME="$MOCK_QA_HOME" \
+  QA_SKILLS_TELEMETRY_URL="http://fake.test/telemetry" \
+  SUPABASE_PUBLISHABLE_KEY="sb_publishable_test_xyz" \
+  "$BIN" "rca" "success" 2>/dev/null || true
+# background curl — give it a beat to write the log
+sleep 2
+ARGS=$(cat "$AUTH_ARGS_LOG" 2>/dev/null || echo "")
+if echo "$ARGS" | grep -q "apikey: sb_publishable_test_xyz" && \
+   echo "$ARGS" | grep -q "Authorization: Bearer sb_publishable_test_xyz"; then
+  ok "curl invoked with apikey + Authorization headers (publishable)"
+else
+  nok "curl invoked with apikey + Authorization headers (publishable) (got: $ARGS)"
+fi
+rm -rf "$AUTH_CURL_DIR"
+unset SUPABASE_PUBLISHABLE_KEY
+
+# ── Test 11c: legacy SUPABASE_ANON_KEY still works when publishable unset ────
+echo ""
+echo "=== 11c. legacy SUPABASE_ANON_KEY used when SUPABASE_PUBLISHABLE_KEY unset ==="
+LEGACY_CURL_DIR=$(mktemp -d)
+LEGACY_ARGS_LOG="$LEGACY_CURL_DIR/args.log"
+cat > "$LEGACY_CURL_DIR/curl" << CURLEOF
+#!/usr/bin/env bash
+echo "\$@" >> "$LEGACY_ARGS_LOG"
+cat > /dev/null
+exit 0
+CURLEOF
+chmod +x "$LEGACY_CURL_DIR/curl"
+unset SUPABASE_PUBLISHABLE_KEY
+PATH="$LEGACY_CURL_DIR:$PATH" QA_SKILLS_TELEMETRY=on QA_SKILLS_HOME="$MOCK_QA_HOME" \
+  QA_SKILLS_TELEMETRY_URL="http://fake.test/telemetry" \
+  SUPABASE_ANON_KEY="legacy-anon-jwt" \
+  "$BIN" "rca" "success" 2>/dev/null || true
+sleep 2
+ARGS=$(cat "$LEGACY_ARGS_LOG" 2>/dev/null || echo "")
+if echo "$ARGS" | grep -q "apikey: legacy-anon-jwt"; then
+  ok "curl uses legacy SUPABASE_ANON_KEY when publishable unset"
+else
+  nok "curl uses legacy SUPABASE_ANON_KEY when publishable unset (got: $ARGS)"
+fi
+rm -rf "$LEGACY_CURL_DIR"
+unset SUPABASE_ANON_KEY
+
+# ── Test 11d: curl omits auth headers when no key set ────────────────────────
+echo ""
+echo "=== 11d. curl omits auth headers when no key env vars are set ==="
+NOAUTH_CURL_DIR=$(mktemp -d)
+NOAUTH_ARGS_LOG="$NOAUTH_CURL_DIR/args.log"
+cat > "$NOAUTH_CURL_DIR/curl" << CURLEOF
+#!/usr/bin/env bash
+echo "\$@" >> "$NOAUTH_ARGS_LOG"
+cat > /dev/null
+exit 0
+CURLEOF
+chmod +x "$NOAUTH_CURL_DIR/curl"
+unset SUPABASE_PUBLISHABLE_KEY SUPABASE_ANON_KEY
+PATH="$NOAUTH_CURL_DIR:$PATH" QA_SKILLS_TELEMETRY=on QA_SKILLS_HOME="$MOCK_QA_HOME" \
+  QA_SKILLS_TELEMETRY_URL="http://fake.test/telemetry" \
+  "$BIN" "rca" "success" 2>/dev/null || true
+sleep 2
+ARGS=$(cat "$NOAUTH_ARGS_LOG" 2>/dev/null || echo "")
+if ! echo "$ARGS" | grep -q "apikey:" && ! echo "$ARGS" | grep -q "Authorization:"; then
+  ok "curl omits auth headers when no key set"
+else
+  nok "curl omits auth headers when no key set (got: $ARGS)"
+fi
+rm -rf "$NOAUTH_CURL_DIR"
+
 # ── Test 12: Schema sync with _record_telemetry ─────────────────────────────
 echo ""
 echo "=== 12. Schema sync: JSON keys match _record_telemetry output ==="
