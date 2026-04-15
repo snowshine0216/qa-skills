@@ -112,11 +112,24 @@ _record_telemetry() {
     tail -n 10000 "$log" > "$tmp" && mv "$tmp" "$log" || rm -f "$tmp" || true
   fi
 
-  # Remote push — stdin not -d (avoids process list exposure), background + disown
+  # Remote push — stdin not -d (avoids process list exposure), background + disown.
+  # Supabase Edge Functions require an apikey/Bearer header. Prefer the new
+  # Publishable API Key (sb_publishable_...); fall back to legacy anon JWT if
+  # only SUPABASE_ANON_KEY is set. Both are public by design.
   if [ -n "${QA_SKILLS_TELEMETRY_URL:-}" ]; then
-    printf '%s' "$event" | curl -fsSL --max-time 5 -X POST \
-      -H "Content-Type: application/json" --data-binary @- \
-      "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
+    local api_key="${SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_ANON_KEY:-}}"
+    if [ -n "$api_key" ]; then
+      printf '%s' "$event" | curl -fsSL --max-time 5 -X POST \
+        -H "Content-Type: application/json" \
+        -H "apikey: ${api_key}" \
+        -H "Authorization: Bearer ${api_key}" \
+        --data-binary @- \
+        "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
+    else
+      printf '%s' "$event" | curl -fsSL --max-time 5 -X POST \
+        -H "Content-Type: application/json" --data-binary @- \
+        "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
+    fi
   fi
 }
 
