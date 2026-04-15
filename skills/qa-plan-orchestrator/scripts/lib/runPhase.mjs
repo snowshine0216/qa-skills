@@ -299,7 +299,9 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 
   await saveState(state)
   console.log(`PHASE_7_COMPLETE: ${finalPath}`)
-  console.log(`[wiki] Ingest advisory: run 'bash skills/strategy-knowledge/scripts/run.sh collect --source qa-plan-orchestrator --run ${featureId}' then compile to feed lessons back into the wiki.`)
+  console.log('[wiki] Ingest advisory: run the following to feed lessons back into the wiki:')
+  console.log(`[wiki]   bash skills/strategy-knowledge/scripts/run.sh collect --source qa-plan-orchestrator --run ${featureId}`)
+  console.log(`[wiki]   bash skills/strategy-knowledge/scripts/run.sh compile --source qa-plan-orchestrator --run ${featureId}`)
 }
 
 // Replaces the spawn manifest protocol: builds prompts, calls agents inline, then validates
@@ -494,7 +496,7 @@ async function postValidatePhase4b(runDir, state) {
   assertValidation(validateCanonicalLayerCompleteness(content, buildCanonicalCompletenessContext(state.task)), 'phase4b canonical layer completeness')
   assertValidation(validateXMindMarkHierarchy(content), 'phase4b hierarchy')
   assertValidation(validateExecutableSteps(content), 'phase4b executable steps')
-  assertValidation(validateE2EMinimum(content, { featureClassification: 'user_facing' }), 'phase4b e2e minimum')
+  assertValidation(validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }), 'phase4b e2e minimum')
   state.task.current_phase = 'phase_4b_top_category_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4b')
   state.run.draft_generated_at = new Date().toISOString()
@@ -612,7 +614,7 @@ async function postValidatePhase6(runDir, state) {
   assertValidation(validateFinalLayering(draftContent), 'phase6 final layering')
   assertValidation(validateExecutableSteps(draftContent), 'phase6 executable steps')
   assertValidation(validateXMindMarkHierarchy(draftContent), 'phase6 hierarchy')
-  assertValidation(validateE2EMinimum(draftContent, { featureClassification: 'user_facing' }), 'phase6 e2e minimum')
+  assertValidation(validateE2EMinimum(draftContent, { featureClassification: resolveFeatureClassification(state.task) }), 'phase6 e2e minimum')
   assertValidation(validateQualityDelta(qualityDeltaContent, {
     deep_research_topics: Array.isArray(state.task.deep_research_topics) ? state.task.deep_research_topics : [],
     hasSupportingContext: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
@@ -965,12 +967,16 @@ function buildDesignValidationContext(task) {
   }
 }
 
-function buildCanonicalCompletenessContext(task) {
+function resolveFeatureClassification(task) {
   const classification = String(task.feature_classification || '').trim().toLowerCase()
+  return classification === 'non_user_facing' ? 'non_user_facing' : 'user_facing'
+}
+
+function buildCanonicalCompletenessContext(task) {
   // Must match validateE2EMinimum's non_user_facing policy: EndToEnd can be omitted
   // if justified in "Out of Scope / Assumptions". Also skip i18n/Accessibility for
   // backend-only features that have no UI surface.
-  const skipLayers = classification === 'non_user_facing'
+  const skipLayers = resolveFeatureClassification(task) === 'non_user_facing'
     ? ['EndToEnd', 'i18n', 'Accessibility']
     : []
   return { skipLayers }
