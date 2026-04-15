@@ -24,7 +24,7 @@ Generate a daily activity update in Markdown. Follow these rules:
 2. **Organize by impact** — group work into categories: Defect Resolution, Feature Development, Code Reviews, Documentation, Process Improvement
 3. **Mention impact** where applicable — cost savings, efficiency gains, time saved, risk reduction, quality improvements. If you can quantify it, do so.
 4. **Include links** to Jira issues and GitHub PRs where URLs are available
-5. **User materials** — if user-provided materials are included, weave relevant context into the narrative naturally
+5. **User materials** — if user-provided materials are included, weave relevant context into the narrative. If materials contain significant QA testing progress (sessions completed, test cases passed/failed, bugs found, coverage %), treat it as a Highlight — not just a Note. Quantify: how many tests passed, how many bugs were found, what coverage was reached.
 6. **Tone** — professional, concise, achievement-oriented. Past tense for completed work, present tense for in-progress items
 7. **In Progress** — list any items that are still in progress or carry forward
 
@@ -74,8 +74,8 @@ function readMaterialsText(runDir) {
 
   // Read text files inline (skip binary extensions)
   const BINARY_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.pdf', '.zip', '.tar', '.gz', '.svg', '.ico', '.woff', '.woff2'])
-  const MAX_MATERIAL_CHARS_PER_FILE = 4000
-  const MAX_MATERIAL_CHARS_TOTAL = 40000
+  const MAX_MATERIAL_CHARS_PER_FILE = 20000
+  const MAX_MATERIAL_CHARS_TOTAL = 60000
   const entries = existsSync(materialsDir)
     ? index
         .split('\n')
