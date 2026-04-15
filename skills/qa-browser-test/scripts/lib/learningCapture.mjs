@@ -69,7 +69,7 @@ ${recSection}
 }
 
 // Pure: truncate lessons text to maxLines, keeping env knowledge + most recent entries
-export function truncateLessons(text, maxLines = 200) {
+function truncateLessons(text, maxLines = 200) {
   if (!text) return ''
   const lines = text.split('\n')
   if (lines.length <= maxLines) return text

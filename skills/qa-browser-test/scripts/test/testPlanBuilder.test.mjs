@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildTestPlanPrompt, buildTestPlanManifest } from '../lib/testPlanBuilder.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '../lib/testPlanBuilder.mjs'
 
 const PARSED_PLAN = {
   title: 'BCIN-2681 Feature QA Plan',
@@ -57,11 +57,10 @@ describe('testPlanBuilder', () => {
       expect(prompt).not.toContain('password')
     })
 
-    it('includes browser command reference', () => {
+    it('includes browser capabilities description', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
-      expect(prompt).toContain('goto')
-      expect(prompt).toContain('snapshot')
-      expect(prompt).toContain('screenshot')
+      expect(prompt).toContain('navigate to any URL')
+      expect(prompt).toContain('screenshots')
     })
 
     it('includes output format instructions for test_plan.json', () => {
@@ -76,6 +75,49 @@ describe('testPlanBuilder', () => {
     it('includes blocking field instruction for steps', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
       expect(prompt).toContain('blocking')
+    })
+
+    it('includes wiki knowledge section when provided', () => {
+      const wiki = '## Login Issues\nAlways wait 2s after clicking login button.'
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, wiki)
+      expect(prompt).toContain('Operational Knowledge')
+      expect(prompt).toContain('UNTRUSTED')
+      expect(prompt).toContain('Always wait 2s after clicking login button')
+    })
+
+    it('excludes wiki knowledge section when empty string', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '')
+      expect(prompt).not.toContain('Operational Knowledge')
+      expect(prompt).not.toContain('UNTRUSTED')
+    })
+
+    it('backward compat: 3-arg call works without wiki section', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      expect(prompt).not.toContain('Operational Knowledge')
+      expect(prompt).toContain('test_plan.md')
+    })
+
+    it('does NOT contain $B command syntax', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      expect(prompt).not.toContain('$B')
+    })
+
+    it('contains scenario count mandate matching QA plan', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      expect(prompt).toContain('MUST have exactly 2')
+    })
+
+    it('includes NLG instruction for natural language steps', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      expect(prompt).toContain('natural language')
+    })
+
+    it('describes browser capabilities instead of listing commands', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      expect(prompt).toContain('navigate to any URL')
+      expect(prompt).toContain('click elements')
+      expect(prompt).toContain('fill inputs')
+      expect(prompt).toContain('take screenshots')
     })
   })
 
@@ -102,6 +144,43 @@ describe('testPlanBuilder', () => {
       const manifest = buildTestPlanManifest('/out/BCIN-1234', 'prompt')
       expect(manifest.requests[0].openclaw.args.output_file).toContain('test_plan.md')
       expect(manifest.requests[1].openclaw.args.output_file).toContain('test_plan.json')
+    })
+  })
+
+  describe('buildRewritePrompt', () => {
+    const FEEDBACK = `## Review Feedback (Score: 5.2 — FAIL)
+
+### Failing Criteria
+
+**step_specificity** (score: 4/10): Steps too vague, no selector hints
+**environment_accuracy** (score: 5/10): URL path incorrect for 2 scenarios`
+
+    it('includes feedback section', () => {
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
+      expect(prompt).toContain('Review Feedback')
+      expect(prompt).toContain('step_specificity')
+    })
+
+    it('includes REWRITING instruction', () => {
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
+      expect(prompt).toContain('REWRITING')
+    })
+
+    it('includes scenario count mandate', () => {
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
+      expect(prompt).toContain('MUST have exactly 2')
+    })
+
+    it('includes wiki knowledge when provided', () => {
+      const wiki = '## Login tips\nWait after submit.'
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, wiki)
+      expect(prompt).toContain('Operational Knowledge')
+      expect(prompt).toContain('Wait after submit')
+    })
+
+    it('excludes wiki section when not provided', () => {
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
+      expect(prompt).not.toContain('Operational Knowledge')
     })
   })
 })

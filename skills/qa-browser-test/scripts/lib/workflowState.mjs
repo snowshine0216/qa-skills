@@ -42,6 +42,7 @@ export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
       execution: defaultStage(),
       learning: defaultStage(),
     },
+    review_iteration: 0,
     scenarios: [],
     created_at: timestamp,
     updated_at: timestamp,

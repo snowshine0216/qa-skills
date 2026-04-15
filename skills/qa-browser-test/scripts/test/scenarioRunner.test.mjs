@@ -5,6 +5,7 @@ import {
   buildScenarioPrompt,
   buildScenarioManifest,
   buildExecutionPlan,
+  filterByIds,
 } from '../lib/scenarioRunner.mjs'
 
 const SCENARIOS = [
@@ -150,6 +151,47 @@ describe('scenarioRunner', () => {
       expect(plan.skipped).toHaveLength(1)
       expect(plan.testable[0].id).toBe('scenario-01')
       expect(plan.testable[1].id).toBe('scenario-02')
+    })
+  })
+
+  describe('filterByIds', () => {
+    it('returns only matching scenarios', () => {
+      const scenarios = [
+        { id: 's-01', title: 'A' },
+        { id: 's-02', title: 'B' },
+        { id: 's-03', title: 'C' },
+      ]
+      const result = filterByIds(scenarios, 's-01,s-03')
+      expect(result).toHaveLength(2)
+      expect(result.map(s => s.id)).toEqual(['s-01', 's-03'])
+    })
+
+    it('returns empty array when no matches', () => {
+      const scenarios = [{ id: 's-01', title: 'A' }]
+      const result = filterByIds(scenarios, 's-99')
+      expect(result).toEqual([])
+    })
+
+    it('handles single ID (no comma)', () => {
+      const scenarios = [
+        { id: 's-01', title: 'A' },
+        { id: 's-02', title: 'B' },
+      ]
+      const result = filterByIds(scenarios, 's-02')
+      expect(result).toHaveLength(1)
+      expect(result[0].id).toBe('s-02')
+    })
+
+    it('ignores non-existent IDs without error', () => {
+      const scenarios = [{ id: 's-01', title: 'A' }]
+      const result = filterByIds(scenarios, 's-01,s-nonexistent')
+      expect(result).toHaveLength(1)
+    })
+
+    it('handles empty filter string', () => {
+      const scenarios = [{ id: 's-01', title: 'A' }]
+      const result = filterByIds(scenarios, '')
+      expect(result).toEqual([])
     })
   })
 })

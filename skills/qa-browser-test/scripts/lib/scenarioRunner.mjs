@@ -143,3 +143,10 @@ export function buildExecutionPlan(scenarios) {
   const sorted = sortByDependency(testable)
   return { testable: sorted, skipped, total: scenarios.length }
 }
+
+// Pure: filter scenarios by a comma-separated list of IDs.
+export function filterByIds(scenarios, idsString) {
+  if (!idsString) return []
+  const ids = new Set(idsString.split(',').map(s => s.trim()).filter(Boolean))
+  return scenarios.filter(s => ids.has(s.id))
+}

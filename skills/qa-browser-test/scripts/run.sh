@@ -23,15 +23,49 @@ Optional:
   --no-headless              Show browser (disable headless mode)
   --credentials <user:pass>  Login credentials (prefer env vars instead)
   --scenario-timeout <min>   Per-scenario timeout in minutes (default: 10)
+  --batch-size <n>           Scenarios per execution batch (default: 8)
   --resume <ISSUE_KEY>       Resume an interrupted run
+  --scenario <ids>           Run only specified scenario IDs (comma-separated)
+  --status <RUN_ID>          Print run status and exit
+
+Debug:
+  --debug                    Enable debug logging (writes debug.md to run dir)
+  --dry-run                  Run Stages 1-3 only (init, test plan, review); skip execution
 
 Credentials: Set QA_BROWSER_TEST_USER and QA_BROWSER_TEST_PASS env vars (preferred),
              or use --credentials user:pass (visible in process list — less secure).
+
+Examples:
+  # Basic run
+  bash run.sh --qa-plan path/to/plan.md --env-url https://example.com
+
+  # Debug + dry run (validate plan without executing)
+  bash run.sh --qa-plan plan.md --env-url https://example.com --debug --dry-run
+
+  # Resume failed run, single scenario, non-headless browser
+  bash run.sh --resume BCIN-2681 --scenario scenario-05 --no-headless --debug
 EOF
 }
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   usage
+  exit 0
+fi
+
+# Quick --status check (before full arg parse)
+if [[ "${1:-}" == "--status" ]]; then
+  STATUS_RUN_ID="${2:-}"
+  if [[ -z "${STATUS_RUN_ID}" ]]; then
+    printf 'Error: --status requires a RUN_ID\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  STATUS_DIR="$(run_dir "${STATUS_RUN_ID}")"
+  if [[ ! -d "${STATUS_DIR}" ]]; then
+    log_error "No run found at ${STATUS_DIR}"
+    exit 1
+  fi
+  node "${SCRIPT_DIR}/lib/showStatus.mjs" "${STATUS_DIR}"
   exit 0
 fi
 
@@ -43,7 +77,11 @@ CREATE_OBJECTS=""
 NO_HEADLESS=""
 CREDENTIALS_FLAG=""
 SCENARIO_TIMEOUT="10"
+BATCH_SIZE="8"
 RESUME_KEY=""
+DEBUG_FLAG=""
+DRY_RUN=""
+SCENARIO_FILTER=""
 
 while [[ $# -gt 0 ]]; do
   case "${1}" in
@@ -89,11 +127,26 @@ while [[ $# -gt 0 ]]; do
       shift
       SCENARIO_TIMEOUT="${1:-10}"
       ;;
+    --batch-size)
+      shift
+      BATCH_SIZE="${1:-8}"
+      ;;
     --resume)
       shift
       RESUME_KEY="${1:-}"
       if [[ -z "${RESUME_KEY}" ]]; then
         printf 'Error: --resume requires an ISSUE_KEY\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --debug) DEBUG_FLAG="true" ;;
+    --dry-run) DRY_RUN="true" ;;
+    --scenario)
+      shift
+      SCENARIO_FILTER="${1:-}"
+      if [[ -z "${SCENARIO_FILTER}" ]]; then
+        printf 'Error: --scenario requires comma-separated IDs\n\n' >&2
         usage >&2
         exit 1
       fi
@@ -167,6 +220,15 @@ export QA_PLAN
 export ENV_URL
 export CREATE_OBJECTS
 export SCENARIO_TIMEOUT
+export BATCH_SIZE
+if [[ -n "${SCENARIO_FILTER}" ]]; then
+  export SCENARIO_FILTER
+  log_info "Scenario filter: ${SCENARIO_FILTER}"
+fi
+if [[ -n "${DEBUG_FLAG}" ]]; then
+  export DEBUG_MODE=true
+  log_info "Debug mode: enabled (output: ${RUN_DIR}/debug.md)"
+fi
 
 # Stage runner
 run_stage() {
@@ -191,6 +253,11 @@ run_stage test_plan
 
 log_info "--- Stage 3: Review ---"
 run_stage review
+
+if [[ -n "${DRY_RUN}" ]]; then
+  log_info "=== Dry run complete. Test plan at: ${RUN_DIR}/test_plan.md ==="
+  exit 0
+fi
 
 log_info "--- Stage 4: Object Creation ---"
 run_stage object_creation
