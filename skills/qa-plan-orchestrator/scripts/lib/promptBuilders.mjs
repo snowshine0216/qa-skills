@@ -230,18 +230,12 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
 function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts, task = {}) {
   const refBlock = getPhaseReferenceInstructions('phase1', SKILL_ROOT)
   const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts)
-  const knowledgePackNote = task.knowledge_pack_key
-    ? `Knowledge pack is active: ${task.knowledge_pack_key}@${task.knowledge_pack_version || 'unknown'}.
-- Read ${runDir}/context/knowledge_pack_summary_${featureId}.md for pack-aware coverage obligations.
-- Do not read raw knowledge-packs/${task.knowledge_pack_key}/pack.json directly in Phase 1.`
-    : 'No active knowledge pack is resolved for this run.'
   return `Role: ${sourceFamily} evidence sub-agent for feature QA planning.
 
 Feature ID: ${featureId}
 Run directory: ${runDir}
 Requested source family: ${sourceFamily}
 Supporting artifacts declared: ${hasSupportingArtifacts ? 'yes' : 'no'}
-${knowledgePackNote}
 
 ${refBlock}
 

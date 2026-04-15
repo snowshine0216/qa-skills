@@ -1,7 +1,5 @@
 /**
  * Pure helper functions for wiki knowledge integration in qa-plan-orchestrator.
- * Kept separate to allow unit testing without pulling in the full runPhase.mjs
- * dependency chain (which includes knowledgePackRetrieval → @tobilu/qmd).
  */
 
 /**
@@ -13,7 +11,6 @@
 export function buildWikiQueryTexts(task, featureId) {
   return [
     featureId,
-    task.feature_family,
     ...(Array.isArray(task.deep_research_topics) ? task.deep_research_topics : []),
   ].filter(Boolean)
 }
