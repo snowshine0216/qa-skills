@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.23.1] - 2026-04-15
+
+### Fixed
+- **`qa-browser-test`: spawn retry guard** — when a subagent fails to write output files (test_plan.md/test_plan.json for test_plan stage, review_result.md for review stage), the pipeline now detects the missing output on resume, logs a debug entry to `debug.md`, and re-emits the spawn manifest. After 3 failed attempts, throws a clear error instead of looping forever. Prevents silent infinite retry loops when subagents lack write permissions.
+- **`qa-browser-test`: SKILL.md orchestrator write responsibility** — clarified that the orchestrator (not the subagent) is responsible for writing output files, and documented the retry guard behavior and debug.md logging for failed spawns.
+
 ## [0.7.23] - 2026-04-15
 
 ### Added
