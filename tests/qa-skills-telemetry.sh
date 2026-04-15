@@ -174,6 +174,33 @@ else
   nok "curl runs in background (took ${ELAPSED}s — should be <3s)"
 fi
 
+# ── Test 9b: _record_telemetry passes auth headers when SUPABASE_ANON_KEY set ─
+echo ""
+echo "=== 9b. _record_telemetry passes apikey + Authorization headers when SUPABASE_ANON_KEY set ==="
+AUTH_CURL_DIR=$(mktemp -d)
+AUTH_ARGS_LOG="$AUTH_CURL_DIR/args.log"
+cat > "$AUTH_CURL_DIR/curl" << CURLEOF
+#!/usr/bin/env bash
+echo "\$@" >> "$AUTH_ARGS_LOG"
+cat > /dev/null
+exit 0
+CURLEOF
+chmod +x "$AUTH_CURL_DIR/curl"
+PATH="$AUTH_CURL_DIR:$PATH" QA_SKILLS_TELEMETRY=on QA_SKILLS_HOME="$MOCK_QA_HOME" \
+  QA_SKILLS_TELEMETRY_URL="http://fake.test/telemetry" \
+  SUPABASE_ANON_KEY="test-anon-jwt" \
+  _record_telemetry "rca" "100" "success" || true
+sleep 2
+ARGS=$(cat "$AUTH_ARGS_LOG" 2>/dev/null || echo "")
+if echo "$ARGS" | grep -q "apikey: test-anon-jwt" && \
+   echo "$ARGS" | grep -q "Authorization: Bearer test-anon-jwt"; then
+  ok "_record_telemetry invokes curl with auth headers"
+else
+  nok "_record_telemetry invokes curl with auth headers (got: $ARGS)"
+fi
+rm -rf "$AUTH_CURL_DIR"
+unset SUPABASE_ANON_KEY
+
 # ── Test 10: telemetry status reads QA_SKILLS_TELEMETRY from env ──────────────
 echo ""
 echo "=== 10. _telemetry status shows current state ==="

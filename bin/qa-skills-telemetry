@@ -84,11 +84,22 @@ if [ -f "$LOG" ] && [ "$(wc -l < "$LOG")" -gt 10000 ]; then
 fi
 
 # ── Remote push (fire-and-forget, background) ──────────────────────────────
-# Same stdin approach as bin/qa-skills line 116-120 (avoids process list exposure)
+# Same stdin approach as bin/qa-skills line 116-120 (avoids process list exposure).
+# Supabase Edge Functions require an apikey/Bearer header. The anon key is
+# public by design (safe to commit).
 if [ -n "${QA_SKILLS_TELEMETRY_URL:-}" ]; then
-  printf '%s' "$EVENT" | curl -fsSL --max-time 5 -X POST \
-    -H "Content-Type: application/json" --data-binary @- \
-    "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
+  if [ -n "${SUPABASE_ANON_KEY:-}" ]; then
+    printf '%s' "$EVENT" | curl -fsSL --max-time 5 -X POST \
+      -H "Content-Type: application/json" \
+      -H "apikey: ${SUPABASE_ANON_KEY}" \
+      -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+      --data-binary @- \
+      "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
+  else
+    printf '%s' "$EVENT" | curl -fsSL --max-time 5 -X POST \
+      -H "Content-Type: application/json" --data-binary @- \
+      "${QA_SKILLS_TELEMETRY_URL}" > /dev/null 2>&1 & disown
+  fi
 fi
 
 exit 0
