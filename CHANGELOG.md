@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.31.0] - 2026-04-16
+
+### Changed
+- **`qa-browser-test`: browser automation now uses `playwright-cli` skill** — subagent prompts reference the `playwright-cli` skill instead of the gstack HTTP browser daemon. Stages 6 and 7 no longer need a running browse daemon or scoped tokens. Install with `npm install -g @playwright/cli@latest && playwright-cli install --skills && playwright-cli install-browser`.
+- **`setup`: installs `@playwright/cli` automatically** — fresh `bash setup` runs now include `playwright-cli install --skills` and `playwright-cli install-browser` after `npm install`.
+- **`qa-browser-test`: env var renamed** — `GSTACK_BROWSE_HEADLESS=false` is now `QA_BROWSER_HEADLESS=false` (or `--no-headless` flag).
+
+### Removed
+- **`qa-browser-test/browseConnection.mjs`** — deleted (151 lines). Browse daemon lifecycle, token minting, and HTTP API reference are no longer needed.
+- **`common.sh::check_browser_binary`** — removed. No binary to validate when using the playwright-cli skill.
+
 ## [0.7.30.0] - 2026-04-16
 
 ### Added

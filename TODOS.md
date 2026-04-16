@@ -197,6 +197,32 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 **Priority:** P4
 **Depends on:** None
 
+## qa-browser-test
+
+### Fix scenario result file extension mismatch (.md vs .json)
+
+**What:** `buildScenarioManifest` in `scenarioRunner.mjs` writes `scenario_result_${id}.md` (output_format: markdown), but `runExecution` in `runStage.mjs:535` reads `scenario_result_${id}.json`. The consumer never finds the file — scenarios stay pending and re-dispatch endlessly.
+
+**Why:** Causes infinite re-execution loop in Stage 7. Result data is never consumed.
+
+**Context:** Surfaced during adversarial review of v0.7.31.0. Not introduced by the playwright-cli migration — pre-existing. Fix: align either the manifest `output_file` to `.json` (and `output_format` to `json`) or update the consumer to match the `.md` path.
+
+**Effort:** S
+**Priority:** P1
+**Depends on:** None
+
+### Add execution stage retry cap
+
+**What:** `runExecution` appends to `spawn_history` but never reads it back to enforce a `MAX_SPAWN_ATTEMPTS` cap. All other stages (dep classification, test plan, review) cap at 3. Without the cap, a scenario that never produces a result file will re-dispatch indefinitely.
+
+**Why:** Silent infinite loop in Stage 7. Especially dangerous combined with the .md/.json mismatch above.
+
+**Context:** Surfaced during adversarial review of v0.7.31.0. Pattern to follow: check `spawn_history.filter(e => e.stage === 'execution').length >= MAX_SPAWN_ATTEMPTS` at the top of `runExecution`.
+
+**Effort:** S
+**Priority:** P1
+**Depends on:** Fix scenario result file extension mismatch
+
 ## Completed
 
 ### Fix pre-existing broken test suites
