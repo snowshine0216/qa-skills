@@ -83,13 +83,19 @@ cd "$SCRIPT_DIR"
 # No --production: devDependencies (vitest) must be available in CI
 npm install
 
-# ── 4. Check for quarto ───────────────────────────────────────────────────────
+# ── 4. Install @playwright/cli globally + skills + browser binary ─────────────
+echo "Installing @playwright/cli..."
+npm install -g @playwright/cli@latest
+playwright-cli install --skills      # writes skill files to ~/.claude/skills/
+playwright-cli install-browser       # idempotent: skips if Chromium already installed
+
+# ── 5. Check for quarto ───────────────────────────────────────────────────────
 if ! command -v quarto &>/dev/null; then
   echo "Warning: quarto not found (optional — needed for report rendering)"
   echo "Install from https://quarto.org/docs/get-started/"
 fi
 
-# ── 5. Create config/settings.json from template ─────────────────────────────
+# ── 6. Create config/settings.json from template ─────────────────────────────
 SETTINGS="$SCRIPT_DIR/config/settings.json"
 SETTINGS_EXAMPLE="$SCRIPT_DIR/config/settings.example.json"
 if [ ! -f "$SETTINGS" ] && [ -f "$SETTINGS_EXAMPLE" ]; then
@@ -100,7 +106,7 @@ if [ ! -f "$SETTINGS" ] && [ -f "$SETTINGS_EXAMPLE" ]; then
   fi
 fi
 
-# ── 6. Link skills and agents into ~/.claude/ ────────────────────────────────
+# ── 7. Link skills and agents into ~/.claude/ ────────────────────────────────
 # Uses shared linking logic from lib/link-helpers.sh.
 # Idempotent: safe to re-run. Skips dirs without SKILL.md silently.
 # Preserves real directories and symlinks owned by other repos.

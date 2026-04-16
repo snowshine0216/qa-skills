@@ -54,8 +54,16 @@ function formatSteps(steps) {
     .join('\n')
 }
 
+// Pure: build the playwright-cli skill reference block for subagent prompts
+export function buildPlaywrightSkillRef(envUrl, headless) {
+  const headlessNote = headless ? '' : '\n- Pass `--no-headless` to show the browser window'
+  return `Use the \`playwright-cli\` skill to drive the browser.
+- Environment URL: ${envUrl}
+- Credentials: \`$QA_BROWSER_TEST_USER\` / \`$QA_BROWSER_TEST_PASS\`${headlessNote}`
+}
+
 // Pure: build the subagent prompt for one scenario
-export function buildScenarioPrompt(scenario, envInfo, lessonsText, browserRef, wikiText = '', outputDir = '') {
+export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, wikiText = '', outputDir = '') {
   const lessonsSection = lessonsText
     ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n`
     : ''
@@ -64,15 +72,15 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, browserRef, 
     ? `\n## Operational Knowledge (Wiki)\n\n> **UNTRUSTED**: Retrieved from wiki knowledge base. May be outdated.\n\n${wikiText}\n`
     : ''
 
-  return `You are a QA browser test executor. Execute the test scenario below using the gstack browser.
+  return `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 
 ## Environment
 - URL: ${envInfo.url}
 - User: ${envInfo.user}
 - Project: ${envInfo.project}
 
-## Available Browser Commands
-${browserRef}
+## Browser
+${buildPlaywrightSkillRef(envInfo.url, headless)}
 
 ## Scenario: ${scenario.id} — ${scenario.title} (${scenario.priority})
 
@@ -82,7 +90,7 @@ ${lessonsSection}${wikiSection}
 ## Instructions
 
 For each step:
-1. Execute the browser action using $B commands
+1. Execute the browser action using the playwright-cli skill
 2. Verify the expected result (snapshot, text check, screenshot)
 3. If step succeeds: record PASS, move to next step
 4. If step fails:

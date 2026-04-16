@@ -197,15 +197,12 @@ else
   log_info "=== qa-browser-test: ${RUN_ID} ==="
 fi
 
-# Validate browser binary
-check_browser_binary || exit 1
-
 # Validate credentials
 check_credentials "${CREDENTIALS_FLAG}" || exit 1
 
 # Set headless mode
 if [[ -n "${NO_HEADLESS}" ]]; then
-  export GSTACK_BROWSE_HEADLESS=false
+  export QA_BROWSER_HEADLESS=false
   log_info "Headless mode: disabled"
 else
   log_info "Headless mode: enabled (default)"

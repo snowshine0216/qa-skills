@@ -1,8 +1,8 @@
 ---
 name: qa-browser-test
 description: >
-  Browser-based test execution for QA plans — 7-stage pipeline with LLM-driven dependency
-  classification and learning capture, powered by gstack's headless browser.
+  Browser-based test execution for QA plans — 9-stage pipeline with LLM-driven dependency
+  classification and learning capture, powered by playwright-cli.
 command: bash skills/qa-browser-test/scripts/run.sh
 ---
 
@@ -18,7 +18,7 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # qa-browser-test
 
-Executes QA test scenarios against a running test environment using gstack's headless browser.
+Executes QA test scenarios against a running test environment using the `playwright-cli` skill.
 Takes a `qa_plan_final.md` (from qa-plan-orchestrator) and produces structured test results
 with learning capture.
 
@@ -40,8 +40,8 @@ and outputs back into the wiki knowledge base via `strategy-knowledge`.
 | 3 | Dependency Classification | LLM subagent reads QA plan, writes `objects_to_create.json` with meaningful names and `created: false` defaults. Does not halt — pipeline advances immediately. | `objects_to_create.json`, `spawn_manifest_dep_classifier.json` |
 | 4 | Test Plan Creation | `qa-test-planner` subagent reads `objects_to_create.json` and writes `test_progress.md` with exact object names in every step | `test_progress.md`, `spawn_manifest_test_plan.json` |
 | 5 | Review | `qa-test-reviewer` reviews `test_progress.md` against 6 rubrics (always on) | `review_result.md`, `spawn_manifest_review.json` |
-| 6 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser directly for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
-| 7 | Test Execution | Per-scenario subagents execute tests; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots |
+| 6 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser via playwright-cli for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
+| 7 | Test Execution | Per-scenario subagents execute tests via playwright-cli skill; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots |
 | 8 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
 | 9 | Knowledge Injection | Compile run outputs into wiki articles via `strategy-knowledge collect + compile`. Non-fatal — marked `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
 
@@ -93,7 +93,7 @@ Stage 6 emits `spawn_manifest_objects.json` and exits. The main Claude session t
 1. **Approval prompt** via `AskUserQuestion`: proceed with creating N standalone files and M strategy objects?
 2. **Env info** via `AskUserQuestion` for each strategy object whose `env_info` is empty.
 3. **Standalone files**: spawn `qa-standalone-file-creator` subagents (one per file).
-4. **Strategy objects**: orchestrator drives browser creation directly (no subagent).
+4. **Strategy objects**: orchestrator drives browser creation via playwright-cli skill (no subagent).
 5. **Per-item bookkeeping**: after each success, flip `created: true` in `objects_to_create.json`, update the corresponding row in `test_progress.md`, and update `task.json`/`run.json`.
 6. **Stage completion**: call `--resume` when all items are `created: true`.
 
@@ -274,6 +274,5 @@ Stage 6 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 
 | Variable | Description |
 |----------|-------------|
-| `B` | Path to gstack browser binary (auto-detected if not set) |
-| `GSTACK_BROWSE_HEADLESS` | `false` to show browser (default: headless) |
+| `QA_BROWSER_HEADLESS` | `false` to show browser (default: headless; prefer `--no-headless` flag) |
 | `SUBAGENT_RUNTIME` | `copilot` or `claude` (controls agent dispatch) |

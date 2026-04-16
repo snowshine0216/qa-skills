@@ -52,7 +52,7 @@ function formatObjectsContext(objectsToCreate) {
   return lines.join('\n')
 }
 
-export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowledge = '', objectsToCreate = null, outputDir = '') {
+export function buildTestPlanPrompt(parsedPlan, envInfo, wikiKnowledge = '', objectsToCreate = null, outputDir = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
     .join('\n\n')

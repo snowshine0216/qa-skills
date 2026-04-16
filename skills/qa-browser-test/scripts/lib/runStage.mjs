@@ -14,8 +14,8 @@ import { join, dirname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   loadState, saveState, defaultTask, defaultRun,
-  updateStageStatus, updateScenarioStatus, isRunCompleted, STAGE_ORDER,
-  beginStage, finishStage, recordItemCompletion, listPendingItems, appendSpawnHistory,
+  updateStageStatus, updateScenarioStatus, isRunCompleted,
+  beginStage, finishStage, appendSpawnHistory,
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
@@ -27,27 +27,11 @@ import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLe
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
-import { ensureBrowseDaemon, mintScopedToken, writeConnectionFile, readConnectionFile, buildBrowseApiReference } from './browseConnection.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
 // Max times a stage can emit SPAWN_MANIFEST before erroring out
 const MAX_SPAWN_ATTEMPTS = 3
-
-const BROWSER_REF = `Available $B commands:
-- goto <url> — navigate to URL
-- snapshot — get page accessibility snapshot (text representation)
-- click <selector> — click an element
-- fill <selector> <value> — fill an input field
-- select <selector> <value> — select dropdown option
-- screenshot [filename] — take a screenshot
-- wait <ms> — wait for specified milliseconds
-- type <text> — type text with keyboard
-- press <key> — press a keyboard key
-- upload <selector> <filepath> — upload a file
-- js <expression> — evaluate JavaScript in page context
-- tabs — list open browser tabs
-- cookies — list cookies`
 
 // Parse CLI args
 function parseArgs(argv) {
@@ -99,27 +83,6 @@ async function runInit(state, opts) {
 
   // Debug: env config
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
-
-  // Start browse daemon and write connection file (non-fatal — falls back to $B)
-  const browseBinary = process.env.GSTACK_BROWSE_BINARY || 'browse'
-  try {
-    const daemonInfo = await ensureBrowseDaemon(browseBinary)
-    const scopedToken = await mintScopedToken(daemonInfo.baseUrl, daemonInfo.token, 'qa-browser-test')
-    const connectionInfo = { port: daemonInfo.port, token: scopedToken, baseUrl: daemonInfo.baseUrl }
-    await writeConnectionFile(opts.runDir, connectionInfo)
-    console.log(`[browse] Daemon running at ${daemonInfo.baseUrl} — HTTP mode enabled`)
-    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:browse', {
-      baseUrl: daemonInfo.baseUrl,
-      port: daemonInfo.port,
-      mode: 'http',
-    }))
-  } catch (err) {
-    console.log(`[browse] Daemon unavailable (${err.message}) — falling back to $B commands`)
-    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:browse', {
-      status: 'fallback',
-      reason: err.message,
-    }))
-  }
 
   // Create screenshots and test-data dirs
   await mkdir(join(opts.runDir, 'screenshots'), { recursive: true })
@@ -312,7 +275,7 @@ async function runTestPlan(state, opts) {
   // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt
   const prompt = feedback
     ? buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge, objectsToCreate, opts.runDir)
-    : buildTestPlanPrompt(parsedPlan, envInfo, BROWSER_REF, wikiKnowledge, objectsToCreate, opts.runDir)
+    : buildTestPlanPrompt(parsedPlan, envInfo, wikiKnowledge, objectsToCreate, opts.runDir)
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
 
   // Debug: test plan build
@@ -638,10 +601,7 @@ async function runExecution(state, opts) {
     wikiText = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
   } catch { /* wiki knowledge not available */ }
 
-  const connectionInfo = await readConnectionFile(opts.runDir)
-  const browserRef = connectionInfo ? buildBrowseApiReference(connectionInfo) : BROWSER_REF
-
-  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, browserRef, wikiText, opts.runDir)
+  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, envInfo.headless, wikiText, opts.runDir)
   const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt)
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
@@ -827,7 +787,7 @@ async function main() {
     envUrl: opts.envUrl || process.env.ENV_URL || '',
     user: opts.user || process.env.QA_BROWSER_TEST_USER || '',
     flags: {
-      headless: process.env.GSTACK_BROWSE_HEADLESS !== 'false',
+      headless: process.env.QA_BROWSER_HEADLESS !== 'false',
     },
   })
 
