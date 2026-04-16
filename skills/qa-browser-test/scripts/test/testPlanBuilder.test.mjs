@@ -35,8 +35,6 @@ const ENV_INFO = {
   project: 'BCIN-2681',
 }
 
-const BROWSER_REF = 'goto, snapshot, click, fill, screenshot, wait, type, press'
-
 const OBJECTS_TO_CREATE = {
   standalone_files: [
     {
@@ -66,37 +64,37 @@ const OBJECTS_TO_CREATE = {
 describe('testPlanBuilder', () => {
   describe('buildTestPlanPrompt', () => {
     it('includes the QA plan title', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('BCIN-2681 Feature QA Plan')
     })
 
     it('includes all scenario titles', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('Admin configures schedule')
       expect(prompt).toContain('Error on invalid time')
     })
 
     it('includes environment URL but not password', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('https://test.example.com/Library/')
       expect(prompt).toContain('testuser')
       expect(prompt).not.toContain('password')
     })
 
     it('includes browser capabilities description', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('navigate to any URL')
       expect(prompt).toContain('screenshots')
     })
 
     it('instructs to write test_progress.md (not JSON)', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('test_progress.md')
       expect(prompt).not.toContain('test_progress.json')
     })
 
     it('includes mandatory section structure instructions', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('## Status Summary')
       expect(prompt).toContain('**Status:**')
       expect(prompt).toContain('### Standalone Files')
@@ -104,46 +102,46 @@ describe('testPlanBuilder', () => {
     })
 
     it('includes exact-name reference mandate', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('EXACT name')
     })
 
     it('includes wiki knowledge section when provided', () => {
       const wiki = '## Login Issues\nAlways wait 2s after clicking login button.'
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, wiki)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, wiki)
       expect(prompt).toContain('Operational Knowledge')
       expect(prompt).toContain('UNTRUSTED')
       expect(prompt).toContain('Always wait 2s after clicking login button')
     })
 
     it('excludes wiki knowledge section when empty string', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '')
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '')
       expect(prompt).not.toContain('Operational Knowledge')
     })
 
     it('backward compat: 3-arg call works without wiki section', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).not.toContain('Operational Knowledge')
       expect(prompt).toContain('test_progress.md')
     })
 
     it('does NOT contain $B command syntax', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).not.toContain('$B')
     })
 
     it('contains scenario count mandate matching QA plan', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('exactly 2')
     })
 
     it('includes NLG instruction for natural language steps', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('natural language')
     })
 
     it('describes browser capabilities instead of listing commands', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).toContain('navigate to any URL')
       expect(prompt).toContain('click elements')
       expect(prompt).toContain('fill inputs')
@@ -151,35 +149,35 @@ describe('testPlanBuilder', () => {
     })
 
     it('includes objects_to_create context when provided', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', OBJECTS_TO_CREATE)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', OBJECTS_TO_CREATE)
       expect(prompt).toContain('test_prompt_3col.csv')
       expect(prompt).toContain('QA-AttrQual-Category-Dashboard')
       expect(prompt).toContain('Dependencies')
     })
 
     it('excludes objects context when null', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', null)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null)
       expect(prompt).not.toContain('Dependencies (from objects_to_create.json)')
     })
 
     it('backward compat: 4-arg call works without objects context', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '')
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '')
       expect(prompt).toContain('test_progress.md')
       expect(prompt).not.toContain('Dependencies (from objects_to_create.json)')
     })
 
     it('includes outputDir-based output_file path when outputDir provided', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', null, '/abs/output/qa-browser-test/BCIN-2681')
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null, '/abs/output/qa-browser-test/BCIN-2681')
       expect(prompt).toContain('/abs/output/qa-browser-test/BCIN-2681/test_progress.md')
     })
 
     it('does NOT contain mkdir instruction', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', null, '/abs/output/dir')
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null, '/abs/output/dir')
       expect(prompt).not.toContain('mkdir')
     })
 
     it('says directory already exists, do not run mkdir', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', null, '/abs/output/dir')
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null, '/abs/output/dir')
       expect(prompt).toContain('already exists')
       expect(prompt).toContain('do not')
     })

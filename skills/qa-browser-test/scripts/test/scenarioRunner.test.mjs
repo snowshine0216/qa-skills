@@ -8,6 +8,8 @@ import {
   filterByIds,
 } from '../lib/scenarioRunner.mjs'
 
+// headless=true is the default test mode
+
 const SCENARIOS = [
   {
     id: 'scenario-01',
@@ -40,8 +42,6 @@ const ENV_INFO = {
   user: 'testuser',
   project: 'BCIN-2681',
 }
-
-const BROWSER_REF = 'goto, snapshot, click, fill, screenshot'
 
 describe('scenarioRunner', () => {
   describe('sortByDependency', () => {
@@ -85,38 +85,38 @@ describe('scenarioRunner', () => {
 
   describe('buildScenarioPrompt', () => {
     it('includes scenario details', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
       expect(prompt).toContain('Login test')
       expect(prompt).toContain('https://test.example.com/Library/')
-      expect(prompt).toContain('goto')
+      expect(prompt).toContain('playwright-cli')
     })
 
     it('includes lessons when provided', () => {
       const lessons = '## Lessons\n- Save button needs double click'
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, lessons, BROWSER_REF)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, lessons, true)
       expect(prompt).toContain('Save button needs double click')
     })
 
     it('includes step details', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
       expect(prompt).toContain('goto login')
       expect(prompt).toContain('#login')
     })
 
     it('does not include wiki section when wikiText is empty string', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, '')
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '')
       expect(prompt).not.toContain('Operational Knowledge (Wiki)')
       expect(prompt).not.toContain('UNTRUSTED')
     })
 
     it('does not include wiki section when wikiText is omitted (backward compatible)', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
       expect(prompt).not.toContain('Operational Knowledge (Wiki)')
     })
 
     it('includes wiki section when wikiText is provided', () => {
       const wikiText = '## Login Selectors\n\nUse #mstr-login for login button.'
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, wikiText)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, wikiText)
       expect(prompt).toContain('Operational Knowledge (Wiki)')
       expect(prompt).toContain('UNTRUSTED')
       expect(prompt).toContain('#mstr-login')
@@ -124,7 +124,7 @@ describe('scenarioRunner', () => {
 
     it('wiki section appears before Instructions section', () => {
       const wikiText = 'Some wiki content here.'
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, wikiText)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, wikiText)
       const wikiPos = prompt.indexOf('Operational Knowledge (Wiki)')
       const instrPos = prompt.indexOf('## Instructions')
       expect(wikiPos).toBeGreaterThan(-1)
@@ -133,20 +133,36 @@ describe('scenarioRunner', () => {
     })
 
     it('includes absolute outputDir and mkdir-p when outputDir provided', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, '', '/abs/out/BCIN-2681')
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', '/abs/out/BCIN-2681')
       expect(prompt).toContain('mkdir -p /abs/out/BCIN-2681')
       expect(prompt).toContain('absolute paths')
     })
 
     it('includes screenshots directory path when outputDir provided', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, '', '/abs/out/BCIN-2681')
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', '/abs/out/BCIN-2681')
       expect(prompt).toContain('/abs/out/BCIN-2681/screenshots/scenario-01/')
     })
 
     it('works without outputDir (backward compat)', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
       expect(prompt).toContain('scenario-01')
       expect(prompt).not.toContain('mkdir -p')
+    })
+
+    it('does not contain gstack or $B browser references', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      expect(prompt).not.toContain('gstack')
+      expect(prompt).not.toContain('$B ')
+    })
+
+    it('passes --no-headless flag in browser ref when headless is false', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', false)
+      expect(prompt).toContain('--no-headless')
+    })
+
+    it('omits --no-headless flag when headless is true', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      expect(prompt).not.toContain('--no-headless')
     })
   })
 
