@@ -10,7 +10,7 @@
 import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { join, dirname, resolve } from 'node:path'
+import { join, dirname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   loadState, saveState, defaultTask, defaultRun,
@@ -139,12 +139,15 @@ async function runKnowledgeRetrieval(state, opts) {
   // Bootstrap wiki catalog if missing on first run (non-fatal)
   try {
     const repoRoot = resolve(MODULE_DIR, '../../../..')
-    const catalogPath = join(repoRoot, 'knowledge', '_catalog.json')
+    const knowledgeDirForBootstrap = process.env.KNOWLEDGE_DIR
+      ? resolve(process.env.KNOWLEDGE_DIR)
+      : join(repoRoot, 'knowledge')
+    const catalogPath = join(knowledgeDirForBootstrap, '_catalog.json')
     if (!existsSync(catalogPath)) {
       const res = spawnSync(
         'bash',
         ['skills/strategy-knowledge/scripts/run.sh', 'reindex'],
-        { cwd: repoRoot, encoding: 'utf8', timeout: 30000 }
+        { cwd: repoRoot, encoding: 'utf8', timeout: 30000, env: { ...process.env, KNOWLEDGE_DIR: knowledgeDirForBootstrap } }
       )
       if (res.status === 0) {
         console.log('[wiki] Catalog bootstrapped (first run)')
@@ -182,14 +185,14 @@ async function runKnowledgeRetrieval(state, opts) {
       console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} operational articles`)
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
         articlesFound: wikiKnowledge.articles.length,
-        query: task.run_id,
+        query: planKeywords.join(' '),
         status: wikiKnowledge.status || 'ok',
       }))
     } else {
       console.log(`[wiki] No relevant operational knowledge found`)
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
         articlesFound: 0,
-        query: task.run_id,
+        query: planKeywords.join(' '),
         status: 'empty',
       }))
     }
@@ -751,13 +754,15 @@ async function runKnowledgeInjection(state, opts) {
   if (task.stages.knowledge_injection?.status === 'completed' || task.stages.knowledge_injection?.status === 'skipped') return state
 
   const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_injection')
-  const runKey = task.run_id || opts.runDir.split('/').pop()
+  const runKey = task.run_id || basename(opts.runDir)
 
   try {
     const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
     const repoRoot = resolve(MODULE_DIR, '../../../..')
     const outputDir = join(repoRoot, 'output')
-    const knowledgeDir = join(repoRoot, 'knowledge')
+    const knowledgeDir = process.env.KNOWLEDGE_DIR
+      ? resolve(process.env.KNOWLEDGE_DIR)
+      : join(repoRoot, 'knowledge')
     const result = await injectKnowledge('qa-browser-test', runKey, undefined, { outputDir, knowledgeDir })
 
     if (result.compiled) {

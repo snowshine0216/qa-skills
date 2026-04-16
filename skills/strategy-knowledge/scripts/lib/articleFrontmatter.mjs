@@ -122,7 +122,7 @@ function serializeValue(val) {
     if (val.length === 0) return '[]'
     const items = val.map(item => {
       const s = String(item)
-      return s.includes(',') ? `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : s
+      return needsQuoting(s) ? `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : s
     })
     return `[${items.join(', ')}]`
   }

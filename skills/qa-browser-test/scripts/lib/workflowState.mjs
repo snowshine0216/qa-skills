@@ -88,7 +88,12 @@ export function updateStageStatus(task, stage, status) {
   }
   return {
     ...task,
-    status: stage === 'knowledge_injection' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress',
+    status:
+      stage === 'knowledge_injection' && (status === 'completed' || status === 'skipped')
+        ? 'completed'
+        : task.status === 'completed'
+          ? 'completed'
+          : 'in_progress',
     stages: { ...task.stages, [stage]: updatedStage },
     updated_at: timestamp,
   }

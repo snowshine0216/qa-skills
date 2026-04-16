@@ -53,7 +53,7 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   } catch (err) {
     return {
       articles: [],
-      warnings: [`[catalog:missing] Failed to parse catalog: ${err.message}`],
+      warnings: [`[catalog:parse-failed] Failed to parse catalog: ${err.message}`],
       stale: false,
     }
   }

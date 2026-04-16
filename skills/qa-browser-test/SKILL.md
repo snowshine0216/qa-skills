@@ -107,7 +107,7 @@ Stage 2 (Knowledge Retrieval) and Stage 9 (Knowledge Injection) make this skill 
 
 **Stage 2 — Retrieve:**
 - Bootstraps `knowledge/_catalog.json` by running `strategy-knowledge reindex` if the catalog does not yet exist.
-- Calls `lib/wiki-retrieval.mjs` → `loadRelevantKnowledge()` with query terms derived from the run ID, feature name, and scenario titles.
+- Calls `lib/wiki-retrieval.mjs` → `loadRelevantKnowledge()` with query keywords derived from the parsed QA plan structure: categories, subcategories, and any `knowledge_required` hints. Retrieval intentionally does **not** use the issue key / run ID as a search term, so results are driven by the plan's domain metadata rather than ticket identifiers.
 - If articles are found: writes `context/wiki_knowledge.md` (marked UNTRUSTED). Stages 4 and 7 inject this into their LLM prompts.
 - If no articles found or retrieval errors: logs `[wiki] No relevant operational knowledge found` or `[wiki] Retrieval skipped: ...` and continues. Always marks stage `completed`.
 
@@ -188,8 +188,8 @@ output/qa-browser-test/<RUN_ID>/
 ├── context/
 │   ├── qa_plan_input.md
 │   └── environment.json
-├── test-data/                    ← standalone files created in Stage 5
-└── screenshots/<scenario-id>/   ← Stage 6
+├── test-data/                    ← standalone files created in Stage 6
+└── screenshots/<scenario-id>/   ← Stage 7
 ```
 
 **Gone:** `prerequisites.json`, `dependency_report.json`, `test_progress.json`, `object_manifest.json`, `available_files.json`, `needs_user_input.json`, `needs_approval.json`, `approve_objects.marker`, `platform_config.json`.

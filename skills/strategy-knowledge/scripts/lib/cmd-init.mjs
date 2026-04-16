@@ -79,7 +79,7 @@ const runSh = join(__dirname, '..', 'run.sh')
 const res = spawnSync('bash', [runSh, 'reindex'], {
   cwd: process.cwd(),
   stdio: 'inherit',
-  env: { ...process.env },
+  env: { ...process.env, KNOWLEDGE_DIR: knowledgeDir },
 })
 
 process.exit(res.status ?? 0)
