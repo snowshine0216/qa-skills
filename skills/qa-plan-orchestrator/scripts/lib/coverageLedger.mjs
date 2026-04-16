@@ -128,13 +128,21 @@ export function extractAnalogGateCandidates(content) {
     }
   }
 
-  if (candidates.length === 0) {
+  // Deduplicate by issueKey — an issue can appear in multiple sections; keep first occurrence
+  const seen = new Set();
+  const dedupedCandidates = candidates.filter((c) => {
+    if (seen.has(c.knowledge_pack_row_id)) return false;
+    seen.add(c.knowledge_pack_row_id);
+    return true;
+  });
+
+  if (dedupedCandidates.length === 0) {
     console.log(
       'PHASE_3_ADVISORY: jira_related_issues_*.md present but extractAnalogGateCandidates yielded 0 rows — check file format'
     );
   }
 
-  return candidates;
+  return dedupedCandidates;
 }
 
 export function collectUnresolvedBlockingAnalogRowIds(candidates = []) {

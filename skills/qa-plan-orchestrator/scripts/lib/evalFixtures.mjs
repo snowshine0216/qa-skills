@@ -76,6 +76,14 @@ export async function validateManifest(fixtureDir) {
 
   await Promise.all(
     manifest.files.map(async ({ path: relPath, sha256: expectedHash }) => {
+      if (typeof relPath !== 'string' || relPath.trim() === '') {
+        failures.push(`[INVALID] manifest entry has missing or non-string "path" field`)
+        return
+      }
+      if (typeof expectedHash !== 'string') {
+        failures.push(`[INVALID] ${relPath}: missing or non-string "sha256" field`)
+        return
+      }
       assertSafePath(relPath, fixtureDir)
       const filePath = join(fixtureDir, relPath)
       let content
@@ -134,6 +142,7 @@ export async function computeCodeHash(skillRoot, sourceFiles) {
   if (sourceFiles.length === 0) return ''
   const hash = createHash('sha256')
   for (const relPath of sourceFiles) {
+    assertSafePath(relPath, skillRoot)
     const content = await readFile(join(skillRoot, relPath))
     // Include path in hash to differentiate same-content files in different positions
     hash.update(relPath, 'utf8')

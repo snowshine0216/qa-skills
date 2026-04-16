@@ -229,3 +229,20 @@ describe('collectRequiredAnalogRowIds — regression', () => {
     expect(collectRequiredAnalogRowIds(candidates)).toEqual(['FEAT-1'])
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// extractAnalogGateCandidates — deduplication (adversarial regression)
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('extractAnalogGateCandidates — deduplication', () => {
+  it('returns only one candidate when the same issue key appears in two sections', () => {
+    const content = [
+      '## Open Defects',
+      '### PROJ-77 — Widget crash (To Do, Unassigned)',
+      '## Known Issues',
+      '### PROJ-77 — Widget crash (To Do, Unassigned)',
+    ].join('\n')
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates.filter((c) => c.knowledge_pack_row_id === 'PROJ-77')).toHaveLength(1)
+  })
+})

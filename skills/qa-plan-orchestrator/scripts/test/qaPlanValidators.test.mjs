@@ -1665,6 +1665,19 @@ describe('validateArtifactInventoryCoverage', () => {
     expect(r.ok).toBe(false)
     expect(r.failures.some((f) => f.toLowerCase().includes('inventory'))).toBe(true)
   })
+
+  it('regression: zero-indent section bullet (- ## heading) is counted', () => {
+    // Adversarial finding: \\s+ required at least 1 leading space; \\s* allows 0
+    const notes = [
+      '## Artifact Inventory',
+      '- artifact.md',
+      '- ## Section A',
+      '',
+      '## Section Review Checklist',
+      '| artifact.md | ## Section A | consumed | Flow | pass | ok |',
+    ].join('\n')
+    expect(validateArtifactInventoryCoverage(notes).ok).toBe(true)
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────

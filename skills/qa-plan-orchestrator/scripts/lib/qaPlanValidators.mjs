@@ -1786,7 +1786,7 @@ export function validateArtifactInventoryCoverage(reviewNotes) {
   }
 
   const inventoryCount = inventorySection.split('\n').filter((l) =>
-    /^\s+- ##\s/.test(l) || /^\s+- ##$/.test(l)
+    /^\s*- ##\s/.test(l) || /^\s*- ##$/.test(l)
   ).length;
 
   const checklistSection = getSection(reviewNotes, '## Section Review Checklist');

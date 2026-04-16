@@ -268,3 +268,53 @@ describe('checkGeneratorCodeHash', () => {
     expect(result.stale).toBe(false)
   })
 })
+
+// ─── adversarial regression tests ────────────────────────────────────────────
+
+describe('computeCodeHash path-traversal guard', () => {
+  it('throws when a source file path contains a traversal sequence', async () => {
+    const skillRoot = await makeTmpDir()
+    await expect(computeCodeHash(skillRoot, ['../../etc/passwd'])).rejects.toThrow(/Unsafe path|Path traversal/)
+  })
+
+  it('throws when a source file path is absolute', async () => {
+    const skillRoot = await makeTmpDir()
+    await expect(computeCodeHash(skillRoot, ['/etc/passwd'])).rejects.toThrow(/Unsafe path|Path traversal/)
+  })
+})
+
+describe('validateManifest null-field guard', () => {
+  it('records a failure (not a throw) when a manifest entry has a null path', async () => {
+    const fixtureDir = await makeTmpDir()
+    const manifest = {
+      generated_at: '2026-04-16T10:00:00Z',
+      source_ticket: 'TEST-1',
+      generator_version: '1.0.0',
+      generator_code_hash: 'abc',
+      source_files_hashed: [],
+      files: [{ path: null, sha256: 'abc123' }],
+    }
+    await writeFile(join(fixtureDir, 'evidence_manifest.json'), JSON.stringify(manifest), 'utf8')
+    const result = await validateManifest(fixtureDir)
+    expect(result.ok).toBe(false)
+    expect(result.failures[0]).toMatch(/INVALID/)
+  })
+
+  it('records a failure (not a throw) when a manifest entry has a missing sha256', async () => {
+    const fixtureDir = await makeTmpDir()
+    await mkdir(join(fixtureDir, 'context'), { recursive: true })
+    await writeFile(join(fixtureDir, 'context', 'valid.md'), 'content')
+    const manifest = {
+      generated_at: '2026-04-16T10:00:00Z',
+      source_ticket: 'TEST-1',
+      generator_version: '1.0.0',
+      generator_code_hash: 'abc',
+      source_files_hashed: [],
+      files: [{ path: 'context/valid.md' }],
+    }
+    await writeFile(join(fixtureDir, 'evidence_manifest.json'), JSON.stringify(manifest), 'utf8')
+    const result = await validateManifest(fixtureDir)
+    expect(result.ok).toBe(false)
+    expect(result.failures[0]).toMatch(/INVALID/)
+  })
+})
