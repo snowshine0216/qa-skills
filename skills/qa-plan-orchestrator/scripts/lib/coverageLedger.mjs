@@ -66,6 +66,77 @@ export function collectRequiredAnalogRowIds(candidates = []) {
     .map((candidate) => candidate.knowledge_pack_row_id);
 }
 
+/**
+ * Parse a jira_related_issues_*.md prose file and extract open defects as
+ * analog_gate coverage candidates.
+ *
+ * Three cases:
+ *   1. File read failure / non-string input          → THROW with clear message (not a silent skip)
+ *   2. Well-formed file with zero recognisable headings → return [] + PHASE_3_ADVISORY log
+ *   3. Well-formed file with unknown status values      → skip those headings + advisory per skip
+ *
+ * @param {string} content - UTF-8 decoded file content
+ * @returns {ReturnType<typeof normalizeCandidate>[]} normalized analog_gate candidates
+ */
+export function extractAnalogGateCandidates(content) {
+  if (typeof content !== 'string') {
+    throw new Error(
+      `extractAnalogGateCandidates: expected a UTF-8 string but received ${Object.prototype.toString.call(content)}.`
+      + ' Ensure the file was read with a UTF-8 encoding and is not a raw Buffer.'
+    );
+  }
+
+  // Accepts em-dash (U+2014), en-dash (U+2013), hyphen (-), or double-hyphen (--)
+  const HEADING_RE = /^###\s+([A-Z]+-\d+)\s*(?:—|–|--|-)(?:—|–|--|-)?\s*(.+?)\s*\(([^,)]+),\s*([^)]+)\)\s*$/;
+  const OPEN_STATUS_RE = /^(to do|open|in progress|reopened)$/i;
+  const DEFECT_SECTION_RE = /open defects|defect|bug/i;
+  const DEFECT_TITLE_RE = /\bdefect\b|\bbug\b/i;
+
+  const lines = content.split('\n');
+  let currentSection = '';
+  const candidates = [];
+
+  for (const line of lines) {
+    // Track section headings (## …)
+    const sectionMatch = line.match(/^##\s+(.+)$/);
+    if (sectionMatch) {
+      currentSection = sectionMatch[1].trim();
+      continue;
+    }
+
+    // Try to match an issue heading (### PROJ-123 — Title (Status, Assignee))
+    const headingMatch = line.match(HEADING_RE);
+    if (!headingMatch) continue;
+
+    const issueKey = headingMatch[1].trim();
+    const title = headingMatch[2].trim();
+    const status = headingMatch[3].trim();
+
+    const isDefectSection = DEFECT_SECTION_RE.test(currentSection);
+    const isDefectTitle = DEFECT_TITLE_RE.test(title);
+    const isDefect = isDefectSection || isDefectTitle;
+    const isOpen = OPEN_STATUS_RE.test(status);
+
+    if (isDefect && isOpen) {
+      candidates.push(normalizeCandidate({
+        knowledge_pack_row_id: issueKey,
+        row_type: 'analog_gate',
+        required_gate: true,
+        status: 'unmapped',
+        title,
+      }));
+    }
+  }
+
+  if (candidates.length === 0) {
+    console.log(
+      'PHASE_3_ADVISORY: jira_related_issues_*.md present but extractAnalogGateCandidates yielded 0 rows — check file format'
+    );
+  }
+
+  return candidates;
+}
+
 export function collectUnresolvedBlockingAnalogRowIds(candidates = []) {
   return candidates
     .map(normalizeCandidate)

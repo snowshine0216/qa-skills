@@ -131,9 +131,20 @@ export function defaultTask(featureId, runKey) {
     phase5b_round: 0,
     phase6_round: 0,
     return_to_phase: null,
+    rerun_active_for_phase: '',
     created_at: timestamp,
     updated_at: timestamp,
   };
+}
+
+/**
+ * Append an advisory to run.advisories (capped at 100 entries per run).
+ * Each advisory is { phaseId, validator, message, ts }.
+ */
+export function appendAdvisory(run, phaseId, validator, message) {
+  if (!Array.isArray(run.advisories)) run.advisories = [];
+  if (run.advisories.length >= 100) return;
+  run.advisories.push({ phaseId, validator, message, ts: nowIso() });
 }
 
 export function defaultRun(runKey) {
@@ -163,6 +174,7 @@ export function defaultRun(runKey) {
     unsatisfied_request_requirements: [],
     validation_history: [],
     blocking_issues: [],
+    advisories: [],
   };
 }
 
@@ -269,7 +281,10 @@ export function updateLatestDraftMetadata(task, filename, phaseId = null) {
 export async function syncTaskDraftState(task, runDir) {
   const draftsByPhase = await listLatestDraftsByPhase(runDir);
 
+  const rerunPhase = String(task?.rerun_active_for_phase || '').trim();
+
   for (const phaseId of ROUND_TRACKED_PHASES) {
+    if (rerunPhase && rerunPhase === phaseId) continue; // preserve orchestrator-set round during active rerun
     const key = `${phaseId}_round`;
     const existingRound = Number(task?.[key] || 0);
     const discoveredRound = draftsByPhase.get(phaseId)?.round || 0;
@@ -280,7 +295,7 @@ export async function syncTaskDraftState(task, runDir) {
   if (latestPhase && draftsByPhase.has(latestPhase)) {
     const currentRound = parseRoundFromDraftName(basename(String(task?.latest_draft_path || '')));
     const discovered = draftsByPhase.get(latestPhase);
-    if (currentRound < discovered.round) {
+    if (currentRound < discovered.round && !(rerunPhase && rerunPhase === latestPhase)) {
       task.latest_draft_path = discovered.relativePath;
     }
     return task;

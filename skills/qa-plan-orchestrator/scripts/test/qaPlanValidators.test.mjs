@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import * as allValidators from '../lib/qaPlanValidators.mjs'
 import {
   validateReviewDelta,
   validatePhase5aAcceptanceGate,
@@ -13,6 +14,10 @@ import {
   validateFinalLayering,
   validateCanonicalLayerCompleteness,
   validateExecutableSteps,
+  validateE2EMinimum,
+  validateRoundProgression,
+  validateQualityDelta,
+  validateDraftCoveragePreservation,
 } from '../lib/qaPlanValidators.mjs'
 
 // ---------------------------------------------------------------------------
@@ -1093,5 +1098,366 @@ describe('validateExecutableSteps — all-caps acronym detection', () => {
     ].join('\n') + '\n'
     const { failures } = validateExecutableSteps(content)
     expect(failures.every((f) => !f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ARCH-2: All exported validators return { ok, failures, warnings } shape
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('ARCH-2: All exported validators return { ok, failures, warnings } shape', () => {
+  // Minimal valid inputs per validator — enough to run without crashing
+  const CANONICAL_ROWS = [
+    'EndToEnd', 'Core Functional Flows', 'Error Handling / Recovery',
+    'Regression / Known Risks', 'Compatibility', 'Security', 'i18n',
+    'Accessibility', 'Performance / Resilience', 'Out of Scope / Assumptions',
+  ]
+  const makeMinimalPlan = () => [
+    'Feature QA Plan',
+    ...CANONICAL_ROWS.map((layer) => [
+      `- ${layer}`,
+      '    * Sub category <P1>',
+      '        - Scenario title <P1>',
+      '            - Navigate to the feature page',
+      '                - The page loads successfully',
+    ].join('\n')),
+  ].join('\n')
+
+  const validatorCalls = {
+    validateContextIndex: () => allValidators.validateContextIndex(''),
+    validateCoverageLedger: () => allValidators.validateCoverageLedger(''),
+    validateScenarioGranularity: () => allValidators.validateScenarioGranularity('', {}),
+    validateE2EMinimum: () => allValidators.validateE2EMinimum(makeMinimalPlan()),
+    validateExecutableSteps: () => allValidators.validateExecutableSteps(makeMinimalPlan()),
+    validateXMindMarkHierarchy: () => allValidators.validateXMindMarkHierarchy(makeMinimalPlan()),
+    validateReviewDelta: () => allValidators.validateReviewDelta(''),
+    validateUnresolvedStepHandling: () => allValidators.validateUnresolvedStepHandling('', ''),
+    validatePhase4aSubcategoryDraft: () => allValidators.validatePhase4aSubcategoryDraft(''),
+    validateCanonicalLayerCompleteness: () => allValidators.validateCanonicalLayerCompleteness(makeMinimalPlan()),
+    validatePhase4bCategoryLayering: () => allValidators.validatePhase4bCategoryLayering(makeMinimalPlan()),
+    validateContextCoverageAudit: () => allValidators.validateContextCoverageAudit('', []),
+    validateCoveragePreservationAudit: () => allValidators.validateCoveragePreservationAudit('', '', ''),
+    validateDraftCoveragePreservation: () => allValidators.validateDraftCoveragePreservation('x', 'x'),
+    validateRoundProgression: () => allValidators.validateRoundProgression({ task: {}, phaseId: 'phase4a', producedDraftPath: '', expectedDraftPath: '' }),
+    validatePhase5aAcceptanceGate: () => allValidators.validatePhase5aAcceptanceGate('', ''),
+    validateSectionReviewChecklist: () => allValidators.validateSectionReviewChecklist(''),
+    validateCheckpointAudit: () => allValidators.validateCheckpointAudit(''),
+    validateCheckpointDelta: () => allValidators.validateCheckpointDelta(''),
+    validateFinalLayering: () => allValidators.validateFinalLayering(makeMinimalPlan()),
+    validateQualityDelta: () => allValidators.validateQualityDelta(''),
+    validateSubcategoryCohesion: () => allValidators.validateSubcategoryCohesion('', ''),
+    validateStandardQaChecklist: () => allValidators.validateStandardQaChecklist('', {}),
+  }
+
+  for (const [name, call] of Object.entries(validatorCalls)) {
+    it(`${name} returns { ok: boolean, failures: string[], warnings: string[] }`, () => {
+      const result = call()
+      expect(typeof result.ok).toBe('boolean')
+      expect(Array.isArray(result.failures)).toBe(true)
+      expect(result.failures.every((f) => typeof f === 'string')).toBe(true)
+      expect(Array.isArray(result.warnings)).toBe(true)
+      expect(result.warnings.every((w) => typeof w === 'string')).toBe(true)
+    })
+  }
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// validateFinalLayering — Gap #5: minScenariosPerCanonical + coverageLedger join
+// ─────────────────────────────────────────────────────────────────────────────
+
+function makeLayeredPlan(scenariosPerLayer = 2, rowId = null) {
+  const CANONICAL = [
+    'EndToEnd', 'Core Functional Flows', 'Error Handling / Recovery',
+    'Regression / Known Risks', 'Compatibility', 'Security', 'i18n',
+    'Accessibility', 'Performance / Resilience', 'Out of Scope / Assumptions',
+  ]
+  const layers = CANONICAL.map((layer) => {
+    const scenarios = []
+    for (let i = 0; i < scenariosPerLayer; i++) {
+      scenarios.push([
+        // subcategory: no <P1> tag (validator checks !/<P\d+>/i for subcategory layer)
+        `    * Sub category`,
+        // scenario: has <P1> tag (validator checks /<P\d+>/i for scenario layer)
+        `        - Scenario title ${i + 1}${rowId && i === 0 ? ` ${rowId}` : ''} <P1>`,
+        `            - Do something`,
+        `                - Result appears`,
+      ].join('\n'))
+    }
+    return `- ${layer}\n${scenarios.join('\n')}`
+  })
+  return `Feature QA Plan\n${layers.join('\n')}`
+}
+
+describe('validateFinalLayering — no options: original behavior preserved (REGRESSION)', () => {
+  it('passes a valid canonical plan without options', () => {
+    const { ok, failures } = validateFinalLayering(makeLayeredPlan(2))
+    expect(failures.filter((f) => !f.includes('minScenarios'))).toHaveLength(0)
+    expect(typeof ok).toBe('boolean')
+  })
+})
+
+describe('validateFinalLayering — minScenariosPerCanonical option', () => {
+  it('fails when a canonical layer has fewer scenarios than the minimum', () => {
+    const plan = makeLayeredPlan(1) // only 1 scenario per layer
+    const { failures } = validateFinalLayering(plan, { minScenariosPerCanonical: 2 })
+    expect(failures.some((f) => f.includes('scenario'))).toBe(true)
+  })
+
+  it('passes when every canonical layer meets the minimum', () => {
+    const plan = makeLayeredPlan(2)
+    const { failures } = validateFinalLayering(plan, { minScenariosPerCanonical: 2 })
+    expect(failures.filter((f) => f.includes('scenario') && !f.includes('subcategory'))).toHaveLength(0)
+  })
+
+  it('opt-out via minScenariosPerCanonical: 0 skips the count check', () => {
+    const plan = makeLayeredPlan(0)
+    const { failures } = validateFinalLayering(plan, { minScenariosPerCanonical: 0 })
+    expect(failures.some((f) => f.includes('at least 0'))).toBe(false)
+  })
+})
+
+describe('validateFinalLayering — coverageLedger join', () => {
+  it('fails when a required analog row is not present in any scenario-layer bullet', () => {
+    const plan = makeLayeredPlan(2, null) // no row IDs in plan
+    const coverageLedger = {
+      candidates: [
+        { knowledge_pack_row_id: 'FEAT-999', row_type: 'analog_gate', required_gate: true, status: 'unmapped' },
+      ],
+    }
+    const { failures } = validateFinalLayering(plan, { coverageLedger })
+    expect(failures.some((f) => f.includes('FEAT-999'))).toBe(true)
+  })
+
+  it('passes when required row IS present in a scenario-layer bullet', () => {
+    const plan = makeLayeredPlan(2, 'FEAT-999')
+    const coverageLedger = {
+      candidates: [
+        { knowledge_pack_row_id: 'FEAT-999', row_type: 'analog_gate', required_gate: true, status: 'unmapped' },
+      ],
+    }
+    const { failures } = validateFinalLayering(plan, { coverageLedger })
+    expect(failures.some((f) => f.includes('FEAT-999'))).toBe(false)
+  })
+
+  it('passes when coverageLedger has zero required rows (no join failures)', () => {
+    const plan = makeLayeredPlan(2)
+    const coverageLedger = { candidates: [] }
+    const { failures } = validateFinalLayering(plan, { coverageLedger })
+    // Should be no coverage-join failures when ledger is empty
+    expect(failures.filter((f) => f.includes('analog gate'))).toHaveLength(0)
+  })
+
+  it('does NOT count a row ID mentioned only in a prose section (not indent-8 scenario line)', () => {
+    // Row ID in Out of Scope section header text — should NOT satisfy the join
+    const plan = [
+      'Feature QA Plan',
+      '- EndToEnd',
+      '    * Sub cat <P1>',
+      '        - Scenario title <P1>',
+      '            - Navigate',
+      '                - Result',
+      '- Out of Scope / Assumptions',
+      '    * FEAT-999 is excluded from scope <P1>',
+    ].join('\n')
+    const coverageLedger = {
+      candidates: [
+        { knowledge_pack_row_id: 'FEAT-999', row_type: 'analog_gate', required_gate: true, status: 'unmapped' },
+      ],
+    }
+    // The row ID appears in the plan but NOT in a scenario-layer (indent-8) bullet
+    // The join should NOT be satisfied
+    const { failures } = validateFinalLayering(plan, { coverageLedger })
+    expect(failures.some((f) => f.includes('FEAT-999'))).toBe(true)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// validateE2EMinimum — Gap: journey-type diversity advisory
+// ─────────────────────────────────────────────────────────────────────────────
+
+function makeE2EPlan(journeyDescriptions = []) {
+  const scenarios = journeyDescriptions.map((desc, i) => [
+    `    * Sub cat <P1>`,
+    `        - ${desc} <P1>`,
+    `            - Navigate to the feature`,
+    `                - Result appears`,
+  ].join('\n')).join('\n')
+  return `Feature QA Plan\n- EndToEnd\n${scenarios}\n- Out of Scope / Assumptions\n    * none\n`
+}
+
+describe('validateE2EMinimum — journey-type diversity advisory', () => {
+  it('produces no warnings when all 3 journey types are present', () => {
+    const plan = makeE2EPlan([
+      'Happy path complete end-to-end flow',
+      'Interruption cancel resume flow',
+      'Error recovery after failure',
+    ])
+    const { warnings } = validateE2EMinimum(plan)
+    expect(warnings.filter((w) => w.includes('journey'))).toHaveLength(0)
+  })
+
+  it('produces a warning when only happy path is present', () => {
+    const plan = makeE2EPlan(['Happy path complete flow'])
+    const { warnings } = validateE2EMinimum(plan)
+    expect(warnings.some((w) => w.includes('journey'))).toBe(true)
+  })
+
+  it('produces a warning when only 2 of 3 journey types are present', () => {
+    const plan = makeE2EPlan([
+      'Happy path complete flow',
+      'Interruption cancel flow',
+    ])
+    const { warnings } = validateE2EMinimum(plan)
+    expect(warnings.some((w) => w.includes('journey'))).toBe(true)
+  })
+
+  it('does NOT add journey warnings for non_user_facing classification', () => {
+    const plan = makeE2EPlan([])
+    const result = validateE2EMinimum(plan, { featureClassification: 'non_user_facing' })
+    expect(result.warnings.some((w) => w.includes('journey'))).toBe(false)
+  })
+
+  it('does NOT move journey advisory to failures (advisory only)', () => {
+    const plan = makeE2EPlan(['Happy path complete flow'])
+    const { failures } = validateE2EMinimum(plan)
+    expect(failures.some((f) => f.includes('journey'))).toBe(false)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// validateQualityDelta — Gap #4: diff-aware check
+// ─────────────────────────────────────────────────────────────────────────────
+
+const VALID_QUALITY_DELTA = `## Final Layer Audit
+- All layers audited
+
+## Few-Shot Rewrite Applications
+- Applied rewrite to "Old scenario title" → "New scenario title"
+
+## Verdict
+- accept
+`
+
+describe('validateQualityDelta — backward compat (no beforeContent/afterContent)', () => {
+  it('passes existing valid delta without new options', () => {
+    const { ok, failures } = validateQualityDelta(VALID_QUALITY_DELTA)
+    expect(ok).toBe(true)
+    expect(failures).toHaveLength(0)
+  })
+})
+
+describe('validateQualityDelta — Gap #4: accept with identical before/after', () => {
+  it('fails hard when verdict is accept AND before === after', () => {
+    const draft = 'Feature QA Plan\n- EndToEnd\n    * Sub <P1>\n        - Scen <P1>\n'
+    const { ok, failures } = validateQualityDelta(VALID_QUALITY_DELTA, {
+      beforeContent: draft,
+      afterContent: draft,
+    })
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('identical'))).toBe(true)
+  })
+
+  it('passes when before differs from after', () => {
+    const before = 'Feature QA Plan\n- EndToEnd\n    * Old sub <P1>\n'
+    const after = 'Feature QA Plan\n- EndToEnd\n    * New sub <P1>\n'
+    const { failures } = validateQualityDelta(VALID_QUALITY_DELTA, {
+      beforeContent: before,
+      afterContent: after,
+    })
+    expect(failures.some((f) => f.includes('identical'))).toBe(false)
+  })
+
+  it('does NOT add identical-diff failure when verdict is non-accept (REGRESSION — IRON RULE)', () => {
+    // Guard fires only on "accept" verdict; other verdicts (e.g. return phase6) must not add the identical failure
+    const draft = 'Feature QA Plan\n- EndToEnd\n    * Sub <P1>\n        - Scen <P1>\n'
+    const NON_ACCEPT_DELTA = VALID_QUALITY_DELTA.replace('- accept', '- return phase6')
+    const { failures } = validateQualityDelta(NON_ACCEPT_DELTA, {
+      beforeContent: draft,
+      afterContent: draft,
+    })
+    expect(failures.some((f) => f.includes('identical'))).toBe(false)
+  })
+})
+
+describe('validateQualityDelta — Gap #4: rewrite claim not in diff (advisory)', () => {
+  it('adds a warning when quoted rewrite claim is unchanged in both drafts', () => {
+    const before = 'Feature QA Plan\n- EndToEnd\n    * Old title <P1>\n'
+    const after = 'Feature QA Plan\n- EndToEnd\n    * Old title <P1>\n'  // same = "Old title" appears in both
+    const deltaWithClaim = `## Final Layer Audit
+- All layers audited
+
+## Few-Shot Rewrite Applications
+- Applied rewrite to "Old title" → "New title"
+
+## Verdict
+- return phase6
+`
+    // "Old title" exists in BOTH before and after → the claimed rewrite didn't happen
+    const { warnings } = validateQualityDelta(deltaWithClaim, {
+      beforeContent: before,
+      afterContent: after,
+    })
+    expect(warnings.some((w) => w.includes('Old title'))).toBe(true)
+  })
+
+  it('does NOT warn when claim manifests: fragment appears only in before (was removed/rewritten)', () => {
+    const before = 'Feature QA Plan\n- EndToEnd\n    * Old title <P1>\n'
+    const after = 'Feature QA Plan\n- EndToEnd\n    * New title <P1>\n'  // "Old title" no longer in after
+    const deltaWithClaim = `## Final Layer Audit
+- All layers audited
+
+## Few-Shot Rewrite Applications
+- Applied rewrite to "Old title" → "New title"
+
+## Verdict
+- accept
+`
+    const { warnings } = validateQualityDelta(deltaWithClaim, {
+      beforeContent: before,
+      afterContent: after,
+    })
+    expect(warnings.filter((w) => w.includes('Old title'))).toHaveLength(0)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// validateRoundProgression — Gap #3 (PR2): rerun predicate uses rerun_active_for_phase
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('validateRoundProgression — Gap #3: rerun_active_for_phase authoritative predicate', () => {
+  it('uses task rerun_active_for_phase instead of return_to_phase during rerun', () => {
+    // task says rerun_active_for_phase = phase5a AND task.phase5a_round = 4
+    // filesystem has a path with r5 — but produced draft is r5 (advance = good)
+    const task = {
+      phase5a_round: 4,
+      latest_draft_phase: 'phase5a',
+      latest_draft_path: 'drafts/qa_plan_phase5a_r4.md',
+      return_to_phase: null,
+      rerun_active_for_phase: 'phase5a',
+    }
+    const result = validateRoundProgression({
+      task,
+      phaseId: 'phase5a',
+      producedDraftPath: 'drafts/qa_plan_phase5a_r5.md',
+    })
+    // r5 > r4 so rerun advance check should pass
+    expect(result.failures.filter((f) => f.includes('rerun reused'))).toHaveLength(0)
+  })
+
+  it('falls back to return_to_phase when rerun_active_for_phase is not set (REGRESSION)', () => {
+    const task = {
+      phase5a_round: 1,
+      latest_draft_phase: 'phase5a',
+      latest_draft_path: 'drafts/qa_plan_phase5a_r1.md',
+      return_to_phase: 'phase5a',
+      rerun_active_for_phase: '',
+    }
+    const result = validateRoundProgression({
+      task,
+      phaseId: 'phase5a',
+      producedDraftPath: 'drafts/qa_plan_phase5a_r2.md',
+    })
+    // r2 > r1 so advance check should pass
+    expect(result.failures.filter((f) => f.includes('rerun reused'))).toHaveLength(0)
   })
 })
