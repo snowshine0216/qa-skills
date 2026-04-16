@@ -75,6 +75,6 @@ export async function injectKnowledge(source, runKey, _runDir, opts = {}) {
       warnings: [...(collectResult.warnings ?? []), ...(compileResult.warnings ?? [])],
     }
   } catch (err) {
-    return { compiled: false, error: err.message }
+    return { compiled: false, error: String(err?.message ?? err) }
   }
 }

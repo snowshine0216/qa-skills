@@ -249,10 +249,15 @@ Required artifacts (must write all):
 ${artifactReqs}`
 }
 
-// Banned token shapes mirror qaPlanValidators.mjs:36–48 (rejected at leaf-step depth ≥ 8).
-// CAMEL_CASE_RE captures whole-word identifiers containing at least one lowercase→uppercase
-// transition — matches both lowerCamelCase (supportMSTRFile) and UpperCamelCase
-// (ExpressionConstantPopup), whereas validatorside /[a-z]+[A-Z].../ matches substrings.
+// Banned token *shapes* correspond to qaPlanValidators.mjs:36–48 (rejected at leaf-step
+// depth ≥ 8), but the regexes here intentionally diverge from the validator's:
+// - Validator uses /[a-z]+[A-Z][A-Za-z0-9]+/ as a SUBSTRING test (just needs to hit).
+// - Extractor uses a whole-word shape that requires a lowercase→uppercase transition
+//   anywhere inside the identifier. This captures the FULL identifier (supportMSTRFile,
+//   ExpressionConstantPopup) instead of a validator-equivalent substring (ionConstant),
+//   which is what the subagent needs to see in the "do not use verbatim" list.
+// Tradeoff: misses identifiers glued to _ on both sides (e.g., _supportMSTRFile_) — rare
+// in Jira/Confluence prose. If coverage gaps appear, widen both regex and fixture.
 const BANNED_CAMEL_CASE_RE = /\b[A-Za-z][A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*\b/g
 const BANNED_ACRONYM_RE = /\b(API|DOM|CSS|SDK|XSS)\b/g
 const FEATURE_TOKEN_CAP = 12
