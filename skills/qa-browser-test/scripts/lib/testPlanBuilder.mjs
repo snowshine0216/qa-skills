@@ -1,6 +1,7 @@
 // Pure: build subagent prompt and spawn manifest for Stage 2 (test plan creation).
 
 import { join } from 'node:path'
+import { buildOutputDirInstruction } from './outputDirInstruction.mjs'
 
 // Pure: format scenario summary for the prompt
 function formatScenarioSummary(scenario) {
@@ -13,7 +14,7 @@ Steps:
 ${stepsText}`
 }
 
-export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowledge = '', prerequisiteContext = '') {
+export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowledge = '', prerequisiteContext = '', outputDir = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
     .join('\n\n')
@@ -100,7 +101,7 @@ Field notes:
 
 For scenarios that cannot be tested via browser automation, set \`testable\` to a string explaining why (e.g., "Requires physical device" or "Server-side only").
 
-Write both files to the output directory.
+${outputDir ? buildOutputDirInstruction(outputDir) : 'Write both files to the output directory.'}
 `
 }
 
@@ -134,7 +135,7 @@ export function buildTestPlanManifest(outputDir, prompt) {
 }
 
 // Pure: build a rewrite prompt that includes review feedback for re-generation.
-export function buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge = '', prerequisiteContext = '') {
+export function buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge = '', prerequisiteContext = '', outputDir = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
     .join('\n\n')
@@ -183,5 +184,6 @@ Address every failing criterion from the review feedback above. The QA plan cont
 Write each test step as a natural language instruction, not CLI command syntax.
 
 Produce two output files: test_plan.md and test_plan.json (same format as original request).
+${outputDir ? buildOutputDirInstruction(outputDir) : ''}
 `
 }

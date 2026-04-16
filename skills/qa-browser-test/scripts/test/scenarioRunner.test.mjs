@@ -131,6 +131,23 @@ describe('scenarioRunner', () => {
       expect(instrPos).toBeGreaterThan(-1)
       expect(wikiPos).toBeLessThan(instrPos)
     })
+
+    it('includes absolute outputDir and mkdir-p when outputDir provided', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, '', '/abs/out/BCIN-2681')
+      expect(prompt).toContain('mkdir -p /abs/out/BCIN-2681')
+      expect(prompt).toContain('absolute paths')
+    })
+
+    it('includes screenshots directory path when outputDir provided', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF, '', '/abs/out/BCIN-2681')
+      expect(prompt).toContain('/abs/out/BCIN-2681/screenshots/scenario-01/')
+    })
+
+    it('works without outputDir (backward compat)', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', BROWSER_REF)
+      expect(prompt).toContain('scenario-01')
+      expect(prompt).not.toContain('mkdir -p')
+    })
   })
 
   describe('buildScenarioManifest', () => {

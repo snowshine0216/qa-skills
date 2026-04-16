@@ -15,6 +15,7 @@ import { parseQaPlan } from './parseQaPlan.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
 import { buildRubrics, formatReviewPrompt, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
 import { buildObjectManifest, filterPlatformObjects } from './objectManifest.mjs'
+import { buildOutputDirInstruction } from './outputDirInstruction.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds } from './scenarioRunner.mjs'
 import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLessonsFile } from './learningCapture.mjs'
 import { initProgressFile, updateProgressFile, formatPrerequisiteProgressSection } from './progressTracker.mjs'
@@ -278,7 +279,7 @@ async function runTestPlan(state, opts) {
     if (attempts >= MAX_SPAWN_ATTEMPTS) {
       const msg = `test_plan stage failed after ${attempts} spawn attempts. Missing: ${missingFiles}`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
-        'Manual intervention required. Subagent may lack write permissions — orchestrator must write output_file.'))
+        'Subagent failed to write output file — check absolute path and directory permissions.'))
       throw new Error(msg)
     }
     // Log the retry
@@ -319,8 +320,8 @@ async function runTestPlan(state, opts) {
 
   // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt
   const prompt = feedback
-    ? buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge, prerequisiteContext)
-    : buildTestPlanPrompt(parsedPlan, envInfo, BROWSER_REF, wikiKnowledge, prerequisiteContext)
+    ? buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge, prerequisiteContext, opts.runDir)
+    : buildTestPlanPrompt(parsedPlan, envInfo, BROWSER_REF, wikiKnowledge, prerequisiteContext, opts.runDir)
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
 
   // Debug: test plan build
@@ -405,7 +406,7 @@ async function runReview(state, opts) {
     if (reviewAttempts >= MAX_SPAWN_ATTEMPTS) {
       const msg = `review stage failed after ${reviewAttempts} spawn attempts. Missing: review_result.md`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
-        'Manual intervention required. Subagent may lack write permissions — orchestrator must write output_file.'))
+        'Subagent failed to write output file — check absolute path and directory permissions.'))
       throw new Error(msg)
     }
     // Log the retry
@@ -527,7 +528,7 @@ async function runObjectCreation(state, opts) {
         agentName: 'qa-object-creator',
         args: {
           label: `create-object-${i + 1}`,
-          task: `Create test object: ${obj.object_type} "${obj.object_name}"\nSteps: ${obj.creation_steps}\nSave to: ${obj.save_location}\nEnvironment: ${envInfo.url}\nUser: ${envInfo.user}`,
+          task: `Create test object: ${obj.object_type} "${obj.object_name}"\nSteps: ${obj.creation_steps}\nSave to: ${obj.save_location}\nEnvironment: ${envInfo.url}\nUser: ${envInfo.user}${buildOutputDirInstruction(opts.runDir)}`,
           output_file: join(opts.runDir, `object_result_${i + 1}.json`),
           output_format: 'json',
         },
@@ -659,7 +660,7 @@ async function runExecution(state, opts) {
   const browserRef = connectionInfo ? buildBrowseApiReference(connectionInfo) : BROWSER_REF
 
   // Build prompt and manifest for next scenario
-  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, browserRef, wikiText)
+  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, browserRef, wikiText, opts.runDir)
   const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt)
 
   // Debug: scenario selection

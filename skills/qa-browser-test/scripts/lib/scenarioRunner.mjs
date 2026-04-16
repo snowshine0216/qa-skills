@@ -4,6 +4,7 @@
 // I/O handled by the caller (runStage.mjs).
 
 import { join } from 'node:path'
+import { buildOutputDirInstruction } from './outputDirInstruction.mjs'
 
 // Pure: topological sort of scenarios by depends_on, throws on circular deps
 export function sortByDependency(scenarios) {
@@ -55,7 +56,7 @@ function formatSteps(steps) {
 }
 
 // Pure: build the subagent prompt for one scenario
-export function buildScenarioPrompt(scenario, envInfo, lessonsText, browserRef, wikiText = '') {
+export function buildScenarioPrompt(scenario, envInfo, lessonsText, browserRef, wikiText = '', outputDir = '') {
   const lessonsSection = lessonsText
     ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n`
     : ''
@@ -100,8 +101,8 @@ Write your results as:
 1. A status for each step: PASS, FAIL, or BLOCKED
 2. An overall scenario status: PASS (all steps pass), FAIL (any non-blocking step failed), BLOCKED (a blocking step failed)
 3. Structured lessons for any discoveries
-4. Screenshots saved to the screenshots directory
-
+4. Screenshots saved to the screenshots directory${outputDir ? ` at \`${join(outputDir, 'screenshots', scenario.id)}/\`` : ''}
+${outputDir ? buildOutputDirInstruction(outputDir) : ''}
 Output a JSON summary:
 \`\`\`json
 {
