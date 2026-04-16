@@ -14,6 +14,10 @@
 - **`qa-plan-orchestrator`: journey-type regex false positives (C.2)** — `validateE2EMinimum` journey diversity check tightened from body-text scan to descriptor-line scan. Only lines whose leading text (before `:`) contains `Happy Path`, `Interruption`, or `Error Recovery` count as journey type signals. Eliminates false positives from scenario body text (e.g. "scenario where save completes successfully" no longer counts as a happy-path journey).
 - **`qa-plan-orchestrator`: case-sensitivity bypass in rerun guard** — `syncTaskDraftState` normalizes `rerun_active_for_phase` to lowercase before comparison, closing a bypass where a mixed-case phase key could skip the guard.
 - **`qa-plan-orchestrator`: path traversal in evidence_manifest.json** — `assertSafePath` guard added to `validateManifest` and `copyFixtures`; absolute paths and `..` traversal sequences are now rejected before any file copy.
+- **`qa-plan-orchestrator`: `computeCodeHash` path traversal guard** — `evalFixtures.mjs` now calls `assertSafePath` for each entry in `source_files_hashed` before reading, preventing crafted manifests from reading arbitrary files outside the fixture directory.
+- **`qa-plan-orchestrator`: null-field guard in `validateManifest`** — manifest entries with null, undefined, or empty `path` or missing `sha256` now produce structured failure messages instead of an opaque `TypeError` crash.
+- **`qa-plan-orchestrator`: duplicate analog gate candidates** — `extractAnalogGateCandidates` now deduplicates by issue key; a defect mentioned in multiple Jira related-issues sections no longer creates multiple `analog_gate` rows that falsely block finalization.
+- **`qa-plan-orchestrator`: `validateArtifactInventoryCoverage` zero-indent regex** — sub-bullet regex changed from `\s+` to `\s*` so inventory section headers at column 0 are counted correctly.
 
 ### Changed
 - **`qa-plan-orchestrator`: phase 4a prompt** — adds Journey Synthesis Table contract (user_facing only) with inline example row. +~400 chars.
