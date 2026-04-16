@@ -5,6 +5,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "vitest run",
-    "eval": "node benchmarks/qa-plan-v2/run-eval.mjs"
+    "eval": "node benchmarks/qa-plan-v2/run-eval.mjs",
+    "check:fixtures": "node scripts/checkFixtureStaleness.mjs"
   }
 }

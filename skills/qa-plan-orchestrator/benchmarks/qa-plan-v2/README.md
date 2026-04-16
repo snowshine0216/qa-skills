@@ -105,3 +105,53 @@ Final-output validators applied to `qa_plan_final.md`:
 - `validateExecutableSteps` — All steps are concrete and executable
 - `validateFinalLayering` — Layer structure is complete and correct
 - `validateE2EMinimum` — Minimum E2E test coverage present
+
+## Running the eval
+
+### Full eval (interactive)
+
+The full eval requires an AI orchestrator because phases 4a, 4b, 5a, 5b, and 6 dispatch
+agents via `SPAWN_MANIFEST` lines on stdout. The harness pauses, waits for the agent
+to write its `output_file`, then resumes. Running as a headless background bash task
+will deadlock at the first spawn phase.
+
+From inside Claude Code:
+
+    /qa-plan-orchestrator BCIN-7289
+
+Or directly invoking the harness (Claude Code or Copilot must be attached to stdout):
+
+    npm run eval -- --case BCIN-7289
+
+Expected stdout pattern during spawn phases:
+
+    SPAWN_MANIFEST: /tmp/.../phase4a_manifest.json
+    [eval] phase4a: agent dispatched — waiting for output (up to 1800s)…
+
+The orchestrator reads the `SPAWN_MANIFEST` line, executes the phase4a agent, writes
+the declared `output_file`, and the harness resumes.
+
+### Validator regression test (headless)
+
+For validator-only regression tests against a saved run-dir, use `--validators-only`:
+
+    npm run eval -- --validators-only --run-dir path/to/runs/BCIN-7289
+
+Runs all final-plan validators against `drafts/qa_plan_phase6_r<N>.md` without
+dispatching any agent. Exits 0 on pass, non-zero on any validator failure.
+
+The `--run-dir` argument must point to a directory containing:
+- `drafts/qa_plan_phase6_r<N>.md` (highest-numbered round is used)
+- `task.json` (for `feature_classification`)
+- `context/coverage_ledger_<feature-id>.json` (optional; skipped if absent)
+
+To run against the committed BCIN-7289 reference fixture:
+
+    npm run eval -- --validators-only --run-dir benchmarks/qa-plan-v2/fixtures/BCIN-7289/expected
+
+## Known Calibration Limits
+
+Regression fixtures currently cover one case (BCIN-7289, user_facing). Expanding to ≥2
+diverse fixtures is tracked in TODOS.md; until that lands, validator-only pass on BCIN-7289
+is necessary but not sufficient — run the full interactive eval on any new ticket shape
+before trusting the regression.

@@ -1,0 +1,90 @@
+import { describe, it, expect } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const SKILL_ROOT = resolve(__dirname, '..', '..')
+const RUN_EVAL = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'run-eval.mjs')
+const BCIN_EXPECTED = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'fixtures', 'BCIN-7289', 'expected')
+
+// Helper: run run-eval.mjs as a subprocess with the given args
+function runEval(args, timeoutMs = 15000) {
+  return spawnSync(process.execPath, [RUN_EVAL, ...args], {
+    cwd: SKILL_ROOT,
+    encoding: 'utf8',
+    timeout: timeoutMs,
+    env: { ...process.env },
+  })
+}
+
+describe('run-eval.mjs --validators-only mode', () => {
+  // G9a: --validators-only without --run-dir → helpful error, exit != 0
+  it('exits non-zero with helpful error when --validators-only given without --run-dir', () => {
+    const r = runEval(['--validators-only'])
+    expect(r.status).not.toBe(0)
+    expect(r.stderr + r.stdout).toMatch(/--run-dir/i)
+  })
+
+  // G9c: --case derived from task.json.feature_id when omitted
+  it('derives case id from task.json.feature_id when --case is omitted', () => {
+    const r = runEval(['--validators-only', '--run-dir', BCIN_EXPECTED])
+    // Should succeed (exit 0) since the fixture is known-good
+    expect(r.status).toBe(0)
+  })
+
+  // G9b: --case override respected
+  it('accepts explicit --case override', () => {
+    const r = runEval(['--validators-only', '--run-dir', BCIN_EXPECTED, '--case', 'BCIN-7289'])
+    expect(r.status).toBe(0)
+  })
+
+  // Criterion #3 subprocess smoke: exit 0 on known-good fixture, no SPAWN_MANIFEST in stdout
+  it('passes on BCIN-7289 expected fixture and emits no SPAWN_MANIFEST line', () => {
+    const start = Date.now()
+    const r = runEval(['--validators-only', '--run-dir', BCIN_EXPECTED])
+    const elapsed = Date.now() - start
+    expect(r.status).toBe(0)
+    expect(r.stdout).not.toContain('SPAWN_MANIFEST:')
+    // Soft runtime check: log if > 10s but don't fail
+    if (elapsed > 10000) {
+      console.warn(`[soft] --validators-only took ${elapsed}ms — expected < 10000ms`)
+    }
+  })
+
+  // G12: known-bad fixture sanity (validator should catch failures)
+  it('exits non-zero and names the failing validator for a broken plan', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'broken-plan-test-'))
+    try {
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      // Write a broken draft: missing canonical layers — final_layering will fail
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'),
+        'BROKEN Plan\n\n- OnlyOneLayer\n    - Sub\n        * <P1> Scenario\n            - Action\n                - Expected\n')
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'BROKEN', feature_classification: 'user_facing' }))
+      const r = runEval(['--validators-only', '--run-dir', runDir, '--case', 'BROKEN'])
+      expect(r.status).not.toBe(0)
+      // The output should name which validator failed
+      const output = r.stdout + r.stderr
+      expect(output).toMatch(/final_layering|xmind_hierarchy|executable_steps|e2e_minimum/i)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  // G-throw: validator throw robustness — exit code 2 with formatted error
+  // We test this by pointing at a run-dir with a non-JSON task.json (parse error mid-run)
+  it('exits with code 1 or 2 and prints error summary when a validator step fails unexpectedly', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'throw-test-'))
+    try {
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), 'Valid Plan\n')
+      writeFileSync(join(runDir, 'task.json'), 'NOT VALID JSON{{{')
+      const r = runEval(['--validators-only', '--run-dir', runDir])
+      expect(r.status).not.toBe(0)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})

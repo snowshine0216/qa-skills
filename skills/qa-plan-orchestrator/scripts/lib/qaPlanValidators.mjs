@@ -742,7 +742,24 @@ export function validateScenarioGranularity(
   return { ok: failures.length === 0, failures, warnings: [] };
 }
 
-export function validateE2EMinimum(content, { featureClassification = 'user_facing' } = {}) {
+export function parseJourneySynthesisTableRows(sectionContent) {
+  const rows = [];
+  for (const line of String(sectionContent || '').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) continue;
+    const cells = trimmed.split('|').slice(1, -1).map((c) => c.trim());
+    if (cells.every((c) => /^[-:]+$/.test(c))) continue;
+    if (cells[0] === 'journey_name') continue;
+    if (cells.length < 1) continue;
+    const [journey_name = '', happy_path_chain = '', interruption_chain = '', recovery_chain = '', evidence_source = ''] = cells;
+    const na_justification = cells.length > 5 ? cells.slice(5).join(' | ') : '';
+    rows.push({ journey_name, happy_path_chain, interruption_chain, recovery_chain, evidence_source, na_justification });
+  }
+  return rows;
+}
+
+export function validateE2EMinimum(content, options = {}) {
+  const { featureClassification = 'user_facing' } = options;
   const failures = [];
   const warnings = [];
   const e2eSection = getTopLevelBulletSection(content, '- EndToEnd');
@@ -763,16 +780,27 @@ export function validateE2EMinimum(content, { featureClassification = 'user_faci
       failures.push('Each EndToEnd journey must include an observable completion/result condition.');
     }
 
-    // Advisory: journey-type diversity check (non-blocking per design)
-    const e2eText = normalizeContent(e2eSection).toLowerCase();
-    const hasHappyPath = /happy path|success|complete|end-to-end|end to end/.test(e2eText);
-    const hasInterruption = /interrupt|exit|state transition|cancel|resume|pause/.test(e2eText);
-    const hasErrorRecovery = /error|recover|failure|fallback|retry/.test(e2eText);
+    // Advisory: journey-type diversity check — match descriptor lines only (keyword must be the
+    // leading text of the bullet label) to avoid false positives from body prose.
+    const e2eLines = e2eSection.split('\n');
+    const hasHappyPath = e2eLines.some((l) => /^\s*[-*]\s*(<P\d+>\s*)?(Happy[ -]?Path)\b/i.test(l));
+    const hasInterruption = e2eLines.some((l) => /^\s*[-*]\s*(<P\d+>\s*)?(Interruption)\b/i.test(l));
+    const hasErrorRecovery = e2eLines.some((l) => /^\s*[-*]\s*(<P\d+>\s*)?(Error[ -]?Recovery)\b/i.test(l));
     const journeyTypeCount = [hasHappyPath, hasInterruption, hasErrorRecovery].filter(Boolean).length;
     if (journeyTypeCount < 3) {
-      warnings.push(
-        'EndToEnd section does not cover all 3 recommended journey types (happy path, interruption, error-recovery). Consider adding missing journey types.'
-      );
+      if (options.requireJourneySynthesisTable) {
+        const tableSection = getSection(content, '## Journey Synthesis Table');
+        const tableRows = parseJourneySynthesisTableRows(tableSection);
+        if (tableRows.length === 0) {
+          failures.push('Journey Synthesis Table is required for user-facing plans when fewer than 3 journey types are covered in the EndToEnd section.');
+        } else {
+          warnings.push('EndToEnd section does not cover all 3 recommended journey types. Journey Synthesis Table present with N/A justification — advisory only.');
+        }
+      } else {
+        warnings.push(
+          'EndToEnd section does not cover all 3 recommended journey types (happy path, interruption, error-recovery). Consider adding missing journey types.'
+        );
+      }
     }
   }
   if (featureClassification === 'non_user_facing' && !hasEndToEnd) {
@@ -1695,4 +1723,86 @@ export function validateStandardQaChecklist(content, options = {}) {
   }
 
   return { ok: failures.length === 0, failures, warnings: [], missingSections };
+}
+
+export function validateJourneySynthesisTablePresent(content, { featureClassification = 'user_facing' } = {}) {
+  if (featureClassification === 'non_user_facing') return { ok: true, failures: [], warnings: [] };
+  const section = getSection(content, '## Journey Synthesis Table');
+  if (!section) {
+    return { ok: false, failures: ['## Journey Synthesis Table section is required for user-facing features.'], warnings: [] };
+  }
+  const rows = parseJourneySynthesisTableRows(section);
+  if (rows.length === 0) {
+    return { ok: false, failures: ['## Journey Synthesis Table must contain at least one data row.'], warnings: [] };
+  }
+  return { ok: true, failures: [], warnings: [] };
+}
+
+export function validateJourneySynthesisTablePreservation(beforeContent, afterContent) {
+  const failures = [];
+  const warnings = [];
+  const beforeSection = getSection(beforeContent, '## Journey Synthesis Table');
+  const afterSection = getSection(afterContent, '## Journey Synthesis Table');
+
+  if (!beforeSection && !afterSection) return { ok: true, failures, warnings };
+  if (!beforeSection && afterSection) return { ok: true, failures, warnings };
+
+  if (beforeSection && !afterSection) {
+    failures.push('## Journey Synthesis Table was removed — table must be preserved verbatim through phase transitions.');
+    return { ok: false, failures, warnings };
+  }
+
+  const beforeRows = parseJourneySynthesisTableRows(beforeSection);
+  const afterRows = parseJourneySynthesisTableRows(afterSection);
+  if (afterRows.length < beforeRows.length) {
+    failures.push(`Journey Synthesis Table row count decreased from ${beforeRows.length} to ${afterRows.length} — rows must not be deleted.`);
+    return { ok: false, failures, warnings };
+  }
+
+  const afterScenarios = new Set(
+    parseDraftScenarioEntries(afterContent).map((e) => e.title || '')
+  );
+  for (const row of afterRows) {
+    const chains = [row.happy_path_chain, row.interruption_chain, row.recovery_chain]
+      .filter((c) => c && c !== 'N/A' && c !== '—');
+    for (const chain of chains) {
+      const scenarioTitles = chain.split('→').map((t) => t.trim());
+      for (const title of scenarioTitles) {
+        if (title && afterScenarios.size > 0 && !afterScenarios.has(title)) {
+          warnings.push(`Journey Synthesis Table chain references scenario "${title}" which no longer exists in the draft — table may have stale references.`);
+          break;
+        }
+      }
+    }
+  }
+
+  return { ok: true, failures, warnings };
+}
+
+export function validateArtifactInventoryCoverage(reviewNotes) {
+  const inventorySection = getSection(reviewNotes, '## Artifact Inventory');
+  if (!inventorySection) {
+    return { ok: false, failures: ['## Artifact Inventory section is missing — emit inventory before auditing.'], warnings: [] };
+  }
+
+  const inventoryCount = inventorySection.split('\n').filter((l) =>
+    /^\s+- ##\s/.test(l) || /^\s+- ##$/.test(l)
+  ).length;
+
+  const checklistSection = getSection(reviewNotes, '## Section Review Checklist');
+  const checklistRows = extractTableRows(checklistSection, 1).length;
+
+  const auditSection = getSection(reviewNotes, '## Context Artifact Coverage Audit');
+  const auditRows = extractTableRows(auditSection, 1).length;
+
+  const totalCoverageRows = checklistRows + auditRows;
+  const failures = [];
+
+  if (inventoryCount > totalCoverageRows) {
+    failures.push(`Artifact Inventory lists ${inventoryCount} sections but only ${totalCoverageRows} coverage rows found — missing coverage rows.`);
+  } else if (inventoryCount < totalCoverageRows) {
+    failures.push(`Artifact Inventory lists ${inventoryCount} sections but ${totalCoverageRows} coverage rows found — phantom coverage rows.`);
+  }
+
+  return { ok: failures.length === 0, failures, warnings: [] };
 }

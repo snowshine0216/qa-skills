@@ -43,6 +43,74 @@ const FINAL_VALIDATORS = [
   }},
 ]
 
+// I/O: load the highest-numbered phase6 draft from the drafts/ subdirectory of runDir
+async function loadFinalDraft(runDir) {
+  const { readdir } = await import('node:fs/promises')
+  const draftsDir = join(runDir, 'drafts')
+  let files
+  try {
+    files = await readdir(draftsDir)
+  } catch {
+    throw new Error(`Cannot read drafts/ in --run-dir: ${draftsDir}`)
+  }
+  const phase6Files = files
+    .filter((f) => /^qa_plan_phase6_r\d+\.md$/.test(f))
+    .sort((a, b) => {
+      const na = parseInt(a.match(/r(\d+)/)[1], 10)
+      const nb = parseInt(b.match(/r(\d+)/)[1], 10)
+      return nb - na // descending
+    })
+  if (phase6Files.length === 0) {
+    throw new Error(`No qa_plan_phase6_r<N>.md found in ${draftsDir}`)
+  }
+  return readFile(join(draftsDir, phase6Files[0]), 'utf8')
+}
+
+async function runValidatorsOnly(runDir, caseOverride) {
+  // Load task.json for feature_classification
+  let task = {}
+  try {
+    const raw = await readFile(join(runDir, 'task.json'), 'utf8')
+    task = JSON.parse(raw)
+  } catch (err) {
+    console.error(`[validators-only] ERROR: Cannot parse task.json in ${runDir}: ${err.message}`)
+    process.exit(1)
+  }
+
+  const featureId = caseOverride || task.feature_id || 'unknown'
+  const fc = String(task.feature_classification || '').toLowerCase() === 'non_user_facing'
+    ? 'non_user_facing' : 'user_facing'
+
+  let content
+  try {
+    content = await loadFinalDraft(runDir)
+  } catch (err) {
+    console.error(`[validators-only] ERROR: ${err.message}`)
+    process.exit(1)
+  }
+
+  console.error(`[validators-only] Running validators on ${featureId} (${fc})`)
+
+  let allPassed = true
+  let exitCode = 0
+
+  for (const { name, fn } of FINAL_VALIDATORS) {
+    let result
+    try {
+      result = fn(content, task)
+    } catch (err) {
+      console.error(`[validators-only] VALIDATOR THREW: ${name} — ${err.message}`)
+      console.error(err.stack)
+      process.exit(2)
+    }
+    const icon = result.ok ? '✓' : '✗'
+    console.log(`${icon} ${name}${result.ok ? '' : `: ${result.failures.join('; ')}`}`)
+    if (!result.ok) { allPassed = false; exitCode = 1 }
+  }
+
+  process.exit(allPassed ? 0 : exitCode)
+}
+
 // Pure: extract the output_file path from a SPAWN_MANIFEST manifest file
 function getManifestOutputFile(manifestPath) {
   try {
@@ -185,8 +253,20 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
 
 async function main() {
   const args = process.argv.slice(2)
+  const validatorsOnly = args.includes('--validators-only')
+  const runDirArg = args.includes('--run-dir') ? args[args.indexOf('--run-dir') + 1] : null
   const caseFilter = args.includes('--case') ? args[args.indexOf('--case') + 1] : null
-  const runDirOverride = args.includes('--run-dir') ? args[args.indexOf('--run-dir') + 1] : null
+
+  if (validatorsOnly) {
+    if (!runDirArg) {
+      console.error('[validators-only] ERROR: --validators-only requires --run-dir <path>')
+      process.exit(1)
+    }
+    await runValidatorsOnly(runDirArg, caseFilter)
+    return
+  }
+
+  const runDirOverride = runDirArg
   const dryRun = args.includes('--dry-run')
   const allowStale = args.includes('--allow-stale')
   const phases = dryRun ? DRY_RUN_PHASES : FULL_PHASES

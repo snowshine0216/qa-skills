@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.7.31.0] - 2026-04-16
+
+### Added
+- **`qa-plan-orchestrator`: journey synthesis table contract (C.2)** — new `## Journey Synthesis Table` section required in phase 4a output for `user_facing` features; preserved verbatim through phases 4b→6. New validators: `validateJourneySynthesisTablePresent` (phase 4a chain), `validateJourneySynthesisTablePreservation` (phases 4b, 5a, 5b, 6 chains). New helper `parseJourneySynthesisTableRows` is shared by both validators and reuses existing `getSection`.
+- **`qa-plan-orchestrator`: artifact inventory enforcement (C.1/phase5a)** — phase 5a prompt now instructs agents to open `review_notes` with a `## Artifact Inventory` block; new `validateArtifactInventoryCoverage` validator wired into phase 5a chain ensures inventory sub-bullet count matches coverage-row count.
+- **`qa-plan-orchestrator`: `--validators-only` eval mode (C.3)** — `npm run eval -- --validators-only --run-dir <path>` runs all `FINAL_VALIDATORS` against the highest-numbered `drafts/qa_plan_phase6_r<N>.md` without dispatching any agent. Exit 0 on pass, non-zero on any failure.
+- **`qa-plan-orchestrator`: fixture staleness guard (C.5)** — `scripts/checkFixtureStaleness.mjs` + `npm run check:fixtures` detect when `qaPlanValidators.mjs` changes without a matching fixture update. `.fixture-baseline.json` seeded at this commit; `npm test` includes the staleness check.
+- **`qa-plan-orchestrator`: BCIN-7289 eval fixtures committed (Step 1)** — input context artifacts and known-good `expected/drafts/qa_plan_phase6_r1.md` committed under `benchmarks/qa-plan-v2/fixtures/BCIN-7289/`. All 4 `FINAL_VALIDATORS` pass on the expected fixture.
+- **`qa-plan-orchestrator`: eval orchestration docs (C.4)** — `benchmarks/qa-plan-v2/README.md` documents the interactive-orchestration constraint (SPAWN_MANIFEST requires attached AI orchestrator), the `--validators-only` headless mode, and known calibration limits.
+
+### Fixed
+- **`qa-plan-orchestrator`: journey-type regex false positives (C.2)** — `validateE2EMinimum` journey diversity check tightened from body-text scan to descriptor-line scan. Only lines whose leading text (before `:`) contains `Happy Path`, `Interruption`, or `Error Recovery` count as journey type signals. Eliminates false positives from scenario body text (e.g. "scenario where save completes successfully" no longer counts as a happy-path journey).
+
+### Changed
+- **`qa-plan-orchestrator`: phase 4a prompt** — adds Journey Synthesis Table contract (user_facing only) with inline example row. +~400 chars.
+- **`qa-plan-orchestrator`: phase 4b prompt** — adds canonical layer list (all 10 layers, explicit omission-is-failure rule), scenario-level plain-prose rule, and negative few-shot for bare `iOS`/`Android` tokens. +~500 chars.
+- **`qa-plan-orchestrator`: phase 5a prompt** — adds completeness audit rule and `## Artifact Inventory` structural enforcement instruction. +~400 chars.
+- **`qa-plan-orchestrator`: phase 6 prompt** — adds analog-gate indent-8 placement rule and negative few-shot. +~300 chars.
+- **`qa-plan-orchestrator`: `validateJourneyTypeDiversity` flag** — `validateE2EMinimum` now accepts `requireJourneySynthesisTable: true` option (set by phase 6 validator chain for `user_facing` features). When flag is on and diversity <3 AND no table present → hard fail. When table present with N/A justifications → advisory warning.
+
 ## [0.7.30.0] - 2026-04-16
 
 ### Added
