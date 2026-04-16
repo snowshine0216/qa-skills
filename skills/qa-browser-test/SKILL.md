@@ -33,11 +33,54 @@ file names instead of vague "Prepare file" steps.
 |-------|------|-------------|
 | 1 | Init | Validate inputs, create output directory, initialize state |
 | 2 | Prerequisite Analysis | Discover, copy, and generate test prerequisites; write `prerequisites.json` |
-| 3 | Test Plan Creation | Subagent converts QA plan into browser-executable test plan (with prerequisite context) |
-| 4 | Review | Subagent evaluates test plan against 6 rubrics (always on) |
-| 5 | Object Creation | Subagents create platform test objects via browser (opt-in: `--create-objects`); standalone files are excluded |
-| 6 | Test Execution | Per-scenario subagents execute tests, lessons propagate forward |
-| 7 | Learning Capture | Finalize test_progress.md and lessons_learned.md |
+| 3 | Dependency Classification | Detect platform objects via phrase patterns, classify into 4 types, prompt user if config missing |
+| 4 | Test Plan Creation | Subagent converts QA plan into browser-executable test plan (JSON only; test_plan.md deprecated) |
+| 5 | Review | Subagent evaluates test plan against 6 rubrics (always on) |
+| 6 | Object Creation | Subagents create platform test objects via browser; auto-triggered when objects detected |
+| 7 | Test Execution | Per-scenario subagents execute tests, lessons propagate forward |
+| 8 | Learning Capture | Finalize test_progress.md and lessons_learned.md |
+
+### Dependency Classification (Stage 3)
+
+Classifies test dependencies into 4 types:
+
+| Type | Files | Objects | Stage 6 | User Action |
+|------|-------|---------|---------|-------------|
+| `none` | - | - | skipped | None, direct to execution |
+| `files_only` | Created in Stage 2 | - | skipped | None, files auto-generated |
+| `objects_only` | - | Detected | runs | Provide `--platform-config` or answer prompt |
+| `files_and_objects` | Created in Stage 2 | Detected | runs | Provide `--platform-config` or answer prompt |
+
+**Platform object detection** uses phrase-based regex patterns (not bare keywords):
+- "prompted dossier", "open a dossier", "create a dashboard" → `dashboard`
+- "prompted report", "run the report" → `report`
+- "create a document", "prompted document" → `document`
+- "attribute qualification prompt", "import-enabled prompt" → `prompt`
+
+**When objects detected but no `--platform-config`:**
+1. Pipeline writes `needs_user_input.json` with detected objects and a prompt
+2. Pipeline exits normally
+3. SKILL.md orchestrator prompts user for platform config
+4. User provides `--platform-config platform_config.json`
+5. Pipeline resumes
+
+**`--create-objects` flag:** Kept for backward compatibility. When classification says
+`none` or `files_only`, Stage 6 is skipped regardless of the flag. Flag only forces
+Stage 6 when classification detects objects.
+
+**`platform_config.json` schema:**
+```json
+[
+  {
+    "object_type": "dashboard",
+    "object_name": "QA-AttrQual-Category-Import-Dashboard",
+    "prereq_kind": "platform",
+    "creation_steps": "Create dashboard using prompted report",
+    "save_location": "Shared Reports/BCED-4945",
+    "platform_info": { "env_url": "https://...", "account": "mstr1", "path": "..." }
+  }
+]
+```
 
 ## Usage
 

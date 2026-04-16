@@ -89,10 +89,29 @@ export function formatPrerequisiteProgressSection(inventory) {
   return lines.join('\n')
 }
 
-// I/O: create the initial progress file with environment header and empty table
-export async function initProgressFile(filePath, envInfo, prerequisiteInventory = null) {
+// I/O: create the initial progress file.
+// Supports two call signatures for backward compatibility:
+//   initProgressFile(filePath, envInfo, prerequisiteInventory) — legacy positional
+//   initProgressFile(filePath, { envInfo, dependencyType, prerequisites, scenarios, issueKey }) — BCED-4945 format
+export async function initProgressFile(filePath, envInfoOrOpts, prerequisiteInventory = null) {
   await mkdir(dirname(filePath), { recursive: true })
 
+  // Detect options-object signature (BCED-4945 format)
+  if (envInfoOrOpts && typeof envInfoOrOpts === 'object' && envInfoOrOpts.dependencyType !== undefined) {
+    const { buildProgressDocument } = await import('./progressBuilder.mjs')
+    const doc = buildProgressDocument({
+      envInfo: envInfoOrOpts.envInfo || {},
+      issueKey: envInfoOrOpts.issueKey || 'unknown',
+      prerequisites: envInfoOrOpts.prerequisites || { standalone: [], platform: [] },
+      scenarios: envInfoOrOpts.scenarios || [],
+      dependencyType: envInfoOrOpts.dependencyType,
+    })
+    await writeFile(filePath, doc, 'utf8')
+    return
+  }
+
+  // Legacy positional signature
+  const envInfo = envInfoOrOpts || {}
   const prereqSection = formatPrerequisiteProgressSection(prerequisiteInventory)
 
   const header = `# Test Progress

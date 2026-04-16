@@ -105,25 +105,17 @@ Write both files to the output directory.
 }
 
 export function buildTestPlanManifest(outputDir, prompt) {
+  // Produces test_plan.json only. test_plan.md generation is deprecated —
+  // test_progress.md (BCED-4945 format) is now the single human-readable document,
+  // created by progressTracker after the review stage completes.
   return {
     requests: [
       {
         openclaw: {
           agentName: 'qa-test-planner',
           args: {
-            label: 'test-plan-creation',
-            task: prompt,
-            output_file: join(outputDir, 'test_plan.md'),
-            output_format: 'markdown',
-          },
-        },
-      },
-      {
-        openclaw: {
-          agentName: 'qa-test-planner',
-          args: {
             label: 'test-plan-json',
-            task: `${prompt}\n\nIMPORTANT: For this request, output ONLY the test_plan.json content — a JSON array of scenario objects. No markdown wrapping.`,
+            task: `${prompt}\n\nIMPORTANT: Output ONLY the test_plan.json content — a JSON array of scenario objects. No markdown wrapping.`,
             output_file: join(outputDir, 'test_plan.json'),
             output_format: 'json',
           },

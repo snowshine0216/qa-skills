@@ -15,10 +15,11 @@ import {
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {
-    it('has 7 stages in correct order', () => {
+    it('has 8 stages in correct order', () => {
       expect(STAGE_ORDER).toEqual([
         'init',
         'prerequisite_analysis',
+        'dependency_classification',
         'test_plan',
         'review',
         'object_creation',
@@ -49,14 +50,15 @@ describe('workflowState', () => {
       expect(task.status).toBe('pending')
     })
 
-    it('skips object_creation when createObjects is false', () => {
+    it('sets object_creation to pending by default (classification determines skip)', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
-      expect(task.stages.object_creation.status).toBe('skipped')
+      expect(task.stages.object_creation.status).toBe('pending')
     })
 
-    it('sets object_creation to pending when createObjects is true', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: true, headless: true })
-      expect(task.stages.object_creation.status).toBe('pending')
+    it('includes dependency_classification stage as pending', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      expect(task.stages.dependency_classification).toBeDefined()
+      expect(task.stages.dependency_classification.status).toBe('pending')
     })
 
     it('includes timestamps', () => {
@@ -94,6 +96,11 @@ describe('workflowState', () => {
     it('includes prerequisite_analysis_completed_at as null', () => {
       const run = defaultRun('X')
       expect(run.prerequisite_analysis_completed_at).toBeNull()
+    })
+
+    it('includes dependency_classification_completed_at as null', () => {
+      const run = defaultRun('X')
+      expect(run.dependency_classification_completed_at).toBeNull()
     })
   })
 
