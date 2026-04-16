@@ -26,9 +26,6 @@ if [ -f "$CACHE_FILE" ]; then
     exit 0  # checked recently, skip
   fi
 fi
-# Write timestamp BEFORE API call so a flaky network doesn't hammer the API
-echo "$NOW" > "$CACHE_FILE"
-
 # Fetch remote VERSION (timeout 5s to avoid blocking startup)
 REMOTE_URL="${QA_SKILLS_REMOTE_VERSION_URL:-}"
 REMOTE_VERSION=""
@@ -48,13 +45,18 @@ fi
 REMOTE_VERSION="${REMOTE_VERSION#v}"
 
 if [ -z "$REMOTE_VERSION" ]; then
-  # Network unavailable or empty response — silently exit
+  # Network unavailable or empty response — cache to avoid hammering on flaky network
+  echo "$NOW" > "$CACHE_FILE"
   exit 0
 fi
 
 if [ "$LOCAL_VERSION" != "$REMOTE_VERSION" ]; then
+  # Upgrade available — do NOT cache so the prompt appears on every skill invocation
+  # until the user actually upgrades
   echo "UPGRADE_AVAILABLE $LOCAL_VERSION $REMOTE_VERSION"
   exit 1
 fi
 
+# Up-to-date — cache for 1 hour
+echo "$NOW" > "$CACHE_FILE"
 exit 0
