@@ -224,9 +224,10 @@ describe('phase0 bypass — EVAL_FIXTURES_DIR', () => {
   })
 
   it('does NOT emit [EVAL MODE] when EVAL_FIXTURES_DIR is not set', () => {
-    // Normal run (will fail because no real Jira ticket, but banner should not appear)
+    // Use phase2 with an empty runDir: fails fast on missing task.json without
+    // triggering wiki retrieval or external CLI setup that phase0 performs.
     const runDir = newTmpDir()
-    const result = runPhase('phase0', FEATURE_ID, runDir)
+    const result = runPhase('phase2', FEATURE_ID, runDir)
     expect(result.stderr).not.toContain('[EVAL MODE]')
   })
 })

@@ -7,10 +7,25 @@
  */
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 
 const MANIFEST_FILENAME = 'evidence_manifest.json'
 const REQUIRED_MANIFEST_FIELDS = ['files', 'generator_code_hash', 'source_files_hashed']
+
+/**
+ * Throw if relPath is absolute or escapes its base directory.
+ * @param {string} relPath
+ * @param {string} base - Absolute base directory
+ */
+function assertSafePath(relPath, base) {
+  if (isAbsolute(relPath) || relPath.includes('..')) {
+    throw new Error(`Unsafe path in manifest: ${relPath}`)
+  }
+  const resolved = resolve(base, relPath)
+  if (!resolved.startsWith(resolve(base) + '/')) {
+    throw new Error(`Path traversal detected in manifest: ${relPath}`)
+  }
+}
 
 // ─── loadManifest ─────────────────────────────────────────────────────────────
 
@@ -61,6 +76,7 @@ export async function validateManifest(fixtureDir) {
 
   await Promise.all(
     manifest.files.map(async ({ path: relPath, sha256: expectedHash }) => {
+      assertSafePath(relPath, fixtureDir)
       const filePath = join(fixtureDir, relPath)
       let content
       try {
@@ -93,6 +109,8 @@ export async function validateManifest(fixtureDir) {
 export async function copyFixtures(fixtureDir, runDir, filePaths) {
   await Promise.all(
     filePaths.map(async (relPath) => {
+      assertSafePath(relPath, fixtureDir)
+      assertSafePath(relPath, runDir)
       const src = join(fixtureDir, relPath)
       const dst = join(runDir, relPath)
       await mkdir(dirname(dst), { recursive: true })

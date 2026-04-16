@@ -281,7 +281,7 @@ export function updateLatestDraftMetadata(task, filename, phaseId = null) {
 export async function syncTaskDraftState(task, runDir) {
   const draftsByPhase = await listLatestDraftsByPhase(runDir);
 
-  const rerunPhase = String(task?.rerun_active_for_phase || '').trim();
+  const rerunPhase = String(task?.rerun_active_for_phase || '').trim().toLowerCase();
 
   for (const phaseId of ROUND_TRACKED_PHASES) {
     if (rerunPhase && rerunPhase === phaseId) continue; // preserve orchestrator-set round during active rerun

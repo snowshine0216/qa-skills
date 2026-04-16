@@ -73,7 +73,7 @@ export function collectRequiredAnalogRowIds(candidates = []) {
  * Three cases:
  *   1. File read failure / non-string input          → THROW with clear message (not a silent skip)
  *   2. Well-formed file with zero recognisable headings → return [] + PHASE_3_ADVISORY log
- *   3. Well-formed file with unknown status values      → skip those headings + advisory per skip
+ *   3. Well-formed file with unknown status values      → skip those headings silently
  *
  * @param {string} content - UTF-8 decoded file content
  * @returns {ReturnType<typeof normalizeCandidate>[]} normalized analog_gate candidates
