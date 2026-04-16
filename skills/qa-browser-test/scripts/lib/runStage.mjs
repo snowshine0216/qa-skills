@@ -267,8 +267,15 @@ async function runDependencyClassification(state, opts) {
   const updatedTask = updateStageStatus(task, 'dependency_classification', 'in_progress')
 
   // Resume check: if needs_user_input.json exists and --platform-config now supplied, proceed
+  // If needs_user_input.json exists but no config, re-emit the halt (stage stays in_progress).
   const needsInputPath = join(opts.runDir, 'needs_user_input.json')
   const needsInputExists = await fileExists(needsInputPath)
+  if (needsInputExists && !opts.platformConfig) {
+    // Still halted — stage remains in_progress, orchestrator will prompt user
+    console.error('[dep-class] Still waiting for --platform-config. needs_user_input.json exists.')
+    await saveState({ ...state, task: updatedTask })
+    return { ...state, task: updatedTask }
+  }
   if (needsInputExists && opts.platformConfig) {
     // User provided config after being prompted — delete the halt file and proceed
     const { unlink } = await import('node:fs/promises')
@@ -310,12 +317,19 @@ async function runDependencyClassification(state, opts) {
     }
   }
 
-  // If platform config supplied, merge explicit entries (they override detected ones)
+  // If platform config supplied, merge explicit entries — match by description for precision
   if (opts.platformConfig) {
     try {
       const explicit = await readJson(opts.platformConfig, [])
       for (const entry of explicit) {
-        const idx = allPrereqs.findIndex(p => p.object_type === entry.object_type && p.prereq_kind === 'platform' && !p.ready)
+        // Match by object_name first (most precise), then by object_type + description
+        const idx = allPrereqs.findIndex(p =>
+          p.prereq_kind === 'platform' && !p.ready && (
+            (entry.object_name && p.object_name === entry.object_name) ||
+            (p.object_type === entry.object_type && p.description === entry.description) ||
+            (p.object_type === entry.object_type && !p.ready)
+          ),
+        )
         if (idx >= 0) {
           allPrereqs[idx] = { ...allPrereqs[idx], ...entry, ready: true }
         } else {
@@ -332,12 +346,35 @@ async function runDependencyClassification(state, opts) {
   const dependencyType = classifyDependencyType(inventory)
   console.error(`[dep-class] Classification: ${dependencyType}`)
 
-  // If objects detected and no platform-config, halt with user input request
-  if (inventory.platform.length > 0 && !opts.platformConfig && !needsInputExists) {
+  // If objects detected and no platform-config, halt with user input request.
+  // Stage stays in_progress — orchestrator will prompt user and re-run with --platform-config.
+  if (inventory.platform.length > 0 && !opts.platformConfig) {
     const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
     const prompt = buildPlatformConfigPrompt(detectedObjects, envInfo)
     await writeJson(needsInputPath, { detected_objects: detectedObjects, prompt })
     console.error('[dep-class] Platform objects detected but no --platform-config. Wrote needs_user_input.json.')
+
+    // Write partial dependency report and prerequisites (for debugging)
+    const summary = buildDependencySummary(inventory, dependencyType)
+    await writeJson(join(opts.runDir, 'dependency_report.json'), {
+      dependency_type: dependencyType,
+      summary,
+      inventory,
+      detected_platform_objects: detectedObjects,
+      halted: true,
+    })
+    await writeJson(join(opts.runDir, 'prerequisites.json'), { prerequisites: allPrereqs, inventory })
+
+    // Debug log
+    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'dependency_classification:halted', {
+      detectedObjects: detectedObjects.length,
+      dependencyType,
+      platformCount: inventory.platform.length,
+    }))
+
+    // Save state with stage still in_progress — do NOT mark completed
+    await saveState({ ...state, task: updatedTask })
+    return { ...state, task: updatedTask }
   }
 
   // Write dependency report
@@ -365,7 +402,6 @@ async function runDependencyClassification(state, opts) {
     dependencyType,
     platformCount: inventory.platform.length,
     standaloneCount: inventory.standalone.length,
-    halted: inventory.platform.length > 0 && !opts.platformConfig && !needsInputExists,
   }))
 
   const completedTask = updateStageStatus(finalTask, 'dependency_classification', 'completed')
@@ -377,11 +413,10 @@ async function runTestPlan(state, opts) {
   const { task, run } = state
   if (task.stages.test_plan.status === 'completed') return state
 
-  // Resume check: if stage is in_progress and outputs exist, mark completed
+  // Resume check: if stage is in_progress and test_plan.json exists, mark completed
+  // (test_plan.md is deprecated — only JSON is produced)
   if (task.stages.test_plan.status === 'in_progress') {
-    const mdExists = await fileExists(join(opts.runDir, 'test_plan.md'))
     const jsonExists = await fileExists(join(opts.runDir, 'test_plan.json'))
-    // Only require test_plan.json — test_plan.md generation is deprecated
     if (jsonExists) {
       const completedTask = updateStageStatus(task, 'test_plan', 'completed')
       const updatedRun = { ...run, test_plan_completed_at: nowIso() }
@@ -390,7 +425,7 @@ async function runTestPlan(state, opts) {
 
     // Output files missing after prior spawn — check retry limit
     const attempts = run.spawn_history.filter(s => s.stage === 'test_plan').length
-    const missingFiles = [!mdExists && 'test_plan.md', !jsonExists && 'test_plan.json'].filter(Boolean).join(', ')
+    const missingFiles = 'test_plan.json'
     if (attempts >= MAX_SPAWN_ATTEMPTS) {
       const msg = `test_plan stage failed after ${attempts} spawn attempts. Missing: ${missingFiles}`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
@@ -531,8 +566,10 @@ async function runReview(state, opts) {
     ))
   }
 
-  const testPlanPath = join(opts.runDir, 'test_plan.md')
-  const testPlanText = await readFile(testPlanPath, 'utf8')
+  // Read test_plan.json (test_plan.md is deprecated) and format as text for review
+  const testPlanJson = await readJson(join(opts.runDir, 'test_plan.json'), [])
+  const testPlanScenarios = Array.isArray(testPlanJson) ? testPlanJson : (testPlanJson.scenarios || [])
+  const testPlanText = JSON.stringify(testPlanScenarios, null, 2)
 
   const rubrics = buildRubrics()
 
@@ -588,12 +625,11 @@ async function runObjectCreation(state, opts) {
 
   // Object creation is auto-triggered by dependency classification.
   // The dependency_classification stage sets object_creation to 'skipped' when no objects needed.
-  // If we reach here with 'pending' status, objects are needed. The --create-objects flag
-  // is kept for backward compat but is no longer required.
-  // Only skip if BOTH classification said no objects AND flag is false.
+  // When classification says none/files_only, Stage 6 is skipped unconditionally —
+  // --create-objects flag only forces Stage 6 when classification detects objects.
   const depReport = await readJson(join(opts.runDir, 'dependency_report.json'), null)
   const depType = depReport?.dependency_type || 'none'
-  if ((depType === 'none' || depType === 'files_only') && !task.flags?.create_objects) {
+  if (depType === 'none' || depType === 'files_only') {
     const updatedTask = updateStageStatus(task, 'object_creation', 'skipped')
     return { ...state, task: updatedTask }
   }

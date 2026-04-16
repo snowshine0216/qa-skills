@@ -58,15 +58,7 @@ Write each test step as a natural language instruction, not CLI command syntax.
 
 The QA plan contains ${scenarioCount} scenarios. Your JSON array MUST have exactly ${scenarioCount} entries.
 
-Produce two output files:
-
-### 1. test_plan.md
-
-A human-readable test plan with natural language steps for each scenario.
-
-### 2. test_plan.json
-
-A machine-readable JSON array of scenarios. Each scenario object:
+Output ONLY a JSON array of scenario objects (no markdown wrapping). Each scenario object:
 
 \`\`\`json
 {
@@ -101,7 +93,7 @@ Field notes:
 
 For scenarios that cannot be tested via browser automation, set \`testable\` to a string explaining why (e.g., "Requires physical device" or "Server-side only").
 
-${outputDir ? buildOutputDirInstruction(outputDir) : 'Write both files to the output directory.'}
+${outputDir ? buildOutputDirInstruction(outputDir) : 'Write the JSON array to the output file.'}
 `
 }
 
@@ -116,7 +108,7 @@ export function buildTestPlanManifest(outputDir, prompt) {
           agentName: 'qa-test-planner',
           args: {
             label: 'test-plan-json',
-            task: `${prompt}\n\nIMPORTANT: Output ONLY the test_plan.json content — a JSON array of scenario objects. No markdown wrapping.`,
+            task: prompt,
             output_file: join(outputDir, 'test_plan.json'),
             output_format: 'json',
           },
@@ -175,7 +167,7 @@ Address every failing criterion from the review feedback above. The QA plan cont
 
 Write each test step as a natural language instruction, not CLI command syntax.
 
-Produce two output files: test_plan.md and test_plan.json (same format as original request).
+Output ONLY a JSON array of scenario objects (same format as original request, no markdown wrapping).
 ${outputDir ? buildOutputDirInstruction(outputDir) : ''}
 `
 }

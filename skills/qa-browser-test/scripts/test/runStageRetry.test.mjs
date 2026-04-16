@@ -50,8 +50,7 @@ describe('spawn retry guard', () => {
       const run = { ...state.run, spawn_history: [{ stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' }] }
       await saveState({ ...state, task: taskInProgress, run })
 
-      // Write both output files (simulating successful subagent)
-      writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan')
+      // Write output file (simulating successful subagent — JSON only, md deprecated)
       writeFileSync(join(runDir, 'test_plan.json'), '[]')
 
       // Re-load and run — should complete without error
@@ -111,7 +110,7 @@ describe('spawn retry guard', () => {
 
       // Write review output (simulating successful subagent)
       writeFileSync(join(runDir, 'review_result.md'), '# Review\n\nPASS')
-      writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan')
+      writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify([{ id: 'scenario-01', title: 'Test', steps: [] }]))
 
       const reloaded = await loadState(runDir, {
         runId: 'TEST-1',
@@ -304,8 +303,8 @@ describe('spawn retry guard', () => {
           url: 'https://example.com', user: 'test', project: 'TEST-1', headless: true,
         }))
 
-        // Review needs test_plan.md to exist
-        writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
+        // Review needs test_plan.json to exist (test_plan.md deprecated)
+        writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify([{ id: 'scenario-01', title: 'Test', steps: [] }]))
 
         // Set up task with review in_progress and 3 prior spawn attempts
         const base = defaultTask('RETRY-RV-MAX')
@@ -353,7 +352,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
           url: 'https://example.com', user: 'test', project: 'TEST-1', headless: true,
         }))
-        writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
+        writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify([{ id: 'scenario-01', title: 'Test', steps: [] }]))
 
         // Set up task with review in_progress and 1 prior spawn attempt (below max)
         const base = defaultTask('RETRY-RV-BELOW')

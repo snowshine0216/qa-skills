@@ -111,7 +111,7 @@ bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
 # Run specific scenarios only
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681 --scenario scenario-05,scenario-07
 
-# Debug + dry run (validate plan without executing, Stages 1-4 only)
+# Debug + dry run (validate plan without executing, Stages 1-5 only)
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan <path> --env-url <url> --debug --dry-run
 
@@ -137,7 +137,7 @@ bash skills/qa-browser-test/scripts/run.sh \
 | `--scenario <ids>` | Run only specified scenario IDs (comma-separated) | No |
 | `--resume <KEY>` | Resume an interrupted run | No |
 | `--debug` | Enable debug logging (writes debug.md to run dir) | No |
-| `--dry-run` | Run Stages 1-4 only (init, prereqs, test plan, review); skip execution | No |
+| `--dry-run` | Run Stages 1-5 only (init, prereqs, dep classification, test plan, review); skip execution | No |
 | `--status <RUN_ID>` | Print run status and exit | No |
 
 ### Credentials

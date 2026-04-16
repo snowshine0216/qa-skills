@@ -63,10 +63,10 @@ describe('testPlanBuilder', () => {
       expect(prompt).toContain('screenshots')
     })
 
-    it('includes output format instructions for test_plan.json', () => {
+    it('includes output format instructions for JSON-only output', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
-      expect(prompt).toContain('test_plan.md')
-      expect(prompt).toContain('test_plan.json')
+      expect(prompt).not.toContain('test_plan.md')
+      expect(prompt).toContain('JSON array')
       expect(prompt).toContain('testable')
       expect(prompt).toContain('needs_objects')
       expect(prompt).toContain('depends_on')
@@ -94,7 +94,7 @@ describe('testPlanBuilder', () => {
     it('backward compat: 3-arg call works without wiki section', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
       expect(prompt).not.toContain('Operational Knowledge')
-      expect(prompt).toContain('test_plan.md')
+      expect(prompt).toContain('JSON array')
     })
 
     it('does NOT contain $B command syntax', () => {
@@ -134,7 +134,7 @@ describe('testPlanBuilder', () => {
 
     it('backward compat: 4-arg call works without prerequisite context', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '')
-      expect(prompt).toContain('test_plan.md')
+      expect(prompt).toContain('JSON array')
       expect(prompt).not.toContain('Test Prerequisites')
     })
 
@@ -154,13 +154,13 @@ describe('testPlanBuilder', () => {
 
     it('falls back to generic instruction when outputDir is empty', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '', '')
-      expect(prompt).toContain('Write both files to the output directory')
+      expect(prompt).toContain('Write the JSON array to the output file')
       expect(prompt).not.toContain('mkdir -p')
     })
 
     it('backward compat: 5-arg call without outputDir still works', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '')
-      expect(prompt).toContain('test_plan.md')
+      expect(prompt).toContain('JSON array')
     })
   })
 
@@ -242,7 +242,7 @@ describe('testPlanBuilder', () => {
 
     it('works without outputDir (backward compat)', () => {
       const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
-      expect(prompt).toContain('test_plan.md')
+      expect(prompt).toContain('JSON array')
     })
   })
 })

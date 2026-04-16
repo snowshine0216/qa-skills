@@ -151,10 +151,15 @@ describe('runStage — dependency_classification', () => {
       // needs_user_input.json should exist
       expect(existsSync(join(runDir, 'needs_user_input.json'))).toBe(true)
 
-      // dependency_report.json should have objects detected
+      // Stage should remain in_progress (not completed) — waiting for user config
+      const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(task.stages.dependency_classification.status).toBe('in_progress')
+
+      // dependency_report.json should have objects detected and halted flag
       const report = JSON.parse(readFileSync(join(runDir, 'dependency_report.json'), 'utf8'))
       expect(report.dependency_type).toBe('objects_only')
       expect(report.detected_platform_objects.length).toBeGreaterThan(0)
+      expect(report.halted).toBe(true)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
@@ -251,17 +256,16 @@ describe('runStage — dependency_classification', () => {
 `
     const runDir = setupRunDir(qaPlan)
     try {
-      // First run: creates needs_user_input.json
+      // First run: creates needs_user_input.json, stage stays in_progress
       spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
         timeout: 15000,
       })
       expect(existsSync(join(runDir, 'needs_user_input.json'))).toBe(true)
 
-      // Reset stage status to pending for re-run
+      // Verify stage is in_progress (not completed) — no manual reset needed
       const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-      task.stages.dependency_classification.status = 'pending'
-      writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+      expect(task.stages.dependency_classification.status).toBe('in_progress')
 
       // Write platform config
       const configPath = join(runDir, 'platform_config.json')

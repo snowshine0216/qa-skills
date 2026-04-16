@@ -123,18 +123,18 @@ describe('detectPlatformObjectReferences', () => {
     expect(detectPlatformObjectReferences(parsed)).toEqual([])
   })
 
-  it('TC-13: does NOT match false positive "compare dossier with report"', () => {
+  it('TC-13: "dossier with" phrase matches even in "compare dossier with" context (accepted false positive)', () => {
     const parsed = {
       scenarios: [
         { id: 'scenario-01', steps: [{ action: 'Compare this dossier with the previous version' }] },
       ],
     }
-    // "dossier with" is a phrase pattern but "compare...dossier with" should ideally not match
-    // However our phrase patterns match "dossier with" — this test documents the behavior.
-    // If false positives become a problem, tighten patterns further.
+    // "dossier with" is a phrase pattern — it matches here because "dossier with" appears.
+    // This is an accepted false positive. If it becomes a problem, tighten patterns further.
     const result = detectPlatformObjectReferences(parsed)
-    // Current design: "dossier with" DOES match. Document accepted behavior.
-    expect(result.length).toBeGreaterThanOrEqual(0)
+    expect(result).toHaveLength(1)
+    expect(result[0].object_type).toBe('dashboard')
+    expect(result[0].needed_by).toEqual(['scenario-01'])
   })
 
   it('TC-14: handles null/undefined parsedPlan gracefully', () => {

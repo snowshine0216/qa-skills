@@ -31,7 +31,7 @@ Optional:
 
 Debug:
   --debug                    Enable debug logging (writes debug.md to run dir)
-  --dry-run                  Run Stages 1-4 only (init, prereqs, test plan, review); skip execution
+  --dry-run                  Run Stages 1-5 only (init, prereqs, dep classification, test plan, review); skip execution
 
 Credentials: Set QA_BROWSER_TEST_USER and QA_BROWSER_TEST_PASS env vars (preferred),
              or use --credentials user:pass (visible in process list — less secure).
@@ -263,24 +263,28 @@ log_info "--- Stage 2: Prerequisite Analysis ---"
 run_stage prerequisite_analysis \
   ${PLATFORM_CONFIG:+--platform-config "${PLATFORM_CONFIG}"}
 
-log_info "--- Stage 3: Test Plan Creation ---"
+log_info "--- Stage 3: Dependency Classification ---"
+run_stage dependency_classification \
+  ${PLATFORM_CONFIG:+--platform-config "${PLATFORM_CONFIG}"}
+
+log_info "--- Stage 4: Test Plan Creation ---"
 run_stage test_plan
 
-log_info "--- Stage 4: Review ---"
+log_info "--- Stage 5: Review ---"
 run_stage review
 
 if [[ -n "${DRY_RUN}" ]]; then
-  log_info "=== Dry run complete. Test plan at: ${RUN_DIR}/test_plan.md ==="
+  log_info "=== Dry run complete. Test plan at: ${RUN_DIR}/test_plan.json ==="
   exit 0
 fi
 
-log_info "--- Stage 5: Object Creation ---"
+log_info "--- Stage 6: Object Creation ---"
 run_stage object_creation
 
-log_info "--- Stage 6: Test Execution ---"
+log_info "--- Stage 7: Test Execution ---"
 run_stage execution --scenario-timeout "${SCENARIO_TIMEOUT}"
 
-log_info "--- Stage 7: Learning Capture ---"
+log_info "--- Stage 8: Learning Capture ---"
 run_stage learning
 
 log_info "=== qa-browser-test Complete: ${RUN_ID} ==="
