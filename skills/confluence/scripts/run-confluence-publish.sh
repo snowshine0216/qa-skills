@@ -73,7 +73,7 @@ cleanup() {
 }
 
 convert_markdown() {
-  REPO_ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
+  REPO_ROOT=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)
   node "$REPO_ROOT/lib/confluence/markdown.mjs" "$INPUT_FILE" "$OUTPUT_HTML"
 }
 
