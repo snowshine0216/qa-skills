@@ -1,0 +1,231 @@
+import { describe, it, expect, vi } from 'vitest'
+import {
+  buildCoverageLedgerArtifacts,
+  collectRequiredAnalogRowIds,
+  collectUnresolvedBlockingAnalogRowIds,
+  extractAnalogGateCandidates,
+} from '../lib/coverageLedger.mjs'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// extractAnalogGateCandidates — Gap #1
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('extractAnalogGateCandidates — basic parsing', () => {
+  it('returns open "To Do" defects from the Open Defects section', () => {
+    const content = `# Jira Related Issues: FEAT-1
+
+## Open Defects (To Do Status)
+
+### FEAT-100 — Loading loops forever (To Do, Jane Smith)
+**Description**: Loader never stops.
+
+### FEAT-101 — Button label not translated (To Do, Bob Jones)
+**Description**: i18n regression.
+
+## Done Defects
+
+### FEAT-102 — Old bug fixed (Done, Alice)
+**Description**: Fixed.
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(2)
+    const ids = candidates.map((c) => c.knowledge_pack_row_id)
+    expect(ids).toContain('FEAT-100')
+    expect(ids).toContain('FEAT-101')
+    expect(ids).not.toContain('FEAT-102')
+  })
+
+  it('marks every open defect with required_gate: true', () => {
+    const content = `## Open Defects (To Do Status)
+### FEAT-200 — Something broken (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates.every((c) => c.required_gate === true)).toBe(true)
+  })
+
+  it('marks every open defect with row_type: "analog_gate"', () => {
+    const content = `## Open Defects (To Do Status)
+### FEAT-200 — Something broken (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates.every((c) => c.row_type === 'analog_gate')).toBe(true)
+  })
+
+  it('marks every open defect with status: "unmapped"', () => {
+    const content = `## Open Defects (To Do Status)
+### FEAT-200 — Something broken (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates.every((c) => c.status === 'unmapped')).toBe(true)
+  })
+
+  it('returns "In Progress" defects from the Open Defects section', () => {
+    const content = `## Open Defects
+### FEAT-400 — Spinner stuck on slow network (In Progress, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('FEAT-400')
+    expect(candidates[0].required_gate).toBe(true)
+  })
+
+  it('returns "Reopened" defects from the Open Defects section', () => {
+    const content = `## Open Defects
+### FEAT-401 — Regression after patch (Reopened, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('FEAT-401')
+    expect(candidates[0].required_gate).toBe(true)
+  })
+
+  it('does NOT return closed defects (Done status)', () => {
+    const content = `## Done Defects
+
+### FEAT-300 — Fixed already (Done, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(0)
+  })
+
+  it('returns empty array when file content is empty string', () => {
+    const candidates = extractAnalogGateCandidates('')
+    expect(candidates).toHaveLength(0)
+  })
+})
+
+describe('extractAnalogGateCandidates — BCIN-7289 fixture headings', () => {
+  it('parses BCIN-7799 open defect from fixture-style content', () => {
+    const content = `## Open Defects (To Do Status)
+
+### BCIN-7799 — Loading indicator loops after 'Resume Data Retrieval' (To Do, Wei Irene Jiang)
+**Scenario**: Something.
+
+### BCIN-7709 — Multiple confirm-to-close popups when clicking X rapidly (To Do, Kai Wang)
+**Scenario**: Something else.
+`
+    const candidates = extractAnalogGateCandidates(content)
+    const ids = candidates.map((c) => c.knowledge_pack_row_id)
+    expect(ids).toContain('BCIN-7799')
+    expect(ids).toContain('BCIN-7709')
+  })
+})
+
+describe('extractAnalogGateCandidates — dash variance (CODE-1)', () => {
+  it('parses em-dash (U+2014) separator', () => {
+    const content = `## Open Defects (To Do Status)
+### FEAT-1 \u2014 Title here (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('FEAT-1')
+  })
+
+  it('parses en-dash (U+2013) separator', () => {
+    const content = `## Open Defects (To Do Status)
+### FEAT-2 \u2013 Title here (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('FEAT-2')
+  })
+
+  it('parses hyphen (-) separator', () => {
+    const content = `## Open Defects (To Do Status)
+### FEAT-3 - Title here (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('FEAT-3')
+  })
+
+  it('parses double-hyphen (--) separator', () => {
+    const content = `## Open Defects (To Do Status)
+### FEAT-4 -- Title here (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('FEAT-4')
+  })
+})
+
+describe('extractAnalogGateCandidates — normalizeCandidate conformance (CODE-2)', () => {
+  it('every extracted candidate has the full normalized field set', () => {
+    const content = `## Open Defects (To Do Status)
+### FEAT-10 \u2014 Some defect (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    const c = candidates[0]
+    expect(c).toHaveProperty('knowledge_pack_row_id')
+    expect(c).toHaveProperty('row_type')
+    expect(c).toHaveProperty('title')
+    expect(c).toHaveProperty('required_gate')
+    expect(c).toHaveProperty('status')
+    expect(c).toHaveProperty('match_method')
+    expect(c).toHaveProperty('query_source')
+    expect(c).toHaveProperty('score')
+  })
+})
+
+describe('extractAnalogGateCandidates — malformed file throws (CODE-3)', () => {
+  it('throws when passed non-string input', () => {
+    expect(() => extractAnalogGateCandidates(null)).toThrow()
+  })
+
+  it('throws when passed a Buffer (not a decoded string)', () => {
+    expect(() => extractAnalogGateCandidates(Buffer.from('bad'))).toThrow()
+  })
+})
+
+describe('extractAnalogGateCandidates — zero candidates advisory', () => {
+  it('returns empty array when file is well-formed but has no ### ISSUE headings', () => {
+    const content = `# Jira Related Issues
+
+## Purpose
+No issues here.
+
+## Key Delivery Stories
+No defects listed.
+`
+    const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(0)
+    consoleSpy.mockRestore()
+  })
+
+  it('logs a PHASE_3_ADVISORY when file parses but yields 0 candidates', () => {
+    const content = `# Jira Related Issues\n\n## Purpose\nNothing here.\n`
+    const logs = []
+    const consoleSpy = vi.spyOn(console, 'log').mockImplementation((...args) => logs.push(args.join(' ')))
+    extractAnalogGateCandidates(content)
+    consoleSpy.mockRestore()
+    expect(logs.some((l) => l.includes('PHASE_3_ADVISORY'))).toBe(true)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// buildCoverageLedgerArtifacts — regression
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('buildCoverageLedgerArtifacts — existing behaviour preserved', () => {
+  it('produces json and markdown with feature_id', () => {
+    const result = buildCoverageLedgerArtifacts({ featureId: 'FEAT-1', candidates: [] })
+    expect(result.json.feature_id).toBe('FEAT-1')
+    expect(result.markdown).toContain('# Coverage Ledger')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// collectRequiredAnalogRowIds — regression
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('collectRequiredAnalogRowIds — regression', () => {
+  it('returns ids of required analog_gate candidates', () => {
+    const candidates = [
+      { knowledge_pack_row_id: 'FEAT-1', row_type: 'analog_gate', required_gate: true, status: 'unmapped' },
+      { knowledge_pack_row_id: 'FEAT-2', row_type: 'analog_gate', required_gate: false, status: 'unmapped' },
+    ]
+    expect(collectRequiredAnalogRowIds(candidates)).toEqual(['FEAT-1'])
+  })
+})

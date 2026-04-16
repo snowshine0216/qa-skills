@@ -60,6 +60,7 @@ import {
   getDisallowedToolsForFamily,
 } from './promptBuilders.mjs'
 import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
+import { copyFixtures, loadManifest, validateManifest } from './evalFixtures.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 
@@ -85,6 +86,10 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
     process.exit(1)
   }
 
+  if (process.env.EVAL_FIXTURES_DIR) {
+    process.stderr.write(`[EVAL MODE] Running ${phaseId} against fixtures from ${process.env.EVAL_FIXTURES_DIR}\n`)
+  }
+
   try {
     if (phaseId === 'phase0') {
       await runPhase0(featureId, runDir)
@@ -106,8 +111,10 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       await runSpawnPhase(featureId, runDir, 'phase6')
     } else if (phaseId === 'phase7') {
       await runPhase7(featureId, runDir, dryRun)
-      // Inject knowledge into wiki (non-fatal)
-      try {
+      // Inject knowledge into wiki (non-fatal; skipped in eval mode)
+      if (process.env.EVAL_FIXTURES_DIR) {
+        console.log('[wiki] Skipping knowledge injection in eval mode')
+      } else try {
         const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
         const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir)
         if (result.compiled) {
@@ -167,6 +174,20 @@ export function applySeedConfluenceUrl(task, rawEnvValue) {
 }
 
 async function runPhase0(featureId, runDir) {
+  const fixtureDir = process.env.EVAL_FIXTURES_DIR
+  if (fixtureDir) {
+    const { ok, failures } = await validateManifest(fixtureDir)
+    if (!ok) throw new Error(`EVAL_FIXTURES_INCOMPLETE: ${failures.join('; ')}`)
+    const manifest = await loadManifest(fixtureDir)
+    await copyFixtures(fixtureDir, runDir, manifest.files.map((f) => f.path))
+    const state = await loadState(featureId, runDir)
+    state.run.eval_mode = true
+    state.run.eval_fixtures_dir = fixtureDir
+    await saveState(state)
+    console.log('PHASE_0_COMPLETE')
+    return
+  }
+
   const state = await loadState(featureId, runDir)
   const { task, run } = state
   applySeedConfluenceUrl(task, process.env.FQPO_SEED_CONFLUENCE_URL)
@@ -241,6 +262,12 @@ async function runPhase0(featureId, runDir) {
 }
 
 async function runPhase2(featureId, runDir) {
+  if (process.env.EVAL_FIXTURES_DIR) {
+    // artifact_lookup already copied by phase0 bypass
+    console.log(`PHASE_2_COMPLETE: ${join(runDir, 'context', `artifact_lookup_${featureId}.md`)} (eval mode)`)
+    return
+  }
+
   const state = await loadState(featureId, runDir)
   await writeArtifactLookup(featureId, runDir)
   state.task.current_phase = 'phase_2_artifact_index'
@@ -323,6 +350,12 @@ async function runSpawnPhase(featureId, runDir, phaseId) {
   }
 
   if (phaseId === 'phase1') {
+    if (process.env.EVAL_FIXTURES_DIR) {
+      // Fixtures already copied by phase0 bypass; skip agent spawning entirely
+      // (before OrchestratorSpawnSignal can fire)
+      console.log('PHASE_ALREADY_COMPLETE: phase1 (eval mode)')
+      return
+    }
     await spawnPhase1Agents(featureId, runDir, state)
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
     requireOrchestratorBridge(phaseId)
