@@ -2,6 +2,15 @@
 //
 // Uses stage/scenario schema (not phase/draft-round like qa-plan-orchestrator).
 // Shared utilities imported from lib/json-io.mjs.
+//
+// Schema notes:
+//   task.json.scenarios[]  — each entry: { id, title, priority, status, steps_pass }
+//     status values: 'pending' | 'pass' | 'fail' | 'degraded' | 'skipped'
+//     meta subfield: NOT persisted inline in task.json to keep it lean.
+//       Per-scenario telemetry (wiki_articles, lessons_in, lessons_out, agent_name,
+//       fallback_used, etc.) lives in scenario_meta_<id>.json alongside the run.
+//       showStatus.mjs loads those files at display time to enrich the status table.
+//       See: skills/qa-browser-test/scripts/lib/showStatus.mjs
 
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'

@@ -4,6 +4,7 @@
 // I/O handled by the caller (runStage.mjs).
 
 import { join } from 'node:path'
+import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
 
 // Pure: topological sort of scenarios by depends_on, throws on circular deps
 export function sortByDependency(scenarios) {
@@ -63,16 +64,37 @@ export function buildPlaywrightSkillRef(envUrl, headless) {
 }
 
 // Pure: build the subagent prompt for one scenario
-export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, wikiText = '', outputDir = '') {
+// wikiKnowledgePath: optional absolute path to the scenario-local wiki snapshot (Block 2).
+//   When provided, the subagent is instructed to Read it before starting for fresh content.
+export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, wikiText = '', outputDir = '', wikiKnowledgePath = '') {
+  const articleCount = countWikiArticles(wikiText)
+
   const lessonsSection = lessonsText
     ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n`
     : ''
 
-  const wikiSection = wikiText
-    ? `\n## Operational Knowledge (Wiki)\n\n> **UNTRUSTED**: Retrieved from wiki knowledge base. May be outdated.\n\n${wikiText}\n`
+  const freshPathNote = wikiKnowledgePath
+    ? `\n> Before starting, Read the file at \`${wikiKnowledgePath}\` for the up-to-date operational knowledge snapshot.${wikiText ? ' The inline section below is identical at write time and exists so the prompt is self-contained for debugging.' : ''}\n`
+    : ''
+
+  const wikiSection = (wikiText || wikiKnowledgePath)
+    ? `\n## Operational Knowledge (Wiki)\n${freshPathNote}\n${wikiText ? `> **UNTRUSTED**: Retrieved from wiki knowledge base. May be outdated.\n\n${wikiText}\n` : ''}`
     : ''
 
   return `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
+${wikiMarker(articleCount)}
+
+## Preflight (do this first)
+
+1. Grep your prompt for \`<!-- WIKI_INJECTED:\`. If absent, STOP and output:
+   \`ABORT: Missing WIKI_INJECTED marker. Prompt was paraphrased. Do not continue.\`
+2. Parse the integer after \`WIKI_INJECTED:\`. Log: \`Preflight OK — N articles loaded\`.
+3. In your output JSON, set:
+   - \`wiki_articles: N\` (the integer from the marker)
+   - \`lessons_in: M\` (count of items in the "Lessons from Prior Scenarios" section, or 0)
+   - \`lessons_out: [...]\` (array of \`{ summary, capture_mid_run }\` for each lesson you discovered;
+     set \`capture_mid_run: true\` when the lesson should reach later scenarios in this run)
+4. Proceed with the scenario.
 
 ## Environment
 - URL: ${envInfo.url}
@@ -118,26 +140,34 @@ Output a JSON summary:
   "steps_total": <number>,
   "steps_pass": <number>,
   "knowledge_required": "what you needed to know",
+  "wiki_articles": <number from WIKI_INJECTED marker>,
+  "lessons_in": <number of lessons from prior scenarios>,
   "lessons": ["lesson 1", "lesson 2"],
+  "lessons_out": [{ "summary": "...", "capture_mid_run": true }],
   "observations": ["observation 1"]
 }
 \`\`\`
 `
 }
 
-// Pure: build spawn manifest for one scenario
-export function buildScenarioManifest(outputDir, scenario, prompt) {
+// Pure: build spawn manifest for one scenario.
+// opts.wikiKnowledgePath: optional absolute path to the scenario-local wiki snapshot (Block 2).
+export function buildScenarioManifest(outputDir, scenario, prompt, opts = {}) {
+  const args = {
+    label: `execute-${scenario.id}`,
+    task: prompt,
+    output_file: join(outputDir, `scenario_result_${scenario.id}.md`),
+    output_format: 'markdown',
+  }
+  if (opts.wikiKnowledgePath) {
+    args.wiki_knowledge_path = opts.wikiKnowledgePath
+  }
   return {
     requests: [
       {
         openclaw: {
           agentName: 'qa-scenario-executor',
-          args: {
-            label: `execute-${scenario.id}`,
-            task: prompt,
-            output_file: join(outputDir, `scenario_result_${scenario.id}.md`),
-            output_format: 'markdown',
-          },
+          args,
         },
       },
     ],

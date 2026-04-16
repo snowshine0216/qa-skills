@@ -83,6 +83,45 @@ describe('scenarioRunner', () => {
     })
   })
 
+  describe('buildScenarioPrompt — WIKI_INJECTED marker (Block 1)', () => {
+    it('includes WIKI_INJECTED: 0 articles when wikiText is empty', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '')
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+    })
+
+    it('includes WIKI_INJECTED: 0 articles when wikiText is omitted', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+    })
+
+    it('includes WIKI_INJECTED with parsed article count when wikiText has articles', () => {
+      const wikiText = '# Operational Wiki Knowledge — TEST\n\n**Status**: ok | **Articles loaded**: 3\n\n## Article1 (slug1)\n\nbody\n\n---\n'
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, wikiText)
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 3 articles -->')
+    })
+
+    it('includes Preflight block before Environment section', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      const preflightPos = prompt.indexOf('## Preflight')
+      const envPos = prompt.indexOf('## Environment')
+      expect(preflightPos).toBeGreaterThan(-1)
+      expect(envPos).toBeGreaterThan(-1)
+      expect(preflightPos).toBeLessThan(envPos)
+    })
+
+    it('preflight block instructs to abort if WIKI_INJECTED marker is missing', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      expect(prompt).toContain('ABORT: Missing WIKI_INJECTED marker')
+    })
+
+    it('output JSON schema in prompt includes wiki_articles, lessons_in, lessons_out fields', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      expect(prompt).toContain('wiki_articles')
+      expect(prompt).toContain('lessons_in')
+      expect(prompt).toContain('lessons_out')
+    })
+  })
+
   describe('buildScenarioPrompt', () => {
     it('includes scenario details', () => {
       const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)

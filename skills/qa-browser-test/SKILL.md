@@ -41,7 +41,7 @@ and outputs back into the wiki knowledge base via `strategy-knowledge`.
 | 4 | Test Plan Creation | `qa-test-planner` subagent reads `objects_to_create.json` and writes `test_progress.md` with exact object names in every step | `test_progress.md`, `spawn_manifest_test_plan.json` |
 | 5 | Review | `qa-test-reviewer` reviews `test_progress.md` against 6 rubrics (always on) | `review_result.md`, `spawn_manifest_review.json` |
 | 6 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser via playwright-cli for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
-| 7 | Test Execution | Per-scenario subagents execute tests via playwright-cli skill; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots |
+| 7 | Test Execution | Per-scenario subagents execute tests via playwright-cli skill; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots, `scenario_meta_<scenarioId>.json` (wiki/lesson/agent telemetry per scenario), `context/wiki_knowledge_<scenarioId>.md` (per-scenario fresh wiki snapshot), `lessons_learned.md` (mid-run appends via `capture-lesson.sh`) |
 | 8 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
 | 9 | Knowledge Injection | Compile run outputs into wiki articles via `strategy-knowledge collect + compile`. Non-fatal — marked `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
 
@@ -257,6 +257,42 @@ For each spawn point:
 3. Wait for all subagents to complete.
 4. Re-run with `--resume <RUN_ID>` to continue to the next stage.
 5. Repeat until no more `SPAWN_MANIFEST:` signals.
+
+### MANDATORY: Manifest forwarding contract
+
+The orchestrator **must** forward `entry.openclaw.args.task` unchanged to the subagent.
+
+- **Never paraphrase.** Never strip the `## Operational Knowledge (Wiki)` or `## Lessons from Prior Scenarios` sections. Never rewrite the `## Preflight` block.
+- **If the named agent (via `agentName`) is unavailable**, fall back to a general-purpose Agent AND pass the exact `task` string verbatim. Do not write your own prompt.
+
+> **BAD:** "The task was long, so I summarized it: run the scenario, check the wiki, report results."
+> **BAD:** "The named agent failed, so I wrote a simpler prompt: execute each step using playwright-cli."
+> **GOOD:** Read `entry.openclaw.args.task` from the manifest JSON. Pass that exact string as the `prompt` parameter. Do not modify it.
+
+Subagents verify this contract via the `<!-- WIKI_INJECTED: N articles -->` marker. If a subagent refuses with `ABORT: Missing WIKI_INJECTED marker`, the orchestrator has paraphrased — re-read this section.
+
+### Post-Dispatch Verification (Stage 7)
+
+After each Stage 7 scenario subagent completes, the orchestrator must write `scenario_meta_<id>.json` so `--status` and post-dispatch verification work correctly.
+
+**How to write the meta file:**
+
+```bash
+node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta \
+  <runDir> <scenarioId> \
+  --wiki-articles <N> \
+  --lessons-in <M> \
+  --lessons-out <L> \
+  --agent-name <agentName|general-purpose> \
+  --agent-runtime <copilot|claude|general-purpose> \
+  --fallback-used <true|false>
+```
+
+- Set `--fallback-used true` if and only if you dispatched to a general-purpose Agent instead of the named agent. Set `--agent-runtime general-purpose` in that case.
+- Read `wiki_articles`, `lessons_in`, `lessons_out` from the subagent's output JSON (the `wiki_articles`, `lessons_in`, `lessons_out` fields the subagent set per its Preflight block).
+- Write the meta file **before** calling `--resume` so `runStage.mjs` can verify it on the next invocation.
+
+If a scenario is marked `degraded` by `runStage.mjs` (stderr: `SCENARIO_DEGRADED`), the run continues — degraded scenarios are visible in `--status` output. Set `ALLOW_FALLBACK=1` to suppress the degraded marking.
 
 ### Stage 6 Execution Loop
 

@@ -62,6 +62,38 @@ const OBJECTS_TO_CREATE = {
 }
 
 describe('testPlanBuilder', () => {
+  describe('buildTestPlanPrompt — WIKI_INJECTED marker (Block 1)', () => {
+    it('includes WIKI_INJECTED: 0 articles when no wiki provided', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null)
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+    })
+
+    it('includes WIKI_INJECTED: 0 articles when wiki arg is omitted', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+    })
+
+    it('includes WIKI_INJECTED with correct count when wiki has articles', () => {
+      const wiki = '# Operational Wiki Knowledge\n\n**Status**: ok | **Articles loaded**: 2\n\n## A (a)\n\nbody\n\n---\n'
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, wiki)
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 2 articles -->')
+    })
+
+    it('includes Preflight block before Environment section', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const preflightPos = prompt.indexOf('## Preflight')
+      const envPos = prompt.indexOf('## Environment')
+      expect(preflightPos).toBeGreaterThan(-1)
+      expect(envPos).toBeGreaterThan(-1)
+      expect(preflightPos).toBeLessThan(envPos)
+    })
+
+    it('preflight instructs to abort if WIKI_INJECTED marker missing', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      expect(prompt).toContain('ABORT: Missing WIKI_INJECTED marker')
+    })
+  })
+
   describe('buildTestPlanPrompt', () => {
     it('includes the QA plan title', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
