@@ -9,7 +9,7 @@
  *   npm run eval -- --allow-stale      # skip generator_code_hash check
  */
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -26,7 +26,8 @@ const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PHASE_CLI = 'scripts/lib/runPhase.mjs'
 const CASES_FILE = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'cases.json')
 const FIXTURE_BASE = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'fixtures')
-const PHASE_TIMEOUT = 5 * 60 * 1000
+const PHASE_TIMEOUT = 5 * 60 * 1000       // max time for a single phase subprocess call
+const AGENT_WAIT_TIMEOUT = 30 * 60 * 1000 // max time to wait for a spawned agent to write output
 
 const FULL_PHASES = ['phase0', 'phase1', 'phase2', 'phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6', 'phase7']
 const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
@@ -42,21 +43,80 @@ const FINAL_VALIDATORS = [
   }},
 ]
 
-function runPhaseSync(phaseId, featureId, runDir, fixtureDir) {
+// Pure: extract the output_file path from a SPAWN_MANIFEST manifest file
+function getManifestOutputFile(manifestPath) {
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    return manifest.requests?.[0]?.openclaw?.args?.output_file ?? null
+  } catch {
+    return null
+  }
+}
+
+// I/O: poll until the output file exists and is non-empty, or timeout
+async function waitForOutputFile(filePath) {
+  const start = Date.now()
+  while (Date.now() - start < AGENT_WAIT_TIMEOUT) {
+    try {
+      const { size } = statSync(filePath)
+      if (size > 0) return
+    } catch { /* file not yet written */ }
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+  }
+  throw new Error(`Timeout (${AGENT_WAIT_TIMEOUT / 1000}s) waiting for agent output: ${filePath}`)
+}
+
+// I/O: run a phase subprocess once with SPAWN_BRIDGE=orchestrator
+function spawnPhaseOnce(phaseId, featureId, runDir, fixtureDir) {
   const extraArgs = phaseId === 'phase7' ? ['--dry-run'] : []
   const result = spawnSync(
     process.execPath,
     [PHASE_CLI, phaseId, featureId, runDir, ...extraArgs],
-    { cwd: SKILL_ROOT, timeout: PHASE_TIMEOUT, env: { ...process.env, EVAL_FIXTURES_DIR: fixtureDir }, encoding: 'utf8' }
+    {
+      cwd: SKILL_ROOT,
+      timeout: PHASE_TIMEOUT,
+      env: { ...process.env, EVAL_FIXTURES_DIR: fixtureDir, SPAWN_BRIDGE: 'orchestrator' },
+      encoding: 'utf8',
+    }
   )
   if (result.signal) {
-    return { ok: false, error: `Killed by signal ${result.signal} (timeout?)`, stdout: '', stderr: result.stderr || '' }
+    return { ok: false, manifestPath: null, error: `Killed by signal ${result.signal} (timeout?)`, stdout: '', stderr: result.stderr || '' }
   }
   const stdout = result.stdout || ''
-  if (result.status === 0 && stdout.includes('SPAWN_MANIFEST:')) {
-    return { ok: false, error: 'Unexpected SPAWN_MANIFEST: in eval mode — agent dispatch leaked out', stdout, stderr: result.stderr || '' }
+  const manifestLine = stdout.split('\n').find((l) => l.startsWith('SPAWN_MANIFEST:'))
+  const manifestPath = manifestLine ? manifestLine.slice('SPAWN_MANIFEST:'.length).trim() : null
+  return { ok: result.status === 0 && !manifestPath, manifestPath, status: result.status, stdout, stderr: result.stderr || '' }
+}
+
+// I/O: run a phase, handling SPAWN_MANIFEST by waiting for the agent output then re-running
+async function runPhaseAsync(phaseId, featureId, runDir, fixtureDir) {
+  let result = spawnPhaseOnce(phaseId, featureId, runDir, fixtureDir)
+
+  if (result.manifestPath) {
+    // Relay SPAWN_MANIFEST to the outer orchestrator (Claude Code / Copilot sees this in stdout)
+    process.stdout.write(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
+    process.stderr.write(`[eval] ${phaseId}: agent dispatched — waiting for output (up to ${AGENT_WAIT_TIMEOUT / 1000}s)…\n`)
+
+    const outputFile = getManifestOutputFile(result.manifestPath)
+    if (!outputFile) {
+      return { ok: false, error: `Cannot read output_file from manifest: ${result.manifestPath}`, stdout: result.stdout, stderr: result.stderr }
+    }
+
+    try {
+      await waitForOutputFile(outputFile)
+    } catch (err) {
+      return { ok: false, error: err.message, stdout: result.stdout, stderr: result.stderr }
+    }
+
+    // Re-run: now that the output file exists, the phase skips spawning and runs post-validation
+    process.stderr.write(`[eval] ${phaseId}: output ready — re-running for post-validation\n`)
+    result = spawnPhaseOnce(phaseId, featureId, runDir, fixtureDir)
   }
-  return { ok: result.status === 0, status: result.status, stdout, stderr: result.stderr || '' }
+
+  if (!result.ok) {
+    return { ok: false, status: result.status, stdout: result.stdout, stderr: result.stderr, error: `Phase ${phaseId} failed (exit ${result.status}): ${result.stderr.slice(-300)}` }
+  }
+  return { ok: true, status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
 async function scoreCase(featureId, runDir) {
@@ -81,10 +141,12 @@ async function scoreCase(featureId, runDir) {
   return { ok: allPassed, validators }
 }
 
-async function runCase(caseEntry, phases, allowStale) {
+async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
   const { feature_id: featureId } = caseEntry
   const fixtureDir = join(FIXTURE_BASE, featureId)
-  const runDir = mkdtempSync(join(tmpdir(), `eval-${featureId}-`))
+  // When resuming an existing run, skip fixture setup phases (0-2 already done)
+  const runDir = runDirOverride ?? mkdtempSync(join(tmpdir(), `eval-${featureId}-`))
+  const effectivePhases = runDirOverride ? phases.filter((p) => !['phase0', 'phase1', 'phase2'].includes(p)) : phases
   const result = { feature_id: featureId, fixture_dir: fixtureDir, run_dir: runDir, phases: {}, score: null, ok: true, error: null }
 
   try {
@@ -103,12 +165,12 @@ async function runCase(caseEntry, phases, allowStale) {
     }
   }
 
-  for (const phaseId of phases) {
-    const phaseResult = runPhaseSync(phaseId, featureId, runDir, fixtureDir)
+  for (const phaseId of effectivePhases) {
+    const phaseResult = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
     result.phases[phaseId] = phaseResult
     if (!phaseResult.ok) {
       result.ok = false
-      result.error = `Phase ${phaseId} failed (exit ${phaseResult.status}): ${phaseResult.stderr.slice(-300)}`
+      result.error = phaseResult.error ?? `Phase ${phaseId} failed (exit ${phaseResult.status}): ${String(phaseResult.stderr || '').slice(-300)}`
       return result
     }
   }
@@ -124,6 +186,7 @@ async function runCase(caseEntry, phases, allowStale) {
 async function main() {
   const args = process.argv.slice(2)
   const caseFilter = args.includes('--case') ? args[args.indexOf('--case') + 1] : null
+  const runDirOverride = args.includes('--run-dir') ? args[args.indexOf('--run-dir') + 1] : null
   const dryRun = args.includes('--dry-run')
   const allowStale = args.includes('--allow-stale')
   const phases = dryRun ? DRY_RUN_PHASES : FULL_PHASES
@@ -135,9 +198,16 @@ async function main() {
     process.exit(1)
   }
 
+  if (runDirOverride && cases.length > 1) {
+    console.error(`[eval] ERROR: --run-dir can only be used with a single case (use --case). Got ${cases.length} cases.`)
+    process.exit(1)
+  }
+  if (runDirOverride) {
+    console.error(`[eval] Resuming from existing run dir: ${runDirOverride}`)
+  }
   console.error(`[eval] Running ${cases.length} case(s), phases: ${phases.join(', ')}${dryRun ? ' (dry-run)' : ''}`)
 
-  const results = await Promise.all(cases.map((c) => runCase(c, phases, allowStale)))
+  const results = await Promise.all(cases.map((c) => runCase(c, phases, allowStale, runDirOverride)))
   const allPassed = results.every((r) => r.ok)
   const report = { ok: allPassed, dry_run: dryRun, cases: results, generated_at: new Date().toISOString() }
 

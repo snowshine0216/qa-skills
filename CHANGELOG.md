@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.30.0] - 2026-04-16
+
+### Added
+- **`qa-plan-orchestrator`: analog gate auto-population (Gap #1)** — `extractAnalogGateCandidates` in `coverageLedger.mjs` now parses `jira_related_issues_*.md` prose files for open defects (To Do, In Progress, Reopened) and populates the coverage ledger automatically. Previously the ledger shipped empty, making all analog-gate checks no-ops.
+- **`qa-plan-orchestrator`: scenario density + coverage-ledger join (Gap #5)** — `validateFinalLayering` accepts `{ minScenariosPerCanonical, coverageLedger }` options. Enforces a minimum scenario count per canonical top layer and joins coverage-ledger rows against indent-8 (scenario-layer) bullets only, preventing name-drops in Out of Scope or prose notes from satisfying the gate.
+- **`qa-plan-orchestrator`: journey-type diversity advisory (ARCH-2/ARCH-3)** — `validateE2EMinimum` emits an advisory warning when fewer than 3 of 3 journey types (happy path, interruption, error-recovery) are detected. All 23 validators now return `{ ok, failures, warnings }` and warnings are persisted to `run.advisories` (capped at 100) via new `appendAdvisory` helper.
+- **`qa-plan-orchestrator`: eval harness** — `benchmarks/qa-plan-v2/run-eval.mjs` + `evalFixtures.mjs` + `generate-fixture.sh` provide a two-tier regression safety net: unit tests (< 5s, deterministic) + live-LLM eval against frozen evidence fixtures (< 10 min). `npm run eval` executes the full pipeline end-to-end.
+
+### Fixed
+- **`qa-plan-orchestrator`: executable steps not validated on review phases (Gap #2)** — `validateExecutableSteps` now runs in `postValidatePhase5a` and `postValidatePhase5b`, catching camelCase token leakage through the review loop.
+- **`qa-plan-orchestrator`: round counter inflation on rerun (Gap #3)** — `syncTaskDraftState` no longer applies `Math.max` elevation for the active rerun phase when `task.rerun_active_for_phase` is set. `task.latest_draft_path` is also frozen during rerun to prevent the orchestrator from being pointed at a stale filesystem draft.
+- **`qa-plan-orchestrator`: honor-system quality delta (Gap #4)** — `validateQualityDelta` hard-fails when verdict is `accept` but before/after drafts are identical. Quoted rewrite claims that appear unchanged in both drafts emit advisory warnings.
+- **`qa-plan-orchestrator`: partial Jira-key match in ledger join** — coverage ledger join now uses a suffix-guarded regex (`(?![0-9])`) instead of `String.includes`, preventing `PROJ-7` from falsely satisfying a check for `PROJ-77`.
+- **`qa-plan-orchestrator`: overbroad defect title detection** — `DEFECT_TITLE_RE` changed from `/defect|bug/i` to `/\bdefect\b|\bbug\b/i`, preventing false-positive matches on words like "Debug" or "Buggy".
+
 ## [0.7.29.0] - 2026-04-16
 
 ### Added

@@ -77,7 +77,7 @@ if [[ ! -d "${RUN_DIR}/context" ]]; then
 fi
 
 # Check phase2 is complete via current_phase in task.json
-CURRENT_PHASE="$(node -e "try { const t = JSON.parse(require('fs').readFileSync('${RUN_DIR}/task.json','utf8')); process.stdout.write(t.current_phase||''); } catch { }")"
+CURRENT_PHASE="$(FIXTURE_RUN_DIR="${RUN_DIR}" node -e "try { const t = JSON.parse(require('fs').readFileSync(process.env.FIXTURE_RUN_DIR+'/task.json','utf8')); process.stdout.write(t.current_phase||''); } catch { }")"
 if [[ "${CURRENT_PHASE}" != "phase_2_artifact_index" && "${CURRENT_PHASE}" != phase_3* && "${CURRENT_PHASE}" != phase_4* && "${CURRENT_PHASE}" != phase_5* && "${CURRENT_PHASE}" != phase_6* && "${CURRENT_PHASE}" != phase_7* ]]; then
   printf 'Warning: current_phase is "%s" — phase 2 may not be complete yet.\n' "${CURRENT_PHASE}" >&2
   printf 'Continuing anyway (fixture may be incomplete).\n' >&2
