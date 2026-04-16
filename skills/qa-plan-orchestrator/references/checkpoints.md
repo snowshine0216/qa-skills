@@ -116,3 +116,29 @@
 - Why it matters: Standard testing areas — platform compatibility, upgrade paths, responsive UI, and analytics tracking — must be covered on every release regardless of whether source evidence explicitly calls them out. QA teams always verify these areas.
 - How to run it: Check that `Platform`, `Upgrade`, and `Pendo` top-layer stub sections exist for `user_facing` features. Check that `UI Responsive` exists when the feature has a UI component. Verify each section has at minimum the required sub-items from `standard-qa-checklist.md`.
 - Release blocker: Block release if any always-required standard checklist section is absent for a `user_facing` feature.
+
+---
+
+## Template: `## Checkpoint Summary` table
+
+Copy this format when writing the Phase 5b `## Checkpoint Summary` section.
+The validator parses rows by position, so the 5 columns must appear in this exact order:
+
+`<group> | Checkpoint <N> | <status> | <evidence> | <required action or "none">`
+
+- Every `Checkpoint 1` through `Checkpoint 17` must appear as a row (exact label match).
+- One additional row labeled `supporting_context_and_gap_readiness` is required.
+- Evidence must be a non-empty artifact reference (literal `none` is rejected for evidence).
+- Required action may be `none` only when status is not `fail`.
+
+Example (abbreviated — real tables include all 17 checkpoints plus the supporting row):
+
+```
+- Foundational | Checkpoint 1 | pass | coverage_ledger_<feature>.md | none
+- Foundational | Checkpoint 2 | pass | review_notes_<feature>.md | none
+- Integration | Checkpoint 3 | pass | review_notes_<feature>.md | none
+- Risk Containment | Checkpoint 7 | fail | review_notes_<feature>.md | Add explicit error-recovery scenario for <area>
+- …
+- Standard Coverage | Checkpoint 17 | pass | review_notes_<feature>.md | none
+- Supporting | supporting_context_and_gap_readiness | pass | review_notes_<feature>.md | none
+```

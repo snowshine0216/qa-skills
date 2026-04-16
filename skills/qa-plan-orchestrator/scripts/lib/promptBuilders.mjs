@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeSpawnInput } from './normalizeSpawnInput.mjs'
@@ -248,9 +249,56 @@ Required artifacts (must write all):
 ${artifactReqs}`
 }
 
+// Banned token shapes mirror qaPlanValidators.mjs:36–48 (rejected at leaf-step depth ≥ 8).
+// CAMEL_CASE_RE captures whole-word identifiers containing at least one lowercase→uppercase
+// transition — matches both lowerCamelCase (supportMSTRFile) and UpperCamelCase
+// (ExpressionConstantPopup), whereas validatorside /[a-z]+[A-Z].../ matches substrings.
+const BANNED_CAMEL_CASE_RE = /\b[A-Za-z][A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*\b/g
+const BANNED_ACRONYM_RE = /\b(API|DOM|CSS|SDK|XSS)\b/g
+const FEATURE_TOKEN_CAP = 12
+
+// Scan context artifacts + task.request_requirements for banned-shaped tokens so the
+// subagent sees a concrete "do not use verbatim" list in-prompt. Best-effort: missing
+// files and empty matches are fine — validators remain the source of truth.
+function collectFeatureScopedTokens(featureId, runDir, task) {
+  const found = new Set()
+  const scan = (text) => {
+    if (!text) return
+    for (const m of text.matchAll(BANNED_CAMEL_CASE_RE)) found.add(m[0])
+    for (const m of text.matchAll(BANNED_ACRONYM_RE)) found.add(m[0])
+  }
+  const ctxCandidates = [
+    `context/confluence_design_${featureId}.md`,
+    `context/jira_issue_${featureId}.md`,
+    `context/jira_related_issues_${featureId}.md`,
+  ]
+  for (const rel of ctxCandidates) {
+    const abs = join(runDir, rel)
+    if (existsSync(abs)) {
+      try { scan(readFileSync(abs, 'utf8')) } catch { /* unreadable — skip */ }
+    }
+  }
+  for (const req of Array.isArray(task?.request_requirements) ? task.request_requirements : []) {
+    scan(typeof req === 'string' ? req : (req?.requirement ?? ''))
+  }
+  return [...found].slice(0, FEATURE_TOKEN_CAP)
+}
+
+function formatFeatureScopedTokenBlock(tokens) {
+  if (!tokens.length) return ''
+  const bullets = tokens.map((t) => `- ${t}`).join('\n')
+  return `
+
+Do not use these identifiers verbatim in leaf steps (indent ≥ 8). Each one is either a camelCase identifier or an all-caps acronym the validator rejects at leaf depth. Translate each into plain user-observable language (feature name, dialog name, button label, or "the authentication token header" etc.):
+${bullets}`
+}
+
 function buildPhaseTaskText(phaseId, featureId, runDir, task) {
   const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
+  const featureTokenBlock = (phaseId === 'phase4a' || phaseId === 'phase4b')
+    ? formatFeatureScopedTokenBlock(collectFeatureScopedTokens(featureId, runDir, task))
+    : ''
   const descriptions = {
     phase3: buildPhase3Description(featureId, runDir, task),
     phase4a: `Read the following source evidence artifacts completely before drafting — these are your primary coverage inputs:
@@ -275,14 +323,24 @@ Coverage mandate:
 
 CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, or framework method names at leaf depth. Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header". Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
 
-Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.`,
+Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}`,
     phase4b: `Read ${paths.inputDraftPath}, group Phase 4a output into canonical top-layer labels, preserve subcategory and scenario granularity, and write ${paths.outputDraftPath}. Grouping and refactor may not silently shrink coverage. If a scenario does not fit a canonical layer, keep the local grouping and add an explicit HTML exception comment. Few-shot cleanup belongs to Phase 6, not this phase. You may do one bounded supplemental research pass when grouping evidence is insufficient.
 
 Subcategory cohesion rule: when a Phase 4a subcategory has scenarios touching multiple concerns (e.g., happy path + error states), keep the entire subcategory under ONE canonical top layer based on its primary concern. Do not split a Phase 4a subcategory across multiple top layers. Exception: em-dash variant subcategories (e.g., "File Type Validation — Supported Types" vs "File Type Validation — Unsupported Extensions") are distinct subcategories and may go to different top layers. Read the subcategory cohesion rule in references/phase4b-contract.md.
 
 Standard QA checklist: after grouping all Phase 4a scenarios, append the following stub sections if not already covered by evidence-derived content: Platform (with Workstation sub-item at minimum; add iOS and Android when mobile-applicable), Upgrade (with version-range stub referencing the release version), UI Responsive (with Mobile View and Tablet View, when the feature has UI), and Pendo (with Analytics Tracking Verification). Read references/standard-qa-checklist.md for required structure. These stubs ensure the QA team knows to test these standard areas regardless of evidence depth.
 
-CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, or internal API tokens at leaf depth. When retitling scenarios during grouping, keep title token overlap with the Phase 4a entry above 50% to preserve coverage traceability.`,
+CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, or internal API tokens at leaf depth. When retitling scenarios during grouping, keep title token overlap with the Phase 4a entry above 50% to preserve coverage traceability.
+
+Out of Scope / Assumptions must be a 3-level tree, not 2-level. Format example (indent shown with spaces):
+
+- Out of Scope / Assumptions
+    - Upload Method Limitations
+        * Drag-and-drop upload <P3>
+            - Navigate to the panel and attempt to drag a file onto it
+            - Confirm the feature is not supported in this release
+
+Top-layer bullet, subcategory bullet, scenario bullet (with <P?> tag), then atomic action steps underneath the scenario. Never collapse subcategory and scenario into a single level.${featureTokenBlock}`,
     phase5a: `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. If the current draft has materially fewer scenario chains than behaviors found in source artifacts, add the missing scenarios before proceeding with the section-by-section audit. Then: read every intermediate context artifact already present under ${runDir}/context, audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review, refactor ${paths.inputDraftPath}, and write ${runDir}/context/review_notes_${featureId}.md, ${runDir}/context/review_delta_${featureId}.md, and ${paths.outputDraftPath}. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. The pass must preserve or enrich evidence-backed coverage, self-review against the Phase 5a rubric, may do one bounded supplemental research pass when evidence is insufficient, and must end with an explicit review_delta disposition of either accept or return phase5a.`,
     phase5b: `Read ${paths.inputDraftPath}, ${runDir}/context/review_notes_${featureId}.md, and ${runDir}/context/review_delta_${featureId}.md. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, refactor the plan when checkpoint gaps are fixable, and write ${runDir}/context/checkpoint_audit_${featureId}.md, ${runDir}/context/checkpoint_delta_${featureId}.md, and ${paths.outputDraftPath}. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`,
     phase6: `Read ${paths.inputDraftPath}, ${runDir}/context/review_notes_${featureId}.md, ${runDir}/context/review_delta_${featureId}.md, ${runDir}/context/checkpoint_audit_${featureId}.md, and ${runDir}/context/checkpoint_delta_${featureId}.md. Produce ${paths.outputDraftPath} plus ${runDir}/context/quality_delta_${featureId}.md. The final draft must preserve reviewed coverage scope, canonical top-layer grouping, subcategory layering, atomic nested steps, and final few-shot cleanup. One bounded supplemental research pass is allowed only when final-quality evidence is insufficient.`,
