@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.29.0] - 2026-04-16
+
+### Added
+- **`qa-browser-test`: LLM-driven dependency classifier** — new `depClassifierBuilder.mjs` + `qa-dep-classifier` agent (Read/Write only) replaces regex-based `dependencyClassifier.mjs`. Produces exact `standalone_files[]` + `strategy_objects[]` arrays with precise filenames and object names for downstream object creation.
+- **`qa-browser-test`: standalone file creator** — new `standaloneFileCreatorBuilder.mjs` + `qa-standalone-file-creator` agent (Write only) generates actual test data files referenced in QA plans (e.g. test_5values.txt, sample.csv).
+- **`qa-browser-test`: Markdown progress tracking** — new `progressMdWriter.mjs` emits `test_progress.md` (replaces `test_progress.json`). Review and Retry stages now read/update the Markdown file; execution stage reads from `context/qa_plan_input.md` via `parseQaPlan`.
+
+### Fixed
+- **`qa-browser-test`: Stage 4 subagent hang** — `outputDirInstruction.mjs` was injecting `mkdir -p` bash commands into test-planner and dep-classifier agent prompts. Those agents have Write-only tool access so Bash permission prompts caused indefinite hangs. Removed the helper; `mkdir -p` instruction now appears only in scenario executor prompts where Bash is available.
+- **`qa-browser-test`: scenarios never dispatched in execution stage** — `parseQaPlan` output never sets `testable: true`, so `filterTestable()` always returned an empty array. Added explicit `.map(s => ({ ...s, testable: true }))` after parsing so all plan scenarios are eligible for dispatch.
+
+### Changed
+- **`qa-browser-test`: pipeline restructured to 7 stages** — init → test_plan → review → dependency_classification → object_creation → execution → learning. Dependency classification routes via 4 types: none / files_only / objects_only / files_and_objects.
+- **`qa-browser-test`: qa-test-planner agent** — restricted to Read/Write tools only (no Bash) to prevent permission prompts from leaked mkdir instructions.
+- **Removed**: `dependencyClassifier.mjs`, `objectManifest.mjs`, `outputDirInstruction.mjs`, `prerequisiteAnalyzer.mjs` and all corresponding tests (replaced by new LLM-driven builders).
+
 ## [0.7.28.0] - 2026-04-16
 
 ### Added
