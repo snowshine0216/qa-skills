@@ -99,13 +99,12 @@ describe('reviewRubrics', () => {
 
     it('includes prerequisite inventory when provided', () => {
       const rubrics = buildRubrics()
-      const inventory = {
-        standalone: [{ object_name: 'test_5values.txt' }],
-        platform: [{ object_name: 'Dashboard-1' }],
-        summary: { total: 2, ready: 1, pending: 1 },
+      const objectsToCreate = {
+        standalone_files: [{ name: 'test_5values.txt', target_path: 'test-data/test_5values.txt' }],
+        strategy_objects: [{ name: 'Dashboard-1', object_type: 'dashboard' }],
       }
-      const prompt = formatReviewPrompt(rubrics, 'plan text', inventory)
-      expect(prompt).toContain('Available Prerequisites')
+      const prompt = formatReviewPrompt(rubrics, 'plan text', objectsToCreate)
+      expect(prompt).toContain('Dependency Reference')
       expect(prompt).toContain('test_5values.txt')
       expect(prompt).toContain('Dashboard-1')
     })
@@ -113,14 +112,14 @@ describe('reviewRubrics', () => {
     it('excludes prerequisite section when inventory is null', () => {
       const rubrics = buildRubrics()
       const prompt = formatReviewPrompt(rubrics, 'plan text', null)
-      expect(prompt).not.toContain('Available Prerequisites')
+      expect(prompt).not.toContain('Dependency Reference')
     })
 
     it('excludes prerequisite section when inventory has zero total', () => {
       const rubrics = buildRubrics()
-      const inventory = { standalone: [], platform: [], summary: { total: 0, ready: 0, pending: 0 } }
-      const prompt = formatReviewPrompt(rubrics, 'plan text', inventory)
-      expect(prompt).not.toContain('Available Prerequisites')
+      const objectsToCreate = { standalone_files: [], strategy_objects: [] }
+      const prompt = formatReviewPrompt(rubrics, 'plan text', objectsToCreate)
+      expect(prompt).not.toContain('Dependency Reference')
     })
 
     it('object_inventory rubric mentions prerequisites', () => {

@@ -99,17 +99,9 @@ describe('runStage — execution stage wiki read path', () => {
     const wikiContent = `# Operational Wiki Knowledge — TEST-RUN-1\n\n> **UNTRUSTED**: wiki\n\nAuth requires 2FA.\n`
     writeFileSync(join(runDir, 'context', 'wiki_knowledge.md'), wikiContent)
 
-    const testPlan = {
-      scenarios: [{
-        id: 'scenario-01',
-        title: 'Login flow',
-        priority: 'P1',
-        testable: true,
-        depends_on: [],
-        steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'loads', blocking: true }],
-      }],
-    }
-    writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify(testPlan))
+    writeFileSync(join(runDir, 'context', 'qa_plan_input.md'),
+      'QA Plan\n- Category\n    - Subcategory\n        - Login flow <P1>\n            - goto login\n                - loads\n'
+    )
 
     const task = defaultTask('TEST-RUN-1', '', 'https://example.com', 'testuser')
     const patchedTask = {
@@ -163,17 +155,9 @@ describe('runStage — execution stage wiki read path', () => {
 
     // No wiki_knowledge.md written
 
-    const testPlan = {
-      scenarios: [{
-        id: 'scenario-01',
-        title: 'Login flow',
-        priority: 'P1',
-        testable: true,
-        depends_on: [],
-        steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'loads', blocking: true }],
-      }],
-    }
-    writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify(testPlan))
+    writeFileSync(join(runDir, 'context', 'qa_plan_input.md'),
+      'QA Plan\n- Category\n    - Subcategory\n        - Login flow <P1>\n            - goto login\n                - loads\n'
+    )
 
     const task = defaultTask('TEST-RUN-1', '', 'https://example.com', 'testuser')
     const patchedTask = {

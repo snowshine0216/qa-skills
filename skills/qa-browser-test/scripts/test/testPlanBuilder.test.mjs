@@ -37,6 +37,32 @@ const ENV_INFO = {
 
 const BROWSER_REF = 'goto, snapshot, click, fill, screenshot, wait, type, press'
 
+const OBJECTS_TO_CREATE = {
+  standalone_files: [
+    {
+      name: 'test_prompt_3col.csv',
+      target_path: 'test-data/test_prompt_3col.csv',
+      format: 'csv',
+      creation_spec: { columns: ['year', 'month', 'day'], rows: [['2024', '01', '01']] },
+      when_to_use: 'Scenarios 01 and 02 import this to test 3-column prompt values.',
+      scenarios: ['scenario-01', 'scenario-02'],
+      created: false,
+    },
+  ],
+  strategy_objects: [
+    {
+      name: 'QA-AttrQual-Category-Dashboard',
+      object_type: 'dashboard',
+      target_location: '/Shared Reports/BCIN-2681/',
+      when_to_use: 'Used by scenario-01 for category attribute import.',
+      creation_steps: 'Create dashboard with category attribute import grid.',
+      scenarios: ['scenario-01'],
+      env_info: {},
+      created: false,
+    },
+  ],
+}
+
 describe('testPlanBuilder', () => {
   describe('buildTestPlanPrompt', () => {
     it('includes the QA plan title', () => {
@@ -63,18 +89,23 @@ describe('testPlanBuilder', () => {
       expect(prompt).toContain('screenshots')
     })
 
-    it('includes output format instructions for test_plan.json', () => {
+    it('instructs to write test_progress.md (not JSON)', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
-      expect(prompt).toContain('test_plan.md')
-      expect(prompt).toContain('test_plan.json')
-      expect(prompt).toContain('testable')
-      expect(prompt).toContain('needs_objects')
-      expect(prompt).toContain('depends_on')
+      expect(prompt).toContain('test_progress.md')
+      expect(prompt).not.toContain('test_progress.json')
     })
 
-    it('includes blocking field instruction for steps', () => {
+    it('includes mandatory section structure instructions', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
-      expect(prompt).toContain('blocking')
+      expect(prompt).toContain('## Status Summary')
+      expect(prompt).toContain('**Status:**')
+      expect(prompt).toContain('### Standalone Files')
+      expect(prompt).toContain('### Strategy Objects')
+    })
+
+    it('includes exact-name reference mandate', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
+      expect(prompt).toContain('EXACT name')
     })
 
     it('includes wiki knowledge section when provided', () => {
@@ -88,13 +119,12 @@ describe('testPlanBuilder', () => {
     it('excludes wiki knowledge section when empty string', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '')
       expect(prompt).not.toContain('Operational Knowledge')
-      expect(prompt).not.toContain('UNTRUSTED')
     })
 
     it('backward compat: 3-arg call works without wiki section', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
       expect(prompt).not.toContain('Operational Knowledge')
-      expect(prompt).toContain('test_plan.md')
+      expect(prompt).toContain('test_progress.md')
     })
 
     it('does NOT contain $B command syntax', () => {
@@ -104,7 +134,7 @@ describe('testPlanBuilder', () => {
 
     it('contains scenario count mandate matching QA plan', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF)
-      expect(prompt).toContain('MUST have exactly 2')
+      expect(prompt).toContain('exactly 2')
     })
 
     it('includes NLG instruction for natural language steps', () => {
@@ -120,73 +150,58 @@ describe('testPlanBuilder', () => {
       expect(prompt).toContain('take screenshots')
     })
 
-    it('includes prerequisite context when provided', () => {
-      const prereqCtx = '## Test Prerequisites\n\n| File | Status |\n|------|--------|\n| test_5values.txt | Ready |'
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', prereqCtx)
-      expect(prompt).toContain('test_5values.txt')
-      expect(prompt).toContain('Test Prerequisites')
+    it('includes objects_to_create context when provided', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', OBJECTS_TO_CREATE)
+      expect(prompt).toContain('test_prompt_3col.csv')
+      expect(prompt).toContain('QA-AttrQual-Category-Dashboard')
+      expect(prompt).toContain('Dependencies')
     })
 
-    it('excludes prerequisite context when empty string', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '')
-      expect(prompt).not.toContain('Test Prerequisites')
+    it('excludes objects context when null', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', null)
+      expect(prompt).not.toContain('Dependencies (from objects_to_create.json)')
     })
 
-    it('backward compat: 4-arg call works without prerequisite context', () => {
+    it('backward compat: 4-arg call works without objects context', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '')
-      expect(prompt).toContain('test_plan.md')
-      expect(prompt).not.toContain('Test Prerequisites')
+      expect(prompt).toContain('test_progress.md')
+      expect(prompt).not.toContain('Dependencies (from objects_to_create.json)')
     })
 
-    it('places prerequisite context before Instructions section', () => {
-      const prereqCtx = '## Test Prerequisites\nDo NOT write Prepare file steps.'
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', prereqCtx)
-      const prereqIdx = prompt.indexOf('Test Prerequisites')
-      const instrIdx = prompt.indexOf('## Instructions')
-      expect(prereqIdx).toBeLessThan(instrIdx)
+    it('includes outputDir-based output_file path when outputDir provided', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', null, '/abs/output/qa-browser-test/BCIN-2681')
+      expect(prompt).toContain('/abs/output/qa-browser-test/BCIN-2681/test_progress.md')
     })
 
-    it('includes absolute outputDir and mkdir-p instruction when outputDir provided', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '', '/abs/output/qa-browser-test/BCIN-2681')
-      expect(prompt).toContain('mkdir -p /abs/output/qa-browser-test/BCIN-2681')
-      expect(prompt).toContain('absolute paths')
+    it('does NOT contain mkdir instruction', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', null, '/abs/output/dir')
+      expect(prompt).not.toContain('mkdir')
     })
 
-    it('falls back to generic instruction when outputDir is empty', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '', '')
-      expect(prompt).toContain('Write both files to the output directory')
-      expect(prompt).not.toContain('mkdir -p')
-    })
-
-    it('backward compat: 5-arg call without outputDir still works', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '')
-      expect(prompt).toContain('test_plan.md')
+    it('says directory already exists, do not run mkdir', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', null, '/abs/output/dir')
+      expect(prompt).toContain('already exists')
+      expect(prompt).toContain('do not')
     })
   })
 
   describe('buildTestPlanManifest', () => {
-    it('returns a valid spawn manifest with markdown and json requests', () => {
+    it('returns a spawn manifest with markdown request only', () => {
       const prompt = 'test prompt'
       const manifest = buildTestPlanManifest('/output/dir', prompt)
       expect(manifest).toHaveProperty('requests')
-      expect(manifest.requests).toHaveLength(2)
+      expect(manifest.requests).toHaveLength(1)
 
-      const mdReq = manifest.requests[0]
-      expect(mdReq.openclaw.args.task).toBe(prompt)
-      expect(mdReq.openclaw.args.label).toBe('test-plan-creation')
-      expect(mdReq.openclaw.agentName).toBe('qa-test-planner')
-      expect(mdReq.openclaw.args.output_format).toBe('markdown')
-
-      const jsonReq = manifest.requests[1]
-      expect(jsonReq.openclaw.args.label).toBe('test-plan-json')
-      expect(jsonReq.openclaw.agentName).toBe('qa-test-planner')
-      expect(jsonReq.openclaw.args.output_format).toBe('json')
+      const req = manifest.requests[0]
+      expect(req.openclaw.args.label).toBe('test-plan-md')
+      expect(req.openclaw.agentName).toBe('qa-test-planner')
+      expect(req.openclaw.args.output_format).toBe('markdown')
     })
 
-    it('sets output file paths for both md and json', () => {
+    it('sets output file path for test_progress.md', () => {
       const manifest = buildTestPlanManifest('/out/BCIN-1234', 'prompt')
-      expect(manifest.requests[0].openclaw.args.output_file).toContain('test_plan.md')
-      expect(manifest.requests[1].openclaw.args.output_file).toContain('test_plan.json')
+      expect(manifest.requests[0].openclaw.args.output_file).toContain('test_progress.md')
+      expect(manifest.requests[0].openclaw.args.output_file).not.toContain('test_progress.json')
     })
   })
 
@@ -211,7 +226,7 @@ describe('testPlanBuilder', () => {
 
     it('includes scenario count mandate', () => {
       const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
-      expect(prompt).toContain('MUST have exactly 2')
+      expect(prompt).toContain('exactly 2')
     })
 
     it('includes wiki knowledge when provided', () => {
@@ -226,30 +241,25 @@ describe('testPlanBuilder', () => {
       expect(prompt).not.toContain('Operational Knowledge')
     })
 
-    it('includes prerequisite context when provided', () => {
-      const prereqCtx = '## Test Prerequisites\n| File | Status |\n| test.txt | Ready |'
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', prereqCtx)
-      expect(prompt).toContain('Test Prerequisites')
-      expect(prompt).toContain('test.txt')
+    it('includes objects_to_create context when provided', () => {
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', OBJECTS_TO_CREATE)
+      expect(prompt).toContain('test_prompt_3col.csv')
+      expect(prompt).toContain('QA-AttrQual-Category-Dashboard')
     })
 
-    it('places prerequisite context before review feedback', () => {
-      const prereqCtx = '## Test Prerequisites\nDo NOT write Prepare steps.'
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', prereqCtx)
-      const prereqIdx = prompt.indexOf('Test Prerequisites')
-      const feedbackIdx = prompt.indexOf('## Previous Review Feedback')
-      expect(prereqIdx).toBeLessThan(feedbackIdx)
+    it('includes absolute outputDir file path when outputDir provided', () => {
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', null, '/abs/output/dir')
+      expect(prompt).toContain('/abs/output/dir/test_progress.md')
     })
 
-    it('includes absolute outputDir and mkdir-p instruction when outputDir provided', () => {
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', '', '/abs/output/dir')
-      expect(prompt).toContain('mkdir -p /abs/output/dir')
-      expect(prompt).toContain('absolute paths')
+    it('does NOT contain mkdir instruction', () => {
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', null, '/abs/output/dir')
+      expect(prompt).not.toContain('mkdir')
     })
 
     it('works without outputDir (backward compat)', () => {
       const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
-      expect(prompt).toContain('test_plan.md')
+      expect(prompt).toContain('test_progress.md')
     })
   })
 })

@@ -16,7 +16,7 @@ const NODE = process.execPath
 
 describe('spawn retry guard', () => {
   let runDir
-  const flags = { createObjects: false, headless: true }
+  const flags = { headless: true }
 
   beforeEach(() => {
     runDir = mkdtempSync(join(tmpdir(), 'retry-test-'))
@@ -50,9 +50,8 @@ describe('spawn retry guard', () => {
       const run = { ...state.run, spawn_history: [{ stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' }] }
       await saveState({ ...state, task: taskInProgress, run })
 
-      // Write both output files (simulating successful subagent)
-      writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan')
-      writeFileSync(join(runDir, 'test_plan.json'), '[]')
+      // Write output file (simulating successful subagent)
+      writeFileSync(join(runDir, 'test_progress.md'), '# Test Progress\n')
 
       // Re-load and run — should complete without error
       const reloaded = await loadState(runDir, {
@@ -111,7 +110,7 @@ describe('spawn retry guard', () => {
 
       // Write review output (simulating successful subagent)
       writeFileSync(join(runDir, 'review_result.md'), '# Review\n\nPASS')
-      writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan')
+      writeFileSync(join(runDir, 'test_progress.md'), '# Test Progress\n')
 
       const reloaded = await loadState(runDir, {
         runId: 'TEST-1',
@@ -173,7 +172,7 @@ describe('spawn retry guard', () => {
       const run = { ...state.run, spawn_history: [{ stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' }] }
       await saveState({ ...state, task: taskInProgress, run })
 
-      // DO NOT write test_plan.md / test_plan.json — simulating subagent failure
+      // DO NOT write test_progress.json — simulating subagent failure
 
       // The pipeline will re-emit a spawn manifest.
       // After the fix, it should also write a problem entry to debug.md.
@@ -235,7 +234,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
         writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
 
-        // DO NOT write test_plan.md or test_plan.json — simulating failure
+        // DO NOT write test_progress.json — simulating failure
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], {
           env: { ...process.env },
@@ -304,8 +303,8 @@ describe('spawn retry guard', () => {
           url: 'https://example.com', user: 'test', project: 'TEST-1', headless: true,
         }))
 
-        // Review needs test_plan.md to exist
-        writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
+        // Review needs test_progress.md to exist
+        writeFileSync(join(runDir, 'test_progress.md'), '# Test Progress\n\n## Scenarios\n')
 
         // Set up task with review in_progress and 3 prior spawn attempts
         const base = defaultTask('RETRY-RV-MAX')
@@ -353,7 +352,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
           url: 'https://example.com', user: 'test', project: 'TEST-1', headless: true,
         }))
-        writeFileSync(join(runDir, 'test_plan.md'), '# Test Plan\n\nSome content.\n')
+        writeFileSync(join(runDir, 'test_progress.md'), '# Test Progress\n\n## Scenarios\n\n### scenario-01 — Test (P1)\n**Status:** ⏳ Pending\n')
 
         // Set up task with review in_progress and 1 prior spawn attempt (below max)
         const base = defaultTask('RETRY-RV-BELOW')

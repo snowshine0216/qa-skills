@@ -1,8 +1,8 @@
 ---
 name: qa-browser-test
 description: >
-  Browser-based test execution for QA plans — 7-stage pipeline with prerequisite analysis
-  and learning capture, powered by gstack's headless browser.
+  Browser-based test execution for QA plans — 7-stage pipeline with LLM-driven dependency
+  classification and learning capture, powered by gstack's headless browser.
 command: bash skills/qa-browser-test/scripts/run.sh
 ---
 
@@ -22,22 +22,80 @@ Executes QA test scenarios against a running test environment using gstack's hea
 Takes a `qa_plan_final.md` (from qa-plan-orchestrator) and produces structured test results
 with learning capture.
 
-Prerequisite analysis (Stage 2) discovers test data files and platform objects referenced
-by the QA plan, copies pre-existing files from qa-plan-orchestrator output, generates
-missing .txt/.csv files, and builds a structured inventory so test plans reference concrete
-file names instead of vague "Prepare file" steps.
+Stage 3 (Dependency Classification) uses an LLM subagent (`qa-dep-classifier`) to read the
+QA plan and identify every file and platform object needed, producing `objects_to_create.json`
+with meaningful names and `created: false` defaults. Stage 4 writes `test_progress.md` using
+exact names from Stage 3. Stage 6 is orchestrator-driven (the main Claude session handles
+approval, env info collection, and browser creation directly).
 
 ## Pipeline
 
-| Stage | Name | Description |
-|-------|------|-------------|
-| 1 | Init | Validate inputs, create output directory, initialize state |
-| 2 | Prerequisite Analysis | Discover, copy, and generate test prerequisites; write `prerequisites.json` |
-| 3 | Test Plan Creation | Subagent converts QA plan into browser-executable test plan (with prerequisite context) |
-| 4 | Review | Subagent evaluates test plan against 6 rubrics (always on) |
-| 5 | Object Creation | Subagents create platform test objects via browser (opt-in: `--create-objects`); standalone files are excluded |
-| 6 | Test Execution | Per-scenario subagents execute tests, lessons propagate forward |
-| 7 | Learning Capture | Finalize test_progress.md and lessons_learned.md |
+| Stage | Name | Description | Output |
+|-------|------|-------------|--------|
+| 1 | Init | Validate inputs, create output directory, initialize state | `task.json`, `run.json`, `context/` |
+| 2 | ~~Prerequisite Analysis~~ | **DELETED** | — |
+| 3 | Dependency Classification | LLM subagent reads QA plan, writes `objects_to_create.json` with meaningful names and `created: false` defaults. Does not halt — pipeline advances immediately. | `objects_to_create.json`, `spawn_manifest_dep_classifier.json` |
+| 4 | Test Plan Creation | `qa-test-planner` subagent reads `objects_to_create.json` and writes `test_progress.md` with exact object names in every step | `test_progress.md`, `spawn_manifest_test_plan.json` |
+| 5 | Review | `qa-test-reviewer` reviews `test_progress.md` against 6 rubrics (always on) | `review_result.md`, `spawn_manifest_review.json` |
+| 6 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser directly for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
+| 7 | Test Execution | Per-scenario subagents execute tests; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots |
+| 8 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
+
+## objects_to_create.json Schema (Stage 3 output)
+
+Stage 3 writes one JSON file listing every dependency. Names are meaningful identifiers — not generic placeholders.
+
+```json
+{
+  "standalone_files": [
+    {
+      "name": "test_prompt_3col.csv",
+      "target_path": "test-data/test_prompt_3col.csv",
+      "format": "csv",
+      "creation_spec": {
+        "columns": ["year", "month", "day"],
+        "rows": [["2024", "01", "01"], ["2024", "01", "02"]]
+      },
+      "when_to_use": "Scenarios 12 and 14 import this to test 3-column prompt values.",
+      "scenarios": ["scenario-12", "scenario-14"],
+      "created": false
+    }
+  ],
+  "strategy_objects": [
+    {
+      "name": "QA-AttrQual-Category-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4945/",
+      "when_to_use": "Prompted dossier used by scenarios 08, 10 for category attribute import.",
+      "creation_steps": "Create dashboard with category attribute import grid.",
+      "scenarios": ["scenario-08", "scenario-10"],
+      "env_info": {},
+      "created": false
+    }
+  ]
+}
+```
+
+**Naming rules:**
+- Standalone files: descriptive kebab-case or snake_case with correct extension (e.g., `test_prompt_3col.csv`)
+- Strategy objects: clear prefix + PascalCase (e.g., `QA-AttrQual-Category-Dashboard`)
+- `env_info: {}` is always empty from Stage 3 — the orchestrator collects values in Stage 6 via `AskUserQuestion`
+- `created: false` everywhere — Stage 6 flips to `true` on success
+
+## Stage 6 — Orchestrator-Driven
+
+Stage 6 emits `spawn_manifest_objects.json` and exits. The main Claude session takes over:
+
+1. **Approval prompt** via `AskUserQuestion`: proceed with creating N standalone files and M strategy objects?
+2. **Env info** via `AskUserQuestion` for each strategy object whose `env_info` is empty.
+3. **Standalone files**: spawn `qa-standalone-file-creator` subagents (one per file).
+4. **Strategy objects**: orchestrator drives browser creation directly (no subagent).
+5. **Per-item bookkeeping**: after each success, flip `created: true` in `objects_to_create.json`, update the corresponding row in `test_progress.md`, and update `task.json`/`run.json`.
+6. **Stage completion**: call `--resume` when all items are `created: true`.
+
+**Resume semantics**: already-`created: true` items are skipped. Kill mid-stage and resume — only uncreated items re-run.
+
+**No `needs_user_input.json`, no `needs_approval.json`, no `--platform-config`.** All user prompts are inline via `AskUserQuestion`.
 
 ## Usage
 
@@ -49,15 +107,6 @@ bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan output/qa-plan-orchestrator/BCIN-2681/qa_plan_final.md \
   --env-url https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/
 
-# With object creation (Stage 5)
-bash skills/qa-browser-test/scripts/run.sh \
-  --qa-plan <path> --env-url <url> --create-objects
-
-# With pre-supplied platform config (skips interactive prompts for platform objects)
-bash skills/qa-browser-test/scripts/run.sh \
-  --qa-plan <path> --env-url <url> \
-  --platform-config output/qa-plan-orchestrator/BCIN-2681/platform_config.json
-
 # Show browser (disable headless)
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan <path> --env-url <url> --no-headless
@@ -68,7 +117,7 @@ bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
 # Run specific scenarios only
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681 --scenario scenario-05,scenario-07
 
-# Debug + dry run (validate plan without executing, Stages 1-4 only)
+# Debug + dry run (validate plan without executing, Stages 1-5 only)
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan <path> --env-url <url> --debug --dry-run
 
@@ -85,8 +134,6 @@ bash skills/qa-browser-test/scripts/run.sh \
 | `--qa-plan <path>` | Path to qa_plan_final.md | Yes (unless --resume) |
 | `--env-url <url>` | Test environment URL | Yes (unless --resume) |
 | `--run-id <id>` | Run identifier (default: parent dir of qa-plan) | No |
-| `--create-objects` | Enable test object creation (Stage 5) | No |
-| `--platform-config <path>` | Pre-supplied platform object config JSON (skips interactive prompts) | No |
 | `--no-headless` | Show browser window | No |
 | `--credentials <user:pass>` | Login credentials (less secure than env vars) | No |
 | `--scenario-timeout <min>` | Per-scenario timeout in minutes (default: 10) | No |
@@ -94,7 +141,7 @@ bash skills/qa-browser-test/scripts/run.sh \
 | `--scenario <ids>` | Run only specified scenario IDs (comma-separated) | No |
 | `--resume <KEY>` | Resume an interrupted run | No |
 | `--debug` | Enable debug logging (writes debug.md to run dir) | No |
-| `--dry-run` | Run Stages 1-4 only (init, prereqs, test plan, review); skip execution | No |
+| `--dry-run` | Run Stages 1-5 only (init, dep classification, test plan, review); skip execution | No |
 | `--status <RUN_ID>` | Print run status and exit | No |
 
 ### Credentials
@@ -107,76 +154,64 @@ Password is never written to output files.
 
 ```
 output/qa-browser-test/<RUN_ID>/
-├── task.json              ← workflow state (stage/scenario statuses)
-├── run.json               ← run metadata (timestamps, spawn history)
-├── prerequisites.json     ← structured prerequisite inventory (Stage 2 output)
-├── test_plan.md           ← browser-executable test plan
-├── test_plan.json         ← machine-readable test plan
-├── review_result.md       ← review subagent output
-├── object_manifest.json   ← objects to create (if --create-objects; excludes standalone files)
-├── test_progress.md       ← execution progress table + prerequisite status + detail sections
-├── lessons_learned.md     ← runtime discoveries and domain knowledge
-├── test-data/             ← test data files (copied from qa-plan-orchestrator or generated)
-│   ├── test_5values.txt
-│   ├── test_10000values.xlsx
-│   └── ...
-├── screenshots/           ← per-scenario screenshot evidence
-│   ├── scenario-01/
-│   └── scenario-02/
-└── context/
-    ├── qa_plan_input.md   ← copy of input QA plan
-    ├── environment.json   ← environment configuration
-    └── platform_config.json  ← platform object config (if --platform-config provided)
+├── task.json                     ← workflow state (stage/scenario statuses, per-item progress)
+├── run.json                      ← run metadata (timestamps, spawn history, last_active_stage)
+├── debug.md                      ← debug log (when --debug)
+├── objects_to_create.json        ← Stage 3 output; updated by Stage 6 (created: true per item)
+├── test_progress.md              ← Stage 4 output; updated by Stages 6 & 7
+├── review_result.md              ← Stage 5 output
+├── lessons_learned.md            ← Stage 8 output
+├── spawn_manifest_*.json         ← one per spawn point
+├── context/
+│   ├── qa_plan_input.md
+│   └── environment.json
+├── test-data/                    ← standalone files created in Stage 6
+└── screenshots/<scenario-id>/   ← Stage 7
 ```
 
-### prerequisites.json Schema
+**Gone:** `prerequisites.json`, `dependency_report.json`, `test_progress.json`, `object_manifest.json`, `available_files.json`, `needs_user_input.json`, `needs_approval.json`, `approve_objects.marker`, `platform_config.json`.
 
-Written by Stage 2 (Prerequisite Analysis). Consumed by Stages 3, 4, and 6.
+## test_progress.md Format
 
-```json
-{
-  "prerequisites": [
-    {
-      "object_type": "test_data_file",
-      "object_name": "test_5values.txt",
-      "prereq_kind": "standalone",
-      "creation_steps": "Text file with 5 newline-separated values",
-      "save_location": "test-data/test_5values.txt",
-      "ready": true,
-      "platform_info": null
-    },
-    {
-      "object_type": "dashboard",
-      "object_name": "QA-AttrQual-Category-Import-Dashboard",
-      "prereq_kind": "platform",
-      "creation_steps": "Create dashboard with category attribute import grid",
-      "save_location": "/Shared Reports/BCED-4945/",
-      "ready": true,
-      "platform_info": {
-        "env_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/",
-        "account": "mstr1",
-        "path": "/Shared Reports/BCED-4945/",
-        "object_id": "26E1B3E4CD40158E3DAA69BC6D1A05D4"
-      }
-    }
-  ],
-  "inventory": {
-    "standalone": [
-      { "object_name": "test_5values.txt", "file_extension": ".txt", "ready": true }
-    ],
-    "platform": [
-      { "object_name": "QA-AttrQual-Category-Import-Dashboard", "object_type": "dashboard", "ready": true }
-    ],
-    "summary": { "total": 2, "ready": 2, "pending": 0 }
-  }
-}
+Stage 4 writes a single markdown file with deterministic section anchors (so Stages 6 and 7 can update in place):
+
+```markdown
+# Test Progress — <ISSUE_KEY>
+
+## Status Summary
+- Total: N
+- Completed: 0
+- Failed: 0
+- Pending: N
+
+## Prerequisites (from objects_to_create.json)
+
+### Standalone Files
+| Name | Path | Created |
+| --- | --- | --- |
+| test_prompt_3col.csv | test-data/test_prompt_3col.csv | ⏳ |
+
+### Strategy Objects
+| Name | Type | Env | Created |
+| --- | --- | --- | --- |
+| QA-AttrQual-Category-Dashboard | dashboard | (pending) | ⏳ |
+
+## Scenarios
+
+### scenario-01 — <title> (P1)
+**Status:** ⏳ Pending
+**Uses:** test_prompt_3col.csv, QA-AttrQual-Category-Dashboard
+
+**Steps:**
+1. [ ] Navigate to Library at {env_url}
+2. [ ] Open `QA-AttrQual-Category-Dashboard`
+3. [ ] Click Import, select `test_prompt_3col.csv` from test-data/
+
+**Expected:** …
+**Notes:** (populated during execution)
 ```
 
-**Prerequisites flow through the pipeline:**
-- **Stage 3 (Test Plan):** Prompt includes prerequisite context telling the subagent to reference files by name (e.g., "Import test_5values.txt from test-data/") instead of writing vague "Prepare .txt file" steps.
-- **Stage 4 (Review):** Reviewer checks that test plan references actual prerequisites from the inventory.
-- **Stage 5 (Object Creation):** Only platform objects are included in the object manifest. Standalone test data files are excluded (they were already handled in Stage 2).
-- **Stage 6 (Execution):** Progress file includes a Test Prerequisites section showing file and object readiness.
+**Stage 4 mandate:** every step that references a file or object must use the exact name from `objects_to_create.json`. The reviewer (Stage 5) fails the plan if any reference is vague.
 
 ## Orchestrator Loop
 
@@ -194,17 +229,15 @@ For each spawn point:
 2. When `SPAWN_MANIFEST: <path>` appears: read the manifest, spawn one Agent per request.
    - If `entry.openclaw.agentName` is present: use `runSubagent({ agentName: entry.openclaw.agentName, prompt: entry.openclaw.args.task })`
    - Otherwise: spawn a general-purpose Agent with the task text.
-   - Subagents write output files directly to the absolute paths provided in their prompts. The orchestrator verifies that `entry.openclaw.args.output_file` exists after each subagent completes. If the file is missing, the retry guard (max 3 attempts) re-spawns the subagent. Exception: the review subagent (qa-test-reviewer) returns text only — the orchestrator writes its response to `output_file`.
-   - **If a subagent fails or returns without producing output:** do **not** create `output_file`. The resume path detects failures by checking for missing output files, and the pipeline's retry guard (max 3 attempts per stage) will continue retrying while the file is absent. If debug logging is enabled via `DEBUG_MODE` or `--debug`, a debug entry is appended to `<RUN_DIR>/debug.md` describing the failure. After 3 failed attempts the pipeline throws a clear error.
+   - Subagents write output files directly to the absolute paths provided in their prompts. The orchestrator verifies that `entry.openclaw.args.output_file` exists after each subagent completes. If the file is missing, the retry guard (max 3 attempts) re-spawns the subagent.
+   - **If a subagent fails or returns without producing output:** do **not** create `output_file`. The retry guard re-emits the manifest on next resume. After 3 failed attempts the pipeline throws a clear error.
 3. Wait for all subagents to complete.
 4. Re-run with `--resume <RUN_ID>` to continue to the next stage.
 5. Repeat until no more `SPAWN_MANIFEST:` signals.
 
 ### Stage 6 Execution Loop
 
-Stage 6 emits one `SPAWN_MANIFEST` per scenario (sequential execution for learning propagation).
-After each scenario subagent completes, re-run `--resume` to pick up the next scenario.
-The loop continues until all testable scenarios are done.
+Stage 6 emits `spawn_manifest_objects.json` and exits. The orchestrator handles Stage 6 directly (see above). Stage 7 emits one `SPAWN_MANIFEST` per scenario (sequential execution for learning propagation).
 
 ## Required Environment Variables
 
@@ -221,75 +254,3 @@ The loop continues until all testable scenarios are done.
 | `B` | Path to gstack browser binary (auto-detected if not set) |
 | `GSTACK_BROWSE_HEADLESS` | `false` to show browser (default: headless) |
 | `SUBAGENT_RUNTIME` | `copilot` or `claude` (controls agent dispatch) |
-
-## Prerequisite Analysis (Stage 2)
-
-Stage 2 runs automatically between Init and Test Plan Creation. No subagent is needed.
-It is a synchronous stage that completes within the same `run.sh` invocation.
-
-### What it does
-
-1. **Extracts implicit prerequisites** from the QA plan by scanning scenario step text for file patterns (e.g., "Prepare .xlsx file with 10,000 values").
-2. **Reads explicit prerequisites** from `--platform-config <path>` if provided. This is a JSON array of objects with `object_type`, `object_name`, `prereq_kind`, etc.
-3. **Merges and deduplicates** explicit and implicit prerequisites (explicit wins on collision).
-4. **Discovers existing files** in `output/qa-plan-orchestrator/<ISSUE_KEY>/test-data/`. If the directory doesn't exist (common for first runs), it proceeds with an empty list.
-5. **Copies matched files** into `output/qa-browser-test/<RUN_ID>/test-data/`.
-6. **Generates missing standalone files** where possible (.txt, .csv with auto-generated content).
-7. **Writes `prerequisites.json`** with the full inventory.
-
-### Platform Config (--platform-config)
-
-For platform objects (dashboards, reports, prompts), the orchestrator pauses and asks the
-user interactively for each object group: URL, account, object path, or "already created."
-
-If you already have this information, supply it via `--platform-config <path>` to skip
-the interactive prompts. The file should be a JSON array:
-
-```json
-[
-  {
-    "object_type": "dashboard",
-    "object_name": "QA-AttrQual-Category-Import-Dashboard",
-    "prereq_kind": "platform",
-    "ready": true,
-    "platform_info": {
-      "env_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/",
-      "account": "mstr1",
-      "path": "/Shared Reports/BCED-4945/",
-      "object_id": "26E1B3E4CD40158E3DAA69BC6D1A05D4"
-    }
-  }
-]
-```
-
-### Debug logging
-
-With `--debug` enabled, Stage 2 writes a summary to `debug.md`:
-- How many implicit prerequisites were discovered from the QA plan
-- How many explicit prerequisites were loaded from platform config
-- How many existing files were found and copied
-- How many files were auto-generated
-- Total ready vs. pending counts
-
-## Migration Path
-
-### Existing in-progress runs
-
-Backward compatible. The state merge pattern in `workflowState.mjs` handles missing fields:
-
-```
-{ ...defaultTask(issueKey), ...existingTask }
-```
-
-Existing runs that were started before this change will get the new `prerequisite_analysis`
-stage defaulted to `pending` and an empty `prerequisites: []` array on next `--resume`.
-The prerequisite_analysis stage will run, discover what it can, and continue.
-
-### No prerequisites? No problem.
-
-If a QA plan has no file prerequisites and no `--platform-config` is supplied, Stage 2
-completes instantly with an empty inventory. Downstream stages handle empty prerequisite
-context gracefully:
-- Test plan prompt: no prerequisite section injected
-- Review: no prerequisite references to check
-- Progress file: no prerequisite table section

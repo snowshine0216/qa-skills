@@ -89,10 +89,29 @@ export function formatPrerequisiteProgressSection(inventory) {
   return lines.join('\n')
 }
 
-// I/O: create the initial progress file with environment header and empty table
-export async function initProgressFile(filePath, envInfo, prerequisiteInventory = null) {
+// I/O: create the initial progress file.
+// Supports two call signatures for backward compatibility:
+//   initProgressFile(filePath, envInfo, prerequisiteInventory) — legacy positional
+//   initProgressFile(filePath, { envInfo, dependencyType, prerequisites, scenarios, issueKey }) — BCED-4945 format
+export async function initProgressFile(filePath, envInfoOrOpts, prerequisiteInventory = null) {
   await mkdir(dirname(filePath), { recursive: true })
 
+  // Detect options-object signature (BCED-4945 format)
+  if (envInfoOrOpts && typeof envInfoOrOpts === 'object' && envInfoOrOpts.dependencyType !== undefined) {
+    const { buildProgressDocument } = await import('./progressBuilder.mjs')
+    const doc = buildProgressDocument({
+      envInfo: envInfoOrOpts.envInfo || {},
+      issueKey: envInfoOrOpts.issueKey || 'unknown',
+      prerequisites: envInfoOrOpts.prerequisites || { standalone: [], platform: [] },
+      scenarios: envInfoOrOpts.scenarios || [],
+      dependencyType: envInfoOrOpts.dependencyType,
+    })
+    await writeFile(filePath, doc, 'utf8')
+    return
+  }
+
+  // Legacy positional signature
+  const envInfo = envInfoOrOpts || {}
   const prereqSection = formatPrerequisiteProgressSection(prerequisiteInventory)
 
   const header = `# Test Progress
@@ -113,13 +132,25 @@ ${prereqSection ? '\n' + prereqSection + '\n' : ''}
   await writeFile(filePath, header, 'utf8')
 }
 
-// I/O: append a scenario result to the progress file (row + detail section)
+// I/O: append a scenario result to the progress file.
+// Detects format:
+//   - BCED-4945 format (has "## 4. Test Execution Matrix"): updates the pre-populated
+//     matrix row in place (no duplicate rows, no detail section).
+//   - Legacy format (has "## Detailed Test Results"): appends row + detail section.
 export async function updateProgressFile(filePath, result) {
   const content = await readFile(filePath, 'utf8')
+
+  // BCED-4945 format: update matrix row in place
+  if (content.includes('## 4. Test Execution Matrix')) {
+    const { updateTestResult } = await import('./progressBuilder.mjs')
+    const updated = updateTestResult(content, result.id, result)
+    await writeFile(filePath, updated, 'utf8')
+    return
+  }
+
+  // Legacy format: append row + detail section
   const row = buildProgressRow(result)
   const detail = buildDetailSection(result)
-
-  // Insert table row before "## Detailed Test Results"
   const detailMarker = '## Detailed Test Results'
   const markerIndex = content.indexOf(detailMarker)
 

@@ -68,17 +68,9 @@ describe('runStage — execution stage browse ref selection', () => {
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
 
-      const testPlan = {
-        scenarios: [{
-          id: 'scenario-01',
-          title: 'Login flow',
-          priority: 'P1',
-          testable: true,
-          depends_on: [],
-          steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'loads', blocking: true }],
-        }],
-      }
-      writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify(testPlan))
+      writeFileSync(join(runDir, 'context', 'qa_plan_input.md'),
+        'QA Plan\n- Category\n    - Subcategory\n        - Login flow <P1>\n            - goto login\n                - loads\n'
+      )
       writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
         url: 'https://example.com',
         user: 'testuser',
@@ -131,17 +123,9 @@ describe('runStage — execution stage browse ref selection', () => {
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
 
-      const testPlan = {
-        scenarios: [{
-          id: 'scenario-01',
-          title: 'Login flow',
-          priority: 'P1',
-          testable: true,
-          depends_on: [],
-          steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'loads', blocking: true }],
-        }],
-      }
-      writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify(testPlan))
+      writeFileSync(join(runDir, 'context', 'qa_plan_input.md'),
+        'QA Plan\n- Category\n    - Subcategory\n        - Login flow <P1>\n            - goto login\n                - loads\n'
+      )
       writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
         url: 'https://example.com',
         user: 'testuser',
