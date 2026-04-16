@@ -12,6 +12,8 @@
 
 ### Fixed
 - **`qa-plan-orchestrator`: journey-type regex false positives (C.2)** — `validateE2EMinimum` journey diversity check tightened from body-text scan to descriptor-line scan. Only lines whose leading text (before `:`) contains `Happy Path`, `Interruption`, or `Error Recovery` count as journey type signals. Eliminates false positives from scenario body text (e.g. "scenario where save completes successfully" no longer counts as a happy-path journey).
+- **`qa-plan-orchestrator`: case-sensitivity bypass in rerun guard** — `syncTaskDraftState` normalizes `rerun_active_for_phase` to lowercase before comparison, closing a bypass where a mixed-case phase key could skip the guard.
+- **`qa-plan-orchestrator`: path traversal in evidence_manifest.json** — `assertSafePath` guard added to `validateManifest` and `copyFixtures`; absolute paths and `..` traversal sequences are now rejected before any file copy.
 
 ### Changed
 - **`qa-plan-orchestrator`: phase 4a prompt** — adds Journey Synthesis Table contract (user_facing only) with inline example row. +~400 chars.
@@ -27,6 +29,8 @@
 - **`qa-plan-orchestrator`: scenario density + coverage-ledger join (Gap #5)** — `validateFinalLayering` accepts `{ minScenariosPerCanonical, coverageLedger }` options. Enforces a minimum scenario count per canonical top layer and joins coverage-ledger rows against indent-8 (scenario-layer) bullets only, preventing name-drops in Out of Scope or prose notes from satisfying the gate.
 - **`qa-plan-orchestrator`: journey-type diversity advisory (ARCH-2/ARCH-3)** — `validateE2EMinimum` emits an advisory warning when fewer than 3 of 3 journey types (happy path, interruption, error-recovery) are detected. All 23 validators now return `{ ok, failures, warnings }` and warnings are persisted to `run.advisories` (capped at 100) via new `appendAdvisory` helper.
 - **`qa-plan-orchestrator`: eval harness** — `benchmarks/qa-plan-v2/run-eval.mjs` + `evalFixtures.mjs` + `generate-fixture.sh` provide a two-tier regression safety net: unit tests (< 5s, deterministic) + live-LLM eval against frozen evidence fixtures (< 10 min). `npm run eval` executes the full pipeline end-to-end.
+- **`strategy-knowledge`: new wiki retrieval lib modules** — `wikiRetrieval.mjs`, `catalogBuilder.mjs`, `articleFrontmatter.mjs`, `indexRenderer.mjs`, `tagRegistry.mjs`, `wikilinkResolver.mjs`, `cmd-init.mjs`, `cmd-list.mjs`, `cmd-retrieve.mjs`, `cmd-scan.mjs`. Enables keyword search over `_catalog.json`, YAML frontmatter parsing/serialization with CRLF safety, inline array quoting, and catalog staleness detection.
+- **`qa-browser-test`: wiki catalog bootstrap on first run** — `runStage.mjs` auto-runs `reindex` if `knowledge/_catalog.json` is missing during the `knowledge_retrieval` stage. Non-fatal try/catch with 30s timeout.
 
 ### Fixed
 - **`qa-plan-orchestrator`: executable steps not validated on review phases (Gap #2)** — `validateExecutableSteps` now runs in `postValidatePhase5a` and `postValidatePhase5b`, catching camelCase token leakage through the review loop.
@@ -34,6 +38,22 @@
 - **`qa-plan-orchestrator`: honor-system quality delta (Gap #4)** — `validateQualityDelta` hard-fails when verdict is `accept` but before/after drafts are identical. Quoted rewrite claims that appear unchanged in both drafts emit advisory warnings.
 - **`qa-plan-orchestrator`: partial Jira-key match in ledger join** — coverage ledger join now uses a suffix-guarded regex (`(?![0-9])`) instead of `String.includes`, preventing `PROJ-7` from falsely satisfying a check for `PROJ-77`.
 - **`qa-plan-orchestrator`: overbroad defect title detection** — `DEFECT_TITLE_RE` changed from `/defect|bug/i` to `/\bdefect\b|\bbug\b/i`, preventing false-positive matches on words like "Debug" or "Buggy".
+- **vitest: duplicate test discovery via `.claude/skills/` symlinks** — added `.claude/skills/**` to vitest exclude list, preventing symlinked test files from running twice (causing race conditions, false failures, and CJS/ESM conflicts).
+- **confluence: REPO_ROOT resolution** — `run-confluence-publish.sh` now uses `git rev-parse --show-toplevel` instead of fragile relative path traversal that broke when invoked through symlinks.
+- **daily-update: CLI entry-point guard** — `build_spawn_manifest.mjs` now uses `realpathSync` for symlink-safe path comparison, fixing silent no-op when invoked via `.claude/skills/` symlink path.
+- **defects-analysis: CLI entry-point guard** — `notify_teams.mjs` now uses `realpathSync` for the same symlink-safe guard pattern.
+- **`qa-browser-test` / `strategy-knowledge`: stage numbering corrected** — SKILL.md, `run.sh` log messages, and `--dry-run` docs now reflect the actual 9-stage pipeline (Stages 1–9, including knowledge retrieval and injection) after the deletion of the old Stage 2 (Prerequisite Analysis) in v0.7.29.
+- **`strategy-knowledge`: path traversal in `cmd-compile.mjs`** — added `JIRA_KEY_REGEX` validation on `--run` argument before calling `compile()`, matching the guard already present in `rawCollector.mjs`.
+- **`strategy-knowledge`: CRLF-safe frontmatter body extraction** — `articleFrontmatter.parse()` now skips a stray `\r` at the body boundary when files use Windows line endings.
+- **`strategy-knowledge`: array element quoting in `serializeValue`** — elements containing commas are now double-quoted to prevent silent split on round-trip parse.
+- **`knowledge/_retrieval.log.jsonl` gitignored** — runtime retrieval telemetry log is no longer committed; added to `.gitignore`.
+
+### Changed
+- **`strategy-knowledge`: article template dates are now dynamic** — `cmd-init.mjs` generates `created_at`/`updated_at` from `new Date().toISOString()` at scaffold time instead of a hardcoded date.
+- **`strategy-knowledge`: staleness check error now surfaces as warning** — `wikiRetrieval.retrieve()` emits a `[catalog:stale-check-failed]` warning instead of silently ignoring errors during the staleness check.
+
+### Removed
+- **ppt-agent skill** — removed entirely (CJS test suite incompatible with repo ESM tooling, unused).
 
 ## [0.7.29.0] - 2026-04-16
 

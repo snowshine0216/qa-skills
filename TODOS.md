@@ -78,6 +78,22 @@
 
 **Depends on / blocked by:** Should happen alongside or immediately after PR1 lands. Without more fixtures, calibration is guesswork.
 
+### Prompt-rule stickiness instrumentation
+
+**What:** Post-run analyzer that measures whether inlined prompt rules actually steer agent behavior. Proposed design: after each phase agent writes output, it includes a `## Rules Observed` block listing which inlined rules it quoted or paraphrased during drafting. A post-run analyzer compares against the required-rules-per-phase registry and emits a stickiness score per rule.
+
+**Why:** The agent-prompt-gap PR (branch `claude/serene-lehmann`, design dated 2026-04-16) bets that inlining validator-enforced rules into agent prompts will close the 40% first-pass failure rate. The bet is unvalidated — we have no way to distinguish "rule absent from prompt" from "rule present but agent ignored it". Criterion #1 ("BCIN-7289 passes first spawn") is a binary proxy that doesn't tell us why on failure.
+
+**Pros:** Closes the measurement gap. Accumulates data across future eval runs. Makes prompt additions testable as hypotheses, not just vibes.
+
+**Cons:** Adds new output surface that agents must maintain. Some agent-gaming risk (agent can parrot rule names without following them) — pair with spot-check sampling. ~2 hours CC to build the analyzer; ~10 lines of prompt-inlining to require the `## Rules Observed` block per phase.
+
+**Context:** Outside-voice finding on `claude/serene-lehmann` eng review (2026-04-16) identified this gap. The review accepted the risk explicitly — criterion #1 is the interim proxy. Build this after the ≥2 fixture corpus expansion (above) so stickiness can be measured across ticket diversity, not just one seeded case.
+
+**Priority:** P3 — only valuable after fixture expansion lands.
+
+**Depends on / blocked by:** QPO fixture corpus expansion (above). Measuring stickiness on N=1 tells us nothing.
+
 ---
 
 ## fix-script-failure / fix-batch

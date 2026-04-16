@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync, existsSync } from 'fs'
-import { join } from 'path'
+import { readFileSync, writeFileSync, existsSync, realpathSync } from 'fs'
+import { join, resolve } from 'path'
+import { fileURLToPath } from 'url'
 
 export function buildTaskPrompt(context, materialsText) {
   const materialsSection = materialsText?.trim()
@@ -103,7 +104,12 @@ function readMaterialsText(runDir) {
 }
 
 // CLI entry point
-if (import.meta.url === `file://${process.argv[1]}`) {
+const currentPath = realpathSync(fileURLToPath(import.meta.url))
+const executedPath = (() => {
+  try { return process.argv[1] ? realpathSync(resolve(process.argv[1])) : '' }
+  catch { return resolve(process.argv[1] || '') }
+})()
+if (currentPath === executedPath) {
   const [, , runDate, runDir] = process.argv
   if (!runDate || !runDir) {
     process.stderr.write('Usage: node build_spawn_manifest.mjs <YYYY-MM-DD> <run-dir>\n')

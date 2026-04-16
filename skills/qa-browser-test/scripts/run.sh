@@ -29,7 +29,7 @@ Optional:
 
 Debug:
   --debug                    Enable debug logging (writes debug.md to run dir)
-  --dry-run                  Run Stages 1-5 only (init, dep classification, test plan, review); skip execution
+  --dry-run                  Run Stages 1-5 only (init, knowledge retrieval, dep classification, test plan, review); skip execution
 
 Credentials: Set QA_BROWSER_TEST_USER and QA_BROWSER_TEST_PASS env vars (preferred),
              or use --credentials user:pass (visible in process list — less secure).
@@ -243,6 +243,9 @@ run_stage init \
   --env-url "${ENV_URL:-}" \
   --user "${QA_BROWSER_TEST_USER}"
 
+log_info "--- Stage 2: Knowledge Retrieval ---"
+run_stage knowledge_retrieval
+
 log_info "--- Stage 3: Dependency Classification ---"
 run_stage dependency_classification
 
@@ -265,5 +268,8 @@ run_stage execution --scenario-timeout "${SCENARIO_TIMEOUT}"
 
 log_info "--- Stage 8: Learning Capture ---"
 run_stage learning
+
+log_info "--- Stage 9: Knowledge Injection ---"
+run_stage knowledge_injection
 
 log_info "=== qa-browser-test Complete: ${RUN_ID} ==="
