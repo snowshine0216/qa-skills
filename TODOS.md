@@ -208,7 +208,7 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 **Context:** Surfaced during adversarial review of v0.7.31.0. Not introduced by the playwright-cli migration — pre-existing. Fix: align either the manifest `output_file` to `.json` (and `output_format` to `json`) or update the consumer to match the `.md` path.
 
 **Effort:** S
-**Priority:** P1
+**Priority:** ~~P1~~ DONE (claude/clever-feynman)
 **Depends on:** None
 
 ### Add execution stage retry cap
@@ -220,7 +220,7 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 **Context:** Surfaced during adversarial review of v0.7.31.0. Pattern to follow: check `spawn_history.filter(e => e.stage === 'execution').length >= MAX_SPAWN_ATTEMPTS` at the top of `runExecution`.
 
 **Effort:** S
-**Priority:** P1
+**Priority:** ~~P1~~ DONE (claude/clever-feynman)
 **Depends on:** Fix scenario result file extension mismatch
 
 ## Completed

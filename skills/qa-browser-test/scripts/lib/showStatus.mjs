@@ -8,7 +8,6 @@
 // Exits 0 on success, 1 if task.json cannot be read.
 
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { readFileSync, existsSync, realpathSync } from 'node:fs'
 import { STAGE_ORDER } from './workflowState.mjs'
 

@@ -39,9 +39,11 @@ function parseArgs(argv) {
   const opts = { stage, runDir }
 
   // write-meta has a positional <scenarioId> before flags
-  const startIdx = (stage === 'write-meta' && rest.length > 0 && !rest[0].startsWith('--'))
-    ? (opts.scenarioId = rest[0], 1)
-    : 0
+  let startIdx = 0
+  if (stage === 'write-meta' && rest.length > 0 && !rest[0].startsWith('--')) {
+    opts.scenarioId = rest[0]
+    startIdx = 1
+  }
 
   for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
@@ -581,7 +583,7 @@ async function runExecution(state, opts) {
       scenarioId: scenario.id,
       status: resolvedStatus,
       lessonCount: (result.lessons || []).length,
-      fallback_used: metaVerifyResult?.degraded ?? false,
+      fallback_used: metaVerifyResult?.fallback_used ?? false,
     }))
 
     if (result.lessons && result.lessons.length > 0) {
@@ -619,7 +621,11 @@ async function runExecution(state, opts) {
     : allTestable
   const nextScenario = testable.find((s) => {
     const taskScenario = stagedTask.scenarios.find((ts) => ts.id === s.id)
-    return taskScenario && (taskScenario.status === 'pending' || taskScenario.status === 'error')
+    if (!taskScenario || (taskScenario.status !== 'pending' && taskScenario.status !== 'error')) return false
+    const execAttempts = (stagedRun.spawn_history || []).filter(
+      (e) => e.stage === 'execution' && e.scenario_id === s.id
+    ).length
+    return execAttempts < MAX_SPAWN_ATTEMPTS
   })
 
   if (!nextScenario) {
@@ -640,8 +646,7 @@ async function runExecution(state, opts) {
     try {
       const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
       const qaPlanText = await readFile(join(opts.runDir, 'context', 'qa_plan_input.md'), 'utf8').catch(() => '')
-      const { parseQaPlan: _parseForWiki } = await import('./parseQaPlan.mjs')
-      const parsedForWiki = _parseForWiki(qaPlanText)
+      const parsedForWiki = parseQaPlan(qaPlanText)
       const planKeywords = [
         ...parsedForWiki.categories,
         ...parsedForWiki.scenarios.map(s => s.subcategory).filter(Boolean),
@@ -945,12 +950,14 @@ export async function writeScenarioMeta(runDir, scenarioId, fields = {}) {
 /**
  * I/O: verify scenario_meta_<id>.json for silent-fallback usage.
  * Returns null when the file is absent (pre-change run compat — no false positive).
- * Returns a structured error object when fallback_used=true and allowFallback=false.
+ * Returns a result object when the file is present: degraded=true when fallback_used=true
+ * and allowFallback=false; degraded=false otherwise. Always includes fallback_used so
+ * callers can log it accurately without re-reading the meta file.
  *
  * @param {string} runDir
  * @param {string} scenarioId
  * @param {{ allowFallback?: boolean }} opts
- * @returns {Promise<null | { degraded: true, reason: string, scenario_id: string }>}
+ * @returns {Promise<null | { degraded: boolean, fallback_used: boolean, reason?: string, scenario_id?: string, expected_agent?: string, actual_runtime?: string }>}
  */
 export async function verifyScenarioMeta(runDir, scenarioId, { allowFallback = false } = {}) {
   const metaPath = join(runDir, `scenario_meta_${scenarioId}.json`)
@@ -959,13 +966,14 @@ export async function verifyScenarioMeta(runDir, scenarioId, { allowFallback = f
   if (meta.fallback_used && !allowFallback) {
     return {
       degraded: true,
+      fallback_used: true,
       reason: 'named_agent_fallback',
       scenario_id: scenarioId,
       expected_agent: meta.agent_name ?? 'qa-scenario-executor',
       actual_runtime: meta.agent_runtime ?? 'general-purpose',
     }
   }
-  return null
+  return { degraded: false, fallback_used: meta.fallback_used ?? false }
 }
 
 /**

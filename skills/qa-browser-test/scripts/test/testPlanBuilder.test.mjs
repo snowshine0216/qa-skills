@@ -151,7 +151,7 @@ describe('testPlanBuilder', () => {
       expect(prompt).not.toContain('Operational Knowledge')
     })
 
-    it('backward compat: 3-arg call works without wiki section', () => {
+    it('backward compat: 2-arg call works without wiki section', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
       expect(prompt).not.toContain('Operational Knowledge')
       expect(prompt).toContain('test_progress.md')
@@ -192,7 +192,7 @@ describe('testPlanBuilder', () => {
       expect(prompt).not.toContain('Dependencies (from objects_to_create.json)')
     })
 
-    it('backward compat: 4-arg call works without objects context', () => {
+    it('backward compat: 3-arg call works without objects context', () => {
       const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '')
       expect(prompt).toContain('test_progress.md')
       expect(prompt).not.toContain('Dependencies (from objects_to_create.json)')

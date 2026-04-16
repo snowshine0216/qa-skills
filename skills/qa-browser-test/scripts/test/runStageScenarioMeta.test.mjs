@@ -80,7 +80,7 @@ describe('verifyScenarioMeta', () => {
     expect(result.scenario_id).toBe('scenario-03')
   })
 
-  it('returns null when fallback_used=true but allowFallback=true', async () => {
+  it('returns non-degraded result with fallback_used: true when allowFallback=true', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'meta-allow-'))
     await writeScenarioMeta(runDir, 'scenario-03', {
       fallback_used: true,
@@ -88,10 +88,12 @@ describe('verifyScenarioMeta', () => {
     })
 
     const result = await verifyScenarioMeta(runDir, 'scenario-03', { allowFallback: true })
-    expect(result).toBeNull()
+    expect(result).not.toBeNull()
+    expect(result.degraded).toBe(false)
+    expect(result.fallback_used).toBe(true)
   })
 
-  it('returns null when fallback_used=false (named agent ran successfully)', async () => {
+  it('returns non-degraded result with fallback_used: false when named agent ran successfully', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'meta-ok-'))
     await writeScenarioMeta(runDir, 'scenario-03', {
       fallback_used: false,
@@ -100,6 +102,8 @@ describe('verifyScenarioMeta', () => {
     })
 
     const result = await verifyScenarioMeta(runDir, 'scenario-03', { allowFallback: false })
-    expect(result).toBeNull()
+    expect(result).not.toBeNull()
+    expect(result.degraded).toBe(false)
+    expect(result.fallback_used).toBe(false)
   })
 })

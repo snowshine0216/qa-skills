@@ -214,6 +214,13 @@ describe('scenarioRunner', () => {
       expect(req.openclaw.args.label).toContain('scenario-01')
       expect(req.openclaw.args.task).toBe('prompt text')
     })
+
+    it('sets output_file to .json extension and output_format to json', () => {
+      const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
+      const args = manifest.requests[0].openclaw.args
+      expect(args.output_file).toMatch(/scenario_result_scenario-01\.json$/)
+      expect(args.output_format).toBe('json')
+    })
   })
 
   describe('buildExecutionPlan', () => {

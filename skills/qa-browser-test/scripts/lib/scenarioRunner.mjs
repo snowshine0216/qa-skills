@@ -4,7 +4,7 @@
 // I/O handled by the caller (runStage.mjs).
 
 import { join } from 'node:path'
-import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
+import { countWikiArticles, wikiMarker } from './wikiPromptHelpers.mjs'
 
 // Pure: topological sort of scenarios by depends_on, throws on circular deps
 export function sortByDependency(scenarios) {
@@ -156,8 +156,8 @@ export function buildScenarioManifest(outputDir, scenario, prompt, opts = {}) {
   const args = {
     label: `execute-${scenario.id}`,
     task: prompt,
-    output_file: join(outputDir, `scenario_result_${scenario.id}.md`),
-    output_format: 'markdown',
+    output_file: join(outputDir, `scenario_result_${scenario.id}.json`),
+    output_format: 'json',
   }
   if (opts.wikiKnowledgePath) {
     args.wiki_knowledge_path = opts.wikiKnowledgePath
