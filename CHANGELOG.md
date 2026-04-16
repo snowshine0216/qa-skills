@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.7.32.0] - 2026-04-16
+
+### Added
+- **`qa-browser-test`: `showStatus.mjs`** — fixes the latent `--status` crash (`run.sh:67` referenced a missing module). Now prints a stage table + per-scenario wiki article counts, lesson in/out counts, agent identity, and fallback flag. `--json` emits a projection schema for tooling.
+- **`qa-browser-test`: per-scenario wiki refresh** — Stage 7 re-runs `loadRelevantKnowledge` before each scenario dispatch; writes `context/wiki_knowledge_<scenarioId>.md`. The `WIKI_INJECTED: N articles` marker in each prompt reflects the fresh count, not the Stage-2 snapshot.
+- **`qa-browser-test/capture-lesson.sh`** — mid-run lesson helper. Appends a dated section to `output/qa-browser-test/<run-id>/lessons_learned.md`. Stage 8 handles authoritative wiki compilation.
+- **`qa-browser-test`: `wikiPromptHelpers.mjs`** — shared module exporting `countWikiArticles`, `wikiMarker`, `simplePreflight`. Eliminates duplication across scenarioRunner, testPlanBuilder, depClassifierBuilder.
+- **`qa-browser-test`: `writeScenarioMeta` / `verifyScenarioMeta`** — exported helpers in `runStage.mjs`. Orchestrator writes `scenario_meta_<id>.json` after each dispatch; `verifyScenarioMeta` marks scenario `degraded` when `fallback_used:true` and `ALLOW_FALLBACK` is unset.
+
+### Changed
+- **`qa-browser-test`: self-verifying wiki marker** — all three prompt builders (`buildScenarioPrompt`, `buildTestPlanPrompt`, `buildDepClassifierPrompt`) embed `<!-- WIKI_INJECTED: N articles -->`. Subagents grep for the marker during Preflight and abort if missing (detects paraphrased prompts).
+- **`qa-browser-test`: agent preflight stanzas** — `qa-test-planner`, `qa-scenario-executor`, and `qa-test-reviewer` agent bodies prepend a standing `## Preflight (always run)` block.
+- **`qa-browser-test/SKILL.md`: MANDATORY manifest forwarding contract** — new section documents the no-paraphrase requirement and post-dispatch `write-meta` CLI usage.
+- **`qa-browser-test`: upgrade planner and executor to `claude-opus-4-6`** — both `qa-test-planner.agent.md` and `qa-scenario-executor.agent.md` upgraded from `claude-sonnet-4-6`.
+
+### Fixed
+- **`qa-test-reviewer.agent.md`: model typo** — `gpt-5.4` → `gpt-5`.
+- **`qa-browser-test/workflowState.mjs`: schema comment** — documents the `meta` subfield load-at-display-time pattern (not persisted inline in `task.json`).
+
 ## [0.7.31.0] - 2026-04-16
 
 ### Changed
