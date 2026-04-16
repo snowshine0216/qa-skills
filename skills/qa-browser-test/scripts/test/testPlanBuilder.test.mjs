@@ -145,6 +145,23 @@ describe('testPlanBuilder', () => {
       const instrIdx = prompt.indexOf('## Instructions')
       expect(prereqIdx).toBeLessThan(instrIdx)
     })
+
+    it('includes absolute outputDir and mkdir-p instruction when outputDir provided', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '', '/abs/output/qa-browser-test/BCIN-2681')
+      expect(prompt).toContain('mkdir -p /abs/output/qa-browser-test/BCIN-2681')
+      expect(prompt).toContain('absolute paths')
+    })
+
+    it('falls back to generic instruction when outputDir is empty', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '', '')
+      expect(prompt).toContain('Write both files to the output directory')
+      expect(prompt).not.toContain('mkdir -p')
+    })
+
+    it('backward compat: 5-arg call without outputDir still works', () => {
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, BROWSER_REF, '', '')
+      expect(prompt).toContain('test_plan.md')
+    })
   })
 
   describe('buildTestPlanManifest', () => {
@@ -215,6 +232,17 @@ describe('testPlanBuilder', () => {
       const prereqIdx = prompt.indexOf('Test Prerequisites')
       const feedbackIdx = prompt.indexOf('## Previous Review Feedback')
       expect(prereqIdx).toBeLessThan(feedbackIdx)
+    })
+
+    it('includes absolute outputDir and mkdir-p instruction when outputDir provided', () => {
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', '', '/abs/output/dir')
+      expect(prompt).toContain('mkdir -p /abs/output/dir')
+      expect(prompt).toContain('absolute paths')
+    })
+
+    it('works without outputDir (backward compat)', () => {
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
+      expect(prompt).toContain('test_plan.md')
     })
   })
 })

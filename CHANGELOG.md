@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.27.0] - 2026-04-16
+
+### Fixed
+- **`qa-browser-test`: subagent file writes now work in worktree mode** — prompt builders (`testPlanBuilder`, `scenarioRunner`, object creation) now receive the absolute output directory path and include `mkdir -p` instructions, so subagents write files directly instead of relying on vague "write to the output directory" instructions. New shared `outputDirInstruction.mjs` helper keeps the template DRY across 4 call sites.
+
+### Changed
+- **`qa-browser-test`: orchestrator contract updated** — SKILL.md now documents that subagents write output files directly to absolute paths. The orchestrator verifies files exist after spawn (retry guard still active). Error messages updated to match the new pattern.
+
 ## [0.7.26.0] - 2026-04-16
 
 ### Fixed
