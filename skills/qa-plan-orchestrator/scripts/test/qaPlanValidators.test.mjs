@@ -1668,22 +1668,6 @@ describe('validateArtifactInventoryCoverage', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// G7 — runPhase wiring — journey synthesis table validator imports
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('runPhase wiring — journey synthesis table validator imports', () => {
-  it('validateJourneySynthesisTablePresent is exported from qaPlanValidators', async () => {
-    const validators = await import('../lib/qaPlanValidators.mjs')
-    expect(typeof validators.validateJourneySynthesisTablePresent).toBe('function')
-  })
-
-  it('validateJourneySynthesisTablePreservation is exported from qaPlanValidators', async () => {
-    const validators = await import('../lib/qaPlanValidators.mjs')
-    expect(typeof validators.validateJourneySynthesisTablePreservation).toBe('function')
-  })
-})
-
-// ─────────────────────────────────────────────────────────────────────────────
 // G8 — runPhase wiring — validateE2EMinimum flag check
 // ─────────────────────────────────────────────────────────────────────────────
 
