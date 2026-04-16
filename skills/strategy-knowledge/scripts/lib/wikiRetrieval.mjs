@@ -1,0 +1,162 @@
+// I/O module: keyword search over _catalog.json.
+// Exported `retrieve` is the sole entry point used by lib/wiki-retrieval.mjs
+// and by CLI commands. Writes retrieval telemetry to _retrieval.log.jsonl.
+//
+// Scoring:
+//   title match  → 3 pts (+ 1 pt from search_text overlap = 4 pts effective)
+//   tag match    → 2 pts per term
+//   search_text  → 1 pt per term (search_text embeds title, so title adds 4 pts effective)
+// Empty query → all eligible articles are returned (score = 1 each).
+//
+// Staleness: after loading _catalog.json, rebuild the catalog in memory and
+// compare content_hash. If they differ the catalog is stale and results are
+// marked accordingly (stale:true + [catalog:stale] warning).
+
+import { readFileSync, existsSync, appendFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { buildCatalog } from './catalogBuilder.mjs'
+
+/**
+ * Search the knowledge catalog by keyword query.
+ *
+ * @param {string} knowledgeDir - Path to the knowledge/ root directory
+ * @param {string} query        - Space-separated search terms
+ * @param {{
+ *   limit?: number,
+ *   type?: string,
+ *   includeDeprecated?: boolean,
+ * }} [opts]
+ * @returns {Promise<{
+ *   articles: Array<{ slug, title, type, tags, body, status }>,
+ *   warnings: string[],
+ *   stale: boolean,
+ * }>}
+ */
+export async function retrieve(knowledgeDir, query, opts = {}) {
+  const { limit = 5, type, includeDeprecated = false } = opts
+
+  const catalogPath = join(knowledgeDir, '_catalog.json')
+
+  if (!existsSync(catalogPath)) {
+    return {
+      articles: [],
+      warnings: [
+        '[catalog:missing] Catalog not found. Run: bash skills/strategy-knowledge/scripts/run.sh reindex',
+      ],
+      stale: false,
+    }
+  }
+
+  let catalog
+  try {
+    catalog = JSON.parse(readFileSync(catalogPath, 'utf-8'))
+  } catch (err) {
+    return {
+      articles: [],
+      warnings: [`[catalog:missing] Failed to parse catalog: ${err.message}`],
+      stale: false,
+    }
+  }
+
+  // Staleness check: rebuild catalog hash and compare (non-fatal)
+  let stale = false
+  const warnings = []
+  try {
+    const { catalog: fresh } = await buildCatalog(knowledgeDir)
+    if (fresh.content_hash !== catalog.content_hash) {
+      stale = true
+      warnings.push('[catalog:stale] Catalog is outdated — run: bash skills/strategy-knowledge/scripts/run.sh reindex')
+    }
+  } catch (err) {
+    // Non-fatal — proceed with existing catalog, but warn so caller knows staleness is unknown
+    warnings.push(`[catalog:stale-check-failed] Could not verify freshness: ${err.message}`)
+  }
+
+  const allEntries = catalog.entries || []
+
+  // Filter by status and type
+  const eligible = allEntries.filter(e => {
+    if (!includeDeprecated && e.status === 'deprecated') return false
+    if (type && e.type !== type) return false
+    return true
+  })
+
+  // Score entries
+  const queryTerms = String(query || '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+
+  const scored = eligible.map(entry => ({
+    entry,
+    score: queryTerms.length === 0 ? 1 : scoreEntry(entry, queryTerms),
+  })).filter(({ score }) => score > 0)
+
+  scored.sort((a, b) => b.score - a.score)
+
+  const topEntries = scored.slice(0, limit).map(({ entry }) => entry)
+
+  // Load article bodies
+  const articles = topEntries.map(entry => {
+    let body = ''
+    try {
+      body = readFileSync(join(knowledgeDir, entry.body_path), 'utf-8')
+    } catch {
+      // Non-fatal — return empty body
+    }
+    return {
+      slug: entry.slug,
+      title: entry.title,
+      type: entry.type,
+      tags: Array.isArray(entry.tags) ? entry.tags : [],
+      body,
+      status: entry.status,
+    }
+  })
+
+  // Write telemetry (non-fatal)
+  writeTelemetry(knowledgeDir, query, articles.length, type)
+
+  return { articles, warnings, stale }
+}
+
+// --- Internal helpers ---
+
+/**
+ * Score a catalog entry against a list of query terms.
+ * Higher weight for title > tags > full search_text.
+ *
+ * @param {{ title: string, tags: string[], search_text: string }} entry
+ * @param {string[]} terms
+ * @returns {number}
+ */
+function scoreEntry(entry, terms) {
+  const title = String(entry.title || '').toLowerCase()
+  const tags = (entry.tags || []).map(t => String(t).toLowerCase())
+  const searchText = String(entry.search_text || '').toLowerCase()
+
+  let score = 0
+  for (const term of terms) {
+    if (title.includes(term)) score += 3
+    if (tags.some(t => t.includes(term))) score += 2
+    if (searchText.includes(term)) score += 1
+  }
+  return score
+}
+
+/**
+ * Append a retrieval event to _retrieval.log.jsonl. Non-fatal.
+ */
+function writeTelemetry(knowledgeDir, query, resultCount, type) {
+  try {
+    const entry = JSON.stringify({
+      query,
+      result_count: resultCount,
+      timestamp: new Date().toISOString(),
+      type: type || null,
+    })
+    appendFileSync(join(knowledgeDir, '_retrieval.log.jsonl'), entry + '\n')
+  } catch {
+    // Silently ignore telemetry failures
+  }
+}
