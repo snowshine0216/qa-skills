@@ -43,6 +43,7 @@ describe('qa-skills clean', () => {
     return spawnSync('bash', [SCRIPT, 'clean', ...args], {
       cwd,
       encoding: 'utf8',
+      env: { ...process.env, CI: 'true' },
     })
   }
 
