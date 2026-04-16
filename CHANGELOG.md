@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.30.0] - 2026-04-16
+
+### Added
+- **`strategy-knowledge`: new wiki retrieval lib modules** — `wikiRetrieval.mjs`, `catalogBuilder.mjs`, `articleFrontmatter.mjs`, `indexRenderer.mjs`, `tagRegistry.mjs`, `wikilinkResolver.mjs`, `cmd-init.mjs`, `cmd-list.mjs`, `cmd-retrieve.mjs`, `cmd-scan.mjs`. Enables keyword search over `_catalog.json`, YAML frontmatter parsing/serialization with CRLF safety, inline array quoting, and catalog staleness detection.
+- **`qa-browser-test`: wiki catalog bootstrap on first run** — `runStage.mjs` auto-runs `reindex` if `knowledge/_catalog.json` is missing during the `knowledge_retrieval` stage. Non-fatal try/catch with 30s timeout.
+
+### Fixed
+- **`qa-browser-test` / `strategy-knowledge`: stage numbering corrected** — SKILL.md, `run.sh` log messages, and `--dry-run` docs now reflect the actual 9-stage pipeline (Stages 1–9, including knowledge retrieval and injection) after the deletion of the old Stage 2 (Prerequisite Analysis) in v0.7.29.
+- **`strategy-knowledge`: path traversal in `cmd-compile.mjs`** — added `JIRA_KEY_REGEX` validation on `--run` argument before calling `compile()`, matching the guard already present in `rawCollector.mjs`.
+- **`strategy-knowledge`: CRLF-safe frontmatter body extraction** — `articleFrontmatter.parse()` now skips a stray `\r` at the body boundary when files use Windows line endings.
+- **`strategy-knowledge`: array element quoting in `serializeValue`** — elements containing commas are now double-quoted to prevent silent split on round-trip parse.
+- **`knowledge/_retrieval.log.jsonl` gitignored** — runtime retrieval telemetry log is no longer committed; added to `.gitignore`.
+
+### Changed
+- **`strategy-knowledge`: article template dates are now dynamic** — `cmd-init.mjs` generates `created_at`/`updated_at` from `new Date().toISOString()` at scaffold time instead of a hardcoded date.
+- **`strategy-knowledge`: staleness check error now surfaces as warning** — `wikiRetrieval.retrieve()` emits a `[catalog:stale-check-failed]` warning instead of silently ignoring errors during the staleness check.
+
 ## [0.7.29.0] - 2026-04-16
 
 ### Added

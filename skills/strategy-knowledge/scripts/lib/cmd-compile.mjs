@@ -6,6 +6,8 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compile } from './articleCompiler.mjs'
 
+const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
+
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 function usage() {
@@ -44,6 +46,11 @@ if (!source || !runKey) {
   console.error('Error: --source and --run are required')
   console.error('')
   usage()
+  process.exit(1)
+}
+
+if (!JIRA_KEY_REGEX.test(runKey)) {
+  console.error(`Error: invalid run key '${runKey}'. Expected Jira key format (e.g., BCIN-2681)`)
   process.exit(1)
 }
 

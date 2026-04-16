@@ -20,16 +20,31 @@ import {
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {
-    it('has 7 stages in correct order (prerequisite_analysis removed)', () => {
+    it('has 9 stages in correct order with knowledge_retrieval and knowledge_injection', () => {
       expect(STAGE_ORDER).toEqual([
         'init',
+        'knowledge_retrieval',
         'dependency_classification',
         'test_plan',
         'review',
         'object_creation',
         'execution',
         'learning',
+        'knowledge_injection',
       ])
+    })
+
+    it('places knowledge_retrieval immediately after init', () => {
+      const initIdx = STAGE_ORDER.indexOf('init')
+      const retrievalIdx = STAGE_ORDER.indexOf('knowledge_retrieval')
+      expect(retrievalIdx).toBe(initIdx + 1)
+    })
+
+    it('places knowledge_injection as the final stage after learning', () => {
+      const learningIdx = STAGE_ORDER.indexOf('learning')
+      const injectionIdx = STAGE_ORDER.indexOf('knowledge_injection')
+      expect(injectionIdx).toBe(learningIdx + 1)
+      expect(injectionIdx).toBe(STAGE_ORDER.length - 1)
     })
 
     it('does not include prerequisite_analysis', () => {
@@ -72,6 +87,18 @@ describe('workflowState', () => {
       expect(task.stages.prerequisite_analysis).toBeUndefined()
     })
 
+    it('includes knowledge_retrieval stage as pending', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      expect(task.stages.knowledge_retrieval).toBeDefined()
+      expect(task.stages.knowledge_retrieval.status).toBe('pending')
+    })
+
+    it('includes knowledge_injection stage as pending', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      expect(task.stages.knowledge_injection).toBeDefined()
+      expect(task.stages.knowledge_injection.status).toBe('pending')
+    })
+
     it('does NOT include prerequisites array or create_objects flag', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(task.prerequisites).toBeUndefined()
@@ -112,6 +139,16 @@ describe('workflowState', () => {
     it('does NOT include prerequisite_analysis_completed_at', () => {
       const run = defaultRun('X')
       expect(run.prerequisite_analysis_completed_at).toBeUndefined()
+    })
+
+    it('includes knowledge_retrieval_completed_at as null', () => {
+      const run = defaultRun('X')
+      expect(run.knowledge_retrieval_completed_at).toBeNull()
+    })
+
+    it('includes knowledge_injection_completed_at as null', () => {
+      const run = defaultRun('X')
+      expect(run.knowledge_injection_completed_at).toBeNull()
     })
   })
 
@@ -166,11 +203,29 @@ describe('workflowState', () => {
       expect(finished.stages.object_creation.skipped_reason).toBe('No pending items')
     })
 
-    it('finishStage on learning marks task as completed', () => {
+    it('finishStage on learning does NOT mark task as completed (knowledge_injection is the final stage)', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const run = defaultRun('X')
       const { task: finished } = finishStage(task, run, 'learning')
+      expect(finished.status).not.toBe('completed')
+    })
+
+    it('finishStage on knowledge_injection marks task as completed', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const run = defaultRun('X')
+      const { task: finished } = finishStage(task, run, 'knowledge_injection')
       expect(finished.status).toBe('completed')
+    })
+
+    it('finishStage on knowledge_injection with status=skipped also marks task as completed', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const run = defaultRun('X')
+      const { task: finished } = finishStage(task, run, 'knowledge_injection', {
+        status: 'skipped',
+        skipped_reason: 'no-files-collected',
+      })
+      expect(finished.status).toBe('completed')
+      expect(finished.stages.knowledge_injection.status).toBe('skipped')
     })
   })
 
@@ -263,13 +318,25 @@ describe('workflowState', () => {
   })
 
   describe('isRunCompleted', () => {
-    it('returns true when learning stage is completed', () => {
+    it('returns true when knowledge_injection stage is completed', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
-      const done = updateStageStatus(task, 'learning', 'completed')
+      const done = updateStageStatus(task, 'knowledge_injection', 'completed')
       expect(isRunCompleted(done)).toBe(true)
     })
 
-    it('returns false when learning stage is not completed', () => {
+    it('returns true when knowledge_injection stage is skipped (non-fatal)', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const done = updateStageStatus(task, 'knowledge_injection', 'skipped')
+      expect(isRunCompleted(done)).toBe(true)
+    })
+
+    it('returns false when learning is completed but knowledge_injection is still pending', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const done = updateStageStatus(task, 'learning', 'completed')
+      expect(isRunCompleted(done)).toBe(false)
+    })
+
+    it('returns false when no stages are completed', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(isRunCompleted(task)).toBe(false)
     })
@@ -344,6 +411,55 @@ describe('workflowState', () => {
         })
         expect(state2.task.stages.init.status).toBe('completed')
         expect(state2.task.stages.test_plan.status).toBe('pending')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('merges new knowledge stages into existing task.json that lacks them (backwards compat)', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'wf-test-compat-'))
+      try {
+        // Simulate an old task.json without knowledge stages
+        const { writeFileSync: wf } = await import('node:fs')
+        const oldTask = {
+          run_id: 'BCIN-OLD',
+          qa_plan_path: '/plan.md',
+          env_url: 'http://test.com',
+          user: 'u',
+          status: 'in_progress',
+          flags: { headless: true },
+          stages: {
+            init: { status: 'completed', started_at: null, completed_at: null },
+            dependency_classification: { status: 'pending', started_at: null, completed_at: null },
+            test_plan: { status: 'pending', started_at: null, completed_at: null },
+            review: { status: 'pending', started_at: null, completed_at: null },
+            object_creation: { status: 'pending', started_at: null, completed_at: null },
+            execution: { status: 'pending', started_at: null, completed_at: null },
+            learning: { status: 'pending', started_at: null, completed_at: null },
+          },
+          review_iteration: 0,
+          scenarios: [],
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }
+        wf(join(dir, 'task.json'), JSON.stringify(oldTask))
+        wf(join(dir, 'run.json'), JSON.stringify({ run_id: 'BCIN-OLD', started_at: new Date().toISOString(), spawn_history: [] }))
+
+        const state = await loadState(dir, {
+          runId: 'BCIN-OLD',
+          qaPlanPath: '/plan.md',
+          envUrl: 'http://test.com',
+          user: 'u',
+          flags: { headless: true },
+        })
+
+        // Old stage (init) preserved from disk
+        expect(state.task.stages.init.status).toBe('completed')
+        // New stages added by default merge
+        expect(state.task.stages.knowledge_retrieval).toBeDefined()
+        expect(state.task.stages.knowledge_retrieval.status).toBe('pending')
+        expect(state.task.stages.knowledge_injection).toBeDefined()
+        expect(state.task.stages.knowledge_injection.status).toBe('pending')
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }
