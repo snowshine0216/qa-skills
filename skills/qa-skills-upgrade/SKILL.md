@@ -13,14 +13,18 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
 ```
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow before continuing.
+**BLOCKING REQUIREMENT**: If the preamble output contains `UPGRADE_AVAILABLE`, you MUST stop and prompt the user before doing anything else. Do NOT skip this. Do NOT proceed with the task first.
 
 ## Inline upgrade flow
 
-Use AskUserQuestion with two options:
+When `UPGRADE_AVAILABLE <old> <new>` appears in preamble output, you MUST immediately use AskUserQuestion to ask the user:
 
-- A) Upgrade now — run `qa-skills update`, report the before/after version, then continue with the original skill
-- B) Skip — continue without upgrading
+> A new qa-skills version is available (`<old>` → `<new>`). Would you like to upgrade now?
+>
+> A) **Upgrade now** — install the update, then continue with your task
+> B) **Skip** — continue without upgrading
+
+Do NOT assume the user wants to skip. Wait for their answer before proceeding.
 
 ## Telemetry (run last)
 

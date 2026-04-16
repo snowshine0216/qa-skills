@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.26.0] - 2026-04-16
+
+### Fixed
+- **Upgrade check always skipped** — when a new version was available, the update prompt was silently bypassed and the task proceeded without asking. Preamble instruction across all 25 skill SKILL.md files now uses **BLOCKING REQUIREMENT** language that forces a user prompt before continuing.
+- **False "up-to-date" after skipping upgrade** — `bin/qa-skills-update-check` wrote the throttle cache timestamp before the API call, so skipping an upgrade cached the result for 1 hour, making subsequent checks report "up-to-date" incorrectly. Cache is now written only when the version is confirmed up-to-date or the network is unavailable, never when an upgrade is available.
+- **Injection script template updated** — `scripts/inject-telemetry-blocks.sh` now generates the stronger BLOCKING REQUIREMENT wording for newly injected skills.
+
 ## [0.7.25.0] - 2026-04-16
 
 ### Added
