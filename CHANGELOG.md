@@ -18,6 +18,10 @@
 - **`qa-browser-test`: wiki catalog bootstrap on first run** — `runStage.mjs` auto-runs `reindex` if `knowledge/_catalog.json` is missing during the `knowledge_retrieval` stage. Non-fatal try/catch with 30s timeout.
 
 ### Fixed
+- **vitest: duplicate test discovery via `.claude/skills/` symlinks** — added `.claude/skills/**` to vitest exclude list, preventing symlinked test files from running twice (causing race conditions, false failures, and CJS/ESM conflicts).
+- **confluence: REPO_ROOT resolution** — `run-confluence-publish.sh` now uses `git rev-parse --show-toplevel` instead of fragile relative path traversal that broke when invoked through symlinks.
+- **daily-update: CLI entry-point guard** — `build_spawn_manifest.mjs` now uses `realpathSync` for symlink-safe path comparison, fixing silent no-op when invoked via `.claude/skills/` symlink path.
+- **defects-analysis: CLI entry-point guard** — `notify_teams.mjs` now uses `realpathSync` for the same symlink-safe guard pattern.
 - **`qa-browser-test` / `strategy-knowledge`: stage numbering corrected** — SKILL.md, `run.sh` log messages, and `--dry-run` docs now reflect the actual 9-stage pipeline (Stages 1–9, including knowledge retrieval and injection) after the deletion of the old Stage 2 (Prerequisite Analysis) in v0.7.29.
 - **`strategy-knowledge`: path traversal in `cmd-compile.mjs`** — added `JIRA_KEY_REGEX` validation on `--run` argument before calling `compile()`, matching the guard already present in `rawCollector.mjs`.
 - **`strategy-knowledge`: CRLF-safe frontmatter body extraction** — `articleFrontmatter.parse()` now skips a stray `\r` at the body boundary when files use Windows line endings.
@@ -27,6 +31,9 @@
 ### Changed
 - **`strategy-knowledge`: article template dates are now dynamic** — `cmd-init.mjs` generates `created_at`/`updated_at` from `new Date().toISOString()` at scaffold time instead of a hardcoded date.
 - **`strategy-knowledge`: staleness check error now surfaces as warning** — `wikiRetrieval.retrieve()` emits a `[catalog:stale-check-failed]` warning instead of silently ignoring errors during the staleness check.
+
+### Removed
+- **ppt-agent skill** — removed entirely (CJS test suite incompatible with repo ESM tooling, unused).
 
 ## [0.7.29.0] - 2026-04-16
 

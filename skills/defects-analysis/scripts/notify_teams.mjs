@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFile, writeFile } from 'node:fs/promises'
+import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve, basename } from 'node:path'
 import { postAdaptiveCard } from '../../../lib/teams/client.mjs'
@@ -71,8 +72,11 @@ async function main() {
   }
 }
 
-const currentPath = fileURLToPath(import.meta.url)
-const executedPath = process.argv[1] ? resolve(process.argv[1]) : ''
+const currentPath = realpathSync(fileURLToPath(import.meta.url))
+const executedPath = (() => {
+  try { return process.argv[1] ? realpathSync(resolve(process.argv[1])) : '' }
+  catch { return resolve(process.argv[1] || '') }
+})()
 if (currentPath === executedPath) {
   main().catch(err => { console.error(err.message); process.exit(1) })
 }
