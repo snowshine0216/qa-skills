@@ -67,6 +67,6 @@ coverage/
 
 
 # Symlinks accidentally created inside skill folders by install scripts
-skills/*/*
-!skills/*/SKILL.md
+# skills/*/*
+# !skills/*/SKILL.md
 .gstack/
