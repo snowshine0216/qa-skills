@@ -283,11 +283,12 @@ node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta \
   --wiki-articles <N> \
   --lessons-in <M> \
   --lessons-out <L> \
-  --agent-name <agentName|general-purpose> \
+  --agent-name <agentName> \
   --agent-runtime <copilot|claude|general-purpose> \
   --fallback-used <true|false>
 ```
 
+- `--agent-name` is always the **expected** named agent from the manifest (e.g. `qa-scenario-executor`). Do not set it to `general-purpose` on fallback — it records what was intended, not what ran.
 - Set `--fallback-used true` if and only if you dispatched to a general-purpose Agent instead of the named agent. Set `--agent-runtime general-purpose` in that case.
 - Read `wiki_articles`, `lessons_in`, `lessons_out` from the subagent's output JSON (the `wiki_articles`, `lessons_in`, `lessons_out` fields the subagent set per its Preflight block).
 - Write the meta file **before** calling `--resume` so `runStage.mjs` can verify it on the next invocation.
