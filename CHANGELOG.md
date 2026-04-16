@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.30.0] - 2026-04-16
+
+### Fixed
+- **vitest: duplicate test discovery via `.claude/skills/` symlinks** — added `.claude/skills/**` to vitest exclude list, preventing symlinked test files from running twice (causing race conditions, false failures, and CJS/ESM conflicts).
+- **confluence: REPO_ROOT resolution** — `run-confluence-publish.sh` now uses `git rev-parse --show-toplevel` instead of fragile relative path traversal that broke when invoked through symlinks.
+- **daily-update: CLI entry-point guard** — `build_spawn_manifest.mjs` now uses `realpathSync` for symlink-safe path comparison, fixing silent no-op when invoked via `.claude/skills/` symlink path.
+- **defects-analysis: CLI entry-point guard** — `notify_teams.mjs` now uses `realpathSync` for the same symlink-safe guard pattern.
+
+### Removed
+- **ppt-agent skill** — removed entirely (CJS test suite incompatible with repo ESM tooling, unused).
+
 ## [0.7.29.0] - 2026-04-16
 
 ### Added
