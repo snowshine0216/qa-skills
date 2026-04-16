@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   applyRequestModel,
+  appendAdvisory,
   buildRequestFulfillmentModel,
   classifyReportState,
   DEFAULT_DEEP_RESEARCH_TOPICS,
@@ -22,7 +23,7 @@ import {
   writeJson,
 } from './workflowState.mjs'
 import { buildRuntimeSetup } from './runtimeEnv.mjs'
-import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows } from './coverageLedger.mjs'
+import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coverageLedger.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './wikiHelpers.mjs'
 import {
   evaluateEvidenceCompleteness,
@@ -575,6 +576,7 @@ async function postValidatePhase5a(featureId, runDir, state) {
   )
   assertValidation(validateSectionReviewChecklist(reviewNotesContent), 'phase5a section review checklist')
   assertValidation(validateReviewDelta(reviewDeltaContent), 'phase5a review delta')
+  assertValidation(validateExecutableSteps(afterContent), 'phase5a executable steps')
   assertValidation(roundProgression, 'phase5a round progression')
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
@@ -612,6 +614,7 @@ async function postValidatePhase5b(featureId, runDir, state) {
   }
 
   assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase5b round progression')
+  assertValidation(validateExecutableSteps(afterContent), 'phase5b executable steps')
   assertValidation(validateDraftCoveragePreservation(beforeContent, afterContent), 'phase5b reviewed coverage preservation')
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   assertValidation(validateCheckpointAudit(checkpointAuditContent, {
@@ -644,17 +647,20 @@ async function postValidatePhase6(runDir, state) {
   const qualityDeltaContent = await readRequiredText(qualityDeltaPath)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
 
-  assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase6 round progression')
-  assertValidation(validateDraftCoveragePreservation(beforeContent, draftContent), 'phase6 reviewed coverage preservation')
-  assertValidation(validateFinalLayering(draftContent), 'phase6 final layering')
-  assertValidation(validateExecutableSteps(draftContent), 'phase6 executable steps')
-  assertValidation(validateXMindMarkHierarchy(draftContent), 'phase6 hierarchy')
-  assertValidation(validateE2EMinimum(draftContent, { featureClassification: resolveFeatureClassification(state.task) }), 'phase6 e2e minimum')
+  const advisoryCtx6 = { run: state.run, phaseId: 'phase6' }
+  assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase6 round progression', advisoryCtx6)
+  assertValidation(validateDraftCoveragePreservation(beforeContent, draftContent), 'phase6 reviewed coverage preservation', advisoryCtx6)
+  assertValidation(validateFinalLayering(draftContent, { minScenariosPerCanonical: 2, coverageLedger }), 'phase6 final layering', advisoryCtx6)
+  assertValidation(validateExecutableSteps(draftContent), 'phase6 executable steps', advisoryCtx6)
+  assertValidation(validateXMindMarkHierarchy(draftContent), 'phase6 hierarchy', advisoryCtx6)
+  assertValidation(validateE2EMinimum(draftContent, { featureClassification: resolveFeatureClassification(state.task) }), 'phase6 e2e minimum', advisoryCtx6)
   assertValidation(validateQualityDelta(qualityDeltaContent, {
     deep_research_topics: Array.isArray(state.task.deep_research_topics) ? state.task.deep_research_topics : [],
     hasSupportingContext: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
     requirePackBackedPreservation: Array.isArray(coverageLedger?.candidates) && coverageLedger.candidates.length > 0,
-  }), 'phase6 quality delta')
+    beforeContent,
+    afterContent: draftContent,
+  }), 'phase6 quality delta', advisoryCtx6)
 
   state.task.current_phase = 'phase_6_quality_refactor'
   state.task.return_to_phase = extractReturnToPhase(qualityDeltaContent, ['## Verdict'])
@@ -664,7 +670,13 @@ async function postValidatePhase6(runDir, state) {
   console.log('PHASE_6_COMPLETE')
 }
 
-function assertValidation(result, label) {
+function assertValidation(result, label, advisoryContext = null) {
+  for (const warning of result.warnings || []) {
+    console.log(`${label} advisory: ${warning}`)
+    if (advisoryContext) {
+      appendAdvisory(advisoryContext.run, advisoryContext.phaseId, label, warning)
+    }
+  }
   if (!result.ok) {
     throw new Error(`${label} validation failed: ${result.failures.join('; ')}`)
   }
@@ -675,7 +687,16 @@ async function preparePhase3Artifacts(featureId, runDir, state) {
   const coverageLedgerPath = join(contextDir, `coverage_ledger_${featureId}.md`)
   const coverageLedgerJsonPath = join(contextDir, `coverage_ledger_${featureId}.json`)
   applyRequestModel(state.task, featureId)
-  const ledger = buildCoverageLedgerArtifacts({ featureId, candidates: [] })
+
+  // Gap #1: populate analog_gate candidates from jira_related_issues_*.md if present
+  let candidates = []
+  const jiraRelatedPath = join(contextDir, `jira_related_issues_${featureId}.md`)
+  if (await fileExists(jiraRelatedPath)) {
+    const jiraRelatedContent = await readFile(jiraRelatedPath, 'utf8')
+    candidates = extractAnalogGateCandidates(jiraRelatedContent)
+  }
+
+  const ledger = buildCoverageLedgerArtifacts({ featureId, candidates })
   await writeFile(coverageLedgerPath, ledger.markdown, 'utf8')
   await writeJson(coverageLedgerJsonPath, ledger.json)
 }
