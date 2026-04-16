@@ -8,6 +8,8 @@
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
 import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -97,6 +99,26 @@ async function runInit(state, opts) {
 
   // Debug: env config
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
+
+  // Bootstrap wiki catalog if missing on first run (non-fatal)
+  try {
+    const repoRoot = resolve(MODULE_DIR, '../../../..')
+    const catalogPath = join(repoRoot, 'knowledge', '_catalog.json')
+    if (!existsSync(catalogPath)) {
+      const res = spawnSync(
+        'bash',
+        ['skills/strategy-knowledge/scripts/run.sh', 'reindex'],
+        { cwd: repoRoot, encoding: 'utf8', timeout: 30000 }
+      )
+      if (res.status === 0) {
+        console.log('[wiki] Catalog bootstrapped (first run)')
+      } else {
+        console.log(`[wiki] Bootstrap skipped: ${res.stderr?.trim() || res.error?.message || 'reindex failed'}`)
+      }
+    }
+  } catch (err) {
+    console.log(`[wiki] Bootstrap skipped: ${err.message}`)
+  }
 
   // Wiki knowledge retrieval (non-fatal, operational knowledge only)
   try {
