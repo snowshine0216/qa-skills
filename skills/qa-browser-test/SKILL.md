@@ -22,27 +22,32 @@ Executes QA test scenarios against a running test environment using gstack's hea
 Takes a `qa_plan_final.md` (from qa-plan-orchestrator) and produces structured test results
 with learning capture.
 
-Stage 2 (Dependency Classification) uses an LLM subagent (`qa-dep-classifier`) to read the
-QA plan and identify every file and platform object needed, producing `objects_to_create.json`
-with meaningful names and `created: false` defaults. Stage 3 writes `test_progress.md` using
-exact names from Stage 2. Stage 5 is orchestrator-driven (the main Claude session handles
-approval, env info collection, and browser creation directly).
+Stage 2 (Knowledge Retrieval) consults the `strategy-knowledge` wiki knowledge base via
+`lib/wiki-retrieval.mjs`, bootstrapping the catalog if missing, and writes
+`context/wiki_knowledge.md` for use by later stages. Stage 3 (Dependency Classification) uses
+an LLM subagent (`qa-dep-classifier`) to identify every file and platform object needed,
+producing `objects_to_create.json`. Stage 4 writes `test_progress.md` using exact names from
+Stage 3. Stage 6 is orchestrator-driven (the main Claude session handles approval, env info
+collection, and browser creation directly). Stage 9 (Knowledge Injection) compiles lessons
+and outputs back into the wiki knowledge base via `strategy-knowledge`.
 
 ## Pipeline
 
 | Stage | Name | Description | Output |
 |-------|------|-------------|--------|
 | 1 | Init | Validate inputs, create output directory, initialize state | `task.json`, `run.json`, `context/` |
-| 2 | Dependency Classification | LLM subagent reads QA plan, writes `objects_to_create.json` with meaningful names and `created: false` defaults. Does not halt — pipeline advances immediately. | `objects_to_create.json`, `spawn_manifest_dep_classifier.json` |
-| 3 | Test Plan Creation | `qa-test-planner` subagent reads `objects_to_create.json` and writes `test_progress.md` with exact object names in every step | `test_progress.md`, `spawn_manifest_test_plan.json` |
-| 4 | Review | `qa-test-reviewer` reviews `test_progress.md` against 6 rubrics (always on) | `review_result.md`, `spawn_manifest_review.json` |
-| 5 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser directly for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
-| 6 | Test Execution | Per-scenario subagents execute tests; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots |
-| 7 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
+| 2 | Knowledge Retrieval | Bootstrap wiki catalog if missing; retrieve operational knowledge from `strategy-knowledge` via `lib/wiki-retrieval.mjs`; write `context/wiki_knowledge.md`. Non-fatal — marked `completed` even if no articles found. | `context/wiki_knowledge.md` (if articles found) |
+| 3 | Dependency Classification | LLM subagent reads QA plan, writes `objects_to_create.json` with meaningful names and `created: false` defaults. Does not halt — pipeline advances immediately. | `objects_to_create.json`, `spawn_manifest_dep_classifier.json` |
+| 4 | Test Plan Creation | `qa-test-planner` subagent reads `objects_to_create.json` and writes `test_progress.md` with exact object names in every step | `test_progress.md`, `spawn_manifest_test_plan.json` |
+| 5 | Review | `qa-test-reviewer` reviews `test_progress.md` against 6 rubrics (always on) | `review_result.md`, `spawn_manifest_review.json` |
+| 6 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser directly for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
+| 7 | Test Execution | Per-scenario subagents execute tests; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots |
+| 8 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
+| 9 | Knowledge Injection | Compile run outputs into wiki articles via `strategy-knowledge collect + compile`. Non-fatal — marked `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
 
-## objects_to_create.json Schema (Stage 2 output)
+## objects_to_create.json Schema (Stage 3 output)
 
-Stage 2 writes one JSON file listing every dependency. Names are meaningful identifiers — not generic placeholders.
+Stage 3 writes one JSON file listing every dependency. Names are meaningful identifiers — not generic placeholders.
 
 ```json
 {
@@ -78,12 +83,12 @@ Stage 2 writes one JSON file listing every dependency. Names are meaningful iden
 **Naming rules:**
 - Standalone files: descriptive kebab-case or snake_case with correct extension (e.g., `test_prompt_3col.csv`)
 - Strategy objects: clear prefix + PascalCase (e.g., `QA-AttrQual-Category-Dashboard`)
-- `env_info: {}` is always empty from Stage 2 — the orchestrator collects values in Stage 5 via `AskUserQuestion`
-- `created: false` everywhere — Stage 5 flips to `true` on success
+- `env_info: {}` is always empty from Stage 3 — the orchestrator collects values in Stage 6 via `AskUserQuestion`
+- `created: false` everywhere — Stage 6 flips to `true` on success
 
-## Stage 5 — Orchestrator-Driven
+## Stage 6 — Orchestrator-Driven
 
-Stage 5 emits `spawn_manifest_objects.json` and exits. The main Claude session takes over:
+Stage 6 emits `spawn_manifest_objects.json` and exits. The main Claude session takes over:
 
 1. **Approval prompt** via `AskUserQuestion`: proceed with creating N standalone files and M strategy objects?
 2. **Env info** via `AskUserQuestion` for each strategy object whose `env_info` is empty.
@@ -95,6 +100,24 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The main Claude session t
 **Resume semantics**: already-`created: true` items are skipped. Kill mid-stage and resume — only uncreated items re-run.
 
 **No `needs_user_input.json`, no `needs_approval.json`, no `--platform-config`.** All user prompts are inline via `AskUserQuestion`.
+
+## Knowledge Integration (Stages 2 & 9)
+
+Stage 2 (Knowledge Retrieval) and Stage 9 (Knowledge Injection) make this skill a first-class citizen of the `strategy-knowledge` knowledge base.
+
+**Stage 2 — Retrieve:**
+- Bootstraps `knowledge/_catalog.json` by running `strategy-knowledge reindex` if the catalog does not yet exist.
+- Calls `lib/wiki-retrieval.mjs` → `loadRelevantKnowledge()` with query terms derived from the run ID, feature name, and scenario titles.
+- If articles are found: writes `context/wiki_knowledge.md` (marked UNTRUSTED). Stages 4 and 7 inject this into their LLM prompts.
+- If no articles found or retrieval errors: logs `[wiki] No relevant operational knowledge found` or `[wiki] Retrieval skipped: ...` and continues. Always marks stage `completed`.
+
+**Stage 9 — Inject:**
+- Calls `strategy-knowledge collect` then `compile` for this run via `injectKnowledge('qa-browser-test', runKey)`.
+- On success: logs `[wiki:inject] Knowledge compiled for <key>` and marks stage `completed`.
+- On `no-files-collected` or compilation error: marks stage `skipped` (with reason) and prints the advisory `collect + compile` commands for manual follow-up.
+- Always non-fatal — never fails the run.
+
+Both stages are tracked in `task.json` `.stages` and appear in `--status` output. They are resumable and idempotent.
 
 ## Usage
 
@@ -116,7 +139,7 @@ bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
 # Run specific scenarios only
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681 --scenario scenario-05,scenario-07
 
-# Debug + dry run (validate plan without executing, Stages 1-4 only)
+# Debug + dry run (validate plan without executing, Stages 1-5 only)
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan <path> --env-url <url> --debug --dry-run
 
@@ -140,7 +163,7 @@ bash skills/qa-browser-test/scripts/run.sh \
 | `--scenario <ids>` | Run only specified scenario IDs (comma-separated) | No |
 | `--resume <KEY>` | Resume an interrupted run | No |
 | `--debug` | Enable debug logging (writes debug.md to run dir) | No |
-| `--dry-run` | Run Stages 1-4 only (init, dep classification, test plan, review); skip execution | No |
+| `--dry-run` | Run Stages 1-5 only (init, knowledge retrieval, dep classification, test plan, review); skip execution | No |
 | `--status <RUN_ID>` | Print run status and exit | No |
 
 ### Credentials
@@ -156,10 +179,11 @@ output/qa-browser-test/<RUN_ID>/
 ├── task.json                     ← workflow state (stage/scenario statuses, per-item progress)
 ├── run.json                      ← run metadata (timestamps, spawn history, last_active_stage)
 ├── debug.md                      ← debug log (when --debug)
-├── objects_to_create.json        ← Stage 2 output; updated by Stage 5 (created: true per item)
-├── test_progress.md              ← Stage 3 output; updated by Stages 5 & 6
-├── review_result.md              ← Stage 4 output
-├── lessons_learned.md            ← Stage 7 output
+├── objects_to_create.json        ← Stage 3 output; updated by Stage 6 (created: true per item)
+├── test_progress.md              ← Stage 4 output; updated by Stages 6 & 7
+├── review_result.md              ← Stage 5 output
+├── lessons_learned.md            ← Stage 8 output
+├── context/wiki_knowledge.md     ← Stage 2 output (present only when articles found)
 ├── spawn_manifest_*.json         ← one per spawn point
 ├── context/
 │   ├── qa_plan_input.md
@@ -210,7 +234,7 @@ Stage 4 writes a single markdown file with deterministic section anchors (so Sta
 **Notes:** (populated during execution)
 ```
 
-**Stage 3 mandate:** every step that references a file or object must use the exact name from `objects_to_create.json`. The reviewer (Stage 4) fails the plan if any reference is vague.
+**Stage 4 mandate:** every step that references a file or object must use the exact name from `objects_to_create.json`. The reviewer (Stage 5) fails the plan if any reference is vague.
 
 ## Orchestrator Loop
 
@@ -234,9 +258,9 @@ For each spawn point:
 4. Re-run with `--resume <RUN_ID>` to continue to the next stage.
 5. Repeat until no more `SPAWN_MANIFEST:` signals.
 
-### Stage 5 Execution Loop
+### Stage 6 Execution Loop
 
-Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles Stage 5 directly (see above). Stage 6 emits one `SPAWN_MANIFEST` per scenario (sequential execution for learning propagation).
+Stage 6 emits `spawn_manifest_objects.json` and exits. The orchestrator handles Stage 6 directly (see above). Stage 7 emits one `SPAWN_MANIFEST` per scenario (sequential execution for learning propagation).
 
 ## Required Environment Variables
 

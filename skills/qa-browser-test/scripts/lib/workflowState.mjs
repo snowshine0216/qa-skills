@@ -9,12 +9,14 @@ import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
 
 export const STAGE_ORDER = [
   'init',
+  'knowledge_retrieval',
   'dependency_classification',
   'test_plan',
   'review',
   'object_creation',
   'execution',
   'learning',
+  'knowledge_injection',
 ]
 
 // Pure: create a default stage object
@@ -36,12 +38,14 @@ export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
     },
     stages: {
       init: defaultStage(),
+      knowledge_retrieval: defaultStage(),
       dependency_classification: defaultStage(),
       test_plan: defaultStage(),
       review: defaultStage(),
       object_creation: defaultStage('pending'),
       execution: defaultStage(),
       learning: defaultStage(),
+      knowledge_injection: defaultStage(),
     },
     review_iteration: 0,
     scenarios: [],
@@ -59,12 +63,14 @@ export function defaultRun(runId) {
     updated_at: timestamp,
     last_active_stage: null,
     init_completed_at: null,
+    knowledge_retrieval_completed_at: null,
     dependency_classification_completed_at: null,
     test_plan_completed_at: null,
     review_completed_at: null,
     object_creation_completed_at: null,
     execution_completed_at: null,
     learning_completed_at: null,
+    knowledge_injection_completed_at: null,
     spawn_history: [],
     summary: null,
   }
@@ -82,7 +88,7 @@ export function updateStageStatus(task, stage, status) {
   }
   return {
     ...task,
-    status: status === 'completed' && stage === 'learning' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress',
+    status: stage === 'knowledge_injection' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress',
     stages: { ...task.stages, [stage]: updatedStage },
     updated_at: timestamp,
   }
@@ -98,8 +104,10 @@ export function updateScenarioStatus(task, scenarioId, status, details = {}) {
 }
 
 // Pure: check if the run is completed
+// knowledge_injection is the final stage; it may be 'completed' or 'skipped' (non-fatal)
 export function isRunCompleted(task) {
-  return task.stages?.learning?.status === 'completed'
+  const injStatus = task.stages?.knowledge_injection?.status
+  return injStatus === 'completed' || injStatus === 'skipped'
 }
 
 // Pure: mark a stage as in_progress — returns updated task
@@ -130,7 +138,8 @@ export function finishStage(task, run, stageKey, { status = 'completed', skipped
     ...(status === 'completed' ? { completed_at: timestamp } : {}),
     ...(skipped_reason ? { skipped_reason } : {}),
   }
-  const taskStatus = status === 'completed' && stageKey === 'learning' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress'
+  // knowledge_injection is the final stage; completed OR skipped both close the run
+  const taskStatus = stageKey === 'knowledge_injection' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress'
   const updatedTask = {
     ...task,
     status: taskStatus,
@@ -186,7 +195,12 @@ export async function loadState(runDir, options = {}) {
   const { runId, qaPlanPath, envUrl, user, flags } = options
 
   const task = existingTask
-    ? { ...defaultTask(runId, qaPlanPath, envUrl, user, flags), ...existingTask }
+    ? {
+        ...defaultTask(runId, qaPlanPath, envUrl, user, flags),
+        ...existingTask,
+        // Deep-merge stages so new default stages appear in old task.json files (backwards compat)
+        stages: { ...defaultTask(runId, qaPlanPath, envUrl, user, flags).stages, ...existingTask.stages },
+      }
     : defaultTask(runId, qaPlanPath, envUrl, user, flags)
 
   const run = existingRun
