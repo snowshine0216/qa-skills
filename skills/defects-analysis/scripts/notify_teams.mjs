@@ -73,7 +73,10 @@ async function main() {
 }
 
 const currentPath = realpathSync(fileURLToPath(import.meta.url))
-const executedPath = process.argv[1] ? realpathSync(resolve(process.argv[1])) : ''
+const executedPath = (() => {
+  try { return process.argv[1] ? realpathSync(resolve(process.argv[1])) : '' }
+  catch { return resolve(process.argv[1] || '') }
+})()
 if (currentPath === executedPath) {
   main().catch(err => { console.error(err.message); process.exit(1) })
 }

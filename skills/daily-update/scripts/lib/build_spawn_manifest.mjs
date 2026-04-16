@@ -105,7 +105,10 @@ function readMaterialsText(runDir) {
 
 // CLI entry point
 const currentPath = realpathSync(fileURLToPath(import.meta.url))
-const executedPath = process.argv[1] ? realpathSync(resolve(process.argv[1])) : ''
+const executedPath = (() => {
+  try { return process.argv[1] ? realpathSync(resolve(process.argv[1])) : '' }
+  catch { return resolve(process.argv[1] || '') }
+})()
 if (currentPath === executedPath) {
   const [, , runDate, runDir] = process.argv
   if (!runDate || !runDir) {
