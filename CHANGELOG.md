@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.25.0] - 2026-04-16
+
+### Added
+- **`qa-plan-orchestrator`: feature-scoped banned-token injection in Phase 4a/4b prompts** — `promptBuilders.mjs` now scans on-disk context artifacts (`confluence_design_*`, `jira_issue_*`, `jira_related_issues_*`) and `task.request_requirements` for camelCase identifiers and all-caps acronyms, then injects a "Do not use these verbatim" list into the subagent prompt. Subagents see the concrete list up front instead of discovering it through repeated validator rejections.
+- **`qa-plan-orchestrator`: inline 3-level Out-of-Scope / Assumptions example in Phase 4b prompt** — the required structure (top-layer → subcategory → scenario → action steps) is now shown inline in the prompt, not just referenced in `phase4b-contract.md`.
+- **`qa-plan-orchestrator`: explicit table schemas in subagent-quick-checklist.md** — Phase 5a "Review-notes" section now lists the 6-column Context Artifact Coverage Audit row format, 5-column Section Review Checklist, and 5-column Blocking Findings Resolution (with "none" marker and status-in-last-cell rule), plus a row-count self-check that counts `##` headings per source file. Phase 5b "Checkpoint checks" now shows the 5-column Checkpoint Summary row format with worked examples and the Advisory Checkpoint Resolution status-is-last-cell requirement.
+- **`qa-plan-orchestrator`: Checkpoint Summary template in `references/checkpoints.md`** — filled-in example rows covering Checkpoint 1 through Checkpoint 17 plus the `supporting_context_and_gap_readiness` row so Phase 5b subagents have a concrete format to copy.
+- **`strategy-knowledge`: `knowledgeInjector.mjs`** — programmatic wrapper around `collect` + `compile` with lazy default imports. `qa-plan-orchestrator` Phase 7 already dynamically imports this module; now the import resolves and the wiki auto-injection pipeline actually runs. Accepts `collectFn`/`compileFn` overrides for test isolation. Bundled with 5 unit tests covering empty-collect, successful compile, compile error propagation, thrown errors, and argument plumbing.
+
+### Fixed
+- **`qa-plan-orchestrator`: Phase 7 wiki auto-injection silently skipped** — `runPhase.mjs` imported `strategy-knowledge/scripts/lib/knowledgeInjector.mjs` which did not exist, so every Phase 7 run fell through to the advisory fallback (printing the manual `run.sh collect && compile` command) without ever updating the wiki. Creating the missing module restores the bidirectional wiki integration documented in SKILL.md. No change to `runPhase.mjs` required — the existing `{ compiled, error }` contract is preserved.
+
 ## [0.7.24.0] - 2026-04-15
 
 ### Added

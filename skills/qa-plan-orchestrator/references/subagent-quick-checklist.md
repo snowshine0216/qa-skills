@@ -67,15 +67,33 @@ of: `accept`, `return phase5a`, `return phase5b`.
 ### For Phase 4a specifically
 - Did I avoid canonical top-layer grouping?
 - Did I stay at subcategory → scenario → atomic steps only?
-- Do all leaf steps (indent ≥ 8) use plain user-observable language with no camelCase identifiers or SDK tokens?
-  - WRONG: `Open ExpressionConstantPopup and verify X-MSTR-AuthToken`
-  - RIGHT: `Open the expression constant dialog and verify the authentication token header`
 
 ### For Phase 4b and later
 - Did I use only canonical top-layer labels?
 - Did I avoid duplicating the same label as both a grouping node and a scenario node unless truly required?
 - When retitling a scenario from Phase 4a, did I keep at least 50% token overlap with the original title?
-- Do all leaf steps (indent ≥ 8) use plain user-observable language with no camelCase identifiers?
+
+### For Phase 4a / 4b — banned at indent ≥ 8 (leaf steps)
+
+The validator rejects any leaf step containing:
+
+- **Implementation tokens (case-insensitive, whole-word or substring):** `service`,
+  `hook`, `sdk`, `bridge api`, `bridge function`, `internal api`, `renderproxy`,
+  `updatefuncreactcomponent`
+- **All-caps acronyms (whole word):** `API`, `DOM`, `CSS`, `SDK`, `XSS`
+- **Any camelCase identifier** (regex `/[a-z]+[A-Z][A-Za-z0-9]+/`) — rewrite as plain English:
+  - `supportMSTRFile` → "the file-support feature flag" or "this feature"
+  - `ExpressionConstantPopup` → "the expression constant dialog"
+  - `X-MSTR-AuthToken` → "the authentication token header"
+
+Technical identifiers are only acceptable in scenario titles at indent 4 (subcategory
+depth), never in nested action steps (indent ≥ 8).
+
+- WRONG: `Open ExpressionConstantPopup and verify X-MSTR-AuthToken`
+- RIGHT: `Open the expression constant dialog and verify the authentication token header`
+
+If the prompt injected a feature-scoped "Do not use these identifiers verbatim" list,
+treat every token in that list as an additional banned token at leaf depth.
 
 ---
 
@@ -101,7 +119,32 @@ Keep them separate.
 
 ## Review-notes checks (Phase 5a)
 
-- Does `## Context Artifact Coverage Audit` enumerate exact artifact headings instead of `all sections`?
+### Table schemas (validator-enforced)
+
+- `## Context Artifact Coverage Audit` — **6 columns per row:**
+  artifact path | `## Section` | disposition | mapped plan section | checkpoint | notes
+  - One row PER `##` heading in each source file (NOT one row per file — never `all sections`)
+  - If disposition is `consumed`, mapped plan section must be non-empty
+- `## Section Review Checklist` — **5 columns per row:**
+  section | checkpoint | status | evidence | required action
+  - Must cover all 10 canonical top-layer sections (EndToEnd, Core Functional Flows,
+    Error Handling / Recovery, Regression / Known Risks, Compatibility, Security,
+    i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions)
+  - If status is `fail`, required action must be non-empty
+- `## Blocking Findings Resolution` — **5 columns per row, status in the LAST cell:**
+  - If there are no blocking findings, write `- None.` as a bullet (the word "none"
+    must appear, matched case-insensitive by `\bnone\b`)
+  - Last cell must be exactly `resolved` or `blocked` (no other terminal values)
+
+### Row-count self-check (before submitting)
+
+For every source file referenced in the Coverage Audit:
+1. Count the `##` headings in that file
+2. Confirm the audit table has that many rows for that file
+3. If counts disagree, add the missing rows (one per heading) or split merged rows
+
+### Content checks (keep)
+
 - Does `## Coverage Preservation Audit` include rows for:
   - preserved scenarios
   - clarified scenarios
@@ -115,12 +158,38 @@ Keep them separate.
 
 ## Checkpoint checks (Phase 5b)
 
-### Checkpoint audit
-- Does `## Checkpoint Summary` use exact labels:
-  - `Checkpoint 1`
-  - ...
-  - `Checkpoint 17`
-- Does every checkpoint row include evidence and required action or `none`?
+### `## Checkpoint Summary` — 5 columns, EXACT format
+
+Row format (the validator parses by position, so ordering is fixed):
+
+```
+- <group> | Checkpoint <N> | <status> | <evidence> | <required action or `none`>
+```
+
+Example rows:
+
+```
+- Foundational | Checkpoint 1 | pass | coverage_ledger_FEAT-1.md | none
+- Risk Containment | Checkpoint 7 | fail | review_notes_FEAT-1.md | Add error-recovery scenarios for upload failure
+- Supporting | supporting_context_and_gap_readiness | pass | review_notes_FEAT-1.md | none
+```
+
+Required:
+- Every label `Checkpoint 1` … `Checkpoint 17` must appear as a row (exact label match)
+- One additional row labeled `supporting_context_and_gap_readiness` is required
+- Every row must have non-empty evidence (literal `none` is rejected for evidence)
+- If status is `fail`, required action must be non-empty and not `none`
+
+### `## Advisory Checkpoint Resolution` — status MUST be the LAST cell
+
+Row format (2+ cells; the validator reads the last cell as status):
+
+```
+- <finding-id> | <description> | <resolution-summary> | <status>
+```
+
+Status (last cell) must be one of: `resolved`, `acknowledged`, `accepted-risk`.
+If no advisory findings, write `- None.` as a bullet (matched by `\bnone\b`).
 
 ### Checkpoint delta
 - Are resolution sections written as row-like bullets, not prose-only paragraphs?
@@ -128,6 +197,7 @@ Keep them separate.
   - `accept`
   - `return phase5a`
   - `return phase5b`
+- Does `## Release Recommendation` exist with at least one non-empty bullet?
 
 ---
 

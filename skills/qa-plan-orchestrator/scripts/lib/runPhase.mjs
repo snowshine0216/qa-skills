@@ -112,6 +112,8 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
         const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir)
         if (result.compiled) {
           console.log(`[wiki] Knowledge compiled for ${featureId}`)
+        } else if (result.reason === 'no-files-collected') {
+          console.log(`[wiki] No output files to ingest for ${featureId}`)
         } else if (result.error) {
           console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
           // Fall back to advisory

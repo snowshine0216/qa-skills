@@ -120,4 +120,64 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  it('phase4b prompt contains a 3-level Out of Scope / Assumptions example', async () => {
+    const dir = await makeFullRunDir('FEAT-13')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-13', dir, {})
+      expect(agent.prompt).toContain('Out of Scope / Assumptions')
+      expect(agent.prompt).toContain('3-level tree')
+      expect(agent.prompt).toContain('Upload Method Limitations')
+      expect(agent.prompt).toContain('Drag-and-drop upload')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4a prompt injects feature-scoped banned tokens from context artifacts', async () => {
+    const dir = await makeFullRunDir('FEAT-14')
+    try {
+      await writeFile(
+        join(dir, 'context', 'confluence_design_FEAT-14.md'),
+        '# Design\n\nOpen ExpressionConstantPopup, dispatch an API call, enable supportMSTRFile.\n'
+      )
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-14', dir, {})
+      expect(agent.prompt).toContain('Do not use these identifiers verbatim')
+      expect(agent.prompt).toContain('ExpressionConstantPopup')
+      expect(agent.prompt).toContain('supportMSTRFile')
+      expect(agent.prompt).toContain('API')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4b prompt injects feature-scoped banned tokens from task.request_requirements', async () => {
+    const dir = await makeFullRunDir('FEAT-15')
+    try {
+      const task = {
+        request_requirements: [
+          { requirement: 'Toggle supportMSTRFile and verify the SDK method returns 200' },
+          'Another requirement mentioning ExpressionConstantPopup',
+        ],
+      }
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-15', dir, task)
+      expect(agent.prompt).toContain('Do not use these identifiers verbatim')
+      expect(agent.prompt).toContain('supportMSTRFile')
+      expect(agent.prompt).toContain('ExpressionConstantPopup')
+      expect(agent.prompt).toContain('SDK')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4a prompt omits the feature-scoped token block when no tokens are present', async () => {
+    const dir = await makeFullRunDir('FEAT-16')
+    try {
+      // No context artifacts with banned-shape tokens, empty request_requirements
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-16', dir, {})
+      expect(agent.prompt).not.toContain('Do not use these identifiers verbatim')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })
