@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.28.0] - 2026-04-16
+
+### Added
+- **`qa-browser-test`: dependency classification layer** — new `dependencyClassifier.mjs` detects platform objects (dossiers, dashboards, reports, prompts) in QA plans using phrase-based regex patterns and classifies dependencies into 4 types: `none`, `files_only`, `objects_only`, `files_and_objects`. Pipeline automatically skips object creation when no platform objects are needed.
+- **`qa-browser-test`: BCED-4945 format progress builder** — new `progressBuilder.mjs` generates test_progress.md with objects section at top, test data files, and test execution matrix. Supports in-place result updates during execution.
+- **`qa-browser-test`: user prompting for missing platform config** — when dependency classification detects platform objects but no `--platform-config` is supplied, the pipeline writes `needs_user_input.json` and halts, prompting the user for object configuration.
+
+### Changed
+- **`qa-browser-test`: 8-stage pipeline** — added `dependency_classification` stage between `prerequisite_analysis` and `test_plan`. Object creation stage is now auto-triggered by classification (no `--create-objects` flag required).
+- **`qa-browser-test`: test_plan.md deprecated** — subagent now produces test_plan.json only. test_progress.md (via progressTracker) is the single human-readable document.
+- **`qa-browser-test`: progressTracker options object** — `initProgressFile` now accepts an options object `{ envInfo, dependencyType, prerequisites, scenarios }` for BCED-4945 format. Legacy positional call still works.
+
 ## [0.7.27.0] - 2026-04-16
 
 ### Fixed
