@@ -11,14 +11,18 @@ import {
   updateStageStatus,
   updateScenarioStatus,
   isRunCompleted,
+  beginStage,
+  finishStage,
+  recordItemCompletion,
+  listPendingItems,
+  appendSpawnHistory,
 } from '../lib/workflowState.mjs'
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {
-    it('has 8 stages in correct order', () => {
+    it('has 7 stages in correct order (prerequisite_analysis removed)', () => {
       expect(STAGE_ORDER).toEqual([
         'init',
-        'prerequisite_analysis',
         'dependency_classification',
         'test_plan',
         'review',
@@ -27,19 +31,21 @@ describe('workflowState', () => {
         'learning',
       ])
     })
+
+    it('does not include prerequisite_analysis', () => {
+      expect(STAGE_ORDER).not.toContain('prerequisite_analysis')
+    })
   })
 
   describe('defaultTask', () => {
     it('creates a task with all stages pending', () => {
       const task = defaultTask('BCIN-2681', '/path/plan.md', 'https://env.com', 'user1', {
-        createObjects: false,
         headless: true,
       })
       expect(task.run_id).toBe('BCIN-2681')
       expect(task.qa_plan_path).toBe('/path/plan.md')
       expect(task.env_url).toBe('https://env.com')
       expect(task.user).toBe('user1')
-      expect(task.flags.create_objects).toBe(false)
       expect(task.flags.headless).toBe(true)
       expect(task.stages.init.status).toBe('pending')
       expect(task.stages.test_plan.status).toBe('pending')
@@ -50,37 +56,37 @@ describe('workflowState', () => {
       expect(task.status).toBe('pending')
     })
 
-    it('sets object_creation to pending by default (classification determines skip)', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+    it('sets object_creation to pending by default', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(task.stages.object_creation.status).toBe('pending')
     })
 
     it('includes dependency_classification stage as pending', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(task.stages.dependency_classification).toBeDefined()
       expect(task.stages.dependency_classification.status).toBe('pending')
     })
 
+    it('does NOT include prerequisite_analysis stage', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      expect(task.stages.prerequisite_analysis).toBeUndefined()
+    })
+
+    it('does NOT include prerequisites array or create_objects flag', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      expect(task.prerequisites).toBeUndefined()
+      expect(task.flags.create_objects).toBeUndefined()
+    })
+
     it('includes timestamps', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(task.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
       expect(task.updated_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     })
 
     it('includes review_iteration defaulting to 0', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(task.review_iteration).toBe(0)
-    })
-
-    it('includes prerequisite_analysis stage as pending', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
-      expect(task.stages.prerequisite_analysis).toBeDefined()
-      expect(task.stages.prerequisite_analysis.status).toBe('pending')
-    })
-
-    it('includes empty prerequisites array', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
-      expect(task.prerequisites).toEqual([])
     })
   })
 
@@ -93,20 +99,25 @@ describe('workflowState', () => {
       expect(run.summary).toBeNull()
     })
 
-    it('includes prerequisite_analysis_completed_at as null', () => {
+    it('includes last_active_stage as null', () => {
       const run = defaultRun('X')
-      expect(run.prerequisite_analysis_completed_at).toBeNull()
+      expect(run.last_active_stage).toBeNull()
     })
 
     it('includes dependency_classification_completed_at as null', () => {
       const run = defaultRun('X')
       expect(run.dependency_classification_completed_at).toBeNull()
     })
+
+    it('does NOT include prerequisite_analysis_completed_at', () => {
+      const run = defaultRun('X')
+      expect(run.prerequisite_analysis_completed_at).toBeUndefined()
+    })
   })
 
   describe('updateStageStatus', () => {
     it('returns new task with updated stage status', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const updated = updateStageStatus(task, 'init', 'completed')
       expect(updated.stages.init.status).toBe('completed')
       expect(updated.stages.init.completed_at).toBeTruthy()
@@ -115,16 +126,122 @@ describe('workflowState', () => {
     })
 
     it('sets started_at on in_progress', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const updated = updateStageStatus(task, 'test_plan', 'in_progress')
       expect(updated.stages.test_plan.status).toBe('in_progress')
       expect(updated.stages.test_plan.started_at).toBeTruthy()
     })
   })
 
+  describe('beginStage / finishStage', () => {
+    it('beginStage sets in_progress + started_at + last_active_stage', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const run = defaultRun('X')
+      const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'dependency_classification')
+      expect(updatedTask.stages.dependency_classification.status).toBe('in_progress')
+      expect(updatedTask.stages.dependency_classification.started_at).toBeTruthy()
+      expect(updatedRun.last_active_stage).toBe('dependency_classification')
+      // Immutable
+      expect(task.stages.dependency_classification.status).toBe('pending')
+    })
+
+    it('finishStage sets completed + completed_at', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const run = defaultRun('X')
+      const { task: started } = beginStage(task, run, 'init')
+      const { task: finished, run: finishedRun } = finishStage(started, run, 'init')
+      expect(finished.stages.init.status).toBe('completed')
+      expect(finished.stages.init.completed_at).toBeTruthy()
+      expect(finishedRun.init_completed_at).toBeTruthy()
+    })
+
+    it('finishStage with status=skipped sets skipped + skipped_reason', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const run = defaultRun('X')
+      const { task: finished } = finishStage(task, run, 'object_creation', {
+        status: 'skipped',
+        skipped_reason: 'No pending items',
+      })
+      expect(finished.stages.object_creation.status).toBe('skipped')
+      expect(finished.stages.object_creation.skipped_reason).toBe('No pending items')
+    })
+
+    it('finishStage on learning marks task as completed', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const run = defaultRun('X')
+      const { task: finished } = finishStage(task, run, 'learning')
+      expect(finished.status).toBe('completed')
+    })
+  })
+
+  describe('recordItemCompletion', () => {
+    it('increments items_completed and removes itemKey from items_pending', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const taskWithItems = {
+        ...task,
+        stages: {
+          ...task.stages,
+          object_creation: {
+            status: 'in_progress',
+            items_total: 3,
+            items_completed: 0,
+            items_pending: ['file_a.csv', 'file_b.csv', 'Dashboard-1'],
+          },
+        },
+      }
+      const updated = recordItemCompletion(taskWithItems, 'object_creation', 'file_a.csv')
+      expect(updated.stages.object_creation.items_completed).toBe(1)
+      expect(updated.stages.object_creation.items_pending).toEqual(['file_b.csv', 'Dashboard-1'])
+      // Immutable
+      expect(taskWithItems.stages.object_creation.items_completed).toBe(0)
+    })
+  })
+
+  describe('listPendingItems', () => {
+    it('returns items_pending array for a stage', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const taskWithItems = {
+        ...task,
+        stages: {
+          ...task.stages,
+          object_creation: {
+            status: 'in_progress',
+            items_pending: ['a.csv', 'Dashboard-1'],
+          },
+        },
+      }
+      expect(listPendingItems(taskWithItems, 'object_creation')).toEqual(['a.csv', 'Dashboard-1'])
+    })
+
+    it('returns empty array when stage has no items_pending', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      expect(listPendingItems(task, 'object_creation')).toEqual([])
+    })
+  })
+
+  describe('appendSpawnHistory', () => {
+    it('appends an entry to run.spawn_history immutably', () => {
+      const run = defaultRun('X')
+      const entry = { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' }
+      const updated = appendSpawnHistory(run, entry)
+      expect(updated.spawn_history).toHaveLength(1)
+      expect(updated.spawn_history[0]).toEqual(entry)
+      // Immutable
+      expect(run.spawn_history).toHaveLength(0)
+    })
+
+    it('preserves existing history entries', () => {
+      const run = { ...defaultRun('X'), spawn_history: [{ stage: 'init', status: 'done' }] }
+      const updated = appendSpawnHistory(run, { stage: 'test_plan', status: 'pending' })
+      expect(updated.spawn_history).toHaveLength(2)
+      expect(updated.spawn_history[0].stage).toBe('init')
+      expect(updated.spawn_history[1].stage).toBe('test_plan')
+    })
+  })
+
   describe('updateScenarioStatus', () => {
     it('updates scenario in the scenarios array', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const withScenarios = {
         ...task,
         scenarios: [
@@ -147,13 +264,13 @@ describe('workflowState', () => {
 
   describe('isRunCompleted', () => {
     it('returns true when learning stage is completed', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const done = updateStageStatus(task, 'learning', 'completed')
       expect(isRunCompleted(done)).toBe(true)
     })
 
     it('returns false when learning stage is not completed', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { createObjects: false, headless: true })
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(isRunCompleted(task)).toBe(false)
     })
   })
@@ -167,7 +284,7 @@ describe('workflowState', () => {
           qaPlanPath: '/plan.md',
           envUrl: 'http://test.com',
           user: 'u',
-          flags: { createObjects: false, headless: true },
+          flags: { headless: true },
         })
         expect(state.task.run_id).toBe('BCIN-1234')
         expect(state.task.stages.init.status).toBe('pending')
@@ -186,7 +303,7 @@ describe('workflowState', () => {
           qaPlanPath: '/plan.md',
           envUrl: 'http://test.com',
           user: 'u',
-          flags: { createObjects: false, headless: true },
+          flags: { headless: true },
         })
         const updatedTask = updateStageStatus(state.task, 'init', 'completed')
         await saveState({ ...state, task: updatedTask })
@@ -196,7 +313,7 @@ describe('workflowState', () => {
           qaPlanPath: '/plan.md',
           envUrl: 'http://test.com',
           user: 'u',
-          flags: { createObjects: false, headless: true },
+          flags: { headless: true },
         })
         expect(reloaded.task.stages.init.status).toBe('completed')
         expect(reloaded.task.run_id).toBe('BCIN-5678')
@@ -208,24 +325,22 @@ describe('workflowState', () => {
     it('merges existing state on resume', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'wf-test-'))
       try {
-        // First run: complete init
         const state1 = await loadState(dir, {
           runId: 'BCIN-RES',
           qaPlanPath: '/plan.md',
           envUrl: 'http://test.com',
           user: 'u',
-          flags: { createObjects: false, headless: true },
+          flags: { headless: true },
         })
         const updated1 = updateStageStatus(state1.task, 'init', 'completed')
         await saveState({ ...state1, task: updated1 })
 
-        // Resume: load again
         const state2 = await loadState(dir, {
           runId: 'BCIN-RES',
           qaPlanPath: '/plan.md',
           envUrl: 'http://test.com',
           user: 'u',
-          flags: { createObjects: false, headless: true },
+          flags: { headless: true },
         })
         expect(state2.task.stages.init.status).toBe('completed')
         expect(state2.task.stages.test_plan.status).toBe('pending')
@@ -242,7 +357,7 @@ describe('workflowState', () => {
           qaPlanPath: '/plan.md',
           envUrl: 'http://test.com',
           user: 'u',
-          flags: { createObjects: false, headless: true },
+          flags: { headless: true },
         })
         expect(state.task.review_iteration).toBe(0)
 
@@ -254,7 +369,7 @@ describe('workflowState', () => {
           qaPlanPath: '/plan.md',
           envUrl: 'http://test.com',
           user: 'u',
-          flags: { createObjects: false, headless: true },
+          flags: { headless: true },
         })
         expect(reloaded.task.review_iteration).toBe(2)
       } finally {

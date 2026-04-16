@@ -132,13 +132,25 @@ ${prereqSection ? '\n' + prereqSection + '\n' : ''}
   await writeFile(filePath, header, 'utf8')
 }
 
-// I/O: append a scenario result to the progress file (row + detail section)
+// I/O: append a scenario result to the progress file.
+// Detects format:
+//   - BCED-4945 format (has "## 4. Test Execution Matrix"): updates the pre-populated
+//     matrix row in place (no duplicate rows, no detail section).
+//   - Legacy format (has "## Detailed Test Results"): appends row + detail section.
 export async function updateProgressFile(filePath, result) {
   const content = await readFile(filePath, 'utf8')
+
+  // BCED-4945 format: update matrix row in place
+  if (content.includes('## 4. Test Execution Matrix')) {
+    const { updateTestResult } = await import('./progressBuilder.mjs')
+    const updated = updateTestResult(content, result.id, result)
+    await writeFile(filePath, updated, 'utf8')
+    return
+  }
+
+  // Legacy format: append row + detail section
   const row = buildProgressRow(result)
   const detail = buildDetailSection(result)
-
-  // Insert table row before "## Detailed Test Results"
   const detailMarker = '## Detailed Test Results'
   const markerIndex = content.indexOf(detailMarker)
 

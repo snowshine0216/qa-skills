@@ -2,25 +2,26 @@
 //
 // 6 criteria from the design doc, weights sum to 100%.
 // Score >= 7 → PASS, < 7 → FAIL.
+// Reviewer reads test_progress.md (markdown) directly.
 
 const RUBRICS = [
   {
     id: 'coverage_completeness',
     name: 'Coverage completeness',
     weight: 25,
-    description: 'Every scenario in QA plan has a corresponding test plan entry',
+    description: 'Every scenario in QA plan has a corresponding ### scenario-NN section in test_progress.md',
   },
   {
     id: 'skip_justification',
     name: 'Skip justification',
     weight: 15,
-    description: 'Each testable:false scenario has a specific, reasonable reason',
+    description: 'Each scenario marked as not testable has a specific, reasonable reason in its Notes or Steps',
   },
   {
     id: 'object_inventory',
     name: 'Object inventory',
     weight: 20,
-    description: 'All required test objects are listed with creation instructions. Prerequisites from prerequisites.json are referenced by name, not as vague "Prepare file" steps.',
+    description: 'All prerequisites from objects_to_create.json must be listed by their exact names in the Prerequisites section. No vague "Prepare a file" steps — every reference uses the exact name (e.g., test_prompt_3col.csv, QA-AttrQual-Category-Dashboard).',
   },
   {
     id: 'step_specificity',
@@ -32,7 +33,7 @@ const RUBRICS = [
     id: 'dependency_ordering',
     name: 'Dependency ordering',
     weight: 10,
-    description: 'depends_on relationships are correct; no circular deps',
+    description: 'Scenarios that depend on prerequisites reference them correctly; no circular or missing deps',
   },
   {
     id: 'environment_accuracy',
@@ -64,24 +65,27 @@ export function scoreReview(criterionScores) {
   return { score, verdict, breakdown }
 }
 
-export function formatReviewPrompt(rubrics, testPlanText, prerequisiteInventory = null) {
+export function formatReviewPrompt(rubrics, testPlanText, objectsToCreate = null) {
   const rubricTable = rubrics
     .map((r) => `| ${r.id} | ${r.name} | ${r.weight}% | ${r.description} |`)
     .join('\n')
 
-  const prereqSection = prerequisiteInventory && prerequisiteInventory.summary.total > 0
-    ? `\n## Available Prerequisites
+  const prereqSection = objectsToCreate && (
+    (objectsToCreate.standalone_files || []).length > 0 ||
+    (objectsToCreate.strategy_objects || []).length > 0
+  )
+    ? `\n## Dependency Reference (objects_to_create.json)
 
-The following prerequisites were prepared by the prerequisite analysis stage. The test plan should reference these by name, not with vague "Prepare file" steps.
+The following items were identified in Stage 3. Verify that test_progress.md references them by their EXACT names.
 
-**Standalone files:** ${prerequisiteInventory.standalone.map((p) => p.object_name).join(', ') || 'none'}
-**Platform objects:** ${prerequisiteInventory.platform.map((p) => p.object_name).join(', ') || 'none'}
+**Standalone files:** ${(objectsToCreate.standalone_files || []).map((f) => f.name).join(', ') || 'none'}
+**Strategy objects:** ${(objectsToCreate.strategy_objects || []).map((o) => o.name).join(', ') || 'none'}
 
-When scoring object_inventory, verify that the test plan references these prerequisites by their actual names.
+When scoring object_inventory, verify that the test plan steps reference these prerequisites by their exact names (not as vague "Prepare a file" steps).
 `
     : ''
 
-  return `You are a QA test plan reviewer. Review the test plan below against these rubrics.
+  return `You are a QA test plan reviewer. Review the test plan (test_progress.md) below against these rubrics.
 
 ## Rubrics
 
@@ -120,7 +124,7 @@ Return a JSON object:
 }
 \`\`\`
 
-## Test Plan
+## Test Plan (test_progress.md)
 
 ${testPlanText}
 `

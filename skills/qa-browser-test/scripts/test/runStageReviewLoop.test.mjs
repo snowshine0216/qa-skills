@@ -99,8 +99,8 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
 
-      // Pre-write test_plan.md (review stage needs to read it)
-      writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify([{ id: 'scenario-01', title: 'Test', steps: [] }]))
+      // Pre-write test_progress.md (review stage needs to read it)
+      writeFileSync(join(runDir, 'test_progress.md'), '# Test Progress\n\n## Scenarios\n\n### scenario-01 — Test (P1)\n**Status:** ⏳ Pending\n')
 
       // Pre-write FAIL review result (simulates reviewer subagent output)
       writeFileSync(join(runDir, 'review_result.md'), FAIL_REVIEW_RESULT)
@@ -140,7 +140,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
 
-      writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify([{ id: 'scenario-01', title: 'Test', steps: [] }]))
+      writeFileSync(join(runDir, 'test_progress.md'), '# Test Progress\n\n## Scenarios\n\n### scenario-01 — Test (P1)\n**Status:** ⏳ Pending\n')
       writeFileSync(join(runDir, 'review_result.md'), FAIL_REVIEW_RESULT)
 
       // iteration = 3 → max reached, must proceed to completed
@@ -173,7 +173,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
 
-      writeFileSync(join(runDir, 'test_plan.json'), JSON.stringify([{ id: 'scenario-01', title: 'Test', steps: [] }]))
+      writeFileSync(join(runDir, 'test_progress.md'), '# Test Progress\n\n## Scenarios\n\n### scenario-01 — Test (P1)\n**Status:** ⏳ Pending\n')
       writeFileSync(join(runDir, 'review_result.md'), PASS_REVIEW_RESULT)
 
       const task = makeReviewInProgressTask('REVIEW-LOOP-03', 0)

@@ -213,4 +213,171 @@ describe('progressTracker', () => {
       }
     })
   })
+
+  describe('initProgressFile with BCED-4945 format (options object)', () => {
+    it('uses BCED-4945 format when dependencyType is provided', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'progress-test-'))
+      try {
+        const filePath = join(dir, 'test_progress.md')
+        await initProgressFile(filePath, {
+          envInfo: { url: 'https://test.example.com/Library/', user: 'mstr1', project: 'Tutorial' },
+          issueKey: 'BCIN-9999',
+          dependencyType: 'files_only',
+          prerequisites: {
+            standalone: [{ object_name: 'test_5values.txt', file_extension: '.txt', ready: true }],
+            platform: [],
+          },
+          scenarios: [
+            { id: 'scenario-01', title: 'Login test', priority: 'P1' },
+            { id: 'scenario-02', title: 'Import test', priority: 'P2' },
+          ],
+        })
+        const content = readFileSync(filePath, 'utf8')
+        expect(content).toContain('BCIN-9999')
+        expect(content).toContain('## 1. Test Environment')
+        expect(content).toContain('## 3. Test Data Files')
+        expect(content).toContain('test_5values.txt')
+        expect(content).toContain('## 4. Test Execution Matrix')
+        expect(content).toContain('Login test')
+        expect(content).toContain('Import test')
+        expect(content).not.toContain('## 2. Test Objects')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('includes objects section when dependencyType is objects_only', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'progress-test-'))
+      try {
+        const filePath = join(dir, 'test_progress.md')
+        await initProgressFile(filePath, {
+          envInfo: { url: 'https://test.example.com/', user: 'admin' },
+          issueKey: 'BCED-4945',
+          dependencyType: 'objects_only',
+          prerequisites: {
+            standalone: [],
+            platform: [{ object_name: 'Dashboard-1', object_type: 'dashboard', ready: false, save_location: 'Shared/QA' }],
+          },
+          scenarios: [{ id: 'scenario-01', title: 'Dashboard test', priority: 'P1' }],
+        })
+        const content = readFileSync(filePath, 'utf8')
+        expect(content).toContain('## 2. Test Objects')
+        expect(content).toContain('Dashboard-1')
+        expect(content).not.toContain('## 3. Test Data Files')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('includes both objects and files when dependencyType is files_and_objects', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'progress-test-'))
+      try {
+        const filePath = join(dir, 'test_progress.md')
+        await initProgressFile(filePath, {
+          envInfo: { url: 'https://test.example.com/', user: 'admin' },
+          issueKey: 'BCIN-1234',
+          dependencyType: 'files_and_objects',
+          prerequisites: {
+            standalone: [{ object_name: 'data.csv', file_extension: '.csv', ready: true }],
+            platform: [{ object_name: 'Report-1', object_type: 'report', ready: true, save_location: 'Shared/QA' }],
+          },
+          scenarios: [],
+        })
+        const content = readFileSync(filePath, 'utf8')
+        expect(content).toContain('## 2. Test Objects')
+        expect(content).toContain('Report-1')
+        expect(content).toContain('## 3. Test Data Files')
+        expect(content).toContain('data.csv')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('skips objects and files sections when dependencyType is none', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'progress-test-'))
+      try {
+        const filePath = join(dir, 'test_progress.md')
+        await initProgressFile(filePath, {
+          envInfo: { url: 'https://test.example.com/', user: 'admin' },
+          issueKey: 'BCIN-5555',
+          dependencyType: 'none',
+          prerequisites: { standalone: [], platform: [] },
+          scenarios: [{ id: 'scenario-01', title: 'Basic test', priority: 'P1' }],
+        })
+        const content = readFileSync(filePath, 'utf8')
+        expect(content).toContain('BCIN-5555')
+        expect(content).toContain('## 4. Test Execution Matrix')
+        expect(content).not.toContain('## 2. Test Objects')
+        expect(content).not.toContain('## 3. Test Data Files')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  })
+
+  describe('updateProgressFile with BCED-4945 format', () => {
+    it('updates the matrix row in place (no duplicate rows) for BCED-4945 format', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'progress-test-'))
+      try {
+        const filePath = join(dir, 'test_progress.md')
+        await initProgressFile(filePath, {
+          envInfo: { url: 'https://test.example.com/', user: 'admin' },
+          issueKey: 'BCIN-9999',
+          dependencyType: 'none',
+          prerequisites: { standalone: [], platform: [] },
+          scenarios: [
+            { id: 'scenario-01', title: 'Login test', priority: 'P1' },
+            { id: 'scenario-02', title: 'Import test', priority: 'P2' },
+          ],
+        })
+
+        await updateProgressFile(filePath, {
+          id: 'scenario-01',
+          title: 'Login test',
+          priority: 'P1',
+          status: 'pass',
+          notes: 'All steps completed',
+        })
+
+        const content = readFileSync(filePath, 'utf8')
+        // Should contain only 2 rows total (not 3) — updated in place, not appended
+        const rowMatches = content.match(/^\| \d+ \| /gm) || []
+        expect(rowMatches).toHaveLength(2)
+        // The updated row should show Done + pass
+        expect(content).toMatch(/\| 1 \| Login test \| P1 \| Done \| pass \|/)
+        // The untouched row should still show Pending
+        expect(content).toMatch(/\| 2 \| Import test \| P2 \| Pending \| - \| - \|/)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('updates multiple rows independently in BCED-4945 format', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'progress-test-'))
+      try {
+        const filePath = join(dir, 'test_progress.md')
+        await initProgressFile(filePath, {
+          envInfo: { url: 'https://test.example.com/', user: 'admin' },
+          issueKey: 'BCIN-8888',
+          dependencyType: 'none',
+          prerequisites: { standalone: [], platform: [] },
+          scenarios: [
+            { id: 'scenario-01', title: 'Test A', priority: 'P1' },
+            { id: 'scenario-02', title: 'Test B', priority: 'P2' },
+          ],
+        })
+
+        await updateProgressFile(filePath, { id: 'scenario-01', title: 'Test A', priority: 'P1', status: 'pass', notes: 'OK' })
+        await updateProgressFile(filePath, { id: 'scenario-02', title: 'Test B', priority: 'P2', status: 'fail', notes: 'Broke' })
+
+        const content = readFileSync(filePath, 'utf8')
+        const rowMatches = content.match(/^\| \d+ \| /gm) || []
+        expect(rowMatches).toHaveLength(2)
+        expect(content).toMatch(/\| 1 \| Test A \| P1 \| Done \| pass \| OK \|/)
+        expect(content).toMatch(/\| 2 \| Test B \| P2 \| Done \| fail \| Broke \|/)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  })
 })

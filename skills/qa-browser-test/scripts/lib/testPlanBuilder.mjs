@@ -1,7 +1,9 @@
-// Pure: build subagent prompt and spawn manifest for Stage 2 (test plan creation).
+// Pure: build subagent prompt and spawn manifest for Stage 4 (test plan creation).
+//
+// The qa-test-planner subagent reads objects_to_create.json and writes test_progress.md
+// with deterministic section anchors so Stages 6 and 7 can update it in place.
 
 import { join } from 'node:path'
-import { buildOutputDirInstruction } from './outputDirInstruction.mjs'
 
 // Pure: format scenario summary for the prompt
 function formatScenarioSummary(scenario) {
@@ -14,12 +16,49 @@ Steps:
 ${stepsText}`
 }
 
-export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowledge = '', prerequisiteContext = '', outputDir = '') {
+// Pure: format objects_to_create.json as a context block for the planner prompt
+function formatObjectsContext(objectsToCreate) {
+  if (!objectsToCreate) return ''
+
+  const lines = ['## Dependencies (from objects_to_create.json)', '']
+  const files = objectsToCreate.standalone_files || []
+  const objects = objectsToCreate.strategy_objects || []
+
+  if (files.length === 0 && objects.length === 0) {
+    lines.push('No dependencies identified. The Prerequisites section should show (none) for both tables.')
+    return lines.join('\n')
+  }
+
+  if (files.length > 0) {
+    lines.push('### Standalone Files')
+    lines.push('| Name | Path | When to Use |')
+    lines.push('| --- | --- | --- |')
+    for (const f of files) {
+      lines.push(`| ${f.name} | ${f.target_path} | ${f.when_to_use} |`)
+    }
+    lines.push('')
+  }
+
+  if (objects.length > 0) {
+    lines.push('### Strategy Objects')
+    lines.push('| Name | Type | When to Use |')
+    lines.push('| --- | --- | --- |')
+    for (const o of objects) {
+      lines.push(`| ${o.name} | ${o.object_type} | ${o.when_to_use} |`)
+    }
+    lines.push('')
+  }
+
+  return lines.join('\n')
+}
+
+export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowledge = '', objectsToCreate = null, outputDir = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
     .join('\n\n')
 
   const scenarioCount = parsedPlan.scenarios.length
+  const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
 
   const wikiSection = wikiKnowledge
     ? `\n## Operational Knowledge (Prior Runs)
@@ -31,11 +70,11 @@ ${wikiKnowledge}
 `
     : ''
 
-  const prerequisiteSection = prerequisiteContext
-    ? `\n${prerequisiteContext}\n`
+  const objectsSection = objectsToCreate
+    ? `\n${formatObjectsContext(objectsToCreate)}\n`
     : ''
 
-  return `You are a QA test plan builder. Convert the QA plan below into a browser-executable test plan.
+  return `You are a QA test plan builder. Convert the QA plan below into a browser-executable test plan written as test_progress.md.
 
 ## Environment
 
@@ -52,65 +91,76 @@ execute JavaScript, upload files, read cookies, press keyboard keys.
 ## QA Plan: ${parsedPlan.title}
 
 ${scenarioSummaries}
-${wikiSection}${prerequisiteSection}## Instructions
+${wikiSection}${objectsSection}## Instructions
 
-Write each test step as a natural language instruction, not CLI command syntax.
+Write test_progress.md with EXACTLY this structure (section anchors are load-bearing):
 
-The QA plan contains ${scenarioCount} scenarios. Your JSON array MUST have exactly ${scenarioCount} entries.
+\`\`\`markdown
+# Test Progress — ${envInfo.project || 'ISSUE_KEY'}
 
-Output ONLY a JSON array of scenario objects (no markdown wrapping). Each scenario object:
+## Status Summary
+- Total: ${scenarioCount}
+- Completed: 0
+- Failed: 0
+- Pending: ${scenarioCount}
 
-\`\`\`json
-{
-  "id": "scenario-01",
-  "title": "Description",
-  "priority": "P1",
-  "preconditions": ["Must be logged in as admin"],
-  "steps": [
-    {
-      "action": "Navigate to the login page at the environment URL",
-      "url": "https://...",
-      "selector_hint": "#login-form",
-      "expected_result": "Login page loads",
-      "blocking": true
-    }
-  ],
-  "depends_on": [],
-  "needs_objects": [],
-  "testable": true,
-  "test_approach": "browser"
-}
+## Prerequisites (from objects_to_create.json)
+
+### Standalone Files
+| Name | Path | Created |
+| --- | --- | --- |
+| <name> | <target_path> | ⏳ |
+
+### Strategy Objects
+| Name | Type | Env | Created |
+| --- | --- | --- | --- |
+| <name> | <type> | (pending) | ⏳ |
+
+## Scenarios
+
+### scenario-01 — <title> (P1)
+**Status:** ⏳ Pending
+**Uses:** <comma-separated names from objects_to_create.json>
+
+**Steps:**
+1. [ ] <natural language instruction>
+2. [ ] ...
+
+**Expected:** <expected result>
+**Notes:** (populated during execution)
 \`\`\`
 
-Field notes:
-- \`action\`: natural language description of what to do.
-- \`url\`: optional, the URL to navigate to for navigation steps.
-- \`blocking\`: true if failure of this step should stop the scenario (e.g., login, navigation). false for non-fatal assertions (e.g., tooltip text check).
-- \`testable\`: false if the scenario cannot be tested via browser with a reason string instead of true.
-- \`needs_objects\`: array of objects that must exist before testing. Each: { object_type, object_name, creation_steps, save_location }.
-- \`depends_on\`: array of scenario IDs that must pass before this one runs.
-- \`test_approach\`: "browser" (default), "api", or "hybrid".
+## MANDATORY RULES
 
-For scenarios that cannot be tested via browser automation, set \`testable\` to a string explaining why (e.g., "Requires physical device" or "Server-side only").
+1. **No vague references.** Every file/object mention in steps must use the EXACT name from the Dependencies section above (e.g., \`test_prompt_3col.csv\`, not "a CSV file").
+2. **Prerequisites section** must list ALL items from the Dependencies section. If there are no dependencies, write:
+   \`\`\`
+   ### Standalone Files
+   (none)
 
-${outputDir ? buildOutputDirInstruction(outputDir) : 'Write the JSON array to the output file.'}
+   ### Strategy Objects
+   (none)
+   \`\`\`
+3. **Section anchors** (\`### scenario-NN —\`, \`**Status:**\`, \`| Name |\`) must be present and stable — do not change their format.
+4. **Scenario count**: you MUST write exactly ${scenarioCount} scenario sections.
+5. **Natural language steps**: write each step as a human instruction, not a CLI command.
+6. The **Uses:** line after each **Status:** lists which prerequisite names that scenario needs.
+
+Write your output to ${outputFile}. The directory already exists; do not create it.
 `
 }
 
 export function buildTestPlanManifest(outputDir, prompt) {
-  // Produces test_plan.json only. test_plan.md generation is deprecated —
-  // test_progress.md (BCED-4945 format) is now the single human-readable document,
-  // created by progressTracker after the review stage completes.
   return {
     requests: [
       {
         openclaw: {
           agentName: 'qa-test-planner',
           args: {
-            label: 'test-plan-json',
+            label: 'test-plan-md',
             task: prompt,
-            output_file: join(outputDir, 'test_plan.json'),
-            output_format: 'json',
+            output_file: join(outputDir, 'test_progress.md'),
+            output_format: 'markdown',
           },
         },
       },
@@ -119,12 +169,13 @@ export function buildTestPlanManifest(outputDir, prompt) {
 }
 
 // Pure: build a rewrite prompt that includes review feedback for re-generation.
-export function buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge = '', prerequisiteContext = '', outputDir = '') {
+export function buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge = '', objectsToCreate = null, outputDir = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
     .join('\n\n')
 
   const scenarioCount = parsedPlan.scenarios.length
+  const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
 
   const wikiSection = wikiKnowledge
     ? `\n## Operational Knowledge (Prior Runs)
@@ -136,8 +187,8 @@ ${wikiKnowledge}
 `
     : ''
 
-  const prerequisiteSection = prerequisiteContext
-    ? `\n${prerequisiteContext}\n`
+  const objectsSection = objectsToCreate
+    ? `\n${formatObjectsContext(objectsToCreate)}\n`
     : ''
 
   return `You are REWRITING a QA test plan that failed review. Fix the issues identified below.
@@ -157,17 +208,16 @@ execute JavaScript, upload files, read cookies, press keyboard keys.
 ## QA Plan: ${parsedPlan.title}
 
 ${scenarioSummaries}
-${wikiSection}${prerequisiteSection}## Previous Review Feedback
+${wikiSection}${objectsSection}## Previous Review Feedback
 
 ${feedback}
 
 ## Instructions
 
-Address every failing criterion from the review feedback above. The QA plan contains ${scenarioCount} scenarios. Your JSON array MUST have exactly ${scenarioCount} entries.
+Address every failing criterion from the review feedback above. You MUST write exactly ${scenarioCount} scenario sections.
 
-Write each test step as a natural language instruction, not CLI command syntax.
+Use the same test_progress.md structure as the original request. Every step that references a file/object must use the EXACT name from the Dependencies section.
 
-Output ONLY a JSON array of scenario objects (same format as original request, no markdown wrapping).
-${outputDir ? buildOutputDirInstruction(outputDir) : ''}
+Write your output to ${outputFile}. The directory already exists; do not create it.
 `
 }

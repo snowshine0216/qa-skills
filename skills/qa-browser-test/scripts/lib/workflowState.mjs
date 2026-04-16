@@ -9,7 +9,6 @@ import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
 
 export const STAGE_ORDER = [
   'init',
-  'prerequisite_analysis',
   'dependency_classification',
   'test_plan',
   'review',
@@ -33,12 +32,10 @@ export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
     user,
     status: 'pending',
     flags: {
-      create_objects: flags.createObjects ?? false,
       headless: flags.headless ?? true,
     },
     stages: {
       init: defaultStage(),
-      prerequisite_analysis: defaultStage(),
       dependency_classification: defaultStage(),
       test_plan: defaultStage(),
       review: defaultStage(),
@@ -47,7 +44,6 @@ export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
       learning: defaultStage(),
     },
     review_iteration: 0,
-    prerequisites: [],
     scenarios: [],
     created_at: timestamp,
     updated_at: timestamp,
@@ -61,8 +57,8 @@ export function defaultRun(runId) {
     run_id: runId,
     started_at: timestamp,
     updated_at: timestamp,
+    last_active_stage: null,
     init_completed_at: null,
-    prerequisite_analysis_completed_at: null,
     dependency_classification_completed_at: null,
     test_plan_completed_at: null,
     review_completed_at: null,
@@ -104,6 +100,78 @@ export function updateScenarioStatus(task, scenarioId, status, details = {}) {
 // Pure: check if the run is completed
 export function isRunCompleted(task) {
   return task.stages?.learning?.status === 'completed'
+}
+
+// Pure: mark a stage as in_progress — returns updated task
+// Sets started_at, updates last_active_stage in run.
+export function beginStage(task, run, stageKey) {
+  const timestamp = nowIso()
+  const currentStage = task.stages[stageKey] || defaultStage()
+  const updatedStage = { ...currentStage, status: 'in_progress', started_at: timestamp }
+  const updatedTask = {
+    ...task,
+    status: task.status === 'completed' ? 'completed' : 'in_progress',
+    stages: { ...task.stages, [stageKey]: updatedStage },
+    updated_at: timestamp,
+  }
+  const updatedRun = { ...run, last_active_stage: stageKey, updated_at: timestamp }
+  return { task: updatedTask, run: updatedRun }
+}
+
+// Pure: mark a stage as completed or skipped — returns updated task + run.
+// status: 'completed' | 'skipped'
+// extra: optional object merged into the stage entry (e.g., { skipped_reason: '...' })
+export function finishStage(task, run, stageKey, { status = 'completed', skipped_reason } = {}) {
+  const timestamp = nowIso()
+  const currentStage = task.stages[stageKey] || defaultStage()
+  const updatedStage = {
+    ...currentStage,
+    status,
+    ...(status === 'completed' ? { completed_at: timestamp } : {}),
+    ...(skipped_reason ? { skipped_reason } : {}),
+  }
+  const taskStatus = status === 'completed' && stageKey === 'learning' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress'
+  const updatedTask = {
+    ...task,
+    status: taskStatus,
+    stages: { ...task.stages, [stageKey]: updatedStage },
+    updated_at: timestamp,
+  }
+  const completedKey = `${stageKey}_completed_at`
+  const updatedRun = {
+    ...run,
+    ...(status === 'completed' ? { [completedKey]: timestamp } : {}),
+    updated_at: timestamp,
+  }
+  return { task: updatedTask, run: updatedRun }
+}
+
+// Pure: record completion of one item in a multi-item stage (e.g., object_creation).
+// Bumps items_completed, removes itemKey from items_pending.
+export function recordItemCompletion(task, stageKey, itemKey) {
+  const timestamp = nowIso()
+  const stage = task.stages[stageKey] || {}
+  const pending = (stage.items_pending || []).filter((k) => k !== itemKey)
+  const updatedStage = {
+    ...stage,
+    items_completed: (stage.items_completed || 0) + 1,
+    items_pending: pending,
+  }
+  return {
+    ...task,
+    stages: { ...task.stages, [stageKey]: updatedStage },
+    updated_at: timestamp,
+  }
+}
+
+// Pure: return the pending work list for a stage (for resume).
+export function listPendingItems(task, stageKey) {
+  return task.stages[stageKey]?.items_pending || []
+}
+
+// Pure: append one entry to run.spawn_history.
+export function appendSpawnHistory(run, entry) {
+  return { ...run, spawn_history: [...(run.spawn_history || []), entry] }
 }
 
 // I/O: load state from runDir, creating defaults if needed

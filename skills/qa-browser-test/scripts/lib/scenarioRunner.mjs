@@ -4,7 +4,6 @@
 // I/O handled by the caller (runStage.mjs).
 
 import { join } from 'node:path'
-import { buildOutputDirInstruction } from './outputDirInstruction.mjs'
 
 // Pure: topological sort of scenarios by depends_on, throws on circular deps
 export function sortByDependency(scenarios) {
@@ -102,7 +101,7 @@ Write your results as:
 2. An overall scenario status: PASS (all steps pass), FAIL (any non-blocking step failed), BLOCKED (a blocking step failed)
 3. Structured lessons for any discoveries
 4. Screenshots saved to the screenshots directory${outputDir ? ` at \`${join(outputDir, 'screenshots', scenario.id)}/\`` : ''}
-${outputDir ? buildOutputDirInstruction(outputDir) : ''}
+${outputDir ? `\nIMPORTANT: First run \`mkdir -p ${outputDir}\` via Bash to ensure the output directory exists. Write all output files to \`${outputDir}/\` using absolute paths.\n` : ''}
 Output a JSON summary:
 \`\`\`json
 {
