@@ -8,7 +8,9 @@
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
 import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
-import { join, dirname, resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { join, dirname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   loadState, saveState, defaultTask, defaultRun,
@@ -98,40 +100,6 @@ async function runInit(state, opts) {
   // Debug: env config
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
 
-  // Wiki knowledge retrieval (non-fatal, operational knowledge only)
-  try {
-    const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
-    const wikiKnowledge = await loadRelevantKnowledge({
-      queryTexts: [
-        task.run_id,
-        task.feature_name,
-        ...(Array.isArray(task.scenarios) ? task.scenarios.map(s => s.title) : []),
-        ...(Array.isArray(task.knowledge_required) ? task.knowledge_required : []),
-      ].filter(Boolean),
-      limit: 5,
-      type: 'operational',
-    })
-    if (wikiKnowledge.articles.length > 0) {
-      const wikiArtifact = _formatWikiKnowledgeArtifact(task.run_id, wikiKnowledge)
-      await writeFile(join(contextDir, 'wiki_knowledge.md'), wikiArtifact, 'utf8')
-      console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} operational articles`)
-      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:wiki', {
-        articlesFound: wikiKnowledge.articles.length,
-        query: task.run_id,
-        status: wikiKnowledge.status || 'ok',
-      }))
-    } else {
-      console.log(`[wiki] No relevant operational knowledge found`)
-      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:wiki', {
-        articlesFound: 0,
-        query: task.run_id,
-        status: 'empty',
-      }))
-    }
-  } catch (err) {
-    console.log(`[wiki] Retrieval skipped: ${err.message}`)
-  }
-
   // Start browse daemon and write connection file (non-fatal — falls back to $B)
   const browseBinary = process.env.GSTACK_BROWSE_BINARY || 'browse'
   try {
@@ -158,6 +126,81 @@ async function runInit(state, opts) {
   await mkdir(join(opts.runDir, 'test-data'), { recursive: true })
 
   const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'init')
+  return { ...state, task: completedTask, run: completedRun }
+}
+
+async function runKnowledgeRetrieval(state, opts) {
+  const { task, run } = state
+  if (task.stages.knowledge_retrieval?.status === 'completed') return state
+
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_retrieval')
+  const contextDir = join(opts.runDir, 'context')
+
+  // Bootstrap wiki catalog if missing on first run (non-fatal)
+  try {
+    const repoRoot = resolve(MODULE_DIR, '../../../..')
+    const knowledgeDirForBootstrap = process.env.KNOWLEDGE_DIR
+      ? resolve(process.env.KNOWLEDGE_DIR)
+      : join(repoRoot, 'knowledge')
+    const catalogPath = join(knowledgeDirForBootstrap, '_catalog.json')
+    if (!existsSync(catalogPath)) {
+      const res = spawnSync(
+        'bash',
+        ['skills/strategy-knowledge/scripts/run.sh', 'reindex'],
+        { cwd: repoRoot, encoding: 'utf8', timeout: 30000, env: { ...process.env, KNOWLEDGE_DIR: knowledgeDirForBootstrap } }
+      )
+      if (res.status === 0) {
+        console.log('[wiki] Catalog bootstrapped (first run)')
+      } else {
+        console.log(`[wiki] Bootstrap skipped: ${res.stderr?.trim() || res.error?.message || 'reindex failed'}`)
+      }
+    }
+  } catch (err) {
+    console.log(`[wiki] Bootstrap skipped: ${err.message}`)
+  }
+
+  // Extract keywords from QA plan content — never use the issue key as a query term
+  let planKeywords = []
+  try {
+    const qaPlanText = await readFile(join(contextDir, 'qa_plan_input.md'), 'utf8')
+    const parsedPlan = parseQaPlan(qaPlanText)
+    planKeywords = [
+      ...parsedPlan.categories,
+      ...parsedPlan.scenarios.map(s => s.subcategory).filter(Boolean),
+      ...(Array.isArray(task.knowledge_required) ? task.knowledge_required : []),
+    ]
+  } catch { /* plan not readable — empty query returns all eligible articles */ }
+
+  // Wiki knowledge retrieval (non-fatal, operational knowledge only)
+  try {
+    const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
+    const wikiKnowledge = await loadRelevantKnowledge({
+      queryTexts: planKeywords,
+      limit: 5,
+      type: 'operational',
+    })
+    if (wikiKnowledge.articles.length > 0) {
+      const wikiArtifact = _formatWikiKnowledgeArtifact(task.run_id, wikiKnowledge)
+      await writeFile(join(contextDir, 'wiki_knowledge.md'), wikiArtifact, 'utf8')
+      console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} operational articles`)
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
+        articlesFound: wikiKnowledge.articles.length,
+        query: planKeywords.join(' '),
+        status: wikiKnowledge.status || 'ok',
+      }))
+    } else {
+      console.log(`[wiki] No relevant operational knowledge found`)
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
+        articlesFound: 0,
+        query: planKeywords.join(' '),
+        status: 'empty',
+      }))
+    }
+  } catch (err) {
+    console.log(`[wiki] Retrieval skipped: ${err.message}`)
+  }
+
+  const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'knowledge_retrieval')
   return { ...state, task: completedTask, run: completedRun }
 }
 
@@ -703,19 +746,65 @@ async function runLearning(state, opts) {
     },
   }
 
-  return { ...state, task: { ...completedTask, status: 'completed' }, run: finalRun }
+  return { ...state, task: completedTask, run: finalRun }
+}
+
+async function runKnowledgeInjection(state, opts) {
+  const { task, run } = state
+  if (task.stages.knowledge_injection?.status === 'completed' || task.stages.knowledge_injection?.status === 'skipped') return state
+
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_injection')
+  const runKey = task.run_id || basename(opts.runDir)
+
+  try {
+    const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+    const repoRoot = resolve(MODULE_DIR, '../../../..')
+    const outputDir = join(repoRoot, 'output')
+    const knowledgeDir = process.env.KNOWLEDGE_DIR
+      ? resolve(process.env.KNOWLEDGE_DIR)
+      : join(repoRoot, 'knowledge')
+    const result = await injectKnowledge('qa-browser-test', runKey, undefined, { outputDir, knowledgeDir })
+
+    if (result.compiled) {
+      console.log(`[wiki:inject] Knowledge compiled for ${runKey}: ${result.articlePath}`)
+      const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'knowledge_injection')
+      return { ...state, task: completedTask, run: completedRun }
+    }
+
+    const skipReason = result.reason || result.error || 'no-files-collected'
+    console.log(`[wiki:inject] Injection skipped (${skipReason})`)
+    const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_injection', {
+      status: 'skipped',
+      skipped_reason: skipReason,
+    })
+    return { ...state, task: skippedTask, run: skippedRun }
+  } catch (importErr) {
+    // Strategy-knowledge module unavailable — print advisory and mark skipped
+    console.log(`[wiki:inject] Injection failed (non-fatal): ${importErr.message}`)
+    try {
+      const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
+      console.log(buildAdvisoryMessage('qa-browser-test', runKey))
+    } catch { /* advisory module unavailable */ }
+    const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_injection', {
+      status: 'skipped',
+      skipped_reason: importErr.message,
+    })
+    return { ...state, task: skippedTask, run: skippedRun }
+  }
 }
 
 // --- Main dispatch ---
 
 const STAGE_HANDLERS = {
   init: runInit,
+  knowledge_retrieval: runKnowledgeRetrieval,
   dependency_classification: runDependencyClassification,
   test_plan: runTestPlan,
   review: runReview,
   object_creation: runObjectCreation,
   execution: runExecution,
   learning: runLearning,
+  knowledge_injection: runKnowledgeInjection,
 }
 
 async function main() {
@@ -751,33 +840,6 @@ async function main() {
   try {
     state = await handler(state, opts)
     await saveState(state)
-    // Inject knowledge into wiki after learning stage completes (non-fatal)
-    if (opts.stage === 'learning' && isRunCompleted(state.task)) {
-      const runKey = state.task.run_id || opts.runDir.split('/').pop()
-      try {
-        const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
-        const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
-        const outputDir = join(repoRoot, 'output')
-        const knowledgeDir = join(repoRoot, 'knowledge')
-        const result = await injectKnowledge('qa-browser-test', runKey, { outputDir, knowledgeDir })
-        if (result.compiled) {
-          console.log(`[wiki:post-run] Knowledge compiled for ${runKey}`)
-        } else if (result.skippedReason) {
-          console.log(`[wiki:post-run] Injection skipped: ${result.skippedReason}`)
-        } else if (result.error) {
-          console.log(`[wiki:post-run] Injection failed (non-fatal): ${result.error}`)
-          try {
-            const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
-            console.log(buildAdvisoryMessage('qa-browser-test', runKey))
-          } catch { /* advisory module unavailable */ }
-        }
-      } catch (importErr) {
-        try {
-          const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
-          console.log(buildAdvisoryMessage('qa-browser-test', runKey))
-        } catch { /* skip silently */ }
-      }
-    }
   } catch (err) {
     if (err instanceof SpawnSignal) {
       console.log(`SPAWN_MANIFEST: ${err.manifestPath}`)

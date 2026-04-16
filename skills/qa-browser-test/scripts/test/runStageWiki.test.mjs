@@ -1,11 +1,13 @@
 /**
  * Integration tests for wiki knowledge paths in runStage.mjs.
  *
- * These tests exercise the four wiki integration points via subprocess invocation:
- *   1. runInit — completes without crash; context/ is created; wiki skip logged non-fatally
- *   2. runInit graceful degradation — skips wiki (KNOWLEDGE_DIR pointing to nonexistent path)
- *   3. runExecution — reads context/wiki_knowledge.md and injects UNTRUSTED into scenario prompt
- *   4. runExecution without wiki — proceeds without UNTRUSTED section when wiki file absent
+ * NOTE: wiki retrieval was moved from 'init' to 'knowledge_retrieval' stage.
+ * See runStageKnowledgeRetrieval.test.mjs for the full retrieval test suite.
+ *
+ * These tests cover:
+ *   1. runInit — completes without crash; context/ is created; does NOT write wiki_knowledge.md
+ *   2. runExecution — reads context/wiki_knowledge.md and injects UNTRUSTED into scenario prompt
+ *   3. runExecution without wiki — proceeds without UNTRUSTED section when wiki file absent
  *
  * Isolation strategy:
  *   - Each test uses a real mkdtempSync temp dir (no filesystem mocks)
@@ -27,10 +29,10 @@ const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
 const NODE = process.execPath
 
 // ---------------------------------------------------------------------------
-// Tests: init stage wiki paths
+// Tests: init stage (wiki retrieval moved to knowledge_retrieval stage)
 // ---------------------------------------------------------------------------
 
-describe('runStage — init stage wiki paths', () => {
+describe('runStage — init stage (no wiki retrieval)', () => {
   it('completes init stage without crash and creates context/ directory', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-wiki-test-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
@@ -53,27 +55,19 @@ describe('runStage — init stage wiki paths', () => {
     expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
   })
 
-  it('gracefully skips wiki when KNOWLEDGE_DIR points to nonexistent path (non-fatal)', async () => {
-    const runDir = mkdtempSync(join(tmpdir(), 'runstage-wiki-skip-'))
+  it('does NOT write wiki_knowledge.md during init (wiki moved to knowledge_retrieval)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'runstage-init-nowiki-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
     writeFileSync(qaPlanPath, '# QA Plan\n')
 
-    // Point KNOWLEDGE_DIR at a path that does not exist so loadRelevantKnowledge
-    // returns unavailable — runInit should swallow this gracefully via try/catch.
     const result = spawnSync(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
-      env: {
-        ...process.env,
-        KNOWLEDGE_DIR: '/nonexistent/path/that/does/not/exist',
-      },
+      env: { ...process.env },
       timeout: 10000,
     })
 
-    // Must still exit cleanly — wiki failure is non-fatal
     expect(result.status).toBe(0)
-
-    // No unhandled promise rejection
-    const stderr = result.stderr?.toString() || ''
-    expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
+    // After refactor: init must NOT produce wiki_knowledge.md
+    expect(existsSync(join(runDir, 'context', 'wiki_knowledge.md'))).toBe(false)
   })
 })
 

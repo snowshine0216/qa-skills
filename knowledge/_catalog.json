@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "content_hash": "ab6ce4327d70032770ef4cbbf47d06ed",
+  "entries": [
+    {
+      "slug": "import-prompt-progress",
+      "title": "Import Prompt Progress",
+      "type": "domain",
+      "tags": [
+        "prompt",
+        "report",
+        "authoring",
+        "import"
+      ],
+      "status": "reviewed",
+      "search_text": "import prompt progress prompt report authoring import import prompt progress only 2 of 6 microstrategy prompt types support \"allow element import\": attribute qualification and hierarchy qualification. the import progress indicator polls via rest api endpoint. key facts - attribute qualification prompt: supports \"allow element import\" checkbox on qualification tab - hierarchy qualification prompt: supports \"allow element import\" checkbox on qualification tab - metric qualification prompt: has a qualification tab but does not have the import checkbox",
+      "body_path": "domain/import-prompt-progress.md",
+      "created_at": "2026-04-10T14:30:00Z",
+      "updated_at": "2026-04-14T10:00:00Z",
+      "source": "qa-plan-orchestrator/BCED-4945"
+    },
+    {
+      "slug": "prompt-file-import-datatransfer",
+      "title": "Prompt File Import — JavaScript DataTransfer Injection",
+      "type": "operational",
+      "tags": [
+        "prompt",
+        "file-import",
+        "datatransfer",
+        "javascript",
+        "browser-automation",
+        "library"
+      ],
+      "status": "reviewed",
+      "search_text": "prompt file import — javascript datatransfer injection prompt file-import datatransfer javascript browser-automation library prompt file import — javascript datatransfer injection when automating the \"import file...\" button flow in microstrategy library's prompt answering panel, **do not use native file picker interactions** (e.g., clicking the file input directly or using commands). the file input is hidden and not interactable via standard browser automation. instead, inject the file via javascript . pattern key details - **element id**: — the hidden in the prompt panel. - **file type string**: match the extension b",
+      "body_path": "operational/prompt-file-import-datatransfer.md",
+      "created_at": "2026-04-16T15:40:00Z",
+      "updated_at": "2026-04-16T15:40:00Z",
+      "source": "manual"
+    },
+    {
+      "slug": "report-editor-selectors",
+      "title": "Report Editor Selector Patterns",
+      "type": "operational",
+      "tags": [
+        "selector",
+        "report",
+        "authoring"
+      ],
+      "status": "reviewed",
+      "search_text": "report editor selector patterns selector report authoring report editor selector patterns verified css selectors and xpath locators for the microstrategy report editor. these patterns were discovered during bcin-2681 browser testing and are stable across the tested environment version. key patterns - report editor container: - grid view toggle: - design view toggle: - save button: or - save as dialog: - report name input in save as: - report filter panel: - attribute element list: - metric value cell: - context menu (right-click): - column header: stab",
+      "body_path": "operational/report-editor-selectors.md",
+      "created_at": "2026-04-08T09:00:00Z",
+      "updated_at": "2026-04-14T10:00:00Z",
+      "source": "qa-browser-test/BCIN-2681"
+    },
+    {
+      "slug": "session-timeout-handling",
+      "title": "Session Timeout Handling",
+      "type": "operational",
+      "tags": [
+        "login",
+        "session",
+        "selector"
+      ],
+      "status": "reviewed",
+      "search_text": "session timeout handling login session selector session timeout handling browser-based qa test sessions expire after 30 minutes of inactivity. the session cookie ( ) is set by the microstrategy intelligence server. when a session expires, all api calls return 401 and the browser redirects to the login page. key lessons - session timeout is 30 minutes by default (configurable in microstrategy admin) - the cookie is httponly and secure in production environments - when a session expires mid-test, the browser shows a modal dialog \"session expire",
+      "body_path": "operational/session-timeout-handling.md",
+      "created_at": "2026-04-08T09:00:00Z",
+      "updated_at": "2026-04-14T10:00:00Z",
+      "source": "qa-browser-test/BCIN-2681"
+    }
+  ]
+}
