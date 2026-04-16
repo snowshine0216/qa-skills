@@ -84,13 +84,69 @@ describe('extractAnalogGateCandidates — basic parsing', () => {
 
 ### FEAT-300 — Fixed already (Done, Dev)
 `
+    const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const candidates = extractAnalogGateCandidates(content)
     expect(candidates).toHaveLength(0)
+    consoleSpy.mockRestore()
   })
 
   it('returns empty array when file content is empty string', () => {
+    const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const candidates = extractAnalogGateCandidates('')
     expect(candidates).toHaveLength(0)
+    consoleSpy.mockRestore()
+  })
+})
+
+describe('extractAnalogGateCandidates — Jira key with digits in project prefix', () => {
+  it('parses project keys that mix letters and digits (e.g. QA2-123)', () => {
+    const content = `## Open Defects
+### QA2-123 — Report exporter crashes on empty dataset (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('QA2-123')
+  })
+
+  it('parses project keys with multiple digits (e.g. CI12-45)', () => {
+    const content = `## Open Defects
+### CI12-45 — Build fails on cold cache (Reopened, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('CI12-45')
+  })
+})
+
+describe('extractAnalogGateCandidates — DEFECT_SECTION_RE word boundaries', () => {
+  it('does NOT treat a "Debug" section as a defect section via bug substring', () => {
+    // "Debug Log" contains "bug" as a substring; the old regex false-matched.
+    // A section titled "Debug Log" should NOT collect non-defect-title issues.
+    const content = `## Debug Log
+### PROJ-999 — Some helpful debug trace (To Do, Dev)
+`
+    const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(0)
+    consoleSpy.mockRestore()
+  })
+
+  it('still matches "Open Defects" as a defect section', () => {
+    const content = `## Open Defects
+### PROJ-1 — Real defect (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('PROJ-1')
+  })
+
+  it('still matches "Known Bugs" as a defect section', () => {
+    const content = `## Known Bugs
+### PROJ-2 — Real bug (To Do, Dev)
+`
+    const candidates = extractAnalogGateCandidates(content)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].knowledge_pack_row_id).toBe('PROJ-2')
   })
 })
 

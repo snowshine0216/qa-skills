@@ -32,16 +32,35 @@ const AGENT_WAIT_TIMEOUT = 30 * 60 * 1000 // max time to wait for a spawned agen
 const FULL_PHASES = ['phase0', 'phase1', 'phase2', 'phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6', 'phase7']
 const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
 
+// FINAL_VALIDATORS mirrors the production phase6 call chain in runPhase.mjs:665.
+// Each fn receives (content, task, ctx) where ctx carries the pre-loaded
+// coverage ledger so `final_layering` runs with the same options production uses.
 const FINAL_VALIDATORS = [
-  { name: 'xmind_hierarchy', fn: (content, _task) => validateXMindMarkHierarchy(content) },
-  { name: 'executable_steps', fn: (content, _task) => validateExecutableSteps(content) },
-  { name: 'final_layering', fn: (content, _task) => validateFinalLayering(content) },
+  { name: 'xmind_hierarchy', fn: (content) => validateXMindMarkHierarchy(content) },
+  { name: 'executable_steps', fn: (content) => validateExecutableSteps(content) },
+  { name: 'final_layering', fn: (content, _task, ctx) => validateFinalLayering(content, {
+    minScenariosPerCanonical: 2,
+    coverageLedger: ctx?.coverageLedger || null,
+  }) },
   { name: 'e2e_minimum', fn: (content, task) => {
     const fc = String(task.feature_classification || '').toLowerCase() === 'non_user_facing'
       ? 'non_user_facing' : 'user_facing'
     return validateE2EMinimum(content, { featureClassification: fc })
   }},
 ]
+
+// I/O: load `context/coverage_ledger_<featureId>.json` if present; return null otherwise.
+// Mirrors runPhase.mjs loadCoverageLedgerDocument so eval results match production.
+async function loadCoverageLedgerForEval(runDir, featureId) {
+  if (!featureId) return null
+  const jsonPath = join(runDir, 'context', `coverage_ledger_${featureId}.json`)
+  try {
+    const raw = await readFile(jsonPath, 'utf8')
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
 
 // I/O: load the highest-numbered phase6 draft from the drafts/ subdirectory of runDir
 async function loadFinalDraft(runDir) {
@@ -91,13 +110,18 @@ async function runValidatorsOnly(runDir, caseOverride) {
 
   console.error(`[validators-only] Running validators on ${featureId} (${fc})`)
 
+  // Load coverage ledger JSON so final_layering runs with the same options as
+  // production phase6. Ledger is optional — absence is treated as null.
+  const coverageLedger = await loadCoverageLedgerForEval(runDir, featureId)
+  const ctx = { coverageLedger }
+
   let allPassed = true
   let exitCode = 0
 
   for (const { name, fn } of FINAL_VALIDATORS) {
     let result
     try {
-      result = fn(content, task)
+      result = fn(content, task, ctx)
     } catch (err) {
       console.error(`[validators-only] VALIDATOR THREW: ${name} — ${err.message}`)
       console.error(err.stack)
@@ -199,10 +223,13 @@ async function scoreCase(featureId, runDir) {
   } catch (err) {
     return { ok: false, error: `Cannot read outputs: ${err.message}`, validators: {} }
   }
+  // Load coverage ledger so scoring matches production phase6 behaviour.
+  const coverageLedger = await loadCoverageLedgerForEval(runDir, featureId)
+  const ctx = { coverageLedger }
   const validators = {}
   let allPassed = true
   for (const { name, fn } of FINAL_VALIDATORS) {
-    const r = fn(content, task)
+    const r = fn(content, task, ctx)
     validators[name] = { ok: r.ok, failures: r.failures || [] }
     if (!r.ok) allPassed = false
   }

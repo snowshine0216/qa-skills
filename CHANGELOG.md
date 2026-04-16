@@ -18,6 +18,10 @@
 - **`qa-plan-orchestrator`: null-field guard in `validateManifest`** — manifest entries with null, undefined, or empty `path` or missing `sha256` now produce structured failure messages instead of an opaque `TypeError` crash.
 - **`qa-plan-orchestrator`: duplicate analog gate candidates** — `extractAnalogGateCandidates` now deduplicates by issue key; a defect mentioned in multiple Jira related-issues sections no longer creates multiple `analog_gate` rows that falsely block finalization.
 - **`qa-plan-orchestrator`: `validateArtifactInventoryCoverage` zero-indent regex** — sub-bullet regex changed from `\s+` to `\s*` so inventory section headers at column 0 are counted correctly.
+- **`qa-plan-orchestrator`: Jira-key parser missed digit-prefix projects** — `HEADING_RE` in `extractAnalogGateCandidates` now matches `[A-Z][A-Z0-9]+-\d+` to pick up keys like `QA2-123` and `CI12-45`. Aligns with the repo's canonical Jira-key regex used in `workflowState.mjs`.
+- **`qa-plan-orchestrator`: `DEFECT_SECTION_RE` matched "Debug"** — section-heading regex now uses word boundaries (`\bopen defects?\b|\bdefects?\b|\bbugs?\b`). A section titled "Debug Log" no longer collects unrelated issues as defect candidates.
+- **`qa-plan-orchestrator`: `assertSafePath` not Windows-safe and over-broad** — replaced `startsWith(base + '/')` + `includes('..')` with `path.relative()` containment check. Separator-safe on Windows; stops false-rejecting filenames that legitimately contain `..` as literal text (e.g. `archive..v2.mjs`).
+- **`qa-plan-orchestrator`: eval harness drifted from production phase6** — `run-eval.mjs` now calls `validateFinalLayering(content, { minScenariosPerCanonical: 2, coverageLedger })` matching `runPhase.mjs:665`. Loads `context/coverage_ledger_<featureId>.json` when present. A "pass" in eval now matches a "pass" in production.
 
 ### Changed
 - **`qa-plan-orchestrator`: phase 4a prompt** — adds Journey Synthesis Table contract (user_facing only) with inline example row. +~400 chars.

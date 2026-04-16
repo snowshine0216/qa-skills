@@ -7,22 +7,31 @@
  */
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
 const MANIFEST_FILENAME = 'evidence_manifest.json'
 const REQUIRED_MANIFEST_FIELDS = ['files', 'generator_code_hash', 'source_files_hashed']
 
 /**
  * Throw if relPath is absolute or escapes its base directory.
+ *
+ * Uses path.relative() instead of string startsWith + includes('..') so the
+ * check is separator-safe (Windows-compatible) and doesn't false-reject
+ * filenames that legitimately contain ".." as literal text (e.g. archive..v2.mjs).
+ *
  * @param {string} relPath
  * @param {string} base - Absolute base directory
  */
 function assertSafePath(relPath, base) {
-  if (isAbsolute(relPath) || relPath.includes('..')) {
+  if (isAbsolute(relPath)) {
     throw new Error(`Unsafe path in manifest: ${relPath}`)
   }
-  const resolved = resolve(base, relPath)
-  if (!resolved.startsWith(resolve(base) + '/')) {
+  const baseResolved = resolve(base)
+  const target = resolve(baseResolved, relPath)
+  const rel = relative(baseResolved, target)
+  // If the resolved target is outside the base, relative() yields a string
+  // that starts with ".." (or is absolute on Windows when drives differ).
+  if (rel.startsWith('..') || isAbsolute(rel)) {
     throw new Error(`Path traversal detected in manifest: ${relPath}`)
   }
 }

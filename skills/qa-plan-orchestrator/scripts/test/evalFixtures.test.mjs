@@ -281,6 +281,21 @@ describe('computeCodeHash path-traversal guard', () => {
     const skillRoot = await makeTmpDir()
     await expect(computeCodeHash(skillRoot, ['/etc/passwd'])).rejects.toThrow(/Unsafe path|Path traversal/)
   })
+
+  it('accepts a filename that contains ".." as literal text (e.g. archive..v2.json)', async () => {
+    // Filenames may legitimately contain ".." — only path SEGMENTS equal to ".."
+    // should trigger traversal rejection. A permissive `.includes("..")` check
+    // is over-broad.
+    const skillRoot = await makeTmpDir()
+    await writeFile(join(skillRoot, 'archive..v2.mjs'), 'export const x = 1', 'utf8')
+    const hash = await computeCodeHash(skillRoot, ['archive..v2.mjs'])
+    expect(hash).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('throws when a traversal segment appears after a legitimate ".." filename segment', async () => {
+    const skillRoot = await makeTmpDir()
+    await expect(computeCodeHash(skillRoot, ['archive..v2/../../etc/passwd'])).rejects.toThrow(/Unsafe path|Path traversal/)
+  })
 })
 
 describe('validateManifest null-field guard', () => {

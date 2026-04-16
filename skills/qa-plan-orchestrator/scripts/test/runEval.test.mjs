@@ -87,4 +87,40 @@ describe('run-eval.mjs --validators-only mode', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  // Regression: eval harness must run validateFinalLayering with the same
+  // options production phase6 uses (minScenariosPerCanonical: 2 + coverage
+  // ledger) so a "pass" in eval matches a "pass" in production.
+  it('enforces minScenariosPerCanonical: 2 (matches production phase6 call)', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'min-scenarios-test-'))
+    try {
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      // A plan that has only 1 scenario per canonical layer. Without the
+      // minScenariosPerCanonical option this passes validateFinalLayering.
+      // With minScenariosPerCanonical: 2 it must fail.
+      const plan = [
+        '- Functional',
+        '    - Sub',
+        '        * <P1> Only one scenario',
+        '            - Action',
+        '                - Expected',
+        '- Compatibility',
+        '    - Sub',
+        '        * <P1> Also one scenario',
+        '            - Action',
+        '                - Expected',
+      ].join('\n') + '\n'
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), plan)
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+        feature_id: 'MIN-1',
+        feature_classification: 'user_facing',
+      }))
+      const r = runEval(['--validators-only', '--run-dir', runDir, '--case', 'MIN-1'])
+      // Eval should fail because minScenariosPerCanonical: 2 is now enforced.
+      expect(r.status).not.toBe(0)
+      expect(r.stdout + r.stderr).toMatch(/final_layering|scenario/i)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })

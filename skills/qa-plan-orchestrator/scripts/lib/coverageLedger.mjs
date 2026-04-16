@@ -87,9 +87,12 @@ export function extractAnalogGateCandidates(content) {
   }
 
   // Accepts em-dash (U+2014), en-dash (U+2013), hyphen (-), or double-hyphen (--)
-  const HEADING_RE = /^###\s+([A-Z]+-\d+)\s*(?:—|–|--|-)(?:—|–|--|-)?\s*(.+?)\s*\(([^,)]+),\s*([^)]+)\)\s*$/;
+  // Issue key prefix allows letters followed by optional digits (e.g. BCIN, QA2, CI12)
+  // to match the repo's canonical Jira-key regex used in workflowState.mjs.
+  const HEADING_RE = /^###\s+([A-Z][A-Z0-9]+-\d+)\s*(?:—|–|--|-)(?:—|–|--|-)?\s*(.+?)\s*\(([^,)]+),\s*([^)]+)\)\s*$/;
   const OPEN_STATUS_RE = /^(to do|open|in progress|reopened)$/i;
-  const DEFECT_SECTION_RE = /open defects|defect|bug/i;
+  // Word-boundary anchors prevent "Debug" from matching via the "bug" substring.
+  const DEFECT_SECTION_RE = /\bopen defects?\b|\bdefects?\b|\bbugs?\b/i;
   const DEFECT_TITLE_RE = /\bdefect\b|\bbug\b/i;
 
   const lines = content.split('\n');
