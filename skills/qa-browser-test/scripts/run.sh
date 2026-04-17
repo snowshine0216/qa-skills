@@ -10,41 +10,67 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
 usage() {
-  cat <<'EOF'
+  cat <<'USAGE_EOF'
 Usage: bash skills/qa-browser-test/scripts/run.sh [options]
 
 Required:
-  --qa-plan <path>           Path to qa_plan_final.md
-  --env-url <url>            Test environment URL
+  --qa-plan <path>                 Path to qa_plan_final.md
+
+Environment (at least one --library-url and one --library-user required):
+  --library-url <[slot=]url>       Library URL. Repeatable. Shorthand (no `slot=`) uses `default`.
+  --library-user <[slot=]u:p>      Library user. Repeatable. Shorthand uses `default`.
+  --webstation-url <[slot=]url>    Webstation admin-modeling URL. Repeatable.
+  --webstation-user <[slot=]u:p>   Webstation user. Repeatable.
+  --bi-url <[slot=]url>            Legacy BI Web URL. Repeatable.
+  --bi-user <[slot=]u:p>           BI Web user. Repeatable.
+  --shared-user <slot=u:p>         User that fans out to every role that doesn't already define that slot.
+                                   Slot name is required (no shorthand).
+
+Slot names must match `[a-z][a-z0-9_]*`. `default` is reserved — auto-synthesized only
+by shorthand flags. Mixing shorthand and named flags within the same role is an error.
+
+Env-var equivalents (flag always wins):
+  QA_<ROLE>_<SLOT>_URL       e.g. QA_LIBRARY_DEFAULT_URL
+  QA_<ROLE>_<SLOT>_USER      e.g. QA_LIBRARY_ADMIN_USER
+  QA_<ROLE>_<SLOT>_PASS      e.g. QA_LIBRARY_ADMIN_PASS
+  where <ROLE> is LIBRARY, WEBSTATION, or BI.
 
 Optional:
-  --run-id <id>              Run identifier (defaults to basename of qa-plan parent dir)
-  --no-headless              Show browser (disable headless mode)
-  --credentials <user:pass>  Login credentials (prefer env vars instead)
-  --scenario-timeout <min>   Per-scenario timeout in minutes (default: 10)
-  --batch-size <n>           Scenarios per execution batch (default: 8)
-  --resume <ISSUE_KEY>       Resume an interrupted run
-  --scenario <ids>           Run only specified scenario IDs (comma-separated)
-  --status <RUN_ID>          Print run status and exit
+  --run-id <id>                    Run identifier (defaults to basename of qa-plan parent dir)
+  --no-headless                    Show browser (disable headless mode)
+  --scenario-timeout <min>         Per-scenario timeout in minutes (default: 10)
+  --batch-size <n>                 Scenarios per execution batch (default: 8)
+  --resume <ISSUE_KEY>             Resume an interrupted run
+  --scenario <ids>                 Run only specified scenario IDs (comma-separated)
+  --status <RUN_ID>                Print run status and exit
 
 Debug:
-  --debug                    Enable debug logging (writes debug.md to run dir)
-  --dry-run                  Run Stages 1-5 only (init, knowledge retrieval, dep classification, test plan, review); skip execution
-  --skip-confirm             Skip user review gate between Stage 5 and Stage 6 (for CI/automation)
+  --debug                          Enable debug logging (writes debug.md to run dir)
+  --dry-run                        Run Stages 1-5 only; skip execution
+  --skip-confirm                   Skip user review gate (for CI/automation)
 
-Credentials: Set QA_BROWSER_TEST_USER and QA_BROWSER_TEST_PASS env vars (preferred),
-             or use --credentials user:pass (visible in process list — less secure).
+Breaking changes since v1:
+  - `--env-url`, `QA_BROWSER_TEST_USER`, `QA_BROWSER_TEST_PASS`, and `--credentials` are gone.
+  - Use `--library-url`, `--library-user`, and the env-var equivalents above.
 
 Examples:
-  # Basic run
-  bash run.sh --qa-plan path/to/plan.md --env-url https://example.com
+  # Basic run (single library URL + user)
+  bash run.sh --qa-plan plan.md \
+    --library-url https://tec.labs/MicroStrategyLibrary \
+    --library-user mstr1:123456
 
-  # Debug + dry run (validate plan without executing)
-  bash run.sh --qa-plan plan.md --env-url https://example.com --debug --dry-run
+  # Multiple library users + a webstation surface (BCIN-2681 shape)
+  bash run.sh --qa-plan plan.md \
+    --library-url    https://tec.labs/MicroStrategyLibrary \
+    --library-user   admin=mstr1:123456 \
+    --library-user   user2=user2:userpass \
+    --webstation-url https://tec.labs/MicroStrategyLibrary/apps/admin-modeling \
+    --webstation-user admin=mstr1:123456 \
+    --no-headless
 
   # Resume failed run, single scenario, non-headless browser
   bash run.sh --resume BCIN-2681 --scenario scenario-05 --no-headless --debug
-EOF
+USAGE_EOF
 }
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
@@ -69,12 +95,10 @@ if [[ "${1:-}" == "--status" ]]; then
   exit 0
 fi
 
-# Parse args
+# Parse args — env flag arrays are populated in parse order for envParserCli.
 QA_PLAN=""
-ENV_URL=""
 RUN_ID=""
 NO_HEADLESS=""
-CREDENTIALS_FLAG=""
 SCENARIO_TIMEOUT="10"
 BATCH_SIZE="8"
 RESUME_KEY=""
@@ -82,6 +106,15 @@ DEBUG_FLAG=""
 DRY_RUN=""
 SKIP_CONFIRM=""
 SCENARIO_FILTER=""
+ENV_ARGS=()
+
+reject_legacy_flag() {
+  local flag="$1"
+  local suggestion="$2"
+  printf 'Error: %s was removed in the multi-env refactor. Use %s instead.\n\n' "${flag}" "${suggestion}" >&2
+  usage >&2
+  exit 1
+}
 
 while [[ $# -gt 0 ]]; do
   case "${1}" in
@@ -95,13 +128,21 @@ while [[ $# -gt 0 ]]; do
       fi
       ;;
     --env-url)
+      reject_legacy_flag "--env-url" "--library-url"
+      ;;
+    --credentials)
+      reject_legacy_flag "--credentials" "--library-user (or QA_LIBRARY_<SLOT>_USER/PASS env vars)"
+      ;;
+    --library-url|--library-user|--webstation-url|--webstation-user|--bi-url|--bi-user|--shared-user)
+      flag="${1}"
       shift
-      ENV_URL="${1:-}"
-      if [[ -z "${ENV_URL}" ]]; then
-        printf 'Error: --env-url requires a URL\n\n' >&2
+      val="${1:-}"
+      if [[ -z "${val}" ]]; then
+        printf 'Error: %s requires a value\n\n' "${flag}" >&2
         usage >&2
         exit 1
       fi
+      ENV_ARGS+=("${flag}" "${val}")
       ;;
     --run-id)
       shift
@@ -113,15 +154,6 @@ while [[ $# -gt 0 ]]; do
       fi
       ;;
     --no-headless) NO_HEADLESS="true" ;;
-    --credentials)
-      shift
-      CREDENTIALS_FLAG="${1:-}"
-      if [[ -z "${CREDENTIALS_FLAG}" ]]; then
-        printf 'Error: --credentials requires user:pass\n\n' >&2
-        usage >&2
-        exit 1
-      fi
-      ;;
     --scenario-timeout)
       shift
       SCENARIO_TIMEOUT="${1:-10}"
@@ -165,7 +197,7 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-# Handle resume mode
+# Handle resume mode — env args are still required so we can re-export passwords for subagents.
 if [[ -n "${RESUME_KEY}" ]]; then
   RUN_ID="${RESUME_KEY}"
   RUN_DIR="$(run_dir "${RUN_ID}")"
@@ -185,11 +217,6 @@ else
     log_error "QA plan file not found: ${QA_PLAN}"
     exit 1
   fi
-  if [[ -z "${ENV_URL}" ]]; then
-    printf 'Error: --env-url is required\n\n' >&2
-    usage >&2
-    exit 1
-  fi
 
   # Default run ID from qa-plan parent directory name
   if [[ -z "${RUN_ID}" ]]; then
@@ -200,8 +227,20 @@ else
   log_info "=== qa-browser-test: ${RUN_ID} ==="
 fi
 
-# Validate credentials
-check_credentials "${CREDENTIALS_FLAG}" || exit 1
+# Parse env args via envParserCli — writes exports to a temp file we source.
+ENV_EXPORTS_FILE="$(mktemp)"
+trap 'rm -f "${ENV_EXPORTS_FILE}"' EXIT
+
+if ! node "${SCRIPT_DIR}/lib/envParserCli.mjs" "${ENV_ARGS[@]}" --write-exports "${ENV_EXPORTS_FILE}"; then
+  log_error "Env parse failed — fix the flags above and retry."
+  exit 1
+fi
+# shellcheck disable=SC1090
+source "${ENV_EXPORTS_FILE}"
+rm -f "${ENV_EXPORTS_FILE}"
+trap - EXIT
+
+log_info "Envs parsed: $(printf '%s' "${QA_BROWSER_ENVS_JSON}" | head -c 400)"
 
 # Set headless mode
 if [[ -n "${NO_HEADLESS}" ]]; then
@@ -214,7 +253,6 @@ fi
 # Export for child scripts
 export RUN_ID
 export QA_PLAN
-export ENV_URL
 export SCENARIO_TIMEOUT
 export BATCH_SIZE
 if [[ -n "${SCENARIO_FILTER}" ]]; then
@@ -242,10 +280,7 @@ run_stage() {
 }
 
 log_info "--- Stage 1: Init ---"
-run_stage init \
-  --qa-plan "${QA_PLAN:-}" \
-  --env-url "${ENV_URL:-}" \
-  --user "${QA_BROWSER_TEST_USER}"
+run_stage init --qa-plan "${QA_PLAN:-}"
 
 log_info "--- Stage 2: Knowledge Retrieval ---"
 run_stage knowledge_retrieval
