@@ -21,6 +21,8 @@ import {
   validateFinalLayering,
   validateXMindMarkHierarchy,
 } from '../../scripts/lib/qaPlanValidators.mjs'
+import { evaluatePhase, finalizeLlmGrades } from './lib/perPhaseEval.mjs'
+import { hasEvaluator } from './perPhase/index.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PHASE_CLI = 'scripts/lib/runPhase.mjs'
@@ -261,14 +263,36 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
   }
 
   for (const phaseId of effectivePhases) {
+    const t0 = Date.now()
     const phaseResult = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
+    const durationMs = Date.now() - t0
+    phaseResult.duration_ms = durationMs
+
+    // Per-phase evaluation runs after each phase that has a registered
+    // evaluator. Failures here are observability — they do not abort the run.
+    if (hasEvaluator(phaseId)) {
+      try {
+        const evaluation = await evaluatePhase({
+          phaseId, featureId, runDir, durationMs,
+        })
+        phaseResult.evaluation = evaluation
+      } catch (err) {
+        phaseResult.evaluation = { phase: phaseId, evaluator_error: err.message }
+      }
+    }
+
     result.phases[phaseId] = phaseResult
     if (!phaseResult.ok) {
       result.ok = false
       result.error = phaseResult.error ?? `Phase ${phaseId} failed (exit ${phaseResult.status}): ${String(phaseResult.stderr || '').slice(-300)}`
+      // Even on failure, finalize any pending LLM grades for phases that did complete
+      await finalizeLlmGradesSafely(result, runDir)
       return result
     }
   }
+
+  // Resolve any in-flight LLM grader promises before returning
+  await finalizeLlmGradesSafely(result, runDir)
 
   if (phases.includes('phase7')) {
     result.score = await scoreCase(featureId, runDir)
@@ -276,6 +300,19 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
   }
 
   return result
+}
+
+async function finalizeLlmGradesSafely(result, runDir) {
+  const phaseResults = {}
+  for (const [phaseId, pr] of Object.entries(result.phases)) {
+    if (pr?.evaluation?.llm_grader_promise) phaseResults[phaseId] = pr.evaluation
+  }
+  if (Object.keys(phaseResults).length === 0) return
+  try {
+    await finalizeLlmGrades({ phaseResults, runDir })
+  } catch (err) {
+    process.stderr.write(`[eval] LLM grader finalisation failed (non-fatal): ${err.message}\n`)
+  }
 }
 
 async function main() {

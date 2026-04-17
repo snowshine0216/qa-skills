@@ -155,3 +155,89 @@ Regression fixtures currently cover one case (BCIN-7289, user_facing). Expanding
 diverse fixtures is tracked in TODOS.md; until that lands, validator-only pass on BCIN-7289
 is necessary but not sufficient — run the full interactive eval on any new ticket shape
 before trusting the regression.
+
+## Per-phase observability (additive layer)
+
+The end-to-end validators above are the merge gate. On top of them, every full
+`npm run eval` run also produces per-phase observability under
+`<runDir>/eval/<phase>.json`:
+
+```
+runDir/
+├── eval/
+│   ├── phase3.json     ← coverage_ledger validators + counts + duration_ms
+│   ├── phase4a.json    ← subcategory draft checks
+│   ├── phase4b.json    ← top-category taxonomy checks
+│   ├── phase5a.json    ← review verdict + actionability proxy
+│   ├── phase5b.json    ← checkpoint coverage + verdict
+│   ├── phase6.json     ← final-output validators wrapped per-phase
+│   └── phase7.json     ← finalization records + summary checks
+```
+
+Per-phase failures are observability-first — they do not abort the eval run. Use
+them to bisect prompt regressions: a sudden phase 4a `banned_phrase_hits > 0`
+or phase 5b `missing_checkpoints` array tells you exactly which prompt drifted.
+
+### Aggregate + dashboard
+
+After `npm run eval`, capture the JSON report and turn it into a static
+dashboard:
+
+```sh
+npm run eval -- --case BCIN-7289 > /tmp/eval-report.json
+npm run eval:aggregate -- --report /tmp/eval-report.json --out /tmp/benchmark.json
+npm run eval:dashboard  -- --benchmark /tmp/benchmark.json --out /tmp/dashboard.html
+open /tmp/dashboard.html
+```
+
+The dashboard shows a pass-rate heatmap (rows = phases, cols = cases),
+per-phase timing bars, click-through to validator detail, and quantitative
+counts. Self-contained HTML — no server, no external assets.
+
+### Token / cost side-car (best-effort)
+
+The current spawn bridges (`orchestrator`, `claude`, `codex`, `stub`) do not
+surface per-call token counts to the eval harness, so `tokens` is `null` on
+every run today. The reader contract is already in place so a future bridge
+can light it up without touching the evaluators: drop a file at
+`<runDir>/eval/spawn_meta_<phase>.json` with the shape
+
+```json
+{
+  "tokens": { "input": 1500, "output": 820, "total": 2320 },
+  "model": "claude-sonnet-4-6",
+  "finish_reason": "stop_sequence"
+}
+```
+
+and the per-phase evaluator will merge `tokens` into `eval/<phase>.json` and
+copy `spawn_meta` alongside it. Absent file → `tokens: null`; malformed JSON →
+`tokens: null`. Best-effort, never blocks.
+
+### Optional LLM grader
+
+Subjective dimensions (scenario concreteness, review-note actionability) are
+graded by an LLM subagent. Disabled by default. Enable per-run:
+
+```sh
+ENABLE_LLM_GRADER=true npm run eval -- --case BCIN-7289       # manifest mode (default)
+ENABLE_LLM_GRADER=true LLM_GRADER_BRIDGE=stub npm run eval ...  # write prompts only, no LLM call
+```
+
+In `manifest` mode the grader emits a `SPAWN_MANIFEST: <path>` line for the
+outer orchestrator (Claude Code / Copilot) to dispatch — the grade JSON is
+written back to `runDir/eval/grader_<phase>_result.json` and merged into the
+phase eval. In `stub` mode the grader writes the rendered prompt under
+`runDir/eval/grader_<phase>_prompt.txt` for inspection but performs no LLM
+call (useful for headless CI / debugging).
+
+### Adding a new phase evaluator
+
+Drop a module at `perPhase/<phase>.mjs` that exports
+`async evaluate({ runDir, featureId, task, run })` returning
+`{ phase, missing, quantitative, validators, artifact_paths, notes }`.
+Register it in `perPhase/index.mjs`. Tests live in
+`perPhase/test/<phase>.test.mjs` — point them at
+`fixtures/BCIN-7289/` (committed) and synthetic temp dirs for edge cases.
+
+See `PLAN_PER_PHASE_EVAL.md` for the full architecture rationale.
