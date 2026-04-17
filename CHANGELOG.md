@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.7.33.0] - 2026-04-17
+
+### Added
+- **`qa-browser-test`: multi-env, multi-user CLI** — callers can now declare any number of named environments per role (`library`, `webstation`, `bi_web`) and any number of named users per environment. New repeatable flags: `--library-url`, `--library-user`, `--webstation-url`, `--webstation-user`, `--bi-url`, `--bi-user`, and `--shared-user` (fans one credential across every role that doesn't already define that slot). Shorthand form (e.g. `--library-url https://...`) auto-synthesizes the `default` slot.
+- **`qa-browser-test/envParser.mjs`** — pure parser that converts CLI flags + `QA_<ROLE>_<SLOT>_{URL,USER,PASS}` env vars into the canonical `envs` structure. Enforces slot-name regex `[a-z][a-z0-9_]*`, reserves `default` for shorthand, rejects mixing shorthand and named flags within a role, and keeps passwords out of the persisted `envs` via `pass_env` references.
+- **`qa-browser-test/envParserCli.mjs`** — thin CLI wrapper that writes shell `export` statements (with single-quote escaping and defensive slot-name re-validation) to a mode-0600 temp file the shell sources and deletes.
+- **`qa-browser-test` tests** — `envParser.test.mjs`, `envParserCli.test.mjs`, `initEnvsSchema.test.mjs` cover slot parsing, shared-user fan-out, env-var precedence, shell escaping, and the canonical envs schema.
+
+### Changed
+- **`qa-browser-test`: scenario prompts now enumerate slots** — `buildPlaywrightSkillRef` emits a `role.slot` URL/user table and tells executors to read passwords from `$QA_<ROLE>_<SLOT>_PASS`. Legacy single-env callers are still supported via the pre-existing fallback branch.
+- **`qa-browser-test`: `environment.json` schema** — replaced `{ url, user, project, headless }` with `{ envs, project, headless }` where `envs = { library, webstation, bi_web }` each containing `{ urls, users }`. The persisted file never contains passwords.
+- **`qa-browser-test/run.sh`** — rewritten argument parser collects `ENV_ARGS` in order, delegates parsing to `envParserCli.mjs`, rejects the legacy flags (`--env-url`, `--credentials`) with a pointer to the new flags, and exports `QA_BROWSER_ENVS_JSON` for the Node pipeline.
+- **`qa-browser-test` lib modules** — `testPlanBuilder`, `scenarioRunner`, `depClassifierBuilder`, `reviewRubrics`, `runStage`, `progressBuilder`, `workflowState`, `debugLog` updated to consume the new `envs` shape and route per-scenario slot references through `resolveSlotRef` / `interpolateSlotRefs`.
+- **`qa-plan-orchestrator` fixture baseline** — `.fixture-baseline.json` rolled forward to `07fa4db` (post-`0.7.32.0` main).
+
+### Removed
+- **`qa-browser-test`: legacy single-env flags and env vars** — `--env-url`, `--credentials`, `QA_BROWSER_TEST_USER`, and `QA_BROWSER_TEST_PASS` are gone. `run.sh` prints a targeted error pointing callers at the replacement flags. Old runs cannot be resumed against the new release.
+- **`qa-browser-test/scripts/lib/common.sh`: `check_credentials`** — replaced by `envParserCli.mjs`.
+- **`jenkins`: `cancel-queue` command** — removed from the CLI and the `COMMANDS` list. Callers should cancel via the Jenkins UI or use the build-level `stop` command.
+
 ## [0.7.32.0] - 2026-04-16
 
 ### Added
