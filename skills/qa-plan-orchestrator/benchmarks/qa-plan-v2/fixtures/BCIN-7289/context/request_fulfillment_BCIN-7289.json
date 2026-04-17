@@ -1,0 +1,20 @@
+{
+  "feature_id": "BCIN-7289",
+  "generated_at": "2026-03-29T09:03:37.845Z",
+  "requirements": [
+    {
+      "requirement_id": "req-read-primary-confluence",
+      "user_text": "read the primary Confluence page https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/5949096102/BCIN-7289+Use+Embedding+report+in+Workstation+Plugin",
+      "required_phase": "phase1",
+      "required_artifacts": [
+        "context/confluence_design_BCIN-7289.md"
+      ],
+      "blocking_on_missing": true,
+      "status": "satisfied",
+      "evidence_artifacts": [
+        "context/confluence_design_BCIN-7289.md"
+      ],
+      "blocker_or_waiver_reason": "Confluence page 5949096102 fetched via confluence CLI and saved to context/confluence_design_BCIN-7289.md in Phase 1"
+    }
+  ]
+}

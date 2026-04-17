@@ -1,0 +1,104 @@
+{
+  "generated_at": "2026-04-16T03:33:58Z",
+  "source_ticket": "BCIN-7289",
+  "generator_version": "1.0.0",
+  "generator_code_hash": "028a8cebb52f0d6eba85d1701dbf1a29e35bea4d25d4b98faf3c86b1e06378e1",
+  "source_files_hashed": [
+    "scripts/lib/runPhase.mjs",
+    "scripts/lib/runtimeEnv.mjs",
+    "scripts/lib/workflowState.mjs",
+    "scripts/lib/wikiHelpers.mjs",
+    "scripts/lib/artifactLookup.mjs",
+    "scripts/lib/contextRules.mjs"
+  ],
+  "files": [
+    {
+      "path": "context/artifact_lookup_BCIN-7289.md",
+      "sha256": "ef1b5bc4045d57ec117c17a30fed260599bbf1986c97548c94e5ef53e0467d07"
+    },
+    {
+      "path": "context/checkpoint_audit_BCIN-7289.md",
+      "sha256": "3543b6d8535d405f0b74ee3f87a7012891b10bb075537e6f02a1081b29b11305"
+    },
+    {
+      "path": "context/checkpoint_delta_BCIN-7289.md",
+      "sha256": "066ca9b3275b7942d0af404916d52e16da0f9ac06a5493b98de43a68a723ec61"
+    },
+    {
+      "path": "context/confluence_design_BCIN-7289.md",
+      "sha256": "4aba753085cab80e6c04f0ad0a76bb2773a5bba1f8b21694ddad8d5fdd5a1adc"
+    },
+    {
+      "path": "context/coverage_ledger_BCIN-7289.md",
+      "sha256": "8849fd743892844fabc929d1820f4930373bc1bc1cccf54e632cb84fa4f2234f"
+    },
+    {
+      "path": "context/developer_smoke_test_BCIN-7289.md",
+      "sha256": "e25148425aff027f8a45d8a65441a2244bd3da81be3f34ce7cb5f3fcec5468d7"
+    },
+    {
+      "path": "context/final_plan_summary_BCIN-7289.md",
+      "sha256": "1210f08238e8145de3d2a94cbc62d340c4e2b33b9d7ccae037b2078281ddb955"
+    },
+    {
+      "path": "context/finalization_record_BCIN-7289.md",
+      "sha256": "4547618c01522fc16cafb0b48d27cd4f6c319dad790cf4c6bdf3ed085a189c6f"
+    },
+    {
+      "path": "context/jira_issue_BCIN-7289.md",
+      "sha256": "6909dd9ac93d0eff798f4113590a2bb6650a39310778f0482078797b05aa334a"
+    },
+    {
+      "path": "context/jira_related_issues_BCIN-7289.md",
+      "sha256": "fe931326d59a5a657ed2dddb77427a5ee2687a4d86832496addacf60d14d1c96"
+    },
+    {
+      "path": "context/knowledge_pack_summary_BCIN-7289.json",
+      "sha256": "64bf4c5452073b6c57dac5e15199cc721db6a5382c7b9f742f24ca8c6d9dfc74"
+    },
+    {
+      "path": "context/knowledge_pack_summary_BCIN-7289.md",
+      "sha256": "b8b7b5a7866b36b107a72598bfa89ad6abfe385a19ad7690f676039400485b85"
+    },
+    {
+      "path": "context/quality_delta_BCIN-7289.md",
+      "sha256": "2e2f31311f364ddb674469d30c7cbe875a59cce70c81000f8e5c659c5035f06d"
+    },
+    {
+      "path": "context/request_fulfillment_BCIN-7289.json",
+      "sha256": "89af28625e73af1995356f8ecb8c1b006d97bcd009d77b40197a06f8f138ddbd"
+    },
+    {
+      "path": "context/request_fulfillment_BCIN-7289.md",
+      "sha256": "87fc7026caacd1e98469776e633f5d1e48e31b35b47a82a357145c20c9b5c63c"
+    },
+    {
+      "path": "context/review_delta_BCIN-7289.md",
+      "sha256": "b0df4ba571f7656c0e71804753e9e6d58301841172e3290a6c9be69750e12f15"
+    },
+    {
+      "path": "context/review_notes_BCIN-7289.md",
+      "sha256": "403b838484a3b3ddfb53dae2a432c7847353916428181eb6b78072bef074ad71"
+    },
+    {
+      "path": "context/runtime_setup_BCIN-7289.json",
+      "sha256": "e08b88fe29bfee7368a5a71b40dfaa264d4c136b960accd26bb9c449c24184ba"
+    },
+    {
+      "path": "context/runtime_setup_BCIN-7289.md",
+      "sha256": "cbdd2b3040311955dd59a339b4c62921d4e3446e219a260648d7ac933d28a2e2"
+    },
+    {
+      "path": "context/supporting_issue_request_BCIN-7289.md",
+      "sha256": "15b6ef1101efa58eac347ea4f02e52ea135f7ed886f2debdd34e1e5961c5108e"
+    },
+    {
+      "path": "run.json",
+      "sha256": "452f0da0481f64b06db4aa422a1df2f350b55c5276f75aa6364d2f5c898c6ebe"
+    },
+    {
+      "path": "task.json",
+      "sha256": "5d758a43a53b7a7f66402bba4d45158cbfa6a1dbc01369904ecc27ce7cef4e7e"
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
+
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
   '## Feature Classification',
@@ -531,6 +533,7 @@ export function validateContextIndex(content) {
   return {
     ok: failures.length === 0,
     failures,
+    warnings: [],
     classification,
     candidateIds,
   };
@@ -554,7 +557,7 @@ export function validateCoverageLedger(content, requiredCandidateIds = []) {
     failures.push(`Missing scenario mappings for candidate ids: ${missingCandidates.join(', ')}`);
   }
 
-  return { ok: failures.length === 0, failures, missingCandidates };
+  return { ok: failures.length === 0, failures, warnings: [], missingCandidates };
 }
 
 function parseScenarioUnits(content) {
@@ -736,11 +739,29 @@ export function validateScenarioGranularity(
     }
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
-export function validateE2EMinimum(content, { featureClassification = 'user_facing' } = {}) {
+export function parseJourneySynthesisTableRows(sectionContent) {
+  const rows = [];
+  for (const line of String(sectionContent || '').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) continue;
+    const cells = trimmed.split('|').slice(1, -1).map((c) => c.trim());
+    if (cells.every((c) => /^[-:]+$/.test(c))) continue;
+    if (cells[0] === 'journey_name') continue;
+    if (cells.length < 1) continue;
+    const [journey_name = '', happy_path_chain = '', interruption_chain = '', recovery_chain = '', evidence_source = ''] = cells;
+    const na_justification = cells.length > 5 ? cells.slice(5).join(' | ') : '';
+    rows.push({ journey_name, happy_path_chain, interruption_chain, recovery_chain, evidence_source, na_justification });
+  }
+  return rows;
+}
+
+export function validateE2EMinimum(content, options = {}) {
+  const { featureClassification = 'user_facing' } = options;
   const failures = [];
+  const warnings = [];
   const e2eSection = getTopLevelBulletSection(content, '- EndToEnd');
   const hasEndToEnd = normalizeContent(content).includes('\n- EndToEnd');
   const xmindHierarchy = validateXMindMarkHierarchy(content);
@@ -758,6 +779,29 @@ export function validateE2EMinimum(content, { featureClassification = 'user_faci
     if (missingExpectedScenarios.length > 0) {
       failures.push('Each EndToEnd journey must include an observable completion/result condition.');
     }
+
+    // Advisory: journey-type diversity check — match descriptor lines only (keyword must be the
+    // leading text of the bullet label) to avoid false positives from body prose.
+    const e2eLines = e2eSection.split('\n');
+    const hasHappyPath = e2eLines.some((l) => /^\s*[-*]\s*(<P\d+>\s*)?(Happy[ -]?Path)\b/i.test(l));
+    const hasInterruption = e2eLines.some((l) => /^\s*[-*]\s*(<P\d+>\s*)?(Interruption)\b/i.test(l));
+    const hasErrorRecovery = e2eLines.some((l) => /^\s*[-*]\s*(<P\d+>\s*)?(Error[ -]?Recovery)\b/i.test(l));
+    const journeyTypeCount = [hasHappyPath, hasInterruption, hasErrorRecovery].filter(Boolean).length;
+    if (journeyTypeCount < 3) {
+      if (options.requireJourneySynthesisTable) {
+        const tableSection = getSection(content, '## Journey Synthesis Table');
+        const tableRows = parseJourneySynthesisTableRows(tableSection);
+        if (tableRows.length === 0) {
+          failures.push('Journey Synthesis Table is required for user-facing plans when fewer than 3 journey types are covered in the EndToEnd section.');
+        } else {
+          warnings.push('EndToEnd section does not cover all 3 recommended journey types. Journey Synthesis Table present with N/A justification — advisory only.');
+        }
+      } else {
+        warnings.push(
+          'EndToEnd section does not cover all 3 recommended journey types (happy path, interruption, error-recovery). Consider adding missing journey types.'
+        );
+      }
+    }
   }
   if (featureClassification === 'non_user_facing' && !hasEndToEnd) {
     const outOfScopeSection = getTopLevelBulletSection(content, '- Out of Scope / Assumptions');
@@ -766,7 +810,7 @@ export function validateE2EMinimum(content, { featureClassification = 'user_faci
       failures.push('Non-user-facing plans without EndToEnd must explicitly justify the omission in Out of Scope / Assumptions.');
     }
   }
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings };
 }
 
 export function validateExecutableSteps(content) {
@@ -813,7 +857,7 @@ export function validateExecutableSteps(content) {
     failures.push(`Generic expected-result wording found: ${genericExpecteds[0].trim()}`);
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateXMindMarkHierarchy(content) {
@@ -839,7 +883,7 @@ export function validateXMindMarkHierarchy(content) {
     failures.push('XMindMark hierarchy must contain nested child nodes.');
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 // getAdvisorySection supports both the current heading and the old heading used in
@@ -932,14 +976,14 @@ export function validateReviewDelta(content) {
     }
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateUnresolvedStepHandling(reviewContent, draftContent, researchArtifacts = []) {
   const failures = [];
   const reviewSection = getSection(reviewContent, '## Unresolved Executability Items');
   if (!hasNonEmptyBullet(reviewSection)) {
-    return { ok: true, failures };
+    return { ok: true, failures, warnings: [] };
   }
 
   const lowerDraft = normalizeContent(draftContent).toLowerCase();
@@ -967,7 +1011,7 @@ export function validateUnresolvedStepHandling(reviewContent, draftContent, rese
     }
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validatePhase4aSubcategoryDraft(content) {
@@ -1008,7 +1052,7 @@ export function validatePhase4aSubcategoryDraft(content) {
     }
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateCanonicalLayerCompleteness(content, { skipLayers = [] } = {}) {
@@ -1018,6 +1062,7 @@ export function validateCanonicalLayerCompleteness(content, { skipLayers = [] } 
   return {
     ok: missing.length === 0,
     failures: missing.map((layer) => `Canonical top-layer "${layer}" is missing from Phase 4b draft.`),
+    warnings: [],
   };
 }
 
@@ -1069,7 +1114,7 @@ export function validatePhase4bCategoryLayering(content) {
     }
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateContextCoverageAudit(content, requiredEntries = [], options = {}) {
@@ -1109,7 +1154,7 @@ export function validateContextCoverageAudit(content, requiredEntries = [], opti
       failures.push('Missing ## Deep Research Coverage Audit section.');
     }
   }
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateCoveragePreservationAudit(reviewNotesContent, beforeDraftContent, afterDraftContent) {
@@ -1175,7 +1220,7 @@ export function validateCoveragePreservationAudit(reviewNotesContent, beforeDraf
     }
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateDraftCoveragePreservation(beforeDraftContent, afterDraftContent, options = {}) {
@@ -1210,17 +1255,30 @@ export function validateDraftCoveragePreservation(beforeDraftContent, afterDraft
     }
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
+// NOTE: validateRoundProgression depends on syncTaskDraftState having run first.
+// After the Gap #3 fix, task[phaseId + '_round'] is the orchestrator-owned value
+// during rerun (syncTaskDraftState preserves it instead of inflating from filesystem).
 export function validateRoundProgression({ task = {}, phaseId, producedDraftPath, expectedDraftPath = '' }) {
   const failures = [];
   const priorRound = Number(task?.[`${phaseId}_round`] || 0);
   const producedRound = parseRoundFromDraftPath(producedDraftPath);
-  const latestDraftRound = task?.latest_draft_phase === phaseId
-    ? parseRoundFromDraftPath(task?.latest_draft_path)
-    : 0;
-  const rerunRequested = String(task?.return_to_phase || '').trim().toLowerCase() === phaseId;
+  // Gap #3: use orchestrator-owned rerun_active_for_phase as the authoritative predicate.
+  // Fall back to return_to_phase for backward compatibility when rerun_active_for_phase is not set.
+  const rerunActiveForPhase = String(task?.rerun_active_for_phase || '').trim().toLowerCase();
+  const rerunRequested = rerunActiveForPhase
+    ? rerunActiveForPhase === phaseId
+    : String(task?.return_to_phase || '').trim().toLowerCase() === phaseId;
+
+  // During rerun, derive latestDraftRound from task state (orchestrator-owned), not from filesystem path.
+  const latestDraftRound = rerunRequested && rerunActiveForPhase === phaseId
+    ? priorRound
+    : (task?.latest_draft_phase === phaseId
+      ? parseRoundFromDraftPath(task?.latest_draft_path)
+      : 0);
+
   const expectedRound = parseRoundFromDraftPath(expectedDraftPath);
 
   if (producedRound === 0) {
@@ -1240,7 +1298,7 @@ export function validateRoundProgression({ task = {}, phaseId, producedDraftPath
     failures.push(`${phaseId} draft points backward from r${latestDraftRound} to r${producedRound}`);
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validatePhase5aAcceptanceGate(reviewNotesContent, reviewDeltaContent, roundIntegrityFailures = [], options = {}) {
@@ -1286,7 +1344,7 @@ export function validatePhase5aAcceptanceGate(reviewNotesContent, reviewDeltaCon
     }
   }
 
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateSectionReviewChecklist(content) {
@@ -1323,7 +1381,7 @@ export function validateSectionReviewChecklist(content) {
       failures.push(`Blocking finding ${finding.findingId} must have a matching rewrite request.`);
     }
   }
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateCheckpointAudit(content) {
@@ -1368,7 +1426,7 @@ export function validateCheckpointAudit(content) {
       failures.push(`Release Recommendation must enumerate unresolved blocking analog row ids before ship: ${analogRowId}`);
     }
   }
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateCheckpointDelta(content) {
@@ -1421,11 +1479,13 @@ export function validateCheckpointDelta(content) {
       failures.push(`Final Disposition has invalid disposition: ${invalid.join(', ')}`);
     }
   }
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
-export function validateFinalLayering(content) {
+export function validateFinalLayering(content, options = {}) {
   const failures = [];
+  const { minScenariosPerCanonical, coverageLedger } = options;
+
   if (stripHtmlComments(content).includes('->')) {
     failures.push('Final draft must not contain compressed arrow-chain steps.');
   }
@@ -1447,14 +1507,40 @@ export function validateFinalLayering(content) {
     if (!isCanonical && !normalizeContent(content).includes('top_layer_exception')) {
       failures.push(`Final draft uses non-canonical top-layer label without exception comment: ${block.title}`);
     }
+
+    // Gap #5: minimum scenario count per canonical layer
+    if (isCanonical && typeof minScenariosPerCanonical === 'number' && minScenariosPerCanonical > 0) {
+      const scenarioCount = scenarioLines.length;
+      if (scenarioCount < minScenariosPerCanonical) {
+        failures.push(
+          `Final draft top layer "${block.title}" has ${scenarioCount} scenario line(s) but requires at least ${minScenariosPerCanonical}.`
+        );
+      }
+    }
   }
 
-  return { ok: failures.length === 0, failures };
+  // Gap #5: coverage ledger join — required analog rows must appear in scenario-layer (indent-8) bullets
+  if (coverageLedger) {
+    const requiredRowIds = collectRequiredAnalogRowIds(coverageLedger.candidates || []);
+    // Scenario-layer lines are indent-8 bullets only
+    const scenarioLayerLines = bulletLines(content).filter((line) => bulletIndent(line) === 8);
+    const scenarioLayerText = scenarioLayerLines.join('\n');
+    for (const rowId of requiredRowIds) {
+      // Use ID-safe check: rowId must not be followed by a digit (prevents BCIN-7 matching BCIN-77)
+      const rowIdRe = new RegExp(rowId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![0-9])');
+      if (!rowIdRe.test(scenarioLayerText)) {
+        failures.push(`Required analog gate row "${rowId}" is not referenced in any scenario-layer (indent-8) bullet.`);
+      }
+    }
+  }
+
+  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validateQualityDelta(content) {
   const options = arguments[1] || {};
   const failures = [];
+  const warnings = [];
   const finalLayerAudit = getSection(content, '## Final Layer Audit');
   const fewShots = getSection(content, '## Few-Shot Rewrite Applications');
   const verdict = getSection(content, '## Verdict');
@@ -1487,7 +1573,35 @@ export function validateQualityDelta(content) {
   if (options.requirePackBackedPreservation && !normalizeContent(content).toLowerCase().includes('pack-backed')) {
     failures.push('Quality delta must explicitly record preservation of pack-backed scenarios.');
   }
-  return { ok: failures.length === 0, failures };
+
+  // Gap #4: diff-aware check — only when beforeContent + afterContent are provided
+  const { beforeContent, afterContent } = options;
+  if (typeof beforeContent === 'string' && typeof afterContent === 'string') {
+    const verdictText = normalizeContent(verdict).toLowerCase();
+    const isAccept = /^\s*-\s*accept\s*$/m.test(verdictText);
+
+    // Hard fail: accept verdict with identical drafts
+    if (isAccept && beforeContent === afterContent) {
+      failures.push('Quality delta claims accept but before/after drafts are identical. No rewrites were applied.');
+    }
+
+    // Advisory: check quoted rewrite claims in ## Few-Shot Rewrite Applications
+    const rewriteClaimRe = /"([^"]+)"/g;
+    let match;
+    while ((match = rewriteClaimRe.exec(fewShots)) !== null) {
+      const fragment = match[1];
+      const inBefore = beforeContent.includes(fragment);
+      const inAfter = afterContent.includes(fragment);
+      // If fragment appears in BOTH drafts unchanged, the claimed rewrite didn't happen
+      if (inBefore && inAfter) {
+        warnings.push(
+          `Rewrite claim for "${fragment}" may not have been applied: fragment appears unchanged in both before and after drafts.`
+        );
+      }
+    }
+  }
+
+  return { ok: failures.length === 0, failures, warnings };
 }
 
 // Returns true when two subcategory labels are em-dash/en-dash/double-dash variants sharing a
@@ -1552,13 +1666,13 @@ export function validateSubcategoryCohesion(phase4aContent, phase4bContent) {
     );
   }
 
-  return { ok: failures.length === 0, failures, splitSubcategories };
+  return { ok: failures.length === 0, failures, warnings: [], splitSubcategories };
 }
 
 export function validateStandardQaChecklist(content, options = {}) {
   const { featureClassification, hasUi = false } = options;
   if (featureClassification !== 'user_facing') {
-    return { ok: true, failures: [], missingSections: [] };
+    return { ok: true, failures: [], warnings: [], missingSections: [] };
   }
   const failures = [];
   const missingSections = [];
@@ -1608,5 +1722,87 @@ export function validateStandardQaChecklist(content, options = {}) {
     }
   }
 
-  return { ok: failures.length === 0, failures, missingSections };
+  return { ok: failures.length === 0, failures, warnings: [], missingSections };
+}
+
+export function validateJourneySynthesisTablePresent(content, { featureClassification = 'user_facing' } = {}) {
+  if (featureClassification === 'non_user_facing') return { ok: true, failures: [], warnings: [] };
+  const section = getSection(content, '## Journey Synthesis Table');
+  if (!section) {
+    return { ok: false, failures: ['## Journey Synthesis Table section is required for user-facing features.'], warnings: [] };
+  }
+  const rows = parseJourneySynthesisTableRows(section);
+  if (rows.length === 0) {
+    return { ok: false, failures: ['## Journey Synthesis Table must contain at least one data row.'], warnings: [] };
+  }
+  return { ok: true, failures: [], warnings: [] };
+}
+
+export function validateJourneySynthesisTablePreservation(beforeContent, afterContent) {
+  const failures = [];
+  const warnings = [];
+  const beforeSection = getSection(beforeContent, '## Journey Synthesis Table');
+  const afterSection = getSection(afterContent, '## Journey Synthesis Table');
+
+  if (!beforeSection && !afterSection) return { ok: true, failures, warnings };
+  if (!beforeSection && afterSection) return { ok: true, failures, warnings };
+
+  if (beforeSection && !afterSection) {
+    failures.push('## Journey Synthesis Table was removed — table must be preserved verbatim through phase transitions.');
+    return { ok: false, failures, warnings };
+  }
+
+  const beforeRows = parseJourneySynthesisTableRows(beforeSection);
+  const afterRows = parseJourneySynthesisTableRows(afterSection);
+  if (afterRows.length < beforeRows.length) {
+    failures.push(`Journey Synthesis Table row count decreased from ${beforeRows.length} to ${afterRows.length} — rows must not be deleted.`);
+    return { ok: false, failures, warnings };
+  }
+
+  const afterScenarios = new Set(
+    parseDraftScenarioEntries(afterContent).map((e) => e.title || '')
+  );
+  for (const row of afterRows) {
+    const chains = [row.happy_path_chain, row.interruption_chain, row.recovery_chain]
+      .filter((c) => c && c !== 'N/A' && c !== '—');
+    for (const chain of chains) {
+      const scenarioTitles = chain.split('→').map((t) => t.trim());
+      for (const title of scenarioTitles) {
+        if (title && afterScenarios.size > 0 && !afterScenarios.has(title)) {
+          warnings.push(`Journey Synthesis Table chain references scenario "${title}" which no longer exists in the draft — table may have stale references.`);
+          break;
+        }
+      }
+    }
+  }
+
+  return { ok: true, failures, warnings };
+}
+
+export function validateArtifactInventoryCoverage(reviewNotes) {
+  const inventorySection = getSection(reviewNotes, '## Artifact Inventory');
+  if (!inventorySection) {
+    return { ok: false, failures: ['## Artifact Inventory section is missing — emit inventory before auditing.'], warnings: [] };
+  }
+
+  const inventoryCount = inventorySection.split('\n').filter((l) =>
+    /^\s*- ##\s/.test(l) || /^\s*- ##$/.test(l)
+  ).length;
+
+  const checklistSection = getSection(reviewNotes, '## Section Review Checklist');
+  const checklistRows = extractTableRows(checklistSection, 1).length;
+
+  const auditSection = getSection(reviewNotes, '## Context Artifact Coverage Audit');
+  const auditRows = extractTableRows(auditSection, 1).length;
+
+  const totalCoverageRows = checklistRows + auditRows;
+  const failures = [];
+
+  if (inventoryCount > totalCoverageRows) {
+    failures.push(`Artifact Inventory lists ${inventoryCount} sections but only ${totalCoverageRows} coverage rows found — missing coverage rows.`);
+  } else if (inventoryCount < totalCoverageRows) {
+    failures.push(`Artifact Inventory lists ${inventoryCount} sections but ${totalCoverageRows} coverage rows found — phantom coverage rows.`);
+  }
+
+  return { ok: failures.length === 0, failures, warnings: [] };
 }

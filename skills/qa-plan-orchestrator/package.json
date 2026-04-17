@@ -3,5 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "test": "vitest run" }
+  "scripts": {
+    "test": "vitest run",
+    "eval": "node benchmarks/qa-plan-v2/run-eval.mjs",
+    "check:fixtures": "node scripts/checkFixtureStaleness.mjs"
+  }
 }

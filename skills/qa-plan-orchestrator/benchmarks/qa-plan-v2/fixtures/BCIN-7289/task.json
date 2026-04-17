@@ -1,0 +1,103 @@
+{
+  "feature_id": "BCIN-7289",
+  "primary_feature_id": "BCIN-7289",
+  "feature_family": null,
+  "seed_confluence_url": "https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/5949096102/BCIN-7289+Use+Embedding+report+in+Workstation+Plugin",
+  "knowledge_pack_key": null,
+  "requested_knowledge_pack_key": null,
+  "resolved_knowledge_pack_key": null,
+  "knowledge_pack_resolution_source": "null_pack",
+  "knowledge_pack_version": null,
+  "knowledge_pack_path": null,
+  "knowledge_pack_row_count": 0,
+  "knowledge_pack_deep_research_topics": [],
+  "supporting_issue_keys": [],
+  "supporting_issue_policy": "context_only_no_defect_analysis",
+  "deep_research_policy": "tavily_first_confluence_second",
+  "deep_research_topics": [],
+  "supporting_summary_required": false,
+  "request_fulfillment_required": true,
+  "request_requirements": [
+    {
+      "requirement_id": "req-read-primary-confluence",
+      "kind": "read_material",
+      "user_text": "read the primary Confluence page https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/5949096102/BCIN-7289+Use+Embedding+report+in+Workstation+Plugin",
+      "required_phase": "phase1",
+      "required_artifacts": [
+        "context/confluence_design_BCIN-7289.md"
+      ],
+      "success_predicate": "primary confluence evidence exists",
+      "blocking_on_missing": true
+    }
+  ],
+  "request_materials": [
+    {
+      "material_id": "material-feature-BCIN-7289",
+      "material_type": "feature_id",
+      "source_value": "BCIN-7289",
+      "role": "primary_feature",
+      "must_read": true,
+      "must_summarize": false
+    },
+    {
+      "material_id": "material-confluence-BCIN-7289",
+      "material_type": "confluence_url",
+      "source_value": "https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/5949096102/BCIN-7289+Use+Embedding+report+in+Workstation+Plugin",
+      "role": "primary_design_doc",
+      "must_read": true,
+      "must_summarize": false
+    }
+  ],
+  "request_commands": [
+    {
+      "command_id": "cmd-research-tool-order",
+      "policy_type": "tool_order",
+      "command_text": "use tavily-search before confluence for deep research",
+      "enforced_by_phase": "phase3",
+      "failure_message": "Deep research must execute tavily-search before any confluence fallback."
+    },
+    {
+      "command_id": "cmd-support-mode-guardrail",
+      "policy_type": "mode_guardrail",
+      "command_text": "keep supporting issues in context_only_no_defect_analysis mode",
+      "enforced_by_phase": "phase0",
+      "failure_message": "Supporting issues are context evidence only and must not enter defect-analysis mode."
+    },
+    {
+      "command_id": "cmd-support-relation-expansion",
+      "policy_type": "relation_expansion",
+      "command_text": "expand parent plus linked inward and linked outward support-issue relations",
+      "enforced_by_phase": "phase1",
+      "failure_message": "Supporting issue digestion must include parent chain and linked relations."
+    }
+  ],
+  "run_key": "1d6378aa-af82-4400-987b-bb11d3af5896",
+  "overall_status": "in_progress",
+  "current_phase": "phase_2_artifact_index",
+  "report_state": "CONTEXT_ONLY",
+  "selected_mode": null,
+  "requested_source_families": [
+    "jira",
+    "confluence"
+  ],
+  "completed_source_families": [
+    "jira",
+    "confluence"
+  ],
+  "has_supporting_artifacts": false,
+  "spawn_plan": [],
+  "artifacts": {},
+  "latest_draft_version": null,
+  "latest_draft_path": null,
+  "latest_draft_phase": null,
+  "latest_review_version": null,
+  "latest_validation_version": null,
+  "phase4a_round": 0,
+  "phase4b_round": 0,
+  "phase5a_round": 0,
+  "phase5b_round": 0,
+  "phase6_round": 0,
+  "return_to_phase": null,
+  "created_at": "2026-03-29T08:57:32.088Z",
+  "updated_at": "2026-03-29T09:18:41.694Z"
+}

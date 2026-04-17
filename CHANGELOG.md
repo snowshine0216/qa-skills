@@ -21,10 +21,36 @@
 
 ## [0.7.31.0] - 2026-04-16
 
+### Added
+- **`qa-plan-orchestrator`: journey synthesis table contract (C.2)** — new `## Journey Synthesis Table` section required in phase 4a output for `user_facing` features; preserved verbatim through phases 4b→6. New validators: `validateJourneySynthesisTablePresent` (phase 4a chain), `validateJourneySynthesisTablePreservation` (phases 4b, 5a, 5b, 6 chains). New helper `parseJourneySynthesisTableRows` is shared by both validators and reuses existing `getSection`.
+- **`qa-plan-orchestrator`: artifact inventory enforcement (C.1/phase5a)** — phase 5a prompt now instructs agents to open `review_notes` with a `## Artifact Inventory` block; new `validateArtifactInventoryCoverage` validator wired into phase 5a chain ensures inventory sub-bullet count matches coverage-row count.
+- **`qa-plan-orchestrator`: `--validators-only` eval mode (C.3)** — `npm run eval -- --validators-only --run-dir <path>` runs all `FINAL_VALIDATORS` against the highest-numbered `drafts/qa_plan_phase6_r<N>.md` without dispatching any agent. Exit 0 on pass, non-zero on any failure.
+- **`qa-plan-orchestrator`: fixture staleness guard (C.5)** — `scripts/checkFixtureStaleness.mjs` + `npm run check:fixtures` detect when `qaPlanValidators.mjs` changes without a matching fixture update. `.fixture-baseline.json` seeded at this commit; `npm test` includes the staleness check.
+- **`qa-plan-orchestrator`: BCIN-7289 eval fixtures committed (Step 1)** — input context artifacts and known-good `expected/drafts/qa_plan_phase6_r1.md` committed under `benchmarks/qa-plan-v2/fixtures/BCIN-7289/`. All 4 `FINAL_VALIDATORS` pass on the expected fixture.
+- **`qa-plan-orchestrator`: eval orchestration docs (C.4)** — `benchmarks/qa-plan-v2/README.md` documents the interactive-orchestration constraint (SPAWN_MANIFEST requires attached AI orchestrator), the `--validators-only` headless mode, and known calibration limits.
+
 ### Changed
 - **`qa-browser-test`: browser automation now uses `playwright-cli` skill** — subagent prompts reference the `playwright-cli` skill instead of the gstack HTTP browser daemon. Stages 6 and 7 no longer need a running browse daemon or scoped tokens. Install with `npm install -g @playwright/cli@latest && playwright-cli install --skills && playwright-cli install-browser`.
 - **`setup`: installs `@playwright/cli` automatically** — fresh `bash setup` runs now include `playwright-cli install --skills` and `playwright-cli install-browser` after `npm install`.
 - **`qa-browser-test`: env var renamed** — `GSTACK_BROWSE_HEADLESS=false` is now `QA_BROWSER_HEADLESS=false` (or `--no-headless` flag).
+- **`qa-plan-orchestrator`: phase 4a prompt** — adds Journey Synthesis Table contract (user_facing only) with inline example row. +~400 chars.
+- **`qa-plan-orchestrator`: phase 4b prompt** — adds canonical layer list (all 10 layers, explicit omission-is-failure rule), scenario-level plain-prose rule, and negative few-shot for bare `iOS`/`Android` tokens. +~500 chars.
+- **`qa-plan-orchestrator`: phase 5a prompt** — adds completeness audit rule and `## Artifact Inventory` structural enforcement instruction. +~400 chars.
+- **`qa-plan-orchestrator`: phase 6 prompt** — adds analog-gate indent-8 placement rule and negative few-shot. +~300 chars.
+- **`qa-plan-orchestrator`: `validateJourneyTypeDiversity` flag** — `validateE2EMinimum` now accepts `requireJourneySynthesisTable: true` option (set by phase 6 validator chain for `user_facing` features). When flag is on and diversity <3 AND no table present → hard fail. When table present with N/A justifications → advisory warning.
+
+### Fixed
+- **`qa-plan-orchestrator`: journey-type regex false positives (C.2)** — `validateE2EMinimum` journey diversity check tightened from body-text scan to descriptor-line scan. Only lines whose leading text (before `:`) contains `Happy Path`, `Interruption`, or `Error Recovery` count as journey type signals. Eliminates false positives from scenario body text (e.g. "scenario where save completes successfully" no longer counts as a happy-path journey).
+- **`qa-plan-orchestrator`: case-sensitivity bypass in rerun guard** — `syncTaskDraftState` normalizes `rerun_active_for_phase` to lowercase before comparison, closing a bypass where a mixed-case phase key could skip the guard.
+- **`qa-plan-orchestrator`: path traversal in evidence_manifest.json** — `assertSafePath` guard added to `validateManifest` and `copyFixtures`; absolute paths and `..` traversal sequences are now rejected before any file copy.
+- **`qa-plan-orchestrator`: `computeCodeHash` path traversal guard** — `evalFixtures.mjs` now calls `assertSafePath` for each entry in `source_files_hashed` before reading, preventing crafted manifests from reading arbitrary files outside the fixture directory.
+- **`qa-plan-orchestrator`: null-field guard in `validateManifest`** — manifest entries with null, undefined, or empty `path` or missing `sha256` now produce structured failure messages instead of an opaque `TypeError` crash.
+- **`qa-plan-orchestrator`: duplicate analog gate candidates** — `extractAnalogGateCandidates` now deduplicates by issue key; a defect mentioned in multiple Jira related-issues sections no longer creates multiple `analog_gate` rows that falsely block finalization.
+- **`qa-plan-orchestrator`: `validateArtifactInventoryCoverage` zero-indent regex** — sub-bullet regex changed from `\s+` to `\s*` so inventory section headers at column 0 are counted correctly.
+- **`qa-plan-orchestrator`: Jira-key parser missed digit-prefix projects** — `HEADING_RE` in `extractAnalogGateCandidates` now matches `[A-Z][A-Z0-9]+-\d+` to pick up keys like `QA2-123` and `CI12-45`. Aligns with the repo's canonical Jira-key regex used in `workflowState.mjs`.
+- **`qa-plan-orchestrator`: `DEFECT_SECTION_RE` matched "Debug"** — section-heading regex now uses word boundaries (`\bopen defects?\b|\bdefects?\b|\bbugs?\b`). A section titled "Debug Log" no longer collects unrelated issues as defect candidates.
+- **`qa-plan-orchestrator`: `assertSafePath` not Windows-safe and over-broad** — replaced `startsWith(base + '/')` + `includes('..')` with `path.relative()` containment check. Separator-safe on Windows; stops false-rejecting filenames that legitimately contain `..` as literal text (e.g. `archive..v2.mjs`).
+- **`qa-plan-orchestrator`: eval harness drifted from production phase6** — `run-eval.mjs` now calls `validateFinalLayering(content, { minScenariosPerCanonical: 2, coverageLedger })` matching `runPhase.mjs:665`. Loads `context/coverage_ledger_<featureId>.json` when present. A "pass" in eval now matches a "pass" in production.
 
 ### Removed
 - **`qa-browser-test/browseConnection.mjs`** — deleted (151 lines). Browse daemon lifecycle, token minting, and HTTP API reference are no longer needed.
@@ -33,10 +59,19 @@
 ## [0.7.30.0] - 2026-04-16
 
 ### Added
+- **`qa-plan-orchestrator`: analog gate auto-population (Gap #1)** — `extractAnalogGateCandidates` in `coverageLedger.mjs` now parses `jira_related_issues_*.md` prose files for open defects (To Do, In Progress, Reopened) and populates the coverage ledger automatically. Previously the ledger shipped empty, making all analog-gate checks no-ops.
+- **`qa-plan-orchestrator`: scenario density + coverage-ledger join (Gap #5)** — `validateFinalLayering` accepts `{ minScenariosPerCanonical, coverageLedger }` options. Enforces a minimum scenario count per canonical top layer and joins coverage-ledger rows against indent-8 (scenario-layer) bullets only, preventing name-drops in Out of Scope or prose notes from satisfying the gate.
+- **`qa-plan-orchestrator`: journey-type diversity advisory (ARCH-2/ARCH-3)** — `validateE2EMinimum` emits an advisory warning when fewer than 3 of 3 journey types (happy path, interruption, error-recovery) are detected. All 23 validators now return `{ ok, failures, warnings }` and warnings are persisted to `run.advisories` (capped at 100) via new `appendAdvisory` helper.
+- **`qa-plan-orchestrator`: eval harness** — `benchmarks/qa-plan-v2/run-eval.mjs` + `evalFixtures.mjs` + `generate-fixture.sh` provide a two-tier regression safety net: unit tests (< 5s, deterministic) + live-LLM eval against frozen evidence fixtures (< 10 min). `npm run eval` executes the full pipeline end-to-end.
 - **`strategy-knowledge`: new wiki retrieval lib modules** — `wikiRetrieval.mjs`, `catalogBuilder.mjs`, `articleFrontmatter.mjs`, `indexRenderer.mjs`, `tagRegistry.mjs`, `wikilinkResolver.mjs`, `cmd-init.mjs`, `cmd-list.mjs`, `cmd-retrieve.mjs`, `cmd-scan.mjs`. Enables keyword search over `_catalog.json`, YAML frontmatter parsing/serialization with CRLF safety, inline array quoting, and catalog staleness detection.
 - **`qa-browser-test`: wiki catalog bootstrap on first run** — `runStage.mjs` auto-runs `reindex` if `knowledge/_catalog.json` is missing during the `knowledge_retrieval` stage. Non-fatal try/catch with 30s timeout.
 
 ### Fixed
+- **`qa-plan-orchestrator`: executable steps not validated on review phases (Gap #2)** — `validateExecutableSteps` now runs in `postValidatePhase5a` and `postValidatePhase5b`, catching camelCase token leakage through the review loop.
+- **`qa-plan-orchestrator`: round counter inflation on rerun (Gap #3)** — `syncTaskDraftState` no longer applies `Math.max` elevation for the active rerun phase when `task.rerun_active_for_phase` is set. `task.latest_draft_path` is also frozen during rerun to prevent the orchestrator from being pointed at a stale filesystem draft.
+- **`qa-plan-orchestrator`: honor-system quality delta (Gap #4)** — `validateQualityDelta` hard-fails when verdict is `accept` but before/after drafts are identical. Quoted rewrite claims that appear unchanged in both drafts emit advisory warnings.
+- **`qa-plan-orchestrator`: partial Jira-key match in ledger join** — coverage ledger join now uses a suffix-guarded regex (`(?![0-9])`) instead of `String.includes`, preventing `PROJ-7` from falsely satisfying a check for `PROJ-77`.
+- **`qa-plan-orchestrator`: overbroad defect title detection** — `DEFECT_TITLE_RE` changed from `/defect|bug/i` to `/\bdefect\b|\bbug\b/i`, preventing false-positive matches on words like "Debug" or "Buggy".
 - **vitest: duplicate test discovery via `.claude/skills/` symlinks** — added `.claude/skills/**` to vitest exclude list, preventing symlinked test files from running twice (causing race conditions, false failures, and CJS/ESM conflicts).
 - **confluence: REPO_ROOT resolution** — `run-confluence-publish.sh` now uses `git rev-parse --show-toplevel` instead of fragile relative path traversal that broke when invoked through symlinks.
 - **daily-update: CLI entry-point guard** — `build_spawn_manifest.mjs` now uses `realpathSync` for symlink-safe path comparison, fixing silent no-op when invoked via `.claude/skills/` symlink path.

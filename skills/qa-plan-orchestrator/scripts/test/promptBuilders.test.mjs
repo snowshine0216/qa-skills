@@ -180,4 +180,76 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  it('phase4a user_facing prompt contains Journey Synthesis Table instruction with example row', async () => {
+    const dir = await makeFullRunDir('FEAT-20')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-20', dir, { feature_classification: 'user_facing' })
+      expect(agent.prompt).toContain('## Journey Synthesis Table')
+      // Check for a concrete example row with 6 pipe-separated cells
+      const pipeRow = agent.prompt.split('\n').find((l) => l.includes('|') && l.split('|').length >= 7)
+      expect(pipeRow).toBeTruthy()
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  it('phase4a non_user_facing prompt omits Journey Synthesis Table instruction', async () => {
+    const dir = await makeFullRunDir('FEAT-21')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-21', dir, { feature_classification: 'non_user_facing' })
+      expect(agent.prompt).not.toContain('## Journey Synthesis Table')
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  it('phase4b prompt contains all canonical top-layer labels in a contiguous block', async () => {
+    const dir = await makeFullRunDir('FEAT-22')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-22', dir, {})
+      const CANONICAL = ['EndToEnd', 'Core Functional Flows', 'Error Handling / Recovery',
+        'Regression / Known Risks', 'Compatibility', 'Security', 'i18n',
+        'Accessibility', 'Performance / Resilience', 'Out of Scope / Assumptions']
+      // Find the contiguous block: all 10 labels within a 40-line window
+      const lines = agent.prompt.split('\n')
+      const firstIdx = lines.findIndex((l) => CANONICAL.some((c) => l.includes(c)))
+      const window = lines.slice(firstIdx, firstIdx + 40).join('\n')
+      expect(CANONICAL.every((c) => window.includes(c))).toBe(true)
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  it('phase4b prompt contains scenario-level plain-prose rule', async () => {
+    const dir = await makeFullRunDir('FEAT-23')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-23', dir, {})
+      expect(agent.prompt).toContain('scenario-level')
+      expect(agent.prompt).toContain('plain prose')
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  it('phase4b prompt contains negative few-shot for bare iOS token at scenario-level', async () => {
+    const dir = await makeFullRunDir('FEAT-24')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-24', dir, {})
+      expect(agent.prompt).toContain('* <P1> iOS')
+      expect(agent.prompt.toLowerCase()).toContain('rejected')
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  it('phase5a prompt contains completeness audit rule and Artifact Inventory instruction', async () => {
+    const dir = await makeFullRunDir('FEAT-25')
+    try {
+      await writeFile(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), '# draft\n')
+      const agent = await buildSinglePhaseAgent('phase5a', 'FEAT-25', dir, {})
+      expect(agent.prompt).toContain('## Artifact Inventory')
+      expect(agent.prompt.toLowerCase()).toContain('completeness')
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  it('phase6 prompt contains analog-gate indent-8 placement rule', async () => {
+    const dir = await makeFullRunDir('FEAT-26')
+    try {
+      await writeFile(join(dir, 'drafts', 'qa_plan_phase5b_r1.md'), '# draft\n')
+      const agent = await buildSinglePhaseAgent('phase6', 'FEAT-26', dir, {})
+      expect(agent.prompt).toContain('indent-8')
+      expect(agent.prompt.toLowerCase()).toContain('analog gate')
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
 })

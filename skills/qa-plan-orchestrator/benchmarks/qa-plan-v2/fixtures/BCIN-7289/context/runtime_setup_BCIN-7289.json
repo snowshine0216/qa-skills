@@ -1,0 +1,37 @@
+{
+  "ok": true,
+  "feature_id": "BCIN-7289",
+  "setup_entries": [
+    {
+      "source_family": "jira",
+      "approved_skill": "jira-cli",
+      "availability_validation": "/Users/xuyin/Documents/Repository/qa-skills/skills/jira-cli/scripts/jira-run.sh me",
+      "auth_validation": "/Users/xuyin/Documents/Repository/qa-skills/skills/jira-cli/scripts/jira-run.sh returned success",
+      "status": "pass",
+      "route_approved": true,
+      "blockers": "—",
+      "reference_classifications": [
+        "primary"
+      ]
+    },
+    {
+      "source_family": "confluence",
+      "approved_skill": "confluence",
+      "availability_validation": "confluence spaces",
+      "auth_validation": "confluence returned success",
+      "status": "pass",
+      "route_approved": true,
+      "blockers": "—",
+      "reference_classifications": [
+        "primary"
+      ]
+    }
+  ],
+  "has_supporting_artifacts": false,
+  "knowledge_pack_key": null,
+  "knowledge_pack_resolution_source": "null_pack",
+  "warnings": [
+    "No active knowledge pack was resolved; continuing in null-pack mode."
+  ],
+  "failures": []
+}
