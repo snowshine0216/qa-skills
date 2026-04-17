@@ -1,0 +1,65 @@
+import { describe, it, expect } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildBenchmark } from '../../aggregate.mjs'
+
+function makeRunDirWithEvalDir(featureId, phaseEvals = {}) {
+  const tmp = mkdtempSync(join(tmpdir(), 'agg-'))
+  mkdirSync(join(tmp, 'eval'), { recursive: true })
+  for (const [phase, evaluation] of Object.entries(phaseEvals)) {
+    writeFileSync(join(tmp, 'eval', `${phase}.json`), JSON.stringify(evaluation), 'utf8')
+  }
+  return tmp
+}
+
+describe('aggregate.buildBenchmark', () => {
+  it('produces a benchmark with per_phase matrix from a single-case report', async () => {
+    const runDir = makeRunDirWithEvalDir('X-1', {
+      phase3: {
+        phase: 'phase3',
+        missing: false,
+        duration_ms: 1500,
+        validators: [
+          { name: 'coverage_ledger_present', ok: true, failures: [] },
+          { name: 'every_feature_has_scenarios', ok: true, failures: [] },
+        ],
+        artifact_paths: ['context/coverage_ledger_X-1.md'],
+        quantitative: { scenario_units_count: 10 },
+      },
+      phase6: {
+        phase: 'phase6',
+        missing: false,
+        duration_ms: 12000,
+        validators: [
+          { name: 'xmind_hierarchy', ok: true, failures: [] },
+          { name: 'final_layering', ok: false, failures: ['layer X missing'] },
+        ],
+        artifact_paths: ['drafts/qa_plan_phase6_r1.md'],
+      },
+    })
+
+    const benchmark = await buildBenchmark({
+      ok: false,
+      cases: [{ feature_id: 'X-1', run_dir: runDir, ok: false }],
+      generated_at: '2026-04-17T00:00:00Z',
+    })
+
+    expect(benchmark.metadata.evals_run).toEqual(['X-1'])
+    expect(benchmark.per_phase.phases).toContain('phase3')
+    expect(benchmark.per_phase.cases).toEqual(['X-1'])
+    expect(benchmark.per_phase.matrix['X-1']['phase3'].pass_rate).toBe(1)
+    expect(benchmark.per_phase.matrix['X-1']['phase6'].pass_rate).toBe(0.5)
+    expect(benchmark.per_phase.artifact_links['X-1']['phase6']).toContain('drafts/qa_plan_phase6_r1.md')
+    expect(benchmark.runs[0].result.time_seconds).toBeCloseTo(13.5, 1)
+
+    // Phases without an eval file show up as missing
+    expect(benchmark.per_phase.matrix['X-1']['phase4a'].missing).toBe(true)
+  })
+
+  it('handles a report with no cases', async () => {
+    const benchmark = await buildBenchmark({ cases: [] })
+    expect(benchmark.runs).toEqual([])
+    expect(benchmark.per_phase.cases).toEqual([])
+  })
+})
