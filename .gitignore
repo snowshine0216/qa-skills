@@ -33,6 +33,10 @@ knowledge/_retrieval.log.jsonl
 # Update-check throttle cache (written by qa-skills-update-check)
 .update-check-ts
 
+# Session scratch files (agent handoffs, working todos — never committed)
+/HANDOFF.md
+/todo.md
+
 # macOS
 .DS_Store
 .AppleDouble
