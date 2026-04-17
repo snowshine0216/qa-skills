@@ -7,7 +7,7 @@
 // - Saves state
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
-import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, unlink, cp, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, dirname, resolve, basename } from 'node:path'
@@ -432,6 +432,98 @@ async function runReview(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+async function runUserPlanApproval(state, opts) {
+  const { task, run } = state
+  if (task.stages.user_plan_approval.status === 'completed') return state
+
+  const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
+  if (skipConfirm) {
+    const { task: t1, run: r1 } = beginStage(task, run, 'user_plan_approval')
+    const { task: t2, run: r2 } = finishStage(t1, r1, 'user_plan_approval')
+    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:skipped', { reason: 'skip_confirm' }))
+    return { ...state, task: t2, run: r2 }
+  }
+
+  const approvalPath = join(opts.runDir, 'user_approval_result.json')
+
+  if (task.stages.user_plan_approval.status === 'in_progress') {
+    const result = await readJson(approvalPath, null)
+
+    if (result) {
+      // Consume result file before acting on it
+      await unlink(approvalPath).catch(() => {})
+
+      if (result.approved) {
+        const { task: completedTask, run: completedRun } = finishStage(task, run, 'user_plan_approval')
+        await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:approved', {
+          iteration: task.user_plan_approval_iteration ?? 0,
+        }))
+        return { ...state, task: completedTask, run: completedRun }
+      }
+
+      // User provided feedback — write it and reset stages for re-plan
+      const iteration = (task.user_plan_approval_iteration ?? 0) + 1
+      const feedback = result.feedback || ''
+      await writeFile(join(opts.runDir, `user_feedback_iteration_${iteration}.md`), feedback, 'utf8')
+      // review_feedback.md is read by buildRewritePrompt in runTestPlan
+      await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
+
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:feedback', {
+        iteration,
+        feedbackLength: feedback.length,
+      }))
+
+      let resetTask = updateStageStatus(task, 'test_plan', 'pending')
+      resetTask = updateStageStatus(resetTask, 'review', 'pending')
+      resetTask = { ...resetTask, user_plan_approval_iteration: iteration }
+      const runWithHistory = appendSpawnHistory(run, {
+        stage: 'user_plan_approval',
+        status: 'feedback_received',
+        iteration,
+      })
+
+      // Write manifest signalling orchestrator to resume (test_plan will re-dispatch on next resume)
+      const manifest = {
+        type: 'user_plan_revision',
+        test_plan_path: join(opts.runDir, 'test_progress.md'),
+        iteration,
+      }
+      const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
+      await writeJson(manifestPath, manifest)
+      await saveState({ ...state, task: resetTask, run: runWithHistory })
+      throw spawnSignal(manifestPath)
+    }
+
+    // No result yet — re-emit signal
+    const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
+    const manifest = {
+      type: 'user_plan_approval',
+      test_plan_path: join(opts.runDir, 'test_progress.md'),
+      iteration: task.user_plan_approval_iteration ?? 0,
+    }
+    await writeJson(manifestPath, manifest)
+    throw spawnSignal(manifestPath)
+  }
+
+  // First entry: begin stage and emit approval signal
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'user_plan_approval')
+  const runWithHistory = appendSpawnHistory(updatedRun, {
+    stage: 'user_plan_approval',
+    status: 'pending',
+    iteration: 0,
+  })
+
+  const manifest = {
+    type: 'user_plan_approval',
+    test_plan_path: join(opts.runDir, 'test_progress.md'),
+    iteration: 0,
+  }
+  const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
+  await writeJson(manifestPath, manifest)
+  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  throw spawnSignal(manifestPath)
+}
+
 async function runObjectCreation(state, opts) {
   const { task, run } = state
   if (task.stages.object_creation.status === 'completed' || task.stages.object_creation.status === 'skipped') {
@@ -832,6 +924,7 @@ const STAGE_HANDLERS = {
   dependency_classification: runDependencyClassification,
   test_plan: runTestPlan,
   review: runReview,
+  user_plan_approval: runUserPlanApproval,
   object_creation: runObjectCreation,
   execution: runExecution,
   learning: runLearning,
@@ -880,6 +973,7 @@ async function main() {
     user: opts.user || process.env.QA_BROWSER_TEST_USER || '',
     flags: {
       headless: process.env.QA_BROWSER_HEADLESS !== 'false',
+      skip_confirm: process.env.QA_BROWSER_SKIP_CONFIRM === 'true',
     },
   })
 

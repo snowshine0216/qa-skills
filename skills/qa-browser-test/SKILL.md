@@ -40,6 +40,7 @@ and outputs back into the wiki knowledge base via `strategy-knowledge`.
 | 3 | Dependency Classification | LLM subagent reads QA plan, writes `objects_to_create.json` with meaningful names and `created: false` defaults. Does not halt — pipeline advances immediately. | `objects_to_create.json`, `spawn_manifest_dep_classifier.json` |
 | 4 | Test Plan Creation | `qa-test-planner` subagent reads `objects_to_create.json` and writes `test_progress.md` with exact object names in every step | `test_progress.md`, `spawn_manifest_test_plan.json` |
 | 5 | Review | `qa-test-reviewer` reviews `test_progress.md` against 6 rubrics (always on) | `review_result.md`, `spawn_manifest_review.json` |
+| 5.5 | User Plan Approval | Orchestrator-driven: pauses for human review of `test_progress.md`; loops back through Stage 4+5 if feedback provided; skipped when `--skip-confirm` is set | `spawn_manifest_user_approval.json`, `user_approval_result.json` (consumed), `user_feedback_iteration_N.md` (if revised) |
 | 6 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser via playwright-cli for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
 | 7 | Test Execution | Per-scenario subagents execute tests via playwright-cli skill; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots, `scenario_meta_<scenarioId>.json` (wiki/lesson/agent telemetry per scenario), `context/wiki_knowledge_<scenarioId>.md` (per-scenario fresh wiki snapshot), `lessons_learned.md` (mid-run appends via `capture-lesson.sh`) |
 | 8 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
@@ -85,6 +86,24 @@ Stage 3 writes one JSON file listing every dependency. Names are meaningful iden
 - Strategy objects: clear prefix + PascalCase (e.g., `QA-AttrQual-Category-Dashboard`)
 - `env_info: {}` is always empty from Stage 3 — the orchestrator collects values in Stage 6 via `AskUserQuestion`
 - `created: false` everywhere — Stage 6 flips to `true` on success
+
+## Stage 5.5 — User Plan Approval (Orchestrator-Driven)
+
+Stage 5.5 emits `spawn_manifest_user_approval.json` and exits. Read `type` from the manifest before acting:
+
+**`type: "user_plan_approval"`** — Prompt the user to review `test_progress.md`:
+1. Read `test_progress.md` at `manifest.test_plan_path`. Summarise: total scenarios, P1/P2 breakdown, object count.
+2. Use `AskUserQuestion`:
+   - **A) Approve** — proceed to object creation.
+   - **B) Revise** — provide free-text feedback (what to add, fix, or change).
+3. **If approved**: write `{ "approved": true }` to `<runDir>/user_approval_result.json`. Call `--resume`.
+4. **If feedback**: write `{ "approved": false, "feedback": "<user text>" }` to `<runDir>/user_approval_result.json`. Call `--resume`. The stage will reset Stages 4–5 and re-dispatch the planner with the feedback. After the planner + review re-run, the approval gate will re-appear automatically.
+
+**`type: "user_plan_revision"`** — Stages were reset; a plan rewrite is queued. Call `--resume` immediately (no user prompt needed). The pipeline will run through Stage 4 (test plan) and Stage 5 (review) automatically before presenting the gate again.
+
+**`--skip-confirm` flag**: If the run was started with `--skip-confirm` (or `QA_BROWSER_SKIP_CONFIRM=true`), Stage 5.5 auto-completes with no user prompt. Use for CI/automation runs.
+
+**Loop cap**: There is no iteration cap on the human-driven loop — the user decides when to approve. Each feedback cycle is recorded in `run.json.spawn_history` and `task.user_plan_approval_iteration`.
 
 ## Stage 6 — Orchestrator-Driven
 
@@ -163,7 +182,8 @@ bash skills/qa-browser-test/scripts/run.sh \
 | `--scenario <ids>` | Run only specified scenario IDs (comma-separated) | No |
 | `--resume <KEY>` | Resume an interrupted run | No |
 | `--debug` | Enable debug logging (writes debug.md to run dir) | No |
-| `--dry-run` | Run Stages 1-5 only (init, knowledge retrieval, dep classification, test plan, review); skip execution | No |
+| `--dry-run` | Run Stages 1-5 only (init, knowledge retrieval, dep classification, test plan, review); skip Stage 5.5 and execution | No |
+| `--skip-confirm` | Skip the Stage 5.5 user plan approval gate (for CI/automation); plan proceeds directly to object creation after review | No |
 | `--status <RUN_ID>` | Print run status and exit | No |
 
 ### Credentials
@@ -312,4 +332,5 @@ Stage 6 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 | Variable | Description |
 |----------|-------------|
 | `QA_BROWSER_HEADLESS` | `false` to show browser (default: headless; prefer `--no-headless` flag) |
+| `QA_BROWSER_SKIP_CONFIRM` | `true` to skip Stage 5.5 user plan approval gate (prefer `--skip-confirm` flag) |
 | `SUBAGENT_RUNTIME` | `copilot` or `claude` (controls agent dispatch) |
