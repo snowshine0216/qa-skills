@@ -55,13 +55,18 @@ describe('workflowState', () => {
 
   describe('defaultTask', () => {
     it('creates a task with all stages pending', () => {
-      const task = defaultTask('BCIN-2681', '/path/plan.md', 'https://env.com', 'user1', {
+      const envs = {
+        library: {
+          urls: { default: 'https://env.com' },
+          users: { default: { user: 'user1', pass_env: 'QA_LIBRARY_DEFAULT_PASS' } },
+        },
+      }
+      const task = defaultTask('BCIN-2681', '/path/plan.md', envs, {
         headless: true,
       })
       expect(task.run_id).toBe('BCIN-2681')
       expect(task.qa_plan_path).toBe('/path/plan.md')
-      expect(task.env_url).toBe('https://env.com')
-      expect(task.user).toBe('user1')
+      expect(task.envs).toEqual(envs)
       expect(task.flags.headless).toBe(true)
       expect(task.stages.init.status).toBe('pending')
       expect(task.stages.test_plan.status).toBe('pending')
