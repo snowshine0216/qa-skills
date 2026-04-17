@@ -1,5 +1,41 @@
 # TODOS
 
+## strategy-knowledge scan test — cross-test contamination flake
+
+**What:** `skills/strategy-knowledge/scripts/test/run-sh.test.mjs > scan command > reports no uncollected runs when output dir is empty` passes in isolation but fails in the full `npm test` run because another test writes to `output/defects-analysis/` before it. Needs isolation to a tmp dir (`mkdtempSync`) or an `OUTPUT_DIR` env var that `run.sh scan` honors.
+
+**Why:** Surfaced during `/ship` on `claude/pedantic-carson-c7faa9` (2026-04-17). Branch diff does not touch `skills/strategy-knowledge/`; isolating the test passed on the stashed base as well — the ordering-dependent failure is pre-existing. Blocks clean `npm test` on every future ship from this repo.
+
+**Priority:** P0
+
+---
+
+## qa-plan-v2 benchmark — add Fixtures B and C
+
+**What:** Add two more benchmark fixtures for `qa-plan-v2`:
+- **Fixture B (`non_user_facing`)** — backend/infra/platform ticket whose `task.feature_classification === "non_user_facing"`. Exercises the non_user_facing branches in `validateE2EMinimum`, `validatePhase4bCategoryLayering`, and `validateQualityDelta`.
+- **Fixture C (different code path)** — `user_facing` but with a meaningfully different shape from BCIN-7289: supporting issues present, non-empty `deep_research_topics`, or a different source-family mix (jira + figma, or jira + github with a PR).
+
+How to add: `bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh <KEY>` for each chosen ticket, append to `cases.json`, re-baseline `.fixture-baseline.json`. Acceptance: `npm run eval -- --dry-run` passes for all three cases and the full live run passes end-to-end and per-phase validators on all three.
+
+**Why:** The current benchmark has a single fixture (BCIN-7289, user_facing, jira + confluence). One ticket can't surface code-path divergence. See [PLAN_PER_PHASE_EVAL.md §1 / §4](skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/PLAN_PER_PHASE_EVAL.md).
+
+**Blocked on:** User to nominate two recent qa-plan-orchestrator tickets that fit the shapes above.
+
+**Priority:** P1
+
+---
+
+## qa-plan-v2 dashboard — replace inline onclick with addEventListener
+
+**What:** `dashboard.mjs:42` builds cell onclick attributes by interpolating `escapeHtml(caseId)` and `escapeHtml(phaseId)` inside a JavaScript string literal. The browser decodes HTML entities before the onclick JS parses, so a single-quote in the interpolated value would close the JS string. Current inputs are controlled (JIRA keys like `BCIN-7289`, phase IDs like `phase4a`) so real-world risk is nil, but a defensive refactor to `data-case`/`data-phase` attributes with a delegated event listener removes the latent coupling and would also make the dashboard safer against future fixtures with unusual IDs.
+
+**Why:** Flagged during pre-landing review on `claude/pedantic-carson-c7faa9`. Not shipped with the initial PR to keep scope minimal.
+
+**Priority:** P3
+
+---
+
 ## qa-plan-orchestrator advisory gate
 
 **What:** Add an escape hatch for cases where an advisory finding is genuinely inapplicable and `accepted-risk` is not expressive enough (e.g., AI hallucination flags on scope-correct content). Without a bypass, an advisory finding that can't be dismissed blocks all `accept` verdicts.

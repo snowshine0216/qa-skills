@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.33.0] - 2026-04-17
+
+### Added
+- **`qa-plan-orchestrator` benchmark: per-phase observability pipeline** — the qa-plan-v2 harness now emits structured pass/fail, quantitative counts, wall-clock timing, and (optionally) LLM-judged quality scores after every phase (3, 4a, 4b, 5a, 5b, 6, 7), persisted as `runDir/eval/<phase>.json`. Behavior of the existing four end-to-end validators is unchanged — they remain the merge gate; per-phase signal is observability-first.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/perPhase/`** — seven pure evaluator modules with `evaluate({ runDir, featureId, task, run })` contracts. `phase3.mjs` checks the 12 required ledger sections and candidate counts; `phase4a.mjs` scans for banned placeholder phrases and the journey-synthesis table on user-facing features; `phase4b.mjs` validates the canonical top-layer subset; `phase5a.mjs` and `phase5b.mjs` parse verdicts and measure citation density / checkpoint coverage; `phase6.mjs` wraps the four production validators under the per-phase namespace; `phase7.mjs` covers finalization artifacts.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/lib/perPhaseEval.mjs`** — dispatcher that reads `task.json`/`run.json` and routes to the right evaluator. Evaluator crashes are surfaced as a single `evaluator_error` validator row rather than aborting the run. Reads optional `eval/spawn_meta_<phase>.json` side-car for per-phase token/model metadata (degrades cleanly when bridges don't emit it).
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/lib/llmGrader.mjs`** — optional LLM quality grader gated behind `ENABLE_LLM_GRADER=true`. Two modes: `manifest` (default, emits `SPAWN_MANIFEST:` line for the outer orchestrator to dispatch a general-purpose subagent, polls result JSON up to 5 min) and `stub` (writes the rendered prompt only, safe for headless CI). Seven grader prompt templates under `perPhase/graderPrompts/`.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/aggregate.mjs`** — reads the eval JSON report and per-`runDir` `eval/*.json` files, emits a skill-creator-compatible `benchmark.json` extended with a `per_phase` block (matrix of pass_rate / duration_ms / validators per case×phase, plus `artifact_links` for click-through).
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/dashboard.mjs`** — renders a self-contained ~16 KB HTML dashboard: pass-rate heatmap, stacked per-phase timing bars, click-through detail panels with quantitative tables and optional LLM grades. All user-derived strings escaped; no external assets.
+- **`qa-plan-orchestrator`: `npm run eval:aggregate` / `eval:dashboard`** — package scripts for the aggregation and dashboard steps.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/PLAN_PER_PHASE_EVAL.md`** — design doc covering soundness assessment of the pre-existing benchmark, architecture, phase-by-phase validator rationale, LLM grader design, and a 7-step rollout roadmap.
+
+### Changed
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/run-eval.mjs`** — `runCase()` now measures wall-clock per phase, calls `evaluatePhase()` after each phase that has a registered evaluator, and finalizes in-flight LLM grader promises before returning (including on the early-exit failure path). `--validators-only` mode and exit codes are unchanged.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/README.md`** — adds a "Per-phase observability" section documenting the new pipeline, the token/cost side-car contract, grader modes, and the dashboard generation command; points at the plan doc.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/.fixture-baseline.json`** — refresh `baseline_commit` to the current `main` HEAD (`07fa4db`) so `checkFixtureStaleness` treats the existing BCIN-7289 fixture as in-sync.
+
 ## [0.7.32.0] - 2026-04-16
 
 ### Added
