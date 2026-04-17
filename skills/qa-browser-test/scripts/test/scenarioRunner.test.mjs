@@ -274,3 +274,91 @@ describe('scenarioRunner', () => {
     })
   })
 })
+
+describe('buildScenarioPrompt — multi-env (envs)', () => {
+  const MULTI_ENV_INFO = {
+    envs: {
+      library: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary' },
+        users: {
+          admin: { user: 'mstr1', pass_env: 'QA_LIBRARY_ADMIN_PASS' },
+        },
+      },
+    },
+    project: 'BCIN-2681',
+  }
+
+  const SCENARIO_WITH_SLOT_REFS = {
+    id: 'scenario-02',
+    title: 'Second user sees banner',
+    priority: 'P1',
+    testable: true,
+    depends_on: [],
+    steps: [
+      { action: 'Open {library.default.url}', expected_result: 'Login page loads', blocking: true },
+      { action: 'Log in as {library.admin.user}', expected_result: 'Library home visible', blocking: true },
+    ],
+  }
+
+  it('emits an Environment Pool table in the prompt', () => {
+    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true)
+    expect(prompt).toContain('## Environment Pool')
+    expect(prompt).toContain('| library | default | admin |')
+  })
+
+  it('resolves {role.slot.url} placeholders inside step actions', () => {
+    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true)
+    expect(prompt).toContain('Action: Open https://lib.com/MicroStrategyLibrary')
+    expect(prompt).not.toContain('{library.default.url}')
+  })
+
+  it('resolves {role.slot.user} placeholders inside step actions', () => {
+    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true)
+    expect(prompt).toContain('Action: Log in as mstr1')
+    // The Steps section itself must not contain unresolved placeholders.
+    const stepsIdx = prompt.indexOf('### Steps')
+    const postStepsIdx = prompt.indexOf('\n## ', stepsIdx)
+    const stepsBlock = prompt.slice(stepsIdx, postStepsIdx > -1 ? postStepsIdx : undefined)
+    expect(stepsBlock).not.toContain('{library.admin.user}')
+  })
+
+  it('includes pass_env references for every user slot', () => {
+    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true)
+    expect(prompt).toContain('$QA_LIBRARY_ADMIN_PASS')
+  })
+
+  it('falls back to legacy env block when envs is absent', () => {
+    const legacyEnv = { url: 'https://x.com/Library', user: 'u1', project: 'p' }
+    const prompt = buildScenarioPrompt(SCENARIOS[0], legacyEnv, '', true)
+    expect(prompt).toContain('## Environment')
+    expect(prompt).toContain('- URL: https://x.com/Library')
+    expect(prompt).not.toContain('## Environment Pool')
+  })
+})
+
+describe('buildScenarioPrompt — unresolved slot refs', () => {
+  const ENV = {
+    envs: {
+      library: {
+        urls: { default: 'https://lib.com/Library' },
+        users: { admin: { user: 'u1', pass_env: 'QA_LIBRARY_ADMIN_PASS' } },
+      },
+    },
+  }
+
+  it('annotates unresolved refs inline rather than throwing', () => {
+    const scenario = {
+      id: 'scenario-bad',
+      title: 'Missing slot',
+      priority: 'P1',
+      testable: true,
+      depends_on: [],
+      steps: [
+        { action: 'Open {library.typo.url}', expected_result: 'nav works', blocking: true },
+      ],
+    }
+    const prompt = buildScenarioPrompt(scenario, ENV, '', true)
+    expect(prompt).toContain('UNRESOLVED_SLOT_REF')
+    expect(prompt).toContain('library.typo.url')
+  })
+})

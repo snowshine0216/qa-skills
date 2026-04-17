@@ -3,9 +3,14 @@ import { buildRubrics, scoreReview, formatReviewPrompt, parseReviewResult, build
 
 describe('reviewRubrics', () => {
   describe('buildRubrics', () => {
-    it('returns 6 rubrics', () => {
+    it('returns 7 rubrics', () => {
       const rubrics = buildRubrics()
-      expect(rubrics).toHaveLength(6)
+      expect(rubrics).toHaveLength(7)
+    })
+
+    it('includes env_slot_specificity (multi-env enforcement)', () => {
+      const rubrics = buildRubrics()
+      expect(rubrics.map(r => r.id)).toContain('env_slot_specificity')
     })
 
     it('weights sum to 100', () => {
@@ -70,7 +75,7 @@ describe('reviewRubrics', () => {
       const rubrics = buildRubrics()
       const scores = Object.fromEntries(rubrics.map((r) => [r.id, 8]))
       const result = scoreReview(scores)
-      expect(result.breakdown).toHaveLength(6)
+      expect(result.breakdown).toHaveLength(7)
       for (const entry of result.breakdown) {
         expect(entry).toHaveProperty('id')
         expect(entry).toHaveProperty('score')
@@ -215,7 +220,8 @@ The test plan looks good overall.`
     "object_inventory": 10,
     "step_specificity": 10,
     "dependency_ordering": 10,
-    "environment_accuracy": 10
+    "environment_accuracy": 10,
+    "env_slot_specificity": 10
   },
   "findings": {}
 }
@@ -269,5 +275,25 @@ The test plan looks good overall.`
       const feedback = buildRewriteFeedback(reviewResult)
       expect(feedback).toContain('5')
     })
+  })
+})
+
+describe('reviewRubrics — wiki marker (formatReviewPrompt)', () => {
+  it('injects WIKI_INJECTED: 0 when no wiki knowledge is passed', () => {
+    const prompt = formatReviewPrompt(buildRubrics(), 'plan')
+    expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+  })
+
+  it('embeds WIKI_INJECTED: N when the wiki artifact carries an article count', () => {
+    const wiki = '# header\n\n**Status**: ok | **Articles loaded**: 4\n\n## Title (key)\n\nbody\n'
+    const prompt = formatReviewPrompt(buildRubrics(), 'plan', null, wiki)
+    expect(prompt).toContain('<!-- WIKI_INJECTED: 4 articles -->')
+    expect(prompt).toContain('## Operational Knowledge (Prior Runs)')
+  })
+
+  it('describes env_slot_specificity in the rubric table', () => {
+    const prompt = formatReviewPrompt(buildRubrics(), 'plan')
+    expect(prompt).toContain('env_slot_specificity')
+    expect(prompt).toContain('Environment Pool')
   })
 })

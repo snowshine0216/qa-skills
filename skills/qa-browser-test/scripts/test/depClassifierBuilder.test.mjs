@@ -123,3 +123,37 @@ describe('depClassifierBuilder', () => {
     })
   })
 })
+
+describe('buildDepClassifierPrompt — multi-env (envInfo)', () => {
+  const ENV_INFO = {
+    envs: {
+      library: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary' },
+        users: { admin: { user: 'mstr1', pass_env: 'QA_LIBRARY_ADMIN_PASS' } },
+      },
+      webstation: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary/apps/admin-modeling' },
+        users: { admin: { user: 'mstr1', pass_env: 'QA_WEBSTATION_ADMIN_PASS' } },
+      },
+    },
+  }
+
+  it('injects an Environment Pool hint when envInfo.envs is present', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', '', ENV_INFO)
+    expect(prompt).toContain('## Environment Pool (for dependency inference)')
+    expect(prompt).toContain('`library`')
+    expect(prompt).toContain('`webstation`')
+  })
+
+  it('omits the Environment Pool section when envInfo.envs is absent', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', '', null)
+    expect(prompt).not.toContain('## Environment Pool (for dependency inference)')
+  })
+
+  it('still embeds the wiki marker regardless of envInfo', () => {
+    const wiki = '# header\n\n**Articles loaded**: 2\n\n## Title (key)\n\nbody\n'
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', wiki, ENV_INFO)
+    expect(prompt).toContain('<!-- WIKI_INJECTED: 2 articles -->')
+    expect(prompt).toContain('## Environment Pool (for dependency inference)')
+  })
+})

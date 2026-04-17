@@ -1,5 +1,8 @@
 // CLI entry point: dispatches to individual stage functions.
-// Usage: node scripts/lib/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--env-url <url>] [--user <u>] [--scenario-timeout <min>]
+// Usage: node scripts/lib/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--scenario-timeout <min>] [--scenario-filter <ids>]
+//
+// Envs flow via `QA_BROWSER_ENVS_JSON` (written by envParserCli.mjs); this script does
+// not accept `--env-url` or `--user` directly (removed in the multi-env refactor).
 //
 // Follows the runPhase.mjs pattern from qa-plan-orchestrator:
 // - Loads state from runDir
@@ -47,8 +50,10 @@ function parseArgs(argv) {
 
   for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
-    else if (rest[i] === '--env-url') { opts.envUrl = rest[++i] }
-    else if (rest[i] === '--user') { opts.user = rest[++i] }
+    else if (rest[i] === '--env-url' || rest[i] === '--user' || rest[i] === '--credentials') {
+      console.error(`runStage.mjs: ${rest[i]} was removed in the multi-env refactor. Callers must pass env config via QA_BROWSER_ENVS_JSON (set by run.sh via envParserCli.mjs).`)
+      process.exit(2)
+    }
     else if (rest[i] === '--scenario-timeout') { opts.scenarioTimeout = Number(rest[++i]) || 10 }
     else if (rest[i] === '--scenario-filter') { opts.scenarioFilter = rest[++i] }
     // write-meta flags (Block 1 / 3 post-dispatch contract)
@@ -89,10 +94,11 @@ async function runInit(state, opts) {
     await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
   }
 
-  // Write environment.json
+  // Write environment.json — new multi-env schema.
+  // Passwords are never persisted: each user slot carries `pass_env` pointing at the
+  // environment variable name where the password lives at runtime.
   const envData = {
-    url: opts.envUrl || task.env_url,
-    user: opts.user || task.user,
+    envs: task.envs || {},
     project: task.run_id,
     headless: task.flags?.headless ?? true,
   }
@@ -163,6 +169,9 @@ async function runKnowledgeRetrieval(state, opts) {
       const wikiArtifact = _formatWikiKnowledgeArtifact(task.run_id, wikiKnowledge)
       await writeFile(join(contextDir, 'wiki_knowledge.md'), wikiArtifact, 'utf8')
       console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} operational articles`)
+      for (const article of wikiKnowledge.articles) {
+        console.log(`  - ${article.slug} (${article.title})`)
+      }
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
         articlesFound: wikiKnowledge.articles.length,
         query: planKeywords.join(' '),
@@ -215,13 +224,23 @@ async function runDependencyClassification(state, opts) {
   const qaPlanText = await readFile(qaPlanPath, 'utf8')
   const parsedPlan = parseQaPlan(qaPlanText)
 
+  // Read wiki knowledge from Stage 2 (mirror testPlanBuilder pattern) — blank if absent
+  let wikiKnowledge = ''
+  try {
+    wikiKnowledge = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
+  } catch { /* wiki knowledge not available — prompt will embed WIKI_INJECTED: 0 */ }
+
+  // Read the envs structure written in Stage 1 so the classifier knows which roles are configured
+  const envInfoForDep = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
+
   // Build and write spawn manifest
-  const prompt = buildDepClassifierPrompt(qaPlanText, task.run_id, opts.runDir)
+  const prompt = buildDepClassifierPrompt(qaPlanText, task.run_id, opts.runDir, wikiKnowledge, envInfoForDep)
   const manifest = buildDepClassifierManifest(opts.runDir, prompt)
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'dependency_classification:build', {
     scenarioCount: parsedPlan.scenarios?.length || 0,
     promptLength: prompt.length,
+    wikiArticles: wikiKnowledge ? Number(wikiKnowledge.match(/\*\*Articles loaded\*\*:\s*(\d+)/)?.[1] ?? 0) : 0,
   }))
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_dep_classifier.json')
@@ -393,8 +412,14 @@ async function runReview(state, opts) {
   // Read objects_to_create.json for review context
   const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
 
+  // Read wiki knowledge so the reviewer prompt carries WIKI_INJECTED: N (not 0)
+  let reviewWiki = ''
+  try {
+    reviewWiki = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
+  } catch { /* no wiki — marker will say 0 */ }
+
   const rubrics = buildRubrics()
-  const prompt = formatReviewPrompt(rubrics, testPlanMd, objectsToCreate)
+  const prompt = formatReviewPrompt(rubrics, testPlanMd, objectsToCreate, reviewWiki)
 
   // Debug: review dispatch
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:dispatch', {
@@ -838,7 +863,13 @@ async function runLearning(state, opts) {
   }
 
   const finalLessons = buildFinalLessonsFile(
-    { url: envInfo.url, application: envInfo.project, feature: task.run_id },
+    {
+      url: envInfo.envs?.library?.urls?.default
+        ?? Object.values(envInfo.envs?.library?.urls || {})[0]
+        ?? '',
+      application: envInfo.project,
+      feature: task.run_id,
+    },
     lessonEntries,
   )
   await writeFile(join(opts.runDir, 'lessons_learned.md'), finalLessons, 'utf8')
@@ -966,11 +997,22 @@ async function main() {
     process.exit(1)
   }
 
+  // envs come in from run.sh via QA_BROWSER_ENVS_JSON. If the var is absent or
+  // malformed we pass envs=null; workflowState.loadState will preserve any envs that
+  // were already persisted on disk (resume case).
+  let envsFromEnv = null
+  if (process.env.QA_BROWSER_ENVS_JSON) {
+    try {
+      envsFromEnv = JSON.parse(process.env.QA_BROWSER_ENVS_JSON)
+    } catch (err) {
+      console.warn(`[envs] Failed to parse QA_BROWSER_ENVS_JSON: ${err.message}`)
+    }
+  }
+
   let state = await loadState(opts.runDir, {
     runId: process.env.RUN_ID || 'unknown',
     qaPlanPath: opts.qaPlan || process.env.QA_PLAN || '',
-    envUrl: opts.envUrl || process.env.ENV_URL || '',
-    user: opts.user || process.env.QA_BROWSER_TEST_USER || '',
+    envs: envsFromEnv,
     flags: {
       headless: process.env.QA_BROWSER_HEADLESS !== 'false',
       skip_confirm: process.env.QA_BROWSER_SKIP_CONFIRM === 'true',

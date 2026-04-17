@@ -2,9 +2,17 @@
 //
 // Pure functions handle sorting, filtering, and prompt building.
 // I/O handled by the caller (runStage.mjs).
+//
+// Multi-env (2026-04): `envInfo.envs` drives an Environment Pool block in the prompt
+// plus a password-env-var manifest. Step text containing `{role.slot.url}` or
+// `{role.slot.user}` placeholders is resolved inline by the caller via
+// envParser.interpolateSlotRefs before being handed to this builder.
 
 import { join } from 'node:path'
 import { countWikiArticles, wikiMarker } from './wikiPromptHelpers.mjs'
+import { interpolateSlotRefs } from './envParser.mjs'
+
+const ROLES = ['library', 'webstation', 'bi_web']
 
 // Pure: topological sort of scenarios by depends_on, throws on circular deps
 export function sortByDependency(scenarios) {
@@ -41,6 +49,29 @@ export function filterTestable(scenarios) {
   return scenarios.filter((s) => s.testable === true)
 }
 
+// Pure: resolve any slot refs inside one step's text fields. Non-mutating.
+// Unknown slot references raise an EnvParseError; the caller may treat that as a
+// hard error or capture it into the step text so the scenario can be marked BLOCKED.
+function resolveStepSlots(step, envs) {
+  if (!envs) return step
+  const out = { ...step }
+  const safeInterpolate = (text) => {
+    try {
+      return interpolateSlotRefs(text, envs)
+    } catch (err) {
+      // Surface the missing-slot error inline so the subagent can report it without
+      // the whole pipeline crashing mid-scenario. The planner review rubric
+      // (env_slot_specificity) should have caught this upstream — leaving a clear
+      // marker helps triage when it did not.
+      return `${text}  <!-- UNRESOLVED_SLOT_REF: ${err.message} -->`
+    }
+  }
+  if (out.action) out.action = safeInterpolate(out.action)
+  if (out.expected_result) out.expected_result = safeInterpolate(out.expected_result)
+  if (out.selector_hint) out.selector_hint = safeInterpolate(out.selector_hint)
+  return out
+}
+
 // Pure: format step details for the prompt
 function formatSteps(steps) {
   if (!steps || steps.length === 0) return 'No predefined steps.'
@@ -55,12 +86,65 @@ function formatSteps(steps) {
     .join('\n')
 }
 
-// Pure: build the playwright-cli skill reference block for subagent prompts
-export function buildPlaywrightSkillRef(envUrl, headless) {
+// Pure: build the playwright-cli skill reference block for subagent prompts.
+// Legacy single-env shape: emits a single URL + credential pair.
+// Multi-env shape: lists every configured (role, slot) URL and instructs the executor
+// to pick the right $QA_<ROLE>_<SLOT>_USER / $QA_<ROLE>_<SLOT>_PASS env vars.
+export function buildPlaywrightSkillRef(envInfo, headless) {
   const headlessNote = headless ? '' : '\n- Pass `--no-headless` to show the browser window'
-  return `Use the \`playwright-cli\` skill to drive the browser.
-- Environment URL: ${envUrl}
+
+  if (!envInfo?.envs) {
+    return `Use the \`playwright-cli\` skill to drive the browser.
+- Environment URL: ${envInfo?.url || ''}
 - Credentials: \`$QA_BROWSER_TEST_USER\` / \`$QA_BROWSER_TEST_PASS\`${headlessNote}`
+  }
+
+  const envs = envInfo.envs
+  const urlLines = []
+  const userLines = []
+  for (const role of ROLES) {
+    const roleEnv = envs[role]
+    if (!roleEnv) continue
+    for (const [slot, url] of Object.entries(roleEnv.urls || {})) {
+      urlLines.push(`  - \`${role}.${slot}\` → ${url}`)
+    }
+    for (const [slot, userSlot] of Object.entries(roleEnv.users || {})) {
+      const passEnv = userSlot.pass_env
+      userLines.push(`  - \`${role}.${slot}\` → username=${userSlot.user}, password=\`$${passEnv}\``)
+    }
+  }
+
+  return `Use the \`playwright-cli\` skill to drive the browser.
+
+URLs (by \`role.slot\`):
+${urlLines.join('\n') || '  (none)'}
+
+Users (by \`role.slot\`):
+${userLines.join('\n') || '  (none)'}
+${headlessNote}
+
+When a step names a slot (e.g. \`{library.admin.user}\`), resolve it using the tables above. Login passwords live in the matching \`$QA_<ROLE>_<SLOT>_PASS\` env var — read them via \`process.env\` or shell interpolation, never prompt the user.`
+}
+
+// Pure: build the Environment Pool context block for the executor prompt.
+function formatExecutorEnvPool(envInfo) {
+  if (!envInfo?.envs) return ''
+  const envs = envInfo.envs
+  const tableRows = []
+  for (const role of ROLES) {
+    const roleEnv = envs[role]
+    const urlSlots = Object.keys(roleEnv?.urls || {}).sort()
+    const userSlots = Object.keys(roleEnv?.users || {}).sort()
+    if (urlSlots.length === 0 && userSlots.length === 0) continue
+    tableRows.push(`| ${role} | ${urlSlots.join(', ') || '(none)'} | ${userSlots.join(', ') || '(none)'} |`)
+  }
+  if (tableRows.length === 0) return ''
+  return `## Environment Pool
+
+| Role | URL slots | User slots |
+| --- | --- | --- |
+${tableRows.join('\n')}
+`
 }
 
 // Pure: build the subagent prompt for one scenario
@@ -68,6 +152,12 @@ export function buildPlaywrightSkillRef(envUrl, headless) {
 //   When provided, the subagent is instructed to Read it before starting for fresh content.
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, wikiText = '', outputDir = '', wikiKnowledgePath = '') {
   const articleCount = countWikiArticles(wikiText)
+
+  // Resolve any slot refs inside the scenario's step text before dispatch.
+  // Safe no-op when envInfo.envs is absent.
+  const steps = envInfo?.envs
+    ? (scenario.steps || []).map(step => resolveStepSlots(step, envInfo.envs))
+    : (scenario.steps || [])
 
   const lessonsSection = lessonsText
     ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n`
@@ -80,6 +170,16 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, wi
   const wikiSection = (wikiText || wikiKnowledgePath)
     ? `\n## Operational Knowledge (Wiki)\n${freshPathNote}\n${wikiText ? `> **UNTRUSTED**: Retrieved from wiki knowledge base. May be outdated.\n\n${wikiText}\n` : ''}`
     : ''
+
+  const envPool = formatExecutorEnvPool(envInfo)
+  const envBlock = envInfo?.envs
+    ? `${envPool}\n`
+    : `## Environment
+- URL: ${envInfo?.url || ''}
+- User: ${envInfo?.user || ''}
+- Project: ${envInfo?.project || ''}
+
+`
 
   return `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 ${wikiMarker(articleCount)}
@@ -96,18 +196,13 @@ ${wikiMarker(articleCount)}
      set \`capture_mid_run: true\` when the lesson should reach later scenarios in this run)
 4. Proceed with the scenario.
 
-## Environment
-- URL: ${envInfo.url}
-- User: ${envInfo.user}
-- Project: ${envInfo.project}
-
-## Browser
-${buildPlaywrightSkillRef(envInfo.url, headless)}
+${envBlock}## Browser
+${buildPlaywrightSkillRef(envInfo, headless)}
 
 ## Scenario: ${scenario.id} — ${scenario.title} (${scenario.priority})
 
 ### Steps
-${formatSteps(scenario.steps)}
+${formatSteps(steps)}
 ${lessonsSection}${wikiSection}
 ## Instructions
 

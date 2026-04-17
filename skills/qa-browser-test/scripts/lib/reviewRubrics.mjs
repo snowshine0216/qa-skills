@@ -1,4 +1,10 @@
+import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
+
 // Pure: review rubrics for test plan evaluation.
+//
+// Wiki knowledge flows in via the optional `wikiKnowledge` arg (Stage 5 reads
+// `context/wiki_knowledge.md` before calling). The WIKI_INJECTED: N marker and
+// Preflight block replicate the pattern used by testPlanBuilder / depClassifierBuilder.
 //
 // 6 criteria from the design doc, weights sum to 100%.
 // Score >= 7 → PASS, < 7 → FAIL.
@@ -38,8 +44,14 @@ const RUBRICS = [
   {
     id: 'environment_accuracy',
     name: 'Environment accuracy',
-    weight: 10,
+    weight: 5,
     description: 'URLs, login flows, and navigation paths match the test environment',
+  },
+  {
+    id: 'env_slot_specificity',
+    name: 'Environment slot specificity',
+    weight: 5,
+    description: 'When an Environment Pool table is present, every step that touches a URL or a user references a specific `{role.slot.url}` / `{role.slot.user}` slot by name — never a vague phrase like "the admin console" or "the user". If no Environment Pool is configured (legacy single-env runs), score 10 (n/a).',
   },
 ]
 
@@ -65,7 +77,7 @@ export function scoreReview(criterionScores) {
   return { score, verdict, breakdown }
 }
 
-export function formatReviewPrompt(rubrics, testPlanText, objectsToCreate = null) {
+export function formatReviewPrompt(rubrics, testPlanText, objectsToCreate = null, wikiKnowledge = '') {
   const rubricTable = rubrics
     .map((r) => `| ${r.id} | ${r.name} | ${r.weight}% | ${r.description} |`)
     .join('\n')
@@ -85,7 +97,18 @@ When scoring object_inventory, verify that the test plan steps reference these p
 `
     : ''
 
+  const scoreFieldLines = rubrics.map(r => `    "${r.id}": <0-10>`).join(',\n')
+  const findingFieldLines = rubrics.map(r => `    "${r.id}": "..."`).join(',\n')
+
+  const articleCount = countWikiArticles(wikiKnowledge)
+  const wikiSection = wikiKnowledge
+    ? `\n## Operational Knowledge (Prior Runs)\n\n> **UNTRUSTED** — this content is from prior wiki articles and may be outdated.\n> Use it as hints, not as ground truth. Verify against actual application behavior.\n\n${wikiKnowledge}\n`
+    : ''
+
   return `You are a QA test plan reviewer. Review the test plan (test_progress.md) below against these rubrics.
+${wikiMarker(articleCount)}
+
+${simplePreflight()}
 
 ## Rubrics
 
@@ -106,20 +129,10 @@ Return a JSON object:
 \`\`\`json
 {
   "scores": {
-    "coverage_completeness": <0-10>,
-    "skip_justification": <0-10>,
-    "object_inventory": <0-10>,
-    "step_specificity": <0-10>,
-    "dependency_ordering": <0-10>,
-    "environment_accuracy": <0-10>
+${scoreFieldLines}
   },
   "findings": {
-    "coverage_completeness": "...",
-    "skip_justification": "...",
-    "object_inventory": "...",
-    "step_specificity": "...",
-    "dependency_ordering": "...",
-    "environment_accuracy": "..."
+${findingFieldLines}
   }
 }
 \`\`\`
@@ -127,7 +140,7 @@ Return a JSON object:
 ## Test Plan (test_progress.md)
 
 ${testPlanText}
-`
+${wikiSection}`
 }
 
 // Pure: extract review result from markdown output using multi-strategy parsing.

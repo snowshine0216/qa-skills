@@ -11,12 +11,24 @@ export function isDebugMode() {
   return process.env.DEBUG_MODE === 'true'
 }
 
-// Pure: sanitize values that match QA_BROWSER_TEST_PASS
+// Pure: sanitize values that match any QA_<ROLE>_<SLOT>_PASS env var (post-envParser).
+// Multiple passwords may be live at once; redact every one.
+function collectPasswords() {
+  const out = []
+  for (const [k, v] of Object.entries(process.env)) {
+    if (/^QA_(LIBRARY|WEBSTATION|BI)_[A-Z0-9_]+_PASS$/.test(k) && v) out.push(v)
+  }
+  return out
+}
 function sanitizeValue(value) {
-  const pass = process.env.QA_BROWSER_TEST_PASS
-  if (!pass) return value
-  if (typeof value === 'string' && value.includes(pass)) return '***'
-  return value
+  if (typeof value !== 'string') return value
+  const passwords = collectPasswords()
+  if (passwords.length === 0) return value
+  let sanitized = value
+  for (const pass of passwords) {
+    if (sanitized.includes(pass)) sanitized = sanitized.split(pass).join('***')
+  }
+  return sanitized
 }
 
 // Pure: format data object as markdown key-value pairs
