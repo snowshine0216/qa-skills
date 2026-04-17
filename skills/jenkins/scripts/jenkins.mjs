@@ -111,7 +111,7 @@ export async function requestBinary(baseUrl, authHeader, path, destPath) {
   return destPath
 }
 
-const COMMANDS = ['jobs', 'build', 'status', 'console', 'stop', 'queue', 'nodes', 'artifacts']
+const COMMANDS = ['jobs', 'build', 'status', 'console', 'stop', 'queue', 'cancel-queue', 'nodes', 'artifacts']
 
 function usage() {
   return `Usage:
@@ -256,6 +256,17 @@ async function main() {
   if (opts.command === 'queue') {
     const data = await requestJson(url, auth, '/queue/api/json')
     console.log(JSON.stringify(data, null, 2))
+    return
+  }
+
+  if (opts.command === 'cancel-queue') {
+    if (!opts.build) { console.error('cancel-queue requires --build <queueItemId>'); process.exit(1) }
+    const crumb = await requestJson(url, auth, '/crumbIssuer/api/json')
+    const res = await fetch(`${url}/queue/cancelItem?id=${encodeURIComponent(opts.build)}`, {
+      method: 'POST',
+      headers: { Authorization: auth, [crumb.crumbRequestField]: crumb.crumb },
+    })
+    console.log(JSON.stringify({ ok: res.ok || res.status === 404, queueItemId: opts.build, status: res.status, cancelled: res.ok || res.status === 404 }, null, 2))
     return
   }
 
