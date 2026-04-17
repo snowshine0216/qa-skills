@@ -1,0 +1,81 @@
+/**
+ * Shared I/O helpers for per-phase evaluators.
+ *
+ * Each helper returns either the file contents or `null` when the artifact is
+ * absent. Per-phase evaluators distinguish "missing" from "malformed" so the
+ * dashboard can show a stable signal — a fixture that hasn't yet produced a
+ * draft is not the same kind of failure as a draft that is structurally wrong.
+ */
+import { readdir, readFile, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+
+export async function readTextIfExists(path) {
+  try {
+    return await readFile(path, 'utf8')
+  } catch {
+    return null
+  }
+}
+
+export async function readJsonIfExists(path) {
+  const raw = await readTextIfExists(path)
+  if (raw === null) return null
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+export async function statIfExists(path) {
+  try {
+    return await stat(path)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Find the highest-numbered draft for a phase under `<runDir>/drafts/`.
+ * Mirrors the production resolver in runPhase.mjs:findLatestPhaseDraftPath
+ * but returns null instead of throwing when nothing matches.
+ *
+ * The fixture pattern uses `<runDir>/expected/drafts/` — when the standard
+ * drafts/ directory yields nothing, fall back to `expected/drafts/` so the
+ * same evaluator works on both real run dirs and committed fixtures.
+ */
+export async function findLatestDraft(runDir, phaseId) {
+  const candidates = [join(runDir, 'drafts'), join(runDir, 'expected', 'drafts')]
+  const prefix = `qa_plan_${phaseId}_r`
+  for (const dir of candidates) {
+    const entries = await readdir(dir).catch(() => [])
+    const matches = entries
+      .filter((name) => name.startsWith(prefix) && name.endsWith('.md'))
+      .map((name) => {
+        const round = Number(name.slice(prefix.length).replace(/\.md$/, ''))
+        return Number.isFinite(round) ? { name, round } : null
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.round - a.round)
+    if (matches.length > 0) {
+      return { path: join(dir, matches[0].name), round: matches[0].round, fileName: matches[0].name }
+    }
+  }
+  return null
+}
+
+export function contextPath(runDir, fileName) {
+  return join(runDir, 'context', fileName)
+}
+
+/**
+ * Convert an absolute path to a path relative to runDir, suitable for use in
+ * the dashboard's artifact_links field. Returns the original path when it is
+ * not under runDir (defensive — should not happen in practice).
+ */
+export function relativeTo(runDir, absolutePath) {
+  if (typeof absolutePath !== 'string' || !absolutePath.startsWith(runDir)) {
+    return absolutePath
+  }
+  return absolutePath.slice(runDir.length).replace(/^\/+/, '')
+}
