@@ -11,12 +11,12 @@ export function isDebugMode() {
   return process.env.DEBUG_MODE === 'true'
 }
 
-// Pure: sanitize values that match any QA_<ROLE>_<SLOT>_PASS env var (post-envParser).
-// Multiple passwords may be live at once; redact every one.
+// Pure: sanitize values that match any in-scope QA_*_PASS env var (post-envParser).
+// Multiple passwords may be live at once; redact every one, including legacy names.
 function collectPasswords() {
   const out = []
   for (const [k, v] of Object.entries(process.env)) {
-    if (/^QA_(LIBRARY|WEBSTATION|BI)_[A-Z0-9_]+_PASS$/.test(k) && v) out.push(v)
+    if (/^QA_[A-Z0-9_]+_PASS$/.test(k) && v) out.push(v)
   }
   return out
 }

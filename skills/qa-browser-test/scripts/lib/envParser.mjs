@@ -271,9 +271,9 @@ function normalizeRoleFlag(role) {
 }
 
 // Pure: validate the final envs shape — library must have at least one URL + one user.
-// Also checks: any user slot whose pass_env is not in the passwords bag is considered
-// unresolved (the pass must be in the live process environment at runtime instead).
-function validateFinalEnvs(envs) {
+// Also validates that every populated user slot has a corresponding password entry in
+// the passwords bag; a missing password is an early error rather than a runtime failure.
+function validateFinalEnvs(envs, passwords = {}) {
   const errors = []
   const library = envs.library || {}
   const urlCount = Object.keys(library.urls || {}).length
@@ -284,8 +284,13 @@ function validateFinalEnvs(envs) {
   if (userCount === 0) {
     errors.push('Missing library user. Provide at least `--library-user <user:pass>` or `QA_LIBRARY_<SLOT>_USER`+`QA_LIBRARY_<SLOT>_PASS`.')
   }
-  // Validate every role has a user for each URL-referencing slot? No — urls and users are
-  // independent. Validation at reference time happens in the planner/executor.
+  for (const role of ROLES) {
+    for (const [slot, userSlot] of Object.entries(envs[role]?.users || {})) {
+      if (userSlot.pass_env && !(userSlot.pass_env in passwords)) {
+        errors.push(`Missing password for \`${role}.${slot}\`: set \`${userSlot.pass_env}\`.`)
+      }
+    }
+  }
   if (errors.length > 0) {
     throw new EnvParseError(errors.join(' '))
   }
@@ -355,7 +360,7 @@ export function buildEnvs(input = {}) {
     }
   }
 
-  validateFinalEnvs(finalEnvs)
+  validateFinalEnvs(finalEnvs, allPasswords)
 
   return { envs: finalEnvs, passwords: allPasswords }
 }

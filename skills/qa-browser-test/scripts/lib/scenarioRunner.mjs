@@ -4,9 +4,10 @@
 // I/O handled by the caller (runStage.mjs).
 //
 // Multi-env (2026-04): `envInfo.envs` drives an Environment Pool block in the prompt
-// plus a password-env-var manifest. Step text containing `{role.slot.url}` or
-// `{role.slot.user}` placeholders is resolved inline by the caller via
-// envParser.interpolateSlotRefs before being handed to this builder.
+// plus a password-env-var manifest. Step text may contain `{role.slot.*}`
+// placeholders; `buildScenarioPrompt` resolves them internally via
+// `resolveStepSlots()` / `envParser.interpolateSlotRefs`, surfacing unresolved
+// references inline so the scenario can be reported as blocked.
 
 import { join } from 'node:path'
 import { countWikiArticles, wikiMarker } from './wikiPromptHelpers.mjs'
@@ -96,7 +97,7 @@ export function buildPlaywrightSkillRef(envInfo, headless) {
   if (!envInfo?.envs) {
     return `Use the \`playwright-cli\` skill to drive the browser.
 - Environment URL: ${envInfo?.url || ''}
-- Credentials: \`$QA_BROWSER_TEST_USER\` / \`$QA_BROWSER_TEST_PASS\`${headlessNote}`
+- Credentials: \`$QA_LIBRARY_DEFAULT_USER\` / \`$QA_LIBRARY_DEFAULT_PASS\`${headlessNote}`
   }
 
   const envs = envInfo.envs

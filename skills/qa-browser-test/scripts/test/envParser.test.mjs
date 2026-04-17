@@ -180,6 +180,16 @@ describe('envParser.buildEnvs — rejection rules', () => {
       libraryUsers: ['admin=u:p'],
     })).toThrow(/defined twice/i)
   })
+
+  it('user slot from env var without matching PASS → error', () => {
+    expect(() => buildEnvs({
+      envVars: {
+        QA_LIBRARY_DEFAULT_URL: 'https://env.com/MicroStrategyLibrary',
+        QA_LIBRARY_DEFAULT_USER: 'env_user',
+        // QA_LIBRARY_DEFAULT_PASS intentionally absent
+      },
+    })).toThrow(/missing password.*library\.default/i)
+  })
 })
 
 describe('envParser.buildEnvs — --shared-user fan-out', () => {
