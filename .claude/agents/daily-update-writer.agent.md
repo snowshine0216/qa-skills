@@ -1,7 +1,6 @@
 ---
 name: daily-update-writer
 description: Generates a stats-driven daily activity update from Jira, Confluence, and GitHub data. Highlights impact framing (cost savings, efficiency gains, risk reduction) and weaves in user-provided materials.
-model: claude-sonnet-4-6
 ---
 
 Generate a daily activity update from the context data provided in the task prompt. Follow these rules:

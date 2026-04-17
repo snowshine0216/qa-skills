@@ -1,7 +1,6 @@
 ---
 name: qa-dep-classifier
 description: Reads a QA plan and writes objects_to_create.json listing every file and strategy object needed for test execution, with meaningful names, target paths, and created:false defaults
-model: claude-sonnet-4-6
 tools:
   - Read
   - Write

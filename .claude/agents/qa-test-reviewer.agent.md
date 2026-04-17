@@ -1,7 +1,6 @@
 ---
 name: qa-test-reviewer
 description: Reviews browser test plans against 6 rubrics — coverage, skip justification, object inventory, step specificity, dependencies, environment accuracy
-model: gpt-5
 ---
 
 ## Preflight (always run)

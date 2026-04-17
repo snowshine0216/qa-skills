@@ -1,7 +1,6 @@
 ---
 name: qa-standalone-file-creator
 description: Creates a single test data file (CSV, Excel, text, etc.) according to a creation_spec and writes it to the specified absolute path
-model: claude-sonnet-4-6
 tools:
   - Write
 ---

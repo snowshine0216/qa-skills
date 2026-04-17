@@ -1,0 +1,29 @@
+{
+  "web-dossier": {
+    "url": "http://tec-l-1081462.labs.microstrategy.com:8080/",
+    "jobs": [
+      "LibraryWeb_Report_AdvancedProperties",
+      "LibraryWeb_Report_CancelExecution",
+      "LibraryWeb_Report_DisplayAttributeForm",
+      "LibraryWeb_Report_Execution",
+      "LibraryWeb_Report_GridView",
+      "LibraryWeb_Report_GridViewContextMenu",
+      "LibraryWeb_Report_Join",
+      "LibraryWeb_Report_Menubar",
+      "LibraryWeb_Report_MetricsInRows",
+      "LibraryWeb_Report_NumberFormatting",
+      "LibraryWeb_Report_ObjectsPanel",
+      "LibraryWeb_Report_PageBy",
+      "LibraryWeb_Report_Prompt",
+      "LibraryWeb_Report_ScopeFilter",
+      "LibraryWeb_Report_ShortcutMetrics",
+      "LibraryWeb_Report_Sort",
+      "LibraryWeb_Report_SqlView",
+      "LibraryWeb_Report_Subset",
+      "LibraryWeb_Report_Subtotals",
+      "LibraryWeb_Report_Template",
+      "LibraryWeb_Report_Threshold",
+      "LibraryWeb_Report_UndoRedo"
+    ]
+  }
+}

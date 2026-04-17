@@ -1,7 +1,6 @@
 ---
 name: qa-scenario-executor
 description: Executes a single QA test scenario using the playwright-cli skill, captures results and lessons learned
-model: claude-opus-4-6
 ---
 
 ## Preflight (always run)
