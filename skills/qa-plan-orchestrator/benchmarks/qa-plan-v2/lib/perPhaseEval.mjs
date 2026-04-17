@@ -105,7 +105,16 @@ export async function evaluatePhase({ phaseId, featureId, runDir, durationMs = n
       .catch((err) => ({ error: err.message, scores: {}, rationale: '' }))
   }
 
-  await persistEvaluation(runDir, phaseId, sanitizeForPersist(result))
+  try {
+    await persistEvaluation(runDir, phaseId, sanitizeForPersist(result))
+  } catch (err) {
+    // Persistence errors (disk full, permissions) must not abort per-phase eval —
+    // signal is observability-first. Append a validator row so the dashboard
+    // shows the failure rather than silently dropping it.
+    result.validators = (result.validators || []).concat([
+      { name: 'persist_error', ok: false, failures: [`Failed to persist eval result: ${err.message}`] },
+    ])
+  }
   return result
 }
 

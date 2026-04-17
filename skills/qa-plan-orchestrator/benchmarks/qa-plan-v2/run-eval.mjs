@@ -277,7 +277,17 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
         })
         phaseResult.evaluation = evaluation
       } catch (err) {
-        phaseResult.evaluation = { phase: phaseId, evaluator_error: err.message }
+        // evaluatePhase() is intended to never throw, but guard defensively.
+        // Use a contract-shaped object so aggregation/dashboard see a stable
+        // validators array (pass_rate computable) rather than an opaque blob.
+        phaseResult.evaluation = {
+          phase: phaseId,
+          missing: false,
+          quantitative: {},
+          validators: [{ name: 'evaluator_error', ok: false, failures: [`evaluatePhase threw: ${err.message}`] }],
+          artifact_paths: [],
+          notes: [err.stack || ''],
+        }
       }
     }
 

@@ -62,4 +62,25 @@ describe('aggregate.buildBenchmark', () => {
     expect(benchmark.runs).toEqual([])
     expect(benchmark.per_phase.cases).toEqual([])
   })
+
+  it('sets runs[].result.tokens to null when no phase evals have token data', async () => {
+    const runDir = makeRunDirWithEvalDir('X-2', {
+      phase3: { phase: 'phase3', missing: false, duration_ms: 500, validators: [], artifact_paths: [] },
+    })
+    const benchmark = await buildBenchmark({
+      cases: [{ feature_id: 'X-2', run_dir: runDir, ok: true }],
+    })
+    expect(benchmark.runs[0].result.tokens).toBeNull()
+  })
+
+  it('sums token totals from phase token side-cars when present', async () => {
+    const runDir = makeRunDirWithEvalDir('X-3', {
+      phase3: { phase: 'phase3', missing: false, duration_ms: 500, tokens: { input: 1000, output: 400, total: 1400 }, validators: [], artifact_paths: [] },
+      phase6: { phase: 'phase6', missing: false, duration_ms: 8000, tokens: { input: 2000, output: 800, total: 2800 }, validators: [], artifact_paths: [] },
+    })
+    const benchmark = await buildBenchmark({
+      cases: [{ feature_id: 'X-3', run_dir: runDir, ok: true }],
+    })
+    expect(benchmark.runs[0].result.tokens).toBe(4200)
+  })
 })

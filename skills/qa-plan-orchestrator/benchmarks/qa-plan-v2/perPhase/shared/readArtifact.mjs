@@ -7,7 +7,7 @@
  * draft is not the same kind of failure as a draft that is structurally wrong.
  */
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { isAbsolute, join, relative } from 'node:path'
 
 export async function readTextIfExists(path) {
   try {
@@ -74,8 +74,10 @@ export function contextPath(runDir, fileName) {
  * not under runDir (defensive — should not happen in practice).
  */
 export function relativeTo(runDir, absolutePath) {
-  if (typeof absolutePath !== 'string' || !absolutePath.startsWith(runDir)) {
-    return absolutePath
-  }
-  return absolutePath.slice(runDir.length).replace(/^\/+/, '')
+  if (typeof absolutePath !== 'string') return absolutePath
+  const rel = relative(runDir, absolutePath)
+  // If the relative path escapes runDir (starts with ..) or is itself absolute,
+  // the path is not inside runDir — return the original to avoid incorrect links.
+  if (rel.startsWith('..') || isAbsolute(rel)) return absolutePath
+  return rel
 }

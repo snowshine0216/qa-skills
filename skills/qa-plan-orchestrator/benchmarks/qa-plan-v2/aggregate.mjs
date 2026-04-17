@@ -122,7 +122,7 @@ function buildSkillCreatorRuns(cases) {
         pass_rate: total > 0 ? +(passed / total).toFixed(3) : 0,
         passed, failed: total - passed, total,
         time_seconds: sumPhaseDurationsSeconds(c.phaseEvals),
-        tokens: 0,
+        tokens: sumPhaseTokens(c.phaseEvals),
         tool_calls: 0,
         errors: c.error ? 1 : 0,
       },
@@ -141,6 +141,20 @@ function sumPhaseDurationsSeconds(phaseEvals) {
     if (e?.duration_ms) totalMs += e.duration_ms
   }
   return +(totalMs / 1000).toFixed(2)
+}
+
+// Aggregate token totals from per-phase token side-cars. Returns null when no
+// phase has token data (current state — bridges don't emit tokens yet), or the
+// integer sum when at least one phase has a populated side-car. Never returns 0
+// for an absent side-car so callers can distinguish "zero tokens" from "unknown".
+function sumPhaseTokens(phaseEvals) {
+  if (!phaseEvals) return null
+  let total = null
+  for (const phaseId of EVALUATED_PHASES) {
+    const tokens = phaseEvals[phaseId]?.tokens?.total
+    if (tokens != null) total = (total ?? 0) + tokens
+  }
+  return total
 }
 
 function summarize(runs) {

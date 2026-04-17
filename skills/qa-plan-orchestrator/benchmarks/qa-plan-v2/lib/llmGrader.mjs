@@ -16,7 +16,7 @@
  * the flag off, the harness never imports a grader and per-phase eval costs
  * are exactly the structural validators.
  */
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -28,24 +28,39 @@ const POLL_INTERVAL_MS = 2000
 // Maps a phase to the artifact path the grader should read. The graders for
 // review phases (5a/5b) score the *notes/audit* — the qualitative artifact —
 // not the verdict delta, which is structural.
-function artifactPathForGrader(phaseId, runDir, featureId) {
+async function artifactPathForGrader(phaseId, runDir, featureId) {
   switch (phaseId) {
     case 'phase3':  return join(runDir, 'context', `coverage_ledger_${featureId}.md`)
-    case 'phase4a': return latestDraftSync(runDir, 'phase4a')
-    case 'phase4b': return latestDraftSync(runDir, 'phase4b')
+    case 'phase4a': return findLatestDraftPath(runDir, 'phase4a')
+    case 'phase4b': return findLatestDraftPath(runDir, 'phase4b')
     case 'phase5a': return join(runDir, 'context', `review_notes_${featureId}.md`)
     case 'phase5b': return join(runDir, 'context', `checkpoint_audit_${featureId}.md`)
-    case 'phase6':  return latestDraftSync(runDir, 'phase6')
+    case 'phase6':  return findLatestDraftPath(runDir, 'phase6')
     case 'phase7':  return join(runDir, 'context', `final_plan_summary_${featureId}.md`)
     default: return null
   }
 }
 
-// Sync because we already do this work in shared/readArtifact.mjs but I/O
-// timing isn't a concern when we're about to spawn a 30s LLM call. Kept as a
-// thin helper that returns a path string or null if no draft was found.
-function latestDraftSync(runDir, phaseId) {
-  return join(runDir, 'drafts', `qa_plan_${phaseId}_r1.md`)
+// Async resolver that finds the highest-numbered round draft under
+// <runDir>/drafts/ (or <runDir>/expected/drafts/ for fixtures), mirroring the
+// logic in shared/readArtifact.mjs:findLatestDraft. Returns the resolved path
+// string or null when no draft exists yet.
+async function findLatestDraftPath(runDir, phaseId) {
+  const candidates = [join(runDir, 'drafts'), join(runDir, 'expected', 'drafts')]
+  const prefix = `qa_plan_${phaseId}_r`
+  for (const dir of candidates) {
+    const entries = await readdir(dir).catch(() => [])
+    const matches = entries
+      .filter((name) => name.startsWith(prefix) && name.endsWith('.md'))
+      .map((name) => {
+        const round = Number(name.slice(prefix.length).replace(/\.md$/, ''))
+        return Number.isFinite(round) ? { name, round } : null
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.round - a.round)
+    if (matches.length > 0) return join(dir, matches[0].name)
+  }
+  return null
 }
 
 async function loadPromptTemplate(phaseId) {
@@ -102,7 +117,7 @@ export async function spawnLlmGrader({ phaseId, featureId, runDir }) {
     return { mode, error: `No grader prompt template for ${phaseId}`, scores: {}, rationale: '' }
   }
 
-  const artifactPath = artifactPathForGrader(phaseId, runDir, featureId)
+  const artifactPath = await artifactPathForGrader(phaseId, runDir, featureId)
   const artifactContent = await readArtifactSafely(artifactPath)
   if (!artifactContent) {
     return { mode, error: `Artifact for ${phaseId} not found at ${artifactPath}`, scores: {}, rationale: '' }

@@ -115,6 +115,25 @@ describe('lib/perPhaseEval.evaluatePhase', () => {
     expect(result.tokens).toBeNull()
   })
 
+  it('does not throw when persistEvaluation fails; adds persist_error validator row', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'pp-eval-persist-err-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const ledger = readFileSync(join(FIXTURE_RUN_DIR, 'context', 'coverage_ledger_BCIN-7289.md'), 'utf8')
+    writeFileSync(join(runDir, 'context', 'coverage_ledger_BCIN-7289.md'), ledger, 'utf8')
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'BCIN-7289' }), 'utf8')
+    // Block persistence by creating a plain file where the eval/ directory would go
+    writeFileSync(join(runDir, 'eval'), 'not-a-directory', 'utf8')
+
+    const result = await evaluatePhase({ phaseId: 'phase3', featureId: 'BCIN-7289', runDir })
+    // Must not throw — per-phase eval is observability-first
+    expect(result.phase).toBe('phase3')
+    // A persist_error validator row must be present
+    const persistErr = result.validators.find((v) => v.name === 'persist_error')
+    expect(persistErr).toBeDefined()
+    expect(persistErr.ok).toBe(false)
+    expect(persistErr.failures[0]).toMatch(/persist/i)
+  })
+
   it('LLM grader scaffold runs in stub mode when enabled', async () => {
     process.env.ENABLE_LLM_GRADER = 'true'
     process.env.LLM_GRADER_BRIDGE = 'stub'
