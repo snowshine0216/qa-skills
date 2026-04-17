@@ -1,0 +1,15 @@
+{
+  "feature_id": "BCIN-7289",
+  "generated_at": "2026-03-29T08:57:34.817Z",
+  "knowledge_pack_key": null,
+  "knowledge_pack_version": null,
+  "knowledge_pack_row_count": 0,
+  "deep_research_topics": [],
+  "retrieval_notes": [],
+  "family_counts": {},
+  "normalized_row_type_counts": {},
+  "warnings": [
+    "No active knowledge pack was resolved; continuing in null-pack mode."
+  ],
+  "mode": "null_pack"
+}

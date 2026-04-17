@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   applyRequestModel,
+  appendAdvisory,
   buildRequestFulfillmentModel,
   classifyReportState,
   DEFAULT_DEEP_RESEARCH_TOPICS,
@@ -22,7 +23,7 @@ import {
   writeJson,
 } from './workflowState.mjs'
 import { buildRuntimeSetup } from './runtimeEnv.mjs'
-import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows } from './coverageLedger.mjs'
+import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coverageLedger.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './wikiHelpers.mjs'
 import {
   evaluateEvidenceCompleteness,
@@ -50,6 +51,9 @@ import {
   validateReviewDelta,
   validateSectionReviewChecklist,
   validateXMindMarkHierarchy,
+  validateJourneySynthesisTablePresent,
+  validateJourneySynthesisTablePreservation,
+  validateArtifactInventoryCoverage,
 } from './qaPlanValidators.mjs'
 import {
   buildPhase1Agents,
@@ -60,6 +64,7 @@ import {
   getDisallowedToolsForFamily,
 } from './promptBuilders.mjs'
 import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
+import { copyFixtures, loadManifest, validateManifest } from './evalFixtures.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 
@@ -85,6 +90,10 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
     process.exit(1)
   }
 
+  if (process.env.EVAL_FIXTURES_DIR) {
+    process.stderr.write(`[EVAL MODE] Running ${phaseId} against fixtures from ${process.env.EVAL_FIXTURES_DIR}\n`)
+  }
+
   try {
     if (phaseId === 'phase0') {
       await runPhase0(featureId, runDir)
@@ -106,8 +115,10 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       await runSpawnPhase(featureId, runDir, 'phase6')
     } else if (phaseId === 'phase7') {
       await runPhase7(featureId, runDir, dryRun)
-      // Inject knowledge into wiki (non-fatal)
-      try {
+      // Inject knowledge into wiki (non-fatal; skipped in eval mode)
+      if (process.env.EVAL_FIXTURES_DIR) {
+        console.log('[wiki] Skipping knowledge injection in eval mode')
+      } else try {
         const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
         const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir)
         if (result.compiled) {
@@ -167,6 +178,20 @@ export function applySeedConfluenceUrl(task, rawEnvValue) {
 }
 
 async function runPhase0(featureId, runDir) {
+  const fixtureDir = process.env.EVAL_FIXTURES_DIR
+  if (fixtureDir) {
+    const { ok, failures } = await validateManifest(fixtureDir)
+    if (!ok) throw new Error(`EVAL_FIXTURES_INCOMPLETE: ${failures.join('; ')}`)
+    const manifest = await loadManifest(fixtureDir)
+    await copyFixtures(fixtureDir, runDir, manifest.files.map((f) => f.path))
+    const state = await loadState(featureId, runDir)
+    state.run.eval_mode = true
+    state.run.eval_fixtures_dir = fixtureDir
+    await saveState(state)
+    console.log('PHASE_0_COMPLETE')
+    return
+  }
+
   const state = await loadState(featureId, runDir)
   const { task, run } = state
   applySeedConfluenceUrl(task, process.env.FQPO_SEED_CONFLUENCE_URL)
@@ -241,6 +266,12 @@ async function runPhase0(featureId, runDir) {
 }
 
 async function runPhase2(featureId, runDir) {
+  if (process.env.EVAL_FIXTURES_DIR) {
+    // artifact_lookup already copied by phase0 bypass
+    console.log(`PHASE_2_COMPLETE: ${join(runDir, 'context', `artifact_lookup_${featureId}.md`)} (eval mode)`)
+    return
+  }
+
   const state = await loadState(featureId, runDir)
   await writeArtifactLookup(featureId, runDir)
   state.task.current_phase = 'phase_2_artifact_index'
@@ -323,6 +354,12 @@ async function runSpawnPhase(featureId, runDir, phaseId) {
   }
 
   if (phaseId === 'phase1') {
+    if (process.env.EVAL_FIXTURES_DIR) {
+      // Fixtures already copied by phase0 bypass; skip agent spawning entirely
+      // (before OrchestratorSpawnSignal can fire)
+      console.log('PHASE_ALREADY_COMPLETE: phase1 (eval mode)')
+      return
+    }
     await spawnPhase1Agents(featureId, runDir, state)
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
     requireOrchestratorBridge(phaseId)
@@ -476,6 +513,10 @@ async function postValidatePhase4a(featureId, runDir, state) {
   assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase4a', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase4a round progression')
   assertValidation(validatePhase4aSubcategoryDraft(content, buildDesignValidationContext(state.task)), 'phase4a subcategory draft')
   assertValidation(validateExecutableSteps(content), 'phase4a draft')
+  assertValidation(
+    validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }),
+    'phase4a journey synthesis table'
+  )
   state.task.current_phase = 'phase_4a_subcategory_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4a')
   state.run.draft_generated_at = new Date().toISOString()
@@ -494,6 +535,7 @@ async function postValidatePhase4b(runDir, state) {
   ])
   assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase4b', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase4b round progression')
   assertValidation(validateDraftCoveragePreservation(beforeContent, content, { allowTopLayerChange: true }), 'phase4b coverage preservation')
+  assertValidation(validateJourneySynthesisTablePreservation(beforeContent, content), 'phase4b journey synthesis preservation')
   assertValidation(validatePhase4bCategoryLayering(content, buildDesignValidationContext(state.task)), 'phase4b category layering')
   assertValidation(validateCanonicalLayerCompleteness(content, buildCanonicalCompletenessContext(state.task)), 'phase4b canonical layer completeness')
   assertValidation(validateXMindMarkHierarchy(content), 'phase4b hierarchy')
@@ -541,7 +583,10 @@ async function postValidatePhase5a(featureId, runDir, state) {
     'phase5a coverage preservation audit'
   )
   assertValidation(validateSectionReviewChecklist(reviewNotesContent), 'phase5a section review checklist')
+  assertValidation(validateArtifactInventoryCoverage(reviewNotesContent), 'phase5a artifact inventory coverage')
+  assertValidation(validateJourneySynthesisTablePreservation(beforeContent, afterContent), 'phase5a journey synthesis preservation')
   assertValidation(validateReviewDelta(reviewDeltaContent), 'phase5a review delta')
+  assertValidation(validateExecutableSteps(afterContent), 'phase5a executable steps')
   assertValidation(roundProgression, 'phase5a round progression')
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
@@ -579,7 +624,9 @@ async function postValidatePhase5b(featureId, runDir, state) {
   }
 
   assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase5b round progression')
+  assertValidation(validateExecutableSteps(afterContent), 'phase5b executable steps')
   assertValidation(validateDraftCoveragePreservation(beforeContent, afterContent), 'phase5b reviewed coverage preservation')
+  assertValidation(validateJourneySynthesisTablePreservation(beforeContent, afterContent), 'phase5b journey synthesis preservation')
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   assertValidation(validateCheckpointAudit(checkpointAuditContent, {
     requiredAnalogRowIds: collectRequiredAnalogRowIds(coverageLedger?.candidates || []),
@@ -611,17 +658,24 @@ async function postValidatePhase6(runDir, state) {
   const qualityDeltaContent = await readRequiredText(qualityDeltaPath)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
 
-  assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase6 round progression')
-  assertValidation(validateDraftCoveragePreservation(beforeContent, draftContent), 'phase6 reviewed coverage preservation')
-  assertValidation(validateFinalLayering(draftContent), 'phase6 final layering')
-  assertValidation(validateExecutableSteps(draftContent), 'phase6 executable steps')
-  assertValidation(validateXMindMarkHierarchy(draftContent), 'phase6 hierarchy')
-  assertValidation(validateE2EMinimum(draftContent, { featureClassification: resolveFeatureClassification(state.task) }), 'phase6 e2e minimum')
+  const advisoryCtx6 = { run: state.run, phaseId: 'phase6' }
+  assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase6 round progression', advisoryCtx6)
+  assertValidation(validateDraftCoveragePreservation(beforeContent, draftContent), 'phase6 reviewed coverage preservation', advisoryCtx6)
+  assertValidation(validateJourneySynthesisTablePreservation(beforeContent, draftContent), 'phase6 journey synthesis preservation', advisoryCtx6)
+  assertValidation(validateFinalLayering(draftContent, { minScenariosPerCanonical: 2, coverageLedger }), 'phase6 final layering', advisoryCtx6)
+  assertValidation(validateExecutableSteps(draftContent), 'phase6 executable steps', advisoryCtx6)
+  assertValidation(validateXMindMarkHierarchy(draftContent), 'phase6 hierarchy', advisoryCtx6)
+  assertValidation(validateE2EMinimum(draftContent, {
+    featureClassification: resolveFeatureClassification(state.task),
+    requireJourneySynthesisTable: resolveFeatureClassification(state.task) === 'user_facing',
+  }), 'phase6 e2e minimum', advisoryCtx6)
   assertValidation(validateQualityDelta(qualityDeltaContent, {
     deep_research_topics: Array.isArray(state.task.deep_research_topics) ? state.task.deep_research_topics : [],
     hasSupportingContext: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
     requirePackBackedPreservation: Array.isArray(coverageLedger?.candidates) && coverageLedger.candidates.length > 0,
-  }), 'phase6 quality delta')
+    beforeContent,
+    afterContent: draftContent,
+  }), 'phase6 quality delta', advisoryCtx6)
 
   state.task.current_phase = 'phase_6_quality_refactor'
   state.task.return_to_phase = extractReturnToPhase(qualityDeltaContent, ['## Verdict'])
@@ -631,7 +685,13 @@ async function postValidatePhase6(runDir, state) {
   console.log('PHASE_6_COMPLETE')
 }
 
-function assertValidation(result, label) {
+function assertValidation(result, label, advisoryContext = null) {
+  for (const warning of result.warnings || []) {
+    console.log(`${label} advisory: ${warning}`)
+    if (advisoryContext) {
+      appendAdvisory(advisoryContext.run, advisoryContext.phaseId, label, warning)
+    }
+  }
   if (!result.ok) {
     throw new Error(`${label} validation failed: ${result.failures.join('; ')}`)
   }
@@ -642,7 +702,16 @@ async function preparePhase3Artifacts(featureId, runDir, state) {
   const coverageLedgerPath = join(contextDir, `coverage_ledger_${featureId}.md`)
   const coverageLedgerJsonPath = join(contextDir, `coverage_ledger_${featureId}.json`)
   applyRequestModel(state.task, featureId)
-  const ledger = buildCoverageLedgerArtifacts({ featureId, candidates: [] })
+
+  // Gap #1: populate analog_gate candidates from jira_related_issues_*.md if present
+  let candidates = []
+  const jiraRelatedPath = join(contextDir, `jira_related_issues_${featureId}.md`)
+  if (await fileExists(jiraRelatedPath)) {
+    const jiraRelatedContent = await readFile(jiraRelatedPath, 'utf8')
+    candidates = extractAnalogGateCandidates(jiraRelatedContent)
+  }
+
+  const ledger = buildCoverageLedgerArtifacts({ featureId, candidates })
   await writeFile(coverageLedgerPath, ledger.markdown, 'utf8')
   await writeJson(coverageLedgerJsonPath, ledger.json)
 }

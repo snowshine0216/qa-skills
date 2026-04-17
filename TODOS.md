@@ -20,6 +20,82 @@
 
 ---
 
+### Producer-side analog gate candidates
+
+**What:** Amend phase3 prompt to emit a structured `## Analog Gate Candidates` section (pipe-separated: Issue Key | Status | Required Gate | Reason). Phase3 post-validation parses this controlled section instead of the sibling `jira_related_issues_*.md` prose. Drops the `extractAnalogGateCandidates` parser and its dash-variance tolerance.
+
+**Why:** Outside voice (plan-eng-review on claude/serene-lehmann 2026-04-16) flagged the consumer-side prose parser as a second fragile dependency on another agent's freeform Markdown. The producer-side fix is structurally cleaner but was deferred to avoid mid-review scope creep.
+
+**Pros:** robust parsing contract, no dash-variance heuristics, agent output shape is what we asked for, fewer surface patterns that can drift.
+
+**Cons:** requires phase3 prompt change, existing BCIN-7289 fixture's phase3 output would need regeneration.
+
+**Priority:** P2 — revisit after PR1+PR2 soak against 2-3 additional tickets. If the prose parser misfires on any of those runs, upgrade to P1.
+
+**Context:** Today `preparePhase3Artifacts` (runPhase.mjs:678) writes an EMPTY ledger before the phase3 agent runs, and nothing rebuilds it afterward. PR1 fixes this via a sibling-prose parser. The producer-side approach would have phase3's agent emit structured candidates as part of its own output, flowing into the ledger directly.
+
+**Depends on / blocked by:** Wait for PR1+PR2 to land and soak. Schedule after the 2nd or 3rd real-ticket run.
+
+**Priority:** P2
+
+---
+
+### Journey-type phrase vocabulary tightening (validateE2EMinimum)
+
+**What:** Tighten the `validateE2EMinimum` journey-type regex vocabulary to match only journey-descriptor lines, not scenario text. Current regex `/happy path|success|complete|end-to-end/i` collides with scenario bullets that use those words unrelated to E2E classification.
+
+**Why:** Outside voice flagged this as high-noise low-signal. PR1 ships the advisory warning, but the initial vocabulary is expected to produce frequent false-green signals.
+
+**Priority:** P2 — tighten after PR1 soaks against real tickets and we see which journey-type misses/hits are actually happening. Tighten only when there's data to calibrate against.
+
+**Context:** The advisory is scoped to the E2E section's content, but the regex still matches any occurrence in that section — and plans often use "success" or "complete" to describe individual scenarios unrelated to E2E journey type classification.
+
+---
+
+### Gap #4 strictness upgrade (validateQualityDelta blocking)
+
+**What:** Upgrade `validateQualityDelta`'s rewrite-claim diff check from advisory to blocking after fixture-corpus soak validates the rewrite-claim heuristic against real tickets.
+
+**Why:** PR2 ships this as advisory-only because XMindMark plans frequently paraphrase scenario titles rather than quoting verbatim. A blocking check would false-positive on legitimate paraphrased rewrites. Need ≥3 real tickets' worth of data to calibrate.
+
+**Priority:** P3 — not urgent; only matters if agents start writing fabricated quality deltas.
+
+**Context:** PR2's hard-fail case (`accept` + identical before/after) is still blocking. This TODO is about upgrading the SOFT rewrite-claim substantiation check.
+
+---
+
+### QPO fixture corpus expansion
+
+**What:** Add ≥2 additional real-ticket fixtures to `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/` so threshold calibration and advisory-check tightening have multiple baseline runs to compare against.
+
+**Why:** BCIN-7289 is the only comprehensive fixture today. Calibrating thresholds (scenario minimums, journey-type vocabulary, rewrite-claim heuristics) against a single fixture over-fits. Both the outside voice and the plan-eng-review flagged this as a weakness.
+
+**Pros:** unlocks Gap #4 blocking upgrade, unlocks journey-type vocabulary tightening, strengthens the eval signal by averaging across ticket diversity.
+
+**Cons:** each fixture is a few hours of curation work (capture real run inputs, verify promoted plan quality, freeze).
+
+**Priority:** P2 — prerequisite for the two TODOs above.
+
+**Depends on / blocked by:** Should happen alongside or immediately after PR1 lands. Without more fixtures, calibration is guesswork.
+
+### Prompt-rule stickiness instrumentation
+
+**What:** Post-run analyzer that measures whether inlined prompt rules actually steer agent behavior. Proposed design: after each phase agent writes output, it includes a `## Rules Observed` block listing which inlined rules it quoted or paraphrased during drafting. A post-run analyzer compares against the required-rules-per-phase registry and emits a stickiness score per rule.
+
+**Why:** The agent-prompt-gap PR (branch `claude/serene-lehmann`, design dated 2026-04-16) bets that inlining validator-enforced rules into agent prompts will close the 40% first-pass failure rate. The bet is unvalidated — we have no way to distinguish "rule absent from prompt" from "rule present but agent ignored it". Criterion #1 ("BCIN-7289 passes first spawn") is a binary proxy that doesn't tell us why on failure.
+
+**Pros:** Closes the measurement gap. Accumulates data across future eval runs. Makes prompt additions testable as hypotheses, not just vibes.
+
+**Cons:** Adds new output surface that agents must maintain. Some agent-gaming risk (agent can parrot rule names without following them) — pair with spot-check sampling. ~2 hours CC to build the analyzer; ~10 lines of prompt-inlining to require the `## Rules Observed` block per phase.
+
+**Context:** Outside-voice finding on `claude/serene-lehmann` eng review (2026-04-16) identified this gap. The review accepted the risk explicitly — criterion #1 is the interim proxy. Build this after the ≥2 fixture corpus expansion (above) so stickiness can be measured across ticket diversity, not just one seeded case.
+
+**Priority:** P3 — only valuable after fixture expansion lands.
+
+**Depends on / blocked by:** QPO fixture corpus expansion (above). Measuring stickiness on N=1 tells us nothing.
+
+---
+
 ## fix-script-failure / fix-batch
 
 ### Upstream label-drift detection skill

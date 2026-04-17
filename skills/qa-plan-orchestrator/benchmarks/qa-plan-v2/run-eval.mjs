@@ -1,0 +1,338 @@
+#!/usr/bin/env node
+/**
+ * run-eval.mjs — Eval harness for qa-plan-orchestrator
+ *
+ * Usage:
+ *   npm run eval                       # all cases, live LLM
+ *   npm run eval -- --case BCIN-7289   # single case
+ *   npm run eval -- --dry-run          # validate fixtures only (no LLM)
+ *   npm run eval -- --allow-stale      # skip generator_code_hash check
+ */
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { checkGeneratorCodeHash, validateManifest } from '../../scripts/lib/evalFixtures.mjs'
+import {
+  validateE2EMinimum,
+  validateExecutableSteps,
+  validateFinalLayering,
+  validateXMindMarkHierarchy,
+} from '../../scripts/lib/qaPlanValidators.mjs'
+
+const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const PHASE_CLI = 'scripts/lib/runPhase.mjs'
+const CASES_FILE = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'cases.json')
+const FIXTURE_BASE = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'fixtures')
+const PHASE_TIMEOUT = 5 * 60 * 1000       // max time for a single phase subprocess call
+const AGENT_WAIT_TIMEOUT = 30 * 60 * 1000 // max time to wait for a spawned agent to write output
+
+const FULL_PHASES = ['phase0', 'phase1', 'phase2', 'phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6', 'phase7']
+const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
+
+// FINAL_VALIDATORS mirrors the production phase6 call chain in runPhase.mjs:665.
+// Each fn receives (content, task, ctx) where ctx carries the pre-loaded
+// coverage ledger so `final_layering` runs with the same options production uses.
+const FINAL_VALIDATORS = [
+  { name: 'xmind_hierarchy', fn: (content) => validateXMindMarkHierarchy(content) },
+  { name: 'executable_steps', fn: (content) => validateExecutableSteps(content) },
+  { name: 'final_layering', fn: (content, _task, ctx) => validateFinalLayering(content, {
+    minScenariosPerCanonical: 2,
+    coverageLedger: ctx?.coverageLedger || null,
+  }) },
+  { name: 'e2e_minimum', fn: (content, task) => {
+    const fc = String(task.feature_classification || '').toLowerCase() === 'non_user_facing'
+      ? 'non_user_facing' : 'user_facing'
+    return validateE2EMinimum(content, { featureClassification: fc })
+  }},
+]
+
+// I/O: load `context/coverage_ledger_<featureId>.json` if present; return null otherwise.
+// Mirrors runPhase.mjs loadCoverageLedgerDocument so eval results match production.
+async function loadCoverageLedgerForEval(runDir, featureId) {
+  if (!featureId) return null
+  const jsonPath = join(runDir, 'context', `coverage_ledger_${featureId}.json`)
+  try {
+    const raw = await readFile(jsonPath, 'utf8')
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+// I/O: load the highest-numbered phase6 draft from the drafts/ subdirectory of runDir
+async function loadFinalDraft(runDir) {
+  const { readdir } = await import('node:fs/promises')
+  const draftsDir = join(runDir, 'drafts')
+  let files
+  try {
+    files = await readdir(draftsDir)
+  } catch {
+    throw new Error(`Cannot read drafts/ in --run-dir: ${draftsDir}`)
+  }
+  const phase6Files = files
+    .filter((f) => /^qa_plan_phase6_r\d+\.md$/.test(f))
+    .sort((a, b) => {
+      const na = parseInt(a.match(/r(\d+)/)[1], 10)
+      const nb = parseInt(b.match(/r(\d+)/)[1], 10)
+      return nb - na // descending
+    })
+  if (phase6Files.length === 0) {
+    throw new Error(`No qa_plan_phase6_r<N>.md found in ${draftsDir}`)
+  }
+  return readFile(join(draftsDir, phase6Files[0]), 'utf8')
+}
+
+async function runValidatorsOnly(runDir, caseOverride) {
+  // Load task.json for feature_classification
+  let task = {}
+  try {
+    const raw = await readFile(join(runDir, 'task.json'), 'utf8')
+    task = JSON.parse(raw)
+  } catch (err) {
+    console.error(`[validators-only] ERROR: Cannot parse task.json in ${runDir}: ${err.message}`)
+    process.exit(1)
+  }
+
+  const featureId = caseOverride || task.feature_id || 'unknown'
+  const fc = String(task.feature_classification || '').toLowerCase() === 'non_user_facing'
+    ? 'non_user_facing' : 'user_facing'
+
+  let content
+  try {
+    content = await loadFinalDraft(runDir)
+  } catch (err) {
+    console.error(`[validators-only] ERROR: ${err.message}`)
+    process.exit(1)
+  }
+
+  console.error(`[validators-only] Running validators on ${featureId} (${fc})`)
+
+  // Load coverage ledger JSON so final_layering runs with the same options as
+  // production phase6. Ledger is optional — absence is treated as null.
+  const coverageLedger = await loadCoverageLedgerForEval(runDir, featureId)
+  const ctx = { coverageLedger }
+
+  let allPassed = true
+  let exitCode = 0
+
+  for (const { name, fn } of FINAL_VALIDATORS) {
+    let result
+    try {
+      result = fn(content, task, ctx)
+    } catch (err) {
+      console.error(`[validators-only] VALIDATOR THREW: ${name} — ${err.message}`)
+      console.error(err.stack)
+      process.exit(2)
+    }
+    const icon = result.ok ? '✓' : '✗'
+    console.log(`${icon} ${name}${result.ok ? '' : `: ${result.failures.join('; ')}`}`)
+    if (!result.ok) { allPassed = false; exitCode = 1 }
+  }
+
+  process.exit(allPassed ? 0 : exitCode)
+}
+
+// Pure: extract the output_file path from a SPAWN_MANIFEST manifest file
+function getManifestOutputFile(manifestPath) {
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    return manifest.requests?.[0]?.openclaw?.args?.output_file ?? null
+  } catch {
+    return null
+  }
+}
+
+// I/O: poll until the output file exists and is non-empty, or timeout
+async function waitForOutputFile(filePath) {
+  const start = Date.now()
+  while (Date.now() - start < AGENT_WAIT_TIMEOUT) {
+    try {
+      const { size } = statSync(filePath)
+      if (size > 0) return
+    } catch { /* file not yet written */ }
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+  }
+  throw new Error(`Timeout (${AGENT_WAIT_TIMEOUT / 1000}s) waiting for agent output: ${filePath}`)
+}
+
+// I/O: run a phase subprocess once with SPAWN_BRIDGE=orchestrator
+function spawnPhaseOnce(phaseId, featureId, runDir, fixtureDir) {
+  const extraArgs = phaseId === 'phase7' ? ['--dry-run'] : []
+  const result = spawnSync(
+    process.execPath,
+    [PHASE_CLI, phaseId, featureId, runDir, ...extraArgs],
+    {
+      cwd: SKILL_ROOT,
+      timeout: PHASE_TIMEOUT,
+      env: { ...process.env, EVAL_FIXTURES_DIR: fixtureDir, SPAWN_BRIDGE: 'orchestrator' },
+      encoding: 'utf8',
+    }
+  )
+  if (result.signal) {
+    return { ok: false, manifestPath: null, error: `Killed by signal ${result.signal} (timeout?)`, stdout: '', stderr: result.stderr || '' }
+  }
+  const stdout = result.stdout || ''
+  const manifestLine = stdout.split('\n').find((l) => l.startsWith('SPAWN_MANIFEST:'))
+  const manifestPath = manifestLine ? manifestLine.slice('SPAWN_MANIFEST:'.length).trim() : null
+  return { ok: result.status === 0 && !manifestPath, manifestPath, status: result.status, stdout, stderr: result.stderr || '' }
+}
+
+// I/O: run a phase, handling SPAWN_MANIFEST by waiting for the agent output then re-running
+async function runPhaseAsync(phaseId, featureId, runDir, fixtureDir) {
+  let result = spawnPhaseOnce(phaseId, featureId, runDir, fixtureDir)
+
+  if (result.manifestPath) {
+    // Relay SPAWN_MANIFEST to the outer orchestrator (Claude Code / Copilot sees this in stdout)
+    process.stdout.write(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
+    process.stderr.write(`[eval] ${phaseId}: agent dispatched — waiting for output (up to ${AGENT_WAIT_TIMEOUT / 1000}s)…\n`)
+
+    const outputFile = getManifestOutputFile(result.manifestPath)
+    if (!outputFile) {
+      return { ok: false, error: `Cannot read output_file from manifest: ${result.manifestPath}`, stdout: result.stdout, stderr: result.stderr }
+    }
+
+    try {
+      await waitForOutputFile(outputFile)
+    } catch (err) {
+      return { ok: false, error: err.message, stdout: result.stdout, stderr: result.stderr }
+    }
+
+    // Re-run: now that the output file exists, the phase skips spawning and runs post-validation
+    process.stderr.write(`[eval] ${phaseId}: output ready — re-running for post-validation\n`)
+    result = spawnPhaseOnce(phaseId, featureId, runDir, fixtureDir)
+  }
+
+  if (!result.ok) {
+    return { ok: false, status: result.status, stdout: result.stdout, stderr: result.stderr, error: `Phase ${phaseId} failed (exit ${result.status}): ${result.stderr.slice(-300)}` }
+  }
+  return { ok: true, status: result.status, stdout: result.stdout, stderr: result.stderr }
+}
+
+async function scoreCase(featureId, runDir) {
+  const finalPath = join(runDir, 'qa_plan_final.md')
+  const taskPath = join(runDir, 'task.json')
+  let content, task
+  try {
+    ;[content, task] = await Promise.all([
+      readFile(finalPath, 'utf8'),
+      readFile(taskPath, 'utf8').then(JSON.parse),
+    ])
+  } catch (err) {
+    return { ok: false, error: `Cannot read outputs: ${err.message}`, validators: {} }
+  }
+  // Load coverage ledger so scoring matches production phase6 behaviour.
+  const coverageLedger = await loadCoverageLedgerForEval(runDir, featureId)
+  const ctx = { coverageLedger }
+  const validators = {}
+  let allPassed = true
+  for (const { name, fn } of FINAL_VALIDATORS) {
+    const r = fn(content, task, ctx)
+    validators[name] = { ok: r.ok, failures: r.failures || [] }
+    if (!r.ok) allPassed = false
+  }
+  return { ok: allPassed, validators }
+}
+
+async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
+  const { feature_id: featureId } = caseEntry
+  const fixtureDir = join(FIXTURE_BASE, featureId)
+  // When resuming an existing run, skip fixture setup phases (0-2 already done)
+  const runDir = runDirOverride ?? mkdtempSync(join(tmpdir(), `eval-${featureId}-`))
+  const effectivePhases = runDirOverride ? phases.filter((p) => !['phase0', 'phase1', 'phase2'].includes(p)) : phases
+  const result = { feature_id: featureId, fixture_dir: fixtureDir, run_dir: runDir, phases: {}, score: null, ok: true, error: null }
+
+  try {
+    const { ok, failures } = await validateManifest(fixtureDir)
+    if (!ok) { result.ok = false; result.error = `Fixture manifest invalid: ${failures.join('; ')}`; return result }
+  } catch (err) {
+    result.ok = false; result.error = `Cannot read fixture: ${err.message}`; return result
+  }
+
+  if (!allowStale) {
+    const { stale, stored, current } = await checkGeneratorCodeHash(fixtureDir, SKILL_ROOT)
+    if (stale) {
+      result.ok = false
+      result.error = `Fixture is stale (generator_code_hash mismatch). stored=${stored.slice(0, 12)}… current=${current.slice(0, 12)}… Re-run generate-fixture.sh or pass --allow-stale.`
+      return result
+    }
+  }
+
+  for (const phaseId of effectivePhases) {
+    const phaseResult = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
+    result.phases[phaseId] = phaseResult
+    if (!phaseResult.ok) {
+      result.ok = false
+      result.error = phaseResult.error ?? `Phase ${phaseId} failed (exit ${phaseResult.status}): ${String(phaseResult.stderr || '').slice(-300)}`
+      return result
+    }
+  }
+
+  if (phases.includes('phase7')) {
+    result.score = await scoreCase(featureId, runDir)
+    if (!result.score.ok) result.ok = false
+  }
+
+  return result
+}
+
+async function main() {
+  const args = process.argv.slice(2)
+  const validatorsOnly = args.includes('--validators-only')
+  const runDirArg = args.includes('--run-dir') ? args[args.indexOf('--run-dir') + 1] : null
+  const caseFilter = args.includes('--case') ? args[args.indexOf('--case') + 1] : null
+
+  if (validatorsOnly) {
+    if (!runDirArg) {
+      console.error('[validators-only] ERROR: --validators-only requires --run-dir <path>')
+      process.exit(1)
+    }
+    await runValidatorsOnly(runDirArg, caseFilter)
+    return
+  }
+
+  const runDirOverride = runDirArg
+  const dryRun = args.includes('--dry-run')
+  const allowStale = args.includes('--allow-stale')
+  const phases = dryRun ? DRY_RUN_PHASES : FULL_PHASES
+
+  const raw = JSON.parse(await readFile(CASES_FILE, 'utf8'))
+  const cases = (raw.cases || []).filter((c) => !caseFilter || c.feature_id === caseFilter)
+  if (cases.length === 0) {
+    console.error(`No cases found${caseFilter ? ` matching --case ${caseFilter}` : ''}`)
+    process.exit(1)
+  }
+
+  if (runDirOverride && cases.length > 1) {
+    console.error(`[eval] ERROR: --run-dir can only be used with a single case (use --case). Got ${cases.length} cases.`)
+    process.exit(1)
+  }
+  if (runDirOverride) {
+    console.error(`[eval] Resuming from existing run dir: ${runDirOverride}`)
+  }
+  console.error(`[eval] Running ${cases.length} case(s), phases: ${phases.join(', ')}${dryRun ? ' (dry-run)' : ''}`)
+
+  const results = await Promise.all(cases.map((c) => runCase(c, phases, allowStale, runDirOverride)))
+  const allPassed = results.every((r) => r.ok)
+  const report = { ok: allPassed, dry_run: dryRun, cases: results, generated_at: new Date().toISOString() }
+
+  console.log(JSON.stringify(report, null, 2))
+  for (const r of results) {
+    const icon = r.ok ? '✓' : '✗'
+    console.error(`${icon} ${r.feature_id}${r.ok ? '' : ` — ${r.error}`}`)
+    if (r.score) {
+      for (const [name, v] of Object.entries(r.score.validators || {})) {
+        console.error(`  ${v.ok ? '✓' : '✗'} ${name}${v.ok ? '' : `: ${v.failures.join(', ')}`}`)
+      }
+    }
+  }
+
+  process.exit(allPassed ? 0 : 1)
+}
+
+// import.meta.url guard — prevents vitest from invoking main on import
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => { console.error(err.message); process.exit(1) })
+}
