@@ -19,43 +19,6 @@ log_error() {
   printf '[%s] ERROR %s\n' "$(date +"%Y-%m-%dT%H:%M:%S")" "$*" >&2
 }
 
-# Validate that the gstack browser binary ($B) is available
-check_browser_binary() {
-  if [[ -z "${B:-}" ]]; then
-    # Try common locations
-    if command -v browse &>/dev/null; then
-      export B="browse"
-    elif [[ -x "$HOME/.gstack/bin/browse" ]]; then
-      export B="$HOME/.gstack/bin/browse"
-    else
-      # Try gstack skill's find-browse discovery
-      local found=""
-      for MARKER in .claude .codex .agents; do
-        local fb="$HOME/$MARKER/skills/gstack/browse/bin/find-browse"
-        if [[ -x "$fb" ]]; then
-          found="$("$fb" 2>/dev/null)" && break
-        fi
-        # Direct check for dist/browse
-        local direct="$HOME/$MARKER/skills/gstack/browse/dist/browse"
-        if [[ -x "$direct" ]]; then
-          found="$direct" && break
-        fi
-      done
-      if [[ -n "$found" ]]; then
-        export B="$found"
-      else
-        log_error "gstack browser binary (\$B) not found. Set \$B or install gstack browser."
-        return 1
-      fi
-    fi
-  fi
-  if ! command -v "$B" &>/dev/null && [[ ! -x "$B" ]]; then
-    log_error "Browser binary not executable: $B"
-    return 1
-  fi
-  log_info "Browser binary: $B"
-}
-
 # Validate credentials are available (env vars or --credentials flag)
 check_credentials() {
   local cred_flag="${1:-}"

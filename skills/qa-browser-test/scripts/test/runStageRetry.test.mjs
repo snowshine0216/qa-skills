@@ -293,6 +293,151 @@ describe('spawn retry guard', () => {
     })
   })
 
+  describe('subprocess: execution per-scenario retry cap', () => {
+    it('completes execution without dispatch when scenario has 3 prior attempts and no result file', () => {
+      const runDir = mkdtempSync(join(tmpdir(), 'retry-max-exec-'))
+      try {
+        mkdirSync(join(runDir, 'context'), { recursive: true })
+        writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
+        writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
+          url: 'https://example.com', user: 'test', project: 'TEST-1', headless: true,
+        }))
+
+        const base = defaultTask('RETRY-EXEC-MAX')
+        const task = {
+          ...base,
+          status: 'in_progress',
+          stages: {
+            ...base.stages,
+            init: { status: 'completed', started_at: null, completed_at: null },
+            test_plan: { status: 'completed', started_at: null, completed_at: null },
+            review: { status: 'completed', started_at: null, completed_at: null },
+            execution: { status: 'in_progress', started_at: null, completed_at: null },
+          },
+          scenarios: [{ id: 'scenario-01', title: 'Scenario A', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] }],
+        }
+        const run = {
+          ...defaultRun('RETRY-EXEC-MAX'),
+          spawn_history: [
+            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
+            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
+            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
+          ],
+        }
+        writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+
+        // DO NOT write scenario_result_scenario-01.json — simulating subagent failure
+
+        const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
+          env: { ...process.env },
+          timeout: 15000,
+        })
+
+        expect(result.status).toBe(0)
+        const stdout = result.stdout?.toString() || ''
+        expect(stdout).not.toMatch(/SPAWN_MANIFEST:/)
+      } finally {
+        rmSync(runDir, { recursive: true, force: true })
+      }
+    })
+
+    it('emits SPAWN_MANIFEST when scenario has fewer than 3 prior execution attempts', () => {
+      const runDir = mkdtempSync(join(tmpdir(), 'retry-below-exec-'))
+      try {
+        mkdirSync(join(runDir, 'context'), { recursive: true })
+        writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
+        writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
+          url: 'https://example.com', user: 'test', project: 'TEST-1', headless: true,
+        }))
+
+        const base = defaultTask('RETRY-EXEC-BELOW')
+        const task = {
+          ...base,
+          status: 'in_progress',
+          stages: {
+            ...base.stages,
+            init: { status: 'completed', started_at: null, completed_at: null },
+            test_plan: { status: 'completed', started_at: null, completed_at: null },
+            review: { status: 'completed', started_at: null, completed_at: null },
+            execution: { status: 'in_progress', started_at: null, completed_at: null },
+          },
+          scenarios: [{ id: 'scenario-01', title: 'Scenario A', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] }],
+        }
+        const run = {
+          ...defaultRun('RETRY-EXEC-BELOW'),
+          spawn_history: [
+            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
+          ],
+        }
+        writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+
+        const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
+          env: { ...process.env },
+          timeout: 15000,
+        })
+
+        expect(result.status).toBe(0)
+        const stdout = result.stdout?.toString() || ''
+        expect(stdout).toMatch(/SPAWN_MANIFEST:/)
+      } finally {
+        rmSync(runDir, { recursive: true, force: true })
+      }
+    })
+
+    it('caps each scenario independently — other scenario dispatches when only one is capped', () => {
+      const runDir = mkdtempSync(join(tmpdir(), 'retry-per-scenario-exec-'))
+      try {
+        mkdirSync(join(runDir, 'context'), { recursive: true })
+        writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - First scenario <P1>\n      - Step 1\n        - Expected result\n  - Scenario B\n    - Second scenario <P2>\n      - Step 1\n        - Expected result\n')
+        writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
+          url: 'https://example.com', user: 'test', project: 'TEST-1', headless: true,
+        }))
+
+        const base = defaultTask('RETRY-EXEC-INDEP')
+        const task = {
+          ...base,
+          status: 'in_progress',
+          stages: {
+            ...base.stages,
+            init: { status: 'completed', started_at: null, completed_at: null },
+            test_plan: { status: 'completed', started_at: null, completed_at: null },
+            review: { status: 'completed', started_at: null, completed_at: null },
+            execution: { status: 'in_progress', started_at: null, completed_at: null },
+          },
+          scenarios: [
+            { id: 'scenario-01', title: 'First scenario', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] },
+            { id: 'scenario-02', title: 'Second scenario', priority: 'P2', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] },
+          ],
+        }
+        const run = {
+          ...defaultRun('RETRY-EXEC-INDEP'),
+          // scenario-01 is capped at 3 attempts; scenario-02 has 0 attempts
+          spawn_history: [
+            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
+            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
+            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
+          ],
+        }
+        writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+
+        const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
+          env: { ...process.env },
+          timeout: 15000,
+        })
+
+        // scenario-01 is capped, but scenario-02 is pending — should dispatch scenario-02
+        expect(result.status).toBe(0)
+        const stdout = result.stdout?.toString() || ''
+        expect(stdout).toMatch(/SPAWN_MANIFEST:/)
+      } finally {
+        rmSync(runDir, { recursive: true, force: true })
+      }
+    })
+  })
+
   describe('subprocess: review throw on max attempts', () => {
     it('exits non-zero when review output is missing after 3 spawn attempts', () => {
       const runDir = mkdtempSync(join(tmpdir(), 'retry-max-rv-'))

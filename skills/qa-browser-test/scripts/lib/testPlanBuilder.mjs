@@ -4,6 +4,7 @@
 // with deterministic section anchors so Stages 6 and 7 can update it in place.
 
 import { join } from 'node:path'
+import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
 
 // Pure: format scenario summary for the prompt
 function formatScenarioSummary(scenario) {
@@ -52,13 +53,14 @@ function formatObjectsContext(objectsToCreate) {
   return lines.join('\n')
 }
 
-export function buildTestPlanPrompt(parsedPlan, envInfo, _browserRef, wikiKnowledge = '', objectsToCreate = null, outputDir = '') {
+export function buildTestPlanPrompt(parsedPlan, envInfo, wikiKnowledge = '', objectsToCreate = null, outputDir = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
     .join('\n\n')
 
   const scenarioCount = parsedPlan.scenarios.length
   const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
+  const articleCount = countWikiArticles(wikiKnowledge)
 
   const wikiSection = wikiKnowledge
     ? `\n## Operational Knowledge (Prior Runs)
@@ -75,6 +77,9 @@ ${wikiKnowledge}
     : ''
 
   return `You are a QA test plan builder. Convert the QA plan below into a browser-executable test plan written as test_progress.md.
+${wikiMarker(articleCount)}
+
+${simplePreflight()}
 
 ## Environment
 
@@ -176,6 +181,7 @@ export function buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge 
 
   const scenarioCount = parsedPlan.scenarios.length
   const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
+  const articleCount = countWikiArticles(wikiKnowledge)
 
   const wikiSection = wikiKnowledge
     ? `\n## Operational Knowledge (Prior Runs)
@@ -192,6 +198,9 @@ ${wikiKnowledge}
     : ''
 
   return `You are REWRITING a QA test plan that failed review. Fix the issues identified below.
+${wikiMarker(articleCount)}
+
+${simplePreflight()}
 
 ## Environment
 

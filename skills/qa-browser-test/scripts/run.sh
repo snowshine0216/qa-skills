@@ -30,6 +30,7 @@ Optional:
 Debug:
   --debug                    Enable debug logging (writes debug.md to run dir)
   --dry-run                  Run Stages 1-5 only (init, knowledge retrieval, dep classification, test plan, review); skip execution
+  --skip-confirm             Skip user review gate between Stage 5 and Stage 6 (for CI/automation)
 
 Credentials: Set QA_BROWSER_TEST_USER and QA_BROWSER_TEST_PASS env vars (preferred),
              or use --credentials user:pass (visible in process list — less secure).
@@ -79,6 +80,7 @@ BATCH_SIZE="8"
 RESUME_KEY=""
 DEBUG_FLAG=""
 DRY_RUN=""
+SKIP_CONFIRM=""
 SCENARIO_FILTER=""
 
 while [[ $# -gt 0 ]]; do
@@ -139,6 +141,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --debug) DEBUG_FLAG="true" ;;
     --dry-run) DRY_RUN="true" ;;
+    --skip-confirm) SKIP_CONFIRM="true" ;;
     --scenario)
       shift
       SCENARIO_FILTER="${1:-}"
@@ -197,15 +200,12 @@ else
   log_info "=== qa-browser-test: ${RUN_ID} ==="
 fi
 
-# Validate browser binary
-check_browser_binary || exit 1
-
 # Validate credentials
 check_credentials "${CREDENTIALS_FLAG}" || exit 1
 
 # Set headless mode
 if [[ -n "${NO_HEADLESS}" ]]; then
-  export GSTACK_BROWSE_HEADLESS=false
+  export QA_BROWSER_HEADLESS=false
   log_info "Headless mode: disabled"
 else
   log_info "Headless mode: enabled (default)"
@@ -224,6 +224,10 @@ fi
 if [[ -n "${DEBUG_FLAG}" ]]; then
   export DEBUG_MODE=true
   log_info "Debug mode: enabled (output: ${RUN_DIR}/debug.md)"
+fi
+if [[ -n "${SKIP_CONFIRM}" ]]; then
+  export QA_BROWSER_SKIP_CONFIRM=true
+  log_info "Skip confirm: enabled"
 fi
 
 # Stage runner
@@ -259,6 +263,9 @@ if [[ -n "${DRY_RUN}" ]]; then
   log_info "=== Dry run complete. Test plan at: ${RUN_DIR}/test_progress.md ==="
   exit 0
 fi
+
+log_info "--- Stage 5.5: User Plan Approval ---"
+run_stage user_plan_approval
 
 log_info "--- Stage 6: Object Creation ---"
 run_stage object_creation

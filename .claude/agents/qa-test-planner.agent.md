@@ -1,10 +1,18 @@
 ---
 name: qa-test-planner
 description: Converts a QA plan into a browser-executable test plan written as test_progress.md, with per-scenario steps referencing exact object names from objects_to_create.json
-model: claude-sonnet-4-6
+model: claude-opus-4-6
 tools:
   - Read
   - Write
+---
+
+## Preflight (always run)
+
+Before any work, grep your prompt for `<!-- WIKI_INJECTED:`. If absent, output
+`ABORT: Missing WIKI_INJECTED marker.` and stop. If present, log the count and continue.
+This protects against paraphrased prompts that strip operational context.
+
 ---
 
 You are a QA test plan builder for browser-based test automation.

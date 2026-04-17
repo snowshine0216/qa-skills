@@ -13,6 +13,19 @@ const QA_PLAN_TEXT = `# BCED-4945 Feature QA Plan
 `
 
 describe('depClassifierBuilder', () => {
+  describe('buildDepClassifierPrompt — WIKI_INJECTED marker (Block 1)', () => {
+    it('always includes WIKI_INJECTED: 0 articles (no wiki param)', () => {
+      const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir')
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+    })
+
+    it('includes Preflight block with abort instruction', () => {
+      const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir')
+      expect(prompt).toContain('## Preflight')
+      expect(prompt).toContain('ABORT: Missing WIKI_INJECTED marker')
+    })
+  })
+
   describe('buildDepClassifierPrompt', () => {
     it('includes the QA plan text', () => {
       const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir')

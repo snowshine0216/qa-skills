@@ -4,6 +4,7 @@
 // It does NOT halt — pipeline continues to Stage 4 immediately after.
 
 import { join } from 'node:path'
+import { wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
 
 /**
  * Pure: build the prompt for the qa-dep-classifier subagent.
@@ -17,6 +18,9 @@ export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir) {
   const outputFile = join(runDir, 'objects_to_create.json')
 
   return `You are a QA dependency classifier. Read the QA plan below and identify every file or object that must exist before test execution can begin.
+${wikiMarker(0)}
+
+${simplePreflight()}
 
 ## QA Plan
 

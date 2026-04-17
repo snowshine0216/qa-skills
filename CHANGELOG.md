@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.7.32.0] - 2026-04-16
+
+### Added
+- **`qa-browser-test`: `showStatus.mjs`** — fixes the latent `--status` crash (`run.sh:67` referenced a missing module). Now prints a stage table + per-scenario wiki article counts, lesson in/out counts, agent identity, and fallback flag. `--json` emits a projection schema for tooling.
+- **`qa-browser-test`: per-scenario wiki refresh** — Stage 7 re-runs `loadRelevantKnowledge` before each scenario dispatch; writes `context/wiki_knowledge_<scenarioId>.md`. The `WIKI_INJECTED: N articles` marker in each prompt reflects the fresh count, not the Stage-2 snapshot.
+- **`qa-browser-test/capture-lesson.sh`** — mid-run lesson helper. Appends a dated section to `output/qa-browser-test/<run-id>/lessons_learned.md`. Stage 8 handles authoritative wiki compilation.
+- **`qa-browser-test`: `wikiPromptHelpers.mjs`** — shared module exporting `countWikiArticles`, `wikiMarker`, `simplePreflight`. Eliminates duplication across scenarioRunner, testPlanBuilder, depClassifierBuilder.
+- **`qa-browser-test`: `writeScenarioMeta` / `verifyScenarioMeta`** — exported helpers in `runStage.mjs`. Orchestrator writes `scenario_meta_<id>.json` after each dispatch; `verifyScenarioMeta` marks scenario `degraded` when `fallback_used:true` and `ALLOW_FALLBACK` is unset.
+
+### Changed
+- **`qa-browser-test`: self-verifying wiki marker** — all three prompt builders (`buildScenarioPrompt`, `buildTestPlanPrompt`, `buildDepClassifierPrompt`) embed `<!-- WIKI_INJECTED: N articles -->`. Subagents grep for the marker during Preflight and abort if missing (detects paraphrased prompts).
+- **`qa-browser-test`: agent preflight stanzas** — `qa-test-planner`, `qa-scenario-executor`, and `qa-test-reviewer` agent bodies prepend a standing `## Preflight (always run)` block.
+- **`qa-browser-test/SKILL.md`: MANDATORY manifest forwarding contract** — new section documents the no-paraphrase requirement and post-dispatch `write-meta` CLI usage.
+- **`qa-browser-test`: upgrade planner and executor to `claude-opus-4-6`** — both `qa-test-planner.agent.md` and `qa-scenario-executor.agent.md` upgraded from `claude-sonnet-4-6`.
+
+### Fixed
+- **`qa-test-reviewer.agent.md`: model typo** — `gpt-5.4` → `gpt-5`.
+- **`qa-browser-test/workflowState.mjs`: schema comment** — documents the `meta` subfield load-at-display-time pattern (not persisted inline in `task.json`).
+
 ## [0.7.31.0] - 2026-04-16
 
 ### Added
@@ -9,6 +28,16 @@
 - **`qa-plan-orchestrator`: fixture staleness guard (C.5)** — `scripts/checkFixtureStaleness.mjs` + `npm run check:fixtures` detect when `qaPlanValidators.mjs` changes without a matching fixture update. `.fixture-baseline.json` seeded at this commit; `npm test` includes the staleness check.
 - **`qa-plan-orchestrator`: BCIN-7289 eval fixtures committed (Step 1)** — input context artifacts and known-good `expected/drafts/qa_plan_phase6_r1.md` committed under `benchmarks/qa-plan-v2/fixtures/BCIN-7289/`. All 4 `FINAL_VALIDATORS` pass on the expected fixture.
 - **`qa-plan-orchestrator`: eval orchestration docs (C.4)** — `benchmarks/qa-plan-v2/README.md` documents the interactive-orchestration constraint (SPAWN_MANIFEST requires attached AI orchestrator), the `--validators-only` headless mode, and known calibration limits.
+
+### Changed
+- **`qa-browser-test`: browser automation now uses `playwright-cli` skill** — subagent prompts reference the `playwright-cli` skill instead of the gstack HTTP browser daemon. Stages 6 and 7 no longer need a running browse daemon or scoped tokens. Install with `npm install -g @playwright/cli@latest && playwright-cli install --skills && playwright-cli install-browser`.
+- **`setup`: installs `@playwright/cli` automatically** — fresh `bash setup` runs now include `playwright-cli install --skills` and `playwright-cli install-browser` after `npm install`.
+- **`qa-browser-test`: env var renamed** — `GSTACK_BROWSE_HEADLESS=false` is now `QA_BROWSER_HEADLESS=false` (or `--no-headless` flag).
+- **`qa-plan-orchestrator`: phase 4a prompt** — adds Journey Synthesis Table contract (user_facing only) with inline example row. +~400 chars.
+- **`qa-plan-orchestrator`: phase 4b prompt** — adds canonical layer list (all 10 layers, explicit omission-is-failure rule), scenario-level plain-prose rule, and negative few-shot for bare `iOS`/`Android` tokens. +~500 chars.
+- **`qa-plan-orchestrator`: phase 5a prompt** — adds completeness audit rule and `## Artifact Inventory` structural enforcement instruction. +~400 chars.
+- **`qa-plan-orchestrator`: phase 6 prompt** — adds analog-gate indent-8 placement rule and negative few-shot. +~300 chars.
+- **`qa-plan-orchestrator`: `validateJourneyTypeDiversity` flag** — `validateE2EMinimum` now accepts `requireJourneySynthesisTable: true` option (set by phase 6 validator chain for `user_facing` features). When flag is on and diversity <3 AND no table present → hard fail. When table present with N/A justifications → advisory warning.
 
 ### Fixed
 - **`qa-plan-orchestrator`: journey-type regex false positives (C.2)** — `validateE2EMinimum` journey diversity check tightened from body-text scan to descriptor-line scan. Only lines whose leading text (before `:`) contains `Happy Path`, `Interruption`, or `Error Recovery` count as journey type signals. Eliminates false positives from scenario body text (e.g. "scenario where save completes successfully" no longer counts as a happy-path journey).
@@ -23,12 +52,9 @@
 - **`qa-plan-orchestrator`: `assertSafePath` not Windows-safe and over-broad** — replaced `startsWith(base + '/')` + `includes('..')` with `path.relative()` containment check. Separator-safe on Windows; stops false-rejecting filenames that legitimately contain `..` as literal text (e.g. `archive..v2.mjs`).
 - **`qa-plan-orchestrator`: eval harness drifted from production phase6** — `run-eval.mjs` now calls `validateFinalLayering(content, { minScenariosPerCanonical: 2, coverageLedger })` matching `runPhase.mjs:665`. Loads `context/coverage_ledger_<featureId>.json` when present. A "pass" in eval now matches a "pass" in production.
 
-### Changed
-- **`qa-plan-orchestrator`: phase 4a prompt** — adds Journey Synthesis Table contract (user_facing only) with inline example row. +~400 chars.
-- **`qa-plan-orchestrator`: phase 4b prompt** — adds canonical layer list (all 10 layers, explicit omission-is-failure rule), scenario-level plain-prose rule, and negative few-shot for bare `iOS`/`Android` tokens. +~500 chars.
-- **`qa-plan-orchestrator`: phase 5a prompt** — adds completeness audit rule and `## Artifact Inventory` structural enforcement instruction. +~400 chars.
-- **`qa-plan-orchestrator`: phase 6 prompt** — adds analog-gate indent-8 placement rule and negative few-shot. +~300 chars.
-- **`qa-plan-orchestrator`: `validateJourneyTypeDiversity` flag** — `validateE2EMinimum` now accepts `requireJourneySynthesisTable: true` option (set by phase 6 validator chain for `user_facing` features). When flag is on and diversity <3 AND no table present → hard fail. When table present with N/A justifications → advisory warning.
+### Removed
+- **`qa-browser-test/browseConnection.mjs`** — deleted (151 lines). Browse daemon lifecycle, token minting, and HTTP API reference are no longer needed.
+- **`common.sh::check_browser_binary`** — removed. No binary to validate when using the playwright-cli skill.
 
 ## [0.7.30.0] - 2026-04-16
 

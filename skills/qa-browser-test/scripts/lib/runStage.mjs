@@ -7,15 +7,15 @@
 // - Saves state
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
-import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, unlink, cp, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, dirname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   loadState, saveState, defaultTask, defaultRun,
-  updateStageStatus, updateScenarioStatus, isRunCompleted, STAGE_ORDER,
-  beginStage, finishStage, recordItemCompletion, listPendingItems, appendSpawnHistory,
+  updateStageStatus, updateScenarioStatus, isRunCompleted,
+  beginStage, finishStage, appendSpawnHistory,
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
@@ -27,38 +27,39 @@ import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLe
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
-import { ensureBrowseDaemon, mintScopedToken, writeConnectionFile, readConnectionFile, buildBrowseApiReference } from './browseConnection.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
 // Max times a stage can emit SPAWN_MANIFEST before erroring out
 const MAX_SPAWN_ATTEMPTS = 3
 
-const BROWSER_REF = `Available $B commands:
-- goto <url> — navigate to URL
-- snapshot — get page accessibility snapshot (text representation)
-- click <selector> — click an element
-- fill <selector> <value> — fill an input field
-- select <selector> <value> — select dropdown option
-- screenshot [filename] — take a screenshot
-- wait <ms> — wait for specified milliseconds
-- type <text> — type text with keyboard
-- press <key> — press a keyboard key
-- upload <selector> <filepath> — upload a file
-- js <expression> — evaluate JavaScript in page context
-- tabs — list open browser tabs
-- cookies — list cookies`
-
 // Parse CLI args
 function parseArgs(argv) {
   const [stage, runDir, ...rest] = argv
   const opts = { stage, runDir }
-  for (let i = 0; i < rest.length; i += 1) {
+
+  // write-meta has a positional <scenarioId> before flags
+  let startIdx = 0
+  if (stage === 'write-meta' && rest.length > 0 && !rest[0].startsWith('--')) {
+    opts.scenarioId = rest[0]
+    startIdx = 1
+  }
+
+  for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
     else if (rest[i] === '--env-url') { opts.envUrl = rest[++i] }
     else if (rest[i] === '--user') { opts.user = rest[++i] }
     else if (rest[i] === '--scenario-timeout') { opts.scenarioTimeout = Number(rest[++i]) || 10 }
     else if (rest[i] === '--scenario-filter') { opts.scenarioFilter = rest[++i] }
+    // write-meta flags (Block 1 / 3 post-dispatch contract)
+    else if (rest[i] === '--wiki-articles') { opts.wikiArticles = Number(rest[++i]) || 0 }
+    else if (rest[i] === '--lessons-in') { opts.lessonsIn = Number(rest[++i]) || 0 }
+    else if (rest[i] === '--lessons-out') { opts.lessonsOut = Number(rest[++i]) || 0 }
+    else if (rest[i] === '--agent-name') { opts.agentName = rest[++i] }
+    else if (rest[i] === '--agent-runtime') { opts.agentRuntime = rest[++i] }
+    else if (rest[i] === '--fallback-used') { opts.fallbackUsed = rest[++i] === 'true' }
+    else if (rest[i] === '--started-at') { opts.startedAt = rest[++i] }
+    else if (rest[i] === '--completed-at') { opts.completedAt = rest[++i] }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -66,8 +67,8 @@ function parseArgs(argv) {
 }
 
 // Signal that a spawn manifest is ready (orchestrator will handle dispatch)
-class SpawnSignal {
-  constructor(manifestPath) { this.manifestPath = manifestPath }
+function spawnSignal(manifestPath) {
+  return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
 }
 
 // --- Stage implementations ---
@@ -99,27 +100,6 @@ async function runInit(state, opts) {
 
   // Debug: env config
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
-
-  // Start browse daemon and write connection file (non-fatal — falls back to $B)
-  const browseBinary = process.env.GSTACK_BROWSE_BINARY || 'browse'
-  try {
-    const daemonInfo = await ensureBrowseDaemon(browseBinary)
-    const scopedToken = await mintScopedToken(daemonInfo.baseUrl, daemonInfo.token, 'qa-browser-test')
-    const connectionInfo = { port: daemonInfo.port, token: scopedToken, baseUrl: daemonInfo.baseUrl }
-    await writeConnectionFile(opts.runDir, connectionInfo)
-    console.log(`[browse] Daemon running at ${daemonInfo.baseUrl} — HTTP mode enabled`)
-    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:browse', {
-      baseUrl: daemonInfo.baseUrl,
-      port: daemonInfo.port,
-      mode: 'http',
-    }))
-  } catch (err) {
-    console.log(`[browse] Daemon unavailable (${err.message}) — falling back to $B commands`)
-    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:browse', {
-      status: 'fallback',
-      reason: err.message,
-    }))
-  }
 
   // Create screenshots and test-data dirs
   await mkdir(join(opts.runDir, 'screenshots'), { recursive: true })
@@ -257,7 +237,7 @@ async function runDependencyClassification(state, opts) {
   })
 
   await saveState({ ...state, task: updatedTask, run: runWithHistory })
-  throw new SpawnSignal(manifestPath)
+  throw spawnSignal(manifestPath)
 }
 
 async function runTestPlan(state, opts) {
@@ -312,7 +292,7 @@ async function runTestPlan(state, opts) {
   // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt
   const prompt = feedback
     ? buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge, objectsToCreate, opts.runDir)
-    : buildTestPlanPrompt(parsedPlan, envInfo, BROWSER_REF, wikiKnowledge, objectsToCreate, opts.runDir)
+    : buildTestPlanPrompt(parsedPlan, envInfo, wikiKnowledge, objectsToCreate, opts.runDir)
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
 
   // Debug: test plan build
@@ -336,7 +316,7 @@ async function runTestPlan(state, opts) {
   })
 
   await saveState({ ...state, task: updatedTask, run: runWithHistory })
-  throw new SpawnSignal(manifestPath)
+  throw spawnSignal(manifestPath)
 }
 
 async function runReview(state, opts) {
@@ -449,7 +429,99 @@ async function runReview(state, opts) {
   })
 
   await saveState({ ...state, task: updatedTask, run: runWithHistory })
-  throw new SpawnSignal(manifestPath)
+  throw spawnSignal(manifestPath)
+}
+
+async function runUserPlanApproval(state, opts) {
+  const { task, run } = state
+  if (task.stages.user_plan_approval.status === 'completed') return state
+
+  const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
+  if (skipConfirm) {
+    const { task: t1, run: r1 } = beginStage(task, run, 'user_plan_approval')
+    const { task: t2, run: r2 } = finishStage(t1, r1, 'user_plan_approval')
+    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:skipped', { reason: 'skip_confirm' }))
+    return { ...state, task: t2, run: r2 }
+  }
+
+  const approvalPath = join(opts.runDir, 'user_approval_result.json')
+
+  if (task.stages.user_plan_approval.status === 'in_progress') {
+    const result = await readJson(approvalPath, null)
+
+    if (result) {
+      // Consume result file before acting on it
+      await unlink(approvalPath).catch(() => {})
+
+      if (result.approved) {
+        const { task: completedTask, run: completedRun } = finishStage(task, run, 'user_plan_approval')
+        await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:approved', {
+          iteration: task.user_plan_approval_iteration ?? 0,
+        }))
+        return { ...state, task: completedTask, run: completedRun }
+      }
+
+      // User provided feedback — write it and reset stages for re-plan
+      const iteration = (task.user_plan_approval_iteration ?? 0) + 1
+      const feedback = result.feedback || ''
+      await writeFile(join(opts.runDir, `user_feedback_iteration_${iteration}.md`), feedback, 'utf8')
+      // review_feedback.md is read by buildRewritePrompt in runTestPlan
+      await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
+
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:feedback', {
+        iteration,
+        feedbackLength: feedback.length,
+      }))
+
+      let resetTask = updateStageStatus(task, 'test_plan', 'pending')
+      resetTask = updateStageStatus(resetTask, 'review', 'pending')
+      resetTask = { ...resetTask, user_plan_approval_iteration: iteration }
+      const runWithHistory = appendSpawnHistory(run, {
+        stage: 'user_plan_approval',
+        status: 'feedback_received',
+        iteration,
+      })
+
+      // Write manifest signalling orchestrator to resume (test_plan will re-dispatch on next resume)
+      const manifest = {
+        type: 'user_plan_revision',
+        test_plan_path: join(opts.runDir, 'test_progress.md'),
+        iteration,
+      }
+      const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
+      await writeJson(manifestPath, manifest)
+      await saveState({ ...state, task: resetTask, run: runWithHistory })
+      throw spawnSignal(manifestPath)
+    }
+
+    // No result yet — re-emit signal
+    const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
+    const manifest = {
+      type: 'user_plan_approval',
+      test_plan_path: join(opts.runDir, 'test_progress.md'),
+      iteration: task.user_plan_approval_iteration ?? 0,
+    }
+    await writeJson(manifestPath, manifest)
+    throw spawnSignal(manifestPath)
+  }
+
+  // First entry: begin stage and emit approval signal
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'user_plan_approval')
+  const runWithHistory = appendSpawnHistory(updatedRun, {
+    stage: 'user_plan_approval',
+    status: 'pending',
+    iteration: 0,
+  })
+
+  const manifest = {
+    type: 'user_plan_approval',
+    test_plan_path: join(opts.runDir, 'test_progress.md'),
+    iteration: 0,
+  }
+  const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
+  await writeJson(manifestPath, manifest)
+  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  throw spawnSignal(manifestPath)
 }
 
 async function runObjectCreation(state, opts) {
@@ -533,7 +605,7 @@ async function runObjectCreation(state, opts) {
   }
 
   await saveState({ ...state, task: taskWithItems, run: updatedRun })
-  throw new SpawnSignal(manifestPath)
+  throw spawnSignal(manifestPath)
 }
 
 async function runExecution(state, opts) {
@@ -573,7 +645,24 @@ async function runExecution(state, opts) {
     const result = await readJson(resultPath, null)
     if (!result) continue
 
-    updatedTask = updateScenarioStatus(updatedTask, scenario.id, result.status || 'pass', {
+    // Post-dispatch verification: check scenario_meta for silent-fallback usage.
+    // The orchestrator writes scenario_meta_<id>.json before calling --resume.
+    // If absent (pre-change run), skip gracefully — no false positive.
+    const allowFallback = process.env.ALLOW_FALLBACK === '1'
+    const metaVerifyResult = await verifyScenarioMeta(opts.runDir, scenario.id, { allowFallback })
+    const resolvedStatus = metaVerifyResult?.degraded ? 'degraded' : (result.status || 'pass')
+
+    if (metaVerifyResult?.degraded) {
+      console.error(
+        `SCENARIO_DEGRADED\n  scenario_id: ${scenario.id}\n  reason: ${metaVerifyResult.reason}` +
+        `\n  expected_agent: ${metaVerifyResult.expected_agent}` +
+        `\n  actual_runtime: ${metaVerifyResult.actual_runtime}` +
+        `\nRecovery: Check .claude/agents/qa-scenario-executor.agent.md model field.` +
+        `\nSet ALLOW_FALLBACK=1 to run with the fallback anyway.`
+      )
+    }
+
+    updatedTask = updateScenarioStatus(updatedTask, scenario.id, resolvedStatus, {
       steps_pass: result.steps_pass || 0,
       lessons_captured: (result.lessons || []).length,
       knowledge_required: result.knowledge_required || '',
@@ -584,8 +673,9 @@ async function runExecution(state, opts) {
 
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:result', {
       scenarioId: scenario.id,
-      status: result.status || 'pass',
+      status: resolvedStatus,
       lessonCount: (result.lessons || []).length,
+      fallback_used: metaVerifyResult?.fallback_used ?? false,
     }))
 
     if (result.lessons && result.lessons.length > 0) {
@@ -623,7 +713,11 @@ async function runExecution(state, opts) {
     : allTestable
   const nextScenario = testable.find((s) => {
     const taskScenario = stagedTask.scenarios.find((ts) => ts.id === s.id)
-    return taskScenario && (taskScenario.status === 'pending' || taskScenario.status === 'error')
+    if (!taskScenario || (taskScenario.status !== 'pending' && taskScenario.status !== 'error')) return false
+    const execAttempts = (stagedRun.spawn_history || []).filter(
+      (e) => e.stage === 'execution' && e.scenario_id === s.id
+    ).length
+    return execAttempts < MAX_SPAWN_ATTEMPTS
   })
 
   if (!nextScenario) {
@@ -633,16 +727,45 @@ async function runExecution(state, opts) {
 
   const lessonsText = await readLessonsForPropagation(join(opts.runDir, 'lessons_learned.md'))
 
+  // Per-scenario wiki refresh (Block 2): re-retrieve wiki right before dispatch.
+  // Writes context/wiki_knowledge_<scenarioId>.md as the scenario-local snapshot.
+  // Falls back to the Stage-2 snapshot if retrieval fails.
   let wikiText = ''
+  let wikiKnowledgePath = ''
   try {
-    wikiText = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
-  } catch { /* wiki knowledge not available */ }
+    const scenarioWikiPath = join(opts.runDir, 'context', `wiki_knowledge_${nextScenario.id}.md`)
+    let refreshed = false
+    try {
+      const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
+      const qaPlanText = await readFile(join(opts.runDir, 'context', 'qa_plan_input.md'), 'utf8').catch(() => '')
+      const parsedForWiki = parseQaPlan(qaPlanText)
+      const planKeywords = [
+        ...parsedForWiki.categories,
+        ...parsedForWiki.scenarios.map(s => s.subcategory).filter(Boolean),
+        ...(Array.isArray(stagedTask.knowledge_required) ? stagedTask.knowledge_required : []),
+      ]
+      const freshWiki = await loadRelevantKnowledge({ queryTexts: planKeywords, limit: 5, type: 'operational' })
+      if (freshWiki.articles.length > 0) {
+        const wikiArtifact = _formatWikiKnowledgeArtifact(stagedTask.run_id, freshWiki)
+        await writeFile(scenarioWikiPath, wikiArtifact, 'utf8')
+        wikiText = wikiArtifact
+        wikiKnowledgePath = scenarioWikiPath
+        refreshed = true
+      }
+    } catch { /* wiki refresh failed — fall back to Stage-2 snapshot */ }
 
-  const connectionInfo = await readConnectionFile(opts.runDir)
-  const browserRef = connectionInfo ? buildBrowseApiReference(connectionInfo) : BROWSER_REF
+    if (!refreshed) {
+      try {
+        wikiText = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
+        // Copy Stage-2 snapshot as the per-scenario file so wiki_knowledge_path is always present
+        await writeFile(scenarioWikiPath, wikiText, 'utf8')
+        wikiKnowledgePath = scenarioWikiPath
+      } catch { /* wiki knowledge not available */ }
+    }
+  } catch { /* outer guard: wiki is non-fatal */ }
 
-  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, browserRef, wikiText, opts.runDir)
-  const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt)
+  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, envInfo.headless, wikiText, opts.runDir, wikiKnowledgePath)
+  const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt, { wikiKnowledgePath })
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
     scenarioId: nextScenario.id,
@@ -690,7 +813,7 @@ async function runExecution(state, opts) {
   }
 
   await saveState({ ...state, task: stagedTask, run: runWithHistory })
-  throw new SpawnSignal(manifestPath)
+  throw spawnSignal(manifestPath)
 }
 
 async function runLearning(state, opts) {
@@ -801,6 +924,7 @@ const STAGE_HANDLERS = {
   dependency_classification: runDependencyClassification,
   test_plan: runTestPlan,
   review: runReview,
+  user_plan_approval: runUserPlanApproval,
   object_creation: runObjectCreation,
   execution: runExecution,
   learning: runLearning,
@@ -811,8 +935,29 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2))
 
   if (!opts.stage || !opts.runDir) {
-    console.error('Usage: runStage.mjs <stage> <runDir> [options]')
+    console.error('Usage: runStage.mjs <stage|write-meta> <runDir> [options]')
     process.exit(1)
+  }
+
+  // write-meta subcommand: orchestrator calls this post-dispatch to record scenario metadata.
+  // Usage: node runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--fallback-used true] ...
+  if (opts.stage === 'write-meta') {
+    if (!opts.runDir || !opts.scenarioId) {
+      console.error('Usage: runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N ...]')
+      process.exit(1)
+    }
+    await writeScenarioMeta(opts.runDir, opts.scenarioId, {
+      wiki_articles: opts.wikiArticles,
+      lessons_in: opts.lessonsIn,
+      lessons_out: opts.lessonsOut,
+      agent_name: opts.agentName,
+      agent_runtime: opts.agentRuntime,
+      fallback_used: opts.fallbackUsed ?? false,
+      started_at: opts.startedAt,
+      completed_at: opts.completedAt,
+    })
+    console.log(`[meta] Written scenario_meta_${opts.scenarioId}.json`)
+    return
   }
 
   const handler = STAGE_HANDLERS[opts.stage]
@@ -827,7 +972,8 @@ async function main() {
     envUrl: opts.envUrl || process.env.ENV_URL || '',
     user: opts.user || process.env.QA_BROWSER_TEST_USER || '',
     flags: {
-      headless: process.env.GSTACK_BROWSE_HEADLESS !== 'false',
+      headless: process.env.QA_BROWSER_HEADLESS !== 'false',
+      skip_confirm: process.env.QA_BROWSER_SKIP_CONFIRM === 'true',
     },
   })
 
@@ -841,7 +987,7 @@ async function main() {
     state = await handler(state, opts)
     await saveState(state)
   } catch (err) {
-    if (err instanceof SpawnSignal) {
+    if (err?.type === 'SpawnSignal') {
       console.log(`SPAWN_MANIFEST: ${err.manifestPath}`)
       return
     }
@@ -864,6 +1010,64 @@ if (import.meta.url === `file://${_realArgv1}`) {
     console.error(err.message)
     process.exit(1)
   })
+}
+
+// ---------------------------------------------------------------------------
+// Post-dispatch helpers: scenario metadata write + verification (Block 1 / 3)
+// ---------------------------------------------------------------------------
+
+/**
+ * I/O: write scenario_meta_<id>.json to runDir.
+ * Called by the orchestrator agent after each scenario dispatch (via SKILL.md instruction),
+ * and exported for use in tests as a fixture helper.
+ *
+ * @param {string} runDir - Absolute path to the run directory
+ * @param {string} scenarioId - e.g. 'scenario-03'
+ * @param {object} fields - { wiki_articles, lessons_in, lessons_out, agent_name,
+ *                            agent_runtime, fallback_used, started_at, completed_at }
+ */
+export async function writeScenarioMeta(runDir, scenarioId, fields = {}) {
+  const meta = {
+    scenario_id: scenarioId,
+    wiki_articles: fields.wiki_articles ?? 0,
+    lessons_in: fields.lessons_in ?? 0,
+    lessons_out: fields.lessons_out ?? 0,
+    agent_name: fields.agent_name ?? 'qa-scenario-executor',
+    agent_runtime: fields.agent_runtime ?? 'copilot',
+    fallback_used: fields.fallback_used ?? false,
+    started_at: fields.started_at ?? null,
+    completed_at: fields.completed_at ?? null,
+  }
+  await writeJson(join(runDir, `scenario_meta_${scenarioId}.json`), meta)
+}
+
+/**
+ * I/O: verify scenario_meta_<id>.json for silent-fallback usage.
+ * Returns null when the file is absent (pre-change run compat — no false positive).
+ * Returns a result object when the file is present: degraded=true when fallback_used=true
+ * and allowFallback=false; degraded=false otherwise. Always includes fallback_used so
+ * callers can log it accurately without re-reading the meta file.
+ *
+ * @param {string} runDir
+ * @param {string} scenarioId
+ * @param {{ allowFallback?: boolean }} opts
+ * @returns {Promise<null | { degraded: boolean, fallback_used: boolean, reason?: string, scenario_id?: string, expected_agent?: string, actual_runtime?: string }>}
+ */
+export async function verifyScenarioMeta(runDir, scenarioId, { allowFallback = false } = {}) {
+  const metaPath = join(runDir, `scenario_meta_${scenarioId}.json`)
+  const meta = await readJson(metaPath, null)
+  if (!meta) return null  // pre-change run: meta absent — skip, no false positive
+  if (meta.fallback_used && !allowFallback) {
+    return {
+      degraded: true,
+      fallback_used: true,
+      reason: 'named_agent_fallback',
+      scenario_id: scenarioId,
+      expected_agent: meta.agent_name ?? 'qa-scenario-executor',
+      actual_runtime: meta.agent_runtime ?? 'general-purpose',
+    }
+  }
+  return { degraded: false, fallback_used: meta.fallback_used ?? false }
 }
 
 /**

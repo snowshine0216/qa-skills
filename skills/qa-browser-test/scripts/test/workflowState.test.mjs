@@ -20,13 +20,14 @@ import {
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {
-    it('has 9 stages in correct order with knowledge_retrieval and knowledge_injection', () => {
+    it('has 10 stages in correct order with user_plan_approval between review and object_creation', () => {
       expect(STAGE_ORDER).toEqual([
         'init',
         'knowledge_retrieval',
         'dependency_classification',
         'test_plan',
         'review',
+        'user_plan_approval',
         'object_creation',
         'execution',
         'learning',
@@ -114,6 +115,27 @@ describe('workflowState', () => {
     it('includes review_iteration defaulting to 0', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(task.review_iteration).toBe(0)
+    })
+
+    it('includes user_plan_approval_iteration defaulting to 0', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      expect(task.user_plan_approval_iteration).toBe(0)
+    })
+
+    it('includes user_plan_approval stage as pending', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      expect(task.stages.user_plan_approval).toBeDefined()
+      expect(task.stages.user_plan_approval.status).toBe('pending')
+    })
+
+    it('defaults skip_confirm to false', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      expect(task.flags.skip_confirm).toBe(false)
+    })
+
+    it('accepts skip_confirm: true from flags', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true, skip_confirm: true })
+      expect(task.flags.skip_confirm).toBe(true)
     })
   })
 

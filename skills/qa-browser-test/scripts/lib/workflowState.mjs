@@ -2,6 +2,15 @@
 //
 // Uses stage/scenario schema (not phase/draft-round like qa-plan-orchestrator).
 // Shared utilities imported from lib/json-io.mjs.
+//
+// Schema notes:
+//   task.json.scenarios[]  — each entry: { id, title, priority, status, steps_pass }
+//     status values: 'pending' | 'pass' | 'fail' | 'degraded' | 'skipped'
+//     meta subfield: NOT persisted inline in task.json to keep it lean.
+//       Per-scenario telemetry (wiki_articles, lessons_in, lessons_out, agent_name,
+//       fallback_used, etc.) lives in scenario_meta_<id>.json alongside the run.
+//       showStatus.mjs loads those files at display time to enrich the status table.
+//       See: skills/qa-browser-test/scripts/lib/showStatus.mjs
 
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
@@ -13,6 +22,7 @@ export const STAGE_ORDER = [
   'dependency_classification',
   'test_plan',
   'review',
+  'user_plan_approval',
   'object_creation',
   'execution',
   'learning',
@@ -35,6 +45,7 @@ export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
     status: 'pending',
     flags: {
       headless: flags.headless ?? true,
+      skip_confirm: flags.skip_confirm ?? false,
     },
     stages: {
       init: defaultStage(),
@@ -42,12 +53,14 @@ export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
       dependency_classification: defaultStage(),
       test_plan: defaultStage(),
       review: defaultStage(),
+      user_plan_approval: defaultStage(),
       object_creation: defaultStage('pending'),
       execution: defaultStage(),
       learning: defaultStage(),
       knowledge_injection: defaultStage(),
     },
     review_iteration: 0,
+    user_plan_approval_iteration: 0,
     scenarios: [],
     created_at: timestamp,
     updated_at: timestamp,
@@ -67,6 +80,7 @@ export function defaultRun(runId) {
     dependency_classification_completed_at: null,
     test_plan_completed_at: null,
     review_completed_at: null,
+    user_plan_approval_completed_at: null,
     object_creation_completed_at: null,
     execution_completed_at: null,
     learning_completed_at: null,
