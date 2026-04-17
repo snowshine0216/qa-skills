@@ -39,7 +39,7 @@ function renderHeatmapCell(caseId, phaseId, cell) {
   const color = cell.missing ? '#222' : passRateColor(rate)
   const label = cell.missing ? '—' : (rate === null ? '?' : `${Math.round(rate * 100)}%`)
   const cellId = `cell-${escapeHtml(caseId)}-${escapeHtml(phaseId)}`
-  return `<td class="cell" style="background:${color}" data-cell="${cellId}" onclick="showDetail('${escapeHtml(caseId)}','${escapeHtml(phaseId)}')">${label}</td>`
+  return `<td class="cell" style="background:${color}" data-cell="${cellId}" data-case="${escapeHtml(caseId)}" data-phase="${escapeHtml(phaseId)}">${label}</td>`
 }
 
 function renderHeatmap(perPhase) {
@@ -203,7 +203,17 @@ function showTab(name) {
   const btn = document.querySelector('nav.tabs button[data-tab="' + name + '"]')
   if (btn) btn.classList.add('active')
 }
-window.addEventListener('DOMContentLoaded', () => showTab('per-phase'))
+window.addEventListener('DOMContentLoaded', () => {
+  showTab('per-phase')
+  const heatmap = document.querySelector('.heatmap')
+  if (heatmap) {
+    heatmap.addEventListener('click', (e) => {
+      const td = e.target.closest('td.cell')
+      if (!td) return
+      showDetail(td.dataset.case, td.dataset.phase)
+    })
+  }
+})
 `
 
 export function renderDashboard(benchmark) {

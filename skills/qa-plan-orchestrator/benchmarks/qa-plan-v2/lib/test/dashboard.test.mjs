@@ -80,4 +80,29 @@ describe('dashboard.renderDashboard', () => {
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(html).not.toContain('<img src=x>')
   })
+
+  it('heatmap cells route case/phase via data-* attrs, not inline onclick', () => {
+    // A case id containing a single quote would break the old inline onclick
+    // (escapeHtml emits &#39;, which the HTML parser decodes back to ' before
+    // the JS string literal is parsed). data-* attrs are plain HTML context
+    // and round-trip through dataset.* safely.
+    const benchmark = {
+      metadata: { skill_name: 'x' },
+      runs: [],
+      run_summary: {},
+      per_phase: {
+        phases: ['phase3'],
+        cases: ["O'Brien"],
+        matrix: { "O'Brien": { phase3: { pass_rate: 1, duration_ms: 100, validators: [], missing: false } } },
+        artifact_links: {},
+      },
+    }
+    const html = renderDashboard(benchmark)
+    // No inline onclick on heatmap cells — clicks are routed through a single
+    // delegated listener in the SCRIPT constant.
+    expect(html).not.toMatch(/<td class="cell"[^>]*onclick=/)
+    // Case id is carried as an HTML attribute, escaped via &#39;
+    expect(html).toContain('data-case="O&#39;Brien"')
+    expect(html).toContain('data-phase="phase3"')
+  })
 })
