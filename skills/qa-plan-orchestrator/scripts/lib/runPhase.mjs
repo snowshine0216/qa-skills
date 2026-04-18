@@ -67,6 +67,7 @@ import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, require
 import { copyFixtures, loadManifest, validateManifest } from './evalFixtures.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
+import { toSnakeCase } from './validatorLabels.mjs'
 
 const PHASE_TO_GATE = {
   phase1: 'phase_1_evidence_gathering',
@@ -555,12 +556,6 @@ async function postValidatePhase5a(featureId, runDir, state) {
   const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase5a')
   const afterPath = await resolveDraftPath(state.task, runDir, 'phase5a')
 
-  await Promise.all([
-    readRequiredText(reviewNotesPath),
-    readRequiredText(reviewDeltaPath),
-    readRequiredText(beforePath),
-    readRequiredText(afterPath),
-  ])
   const reviewNotesContent = await readRequiredText(reviewNotesPath)
   const reviewDeltaContent = await readRequiredText(reviewDeltaPath)
   const beforeContent = await readRequiredText(beforePath)
@@ -693,17 +688,13 @@ async function writePostValidationRecord(runDir, phaseId, validators) {
   )
 }
 
-function labelToSnake(label) {
-  return String(label).trim().toLowerCase().replace(/\s+/g, '_')
-}
-
 // Accumulating validator runner. Mirrors assertValidation semantics (prints
 // warnings, throws first failure) but also writes a structured post-validation
 // record under <runDir>/eval/<phaseId>_post_validation.json so the eval harness
 // can seed round feedback.
 export async function runValidations(phaseId, runDir, checks) {
   const validators = checks.map(({ label, result }) => ({
-    name: labelToSnake(label),
+    name: toSnakeCase(label),
     ok: Boolean(result.ok),
     failures: Array.isArray(result.failures) ? result.failures : [],
   }))

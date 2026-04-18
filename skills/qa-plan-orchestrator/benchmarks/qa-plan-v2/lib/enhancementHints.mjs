@@ -9,9 +9,7 @@
  * if one is missing — that's the guardrail, not a convention.
  */
 
-export function toSnakeCase(label) {
-  return String(label).trim().toLowerCase().replace(/\s+/g, '_')
-}
+export { toSnakeCase } from '../../../scripts/lib/validatorLabels.mjs'
 
 export const ENHANCEMENT_HINTS = {
   // ---- phase4a ----
