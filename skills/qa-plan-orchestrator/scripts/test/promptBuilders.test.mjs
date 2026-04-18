@@ -253,3 +253,54 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     } finally { await rm(dir, { recursive: true, force: true }) }
   })
 })
+
+describe('buildSinglePhaseAgent — phase3 coverage-ledger scaffolding', () => {
+  it('phase3 prompt references the phase3 contract file', async () => {
+    const dir = await makeRunDir('FEAT-30')
+    try {
+      const agent = await buildSinglePhaseAgent('phase3', 'FEAT-30', dir, {})
+      expect(agent.prompt).toContain('references/phase3-contract.md')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase3 prompt lists every required ledger heading verbatim', async () => {
+    const dir = await makeRunDir('FEAT-31')
+    try {
+      const agent = await buildSinglePhaseAgent('phase3', 'FEAT-31', dir, {})
+      const requiredHeadings = [
+        '## Feature Summary',
+        '## Feature Classification',
+        '## Source Inventory',
+        '## Primary User Journeys',
+        '## Entry Points',
+        '## Core Capability Families',
+        '## Error / Recovery Behaviors',
+        '## Known Risks / Regressions',
+        '## Permissions / Auth / Data Constraints',
+        '## Environment / Platform Constraints',
+        '## Setup / Fixtures Needed',
+        '## Mandatory Coverage Candidates',
+        '## Scenario Units',
+      ]
+      for (const heading of requiredHeadings) {
+        expect(agent.prompt).toContain(heading)
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase3 prompt requires at least one scenario row per candidate', async () => {
+    const dir = await makeRunDir('FEAT-32')
+    try {
+      const agent = await buildSinglePhaseAgent('phase3', 'FEAT-32', dir, {})
+      expect(agent.prompt).toMatch(/at least one .* scenario/i)
+      expect(agent.prompt).toContain('| S1 ')
+      expect(agent.prompt).toContain('| C1 ')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})

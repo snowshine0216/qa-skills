@@ -30,6 +30,7 @@ function getPhaseReferenceInstructions(phaseId, skillRoot) {
 - ${ref('SKILL.md')} — runtime setup and artifact contract
 - ${ref('references/context-coverage-contract.md')} — use approved skills: jira→jira-cli, confluence→confluence, github→github, figma→browser/snapshots. Do not use web fetch for Jira/Confluence/GitHub.`,
     phase3: `Required references (read before starting):
+- ${ref('references/phase3-contract.md')} — coverage-ledger required sections, scenario-units row format, and orphan-candidate rule
 - ${ref('references/context-coverage-contract.md')} — mandatory coverage candidate rules, silent-drop prohibition
 - ${ref('references/context-index-schema.md')} — artifact lookup structure and columns`,
     phase4a: `Required references (read before starting):
@@ -474,11 +475,44 @@ function buildPhase3Description(featureId, runDir, task) {
   const packPrelude = task.knowledge_pack_key
     ? `Read ${runDir}/context/knowledge_pack_summary_${featureId}.md, ${runDir}/context/knowledge_pack_retrieval_${featureId}.md, and keep ${runDir}/context/coverage_ledger_${featureId}.json aligned with any pack-backed mapping changes. `
     : ''
+  const scaffold = [
+    '',
+    'The ledger MUST contain EVERY one of these top-level headings as literal `## ` lines. If a section has no content, emit the heading followed by a single `_no entries_` line — do not skip:',
+    '- ## Feature Summary',
+    '- ## Feature Classification',
+    '- ## Source Inventory',
+    '- ## Primary User Journeys',
+    '- ## Entry Points',
+    '- ## Core Capability Families',
+    '- ## Error / Recovery Behaviors',
+    '- ## Known Risks / Regressions',
+    '- ## Permissions / Auth / Data Constraints',
+    '- ## Environment / Platform Constraints',
+    '- ## Setup / Fixtures Needed',
+    '- ## Mandatory Coverage Candidates',
+    '- ## Scenario Units',
+    '',
+    'The `## Scenario Units` table MUST contain at least one mapped scenario row per `C<N>` candidate scenario in `## Mandatory Coverage Candidates`. Orphan candidates fail the downstream eval.',
+    '',
+    'Worked example (copy the column shape verbatim):',
+    '',
+    '    ## Mandatory Coverage Candidates',
+    '',
+    '    | id  | capability | rationale | scenario_refs |',
+    '    | --- | ---------- | --------- | ------------- |',
+    '    | C1  | Dashboard load | covers default entry | S1 |',
+    '',
+    '    ## Scenario Units',
+    '',
+    '    | id  | parent_capability | trigger | outcome | priority | source |',
+    '    | --- | ----------------- | ------- | ------- | -------- | ------ |',
+    '    | S1  | Dashboard load    | user opens the dashboard | dashboard renders within 3s | P1 | artifact_lookup#row3 |',
+  ].join('\n')
   if (topics.length === 0) {
-    return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and write ${runDir}/context/coverage_ledger_${featureId}.md. Do not invent deep research unless the user request explicitly required it.`
+    return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and write ${runDir}/context/coverage_ledger_${featureId}.md. Do not invent deep research unless the user request explicitly required it.${scaffold}`
   }
   const topicList = topics.join(' and ')
-  return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md, write ${runDir}/context/deep_research_plan_${featureId}.md, perform Tavily-first deep research for ${topicList}, record the actual execution order in ${runDir}/context/deep_research_execution_${featureId}.json, use Confluence fallback only when the Tavily artifact records insufficiency, write ${runDir}/context/deep_research_synthesis_report_editor_${featureId}.md, and then write ${runDir}/context/coverage_ledger_${featureId}.md and ${runDir}/context/coverage_ledger_${featureId}.json.`
+  return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md, write ${runDir}/context/deep_research_plan_${featureId}.md, perform Tavily-first deep research for ${topicList}, record the actual execution order in ${runDir}/context/deep_research_execution_${featureId}.json, use Confluence fallback only when the Tavily artifact records insufficiency, write ${runDir}/context/deep_research_synthesis_report_editor_${featureId}.md, and then write ${runDir}/context/coverage_ledger_${featureId}.md and ${runDir}/context/coverage_ledger_${featureId}.json.${scaffold}`
 }
 
 async function readRequiredJson(path, label) {
