@@ -30,6 +30,7 @@ function getPhaseReferenceInstructions(phaseId, skillRoot) {
 - ${ref('SKILL.md')} — runtime setup and artifact contract
 - ${ref('references/context-coverage-contract.md')} — use approved skills: jira→jira-cli, confluence→confluence, github→github, figma→browser/snapshots. Do not use web fetch for Jira/Confluence/GitHub.`,
     phase3: `Required references (read before starting):
+- ${ref('references/phase3-contract.md')} — coverage-ledger required sections, scenario-units row format, and orphan-candidate rule
 - ${ref('references/context-coverage-contract.md')} — mandatory coverage candidate rules, silent-drop prohibition
 - ${ref('references/context-index-schema.md')} — artifact lookup structure and columns`,
     phase4a: `Required references (read before starting):
@@ -328,9 +329,24 @@ Coverage mandate:
 
 CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, or framework method names at leaf depth. Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header". Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
 
+Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a priority tag of the form \`* <P0>\`, \`* <P1>\`, \`* <P2>\`, or \`* <P3>\` followed by plain-prose description. The downstream layering validator detects scenario bullet rows by matching \`<P\\d+>\` anywhere on the line (see qaPlanValidators.mjs); a bullet without a \`<P?>\` tag is treated as a non-scenario layer and counts as zero scenario coverage. Use \`<P3>\` for Out of Scope / lowest-signal scenarios that phase4b may group under Out of Scope / Assumptions. Worked example:
+
+    - Report open
+        - Happy path
+            * <P0> open a saved report linked to a production dashboard and confirm data loads without errors
+            * <P1> open a saved report from the library, see the last-saved layout render within 3 seconds
+            * <P2> open a saved report with a stale data source, see a clear "refresh needed" banner
+            * <P3> open a saved report with an experimental layout toggle and note any rendering differences
+
 Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}${task?.feature_classification === 'user_facing' ? `
 
-Journey Synthesis Table (user-facing features only): After identifying user journeys, produce a ## Journey Synthesis Table section in the draft with at least one row per journey. Table columns: journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification. See references/journey-synthesis-contract.md for format rules and N/A justification patterns. This table is preserved verbatim through later phases — if it is missing at phase4a, phase4a re-runs.
+## Journey Synthesis Table (user-facing features only)
+
+After identifying user journeys, emit a literal \`## Journey Synthesis Table\` heading in the draft followed by a markdown table with at least one row per journey. Required columns:
+
+    journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification
+
+See references/journey-synthesis-contract.md for format rules and N/A justification patterns. The \`## Journey Synthesis Table\` heading is preserved verbatim through later phases — if the heading is missing at phase4a, phase4a re-runs.
 
 Concrete example row:
 | Edit embedded report | Open report → Edit cell → Save draft | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |` : ''}`,
@@ -474,11 +490,47 @@ function buildPhase3Description(featureId, runDir, task) {
   const packPrelude = task.knowledge_pack_key
     ? `Read ${runDir}/context/knowledge_pack_summary_${featureId}.md, ${runDir}/context/knowledge_pack_retrieval_${featureId}.md, and keep ${runDir}/context/coverage_ledger_${featureId}.json aligned with any pack-backed mapping changes. `
     : ''
+  const scaffold = [
+    '',
+    'The ledger MUST contain EVERY one of these top-level headings as literal `## ` lines (copy each line verbatim — no leading dash, no indent). If a section has no content, emit the heading followed by a single `_no entries_` line — do not skip:',
+    '',
+    '```',
+    '## Feature Summary',
+    '## Feature Classification',
+    '## Source Inventory',
+    '## Primary User Journeys',
+    '## Entry Points',
+    '## Core Capability Families',
+    '## Error / Recovery Behaviors',
+    '## Known Risks / Regressions',
+    '## Permissions / Auth / Data Constraints',
+    '## Environment / Platform Constraints',
+    '## Setup / Fixtures Needed',
+    '## Mandatory Coverage Candidates',
+    '## Scenario Units',
+    '```',
+    '',
+    'The `## Scenario Units` table MUST contain at least one mapped scenario row per `C<N>` candidate scenario in `## Mandatory Coverage Candidates`. Orphan candidates fail the downstream eval.',
+    '',
+    'Worked example (copy the column shape verbatim):',
+    '',
+    '    ## Mandatory Coverage Candidates',
+    '',
+    '    | id  | capability | rationale | scenario_refs |',
+    '    | --- | ---------- | --------- | ------------- |',
+    '    | C1  | Dashboard load | covers default entry | S1 |',
+    '',
+    '    ## Scenario Units',
+    '',
+    '    | id  | parent_capability | trigger | outcome | priority | source |',
+    '    | --- | ----------------- | ------- | ------- | -------- | ------ |',
+    '    | S1  | Dashboard load    | user opens the dashboard | dashboard renders within 3s | P1 | artifact_lookup#row3 |',
+  ].join('\n')
   if (topics.length === 0) {
-    return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and write ${runDir}/context/coverage_ledger_${featureId}.md. Do not invent deep research unless the user request explicitly required it.`
+    return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and write ${runDir}/context/coverage_ledger_${featureId}.md. Do not invent deep research unless the user request explicitly required it.${scaffold}`
   }
   const topicList = topics.join(' and ')
-  return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md, write ${runDir}/context/deep_research_plan_${featureId}.md, perform Tavily-first deep research for ${topicList}, record the actual execution order in ${runDir}/context/deep_research_execution_${featureId}.json, use Confluence fallback only when the Tavily artifact records insufficiency, write ${runDir}/context/deep_research_synthesis_report_editor_${featureId}.md, and then write ${runDir}/context/coverage_ledger_${featureId}.md and ${runDir}/context/coverage_ledger_${featureId}.json.`
+  return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md, write ${runDir}/context/deep_research_plan_${featureId}.md, perform Tavily-first deep research for ${topicList}, record the actual execution order in ${runDir}/context/deep_research_execution_${featureId}.json, use Confluence fallback only when the Tavily artifact records insufficiency, write ${runDir}/context/deep_research_synthesis_report_editor_${featureId}.md, and then write ${runDir}/context/coverage_ledger_${featureId}.md and ${runDir}/context/coverage_ledger_${featureId}.json.${scaffold}`
 }
 
 async function readRequiredJson(path, label) {

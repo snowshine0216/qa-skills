@@ -1,14 +1,51 @@
-import { it, expect } from 'vitest'
-import { readFile, readdir, rm, writeFile, chmod, mkdir } from 'node:fs/promises';
+import { it, expect, beforeAll, afterAll } from 'vitest'
+import { readFile, readdir, rm, writeFile, chmod, mkdir, mkdtemp } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { spawnSync, execSync } from 'node:child_process';
 
 const SCRIPT = new URL('../orchestrate.sh', import.meta.url).pathname;
 const REPO_ROOT = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim();
-const RUNS_ROOT = join(REPO_ROOT, 'output', 'defects-analysis');
-const RUN_DIR = join(RUNS_ROOT, 'BCIN-5809');
+
+let RUNS_ROOT;
+
+beforeAll(async () => {
+  RUNS_ROOT = await mkdtemp(join(tmpdir(), 'defects-integration-'));
+});
+
+afterAll(async () => {
+  if (RUNS_ROOT) {
+    await rm(RUNS_ROOT, { recursive: true, force: true });
+  }
+  // Leak guard: no test-fixture run key may appear under the real repo output/.
+  // Every key referenced inside this suite is listed here. The per-test assertion
+  // reads (`readFile(join(RUN_DIR, ...))`) provide the primary regression guard —
+  // if TEST_RUNS_ROOT_OVERRIDE is ignored, those reads fail with ENOENT. This block
+  // is a belt-and-braces check that also catches silent success paths that don't
+  // read the artifact they wrote.
+  const defectsOut = join(REPO_ROOT, 'output', 'defects-analysis');
+  const leakKeys = [
+    'BCIN-5809',
+    'TREL-9001',
+    'TREL-9002',
+    'TREL-9101',
+    'release_99.98',
+  ];
+  for (const key of leakKeys) {
+    expect(existsSync(join(defectsOut, key))).toBe(false);
+  }
+  // release_77.66 uses a scope-hash suffix; verify no matching dirs exist under
+  // defects-analysis output.
+  if (existsSync(defectsOut)) {
+    const entries = await readdir(defectsOut).catch(() => []);
+    const scopedLeaks = entries.filter((e) => /^release_77\.66(?:__scope_[a-f0-9]{8})?$/.test(e));
+    expect(scopedLeaks).toEqual([]);
+  }
+});
 
 it('runs the full reporter-local flow with test fixtures', async () => {
+  const RUN_DIR = join(RUNS_ROOT, 'BCIN-5809');
   await rm(RUN_DIR, { recursive: true, force: true });
 
   const jiraRaw = {
@@ -32,6 +69,7 @@ it('runs the full reporter-local flow with test fixtures', async () => {
     encoding: 'utf8',
     env: {
       ...process.env,
+      TEST_RUNS_ROOT_OVERRIDE: RUNS_ROOT,
       TEST_RUNTIME_ENV_OK: '1',
       TEST_JIRA_ISSUE_TYPE: 'Feature',
       TEST_JIRA_RAW_JSON: JSON.stringify(jiraRaw),
@@ -80,6 +118,7 @@ it('runs the full release coordinator flow and materializes feature packets', as
       encoding: 'utf8',
       env: {
         ...process.env,
+        TEST_RUNS_ROOT_OVERRIDE: RUNS_ROOT,
         TEST_RUNTIME_ENV_OK: '1',
         TEST_JIRA_ISSUE_TYPE: 'Feature',
         TEST_JIRA_RAW_JSON: JSON.stringify(jiraRaw),
@@ -225,6 +264,7 @@ EOF
         encoding: 'utf8',
         env: {
           ...process.env,
+          TEST_RUNS_ROOT_OVERRIDE: RUNS_ROOT,
           TEST_RUNTIME_ENV_OK: '1',
           JIRA_CLI_SCRIPT: jiraStub,
           OPENCLAW_BIN: join(releaseStubRoot, 'missing-openclaw'),

@@ -252,10 +252,31 @@ Session timeout handling and recovery patterns.
   })
 
   describe('scan command', () => {
-    it('reports no uncollected runs when output dir is empty', () => {
-      const result = run(['scan'])
-      expect(result.status).toBe(0)
-      expect(result.stdout).toContain('No uncollected runs found')
+    it('reports no uncollected runs when OUTPUT_DIR_OVERRIDE points to an empty dir', () => {
+      const tmpKnowledge = mkdtempSync(join(tmpdir(), 'sk-scan-empty-'))
+      const tmpOutput = mkdtempSync(join(tmpdir(), 'sk-scan-output-empty-'))
+      try {
+        const result = run(['scan'], { KNOWLEDGE_DIR: tmpKnowledge, OUTPUT_DIR_OVERRIDE: tmpOutput })
+        expect(result.status).toBe(0)
+        expect(result.stdout).toContain('No uncollected runs found')
+      } finally {
+        rmSync(tmpKnowledge, { recursive: true, force: true })
+        rmSync(tmpOutput, { recursive: true, force: true })
+      }
+    })
+
+    it('lists an uncollected run when OUTPUT_DIR_OVERRIDE contains a seeded TREL key', () => {
+      const tmpKnowledge = mkdtempSync(join(tmpdir(), 'sk-scan-seeded-'))
+      const tmpOutput = mkdtempSync(join(tmpdir(), 'sk-scan-output-seeded-'))
+      mkdirSync(join(tmpOutput, 'defects-analysis', 'TREL-9001'), { recursive: true })
+      try {
+        const result = run(['scan'], { KNOWLEDGE_DIR: tmpKnowledge, OUTPUT_DIR_OVERRIDE: tmpOutput })
+        expect(result.status).toBe(0)
+        expect(result.stdout).toContain('defects-analysis/TREL-9001')
+      } finally {
+        rmSync(tmpKnowledge, { recursive: true, force: true })
+        rmSync(tmpOutput, { recursive: true, force: true })
+      }
     })
   })
 
@@ -294,6 +315,29 @@ Session timeout handling and recovery patterns.
       // Even if path resolution differs, we just check exit code and advisory printed
       // (path resolution depends on KNOWLEDGE_DIR parent being the repo root)
       rmSync(tmpDir, { recursive: true, force: true })
+    })
+
+    it('respects OUTPUT_DIR_OVERRIDE when collecting from a seeded tmp dir', () => {
+      const tmpKnowledge = mkdtempSync(join(tmpdir(), 'sk-collect-override-'))
+      const tmpOutput = mkdtempSync(join(tmpdir(), 'sk-collect-output-'))
+      mkdirSync(join(tmpKnowledge, 'raw'), { recursive: true })
+      const seededRun = join(tmpOutput, 'qa-browser-test', 'BCIN-9101')
+      mkdirSync(seededRun, { recursive: true })
+      writeFileSync(join(seededRun, 'lessons_learned.md'), '# Override test')
+      try {
+        const result = run(
+          ['collect', '--source', 'qa-browser-test', '--run', 'BCIN-9101'],
+          { KNOWLEDGE_DIR: tmpKnowledge, OUTPUT_DIR_OVERRIDE: tmpOutput }
+        )
+        expect(result.status).toBe(0)
+        expect(result.stdout).toContain('Collected')
+        expect(
+          existsSync(join(tmpKnowledge, 'raw', 'qa-browser-test', 'BCIN-9101', 'lessons_learned.md'))
+        ).toBe(true)
+      } finally {
+        rmSync(tmpKnowledge, { recursive: true, force: true })
+        rmSync(tmpOutput, { recursive: true, force: true })
+      }
     })
 
     it('shows help with --help', () => {

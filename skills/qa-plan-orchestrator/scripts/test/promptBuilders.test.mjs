@@ -253,3 +253,84 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     } finally { await rm(dir, { recursive: true, force: true }) }
   })
 })
+
+describe('buildSinglePhaseAgent — phase3 coverage-ledger scaffolding', () => {
+  it('phase3 prompt references the phase3 contract file', async () => {
+    const dir = await makeRunDir('FEAT-30')
+    try {
+      const agent = await buildSinglePhaseAgent('phase3', 'FEAT-30', dir, {})
+      expect(agent.prompt).toContain('references/phase3-contract.md')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase3 prompt lists every required ledger heading verbatim', async () => {
+    const dir = await makeRunDir('FEAT-31')
+    try {
+      const agent = await buildSinglePhaseAgent('phase3', 'FEAT-31', dir, {})
+      const requiredHeadings = [
+        '## Feature Summary',
+        '## Feature Classification',
+        '## Source Inventory',
+        '## Primary User Journeys',
+        '## Entry Points',
+        '## Core Capability Families',
+        '## Error / Recovery Behaviors',
+        '## Known Risks / Regressions',
+        '## Permissions / Auth / Data Constraints',
+        '## Environment / Platform Constraints',
+        '## Setup / Fixtures Needed',
+        '## Mandatory Coverage Candidates',
+        '## Scenario Units',
+      ]
+      for (const heading of requiredHeadings) {
+        expect(agent.prompt).toContain(heading)
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase3 prompt requires at least one scenario row per candidate', async () => {
+    const dir = await makeRunDir('FEAT-32')
+    try {
+      const agent = await buildSinglePhaseAgent('phase3', 'FEAT-32', dir, {})
+      expect(agent.prompt).toMatch(/at least one .* scenario/i)
+      expect(agent.prompt).toContain('| S1 ')
+      expect(agent.prompt).toContain('| C1 ')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('buildSinglePhaseAgent — phase4a scenario syntax scaffolding', () => {
+  it('phase4a prompt requires `* <P?>` scenario prefix with a worked example demonstrating it', async () => {
+    const dir = await makeFullRunDir('FEAT-40')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-40', dir, {})
+      // Regex must match what the validators actually enforce (<P\d+>, not <P\d>).
+      expect(agent.prompt).toContain('<P\\d+>')
+      // Priority range must cover P0–P3 so Out-of-Scope <P3> scenarios are not rejected
+      // by the LLM in phase4a (see qa-plan-template.md:19 and phase6 fixture BCIN-7289).
+      expect(agent.prompt).toContain('<P3>')
+      // The worked example must DEMONSTRATE the `* <P?>` convention at the scenario leaf,
+      // not just enumerate it in prose. Asserting against the 12-space-indent example line.
+      expect(agent.prompt).toMatch(/^ {12}\* <P\d> \w/m)
+      expect(agent.prompt).toContain('scenario bullet')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4a prompt for user_facing features names the Journey Synthesis heading verbatim', async () => {
+    const dir = await makeFullRunDir('FEAT-41')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-41', dir, { feature_classification: 'user_facing' })
+      expect(agent.prompt).toContain('## Journey Synthesis Table')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
