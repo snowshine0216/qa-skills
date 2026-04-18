@@ -8,7 +8,6 @@ import { buildSuggestionManifest } from '../../../../lib/cost-tracker/suggestion
 export function buildSuggestionSpawnRequest({ runId, runDir }) {
   const manifest = buildSuggestionManifest({
     runId,
-    runDir,
     costReportRelPath: 'cost_report.json',
     finalReportRelPath: 'final_report.md',
     lessonsRelPath: 'lessons_learned.md',
