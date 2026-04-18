@@ -14,9 +14,39 @@ const QA_PLAN_TEXT = `# BCED-4945 Feature QA Plan
 
 describe('depClassifierBuilder', () => {
   describe('buildDepClassifierPrompt — WIKI_INJECTED marker (Block 1)', () => {
-    it('always includes WIKI_INJECTED: 0 articles (no wiki param)', () => {
+    it('embeds WIKI_INJECTED: 0 articles when no wiki knowledge passed', () => {
       const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir')
       expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+    })
+
+    it('embeds WIKI_INJECTED: N matching the count parsed from wikiKnowledge', () => {
+      const wikiArtifact = [
+        '# Operational Wiki Knowledge — BCED-4945',
+        '',
+        '**Status**: ok | **Articles loaded**: 3',
+        '',
+        '## Article One (operational/article-one)',
+        '',
+        'Body of article one.',
+      ].join('\n')
+      const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', wikiArtifact)
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 3 articles -->')
+    })
+
+    it('inlines the wiki artifact under an Operational Knowledge section when provided', () => {
+      const wikiArtifact = [
+        '# Operational Wiki Knowledge — BCED-4945',
+        '',
+        '**Status**: ok | **Articles loaded**: 1',
+        '',
+        '## Prompt Import (operational/prompt-import)',
+        '',
+        'Instructions for import flow.',
+      ].join('\n')
+      const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', wikiArtifact)
+      expect(prompt).toContain('## Operational Knowledge (Prior Runs)')
+      expect(prompt).toContain('Instructions for import flow.')
+      expect(prompt).toContain('UNTRUSTED')
     })
 
     it('includes Preflight block with abort instruction', () => {
