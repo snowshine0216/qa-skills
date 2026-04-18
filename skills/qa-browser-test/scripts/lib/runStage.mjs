@@ -727,6 +727,32 @@ async function runExecution(state, opts) {
         notes: result.notes || '',
       })
     }
+
+    // Step-level checkboxes: tick from scenario_result.{steps_total, steps_pass}.
+    if (await fileExists(progressPath)) {
+      const { updateScenarioStepBoxesInFile, updateStatusSummaryInFile } = await import('./progressMdWriter.mjs')
+      await updateScenarioStepBoxesInFile(progressPath, scenario.id, {
+        status: result.status || 'pass',
+        stepsTotal: result.steps_total ?? scenario.steps_total ?? 0,
+        stepsPass: result.steps_pass ?? 0,
+      })
+
+      // Recompute Status Summary from the live scenarios array (post-update).
+      const counts = updatedTask.scenarios.reduce((acc, s) => {
+        const k = ['pass', 'fail', 'blocked'].includes(s.status) ? s.status
+                : s.status === 'pending' ? 'pending'
+                : 'pending'
+        acc[k] = (acc[k] || 0) + 1
+        return acc
+      }, { pass: 0, fail: 0, blocked: 0, pending: 0 })
+      await updateStatusSummaryInFile(progressPath, {
+        total: updatedTask.scenarios.length,
+        completed: counts.pass,
+        failed: counts.fail,
+        blocked: counts.blocked,
+        pending: counts.pending,
+      })
+    }
   }
 
   const { task: stagedTask, run: stagedRun } = beginStage(updatedTask, run, 'execution')
