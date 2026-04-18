@@ -309,7 +309,8 @@ async function loadRoundFeedback(runDir, phaseId) {
   }
 }
 
-// Pure: wraps a base prompt/description with a round-feedback preamble when
+// Deterministic wrapper — reads <phaseId>_round_feedback.md from disk and
+// prepends it as a "PRIOR ROUND FEEDBACK" preamble when
 // task.<phaseId>_round > 0 and the feedback file exists. Returns the base
 // unchanged on round 0 or when the feedback file is absent.
 async function prependRoundFeedback(base, runDir, phaseId, task) {
