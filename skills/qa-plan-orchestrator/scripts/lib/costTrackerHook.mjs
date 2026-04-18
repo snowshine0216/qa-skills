@@ -86,6 +86,11 @@ async function cmdFileIssues(runDir, runId, { dryRun }) {
   })
 }
 
+function parseRunId(rest) {
+  const idx = rest.indexOf('--run-id')
+  return idx !== -1 ? rest[idx + 1] : undefined
+}
+
 async function main() {
   try {
     const [sub, runDir, ...rest] = process.argv.slice(2)
@@ -95,22 +100,15 @@ async function main() {
       return
     }
     if (sub === 'aggregate') {
-      const runIdIdx = rest.indexOf('--run-id')
-      const runId = runIdIdx !== -1 ? rest[runIdIdx + 1] : undefined
-      await cmdAggregate(runDir, runId)
+      await cmdAggregate(runDir, parseRunId(rest))
       return
     }
     if (sub === 'suggest') {
-      const runIdIdx = rest.indexOf('--run-id')
-      const runId = runIdIdx !== -1 ? rest[runIdIdx + 1] : undefined
-      await cmdSuggest(runDir, runId)
+      await cmdSuggest(runDir, parseRunId(rest))
       return
     }
     if (sub === 'file-issues') {
-      const runIdIdx = rest.indexOf('--run-id')
-      const runId = runIdIdx !== -1 ? rest[runIdIdx + 1] : undefined
-      const dryRun = rest.includes('--dry-run')
-      await cmdFileIssues(runDir, runId, { dryRun })
+      await cmdFileIssues(runDir, parseRunId(rest), { dryRun: rest.includes('--dry-run') })
       return
     }
   } catch (err) {
