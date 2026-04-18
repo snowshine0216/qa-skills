@@ -337,6 +337,9 @@ run_stage knowledge_injection
 log_info "--- Stage 10: Final Report ---"
 run_stage final_report
 
+log_info "--- Stage 10.5: Improvement Suggestions ---"
+run_stage suggestion_generation
+
 log_info "--- Aggregating cost report ---"
 node "${SCRIPT_DIR}/lib/costTrackerHook.mjs" aggregate "${RUN_DIR}" --run-id "${RUN_ID}" 2>/dev/null || true
 

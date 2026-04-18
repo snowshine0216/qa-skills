@@ -1101,6 +1101,12 @@ async function runFinalReport(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+async function runSuggestionGeneration(state, opts) {
+  const { runId } = state.run
+  await (await import('./suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir })
+  return state
+}
+
 // --- Main dispatch ---
 
 const STAGE_HANDLERS = {
@@ -1115,6 +1121,7 @@ const STAGE_HANDLERS = {
   learning: runLearning,
   knowledge_injection: runKnowledgeInjection,
   final_report: runFinalReport,
+  suggestion_generation: runSuggestionGeneration,
 }
 
 async function main() {
