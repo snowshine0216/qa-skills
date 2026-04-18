@@ -1107,6 +1107,15 @@ async function runSuggestionGeneration(state, opts) {
   return state
 }
 
+async function runGithubIssues(state, opts) {
+  const { runId } = state.run
+  await (await import('./githubIssuesStage.mjs')).runGithubIssuesStage({
+    runId,
+    runDir: opts.runDir,
+  })
+  return state
+}
+
 // --- Main dispatch ---
 
 const STAGE_HANDLERS = {
@@ -1122,6 +1131,7 @@ const STAGE_HANDLERS = {
   knowledge_injection: runKnowledgeInjection,
   final_report: runFinalReport,
   suggestion_generation: runSuggestionGeneration,
+  github_issues: runGithubIssues,
 }
 
 async function main() {
