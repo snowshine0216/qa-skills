@@ -11,8 +11,14 @@ export function isDebugMode() {
   return process.env.DEBUG_MODE === 'true'
 }
 
-// Pure: sanitize values that match any in-scope QA_*_PASS env var (post-envParser).
-// Multiple passwords may be live at once; redact every one, including legacy names.
+// Minimum password length required to use a value as a redaction needle.
+// Below this, `.includes(pass)` false-positives against unrelated substrings
+// (e.g. a 2-char test password "12" would blank every "12" in URLs/timestamps).
+// This is best-effort redaction, not a security boundary.
+const MIN_PASS_LENGTH = 4
+
+// I/O: collect live QA_*_PASS env var values (post-envParser). Multiple passwords
+// may be configured at once; we redact every one, including legacy names.
 function collectPasswords() {
   const out = []
   for (const [k, v] of Object.entries(process.env)) {
@@ -20,15 +26,21 @@ function collectPasswords() {
   }
   return out
 }
-function sanitizeValue(value) {
+
+// Pure: redact each password (>= MIN_PASS_LENGTH) from `value` with `***`.
+// Non-strings pass through unchanged.
+export function redactPasswords(value, passwords) {
   if (typeof value !== 'string') return value
-  const passwords = collectPasswords()
-  if (passwords.length === 0) return value
-  let sanitized = value
-  for (const pass of passwords) {
-    if (sanitized.includes(pass)) sanitized = sanitized.split(pass).join('***')
-  }
-  return sanitized
+  const safe = passwords.filter(p => typeof p === 'string' && p.length >= MIN_PASS_LENGTH)
+  if (safe.length === 0) return value
+  return safe.reduce(
+    (acc, pass) => (acc.includes(pass) ? acc.split(pass).join('***') : acc),
+    value,
+  )
+}
+
+function sanitizeValue(value) {
+  return redactPasswords(value, collectPasswords())
 }
 
 // Pure: format data object as markdown key-value pairs

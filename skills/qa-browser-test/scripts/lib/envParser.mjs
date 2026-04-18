@@ -245,10 +245,10 @@ function mergeEnvVars(envs, envVars) {
     }
   }
 
-  // Second pass: if a USER was set via env var but no PASS existed in envVars, the
-  // pass_env still points to the uppercase env var name — which must already be in
-  // the live process env for the subagent to pick it up. We surface a validation
-  // error later if the password is missing at use time.
+  // Note: if a USER was set via env var but no matching PASS was present in the
+  // input envVars map, validateFinalEnvs (called by buildEnvs) throws at build
+  // time. Callers must pass the full password set explicitly — envParserCli
+  // does this via `envVars: process.env`.
 
   return { envs: next, passwords }
 }

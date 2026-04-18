@@ -31,4 +31,31 @@ describe('reconcileProgress', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  it('treats unknown statuses as blocked, not pass (HANDOFF Next Step #2)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-unk-'))
+    try {
+      writeFileSync(join(runDir, 'scenario_result_scenario-01.json'),
+        JSON.stringify({ scenario_id: 'scenario-01', status: 'degraded', steps_total: 2, steps_pass: 0 }))
+      writeFileSync(join(runDir, 'scenario_result_scenario-02.json'),
+        JSON.stringify({ scenario_id: 'scenario-02', status: 'error', steps_total: 2, steps_pass: 0 }))
+      writeFileSync(join(runDir, 'test_progress.md'),
+        `# Test Progress — R1\n\n## Status Summary\n- Total: 2\n- Completed: 0\n- Failed: 0\n- Pending: 2\n\n## Scenarios\n\n### scenario-01 — A (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] a\n2. [ ] b\n\n### scenario-02 — B (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] x\n2. [ ] y\n`)
+
+      const summary = await reconcileProgress(runDir)
+      expect(summary.scenariosUpdated).toBe(2)
+      // Both unknown-status scenarios should count as blocked, not pass
+      expect(summary.counts.pass).toBe(0)
+      expect(summary.counts.blocked).toBe(2)
+
+      const md = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+      // Unknown statuses should render with the [~] blocked glyph, not [x]
+      expect(md).toMatch(/scenario-01[\s\S]*?1\. \[~\] a/)
+      expect(md).toMatch(/scenario-02[\s\S]*?1\. \[~\] x/)
+      expect(md).toMatch(/^- Completed: 0$/m)
+      expect(md).toMatch(/^- Blocked: 2$/m)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })
