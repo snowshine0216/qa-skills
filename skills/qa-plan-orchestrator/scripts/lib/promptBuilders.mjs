@@ -136,7 +136,9 @@ Requirements:
 - Read the issue description, parent chain, linked inward issues, and linked outward issues.
 - Save the relation map and both summary artifacts under ${runDir}/context.
 - Do not create defect-analysis artifacts or route this work into defect-analysis behavior.
-- Return the written artifact paths in the session result.`,
+- Return the written artifact paths in the session result.
+
+${USAGE_REPORTING_INSTRUCTION}`,
     attachments: [],
     source_kind: 'feature-qa-planning',
     source: {
@@ -181,7 +183,9 @@ Requirements:
 - Run Tavily first and persist the Tavily artifact under ${runDir}/${outputArtifactPaths[0]}.
 - Use Confluence fallback only when Tavily evidence is insufficient, and record that insufficiency in the Tavily artifact before writing ${runDir}/${outputArtifactPaths[1]}.
 - Do not skip the Tavily pass or swap the tool order.
-- Return the written artifact paths in the session result.`,
+- Return the written artifact paths in the session result.
+
+${USAGE_REPORTING_INSTRUCTION}`,
     attachments: [],
     source_kind: 'feature-qa-planning',
     source: {
