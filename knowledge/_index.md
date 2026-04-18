@@ -1,11 +1,12 @@
 # Knowledge Index
 
-6 articles indexed
+7 articles indexed
 
 | Slug | Title | Type | Status | Tags |
 |------|-------|------|--------|------|
 | [[import-prompt-progress]] | Import Prompt Progress | domain | reviewed | prompt, report, authoring, import |
 | [[admin-modeling-application-url]] | Admin Modeling — Obtaining the Final Application URL | operational | reviewed | admin-modeling, application, library, url, navigation, browser-automation |
+| [[language-preference-requires-relogin]] | Language Preference — Requires Re-Login to Take Effect | operational | reviewed | preference, locale, language, authentication, re-login, browser-automation |
 | [[prompt-file-import-datatransfer]] | Prompt File Import — JavaScript DataTransfer Injection | operational | reviewed | prompt, file-import, datatransfer, javascript, browser-automation, library |
 | [[report-editor-selectors]] | Report Editor Selector Patterns | operational | reviewed | selector, report, authoring |
 | [[session-timeout-handling]] | Session Timeout Handling | operational | reviewed | login, session, selector |
