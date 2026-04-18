@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { renderDashboard } from '../../dashboard.mjs'
+import { renderDashboard, retryCellColor, retryCellTooltip } from '../../dashboard.mjs'
 
 const SAMPLE_BENCHMARK = {
   metadata: {
@@ -104,5 +104,135 @@ describe('dashboard.renderDashboard', () => {
     // Case id is carried as an HTML attribute, escaped via &#39;
     expect(html).toContain('data-case="O&#39;Brien"')
     expect(html).toContain('data-phase="phase3"')
+  })
+})
+
+describe('dashboard retry cell rendering', () => {
+  it('returns green for round1_ok', () => {
+    expect(retryCellColor({ round1_ok: true, rescue: false, exhausted: false })).toBe('green')
+  })
+  it('returns amber for rescue', () => {
+    expect(retryCellColor({ round1_ok: false, rescue: true, exhausted: false })).toBe('amber')
+  })
+  it('returns red for exhausted', () => {
+    expect(retryCellColor({ round1_ok: false, rescue: false, exhausted: true })).toBe('red')
+  })
+  it('falls back to neutral when no retry metadata is present', () => {
+    expect(retryCellColor({})).toBe('neutral')
+    expect(retryCellColor(null)).toBe('neutral')
+    expect(retryCellColor(undefined)).toBe('neutral')
+  })
+  it('tooltip shows round/max + rescue or exhausted label', () => {
+    expect(retryCellTooltip({ final_round: 2, rescue: true }, 3)).toMatch(/round 2\/3.*rescue/i)
+    expect(retryCellTooltip({ final_round: 3, exhausted: true }, 3)).toMatch(/round 3\/3.*exhausted/i)
+    expect(retryCellTooltip({ final_round: 1, round1_ok: true }, 3)).toMatch(/round 1\/3/)
+  })
+  it('tooltip is empty when final_round is missing', () => {
+    expect(retryCellTooltip({}, 3)).toBe('')
+    expect(retryCellTooltip(null, 3)).toBe('')
+    expect(retryCellTooltip(undefined, 3)).toBe('')
+  })
+})
+
+describe('dashboard heatmap retry integration', () => {
+  const RETRY_BENCHMARK = {
+    metadata: {
+      skill_name: 'qa-plan-orchestrator',
+      timestamp: '2026-04-17T00:00:00Z',
+      evals_run: ['FEAT-OK', 'FEAT-RESCUE', 'FEAT-EXHAUSTED'],
+      max_rounds: 3,
+    },
+    runs: [],
+    run_summary: {},
+    per_phase: {
+      phases: ['phase4a'],
+      cases: ['FEAT-OK', 'FEAT-RESCUE', 'FEAT-EXHAUSTED'],
+      matrix: {
+        'FEAT-OK': {
+          phase4a: {
+            pass_rate: 1, duration_ms: 500, validators: [], missing: false,
+            round1_ok: true, final_round: 1, rescue: false, exhausted: false,
+            run_dir: 'runs/2026-04-17T00-00-00Z/FEAT-OK',
+          },
+        },
+        'FEAT-RESCUE': {
+          phase4a: {
+            pass_rate: 1, duration_ms: 900, validators: [], missing: false,
+            round1_ok: false, final_round: 2, rescue: true, exhausted: false,
+            run_dir: 'runs/2026-04-17T00-00-00Z/FEAT-RESCUE',
+          },
+        },
+        'FEAT-EXHAUSTED': {
+          phase4a: {
+            pass_rate: 0, duration_ms: 1400, validators: [], missing: false,
+            round1_ok: false, final_round: 3, rescue: false, exhausted: true,
+            run_dir: 'runs/2026-04-17T00-00-00Z/FEAT-EXHAUSTED',
+          },
+        },
+      },
+      artifact_links: {},
+    },
+  }
+
+  it('renders green cell class for round1_ok and amber class for rescue', () => {
+    const html = renderDashboard(RETRY_BENCHMARK)
+    expect(html).toMatch(/class="cell green"[^>]*data-case="FEAT-OK"/)
+    expect(html).toMatch(/class="cell amber"[^>]*data-case="FEAT-RESCUE"/)
+  })
+
+  it('renders exhausted cell as an anchor linking to the failure report', () => {
+    const html = renderDashboard(RETRY_BENCHMARK)
+    expect(html).toMatch(
+      /<a [^>]*class="cell red"[^>]*href="runs\/2026-04-17T00-00-00Z\/FEAT-EXHAUSTED\/eval\/failure_report_phase4a\.md"/
+    )
+  })
+
+  it('sets tooltip title showing round/max and status label', () => {
+    const html = renderDashboard(RETRY_BENCHMARK)
+    expect(html).toMatch(/title="round 2\/3 — rescue"/)
+    expect(html).toMatch(/title="round 3\/3 — exhausted"/)
+    expect(html).toMatch(/title="round 1\/3"/)
+  })
+
+  it('escapes run_dir and phaseId in the anchor href', () => {
+    const malicious = {
+      metadata: { skill_name: 'x', max_rounds: 3 },
+      runs: [],
+      run_summary: {},
+      per_phase: {
+        phases: ['phase4a'],
+        cases: ['FEAT-X'],
+        matrix: {
+          'FEAT-X': {
+            phase4a: {
+              pass_rate: 0, duration_ms: 100, validators: [], missing: false,
+              round1_ok: false, final_round: 3, rescue: false, exhausted: true,
+              run_dir: 'runs/<script>alert(1)</script>/FEAT-X',
+            },
+          },
+        },
+        artifact_links: {},
+      },
+    }
+    const html = renderDashboard(malicious)
+    expect(html).not.toContain('<script>alert(1)</script>')
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+  })
+
+  it('falls back to pass-rate rendering when no retry metadata is present', () => {
+    const plain = {
+      metadata: { skill_name: 'x' },
+      runs: [],
+      run_summary: {},
+      per_phase: {
+        phases: ['phase3'],
+        cases: ['FEAT-Y'],
+        matrix: { 'FEAT-Y': { phase3: { pass_rate: 0.5, duration_ms: 100, validators: [], missing: false } } },
+        artifact_links: {},
+      },
+    }
+    const html = renderDashboard(plain)
+    // Existing passRateColor rendering uses inline style, not the retry classes.
+    expect(html).toMatch(/<td class="cell"[^>]*style="background:hsl\(60, 60%, 45%\)"/)
   })
 })
