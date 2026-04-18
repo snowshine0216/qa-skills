@@ -54,3 +54,11 @@ export function getMaxRounds() {
 export function __resetMaxRoundsCache() {
   cachedMaxRounds = null
 }
+
+import { getPhaseMaxRounds } from './phaseRetryConfig.mjs'
+
+// Delegates to phase-specific retry limits from phaseRetryConfig.mjs.
+// Respects global MAX_PHASE_ROUNDS override if set.
+export function getEffectiveMaxRounds(phaseId) {
+  return getPhaseMaxRounds(phaseId)
+}
