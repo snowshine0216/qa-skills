@@ -258,6 +258,14 @@ harness to prevent the same failure — sourced from
 `lib/enhancementHints.mjs`. The full report is also echoed to stderr
 under a `===== <PHASE> FAILURE REPORT =====` banner.
 
+#### Dashboard anchor paths
+
+`dashboard.mjs --out <path>` now writes anchor `href`s relative to the
+dashboard HTML location. If you import `renderDashboard(benchmark)`
+directly and render the HTML from memory, pass
+`renderDashboard(benchmark, { dashboardDir: '<directory>' })` so the
+failure-report links resolve from the served location.
+
 **Env vars**
 
 - `MAX_PHASE_ROUNDS` — override the cap (integer, clamped to `[1, 5]`).

@@ -16,7 +16,7 @@
  *   node dashboard.mjs --benchmark <path> --out <html-path>
  */
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -56,7 +56,7 @@ export function retryCellTooltip(cell, maxRounds) {
   return base
 }
 
-function renderHeatmapCell(caseId, phaseId, cell, maxRounds) {
+function renderHeatmapCell(caseId, phaseId, cell, maxRounds, dashboardDir) {
   const hasRetryMetadata = typeof cell?.round1_ok === 'boolean'
   const rate = cell.pass_rate
   const label = cell.missing ? '—' : (rate === null ? '?' : `${Math.round(rate * 100)}%`)
@@ -68,7 +68,10 @@ function renderHeatmapCell(caseId, phaseId, cell, maxRounds) {
     const tooltip = retryCellTooltip(cell, maxRounds)
     const titleAttr = tooltip ? ` title="${escapeHtml(tooltip)}"` : ''
     if (cell.exhausted && cell.run_dir) {
-      const href = `${escapeHtml(cell.run_dir)}/eval/failure_report_${escapeHtml(phaseId)}.md`
+      const resolvedRunDir = dashboardDir
+        ? relative(dashboardDir, cell.run_dir) || '.'
+        : cell.run_dir
+      const href = `${escapeHtml(resolvedRunDir)}/eval/failure_report_${escapeHtml(phaseId)}.md`
       return `<td class="cell-wrap"><a class="cell ${color}" href="${href}"${titleAttr} ${dataAttrs}>${label}</a></td>`
     }
     return `<td class="cell ${color}"${titleAttr} ${dataAttrs}>${label}</td>`
@@ -78,7 +81,7 @@ function renderHeatmapCell(caseId, phaseId, cell, maxRounds) {
   return `<td class="cell" style="background:${color}" ${dataAttrs}>${label}</td>`
 }
 
-function renderHeatmap(perPhase, maxRounds) {
+function renderHeatmap(perPhase, maxRounds, dashboardDir) {
   const phases = perPhase.phases
   const cases = perPhase.cases
   let html = '<table class="heatmap"><thead><tr><th>Phase</th>'
@@ -88,7 +91,7 @@ function renderHeatmap(perPhase, maxRounds) {
     html += `<tr><th class="phase-row">${escapeHtml(phaseId)}</th>`
     for (const c of cases) {
       const cell = perPhase.matrix[c]?.[phaseId] || { pass_rate: null, missing: true }
-      html += renderHeatmapCell(c, phaseId, cell, maxRounds)
+      html += renderHeatmapCell(c, phaseId, cell, maxRounds, dashboardDir)
     }
     html += '</tr>'
   }
@@ -258,7 +261,8 @@ window.addEventListener('DOMContentLoaded', () => {
 })
 `
 
-export function renderDashboard(benchmark) {
+export function renderDashboard(benchmark, options = {}) {
+  const { dashboardDir = null } = options
   const per_phase = benchmark.per_phase || { phases: [], cases: [], matrix: {}, artifact_links: {} }
   const summary = benchmark.run_summary?.with_skill || {}
   const meta = benchmark.metadata || {}
@@ -295,7 +299,7 @@ export function renderDashboard(benchmark) {
   <div id="tab-per-phase" class="tab-panel">
     <h2>Pass-rate heatmap</h2>
     <p class="muted">Click a cell to expand validator detail. Cells: green = round1-ok, amber = rescued, red = exhausted (click opens failure report), dark = missing artifact.</p>
-    ${renderHeatmap(per_phase, maxRounds)}
+    ${renderHeatmap(per_phase, maxRounds, dashboardDir)}
     <div id="details">${renderDetailPanels(per_phase)}</div>
   </div>
   <div id="tab-timing" class="tab-panel" style="display:none">
@@ -319,7 +323,7 @@ async function main() {
   }
 
   const benchmark = JSON.parse(await readFile(benchmarkPath, 'utf8'))
-  const html = renderDashboard(benchmark)
+  const html = renderDashboard(benchmark, { dashboardDir: dirname(resolve(outPath)) })
   await mkdir(dirname(resolve(outPath)), { recursive: true })
   await writeFile(outPath, html, 'utf8')
   process.stderr.write(`[dashboard] wrote ${outPath}\n`)

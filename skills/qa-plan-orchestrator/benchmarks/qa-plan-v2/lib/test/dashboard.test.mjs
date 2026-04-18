@@ -236,3 +236,55 @@ describe('dashboard heatmap retry integration', () => {
     expect(html).toMatch(/<td class="cell"[^>]*style="background:hsl\(60, 60%, 45%\)"/)
   })
 })
+
+describe('renderDashboard anchor href — run_dir normalization', () => {
+  it('when dashboardDir is provided, exhausted-cell href is a relative path from dashboardDir to run_dir', () => {
+    const benchmark = {
+      metadata: { skill_name: 'test', timestamp: '', evals_run: ['FEAT1'], max_rounds: 3 },
+      runs: [],
+      run_summary: { with_skill: {} },
+      per_phase: {
+        phases: ['phase4a'],
+        cases: ['FEAT1'],
+        matrix: {
+          FEAT1: {
+            phase4a: {
+              pass_rate: 0, duration_ms: 100, validators: [], llm_grade: null, missing: false,
+              round1_ok: false, final_round: 3, rescue: false, exhausted: true,
+              run_dir: '/tmp/runs/FEAT1',
+            },
+          },
+        },
+        artifact_links: { FEAT1: { phase4a: [] } },
+      },
+    }
+    const html = renderDashboard(benchmark, { dashboardDir: '/tmp/dashboard-out' })
+    // Expect href built with relative path: ../runs/FEAT1/eval/failure_report_phase4a.md
+    expect(html).toContain('href="../runs/FEAT1/eval/failure_report_phase4a.md"')
+    expect(html).not.toContain('href="/tmp/runs/FEAT1/eval/failure_report_phase4a.md"')
+  })
+
+  it('when dashboardDir is NOT provided, the exhausted-cell href preserves the run_dir as written (backwards-compat)', () => {
+    const benchmark = {
+      metadata: { skill_name: 'test', timestamp: '', evals_run: ['FEAT1'], max_rounds: 3 },
+      runs: [],
+      run_summary: { with_skill: {} },
+      per_phase: {
+        phases: ['phase4a'],
+        cases: ['FEAT1'],
+        matrix: {
+          FEAT1: {
+            phase4a: {
+              pass_rate: 0, duration_ms: 100, validators: [], llm_grade: null, missing: false,
+              round1_ok: false, final_round: 3, rescue: false, exhausted: true,
+              run_dir: 'runs/FEAT1',
+            },
+          },
+        },
+        artifact_links: { FEAT1: { phase4a: [] } },
+      },
+    }
+    const html = renderDashboard(benchmark)
+    expect(html).toContain('href="runs/FEAT1/eval/failure_report_phase4a.md"')
+  })
+})
