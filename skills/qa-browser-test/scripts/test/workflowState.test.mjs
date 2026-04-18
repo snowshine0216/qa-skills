@@ -20,7 +20,7 @@ import {
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {
-    it('has 10 stages in correct order with user_plan_approval between review and object_creation', () => {
+    it('has 11 stages in correct order with user_plan_approval between review and object_creation and final_report as terminal', () => {
       expect(STAGE_ORDER).toEqual([
         'init',
         'knowledge_retrieval',
@@ -32,6 +32,7 @@ describe('workflowState', () => {
         'execution',
         'learning',
         'knowledge_injection',
+        'final_report',
       ])
     })
 
@@ -41,11 +42,13 @@ describe('workflowState', () => {
       expect(retrievalIdx).toBe(initIdx + 1)
     })
 
-    it('places knowledge_injection as the final stage after learning', () => {
+    it('places knowledge_injection after learning, immediately before final_report', () => {
       const learningIdx = STAGE_ORDER.indexOf('learning')
       const injectionIdx = STAGE_ORDER.indexOf('knowledge_injection')
+      const finalReportIdx = STAGE_ORDER.indexOf('final_report')
       expect(injectionIdx).toBe(learningIdx + 1)
-      expect(injectionIdx).toBe(STAGE_ORDER.length - 1)
+      expect(finalReportIdx).toBe(injectionIdx + 1)
+      expect(finalReportIdx).toBe(STAGE_ORDER.length - 1)
     })
 
     it('does not include prerequisite_analysis', () => {
@@ -230,29 +233,36 @@ describe('workflowState', () => {
       expect(finished.stages.object_creation.skipped_reason).toBe('No pending items')
     })
 
-    it('finishStage on learning does NOT mark task as completed (knowledge_injection is the final stage)', () => {
+    it('finishStage on learning does NOT mark task as completed (final_report is the final stage)', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const run = defaultRun('X')
       const { task: finished } = finishStage(task, run, 'learning')
       expect(finished.status).not.toBe('completed')
     })
 
-    it('finishStage on knowledge_injection marks task as completed', () => {
+    it('finishStage on knowledge_injection does NOT mark task as completed (final_report is the final stage)', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const run = defaultRun('X')
       const { task: finished } = finishStage(task, run, 'knowledge_injection')
+      expect(finished.status).not.toBe('completed')
+    })
+
+    it('finishStage on final_report marks task as completed', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const run = defaultRun('X')
+      const { task: finished } = finishStage(task, run, 'final_report')
       expect(finished.status).toBe('completed')
     })
 
-    it('finishStage on knowledge_injection with status=skipped also marks task as completed', () => {
+    it('finishStage on final_report with status=skipped also marks task as completed', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const run = defaultRun('X')
-      const { task: finished } = finishStage(task, run, 'knowledge_injection', {
+      const { task: finished } = finishStage(task, run, 'final_report', {
         status: 'skipped',
-        skipped_reason: 'no-files-collected',
+        skipped_reason: 'no-scenarios-to-summarize',
       })
       expect(finished.status).toBe('completed')
-      expect(finished.stages.knowledge_injection.status).toBe('skipped')
+      expect(finished.stages.final_report.status).toBe('skipped')
     })
   })
 
@@ -345,19 +355,25 @@ describe('workflowState', () => {
   })
 
   describe('isRunCompleted', () => {
-    it('returns true when knowledge_injection stage is completed', () => {
+    it('returns true when final_report stage is completed', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const done = updateStageStatus(task, 'final_report', 'completed')
+      expect(isRunCompleted(done)).toBe(true)
+    })
+
+    it('returns true when final_report stage is skipped (non-fatal)', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const done = updateStageStatus(task, 'final_report', 'skipped')
+      expect(isRunCompleted(done)).toBe(true)
+    })
+
+    it('returns false when knowledge_injection is completed but final_report is still pending', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const done = updateStageStatus(task, 'knowledge_injection', 'completed')
-      expect(isRunCompleted(done)).toBe(true)
+      expect(isRunCompleted(done)).toBe(false)
     })
 
-    it('returns true when knowledge_injection stage is skipped (non-fatal)', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
-      const done = updateStageStatus(task, 'knowledge_injection', 'skipped')
-      expect(isRunCompleted(done)).toBe(true)
-    })
-
-    it('returns false when learning is completed but knowledge_injection is still pending', () => {
+    it('returns false when learning is completed but final_report is still pending', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const done = updateStageStatus(task, 'learning', 'completed')
       expect(isRunCompleted(done)).toBe(false)
@@ -366,6 +382,37 @@ describe('workflowState', () => {
     it('returns false when no stages are completed', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(isRunCompleted(task)).toBe(false)
+    })
+  })
+
+  describe('final_report stage', () => {
+    it('STAGE_ORDER includes final_report after knowledge_injection', () => {
+      expect(STAGE_ORDER).toContain('final_report')
+      expect(STAGE_ORDER.indexOf('final_report')).toBe(STAGE_ORDER.indexOf('knowledge_injection') + 1)
+    })
+
+    it('defaultTask seeds final_report stage', () => {
+      const t = defaultTask('R1', '/p', null, {})
+      expect(t.stages.final_report).toEqual({ status: 'pending', started_at: null, completed_at: null })
+    })
+
+    it('defaultRun has final_report_completed_at = null', () => {
+      expect(defaultRun('R1').final_report_completed_at).toBe(null)
+    })
+
+    it('isRunCompleted requires final_report (not knowledge_injection) to be done', () => {
+      const t = defaultTask('R1', '/p', null, {})
+      t.stages.knowledge_injection.status = 'completed'
+      expect(isRunCompleted(t)).toBe(false)
+      t.stages.final_report.status = 'completed'
+      expect(isRunCompleted(t)).toBe(true)
+    })
+
+    it('finishStage on final_report sets task.status to completed', () => {
+      const t = defaultTask('R1', '/p', null, {})
+      const r = defaultRun('R1')
+      const out = finishStage(t, r, 'final_report')
+      expect(out.task.status).toBe('completed')
     })
   })
 

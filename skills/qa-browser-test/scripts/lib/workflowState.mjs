@@ -27,6 +27,7 @@ export const STAGE_ORDER = [
   'execution',
   'learning',
   'knowledge_injection',
+  'final_report',
 ]
 
 // Pure: create a default stage object
@@ -94,6 +95,7 @@ export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeF
       execution: defaultStage(),
       learning: defaultStage(),
       knowledge_injection: defaultStage(),
+      final_report: defaultStage(),
     },
     review_iteration: 0,
     user_plan_approval_iteration: 0,
@@ -121,6 +123,7 @@ export function defaultRun(runId) {
     execution_completed_at: null,
     learning_completed_at: null,
     knowledge_injection_completed_at: null,
+    final_report_completed_at: null,
     spawn_history: [],
     summary: null,
   }
@@ -139,7 +142,7 @@ export function updateStageStatus(task, stage, status) {
   return {
     ...task,
     status:
-      stage === 'knowledge_injection' && (status === 'completed' || status === 'skipped')
+      stage === 'final_report' && (status === 'completed' || status === 'skipped')
         ? 'completed'
         : task.status === 'completed'
           ? 'completed'
@@ -159,10 +162,10 @@ export function updateScenarioStatus(task, scenarioId, status, details = {}) {
 }
 
 // Pure: check if the run is completed
-// knowledge_injection is the final stage; it may be 'completed' or 'skipped' (non-fatal)
+// final_report is the final stage; it may be 'completed' or 'skipped' (non-fatal)
 export function isRunCompleted(task) {
-  const injStatus = task.stages?.knowledge_injection?.status
-  return injStatus === 'completed' || injStatus === 'skipped'
+  const finStatus = task.stages?.final_report?.status
+  return finStatus === 'completed' || finStatus === 'skipped'
 }
 
 // Pure: mark a stage as in_progress — returns updated task
@@ -193,8 +196,8 @@ export function finishStage(task, run, stageKey, { status = 'completed', skipped
     ...(status === 'completed' ? { completed_at: timestamp } : {}),
     ...(skipped_reason ? { skipped_reason } : {}),
   }
-  // knowledge_injection is the final stage; completed OR skipped both close the run
-  const taskStatus = stageKey === 'knowledge_injection' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress'
+  // final_report is the final stage; completed OR skipped both close the run
+  const taskStatus = stageKey === 'final_report' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress'
   const updatedTask = {
     ...task,
     status: taskStatus,

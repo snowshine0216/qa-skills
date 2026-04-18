@@ -111,7 +111,7 @@ describe('runStage — knowledge_injection stage', () => {
     }
   })
 
-  it('task is marked completed after knowledge_injection finishes', () => {
+  it('task is NOT marked completed after knowledge_injection finishes (final_report is now the terminal stage)', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-ki-done-'))
     try {
       createRunDirForInjection(runDir)
@@ -126,9 +126,11 @@ describe('runStage — knowledge_injection stage', () => {
 
       expect(result.status).toBe(0)
 
-      // task.status must be 'completed' after knowledge_injection (final stage)
+      // After Stage 10 (final_report) was added, knowledge_injection no longer terminates the run.
+      // task.status must remain 'in_progress' until final_report runs.
       const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-      expect(savedTask.status).toBe('completed')
+      expect(savedTask.status).not.toBe('completed')
+      expect(savedTask.stages.final_report.status).toBe('pending')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
