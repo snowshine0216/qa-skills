@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const SKILL_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 describe('run.sh cost tracker wiring (smoke)', () => {
-  it('emits start + end events for at least one stage (status check path)', async () => {
+  it('references costTrackerHook start/end/aggregate invocations in run.sh', async () => {
     // Use --status which short-circuits the full pipeline but still exercises run.sh.
     // We only verify grep presence of `costTrackerHook.mjs` in run.sh; deeper behavior
     // is covered by costTrackerHook.test.mjs.
