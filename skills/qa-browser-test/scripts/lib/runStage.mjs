@@ -76,6 +76,28 @@ function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
 }
 
+// True when caller asked us to retry stages that were previously skipped.
+// Set by run.sh --reconcile-progress (RECONCILE_PROGRESS=1) or by an explicit
+// QA_BROWSER_RETRY_SKIPPED=1 escape hatch.
+function shouldRetrySkipped() {
+  return process.env.RECONCILE_PROGRESS === '1' || process.env.QA_BROWSER_RETRY_SKIPPED === '1'
+}
+
+// Pure: return a new task with any 'skipped' stages converted back to 'pending',
+// clearing their skipped_reason. Idempotent — if no stage is skipped the input
+// task is returned unchanged. Used by --reconcile-progress for after-the-fact replays.
+function liftSkippedToPending(task) {
+  const updated = { ...task.stages }
+  let changed = false
+  for (const [k, v] of Object.entries(updated)) {
+    if (v?.status === 'skipped') {
+      updated[k] = { ...v, status: 'pending', skipped_reason: undefined }
+      changed = true
+    }
+  }
+  return changed ? { ...task, stages: updated, status: 'in_progress' } : task
+}
+
 // --- Stage implementations ---
 
 async function runInit(state, opts) {
@@ -1151,6 +1173,13 @@ async function main() {
       skip_confirm: process.env.QA_BROWSER_SKIP_CONFIRM === 'true',
     },
   })
+
+  // --reconcile-progress / QA_BROWSER_RETRY_SKIPPED: lift any stage previously
+  // marked 'skipped' back to 'pending' so it re-runs under the current orchestrator
+  // policy. No-op when neither env var is set.
+  if (shouldRetrySkipped()) {
+    state = { ...state, task: liftSkippedToPending(state.task) }
+  }
 
   // Check if already completed
   if (isRunCompleted(state.task)) {
