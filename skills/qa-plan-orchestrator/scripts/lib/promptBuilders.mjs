@@ -314,9 +314,11 @@ async function loadRoundFeedback(runDir, phaseId) {
 // Deterministic wrapper — reads <phaseId>_round_feedback.md from disk and
 // prepends it as a "PRIOR ROUND FEEDBACK" preamble when
 // task.<phaseId>_round > 0 and the feedback file exists. Returns the base
-// unchanged on round 0 or when the feedback file is absent.
+// unchanged on round 0, when the feedback file is absent, or when the
+// round value in task.json is missing/non-finite (corrupted task.json).
 async function prependRoundFeedback(base, runDir, phaseId, task) {
-  const currentRound = Number(task?.[`${phaseId}_round`] || 0)
+  const parsedRound = Number(task?.[`${phaseId}_round`])
+  const currentRound = Number.isFinite(parsedRound) ? parsedRound : 0
   if (currentRound <= 0) return base
   const feedback = await loadRoundFeedback(runDir, phaseId)
   if (!feedback) return base

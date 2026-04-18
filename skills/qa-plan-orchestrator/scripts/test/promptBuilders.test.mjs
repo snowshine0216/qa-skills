@@ -373,6 +373,41 @@ describe('buildSinglePhaseAgent round-feedback injection', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  it('omits the feedback block when phase4a_round is a non-numeric string (treats NaN as 0)', async () => {
+    const runDir = makeTaskTmpRunDir('FEAT1')
+    try {
+      // A feedback file exists — if the NaN guard were missing, Number('oops') = NaN
+      // would bypass `currentRound <= 0` and incorrectly inject the preamble.
+      writeFileSync(
+        join(runDir, 'context', 'phase4a_round_feedback.md'),
+        '---\nphase: phase4a\nround_failed: 1\n---\n\nSHOULD NOT APPEAR',
+        'utf8',
+      )
+      const task = { feature_id: 'FEAT1', feature_classification: 'user_facing', phase4a_round: 'oops' }
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT1', runDir, task)
+      expect(agent.prompt).not.toMatch(/PRIOR ROUND FEEDBACK/)
+      expect(agent.prompt).not.toMatch(/SHOULD NOT APPEAR/)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('omits the feedback block when phase4a_round is null (treats non-finite as 0)', async () => {
+    const runDir = makeTaskTmpRunDir('FEAT1')
+    try {
+      writeFileSync(
+        join(runDir, 'context', 'phase4a_round_feedback.md'),
+        'SHOULD NOT APPEAR',
+        'utf8',
+      )
+      const task = { feature_id: 'FEAT1', feature_classification: 'user_facing', phase4a_round: null }
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT1', runDir, task)
+      expect(agent.prompt).not.toMatch(/PRIOR ROUND FEEDBACK/)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('buildSinglePhaseReviewAgent round-feedback injection', () => {
