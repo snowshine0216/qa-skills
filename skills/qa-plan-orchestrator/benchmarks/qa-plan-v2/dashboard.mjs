@@ -69,7 +69,7 @@ function renderHeatmapCell(caseId, phaseId, cell, maxRounds, dashboardDir) {
     const titleAttr = tooltip ? ` title="${escapeHtml(tooltip)}"` : ''
     if (cell.exhausted && cell.run_dir) {
       const resolvedRunDir = dashboardDir
-        ? relative(dashboardDir, cell.run_dir) || '.'
+        ? (relative(dashboardDir, cell.run_dir) || '.').replace(/\\/g, '/')
         : cell.run_dir
       const href = `${escapeHtml(resolvedRunDir)}/eval/failure_report_${escapeHtml(phaseId)}.md`
       return `<td class="cell-wrap"><a class="cell ${color}" href="${href}"${titleAttr} ${dataAttrs}>${label}</a></td>`
