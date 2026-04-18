@@ -24,7 +24,7 @@ import {
 import { renderFailureReport } from './lib/failureReport.mjs'
 import { deleteFeedbackFile, writeFeedbackFile } from './lib/feedbackFile.mjs'
 import { evaluatePhase, finalizeLlmGrades } from './lib/perPhaseEval.mjs'
-import { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds } from './lib/retryConfig.mjs'
+import { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds, getEffectiveMaxRounds } from './lib/retryConfig.mjs'
 import { runPhaseWithRetries } from './lib/roundLoop.mjs'
 import { hasEvaluator } from './perPhase/index.mjs'
 
@@ -42,6 +42,19 @@ const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
 // ./lib/retryConfig.mjs so existing callers (and tests that import them from
 // this module) continue to work after the shared-module extraction.
 export { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds }
+
+export function isOrchestratorMode() {
+  return process.env.SPAWN_BRIDGE === 'orchestrator'
+}
+
+export function getPhaseMaxRoundsForEval(phaseId) {
+  return getEffectiveMaxRounds(phaseId)
+}
+
+export function shouldActivateInteractiveMode() {
+  if (process.env.INTERACTIVE_DEBUG === 'true') return true
+  return Boolean(process.stdout.isTTY && process.stdin.isTTY)
+}
 
 // Exported for tests — production callers use it through the retry loop in
 // handleRoundFailure. The round value in task.json advances by 1 each round.
@@ -346,7 +359,7 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
     let phaseResult
 
     if (RETRY_PHASES.has(phaseId)) {
-      const maxRounds = getMaxRounds()
+      const maxRounds = getPhaseMaxRoundsForEval(phaseId)
       loopResult = await runPhaseWithRetries({
         phaseId, featureId, runDir, fixtureDir,
         maxRounds,
