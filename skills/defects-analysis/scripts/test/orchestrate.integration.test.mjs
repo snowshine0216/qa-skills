@@ -15,7 +15,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await rm(RUNS_ROOT, { recursive: true, force: true });
+  if (RUNS_ROOT) {
+    await rm(RUNS_ROOT, { recursive: true, force: true });
+  }
   // Leak guard: no test-fixture run key may appear under the real repo output/.
   // Every key referenced inside this suite is listed here. The per-test assertion
   // reads (`readFile(join(RUN_DIR, ...))`) provide the primary regression guard —
