@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { buildSinglePhaseReviewAgent, buildSinglePhaseAgent } from '../lib/promptBuilders.mjs'
@@ -331,6 +332,57 @@ describe('buildSinglePhaseAgent — phase4a scenario syntax scaffolding', () => 
       expect(agent.prompt).toContain('## Journey Synthesis Table')
     } finally {
       await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+function tmpRunDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'prompt-feedback-test-'))
+  mkdirSync(join(dir, 'context'), { recursive: true })
+  mkdirSync(join(dir, 'drafts'), { recursive: true })
+  writeFileSync(join(dir, 'context', 'artifact_lookup_FEAT1.md'), '# lookup\n', 'utf8')
+  writeFileSync(
+    join(dir, 'task.json'),
+    JSON.stringify({ feature_id: 'FEAT1', current_phase: '' }),
+    'utf8',
+  )
+  return dir
+}
+
+describe('buildSinglePhaseAgent round-feedback injection', () => {
+  it('prepends PRIOR ROUND FEEDBACK block when round > 0 and feedback file exists', async () => {
+    const runDir = tmpRunDir()
+    try {
+      const feedbackPath = join(runDir, 'context', 'phase4a_round_feedback.md')
+      writeFileSync(feedbackPath, '---\nphase: phase4a\nround_failed: 1\n---\n\nMISSING JOURNEY TABLE', 'utf8')
+      const task = { feature_id: 'FEAT1', feature_classification: 'user_facing', phase4a_round: 1 }
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT1', runDir, task)
+      expect(agent.prompt).toMatch(/PRIOR ROUND FEEDBACK — FIX THESE FIRST/)
+      expect(agent.prompt).toMatch(/MISSING JOURNEY TABLE/)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('omits the feedback block when round is 0 (first attempt)', async () => {
+    const runDir = tmpRunDir()
+    try {
+      const task = { feature_id: 'FEAT1', feature_classification: 'user_facing' } // no phase4a_round
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT1', runDir, task)
+      expect(agent.prompt).not.toMatch(/PRIOR ROUND FEEDBACK/)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('omits the feedback block when the feedback file is absent', async () => {
+    const runDir = tmpRunDir()
+    try {
+      const task = { feature_id: 'FEAT1', feature_classification: 'user_facing', phase4a_round: 1 }
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT1', runDir, task)
+      expect(agent.prompt).not.toMatch(/PRIOR ROUND FEEDBACK/)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
     }
   })
 })

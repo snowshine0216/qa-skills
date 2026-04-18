@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeSpawnInput } from './normalizeSpawnInput.mjs'
@@ -67,9 +68,9 @@ export function buildPhase1Request(sourceFamily, featureId, runDir, run, task) {
   return request.requests[0]
 }
 
-export function buildSingleRequest(phaseId, featureId, runDir, task) {
+export async function buildSingleRequest(phaseId, featureId, runDir, task) {
   const label = `${phaseId}-${featureId}`
-  const taskText = buildPhaseTaskText(phaseId, featureId, runDir, task)
+  const taskText = await buildPhaseTaskText(phaseId, featureId, runDir, task)
   const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
   const request = normalizeSpawnInput({
     agent_id: DEFAULT_AGENT_ID,
@@ -299,7 +300,16 @@ Do not use these identifiers verbatim in leaf steps (indent ≥ 8). Each one is 
 ${bullets}`
 }
 
-function buildPhaseTaskText(phaseId, featureId, runDir, task) {
+async function loadRoundFeedback(runDir, phaseId) {
+  try {
+    return await readFile(join(runDir, 'context', `${phaseId}_round_feedback.md`), 'utf8')
+  } catch (err) {
+    if (err.code === 'ENOENT') return null
+    throw err
+  }
+}
+
+async function buildPhaseTaskText(phaseId, featureId, runDir, task) {
   const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
   const featureTokenBlock = (phaseId === 'phase4a' || phaseId === 'phase4b')
@@ -408,7 +418,7 @@ Negative few-shot (analog gate placement):
   }
 
   const refBlock = getPhaseReferenceInstructions(phaseId, SKILL_ROOT)
-  return `Role: ${phaseId} sub-agent for feature QA planning.
+  const baseText = `Role: ${phaseId} sub-agent for feature QA planning.
 
 Feature ID: ${featureId}
 Run directory: ${runDir}
@@ -430,6 +440,15 @@ Preflight before you write or return any artifact:
 
 Task:
 ${description}`
+
+  const currentRound = Number(task?.[`${phaseId}_round`] || 0)
+  if (currentRound > 0) {
+    const feedback = await loadRoundFeedback(runDir, phaseId)
+    if (feedback) {
+      return `PRIOR ROUND FEEDBACK — FIX THESE FIRST\n\n${feedback}\n\n---\n\n${baseText}`
+    }
+  }
+  return baseText
 }
 
 function resolvePhasePaths(phaseId, featureId, runDir, task = {}) {
@@ -605,7 +624,7 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
 // Build an agent descriptor for a single-agent phase (3, 4a, 4b, 5a, 5b, 6)
 export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task) {
   await assertPhasePrerequisites(phaseId, featureId, runDir)
-  const request = buildSingleRequest(phaseId, featureId, runDir, task)
+  const request = await buildSingleRequest(phaseId, featureId, runDir, task)
   return {
     agentId: phaseId,
     prompt: getNormalizedTaskText(request),
