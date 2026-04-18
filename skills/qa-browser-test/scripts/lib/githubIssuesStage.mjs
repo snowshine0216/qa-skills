@@ -48,7 +48,8 @@ export async function runGithubIssuesStage({ runId, runDir, selectionInput, dryR
     return
   }
 
-  if (selectionInput === undefined) {
+  let resolvedSelection = selectionInput
+  if (resolvedSelection === undefined) {
     if (shouldSkipAutoMode()) {
       await writeFile(outPath, JSON.stringify({ filed: [], failed: [], skipped: 'auto-mode' }, null, 2) + '\n', 'utf8')
       return
@@ -59,13 +60,17 @@ export async function runGithubIssuesStage({ runId, runDir, selectionInput, dryR
       console.log(`  ${s.number}. [${s.meta.severity}] ${s.title}`)
     }
     console.log('')
-    selectionInput = await promptSelection(suggestions.length)
+    resolvedSelection = await promptSelection(suggestions.length)
   }
 
   const result = await fileIssuesForSuggestions(suggestions, {
     runId,
     runReportRelPath: `output/qa-browser-test/${runId}/final_report.md`,
-  }, { selectionInput, dryRun, repo })
+  }, { selectionInput: resolvedSelection, dryRun, repo })
 
-  await writeFile(outPath, JSON.stringify(result, null, 2) + '\n', 'utf8')
+  const output = (result.filed.length === 0 && result.failed.length === 0)
+    ? { ...result, skipped: 'user-declined' }
+    : result
+
+  await writeFile(outPath, JSON.stringify(output, null, 2) + '\n', 'utf8')
 }

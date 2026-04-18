@@ -64,7 +64,7 @@ describe('runGithubIssuesStage', () => {
       dryRun: true,
     })
     const filed = JSON.parse(await readFile(join(runDir, 'github_issues_filed.json'), 'utf8'))
-    expect(filed.filed).toEqual([])
+    expect(filed).toEqual({ filed: [], failed: [], skipped: 'user-declined' })
     await rm(runDir, { recursive: true, force: true })
   })
 })
