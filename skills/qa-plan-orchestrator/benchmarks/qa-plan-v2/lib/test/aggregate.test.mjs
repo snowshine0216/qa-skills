@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildBenchmark } from '../../aggregate.mjs'
+import { buildBenchmark, computeRoundHeadlines } from '../../aggregate.mjs'
 
 function makeRunDirWithEvalDir(featureId, phaseEvals = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'agg-'))
@@ -82,5 +82,39 @@ describe('aggregate.buildBenchmark', () => {
       cases: [{ feature_id: 'X-3', run_dir: runDir, ok: true }],
     })
     expect(benchmark.runs[0].result.tokens).toBe(4200)
+  })
+})
+
+describe('aggregate — round headlines', () => {
+  const phaseFiles = {
+    // Two cases × (some retry phases, some not)
+    BCIN_A: {
+      phase4a: { round1_ok: true,  final_round: 1, rescue: false, exhausted: false },
+      phase4b: { round1_ok: false, final_round: 2, rescue: true,  exhausted: false },
+      phase6:  { round1_ok: true,  final_round: 1, rescue: false, exhausted: false },
+      phase3:  {}, // no retry metadata → ignored
+    },
+    BCIN_B: {
+      phase4a: { round1_ok: false, final_round: 3, rescue: false, exhausted: true  },
+      phase4b: { round1_ok: true,  final_round: 1, rescue: false, exhausted: false },
+      phase6:  { round1_ok: true,  final_round: 1, rescue: false, exhausted: false },
+    },
+  }
+
+  it('counts round1-ok cells across all cases/phases', () => {
+    const h = computeRoundHeadlines(phaseFiles)
+    // 4 round1_ok out of 6 cells with retry metadata (phase3 excluded):
+    // BCIN_A.phase4a (true), BCIN_A.phase6 (true),
+    // BCIN_B.phase4b (true), BCIN_B.phase6 (true).
+    expect(h.round1_pass_rate).toBeCloseTo(4 / 6)
+    expect(h.retry_rescue_count).toBe(1) // only BCIN_A.phase4b
+    expect(h.exhausted_count).toBe(1)    // only BCIN_B.phase4a
+  })
+
+  it('returns zeros when no cell has retry metadata', () => {
+    const h = computeRoundHeadlines({ BCIN_A: { phase3: {} } })
+    expect(h.round1_pass_rate).toBe(null)
+    expect(h.retry_rescue_count).toBe(0)
+    expect(h.exhausted_count).toBe(0)
   })
 })

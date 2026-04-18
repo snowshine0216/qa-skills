@@ -187,6 +187,32 @@ function stat(values) {
   }
 }
 
+// Pure: compute round1_pass_rate / retry_rescue_count / exhausted_count from
+// the per-case map { <featureId>: { <phaseId>: {round1_ok, rescue, exhausted} } }.
+// Only cells carrying retry metadata are counted; non-retry phases (phase3,
+// phase7) are ignored so their absence doesn't dilute the denominator.
+export function computeRoundHeadlines(perCase) {
+  let round1Ok = 0
+  let cellsWithRetry = 0
+  let rescue = 0
+  let exhausted = 0
+  for (const phases of Object.values(perCase || {})) {
+    for (const cell of Object.values(phases || {})) {
+      if (cell && typeof cell.round1_ok === 'boolean') {
+        cellsWithRetry += 1
+        if (cell.round1_ok) round1Ok += 1
+        if (cell.rescue) rescue += 1
+        if (cell.exhausted) exhausted += 1
+      }
+    }
+  }
+  return {
+    round1_pass_rate: cellsWithRetry > 0 ? round1Ok / cellsWithRetry : null,
+    retry_rescue_count: rescue,
+    exhausted_count: exhausted,
+  }
+}
+
 export async function buildBenchmark(report) {
   const cases = await Promise.all(
     (report.cases || []).map(async (c) => ({
@@ -197,6 +223,12 @@ export async function buildBenchmark(report) {
 
   const runs = buildSkillCreatorRuns(cases)
   const per_phase = buildPerPhaseMatrix(cases)
+
+  // Reshape cases → { featureId: { phaseId: phaseEvalJson } } for round headlines.
+  const perCasePhaseFiles = Object.fromEntries(
+    cases.map((c) => [c.feature_id, c.phaseEvals || {}])
+  )
+  const roundHeadlines = computeRoundHeadlines(perCasePhaseFiles)
 
   return {
     metadata: {
@@ -209,6 +241,7 @@ export async function buildBenchmark(report) {
     runs,
     run_summary: summarize(runs),
     per_phase,
+    round_headlines: roundHeadlines,
     notes: [],
   }
 }
