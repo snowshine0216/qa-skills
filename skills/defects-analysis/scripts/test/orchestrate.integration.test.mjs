@@ -16,11 +16,30 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await rm(RUNS_ROOT, { recursive: true, force: true });
-  // Leak guard: the real repo output/defects-analysis/TREL-900{1,2} must never appear.
-  const leak1 = join(REPO_ROOT, 'output', 'defects-analysis', 'TREL-9001');
-  const leak2 = join(REPO_ROOT, 'output', 'defects-analysis', 'TREL-9002');
-  expect(existsSync(leak1)).toBe(false);
-  expect(existsSync(leak2)).toBe(false);
+  // Leak guard: no test-fixture run key may appear under the real repo output/.
+  // Every key referenced inside this suite is listed here. The per-test assertion
+  // reads (`readFile(join(RUN_DIR, ...))`) provide the primary regression guard —
+  // if TEST_RUNS_ROOT_OVERRIDE is ignored, those reads fail with ENOENT. This block
+  // is a belt-and-braces check that also catches silent success paths that don't
+  // read the artifact they wrote.
+  const defectsOut = join(REPO_ROOT, 'output', 'defects-analysis');
+  const leakKeys = [
+    'BCIN-5809',
+    'TREL-9001',
+    'TREL-9002',
+    'TREL-9101',
+    'release_99.98',
+  ];
+  for (const key of leakKeys) {
+    expect(existsSync(join(defectsOut, key))).toBe(false);
+  }
+  // release_77.66 uses a scope-hash suffix; verify no matching dirs exist under
+  // defects-analysis output.
+  if (existsSync(defectsOut)) {
+    const entries = await readdir(defectsOut).catch(() => []);
+    const scopedLeaks = entries.filter((e) => /^release_77\.66(?:__scope_[a-f0-9]{8})?$/.test(e));
+    expect(scopedLeaks).toEqual([]);
+  }
 });
 
 it('runs the full reporter-local flow with test fixtures', async () => {
