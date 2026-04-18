@@ -39,7 +39,7 @@ describe('buildStageFileMap', () => {
       },
     })
     expect(map.phase3).toEqual({
-      path: `context/coverage_ledger_${featureId}.md`,
+      path: 'phase3_output.md',
       attempt: 1,
     })
     expect(map['phase3::research::report_editor_workstation_functionality']).toEqual({
@@ -63,7 +63,7 @@ describe('buildStageFileMap', () => {
       attempt: 2,
     })
     expect(map.phase5a).toEqual({
-      path: `context/review_notes_${featureId}.md`,
+      path: 'phase5a_review_output.md',
       attempt: 1,
     })
   })
@@ -83,5 +83,16 @@ describe('buildStageFileMap', () => {
     expect(map['phase1::confluence'].path).toBe('phase1_confluence_output.md')
     expect(map['phase1::github'].path).toBe('phase1_github_output.md')
     expect(map['phase1::figma'].path).toBe('phase1_figma_output.md')
+  })
+
+  it('phase3/5a/5b/6 map to *_output.md files, not context/* side-effects', () => {
+    const map = buildStageFileMap({
+      featureId: 'F123',
+      task: { phase5a_round: 1, phase5b_round: 1, phase6_round: 1 },
+    })
+    expect(map['phase3'].path).toBe('phase3_output.md')
+    expect(map['phase5a'].path).toBe('phase5a_review_output.md')
+    expect(map['phase5b'].path).toBe('phase5b_output.md')
+    expect(map['phase6'].path).toBe('phase6_output.md')
   })
 })

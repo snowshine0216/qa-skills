@@ -34,14 +34,14 @@ function phase3ResearchEntry(topic, featureId) {
   return { path: `context/deep_research_tavily_${slug}_${featureId}.md`, attempt: 1 }
 }
 
-function phasePrimaryEntry(phaseId, featureId, attempt) {
+function phasePrimaryEntry(phaseId, attempt) {
   switch (phaseId) {
-    case 'phase3': return { path: `context/coverage_ledger_${featureId}.md`, attempt: 1 }
+    case 'phase3': return { path: 'phase3_output.md',        attempt: 1 }
     case 'phase4a':return { path: `drafts/qa_plan_phase4a_r${attempt}.md`, attempt }
     case 'phase4b':return { path: `drafts/qa_plan_phase4b_r${attempt}.md`, attempt }
-    case 'phase5a':return { path: `context/review_notes_${featureId}.md`, attempt }
-    case 'phase5b':return { path: `context/checkpoint_audit_${featureId}.md`, attempt }
-    case 'phase6': return { path: `context/quality_delta_${featureId}.md`, attempt }
+    case 'phase5a':return { path: 'phase5a_review_output.md', attempt }
+    case 'phase5b':return { path: 'phase5b_output.md',        attempt }
+    case 'phase6': return { path: 'phase6_output.md',         attempt }
     default: return null
   }
 }
@@ -57,7 +57,7 @@ export function buildStageFileMap({ featureId, task = {} }) {
   const primaryPhases = ['phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6']
   for (const phaseId of primaryPhases) {
     const attempt = ROUND_TRACKED.includes(phaseId) ? currentRound(task, phaseId) : 1
-    const entry = phasePrimaryEntry(phaseId, featureId, attempt)
+    const entry = phasePrimaryEntry(phaseId, attempt)
     if (entry) map[phaseId] = entry
   }
 
