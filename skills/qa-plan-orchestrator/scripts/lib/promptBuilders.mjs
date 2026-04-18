@@ -19,6 +19,21 @@ const DEFAULT_AGENT_ID = 'qa-plan-orchestrator'
 const DEFAULT_RUNTIME = 'subagent'
 const DEFAULT_MODE = 'run'
 
+export const USAGE_REPORTING_INSTRUCTION = `## Usage reporting (REQUIRED)
+
+At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
+
+\`\`\`
+## Usage
+
+- input_tokens: 0
+- output_tokens: 0
+- cache_read_tokens: 0
+- cache_creation_tokens: 0
+\`\`\`
+
+If a number is not available, record it as 0. Do not omit the section — the cost tracker relies on it to reconcile usage.`
+
 function getNormalizedTaskText(request) {
   return request?.request?.task || ''
 }
@@ -247,7 +262,9 @@ Requirements:
 - Return the saved artifact paths in the session result.
 
 Required artifacts (must write all):
-${artifactReqs}`
+${artifactReqs}
+
+${USAGE_REPORTING_INSTRUCTION}`
 }
 
 // Banned token *shapes* correspond to qaPlanValidators.mjs:36–48 (rejected at leaf-step
@@ -429,7 +446,9 @@ Preflight before you write or return any artifact:
 - Prefer user-observable wording over implementation-heavy wording in executable scenarios.
 
 Task:
-${description}`
+${description}
+
+${USAGE_REPORTING_INSTRUCTION}`
 }
 
 function resolvePhasePaths(phaseId, featureId, runDir, task = {}) {
@@ -650,7 +669,9 @@ Preflight before you write or return any artifact:
 - Read ${checklistPath} and apply it as a short validator-safe self-check.
 
 Task:
-${description}`
+${description}
+
+${USAGE_REPORTING_INSTRUCTION}`
 
   return {
     agentId: phaseId,
