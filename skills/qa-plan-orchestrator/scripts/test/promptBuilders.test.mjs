@@ -138,6 +138,20 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     }
   })
 
+  it('phase3 prompt instructs the agent to preserve the legacy Scenario Mapping Table + Coverage Distribution + Explicit Exclusions sections', async () => {
+    const dir = await makeFullRunDir('FEAT-LEGACY')
+    try {
+      const agent = await buildSinglePhaseAgent('phase3', 'FEAT-LEGACY', dir, {})
+      expect(agent.prompt).toContain('PRESERVE PRE-SEEDED SECTIONS')
+      expect(agent.prompt).toContain('`## Scenario Mapping Table`')
+      expect(agent.prompt).toContain('`## Coverage Distribution Summary`')
+      expect(agent.prompt).toContain('`## Explicit Exclusions`')
+      expect(agent.prompt).toContain('qaPlanValidators.mjs:542')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('phase4b prompt contains subcategory cohesion instruction', async () => {
     const dir = await makeFullRunDir('FEAT-11')
     try {
