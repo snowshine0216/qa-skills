@@ -124,7 +124,24 @@ Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a prior
             * <P2> open a saved report with a stale data source, see a clear "refresh needed" banner
             * <P3> open a saved report with an experimental layout toggle and note any rendering differences
 
-Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under <RUN_DIR>/context, and update artifact lookup references before finishing."
+Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under <RUN_DIR>/context, and update artifact lookup references before finishing.
+
+## Journey Synthesis Table (user-facing features only)
+
+After identifying user journeys, emit a literal \`## Journey Synthesis Table\` heading in the draft followed by a markdown table with at least one row per journey. Required columns:
+
+    journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification
+
+See references/journey-synthesis-contract.md for format rules and N/A justification patterns. The \`## Journey Synthesis Table\` heading is preserved verbatim through later phases — if the heading is missing at phase4a, phase4a re-runs.
+
+Concrete example row:
+| Edit embedded report | Open report → Edit cell → Save draft | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |
+
+MANDATORY FINAL CHECKLIST before writing <RUN_DIR>/drafts/qa_plan_phase4a_r1.md:
+- [ ] The draft contains \`## Journey Synthesis Table\` as a literal \`## \` heading (copy verbatim — no h3, no renaming).
+- [ ] \`## Journey Synthesis Table\` has at least one data row following the pipe-delimited header (\`| journey_name | … |\`); an empty table fails the post-validator at qaPlanValidators.mjs:1730.
+- [ ] Every journey identified in the draft appears as its own row; if a journey has no interruption or recovery path, fill the column with an N/A justification rather than leaving the row out.
+Do not report completion until every box is checked — the retry loop will fail this phase otherwise."
 `;
 
 exports[`phase description refactor: byte-identical prompt parity > phase4b prompt is unchanged by the refactor 1`] = `

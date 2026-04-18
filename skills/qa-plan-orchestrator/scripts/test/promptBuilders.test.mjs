@@ -99,6 +99,17 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     }
   })
 
+  it('phase4a prompt includes the Journey Synthesis Table section when feature_classification is absent (defaults to user_facing, matching the post-validator)', async () => {
+    const dir = await makeFullRunDir('FEAT-UNCLASSIFIED')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-UNCLASSIFIED', dir, {})
+      expect(agent.prompt).toContain('Journey Synthesis Table')
+      expect(agent.prompt).toContain('MANDATORY FINAL CHECKLIST')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('phase4a prompt includes the MANDATORY FINAL CHECKLIST for Journey Synthesis Table when user_facing', async () => {
     const dir = await makeFullRunDir('FEAT-USERFACING')
     try {

@@ -36,7 +36,7 @@ Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a prior
             * <P2> open a saved report with a stale data source, see a clear "refresh needed" banner
             * <P3> open a saved report with an experimental layout toggle and note any rendering differences
 
-Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}${task?.feature_classification === 'user_facing' ? `
+Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}${String(task?.feature_classification || '').trim().toLowerCase() !== 'non_user_facing' ? `
 
 ## Journey Synthesis Table (user-facing features only)
 
