@@ -1,0 +1,34 @@
+import { describe, it, expect } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { reconcileProgress } from '../lib/progressReconciler.mjs'
+
+describe('reconcileProgress', () => {
+  it('scans scenario_result_*.json and updates checkboxes + Status Summary in test_progress.md', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-'))
+    try {
+      writeFileSync(join(runDir, 'scenario_result_scenario-01.json'),
+        JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 2, steps_pass: 2 }))
+      writeFileSync(join(runDir, 'scenario_result_scenario-02.json'),
+        JSON.stringify({ scenario_id: 'scenario-02', status: 'fail', steps_total: 3, steps_pass: 1 }))
+      writeFileSync(join(runDir, 'scenario_result_scenario-03.json'),
+        JSON.stringify({ scenario_id: 'scenario-03', status: 'blocked', steps_total: 3, steps_pass: 0 }))
+      writeFileSync(join(runDir, 'test_progress.md'),
+        `# Test Progress — R1\n\n## Status Summary\n- Total: 3\n- Completed: 0\n- Failed: 0\n- Pending: 3\n\n## Scenarios\n\n### scenario-01 — A (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] a\n2. [ ] b\n\n### scenario-02 — B (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] x\n2. [ ] y\n3. [ ] z\n\n### scenario-03 — C (P2)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] p\n2. [ ] q\n3. [ ] r\n`)
+
+      const summary = await reconcileProgress(runDir)
+      expect(summary.scenariosUpdated).toBe(3)
+      const md = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+      expect(md).toMatch(/scenario-01[\s\S]*?1\. \[x\] a[\s\S]*?2\. \[x\] b/)
+      expect(md).toMatch(/scenario-02[\s\S]*?1\. \[x\] x[\s\S]*?2\. \[!\] y[\s\S]*?3\. \[ \] z/)
+      expect(md).toMatch(/scenario-03[\s\S]*?1\. \[~\] p[\s\S]*?2\. \[ \] q[\s\S]*?3\. \[ \] r/)
+      expect(md).toMatch(/^- Completed: 1$/m)
+      expect(md).toMatch(/^- Failed: 1$/m)
+      expect(md).toMatch(/^- Blocked: 1$/m)
+      expect(md).toMatch(/^- Pending: 0$/m)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
