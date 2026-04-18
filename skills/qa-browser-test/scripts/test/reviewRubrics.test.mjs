@@ -297,3 +297,12 @@ describe('reviewRubrics — wiki marker (formatReviewPrompt)', () => {
     expect(prompt).toContain('Environment Pool')
   })
 })
+
+describe('formatReviewPrompt — Usage block', () => {
+  it('prompt instructs the agent to append a ## Usage block with token counts', () => {
+    const prompt = formatReviewPrompt(buildRubrics(), 'plan text')
+    expect(prompt).toMatch(/## Usage/)
+    expect(prompt).toMatch(/input_tokens/)
+    expect(prompt).toMatch(/output_tokens/)
+  })
+})

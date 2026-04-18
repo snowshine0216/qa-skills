@@ -362,3 +362,21 @@ describe('buildRewritePrompt — multi-env', () => {
     expect(prompt).toContain('{role.slot.url}')
   })
 })
+
+describe('buildTestPlanPrompt — Usage block', () => {
+  it('prompt instructs the agent to append a ## Usage block with token counts', () => {
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+    expect(prompt).toMatch(/## Usage/)
+    expect(prompt).toMatch(/input_tokens/)
+    expect(prompt).toMatch(/output_tokens/)
+  })
+})
+
+describe('buildRewritePrompt — Usage block', () => {
+  it('prompt instructs the agent to append a ## Usage block with token counts', () => {
+    const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, 'feedback')
+    expect(prompt).toMatch(/## Usage/)
+    expect(prompt).toMatch(/input_tokens/)
+    expect(prompt).toMatch(/output_tokens/)
+  })
+})

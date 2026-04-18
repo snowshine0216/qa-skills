@@ -72,6 +72,23 @@ ${perScenarioRows}
 - Cite screenshot paths as relative paths (\`screenshots/<scenario-id>/<file>.png\`).
 - Keep section bodies concise (~3-6 lines each); the appendix is the per-scenario detail block.
 - Do not hallucinate metadata — read the inputs.
+
+---
+
+## Usage reporting (REQUIRED)
+
+At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
+
+\`\`\`
+## Usage
+
+- input_tokens: <int>
+- output_tokens: <int>
+- cache_read_tokens: <int>
+- cache_creation_tokens: <int>
+\`\`\`
+
+If any value is unknown, emit \`0\`. Do not omit the section.
 `
 }
 

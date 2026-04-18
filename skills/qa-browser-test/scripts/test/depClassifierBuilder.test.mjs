@@ -187,3 +187,12 @@ describe('buildDepClassifierPrompt — multi-env (envInfo)', () => {
     expect(prompt).toContain('## Environment Pool (for dependency inference)')
   })
 })
+
+describe('buildDepClassifierPrompt — Usage block', () => {
+  it('prompt instructs the agent to append a ## Usage block with token counts', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir')
+    expect(prompt).toMatch(/## Usage/)
+    expect(prompt).toMatch(/input_tokens/)
+    expect(prompt).toMatch(/output_tokens/)
+  })
+})
