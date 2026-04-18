@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
+import { writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { buildSinglePhaseReviewAgent, buildSinglePhaseAgent } from '../lib/promptBuilders.mjs'
+import { makeTaskTmpRunDir, makeReviewTmpRunDir } from './fixtures/promptRunDirs.mjs'
 
 async function makeRunDir(featureId) {
   const dir = await mkdtemp(join(tmpdir(), 'fqpo-prompt-test-'))
@@ -336,22 +337,9 @@ describe('buildSinglePhaseAgent — phase4a scenario syntax scaffolding', () => 
   })
 })
 
-function tmpRunDir() {
-  const dir = mkdtempSync(join(tmpdir(), 'prompt-feedback-test-'))
-  mkdirSync(join(dir, 'context'), { recursive: true })
-  mkdirSync(join(dir, 'drafts'), { recursive: true })
-  writeFileSync(join(dir, 'context', 'artifact_lookup_FEAT1.md'), '# lookup\n', 'utf8')
-  writeFileSync(
-    join(dir, 'task.json'),
-    JSON.stringify({ feature_id: 'FEAT1', current_phase: '' }),
-    'utf8',
-  )
-  return dir
-}
-
 describe('buildSinglePhaseAgent round-feedback injection', () => {
   it('prepends PRIOR ROUND FEEDBACK block when round > 0 and feedback file exists', async () => {
-    const runDir = tmpRunDir()
+    const runDir = makeTaskTmpRunDir('FEAT1')
     try {
       const feedbackPath = join(runDir, 'context', 'phase4a_round_feedback.md')
       writeFileSync(feedbackPath, '---\nphase: phase4a\nround_failed: 1\n---\n\nMISSING JOURNEY TABLE', 'utf8')
@@ -365,7 +353,7 @@ describe('buildSinglePhaseAgent round-feedback injection', () => {
   })
 
   it('omits the feedback block when round is 0 (first attempt)', async () => {
-    const runDir = tmpRunDir()
+    const runDir = makeTaskTmpRunDir('FEAT1')
     try {
       const task = { feature_id: 'FEAT1', feature_classification: 'user_facing' } // no phase4a_round
       const agent = await buildSinglePhaseAgent('phase4a', 'FEAT1', runDir, task)
@@ -376,7 +364,7 @@ describe('buildSinglePhaseAgent round-feedback injection', () => {
   })
 
   it('omits the feedback block when the feedback file is absent', async () => {
-    const runDir = tmpRunDir()
+    const runDir = makeTaskTmpRunDir('FEAT1')
     try {
       const task = { feature_id: 'FEAT1', feature_classification: 'user_facing', phase4a_round: 1 }
       const agent = await buildSinglePhaseAgent('phase4a', 'FEAT1', runDir, task)
@@ -387,28 +375,9 @@ describe('buildSinglePhaseAgent round-feedback injection', () => {
   })
 })
 
-function tmpReviewRunDir() {
-  const dir = mkdtempSync(join(tmpdir(), 'prompt-review-feedback-test-'))
-  mkdirSync(join(dir, 'context'), { recursive: true })
-  mkdirSync(join(dir, 'drafts'), { recursive: true })
-  // phase5a prerequisites: artifact_lookup, paths.inputDraftPath (phase4b_r1)
-  writeFileSync(join(dir, 'context', 'artifact_lookup_FEAT1.md'), '# lookup\n', 'utf8')
-  writeFileSync(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), '# phase4b draft\n', 'utf8')
-  // phase5b additionally needs review_notes, review_delta, phase5a_r1 draft
-  writeFileSync(join(dir, 'context', 'review_notes_FEAT1.md'), '# review notes\n', 'utf8')
-  writeFileSync(join(dir, 'context', 'review_delta_FEAT1.md'), '# review delta\n', 'utf8')
-  writeFileSync(join(dir, 'drafts', 'qa_plan_phase5a_r1.md'), '# phase5a draft\n', 'utf8')
-  writeFileSync(
-    join(dir, 'task.json'),
-    JSON.stringify({ feature_id: 'FEAT1', current_phase: '' }),
-    'utf8',
-  )
-  return dir
-}
-
 describe('buildSinglePhaseReviewAgent round-feedback injection', () => {
   it('phase5a: prepends PRIOR ROUND FEEDBACK block when round > 0 and feedback file exists', async () => {
-    const runDir = tmpReviewRunDir()
+    const runDir = makeReviewTmpRunDir('FEAT1')
     try {
       const feedbackPath = join(runDir, 'context', 'phase5a_round_feedback.md')
       writeFileSync(feedbackPath, '---\nphase: phase5a\nround_failed: 1\n---\n\nMISSING ARTIFACT INVENTORY', 'utf8')
@@ -422,7 +391,7 @@ describe('buildSinglePhaseReviewAgent round-feedback injection', () => {
   })
 
   it('phase5a: omits the feedback block when round is 0 (first attempt)', async () => {
-    const runDir = tmpReviewRunDir()
+    const runDir = makeReviewTmpRunDir('FEAT1')
     try {
       const feedbackPath = join(runDir, 'context', 'phase5a_round_feedback.md')
       writeFileSync(feedbackPath, 'stale feedback from a prior run', 'utf8')
@@ -435,7 +404,7 @@ describe('buildSinglePhaseReviewAgent round-feedback injection', () => {
   })
 
   it('phase5a: omits the feedback block when round > 0 but the feedback file is absent', async () => {
-    const runDir = tmpReviewRunDir()
+    const runDir = makeReviewTmpRunDir('FEAT1')
     try {
       const task = { feature_id: 'FEAT1', phase5a_round: 2 }
       const agent = await buildSinglePhaseReviewAgent('phase5a', 'FEAT1', runDir, task)
@@ -446,7 +415,7 @@ describe('buildSinglePhaseReviewAgent round-feedback injection', () => {
   })
 
   it('phase5b: prepends PRIOR ROUND FEEDBACK block when round > 0 and feedback file exists', async () => {
-    const runDir = tmpReviewRunDir()
+    const runDir = makeReviewTmpRunDir('FEAT1')
     try {
       const feedbackPath = join(runDir, 'context', 'phase5b_round_feedback.md')
       writeFileSync(feedbackPath, '---\nphase: phase5b\nround_failed: 1\n---\n\nCHECKPOINT GAPS', 'utf8')
