@@ -471,6 +471,16 @@ async function main() {
     process.exit(1)
   }
   if (runDirOverride) {
+    // Fail fast if --run-dir points at a directory that was never set up by
+    // run-eval.mjs (no task.json means phase3+ cannot resume).
+    const { existsSync } = await import('node:fs')
+    if (!existsSync(join(runDirOverride, 'task.json'))) {
+      console.error(
+        `[eval] ERROR: --run-dir ${runDirOverride} has no task.json. ` +
+        `Resume requires a run dir previously created by --no-run-dir with phase0-phase2 completed.`
+      )
+      process.exit(1)
+    }
     console.error(`[eval] Resuming from existing run dir: ${runDirOverride}`)
   }
   console.error(`[eval] Running ${cases.length} case(s), phases: ${phases.join(', ')}${dryRun ? ' (dry-run)' : ''}`)
