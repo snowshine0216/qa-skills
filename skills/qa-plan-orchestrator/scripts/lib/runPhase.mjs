@@ -349,7 +349,7 @@ async function runSpawnPhase(featureId, runDir, phaseId) {
     return
   }
 
-  if (phaseId === 'phase3') {
+  if (phaseId === 'phase3' && !(await isPhase3ResumeAfterDispatch(runDir))) {
     await preparePhase3Artifacts(featureId, runDir, state)
     await saveState(state)
   }
@@ -724,6 +724,18 @@ function assertValidation(result, label, advisoryContext = null) {
   if (!result.ok) {
     throw new Error(`${label} validation failed: ${result.failures.join('; ')}`)
   }
+}
+
+// preparePhase3Artifacts seeds the ledger with analog-gate candidates as a
+// starting scaffold. In orchestrator mode (SPAWN_BRIDGE=orchestrator) runPhase
+// is invoked twice per phase: once before agent dispatch (throws SPAWN_MANIFEST
+// and exits) and once after the subagent wrote its output (to trigger
+// post-validation). On the second invocation the subagent has already
+// rewritten the ledger with the full 13-heading format — re-seeding would
+// overwrite that work. The subagent's phase3_output.md harness signal is the
+// reliable marker that the dispatch already happened in this run-dir.
+export async function isPhase3ResumeAfterDispatch(runDir) {
+  return fileExists(join(runDir, 'phase3_output.md'))
 }
 
 async function preparePhase3Artifacts(featureId, runDir, state) {
