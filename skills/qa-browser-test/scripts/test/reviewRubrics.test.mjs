@@ -304,5 +304,7 @@ describe('formatReviewPrompt — Usage block', () => {
     expect(prompt).toMatch(/## Usage/)
     expect(prompt).toMatch(/input_tokens/)
     expect(prompt).toMatch(/output_tokens/)
+    expect(prompt).toMatch(/cache_read_tokens/)
+    expect(prompt).toMatch(/cache_creation_tokens/)
   })
 })

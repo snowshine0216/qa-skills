@@ -140,7 +140,8 @@ At the very end of your output, append a level-2 \`## Usage\` section with your 
 - cache_creation_tokens: <int>
 \`\`\`
 
-If any value is unknown, emit \`0\`. Do not omit the section.`
+If any value is unknown, emit \`0\`. Do not omit the section.
+\`\`\``
 }
 
 /**
