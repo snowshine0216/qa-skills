@@ -252,10 +252,31 @@ Session timeout handling and recovery patterns.
   })
 
   describe('scan command', () => {
-    it('reports no uncollected runs when output dir is empty', () => {
-      const result = run(['scan'])
-      expect(result.status).toBe(0)
-      expect(result.stdout).toContain('No uncollected runs found')
+    it('reports no uncollected runs when OUTPUT_DIR_OVERRIDE points to an empty dir', () => {
+      const tmpKnowledge = mkdtempSync(join(tmpdir(), 'sk-scan-empty-'))
+      const tmpOutput = mkdtempSync(join(tmpdir(), 'sk-scan-output-empty-'))
+      try {
+        const result = run(['scan'], { KNOWLEDGE_DIR: tmpKnowledge, OUTPUT_DIR_OVERRIDE: tmpOutput })
+        expect(result.status).toBe(0)
+        expect(result.stdout).toContain('No uncollected runs found')
+      } finally {
+        rmSync(tmpKnowledge, { recursive: true, force: true })
+        rmSync(tmpOutput, { recursive: true, force: true })
+      }
+    })
+
+    it('lists an uncollected run when OUTPUT_DIR_OVERRIDE contains a seeded TREL key', () => {
+      const tmpKnowledge = mkdtempSync(join(tmpdir(), 'sk-scan-seeded-'))
+      const tmpOutput = mkdtempSync(join(tmpdir(), 'sk-scan-output-seeded-'))
+      mkdirSync(join(tmpOutput, 'defects-analysis', 'TREL-9001'), { recursive: true })
+      try {
+        const result = run(['scan'], { KNOWLEDGE_DIR: tmpKnowledge, OUTPUT_DIR_OVERRIDE: tmpOutput })
+        expect(result.status).toBe(0)
+        expect(result.stdout).toContain('defects-analysis/TREL-9001')
+      } finally {
+        rmSync(tmpKnowledge, { recursive: true, force: true })
+        rmSync(tmpOutput, { recursive: true, force: true })
+      }
     })
   })
 
