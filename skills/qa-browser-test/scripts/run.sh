@@ -327,4 +327,7 @@ run_stage learning
 log_info "--- Stage 9: Knowledge Injection ---"
 run_stage knowledge_injection
 
+log_info "--- Stage 10: Final Report ---"
+run_stage final_report
+
 log_info "=== qa-browser-test Complete: ${RUN_ID} ==="
