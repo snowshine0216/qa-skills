@@ -1,6 +1,6 @@
 # Knowledge Index
 
-7 articles indexed
+8 articles indexed
 
 | Slug | Title | Type | Status | Tags |
 |------|-------|------|--------|------|
@@ -10,4 +10,5 @@
 | [[prompt-file-import-datatransfer]] | Prompt File Import — JavaScript DataTransfer Injection | operational | reviewed | prompt, file-import, datatransfer, javascript, browser-automation, library |
 | [[report-editor-selectors]] | Report Editor Selector Patterns | operational | reviewed | selector, report, authoring |
 | [[session-timeout-handling]] | Session Timeout Handling | operational | reviewed | login, session, selector |
+| [[status-message-schedule-editor-and-timezone-api-behaviors-bcin-2681-smoke-subset-BCIN-2681]] | Status Message Schedule Editor and Timezone API Behaviors (BCIN-2681 smoke subset) | operational | draft | library, webstation, selector, i18n, api, regression |
 | [[system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681]] | System Status Banner — Schedule, Locale, and Timezone Patterns | operational | draft | library, webstation, selector, i18n, api, regression |
