@@ -510,13 +510,12 @@ async function postValidatePhase3(featureId, runDir, state) {
 async function postValidatePhase4a(featureId, runDir, state) {
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase4a')
   const content = await readRequiredText(draftPath)
-  assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase4a', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase4a round progression')
-  assertValidation(validatePhase4aSubcategoryDraft(content, buildDesignValidationContext(state.task)), 'phase4a subcategory draft')
-  assertValidation(validateExecutableSteps(content), 'phase4a draft')
-  assertValidation(
-    validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }),
-    'phase4a journey synthesis table'
-  )
+  await runValidations('phase4a', runDir, [
+    { label: 'phase4a round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4a', producedDraftPath: draftPath, expectedDraftPath: '' }) },
+    { label: 'phase4a subcategory draft', result: validatePhase4aSubcategoryDraft(content, buildDesignValidationContext(state.task)) },
+    { label: 'phase4a draft', result: validateExecutableSteps(content) },
+    { label: 'phase4a journey synthesis table', result: validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }) },
+  ])
   state.task.current_phase = 'phase_4a_subcategory_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4a')
   state.run.draft_generated_at = new Date().toISOString()
@@ -533,14 +532,16 @@ async function postValidatePhase4b(runDir, state) {
     readRequiredText(beforePath),
     readRequiredText(draftPath),
   ])
-  assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase4b', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase4b round progression')
-  assertValidation(validateDraftCoveragePreservation(beforeContent, content, { allowTopLayerChange: true }), 'phase4b coverage preservation')
-  assertValidation(validateJourneySynthesisTablePreservation(beforeContent, content), 'phase4b journey synthesis preservation')
-  assertValidation(validatePhase4bCategoryLayering(content, buildDesignValidationContext(state.task)), 'phase4b category layering')
-  assertValidation(validateCanonicalLayerCompleteness(content, buildCanonicalCompletenessContext(state.task)), 'phase4b canonical layer completeness')
-  assertValidation(validateXMindMarkHierarchy(content), 'phase4b hierarchy')
-  assertValidation(validateExecutableSteps(content), 'phase4b executable steps')
-  assertValidation(validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }), 'phase4b e2e minimum')
+  await runValidations('phase4b', runDir, [
+    { label: 'phase4b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
+    { label: 'phase4b coverage preservation', result: validateDraftCoveragePreservation(beforeContent, content, { allowTopLayerChange: true }) },
+    { label: 'phase4b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, content) },
+    { label: 'phase4b category layering', result: validatePhase4bCategoryLayering(content, buildDesignValidationContext(state.task)) },
+    { label: 'phase4b canonical layer completeness', result: validateCanonicalLayerCompleteness(content, buildCanonicalCompletenessContext(state.task)) },
+    { label: 'phase4b hierarchy', result: validateXMindMarkHierarchy(content) },
+    { label: 'phase4b executable steps', result: validateExecutableSteps(content) },
+    { label: 'phase4b e2e minimum', result: validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }) },
+  ])
   state.task.current_phase = 'phase_4b_top_category_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4b')
   state.run.draft_generated_at = new Date().toISOString()
@@ -571,32 +572,25 @@ async function postValidatePhase5a(featureId, runDir, state) {
 
   const auditReqs = await listContextAuditRequirements(runDir, featureId)
   const roundProgression = validateRoundProgression({ task: state.task, phaseId: 'phase5a', producedDraftPath: afterPath, expectedDraftPath: '' })
-  assertValidation(
-    validateContextCoverageAudit(reviewNotesContent, auditReqs, {
-      requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
-      requireDeepResearchAuditSection: Array.isArray(state.task.deep_research_topics) && state.task.deep_research_topics.length > 0,
-    }),
-    'phase5a context coverage audit'
-  )
-  assertValidation(
-    validateCoveragePreservationAudit(reviewNotesContent, beforeContent, afterContent),
-    'phase5a coverage preservation audit'
-  )
-  assertValidation(validateSectionReviewChecklist(reviewNotesContent), 'phase5a section review checklist')
-  assertValidation(validateArtifactInventoryCoverage(reviewNotesContent), 'phase5a artifact inventory coverage')
-  assertValidation(validateJourneySynthesisTablePreservation(beforeContent, afterContent), 'phase5a journey synthesis preservation')
-  assertValidation(validateReviewDelta(reviewDeltaContent), 'phase5a review delta')
-  assertValidation(validateExecutableSteps(afterContent), 'phase5a executable steps')
-  assertValidation(roundProgression, 'phase5a round progression')
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
-  assertValidation(
-    validatePhase5aAcceptanceGate(reviewNotesContent, reviewDeltaContent, roundProgression.failures, {
+  await runValidations('phase5a', runDir, [
+    { label: 'phase5a context coverage audit', result: validateContextCoverageAudit(reviewNotesContent, auditReqs, {
+      requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
+      requireDeepResearchAuditSection: Array.isArray(state.task.deep_research_topics) && state.task.deep_research_topics.length > 0,
+    }) },
+    { label: 'phase5a coverage preservation audit', result: validateCoveragePreservationAudit(reviewNotesContent, beforeContent, afterContent) },
+    { label: 'phase5a section review checklist', result: validateSectionReviewChecklist(reviewNotesContent) },
+    { label: 'phase5a artifact inventory coverage', result: validateArtifactInventoryCoverage(reviewNotesContent) },
+    { label: 'phase5a journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent) },
+    { label: 'phase5a review delta', result: validateReviewDelta(reviewDeltaContent) },
+    { label: 'phase5a executable steps', result: validateExecutableSteps(afterContent) },
+    { label: 'phase5a round progression', result: roundProgression },
+    { label: 'phase5a acceptance gate', result: validatePhase5aAcceptanceGate(reviewNotesContent, reviewDeltaContent, roundProgression.failures, {
       unsatisfiedBlockingRequirements: collectUnsatisfiedBlockingRequirements(requestFulfillment),
       unresolvedPackRows: collectUnresolvedPackRows(coverageLedger?.candidates || []),
-    }),
-    'phase5a acceptance gate'
-  )
+    }) },
+  ])
 
   state.task.current_phase = 'phase_5a_review_refactor'
   state.task.return_to_phase = extractReturnToPhase(reviewDeltaContent, ['## Verdict After Refactor', '## Final Disposition'])
@@ -623,16 +617,18 @@ async function postValidatePhase5b(featureId, runDir, state) {
     throw new Error('phase5b requires the latest draft to differ from the input draft when verdict is not accept')
   }
 
-  assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase5b round progression')
-  assertValidation(validateExecutableSteps(afterContent), 'phase5b executable steps')
-  assertValidation(validateDraftCoveragePreservation(beforeContent, afterContent), 'phase5b reviewed coverage preservation')
-  assertValidation(validateJourneySynthesisTablePreservation(beforeContent, afterContent), 'phase5b journey synthesis preservation')
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
-  assertValidation(validateCheckpointAudit(checkpointAuditContent, {
-    requiredAnalogRowIds: collectRequiredAnalogRowIds(coverageLedger?.candidates || []),
-    unresolvedBlockingAnalogRowIds: collectUnresolvedBlockingAnalogRowIds(coverageLedger?.candidates || []),
-  }), 'phase5b checkpoint audit')
-  assertValidation(validateCheckpointDelta(checkpointDeltaContent), 'phase5b checkpoint delta')
+  await runValidations('phase5b', runDir, [
+    { label: 'phase5b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
+    { label: 'phase5b executable steps', result: validateExecutableSteps(afterContent) },
+    { label: 'phase5b reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, afterContent) },
+    { label: 'phase5b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent) },
+    { label: 'phase5b checkpoint audit', result: validateCheckpointAudit(checkpointAuditContent, {
+      requiredAnalogRowIds: collectRequiredAnalogRowIds(coverageLedger?.candidates || []),
+      unresolvedBlockingAnalogRowIds: collectUnresolvedBlockingAnalogRowIds(coverageLedger?.candidates || []),
+    }) },
+    { label: 'phase5b checkpoint delta', result: validateCheckpointDelta(checkpointDeltaContent) },
+  ])
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const unsatisfiedBlockingRequirements = collectUnsatisfiedBlockingRequirements(requestFulfillment)
   if (unsatisfiedBlockingRequirements.length > 0) {
@@ -659,23 +655,25 @@ async function postValidatePhase6(runDir, state) {
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
 
   const advisoryCtx6 = { run: state.run, phaseId: 'phase6' }
-  assertValidation(validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), 'phase6 round progression', advisoryCtx6)
-  assertValidation(validateDraftCoveragePreservation(beforeContent, draftContent), 'phase6 reviewed coverage preservation', advisoryCtx6)
-  assertValidation(validateJourneySynthesisTablePreservation(beforeContent, draftContent), 'phase6 journey synthesis preservation', advisoryCtx6)
-  assertValidation(validateFinalLayering(draftContent, { minScenariosPerCanonical: 2, coverageLedger }), 'phase6 final layering', advisoryCtx6)
-  assertValidation(validateExecutableSteps(draftContent), 'phase6 executable steps', advisoryCtx6)
-  assertValidation(validateXMindMarkHierarchy(draftContent), 'phase6 hierarchy', advisoryCtx6)
-  assertValidation(validateE2EMinimum(draftContent, {
-    featureClassification: resolveFeatureClassification(state.task),
-    requireJourneySynthesisTable: resolveFeatureClassification(state.task) === 'user_facing',
-  }), 'phase6 e2e minimum', advisoryCtx6)
-  assertValidation(validateQualityDelta(qualityDeltaContent, {
-    deep_research_topics: Array.isArray(state.task.deep_research_topics) ? state.task.deep_research_topics : [],
-    hasSupportingContext: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
-    requirePackBackedPreservation: Array.isArray(coverageLedger?.candidates) && coverageLedger.candidates.length > 0,
-    beforeContent,
-    afterContent: draftContent,
-  }), 'phase6 quality delta', advisoryCtx6)
+  await runValidations('phase6', runDir, [
+    { label: 'phase6 round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, draftContent), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, draftContent), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 final layering', result: validateFinalLayering(draftContent, { minScenariosPerCanonical: 2, coverageLedger }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 executable steps', result: validateExecutableSteps(draftContent), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 hierarchy', result: validateXMindMarkHierarchy(draftContent), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 e2e minimum', result: validateE2EMinimum(draftContent, {
+      featureClassification: resolveFeatureClassification(state.task),
+      requireJourneySynthesisTable: resolveFeatureClassification(state.task) === 'user_facing',
+    }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 quality delta', result: validateQualityDelta(qualityDeltaContent, {
+      deep_research_topics: Array.isArray(state.task.deep_research_topics) ? state.task.deep_research_topics : [],
+      hasSupportingContext: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
+      requirePackBackedPreservation: Array.isArray(coverageLedger?.candidates) && coverageLedger.candidates.length > 0,
+      beforeContent,
+      afterContent: draftContent,
+    }), advisoryContext: advisoryCtx6 },
+  ])
 
   state.task.current_phase = 'phase_6_quality_refactor'
   state.task.return_to_phase = extractReturnToPhase(qualityDeltaContent, ['## Verdict'])
@@ -683,6 +681,46 @@ async function postValidatePhase6(runDir, state) {
   state.run.refactor_completed_at = new Date().toISOString()
   await saveState(state)
   console.log('PHASE_6_COMPLETE')
+}
+
+async function writePostValidationRecord(runDir, phaseId, validators) {
+  const evalDir = join(runDir, 'eval')
+  await mkdir(evalDir, { recursive: true })
+  await writeFile(
+    join(evalDir, `${phaseId}_post_validation.json`),
+    JSON.stringify({ ok: validators.every((v) => v.ok), validators }, null, 2) + '\n',
+    'utf8',
+  )
+}
+
+function labelToSnake(label) {
+  return String(label).trim().toLowerCase().replace(/\s+/g, '_')
+}
+
+// Accumulating validator runner. Mirrors assertValidation semantics (prints
+// warnings, throws first failure) but also writes a structured post-validation
+// record under <runDir>/eval/<phaseId>_post_validation.json so the eval harness
+// can seed round feedback.
+export async function runValidations(phaseId, runDir, checks) {
+  const validators = checks.map(({ label, result }) => ({
+    name: labelToSnake(label),
+    ok: Boolean(result.ok),
+    failures: Array.isArray(result.failures) ? result.failures : [],
+  }))
+  // Surface any warnings identically to assertValidation
+  for (const { label, result, advisoryContext } of checks) {
+    for (const warning of result.warnings || []) {
+      console.log(`${label} advisory: ${warning}`)
+      if (advisoryContext) {
+        appendAdvisory(advisoryContext.run, advisoryContext.phaseId, label, warning)
+      }
+    }
+  }
+  await writePostValidationRecord(runDir, phaseId, validators)
+  const firstFailure = checks.find(({ result }) => !result.ok)
+  if (firstFailure) {
+    throw new Error(`${firstFailure.label} validation failed: ${firstFailure.result.failures.join('; ')}`)
+  }
 }
 
 function assertValidation(result, label, advisoryContext = null) {
