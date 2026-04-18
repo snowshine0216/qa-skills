@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { stdin as input, stdout as output } from 'node:process'
 import { parseSuggestions } from '../../../../lib/github-issue-creator/suggestionsParser.mjs'
-import { fileIssuesForSuggestions, isGhAvailable } from '../../../../lib/github-issue-creator/index.mjs'
+import { fileIssuesForSuggestions, isGhAvailable, SKIP_REASONS } from '../../../../lib/github-issue-creator/index.mjs'
 
 function shouldSkipAutoMode() {
   if (process.env.QA_BROWSER_AUTO_FILE_ISSUES === 'true') return false
@@ -33,26 +33,26 @@ export async function runGithubIssuesStage({ runId, runDir, selectionInput, dryR
 
   let raw
   try { raw = await readFile(suggestionsPath, 'utf8') } catch {
-    await writeFile(outPath, JSON.stringify({ filed: [], failed: [], skipped: 'no-suggestions' }, null, 2) + '\n', 'utf8')
+    await writeFile(outPath, JSON.stringify({ filed: [], failed: [], skipped: SKIP_REASONS.NO_SUGGESTIONS }, null, 2) + '\n', 'utf8')
     return
   }
 
   const suggestions = parseSuggestions(raw)
   if (suggestions.length === 0) {
-    await writeFile(outPath, JSON.stringify({ filed: [], failed: [], skipped: 'no-suggestions' }, null, 2) + '\n', 'utf8')
+    await writeFile(outPath, JSON.stringify({ filed: [], failed: [], skipped: SKIP_REASONS.NO_SUGGESTIONS }, null, 2) + '\n', 'utf8')
     return
   }
 
   if (!dryRun && !isGhAvailable()) {
     console.warn('[github-issues] `gh` CLI not found on PATH — skipping issue creation')
-    await writeFile(outPath, JSON.stringify({ filed: [], failed: [], skipped: 'gh-missing' }, null, 2) + '\n', 'utf8')
+    await writeFile(outPath, JSON.stringify({ filed: [], failed: [], skipped: SKIP_REASONS.GH_MISSING }, null, 2) + '\n', 'utf8')
     return
   }
 
   let resolvedSelection = selectionInput
   if (resolvedSelection === undefined) {
     if (shouldSkipAutoMode()) {
-      await writeFile(outPath, JSON.stringify({ filed: [], failed: [], skipped: 'auto-mode' }, null, 2) + '\n', 'utf8')
+      await writeFile(outPath, JSON.stringify({ filed: [], failed: [], skipped: SKIP_REASONS.AUTO_MODE }, null, 2) + '\n', 'utf8')
       return
     }
     // Print numbered list.
@@ -70,7 +70,7 @@ export async function runGithubIssuesStage({ runId, runDir, selectionInput, dryR
   }, { selectionInput: resolvedSelection, dryRun, repo })
 
   const issueResult = (result.filed.length === 0 && result.failed.length === 0)
-    ? { ...result, skipped: 'user-declined' }
+    ? { ...result, skipped: SKIP_REASONS.USER_DECLINED }
     : result
 
   await writeFile(outPath, JSON.stringify(issueResult, null, 2) + '\n', 'utf8')
