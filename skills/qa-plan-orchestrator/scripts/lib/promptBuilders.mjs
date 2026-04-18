@@ -329,9 +329,22 @@ Coverage mandate:
 
 CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, or framework method names at leaf depth. Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header". Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
 
+Scenario syntax (MANDATORY): Every scenario leaf MUST be a bullet of the form \`* <P0>\`, \`* <P1>\`, or \`* <P2>\` followed by plain-prose description. The evaluator regex is /^\\s*\\*\\s+<P\\d>/ — scenario bullet lines without the \`<P?>\` prefix are ignored and count as zero coverage. Worked example:
+
+    - Report open
+        - Happy path
+            * <P1> open a saved report from the library, see the last-saved layout render within 3 seconds
+            * <P2> open a saved report with a stale data source, see a clear "refresh needed" banner
+
 Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}${task?.feature_classification === 'user_facing' ? `
 
-Journey Synthesis Table (user-facing features only): After identifying user journeys, produce a ## Journey Synthesis Table section in the draft with at least one row per journey. Table columns: journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification. See references/journey-synthesis-contract.md for format rules and N/A justification patterns. This table is preserved verbatim through later phases — if it is missing at phase4a, phase4a re-runs.
+## Journey Synthesis Table (user-facing features only)
+
+After identifying user journeys, emit a literal \`## Journey Synthesis Table\` heading in the draft followed by a markdown table with at least one row per journey. Required columns:
+
+    journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification
+
+See references/journey-synthesis-contract.md for format rules and N/A justification patterns. The \`## Journey Synthesis Table\` heading is preserved verbatim through later phases — if the heading is missing at phase4a, phase4a re-runs.
 
 Concrete example row:
 | Edit embedded report | Open report → Edit cell → Save draft | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |` : ''}`,

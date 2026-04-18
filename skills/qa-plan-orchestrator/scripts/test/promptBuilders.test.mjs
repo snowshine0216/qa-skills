@@ -304,3 +304,27 @@ describe('buildSinglePhaseAgent — phase3 coverage-ledger scaffolding', () => {
     }
   })
 })
+
+describe('buildSinglePhaseAgent — phase4a scenario syntax scaffolding', () => {
+  it('phase4a prompt requires `* <P0|P1|P2>` scenario prefix with a worked example', async () => {
+    const dir = await makeFullRunDir('FEAT-40')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-40', dir, {})
+      expect(agent.prompt).toMatch(/\*\s+<P0>/)
+      expect(agent.prompt).toMatch(/\*\s+<P1>/)
+      expect(agent.prompt).toContain('scenario bullet')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4a prompt for user_facing features names the Journey Synthesis heading verbatim', async () => {
+    const dir = await makeFullRunDir('FEAT-41')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-41', dir, { feature_classification: 'user_facing' })
+      expect(agent.prompt).toContain('## Journey Synthesis Table')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
