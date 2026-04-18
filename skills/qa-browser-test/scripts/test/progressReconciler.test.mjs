@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -65,6 +65,9 @@ describe('reconcileProgress idempotency', () => {
   let runDir
   beforeEach(async () => {
     runDir = await mkdtemp(join(tmpdir(), 'reconcile-idem-'))
+  })
+  afterEach(async () => {
+    await rm(runDir, { recursive: true, force: true })
   })
 
   it('running reconcile twice produces identical output', async () => {

@@ -11,6 +11,7 @@ import {
   updateScenarioStatusInFile,
   updateScenarioStepBoxes,
   updateStatusSummary,
+  hasNonPendingStepBox,
 } from '../lib/progressMdWriter.mjs'
 
 // Fixture: a representative test_progress.md produced by the qa-test-planner
@@ -244,5 +245,49 @@ describe('updateStatusSummary', () => {
   it('inserts Blocked line when missing in legacy progress files', () => {
     const out = updateStatusSummary(md, { total: 31, completed: 23, failed: 3, blocked: 5, pending: 0 })
     expect(out.match(/^- Blocked: /m)).toBeTruthy()
+  })
+})
+
+describe('hasNonPendingStepBox', () => {
+  it('returns false when scenario is not present in the document', () => {
+    const md = `### scenario-01\n**Status:** ⏳ Pending\n\n1. [ ] step one\n`
+    expect(hasNonPendingStepBox(md, 'scenario-99')).toBe(false)
+  })
+
+  it('returns false when scenario is present but all boxes are pending [ ]', () => {
+    const md = `### scenario-01\n**Status:** ⏳ Pending\n\n1. [ ] step one\n2. [ ] step two\n`
+    expect(hasNonPendingStepBox(md, 'scenario-01')).toBe(false)
+  })
+
+  it('returns true when scenario has a [x] box', () => {
+    const md = `### scenario-01\n**Status:** ✅ Pass\n\n1. [x] step one\n2. [x] step two\n`
+    expect(hasNonPendingStepBox(md, 'scenario-01')).toBe(true)
+  })
+
+  it('returns true when scenario has a [!] box', () => {
+    const md = `### scenario-01\n**Status:** ❌ Fail\n\n1. [x] step one\n2. [!] step two\n3. [ ] step three\n`
+    expect(hasNonPendingStepBox(md, 'scenario-01')).toBe(true)
+  })
+
+  it('returns true when scenario has a [~] box', () => {
+    const md = `### scenario-01\n**Status:** 🚧 Blocked\n\n1. [~] step one\n2. [ ] step two\n`
+    expect(hasNonPendingStepBox(md, 'scenario-01')).toBe(true)
+  })
+
+  it('returns false when target scenario is all pending and adjacent scenario has a tick (boundary-bleed check)', () => {
+    const md = [
+      '### scenario-01',
+      '**Status:** ⏳ Pending',
+      '',
+      '1. [ ] step one',
+      '2. [ ] step two',
+      '',
+      '### scenario-02',
+      '**Status:** ✅ Pass',
+      '',
+      '1. [x] step one',
+      '',
+    ].join('\n')
+    expect(hasNonPendingStepBox(md, 'scenario-01')).toBe(false)
   })
 })
