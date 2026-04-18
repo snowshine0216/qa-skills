@@ -309,6 +309,17 @@ async function loadRoundFeedback(runDir, phaseId) {
   }
 }
 
+// Pure: wraps a base prompt/description with a round-feedback preamble when
+// task.<phaseId>_round > 0 and the feedback file exists. Returns the base
+// unchanged on round 0 or when the feedback file is absent.
+async function prependRoundFeedback(base, runDir, phaseId, task) {
+  const currentRound = Number(task?.[`${phaseId}_round`] || 0)
+  if (currentRound <= 0) return base
+  const feedback = await loadRoundFeedback(runDir, phaseId)
+  if (!feedback) return base
+  return `PRIOR ROUND FEEDBACK — FIX THESE FIRST\n\n${feedback}\n\n---\n\n${base}`
+}
+
 async function buildPhaseTaskText(phaseId, featureId, runDir, task) {
   const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
@@ -441,14 +452,7 @@ Preflight before you write or return any artifact:
 Task:
 ${description}`
 
-  const currentRound = Number(task?.[`${phaseId}_round`] || 0)
-  if (currentRound > 0) {
-    const feedback = await loadRoundFeedback(runDir, phaseId)
-    if (feedback) {
-      return `PRIOR ROUND FEEDBACK — FIX THESE FIRST\n\n${feedback}\n\n---\n\n${baseText}`
-    }
-  }
-  return baseText
+  return prependRoundFeedback(baseText, runDir, phaseId, task)
 }
 
 function resolvePhasePaths(phaseId, featureId, runDir, task = {}) {
@@ -671,10 +675,11 @@ Preflight before you write or return any artifact:
 Task:
 ${description}`
 
+  const finalPrompt = await prependRoundFeedback(prompt, runDir, phaseId, task)
   return {
     agentId: phaseId,
     agentName: 'qa-reviewer',
-    prompt,
+    prompt: finalPrompt,
     outputFile: join(runDir, `${phaseId}_review_output.md`),
     outputDraftPath: paths.outputDraftPath || '',
   }
