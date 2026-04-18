@@ -38,33 +38,60 @@ const FULL_PHASES = ['phase0', 'phase1', 'phase2', 'phase3', 'phase4a', 'phase4b
 const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
 const RETRY_PHASES = new Set(['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6'])
 
+// Module-local cache so repeated calls (e.g. once per phase + once for the
+// summary banner) don't re-parse MAX_PHASE_ROUNDS or re-emit stderr warnings.
+let cachedMaxRounds = null
+
 // Pure: resolve MAX_PHASE_ROUNDS env var with default 3 and clamp to [1, 5].
+// Memoized — the first call that hits an invalid value emits one stderr line;
+// subsequent calls in the same process return the cached result silently.
 function getMaxRounds() {
+  if (cachedMaxRounds !== null) return cachedMaxRounds
   const envRaw = process.env.MAX_PHASE_ROUNDS
-  if (envRaw === undefined || envRaw === '') return 3
+  if (envRaw === undefined || envRaw === '') {
+    cachedMaxRounds = 3
+    return cachedMaxRounds
+  }
   const raw = Number(envRaw)
   if (!Number.isFinite(raw)) {
     process.stderr.write(`[eval] MAX_PHASE_ROUNDS="${envRaw}" is not a number, using default 3\n`)
-    return 3
+    cachedMaxRounds = 3
+    return cachedMaxRounds
   }
   const n = Math.floor(raw)
   if (n < 1) {
     process.stderr.write(`[eval] MAX_PHASE_ROUNDS=${n} clamped to 1\n`)
-    return 1
+    cachedMaxRounds = 1
+    return cachedMaxRounds
   }
   if (n > 5) {
     process.stderr.write(`[eval] MAX_PHASE_ROUNDS=${n} clamped to 5\n`)
-    return 5
+    cachedMaxRounds = 5
+    return cachedMaxRounds
   }
-  return n
+  cachedMaxRounds = n
+  return cachedMaxRounds
 }
 
+// Test-only hook: reset the memoization cache between assertions that mutate
+// process.env.MAX_PHASE_ROUNDS. Not used in production code paths.
+export function __resetMaxRoundsCache() {
+  cachedMaxRounds = null
+}
+
+export { RETRY_PHASES, getMaxRounds }
+
 // I/O: load the per-round post-validation record written by runPhase.runValidations.
+// ENOENT is expected between rounds; surface all other failures to stderr so
+// malformed or unreadable records are not silently hidden from the retry loop.
 async function loadPostValidationRecord(runDir, phaseId) {
   const path = join(runDir, 'eval', `${phaseId}_post_validation.json`)
   try {
     return JSON.parse(await readFile(path, 'utf8'))
-  } catch {
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      process.stderr.write(`[eval] failed to read ${path}: ${err.message}\n`)
+    }
     return null
   }
 }
@@ -401,8 +428,13 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
         existing.rescue = loopResult.rescue
         existing.exhausted = loopResult.exhausted
         await writeFile(evalPath, JSON.stringify(existing, null, 2) + '\n', 'utf8')
-      } catch {
-        // eval file may be absent if evaluatePhase was skipped; that's fine
+      } catch (err) {
+        // eval file may be absent if evaluatePhase was skipped; that's fine.
+        // Surface any other failure (parse error, EACCES, etc.) so it is not
+        // silently swallowed — the retry loop still continues either way.
+        if (err.code !== 'ENOENT') {
+          process.stderr.write(`[eval] failed to merge rounds[] into ${evalPath}: ${err.message}\n`)
+        }
       }
       phaseResult.round_summary = {
         final_round: loopResult.finalRound,
