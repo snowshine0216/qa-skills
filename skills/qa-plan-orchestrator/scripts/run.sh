@@ -97,7 +97,7 @@ current_round_for_phase() {
           const r = Number(t[process.argv[2] + "_round"] || 0) + 1;
           process.stdout.write(String(r));
         } catch { process.stdout.write("1"); }
-      ' "${task_file}" "${phase}"
+      ' "${task_file}" "${phase}" || printf '1'
       ;;
     *)
       printf '1\n'
