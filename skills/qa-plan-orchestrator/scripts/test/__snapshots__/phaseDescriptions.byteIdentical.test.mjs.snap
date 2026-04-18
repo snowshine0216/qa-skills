@@ -113,7 +113,17 @@ Coverage mandate:
 - Do not stop once you exhaust coverage_ledger rows — continue until ALL evidence-backed behaviors are represented.
 - When you encounter evidence about platform support (Workstation, iOS, Android), version upgrade paths, responsive UI behavior (mobile view, tablet view), or analytics tracking (Pendo), include those as subcategory-level scenarios. These will be grouped into standard checklist sections in Phase 4b.
 
-CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, or framework method names at leaf depth. Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header". Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
+CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, framework method names, or any of the banned implementation tokens below at leaf depth. Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
+
+Banned implementation tokens (validateExecutableSteps at qaPlanValidators.mjs:816 rejects any leaf line containing any of these as a substring, case-insensitive):
+- "service" (e.g. "embed page manager service" ❌; use "embed page manager", "embedding controller", or a user-visible action like "the authoring window loads")
+- "bridge api", "bridge function", "internal api", "hook", "sdk"
+- "renderproxy", "updatefuncreactcomponent"
+And the following all-caps acronyms ANYWHERE in leaf lines: DOM, API, CSS, SDK, XSS. Spell them out ("document object", "programmatic entry point", "style sheet", "software development kit", "cross-site scripting") or remove the detail entirely.
+
+Translation guidance — turn every service/component name into an observable action, not another noun: instead of "the report authoring service throws an origin-check error", say "the authoring view fails to load and the user sees an origin-check error". Instead of "call the public programmatic entry for the authoring", say "a page outside Workstation opens the authoring component and it refuses to load".
+
+Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header".
 
 Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a priority tag of the form \`* <P0>\`, \`* <P1>\`, \`* <P2>\`, or \`* <P3>\` followed by plain-prose description. The downstream layering validator detects scenario bullet rows by matching \`<P\\d+>\` anywhere on the line (see qaPlanValidators.mjs); a bullet without a \`<P?>\` tag is treated as a non-scenario layer and counts as zero scenario coverage. Use \`<P3>\` for Out of Scope / lowest-signal scenarios that phase4b may group under Out of Scope / Assumptions. Worked example:
 
