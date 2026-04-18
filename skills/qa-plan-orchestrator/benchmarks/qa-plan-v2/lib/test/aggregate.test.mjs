@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildBenchmark, computeRoundHeadlines } from '../../aggregate.mjs'
+import { buildBenchmark, buildPerPhaseMatrix, computeRoundHeadlines } from '../../aggregate.mjs'
+import { __resetMaxRoundsCache } from '../../lib/retryConfig.mjs'
 
 function makeRunDirWithEvalDir(featureId, phaseEvals = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'agg-'))
@@ -116,5 +117,74 @@ describe('aggregate — round headlines', () => {
     expect(h.round1_pass_rate).toBe(null)
     expect(h.retry_rescue_count).toBe(0)
     expect(h.exhausted_count).toBe(0)
+  })
+})
+
+describe('aggregate — retry metadata forwarding', () => {
+  it('forwards round1_ok/rescue/exhausted/final_round/run_dir into matrix cells', () => {
+    const cases = [{
+      feature_id: 'FEAT1',
+      run_dir: 'runs/2026-04-18/FEAT1',
+      phaseEvals: {
+        phase4a: {
+          validators: [], quantitative: {}, duration_ms: 100,
+          round1_ok: false, rescue: true, exhausted: false, final_round: 2,
+        },
+        phase3: {
+          validators: [], quantitative: {}, duration_ms: 50,
+        },
+      },
+    }]
+    const perPhase = buildPerPhaseMatrix(cases)
+    const cell4a = perPhase.matrix.FEAT1.phase4a
+    expect(cell4a.round1_ok).toBe(false)
+    expect(cell4a.rescue).toBe(true)
+    expect(cell4a.exhausted).toBe(false)
+    expect(cell4a.final_round).toBe(2)
+    expect(cell4a.run_dir).toBe('runs/2026-04-18/FEAT1')
+    // phase3 has no retry fields — they pass through as undefined so the
+    // dashboard's `typeof round1_ok === 'boolean'` check filters them out.
+    expect(perPhase.matrix.FEAT1.phase3.round1_ok).toBeUndefined()
+    expect(perPhase.matrix.FEAT1.phase3.rescue).toBeUndefined()
+    expect(perPhase.matrix.FEAT1.phase3.exhausted).toBeUndefined()
+    expect(perPhase.matrix.FEAT1.phase3.final_round).toBeUndefined()
+    // run_dir is copied onto every cell (including non-retry phases) so
+    // future dashboard affordances (e.g. "open artifact") can resolve paths.
+    expect(perPhase.matrix.FEAT1.phase3.run_dir).toBe('runs/2026-04-18/FEAT1')
+  })
+
+  it('emits a missing cell without run_dir when the phaseEval is absent', () => {
+    const cases = [{
+      feature_id: 'FEAT2',
+      run_dir: 'runs/2026-04-18/FEAT2',
+      phaseEvals: {}, // no phase evals at all
+    }]
+    const perPhase = buildPerPhaseMatrix(cases)
+    const cell = perPhase.matrix.FEAT2.phase4a
+    expect(cell.missing).toBe(true)
+    // The missing-branch object doesn't carry run_dir; dashboard doesn't
+    // need it because the retry-metadata check short-circuits.
+    expect(cell.run_dir).toBeUndefined()
+  })
+})
+
+describe('aggregate — metadata max_rounds', () => {
+  beforeEach(() => {
+    __resetMaxRoundsCache()
+  })
+  afterEach(() => {
+    delete process.env.MAX_PHASE_ROUNDS
+    __resetMaxRoundsCache()
+  })
+
+  it('includes max_rounds in benchmark metadata (default 3)', async () => {
+    const benchmark = await buildBenchmark({ cases: [] })
+    expect(benchmark.metadata.max_rounds).toBe(3)
+  })
+
+  it('reflects MAX_PHASE_ROUNDS when set', async () => {
+    process.env.MAX_PHASE_ROUNDS = '4'
+    const benchmark = await buildBenchmark({ cases: [] })
+    expect(benchmark.metadata.max_rounds).toBe(4)
   })
 })

@@ -24,6 +24,7 @@ import {
 import { renderFailureReport } from './lib/failureReport.mjs'
 import { deleteFeedbackFile, writeFeedbackFile } from './lib/feedbackFile.mjs'
 import { evaluatePhase, finalizeLlmGrades } from './lib/perPhaseEval.mjs'
+import { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds } from './lib/retryConfig.mjs'
 import { runPhaseWithRetries } from './lib/roundLoop.mjs'
 import { hasEvaluator } from './perPhase/index.mjs'
 
@@ -36,50 +37,11 @@ const AGENT_WAIT_TIMEOUT = 30 * 60 * 1000 // max time to wait for a spawned agen
 
 const FULL_PHASES = ['phase0', 'phase1', 'phase2', 'phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6', 'phase7']
 const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
-const RETRY_PHASES = new Set(['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6'])
 
-// Module-local cache so repeated calls (e.g. once per phase + once for the
-// summary banner) don't re-parse MAX_PHASE_ROUNDS or re-emit stderr warnings.
-let cachedMaxRounds = null
-
-// Pure: resolve MAX_PHASE_ROUNDS env var with default 3 and clamp to [1, 5].
-// Memoized — the first call that hits an invalid value emits one stderr line;
-// subsequent calls in the same process return the cached result silently.
-function getMaxRounds() {
-  if (cachedMaxRounds !== null) return cachedMaxRounds
-  const envRaw = process.env.MAX_PHASE_ROUNDS
-  if (envRaw === undefined || envRaw === '') {
-    cachedMaxRounds = 3
-    return cachedMaxRounds
-  }
-  const raw = Number(envRaw)
-  if (!Number.isFinite(raw)) {
-    process.stderr.write(`[eval] MAX_PHASE_ROUNDS="${envRaw}" is not a number, using default 3\n`)
-    cachedMaxRounds = 3
-    return cachedMaxRounds
-  }
-  const n = Math.floor(raw)
-  if (n < 1) {
-    process.stderr.write(`[eval] MAX_PHASE_ROUNDS=${n} clamped to 1\n`)
-    cachedMaxRounds = 1
-    return cachedMaxRounds
-  }
-  if (n > 5) {
-    process.stderr.write(`[eval] MAX_PHASE_ROUNDS=${n} clamped to 5\n`)
-    cachedMaxRounds = 5
-    return cachedMaxRounds
-  }
-  cachedMaxRounds = n
-  return cachedMaxRounds
-}
-
-// Test-only hook: reset the memoization cache between assertions that mutate
-// process.env.MAX_PHASE_ROUNDS. Not used in production code paths.
-export function __resetMaxRoundsCache() {
-  cachedMaxRounds = null
-}
-
-export { RETRY_PHASES, getMaxRounds }
+// RETRY_PHASES, getMaxRounds, and __resetMaxRoundsCache are re-exported from
+// ./lib/retryConfig.mjs so existing callers (and tests that import them from
+// this module) continue to work after the shared-module extraction.
+export { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds }
 
 // I/O: load the per-round post-validation record written by runPhase.runValidations.
 // ENOENT is expected between rounds; surface all other failures to stderr so

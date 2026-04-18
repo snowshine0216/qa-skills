@@ -21,6 +21,7 @@
  */
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { getMaxRounds } from './lib/retryConfig.mjs'
 import { EVALUATED_PHASES } from './perPhase/index.mjs'
 
 async function readJsonFile(path) {
@@ -62,7 +63,7 @@ function passRateOf(evaluation) {
   return +(passed / evaluation.validators.length).toFixed(3)
 }
 
-function buildPerPhaseMatrix(cases) {
+export function buildPerPhaseMatrix(cases) {
   const matrix = {}
   const artifactLinks = {}
 
@@ -84,6 +85,20 @@ function buildPerPhaseMatrix(cases) {
         quantitative: evaluation.quantitative || {},
         llm_grade: evaluation.llm_grade || null,
         missing: Boolean(evaluation.missing),
+        // Retry metadata merged into eval/<phase>.json by run-eval.mjs after
+        // the round loop completes. Non-retry phases (phase3, phase7) pass
+        // through as undefined — dashboard's `typeof round1_ok === 'boolean'`
+        // check filters them out and falls back to the pass-rate gradient.
+        round1_ok: evaluation.round1_ok,
+        final_round: evaluation.final_round,
+        rescue: evaluation.rescue,
+        exhausted: evaluation.exhausted,
+        // run_dir is passed through as-is (typically an absolute path from
+        // run-eval.mjs, or relative when callers construct it that way).
+        // Dashboard hrefs will resolve if dashboard.html is written alongside
+        // the run tree; otherwise the caller is responsible for making
+        // run_dir reachable from the dashboard's HTML location.
+        run_dir: c.run_dir,
       }
       artifactLinks[c.feature_id][phaseId] = evaluation.artifact_paths || []
     }
@@ -237,6 +252,11 @@ export async function buildBenchmark(report) {
       evals_run: cases.map((c) => c.feature_id),
       runs_per_configuration: 1,
       dry_run: Boolean(report.dry_run),
+      // Resolved from MAX_PHASE_ROUNDS (same env var run-eval.mjs uses when
+      // driving the retry loop). The dashboard reads this for tooltip
+      // rendering ("round N/M") so the heatmap reflects the ceiling the
+      // run actually used rather than dashboard.mjs's fallback default.
+      max_rounds: getMaxRounds(),
     },
     runs,
     run_summary: summarize(runs),
