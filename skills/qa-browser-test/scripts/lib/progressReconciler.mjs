@@ -4,7 +4,13 @@
 
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { updateScenarioStepBoxes, updateStatusSummary, hasNonPendingStepBox } from './progressMdWriter.mjs'
+import { updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox } from './progressMdWriter.mjs'
+
+const STATUS_LABEL = {
+  pass: '✅ Pass',
+  fail: '❌ Fail',
+  blocked: '🚫 Blocked',
+}
 
 export async function reconcileProgress(runDir) {
   const progressPath = join(runDir, 'test_progress.md')
@@ -37,6 +43,7 @@ export async function reconcileProgress(runDir) {
       stepsTotal: result.steps_total ?? 0,
       stepsPass: result.steps_pass ?? 0,
     })
+    md = updateScenarioStatus(md, result.scenario_id, STATUS_LABEL[status])
     scenariosUpdated += 1
   }
 
