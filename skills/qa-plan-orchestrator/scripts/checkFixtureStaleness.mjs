@@ -6,7 +6,9 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const SKILL_ROOT = join(__dirname, '..')
+// SKILL_ROOT_OVERRIDE lets tests redirect all paths to an isolated tmp dir so
+// `--seed` doesn't rewrite the real baseline file under version control.
+const SKILL_ROOT = process.env.SKILL_ROOT_OVERRIDE || join(__dirname, '..')
 const BASELINE_PATH = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', '.fixture-baseline.json')
 const VALIDATOR_PATH = join(SKILL_ROOT, 'scripts', 'lib', 'qaPlanValidators.mjs')
 const FIXTURE_PATH = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'fixtures', 'BCIN-7289', 'expected', 'drafts', 'qa_plan_phase6_r1.md')

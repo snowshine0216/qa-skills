@@ -44,34 +44,40 @@ describe('checkStaleness pure function', () => {
   })
 })
 
+function setupTmpSkillRoot() {
+  const dir = mkdtempSync(join(tmpdir(), 'staleness-test-'))
+  mkdirSync(join(dir, 'scripts', 'lib'), { recursive: true })
+  mkdirSync(join(dir, 'benchmarks', 'qa-plan-v2', 'fixtures', 'BCIN-7289', 'expected', 'drafts'), { recursive: true })
+  writeFileSync(join(dir, 'scripts', 'lib', 'qaPlanValidators.mjs'), '// validator\n')
+  writeFileSync(join(dir, 'benchmarks', 'qa-plan-v2', 'fixtures', 'BCIN-7289', 'expected', 'drafts', 'qa_plan_phase6_r1.md'), '# fixture\n')
+  return dir
+}
+
 describe('checkFixtureStaleness.mjs subprocess behavior', () => {
   it('pure fn sanity: checkStaleness returns ok:true when all hashes match', () => {
-    // Pure function sanity check — subprocess behavior when baseline is absent is
-    // covered by the exits-0-after-seed test (which verifies --seed creates the file)
-    // and the exits-0-on-current-repo test (which verifies the check pass path).
-    const dir = mkdtempSync(join(tmpdir(), 'staleness-test-'))
+    const r = checkStaleness({ storedValidatorHash: 'aaa', storedFixtureHash: 'bbb', currentValidatorHash: 'aaa', currentFixtureHash: 'bbb' })
+    expect(r.ok).toBe(true)
+  })
+
+  it('exits 0 after --seed creates baseline', () => {
+    const dir = setupTmpSkillRoot()
     try {
-      mkdirSync(join(dir, 'scripts', 'lib'), { recursive: true })
-      mkdirSync(join(dir, 'benchmarks', 'qa-plan-v2', 'fixtures', 'BCIN-7289', 'expected', 'drafts'), { recursive: true })
-      writeFileSync(join(dir, 'scripts', 'lib', 'qaPlanValidators.mjs'), '// validator\n')
-      writeFileSync(join(dir, 'benchmarks', 'qa-plan-v2', 'fixtures', 'BCIN-7289', 'expected', 'drafts', 'qa_plan_phase6_r1.md'), '# fixture\n')
-      const r = checkStaleness({ storedValidatorHash: 'aaa', storedFixtureHash: 'bbb', currentValidatorHash: 'aaa', currentFixtureHash: 'bbb' })
-      expect(r.ok).toBe(true)
+      const r = runScript(['--seed'], { SKILL_ROOT_OVERRIDE: dir })
+      expect(r.status).toBe(0)
+      expect(r.stdout).toContain('Baseline seeded')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
 
-  it('exits 0 after --seed creates baseline', () => {
-    const r = runScript(['--seed'])
-    expect(r.status).toBe(0)
-    expect(r.stdout).toContain('Baseline seeded')
-  })
-
   it('exits 0 on current repo (validator and fixture in sync)', () => {
-    // First seed, then run check — should pass
-    runScript(['--seed']) // ensure baseline exists
-    const r = runScript([])
-    expect(r.status).toBe(0)
+    const dir = setupTmpSkillRoot()
+    try {
+      runScript(['--seed'], { SKILL_ROOT_OVERRIDE: dir })
+      const r = runScript([], { SKILL_ROOT_OVERRIDE: dir })
+      expect(r.status).toBe(0)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

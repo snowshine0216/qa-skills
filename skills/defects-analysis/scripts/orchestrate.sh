@@ -4,6 +4,16 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SKILL_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
+
+# Test-only override: route runs to a scoped tmp dir so integration tests
+# do not leak output/defects-analysis/ into the real repo (Issue #111).
+# Exported so phase1.sh / phase3.sh subprocesses inherit the same path.
+if [[ -n "${TEST_RUNS_ROOT_OVERRIDE:-}" ]]; then
+  export RUNS_ROOT="${TEST_RUNS_ROOT_OVERRIDE}"
+else
+  export RUNS_ROOT="${REPO_ROOT}/output/defects-analysis"
+fi
+
 RAW_INPUT="${1:-}"
 shift || true
 REFRESH_MODE=""
@@ -114,7 +124,7 @@ derive_run_key() {
 }
 
 RUN_KEY="$(derive_run_key "$RAW_INPUT")"
-RUN_DIR="${REPO_ROOT}/output/defects-analysis/${RUN_KEY}"
+RUN_DIR="${RUNS_ROOT}/${RUN_KEY}"
 mkdir -p "$RUN_DIR/context" "$RUN_DIR/drafts" "$RUN_DIR/reports" "$RUN_DIR/archive"
 
 export SELECTED_MODE="$REFRESH_MODE"

@@ -1,24 +1,53 @@
 # Changelog
 
-## [0.7.33.0] - 2026-04-17
+## [0.7.34.0] - 2026-04-18
 
 ### Added
 - **`qa-browser-test`: multi-env, multi-user CLI** — callers can now declare any number of named environments per role (`library`, `webstation`, `bi_web`) and any number of named users per environment. New repeatable flags: `--library-url`, `--library-user`, `--webstation-url`, `--webstation-user`, `--bi-url`, `--bi-user`, and `--shared-user` (fans one credential across every role that doesn't already define that slot). Shorthand form (e.g. `--library-url https://...`) auto-synthesizes the `default` slot.
 - **`qa-browser-test/envParser.mjs`** — pure parser that converts CLI flags + `QA_<ROLE>_<SLOT>_{URL,USER,PASS}` env vars into the canonical `envs` structure. Enforces slot-name regex `[a-z][a-z0-9_]*`, reserves `default` for shorthand, rejects mixing shorthand and named flags within a role, and keeps passwords out of the persisted `envs` via `pass_env` references.
 - **`qa-browser-test/envParserCli.mjs`** — thin CLI wrapper that writes shell `export` statements (with single-quote escaping and defensive slot-name re-validation) to a mode-0600 temp file the shell sources and deletes.
 - **`qa-browser-test` tests** — `envParser.test.mjs`, `envParserCli.test.mjs`, `initEnvsSchema.test.mjs` cover slot parsing, shared-user fan-out, env-var precedence, shell escaping, and the canonical envs schema.
+- **`qa-browser-test`: Stage 10 final_report** — 10th stage emits a run-summary spawn manifest, resumes via `llm_compile_output.md`, and persists the final report manifest for the `qa-run-summarizer` agent.
+- **`qa-browser-test`: progress reconciler + `--reconcile-progress`** — after-the-fact step ticker that lifts skipped stages to pending, updates per-step checkboxes, and maintains the Status Summary block.
+- **`agents/qa-run-summarizer`** — new final_report stage agent synthesizing per-scenario results into the run-level summary.
+- **`agents/qa-wiki-compiler`** — new orchestrator-mode wiki compiler agent for the strategy-knowledge compile flow.
+- **`strategy-knowledge`: orchestrator-mode compile** — `compile` command emits a `SPAWN_MANIFEST:` line under `SPAWN_BRIDGE=orchestrator` and resumes via `llm_compile_output.md`. New helpers: `compilePromptBuilder`, `compileManifestBuilder`, `compileFromLlmOutput`.
+- **`knowledge/operational/admin-modeling-application-url.md`** — documents the default-home rendering trap (built-in Strategy app shadowing the custom app) and the two supported paths to reach a rendered custom application.
 
 ### Changed
 - **`qa-browser-test`: scenario prompts now enumerate slots** — `buildPlaywrightSkillRef` emits a `role.slot` URL/user table and tells executors to read passwords from `$QA_<ROLE>_<SLOT>_PASS`. Legacy single-env callers are still supported via the pre-existing fallback branch.
 - **`qa-browser-test`: `environment.json` schema** — replaced `{ url, user, project, headless }` with `{ envs, project, headless }` where `envs = { library, webstation, bi_web }` each containing `{ urls, users }`. The persisted file never contains passwords.
-- **`qa-browser-test/run.sh`** — rewritten argument parser collects `ENV_ARGS` in order, delegates parsing to `envParserCli.mjs`, rejects the legacy flags (`--env-url`, `--credentials`) with a pointer to the new flags, and exports `QA_BROWSER_ENVS_JSON` for the Node pipeline.
+- **`qa-browser-test/run.sh`** — rewritten argument parser collects `ENV_ARGS` in order, delegates parsing to `envParserCli.mjs`, rejects the legacy flags (`--env-url`, `--credentials`) with a pointer to the new flags, exports `QA_BROWSER_ENVS_JSON` for the Node pipeline, and extends the stage loop to include Stage 10 (`final_report`).
 - **`qa-browser-test` lib modules** — `testPlanBuilder`, `scenarioRunner`, `depClassifierBuilder`, `reviewRubrics`, `runStage`, `progressBuilder`, `workflowState`, `debugLog` updated to consume the new `envs` shape and route per-scenario slot references through `resolveSlotRef` / `interpolateSlotRefs`.
-- **`qa-plan-orchestrator` fixture baseline** — `.fixture-baseline.json` rolled forward to `07fa4db` (post-`0.7.32.0` main).
+- **`qa-browser-test`: per-step checkbox ticking + Status Summary block** — `runExecution` now ticks per-step checkboxes as work lands and maintains the Status Summary section in `test_progress.md`.
+- **`strategy-knowledge`: `inject` manifest emit** — `inject` command now emits a spawn manifest under `SPAWN_BRIDGE=orchestrator`, aligning with the new compile flow.
+- **`qa-plan-orchestrator` fixture baseline** — `.fixture-baseline.json` rolled forward to `b265601` (post-0.7.33.0 branch HEAD).
+
+### Fixed
+- **`qa-browser-test`: bash 3.x empty-array safety** — `--reconcile-progress` path hardened against `set -u` + empty array expansion on macOS bash 3.x.
+- **`strategy-knowledge`: `injectKnowledge` tests + resume-mode error** — hardened tests and produced a friendlier error when resume-mode encounters missing input.
 
 ### Removed
 - **`qa-browser-test`: legacy single-env flags and env vars** — `--env-url`, `--credentials`, `QA_BROWSER_TEST_USER`, and `QA_BROWSER_TEST_PASS` are gone. `run.sh` prints a targeted error pointing callers at the replacement flags. Old runs cannot be resumed against the new release.
 - **`qa-browser-test/scripts/lib/common.sh`: `check_credentials`** — replaced by `envParserCli.mjs`.
 - **`jenkins`: `cancel-queue` command** — removed from the CLI and the `COMMANDS` list. Callers should cancel via the Jenkins UI or use the build-level `stop` command.
+
+## [0.7.33.0] - 2026-04-17
+
+### Added
+- **`qa-plan-orchestrator` benchmark: per-phase observability pipeline** — the qa-plan-v2 harness now emits structured pass/fail, quantitative counts, wall-clock timing, and (optionally) LLM-judged quality scores after every phase (3, 4a, 4b, 5a, 5b, 6, 7), persisted as `runDir/eval/<phase>.json`. Behavior of the existing four end-to-end validators is unchanged — they remain the merge gate; per-phase signal is observability-first.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/perPhase/`** — seven pure evaluator modules with `evaluate({ runDir, featureId, task, run })` contracts. `phase3.mjs` checks the 12 required ledger sections and candidate counts; `phase4a.mjs` scans for banned placeholder phrases and the journey-synthesis table on user-facing features; `phase4b.mjs` validates the canonical top-layer subset; `phase5a.mjs` and `phase5b.mjs` parse verdicts and measure citation density / checkpoint coverage; `phase6.mjs` wraps the four production validators under the per-phase namespace; `phase7.mjs` covers finalization artifacts.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/lib/perPhaseEval.mjs`** — dispatcher that reads `task.json`/`run.json` and routes to the right evaluator. Evaluator crashes are surfaced as a single `evaluator_error` validator row rather than aborting the run. Reads optional `eval/spawn_meta_<phase>.json` side-car for per-phase token/model metadata (degrades cleanly when bridges don't emit it).
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/lib/llmGrader.mjs`** — optional LLM quality grader gated behind `ENABLE_LLM_GRADER=true`. Two modes: `manifest` (default, emits `SPAWN_MANIFEST:` line for the outer orchestrator to dispatch a general-purpose subagent, polls result JSON up to 5 min) and `stub` (writes the rendered prompt only, safe for headless CI). Seven grader prompt templates under `perPhase/graderPrompts/`.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/aggregate.mjs`** — reads the eval JSON report and per-`runDir` `eval/*.json` files, emits a skill-creator-compatible `benchmark.json` extended with a `per_phase` block (matrix of pass_rate / duration_ms / validators per case×phase, plus `artifact_links` for click-through).
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/dashboard.mjs`** — renders a self-contained ~16 KB HTML dashboard: pass-rate heatmap, stacked per-phase timing bars, click-through detail panels with quantitative tables and optional LLM grades. All user-derived strings escaped; no external assets.
+- **`qa-plan-orchestrator`: `npm run eval:aggregate` / `eval:dashboard`** — package scripts for the aggregation and dashboard steps.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/PLAN_PER_PHASE_EVAL.md`** — design doc covering soundness assessment of the pre-existing benchmark, architecture, phase-by-phase validator rationale, LLM grader design, and a 7-step rollout roadmap.
+
+### Changed
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/run-eval.mjs`** — `runCase()` now measures wall-clock per phase, calls `evaluatePhase()` after each phase that has a registered evaluator, and finalizes in-flight LLM grader promises before returning (including on the early-exit failure path). `--validators-only` mode and exit codes are unchanged.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/README.md`** — adds a "Per-phase observability" section documenting the new pipeline, the token/cost side-car contract, grader modes, and the dashboard generation command; points at the plan doc.
+- **`qa-plan-orchestrator/benchmarks/qa-plan-v2/.fixture-baseline.json`** — refresh `baseline_commit` to the current `main` HEAD (`07fa4db`) so `checkFixtureStaleness` treats the existing BCIN-7289 fixture as in-sync.
 
 ## [0.7.32.0] - 2026-04-16
 

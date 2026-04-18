@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONTEXT_DIR="$RUN_DIR/context"
 RUN_KEY="$(basename "$RUN_DIR")"
 REPO_ROOT="${REPO_ROOT:-$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)}"
-RUNS_ROOT="$REPO_ROOT/output/defects-analysis"
+RUNS_ROOT="${RUNS_ROOT:-$REPO_ROOT/output/defects-analysis}"
 
 # Parse named args after positional $1/$2
 QA_OWNER_CLI=""

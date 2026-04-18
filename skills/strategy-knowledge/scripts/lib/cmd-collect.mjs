@@ -46,7 +46,10 @@ if (!source || !runKey) {
 
 // Resolve directories
 const repoRoot = join(knowledgeDir, '..')
-const outputDir = join(repoRoot, 'output')
+// OUTPUT_DIR_OVERRIDE is a test-only escape hatch that lets unit tests point
+// the collect at a scoped tmp dir instead of the real repo `output/`, which
+// prevents cross-test contamination (see Issue #111).
+const outputDir = process.env.OUTPUT_DIR_OVERRIDE || join(repoRoot, 'output')
 const rawDir = join(knowledgeDir, 'raw')
 
 try {
