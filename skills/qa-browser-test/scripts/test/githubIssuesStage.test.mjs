@@ -67,4 +67,29 @@ describe('runGithubIssuesStage', () => {
     expect(filed).toEqual({ filed: [], failed: [], skipped: 'user-declined' })
     await rm(runDir, { recursive: true, force: true })
   })
+
+  it('uses the default runReportRelPath when none is provided', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'github-stage-'))
+    await writeFile(join(runDir, 'improvement_suggestions.md'), suggestions, 'utf8')
+    await runGithubIssuesStage({ runId: 'RDEF', runDir, selectionInput: '1', dryRun: true })
+    const filed = JSON.parse(await readFile(join(runDir, 'github_issues_filed.json'), 'utf8'))
+    expect(filed.filed[0].dryRunCommand).toContain('output/qa-browser-test/RDEF/final_report.md')
+    await rm(runDir, { recursive: true, force: true })
+  })
+
+  it('accepts a custom runReportRelPath and passes it through to the issue body', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'github-stage-'))
+    await writeFile(join(runDir, 'improvement_suggestions.md'), suggestions, 'utf8')
+    await runGithubIssuesStage({
+      runId: 'R1',
+      runDir,
+      selectionInput: '1',
+      dryRun: true,
+      runReportRelPath: 'output/qa-plan-orchestrator/R1/plan.md',
+    })
+    const filed = JSON.parse(await readFile(join(runDir, 'github_issues_filed.json'), 'utf8'))
+    expect(filed.filed[0].dryRunCommand).toContain('output/qa-plan-orchestrator/R1/plan.md')
+    expect(filed.filed[0].dryRunCommand).not.toContain('qa-browser-test/R1/final_report.md')
+    await rm(runDir, { recursive: true, force: true })
+  })
 })

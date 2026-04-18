@@ -26,7 +26,8 @@ async function promptSelection(count) {
   }
 }
 
-export async function runGithubIssuesStage({ runId, runDir, selectionInput, dryRun = false, repo }) {
+export async function runGithubIssuesStage({ runId, runDir, selectionInput, dryRun = false, repo, runReportRelPath }) {
+  const reportRelPath = runReportRelPath ?? `output/qa-browser-test/${runId}/final_report.md`
   const outPath = join(runDir, 'github_issues_filed.json')
   const suggestionsPath = join(runDir, 'improvement_suggestions.md')
 
@@ -65,7 +66,7 @@ export async function runGithubIssuesStage({ runId, runDir, selectionInput, dryR
 
   const result = await fileIssuesForSuggestions(suggestions, {
     runId,
-    runReportRelPath: `output/qa-browser-test/${runId}/final_report.md`,
+    runReportRelPath: reportRelPath,
   }, { selectionInput: resolvedSelection, dryRun, repo })
 
   const issueResult = (result.filed.length === 0 && result.failed.length === 0)
