@@ -46,10 +46,12 @@ async function main() {
     }
     if (sub === 'aggregate') {
       const runIdIdx = rest.indexOf('--run-id')
-      const runId = runIdIdx !== -1 ? rest[runIdIdx + 1] : 'unknown'
+      const runId = (runIdIdx !== -1 ? rest[runIdIdx + 1] : undefined) || 'unknown'
       let raw = ''
       try { raw = await readFile(eventsPath, 'utf8') } catch { /* empty run */ }
-      const events = raw.trim().split('\n').filter(Boolean).map(l => JSON.parse(l))
+      const events = raw.trim().split('\n').filter(Boolean).flatMap((l, i) => {
+        try { return [JSON.parse(l)] } catch { console.warn(`[cost-tracker] skipping corrupt events line ${i + 1}`); return [] }
+      })
       const usageReports = await collectUsageReports(runDir, { stageFiles: STAGE_USAGE_FILES })
       const report = aggregateEvents({ runId, events, usageReports })
       await writeFile(join(runDir, 'cost_report.json'), JSON.stringify(report, null, 2) + '\n', 'utf8')
