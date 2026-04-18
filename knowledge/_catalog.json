@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_hash": "1ee0db7abdbdba344b112ba9eba508ee",
+  "content_hash": "6ebce3e6084a62d7dbdf9e6bef9b4d8b",
   "entries": [
     {
       "slug": "import-prompt-progress",
@@ -35,7 +35,7 @@
       "search_text": "admin modeling — obtaining the final application url admin-modeling application library url navigation browser-automation admin modeling — obtaining the final application url after **creating or editing** an application in the microstrategy library admin console ( ), the url bar still shows the **editor route**, not the actual rendered application. the current page address is the form, not the result. the trap the default browser url (e.g. or similar) is the **editing surface**. navigating to it does not render the published application — it reopens the editor for the same admin user. a test scenario that assumes \"",
       "body_path": "operational/admin-modeling-application-url.md",
       "created_at": "2026-04-16T17:35:00Z",
-      "updated_at": "2026-04-16T17:35:00Z",
+      "updated_at": "2026-04-17T16:30:00Z",
       "source": "qa-browser-test/BCIN-2681"
     },
     {
@@ -87,6 +87,25 @@
       "body_path": "operational/session-timeout-handling.md",
       "created_at": "2026-04-08T09:00:00Z",
       "updated_at": "2026-04-14T10:00:00Z",
+      "source": "qa-browser-test/BCIN-2681"
+    },
+    {
+      "slug": "system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681",
+      "title": "System Status Banner — Schedule, Locale, and Timezone Patterns",
+      "type": "operational",
+      "tags": [
+        "library",
+        "webstation",
+        "selector",
+        "i18n",
+        "api",
+        "regression"
+      ],
+      "status": "draft",
+      "search_text": "system status banner — schedule, locale, and timezone patterns library webstation selector i18n api regression the microstrategy library \"system status schedule\" feature renders an application-scoped banner driven by settings on a custom application. during the bcin-2681 run (23 pass / 3 fail / 5 blocked across 31 scenarios), the most reusable insights were not about the banner copy itself but about the surrounding plumbing: how to authenticate against the rest api for direct writes, how to construct deterministic urls to the rendered application surface, how the admin-modeling time picker stores bst/dst",
+      "body_path": "operational/system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681.md",
+      "created_at": "2026-04-18T03:02:58.425Z",
+      "updated_at": "2026-04-18T03:02:58.425Z",
       "source": "qa-browser-test/BCIN-2681"
     }
   ]
