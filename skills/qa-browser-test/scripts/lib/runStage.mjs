@@ -1018,6 +1018,67 @@ async function runKnowledgeInjection(state, opts) {
   }
 }
 
+async function runFinalReport(state, opts) {
+  const { task, run } = state
+  const stage = task.stages.final_report
+  if (stage?.status === 'completed') return state
+
+  const reportPath = join(opts.runDir, 'final_report.md')
+
+  // Resume: subagent already wrote final_report.md
+  if (stage?.status === 'in_progress' && existsSync(reportPath)) {
+    const { task: completedTask, run: completedRun } = finishStage(task, run, 'final_report')
+    return { ...state, task: completedTask, run: completedRun }
+  }
+
+  // Retry guard
+  if (stage?.status === 'in_progress') {
+    const attempts = (run.spawn_history || []).filter(s => s.stage === 'final_report').length
+    if (attempts >= MAX_SPAWN_ATTEMPTS) {
+      throw new Error(`final_report stage failed after ${attempts} spawn attempts. Missing: final_report.md`)
+    }
+  }
+
+  // Build prompt + manifest
+  const { buildFinalReportPrompt, buildFinalReportManifest } = await import('./finalReportBuilder.mjs')
+  const scenarioResults = []
+  const { readdir } = await import('node:fs/promises')
+  const entries = await readdir(opts.runDir).catch(() => [])
+  for (const f of entries.sort()) {
+    if (!/^scenario_result_scenario-\d+\.json$/.test(f)) continue
+    const r = await readJson(join(opts.runDir, f), null)
+    if (r) scenarioResults.push(r)
+  }
+  const counts = scenarioResults.reduce((acc, r) => {
+    const k = ['pass', 'fail', 'blocked'].includes(r.status) ? r.status : 'pass'
+    acc[k] = (acc[k] || 0) + 1
+    return acc
+  }, { pass: 0, fail: 0, blocked: 0 })
+
+  const prompt = buildFinalReportPrompt({
+    runId: task.run_id,
+    runDir: opts.runDir,
+    summary: { total: scenarioResults.length, ...counts },
+    scenarioResults,
+    lessonsLearnedPath: join(opts.runDir, 'lessons_learned.md'),
+    outputFile: reportPath,
+  })
+  const manifest = buildFinalReportManifest(opts.runDir, prompt)
+  const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
+  await writeJson(manifestPath, manifest)
+
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'final_report')
+  const runWithHistory = appendSpawnHistory(updatedRun, {
+    stage: 'final_report',
+    subagent: 'qa-run-summarizer',
+    manifest: manifestPath,
+    status: 'pending',
+    attempt: (run.spawn_history || []).filter(s => s.stage === 'final_report').length + 1,
+  })
+  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  throw spawnSignal(manifestPath)
+}
+
 // --- Main dispatch ---
 
 const STAGE_HANDLERS = {
@@ -1031,6 +1092,7 @@ const STAGE_HANDLERS = {
   execution: runExecution,
   learning: runLearning,
   knowledge_injection: runKnowledgeInjection,
+  final_report: runFinalReport,
 }
 
 async function main() {
