@@ -10,7 +10,7 @@
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,6 +43,24 @@ const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
 // this module) continue to work after the shared-module extraction.
 export { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds }
 
+// Exported for tests — production callers use it through the retry loop in
+// handleRoundFailure. The round value in task.json advances by 1 each round.
+export { bumpTaskPhaseRound, writeFailureReportFile }
+
+// Ensures runDir/eval exists before writing the failure report. The retry
+// phase writes runValidations results into runDir/eval, which normally
+// creates the directory. But if the phase subprocess crashes before
+// runValidations fires (e.g. missing fixture, spawn error), eval/ may be
+// absent and a raw writeFile would throw ENOENT — masking the original
+// failure. Creating the dir first keeps the failure report visible.
+async function writeFailureReportFile({ runDir, phaseId, report }) {
+  const evalDir = join(runDir, 'eval')
+  await mkdir(evalDir, { recursive: true })
+  const reportPath = join(evalDir, `failure_report_${phaseId}.md`)
+  await writeFile(reportPath, report, 'utf8')
+  return reportPath
+}
+
 // I/O: load the per-round post-validation record written by runPhase.runValidations.
 // ENOENT is expected between rounds; surface all other failures to stderr so
 // malformed or unreadable records are not silently hidden from the retry loop.
@@ -59,11 +77,16 @@ async function loadPostValidationRecord(runDir, phaseId) {
 }
 
 // I/O: load, mutate, and save task.json to advance <phaseId>_round between rounds.
+// A hand-edited or corrupted task.json can carry a non-numeric round value;
+// treat any non-finite parse as 0 so we never write NaN back (which would
+// cascade into `qa_plan_<phase>_rNaN.md` paths and feedback-injection checks).
 async function bumpTaskPhaseRound(runDir, phaseId) {
   const taskPath = join(runDir, 'task.json')
   const task = JSON.parse(await readFile(taskPath, 'utf8'))
   const key = `${phaseId}_round`
-  task[key] = Number(task[key] || 0) + 1
+  const parsedRound = Number(task[key])
+  const currentRound = Number.isFinite(parsedRound) ? parsedRound : 0
+  task[key] = currentRound + 1
   await writeFile(taskPath, JSON.stringify(task, null, 2) + '\n', 'utf8')
 }
 
@@ -345,8 +368,7 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
         const report = renderFailureReport({
           phaseId, featureId, maxRounds, rounds: loopResult.rounds,
         })
-        const reportPath = join(runDir, 'eval', `failure_report_${phaseId}.md`)
-        await writeFile(reportPath, report, 'utf8')
+        await writeFailureReportFile({ runDir, phaseId, report })
         process.stderr.write(`\n===== ${phaseId.toUpperCase()} FAILURE REPORT =====\n${report}\n=====\n`)
       }
     } else {
