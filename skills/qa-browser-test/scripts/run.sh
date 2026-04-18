@@ -106,6 +106,7 @@ DEBUG_FLAG=""
 DRY_RUN=""
 SKIP_CONFIRM=""
 SCENARIO_FILTER=""
+RECONCILE_PROGRESS=""
 ENV_ARGS=()
 
 reject_legacy_flag() {
@@ -174,6 +175,7 @@ while [[ $# -gt 0 ]]; do
     --debug) DEBUG_FLAG="true" ;;
     --dry-run) DRY_RUN="true" ;;
     --skip-confirm) SKIP_CONFIRM="true" ;;
+    --reconcile-progress) RECONCILE_PROGRESS="1" ;;
     --scenario)
       shift
       SCENARIO_FILTER="${1:-}"
@@ -227,11 +229,22 @@ else
   log_info "=== qa-browser-test: ${RUN_ID} ==="
 fi
 
+# Reconcile progress: replay step-tick + status-summary writes against existing
+# scenario_result_*.json files. Also exported so child runStage.mjs calls can
+# lift any 'skipped' stages back to 'pending' (see Task 16: shouldRetrySkipped).
+if [[ -n "${RECONCILE_PROGRESS}" ]]; then
+  export RECONCILE_PROGRESS
+  log_info "Reconcile progress: scanning existing scenario_result_*.json"
+  if ! node "${SCRIPT_DIR}/lib/reconcileCli.mjs" "${RUN_DIR}"; then
+    printf '[%s] WARN  Reconcile failed (non-fatal)\n' "$(date +"%Y-%m-%dT%H:%M:%S")" >&2
+  fi
+fi
+
 # Parse env args via envParserCli — writes exports to a temp file we source.
 ENV_EXPORTS_FILE="$(mktemp)"
 trap 'rm -f "${ENV_EXPORTS_FILE}"' EXIT
 
-if ! node "${SCRIPT_DIR}/lib/envParserCli.mjs" "${ENV_ARGS[@]}" --write-exports "${ENV_EXPORTS_FILE}"; then
+if ! node "${SCRIPT_DIR}/lib/envParserCli.mjs" "${ENV_ARGS[@]+"${ENV_ARGS[@]}"}" --write-exports "${ENV_EXPORTS_FILE}"; then
   log_error "Env parse failed — fix the flags above and retry."
   exit 1
 fi
