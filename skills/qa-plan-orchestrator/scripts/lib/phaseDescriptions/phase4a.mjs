@@ -46,12 +46,15 @@ After identifying user journeys, emit a literal \`## Journey Synthesis Table\` h
 
 See references/journey-synthesis-contract.md for format rules and N/A justification patterns. The \`## Journey Synthesis Table\` heading is preserved verbatim through later phases — if the heading is missing at phase4a, phase4a re-runs.
 
-Concrete example row:
+Concrete example row (use the Unicode arrow "→" U+2192, NOT the ASCII "->" digraph):
 | Edit embedded report | Open report → Edit cell → Save draft | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |
+
+CRITICAL — no ASCII arrows anywhere in the draft. validatePhase4aSubcategoryDraft (qaPlanValidators.mjs:1017) fails the draft the moment it sees the literal two-character sequence "->" (dash + greater-than). Use the Unicode arrow "→" (U+2192) or the plain word "then" in every chain step, including rows of the Journey Synthesis Table. Search the finished draft for "->" before signalling completion; if any match, replace each with "→" or "then".
 
 MANDATORY FINAL CHECKLIST before writing ${paths.outputDraftPath}:
 - [ ] The draft contains \`## Journey Synthesis Table\` as a literal \`## \` heading (copy verbatim — no h3, no renaming).
 - [ ] \`## Journey Synthesis Table\` has at least one data row following the pipe-delimited header (\`| journey_name | … |\`); an empty table fails the post-validator at qaPlanValidators.mjs:1730.
 - [ ] Every journey identified in the draft appears as its own row; if a journey has no interruption or recovery path, fill the column with an N/A justification rather than leaving the row out.
+- [ ] The draft contains zero occurrences of the ASCII "->" digraph (grep for it in the finished file); every chain arrow uses "→" or "then".
 Do not report completion until every box is checked — the retry loop will fail this phase otherwise.` : ''}`
 }
