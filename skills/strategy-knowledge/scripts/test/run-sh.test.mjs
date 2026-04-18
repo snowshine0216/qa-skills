@@ -317,6 +317,29 @@ Session timeout handling and recovery patterns.
       rmSync(tmpDir, { recursive: true, force: true })
     })
 
+    it('respects OUTPUT_DIR_OVERRIDE when collecting from a seeded tmp dir', () => {
+      const tmpKnowledge = mkdtempSync(join(tmpdir(), 'sk-collect-override-'))
+      const tmpOutput = mkdtempSync(join(tmpdir(), 'sk-collect-output-'))
+      mkdirSync(join(tmpKnowledge, 'raw'), { recursive: true })
+      const seededRun = join(tmpOutput, 'qa-browser-test', 'BCIN-9101')
+      mkdirSync(seededRun, { recursive: true })
+      writeFileSync(join(seededRun, 'lessons_learned.md'), '# Override test')
+      try {
+        const result = run(
+          ['collect', '--source', 'qa-browser-test', '--run', 'BCIN-9101'],
+          { KNOWLEDGE_DIR: tmpKnowledge, OUTPUT_DIR_OVERRIDE: tmpOutput }
+        )
+        expect(result.status).toBe(0)
+        expect(result.stdout).toContain('Collected')
+        expect(
+          existsSync(join(tmpKnowledge, 'raw', 'qa-browser-test', 'BCIN-9101', 'lessons_learned.md'))
+        ).toBe(true)
+      } finally {
+        rmSync(tmpKnowledge, { recursive: true, force: true })
+        rmSync(tmpOutput, { recursive: true, force: true })
+      }
+    })
+
     it('shows help with --help', () => {
       const result = run(['collect', '--help'])
       expect(result.status).toBe(0)
