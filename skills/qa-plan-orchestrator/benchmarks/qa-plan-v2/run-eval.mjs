@@ -271,9 +271,13 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
     let attempt = 1
     try {
       const taskJson = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-      const roundKey = `${phaseId}_round`
-      if (typeof taskJson?.[roundKey] === 'number' && taskJson[roundKey] > 0) {
-        attempt = taskJson[roundKey]
+      const ROUND_TRACKED = ['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6']
+      if (ROUND_TRACKED.includes(phaseId)) {
+        // Use getNextPhaseRound (current + 1) to match the artifact index that
+        // runPhase.mjs will write. taskJson may be stale on first call but
+        // round 0 → attempt 1 is correct for a fresh run.
+        const current = Number(taskJson?.[`${phaseId}_round`] || 0)
+        attempt = current + 1
       }
     } catch { /* default 1 */ }
     try { await cmdStartEnd('start', runDir, phaseId, attempt) }
