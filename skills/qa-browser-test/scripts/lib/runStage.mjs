@@ -905,43 +905,88 @@ async function runLearning(state, opts) {
 
 async function runKnowledgeInjection(state, opts) {
   const { task, run } = state
-  if (task.stages.knowledge_injection?.status === 'completed' || task.stages.knowledge_injection?.status === 'skipped') return state
+  const stage = task.stages.knowledge_injection
+  if (stage?.status === 'completed') return state
 
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_injection')
+  const repoRoot = resolve(MODULE_DIR, '../../../..')
+  const outputDir = process.env.QA_BROWSER_TEST_OUTPUT_DIR
+    ? resolve(process.env.QA_BROWSER_TEST_OUTPUT_DIR)
+    : join(repoRoot, 'output')
+  const knowledgeDir = process.env.KNOWLEDGE_DIR
+    ? resolve(process.env.KNOWLEDGE_DIR)
+    : join(repoRoot, 'knowledge')
   const runKey = task.run_id || basename(opts.runDir)
+  const llmOutputFile = join(knowledgeDir, 'raw', 'qa-browser-test', runKey, 'llm_compile_output.md')
 
+  // Resume: if stage in_progress AND llm_compile_output.md exists, finalize.
+  if (stage?.status === 'in_progress' && existsSync(llmOutputFile)) {
+    try {
+      const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+      const result = await injectKnowledge('qa-browser-test', runKey, undefined, {
+        outputDir, knowledgeDir, llmOutputFile,
+      })
+      if (result.compiled) {
+        console.log(`[wiki:inject] Article written: ${result.articlePath}`)
+        // Trigger reindex synchronously (best-effort, non-fatal).
+        const { spawnSync } = await import('node:child_process')
+        spawnSync('bash', ['skills/strategy-knowledge/scripts/run.sh', 'reindex'], {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          timeout: 30000,
+          env: { ...process.env, KNOWLEDGE_DIR: knowledgeDir },
+        })
+        const { task: completedTask, run: completedRun } = finishStage(task, run, 'knowledge_injection')
+        return { ...state, task: completedTask, run: completedRun }
+      }
+      const reason = result.error || result.reason || 'unknown'
+      console.log(`[wiki:inject] Skipped: ${reason}`)
+      const { task: skippedTask, run: skippedRun } = finishStage(task, run, 'knowledge_injection', {
+        status: 'skipped', skipped_reason: reason,
+      })
+      return { ...state, task: skippedTask, run: skippedRun }
+    } catch (err) {
+      console.log(`[wiki:inject] Resume failed: ${err.message}`)
+      const { task: skippedTask, run: skippedRun } = finishStage(task, run, 'knowledge_injection', {
+        status: 'skipped', skipped_reason: err.message,
+      })
+      return { ...state, task: skippedTask, run: skippedRun }
+    }
+  }
+
+  // Emit: build manifest and pause.
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_injection')
   try {
     const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
-    const repoRoot = resolve(MODULE_DIR, '../../../..')
-    const outputDir = join(repoRoot, 'output')
-    const knowledgeDir = process.env.KNOWLEDGE_DIR
-      ? resolve(process.env.KNOWLEDGE_DIR)
-      : join(repoRoot, 'knowledge')
-    const result = await injectKnowledge('qa-browser-test', runKey, undefined, { outputDir, knowledgeDir })
-
+    const result = await injectKnowledge('qa-browser-test', runKey, undefined, {
+      outputDir, knowledgeDir, bridge: 'orchestrator',
+    })
+    if (result.pending && result.manifestPath) {
+      const runWithHistory = appendSpawnHistory(updatedRun, {
+        stage: 'knowledge_injection',
+        subagent: 'qa-wiki-compiler',
+        manifest: result.manifestPath,
+        status: 'pending',
+        attempt: (run.spawn_history || []).filter(s => s.stage === 'knowledge_injection').length + 1,
+      })
+      await saveState({ ...state, task: updatedTask, run: runWithHistory })
+      throw spawnSignal(result.manifestPath)
+    }
     if (result.compiled) {
-      console.log(`[wiki:inject] Knowledge compiled for ${runKey}: ${result.articlePath}`)
+      console.log(`[wiki:inject] Compiled inline: ${result.articlePath}`)
       const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'knowledge_injection')
       return { ...state, task: completedTask, run: completedRun }
     }
-
-    const skipReason = result.reason || result.error || 'no-files-collected'
-    console.log(`[wiki:inject] Injection skipped (${skipReason})`)
+    const reason = result.reason || result.error || 'no-files-collected'
+    console.log(`[wiki:inject] Skipped (${reason})`)
     const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_injection', {
-      status: 'skipped',
-      skipped_reason: skipReason,
+      status: 'skipped', skipped_reason: reason,
     })
     return { ...state, task: skippedTask, run: skippedRun }
-  } catch (importErr) {
-    // Strategy-knowledge module unavailable — print advisory and mark skipped
-    console.log(`[wiki:inject] Injection failed (non-fatal): ${importErr.message}`)
-    try {
-      const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
-      console.log(buildAdvisoryMessage('qa-browser-test', runKey))
-    } catch { /* advisory module unavailable */ }
+  } catch (err) {
+    if (err?.type === 'SpawnSignal') throw err
+    console.log(`[wiki:inject] Failed: ${err.message}`)
     const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_injection', {
-      status: 'skipped',
-      skipped_reason: importErr.message,
+      status: 'skipped', skipped_reason: err.message,
     })
     return { ...state, task: skippedTask, run: skippedRun }
   }
