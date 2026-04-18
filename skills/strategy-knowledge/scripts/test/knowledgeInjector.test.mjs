@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { injectKnowledge } from '../lib/knowledgeInjector.mjs'
@@ -105,8 +105,37 @@ describe('injectKnowledge — orchestrator emit mode', () => {
       expect(result.pending).toBe(true)
       expect(result.manifestPath).toMatch(/spawn_manifest_compile\.json$/)
       expect(result.llmOutputFile).toMatch(/llm_compile_output\.md$/)
+
+      // Verify on-disk artifacts exist and the manifest is well-formed.
+      expect(existsSync(result.manifestPath)).toBe(true)
+      const manifest = JSON.parse(readFileSync(result.manifestPath, 'utf8'))
+      expect(manifest.requests[0].openclaw.agentName).toBe('qa-wiki-compiler')
+      expect(manifest.requests[0].openclaw.args.output_file).toBe(result.llmOutputFile)
+      expect(manifest.requests[0].openclaw.args.task).toContain('lessons')
     } finally {
       process.env.SPAWN_BRIDGE = prevBridge
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns a friendly error when opts.llmOutputFile points to a missing file (resume mode)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'inject-resume-missing-'))
+    const outputDir = join(root, 'output')
+    const knowledgeDir = join(root, 'kb')
+    const rawDir = join(knowledgeDir, 'raw')
+    mkdirSync(join(outputDir, 'qa-browser-test', 'BCIN-2681'), { recursive: true })
+    writeFileSync(join(outputDir, 'qa-browser-test', 'BCIN-2681', 'lessons.md'), '# lessons')
+    mkdirSync(join(knowledgeDir, 'operational'), { recursive: true })
+    writeFileSync(join(knowledgeDir, '_catalog.json'), JSON.stringify({ entries: [] }))
+    try {
+      const result = await injectKnowledge('qa-browser-test', 'BCIN-2681', undefined, {
+        outputDir, knowledgeDir, rawDir,
+        llmOutputFile: join(root, 'does-not-exist.md'),
+      })
+      expect(result.compiled).toBe(false)
+      expect(result.error).toMatch(/LLM output file not found/)
+      expect(result.retryCommand).toMatch(/strategy-knowledge\/scripts\/run\.sh compile/)
+    } finally {
       rmSync(root, { recursive: true, force: true })
     }
   })

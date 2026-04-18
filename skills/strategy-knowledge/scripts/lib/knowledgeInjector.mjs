@@ -13,7 +13,7 @@
 
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
 
@@ -27,7 +27,7 @@ async function loadDefaultCompile() {
 }
 async function loadCompileFromLlmOutput() {
   const mod = await import('./articleCompiler.mjs')
-  return mod.compileFromLlmOutput
+  return { compileFromLlmOutput: mod.compileFromLlmOutput, buildRetryCommand: mod.buildRetryCommand }
 }
 async function loadRawHelpers() {
   const mod = await import('./articleCompiler.mjs')
@@ -61,7 +61,7 @@ function defaultPaths() {
  *   outputDir?: string, knowledgeDir?: string, rawDir?: string,
  *   bridge?: string, llmOutputFile?: string,
  *   callBridge?: Function, collectFn?: Function, compileFn?: Function
- * }} [opts]
+ * }} [opts] - bridge: override SPAWN_BRIDGE for this call (e.g., 'orchestrator' forces manifest-emit mode without mutating the env var).
  * @returns {Promise<{
  *   compiled: boolean,
  *   pending?: boolean,
@@ -87,9 +87,18 @@ export async function injectKnowledge(source, runKey, _runDir, opts = {}) {
       return { compiled: false, reason: 'no-files-collected', warnings: collectResult.warnings ?? [] }
     }
 
+    // Resume takes priority over orchestrator-emit when both signals are present — file existence is the stronger intent signal.
     // Resume path: orchestrator already produced an llm output file.
     if (opts.llmOutputFile) {
-      const compileFromLlmOutput = await loadCompileFromLlmOutput()
+      const { compileFromLlmOutput, buildRetryCommand } = await loadCompileFromLlmOutput()
+      if (!existsSync(opts.llmOutputFile)) {
+        return {
+          compiled: false,
+          error: `LLM output file not found at ${opts.llmOutputFile}`,
+          retryCommand: buildRetryCommand(source, runKey),
+          warnings: collectResult.warnings ?? [],
+        }
+      }
       const llmOutput = readFileSync(opts.llmOutputFile, 'utf8')
       const compileResult = await compileFromLlmOutput({ source, runKey, llmOutput, knowledgeDir })
       if (compileResult.error) {
