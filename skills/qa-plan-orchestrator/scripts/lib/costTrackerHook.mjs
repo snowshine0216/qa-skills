@@ -5,7 +5,7 @@
 // parent run.sh flow.
 
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join, resolve, dirname } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   buildStartEvent,
@@ -16,8 +16,6 @@ import { renderReportMarkdown } from '../../../../lib/cost-tracker/reportBuilder
 import { collectUsageReportsWithFallback } from '../../../../lib/cost-tracker/usageParser.mjs'
 import { estimateTokensFromText } from '../../../../lib/cost-tracker/tokenEstimator.mjs'
 import { buildStageFileMap } from './costHookBridge.mjs'
-
-const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 async function readTask(runDir) {
   try {
