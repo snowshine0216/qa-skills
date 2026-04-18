@@ -10,7 +10,7 @@
  */
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, statSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,7 +21,10 @@ import {
   validateFinalLayering,
   validateXMindMarkHierarchy,
 } from '../../scripts/lib/qaPlanValidators.mjs'
+import { renderFailureReport } from './lib/failureReport.mjs'
+import { deleteFeedbackFile, writeFeedbackFile } from './lib/feedbackFile.mjs'
 import { evaluatePhase, finalizeLlmGrades } from './lib/perPhaseEval.mjs'
+import { runPhaseWithRetries } from './lib/roundLoop.mjs'
 import { hasEvaluator } from './perPhase/index.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -33,6 +36,47 @@ const AGENT_WAIT_TIMEOUT = 30 * 60 * 1000 // max time to wait for a spawned agen
 
 const FULL_PHASES = ['phase0', 'phase1', 'phase2', 'phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6', 'phase7']
 const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
+const RETRY_PHASES = new Set(['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6'])
+
+// Pure: resolve MAX_PHASE_ROUNDS env var with default 3 and clamp to [1, 5].
+function getMaxRounds() {
+  const envRaw = process.env.MAX_PHASE_ROUNDS
+  if (envRaw === undefined || envRaw === '') return 3
+  const raw = Number(envRaw)
+  if (!Number.isFinite(raw)) {
+    process.stderr.write(`[eval] MAX_PHASE_ROUNDS="${envRaw}" is not a number, using default 3\n`)
+    return 3
+  }
+  const n = Math.floor(raw)
+  if (n < 1) {
+    process.stderr.write(`[eval] MAX_PHASE_ROUNDS=${n} clamped to 1\n`)
+    return 1
+  }
+  if (n > 5) {
+    process.stderr.write(`[eval] MAX_PHASE_ROUNDS=${n} clamped to 5\n`)
+    return 5
+  }
+  return n
+}
+
+// I/O: load the per-round post-validation record written by runPhase.runValidations.
+async function loadPostValidationRecord(runDir, phaseId) {
+  const path = join(runDir, 'eval', `${phaseId}_post_validation.json`)
+  try {
+    return JSON.parse(await readFile(path, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+// I/O: load, mutate, and save task.json to advance <phaseId>_round between rounds.
+async function bumpTaskPhaseRound(runDir, phaseId) {
+  const taskPath = join(runDir, 'task.json')
+  const task = JSON.parse(await readFile(taskPath, 'utf8'))
+  const key = `${phaseId}_round`
+  task[key] = Number(task[key] || 0) + 1
+  await writeFile(taskPath, JSON.stringify(task, null, 2) + '\n', 'utf8')
+}
 
 // FINAL_VALIDATORS mirrors the production phase6 call chain in runPhase.mjs:665.
 // Each fn receives (content, task, ctx) where ctx carries the pre-loaded
@@ -213,6 +257,28 @@ async function runPhaseAsync(phaseId, featureId, runDir, fixtureDir) {
   return { ok: true, status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
+// Wraps runPhaseAsync to also pull the structured validators from the
+// post-validation record. The round loop needs validators to seed feedback.
+async function runPhaseOnceForHarness({ phaseId, featureId, runDir, fixtureDir }) {
+  const t0 = Date.now()
+  const raw = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
+  const duration_ms = Date.now() - t0
+  const record = await loadPostValidationRecord(runDir, phaseId)
+  const validators = record?.validators ?? []
+  return {
+    ok: raw.ok,
+    error: raw.error || null,
+    duration_ms,
+    validators,
+  }
+}
+
+// I/O: write feedback file then bump task.<phase>_round in task.json.
+async function handleRoundFailure({ phaseId, runDir, round, validators }) {
+  await writeFeedbackFile({ runDir, phaseId, round, validators })
+  await bumpTaskPhaseRound(runDir, phaseId)
+}
+
 async function scoreCase(featureId, runDir) {
   const finalPath = join(runDir, 'qa_plan_final.md')
   const taskPath = join(runDir, 'task.json')
@@ -264,7 +330,40 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
 
   for (const phaseId of effectivePhases) {
     const t0 = Date.now()
-    const phaseResult = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
+    let loopResult = null
+    let phaseResult
+
+    if (RETRY_PHASES.has(phaseId)) {
+      const maxRounds = getMaxRounds()
+      loopResult = await runPhaseWithRetries({
+        phaseId, featureId, runDir, fixtureDir,
+        maxRounds,
+        runPhaseOnce: runPhaseOnceForHarness,
+        postFailureHook: handleRoundFailure,
+      })
+      phaseResult = {
+        ok: loopResult.ok,
+        status: loopResult.ok ? 0 : 1,
+        stdout: '',
+        stderr: '',
+        error: loopResult.ok
+          ? null
+          : `Phase ${phaseId} exhausted ${loopResult.finalRound} round(s). See eval/failure_report_${phaseId}.md`,
+      }
+      if (loopResult.ok) {
+        await deleteFeedbackFile({ runDir, phaseId })
+      } else {
+        const report = renderFailureReport({
+          phaseId, featureId, maxRounds, rounds: loopResult.rounds,
+        })
+        const reportPath = join(runDir, 'eval', `failure_report_${phaseId}.md`)
+        await writeFile(reportPath, report, 'utf8')
+        process.stderr.write(`\n===== ${phaseId.toUpperCase()} FAILURE REPORT =====\n${report}\n=====\n`)
+      }
+    } else {
+      phaseResult = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
+    }
+
     const durationMs = Date.now() - t0
     phaseResult.duration_ms = durationMs
 
@@ -288,6 +387,27 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
           artifact_paths: [],
           notes: [err.stack || ''],
         }
+      }
+    }
+
+    // Merge rounds[] into eval/<phase>.json (if we ran a retry loop)
+    if (loopResult) {
+      const evalPath = join(runDir, 'eval', `${phaseId}.json`)
+      try {
+        const existing = JSON.parse(await readFile(evalPath, 'utf8'))
+        existing.rounds = loopResult.rounds
+        existing.round1_ok = Boolean(loopResult.rounds[0]?.ok)
+        existing.final_round = loopResult.finalRound
+        existing.rescue = loopResult.rescue
+        existing.exhausted = loopResult.exhausted
+        await writeFile(evalPath, JSON.stringify(existing, null, 2) + '\n', 'utf8')
+      } catch {
+        // eval file may be absent if evaluatePhase was skipped; that's fine
+      }
+      phaseResult.round_summary = {
+        final_round: loopResult.finalRound,
+        rescue: loopResult.rescue,
+        exhausted: loopResult.exhausted,
       }
     }
 
@@ -369,6 +489,20 @@ async function main() {
   for (const r of results) {
     const icon = r.ok ? '✓' : '✗'
     console.error(`${icon} ${r.feature_id}${r.ok ? '' : ` — ${r.error}`}`)
+    for (const [phaseId, pr] of Object.entries(r.phases || {})) {
+      const phaseIcon = pr.ok ? '✓' : '✗'
+      if (pr.round_summary) {
+        const { final_round, rescue, exhausted } = pr.round_summary
+        const tag = exhausted
+          ? `exhausted ${final_round} rounds — see eval/failure_report_${phaseId}.md`
+          : rescue
+          ? `round ${final_round}/${getMaxRounds()}, rescue`
+          : ''
+        console.error(`  ${phaseIcon} ${phaseId}${tag ? ` (${tag})` : ''}`)
+      } else {
+        console.error(`  ${phaseIcon} ${phaseId}`)
+      }
+    }
     if (r.score) {
       for (const [name, v] of Object.entries(r.score.validators || {})) {
         console.error(`  ${v.ok ? '✓' : '✗'} ${name}${v.ok ? '' : `: ${v.failures.join(', ')}`}`)
