@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_hash": "92b382ab982b3832aade66efb1ac0d99",
+  "content_hash": "b70c2d6b2282e66c6c0c7526efcf3316",
   "entries": [
     {
       "slug": "import-prompt-progress",
@@ -106,6 +106,25 @@
       "body_path": "operational/session-timeout-handling.md",
       "created_at": "2026-04-08T09:00:00Z",
       "updated_at": "2026-04-14T10:00:00Z",
+      "source": "qa-browser-test/BCIN-2681"
+    },
+    {
+      "slug": "status-message-schedule-editor-and-timezone-api-behaviors-bcin-2681-smoke-subset-BCIN-2681",
+      "title": "Status Message Schedule Editor and Timezone API Behaviors (BCIN-2681 smoke subset)",
+      "type": "operational",
+      "tags": [
+        "library",
+        "webstation",
+        "selector",
+        "i18n",
+        "api",
+        "regression"
+      ],
+      "status": "draft",
+      "search_text": "status message schedule editor and timezone api behaviors (bcin-2681 smoke subset) library webstation selector i18n api regression follow-up lessons from the bcin-2681 smoke subset (6 of 31 scenarios, 5 pass / 1 fail) covering the admin-modeling status message schedule editor: timezone dropdown rendering, schedule date/time picker mechanics, save-modal flow, application-list navigation, and the server-side contract for / schedule-trio nulls on . key facts - timezone dropdown entries render as (e.g. , ); iana ids are not in the visible label. search matches abbreviation / friendly-name substrings; typing or yields no results",
+      "body_path": "operational/status-message-schedule-editor-and-timezone-api-behaviors-bcin-2681-smoke-subset-BCIN-2681.md",
+      "created_at": "2026-04-18T08:57:54.436Z",
+      "updated_at": "2026-04-18T08:57:54.436Z",
       "source": "qa-browser-test/BCIN-2681"
     },
     {
