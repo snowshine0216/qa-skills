@@ -3,6 +3,7 @@ title: "Language Preference — Requires Re-Login to Take Effect"
 type: operational
 tags: [preference, locale, language, authentication, re-login, browser-automation]
 source: qa-browser-test
+source_files: []
 status: reviewed
 created_at: 2026-04-18T00:00:00Z
 updated_at: 2026-04-18T00:00:00Z
