@@ -9,7 +9,7 @@
  *   npm run eval -- --allow-stale      # skip generator_code_hash check
  */
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -473,11 +473,10 @@ async function main() {
   if (runDirOverride) {
     // Fail fast if --run-dir points at a directory that was never set up by
     // run-eval.mjs (no task.json means phase3+ cannot resume).
-    const { existsSync } = await import('node:fs')
     if (!existsSync(join(runDirOverride, 'task.json'))) {
       console.error(
         `[eval] ERROR: --run-dir ${runDirOverride} has no task.json. ` +
-        `Resume requires a run dir previously created by --no-run-dir with phase0-phase2 completed.`
+        `Resume requires a run dir previously created by running eval without --run-dir (phases 0-2 must complete first).`
       )
       process.exit(1)
     }
