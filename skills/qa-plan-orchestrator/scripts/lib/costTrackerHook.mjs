@@ -68,6 +68,7 @@ async function cmdSuggest(runDir, runId) {
   } catch { /* file missing — build manifest below */ }
 
   const manifest = buildSuggestionManifest({
+    skillName: 'qa-plan-orchestrator',
     runId: runId || 'unknown',
     costReportRelPath: 'cost_report.json',
     finalReportRelPath: 'qa_plan_final.md',
