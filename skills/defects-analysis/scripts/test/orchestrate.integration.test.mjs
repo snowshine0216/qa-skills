@@ -1,14 +1,30 @@
-import { it, expect } from 'vitest'
-import { readFile, readdir, rm, writeFile, chmod, mkdir } from 'node:fs/promises';
+import { it, expect, beforeAll, afterAll } from 'vitest'
+import { readFile, readdir, rm, writeFile, chmod, mkdir, mkdtemp } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { spawnSync, execSync } from 'node:child_process';
 
 const SCRIPT = new URL('../orchestrate.sh', import.meta.url).pathname;
 const REPO_ROOT = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim();
-const RUNS_ROOT = join(REPO_ROOT, 'output', 'defects-analysis');
-const RUN_DIR = join(RUNS_ROOT, 'BCIN-5809');
+
+let RUNS_ROOT;
+
+beforeAll(async () => {
+  RUNS_ROOT = await mkdtemp(join(tmpdir(), 'defects-integration-'));
+});
+
+afterAll(async () => {
+  await rm(RUNS_ROOT, { recursive: true, force: true });
+  // Leak guard: the real repo output/defects-analysis/TREL-900{1,2} must never appear.
+  const leak1 = join(REPO_ROOT, 'output', 'defects-analysis', 'TREL-9001');
+  const leak2 = join(REPO_ROOT, 'output', 'defects-analysis', 'TREL-9002');
+  expect(existsSync(leak1)).toBe(false);
+  expect(existsSync(leak2)).toBe(false);
+});
 
 it('runs the full reporter-local flow with test fixtures', async () => {
+  const RUN_DIR = join(RUNS_ROOT, 'BCIN-5809');
   await rm(RUN_DIR, { recursive: true, force: true });
 
   const jiraRaw = {
@@ -32,6 +48,7 @@ it('runs the full reporter-local flow with test fixtures', async () => {
     encoding: 'utf8',
     env: {
       ...process.env,
+      TEST_RUNS_ROOT_OVERRIDE: RUNS_ROOT,
       TEST_RUNTIME_ENV_OK: '1',
       TEST_JIRA_ISSUE_TYPE: 'Feature',
       TEST_JIRA_RAW_JSON: JSON.stringify(jiraRaw),
@@ -80,6 +97,7 @@ it('runs the full release coordinator flow and materializes feature packets', as
       encoding: 'utf8',
       env: {
         ...process.env,
+        TEST_RUNS_ROOT_OVERRIDE: RUNS_ROOT,
         TEST_RUNTIME_ENV_OK: '1',
         TEST_JIRA_ISSUE_TYPE: 'Feature',
         TEST_JIRA_RAW_JSON: JSON.stringify(jiraRaw),
@@ -225,6 +243,7 @@ EOF
         encoding: 'utf8',
         env: {
           ...process.env,
+          TEST_RUNS_ROOT_OVERRIDE: RUNS_ROOT,
           TEST_RUNTIME_ENV_OK: '1',
           JIRA_CLI_SCRIPT: jiraStub,
           OPENCLAW_BIN: join(releaseStubRoot, 'missing-openclaw'),

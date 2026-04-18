@@ -6,7 +6,7 @@ RUN_DIR="${2:-}"
 CONTEXT_DIR="$RUN_DIR/context"
 TS="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-RUNS_ROOT="$(cd "$RUN_DIR/.." && pwd)"
+RUNS_ROOT="${RUNS_ROOT:-$(cd "$RUN_DIR/.." && pwd)}"
 ARTIFACT_FEATURE_RUNS_ROOT="$RUNS_ROOT"
 ORCHESTRATE_SCRIPT="${ORCHESTRATE_SCRIPT:-$SCRIPT_DIR/orchestrate.sh}"
 
