@@ -111,7 +111,7 @@ describe('runStage — knowledge_injection stage', () => {
     }
   })
 
-  it('task is marked completed after knowledge_injection finishes', () => {
+  it('task is NOT marked completed after knowledge_injection finishes (final_report is now the terminal stage)', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-ki-done-'))
     try {
       createRunDirForInjection(runDir)
@@ -126,11 +126,94 @@ describe('runStage — knowledge_injection stage', () => {
 
       expect(result.status).toBe(0)
 
-      // task.status must be 'completed' after knowledge_injection (final stage)
+      // After Stage 10 (final_report) was added, knowledge_injection no longer terminates the run.
+      // task.status must remain 'in_progress' until final_report runs.
       const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-      expect(savedTask.status).toBe('completed')
+      expect(savedTask.status).not.toBe('completed')
+      expect(savedTask.stages.final_report.status).toBe('pending')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('emits SPAWN_MANIFEST under SPAWN_BRIDGE=orchestrator when raw output exists', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'runstage-ki-orch-'))
+    const repoOutput = mkdtempSync(join(tmpdir(), 'output-ki-orch-'))
+    const knowledgeDir = mkdtempSync(join(tmpdir(), 'kb-ki-orch-'))
+    try {
+      createRunDirForInjection(runDir)
+      // task.run_id must be a valid Jira key for rawCollector regex
+      const t = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      t.run_id = 'TESTKI-1'
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+      // Raw input that injectKnowledge will collect
+      mkdirSync(join(repoOutput, 'qa-browser-test', 'TESTKI-1'), { recursive: true })
+      writeFileSync(join(repoOutput, 'qa-browser-test', 'TESTKI-1', 'lessons_learned.md'), '# lesson\nx')
+      mkdirSync(join(knowledgeDir, 'operational'), { recursive: true })
+      writeFileSync(join(knowledgeDir, '_catalog.json'), JSON.stringify({ entries: [] }))
+
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'knowledge_injection', runDir], {
+        env: {
+          ...process.env,
+          SPAWN_BRIDGE: 'orchestrator',
+          KNOWLEDGE_DIR: knowledgeDir,
+          QA_BROWSER_TEST_OUTPUT_DIR: repoOutput,
+        },
+        timeout: 15000,
+      })
+      expect(result.status).toBe(0)
+      const stdout = result.stdout?.toString() || ''
+      expect(stdout).toMatch(/^SPAWN_MANIFEST: /m)
+      const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(savedTask.stages.knowledge_injection.status).toBe('in_progress')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+      rmSync(repoOutput, { recursive: true, force: true })
+      rmSync(knowledgeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('on --resume with llm_compile_output.md present, calls compileFromLlmOutput and marks completed', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'runstage-ki-resume-'))
+    const repoOutput = mkdtempSync(join(tmpdir(), 'output-ki-resume-'))
+    const knowledgeDir = mkdtempSync(join(tmpdir(), 'kb-ki-resume-'))
+    try {
+      createRunDirForInjection(runDir)
+      // task.run_id must be a valid Jira key for rawCollector regex
+      const t = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      t.run_id = 'TESTKI-1'
+      t.stages.knowledge_injection.status = 'in_progress'
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+      // Pre-stage the raw + manifest + llm output (simulating "subagent completed")
+      const rawDir = join(knowledgeDir, 'raw', 'qa-browser-test', 'TESTKI-1')
+      mkdirSync(rawDir, { recursive: true })
+      writeFileSync(join(rawDir, 'lessons_learned.md'), '# lesson')
+      mkdirSync(join(knowledgeDir, 'operational'), { recursive: true })
+      writeFileSync(join(knowledgeDir, '_catalog.json'), JSON.stringify({ entries: [] }))
+      mkdirSync(join(repoOutput, 'qa-browser-test', 'TESTKI-1'), { recursive: true })
+      writeFileSync(join(repoOutput, 'qa-browser-test', 'TESTKI-1', 'lessons_learned.md'), '# lesson')
+      writeFileSync(
+        join(rawDir, 'llm_compile_output.md'),
+        `---\ntitle: Test Article\ntype: operational\ntags: [login]\nsource: qa-browser-test/TESTKI-1\nsource_files: []\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: draft\n---\n\n# Test Article\n\nbody`
+      )
+
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'knowledge_injection', runDir], {
+        env: {
+          ...process.env,
+          SPAWN_BRIDGE: 'orchestrator',
+          KNOWLEDGE_DIR: knowledgeDir,
+          QA_BROWSER_TEST_OUTPUT_DIR: repoOutput,
+        },
+        timeout: 15000,
+      })
+      expect(result.status).toBe(0)
+      const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(savedTask.stages.knowledge_injection.status).toBe('completed')
+      expect(existsSync(join(knowledgeDir, 'operational', 'test-article-TESTKI-1.md'))).toBe(true)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+      rmSync(repoOutput, { recursive: true, force: true })
+      rmSync(knowledgeDir, { recursive: true, force: true })
     }
   })
 

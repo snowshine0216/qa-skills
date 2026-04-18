@@ -62,6 +62,94 @@ export function updateScenarioStatus(md, scenarioId, status) {
   return md.slice(0, anchorIdx) + updated
 }
 
+const STEP_BOX_PATTERN = /^(\s*\d+\.\s)\[\s\](\s.*)$/
+
+const STEP_GLYPH = {
+  pass: '[x]',
+  fail: '[!]',
+  blocked: '[~]',
+}
+
+/**
+ * Pure: tick step-level checkboxes for one scenario block.
+ *
+ * Scope: changes apply only between the scenario's anchor and the next anchor
+ *   `\n### scenario-` (or end of file). Other scenarios are not touched.
+ *
+ * Rules (driven by scenario_result_<id>.json fields):
+ *   status='pass'    → first stepsPass boxes become [x] (= stepsTotal in practice)
+ *   status='fail'    → first stepsPass boxes [x], next step [!], rest left [ ]
+ *   status='blocked' → first stepsPass boxes [x], next step [~], rest left [ ]
+ *
+ * @param {string} md
+ * @param {string} scenarioId           e.g. 'scenario-04'
+ * @param {{ status: 'pass'|'fail'|'blocked', stepsTotal: number, stepsPass: number }} opts
+ * @returns {string}
+ */
+export function updateScenarioStepBoxes(md, scenarioId, opts) {
+  const num = scenarioId.replace('scenario-', '').padStart(2, '0')
+  const anchorRegex = new RegExp(`^### scenario-${num}\\b`, 'm')
+  const anchorMatch = md.match(anchorRegex)
+  if (!anchorMatch) return md
+  const startIdx = anchorMatch.index
+  const nextAnchor = md.slice(startIdx + anchorMatch[0].length).search(/\n### scenario-/)
+  const endIdx = nextAnchor === -1 ? md.length : startIdx + anchorMatch[0].length + nextAnchor
+  const before = md.slice(0, startIdx)
+  const block = md.slice(startIdx, endIdx)
+  const after = md.slice(endIdx)
+
+  const passGlyph = STEP_GLYPH.pass
+  const markerGlyph = opts.status === 'fail' ? STEP_GLYPH.fail
+                    : opts.status === 'blocked' ? STEP_GLYPH.blocked
+                    : null
+
+  const lines = block.split('\n')
+  let stepIdx = 0
+  const out = []
+  for (const line of lines) {
+    const m = line.match(STEP_BOX_PATTERN)
+    if (!m) { out.push(line); continue }
+    stepIdx += 1
+    if (stepIdx <= opts.stepsPass) {
+      out.push(`${m[1]}${passGlyph}${m[2]}`)
+    } else if (markerGlyph && stepIdx === opts.stepsPass + 1) {
+      out.push(`${m[1]}${markerGlyph}${m[2]}`)
+    } else {
+      out.push(line)
+    }
+  }
+  return before + out.join('\n') + after
+}
+
+/**
+ * Pure: rewrite the `## Status Summary` block.
+ * - Replaces existing `- Total:`, `- Completed:`, `- Failed:`, `- Pending:` lines.
+ * - Inserts `- Blocked: N` after `- Failed:` when absent (legacy files).
+ * Leaves any other content under the heading untouched.
+ */
+export function updateStatusSummary(md, counts) {
+  const headingIdx = md.indexOf('## Status Summary')
+  if (headingIdx === -1) return md
+  const nextHeading = md.slice(headingIdx + 1).search(/^## /m)
+  const blockEnd = nextHeading === -1 ? md.length : headingIdx + 1 + nextHeading
+  const before = md.slice(0, headingIdx)
+  let block = md.slice(headingIdx, blockEnd)
+  const after = md.slice(blockEnd)
+
+  block = block
+    .replace(/^- Total: .*$/m, `- Total: ${counts.total}`)
+    .replace(/^- Completed: .*$/m, `- Completed: ${counts.completed}`)
+    .replace(/^- Failed: .*$/m, `- Failed: ${counts.failed}`)
+    .replace(/^- Pending: .*$/m, `- Pending: ${counts.pending}`)
+
+  if (!/^- Blocked: /m.test(block)) {
+    block = block.replace(/^(- Failed: .*$)/m, `$1\n- Blocked: ${counts.blocked}`)
+  } else {
+    block = block.replace(/^- Blocked: .*$/m, `- Blocked: ${counts.blocked}`)
+  }
+  return before + block + after
+}
+
 /**
  * I/O: update a standalone file's created status in test_progress.md.
  *
@@ -97,4 +185,27 @@ export async function updateScenarioStatusInFile(mdPath, scenarioId, status) {
   const md = await readFile(mdPath, 'utf8')
   const updated = updateScenarioStatus(md, scenarioId, status)
   await writeFile(mdPath, updated, 'utf8')
+}
+
+/**
+ * I/O: tick step-level checkboxes for one scenario block in test_progress.md.
+ *
+ * @param {string} mdPath               - Absolute path to test_progress.md
+ * @param {string} scenarioId           - Scenario ID (e.g., "scenario-04")
+ * @param {{ status: 'pass'|'fail'|'blocked', stepsTotal: number, stepsPass: number }} opts
+ */
+export async function updateScenarioStepBoxesInFile(mdPath, scenarioId, opts) {
+  const md = await readFile(mdPath, 'utf8')
+  await writeFile(mdPath, updateScenarioStepBoxes(md, scenarioId, opts), 'utf8')
+}
+
+/**
+ * I/O: rewrite the `## Status Summary` block in test_progress.md.
+ *
+ * @param {string} mdPath - Absolute path to test_progress.md
+ * @param {{ total: number, completed: number, failed: number, blocked: number, pending: number }} counts
+ */
+export async function updateStatusSummaryInFile(mdPath, counts) {
+  const md = await readFile(mdPath, 'utf8')
+  await writeFile(mdPath, updateStatusSummary(md, counts), 'utf8')
 }

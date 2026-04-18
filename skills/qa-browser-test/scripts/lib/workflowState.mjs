@@ -27,6 +27,7 @@ export const STAGE_ORDER = [
   'execution',
   'learning',
   'knowledge_injection',
+  'final_report',
 ]
 
 // Pure: create a default stage object
@@ -34,14 +35,50 @@ function defaultStage(status = 'pending') {
   return { status, started_at: null, completed_at: null }
 }
 
-// Pure: create a default task
-export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
+// Pure: create a default task.
+//
+// v2 signature (multi-env refactor, 2026-04):
+//   defaultTask(runId, qaPlanPath, envs, flags)
+// where `envs` is the canonical `{ library: { urls, users }, webstation: {...}, bi_web: {...} }`
+// shape produced by envParser.buildEnvs. Passwords are never written — user slots carry
+// only `{ user, pass_env }`.
+//
+// A temporary back-compat path accepts the legacy positional signature
+//   defaultTask(runId, qaPlanPath, envUrl, user, flags)
+// when the third argument is a string (= legacy envUrl). This synthesises a minimal
+// `envs` so existing tests that pass url+user positionally keep working while we
+// migrate call sites. The back-compat path is a migration aid only; new code must
+// pass `envs` directly.
+export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeFlags) {
   const timestamp = nowIso()
+  let envs = null
+  let flags = {}
+  if (typeof envsOrEnvUrl === 'string') {
+    // Legacy (envUrl, user, flags) form — kept only for test ergonomics during the
+    // migration window. Production callers always invoke the envs-object form via
+    // loadState + envParserCli. Deprecate once every test file migrates.
+    if (process.env.QA_BROWSER_DEFAULTTASK_WARN_LEGACY === '1') {
+      console.warn('[workflowState] defaultTask() called with legacy (envUrl, user) positional form. Migrate to defaultTask(runId, qaPlanPath, envs, flags).')
+    }
+    const envUrl = envsOrEnvUrl
+    const user = typeof userOrFlags === 'string' ? userOrFlags : ''
+    flags = maybeFlags || {}
+    envs = envUrl || user
+      ? {
+          library: {
+            urls: envUrl ? { default: envUrl } : {},
+            users: user ? { default: { user, pass_env: 'QA_LIBRARY_DEFAULT_PASS' } } : {},
+          },
+        }
+      : null
+  } else {
+    envs = envsOrEnvUrl || null
+    flags = userOrFlags || {}
+  }
   return {
     run_id: runId,
     qa_plan_path: qaPlanPath,
-    env_url: envUrl,
-    user,
+    envs,
     status: 'pending',
     flags: {
       headless: flags.headless ?? true,
@@ -58,6 +95,7 @@ export function defaultTask(runId, qaPlanPath, envUrl, user, flags = {}) {
       execution: defaultStage(),
       learning: defaultStage(),
       knowledge_injection: defaultStage(),
+      final_report: defaultStage(),
     },
     review_iteration: 0,
     user_plan_approval_iteration: 0,
@@ -85,6 +123,7 @@ export function defaultRun(runId) {
     execution_completed_at: null,
     learning_completed_at: null,
     knowledge_injection_completed_at: null,
+    final_report_completed_at: null,
     spawn_history: [],
     summary: null,
   }
@@ -103,7 +142,7 @@ export function updateStageStatus(task, stage, status) {
   return {
     ...task,
     status:
-      stage === 'knowledge_injection' && (status === 'completed' || status === 'skipped')
+      stage === 'final_report' && (status === 'completed' || status === 'skipped')
         ? 'completed'
         : task.status === 'completed'
           ? 'completed'
@@ -123,10 +162,10 @@ export function updateScenarioStatus(task, scenarioId, status, details = {}) {
 }
 
 // Pure: check if the run is completed
-// knowledge_injection is the final stage; it may be 'completed' or 'skipped' (non-fatal)
+// final_report is the final stage; it may be 'completed' or 'skipped' (non-fatal)
 export function isRunCompleted(task) {
-  const injStatus = task.stages?.knowledge_injection?.status
-  return injStatus === 'completed' || injStatus === 'skipped'
+  const finStatus = task.stages?.final_report?.status
+  return finStatus === 'completed' || finStatus === 'skipped'
 }
 
 // Pure: mark a stage as in_progress — returns updated task
@@ -157,8 +196,8 @@ export function finishStage(task, run, stageKey, { status = 'completed', skipped
     ...(status === 'completed' ? { completed_at: timestamp } : {}),
     ...(skipped_reason ? { skipped_reason } : {}),
   }
-  // knowledge_injection is the final stage; completed OR skipped both close the run
-  const taskStatus = stageKey === 'knowledge_injection' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress'
+  // final_report is the final stage; completed OR skipped both close the run
+  const taskStatus = stageKey === 'final_report' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress'
   const updatedTask = {
     ...task,
     status: taskStatus,
@@ -211,16 +250,19 @@ export async function loadState(runDir, options = {}) {
   const existingTask = await readJson(taskPath, null)
   const existingRun = await readJson(runPath, null)
 
-  const { runId, qaPlanPath, envUrl, user, flags } = options
+  const { runId, qaPlanPath, envs, flags } = options
 
+  const baseline = defaultTask(runId, qaPlanPath, envs, flags)
   const task = existingTask
     ? {
-        ...defaultTask(runId, qaPlanPath, envUrl, user, flags),
+        ...baseline,
         ...existingTask,
         // Deep-merge stages so new default stages appear in old task.json files (backwards compat)
-        stages: { ...defaultTask(runId, qaPlanPath, envUrl, user, flags).stages, ...existingTask.stages },
+        stages: { ...baseline.stages, ...existingTask.stages },
+        // Keep envs current — the caller's parsed `envs` always wins on resume.
+        envs: envs || existingTask.envs || baseline.envs,
       }
-    : defaultTask(runId, qaPlanPath, envUrl, user, flags)
+    : baseline
 
   const run = existingRun
     ? { ...defaultRun(runId), ...existingRun }

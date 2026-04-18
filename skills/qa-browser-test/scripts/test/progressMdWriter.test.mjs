@@ -9,6 +9,8 @@ import {
   updatePrereqStatus,
   updateObjectStatus,
   updateScenarioStatusInFile,
+  updateScenarioStepBoxes,
+  updateStatusSummary,
 } from '../lib/progressMdWriter.mjs'
 
 // Fixture: a representative test_progress.md produced by the qa-test-planner
@@ -176,5 +178,71 @@ describe('progressMdWriter — I/O functions', () => {
         rmSync(dir, { recursive: true, force: true })
       }
     })
+  })
+})
+
+describe('updateScenarioStepBoxes', () => {
+  const md = `### scenario-04 — Title (P1)
+**Status:** ⏳ Pending
+
+**Steps:**
+1. [ ] step one
+2. [ ] step two
+3. [ ] step three
+4. [ ] step four
+
+**Expected:** ok
+`
+  it('marks all steps [x] when scenario passes', () => {
+    const out = updateScenarioStepBoxes(md, 'scenario-04', { status: 'pass', stepsTotal: 4, stepsPass: 4 })
+    expect(out).toContain('1. [x] step one')
+    expect(out).toContain('4. [x] step four')
+  })
+  it('marks first stepsPass [x], the next step [!] for fail, leaves rest blank', () => {
+    const out = updateScenarioStepBoxes(md, 'scenario-04', { status: 'fail', stepsTotal: 4, stepsPass: 2 })
+    expect(out).toContain('1. [x] step one')
+    expect(out).toContain('2. [x] step two')
+    expect(out).toContain('3. [!] step three')
+    expect(out).toContain('4. [ ] step four')
+  })
+  it('marks first stepsPass [x], the next step [~] for blocked', () => {
+    const out = updateScenarioStepBoxes(md, 'scenario-04', { status: 'blocked', stepsTotal: 4, stepsPass: 1 })
+    expect(out).toContain('1. [x] step one')
+    expect(out).toContain('2. [~] step two')
+    expect(out).toContain('3. [ ] step three')
+  })
+  it('returns the input unchanged when scenario anchor is missing', () => {
+    const out = updateScenarioStepBoxes(md, 'scenario-99', { status: 'pass', stepsTotal: 4, stepsPass: 4 })
+    expect(out).toBe(md)
+  })
+  it('only ticks boxes inside the scenario block (does not bleed into next scenario)', () => {
+    const two = md + `\n### scenario-05 — Other (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] keep me unchecked\n`
+    const out = updateScenarioStepBoxes(two, 'scenario-04', { status: 'pass', stepsTotal: 4, stepsPass: 4 })
+    expect(out).toContain('1. [ ] keep me unchecked')
+  })
+})
+
+describe('updateStatusSummary', () => {
+  const md = `# Test Progress — BCIN-2681
+
+## Status Summary
+- Total: 31
+- Completed: 0
+- Failed: 0
+- Pending: 31
+
+## Environment Pool
+`
+  it('rewrites Completed/Failed/Pending counts including blocked rolled into completed', () => {
+    const out = updateStatusSummary(md, { total: 31, completed: 23, failed: 3, blocked: 5, pending: 0 })
+    expect(out).toContain('- Total: 31')
+    expect(out).toContain('- Completed: 23')
+    expect(out).toContain('- Failed: 3')
+    expect(out).toContain('- Blocked: 5')
+    expect(out).toContain('- Pending: 0')
+  })
+  it('inserts Blocked line when missing in legacy progress files', () => {
+    const out = updateStatusSummary(md, { total: 31, completed: 23, failed: 3, blocked: 5, pending: 0 })
+    expect(out.match(/^- Blocked: /m)).toBeTruthy()
   })
 })

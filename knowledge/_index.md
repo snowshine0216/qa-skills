@@ -1,6 +1,6 @@
 # Knowledge Index
 
-5 articles indexed
+6 articles indexed
 
 | Slug | Title | Type | Status | Tags |
 |------|-------|------|--------|------|
@@ -9,3 +9,4 @@
 | [[prompt-file-import-datatransfer]] | Prompt File Import — JavaScript DataTransfer Injection | operational | reviewed | prompt, file-import, datatransfer, javascript, browser-automation, library |
 | [[report-editor-selectors]] | Report Editor Selector Patterns | operational | reviewed | selector, report, authoring |
 | [[session-timeout-handling]] | Session Timeout Handling | operational | reviewed | login, session, selector |
+| [[system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681]] | System Status Banner — Schedule, Locale, and Timezone Patterns | operational | draft | library, webstation, selector, i18n, api, regression |

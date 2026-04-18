@@ -293,3 +293,72 @@ describe('testPlanBuilder', () => {
     })
   })
 })
+
+describe('buildTestPlanPrompt — multi-env (envs shape)', () => {
+  const MULTI_ENV_INFO = {
+    envs: {
+      library: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary' },
+        users: {
+          admin: { user: 'mstr1', pass_env: 'QA_LIBRARY_ADMIN_PASS' },
+          user2: { user: 'user2', pass_env: 'QA_LIBRARY_USER2_PASS' },
+        },
+      },
+      webstation: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary/apps/admin-modeling' },
+        users: { admin: { user: 'mstr1', pass_env: 'QA_WEBSTATION_ADMIN_PASS' } },
+      },
+    },
+    project: 'BCIN-2681',
+  }
+
+  it('emits an Environment Pool context block naming all configured slots', () => {
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, MULTI_ENV_INFO)
+    expect(prompt).toContain('## Environment Pool')
+    expect(prompt).toContain('| library | default | admin, user2 |')
+    expect(prompt).toContain('| webstation | default | admin |')
+    expect(prompt).toContain('| bi_web | (not configured) | (not configured) |')
+  })
+
+  it('tells the planner to emit {role.slot.url} / {role.slot.user} placeholders', () => {
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, MULTI_ENV_INFO)
+    expect(prompt).toContain('{role.slot.url}')
+    expect(prompt).toContain('{role.slot.user}')
+    expect(prompt).toContain('Never paraphrase')
+  })
+
+  it('injects the Environment Pool table into the output template', () => {
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, MULTI_ENV_INFO)
+    // Output template section (inside triple backticks) must mention Environment Pool
+    const outputBlockStart = prompt.indexOf('```markdown')
+    const outputBlockEnd = prompt.indexOf('```', outputBlockStart + 3)
+    const outputBlock = prompt.slice(outputBlockStart, outputBlockEnd)
+    expect(outputBlock).toContain('## Environment Pool')
+    expect(outputBlock).toContain('| Role | URL slots | User slots |')
+  })
+
+  it('still works with the legacy `url`/`user` flat shape when envs is absent', () => {
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+    expect(prompt).toContain('## Environment')
+    expect(prompt).toContain('- URL: https://test.example.com/Library/')
+    expect(prompt).not.toContain('## Environment Pool')
+  })
+})
+
+describe('buildRewritePrompt — multi-env', () => {
+  const MULTI_ENV_INFO = {
+    envs: {
+      library: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary' },
+        users: { admin: { user: 'mstr1', pass_env: 'QA_LIBRARY_ADMIN_PASS' } },
+      },
+    },
+    project: 'BCIN-2681',
+  }
+
+  it('inherits the Environment Pool block and slot-ref rules', () => {
+    const prompt = buildRewritePrompt(PARSED_PLAN, MULTI_ENV_INFO, 'feedback', '', null, '')
+    expect(prompt).toContain('## Environment Pool')
+    expect(prompt).toContain('{role.slot.url}')
+  })
+})

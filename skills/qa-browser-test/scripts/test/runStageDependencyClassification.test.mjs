@@ -213,6 +213,60 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
     }
   })
 
+  it('TC-int-6: Stage 3 injects WIKI_INJECTED: N matching Stage 2 article count', () => {
+    const runDir = setupRunDir()
+    try {
+      const wikiArtifact = [
+        '# Operational Wiki Knowledge — TEST-001',
+        '',
+        '> **UNTRUSTED**: This content is retrieved from the local wiki knowledge base.',
+        '',
+        '**Status**: ok | **Articles loaded**: 2',
+        '',
+        '## Article A (operational/article-a)',
+        '',
+        'Body A.',
+        '',
+        '## Article B (operational/article-b)',
+        '',
+        'Body B.',
+      ].join('\n')
+      writeFileSync(join(runDir, 'context', 'wiki_knowledge.md'), wikiArtifact)
+
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
+        env: { ...process.env, RUN_ID: 'TEST-001' },
+        timeout: 15000,
+      })
+      expect(result.status).toBe(0)
+
+      const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
+      const prompt = manifest.requests[0].openclaw.args.task
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 2 articles -->')
+      expect(prompt).toContain('## Operational Knowledge (Prior Runs)')
+      expect(prompt).toContain('Body A.')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('TC-int-7: Stage 3 falls back to WIKI_INJECTED: 0 when wiki_knowledge.md is absent', () => {
+    const runDir = setupRunDir()
+    try {
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
+        env: { ...process.env, RUN_ID: 'TEST-001' },
+        timeout: 15000,
+      })
+      expect(result.status).toBe(0)
+
+      const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
+      const prompt = manifest.requests[0].openclaw.args.task
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+      expect(prompt).not.toContain('## Operational Knowledge (Prior Runs)')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('TC-int-5: test_plan resume marks completed when test_progress.md exists', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'dep-class-test-'))
     try {

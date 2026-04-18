@@ -15,7 +15,32 @@ function testNumber(scenarioId) {
 }
 
 // Pure: build the header section with environment table.
+// When `envInfo.envs` is present the table lists every (role, slot) URL + user.
+// Otherwise we fall back to the legacy flat `url` / `user` fields.
 export function buildProgressHeader(envInfo, issueKey) {
+  const rows = []
+  const envs = envInfo?.envs
+  if (envs) {
+    for (const role of ['library', 'webstation', 'bi_web']) {
+      const roleEnv = envs[role]
+      if (!roleEnv) continue
+      const urlSlots = Object.entries(roleEnv.urls || {})
+      const userSlots = Object.entries(roleEnv.users || {})
+      if (urlSlots.length === 0 && userSlots.length === 0) continue
+      for (const [slot, url] of urlSlots) {
+        rows.push(`| **${role}.${slot}.url** | \`${url}\` |`)
+      }
+      for (const [slot, userSlot] of userSlots) {
+        rows.push(`| **${role}.${slot}.user** | \`${userSlot.user}\` (pass env: \`${userSlot.pass_env}\`) |`)
+      }
+    }
+    rows.push(`| **Project** | ${envInfo.project || 'unknown'} |`)
+  } else {
+    rows.push(`| **URL** | \`${envInfo?.url || 'unknown'}\` |`)
+    rows.push(`| **Login** | \`${envInfo?.user || 'unknown'}\` |`)
+    rows.push(`| **Project** | ${envInfo?.project || 'unknown'} |`)
+  }
+
   return `# ${issueKey} — Browser Test Progress Tracker
 
 ## Status: PENDING
@@ -24,9 +49,7 @@ export function buildProgressHeader(envInfo, issueKey) {
 
 | Property | Value |
 |---|---|
-| **URL** | \`${envInfo.url || 'unknown'}\` |
-| **Login** | \`${envInfo.user || 'unknown'}\` |
-| **Project** | ${envInfo.project || 'unknown'} |
+${rows.join('\n')}
 `
 }
 

@@ -76,3 +76,6 @@ coverage/
 # skills/*/*
 # !skills/*/SKILL.md
 .gstack/
+
+# playwright-cli runtime logs
+.playwright-cli/

@@ -153,6 +153,9 @@ describe('runStage — knowledge_retrieval stage', () => {
       // Must log that articles were loaded
       expect(stdout).toMatch(/\[wiki\] Loaded \d+ operational articles?/)
 
+      // Must log each article title after the count (Fix 3)
+      expect(stdout).toContain('  - operational/prompt-import (Prompt Import Testing)')
+
       // Must write wiki_knowledge.md
       expect(existsSync(join(runDir, 'context', 'wiki_knowledge.md'))).toBe(true)
       const wikiContent = readFileSync(join(runDir, 'context', 'wiki_knowledge.md'), 'utf8')

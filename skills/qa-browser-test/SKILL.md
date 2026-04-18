@@ -1,7 +1,7 @@
 ---
 name: qa-browser-test
 description: >
-  Browser-based test execution for QA plans — 9-stage pipeline with LLM-driven dependency
+  Browser-based test execution for QA plans — 10-stage pipeline with LLM-driven dependency
   classification and learning capture, powered by playwright-cli.
 command: bash skills/qa-browser-test/scripts/run.sh
 ---
@@ -44,7 +44,8 @@ and outputs back into the wiki knowledge base via `strategy-knowledge`.
 | 6 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser via playwright-cli for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
 | 7 | Test Execution | Per-scenario subagents execute tests via playwright-cli skill; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots, `scenario_meta_<scenarioId>.json` (wiki/lesson/agent telemetry per scenario), `context/wiki_knowledge_<scenarioId>.md` (per-scenario fresh wiki snapshot), `lessons_learned.md` (mid-run appends via `capture-lesson.sh`) |
 | 8 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
-| 9 | Knowledge Injection | Compile run outputs into wiki articles via `strategy-knowledge collect + compile`. Non-fatal — marked `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
+| 9 | Knowledge Injection | Collects raw outputs, then emits `spawn_manifest_compile.json`; the `qa-wiki-compiler` subagent writes the article. On `--resume` the stage validates the LLM output and writes a `status: draft` article to `knowledge/operational/`. Non-fatal — marks `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
+| 10 | Final Report | `qa-run-summarizer` subagent aggregates `scenario_result_*.json` + `lessons_learned.md` into `final_report.md` (Summary, Pass/Fail Matrix, Failures grouped by root cause, Aggregated Findings, Per-Scenario Detail). | `final_report.md`, `spawn_manifest_final_report.json` |
 
 ## objects_to_create.json Schema (Stage 3 output)
 
@@ -141,56 +142,111 @@ Both stages are tracked in `task.json` `.stages` and appear in `--status` output
 ## Usage
 
 ```bash
-# Basic: execute test scenarios against a QA plan
-export QA_BROWSER_TEST_USER=mstr1
-export QA_BROWSER_TEST_PASS=123456
+# Basic: one library URL + one user (shorthand shape — slot auto-synthesizes to `default`)
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan output/qa-plan-orchestrator/BCIN-2681/qa_plan_final.md \
-  --env-url https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/
+  --library-url https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary \
+  --library-user mstr1:123456
+
+# Two library users + a webstation surface (BCIN-2681 shape)
+bash skills/qa-browser-test/scripts/run.sh \
+  --qa-plan <path> \
+  --library-url    https://tec.labs/MicroStrategyLibrary \
+  --library-user   admin=mstr1:123456 \
+  --library-user   user2=user2:userpass \
+  --webstation-url https://tec.labs/MicroStrategyLibrary/apps/admin-modeling \
+  --webstation-user admin=mstr1:123456
+
+# Same admin across library + webstation + bi_web (--shared-user fan-out)
+bash skills/qa-browser-test/scripts/run.sh \
+  --qa-plan <path> \
+  --library-url    https://tec.labs/MicroStrategyLibrary \
+  --webstation-url https://tec.labs/MicroStrategyLibrary/apps/admin-modeling \
+  --bi-url         https://tec.labs/MicroStrategy \
+  --shared-user    admin=mstr1:123456
 
 # Show browser (disable headless)
 bash skills/qa-browser-test/scripts/run.sh \
-  --qa-plan <path> --env-url <url> --no-headless
+  --qa-plan <path> --library-url <url> --library-user mstr1:123456 --no-headless
 
-# Resume interrupted run
+# Resume interrupted run (env-var form; flags still work too)
+QA_LIBRARY_DEFAULT_URL=https://tec.labs/MicroStrategyLibrary \
+QA_LIBRARY_DEFAULT_USER=mstr1 \
+QA_LIBRARY_DEFAULT_PASS=123456 \
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
-
-# Run specific scenarios only
-bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681 --scenario scenario-05,scenario-07
 
 # Debug + dry run (validate plan without executing, Stages 1-5 only)
 bash skills/qa-browser-test/scripts/run.sh \
-  --qa-plan <path> --env-url <url> --debug --dry-run
-
-# Custom run ID and timeout
-bash skills/qa-browser-test/scripts/run.sh \
-  --qa-plan <path> --env-url <url> \
-  --run-id BCIN-2681-round2 --scenario-timeout 15
+  --qa-plan <path> \
+  --library-url <url> --library-user mstr1:123456 \
+  --debug --dry-run
 ```
 
 ### Arguments
 
+**Environment (at least one library URL + user required):**
+
+| Flag | Description | Repeatable |
+|------|-------------|-----|
+| `--library-url <[slot=]url>` | Library end-user URL (ends with `MicroStrategyLibrary`) | Yes |
+| `--library-user <[slot=]user:pass>` | Library login credentials | Yes |
+| `--webstation-url <[slot=]url>` | Admin-modeling SPA URL (ends with `admin-modeling`) | Yes |
+| `--webstation-user <[slot=]user:pass>` | Webstation login credentials | Yes |
+| `--bi-url <[slot=]url>` | Legacy BI Web URL (ends with `MicroStrategy`) | Yes |
+| `--bi-user <[slot=]user:pass>` | BI Web login credentials | Yes |
+| `--shared-user <slot=user:pass>` | User that fans out to every role without that slot. Slot name is required. | Yes |
+
+**Other flags:**
+
 | Flag | Description | Required |
 |------|-------------|----------|
 | `--qa-plan <path>` | Path to qa_plan_final.md | Yes (unless --resume) |
-| `--env-url <url>` | Test environment URL | Yes (unless --resume) |
 | `--run-id <id>` | Run identifier (default: parent dir of qa-plan) | No |
 | `--no-headless` | Show browser window | No |
-| `--credentials <user:pass>` | Login credentials (less secure than env vars) | No |
 | `--scenario-timeout <min>` | Per-scenario timeout in minutes (default: 10) | No |
 | `--batch-size <n>` | Scenarios per execution batch (default: 8) | No |
 | `--scenario <ids>` | Run only specified scenario IDs (comma-separated) | No |
 | `--resume <KEY>` | Resume an interrupted run | No |
 | `--debug` | Enable debug logging (writes debug.md to run dir) | No |
 | `--dry-run` | Run Stages 1-5 only (init, knowledge retrieval, dep classification, test plan, review); skip Stage 5.5 and execution | No |
-| `--skip-confirm` | Skip the Stage 5.5 user plan approval gate (for CI/automation); plan proceeds directly to object creation after review | No |
+| `--skip-confirm` | Skip the Stage 5.5 user plan approval gate (for CI/automation) | No |
+| `--reconcile-progress` | Replay step-tick + Status Summary writes against existing `scenario_result_*.json` files; also lifts any `skipped` stages back to `pending` so they can re-run on `--resume` (used to bring older runs onto the new schema). | No |
 | `--status <RUN_ID>` | Print run status and exit | No |
+
+## Environment URL Conventions (MicroStrategy)
+
+The skill accepts three distinct URL roles plus an arbitrary number of named slots per role.
+
+| Role | URL shape | Required |
+| --- | --- | --- |
+| `library` | `https://<domain>/MicroStrategyLibrary` (ends with `MicroStrategyLibrary`) | **Yes** |
+| `webstation` | `https://<domain>/MicroStrategyLibrary/apps/admin-modeling` (runtime appends `#/<configuration>`, e.g. `#/application`) | If plan references admin config |
+| `bi_web` | `https://<domain>/MicroStrategy` (ends with `MicroStrategy`) | If plan references legacy BI Web |
+
+### Slots
+
+Each role holds two independent named collections:
+- `urls` — multiple deployment targets (tenants, regions, environments)
+- `users` — multiple login identities (admin, regular user, restricted user)
+
+Every scenario step references a URL by `{role.url_slot.url}` and a user by `{role.user_slot.user}`. Slot names are caller-defined. `default` is the conventional name for the single-slot case and is auto-synthesised from the shorthand `--<role>-url <url>` / `--<role>-user <user:pass>` flags — typing `default=...` explicitly is rejected.
+
+### CLI rules
+
+- **Slot naming:** `[a-z][a-z0-9_]*` (lowercase letter start, then lowercase letters / digits / underscore).
+- **Repeatable flags:** pass the same flag multiple times to declare multiple slots (e.g. two `--library-user admin=... user2=...`).
+- **Mixing shorthand + named:** not allowed within the same role — pick one style per role.
+- **Env vars override nothing:** `QA_<ROLE>_<SLOT>_URL`, `QA_<ROLE>_<SLOT>_USER`, and `QA_<ROLE>_<SLOT>_PASS` can supply values when the flag is absent. Flags always win when both are present.
 
 ### Credentials
 
-Preferred: `QA_BROWSER_TEST_USER` and `QA_BROWSER_TEST_PASS` environment variables.
-Fallback: `--credentials user:pass` flag (visible in process list).
-Password is never written to output files.
+- Passwords travel only through `QA_<ROLE>_<SLOT>_PASS` env vars (set automatically from the flag value by `envParserCli.mjs`, or exported directly by the caller).
+- The persisted `environment.json` carries only the `pass_env` reference — the actual password is never written to disk.
+
+### Breaking changes since v1
+
+- `--env-url`, `QA_BROWSER_TEST_USER`, `QA_BROWSER_TEST_PASS`, and `--credentials` are **removed**. The script prints a clear error pointing callers at `--library-url` / `--library-user`.
+- `environment.json` schema changed from `{ url, user, project, headless }` to `{ envs, project, headless }` where `envs` is `{ library: { urls, users }, webstation: {...}, bi_web: {...} }`. Old runs cannot be resumed with the new release.
 
 ## Output
 
@@ -255,6 +311,15 @@ Stage 4 writes a single markdown file with deterministic section anchors (so Sta
 ```
 
 **Stage 4 mandate:** every step that references a file or object must use the exact name from `objects_to_create.json`. The reviewer (Stage 5) fails the plan if any reference is vague.
+
+**Step checkbox legend (filled by Stage 7 + the `--reconcile-progress` flag):**
+
+- `[ ]` — step not yet executed
+- `[x]` — step passed
+- `[!]` — step failed (only the failing step is marked; later steps stay `[ ]`)
+- `[~]` — blocking step that prevented the scenario from continuing (later steps stay `[ ]`)
+
+Per-step pass/fail derives from `scenario_result_<id>.json` `steps_total` + `steps_pass` fields. Detailed per-step JSON arrays are not yet emitted by the executor — when they are, the legend can grow finer-grained.
 
 ## Orchestrator Loop
 
@@ -323,14 +388,19 @@ Stage 6 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 
 | Variable | Description |
 |----------|-------------|
-| `QA_BROWSER_TEST_USER` | Test environment username |
-| `QA_BROWSER_TEST_PASS` | Test environment password |
+| `QA_<ROLE>_<SLOT>_URL` | Per-role, per-slot URL (e.g. `QA_LIBRARY_DEFAULT_URL`). Equivalent to `--library-url name=...`. |
+| `QA_<ROLE>_<SLOT>_USER` | Per-slot username (e.g. `QA_LIBRARY_ADMIN_USER`). |
+| `QA_<ROLE>_<SLOT>_PASS` | Per-slot password (e.g. `QA_LIBRARY_ADMIN_PASS`). Stored only in process env — never on disk. |
 | `SPAWN_BRIDGE` | Agent bridge (use `orchestrator` for production) |
+
+`<ROLE>` is `LIBRARY`, `WEBSTATION`, or `BI`. `<SLOT>` is the uppercased slot name (`DEFAULT` for the shorthand case).
+At least one library URL + user combination must be present (flag-set or env-set).
 
 ### Optional
 
 | Variable | Description |
 |----------|-------------|
+| `QA_BROWSER_ENVS_JSON` | Set by `envParserCli.mjs` during `run.sh` startup. Contains the parsed envs (no passwords). Consumed by `runStage.mjs`; callers normally don't set it manually. |
 | `QA_BROWSER_HEADLESS` | `false` to show browser (default: headless; prefer `--no-headless` flag) |
 | `QA_BROWSER_SKIP_CONFIRM` | `true` to skip Stage 5.5 user plan approval gate (prefer `--skip-confirm` flag) |
 | `SUBAGENT_RUNTIME` | `copilot` or `claude` (controls agent dispatch) |

@@ -11,12 +11,36 @@ export function isDebugMode() {
   return process.env.DEBUG_MODE === 'true'
 }
 
-// Pure: sanitize values that match QA_BROWSER_TEST_PASS
+// Minimum password length required to use a value as a redaction needle.
+// Below this, `.includes(pass)` false-positives against unrelated substrings
+// (e.g. a 2-char test password "12" would blank every "12" in URLs/timestamps).
+// This is best-effort redaction, not a security boundary.
+const MIN_PASS_LENGTH = 4
+
+// I/O: collect live QA_*_PASS env var values (post-envParser). Multiple passwords
+// may be configured at once; we redact every one, including legacy names.
+function collectPasswords() {
+  const out = []
+  for (const [k, v] of Object.entries(process.env)) {
+    if (/^QA_[A-Z0-9_]+_PASS$/.test(k) && v) out.push(v)
+  }
+  return out
+}
+
+// Pure: redact each password (>= MIN_PASS_LENGTH) from `value` with `***`.
+// Non-strings pass through unchanged.
+export function redactPasswords(value, passwords) {
+  if (typeof value !== 'string') return value
+  const safe = passwords.filter(p => typeof p === 'string' && p.length >= MIN_PASS_LENGTH)
+  if (safe.length === 0) return value
+  return safe.reduce(
+    (acc, pass) => (acc.includes(pass) ? acc.split(pass).join('***') : acc),
+    value,
+  )
+}
+
 function sanitizeValue(value) {
-  const pass = process.env.QA_BROWSER_TEST_PASS
-  if (!pass) return value
-  if (typeof value === 'string' && value.includes(pass)) return '***'
-  return value
+  return redactPasswords(value, collectPasswords())
 }
 
 // Pure: format data object as markdown key-value pairs

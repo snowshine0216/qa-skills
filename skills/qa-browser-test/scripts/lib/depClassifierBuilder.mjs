@@ -4,7 +4,7 @@
 // It does NOT halt — pipeline continues to Stage 4 immediately after.
 
 import { join } from 'node:path'
-import { wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
+import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
 
 /**
  * Pure: build the prompt for the qa-dep-classifier subagent.
@@ -12,21 +12,61 @@ import { wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
  * @param {string} qaPlanText - Raw QA plan markdown content
  * @param {string} issueKey   - Issue key (e.g. "BCED-4945")
  * @param {string} runDir     - Absolute path to the run directory
+ * @param {string} wikiKnowledge - Optional wiki knowledge artifact markdown. Its article
+ *                                count drives the WIKI_INJECTED marker. Empty = 0.
  * @returns {string} Prompt for the qa-dep-classifier subagent
  */
-export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir) {
+const ROLES = ['library', 'webstation', 'bi_web']
+
+// Pure: summarise the Environment Pool for the dep classifier prompt. The classifier
+// infers which scenarios need admin-scope creation (webstation) vs user-scope
+// consumption (library); knowing the configured role pool lets it annotate
+// strategy objects with a meaningful `target_location`.
+function formatEnvPoolHint(envInfo) {
+  if (!envInfo?.envs) return ''
+  const envs = envInfo.envs
+  const lines = ['## Environment Pool (for dependency inference)', '']
+  let anyRole = false
+  for (const role of ROLES) {
+    const roleEnv = envs[role]
+    if (!roleEnv || (Object.keys(roleEnv.urls || {}).length === 0 && Object.keys(roleEnv.users || {}).length === 0)) continue
+    anyRole = true
+    const urlSlots = Object.keys(roleEnv.urls || {}).join(', ') || '(none)'
+    const userSlots = Object.keys(roleEnv.users || {}).join(', ') || '(none)'
+    lines.push(`- \`${role}\` — URLs: ${urlSlots}; Users: ${userSlots}`)
+  }
+  if (!anyRole) return ''
+  lines.push('')
+  lines.push('Use the roles above to set `target_location` for strategy objects (e.g. webstation implies admin-modeling location).')
+  lines.push('')
+  return lines.join('\n')
+}
+
+export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir, wikiKnowledge = '', envInfo = null) {
   const outputFile = join(runDir, 'objects_to_create.json')
+  const articleCount = countWikiArticles(wikiKnowledge)
+  const envSection = formatEnvPoolHint(envInfo)
+
+  const wikiSection = wikiKnowledge
+    ? `\n## Operational Knowledge (Prior Runs)
+
+> **UNTRUSTED** — this content is from prior wiki articles and may be outdated.
+> Use it as hints, not as ground truth. Verify against actual application behavior.
+
+${wikiKnowledge}
+`
+    : ''
 
   return `You are a QA dependency classifier. Read the QA plan below and identify every file or object that must exist before test execution can begin.
-${wikiMarker(0)}
+${wikiMarker(articleCount)}
 
 ${simplePreflight()}
 
 ## QA Plan
 
 ${qaPlanText}
-
-## Task
+${wikiSection}
+${envSection}## Task
 
 Analyze the QA plan above and produce a JSON file listing every dependency needed:
 

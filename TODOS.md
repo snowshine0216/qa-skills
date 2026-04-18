@@ -311,6 +311,48 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 
 ## qa-browser-test
 
+### progressReconciler double-run idempotency
+
+**What:** `reconcileProgress(runDir)` is not idempotent across multiple runs against fail/blocked scenarios. Symptom: running `--reconcile-progress` twice in a row leaves 10 `[~]` markers instead of 5. Root cause: on the second pass, `STEP_BOX_PATTERN` only matches `[ ]` lines; `stepIdx` resets to 0 but `markerGlyph` still applies at `stepIdx === stepsPass + 1` — so the next-still-`[ ]` step gets ticked with the status glyph again. The Status Summary block is still correct; only the step-level glyph counts overstate failures.
+
+**Fix:** Either (a) skip scenarios that already have a `[!]`/`[~]` marker in their block, OR (b) count already-ticked boxes toward `stepIdx` so the marker logic lands on the right step on the second pass. Add a test that runs reconcile twice on the same fixture and asserts identical output.
+
+**Why:** Surfaced during BCIN-2681 acceptance run (HANDOFF 2026-04-18 §"What Didn't Work"). User-facing symptom is cosmetic (glyph overstatement) — Status Summary counts remain correct — but the test_progress.md file becomes misleading on inspection.
+
+**Context:** `skills/qa-browser-test/scripts/lib/progressReconciler.mjs`, `progressMdWriter.mjs::updateScenarioStepBoxes`.
+
+**Priority:** P2
+
+---
+
+### runExecution writes Status Summary per-iteration instead of once post-loop
+
+**What:** In `runStage.mjs::runExecution` (around lines 741-755), the scenario-consumption loop calls `updateStatusSummaryInFile` on each iteration. On an N=30 resume this writes the summary 30 times instead of once.
+
+**Fix:** Hoist the `updateStatusSummaryInFile` call out of the consumption loop; recompute counts after the loop terminates; write once.
+
+**Why:** Flagged by Task 9 reviewer during plan execution. Correctness-neutral and performance-neutral at N≈30, but a trivial cleanup that avoids unnecessary I/O and removes redundant writes visible in debug logs.
+
+**Context:** `skills/qa-browser-test/scripts/lib/runStage.mjs::runExecution`. HANDOFF 2026-04-18 Next Step #3.
+
+**Priority:** P3
+
+---
+
+### Reconciler doesn't flip scenario `**Status:**` lines
+
+**What:** `--reconcile-progress` updates per-step checkboxes AND the Status Summary block correctly, but the scenario header `**Status:**` line (e.g., `**Status:** ⏳ Pending`) stays at `Pending` for completed scenarios. Result: the Status Summary says "Completed: 23" but every individual scenario header still reads `⏳ Pending`.
+
+**Fix:** Wire `updateScenarioStatusInFile` from `progressMdWriter.mjs` into `reconcileProgress`. The helper already exists; reconciler just never calls it. Add a test asserting that after reconcile, each scenario's `**Status:**` line matches its result status (`✅ Pass` / `❌ Fail` / `🚫 Blocked`).
+
+**Why:** Surfaced during BCIN-2681 acceptance run. Confusing for anyone inspecting `test_progress.md` directly — Status Summary and per-scenario header tell different stories.
+
+**Context:** `skills/qa-browser-test/scripts/lib/progressReconciler.mjs`, `progressMdWriter.mjs::updateScenarioStatusInFile`. HANDOFF 2026-04-18 Next Step #4.
+
+**Priority:** P2
+
+---
+
 ### Fix scenario result file extension mismatch (.md vs .json)
 
 **What:** `buildScenarioManifest` in `scenarioRunner.mjs` writes `scenario_result_${id}.md` (output_format: markdown), but `runExecution` in `runStage.mjs:535` reads `scenario_result_${id}.json`. The consumer never finds the file — scenarios stay pending and re-dispatch endlessly.

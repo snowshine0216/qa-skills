@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.7.34.0] - 2026-04-18
+
+### Added
+- **`qa-browser-test`: multi-env, multi-user CLI** — callers can now declare any number of named environments per role (`library`, `webstation`, `bi_web`) and any number of named users per environment. New repeatable flags: `--library-url`, `--library-user`, `--webstation-url`, `--webstation-user`, `--bi-url`, `--bi-user`, and `--shared-user` (fans one credential across every role that doesn't already define that slot). Shorthand form (e.g. `--library-url https://...`) auto-synthesizes the `default` slot.
+- **`qa-browser-test/envParser.mjs`** — pure parser that converts CLI flags + `QA_<ROLE>_<SLOT>_{URL,USER,PASS}` env vars into the canonical `envs` structure. Enforces slot-name regex `[a-z][a-z0-9_]*`, reserves `default` for shorthand, rejects mixing shorthand and named flags within a role, and keeps passwords out of the persisted `envs` via `pass_env` references.
+- **`qa-browser-test/envParserCli.mjs`** — thin CLI wrapper that writes shell `export` statements (with single-quote escaping and defensive slot-name re-validation) to a mode-0600 temp file the shell sources and deletes.
+- **`qa-browser-test` tests** — `envParser.test.mjs`, `envParserCli.test.mjs`, `initEnvsSchema.test.mjs` cover slot parsing, shared-user fan-out, env-var precedence, shell escaping, and the canonical envs schema.
+- **`qa-browser-test`: Stage 10 final_report** — 10th stage emits a run-summary spawn manifest, resumes via `llm_compile_output.md`, and persists the final report manifest for the `qa-run-summarizer` agent.
+- **`qa-browser-test`: progress reconciler + `--reconcile-progress`** — after-the-fact step ticker that lifts skipped stages to pending, updates per-step checkboxes, and maintains the Status Summary block.
+- **`agents/qa-run-summarizer`** — new final_report stage agent synthesizing per-scenario results into the run-level summary.
+- **`agents/qa-wiki-compiler`** — new orchestrator-mode wiki compiler agent for the strategy-knowledge compile flow.
+- **`strategy-knowledge`: orchestrator-mode compile** — `compile` command emits a `SPAWN_MANIFEST:` line under `SPAWN_BRIDGE=orchestrator` and resumes via `llm_compile_output.md`. New helpers: `compilePromptBuilder`, `compileManifestBuilder`, `compileFromLlmOutput`.
+- **`knowledge/operational/admin-modeling-application-url.md`** — documents the default-home rendering trap (built-in Strategy app shadowing the custom app) and the two supported paths to reach a rendered custom application.
+
+### Changed
+- **`qa-browser-test`: scenario prompts now enumerate slots** — `buildPlaywrightSkillRef` emits a `role.slot` URL/user table and tells executors to read passwords from `$QA_<ROLE>_<SLOT>_PASS`. Legacy single-env callers are still supported via the pre-existing fallback branch.
+- **`qa-browser-test`: `environment.json` schema** — replaced `{ url, user, project, headless }` with `{ envs, project, headless }` where `envs = { library, webstation, bi_web }` each containing `{ urls, users }`. The persisted file never contains passwords.
+- **`qa-browser-test/run.sh`** — rewritten argument parser collects `ENV_ARGS` in order, delegates parsing to `envParserCli.mjs`, rejects the legacy flags (`--env-url`, `--credentials`) with a pointer to the new flags, exports `QA_BROWSER_ENVS_JSON` for the Node pipeline, and extends the stage loop to include Stage 10 (`final_report`).
+- **`qa-browser-test` lib modules** — `testPlanBuilder`, `scenarioRunner`, `depClassifierBuilder`, `reviewRubrics`, `runStage`, `progressBuilder`, `workflowState`, `debugLog` updated to consume the new `envs` shape and route per-scenario slot references through `resolveSlotRef` / `interpolateSlotRefs`.
+- **`qa-browser-test`: per-step checkbox ticking + Status Summary block** — `runExecution` now ticks per-step checkboxes as work lands and maintains the Status Summary section in `test_progress.md`.
+- **`strategy-knowledge`: `inject` manifest emit** — `inject` command now emits a spawn manifest under `SPAWN_BRIDGE=orchestrator`, aligning with the new compile flow.
+- **`qa-plan-orchestrator` fixture baseline** — `.fixture-baseline.json` rolled forward to `b265601` (post-0.7.33.0 branch HEAD).
+
+### Fixed
+- **`qa-browser-test`: bash 3.x empty-array safety** — `--reconcile-progress` path hardened against `set -u` + empty array expansion on macOS bash 3.x.
+- **`strategy-knowledge`: `injectKnowledge` tests + resume-mode error** — hardened tests and produced a friendlier error when resume-mode encounters missing input.
+
+### Removed
+- **`qa-browser-test`: legacy single-env flags and env vars** — `--env-url`, `--credentials`, `QA_BROWSER_TEST_USER`, and `QA_BROWSER_TEST_PASS` are gone. `run.sh` prints a targeted error pointing callers at the replacement flags. Old runs cannot be resumed against the new release.
+- **`qa-browser-test/scripts/lib/common.sh`: `check_credentials`** — replaced by `envParserCli.mjs`.
+- **`jenkins`: `cancel-queue` command** — removed from the CLI and the `COMMANDS` list. Callers should cancel via the Jenkins UI or use the build-level `stop` command.
+
 ## [0.7.33.0] - 2026-04-17
 
 ### Added

@@ -2,9 +2,15 @@
 //
 // The qa-test-planner subagent reads objects_to_create.json and writes test_progress.md
 // with deterministic section anchors so Stages 6 and 7 can update it in place.
+//
+// Multi-env (2026-04): when envInfo.envs is present, the planner is told to pin every
+// scenario to specific `(role, url_slot, user_slot)` triples via `{role.slot.url}` /
+// `{role.slot.user}` placeholders, and to emit an `## Environment Pool` table at the top.
 
 import { join } from 'node:path'
 import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
+
+const ROLES = ['library', 'webstation', 'bi_web']
 
 // Pure: format scenario summary for the prompt
 function formatScenarioSummary(scenario) {
@@ -53,6 +59,126 @@ function formatObjectsContext(objectsToCreate) {
   return lines.join('\n')
 }
 
+// Pure: build the Environment Pool context block for the planner.
+// Returns '' for legacy (flat url/user) inputs; returns a formatted block for multi-env.
+function formatEnvPoolContext(envInfo) {
+  if (!envInfo?.envs) return ''
+  const envs = envInfo.envs
+  const tableRows = []
+  for (const role of ROLES) {
+    const roleEnv = envs[role]
+    const urlSlots = Object.keys(roleEnv?.urls || {}).sort()
+    const userSlots = Object.keys(roleEnv?.users || {}).sort()
+    if (urlSlots.length === 0 && userSlots.length === 0) {
+      tableRows.push(`| ${role} | (not configured) | (not configured) |`)
+      continue
+    }
+    tableRows.push(`| ${role} | ${urlSlots.join(', ') || '(none)'} | ${userSlots.join(', ') || '(none)'} |`)
+  }
+
+  const detailLines = []
+  for (const role of ROLES) {
+    const roleEnv = envs[role]
+    if (!roleEnv || (Object.keys(roleEnv.urls || {}).length === 0 && Object.keys(roleEnv.users || {}).length === 0)) continue
+    detailLines.push(`- **${role}**`)
+    for (const [name, url] of Object.entries(roleEnv.urls || {})) {
+      detailLines.push(`  - \`${role}.${name}.url\` → ${url}`)
+    }
+    for (const [name, slot] of Object.entries(roleEnv.users || {})) {
+      detailLines.push(`  - \`${role}.${name}.user\` → ${slot.user}`)
+    }
+  }
+
+  return `## Environment Pool
+
+The following environments are configured for this run. Every scenario step that touches a URL or a user MUST cite a slot by name via \`{role.slot.url}\` / \`{role.slot.user}\` — never hard-code or paraphrase.
+
+| Role | URL slots | User slots |
+| --- | --- | --- |
+${tableRows.join('\n')}
+
+Slot details:
+${detailLines.join('\n') || '- (no slots configured)'}
+`
+}
+
+// Pure: build the planner-output `## Environment Pool` block for test_progress.md.
+// Differs from the context block by omitting slot values (the table is the source of truth;
+// actual URLs/users live in environment.json).
+function formatOutputEnvPoolTable(envInfo) {
+  if (!envInfo?.envs) return ''
+  const envs = envInfo.envs
+  const tableRows = []
+  for (const role of ROLES) {
+    const roleEnv = envs[role]
+    const urlSlots = Object.keys(roleEnv?.urls || {}).sort()
+    const userSlots = Object.keys(roleEnv?.users || {}).sort()
+    if (urlSlots.length === 0 && userSlots.length === 0) {
+      tableRows.push(`| ${role} | (not configured) | (not configured) |`)
+      continue
+    }
+    tableRows.push(`| ${role} | ${urlSlots.join(', ') || '(none)'} | ${userSlots.join(', ') || '(none)'} |`)
+  }
+  return `## Environment Pool
+
+| Role | URL slots | User slots |
+| --- | --- | --- |
+${tableRows.join('\n')}
+
+*Slot values live in \`environment.json\`. Scenarios reference them below via \`{role.slot.url}\` / \`{role.slot.user}\`.*
+`
+}
+
+// Pure: render the legacy single-URL Environment block (used when envs is absent).
+function formatLegacyEnvBlock(envInfo) {
+  return `## Environment
+
+- URL: ${envInfo?.url ?? ''}
+- User: ${envInfo?.user ?? ''}
+- Project: ${envInfo?.project ?? ''}
+`
+}
+
+// Pure: render a scenario template block for the MANDATORY RULES section.
+function scenarioTemplate(envInfo) {
+  if (envInfo?.envs) {
+    return `### scenario-01 — <title> (P1)
+**Status:** ⏳ Pending
+**Uses:**
+- <role>.<url_slot> + <role>.<user_slot>    (short rationale)
+
+**Steps:**
+1. [ ] <instruction referencing {role.slot.url} / {role.slot.user}>
+2. [ ] ...
+
+**Expected:** <expected result>
+**Notes:** (populated during execution)`
+  }
+  return `### scenario-01 — <title> (P1)
+**Status:** ⏳ Pending
+**Uses:** <comma-separated names from objects_to_create.json>
+
+**Steps:**
+1. [ ] <natural language instruction>
+2. [ ] ...
+
+**Expected:** <expected result>
+**Notes:** (populated during execution)`
+}
+
+// Pure: build the mandatory-rule text about env slot references.
+function envSlotRule(envInfo) {
+  if (!envInfo?.envs) {
+    return '6. The **Uses:** line after each **Status:** lists which prerequisite names that scenario needs.'
+  }
+  return `6. The **Uses:** block after each **Status:** lists every \`(role, url_slot, user_slot)\` pair that scenario touches.
+   - One bullet per triple: \`- <role>.<url_slot> + <role>.<user_slot>    (reason)\`.
+   - Every step that opens a URL must use \`{role.slot.url}\` placeholder (e.g. \`{library.default.url}\`).
+   - Every step that logs in as a specific user must use \`{role.slot.user}\` placeholder (e.g. \`{library.admin.user}\`).
+   - Never paraphrase ("the admin console", "the user") — always cite a slot by name.
+   - If the plan requires an action against a role/slot that is NOT in the Environment Pool, set scenario status to ⛔ Blocked and note the missing slot in **Notes:**.`
+}
+
 export function buildTestPlanPrompt(parsedPlan, envInfo, wikiKnowledge = '', objectsToCreate = null, outputDir = '') {
   const scenarioSummaries = parsedPlan.scenarios
     .map(formatScenarioSummary)
@@ -76,17 +202,22 @@ ${wikiKnowledge}
     ? `\n${formatObjectsContext(objectsToCreate)}\n`
     : ''
 
+  const envBlock = envInfo?.envs
+    ? formatEnvPoolContext(envInfo)
+    : formatLegacyEnvBlock(envInfo)
+
+  const projectLine = envInfo?.project ? `\n- Project: ${envInfo.project}` : ''
+  const envPoolForOutput = formatOutputEnvPoolTable(envInfo)
+  const outputPoolInsert = envPoolForOutput
+    ? `\n\n${envPoolForOutput.trim()}\n`
+    : ''
+
   return `You are a QA test plan builder. Convert the QA plan below into a browser-executable test plan written as test_progress.md.
 ${wikiMarker(articleCount)}
 
 ${simplePreflight()}
 
-## Environment
-
-- URL: ${envInfo.url}
-- User: ${envInfo.user}
-- Project: ${envInfo.project}
-
+${envBlock}${projectLine ? projectLine + '\n' : ''}
 ## Browser Capabilities
 
 The test executor can: navigate to any URL, click elements by visible text/role/CSS selector,
@@ -101,13 +232,13 @@ ${wikiSection}${objectsSection}## Instructions
 Write test_progress.md with EXACTLY this structure (section anchors are load-bearing):
 
 \`\`\`markdown
-# Test Progress — ${envInfo.project || 'ISSUE_KEY'}
+# Test Progress — ${envInfo?.project || 'ISSUE_KEY'}
 
 ## Status Summary
 - Total: ${scenarioCount}
 - Completed: 0
 - Failed: 0
-- Pending: ${scenarioCount}
+- Pending: ${scenarioCount}${outputPoolInsert}
 
 ## Prerequisites (from objects_to_create.json)
 
@@ -123,16 +254,7 @@ Write test_progress.md with EXACTLY this structure (section anchors are load-bea
 
 ## Scenarios
 
-### scenario-01 — <title> (P1)
-**Status:** ⏳ Pending
-**Uses:** <comma-separated names from objects_to_create.json>
-
-**Steps:**
-1. [ ] <natural language instruction>
-2. [ ] ...
-
-**Expected:** <expected result>
-**Notes:** (populated during execution)
+${scenarioTemplate(envInfo)}
 \`\`\`
 
 ## MANDATORY RULES
@@ -149,7 +271,7 @@ Write test_progress.md with EXACTLY this structure (section anchors are load-bea
 3. **Section anchors** (\`### scenario-NN —\`, \`**Status:**\`, \`| Name |\`) must be present and stable — do not change their format.
 4. **Scenario count**: you MUST write exactly ${scenarioCount} scenario sections.
 5. **Natural language steps**: write each step as a human instruction, not a CLI command.
-6. The **Uses:** line after each **Status:** lists which prerequisite names that scenario needs.
+${envSlotRule(envInfo)}
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
 `
@@ -197,17 +319,17 @@ ${wikiKnowledge}
     ? `\n${formatObjectsContext(objectsToCreate)}\n`
     : ''
 
+  const envBlock = envInfo?.envs
+    ? formatEnvPoolContext(envInfo)
+    : formatLegacyEnvBlock(envInfo)
+  const projectLine = envInfo?.project ? `\n- Project: ${envInfo.project}` : ''
+
   return `You are REWRITING a QA test plan that failed review. Fix the issues identified below.
 ${wikiMarker(articleCount)}
 
 ${simplePreflight()}
 
-## Environment
-
-- URL: ${envInfo.url}
-- User: ${envInfo.user}
-- Project: ${envInfo.project}
-
+${envBlock}${projectLine ? projectLine + '\n' : ''}
 ## Browser Capabilities
 
 The test executor can: navigate to any URL, click elements by visible text/role/CSS selector,
@@ -226,7 +348,7 @@ ${feedback}
 Address every failing criterion from the review feedback above. You MUST write exactly ${scenarioCount} scenario sections.
 
 Use the same test_progress.md structure as the original request. Every step that references a file/object must use the EXACT name from the Dependencies section.
-
+${envInfo?.envs ? `\n${envSlotRule(envInfo)}\n` : ''}
 Write your output to ${outputFile}. The directory already exists; do not create it.
 `
 }

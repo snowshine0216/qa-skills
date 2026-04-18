@@ -1,36 +1,72 @@
 import { describe, it, expect } from 'vitest'
 import { buildPlaywrightSkillRef } from '../lib/scenarioRunner.mjs'
 
-describe('buildPlaywrightSkillRef', () => {
+describe('buildPlaywrightSkillRef — legacy flat envInfo (no envs)', () => {
+  const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'testuser' }
+
   it('contains playwright-cli reference', () => {
-    const ref = buildPlaywrightSkillRef('https://test.example.com/Library/', true)
+    const ref = buildPlaywrightSkillRef(ENV_INFO, true)
     expect(ref).toContain('playwright-cli')
   })
 
   it('contains the env URL', () => {
-    const ref = buildPlaywrightSkillRef('https://test.example.com/Library/', true)
+    const ref = buildPlaywrightSkillRef(ENV_INFO, true)
     expect(ref).toContain('https://test.example.com/Library/')
   })
 
   it('omits --no-headless flag when headless is true', () => {
-    const ref = buildPlaywrightSkillRef('https://test.example.com/Library/', true)
+    const ref = buildPlaywrightSkillRef(ENV_INFO, true)
     expect(ref).not.toContain('--no-headless')
   })
 
   it('includes --no-headless flag when headless is false', () => {
-    const ref = buildPlaywrightSkillRef('https://test.example.com/Library/', false)
+    const ref = buildPlaywrightSkillRef(ENV_INFO, false)
     expect(ref).toContain('--no-headless')
   })
 
-  it('references credentials env vars', () => {
-    const ref = buildPlaywrightSkillRef('https://test.example.com/Library/', true)
-    expect(ref).toContain('QA_BROWSER_TEST_USER')
-    expect(ref).toContain('QA_BROWSER_TEST_PASS')
-  })
-
   it('returns a string', () => {
-    const ref = buildPlaywrightSkillRef('https://test.example.com/Library/', true)
+    const ref = buildPlaywrightSkillRef(ENV_INFO, true)
     expect(typeof ref).toBe('string')
     expect(ref.length).toBeGreaterThan(0)
+  })
+})
+
+describe('buildPlaywrightSkillRef — multi-env (envs)', () => {
+  const MULTI_ENV = {
+    envs: {
+      library: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary' },
+        users: {
+          admin: { user: 'mstr1', pass_env: 'QA_LIBRARY_ADMIN_PASS' },
+          user2: { user: 'user2', pass_env: 'QA_LIBRARY_USER2_PASS' },
+        },
+      },
+      webstation: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary/apps/admin-modeling' },
+        users: { admin: { user: 'mstr1', pass_env: 'QA_WEBSTATION_ADMIN_PASS' } },
+      },
+    },
+  }
+
+  it('lists every configured URL slot by role.slot', () => {
+    const ref = buildPlaywrightSkillRef(MULTI_ENV, true)
+    expect(ref).toContain('library.default')
+    expect(ref).toContain('https://lib.com/MicroStrategyLibrary')
+    expect(ref).toContain('webstation.default')
+    expect(ref).toContain('https://lib.com/MicroStrategyLibrary/apps/admin-modeling')
+  })
+
+  it('lists every user slot with its pass_env reference', () => {
+    const ref = buildPlaywrightSkillRef(MULTI_ENV, true)
+    expect(ref).toContain('username=mstr1')
+    expect(ref).toContain('$QA_LIBRARY_ADMIN_PASS')
+    expect(ref).toContain('$QA_LIBRARY_USER2_PASS')
+    expect(ref).toContain('$QA_WEBSTATION_ADMIN_PASS')
+  })
+
+  it('instructs the executor to resolve {role.slot.*} placeholders', () => {
+    const ref = buildPlaywrightSkillRef(MULTI_ENV, true)
+    expect(ref).toContain('{library.admin.user}')
+    expect(ref).toContain('never prompt the user')
   })
 })

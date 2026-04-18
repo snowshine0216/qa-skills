@@ -177,6 +177,11 @@ bash skills/strategy-knowledge/scripts/run.sh init
 
 # 2b. Or collect + compile from a source skill run (Phase 2 ingest)
 bash skills/strategy-knowledge/scripts/run.sh collect --source qa-browser-test --run BCIN-1234
+```
+
+> **Compile mode under `SPAWN_BRIDGE=orchestrator`:** the command emits `SPAWN_MANIFEST: <path>` and exits 0. The orchestrator dispatches the `qa-wiki-compiler` subagent (definition at `.claude/agents/qa-wiki-compiler.agent.md`), which writes the article body to `knowledge/raw/<source>/<run>/llm_compile_output.md`. Re-run the same command with `--llm-output knowledge/raw/<source>/<run>/llm_compile_output.md` and the script validates and writes the article to `knowledge/operational/`. CLI-only sessions can still pass `SPAWN_BRIDGE=claude` for inline LLM calls.
+
+```bash
 SPAWN_BRIDGE=orchestrator bash skills/strategy-knowledge/scripts/run.sh compile --source qa-browser-test --run BCIN-1234
 
 # 3. Rebuild index

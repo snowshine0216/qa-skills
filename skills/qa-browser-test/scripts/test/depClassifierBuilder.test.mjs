@@ -14,9 +14,39 @@ const QA_PLAN_TEXT = `# BCED-4945 Feature QA Plan
 
 describe('depClassifierBuilder', () => {
   describe('buildDepClassifierPrompt — WIKI_INJECTED marker (Block 1)', () => {
-    it('always includes WIKI_INJECTED: 0 articles (no wiki param)', () => {
+    it('embeds WIKI_INJECTED: 0 articles when no wiki knowledge passed', () => {
       const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir')
       expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+    })
+
+    it('embeds WIKI_INJECTED: N matching the count parsed from wikiKnowledge', () => {
+      const wikiArtifact = [
+        '# Operational Wiki Knowledge — BCED-4945',
+        '',
+        '**Status**: ok | **Articles loaded**: 3',
+        '',
+        '## Article One (operational/article-one)',
+        '',
+        'Body of article one.',
+      ].join('\n')
+      const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', wikiArtifact)
+      expect(prompt).toContain('<!-- WIKI_INJECTED: 3 articles -->')
+    })
+
+    it('inlines the wiki artifact under an Operational Knowledge section when provided', () => {
+      const wikiArtifact = [
+        '# Operational Wiki Knowledge — BCED-4945',
+        '',
+        '**Status**: ok | **Articles loaded**: 1',
+        '',
+        '## Prompt Import (operational/prompt-import)',
+        '',
+        'Instructions for import flow.',
+      ].join('\n')
+      const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', wikiArtifact)
+      expect(prompt).toContain('## Operational Knowledge (Prior Runs)')
+      expect(prompt).toContain('Instructions for import flow.')
+      expect(prompt).toContain('UNTRUSTED')
     })
 
     it('includes Preflight block with abort instruction', () => {
@@ -121,5 +151,39 @@ describe('depClassifierBuilder', () => {
       const manifest = buildDepClassifierManifest('/run/dir', 'prompt')
       expect(manifest.requests[0].openclaw.args.label).toBe('dep-classifier')
     })
+  })
+})
+
+describe('buildDepClassifierPrompt — multi-env (envInfo)', () => {
+  const ENV_INFO = {
+    envs: {
+      library: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary' },
+        users: { admin: { user: 'mstr1', pass_env: 'QA_LIBRARY_ADMIN_PASS' } },
+      },
+      webstation: {
+        urls: { default: 'https://lib.com/MicroStrategyLibrary/apps/admin-modeling' },
+        users: { admin: { user: 'mstr1', pass_env: 'QA_WEBSTATION_ADMIN_PASS' } },
+      },
+    },
+  }
+
+  it('injects an Environment Pool hint when envInfo.envs is present', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', '', ENV_INFO)
+    expect(prompt).toContain('## Environment Pool (for dependency inference)')
+    expect(prompt).toContain('`library`')
+    expect(prompt).toContain('`webstation`')
+  })
+
+  it('omits the Environment Pool section when envInfo.envs is absent', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', '', null)
+    expect(prompt).not.toContain('## Environment Pool (for dependency inference)')
+  })
+
+  it('still embeds the wiki marker regardless of envInfo', () => {
+    const wiki = '# header\n\n**Articles loaded**: 2\n\n## Title (key)\n\nbody\n'
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', wiki, ENV_INFO)
+    expect(prompt).toContain('<!-- WIKI_INJECTED: 2 articles -->')
+    expect(prompt).toContain('## Environment Pool (for dependency inference)')
   })
 })

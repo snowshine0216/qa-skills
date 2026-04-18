@@ -1,5 +1,8 @@
 // CLI entry point: dispatches to individual stage functions.
-// Usage: node scripts/lib/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--env-url <url>] [--user <u>] [--scenario-timeout <min>]
+// Usage: node scripts/lib/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--scenario-timeout <min>] [--scenario-filter <ids>]
+//
+// Envs flow via `QA_BROWSER_ENVS_JSON` (written by envParserCli.mjs); this script does
+// not accept `--env-url` or `--user` directly (removed in the multi-env refactor).
 //
 // Follows the runPhase.mjs pattern from qa-plan-orchestrator:
 // - Loads state from runDir
@@ -47,8 +50,10 @@ function parseArgs(argv) {
 
   for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
-    else if (rest[i] === '--env-url') { opts.envUrl = rest[++i] }
-    else if (rest[i] === '--user') { opts.user = rest[++i] }
+    else if (rest[i] === '--env-url' || rest[i] === '--user' || rest[i] === '--credentials') {
+      console.error(`runStage.mjs: ${rest[i]} was removed in the multi-env refactor. Callers must pass env config via QA_BROWSER_ENVS_JSON (set by run.sh via envParserCli.mjs).`)
+      process.exit(2)
+    }
     else if (rest[i] === '--scenario-timeout') { opts.scenarioTimeout = Number(rest[++i]) || 10 }
     else if (rest[i] === '--scenario-filter') { opts.scenarioFilter = rest[++i] }
     // write-meta flags (Block 1 / 3 post-dispatch contract)
@@ -71,6 +76,28 @@ function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
 }
 
+// True when caller asked us to retry stages that were previously skipped.
+// Set by run.sh --reconcile-progress (RECONCILE_PROGRESS=1) or by an explicit
+// QA_BROWSER_RETRY_SKIPPED=1 escape hatch.
+function shouldRetrySkipped() {
+  return process.env.RECONCILE_PROGRESS === '1' || process.env.QA_BROWSER_RETRY_SKIPPED === '1'
+}
+
+// Pure: return a new task with any 'skipped' stages converted back to 'pending',
+// clearing their skipped_reason. Idempotent — if no stage is skipped the input
+// task is returned unchanged. Used by --reconcile-progress for after-the-fact replays.
+function liftSkippedToPending(task) {
+  const updated = { ...task.stages }
+  let changed = false
+  for (const [k, v] of Object.entries(updated)) {
+    if (v?.status === 'skipped') {
+      updated[k] = { ...v, status: 'pending', skipped_reason: undefined }
+      changed = true
+    }
+  }
+  return changed ? { ...task, stages: updated, status: 'in_progress' } : task
+}
+
 // --- Stage implementations ---
 
 async function runInit(state, opts) {
@@ -89,10 +116,11 @@ async function runInit(state, opts) {
     await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
   }
 
-  // Write environment.json
+  // Write environment.json — new multi-env schema.
+  // Passwords are never persisted: each user slot carries `pass_env` pointing at the
+  // environment variable name where the password lives at runtime.
   const envData = {
-    url: opts.envUrl || task.env_url,
-    user: opts.user || task.user,
+    envs: task.envs || {},
     project: task.run_id,
     headless: task.flags?.headless ?? true,
   }
@@ -163,6 +191,9 @@ async function runKnowledgeRetrieval(state, opts) {
       const wikiArtifact = _formatWikiKnowledgeArtifact(task.run_id, wikiKnowledge)
       await writeFile(join(contextDir, 'wiki_knowledge.md'), wikiArtifact, 'utf8')
       console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} operational articles`)
+      for (const article of wikiKnowledge.articles) {
+        console.log(`  - ${article.slug} (${article.title})`)
+      }
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
         articlesFound: wikiKnowledge.articles.length,
         query: planKeywords.join(' '),
@@ -215,13 +246,23 @@ async function runDependencyClassification(state, opts) {
   const qaPlanText = await readFile(qaPlanPath, 'utf8')
   const parsedPlan = parseQaPlan(qaPlanText)
 
+  // Read wiki knowledge from Stage 2 (mirror testPlanBuilder pattern) — blank if absent
+  let wikiKnowledge = ''
+  try {
+    wikiKnowledge = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
+  } catch { /* wiki knowledge not available — prompt will embed WIKI_INJECTED: 0 */ }
+
+  // Read the envs structure written in Stage 1 so the classifier knows which roles are configured
+  const envInfoForDep = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
+
   // Build and write spawn manifest
-  const prompt = buildDepClassifierPrompt(qaPlanText, task.run_id, opts.runDir)
+  const prompt = buildDepClassifierPrompt(qaPlanText, task.run_id, opts.runDir, wikiKnowledge, envInfoForDep)
   const manifest = buildDepClassifierManifest(opts.runDir, prompt)
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'dependency_classification:build', {
     scenarioCount: parsedPlan.scenarios?.length || 0,
     promptLength: prompt.length,
+    wikiArticles: wikiKnowledge ? Number(wikiKnowledge.match(/\*\*Articles loaded\*\*:\s*(\d+)/)?.[1] ?? 0) : 0,
   }))
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_dep_classifier.json')
@@ -393,8 +434,14 @@ async function runReview(state, opts) {
   // Read objects_to_create.json for review context
   const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
 
+  // Read wiki knowledge so the reviewer prompt carries WIKI_INJECTED: N (not 0)
+  let reviewWiki = ''
+  try {
+    reviewWiki = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
+  } catch { /* no wiki — marker will say 0 */ }
+
   const rubrics = buildRubrics()
-  const prompt = formatReviewPrompt(rubrics, testPlanMd, objectsToCreate)
+  const prompt = formatReviewPrompt(rubrics, testPlanMd, objectsToCreate, reviewWiki)
 
   // Debug: review dispatch
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:dispatch', {
@@ -702,6 +749,32 @@ async function runExecution(state, opts) {
         notes: result.notes || '',
       })
     }
+
+    // Step-level checkboxes: tick from scenario_result.{steps_total, steps_pass}.
+    if (await fileExists(progressPath)) {
+      const { updateScenarioStepBoxesInFile, updateStatusSummaryInFile } = await import('./progressMdWriter.mjs')
+      await updateScenarioStepBoxesInFile(progressPath, scenario.id, {
+        status: result.status || 'pass',
+        stepsTotal: result.steps_total ?? scenario.steps_total ?? 0,
+        stepsPass: result.steps_pass ?? 0,
+      })
+
+      // Recompute Status Summary from the live scenarios array (post-update).
+      const counts = updatedTask.scenarios.reduce((acc, s) => {
+        const k = ['pass', 'fail', 'blocked'].includes(s.status) ? s.status
+                : s.status === 'pending' ? 'pending'
+                : 'pending'
+        acc[k] = (acc[k] || 0) + 1
+        return acc
+      }, { pass: 0, fail: 0, blocked: 0, pending: 0 })
+      await updateStatusSummaryInFile(progressPath, {
+        total: updatedTask.scenarios.length,
+        completed: counts.pass,
+        failed: counts.fail,
+        blocked: counts.blocked,
+        pending: counts.pending,
+      })
+    }
   }
 
   const { task: stagedTask, run: stagedRun } = beginStage(updatedTask, run, 'execution')
@@ -838,7 +911,13 @@ async function runLearning(state, opts) {
   }
 
   const finalLessons = buildFinalLessonsFile(
-    { url: envInfo.url, application: envInfo.project, feature: task.run_id },
+    {
+      url: envInfo.envs?.library?.urls?.default
+        ?? Object.values(envInfo.envs?.library?.urls || {})[0]
+        ?? '',
+      application: envInfo.project,
+      feature: task.run_id,
+    },
     lessonEntries,
   )
   await writeFile(join(opts.runDir, 'lessons_learned.md'), finalLessons, 'utf8')
@@ -874,46 +953,152 @@ async function runLearning(state, opts) {
 
 async function runKnowledgeInjection(state, opts) {
   const { task, run } = state
-  if (task.stages.knowledge_injection?.status === 'completed' || task.stages.knowledge_injection?.status === 'skipped') return state
+  const stage = task.stages.knowledge_injection
+  if (stage?.status === 'completed') return state
 
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_injection')
+  const repoRoot = resolve(MODULE_DIR, '../../../..')
+  const outputDir = process.env.QA_BROWSER_TEST_OUTPUT_DIR
+    ? resolve(process.env.QA_BROWSER_TEST_OUTPUT_DIR)
+    : join(repoRoot, 'output')
+  const knowledgeDir = process.env.KNOWLEDGE_DIR
+    ? resolve(process.env.KNOWLEDGE_DIR)
+    : join(repoRoot, 'knowledge')
   const runKey = task.run_id || basename(opts.runDir)
+  const llmOutputFile = join(knowledgeDir, 'raw', 'qa-browser-test', runKey, 'llm_compile_output.md')
 
+  // Resume: if stage in_progress AND llm_compile_output.md exists, finalize.
+  if (stage?.status === 'in_progress' && existsSync(llmOutputFile)) {
+    try {
+      const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+      const result = await injectKnowledge('qa-browser-test', runKey, undefined, {
+        outputDir, knowledgeDir, llmOutputFile,
+      })
+      if (result.compiled) {
+        console.log(`[wiki:inject] Article written: ${result.articlePath}`)
+        // Trigger reindex synchronously (best-effort, non-fatal).
+        const { spawnSync } = await import('node:child_process')
+        spawnSync('bash', ['skills/strategy-knowledge/scripts/run.sh', 'reindex'], {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          timeout: 30000,
+          env: { ...process.env, KNOWLEDGE_DIR: knowledgeDir },
+        })
+        const { task: completedTask, run: completedRun } = finishStage(task, run, 'knowledge_injection')
+        return { ...state, task: completedTask, run: completedRun }
+      }
+      const reason = result.error || result.reason || 'unknown'
+      console.log(`[wiki:inject] Skipped: ${reason}`)
+      const { task: skippedTask, run: skippedRun } = finishStage(task, run, 'knowledge_injection', {
+        status: 'skipped', skipped_reason: reason,
+      })
+      return { ...state, task: skippedTask, run: skippedRun }
+    } catch (err) {
+      console.log(`[wiki:inject] Resume failed: ${err.message}`)
+      const { task: skippedTask, run: skippedRun } = finishStage(task, run, 'knowledge_injection', {
+        status: 'skipped', skipped_reason: err.message,
+      })
+      return { ...state, task: skippedTask, run: skippedRun }
+    }
+  }
+
+  // Emit: build manifest and pause.
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_injection')
   try {
     const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
-    const repoRoot = resolve(MODULE_DIR, '../../../..')
-    const outputDir = join(repoRoot, 'output')
-    const knowledgeDir = process.env.KNOWLEDGE_DIR
-      ? resolve(process.env.KNOWLEDGE_DIR)
-      : join(repoRoot, 'knowledge')
-    const result = await injectKnowledge('qa-browser-test', runKey, undefined, { outputDir, knowledgeDir })
-
+    const result = await injectKnowledge('qa-browser-test', runKey, undefined, {
+      outputDir, knowledgeDir, bridge: 'orchestrator',
+    })
+    if (result.pending && result.manifestPath) {
+      const runWithHistory = appendSpawnHistory(updatedRun, {
+        stage: 'knowledge_injection',
+        subagent: 'qa-wiki-compiler',
+        manifest: result.manifestPath,
+        status: 'pending',
+        attempt: (run.spawn_history || []).filter(s => s.stage === 'knowledge_injection').length + 1,
+      })
+      await saveState({ ...state, task: updatedTask, run: runWithHistory })
+      throw spawnSignal(result.manifestPath)
+    }
     if (result.compiled) {
-      console.log(`[wiki:inject] Knowledge compiled for ${runKey}: ${result.articlePath}`)
+      console.log(`[wiki:inject] Compiled inline: ${result.articlePath}`)
       const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'knowledge_injection')
       return { ...state, task: completedTask, run: completedRun }
     }
-
-    const skipReason = result.reason || result.error || 'no-files-collected'
-    console.log(`[wiki:inject] Injection skipped (${skipReason})`)
+    const reason = result.reason || result.error || 'no-files-collected'
+    console.log(`[wiki:inject] Skipped (${reason})`)
     const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_injection', {
-      status: 'skipped',
-      skipped_reason: skipReason,
+      status: 'skipped', skipped_reason: reason,
     })
     return { ...state, task: skippedTask, run: skippedRun }
-  } catch (importErr) {
-    // Strategy-knowledge module unavailable — print advisory and mark skipped
-    console.log(`[wiki:inject] Injection failed (non-fatal): ${importErr.message}`)
-    try {
-      const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
-      console.log(buildAdvisoryMessage('qa-browser-test', runKey))
-    } catch { /* advisory module unavailable */ }
+  } catch (err) {
+    if (err?.type === 'SpawnSignal') throw err
+    console.log(`[wiki:inject] Failed: ${err.message}`)
     const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_injection', {
-      status: 'skipped',
-      skipped_reason: importErr.message,
+      status: 'skipped', skipped_reason: err.message,
     })
     return { ...state, task: skippedTask, run: skippedRun }
   }
+}
+
+async function runFinalReport(state, opts) {
+  const { task, run } = state
+  const stage = task.stages.final_report
+  if (stage?.status === 'completed') return state
+
+  const reportPath = join(opts.runDir, 'final_report.md')
+
+  // Resume: subagent already wrote final_report.md
+  if (stage?.status === 'in_progress' && existsSync(reportPath)) {
+    const { task: completedTask, run: completedRun } = finishStage(task, run, 'final_report')
+    return { ...state, task: completedTask, run: completedRun }
+  }
+
+  // Retry guard
+  if (stage?.status === 'in_progress') {
+    const attempts = (run.spawn_history || []).filter(s => s.stage === 'final_report').length
+    if (attempts >= MAX_SPAWN_ATTEMPTS) {
+      throw new Error(`final_report stage failed after ${attempts} spawn attempts. Missing: final_report.md`)
+    }
+  }
+
+  // Build prompt + manifest
+  const { buildFinalReportPrompt, buildFinalReportManifest } = await import('./finalReportBuilder.mjs')
+  const scenarioResults = []
+  const { readdir } = await import('node:fs/promises')
+  const entries = await readdir(opts.runDir).catch(() => [])
+  for (const f of entries.sort()) {
+    if (!/^scenario_result_scenario-\d+\.json$/.test(f)) continue
+    const r = await readJson(join(opts.runDir, f), null)
+    if (r) scenarioResults.push(r)
+  }
+  const counts = scenarioResults.reduce((acc, r) => {
+    const k = ['pass', 'fail', 'blocked'].includes(r.status) ? r.status : 'pass'
+    acc[k] = (acc[k] || 0) + 1
+    return acc
+  }, { pass: 0, fail: 0, blocked: 0 })
+
+  const prompt = buildFinalReportPrompt({
+    runId: task.run_id,
+    runDir: opts.runDir,
+    summary: { total: scenarioResults.length, ...counts },
+    scenarioResults,
+    lessonsLearnedPath: join(opts.runDir, 'lessons_learned.md'),
+    outputFile: reportPath,
+  })
+  const manifest = buildFinalReportManifest(opts.runDir, prompt)
+  const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
+  await writeJson(manifestPath, manifest)
+
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'final_report')
+  const runWithHistory = appendSpawnHistory(updatedRun, {
+    stage: 'final_report',
+    subagent: 'qa-run-summarizer',
+    manifest: manifestPath,
+    status: 'pending',
+    attempt: (run.spawn_history || []).filter(s => s.stage === 'final_report').length + 1,
+  })
+  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  throw spawnSignal(manifestPath)
 }
 
 // --- Main dispatch ---
@@ -929,6 +1114,7 @@ const STAGE_HANDLERS = {
   execution: runExecution,
   learning: runLearning,
   knowledge_injection: runKnowledgeInjection,
+  final_report: runFinalReport,
 }
 
 async function main() {
@@ -966,16 +1152,34 @@ async function main() {
     process.exit(1)
   }
 
+  // envs come in from run.sh via QA_BROWSER_ENVS_JSON. If the var is absent or
+  // malformed we pass envs=null; workflowState.loadState will preserve any envs that
+  // were already persisted on disk (resume case).
+  let envsFromEnv = null
+  if (process.env.QA_BROWSER_ENVS_JSON) {
+    try {
+      envsFromEnv = JSON.parse(process.env.QA_BROWSER_ENVS_JSON)
+    } catch (err) {
+      console.warn(`[envs] Failed to parse QA_BROWSER_ENVS_JSON: ${err.message}`)
+    }
+  }
+
   let state = await loadState(opts.runDir, {
     runId: process.env.RUN_ID || 'unknown',
     qaPlanPath: opts.qaPlan || process.env.QA_PLAN || '',
-    envUrl: opts.envUrl || process.env.ENV_URL || '',
-    user: opts.user || process.env.QA_BROWSER_TEST_USER || '',
+    envs: envsFromEnv,
     flags: {
       headless: process.env.QA_BROWSER_HEADLESS !== 'false',
       skip_confirm: process.env.QA_BROWSER_SKIP_CONFIRM === 'true',
     },
   })
+
+  // --reconcile-progress / QA_BROWSER_RETRY_SKIPPED: lift any stage previously
+  // marked 'skipped' back to 'pending' so it re-runs under the current orchestrator
+  // policy. No-op when neither env var is set.
+  if (shouldRetrySkipped()) {
+    state = { ...state, task: liftSkippedToPending(state.task) }
+  }
 
   // Check if already completed
   if (isRunCompleted(state.task)) {
