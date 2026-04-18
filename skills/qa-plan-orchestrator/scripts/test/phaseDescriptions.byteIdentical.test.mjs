@@ -5,11 +5,15 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { buildSinglePhaseAgent } from '../lib/promptBuilders.mjs'
 
-function normalizeRunDir(prompt, runDir) {
-  return prompt.replaceAll(runDir, '<RUN_DIR>')
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const SKILL_ROOT = join(__dirname, '..', '..')
+
+function normalizePaths(prompt, runDir) {
+  return prompt.replaceAll(runDir, '<RUN_DIR>').replaceAll(SKILL_ROOT, '<SKILL_ROOT>')
 }
 
 let toCleanup = []
@@ -40,7 +44,7 @@ describe('phase description refactor: byte-identical prompt parity', () => {
     it(`${phaseId} prompt is unchanged by the refactor`, async () => {
       const runDir = makeRunDir('FEAT1')
       const agent = await buildSinglePhaseAgent(phaseId, 'FEAT1', runDir, { feature_id: 'FEAT1' })
-      const normalized = normalizeRunDir(agent.prompt, runDir)
+      const normalized = normalizePaths(agent.prompt, runDir)
       expect(normalized).toMatchSnapshot()
     })
   }

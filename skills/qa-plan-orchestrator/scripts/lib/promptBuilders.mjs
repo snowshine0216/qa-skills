@@ -8,6 +8,7 @@ import {
   DEFAULT_DEEP_RESEARCH_POLICY,
   fileExists,
   getNextPhaseRound,
+  getSkillRoot,
   normalizeIssueKeys,
   normalizeRequestedSourceFamilies,
   readJson,
@@ -381,6 +382,7 @@ function resolvePhasePaths(phaseId, featureId, runDir, task = {}) {
   return {
     inputDraftPath: currentDraft || fallbackInputDraft(phaseId, featureId, runDir),
     outputDraftPath: outputDrafts[phaseId] || null,
+    reviewRubricPath: join(getSkillRoot(), 'references', 'review-rubric-phase5b.md'),
   }
 }
 

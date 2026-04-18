@@ -7,9 +7,9 @@ Feature ID: FEAT1
 Run directory: <RUN_DIR>
 
 Required references (read before starting):
-- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/phase3-contract.md — coverage-ledger required sections, scenario-units row format, and orphan-candidate rule
-- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/context-coverage-contract.md — mandatory coverage candidate rules, silent-drop prohibition
-- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/context-index-schema.md — artifact lookup structure and columns
+- <SKILL_ROOT>/references/phase3-contract.md — coverage-ledger required sections, scenario-units row format, and orphan-candidate rule
+- <SKILL_ROOT>/references/context-coverage-contract.md — mandatory coverage candidate rules, silent-drop prohibition
+- <SKILL_ROOT>/references/context-index-schema.md — artifact lookup structure and columns
 
 Requirements:
 - Follow the script-driven artifact contract.
@@ -18,7 +18,7 @@ Requirements:
 - Return the written artifact paths in the session result.
 
 Preflight before you write or return any artifact:
-- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Read <SKILL_ROOT>/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
 - Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
 - Deduplicate only when trigger, risk, and observable outcome are materially the same.
 - When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
@@ -68,7 +68,7 @@ Feature ID: FEAT1
 Run directory: <RUN_DIR>
 
 Required references (read before starting):
-- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/phase4a-contract.md — subcategory-only draft contract, embedded scaffold, and few-shot rules
+- <SKILL_ROOT>/references/phase4a-contract.md — subcategory-only draft contract, embedded scaffold, and few-shot rules
 
 Requirements:
 - Follow the script-driven artifact contract.
@@ -77,7 +77,7 @@ Requirements:
 - Return the written artifact paths in the session result.
 
 Preflight before you write or return any artifact:
-- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Read <SKILL_ROOT>/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
 - Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
 - Deduplicate only when trigger, risk, and observable outcome are materially the same.
 - When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
@@ -125,7 +125,7 @@ Feature ID: FEAT1
 Run directory: <RUN_DIR>
 
 Required references (read before starting):
-- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/phase4b-contract.md — canonical top-layer taxonomy, bounded research rule, Phase 6 few-shot ownership, and final scaffold
+- <SKILL_ROOT>/references/phase4b-contract.md — canonical top-layer taxonomy, bounded research rule, Phase 6 few-shot ownership, and final scaffold
 
 Requirements:
 - Follow the script-driven artifact contract.
@@ -134,7 +134,7 @@ Requirements:
 - Return the written artifact paths in the session result.
 
 Preflight before you write or return any artifact:
-- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Read <SKILL_ROOT>/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
 - Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
 - Deduplicate only when trigger, risk, and observable outcome are materially the same.
 - When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
@@ -175,7 +175,7 @@ Feature ID: FEAT1
 Run directory: <RUN_DIR>
 
 Required references (read before starting):
-- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/review-rubric-phase5a.md — context-artifact audit, section review checklist, bounded research rule, and pass/return rules
+- <SKILL_ROOT>/references/review-rubric-phase5a.md — context-artifact audit, section review checklist, bounded research rule, and pass/return rules
 
 Requirements:
 - Follow the script-driven artifact contract.
@@ -184,7 +184,7 @@ Requirements:
 - Return the written artifact paths in the session result.
 
 Preflight before you write or return any artifact:
-- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Read <SKILL_ROOT>/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
 - Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
 - Deduplicate only when trigger, risk, and observable outcome are materially the same.
 - When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
@@ -217,7 +217,7 @@ Feature ID: FEAT1
 Run directory: <RUN_DIR>
 
 Required references (read before starting):
-- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/review-rubric-phase5b.md — shipment-readiness checkpoints, bounded research rule, and pass/return rules derived from references/checkpoints.md
+- <SKILL_ROOT>/references/review-rubric-phase5b.md — shipment-readiness checkpoints, bounded research rule, and pass/return rules derived from references/checkpoints.md
 
 Requirements:
 - Follow the script-driven artifact contract.
@@ -226,14 +226,14 @@ Requirements:
 - Return the written artifact paths in the session result.
 
 Preflight before you write or return any artifact:
-- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Read <SKILL_ROOT>/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
 - Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
 - Deduplicate only when trigger, risk, and observable outcome are materially the same.
 - When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
 - Prefer user-observable wording over implementation-heavy wording in executable scenarios.
 
 Task:
-Read <RUN_DIR>/drafts/qa_plan_phase5a_r1.md, <RUN_DIR>/context/review_notes_FEAT1.md, and <RUN_DIR>/context/review_delta_FEAT1.md. Evaluate every checkpoint from /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/review-rubric-phase5b.md, refactor the plan when checkpoint gaps are fixable, and write <RUN_DIR>/context/checkpoint_audit_FEAT1.md, <RUN_DIR>/context/checkpoint_delta_FEAT1.md, and <RUN_DIR>/drafts/qa_plan_phase5b_r1.md. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b."
+Read <RUN_DIR>/drafts/qa_plan_phase5a_r1.md, <RUN_DIR>/context/review_notes_FEAT1.md, and <RUN_DIR>/context/review_delta_FEAT1.md. Evaluate every checkpoint from <SKILL_ROOT>/references/review-rubric-phase5b.md, refactor the plan when checkpoint gaps are fixable, and write <RUN_DIR>/context/checkpoint_audit_FEAT1.md, <RUN_DIR>/context/checkpoint_delta_FEAT1.md, and <RUN_DIR>/drafts/qa_plan_phase5b_r1.md. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b."
 `;
 
 exports[`phase description refactor: byte-identical prompt parity > phase6 prompt is unchanged by the refactor 1`] = `
@@ -243,8 +243,8 @@ Feature ID: FEAT1
 Run directory: <RUN_DIR>
 
 Required references (read before starting):
-- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/review-rubric-phase6.md — final layering, few-shot cleanup, and promotion-readiness checks
-- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/e2e-coverage-rules.md — mandatory E2E journey, minimum journey types
+- <SKILL_ROOT>/references/review-rubric-phase6.md — final layering, few-shot cleanup, and promotion-readiness checks
+- <SKILL_ROOT>/references/e2e-coverage-rules.md — mandatory E2E journey, minimum journey types
 
 Requirements:
 - Follow the script-driven artifact contract.
@@ -253,7 +253,7 @@ Requirements:
 - Return the written artifact paths in the session result.
 
 Preflight before you write or return any artifact:
-- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Read <SKILL_ROOT>/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
 - Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
 - Deduplicate only when trigger, risk, and observable outcome are materially the same.
 - When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
