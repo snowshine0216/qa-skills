@@ -92,4 +92,62 @@ describe('costTrackerHook subprocess', () => {
       await rm(runDir, { recursive: true, force: true })
     }
   })
+
+  it('suggest prints SPAWN_MANIFEST: <path> to stdout for the improvement-suggester', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
+    try {
+      // Seed a minimal cost_report.json and final plan so the manifest builder has inputs
+      await writeFile(join(runDir, 'cost_report.json'), JSON.stringify({
+        run_id: 'BCIN-1', stages: [], totals: {},
+      }), 'utf8')
+      await writeFile(join(runDir, 'qa_plan_final.md'), '# Final', 'utf8')
+
+      const result = runHook(['suggest', runDir, '--run-id', 'BCIN-1'])
+      expect(result.status).toBe(0)
+      expect(result.stdout).toMatch(/^SPAWN_MANIFEST: /m)
+      const manifestPath = result.stdout.match(/^SPAWN_MANIFEST: (\S+)/m)[1]
+      const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+      expect(manifest.requests[0].openclaw.agentName).toBe('improvement-suggester')
+      expect(manifest.requests[0].openclaw.args.output_file).toMatch(/improvement_suggestions\.md$/)
+    } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('file-issues writes github_issues_filed.json with no-suggestions skip when suggestions missing', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
+    try {
+      const result = runHook(['file-issues', runDir, '--run-id', 'BCIN-1', '--dry-run'])
+      expect(result.status).toBe(0)
+      const filed = JSON.parse(await readFile(join(runDir, 'github_issues_filed.json'), 'utf8'))
+      expect(filed.skipped).toBe('no-suggestions')
+    } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('file-issues honours FQPO_AUTO_SKIP_ISSUES=true and writes auto-mode skip', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
+    try {
+      await writeFile(join(runDir, 'improvement_suggestions.md'), [
+        '## 1. Fix stuff',
+        '<!-- suggestion-meta',
+        'category: performance',
+        'severity: minor',
+        'suggested_issue_title: Fix stuff',
+        '-->',
+        '**Finding:** f',
+        '',
+      ].join('\n'), 'utf8')
+
+      const result = runHook(['file-issues', runDir, '--run-id', 'BCIN-1', '--dry-run'], {
+        env: { FQPO_AUTO_SKIP_ISSUES: 'true' },
+      })
+      expect(result.status).toBe(0)
+      const filed = JSON.parse(await readFile(join(runDir, 'github_issues_filed.json'), 'utf8'))
+      expect(filed.skipped).toBe('auto-mode')
+    } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  })
 })

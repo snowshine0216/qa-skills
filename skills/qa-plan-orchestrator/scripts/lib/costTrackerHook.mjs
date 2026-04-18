@@ -15,6 +15,8 @@ import {
 import { renderReportMarkdown } from '../../../../lib/cost-tracker/reportBuilder.mjs'
 import { collectUsageReportsWithFallback } from '../../../../lib/cost-tracker/usageParser.mjs'
 import { estimateTokensFromText } from '../../../../lib/cost-tracker/tokenEstimator.mjs'
+import { buildSuggestionManifest } from '../../../../lib/cost-tracker/suggestionManifest.mjs'
+import { runGithubIssuesStage } from '../../../../lib/github-issue-creator/stageRunner.mjs'
 import { buildStageFileMap } from './costHookBridge.mjs'
 
 async function readTask(runDir) {
@@ -55,6 +57,35 @@ async function cmdAggregate(runDir, runId) {
   await writeFile(join(runDir, 'cost_report.md'), renderReportMarkdown(report), 'utf8')
 }
 
+async function cmdSuggest(runDir, runId) {
+  const manifest = buildSuggestionManifest({
+    runId: runId || 'unknown',
+    costReportRelPath: 'cost_report.json',
+    finalReportRelPath: 'qa_plan_final.md',
+    lessonsRelPath: 'lessons_learned.md',
+    outputRelPath: 'improvement_suggestions.md',
+  })
+  const manifestPath = join(runDir, 'suggestion_manifest.json')
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8')
+  process.stdout.write(`SPAWN_MANIFEST: ${manifestPath}\n`)
+}
+
+async function cmdFileIssues(runDir, runId, { dryRun }) {
+  const envVars = {
+    skip: 'FQPO_AUTO_SKIP_ISSUES',
+    force: 'FQPO_FORCE_FILE_ISSUES',
+    selection: 'FQPO_GH_ISSUE_SELECTION',
+  }
+  await runGithubIssuesStage({
+    runId: runId || 'unknown',
+    runDir,
+    runReportRelPath: 'qa_plan_final.md',
+    dryRun,
+    envVars,
+    selectionInput: undefined, // use env/TTY prompt
+  })
+}
+
 async function main() {
   try {
     const [sub, runDir, ...rest] = process.argv.slice(2)
@@ -69,7 +100,19 @@ async function main() {
       await cmdAggregate(runDir, runId)
       return
     }
-    // suggest + file-issues are added in the next task.
+    if (sub === 'suggest') {
+      const runIdIdx = rest.indexOf('--run-id')
+      const runId = runIdIdx !== -1 ? rest[runIdIdx + 1] : undefined
+      await cmdSuggest(runDir, runId)
+      return
+    }
+    if (sub === 'file-issues') {
+      const runIdIdx = rest.indexOf('--run-id')
+      const runId = runIdIdx !== -1 ? rest[runIdIdx + 1] : undefined
+      const dryRun = rest.includes('--dry-run')
+      await cmdFileIssues(runDir, runId, { dryRun })
+      return
+    }
   } catch (err) {
     console.warn(`[cost-tracker] non-fatal warning: ${err.message}`)
   }
@@ -79,4 +122,4 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   main()
 }
 
-export { cmdAggregate, cmdStartEnd } // for testability if we add Node-level tests later
+export { cmdAggregate, cmdStartEnd, cmdSuggest, cmdFileIssues }
