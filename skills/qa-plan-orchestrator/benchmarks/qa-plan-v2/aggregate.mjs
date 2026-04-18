@@ -256,6 +256,14 @@ export async function buildBenchmark(report) {
       // driving the retry loop). The dashboard reads this for tooltip
       // rendering ("round N/M") so the heatmap reflects the ceiling the
       // run actually used rather than dashboard.mjs's fallback default.
+      //
+      // Process-lifetime assumption: aggregate.mjs is invoked as its own
+      // Node subprocess (either via `node aggregate.mjs` or via npm scripts
+      // that spawn it fresh). The memoized cache in retryConfig.mjs is
+      // therefore scoped to a single aggregation run. If a future caller
+      // imports buildBenchmark into a long-lived process that also drives
+      // run-eval under a different MAX_PHASE_ROUNDS, call
+      // __resetMaxRoundsCache() between invocations.
       max_rounds: getMaxRounds(),
     },
     runs,
