@@ -111,10 +111,14 @@ run_phase() {
   local phase_name="$1"; shift
   local round
   round="$(current_round_for_phase "${phase_name}" "${RUN_DIR}")"
-  node "${HOOK}" start "${RUN_DIR}" "${phase_name}" "${round}" || true
   local out
   out=$(node "${SCRIPT_DIR}/lib/runPhase.mjs" "${phase_name}" "${ISSUE_KEY}" "${RUN_DIR}" "$@")
-  node "${HOOK}" end "${RUN_DIR}" "${phase_name}" "${round}" || true
+  local phase_status=$?
+  # Only emit cost events when the phase actually ran (not resumed/already-complete)
+  if ! printf '%s\n' "${out}" | grep -q '^PHASE_ALREADY_COMPLETE'; then
+    node "${HOOK}" start "${RUN_DIR}" "${phase_name}" "${round}" || true
+    node "${HOOK}" end   "${RUN_DIR}" "${phase_name}" "${round}" || true
+  fi
   printf '%s\n' "${out}"
   if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then
     exit 0
