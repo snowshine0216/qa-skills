@@ -36,6 +36,18 @@ JENKINS_WEB_DOSSIER_CI_TOKEN=your_api_token
 JENKINS_DEFAULT_CI=android_ci   # used when --ci is omitted
 ```
 
+## Known Agents (web_dossier_ci)
+
+SSH access for manual node operations (stop builds, fix config, etc.):
+
+| Node name | IP | SSH user | Password |
+|---|---|---|---|
+| web_node10.23.36.175 | 10.23.36.175 | admin | ***REMOVED*** |
+| web_node10.23.34.106 | 10.23.34.106 | admin | ***REMOVED*** |
+| web_node10.23.32.139 | 10.23.32.139 | admin | ***REMOVED*** |
+
+Jenkins master: `tec-l-1081462.labs.microstrategy.com:8080` — use Script Console (`/scriptText`) for master-side operations; SSH not available with above credentials.
+
 ## Usage
 
 ```bash
