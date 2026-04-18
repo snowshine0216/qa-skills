@@ -154,6 +154,16 @@ run_phase phase7 ${DRY_RUN_FLAG:-}
 log_info "=== QA Plan Orchestrator Complete: ${ISSUE_KEY} ==="
 
 log_info "--- Cost report & improvement suggestions ---"
-node "${HOOK}" aggregate   "${RUN_DIR}" --run-id "${ISSUE_KEY}"                                 || true
-node "${HOOK}" suggest     "${RUN_DIR}" --run-id "${ISSUE_KEY}"                                 || true
-node "${HOOK}" file-issues "${RUN_DIR}" --run-id "${ISSUE_KEY}" ${DRY_RUN_FLAG:-}               || true
+node "${HOOK}" aggregate "${RUN_DIR}" --run-id "${ISSUE_KEY}" || true
+
+# suggest emits SPAWN_MANIFEST when the suggester hasn't run yet; relay it so
+# the outer orchestrator dispatches the agent and re-invokes run.sh. On the
+# second pass suggest finds improvement_suggestions.md and emits
+# SUGGESTIONS_READY, letting us proceed to file-issues.
+suggest_out=$(node "${HOOK}" suggest "${RUN_DIR}" --run-id "${ISSUE_KEY}" || true)
+printf '%s\n' "${suggest_out}"
+if printf '%s\n' "${suggest_out}" | grep -q '^SPAWN_MANIFEST:'; then
+  exit 0
+fi
+
+node "${HOOK}" file-issues "${RUN_DIR}" --run-id "${ISSUE_KEY}" ${DRY_RUN_FLAG:-} || true

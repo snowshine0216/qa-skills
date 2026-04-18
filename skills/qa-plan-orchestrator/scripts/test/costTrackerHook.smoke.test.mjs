@@ -114,6 +114,19 @@ describe('costTrackerHook subprocess', () => {
     }
   })
 
+  it('suggest is idempotent: once improvement_suggestions.md exists, emits SUGGESTIONS_READY instead of SPAWN_MANIFEST', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
+    try {
+      await writeFile(join(runDir, 'improvement_suggestions.md'), '## 1. done\n', 'utf8')
+      const result = runHook(['suggest', runDir, '--run-id', 'BCIN-1'])
+      expect(result.status).toBe(0)
+      expect(result.stdout).toMatch(/^SUGGESTIONS_READY: /m)
+      expect(result.stdout).not.toMatch(/^SPAWN_MANIFEST: /m)
+    } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('file-issues writes github_issues_filed.json with no-suggestions skip when suggestions missing', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
     try {

@@ -4,7 +4,7 @@
 // Fire-and-forget: any failure logs a warning and exits 0 to never fail the
 // parent run.sh flow.
 
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -58,6 +58,15 @@ async function cmdAggregate(runDir, runId) {
 }
 
 async function cmdSuggest(runDir, runId) {
+  // Idempotent: if the suggester has already written its output, don't
+  // re-emit SPAWN_MANIFEST — otherwise run.sh would loop forever on resume.
+  const suggestionsPath = join(runDir, 'improvement_suggestions.md')
+  try {
+    await access(suggestionsPath)
+    process.stdout.write(`SUGGESTIONS_READY: ${suggestionsPath}\n`)
+    return
+  } catch { /* file missing — build manifest below */ }
+
   const manifest = buildSuggestionManifest({
     runId: runId || 'unknown',
     costReportRelPath: 'cost_report.json',
