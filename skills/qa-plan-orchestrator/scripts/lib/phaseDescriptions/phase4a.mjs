@@ -1,0 +1,51 @@
+// Phase 4a (subcategory-only draft) description builder. Lifted
+// verbatim from promptBuilders.mjs as part of the phase-description
+// split (PR #114 follow-up e). The byte-identical snapshot test in
+// scripts/test/phaseDescriptions.byteIdentical.test.mjs guards against
+// any whitespace drift introduced by this move.
+
+export function buildPhase4aDescription({ featureId, runDir, paths, task, featureTokenBlock }) {
+  return `Read the following source evidence artifacts completely before drafting — these are your primary coverage inputs:
+- ${runDir}/context/confluence_design_${featureId}.md (if present)
+- ${runDir}/context/jira_issue_${featureId}.md (if present)
+- ${runDir}/context/jira_related_issues_${featureId}.md (if present)
+- ${runDir}/context/deep_research_*.md (all, if present)
+- ${runDir}/context/coverage_ledger_${featureId}.md — this is the floor (minimum coverage), NOT the ceiling
+- ${runDir}/context/knowledge_pack_summary_${featureId}.md and knowledge_pack_retrieval_${featureId}.md (when a knowledge pack is active)
+
+Then write a COMPREHENSIVE subcategory-only QA draft at ${paths.outputDraftPath}.
+
+Coverage mandate:
+- Extract EVERY distinct user-facing behavior from every source artifact, no matter how minor.
+- For each behavior: cover all entry points, all user types, all data variants, all error/recovery paths.
+- If confluence_design describes 20 behaviors, produce at least 20 scenario chains in the draft.
+- Cover i18n: locale-aware verification for each dialog string added/changed in this release.
+- Cover privilege boundaries: include scenarios for users with and without required privileges.
+- Cover version/compatibility gates: scenarios for each version path mentioned in evidence.
+- Do not stop once you exhaust coverage_ledger rows — continue until ALL evidence-backed behaviors are represented.
+- When you encounter evidence about platform support (Workstation, iOS, Android), version upgrade paths, responsive UI behavior (mobile view, tablet view), or analytics tracking (Pendo), include those as subcategory-level scenarios. These will be grouped into standard checklist sections in Phase 4b.
+
+CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, or framework method names at leaf depth. Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header". Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
+
+Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a priority tag of the form \`* <P0>\`, \`* <P1>\`, \`* <P2>\`, or \`* <P3>\` followed by plain-prose description. The downstream layering validator detects scenario bullet rows by matching \`<P\\d+>\` anywhere on the line (see qaPlanValidators.mjs); a bullet without a \`<P?>\` tag is treated as a non-scenario layer and counts as zero scenario coverage. Use \`<P3>\` for Out of Scope / lowest-signal scenarios that phase4b may group under Out of Scope / Assumptions. Worked example:
+
+    - Report open
+        - Happy path
+            * <P0> open a saved report linked to a production dashboard and confirm data loads without errors
+            * <P1> open a saved report from the library, see the last-saved layout render within 3 seconds
+            * <P2> open a saved report with a stale data source, see a clear "refresh needed" banner
+            * <P3> open a saved report with an experimental layout toggle and note any rendering differences
+
+Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}${task?.feature_classification === 'user_facing' ? `
+
+## Journey Synthesis Table (user-facing features only)
+
+After identifying user journeys, emit a literal \`## Journey Synthesis Table\` heading in the draft followed by a markdown table with at least one row per journey. Required columns:
+
+    journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification
+
+See references/journey-synthesis-contract.md for format rules and N/A justification patterns. The \`## Journey Synthesis Table\` heading is preserved verbatim through later phases — if the heading is missing at phase4a, phase4a re-runs.
+
+Concrete example row:
+| Edit embedded report | Open report → Edit cell → Save draft | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |` : ''}`
+}

@@ -1,0 +1,270 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`phase description refactor: byte-identical prompt parity > phase3 prompt is unchanged by the refactor 1`] = `
+"Role: phase3 sub-agent for feature QA planning.
+
+Feature ID: FEAT1
+Run directory: <RUN_DIR>
+
+Required references (read before starting):
+- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/phase3-contract.md — coverage-ledger required sections, scenario-units row format, and orphan-candidate rule
+- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/context-coverage-contract.md — mandatory coverage candidate rules, silent-drop prohibition
+- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/context-index-schema.md — artifact lookup structure and columns
+
+Requirements:
+- Follow the script-driven artifact contract.
+- Update artifact lookup columns for artifacts you read when applicable.
+- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- Return the written artifact paths in the session result.
+
+Preflight before you write or return any artifact:
+- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
+- Deduplicate only when trigger, risk, and observable outcome are materially the same.
+- When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
+- Prefer user-observable wording over implementation-heavy wording in executable scenarios.
+
+Task:
+Read <RUN_DIR>/context/artifact_lookup_FEAT1.md and write <RUN_DIR>/context/coverage_ledger_FEAT1.md. Do not invent deep research unless the user request explicitly required it.
+The ledger MUST contain EVERY one of these top-level headings as literal \`## \` lines (copy each line verbatim — no leading dash, no indent). If a section has no content, emit the heading followed by a single \`_no entries_\` line — do not skip:
+
+\`\`\`
+## Feature Summary
+## Feature Classification
+## Source Inventory
+## Primary User Journeys
+## Entry Points
+## Core Capability Families
+## Error / Recovery Behaviors
+## Known Risks / Regressions
+## Permissions / Auth / Data Constraints
+## Environment / Platform Constraints
+## Setup / Fixtures Needed
+## Mandatory Coverage Candidates
+## Scenario Units
+\`\`\`
+
+The \`## Scenario Units\` table MUST contain at least one mapped scenario row per \`C<N>\` candidate scenario in \`## Mandatory Coverage Candidates\`. Orphan candidates fail the downstream eval.
+
+Worked example (copy the column shape verbatim):
+
+    ## Mandatory Coverage Candidates
+
+    | id  | capability | rationale | scenario_refs |
+    | --- | ---------- | --------- | ------------- |
+    | C1  | Dashboard load | covers default entry | S1 |
+
+    ## Scenario Units
+
+    | id  | parent_capability | trigger | outcome | priority | source |
+    | --- | ----------------- | ------- | ------- | -------- | ------ |
+    | S1  | Dashboard load    | user opens the dashboard | dashboard renders within 3s | P1 | artifact_lookup#row3 |"
+`;
+
+exports[`phase description refactor: byte-identical prompt parity > phase4a prompt is unchanged by the refactor 1`] = `
+"Role: phase4a sub-agent for feature QA planning.
+
+Feature ID: FEAT1
+Run directory: <RUN_DIR>
+
+Required references (read before starting):
+- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/phase4a-contract.md — subcategory-only draft contract, embedded scaffold, and few-shot rules
+
+Requirements:
+- Follow the script-driven artifact contract.
+- Update artifact lookup columns for artifacts you read when applicable.
+- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- Return the written artifact paths in the session result.
+
+Preflight before you write or return any artifact:
+- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
+- Deduplicate only when trigger, risk, and observable outcome are materially the same.
+- When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
+- Prefer user-observable wording over implementation-heavy wording in executable scenarios.
+
+Task:
+Read the following source evidence artifacts completely before drafting — these are your primary coverage inputs:
+- <RUN_DIR>/context/confluence_design_FEAT1.md (if present)
+- <RUN_DIR>/context/jira_issue_FEAT1.md (if present)
+- <RUN_DIR>/context/jira_related_issues_FEAT1.md (if present)
+- <RUN_DIR>/context/deep_research_*.md (all, if present)
+- <RUN_DIR>/context/coverage_ledger_FEAT1.md — this is the floor (minimum coverage), NOT the ceiling
+- <RUN_DIR>/context/knowledge_pack_summary_FEAT1.md and knowledge_pack_retrieval_FEAT1.md (when a knowledge pack is active)
+
+Then write a COMPREHENSIVE subcategory-only QA draft at <RUN_DIR>/drafts/qa_plan_phase4a_r1.md.
+
+Coverage mandate:
+- Extract EVERY distinct user-facing behavior from every source artifact, no matter how minor.
+- For each behavior: cover all entry points, all user types, all data variants, all error/recovery paths.
+- If confluence_design describes 20 behaviors, produce at least 20 scenario chains in the draft.
+- Cover i18n: locale-aware verification for each dialog string added/changed in this release.
+- Cover privilege boundaries: include scenarios for users with and without required privileges.
+- Cover version/compatibility gates: scenarios for each version path mentioned in evidence.
+- Do not stop once you exhaust coverage_ledger rows — continue until ALL evidence-backed behaviors are represented.
+- When you encounter evidence about platform support (Workstation, iOS, Android), version upgrade paths, responsive UI behavior (mobile view, tablet view), or analytics tracking (Pendo), include those as subcategory-level scenarios. These will be grouped into standard checklist sections in Phase 4b.
+
+CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, or framework method names at leaf depth. Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header". Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
+
+Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a priority tag of the form \`* <P0>\`, \`* <P1>\`, \`* <P2>\`, or \`* <P3>\` followed by plain-prose description. The downstream layering validator detects scenario bullet rows by matching \`<P\\d+>\` anywhere on the line (see qaPlanValidators.mjs); a bullet without a \`<P?>\` tag is treated as a non-scenario layer and counts as zero scenario coverage. Use \`<P3>\` for Out of Scope / lowest-signal scenarios that phase4b may group under Out of Scope / Assumptions. Worked example:
+
+    - Report open
+        - Happy path
+            * <P0> open a saved report linked to a production dashboard and confirm data loads without errors
+            * <P1> open a saved report from the library, see the last-saved layout render within 3 seconds
+            * <P2> open a saved report with a stale data source, see a clear "refresh needed" banner
+            * <P3> open a saved report with an experimental layout toggle and note any rendering differences
+
+Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under <RUN_DIR>/context, and update artifact lookup references before finishing."
+`;
+
+exports[`phase description refactor: byte-identical prompt parity > phase4b prompt is unchanged by the refactor 1`] = `
+"Role: phase4b sub-agent for feature QA planning.
+
+Feature ID: FEAT1
+Run directory: <RUN_DIR>
+
+Required references (read before starting):
+- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/phase4b-contract.md — canonical top-layer taxonomy, bounded research rule, Phase 6 few-shot ownership, and final scaffold
+
+Requirements:
+- Follow the script-driven artifact contract.
+- Update artifact lookup columns for artifacts you read when applicable.
+- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- Return the written artifact paths in the session result.
+
+Preflight before you write or return any artifact:
+- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
+- Deduplicate only when trigger, risk, and observable outcome are materially the same.
+- When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
+- Prefer user-observable wording over implementation-heavy wording in executable scenarios.
+
+Task:
+Read <RUN_DIR>/drafts/qa_plan_phase4a_r1.md, group Phase 4a output into canonical top-layer labels, preserve subcategory and scenario granularity, and write <RUN_DIR>/drafts/qa_plan_phase4b_r1.md. Grouping and refactor may not silently shrink coverage. If a scenario does not fit a canonical layer, keep the local grouping and add an explicit HTML exception comment. Few-shot cleanup belongs to Phase 6, not this phase. You may do one bounded supplemental research pass when grouping evidence is insufficient.
+
+Subcategory cohesion rule: when a Phase 4a subcategory has scenarios touching multiple concerns (e.g., happy path + error states), keep the entire subcategory under ONE canonical top layer based on its primary concern. Do not split a Phase 4a subcategory across multiple top layers. Exception: em-dash variant subcategories (e.g., "File Type Validation — Supported Types" vs "File Type Validation — Unsupported Extensions") are distinct subcategories and may go to different top layers. Read the subcategory cohesion rule in references/phase4b-contract.md.
+
+Standard QA checklist: after grouping all Phase 4a scenarios, append the following stub sections if not already covered by evidence-derived content: Platform (with Workstation sub-item at minimum; add iOS and Android when mobile-applicable), Upgrade (with version-range stub referencing the release version), UI Responsive (with Mobile View and Tablet View, when the feature has UI), and Pendo (with Analytics Tracking Verification). Read references/standard-qa-checklist.md for required structure. These stubs ensure the QA team knows to test these standard areas regardless of evidence depth.
+
+CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, or internal API tokens at leaf depth. When retitling scenarios during grouping, keep title token overlap with the Phase 4a entry above 50% to preserve coverage traceability.
+
+Canonical top-layer list (every one MUST appear as a top-level bullet): EndToEnd, Core Functional Flows, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions. Every canonical layer MUST appear as a top-level \`- <Label>\` node; omission is a validator failure, not a stylistic choice.
+
+Scenario-level plain-prose rule: Product and platform names at scenario-level (indent-8 \`* <P...>\` bullets) must use plain prose — write \`iOS app\`, \`Android device\`, \`Workstation client\` — not \`iOS\`, \`Android\` as bare tokens. This complements the existing leaf-level (indent≥12) implementation-token rule; bare tokens at scenario-level fail validateExecutableSteps just as they do at leaf level.
+
+Negative few-shot (scenario-level token):
+- REJECTED: \`* <P1> iOS\` — bare token at indent-8
+- ACCEPTED: \`* <P1> iOS app renders editor toolbar\` — plain prose describing observable behavior
+
+Out of Scope / Assumptions must be a 3-level tree, not 2-level. Format example (indent shown with spaces):
+
+- Out of Scope / Assumptions
+    - Upload Method Limitations
+        * Drag-and-drop upload <P3>
+            - Navigate to the panel and attempt to drag a file onto it
+            - Confirm the feature is not supported in this release
+
+Top-layer bullet, subcategory bullet, scenario bullet (with <P?> tag), then atomic action steps underneath the scenario. Never collapse subcategory and scenario into a single level."
+`;
+
+exports[`phase description refactor: byte-identical prompt parity > phase5a prompt is unchanged by the refactor 1`] = `
+"Role: phase5a sub-agent for feature QA planning.
+
+Feature ID: FEAT1
+Run directory: <RUN_DIR>
+
+Required references (read before starting):
+- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/review-rubric-phase5a.md — context-artifact audit, section review checklist, bounded research rule, and pass/return rules
+
+Requirements:
+- Follow the script-driven artifact contract.
+- Update artifact lookup columns for artifacts you read when applicable.
+- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- Return the written artifact paths in the session result.
+
+Preflight before you write or return any artifact:
+- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
+- Deduplicate only when trigger, risk, and observable outcome are materially the same.
+- When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
+- Prefer user-observable wording over implementation-heavy wording in executable scenarios.
+
+Task:
+First, read the raw source evidence artifacts directly — <RUN_DIR>/context/confluence_design_FEAT1.md, <RUN_DIR>/context/jira_issue_FEAT1.md, <RUN_DIR>/context/jira_related_issues_FEAT1.md — and count the distinct testable behaviors described. If the current draft has materially fewer scenario chains than behaviors found in source artifacts, add the missing scenarios before proceeding with the section-by-section audit.
+
+Completeness audit rule: every ## section of every non-excluded artifact under <RUN_DIR>/context/ must have a row in ## Section Review Checklist or ## Context Artifact Coverage Audit. Zero skip. If an artifact is excluded from review, list it in a ## Excluded Artifacts block with a one-line reason and evidence.
+
+Begin review_notes_FEAT1.md with a ## Artifact Inventory block formatted as:
+
+## Artifact Inventory
+- artifact_lookup_FEAT1.md
+  - ## Section A
+  - ## Section B
+- confluence_design_FEAT1.md
+  - ## Overview
+  - ...
+
+One top-level bullet per artifact file, one sub-bullet per ## heading found in that file. This forces enumeration before auditing. Example: artifact_lookup has 13 sections → inventory lists 13 sub-bullets → review_notes must contain 13 coverage rows.
+
+Then: read every intermediate context artifact already present under <RUN_DIR>/context, audit <RUN_DIR>/context/artifact_lookup_FEAT1.md with a section-by-section review, refactor <RUN_DIR>/drafts/qa_plan_phase4b_r1.md, and write <RUN_DIR>/context/review_notes_FEAT1.md, <RUN_DIR>/context/review_delta_FEAT1.md, and <RUN_DIR>/drafts/qa_plan_phase5a_r1.md. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. The pass must preserve or enrich evidence-backed coverage, self-review against the Phase 5a rubric, may do one bounded supplemental research pass when evidence is insufficient, and must end with an explicit review_delta disposition of either accept or return phase5a."
+`;
+
+exports[`phase description refactor: byte-identical prompt parity > phase5b prompt is unchanged by the refactor 1`] = `
+"Role: phase5b sub-agent for feature QA planning.
+
+Feature ID: FEAT1
+Run directory: <RUN_DIR>
+
+Required references (read before starting):
+- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/review-rubric-phase5b.md — shipment-readiness checkpoints, bounded research rule, and pass/return rules derived from references/checkpoints.md
+
+Requirements:
+- Follow the script-driven artifact contract.
+- Update artifact lookup columns for artifacts you read when applicable.
+- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- Return the written artifact paths in the session result.
+
+Preflight before you write or return any artifact:
+- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
+- Deduplicate only when trigger, risk, and observable outcome are materially the same.
+- When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
+- Prefer user-observable wording over implementation-heavy wording in executable scenarios.
+
+Task:
+Read <RUN_DIR>/drafts/qa_plan_phase5a_r1.md, <RUN_DIR>/context/review_notes_FEAT1.md, and <RUN_DIR>/context/review_delta_FEAT1.md. Evaluate every checkpoint from /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/review-rubric-phase5b.md, refactor the plan when checkpoint gaps are fixable, and write <RUN_DIR>/context/checkpoint_audit_FEAT1.md, <RUN_DIR>/context/checkpoint_delta_FEAT1.md, and <RUN_DIR>/drafts/qa_plan_phase5b_r1.md. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b."
+`;
+
+exports[`phase description refactor: byte-identical prompt parity > phase6 prompt is unchanged by the refactor 1`] = `
+"Role: phase6 sub-agent for feature QA planning.
+
+Feature ID: FEAT1
+Run directory: <RUN_DIR>
+
+Required references (read before starting):
+- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/review-rubric-phase6.md — final layering, few-shot cleanup, and promotion-readiness checks
+- /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/e2e-coverage-rules.md — mandatory E2E journey, minimum journey types
+
+Requirements:
+- Follow the script-driven artifact contract.
+- Update artifact lookup columns for artifacts you read when applicable.
+- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- Return the written artifact paths in the session result.
+
+Preflight before you write or return any artifact:
+- Read /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/affectionate-almeida-4e9ed9/skills/qa-plan-orchestrator/references/subagent-quick-checklist.md and apply it as a short validator-safe self-check.
+- Do not tag grouping/subcategory bullets with \`<P1>\` / \`<P2>\`.
+- Deduplicate only when trigger, risk, and observable outcome are materially the same.
+- When a user explicitly promoted a coverage area, do not leave it as a deferred-only stub.
+- Prefer user-observable wording over implementation-heavy wording in executable scenarios.
+
+Task:
+Read <RUN_DIR>/drafts/qa_plan_phase5b_r1.md, <RUN_DIR>/context/review_notes_FEAT1.md, <RUN_DIR>/context/review_delta_FEAT1.md, <RUN_DIR>/context/checkpoint_audit_FEAT1.md, and <RUN_DIR>/context/checkpoint_delta_FEAT1.md. Produce <RUN_DIR>/drafts/qa_plan_phase6_r1.md plus <RUN_DIR>/context/quality_delta_FEAT1.md. The final draft must preserve reviewed coverage scope, canonical top-layer grouping, subcategory layering, atomic nested steps, and final few-shot cleanup. One bounded supplemental research pass is allowed only when final-quality evidence is insufficient.
+
+Analog-gate placement rule: required analog gate row IDs (e.g. \`(BCIN-7799)\`, \`(BCIN-7709)\`) MUST appear on the scenario-title line at indent-8 — the same line as the \`* <P1>\` bullet — not only in nested action steps at indent≥12. validateFinalLayering checks scenario-layer (indent-8) text for each required row ID and fails if they only appear in sub-steps.
+
+Negative few-shot (analog gate placement):
+- WRONG: analog gate ID appears only at indent-20 inside a sub-step
+- CORRECT: analog gate ID appears on the \`* <P1> Scenario title (BCIN-7799)\` line at indent-8"
+`;
