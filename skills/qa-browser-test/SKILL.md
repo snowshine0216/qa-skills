@@ -1,7 +1,7 @@
 ---
 name: qa-browser-test
 description: >
-  Browser-based test execution for QA plans — 9-stage pipeline with LLM-driven dependency
+  Browser-based test execution for QA plans — 10-stage pipeline with LLM-driven dependency
   classification and learning capture, powered by playwright-cli.
 command: bash skills/qa-browser-test/scripts/run.sh
 ---
@@ -44,7 +44,8 @@ and outputs back into the wiki knowledge base via `strategy-knowledge`.
 | 6 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser via playwright-cli for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
 | 7 | Test Execution | Per-scenario subagents execute tests via playwright-cli skill; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots, `scenario_meta_<scenarioId>.json` (wiki/lesson/agent telemetry per scenario), `context/wiki_knowledge_<scenarioId>.md` (per-scenario fresh wiki snapshot), `lessons_learned.md` (mid-run appends via `capture-lesson.sh`) |
 | 8 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
-| 9 | Knowledge Injection | Compile run outputs into wiki articles via `strategy-knowledge collect + compile`. Non-fatal — marked `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
+| 9 | Knowledge Injection | Collects raw outputs, then emits `spawn_manifest_compile.json`; the `qa-wiki-compiler` subagent writes the article. On `--resume` the stage validates the LLM output and writes a `status: draft` article to `knowledge/operational/`. Non-fatal — marks `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
+| 10 | Final Report | `qa-run-summarizer` subagent aggregates `scenario_result_*.json` + `lessons_learned.md` into `final_report.md` (Summary, Pass/Fail Matrix, Failures grouped by root cause, Aggregated Findings, Per-Scenario Detail). | `final_report.md`, `spawn_manifest_final_report.json` |
 
 ## objects_to_create.json Schema (Stage 3 output)
 
@@ -209,6 +210,7 @@ bash skills/qa-browser-test/scripts/run.sh \
 | `--debug` | Enable debug logging (writes debug.md to run dir) | No |
 | `--dry-run` | Run Stages 1-5 only (init, knowledge retrieval, dep classification, test plan, review); skip Stage 5.5 and execution | No |
 | `--skip-confirm` | Skip the Stage 5.5 user plan approval gate (for CI/automation) | No |
+| `--reconcile-progress` | Replay step-tick + Status Summary writes against existing `scenario_result_*.json` files; also lifts any `skipped` stages back to `pending` so they can re-run on `--resume` (used to bring older runs onto the new schema). | No |
 | `--status <RUN_ID>` | Print run status and exit | No |
 
 ## Environment URL Conventions (MicroStrategy)
@@ -309,6 +311,15 @@ Stage 4 writes a single markdown file with deterministic section anchors (so Sta
 ```
 
 **Stage 4 mandate:** every step that references a file or object must use the exact name from `objects_to_create.json`. The reviewer (Stage 5) fails the plan if any reference is vague.
+
+**Step checkbox legend (filled by Stage 7 + the `--reconcile-progress` flag):**
+
+- `[ ]` — step not yet executed
+- `[x]` — step passed
+- `[!]` — step failed (only the failing step is marked; later steps stay `[ ]`)
+- `[~]` — blocking step that prevented the scenario from continuing (later steps stay `[ ]`)
+
+Per-step pass/fail derives from `scenario_result_<id>.json` `steps_total` + `steps_pass` fields. Detailed per-step JSON arrays are not yet emitted by the executor — when they are, the legend can grow finer-grained.
 
 ## Orchestrator Loop
 
