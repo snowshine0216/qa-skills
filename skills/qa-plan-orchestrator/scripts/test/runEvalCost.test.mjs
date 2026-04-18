@@ -10,8 +10,8 @@ const HOOK = join(SKILL_ROOT, 'scripts', 'lib', 'costTrackerHook.mjs')
 
 // Minimal test: drive the hook directly from Node (the same way run-eval.mjs
 // will call it) and verify the run-dir ends up with a cost_report.
-describe('run-eval cost integration (drive via hook exports)', () => {
-  it('exports cmdAggregate usable from Node with a fixture run-dir', async () => {
+describe('run-eval cost integration (drive via CLI subprocess)', () => {
+  it('cost hook CLI round-trip produces a cost_report.json with correct token totals', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'eval-cost-'))
     try {
       await mkdir(join(runDir, 'drafts'), { recursive: true })
