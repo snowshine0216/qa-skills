@@ -58,7 +58,13 @@ Worked example (copy the column shape verbatim):
 
     | id  | parent_capability | trigger | outcome | priority | source |
     | --- | ----------------- | ------- | ------- | -------- | ------ |
-    | S1  | Dashboard load    | user opens the dashboard | dashboard renders within 3s | P1 | artifact_lookup#row3 |"
+    | S1  | Dashboard load    | user opens the dashboard | dashboard renders within 3s | P1 | artifact_lookup#row3 |
+
+MANDATORY FINAL CHECK before you finish — re-read the ledger file you just wrote and confirm:
+- [ ] Every one of the 13 \`## \` headings above appears verbatim in the file (no renaming, no dropping, no substituting the old "Scenario Mapping Table" label).
+- [ ] The file is well over 5 KB; if it is ~500 bytes you almost certainly emitted the stub format instead of the required scaffold.
+- [ ] \`## Mandatory Coverage Candidates\` has at least one \`C<N>\` row, and each \`C<N>\` is referenced by at least one \`S<N>\` row in \`## Scenario Units\` (no orphan candidates).
+If any box is unchecked, rewrite the file before reporting completion — the downstream post-validator fails the run otherwise."
 `;
 
 exports[`phase description refactor: byte-identical prompt parity > phase4a prompt is unchanged by the refactor 1`] = `

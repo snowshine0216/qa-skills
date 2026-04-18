@@ -99,6 +99,45 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     }
   })
 
+  it('phase4a prompt includes the MANDATORY FINAL CHECKLIST for Journey Synthesis Table when user_facing', async () => {
+    const dir = await makeFullRunDir('FEAT-USERFACING')
+    try {
+      const agent = await buildSinglePhaseAgent(
+        'phase4a', 'FEAT-USERFACING', dir, { feature_classification: 'user_facing' },
+      )
+      expect(agent.prompt).toContain('MANDATORY FINAL CHECKLIST')
+      expect(agent.prompt).toContain('`## Journey Synthesis Table` as a literal')
+      expect(agent.prompt).toContain('at least one data row')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4a prompt omits the MANDATORY FINAL CHECKLIST for non-user-facing features', async () => {
+    const dir = await makeFullRunDir('FEAT-INFRA')
+    try {
+      const agent = await buildSinglePhaseAgent(
+        'phase4a', 'FEAT-INFRA', dir, { feature_classification: 'non_user_facing' },
+      )
+      expect(agent.prompt).not.toContain('MANDATORY FINAL CHECKLIST')
+      expect(agent.prompt).not.toContain('Journey Synthesis Table')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase3 prompt includes the mandatory final check for coverage-ledger headings and orphan candidates', async () => {
+    const dir = await makeFullRunDir('FEAT-LEDGER')
+    try {
+      const agent = await buildSinglePhaseAgent('phase3', 'FEAT-LEDGER', dir, {})
+      expect(agent.prompt).toContain('MANDATORY FINAL CHECK')
+      expect(agent.prompt).toContain('Every one of the 13 `## ` headings')
+      expect(agent.prompt).toContain('no orphan candidates')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('phase4b prompt contains subcategory cohesion instruction', async () => {
     const dir = await makeFullRunDir('FEAT-11')
     try {

@@ -46,6 +46,12 @@ export function buildPhase3Description(featureId, runDir, task) {
     '    | id  | parent_capability | trigger | outcome | priority | source |',
     '    | --- | ----------------- | ------- | ------- | -------- | ------ |',
     '    | S1  | Dashboard load    | user opens the dashboard | dashboard renders within 3s | P1 | artifact_lookup#row3 |',
+    '',
+    'MANDATORY FINAL CHECK before you finish — re-read the ledger file you just wrote and confirm:',
+    '- [ ] Every one of the 13 `## ` headings above appears verbatim in the file (no renaming, no dropping, no substituting the old "Scenario Mapping Table" label).',
+    '- [ ] The file is well over 5 KB; if it is ~500 bytes you almost certainly emitted the stub format instead of the required scaffold.',
+    '- [ ] `## Mandatory Coverage Candidates` has at least one `C<N>` row, and each `C<N>` is referenced by at least one `S<N>` row in `## Scenario Units` (no orphan candidates).',
+    'If any box is unchecked, rewrite the file before reporting completion — the downstream post-validator fails the run otherwise.',
   ].join('\n')
   if (topics.length === 0) {
     return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and write ${runDir}/context/coverage_ledger_${featureId}.md. Do not invent deep research unless the user request explicitly required it.${scaffold}`
