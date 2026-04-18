@@ -21,11 +21,11 @@ describe('buildStageFileMap', () => {
       task: { requested_source_families: ['jira', 'confluence'], deep_research_topics: [] },
     })
     expect(map['phase1::jira']).toEqual({
-      path: `context/jira_issue_${featureId}.md`,
+      path: 'phase1_jira_output.md',
       attempt: 1,
     })
     expect(map['phase1::confluence']).toEqual({
-      path: `context/confluence_design_${featureId}.md`,
+      path: 'phase1_confluence_output.md',
       attempt: 1,
     })
   })
@@ -75,5 +75,13 @@ describe('buildStageFileMap', () => {
     })
     expect(map.phase4a.attempt).toBe(1)
     expect(map.phase4a.path).toBe('drafts/qa_plan_phase4a_r1.md')
+  })
+
+  it('phase1 source families map to *_output.md files, not context/* side-effects', () => {
+    const map = buildStageFileMap({ featureId: 'F123', task: { requested_source_families: ['jira', 'confluence', 'github', 'figma'] } })
+    expect(map['phase1::jira'].path).toBe('phase1_jira_output.md')
+    expect(map['phase1::confluence'].path).toBe('phase1_confluence_output.md')
+    expect(map['phase1::github'].path).toBe('phase1_github_output.md')
+    expect(map['phase1::figma'].path).toBe('phase1_figma_output.md')
   })
 })

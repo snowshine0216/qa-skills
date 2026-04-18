@@ -13,12 +13,12 @@ function currentRound(task, phaseId) {
   return round > 0 ? round : 1
 }
 
-function phase1Entry(sourceFamily, featureId) {
+function phase1Entry(sourceFamily) {
   switch (sourceFamily) {
-    case 'jira':      return { path: `context/jira_issue_${featureId}.md`, attempt: 1 }
-    case 'confluence':return { path: `context/confluence_design_${featureId}.md`, attempt: 1 }
-    case 'github':    return { path: `context/github_issue_${featureId}.md`, attempt: 1 }
-    case 'figma':     return { path: `context/figma_${featureId}.md`, attempt: 1 }
+    case 'jira':      return { path: 'phase1_jira_output.md',      attempt: 1 }
+    case 'confluence':return { path: 'phase1_confluence_output.md', attempt: 1 }
+    case 'github':    return { path: 'phase1_github_output.md',     attempt: 1 }
+    case 'figma':     return { path: 'phase1_figma_output.md',      attempt: 1 }
     default:          return null
   }
 }
@@ -50,7 +50,7 @@ export function buildStageFileMap({ featureId, task = {} }) {
   const map = {}
 
   for (const family of task.requested_source_families || []) {
-    const entry = phase1Entry(family, featureId)
+    const entry = phase1Entry(family)
     if (entry) map[`phase1::${family}`] = entry
   }
 
