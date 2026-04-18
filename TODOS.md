@@ -321,7 +321,7 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 
 **Context:** `skills/qa-browser-test/scripts/lib/progressReconciler.mjs`, `progressMdWriter.mjs::updateScenarioStepBoxes`.
 
-**Priority:** P2
+**Priority:** ~~P2~~ DONE (2026-04-18)
 
 ---
 
@@ -349,7 +349,7 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 
 **Context:** `skills/qa-browser-test/scripts/lib/progressReconciler.mjs`, `progressMdWriter.mjs::updateScenarioStatusInFile`. HANDOFF 2026-04-18 Next Step #4.
 
-**Priority:** P2
+**Priority:** ~~P2~~ DONE (2026-04-18)
 
 ---
 

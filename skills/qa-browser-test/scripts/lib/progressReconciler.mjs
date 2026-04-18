@@ -4,7 +4,13 @@
 
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { updateScenarioStepBoxes, updateStatusSummary } from './progressMdWriter.mjs'
+import { updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox } from './progressMdWriter.mjs'
+
+const STATUS_LABEL = {
+  pass: '✅ Pass',
+  fail: '❌ Fail',
+  blocked: '🚫 Blocked',
+}
 
 export async function reconcileProgress(runDir) {
   const progressPath = join(runDir, 'test_progress.md')
@@ -20,6 +26,13 @@ export async function reconcileProgress(runDir) {
   for (const file of resultFiles) {
     const result = JSON.parse(await readFile(join(runDir, file), 'utf8'))
     if (!result.scenario_id) continue
+    if (hasNonPendingStepBox(md, result.scenario_id)) {
+      // Already reconciled — count toward totals but don't re-tick boxes.
+      const status = ['pass', 'fail', 'blocked'].includes(result.status) ? result.status : 'blocked'
+      counts[status] = (counts[status] || 0) + 1
+      scenariosUpdated += 1
+      continue
+    }
     // Unknown statuses (degraded/error/typos) map to `blocked` — preserves the
     // "did not pass" signal without silently claiming success. Matches HANDOFF
     // Next Step #2 (don't coerce unknown → pass).
@@ -30,6 +43,7 @@ export async function reconcileProgress(runDir) {
       stepsTotal: result.steps_total ?? 0,
       stepsPass: result.steps_pass ?? 0,
     })
+    md = updateScenarioStatus(md, result.scenario_id, STATUS_LABEL[status])
     scenariosUpdated += 1
   }
 

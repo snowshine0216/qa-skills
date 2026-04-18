@@ -46,6 +46,8 @@ and outputs back into the wiki knowledge base via `strategy-knowledge`.
 | 8 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
 | 9 | Knowledge Injection | Collects raw outputs, then emits `spawn_manifest_compile.json`; the `qa-wiki-compiler` subagent writes the article. On `--resume` the stage validates the LLM output and writes a `status: draft` article to `knowledge/operational/`. Non-fatal — marks `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
 | 10 | Final Report | `qa-run-summarizer` subagent aggregates `scenario_result_*.json` + `lessons_learned.md` into `final_report.md` (Summary, Pass/Fail Matrix, Failures grouped by root cause, Aggregated Findings, Per-Scenario Detail). | `final_report.md`, `spawn_manifest_final_report.json` |
+| 10.5 | Suggestion Generation | `improvement-suggester` subagent reads `cost_report.json`, `final_report.md`, and `lessons_learned.md` to produce ranked, actionable findings. Best-effort — not in `defaultTask()`; pipeline continues if the manifest isn't picked up. | `improvement_suggestions.md`, `spawn_manifest_suggestions.json` |
+| 11 | GitHub Issues | Parses `improvement_suggestions.md`, prompts the user (interactive) for a bulk selection (`1,3,5` / `all` / `none`), then files issues via `gh issue create`. Auto-skipped under `QA_BROWSER_SKIP_CONFIRM=true` unless `QA_BROWSER_AUTO_FILE_ISSUES=true` opts in explicitly. Non-fatal — `skipped` field records the reason when nothing was filed. | `github_issues_filed.json` |
 
 ## objects_to_create.json Schema (Stage 3 output)
 
@@ -402,5 +404,7 @@ At least one library URL + user combination must be present (flag-set or env-set
 |----------|-------------|
 | `QA_BROWSER_ENVS_JSON` | Set by `envParserCli.mjs` during `run.sh` startup. Contains the parsed envs (no passwords). Consumed by `runStage.mjs`; callers normally don't set it manually. |
 | `QA_BROWSER_HEADLESS` | `false` to show browser (default: headless; prefer `--no-headless` flag) |
-| `QA_BROWSER_SKIP_CONFIRM` | `true` to skip Stage 5.5 user plan approval gate (prefer `--skip-confirm` flag) |
+| `QA_BROWSER_SKIP_CONFIRM` | `true` to skip Stage 5.5 user plan approval gate (prefer `--skip-confirm` flag). Also skips Stage 11 (GitHub issue filing) unless `QA_BROWSER_AUTO_FILE_ISSUES=true` is set to opt in explicitly. |
+| `QA_BROWSER_AUTO_FILE_ISSUES` | `true` to allow Stage 11 to run unattended under `QA_BROWSER_SKIP_CONFIRM=true` / CI. Required whenever `QA_BROWSER_SKIP_CONFIRM=true`: without it, Stage 11 short-circuits with `skipped: 'auto-mode'` regardless of `GH_ISSUE_SELECTION_OVERRIDE`. Off by default to avoid issue spam. |
+| `GH_ISSUE_SELECTION_OVERRIDE` | Pre-answer the Stage 11 interactive prompt. Accepts the same syntax as the prompt — `1,3,5` (comma list), `all`, or `none`. When set (including empty string), Stage 11 never blocks on stdin. Under `QA_BROWSER_SKIP_CONFIRM=true` this variable alone is **not** enough — pair it with `QA_BROWSER_AUTO_FILE_ISSUES=true`. |
 | `SUBAGENT_RUNTIME` | `copilot` or `claude` (controls agent dispatch) |

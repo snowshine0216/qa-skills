@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_hash": "6ebce3e6084a62d7dbdf9e6bef9b4d8b",
+  "content_hash": "92b382ab982b3832aade66efb1ac0d99",
   "entries": [
     {
       "slug": "import-prompt-progress",
@@ -37,6 +37,25 @@
       "created_at": "2026-04-16T17:35:00Z",
       "updated_at": "2026-04-17T16:30:00Z",
       "source": "qa-browser-test/BCIN-2681"
+    },
+    {
+      "slug": "language-preference-requires-relogin",
+      "title": "Language Preference — Requires Re-Login to Take Effect",
+      "type": "operational",
+      "tags": [
+        "preference",
+        "locale",
+        "language",
+        "authentication",
+        "re-login",
+        "browser-automation"
+      ],
+      "status": "reviewed",
+      "search_text": "language preference — requires re-login to take effect preference locale language authentication re-login browser-automation language preference — requires re-login to take effect changing the user's language preference in microstrategy library does **not** apply to the active session. the server persists the new preference immediately on save, but the ui continues rendering in the previously-loaded language bundle until the user signs out and signs back in. where to toggle microstrategy library → user menu → **preferences** → **language** → select language → **save**. expected behavior (after save) - api reflects the",
+      "body_path": "operational/language-preference-requires-relogin.md",
+      "created_at": "2026-04-18T00:00:00Z",
+      "updated_at": "2026-04-18T00:00:00Z",
+      "source": "qa-browser-test"
     },
     {
       "slug": "prompt-file-import-datatransfer",

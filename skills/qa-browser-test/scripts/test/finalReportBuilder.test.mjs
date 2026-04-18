@@ -36,3 +36,21 @@ describe('buildFinalReportManifest', () => {
     expect(m.requests[0].openclaw.args.output_format).toBe('markdown')
   })
 })
+
+describe('buildFinalReportPrompt — Usage block', () => {
+  it('prompt instructs the agent to append a ## Usage block with token counts', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-2681',
+      runDir: '/abs/run',
+      summary: { total: 2, pass: 1, fail: 1, blocked: 0 },
+      scenarioResults: sampleResults,
+      lessonsLearnedPath: '/abs/run/lessons_learned.md',
+      outputFile: '/abs/run/final_report.md',
+    })
+    expect(prompt).toMatch(/## Usage/)
+    expect(prompt).toMatch(/input_tokens/)
+    expect(prompt).toMatch(/output_tokens/)
+    expect(prompt).toMatch(/cache_read_tokens/)
+    expect(prompt).toMatch(/cache_creation_tokens/)
+  })
+})

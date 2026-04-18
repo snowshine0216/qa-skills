@@ -123,7 +123,25 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
 }
 \`\`\`
 
-Write your output to ${outputFile}. The directory already exists; do not create it.`
+Write your output to ${outputFile}. The directory already exists; do not create it.
+
+---
+
+## Usage reporting (REQUIRED)
+
+At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
+
+\`\`\`
+## Usage
+
+- input_tokens: <int>
+- output_tokens: <int>
+- cache_read_tokens: <int>
+- cache_creation_tokens: <int>
+\`\`\`
+
+If any value is unknown, emit \`0\`. Do not omit the section.
+\`\`\``
 }
 
 /**

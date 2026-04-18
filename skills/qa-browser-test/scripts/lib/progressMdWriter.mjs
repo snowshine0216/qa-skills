@@ -209,3 +209,24 @@ export async function updateStatusSummaryInFile(mdPath, counts) {
   const md = await readFile(mdPath, 'utf8')
   await writeFile(mdPath, updateStatusSummary(md, counts), 'utf8')
 }
+
+/**
+ * Pure: does the scenario's block already contain a non-pending step marker?
+ * Used by progressReconciler to skip already-reconciled scenarios so a second
+ * run is a no-op.
+ *
+ * @param {string} md
+ * @param {string} scenarioId
+ * @returns {boolean}
+ */
+export function hasNonPendingStepBox(md, scenarioId) {
+  const num = scenarioId.replace('scenario-', '').padStart(2, '0')
+  const anchorRegex = new RegExp(`^### scenario-${num}\\b`, 'm')
+  const anchorMatch = md.match(anchorRegex)
+  if (!anchorMatch) return false
+  const startIdx = anchorMatch.index
+  const nextAnchor = md.slice(startIdx + anchorMatch[0].length).search(/\n### scenario-/)
+  const endIdx = nextAnchor === -1 ? md.length : startIdx + anchorMatch[0].length + nextAnchor
+  const block = md.slice(startIdx, endIdx)
+  return /\[[x!~]\]/.test(block)
+}

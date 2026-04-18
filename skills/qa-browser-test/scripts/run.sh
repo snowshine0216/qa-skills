@@ -284,10 +284,17 @@ fi
 # Stage runner
 run_stage() {
   local stage_name="$1"; shift
+  node "${SCRIPT_DIR}/lib/costTrackerHook.mjs" start "${RUN_DIR}" "${stage_name}" 2>/dev/null || true
   local out
   out=$(node "${SCRIPT_DIR}/lib/runStage.mjs" "${stage_name}" "${RUN_DIR}" "$@")
+  local rc=$?
+  node "${SCRIPT_DIR}/lib/costTrackerHook.mjs" end "${RUN_DIR}" "${stage_name}" 2>/dev/null || true
   printf '%s\n' "${out}"
+  if [[ ${rc} -ne 0 ]]; then
+    exit ${rc}
+  fi
   if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then
+    node "${SCRIPT_DIR}/lib/costTrackerHook.mjs" aggregate "${RUN_DIR}" --run-id "${RUN_ID}" 2>/dev/null || true
     exit 0
   fi
 }
@@ -329,5 +336,14 @@ run_stage knowledge_injection
 
 log_info "--- Stage 10: Final Report ---"
 run_stage final_report
+
+log_info "--- Stage 10.5: Improvement Suggestions ---"
+run_stage suggestion_generation
+
+log_info "--- Stage 11: GitHub Issues ---"
+run_stage github_issues
+
+log_info "--- Aggregating cost report ---"
+node "${SCRIPT_DIR}/lib/costTrackerHook.mjs" aggregate "${RUN_DIR}" --run-id "${RUN_ID}" 2>/dev/null || true
 
 log_info "=== qa-browser-test Complete: ${RUN_ID} ==="

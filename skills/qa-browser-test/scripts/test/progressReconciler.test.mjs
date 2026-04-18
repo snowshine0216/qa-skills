@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { reconcileProgress } from '../lib/progressReconciler.mjs'
@@ -57,5 +58,104 @@ describe('reconcileProgress', () => {
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('reconcileProgress idempotency', () => {
+  let runDir
+  beforeEach(async () => {
+    runDir = await mkdtemp(join(tmpdir(), 'reconcile-idem-'))
+  })
+  afterEach(async () => {
+    await rm(runDir, { recursive: true, force: true })
+  })
+
+  it('running reconcile twice produces identical output', async () => {
+    const md = [
+      '# Test Progress',
+      '',
+      '## Status Summary',
+      '- Total: 2',
+      '- Completed: 0',
+      '- Failed: 0',
+      '- Blocked: 0',
+      '- Pending: 2',
+      '',
+      '### scenario-01',
+      '**Status:** ⏳ Pending',
+      '',
+      '1. [ ] Step one',
+      '2. [ ] Step two',
+      '3. [ ] Step three',
+      '',
+      '### scenario-02',
+      '**Status:** ⏳ Pending',
+      '',
+      '1. [ ] Step one',
+      '2. [ ] Step two',
+      '',
+    ].join('\n')
+    await writeFile(join(runDir, 'test_progress.md'), md, 'utf8')
+    await writeFile(join(runDir, 'scenario_result_scenario-01.json'), JSON.stringify({
+      scenario_id: 'scenario-01', status: 'fail', steps_total: 3, steps_pass: 1,
+    }), 'utf8')
+    await writeFile(join(runDir, 'scenario_result_scenario-02.json'), JSON.stringify({
+      scenario_id: 'scenario-02', status: 'blocked', steps_total: 2, steps_pass: 0,
+    }), 'utf8')
+
+    await reconcileProgress(runDir)
+    const firstPass = await readFile(join(runDir, 'test_progress.md'), 'utf8')
+    await reconcileProgress(runDir)
+    const secondPass = await readFile(join(runDir, 'test_progress.md'), 'utf8')
+
+    expect(secondPass).toBe(firstPass)
+    expect((firstPass.match(/\[!\]/g) || []).length).toBe(1)
+    expect((firstPass.match(/\[~\]/g) || []).length).toBe(1)
+  })
+
+  it('flips per-scenario **Status:** lines to match result status', async () => {
+    const md = [
+      '# Test Progress',
+      '',
+      '## Status Summary',
+      '- Total: 3',
+      '- Completed: 0',
+      '- Failed: 0',
+      '- Blocked: 0',
+      '- Pending: 3',
+      '',
+      '### scenario-01',
+      '**Status:** ⏳ Pending',
+      '1. [ ] Step one',
+      '',
+      '### scenario-02',
+      '**Status:** ⏳ Pending',
+      '1. [ ] Step one',
+      '',
+      '### scenario-03',
+      '**Status:** ⏳ Pending',
+      '1. [ ] Step one',
+      '',
+    ].join('\n')
+    await writeFile(join(runDir, 'test_progress.md'), md, 'utf8')
+    await writeFile(join(runDir, 'scenario_result_scenario-01.json'), JSON.stringify({
+      scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1,
+    }), 'utf8')
+    await writeFile(join(runDir, 'scenario_result_scenario-02.json'), JSON.stringify({
+      scenario_id: 'scenario-02', status: 'fail', steps_total: 1, steps_pass: 0,
+    }), 'utf8')
+    await writeFile(join(runDir, 'scenario_result_scenario-03.json'), JSON.stringify({
+      scenario_id: 'scenario-03', status: 'blocked', steps_total: 1, steps_pass: 0,
+    }), 'utf8')
+
+    await reconcileProgress(runDir)
+    const out = await readFile(join(runDir, 'test_progress.md'), 'utf8')
+
+    const s1 = out.match(/### scenario-01[\s\S]*?(?=### scenario-|$)/)[0]
+    const s2 = out.match(/### scenario-02[\s\S]*?(?=### scenario-|$)/)[0]
+    const s3 = out.match(/### scenario-03[\s\S]*?(?=### scenario-|$)/)[0]
+    expect(s1).toMatch(/\*\*Status:\*\* ✅ Pass/)
+    expect(s2).toMatch(/\*\*Status:\*\* ❌ Fail/)
+    expect(s3).toMatch(/\*\*Status:\*\* 🚫 Blocked/)
   })
 })
