@@ -14,6 +14,7 @@ import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cmdStartEnd, cmdAggregate } from '../../scripts/lib/costTrackerHook.mjs'
 import { checkGeneratorCodeHash, validateManifest } from '../../scripts/lib/evalFixtures.mjs'
 import {
   validateE2EMinimum,
@@ -263,10 +264,22 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
   }
 
   for (const phaseId of effectivePhases) {
+    // Cost tracking — round defaults to 1 for eval fixtures (fixture task.json
+    // already encodes rounds where applicable).
+    let attempt = 1
+    try {
+      const taskJson = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      const roundKey = `${phaseId}_round`
+      if (typeof taskJson?.[roundKey] === 'number' && taskJson[roundKey] > 0) {
+        attempt = taskJson[roundKey]
+      }
+    } catch { /* default 1 */ }
+    await cmdStartEnd('start', runDir, phaseId, attempt)
     const t0 = Date.now()
     const phaseResult = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
     const durationMs = Date.now() - t0
     phaseResult.duration_ms = durationMs
+    await cmdStartEnd('end', runDir, phaseId, attempt)
 
     // Per-phase evaluation runs after each phase that has a registered
     // evaluator. Failures here are observability — they do not abort the run.
@@ -309,6 +322,13 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
     if (!result.score.ok) result.ok = false
   }
 
+  try {
+    await cmdAggregate(runDir, featureId)
+    result.cost_report_path = join(runDir, 'cost_report.json')
+  } catch (err) {
+    process.stderr.write(`[eval] cost aggregate failed (non-fatal): ${err.message}\n`)
+  }
+
   return result
 }
 
@@ -326,6 +346,7 @@ async function finalizeLlmGradesSafely(result, runDir) {
 }
 
 async function main() {
+  process.env.FQPO_AUTO_SKIP_ISSUES = process.env.FQPO_AUTO_SKIP_ISSUES || 'true'
   const args = process.argv.slice(2)
   const validatorsOnly = args.includes('--validators-only')
   const runDirArg = args.includes('--run-dir') ? args[args.indexOf('--run-dir') + 1] : null
