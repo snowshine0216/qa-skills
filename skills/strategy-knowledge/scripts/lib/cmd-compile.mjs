@@ -1,81 +1,120 @@
 #!/usr/bin/env node
 // CLI command: compile
-// Compile raw output into a wiki article via LLM synthesis.
+// Two modes:
+//   1. SPAWN_BRIDGE=orchestrator (no --llm-output): build prompt + manifest, emit
+//      SPAWN_MANIFEST: <path>, exit 0. The orchestrator dispatches qa-wiki-compiler
+//      and re-runs us with --llm-output <file>.
+//   2. SPAWN_BRIDGE=orchestrator + --llm-output <file>: read the file, validate,
+//      write the article. (Resume path.)
+//   3. Other SPAWN_BRIDGE values (claude, codex, custom binary): legacy in-process
+//      LLM call via lib/spawn-bridge.mjs. CLI-only sessions still work.
 
-import { join, dirname } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { compile } from './articleCompiler.mjs'
+import { compile, compileFromLlmOutput, truncateRawContent, readRawFiles, loadCatalogSlugs } from './articleCompiler.mjs'
+import { buildCompilePrompt } from './compilePromptBuilder.mjs'
+import { buildCompileManifest } from './compileManifestBuilder.mjs'
 
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
-
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 function usage() {
-  console.log('Usage: cmd-compile.mjs <knowledge-dir> --source <skill> --run <key>')
+  console.log('Usage: cmd-compile.mjs <knowledge-dir> --source <skill> --run <key> [--llm-output <file>]')
   console.log('')
-  console.log('Options:')
-  console.log('  --source <skill>   Source skill: qa-plan-orchestrator | qa-browser-test | defects-analysis')
-  console.log('  --run <key>        Jira issue key (e.g., BCIN-2681)')
-  console.log('')
-  console.log('Environment:')
-  console.log('  SPAWN_BRIDGE       Required — LLM bridge (e.g., SPAWN_BRIDGE=claude)')
-  console.log('')
-  console.log('Examples:')
-  console.log('  SPAWN_BRIDGE=claude run.sh compile --source qa-browser-test --run BCIN-2681')
-  console.log('  SPAWN_BRIDGE=claude run.sh compile --source qa-plan-orchestrator --run BCED-4945')
+  console.log('Modes:')
+  console.log('  SPAWN_BRIDGE=orchestrator (no --llm-output): emit spawn manifest, exit 0')
+  console.log('  SPAWN_BRIDGE=orchestrator + --llm-output <file>: validate and write article')
+  console.log('  SPAWN_BRIDGE=claude|codex|<binary>: legacy in-process compile (CLI use)')
 }
 
 const knowledgeDir = process.argv[2]
-
 if (!knowledgeDir || process.argv.includes('--help') || process.argv.includes('-h')) {
   usage()
   process.exit(process.argv.includes('--help') || process.argv.includes('-h') ? 0 : 1)
 }
 
-// Parse --source and --run
 const args = process.argv.slice(3)
-let source = null
-let runKey = null
-
+let source = null, runKey = null, llmOutputFile = null
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--source' && args[i + 1]) { source = args[++i] }
-  else if (args[i] === '--run' && args[i + 1]) { runKey = args[++i] }
+  if (args[i] === '--source' && args[i + 1]) source = args[++i]
+  else if (args[i] === '--run' && args[i + 1]) runKey = args[++i]
+  else if (args[i] === '--llm-output' && args[i + 1]) llmOutputFile = args[++i]
 }
 
 if (!source || !runKey) {
   console.error('Error: --source and --run are required')
-  console.error('')
   usage()
   process.exit(1)
 }
-
 if (!JIRA_KEY_REGEX.test(runKey)) {
-  console.error(`Error: invalid run key '${runKey}'. Expected Jira key format (e.g., BCIN-2681)`)
+  console.error(`Error: invalid run key '${runKey}'. Expected Jira key format.`)
   process.exit(1)
 }
 
 const rawDir = join(knowledgeDir, 'raw')
+const bridge = process.env.SPAWN_BRIDGE || ''
 
-console.log(`[compile] Synthesizing ${source}/${runKey} → wiki article...`)
-
-const result = await compile(source, runKey, rawDir, knowledgeDir)
-
-if (result.warnings && result.warnings.length > 0) {
-  for (const w of result.warnings) {
-    console.warn(`[compile] Warning: ${w}`)
+async function runOrchestratorEmit() {
+  const rawRunDir = join(rawDir, source, runKey)
+  if (!existsSync(rawRunDir)) {
+    console.error(`Error: raw directory not found at ${rawRunDir}. Run 'collect' first.`)
+    process.exit(1)
   }
+  const rawContent = truncateRawContent(readRawFiles(rawRunDir))
+  const catalogSlugs = loadCatalogSlugs(knowledgeDir)
+  const nowIso = new Date().toISOString()
+  const prompt = buildCompilePrompt(source, runKey, rawContent, catalogSlugs, nowIso)
+  const outputFile = join(rawRunDir, 'llm_compile_output.md')
+  const manifest = buildCompileManifest({ source, runKey, prompt, outputFile })
+  const manifestPath = join(rawRunDir, 'spawn_manifest_compile.json')
+  mkdirSync(dirname(manifestPath), { recursive: true })
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
+  console.log(`SPAWN_MANIFEST: ${manifestPath}`)
 }
 
-if (result.error) {
-  console.error(`[compile] Error: ${result.error}`)
-  if (result.retryCommand) {
-    console.error(`[compile] Retry: ${result.retryCommand}`)
+async function runOrchestratorResume() {
+  if (!existsSync(llmOutputFile)) {
+    console.error(`Error: --llm-output file not found at ${llmOutputFile}`)
+    process.exit(1)
   }
-  process.exit(1)
+  const llmOutput = readFileSync(llmOutputFile, 'utf8')
+  const result = await compileFromLlmOutput({ source, runKey, llmOutput, knowledgeDir })
+  if (result.warnings?.length) {
+    for (const w of result.warnings) console.warn(`[compile] Warning: ${w}`)
+  }
+  if (result.error) {
+    console.error(`[compile] Error: ${result.error}`)
+    if (result.retryCommand) console.error(`[compile] Retry: ${result.retryCommand}`)
+    process.exit(1)
+  }
+  console.log(`[compile] Article written: ${result.articlePath.replace(knowledgeDir + '/', 'knowledge/')}`)
+  console.log('[compile] Status: draft — review before promoting to reviewed')
+  console.log('[compile] Next step: run reindex to update the catalog')
+  console.log('  bash skills/strategy-knowledge/scripts/run.sh reindex')
 }
 
-console.log(`[compile] Article written: ${result.articlePath.replace(knowledgeDir + '/', 'knowledge/')}`)
-console.log('[compile] Status: draft — review before promoting to reviewed')
-console.log('')
-console.log('[compile] Next step: run reindex to update the catalog')
-console.log('  bash skills/strategy-knowledge/scripts/run.sh reindex')
+async function runLegacyInProcess() {
+  console.log(`[compile] Synthesizing ${source}/${runKey} → wiki article...`)
+  const result = await compile(source, runKey, rawDir, knowledgeDir)
+  if (result.warnings?.length) {
+    for (const w of result.warnings) console.warn(`[compile] Warning: ${w}`)
+  }
+  if (result.error) {
+    console.error(`[compile] Error: ${result.error}`)
+    if (result.retryCommand) console.error(`[compile] Retry: ${result.retryCommand}`)
+    process.exit(1)
+  }
+  console.log(`[compile] Article written: ${result.articlePath.replace(knowledgeDir + '/', 'knowledge/')}`)
+  console.log('[compile] Status: draft — review before promoting to reviewed')
+}
+
+if (bridge === 'orchestrator') {
+  if (llmOutputFile) {
+    await runOrchestratorResume()
+  } else {
+    await runOrchestratorEmit()
+  }
+} else {
+  await runLegacyInProcess()
+}
