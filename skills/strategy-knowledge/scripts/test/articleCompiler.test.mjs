@@ -249,6 +249,44 @@ describe('articleCompiler.compile', () => {
   })
 })
 
+describe('articleCompiler.compileFromLlmOutput', () => {
+  let tmpRoot, knowledgeDir
+  beforeEach(() => {
+    tmpRoot = mkdtempSync(join(tmpdir(), 'compile-from-llm-'))
+    knowledgeDir = join(tmpRoot, 'knowledge')
+    mkdirSync(join(knowledgeDir, 'operational'), { recursive: true })
+    writeFileSync(join(knowledgeDir, '_catalog.json'), JSON.stringify(makeCatalog()))
+  })
+  afterEach(() => { rmSync(tmpRoot, { recursive: true, force: true }) })
+
+  it('writes a valid article to knowledge/operational/ from a precomputed LLM output', async () => {
+    const { compileFromLlmOutput } = await import('../lib/articleCompiler.mjs')
+    const llmOutput = makeValidArticle()
+    const result = await compileFromLlmOutput({
+      source: 'qa-browser-test',
+      runKey: 'BCIN-2681',
+      llmOutput,
+      knowledgeDir,
+    })
+    expect(result.error).toBeUndefined()
+    expect(existsSync(result.articlePath)).toBe(true)
+    const content = readFileSync(result.articlePath, 'utf8')
+    expect(content).toMatch(/status: draft/)
+  })
+
+  it('returns an error when LLM output is missing frontmatter', async () => {
+    const { compileFromLlmOutput } = await import('../lib/articleCompiler.mjs')
+    const result = await compileFromLlmOutput({
+      source: 'qa-browser-test',
+      runKey: 'BCIN-2681',
+      llmOutput: '# nothing here',
+      knowledgeDir,
+    })
+    expect(result.error).toMatch(/Invalid article/)
+    expect(result.retryCommand).toMatch(/strategy-knowledge\/scripts\/run\.sh compile/)
+  })
+})
+
 describe('articleCompiler: input truncation helpers', () => {
   it('truncates raw content preserving first 500 words + last 2000 words', async () => {
     const { truncateRawContent } = await import('../lib/articleCompiler.mjs')
