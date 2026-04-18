@@ -1,12 +1,22 @@
 // Programmatic wrapper around collect + compile for in-process auto-injection.
 // Mirrors the path resolution done by scripts/run.sh (cmd-collect.mjs, cmd-compile.mjs):
 //   knowledgeDir = <repo>/knowledge, rawDir = <knowledgeDir>/raw, outputDir = <repo>/output
+//
+// Modes:
+//   - opts.llmOutputFile present → resume mode. Read the file, call compileFromLlmOutput.
+//   - SPAWN_BRIDGE=orchestrator (or opts.bridge='orchestrator') and no llmOutputFile →
+//       emit a spawn manifest and return { pending: true, manifestPath, llmOutputFile }.
+//       Caller (runStage.mjs::runKnowledgeInjection) writes its own state and signals
+//       SPAWN_MANIFEST so the orchestrator can dispatch the qa-wiki-compiler subagent.
+//   - Otherwise → legacy in-process compile via callBridge (CLI sessions with
+//       SPAWN_BRIDGE=claude/codex/etc.).
 
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { buildCompilePrompt } from './compilePromptBuilder.mjs'
+import { buildCompileManifest } from './compileManifestBuilder.mjs'
 
-// Lazy-loaded so this module stays importable when callers (tests) supply
-// collectFn/compileFn overrides. Production callers pay one dynamic import.
 async function loadDefaultCollect() {
   const mod = await import('./rawCollector.mjs')
   return mod.collect
@@ -14,6 +24,18 @@ async function loadDefaultCollect() {
 async function loadDefaultCompile() {
   const mod = await import('./articleCompiler.mjs')
   return mod.compile
+}
+async function loadCompileFromLlmOutput() {
+  const mod = await import('./articleCompiler.mjs')
+  return mod.compileFromLlmOutput
+}
+async function loadRawHelpers() {
+  const mod = await import('./articleCompiler.mjs')
+  return {
+    readRawFiles: mod.readRawFiles,
+    loadCatalogSlugs: mod.loadCatalogSlugs,
+    truncateRawContent: mod.truncateRawContent,
+  }
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -32,33 +54,77 @@ function defaultPaths() {
 /**
  * Collect raw outputs for a source/runKey and compile them into a wiki article.
  *
- * Called by qa-plan-orchestrator Phase 7 and other auto-injection sites. Returns a
- * plain result object so the caller can log or fall back to the advisory message.
- *
- * @param {string} source - Source skill name (e.g., 'qa-plan-orchestrator')
- * @param {string} runKey - Jira issue key (e.g., 'BCED-4570')
+ * @param {string} source - Source skill name (e.g., 'qa-browser-test')
+ * @param {string} runKey - Jira issue key (e.g., 'BCIN-2681')
  * @param {string} [_runDir] - Unused; accepted for signature compatibility with callers
- * @param {{ outputDir?: string, knowledgeDir?: string, rawDir?: string, callBridge?: Function, collectFn?: Function, compileFn?: Function }} [opts]
- *   Test-only overrides. Production callers should pass nothing.
- * @returns {Promise<{ compiled: boolean, articlePath?: string, reason?: string, error?: string, retryCommand?: string, warnings?: string[] }>}
+ * @param {{
+ *   outputDir?: string, knowledgeDir?: string, rawDir?: string,
+ *   bridge?: string, llmOutputFile?: string,
+ *   callBridge?: Function, collectFn?: Function, compileFn?: Function
+ * }} [opts]
+ * @returns {Promise<{
+ *   compiled: boolean,
+ *   pending?: boolean,
+ *   manifestPath?: string,
+ *   llmOutputFile?: string,
+ *   articlePath?: string,
+ *   reason?: string,
+ *   error?: string,
+ *   retryCommand?: string,
+ *   warnings?: string[]
+ * }>}
  */
 export async function injectKnowledge(source, runKey, _runDir, opts = {}) {
   const paths = defaultPaths()
   const outputDir = opts.outputDir ?? paths.outputDir
   const knowledgeDir = opts.knowledgeDir ?? paths.knowledgeDir
   const rawDir = opts.rawDir ?? paths.rawDir
-  const compileOpts = opts.callBridge ? { callBridge: opts.callBridge } : {}
 
   try {
     const collectFn = opts.collectFn ?? (await loadDefaultCollect())
     const collectResult = await collectFn(outputDir, source, runKey, rawDir)
     if (collectResult.collected.length === 0) {
+      return { compiled: false, reason: 'no-files-collected', warnings: collectResult.warnings ?? [] }
+    }
+
+    // Resume path: orchestrator already produced an llm output file.
+    if (opts.llmOutputFile) {
+      const compileFromLlmOutput = await loadCompileFromLlmOutput()
+      const llmOutput = readFileSync(opts.llmOutputFile, 'utf8')
+      const compileResult = await compileFromLlmOutput({ source, runKey, llmOutput, knowledgeDir })
+      if (compileResult.error) {
+        return {
+          compiled: false,
+          error: compileResult.error,
+          retryCommand: compileResult.retryCommand,
+          warnings: [...(collectResult.warnings ?? []), ...(compileResult.warnings ?? [])],
+        }
+      }
       return {
-        compiled: false,
-        reason: 'no-files-collected',
-        warnings: collectResult.warnings ?? [],
+        compiled: true,
+        articlePath: compileResult.articlePath,
+        warnings: [...(collectResult.warnings ?? []), ...(compileResult.warnings ?? [])],
       }
     }
+
+    // Orchestrator emit path: produce a manifest and pause.
+    if ((opts.bridge ?? process.env.SPAWN_BRIDGE) === 'orchestrator') {
+      const { readRawFiles, loadCatalogSlugs, truncateRawContent } = await loadRawHelpers()
+      const rawRunDir = join(rawDir, source, runKey)
+      const rawContent = truncateRawContent(readRawFiles(rawRunDir))
+      const catalogSlugs = loadCatalogSlugs(knowledgeDir)
+      const nowIso = new Date().toISOString()
+      const prompt = buildCompilePrompt(source, runKey, rawContent, catalogSlugs, nowIso)
+      const llmOutputFile = join(rawRunDir, 'llm_compile_output.md')
+      const manifestPath = join(rawRunDir, 'spawn_manifest_compile.json')
+      const manifest = buildCompileManifest({ source, runKey, prompt, outputFile: llmOutputFile })
+      mkdirSync(dirname(manifestPath), { recursive: true })
+      writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
+      return { compiled: false, pending: true, manifestPath, llmOutputFile }
+    }
+
+    // Legacy in-process path (CLI sessions with SPAWN_BRIDGE=claude/codex/etc).
+    const compileOpts = opts.callBridge ? { callBridge: opts.callBridge } : {}
     const compileFn = opts.compileFn ?? (await loadDefaultCompile())
     const compileResult = await compileFn(source, runKey, rawDir, knowledgeDir, compileOpts)
     if (compileResult.error) {
