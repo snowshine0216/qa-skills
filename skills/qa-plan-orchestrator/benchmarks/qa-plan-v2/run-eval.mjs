@@ -264,8 +264,10 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
   }
 
   for (const phaseId of effectivePhases) {
-    // Cost tracking — round defaults to 1 for eval fixtures (fixture task.json
-    // already encodes rounds where applicable).
+    // Cost tracking — eval fixtures typically run each phase exactly once so
+    // attempt stays 1; if a future fixture stores a phase*_round counter we
+    // honour it. Hook calls are fire-and-forget — any failure is logged but
+    // never aborts the eval run.
     let attempt = 1
     try {
       const taskJson = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
@@ -274,12 +276,14 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
         attempt = taskJson[roundKey]
       }
     } catch { /* default 1 */ }
-    await cmdStartEnd('start', runDir, phaseId, attempt)
+    try { await cmdStartEnd('start', runDir, phaseId, attempt) }
+    catch (err) { process.stderr.write(`[eval] cost start failed (non-fatal): ${err.message}\n`) }
     const t0 = Date.now()
     const phaseResult = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
     const durationMs = Date.now() - t0
     phaseResult.duration_ms = durationMs
-    await cmdStartEnd('end', runDir, phaseId, attempt)
+    try { await cmdStartEnd('end', runDir, phaseId, attempt) }
+    catch (err) { process.stderr.write(`[eval] cost end failed (non-fatal): ${err.message}\n`) }
 
     // Per-phase evaluation runs after each phase that has a registered
     // evaluator. Failures here are observability — they do not abort the run.
@@ -310,6 +314,7 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
       result.error = phaseResult.error ?? `Phase ${phaseId} failed (exit ${phaseResult.status}): ${String(phaseResult.stderr || '').slice(-300)}`
       // Even on failure, finalize any pending LLM grades for phases that did complete
       await finalizeLlmGradesSafely(result, runDir)
+      await aggregateCostSafely(result, runDir, featureId)
       return result
     }
   }
@@ -322,14 +327,17 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
     if (!result.score.ok) result.ok = false
   }
 
+  await aggregateCostSafely(result, runDir, featureId)
+  return result
+}
+
+async function aggregateCostSafely(result, runDir, featureId) {
   try {
     await cmdAggregate(runDir, featureId)
     result.cost_report_path = join(runDir, 'cost_report.json')
   } catch (err) {
     process.stderr.write(`[eval] cost aggregate failed (non-fatal): ${err.message}\n`)
   }
-
-  return result
 }
 
 async function finalizeLlmGradesSafely(result, runDir) {
