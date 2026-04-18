@@ -68,9 +68,9 @@ export async function runGithubIssuesStage({ runId, runDir, selectionInput, dryR
     runReportRelPath: `output/qa-browser-test/${runId}/final_report.md`,
   }, { selectionInput: resolvedSelection, dryRun, repo })
 
-  const output = (result.filed.length === 0 && result.failed.length === 0)
+  const issueResult = (result.filed.length === 0 && result.failed.length === 0)
     ? { ...result, skipped: 'user-declined' }
     : result
 
-  await writeFile(outPath, JSON.stringify(output, null, 2) + '\n', 'utf8')
+  await writeFile(outPath, JSON.stringify(issueResult, null, 2) + '\n', 'utf8')
 }
