@@ -47,17 +47,26 @@ Feature QA Plan (<FEATURE_ID>)
                         - Inline password error appears
                         - The user remains on the login page
 
+## Scenario Priority Tag Placement
+
+The `<P?>` priority tag belongs on the scenario bullet itself at indent 8, NOT on the
+subcategory grouping bullet. Phase 4b and phase 6 parsers locate scenarios by matching
+`<P\d+>` on the `*` bullet row; the same tag on a subcategory bullet is ambiguous and
+downstream grouping may misclassify the row. Valid tags are `<P0>`, `<P1>`, `<P2>`,
+and `<P3>` (use `<P3>` for Out of Scope / lowest-signal scenarios).
+
 ## Embedded Few Shots
 
-Bad (top-category leakage, compressed steps):
+Bad (top-category leakage, priority on subcategory bullet, compressed steps):
 - Security
-    * Login <P1>
-        - Login -> input wrong password
-            - Error appears
+    - Login
+        * Login <P1>
+            - Login -> input wrong password
+                - Error appears
 
-Good (subcategory-first, atomic nested steps):
-- Login <P1>
-    * Incorrect password blocks sign-in
+Good (subcategory-first, priority on scenario bullet, atomic nested steps):
+- Login
+    * <P1> Incorrect password blocks sign-in
         - Open the login page
             - Enter a valid username
                 - Enter an incorrect password

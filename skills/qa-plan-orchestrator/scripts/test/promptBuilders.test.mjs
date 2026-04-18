@@ -306,12 +306,18 @@ describe('buildSinglePhaseAgent — phase3 coverage-ledger scaffolding', () => {
 })
 
 describe('buildSinglePhaseAgent — phase4a scenario syntax scaffolding', () => {
-  it('phase4a prompt requires `* <P0|P1|P2>` scenario prefix with a worked example', async () => {
+  it('phase4a prompt requires `* <P?>` scenario prefix with a worked example demonstrating it', async () => {
     const dir = await makeFullRunDir('FEAT-40')
     try {
       const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-40', dir, {})
-      expect(agent.prompt).toMatch(/\*\s+<P0>/)
-      expect(agent.prompt).toMatch(/\*\s+<P1>/)
+      // Regex must match what the validators actually enforce (<P\d+>, not <P\d>).
+      expect(agent.prompt).toContain('<P\\d+>')
+      // Priority range must cover P0–P3 so Out-of-Scope <P3> scenarios are not rejected
+      // by the LLM in phase4a (see qa-plan-template.md:19 and phase6 fixture BCIN-7289).
+      expect(agent.prompt).toContain('<P3>')
+      // The worked example must DEMONSTRATE the `* <P?>` convention at the scenario leaf,
+      // not just enumerate it in prose. Asserting against the 12-space-indent example line.
+      expect(agent.prompt).toMatch(/^ {12}\* <P\d> \w/m)
       expect(agent.prompt).toContain('scenario bullet')
     } finally {
       await rm(dir, { recursive: true, force: true })

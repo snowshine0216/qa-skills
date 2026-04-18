@@ -329,12 +329,14 @@ Coverage mandate:
 
 CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, or framework method names at leaf depth. Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header". Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
 
-Scenario syntax (MANDATORY): Every scenario leaf MUST be a bullet of the form \`* <P0>\`, \`* <P1>\`, or \`* <P2>\` followed by plain-prose description. The evaluator regex is /^\\s*\\*\\s+<P\\d>/ — scenario bullet lines without the \`<P?>\` prefix are ignored and count as zero coverage. Worked example:
+Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a priority tag of the form \`* <P0>\`, \`* <P1>\`, \`* <P2>\`, or \`* <P3>\` followed by plain-prose description. The downstream layering validator detects scenario bullet rows by matching \`<P\\d+>\` anywhere on the line (see qaPlanValidators.mjs); a bullet without a \`<P?>\` tag is treated as a non-scenario layer and counts as zero scenario coverage. Use \`<P3>\` for Out of Scope / lowest-signal scenarios that phase4b may group under Out of Scope / Assumptions. Worked example:
 
     - Report open
         - Happy path
+            * <P0> open a saved report linked to a production dashboard and confirm data loads without errors
             * <P1> open a saved report from the library, see the last-saved layout render within 3 seconds
             * <P2> open a saved report with a stale data source, see a clear "refresh needed" banner
+            * <P3> open a saved report with an experimental layout toggle and note any rendering differences
 
 Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}${task?.feature_classification === 'user_facing' ? `
 
