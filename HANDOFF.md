@@ -32,9 +32,12 @@ Fix two problems in `skills/qa-browser-test/` surfaced on the BCIN-2681 run:
 - Self-review confirms full spec coverage + no placeholders + type/name consistency across tasks.
 - Plan has NOT been committed yet — stage + commit it before opening PRs so subagent-driven execution has an authoritative artifact to point at.
 
-### Implementation Phase — 🔄 READY TO START (Task 1 next)
+### Implementation Phase — ✅ COMPLETED
 
-Next step: subagent-driven or inline execution of the plan, starting with Task 1 (extract `lib/cost-tracker/usageReportingInstruction.mjs`).
+- PR 1 (cost tracker): costHookBridge + dynamic stage map + shared USAGE_REPORTING_INSTRUCTION + fallback parser. Verified on BCIN-2681 resume: coverage > 8/13.
+- PR 2 (wiki dedup/fuse): mergeDetector + fusePromptBuilder + fuseManifestBuilder + cmd-fuse + articleCompiler fuse signal + run.sh fuse subcommand.
+- BCIN-2681 migration: one consolidated article; one archived (duo not trio — third article was never created).
+- All new + existing tests green (2343 tests across 236 files).
 
 ---
 

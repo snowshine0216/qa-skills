@@ -311,6 +311,13 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 
 ## qa-browser-test
 
+> **Completed 2026-04-19 (branch `claude/thirsty-williamson-8669a8`):**
+> - Cost tracker fix (PR 1): `costHookBridge.mjs` dynamic 13-stage map + `collectUsageReportsWithFallback` + `USAGE_REPORTING_INSTRUCTION` enforced across all subagent prompt builders and agent definition files.
+> - Wiki dedup/fuse (PR 2): `mergeDetector.mjs` same-source + tag/title Jaccard detector; `fusePromptBuilder`, `fuseManifestBuilder`, `cmd-fuse.mjs`; `articleCompiler.mjs` fuse signal; `run.sh fuse` subcommand; `compilePromptBuilder.mjs` `source_history` field.
+> - BCIN-2681 migration: fused two draft duplicates → single article `system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681.md`; duplicate archived.
+>
+> **Remaining follow-ups (pending):** See items below.
+
 ### progressReconciler double-run idempotency
 
 **What:** `reconcileProgress(runDir)` is not idempotent across multiple runs against fail/blocked scenarios. Symptom: running `--reconcile-progress` twice in a row leaves 10 `[~]` markers instead of 5. Root cause: on the second pass, `STEP_BOX_PATTERN` only matches `[ ]` lines; `stepIdx` resets to 0 but `markerGlyph` still applies at `stepIdx === stepsPass + 1` — so the next-still-`[ ]` step gets ticked with the status glyph again. The Status Summary block is still correct; only the step-level glyph counts overstate failures.
