@@ -24,6 +24,7 @@ Commands:
   scan                            Scan for uncollected raw output from source skills
   collect --source <skill> --run <key>   Copy raw outputs to staging (no LLM)
   compile --source <skill> --run <key>   Compile raw material into wiki article (LLM)
+  fuse --source <skill> --run <key>   Consolidate same-source duplicate articles (LLM)
 
 Options:
   --help, -h                Show this help message
@@ -64,6 +65,9 @@ case "$COMMAND" in
     ;;
   compile)
     node "$SCRIPT_DIR/lib/cmd-compile.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  fuse)
+    node "$SCRIPT_DIR/lib/cmd-fuse.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   *)
     echo "Error: Unknown command '$COMMAND'" >&2
