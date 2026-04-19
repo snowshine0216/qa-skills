@@ -274,23 +274,6 @@ ${scenarioTemplate(envInfo)}
 ${envSlotRule(envInfo)}
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
-
----
-
-## Usage reporting (REQUIRED)
-
-At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
-
-\`\`\`
-## Usage
-
-- input_tokens: <int>
-- output_tokens: <int>
-- cache_read_tokens: <int>
-- cache_creation_tokens: <int>
-\`\`\`
-
-If any value is unknown, emit \`0\`. Do not omit the section.
 `
 }
 
@@ -367,22 +350,5 @@ Address every failing criterion from the review feedback above. You MUST write e
 Use the same test_progress.md structure as the original request. Every step that references a file/object must use the EXACT name from the Dependencies section.
 ${envInfo?.envs ? `\n${envSlotRule(envInfo)}\n` : ''}
 Write your output to ${outputFile}. The directory already exists; do not create it.
-
----
-
-## Usage reporting (REQUIRED)
-
-At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
-
-\`\`\`
-## Usage
-
-- input_tokens: <int>
-- output_tokens: <int>
-- cache_read_tokens: <int>
-- cache_creation_tokens: <int>
-\`\`\`
-
-If any value is unknown, emit \`0\`. Do not omit the section.
 `
 }

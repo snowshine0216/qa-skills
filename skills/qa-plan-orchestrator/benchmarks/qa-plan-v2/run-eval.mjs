@@ -14,6 +14,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cmdStartEnd, cmdAggregate } from '../../scripts/lib/costTrackerHook.mjs'
 import { checkGeneratorCodeHash, validateManifest } from '../../scripts/lib/evalFixtures.mjs'
 import {
   validateE2EMinimum,
@@ -354,6 +355,24 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
   }
 
   for (const phaseId of effectivePhases) {
+    // Cost tracking — eval fixtures typically run each phase exactly once so
+    // attempt stays 1; if a future fixture stores a phase*_round counter we
+    // honour it. Hook calls are fire-and-forget — any failure is logged but
+    // never aborts the eval run.
+    let attempt = 1
+    try {
+      const taskJson = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      const ROUND_TRACKED = ['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6']
+      if (ROUND_TRACKED.includes(phaseId)) {
+        // Use getNextPhaseRound (current + 1) to match the artifact index that
+        // runPhase.mjs will write. taskJson may be stale on first call but
+        // round 0 → attempt 1 is correct for a fresh run.
+        const current = Number(taskJson?.[`${phaseId}_round`] || 0)
+        attempt = current + 1
+      }
+    } catch { /* default 1 */ }
+    try { await cmdStartEnd('start', runDir, phaseId, attempt) }
+    catch (err) { process.stderr.write(`[eval] cost start failed (non-fatal): ${err.message}\n`) }
     const t0 = Date.now()
     let loopResult = null
     let phaseResult
@@ -390,6 +409,8 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
 
     const durationMs = Date.now() - t0
     phaseResult.duration_ms = durationMs
+    try { await cmdStartEnd('end', runDir, phaseId, attempt) }
+    catch (err) { process.stderr.write(`[eval] cost end failed (non-fatal): ${err.message}\n`) }
 
     // Per-phase evaluation runs after each phase that has a registered
     // evaluator. Failures here are observability — they do not abort the run.
@@ -446,6 +467,7 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
       result.error = phaseResult.error ?? `Phase ${phaseId} failed (exit ${phaseResult.status}): ${String(phaseResult.stderr || '').slice(-300)}`
       // Even on failure, finalize any pending LLM grades for phases that did complete
       await finalizeLlmGradesSafely(result, runDir)
+      await aggregateCostSafely(result, runDir, featureId)
       return result
     }
   }
@@ -458,7 +480,17 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
     if (!result.score.ok) result.ok = false
   }
 
+  await aggregateCostSafely(result, runDir, featureId)
   return result
+}
+
+async function aggregateCostSafely(result, runDir, featureId) {
+  try {
+    await cmdAggregate(runDir, featureId)
+    result.cost_report_path = join(runDir, 'cost_report.json')
+  } catch (err) {
+    process.stderr.write(`[eval] cost aggregate failed (non-fatal): ${err.message}\n`)
+  }
 }
 
 async function finalizeLlmGradesSafely(result, runDir) {
@@ -475,6 +507,7 @@ async function finalizeLlmGradesSafely(result, runDir) {
 }
 
 async function main() {
+  process.env.FQPO_AUTO_SKIP_ISSUES = process.env.FQPO_AUTO_SKIP_ISSUES || 'true'
   const args = process.argv.slice(2)
   const validatorsOnly = args.includes('--validators-only')
   const runDirArg = args.includes('--run-dir') ? args[args.indexOf('--run-dir') + 1] : null

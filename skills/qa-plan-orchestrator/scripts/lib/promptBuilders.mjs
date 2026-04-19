@@ -22,6 +22,21 @@ const DEFAULT_AGENT_ID = 'qa-plan-orchestrator'
 const DEFAULT_RUNTIME = 'subagent'
 const DEFAULT_MODE = 'run'
 
+export const USAGE_REPORTING_INSTRUCTION = `## Usage reporting (REQUIRED)
+
+At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
+
+\`\`\`
+## Usage
+
+- input_tokens: 0
+- output_tokens: 0
+- cache_read_tokens: 0
+- cache_creation_tokens: 0
+\`\`\`
+
+If a number is not available, record it as 0. Do not omit the section — the cost tracker relies on it to reconcile usage.`
+
 function getNormalizedTaskText(request) {
   return request?.request?.task || ''
 }
@@ -124,7 +139,9 @@ Requirements:
 - Read the issue description, parent chain, linked inward issues, and linked outward issues.
 - Save the relation map and both summary artifacts under ${runDir}/context.
 - Do not create defect-analysis artifacts or route this work into defect-analysis behavior.
-- Return the written artifact paths in the session result.`,
+- Return the written artifact paths in the session result.
+
+${USAGE_REPORTING_INSTRUCTION}`,
     attachments: [],
     source_kind: 'feature-qa-planning',
     source: {
@@ -169,7 +186,9 @@ Requirements:
 - Run Tavily first and persist the Tavily artifact under ${runDir}/${outputArtifactPaths[0]}.
 - Use Confluence fallback only when Tavily evidence is insufficient, and record that insufficiency in the Tavily artifact before writing ${runDir}/${outputArtifactPaths[1]}.
 - Do not skip the Tavily pass or swap the tool order.
-- Return the written artifact paths in the session result.`,
+- Return the written artifact paths in the session result.
+
+${USAGE_REPORTING_INSTRUCTION}`,
     attachments: [],
     source_kind: 'feature-qa-planning',
     source: {
@@ -250,7 +269,9 @@ Requirements:
 - Return the saved artifact paths in the session result.
 
 Required artifacts (must write all):
-${artifactReqs}`
+${artifactReqs}
+
+${USAGE_REPORTING_INSTRUCTION}`
 }
 
 // Banned token *shapes* correspond to qaPlanValidators.mjs:36–48 (rejected at leaf-step
@@ -366,7 +387,9 @@ Preflight before you write or return any artifact:
 - Prefer user-observable wording over implementation-heavy wording in executable scenarios.
 
 Task:
-${description}`
+${description}
+
+${USAGE_REPORTING_INSTRUCTION}`
 
   return prependRoundFeedback(baseText, runDir, phaseId, task)
 }
@@ -540,7 +563,9 @@ Preflight before you write or return any artifact:
 - Read ${checklistPath} and apply it as a short validator-safe self-check.
 
 Task:
-${description}`
+${description}
+
+${USAGE_REPORTING_INSTRUCTION}`
 
   const finalPrompt = await prependRoundFeedback(prompt, runDir, phaseId, task)
   return {
