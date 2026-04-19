@@ -984,7 +984,7 @@ export function validateReviewDelta(content) {
       failures.push('Advisory finding must include a non-empty resolution-summary.');
     }
     if (!ADVISORY_TERMINAL.has(status)) {
-      failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, or accepted-risk.`);
+      failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
     }
   }
 
@@ -1494,7 +1494,7 @@ export function validateCheckpointDelta(content) {
   for (const cells of advisoryCheckRows) {
     const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
     if (!ADVISORY_TERMINAL.has(status)) {
-      failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, or accepted-risk.`);
+      failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
     }
   }
 
