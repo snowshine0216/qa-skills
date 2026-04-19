@@ -4,6 +4,7 @@
 // objects_to_create.json and writes the file to the specified target_path.
 
 import { join } from 'node:path'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 /**
  * Pure: build the prompt for the qa-standalone-file-creator subagent.
@@ -40,7 +41,10 @@ ${fileEntry.when_to_use || 'Required for test execution.'}
 4. For text files: write the specified content as plain text.
 5. Write the file to the exact path: ${absolutePath}
 6. The directory already exists; do not create it.
-7. Write ONLY the file content — no markdown, no commentary.`
+7. Write ONLY the file content — no markdown, no commentary.
+
+${USAGE_REPORTING_INSTRUCTION}
+`
 }
 
 /**
