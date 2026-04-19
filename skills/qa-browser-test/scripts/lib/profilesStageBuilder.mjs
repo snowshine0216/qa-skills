@@ -1,6 +1,5 @@
 import { join } from 'node:path'
 import {
-  REQUIRED_PROFILE_FIELDS,
   missingRequiredFields,
   detectConflicts,
   resolveDefaultProfile,

@@ -77,6 +77,7 @@ export function detectConflicts(registryProfile, runtimeProfile) {
 }
 
 export async function loadRegistry(path) {
+  if (!path) return emptyRegistry()
   try {
     await stat(path)
   } catch {

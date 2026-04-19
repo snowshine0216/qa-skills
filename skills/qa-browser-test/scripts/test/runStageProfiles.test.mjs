@@ -14,8 +14,8 @@ beforeEach(() => {
 afterEach(() => { rmSync(tmpDir, { recursive: true, force: true }) })
 
 function setupRun({ objects, registryPath }) {
-  const task = defaultTask('R', '/plan.md', null, {})
-  task.stages.dependency_classification.status = 'completed'
+  let task = defaultTask('R', '/plan.md', null, {})
+  task = { ...task, stages: { ...task.stages, dependency_classification: { ...task.stages.dependency_classification, status: 'completed' } } }
   const run = defaultRun('R')
   writeFileSync(join(tmpDir, 'objects_to_create.json'), JSON.stringify(objects))
   writeFileSync(join(tmpDir, 'context', 'environment.json'), JSON.stringify({ envs: {} }))
@@ -80,9 +80,9 @@ describe('runProfileCollection — skip-confirm', () => {
       objects: { strategy_objects: [{ name: 'A', creation_profile: 'p1', scenarios: ['s1'] }], standalone_files: [] },
       registryPath,
     })
-    task.flags = { ...(task.flags || {}), skip_confirm: true }
+    const taskWithSkipConfirm = { ...task, flags: { ...(task.flags || {}), skip_confirm: true } }
     await saveState(state)
-    await expect(runProfileCollection({ task, run, runDir: tmpDir, taskPath: state.taskPath, runPath: state.runPath }, opts))
+    await expect(runProfileCollection({ task: taskWithSkipConfirm, run, runDir: tmpDir, taskPath: state.taskPath, runPath: state.runPath }, opts))
       .rejects.toThrow(/profile_collection.*missing.*p1/i)
   })
 })
@@ -110,6 +110,18 @@ describe('runProfileCollection — end-to-end wiring', () => {
     expect(result.task.stages.profile_collection.status).toBe('completed')
     const snapshot = JSON.parse(readFileSync(join(tmpDir, 'profiles_snapshot.json'), 'utf8'))
     expect(snapshot.profiles['chosen-one']).toBeDefined()
+  })
+})
+
+describe('runProfileCollection — empty objects', () => {
+  it('skips the stage when there are no strategy objects', async () => {
+    const { task, run, opts } = setupRun({
+      objects: { strategy_objects: [], standalone_files: [] },
+      registryPath: join(tmpDir, 'registry.json'),
+    })
+    await saveState({ task, run, runDir: tmpDir, taskPath: join(tmpDir, 'task.json'), runPath: join(tmpDir, 'run.json') })
+    const result = await runProfileCollection({ task, run, runDir: tmpDir, taskPath: join(tmpDir, 'task.json'), runPath: join(tmpDir, 'run.json') }, opts)
+    expect(result.task.stages.profile_collection.status).toBe('skipped')
   })
 })
 

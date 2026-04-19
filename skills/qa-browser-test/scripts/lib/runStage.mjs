@@ -315,6 +315,16 @@ export async function runProfileCollection(state, opts) {
   })
 
   const needsPrompt = manifest.profiles.some((p) => p.missing.length > 0 || p.conflicts.length > 0)
+
+  if (manifest.profiles.length === 0) {
+    const { task: t, run: r } = finishStage(task, run, 'profile_collection', {
+      status: 'skipped',
+      skipped_reason: 'no strategy objects require profiles',
+    })
+    await saveState({ ...state, task: t, run: r })
+    return { ...state, task: t, run: r }
+  }
+
   if (needsPrompt && task.flags?.skip_confirm) {
     const missingByProfile = manifest.profiles
       .filter((p) => p.missing.length > 0 || p.conflicts.length > 0)

@@ -43,9 +43,8 @@ describe('runObjectCreation — snapshot merge', () => {
     writeFileSync(join(tmpDir, 'objects_to_create.json'), JSON.stringify(objects))
     writeFileSync(join(tmpDir, 'context', 'environment.json'), JSON.stringify({ envs: {} }))
 
-    const task = defaultTask('R', '/plan.md', null, {})
-    task.stages.profile_collection.status = 'completed'
-    task.stages.object_creation.status = 'pending'
+    let task = defaultTask('R', '/plan.md', null, {})
+    task = { ...task, stages: { ...task.stages, profile_collection: { ...task.stages.profile_collection, status: 'completed' }, object_creation: { ...task.stages.object_creation, status: 'pending' } } }
     const run = defaultRun('R')
     const state = makeState(task, run)
     await saveState(state)
@@ -85,9 +84,8 @@ describe('runObjectCreation — snapshot merge', () => {
     writeFileSync(join(tmpDir, 'objects_to_create.json'), JSON.stringify(objects))
     writeFileSync(join(tmpDir, 'context', 'environment.json'), JSON.stringify({ envs: {} }))
 
-    const task = defaultTask('R', '/plan.md', null, {})
-    task.stages.profile_collection.status = 'completed'
-    task.stages.object_creation.status = 'pending'
+    let task = defaultTask('R', '/plan.md', null, {})
+    task = { ...task, stages: { ...task.stages, profile_collection: { ...task.stages.profile_collection, status: 'completed' }, object_creation: { ...task.stages.object_creation, status: 'pending' } } }
     const run = defaultRun('R')
     const state = makeState(task, run)
     await saveState(state)
