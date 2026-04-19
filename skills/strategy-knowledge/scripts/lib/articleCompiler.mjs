@@ -163,5 +163,40 @@ function buildRetryCommand(source, runKey) {
   return `bash skills/strategy-knowledge/scripts/run.sh compile --source ${source} --run ${runKey}`
 }
 
+export async function writeFusedArticle({ knowledgeDir, target, fusedLlmOutput, sourcesToArchive = [] }) {
+  const cleaned = stripCodeFences(fusedLlmOutput)
+  const validation = validateAndPrepareArticle(cleaned)
+  if (!validation.ok) {
+    return { error: `Invalid fused article: ${validation.reason}` }
+  }
+  const { frontmatter, body } = validation
+  if (!frontmatter.created_at) {
+    return { error: 'Fused article frontmatter is missing created_at — must be preserved from existing article.' }
+  }
+  const cleanFm = whitelistFrontmatter(frontmatter)
+  cleanFm.status = 'draft'
+  const targetDir = join(knowledgeDir, target.type)
+  mkdirSync(targetDir, { recursive: true })
+  const articlePath = join(targetDir, `${target.slug}.md`)
+  const finalContent = serialize(cleanFm, body)
+  const tmpPath = `${articlePath}.tmp`
+  writeFileSync(tmpPath, finalContent, 'utf-8')
+  renameSync(tmpPath, articlePath)
+
+  const archived = []
+  for (const source of sourcesToArchive) {
+    try {
+      const src = join(knowledgeDir, source.type, `${source.slug}.md`)
+      if (existsSync(src)) {
+        const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+        const dest = `${src}.archived-${stamp}`
+        renameSync(src, dest)
+        archived.push(dest)
+      }
+    } catch { /* continue archiving other sources */ }
+  }
+  return { articlePath, archived }
+}
+
 // Internal exports for orchestrator-pattern callers (cmd-compile.mjs).
 export { readRawFiles, loadCatalogSlugs, loadCatalogEntries, buildRetryCommand }
