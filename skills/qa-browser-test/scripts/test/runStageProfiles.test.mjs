@@ -71,3 +71,17 @@ describe('runProfileCollection — auto-complete path', () => {
     expect(snapshot.profiles.p1.role).toBe('library')
   })
 })
+
+describe('runProfileCollection — skip-confirm', () => {
+  it('errors with a clear list of missing fields under skip-confirm', async () => {
+    const registryPath = join(tmpDir, 'registry.json')
+    const { task, run, state, opts } = setupRun({
+      objects: { strategy_objects: [{ name: 'A', creation_profile: 'p1', scenarios: ['s1'] }], standalone_files: [] },
+      registryPath,
+    })
+    task.flags = { ...(task.flags || {}), skip_confirm: true }
+    await saveState(state)
+    await expect(runProfileCollection({ task, run, runDir: tmpDir, taskPath: state.taskPath, runPath: state.runPath }, opts))
+      .rejects.toThrow(/profile_collection.*missing.*p1/i)
+  })
+})

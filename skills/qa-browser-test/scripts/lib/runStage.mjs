@@ -311,6 +311,15 @@ export async function runProfileCollection(state, opts) {
   })
 
   const needsPrompt = manifest.profiles.some((p) => p.missing.length > 0 || p.conflicts.length > 0)
+  if (needsPrompt && task.flags?.skip_confirm) {
+    const missingByProfile = manifest.profiles
+      .filter((p) => p.missing.length > 0 || p.conflicts.length > 0)
+      .map((p) => `${p.name}: missing [${p.missing.join(', ')}]${p.conflicts.length ? `, conflicts on [${p.conflicts.map((c) => c.field).join(', ')}]` : ''}`)
+      .join('; ')
+    throw new Error(
+      `profile_collection: cannot prompt under --skip-confirm. Missing fields — ${missingByProfile}. Populate the registry or pass --profile-* flags.`,
+    )
+  }
   if (!needsPrompt && manifest.profiles.length > 0) {
     // Auto-complete: write snapshot directly and advance
     const runDefault = opts.cliDefault
