@@ -21,8 +21,7 @@ load 'helpers/test_helper'
     [ "$status" -eq 0 ]
 }
 
-@test "can access package.json and npm scripts" {
-    [ -f "${QA_SKILLS_ROOT}/package.json" ]
-    run grep -q '"test:bash"' "${QA_SKILLS_ROOT}/package.json"
-    [ "$status" -eq 0 ]
+@test "can access orchestrator script" {
+    [ -f "${QA_SKILLS_ROOT}/orchestrator.sh" ]
+    [ -x "${QA_SKILLS_ROOT}/orchestrator.sh" ]
 }

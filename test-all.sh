@@ -1,19 +1,44 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Combined test runner for qa-skills
+# Runs both vitest (JavaScript) and bats (bash) tests
 
-# Run all tests for the qa-skills project
-# Combines vitest (JavaScript/Node.js tests) and bats (bash tests)
+set -euo pipefail
 
-set -e
+echo "🧪 Running qa-skills test suite..."
+echo ""
 
-echo "Running qa-skills test suite..."
-echo
+# Function to run a test command with proper error handling
+run_test_suite() {
+    local name="$1"
+    local command="$2"
 
-echo "🧪 Running JavaScript/Node.js tests (vitest)..."
-npm test
+    echo "📋 Running $name tests..."
+    if eval "$command"; then
+        echo "✅ $name tests passed"
+    else
+        echo "❌ $name tests failed"
+        return 1
+    fi
+    echo ""
+}
 
-echo
-echo "🐚 Running bash tests (bats)..."
-npm run test:bash
+# Track overall result
+OVERALL_RESULT=0
 
-echo
-echo "✅ All tests completed successfully!"
+# Run JavaScript tests
+if ! run_test_suite "JavaScript (vitest)" "npm test"; then
+    OVERALL_RESULT=1
+fi
+
+# Run bash tests
+if ! run_test_suite "Bash (bats)" "npm run test:bash"; then
+    OVERALL_RESULT=1
+fi
+
+# Summary
+if [ $OVERALL_RESULT -eq 0 ]; then
+    echo "🎉 All tests passed!"
+else
+    echo "💥 Some tests failed!"
+    exit 1
+fi
