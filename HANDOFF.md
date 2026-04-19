@@ -1,62 +1,61 @@
 # Handoff Document
-*Last updated: 2026-04-19 ~14:55 GMT+8*
+*Last updated: 2026-04-19 ~18:15 GMT+8*
 
 ## Goal
 
-Enhance `skills/qa-browser-test` so that, when tests need to create strategy
-objects, the skill collects and **persists** the creation context — project,
-target path, user, URL (library/webstation/bi_web), and supporting datasets —
-so the user isn't re-prompted on every run. Requirements: support multiple
-values matched to different scenarios, prompt for missing info, save
-correctly, and cover the prompt/save flow with tests.
+Fix `qa-skills update` so it no longer aborts or conflicts when the user has
+locally edited the shared knowledge corpus. Model: `knowledge/domain/` and
+`knowledge/operational/` stay as shared-corpus articles that anyone can edit
+and share back via git; `_catalog.json` and `_index.md` become true derived
+artifacts that regenerate on demand.
 
-**Branch:** `claude/hardcore-curran-24fd98` (worktree)
-**Base:** `main` at `34afb83`
-**Local commits ahead of main:** `9a6438c` (spec), `34e72f5` (plan)
+**Branch:** `claude/sweet-darwin-9b7a9d` (worktree)
+**Base:** `main` at `733f12b`
+**Local commits ahead of main:**
+- `cf3301c` — spec
+- (plan commit, no sha captured — latest on branch)
 
 ---
 
 ## Current Progress
 
-### Design Phase — ✅ COMPLETED
+### Design Phase — COMPLETED
 
-- **Design spec** written and committed:
-  [`docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md`](docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md) (commit `9a6438c`)
-- All 5 clarifying questions resolved via brainstorming:
-  - **Persistence:** Global registry + per-run snapshot
-  - **Shape:** Named profiles + run default + per-object override
-  - **Prompting:** Eager, in new **Stage 3.5**
-  - **Registry location:** `~/.qa-skills/qa-browser-test/profiles.json` (JSON, `0600`)
-  - **Secrets:** Store everything incl. passwords (user-explicit choice; test-only credentials, user-scoped file, `0600` perms enforced)
+Spec written and committed:
+[docs/superpowers/specs/2026-04-19-qa-skills-knowledge-upgrade-design.md](docs/superpowers/specs/2026-04-19-qa-skills-knowledge-upgrade-design.md)
 
-### Planning Phase — ✅ COMPLETED
+Clarifying questions resolved:
+- **Ownership model:** Shared corpus, anyone edits any piece, edits flow back via `git commit/push`. Ruled out overlay/shipped-vs-user split because it breaks sharing.
+- **Derived artifacts:** `_catalog.json` + `_index.md` are already documented as gitignored but are actually tracked — primary source of noise in `git status`.
+- **Conflict policy:** Manual resolution by default (surface git conflict markers). `-X ours/theirs` available via raw git for power users; not exposed as flags.
+- **FF vs rebase:** `--ff-only`, with clear guidance to run `git pull --rebase` manually if user has local commits.
+- **Rebuild triggers:** lazy auto-rebuild in `retrieve` (missing or content_hash drift) + explicit post-pull reindex in `qa-skills update`.
 
-- **Implementation plan** written and committed:
-  [`docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md`](docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md) (commit `34e72f5`)
-- **24 TDD tasks** — each red → green → commit, with full code blocks, no placeholders
-- Self-review fixed one type-consistency bug in Task 15 (auto-complete was using `task.run_id` as snapshot default_profile instead of the resolved run default)
+### Planning Phase — COMPLETED
 
-### Implementation Phase — ✅ COMPLETED
+Plan written and committed:
+[docs/superpowers/plans/2026-04-19-qa-skills-knowledge-upgrade.md](docs/superpowers/plans/2026-04-19-qa-skills-knowledge-upgrade.md)
 
-- All 24 tasks implemented via subagent-driven-development
-- 527 vitest tests pass (42 test files), 58 bats tests pass
-- PR [#122](https://github.com/xuyin_mstr/qa-skills/pull/122) opened against `main`
-- Code review found and fixed 4 issues: dead import, infinite-spin on empty objects, null-path crash in loadRegistry, test fixture mutations
+**12 TDD tasks**, each red→green→commit with full code, exact commands, and expected output. Self-review confirmed spec coverage per-section and type consistency (`writeCatalogAndIndex` signature stable across Tasks 1-4; `_update()` logic stable across Tasks 7-9).
+
+### Implementation Phase — COMPLETED
+
+All 12 TDD tasks executed and merged. stash/pull/pop update flow, lazy catalog rebuild, catalogWriter DRY extraction, and bash integration tests are all in place.
 
 ---
 
 ## What Worked
 
-- **Brainstorming skill with one-question-at-a-time** — kept the scope debate tight; resolved each decision before moving on.
-- **Separating "store passwords?" from "design is approved?"** — user explicitly opted into plaintext-password storage for test credentials after two rounds of confirmation; documented as the "Registry Secrecy Contract" in SKILL.md and the spec.
-- **Mapping new stage (3.5) to existing skill patterns** — pure lib + manifest-driven orchestrator prompt + `--resume` semantics — so the design and plan slot into the skill's existing architecture without new concepts.
+- **Brainstorming via one question at a time** — narrowed on "shared corpus with edits" fast; avoided the trap of overlay/namespace restructuring which would have been heavier and lossy.
+- **Separating signal from noise** — recognizing that two tracked files (`_catalog.json`, `_index.md`) account for most of the "dirty tree" pain meant the fix decomposes cleanly into (a) gitignore the noise, (b) fix git mechanics for the signal, (c) make retrieval self-healing.
+- **Grounding the plan in existing code patterns** — the stash/pull/pop flow follows the existing `_update()` shape; lazy rebuild piggybacks on the existing `content_hash` staleness check at [wikiRetrieval.mjs:62-73](skills/strategy-knowledge/scripts/lib/wikiRetrieval.mjs:62); the atomic-rename write pattern already exists in [cmd-reindex.mjs](skills/strategy-knowledge/scripts/lib/cmd-reindex.mjs) and gets extracted.
 
 ## What Didn't Work / Ruled Out
 
-- **Approach 2 (reuse Stage 6 manifest, no new stage)** — would conflate profile collection with object creation in one manifest, making Stage 6 prompts more sprawling. Rejected.
-- **Approach 3 (CLI-only, no interactive prompts)** — fails the explicit "prompt when missing" requirement. Rejected.
-- **Rule-based matcher for profile→scenario mapping** — harder to reason about and test than explicit per-object `creation_profile`. Non-goal in the spec.
-- **System keychain integration** — deferred; user explicitly said plaintext-in-0600-file is fine for test-env credentials.
+- **Approach B: copy-on-write overlay** (`knowledge/shipped/` tracked + `knowledge/local/` gitignored). Breaks the "everyone can share edits back" property the user explicitly wanted. Rejected.
+- **Approach C: auto-commit user edits to a `local-edits` branch + rebase pull.** Leaks branching-workflow complexity into a tool that isn't a dev environment. Rejected.
+- **`git pull --ff-only` as the sole path with no escape hatch.** Would fail hard on users with local commits (the "share back" case). Mitigated by adding explicit FF-rejection handling that prints `git pull --rebase` guidance.
+- **Auto-resolve strategies (`-X ours`/`-X theirs`) as flags on `qa-skills update`.** YAGNI — conflicting edits are real content disagreements; users can use raw git if they want a one-sided resolution.
 
 ---
 
@@ -68,53 +67,53 @@ correctly, and cover the prompt/save flow with tests.
 ```
 Use superpowers:subagent-driven-development
 ```
-Dispatches a fresh subagent per plan task, reviews between tasks. Best for this 24-task plan because each task is small and independent enough to verify in isolation.
+Dispatch a fresh subagent per task. Best for this plan because each task is small, TDD-loop-shaped, and easy to verify from a clean context.
 
 **Option 2 — Inline execution:**
 ```
 Use superpowers:executing-plans
 ```
-Executes tasks in-session with batch checkpoints. Faster if you want to watch everything happen here.
+Batch with checkpoints. Faster if you want to watch every task land in this session.
 
-### Start of implementation (either mode)
+### Starting task
 
-The plan's first 8 tasks build the pure `profileRegistry.mjs` module end-to-end (parse, upsert, delete, merge-with-overrides, required-fields, detectConflicts, loadRegistry, saveRegistry with `0600`). These have zero dependencies on the rest of the skill and are safe to build in a tight TDD loop.
+Task 1 — extract `writeCatalogAndIndex` helper. Pure I/O function, zero coupling to the rest of the system; safe first step.
 
 ### After implementation
 
-- Run `npm run test:vitest` and `npm run test:bash` (Task 24 handles this explicitly)
+- Run `npx vitest run` and `bash tests/qa-skills-upgrade-flow.sh` (Task 12 gate)
 - Push branch + open PR against `main`
-- Update `SKILL.md` was included in plan Task 23 (don't forget this — it's the only user-facing doc change)
+- Migration note: the `git rm --cached` commit means existing users' first `qa-skills update` will untrack the two files in their working tree; lazy rebuild regenerates them on next retrieve. No manual migration required.
 
 ---
 
 ## Key Files & Locations
 
-### Created in this session
+### Created this session
 
-- [`docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md`](docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md) — 429 lines, spec
-- [`docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md`](docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md) — 2,472 lines, 24-task plan
+- [docs/superpowers/specs/2026-04-19-qa-skills-knowledge-upgrade-design.md](docs/superpowers/specs/2026-04-19-qa-skills-knowledge-upgrade-design.md) — 173 lines, spec
+- [docs/superpowers/plans/2026-04-19-qa-skills-knowledge-upgrade.md](docs/superpowers/plans/2026-04-19-qa-skills-knowledge-upgrade.md) — 12-task plan
 
 ### Files that will be created during implementation
 
-- `skills/qa-browser-test/scripts/lib/profileRegistry.mjs`
-- `skills/qa-browser-test/scripts/lib/profilesStageBuilder.mjs`
-- `skills/qa-browser-test/scripts/lib/profileCli.mjs`
-- `skills/qa-browser-test/scripts/test/profileRegistry.test.mjs`
-- `skills/qa-browser-test/scripts/test/profileRegistryPersistence.test.mjs`
-- `skills/qa-browser-test/scripts/test/profilesStageBuilder.test.mjs`
-- `skills/qa-browser-test/scripts/test/profileCli.test.mjs`
-- `skills/qa-browser-test/scripts/test/runStageProfiles.test.mjs`
-- `skills/qa-browser-test/scripts/test/runStageProfilesSnapshot.test.mjs`
+- `skills/strategy-knowledge/scripts/lib/catalogWriter.mjs` — atomic writer
+- `skills/strategy-knowledge/scripts/test/catalogWriter.test.mjs`
+- `skills/strategy-knowledge/scripts/test/wikiRetrieval.lazyRebuild.test.mjs`
+- `tests/qa-skills-upgrade-flow.sh` — end-to-end bash integration
 
-### Files that will be modified during implementation
+### Files that will be modified
 
-- `skills/qa-browser-test/scripts/lib/runStage.mjs` — add `runProfileCollection`, Stage 6 snapshot merge, CLI subcommand for `--profiles-list/delete`
-- `skills/qa-browser-test/scripts/lib/workflowState.mjs` — insert `profile_collection` in `STAGE_ORDER`, `defaultTask`, `defaultRun`
-- `skills/qa-browser-test/scripts/lib/depClassifierBuilder.mjs` — add `creation_profile` instruction to Stage 3 prompt
-- `skills/qa-browser-test/scripts/lib/envParserCli.mjs` — wire `--profile-*` parsing, `--profiles-list/delete` modes, default registry path
-- `skills/qa-browser-test/scripts/run.sh` — no flag filtering (verify during Task 19)
-- `skills/qa-browser-test/SKILL.md` — new Stage 3.5 section, pipeline table row, flags table, Registry Secrecy Contract
+- `.gitignore` — add `knowledge/_catalog.json`, `knowledge/_index.md`
+- `skills/strategy-knowledge/scripts/lib/cmd-reindex.mjs` — delegate write logic
+- `skills/strategy-knowledge/scripts/lib/wikiRetrieval.mjs` — lazy rebuild on missing/stale (currently only warns)
+- `bin/qa-skills` — rewrite `_update()` with stash/pull/pop + post-pull reindex
+- `bin/qa-skills.test.mjs` — new describe block for update flow
+- `skills/strategy-knowledge/CHANGELOG.md` — behavior change note
+
+### Untracked (one-time in Task 5)
+
+- `knowledge/_catalog.json` — `git rm --cached`
+- `knowledge/_index.md` — `git rm --cached`
 
 ---
 
@@ -122,30 +121,31 @@ The plan's first 8 tasks build the pure `profileRegistry.mjs` module end-to-end 
 
 ### Environment
 
-- **Worktree path:** `/Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/hardcore-curran-24fd98`
-- **Branch:** `claude/hardcore-curran-24fd98`
+- **Worktree:** `/Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/sweet-darwin-9b7a9d`
+- **Branch:** `claude/sweet-darwin-9b7a9d`
 - **Node 22 required** (nvm): `source "$HOME/.nvm/nvm.sh" && nvm use 22`
-- **Test commands:** `npx vitest run <path>` for single file, `npm run test:vitest` for full suite, `npm run test:bash` for bats
+- **Test runners:** `npx vitest run <path>` for a single vitest file; `bash tests/<name>.sh` for bash tests
+- **Auto mode is on** — user expects autonomous execution with minimal interruption
 
 ### Architectural decisions baked into the plan
 
-1. **Pure helpers + thin I/O boundary** — all merge/resolve/manifest logic is pure. Only `loadRegistry`/`saveRegistry` touch the filesystem. This is the repo's stated functional-programming style (see `CLAUDE.md`).
-2. **Precedence** (highest → lowest): per-object `creation_profile_overrides` → `--profile-*` flags → runtime URL/user flags → registry values → prompt. Critically, **runtime `--library-url` always wins over registry** — user asked about this explicitly.
-3. **Stage 3.5 auto-completes** when every profile is known; emits manifest only when prompts are needed. Reduces orchestrator work to zero in the happy path.
-4. **`--skip-confirm` + missing fields = hard error** with clear field list. CI must pre-populate the registry (or pass `--profile-*` flags).
-5. **`profiles_snapshot.json` is the Stage-6 source of truth** — never re-reads the global registry, so `--resume` is deterministic even if the registry changes mid-run.
+1. **Derived artifacts untracked, never trusted.** Lazy rebuild in `retrieve` is the authority; git tracking state is ignored for correctness.
+2. **Stash absorbs the migration.** When the `git rm --cached` commit lands, any user's locally modified `_catalog.json`/`_index.md` goes into the stash push; after pull, the files are untracked in HEAD + gitignored, so stash pop restores them silently.
+3. **`return 0` on stash-pop conflict.** The pull itself succeeded — the user just needs to resolve article content. Exit 0 with warning to avoid confusing the conflict as a tooling failure.
+4. **Post-pull reindex is non-fatal.** Printed warning but doesn't abort — lazy rebuild handles the degenerate case.
 
 ### User preferences observed
 
-- Auto mode was active throughout — user expects autonomous execution, minimal interruptions.
-- User chose plaintext password storage despite initial warnings; reason: test-only credentials. Don't second-guess that in future sessions.
-- User uses short, terse replies ("ok", "yes", letter-only option picks). Match the tone; don't over-explain.
+- Terse replies (`yes`, `ok`, `go ahead`, letter-only option picks). Match that tone; don't over-explain.
+- Auto mode is on — user expects autonomous work.
+- User is thinking about the multi-user shared-knowledge lifecycle, not just their own install. Solutions must preserve the "everyone can edit and share" property.
 
-### Upstream pointers worth re-reading
+### Upstream pointers worth re-reading before Task 7
 
-- Existing spawn-manifest pattern: `skills/qa-browser-test/scripts/lib/runStage.mjs` functions `runDependencyClassification` and `runUserPlanApproval` — both are the template for the new `runProfileCollection`.
-- Existing slot/env system: `skills/qa-browser-test/scripts/lib/envParser.mjs` — Stage 3.5's `runtimeProfiles` should be derived from this parsed structure in a later follow-up if needed (current plan passes `{}`).
+- Current `_update()` at [bin/qa-skills:446-485](bin/qa-skills:446) — the hard-abort guard at line 450-453 is what's being replaced.
+- Existing `git status --porcelain` pattern used in the guard — reuse in the new dirty-check condition.
+- Existing `VERSION_FILE` read path at [bin/qa-skills:9](bin/qa-skills:9) — preserved in the rewrite.
 
 ### Restart phrase for the next session
 
-> *"Continue from HANDOFF.md — implement the creation-profiles plan. Use subagent-driven-development to work through the 24 tasks."*
+> *"Continue from HANDOFF.md — implement the knowledge-upgrade plan via subagent-driven-development, starting with Task 1."*

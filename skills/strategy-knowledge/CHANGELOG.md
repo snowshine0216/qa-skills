@@ -1,5 +1,11 @@
 # Changelog
 
+## Upgrade conflict resolution
+
+- `_catalog.json` and `_index.md` are now gitignored and regenerate on demand. `retrieve` auto-rebuilds when the catalog is missing or its `content_hash` no longer matches the articles on disk.
+- `qa-skills update` stashes local edits, pulls, and pops — preserving article edits across upgrades. Concurrent edits on the same article surface as standard git conflict markers with resolution guidance in the output.
+- `qa-skills update` runs `reindex` after a successful pull so the first retrieve doesn't pay the rebuild cost.
+
 ## 0.2.0 — 2026-04-14
 
 ### Added
