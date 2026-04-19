@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.8.0.0] - 2026-04-19
+
+### Added
+- **`qa-browser-test`: cost tracker** — `costHookBridge.mjs` builds a dynamic 13-stage file map from `task.json` (7 base stages + conditional `knowledge_injection` + one entry per scenario). `costTrackerHook.mjs` rewritten to call `collectUsageReportsWithFallback` with `estimateTokensFromText` fallback, replacing the static 4-stage map that left all per-scenario and most stage rows at zero.
+- **`USAGE_REPORTING_INSTRUCTION` shared constant** — extracted to `lib/cost-tracker/usageReportingInstruction.mjs` and appended to every subagent prompt builder (`testPlanBuilder`, `scenarioRunner`, `standaloneFileCreatorBuilder`, `suggestionAgent`, `reviewPromptBuilder`, `compilePromptBuilder`) and all 8 agent definition files. Eliminates duplicate local declarations in `depClassifierBuilder`, `finalReportBuilder`, and `qa-plan-orchestrator/promptBuilders`.
+- **`reviewPromptBuilder.mjs`** — new pure builder extracted from `runStage.mjs` inline, keeping the prompt-construction logic testable and separate from I/O.
+- **`strategy-knowledge`: wiki dedup/fuse system** — `mergeDetector.mjs` (pure: same-source lock + tag+title Jaccard ≥ 0.4 with ≥ 2 shared tags), `fusePromptBuilder.mjs`, `fuseManifestBuilder.mjs`, and `cmd-fuse.mjs` (one-shot consolidation CLI). `articleCompiler.mjs` extended with `loadCatalogEntries`, fuse-signal return path, and `writeFusedArticle` (atomic `.tmp` rename + `.archived-YYYYMMDD` archival). `cmd-compile.mjs` extended with `SPAWN_MANIFEST_FUSE:` emission and `--fuse-output` resume path. `run.sh` exposes the new `fuse` subcommand.
+- **`strategy-knowledge`: `source_history` frontmatter field** — added to `ALLOWED_FM_FIELDS` in `compilePromptBuilder.mjs` for cross-run article provenance tracking.
+- **BCIN-2681 wiki migration** — fused two same-source draft duplicates (`system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681` + `status-message-schedule-editor-and-timezone-api-behaviors-bcin-2681-smoke-subset-BCIN-2681`) into a single consolidated article; duplicate archived as `.archived-20260419`.
+
+### Fixed
+- **`qa-browser-test` cost report all-zeros bug** — root cause was static `STAGE_USAGE_FILES` mapping 4 stages; dynamic map now covers all 13 stages including per-scenario entries.
+- **`cmd-fuse.mjs`: pure arg parser** — replaced mutable `let`/for-loop arg parsing with a pure `parseArgs` helper returning `const` bindings.
+- **`cmd-fuse.mjs`: manifest existence guard** — `--fuse-output` resume path now validates that `spawn_manifest_fuse.json` exists before parsing, emitting a clear error instead of an unhandled ENOENT.
+- **`cmd-fuse.mjs`: reviewed-article filter** — same-source fuse candidate filter now excludes `status: reviewed` articles, preventing pre-existing reviewed knowledge from being folded into draft duplicates.
+- **`qa-scenario-executor.agent.md`**: `## Usage` rule was inside a code fence (rendered as code, not instructions); moved after closing fence.
+
 ## [0.7.34.0] - 2026-04-18
 
 ### Added
