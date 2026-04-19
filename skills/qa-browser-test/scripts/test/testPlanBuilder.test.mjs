@@ -345,6 +345,14 @@ describe('buildTestPlanPrompt — multi-env (envs shape)', () => {
   })
 })
 
+describe('buildTestPlanPrompt — USAGE_REPORTING_INSTRUCTION', () => {
+  it('prompt appends the shared USAGE_REPORTING_INSTRUCTION', () => {
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null, '')
+    expect(prompt).toMatch(/## Usage reporting \(REQUIRED\)/)
+    expect(prompt).toMatch(/input_tokens:/)
+  })
+})
+
 describe('buildRewritePrompt — multi-env', () => {
   const MULTI_ENV_INFO = {
     envs: {
