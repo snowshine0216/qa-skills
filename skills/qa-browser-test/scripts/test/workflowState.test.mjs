@@ -20,11 +20,12 @@ import {
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {
-    it('has 11 stages in correct order with user_plan_approval between review and object_creation and final_report as terminal', () => {
+    it('has 12 stages in correct order with profile_collection between dependency_classification and test_plan, user_plan_approval between review and object_creation and final_report as terminal', () => {
       expect(STAGE_ORDER).toEqual([
         'init',
         'knowledge_retrieval',
         'dependency_classification',
+        'profile_collection',
         'test_plan',
         'review',
         'user_plan_approval',
@@ -413,6 +414,31 @@ describe('workflowState', () => {
       const r = defaultRun('R1')
       const out = finishStage(t, r, 'final_report')
       expect(out.task.status).toBe('completed')
+    })
+  })
+
+  describe('workflowState — profile_collection stage', () => {
+    it('STAGE_ORDER places profile_collection between dependency_classification and test_plan', () => {
+      const depIdx = STAGE_ORDER.indexOf('dependency_classification')
+      const profIdx = STAGE_ORDER.indexOf('profile_collection')
+      const planIdx = STAGE_ORDER.indexOf('test_plan')
+      expect(depIdx).toBeGreaterThanOrEqual(0)
+      expect(profIdx).toBe(depIdx + 1)
+      expect(planIdx).toBe(profIdx + 1)
+    })
+
+    it('defaultTask initializes profile_collection as pending', () => {
+      const task = defaultTask('R', '/plan.md', null, {})
+      expect(task.stages.profile_collection).toEqual({
+        status: 'pending',
+        started_at: null,
+        completed_at: null,
+      })
+    })
+
+    it('defaultRun exposes profile_collection_completed_at null by default', () => {
+      const run = defaultRun('R')
+      expect(run.profile_collection_completed_at).toBeNull()
     })
   })
 
