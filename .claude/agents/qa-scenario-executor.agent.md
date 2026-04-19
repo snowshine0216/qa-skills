@@ -46,4 +46,5 @@ Output a JSON summary:
   "lessons_out": [{ "summary": "...", "capture_mid_run": true }],
   "observations": ["observation 1"]
 }
+- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
 ```

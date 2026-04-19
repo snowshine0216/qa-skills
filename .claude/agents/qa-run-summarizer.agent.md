@@ -41,3 +41,4 @@ Write a single `.md` file to the absolute `output_file` path supplied in the man
 - Reference screenshots with relative paths like `screenshots/scenario-04/05_rendered_banner_visible.png`.
 - Aggregate, do not transcribe — the report should be readable in 5 minutes; the per-scenario detail is the appendix.
 - If `scenario_result_*.json` is missing for a scenario listed in `task.json`, include the scenario in the matrix with status `MISSING_RESULT`.
+- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.

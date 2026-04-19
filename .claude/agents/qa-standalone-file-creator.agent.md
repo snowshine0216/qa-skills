@@ -18,3 +18,4 @@ Your task is to create exactly one file according to the specification provided 
 - Write ONLY the file content — no markdown wrapping, no explanations, no JSON
 - The directory already exists — do not run mkdir or create directories
 - Write to the exact absolute path specified in the prompt
+- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
