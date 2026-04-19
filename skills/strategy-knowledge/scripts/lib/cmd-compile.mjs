@@ -12,9 +12,11 @@
 import { join, dirname, resolve } from 'node:path'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { compile, compileFromLlmOutput, truncateRawContent, readRawFiles, loadCatalogSlugs } from './articleCompiler.mjs'
+import { compile, compileFromLlmOutput, truncateRawContent, readRawFiles, loadCatalogSlugs, writeFusedArticle } from './articleCompiler.mjs'
 import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
+import { buildFuseManifest } from './fuseManifestBuilder.mjs'
+import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
 
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -35,11 +37,12 @@ if (!knowledgeDir || process.argv.includes('--help') || process.argv.includes('-
 }
 
 const args = process.argv.slice(3)
-let source = null, runKey = null, llmOutputFile = null
+let source = null, runKey = null, llmOutputFile = null, fuseOutputFile = null
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--source' && args[i + 1]) source = args[++i]
   else if (args[i] === '--run' && args[i + 1]) runKey = args[++i]
   else if (args[i] === '--llm-output' && args[i + 1]) llmOutputFile = args[++i]
+  else if (args[i] === '--fuse-output' && args[i + 1]) fuseOutputFile = args[++i]
 }
 
 if (!source || !runKey) {
@@ -74,6 +77,33 @@ async function runOrchestratorEmit() {
 }
 
 async function runOrchestratorResume() {
+  // Path 1: --fuse-output provided (resume-after-fuse)
+  if (fuseOutputFile) {
+    if (!existsSync(fuseOutputFile)) {
+      console.error(`Error: --fuse-output file not found at ${fuseOutputFile}`)
+      process.exit(1)
+    }
+    const fuseOutput = readFileSync(fuseOutputFile, 'utf8')
+    const manifestPath = join(dirname(fuseOutputFile), 'spawn_manifest_fuse.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const target = manifest._target
+    const archives = manifest._archives || []
+    const result = await writeFusedArticle({
+      knowledgeDir, target, fusedLlmOutput: fuseOutput, sourcesToArchive: archives,
+    })
+    if (result.error) {
+      console.error(`[compile] Fuse error: ${result.error}`)
+      process.exit(1)
+    }
+    console.log(`[compile] Fused article written: ${result.articlePath.replace(knowledgeDir + '/', 'knowledge/')}`)
+    if (result.archived?.length) {
+      for (const path of result.archived) console.log(`[compile] Archived: ${path}`)
+    }
+    console.log('[compile] Next: bash skills/strategy-knowledge/scripts/run.sh reindex')
+    return
+  }
+
+  // Path 2: --llm-output provided (resume-after-compile)
   if (!existsSync(llmOutputFile)) {
     console.error(`Error: --llm-output file not found at ${llmOutputFile}`)
     process.exit(1)
@@ -87,6 +117,28 @@ async function runOrchestratorResume() {
     console.error(`[compile] Error: ${result.error}`)
     if (result.retryCommand) console.error(`[compile] Retry: ${result.retryCommand}`)
     process.exit(1)
+  }
+  if (result.needsFuse) {
+    const nowIso = new Date().toISOString()
+    const newRawContent = readFileSync(llmOutputFile, 'utf8')
+    const fusePrompt = buildFuseCompilePrompt({
+      existingArticle: result.existingArticle,
+      newRawContent,
+      target: result.target,
+      source: `${source}/${runKey}`,
+      runKey,
+      nowIso,
+    })
+    const rawRunDir = join(knowledgeDir, 'raw', source, runKey)
+    mkdirSync(rawRunDir, { recursive: true })
+    const fuseOutFile = join(rawRunDir, 'llm_fuse_output.md')
+    const fuseManifest = buildFuseManifest({ source, runKey, prompt: fusePrompt, outputFile: fuseOutFile })
+    fuseManifest._target = { slug: result.target.slug, type: result.target.type }
+    fuseManifest._archives = []
+    const fuseManifestPath = join(rawRunDir, 'spawn_manifest_fuse.json')
+    writeFileSync(fuseManifestPath, JSON.stringify(fuseManifest, null, 2))
+    console.log(`SPAWN_MANIFEST_FUSE: ${fuseManifestPath}`)
+    return
   }
   console.log(`[compile] Article written: ${result.articlePath.replace(knowledgeDir + '/', 'knowledge/')}`)
   console.log('[compile] Status: draft — review before promoting to reviewed')
@@ -110,7 +162,7 @@ async function runLegacyInProcess() {
 }
 
 if (bridge === 'orchestrator') {
-  if (llmOutputFile) {
+  if (llmOutputFile || fuseOutputFile) {
     await runOrchestratorResume()
   } else {
     await runOrchestratorEmit()
