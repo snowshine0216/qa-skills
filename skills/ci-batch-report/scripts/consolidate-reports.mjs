@@ -2,6 +2,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sanitizeJobRunKey } from '../../../lib/jenkins-auth.mjs'
 import { TABLE_HEADER, buildFailureRow, resolveAction } from '../../../lib/report-columns.mjs'
+import { sanitizeForMarkdownTable } from '../../../lib/markdown-sanitizer.mjs'
+import { validateMetadata, validateFinalFailures } from '../../../lib/schemas/index.mjs'
+
+// Pure: check whether schema validation is enabled via env flag
+function isSchemaValidationEnabled() {
+  return process.env.QA_SKILLS_SCHEMA_VALIDATION === 'true'
+}
 
 // Pure: count jobs by status
 function countByStatus(jobResults, status) {
@@ -30,11 +37,18 @@ function buildFailedSection(jobResults) {
 
   const details = failedJobs.map(job => {
     const failures = job.failures ?? []
+    const [safeGroup, safeJobName, safeCiUrl, safeBuildUrl, safeBaseUrl] = sanitizeForMarkdownTable(
+      job.group,
+      job.jobName,
+      job.ciUrl,
+      job.buildUrl,
+      job.baseUrl ?? '—'
+    )
     return (
-      `### ${job.group} / ${job.jobName}\n` +
-      `- **CI:** ${job.ciUrl}\n` +
-      `- **Build:** ${job.buildUrl}\n` +
-      `- **Base URL:** ${job.baseUrl ?? '—'}` +
+      `### ${safeGroup} / ${safeJobName}\n` +
+      `- **CI:** ${safeCiUrl}\n` +
+      `- **Build:** ${safeBuildUrl}\n` +
+      `- **Base URL:** ${safeBaseUrl}` +
       buildFailuresTable(failures)
     )
   }).join('\n\n')
@@ -47,9 +61,14 @@ function buildRunningSection(jobResults) {
   const runningJobs = jobResults.filter(j => j.status === 'running')
   if (runningJobs.length === 0) return ''
 
-  const rows = runningJobs.map(
-    job => `| ${job.group} | ${job.jobName} | ${job.buildUrl} | Build in progress — partial analysis |`
-  ).join('\n')
+  const rows = runningJobs.map(job => {
+    const [safeGroup, safeJobName, safeBuildUrl] = sanitizeForMarkdownTable(
+      job.group,
+      job.jobName,
+      job.buildUrl
+    )
+    return `| ${safeGroup} | ${safeJobName} | ${safeBuildUrl} | Build in progress — partial analysis |`
+  }).join('\n')
 
   return (
     '\n## Running Job Details\n' +
@@ -64,9 +83,14 @@ function buildAbortedSection(jobResults) {
   const abortedJobs = jobResults.filter(j => j.status === 'aborted')
   if (abortedJobs.length === 0) return ''
 
-  const rows = abortedJobs.map(
-    job => `| ${job.group} | ${job.jobName} | ${job.buildUrl} | Build aborted — may indicate infra flake |`
-  ).join('\n')
+  const rows = abortedJobs.map(job => {
+    const [safeGroup, safeJobName, safeBuildUrl] = sanitizeForMarkdownTable(
+      job.group,
+      job.jobName,
+      job.buildUrl
+    )
+    return `| ${safeGroup} | ${safeJobName} | ${safeBuildUrl} | Build aborted — may indicate infra flake |`
+  }).join('\n')
 
   return (
     '\n## Aborted Job Details\n' +
@@ -81,9 +105,13 @@ function buildNotFoundSection(jobResults, version) {
   const notFoundJobs = jobResults.filter(j => j.status === 'not_found')
   if (notFoundJobs.length === 0) return ''
 
-  const rows = notFoundJobs.map(
-    job => `| ${job.group} | ${job.jobName} | No build found for version ${version} in last 50 builds |`
-  ).join('\n')
+  const rows = notFoundJobs.map(job => {
+    const [safeGroup, safeJobName] = sanitizeForMarkdownTable(
+      job.group,
+      job.jobName
+    )
+    return `| ${safeGroup} | ${safeJobName} | No build found for version ${version} in last 50 builds |`
+  }).join('\n')
 
   return (
     '\n## Not Found Jobs\n' +
@@ -98,9 +126,14 @@ function buildPassedSection(jobResults) {
   const passedJobs = jobResults.filter(j => j.status === 'passed')
   if (passedJobs.length === 0) return ''
 
-  const rows = passedJobs.map(
-    job => `| ${job.group} | ${job.jobName} | ${job.buildUrl} |`
-  ).join('\n')
+  const rows = passedJobs.map(job => {
+    const [safeGroup, safeJobName, safeBuildUrl] = sanitizeForMarkdownTable(
+      job.group,
+      job.jobName,
+      job.buildUrl
+    )
+    return `| ${safeGroup} | ${safeJobName} | ${safeBuildUrl} |`
+  }).join('\n')
 
   return (
     '\n## Passed Job Details\n' +
@@ -154,7 +187,9 @@ export function loadMetadata(repoRoot, jobName, buildNumber) {
   try {
     const raw = readFileSync(filePath, 'utf8')
     if (!raw.trim()) return {}
-    return JSON.parse(raw)
+    const parsed = JSON.parse(raw)
+    if (isSchemaValidationEnabled()) validateMetadata(parsed)
+    return parsed
   } catch (err) {
     if (err.code === 'ENOENT') return {}
     console.warn(`[ci-batch-report] Could not parse ${filePath}: ${err.message}`)
@@ -178,7 +213,9 @@ export function loadFinalFailures(repoRoot, jobName, buildNumber) {
   try {
     const raw = readFileSync(filePath, 'utf8')
     if (!raw.trim()) return []
-    return JSON.parse(raw)
+    const parsed = JSON.parse(raw)
+    if (isSchemaValidationEnabled()) validateFinalFailures(parsed)
+    return parsed
   } catch (err) {
     if (err.code === 'ENOENT') return []
     console.warn(`[ci-batch-report] Could not parse ${filePath}: ${err.message}`)

@@ -7,14 +7,18 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "npm run test:vitest && npm run test:bash",
+    "test:watch": "vitest",
+    "test:vitest": "vitest run",
+    "test:bash": "bats tests/bash/*.bats",
+    "test:all": "./test-all.sh"
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.40.0",
     "dotenv": "^16.4.7"
   },
   "devDependencies": {
+    "bats": "^1.11.0",
     "vitest": "^3.1.1"
   }
 }

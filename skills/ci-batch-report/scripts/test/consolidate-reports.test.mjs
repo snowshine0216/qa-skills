@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { buildConsolidatedReport, loadFinalFailures, loadMetadata, countScriptFixes } from '../consolidate-reports.mjs'
 
 const makeJob = (overrides = {}) => ({
@@ -328,5 +328,176 @@ describe('buildConsolidatedReport — table formatting (regression)', () => {
     const report = buildConsolidatedReport(jobs, '1.0', '2026-04-01T00:00:00.000Z')
     // The Base URL list item must be followed by a blank line before the table starts
     expect(report).toContain('- **Base URL:** http://app.example.com\n\n| TC ID')
+  })
+})
+
+describe('loadFinalFailures — schema validation', () => {
+  let consoleWarnSpy
+
+  beforeEach(() => {
+    consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    delete process.env.QA_SKILLS_SCHEMA_VALIDATION
+  })
+
+  it('does not warn when QA_SKILLS_SCHEMA_VALIDATION is not set', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-schema-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_1')
+    mkdirSync(dir, { recursive: true })
+    // data missing required fields (tcId, specFile, errorMsg)
+    const invalidData = [{ badField: 'oops' }]
+    writeFileSync(join(dir, 'final-failures.json'), JSON.stringify(invalidData))
+
+    loadFinalFailures(root, 'MyJob', 1)
+
+    const schemaWarns = consoleWarnSpy.mock.calls.filter(
+      ([msg]) => typeof msg === 'string' && msg.includes('[schema-validator]')
+    )
+    expect(schemaWarns).toHaveLength(0)
+  })
+
+  it('warns when QA_SKILLS_SCHEMA_VALIDATION=true and data is invalid', () => {
+    process.env.QA_SKILLS_SCHEMA_VALIDATION = 'true'
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-schema-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_2')
+    mkdirSync(dir, { recursive: true })
+    // data missing required fields
+    const invalidData = [{ badField: 'oops' }]
+    writeFileSync(join(dir, 'final-failures.json'), JSON.stringify(invalidData))
+
+    const result = loadFinalFailures(root, 'MyJob', 2)
+
+    // still returns the data (graceful degradation)
+    expect(result).toEqual(invalidData)
+    // schema warning was emitted
+    const schemaWarns = consoleWarnSpy.mock.calls.filter(
+      ([msg]) => typeof msg === 'string' && msg.includes('[schema-validator]')
+    )
+    expect(schemaWarns.length).toBeGreaterThan(0)
+  })
+
+  it('does not warn when QA_SKILLS_SCHEMA_VALIDATION=true and data is valid', () => {
+    process.env.QA_SKILLS_SCHEMA_VALIDATION = 'true'
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-schema-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_3')
+    mkdirSync(dir, { recursive: true })
+    const validData = [{ tcId: 'TC001', specFile: 'test.spec.js', errorMsg: 'Button not found' }]
+    writeFileSync(join(dir, 'final-failures.json'), JSON.stringify(validData))
+
+    loadFinalFailures(root, 'MyJob', 3)
+
+    const schemaWarns = consoleWarnSpy.mock.calls.filter(
+      ([msg]) => typeof msg === 'string' && msg.includes('[schema-validator]')
+    )
+    expect(schemaWarns).toHaveLength(0)
+  })
+
+  it('returns data unchanged even when schema validation fails', () => {
+    process.env.QA_SKILLS_SCHEMA_VALIDATION = 'true'
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-schema-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_4')
+    mkdirSync(dir, { recursive: true })
+    // not an array — schema violation
+    const invalidData = { not: 'an array' }
+    writeFileSync(join(dir, 'final-failures.json'), JSON.stringify(invalidData))
+
+    // loadFinalFailures parses and returns raw JSON; schema warning is a side-effect
+    // The key is: no exception is thrown
+    expect(() => loadFinalFailures(root, 'MyJob', 4)).not.toThrow()
+  })
+})
+
+describe('loadMetadata — schema validation', () => {
+  let consoleWarnSpy
+
+  beforeEach(() => {
+    consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    delete process.env.QA_SKILLS_SCHEMA_VALIDATION
+  })
+
+  it('does not warn when QA_SKILLS_SCHEMA_VALIDATION is not set', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-schema-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_5')
+    mkdirSync(dir, { recursive: true })
+    // data missing required schema fields
+    const invalidData = { someOtherField: 'value' }
+    writeFileSync(join(dir, 'metadata.json'), JSON.stringify(invalidData))
+
+    loadMetadata(root, 'MyJob', 5)
+
+    const schemaWarns = consoleWarnSpy.mock.calls.filter(
+      ([msg]) => typeof msg === 'string' && msg.includes('[schema-validator]')
+    )
+    expect(schemaWarns).toHaveLength(0)
+  })
+
+  it('warns when QA_SKILLS_SCHEMA_VALIDATION=true and metadata is invalid', () => {
+    process.env.QA_SKILLS_SCHEMA_VALIDATION = 'true'
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-schema-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_6')
+    mkdirSync(dir, { recursive: true })
+    // metadata missing required jobUrl, date, baseUrl
+    const invalidData = { someOtherField: 'value' }
+    writeFileSync(join(dir, 'metadata.json'), JSON.stringify(invalidData))
+
+    const result = loadMetadata(root, 'MyJob', 6)
+
+    // still returns the data (graceful degradation)
+    expect(result).toEqual(invalidData)
+    // schema warning was emitted
+    const schemaWarns = consoleWarnSpy.mock.calls.filter(
+      ([msg]) => typeof msg === 'string' && msg.includes('[schema-validator]')
+    )
+    expect(schemaWarns.length).toBeGreaterThan(0)
+  })
+
+  it('does not warn when QA_SKILLS_SCHEMA_VALIDATION=true and metadata is valid', () => {
+    process.env.QA_SKILLS_SCHEMA_VALIDATION = 'true'
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-schema-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_7')
+    mkdirSync(dir, { recursive: true })
+    const validData = {
+      jobUrl: 'http://ci.example.com/job/test/123/',
+      date: '2026-04-19',
+      baseUrl: 'https://app.example.com'
+    }
+    writeFileSync(join(dir, 'metadata.json'), JSON.stringify(validData))
+
+    loadMetadata(root, 'MyJob', 7)
+
+    const schemaWarns = consoleWarnSpy.mock.calls.filter(
+      ([msg]) => typeof msg === 'string' && msg.includes('[schema-validator]')
+    )
+    expect(schemaWarns).toHaveLength(0)
+  })
+
+  it('does not warn when metadata file does not exist (no data to validate)', () => {
+    process.env.QA_SKILLS_SCHEMA_VALIDATION = 'true'
+
+    loadMetadata('/nonexistent/path', 'SomeJob', 99)
+
+    const schemaWarns = consoleWarnSpy.mock.calls.filter(
+      ([msg]) => typeof msg === 'string' && msg.includes('[schema-validator]')
+    )
+    expect(schemaWarns).toHaveLength(0)
+  })
+
+  it('returns data unchanged even when schema validation fails', () => {
+    process.env.QA_SKILLS_SCHEMA_VALIDATION = 'true'
+    const root = mkdtempSync(join(tmpdir(), 'ci-batch-schema-test-'))
+    const dir = join(root, 'output/analyze-job-report/MyJob_8')
+    mkdirSync(dir, { recursive: true })
+    const invalidData = { notJobUrl: 'missing required fields' }
+    writeFileSync(join(dir, 'metadata.json'), JSON.stringify(invalidData))
+
+    // No exception thrown — graceful degradation
+    expect(() => loadMetadata(root, 'MyJob', 8)).not.toThrow()
   })
 })
