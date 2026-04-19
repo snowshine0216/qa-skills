@@ -1,132 +1,151 @@
 # Handoff Document
-*Last updated: 2026-04-18 18:07 GMT+8*
+*Last updated: 2026-04-19 ~14:55 GMT+8*
 
 ## Goal
 
-Build a comprehensive interactive eval harness that combines automatic retries with manual debugging capabilities. The system should handle orchestrator mode properly, provide phase-specific retry limits (5 for phase4a, 3 for others), and offer full diagnostic tools when automatic retries are exhausted. Ultimate goal: reliable eval benchmarking with comprehensive failure analysis.
+Enhance `skills/qa-browser-test` so that, when tests need to create strategy
+objects, the skill collects and **persists** the creation context — project,
+target path, user, URL (library/webstation/bi_web), and supporting datasets —
+so the user isn't re-prompted on every run. Requirements: support multiple
+values matched to different scenarios, prompt for missing info, save
+correctly, and cover the prompt/save flow with tests.
 
-**Branch:** `claude/affectionate-almeida-4e9ed9` — PR [#114](https://github.com/xuyin_mstr/qa-skills/pull/114)
+**Branch:** `claude/hardcore-curran-24fd98` (worktree)
+**Base:** `main` at `34afb83`
+**Local commits ahead of main:** `9a6438c` (spec), `34e72f5` (plan)
 
 ---
 
 ## Current Progress
 
-### Design Phase - ✅ COMPLETED
-- **Comprehensive design specification** written and committed to `/docs/superpowers/specs/2026-04-18-interactive-eval-harness-design.md`
-- **Architecture defined** for orchestrator-native integration with interactive debugging
-- **Phase-specific retry configuration** specified: 5 rounds for phase4a, 3 rounds for others  
-- **Interactive debugging shell** designed with full diagnostic capabilities
-- **Comprehensive failure analysis** framework designed with prompt engineering insights
+### Design Phase — ✅ COMPLETED
 
-### Root Cause Analysis - ✅ IDENTIFIED  
-Core issues with current eval harness:
-1. **Orchestrator mode mismatch**: `SPAWN_BRIDGE=orchestrator` emits manifest and exits, but eval expects subprocess to handle agent dispatch
-2. **Round file naming bug**: Eval expects sequential `r1.md`, `r2.md`, `r3.md` files but agents only create `r1.md`
-3. **No interactive debugging**: When automatic retries fail, no tools for human analysis and intervention
-4. **Limited failure analysis**: Current reports lack prompt engineering insights and actionable improvement suggestions
+- **Design spec** written and committed:
+  [`docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md`](docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md) (commit `9a6438c`)
+- All 5 clarifying questions resolved via brainstorming:
+  - **Persistence:** Global registry + per-run snapshot
+  - **Shape:** Named profiles + run default + per-object override
+  - **Prompting:** Eager, in new **Stage 3.5**
+  - **Registry location:** `~/.qa-skills/qa-browser-test/profiles.json` (JSON, `0600`)
+  - **Secrets:** Store everything incl. passwords (user-explicit choice; test-only credentials, user-scoped file, `0600` perms enforced)
 
-### Implementation Phase - 🔄 READY TO START
-- Design approved and documented
-- Ready to begin implementation following TDD approach
-- Four-phase implementation strategy defined
+### Planning Phase — ✅ COMPLETED
+
+- **Implementation plan** written and committed:
+  [`docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md`](docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md) (commit `34e72f5`)
+- **24 TDD tasks** — each red → green → commit, with full code blocks, no placeholders
+- Self-review fixed one type-consistency bug in Task 15 (auto-complete was using `task.run_id` as snapshot default_profile instead of the resolved run default)
+
+### Implementation Phase — ✅ COMPLETED
+
+- All 24 tasks implemented via subagent-driven-development
+- 527 vitest tests pass (42 test files), 58 bats tests pass
+- PR [#122](https://github.com/xuyin_mstr/qa-skills/pull/122) opened against `main`
+- Code review found and fixed 4 issues: dead import, infinite-spin on empty objects, null-path crash in loadRegistry, test fixture mutations
 
 ---
 
 ## What Worked
 
-1. **Structured brainstorming approach** - Used superpowers:brainstorming skill to systematically understand requirements and explore solution approaches
-2. **Comprehensive design specification** - Created detailed architecture addressing all identified issues
-3. **Root cause analysis** - Identified fundamental orchestrator vs subprocess execution mismatch  
-4. **Phase-specific retry configuration** - Recognized that phase4a needs more attempts (5) than others (3)
-5. **Interactive debugging vision** - Designed shell-based diagnostic tools for human intervention after automatic retries fail
+- **Brainstorming skill with one-question-at-a-time** — kept the scope debate tight; resolved each decision before moving on.
+- **Separating "store passwords?" from "design is approved?"** — user explicitly opted into plaintext-password storage for test credentials after two rounds of confirmation; documented as the "Registry Secrecy Contract" in SKILL.md and the spec.
+- **Mapping new stage (3.5) to existing skill patterns** — pure lib + manifest-driven orchestrator prompt + `--resume` semantics — so the design and plan slot into the skill's existing architecture without new concepts.
 
-## What Didn't Work
+## What Didn't Work / Ruled Out
 
-1. **Previous piecemeal fixes** - Manual validation editing and prompt tweaks addressed symptoms rather than architectural issues
-2. **Orchestrator mode without proper integration** - SPAWN_BRIDGE=orchestrator conflicts with eval's subprocess execution model  
-3. **Single retry limit for all phases** - phase4a needs more attempts due to complexity vs other phases
-4. **No human debugging capability** - When automatic retries failed, no systematic way to analyze and intervene
-5. **Limited failure analysis** - Reports lacked actionable prompt engineering insights for iterative improvement
+- **Approach 2 (reuse Stage 6 manifest, no new stage)** — would conflate profile collection with object creation in one manifest, making Stage 6 prompts more sprawling. Rejected.
+- **Approach 3 (CLI-only, no interactive prompts)** — fails the explicit "prompt when missing" requirement. Rejected.
+- **Rule-based matcher for profile→scenario mapping** — harder to reason about and test than explicit per-object `creation_profile`. Non-goal in the spec.
+- **System keychain integration** — deferred; user explicitly said plaintext-in-0600-file is fine for test-env credentials.
 
 ---
 
 ## Next Steps
 
-### Phase 1: Invoke Writing-Plans Skill
-```bash
-/superpowers:writing-plans
+### Immediate (pick one):
+
+**Option 1 — Subagent-driven execution (recommended):**
 ```
-Create detailed TDD implementation plan from the design specification at `/docs/superpowers/specs/2026-04-18-interactive-eval-harness-design.md`
+Use superpowers:subagent-driven-development
+```
+Dispatches a fresh subagent per plan task, reviews between tasks. Best for this 24-task plan because each task is small and independent enough to verify in isolation.
 
-### Phase 2: Core Retry Enhancement (First Implementation Sprint)
-1. Extend `lib/roundLoop.mjs` with phase-specific limits Map
-2. Implement sequential round file naming (`r1.md`, `r2.md`, `r3.md`, etc.)
-3. Update retry configuration to support phase4a=5, others=3
-4. Write comprehensive unit tests with deterministic fakes
+**Option 2 — Inline execution:**
+```
+Use superpowers:executing-plans
+```
+Executes tasks in-session with batch checkpoints. Faster if you want to watch everything happen here.
 
-### Phase 3: Orchestrator Bridge Implementation  
-1. Build `lib/orchestratorBridge.mjs` with spawn-resume cycle
-2. Implement file-based polling with `.agent_complete` sentinel detection
-3. Add timeout handling and failure detection mechanisms
-4. Integration tests with real orchestrator workflows
+### Start of implementation (either mode)
 
-### Phase 4: Interactive Debugging Shell
-1. Create `lib/interactiveDebugger.mjs` command framework
-2. Implement diagnostic commands: inspect, edit, validate, prompt, retry, analyze  
-3. Add session state tracking in `.debug_session.json`
-4. Build comprehensive failure analysis engine with prompt engineering insights
+The plan's first 8 tasks build the pure `profileRegistry.mjs` module end-to-end (parse, upsert, delete, merge-with-overrides, required-fields, detectConflicts, loadRegistry, saveRegistry with `0600`). These have zero dependencies on the rest of the skill and are safe to build in a tight TDD loop.
 
-### Immediate Action
-**Start with:** `/superpowers:writing-plans` to create detailed TDD implementation plan
+### After implementation
+
+- Run `npm run test:vitest` and `npm run test:bash` (Task 24 handles this explicitly)
+- Push branch + open PR against `main`
+- Update `SKILL.md` was included in plan Task 23 (don't forget this — it's the only user-facing doc change)
 
 ---
 
 ## Key Files & Locations
 
-**Design Specification:**
-- `/docs/superpowers/specs/2026-04-18-interactive-eval-harness-design.md` - Complete architectural design (✅ committed)
+### Created in this session
 
-**Current Eval System (to be enhanced):**
-- `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/run-eval.mjs` - Main eval harness
-- `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/lib/roundLoop.mjs` - Retry orchestrator (needs extension)
-- `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/lib/retryConfig.mjs` - Phase retry configuration
+- [`docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md`](docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md) — 429 lines, spec
+- [`docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md`](docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md) — 2,472 lines, 24-task plan
 
-**New Modules to Implement:**
-- `lib/orchestratorBridge.mjs` - Spawn-resume cycle management (new)
-- `lib/interactiveDebugger.mjs` - Diagnostic shell (new) 
-- `lib/comprehensiveAnalyzer.mjs` - Root cause analysis engine (new)
+### Files that will be created during implementation
 
-**Test Coverage Areas:**
-- `lib/tests/roundLoop.test.mjs` - Phase-specific retry limits
-- `lib/tests/orchestratorBridge.test.mjs` - Spawn-resume integration
-- `lib/tests/interactiveDebugger.test.mjs` - Command framework
-- `lib/tests/comprehensiveAnalyzer.test.mjs` - Failure analysis
+- `skills/qa-browser-test/scripts/lib/profileRegistry.mjs`
+- `skills/qa-browser-test/scripts/lib/profilesStageBuilder.mjs`
+- `skills/qa-browser-test/scripts/lib/profileCli.mjs`
+- `skills/qa-browser-test/scripts/test/profileRegistry.test.mjs`
+- `skills/qa-browser-test/scripts/test/profileRegistryPersistence.test.mjs`
+- `skills/qa-browser-test/scripts/test/profilesStageBuilder.test.mjs`
+- `skills/qa-browser-test/scripts/test/profileCli.test.mjs`
+- `skills/qa-browser-test/scripts/test/runStageProfiles.test.mjs`
+- `skills/qa-browser-test/scripts/test/runStageProfilesSnapshot.test.mjs`
 
-**Eval Command Root:** `skills/qa-plan-orchestrator/` 
-**Test Case:** BCIN-7289 (current problematic case for validation)
+### Files that will be modified during implementation
+
+- `skills/qa-browser-test/scripts/lib/runStage.mjs` — add `runProfileCollection`, Stage 6 snapshot merge, CLI subcommand for `--profiles-list/delete`
+- `skills/qa-browser-test/scripts/lib/workflowState.mjs` — insert `profile_collection` in `STAGE_ORDER`, `defaultTask`, `defaultRun`
+- `skills/qa-browser-test/scripts/lib/depClassifierBuilder.mjs` — add `creation_profile` instruction to Stage 3 prompt
+- `skills/qa-browser-test/scripts/lib/envParserCli.mjs` — wire `--profile-*` parsing, `--profiles-list/delete` modes, default registry path
+- `skills/qa-browser-test/scripts/run.sh` — no flag filtering (verify during Task 19)
+- `skills/qa-browser-test/SKILL.md` — new Stage 3.5 section, pipeline table row, flags table, Registry Secrecy Contract
 
 ---
 
 ## Context & Notes
 
-- **Worktree branch:** `claude/affectionate-almeida-4e9ed9` — work continues in this isolated environment
-- **Node 22 required:** `source "$HOME/.nvm/nvm.sh" && nvm use 22`
-- **TDD approach mandated:** All implementation must follow red-green-refactor cycle per CLAUDE.md
-- **Design specification complete:** Full architecture documented and committed
-- **Implementation strategy:** Four-phase incremental approach with comprehensive test coverage
+### Environment
 
-### Key Design Decisions Made
-1. **Hybrid automatic/interactive approach**: 5 rounds for phase4a, 3 for others, then human debugging
-2. **Orchestrator-native integration**: Proper spawn-resume cycle with file-based polling
-3. **Comprehensive failure analysis**: Root cause reports with prompt engineering insights  
-4. **Sequential round files**: Fix `r1.md`, `r2.md`, `r3.md` naming to match eval expectations
-5. **Session state preservation**: Track all human debugging actions for report integration
+- **Worktree path:** `/Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/hardcore-curran-24fd98`
+- **Branch:** `claude/hardcore-curran-24fd98`
+- **Node 22 required** (nvm): `source "$HOME/.nvm/nvm.sh" && nvm use 22`
+- **Test commands:** `npx vitest run <path>` for single file, `npm run test:vitest` for full suite, `npm run test:bash` for bats
 
-### Critical Success Factors
-- Must maintain backward compatibility with existing eval workflows
-- Interactive mode should auto-detect terminal vs CI execution context  
-- All new functionality requires comprehensive automated test coverage
-- Failure analysis must provide actionable improvement suggestions
+### Architectural decisions baked into the plan
 
-### Implementation Priority
-**Next session should begin with:** `/superpowers:writing-plans` to create detailed TDD implementation plan from the committed design specification.
+1. **Pure helpers + thin I/O boundary** — all merge/resolve/manifest logic is pure. Only `loadRegistry`/`saveRegistry` touch the filesystem. This is the repo's stated functional-programming style (see `CLAUDE.md`).
+2. **Precedence** (highest → lowest): per-object `creation_profile_overrides` → `--profile-*` flags → runtime URL/user flags → registry values → prompt. Critically, **runtime `--library-url` always wins over registry** — user asked about this explicitly.
+3. **Stage 3.5 auto-completes** when every profile is known; emits manifest only when prompts are needed. Reduces orchestrator work to zero in the happy path.
+4. **`--skip-confirm` + missing fields = hard error** with clear field list. CI must pre-populate the registry (or pass `--profile-*` flags).
+5. **`profiles_snapshot.json` is the Stage-6 source of truth** — never re-reads the global registry, so `--resume` is deterministic even if the registry changes mid-run.
+
+### User preferences observed
+
+- Auto mode was active throughout — user expects autonomous execution, minimal interruptions.
+- User chose plaintext password storage despite initial warnings; reason: test-only credentials. Don't second-guess that in future sessions.
+- User uses short, terse replies ("ok", "yes", letter-only option picks). Match the tone; don't over-explain.
+
+### Upstream pointers worth re-reading
+
+- Existing spawn-manifest pattern: `skills/qa-browser-test/scripts/lib/runStage.mjs` functions `runDependencyClassification` and `runUserPlanApproval` — both are the template for the new `runProfileCollection`.
+- Existing slot/env system: `skills/qa-browser-test/scripts/lib/envParser.mjs` — Stage 3.5's `runtimeProfiles` should be derived from this parsed structure in a later follow-up if needed (current plan passes `{}`).
+
+### Restart phrase for the next session
+
+> *"Continue from HANDOFF.md — implement the creation-profiles plan. Use subagent-driven-development to work through the 24 tasks."*
