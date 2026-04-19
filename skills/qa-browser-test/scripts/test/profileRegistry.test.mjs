@@ -41,3 +41,38 @@ describe('profileRegistry — emptyRegistry', () => {
     expect(emptyRegistry()).toEqual({ version: 1, default_profile: null, profiles: {} })
   })
 })
+
+import { upsertProfile } from '../lib/profileRegistry.mjs'
+
+describe('profileRegistry — upsertProfile', () => {
+  it('adds a new profile to an empty registry', () => {
+    const before = emptyRegistry()
+    const after = upsertProfile(before, 'admin-shared', { role: 'library', project: 'Tut' }, '2026-04-19T00:00:00Z')
+    expect(after.profiles['admin-shared']).toEqual({
+      role: 'library',
+      project: 'Tut',
+      updated_at: '2026-04-19T00:00:00Z',
+    })
+  })
+
+  it('shallow-merges over an existing profile', () => {
+    const before = {
+      version: 1,
+      default_profile: null,
+      profiles: { foo: { role: 'library', project: 'Old', updated_at: 'prev' } },
+    }
+    const after = upsertProfile(before, 'foo', { project: 'New' }, '2026-04-19T00:00:00Z')
+    expect(after.profiles.foo).toEqual({
+      role: 'library',
+      project: 'New',
+      updated_at: '2026-04-19T00:00:00Z',
+    })
+  })
+
+  it('does not mutate the input registry', () => {
+    const before = emptyRegistry()
+    const snapshot = JSON.parse(JSON.stringify(before))
+    upsertProfile(before, 'foo', { role: 'library' }, '2026-04-19T00:00:00Z')
+    expect(before).toEqual(snapshot)
+  })
+})

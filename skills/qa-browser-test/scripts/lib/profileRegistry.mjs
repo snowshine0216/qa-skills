@@ -14,3 +14,12 @@ export function parseRegistry(raw) {
     profiles: raw.profiles && typeof raw.profiles === 'object' ? { ...raw.profiles } : {},
   }
 }
+
+export function upsertProfile(registry, name, fields, updatedAt) {
+  const existing = registry.profiles[name] || {}
+  const nextProfile = { ...existing, ...fields, updated_at: updatedAt }
+  return {
+    ...registry,
+    profiles: { ...registry.profiles, [name]: nextProfile },
+  }
+}
