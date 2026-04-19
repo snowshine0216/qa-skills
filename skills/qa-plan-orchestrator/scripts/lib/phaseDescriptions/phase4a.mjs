@@ -68,5 +68,6 @@ MANDATORY FINAL CHECKLIST before writing ${paths.outputDraftPath}:
 - [ ] \`## Journey Synthesis Table\` has at least one data row following the pipe-delimited header (\`| journey_name | … |\`); an empty table fails the post-validator at qaPlanValidators.mjs:1730.
 - [ ] Every journey identified in the draft appears as its own row; if a journey has no interruption or recovery path, fill the column with an N/A justification rather than leaving the row out.
 - [ ] The draft contains zero occurrences of the ASCII "->" digraph (grep for it in the finished file); every chain arrow uses "→" or "then".
+- [ ] Every subcategory bullet (indent 2) MUST be followed by at least one scenario bullet (\`* <P?>\`) before the next subcategory or end-of-file. \`validatePhase4aSubcategoryDraft\` iterates each block and fails if a block has zero scenario bullets. Commentary-only subcategories (deferred / out-of-scope / "operational concern") are not allowed — either add a \`<P3>\` scenario bullet or move the text into \`## Explicit Exclusions\` at the end of the draft.
 Do not report completion until every box is checked — the retry loop will fail this phase otherwise.` : ''}`
 }
