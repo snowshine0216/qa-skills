@@ -1839,3 +1839,29 @@ export function validateArtifactInventoryCoverage(reviewNotes) {
 
   return { ok: failures.length === 0, failures, warnings: [] };
 }
+
+/**
+ * Extract bypass-review entries from advisory section for audit logging.
+ * Returns array of { findingId, reviewerId, reason } objects.
+ */
+export function extractBypassEntries(advisorySection) {
+  const entries = [];
+
+  for (const cells of extractTableRows(advisorySection, 3)) {
+    const id = String(cells[0] || '').trim();
+    const fullEntry = cells.slice(2).join(' | ');
+
+    if (fullEntry.toLowerCase().startsWith('bypass-review |')) {
+      const parts = fullEntry.split(' | ');
+      if (parts.length >= 3) {
+        const reviewerId = parts[1]?.trim();
+        const reason = parts.slice(2).join(' | ').trim();
+        if (reviewerId && reason) {
+          entries.push({ findingId: id, reviewerId, reason });
+        }
+      }
+    }
+  }
+
+  return entries;
+}

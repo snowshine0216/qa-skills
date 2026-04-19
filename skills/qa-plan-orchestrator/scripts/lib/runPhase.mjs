@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
   applyRequestModel,
   appendAdvisory,
+  appendBypassAuditLog,
   buildRequestFulfillmentModel,
   classifyReportState,
   DEFAULT_DEEP_RESEARCH_TOPICS,
@@ -586,6 +587,25 @@ async function postValidatePhase5a(featureId, runDir, state) {
       unresolvedPackRows: collectUnresolvedPackRows(coverageLedger?.candidates || []),
     }) },
   ])
+
+  // Log bypass-review entries to audit trail
+  if (state.run && typeof state.run === 'object') {
+    try {
+      const { extractBypassEntries, getAdvisorySection } = await import('./qaPlanValidators.mjs')
+
+      // Extract from review_delta if it exists
+      const reviewDeltaPath = join(runDir, `review_delta_${featureId}.md`)
+      if (await fileExists(reviewDeltaPath)) {
+        const reviewDeltaContent = await readFile(reviewDeltaPath, 'utf8')
+        const advisorySection = getAdvisorySection(reviewDeltaContent)
+        const bypassEntries = extractBypassEntries(advisorySection)
+
+        for (const entry of bypassEntries) {
+          appendBypassAuditLog(state.run, 'phase5a', entry.findingId, entry.reviewerId, entry.reason)
+        }
+      }
+    } catch { /* bypass audit logging unavailable — skip silently */ }
+  }
 
   state.task.current_phase = 'phase_5a_review_refactor'
   state.task.return_to_phase = extractReturnToPhase(reviewDeltaContent, ['## Verdict After Refactor', '## Final Disposition'])
