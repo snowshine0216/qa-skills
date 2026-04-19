@@ -4,6 +4,7 @@ import {
   validateAndPrepareArticle,
   truncateRawContent,
   buildSlug,
+  whitelistFrontmatter,
 } from '../lib/compilePromptBuilder.mjs'
 
 describe('buildCompilePrompt', () => {
@@ -64,6 +65,17 @@ describe('truncateRawContent', () => {
 describe('buildSlug', () => {
   it('lowercases, hyphenates, and appends runKey', () => {
     expect(buildSlug('Login Flow Patterns!', 'BCIN-2681')).toBe('login-flow-patterns-BCIN-2681')
+  })
+})
+
+describe('whitelistFrontmatter', () => {
+  it('preserves optional source_history array', () => {
+    const fm = {
+      title: 'X', type: 'operational', tags: [], source: 'a/B-1',
+      source_history: ['a/B-1', 'b/C-2'],
+    }
+    const clean = whitelistFrontmatter(fm)
+    expect(clean.source_history).toEqual(['a/B-1', 'b/C-2'])
   })
 })
 

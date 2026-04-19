@@ -6,7 +6,7 @@ import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageR
 
 const VALID_TYPES = new Set(['domain', 'operational'])
 const ALLOWED_FM_FIELDS = new Set([
-  'title', 'type', 'tags', 'source', 'source_files',
+  'title', 'type', 'tags', 'source', 'source_files', 'source_history',
   'created_at', 'updated_at', 'status',
 ])
 const WORD_LIMIT = 6000
