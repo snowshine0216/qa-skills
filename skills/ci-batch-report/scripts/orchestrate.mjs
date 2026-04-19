@@ -11,6 +11,7 @@ import { buildSpawnManifest } from './build-spawn-manifest.mjs'
 import { buildConsolidatedReport, loadFinalFailures, loadMetadata } from './consolidate-reports.mjs'
 import { writeProgress } from './progress.mjs'
 import { validateAndFixReport } from '../../../lib/validate-report.mjs'
+import { runWithSlidingWindow } from './sliding-semaphore.mjs'
 
 const repoRoot = new URL('../../../', import.meta.url).pathname
 
@@ -93,15 +94,21 @@ async function resolveJob(job, version, config) {
   return { ...job, buildNumber, buildUrl, status }
 }
 
-// Effect: resolve jobs in batches to avoid hammering Jenkins with too many concurrent requests
-async function resolveJobsBatched(jobs, version, config, batchSize = 5) {
-  const results = []
-  for (let i = 0; i < jobs.length; i += batchSize) {
-    const batch = jobs.slice(i, i + batchSize)
-    const batchResults = await Promise.all(batch.map(job => resolveJob(job, version, config)))
-    results.push(...batchResults)
-  }
-  return results
+// Effect: resolve jobs with a sliding-window semaphore to avoid hammering Jenkins.
+// Starts the next job as soon as any slot opens (true sliding window),
+// rather than waiting for an entire batch to complete.
+// Falls back to batch-of-5 if the CONCURRENCY env var is unparseable.
+function parseConcurrency(env) {
+  const raw = env.CONCURRENCY
+  if (!raw) return 5
+  const n = parseInt(raw, 10)
+  return Number.isFinite(n) && n > 0 ? n : 5
+}
+
+async function resolveJobsBatched(jobs, version, config) {
+  const concurrency = parseConcurrency(process.env)
+  const tasks = jobs.map(job => () => resolveJob(job, version, config))
+  return runWithSlidingWindow(tasks, concurrency)
 }
 
 // Effect: phase 1 — load jobs and resolve builds
