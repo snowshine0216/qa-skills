@@ -76,3 +76,51 @@ describe('profileRegistry — upsertProfile', () => {
     expect(before).toEqual(snapshot)
   })
 })
+
+import { deleteProfile, resolveDefaultProfile } from '../lib/profileRegistry.mjs'
+
+describe('profileRegistry — deleteProfile', () => {
+  it('removes the named profile', () => {
+    const before = {
+      version: 1,
+      default_profile: 'other',
+      profiles: { foo: { role: 'library' }, other: { role: 'library' } },
+    }
+    const after = deleteProfile(before, 'foo')
+    expect(after.profiles).toEqual({ other: { role: 'library' } })
+  })
+
+  it('clears default_profile when deleting the default', () => {
+    const before = {
+      version: 1,
+      default_profile: 'foo',
+      profiles: { foo: { role: 'library' } },
+    }
+    const after = deleteProfile(before, 'foo')
+    expect(after.default_profile).toBeNull()
+    expect(after.profiles).toEqual({})
+  })
+
+  it('is a no-op when the name is absent', () => {
+    const before = emptyRegistry()
+    const after = deleteProfile(before, 'missing')
+    expect(after).toEqual(before)
+  })
+})
+
+describe('profileRegistry — resolveDefaultProfile', () => {
+  it('prefers the CLI-provided default', () => {
+    const registry = { version: 1, default_profile: 'registry-default', profiles: { a: {}, b: {} } }
+    expect(resolveDefaultProfile(registry, 'cli-default')).toBe('cli-default')
+  })
+
+  it('falls back to registry default_profile', () => {
+    const registry = { version: 1, default_profile: 'registry-default', profiles: { a: {} } }
+    expect(resolveDefaultProfile(registry, null)).toBe('registry-default')
+  })
+
+  it('returns null when nothing is set', () => {
+    const registry = emptyRegistry()
+    expect(resolveDefaultProfile(registry, null)).toBeNull()
+  })
+})

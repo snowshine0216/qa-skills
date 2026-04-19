@@ -23,3 +23,18 @@ export function upsertProfile(registry, name, fields, updatedAt) {
     profiles: { ...registry.profiles, [name]: nextProfile },
   }
 }
+
+export function deleteProfile(registry, name) {
+  if (!Object.prototype.hasOwnProperty.call(registry.profiles, name)) return registry
+  const { [name]: _omit, ...rest } = registry.profiles
+  return {
+    ...registry,
+    default_profile: registry.default_profile === name ? null : registry.default_profile,
+    profiles: rest,
+  }
+}
+
+export function resolveDefaultProfile(registry, cliDefault) {
+  if (cliDefault) return cliDefault
+  return registry.default_profile || null
+}
