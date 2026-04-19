@@ -162,3 +162,35 @@ describe('profileRegistry — mergeProfileWithOverrides', () => {
     expect(baseProfile).toEqual(snap)
   })
 })
+
+import { missingRequiredFields, REQUIRED_PROFILE_FIELDS } from '../lib/profileRegistry.mjs'
+
+describe('profileRegistry — missingRequiredFields', () => {
+  it('exports the canonical required field list', () => {
+    expect(REQUIRED_PROFILE_FIELDS).toEqual([
+      'role', 'url', 'username', 'password', 'project', 'target_path',
+    ])
+  })
+
+  it('returns all fields for an empty profile', () => {
+    expect(missingRequiredFields({})).toEqual([
+      'role', 'url', 'username', 'password', 'project', 'target_path',
+    ])
+  })
+
+  it('omits fields that are non-empty strings', () => {
+    const profile = {
+      role: 'library', url: 'https://x', username: 'u',
+      password: 'p', project: 'P', target_path: '/x/',
+    }
+    expect(missingRequiredFields(profile)).toEqual([])
+  })
+
+  it('treats empty string as missing', () => {
+    const profile = {
+      role: 'library', url: '', username: 'u',
+      password: 'p', project: 'P', target_path: '/x/',
+    }
+    expect(missingRequiredFields(profile)).toEqual(['url'])
+  })
+})

@@ -45,3 +45,15 @@ export function mergeProfileWithOverrides(profile, overrides) {
   if (keys.length === 0) return { ...profile }
   return { ...profile, ...overrides }
 }
+
+export const REQUIRED_PROFILE_FIELDS = Object.freeze([
+  'role', 'url', 'username', 'password', 'project', 'target_path',
+])
+
+export function missingRequiredFields(profile) {
+  const p = profile || {}
+  return REQUIRED_PROFILE_FIELDS.filter((f) => {
+    const v = p[f]
+    return typeof v !== 'string' || v.length === 0
+  })
+}
