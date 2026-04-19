@@ -1,21 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { tmpdir } from 'node:os'
-import { writeFileSync } from 'node:fs'
+import { describe, it, expect } from 'vitest'
 import { validatePhase5aAcceptanceGate, extractBypassEntries } from '../../lib/qaPlanValidators.mjs'
 import { defaultRun, appendBypassAuditLog } from '../../lib/workflowState.mjs'
 
 describe('Bypass Workflow Integration', () => {
-  let tempDir
-
-  beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), 'qa-bypass-test-'))
-  })
-
-  afterEach(() => {
-    rmSync(tempDir, { recursive: true, force: true })
-  })
 
   it('should handle complete bypass-review workflow', () => {
     // Setup: review notes with advisory finding

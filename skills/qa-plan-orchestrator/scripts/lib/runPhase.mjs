@@ -34,6 +34,8 @@ import {
 } from './contextRules.mjs'
 import { writeArtifactLookup } from './artifactLookup.mjs'
 import {
+  extractBypassEntries,
+  getAdvisorySection,
   validateCoveragePreservationAudit,
   validateCoverageLedger,
   validateDraftCoveragePreservation,
@@ -551,6 +553,14 @@ async function postValidatePhase4b(runDir, state) {
   console.log('PHASE_4B_COMPLETE')
 }
 
+export function logBypassEntries(run, phaseId, reviewDeltaContent) {
+  if (!run || typeof run !== 'object') return
+  const bypassEntries = extractBypassEntries(getAdvisorySection(reviewDeltaContent))
+  for (const entry of bypassEntries) {
+    appendBypassAuditLog(run, phaseId, entry.findingId, entry.reviewerId, entry.reason)
+  }
+}
+
 async function postValidatePhase5a(featureId, runDir, state) {
   const reviewNotesPath = join(runDir, 'context', `review_notes_${featureId}.md`)
   const reviewDeltaPath = join(runDir, 'context', `review_delta_${featureId}.md`)
@@ -588,24 +598,7 @@ async function postValidatePhase5a(featureId, runDir, state) {
     }) },
   ])
 
-  // Log bypass-review entries to audit trail
-  if (state.run && typeof state.run === 'object') {
-    try {
-      const { extractBypassEntries, getAdvisorySection } = await import('./qaPlanValidators.mjs')
-
-      // Extract from review_delta if it exists
-      const reviewDeltaPath = join(runDir, `review_delta_${featureId}.md`)
-      if (await fileExists(reviewDeltaPath)) {
-        const reviewDeltaContent = await readFile(reviewDeltaPath, 'utf8')
-        const advisorySection = getAdvisorySection(reviewDeltaContent)
-        const bypassEntries = extractBypassEntries(advisorySection)
-
-        for (const entry of bypassEntries) {
-          appendBypassAuditLog(state.run, 'phase5a', entry.findingId, entry.reviewerId, entry.reason)
-        }
-      }
-    } catch { /* bypass audit logging unavailable — skip silently */ }
-  }
+  logBypassEntries(state.run, 'phase5a', reviewDeltaContent)
 
   state.task.current_phase = 'phase_5a_review_refactor'
   state.task.return_to_phase = extractReturnToPhase(reviewDeltaContent, ['## Verdict After Refactor', '## Final Disposition'])

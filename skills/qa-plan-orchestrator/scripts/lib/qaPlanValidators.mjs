@@ -888,7 +888,7 @@ export function validateXMindMarkHierarchy(content) {
 
 // getAdvisorySection supports both the current heading and the old heading used in
 // artifacts produced before this schema was introduced (backward compatibility).
-function getAdvisorySection(content) {
+export function getAdvisorySection(content) {
   return getSection(content, '## Advisory Findings Resolution') ||
          getSection(content, '## Non-Blocking Findings Resolution');
 }
@@ -979,12 +979,21 @@ export function validateReviewDelta(content) {
   }
   for (const cells of advisoryRows) {
     const resolutionSummary = String(cells[1] || '').trim();
-    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
     if (!resolutionSummary) {
       failures.push('Advisory finding must include a non-empty resolution-summary.');
     }
-    if (!ADVISORY_TERMINAL.has(status)) {
-      failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
+    const bypassIndex = cells.findIndex(c => String(c || '').toLowerCase().trim() === 'bypass-review');
+    if (bypassIndex !== -1) {
+      const reviewerId = String(cells[bypassIndex + 1] || '').trim();
+      const reason = String(cells[bypassIndex + 2] || '').trim();
+      if (!reviewerId || !reason) {
+        failures.push(`Advisory bypass-review finding must include reviewer ID and reason.`);
+      }
+    } else {
+      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+      if (!ADVISORY_TERMINAL.has(status)) {
+        failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
+      }
     }
   }
 
@@ -1492,9 +1501,18 @@ export function validateCheckpointDelta(content) {
     failures.push('## Advisory Checkpoint Resolution must contain at least one row or explicit none marker.');
   }
   for (const cells of advisoryCheckRows) {
-    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
-    if (!ADVISORY_TERMINAL.has(status)) {
-      failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
+    const bypassIdx = cells.findIndex(c => String(c || '').toLowerCase().trim() === 'bypass-review');
+    if (bypassIdx !== -1) {
+      const reviewerId = String(cells[bypassIdx + 1] || '').trim();
+      const reason = String(cells[bypassIdx + 2] || '').trim();
+      if (!reviewerId || !reason) {
+        failures.push(`Advisory checkpoint bypass-review entry must include reviewer ID and reason.`);
+      }
+    } else {
+      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+      if (!ADVISORY_TERMINAL.has(status)) {
+        failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
+      }
     }
   }
 
