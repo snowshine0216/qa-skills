@@ -38,7 +38,7 @@ if (!source || !runKey) { console.error('Error: --source and --run required'); u
 const sourceKey = `${source}/${runKey}`
 const catalog = loadCatalogEntries(knowledgeDir)
 const matches = catalog
-  .filter(e => e.source === sourceKey)
+  .filter(e => e.source === sourceKey && e.status !== 'reviewed')
   .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
 
 // --fuse-output resume path: apply LLM fuse output
