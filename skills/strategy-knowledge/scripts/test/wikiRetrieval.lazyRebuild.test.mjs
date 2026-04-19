@@ -41,4 +41,17 @@ describe('wikiRetrieval lazy rebuild', () => {
     expect(result.articles[0].slug).toBe('login-flow')
     expect(result.warnings).not.toContain(expect.stringContaining('[catalog:missing]'))
   })
+
+  it('rebuilds catalog when content_hash drifts, returns updated results', async () => {
+    // Prime catalog from initial state
+    await retrieve(dir, 'login')
+    // Add a new article, simulating a user edit after catalog was written
+    seedArticle(dir, 'operational', 'session-timeout')
+    const result = await retrieve(dir, 'session')
+    expect(result.articles.length).toBe(1)
+    expect(result.articles[0].slug).toBe('session-timeout')
+    // Warning string should not claim stale — rebuild made it fresh
+    const staleWarning = result.warnings.find(w => w.startsWith('[catalog:stale]'))
+    expect(staleWarning).toBeUndefined()
+  })
 })

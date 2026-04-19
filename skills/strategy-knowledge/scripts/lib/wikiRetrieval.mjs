@@ -63,17 +63,22 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
     }
   }
 
-  // Staleness check: rebuild catalog hash and compare (non-fatal)
+  // Staleness check: rebuild catalog and compare content_hash; on drift,
+  // replace on disk and use fresh catalog for this query.
   let stale = false
   const warnings = []
   try {
     const { catalog: fresh } = await buildCatalog(knowledgeDir)
     if (fresh.content_hash !== catalog.content_hash) {
-      stale = true
-      warnings.push('[catalog:stale] Catalog is outdated — run: bash skills/strategy-knowledge/scripts/run.sh reindex')
+      try {
+        writeCatalogAndIndex(knowledgeDir, fresh)
+        catalog = fresh
+      } catch (err) {
+        stale = true
+        warnings.push(`[catalog:stale] Catalog outdated and rewrite failed: ${err.message}`)
+      }
     }
   } catch (err) {
-    // Non-fatal — proceed with existing catalog, but warn so caller knows staleness is unknown
     warnings.push(`[catalog:stale-check-failed] Could not verify freshness: ${err.message}`)
   }
 
