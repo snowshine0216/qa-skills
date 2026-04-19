@@ -1345,10 +1345,39 @@ import { realpathSync } from 'node:fs'
 const _realArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })()
 
 if (import.meta.url === `file://${_realArgv1}`) {
-  main().catch((err) => {
-    console.error(err.message)
-    process.exit(1)
-  })
+  // Handle 'run-stage profile_collection' subcommand for subprocess testing
+  if (process.argv[2] === 'run-stage' && process.argv[3] === 'profile_collection') {
+    const argv = process.argv.slice(4)
+    const runDirIdx = argv.indexOf('--run-dir')
+    const registryIdx = argv.indexOf('--registry')
+    const runDir = runDirIdx !== -1 ? argv[runDirIdx + 1] : null
+    const registryPath = registryIdx !== -1 ? argv[registryIdx + 1] : null
+    if (!runDir) { console.error('--run-dir required'); process.exit(1) }
+    ;(async () => {
+      try {
+        const state = await loadState(runDir, { runId: 'smoke', qaPlanPath: '', envs: null })
+        await runProfileCollection(state, {
+          runDir,
+          registryPath,
+          cliDefault: null,
+          flagOverrides: {},
+          runtimeProfiles: {},
+        })
+      } catch (err) {
+        if (err?.type === 'SpawnSignal') {
+          console.log(`SPAWN_MANIFEST: ${err.manifestPath}`)
+          process.exit(0)
+        }
+        console.error(err.message)
+        process.exit(1)
+      }
+    })()
+  } else {
+    main().catch((err) => {
+      console.error(err.message)
+      process.exit(1)
+    })
+  }
 }
 
 // ---------------------------------------------------------------------------

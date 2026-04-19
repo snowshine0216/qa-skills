@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { runProfileCollection } from '../lib/runStage.mjs'
 import { defaultTask, defaultRun, saveState } from '../lib/workflowState.mjs'
 
@@ -109,5 +110,30 @@ describe('runProfileCollection — end-to-end wiring', () => {
     expect(result.task.stages.profile_collection.status).toBe('completed')
     const snapshot = JSON.parse(readFileSync(join(tmpDir, 'profiles_snapshot.json'), 'utf8'))
     expect(snapshot.profiles['chosen-one']).toBeDefined()
+  })
+})
+
+describe('runStage subprocess — profile_collection', () => {
+  it('emits SPAWN_MANIFEST on stdout and exits 0 when prompting is needed', () => {
+    const registryPath = join(tmpDir, 'registry.json')
+    writeFileSync(join(tmpDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'A', creation_profile: 'p1', scenarios: ['s1'] }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(tmpDir, 'context', 'environment.json'), JSON.stringify({ envs: {} }))
+
+    const result = spawnSync(
+      process.execPath,
+      [
+        'skills/qa-browser-test/scripts/lib/runStage.mjs',
+        'run-stage', 'profile_collection',
+        '--run-dir', tmpDir,
+        '--registry', registryPath,
+      ],
+      { cwd: process.cwd(), encoding: 'utf8' },
+    )
+    expect(result.status).toBe(0)
+    expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)
+    expect(existsSync(join(tmpDir, 'spawn_manifest_profiles.json'))).toBe(true)
   })
 })
