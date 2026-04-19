@@ -490,6 +490,31 @@ describe('validatePhase5aAcceptanceGate — advisory gate', () => {
     const { ok, failures } = validatePhase5aAcceptanceGate(reviewNotes, reviewDelta)
     expect(ok, failures.join('\n')).toBe(true)
   })
+
+  it('passes when accept verdict and advisory finding has bypass-review terminal status', () => {
+    const reviewNotes = makeReviewNotes({
+      advisoryFindings: '### AF-1 - I18n advisory inapplicable to backend feature\nDescription.',
+    })
+    const reviewDelta = makeReviewDelta({
+      advisorySection: '- AF-1 | i18n advisory inapplicable to backend feature | bypass-review | alice | AI hallucination flag on scope-correct content - feature explicitly requires this behavior',
+      verdict: 'accept'
+    })
+    const result = validatePhase5aAcceptanceGate(reviewNotes, reviewDelta)
+    expect(result.ok).toBe(true)
+  })
+
+  it('fails when accept verdict and bypass-review entry missing reviewer or reason', () => {
+    const reviewNotes = makeReviewNotes({
+      advisoryFindings: '### AF-1 - I18n advisory inapplicable to backend feature\nDescription.',
+    })
+    const reviewDelta = makeReviewDelta({
+      advisorySection: '- AF-1 | i18n advisory inapplicable to backend feature | bypass-review',
+      verdict: 'accept'
+    })
+    const result = validatePhase5aAcceptanceGate(reviewNotes, reviewDelta)
+    expect(result.ok).toBe(false)
+    expect(result.failures[0]).toContain('bypass-review entries must include reviewer ID and reason')
+  })
 })
 
 // ─── validateCheckpointDelta: advisory checkpoints ────────────────────────

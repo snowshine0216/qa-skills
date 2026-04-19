@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
   applyRequestModel,
   appendAdvisory,
+  appendBypassAuditLog,
   buildRequestFulfillmentModel,
   classifyReportState,
   DEFAULT_DEEP_RESEARCH_TOPICS,
@@ -33,6 +34,8 @@ import {
 } from './contextRules.mjs'
 import { writeArtifactLookup } from './artifactLookup.mjs'
 import {
+  extractBypassEntries,
+  getAdvisorySection,
   validateCoveragePreservationAudit,
   validateCoverageLedger,
   validateDraftCoveragePreservation,
@@ -550,6 +553,14 @@ async function postValidatePhase4b(runDir, state) {
   console.log('PHASE_4B_COMPLETE')
 }
 
+export function logBypassEntries(run, phaseId, reviewDeltaContent) {
+  if (!run || typeof run !== 'object') return
+  const bypassEntries = extractBypassEntries(getAdvisorySection(reviewDeltaContent))
+  for (const entry of bypassEntries) {
+    appendBypassAuditLog(run, phaseId, entry.findingId, entry.reviewerId, entry.reason)
+  }
+}
+
 async function postValidatePhase5a(featureId, runDir, state) {
   const reviewNotesPath = join(runDir, 'context', `review_notes_${featureId}.md`)
   const reviewDeltaPath = join(runDir, 'context', `review_delta_${featureId}.md`)
@@ -586,6 +597,8 @@ async function postValidatePhase5a(featureId, runDir, state) {
       unresolvedPackRows: collectUnresolvedPackRows(coverageLedger?.candidates || []),
     }) },
   ])
+
+  logBypassEntries(state.run, 'phase5a', reviewDeltaContent)
 
   state.task.current_phase = 'phase_5a_review_refactor'
   state.task.return_to_phase = extractReturnToPhase(reviewDeltaContent, ['## Verdict After Refactor', '## Final Disposition'])

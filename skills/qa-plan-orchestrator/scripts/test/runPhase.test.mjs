@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { isPhase3ResumeAfterDispatch, runValidations } from '../lib/runPhase.mjs'
+import { isPhase3ResumeAfterDispatch, logBypassEntries, runValidations } from '../lib/runPhase.mjs'
+import { defaultRun } from '../lib/workflowState.mjs'
 
 describe('runValidations', () => {
   it('writes post_validation.json with every validator result and throws first failure', async () => {
@@ -62,5 +63,34 @@ describe('isPhase3ResumeAfterDispatch', () => {
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('logBypassEntries', () => {
+  it('logs bypass-review entries from review delta content', () => {
+    const run = defaultRun('test-run')
+    const reviewDeltaContent = `
+## Advisory Findings Resolution
+
+- AF-1 | i18n advisory inapplicable | bypass-review | alice | AI hallucination flag on scope-correct content
+- AF-2 | coverage gap | accepted-risk | low-priority error path
+`
+    logBypassEntries(run, 'phase5a', reviewDeltaContent)
+
+    expect(run.bypass_audit_log).toHaveLength(1)
+    expect(run.bypass_audit_log[0].finding_id).toBe('AF-1')
+    expect(run.bypass_audit_log[0].phase_id).toBe('phase5a')
+    expect(run.bypass_audit_log[0].reviewer_id).toBe('alice')
+    expect(run.bypass_audit_log[0].reason).toBe('AI hallucination flag on scope-correct content')
+  })
+
+  it('does nothing when content has no bypass-review entries', () => {
+    const run = defaultRun('test-run')
+    logBypassEntries(run, 'phase5a', '## Advisory Findings Resolution\n- AF-1 | desc | accepted-risk')
+    expect(run.bypass_audit_log).toHaveLength(0)
+  })
+
+  it('does nothing when run is null', () => {
+    expect(() => logBypassEntries(null, 'phase5a', '## Advisory Findings Resolution\n- none')).not.toThrow()
   })
 })

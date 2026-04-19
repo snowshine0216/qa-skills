@@ -258,6 +258,14 @@ window.addEventListener('DOMContentLoaded', () => {
       showDetail(td.dataset.case, td.dataset.phase)
     })
   }
+  const tabs = document.querySelector('nav.tabs')
+  if (tabs) {
+    tabs.addEventListener('click', (e) => {
+      const button = e.target.closest('button[data-tab]')
+      if (!button) return
+      showTab(button.dataset.tab)
+    })
+  }
 })
 `
 
@@ -293,8 +301,8 @@ export function renderDashboard(benchmark, options = {}) {
   <h1>${escapeHtml(meta.skill_name || 'qa-plan-orchestrator')} · per-phase dashboard</h1>
   ${summaryHtml}
   <nav class="tabs">
-    <button data-tab="per-phase" onclick="showTab('per-phase')">Per-phase heatmap</button>
-    <button data-tab="timing" onclick="showTab('timing')">Timing</button>
+    <button data-tab="per-phase">Per-phase heatmap</button>
+    <button data-tab="timing">Timing</button>
   </nav>
   <div id="tab-per-phase" class="tab-panel">
     <h2>Pass-rate heatmap</h2>

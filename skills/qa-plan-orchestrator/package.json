@@ -2,12 +2,18 @@
   "name": "@qa-skills/qa-plan-orchestrator",
   "version": "0.1.0",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "test": "vitest run",
     "eval": "node benchmarks/qa-plan-v2/run-eval.mjs",
     "eval:aggregate": "node benchmarks/qa-plan-v2/aggregate.mjs",
     "eval:dashboard": "node benchmarks/qa-plan-v2/dashboard.mjs",
     "check:fixtures": "node scripts/checkFixtureStaleness.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^29.0.2",
+    "vitest": "^4.1.4"
   }
 }

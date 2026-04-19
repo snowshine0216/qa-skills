@@ -888,7 +888,7 @@ export function validateXMindMarkHierarchy(content) {
 
 // getAdvisorySection supports both the current heading and the old heading used in
 // artifacts produced before this schema was introduced (backward compatibility).
-function getAdvisorySection(content) {
+export function getAdvisorySection(content) {
   return getSection(content, '## Advisory Findings Resolution') ||
          getSection(content, '## Non-Blocking Findings Resolution');
 }
@@ -909,18 +909,45 @@ function parseAdvisoryFindings(content) {
   return ids;
 }
 
-const ADVISORY_TERMINAL = new Set(['resolved', 'acknowledged', 'accepted-risk']);
+const ADVISORY_TERMINAL = new Set(['resolved', 'acknowledged', 'accepted-risk', 'bypass-review']);
 
 // Parses finding-ids that have a terminal status in the advisory section of review_delta.
 // Returns a Set<string> of resolved finding IDs.
+// For bypass-review, validates that reviewer ID and reason are present.
 function extractResolvedAdvisoryIds(advisorySection) {
   const resolved = new Set();
+  const failures = [];
+
   for (const cells of extractTableRows(advisorySection, 3)) {
     const id = String(cells[0] || '').trim();
-    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
-    if (id && ADVISORY_TERMINAL.has(status)) resolved.add(id);
+
+    // Look for bypass-review in any position
+    const bypassIndex = cells.findIndex(cell => String(cell || '').toLowerCase().trim() === 'bypass-review');
+
+    if (bypassIndex !== -1) {
+      // Found bypass-review, check if we have reviewer and reason after it
+      const remainingCells = cells.length - bypassIndex - 1;
+      if (remainingCells >= 2) {
+        const reviewerId = String(cells[bypassIndex + 1] || '').trim();
+        const reason = String(cells[bypassIndex + 2] || '').trim();
+        if (reviewerId && reason) {
+          resolved.add(id);
+        } else {
+          failures.push(`bypass-review entries must include reviewer ID and reason: ${id}`);
+        }
+      } else {
+        failures.push(`bypass-review entries must include reviewer ID and reason: ${id}`);
+      }
+    } else {
+      // Standard format - status is the last cell
+      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+      if (id && ADVISORY_TERMINAL.has(status)) {
+        resolved.add(id);
+      }
+    }
   }
-  return resolved;
+
+  return { resolved, failures };
 }
 
 const BLOCKING_TERMINAL = new Set(['resolved', 'blocked']);
@@ -952,12 +979,21 @@ export function validateReviewDelta(content) {
   }
   for (const cells of advisoryRows) {
     const resolutionSummary = String(cells[1] || '').trim();
-    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
     if (!resolutionSummary) {
       failures.push('Advisory finding must include a non-empty resolution-summary.');
     }
-    if (!ADVISORY_TERMINAL.has(status)) {
-      failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, or accepted-risk.`);
+    const bypassIndex = cells.findIndex(c => String(c || '').toLowerCase().trim() === 'bypass-review');
+    if (bypassIndex !== -1) {
+      const reviewerId = String(cells[bypassIndex + 1] || '').trim();
+      const reason = String(cells[bypassIndex + 2] || '').trim();
+      if (!reviewerId || !reason) {
+        failures.push(`Advisory bypass-review finding must include reviewer ID and reason.`);
+      }
+    } else {
+      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+      if (!ADVISORY_TERMINAL.has(status)) {
+        failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
+      }
     }
   }
 
@@ -1335,7 +1371,13 @@ export function validatePhase5aAcceptanceGate(reviewNotesContent, reviewDeltaCon
   if (verdict === 'accept') {
     const advisoryFindings = parseAdvisoryFindings(reviewNotesContent);
     const advisorySection = getAdvisorySection(reviewDeltaContent);
-    const resolvedIds = extractResolvedAdvisoryIds(advisorySection);
+    const { resolved: resolvedIds, failures: validationFailures } = extractResolvedAdvisoryIds(advisorySection);
+
+    // Add validation failures first
+    if (validationFailures.length > 0) {
+      failures.push(...validationFailures);
+    }
+
     const unresolved = advisoryFindings.filter((f) => !resolvedIds.has(f.findingId));
     if (unresolved.length > 0) {
       failures.push(
@@ -1459,9 +1501,18 @@ export function validateCheckpointDelta(content) {
     failures.push('## Advisory Checkpoint Resolution must contain at least one row or explicit none marker.');
   }
   for (const cells of advisoryCheckRows) {
-    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
-    if (!ADVISORY_TERMINAL.has(status)) {
-      failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, or accepted-risk.`);
+    const bypassIdx = cells.findIndex(c => String(c || '').toLowerCase().trim() === 'bypass-review');
+    if (bypassIdx !== -1) {
+      const reviewerId = String(cells[bypassIdx + 1] || '').trim();
+      const reason = String(cells[bypassIdx + 2] || '').trim();
+      if (!reviewerId || !reason) {
+        failures.push(`Advisory checkpoint bypass-review entry must include reviewer ID and reason.`);
+      }
+    } else {
+      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+      if (!ADVISORY_TERMINAL.has(status)) {
+        failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
+      }
     }
   }
 
@@ -1805,4 +1856,30 @@ export function validateArtifactInventoryCoverage(reviewNotes) {
   }
 
   return { ok: failures.length === 0, failures, warnings: [] };
+}
+
+/**
+ * Extract bypass-review entries from advisory section for audit logging.
+ * Returns array of { findingId, reviewerId, reason } objects.
+ */
+export function extractBypassEntries(advisorySection) {
+  const entries = [];
+
+  for (const cells of extractTableRows(advisorySection, 3)) {
+    const id = String(cells[0] || '').trim();
+    const fullEntry = cells.slice(2).join(' | ');
+
+    if (fullEntry.toLowerCase().startsWith('bypass-review |')) {
+      const parts = fullEntry.split(' | ');
+      if (parts.length >= 3) {
+        const reviewerId = parts[1]?.trim();
+        const reason = parts.slice(2).join(' | ').trim();
+        if (reviewerId && reason) {
+          entries.push({ findingId: id, reviewerId, reason });
+        }
+      }
+    }
+  }
+
+  return entries;
 }
