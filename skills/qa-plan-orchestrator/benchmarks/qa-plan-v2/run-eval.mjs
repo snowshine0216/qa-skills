@@ -9,8 +9,8 @@
  *   npm run eval -- --allow-stale      # skip generator_code_hash check
  */
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, statSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,7 +21,11 @@ import {
   validateFinalLayering,
   validateXMindMarkHierarchy,
 } from '../../scripts/lib/qaPlanValidators.mjs'
+import { renderFailureReport } from './lib/failureReport.mjs'
+import { deleteFeedbackFile, writeFeedbackFile } from './lib/feedbackFile.mjs'
 import { evaluatePhase, finalizeLlmGrades } from './lib/perPhaseEval.mjs'
+import { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds, getEffectiveMaxRounds } from './lib/retryConfig.mjs'
+import { runPhaseWithRetries } from './lib/roundLoop.mjs'
 import { hasEvaluator } from './perPhase/index.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -33,6 +37,71 @@ const AGENT_WAIT_TIMEOUT = 30 * 60 * 1000 // max time to wait for a spawned agen
 
 const FULL_PHASES = ['phase0', 'phase1', 'phase2', 'phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6', 'phase7']
 const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
+
+// RETRY_PHASES, getMaxRounds, and __resetMaxRoundsCache are re-exported from
+// ./lib/retryConfig.mjs so existing callers (and tests that import them from
+// this module) continue to work after the shared-module extraction.
+export { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds }
+
+export function isOrchestratorMode() {
+  return process.env.SPAWN_BRIDGE === 'orchestrator'
+}
+
+export function getPhaseMaxRoundsForEval(phaseId) {
+  return getEffectiveMaxRounds(phaseId)
+}
+
+export function shouldActivateInteractiveMode() {
+  if (process.env.INTERACTIVE_DEBUG === 'true') return true
+  return Boolean(process.stdout.isTTY && process.stdin.isTTY)
+}
+
+// Exported for tests — production callers use it through the retry loop in
+// handleRoundFailure. The round value in task.json advances by 1 each round.
+export { bumpTaskPhaseRound, writeFailureReportFile }
+
+// Ensures runDir/eval exists before writing the failure report. The retry
+// phase writes runValidations results into runDir/eval, which normally
+// creates the directory. But if the phase subprocess crashes before
+// runValidations fires (e.g. missing fixture, spawn error), eval/ may be
+// absent and a raw writeFile would throw ENOENT — masking the original
+// failure. Creating the dir first keeps the failure report visible.
+async function writeFailureReportFile({ runDir, phaseId, report }) {
+  const evalDir = join(runDir, 'eval')
+  await mkdir(evalDir, { recursive: true })
+  const reportPath = join(evalDir, `failure_report_${phaseId}.md`)
+  await writeFile(reportPath, report, 'utf8')
+  return reportPath
+}
+
+// I/O: load the per-round post-validation record written by runPhase.runValidations.
+// ENOENT is expected between rounds; surface all other failures to stderr so
+// malformed or unreadable records are not silently hidden from the retry loop.
+async function loadPostValidationRecord(runDir, phaseId) {
+  const path = join(runDir, 'eval', `${phaseId}_post_validation.json`)
+  try {
+    return JSON.parse(await readFile(path, 'utf8'))
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      process.stderr.write(`[eval] failed to read ${path}: ${err.message}\n`)
+    }
+    return null
+  }
+}
+
+// I/O: load, mutate, and save task.json to advance <phaseId>_round between rounds.
+// A hand-edited or corrupted task.json can carry a non-numeric round value;
+// treat any non-finite parse as 0 so we never write NaN back (which would
+// cascade into `qa_plan_<phase>_rNaN.md` paths and feedback-injection checks).
+async function bumpTaskPhaseRound(runDir, phaseId) {
+  const taskPath = join(runDir, 'task.json')
+  const task = JSON.parse(await readFile(taskPath, 'utf8'))
+  const key = `${phaseId}_round`
+  const parsedRound = Number(task[key])
+  const currentRound = Number.isFinite(parsedRound) ? parsedRound : 0
+  task[key] = currentRound + 1
+  await writeFile(taskPath, JSON.stringify(task, null, 2) + '\n', 'utf8')
+}
 
 // FINAL_VALIDATORS mirrors the production phase6 call chain in runPhase.mjs:665.
 // Each fn receives (content, task, ctx) where ctx carries the pre-loaded
@@ -213,6 +282,28 @@ async function runPhaseAsync(phaseId, featureId, runDir, fixtureDir) {
   return { ok: true, status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
+// Wraps runPhaseAsync to also pull the structured validators from the
+// post-validation record. The round loop needs validators to seed feedback.
+async function runPhaseOnceForHarness({ phaseId, featureId, runDir, fixtureDir }) {
+  const t0 = Date.now()
+  const raw = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
+  const duration_ms = Date.now() - t0
+  const record = await loadPostValidationRecord(runDir, phaseId)
+  const validators = record?.validators ?? []
+  return {
+    ok: raw.ok,
+    error: raw.error || null,
+    duration_ms,
+    validators,
+  }
+}
+
+// I/O: write feedback file then bump task.<phase>_round in task.json.
+async function handleRoundFailure({ phaseId, runDir, round, validators }) {
+  await writeFeedbackFile({ runDir, phaseId, round, validators })
+  await bumpTaskPhaseRound(runDir, phaseId)
+}
+
 async function scoreCase(featureId, runDir) {
   const finalPath = join(runDir, 'qa_plan_final.md')
   const taskPath = join(runDir, 'task.json')
@@ -264,7 +355,39 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
 
   for (const phaseId of effectivePhases) {
     const t0 = Date.now()
-    const phaseResult = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
+    let loopResult = null
+    let phaseResult
+
+    if (RETRY_PHASES.has(phaseId)) {
+      const maxRounds = getPhaseMaxRoundsForEval(phaseId)
+      loopResult = await runPhaseWithRetries({
+        phaseId, featureId, runDir, fixtureDir,
+        maxRounds,
+        runPhaseOnce: runPhaseOnceForHarness,
+        postFailureHook: handleRoundFailure,
+      })
+      phaseResult = {
+        ok: loopResult.ok,
+        status: loopResult.ok ? 0 : 1,
+        stdout: '',
+        stderr: '',
+        error: loopResult.ok
+          ? null
+          : `Phase ${phaseId} exhausted ${loopResult.finalRound} round(s). See eval/failure_report_${phaseId}.md`,
+      }
+      if (loopResult.ok) {
+        await deleteFeedbackFile({ runDir, phaseId })
+      } else {
+        const report = renderFailureReport({
+          phaseId, featureId, maxRounds, rounds: loopResult.rounds,
+        })
+        await writeFailureReportFile({ runDir, phaseId, report })
+        process.stderr.write(`\n===== ${phaseId.toUpperCase()} FAILURE REPORT =====\n${report}\n=====\n`)
+      }
+    } else {
+      phaseResult = await runPhaseAsync(phaseId, featureId, runDir, fixtureDir)
+    }
+
     const durationMs = Date.now() - t0
     phaseResult.duration_ms = durationMs
 
@@ -288,6 +411,32 @@ async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
           artifact_paths: [],
           notes: [err.stack || ''],
         }
+      }
+    }
+
+    // Merge rounds[] into eval/<phase>.json (if we ran a retry loop)
+    if (loopResult) {
+      const evalPath = join(runDir, 'eval', `${phaseId}.json`)
+      try {
+        const existing = JSON.parse(await readFile(evalPath, 'utf8'))
+        existing.rounds = loopResult.rounds
+        existing.round1_ok = Boolean(loopResult.rounds[0]?.ok)
+        existing.final_round = loopResult.finalRound
+        existing.rescue = loopResult.rescue
+        existing.exhausted = loopResult.exhausted
+        await writeFile(evalPath, JSON.stringify(existing, null, 2) + '\n', 'utf8')
+      } catch (err) {
+        // eval file may be absent if evaluatePhase was skipped; that's fine.
+        // Surface any other failure (parse error, EACCES, etc.) so it is not
+        // silently swallowed — the retry loop still continues either way.
+        if (err.code !== 'ENOENT') {
+          process.stderr.write(`[eval] failed to merge rounds[] into ${evalPath}: ${err.message}\n`)
+        }
+      }
+      phaseResult.round_summary = {
+        final_round: loopResult.finalRound,
+        rescue: loopResult.rescue,
+        exhausted: loopResult.exhausted,
       }
     }
 
@@ -357,6 +506,15 @@ async function main() {
     process.exit(1)
   }
   if (runDirOverride) {
+    // Fail fast if --run-dir points at a directory that was never set up by
+    // run-eval.mjs (no task.json means phase3+ cannot resume).
+    if (!existsSync(join(runDirOverride, 'task.json'))) {
+      console.error(
+        `[eval] ERROR: --run-dir ${runDirOverride} has no task.json. ` +
+        `Resume requires a run dir previously created by running eval without --run-dir (phases 0-2 must complete first).`
+      )
+      process.exit(1)
+    }
     console.error(`[eval] Resuming from existing run dir: ${runDirOverride}`)
   }
   console.error(`[eval] Running ${cases.length} case(s), phases: ${phases.join(', ')}${dryRun ? ' (dry-run)' : ''}`)
@@ -369,6 +527,20 @@ async function main() {
   for (const r of results) {
     const icon = r.ok ? '✓' : '✗'
     console.error(`${icon} ${r.feature_id}${r.ok ? '' : ` — ${r.error}`}`)
+    for (const [phaseId, pr] of Object.entries(r.phases || {})) {
+      const phaseIcon = pr.ok ? '✓' : '✗'
+      if (pr.round_summary) {
+        const { final_round, rescue, exhausted } = pr.round_summary
+        const tag = exhausted
+          ? `exhausted ${final_round} rounds — see eval/failure_report_${phaseId}.md`
+          : rescue
+          ? `round ${final_round}/${getMaxRounds()}, rescue`
+          : ''
+        console.error(`  ${phaseIcon} ${phaseId}${tag ? ` (${tag})` : ''}`)
+      } else {
+        console.error(`  ${phaseIcon} ${phaseId}`)
+      }
+    }
     if (r.score) {
       for (const [name, v] of Object.entries(r.score.validators || {})) {
         console.error(`  ${v.ok ? '✓' : '✗'} ${name}${v.ok ? '' : `: ${v.failures.join(', ')}`}`)

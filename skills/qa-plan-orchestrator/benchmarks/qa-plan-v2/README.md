@@ -241,3 +241,53 @@ Register it in `perPhase/index.mjs`. Tests live in
 `fixtures/BCIN-7289/` (committed) and synthetic temp dirs for edge cases.
 
 See `PLAN_PER_PHASE_EVAL.md` for the full architecture rationale.
+
+## Per-phase retry loop (phase4a–phase6)
+
+By default, phase4a/4b/5a/5b/6 each run up to **3 rounds** in the eval
+harness. On post-validation failure the harness writes a bounded feedback
+artifact to `<runDir>/context/<phase>_round_feedback.md` and re-invokes the
+phase subprocess; the next round's prompt begins with
+`PRIOR ROUND FEEDBACK — FIX THESE FIRST`. On success the feedback file is
+deleted.
+
+When a phase exhausts all rounds, the harness writes a deterministic
+report to `<runDir>/eval/failure_report_<phase>.md` listing (a) which
+validators failed in each round and (b) how to enhance the prompt or
+harness to prevent the same failure — sourced from
+`lib/enhancementHints.mjs`. The full report is also echoed to stderr
+under a `===== <PHASE> FAILURE REPORT =====` banner.
+
+#### Dashboard anchor paths
+
+`dashboard.mjs --out <path>` now writes anchor `href`s relative to the
+dashboard HTML location. If you import `renderDashboard(benchmark)`
+directly and render the HTML from memory, pass
+`renderDashboard(benchmark, { dashboardDir: '<directory>' })` so the
+failure-report links resolve from the served location.
+
+**Env vars**
+
+- `MAX_PHASE_ROUNDS` — override the cap (integer, clamped to `[1, 5]`).
+  `MAX_PHASE_ROUNDS=1` restores pre-#113 one-shot behaviour. Default: `3`.
+
+**Regression visibility**
+
+`aggregate.mjs` computes three new headlines so retries cannot silently
+hide prompt drift:
+
+- `round_headlines.round1_pass_rate` — fraction of (case × retry-phase)
+  where round 1 passed. Drop below baseline = investigate prompts.
+- `round_headlines.retry_rescue_count` — how often retries rescued a
+  round-1 miss. Non-zero = prompt is working but flaky.
+- `round_headlines.exhausted_count` — how often all rounds failed.
+  Non-zero = blocker that the failure report can triage.
+
+Dashboard heatmap reflects these: **green** (round1 pass), **amber**
+(rescue on round 2+), **red** (exhausted — cell links to the failure
+report).
+
+**Scope**
+
+Retries are deliberately **not** applied to phase3 (cheap ledger build)
+or phase7 (dry-run summariser); those stay one-shot.
