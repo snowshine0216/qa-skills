@@ -159,3 +159,36 @@ assert_output_contains() {
         return 1
     }
 }
+
+# Set up a named temporary directory for test isolation (used by orchestrator tests)
+setup_test_dir() {
+    local test_name="${1:-test}"
+    if [[ -n "${BATS_TEST_TMPDIR:-}" ]]; then
+        TEST_DIR="${BATS_TEST_TMPDIR}/${test_name}"
+        mkdir -p "$TEST_DIR"
+    else
+        TEST_DIR="$(mktemp -d -t "${test_name}.XXXXXX")"
+    fi
+    export TEST_DIR
+}
+
+# Clean up named test directory
+cleanup_test_dir() {
+    if [[ -n "${TEST_DIR:-}" && "$TEST_DIR" != "/" && -d "$TEST_DIR" ]]; then
+        case "$TEST_DIR" in
+            /tmp/* | /var/folders/* | "$TMPDIR"*)
+                rm -rf "$TEST_DIR"
+                ;;
+        esac
+        unset TEST_DIR
+    fi
+}
+
+# Assert that a command exists in PATH
+assert_command_exists() {
+    local cmd="$1"
+    command -v "$cmd" >/dev/null 2>&1 || {
+        echo "Command not found: $cmd" >&2
+        return 1
+    }
+}

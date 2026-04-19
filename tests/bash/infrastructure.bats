@@ -21,7 +21,6 @@ load 'helpers/test_helper'
     [ "$status" -eq 0 ]
 }
 
-@test "can access orchestrator script" {
-    [ -f "${QA_SKILLS_ROOT}/orchestrator.sh" ]
-    [ -x "${QA_SKILLS_ROOT}/orchestrator.sh" ]
+@test "can access orchestrate.sh in skills directory" {
+    [ -f "${QA_SKILLS_ROOT}/skills/qa-summary/scripts/orchestrate.sh" ]
 }

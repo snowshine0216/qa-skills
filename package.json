@@ -7,8 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "npm run test:vitest && npm run test:bash",
     "test:watch": "vitest",
+    "test:vitest": "vitest run",
     "test:bash": "bats tests/bash/*.bats",
     "test:all": "./test-all.sh"
   },
