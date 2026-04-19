@@ -147,6 +147,22 @@ export function appendAdvisory(run, phaseId, validator, message) {
   run.advisories.push({ phaseId, validator, message, ts: nowIso() });
 }
 
+/**
+ * Append a bypass audit entry to run.bypass_audit_log (capped at 50 entries per run).
+ * Each entry is { phase_id, finding_id, reviewer_id, reason, timestamp }.
+ */
+export function appendBypassAuditLog(run, phaseId, findingId, reviewerId, reason) {
+  if (!Array.isArray(run.bypass_audit_log)) run.bypass_audit_log = [];
+  if (run.bypass_audit_log.length >= 50) return;
+  run.bypass_audit_log.push({
+    phase_id: phaseId,
+    finding_id: findingId,
+    reviewer_id: reviewerId,
+    reason: reason,
+    timestamp: nowIso()
+  });
+}
+
 export function defaultRun(runKey) {
   const timestamp = nowIso();
   return {
@@ -175,6 +191,7 @@ export function defaultRun(runKey) {
     validation_history: [],
     blocking_issues: [],
     advisories: [],
+    bypass_audit_log: [],
   };
 }
 
