@@ -219,4 +219,53 @@ updated_at: "2026-04-19T00:00:00Z"
     // Upstream's new article was pulled in
     expect(existsSync(join(home, 'knowledge', 'domain', 'new-upstream.md'))).toBe(true)
   })
+
+  it('local commits diverge from upstream: prints rebase guidance and exits 1', () => {
+    const bin = join(home, 'bin', 'qa-skills')
+    // Upstream advances
+    writeFileSync(join(upstream, 'knowledge', 'domain', 'up.md'), `---
+title: Up
+type: domain
+tags: [up]
+source: "upstream/up"
+status: reviewed
+created_at: "2026-04-19T00:00:00Z"
+updated_at: "2026-04-19T00:00:00Z"
+---
+
+# Up
+`)
+    spawnSync('git', ['-C', upstream, 'add', '-A'], { encoding: 'utf8' })
+    spawnSync('git', ['-C', upstream, 'commit', '-q', '-m', 'up'], {
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' },
+    })
+    // Local commits (user's contribution-in-progress)
+    writeFileSync(join(home, 'knowledge', 'domain', 'local.md'), `---
+title: Local
+type: domain
+tags: [local]
+source: "local/local"
+status: reviewed
+created_at: "2026-04-19T00:00:00Z"
+updated_at: "2026-04-19T00:00:00Z"
+---
+
+# Local
+`)
+    spawnSync('git', ['-C', home, 'add', '-A'], { encoding: 'utf8' })
+    spawnSync('git', ['-C', home, 'commit', '-q', '-m', 'local'], {
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' },
+    })
+
+    const r = spawnSync('bash', [bin, 'update'], {
+      cwd: home,
+      encoding: 'utf8',
+      env: { ...process.env, CI: 'true' },
+    })
+    expect(r.status).toBe(1)
+    expect(r.stdout + r.stderr).toMatch(/rebase/)
+    expect(r.stdout + r.stderr).toContain('pull --rebase')
+  })
 })
