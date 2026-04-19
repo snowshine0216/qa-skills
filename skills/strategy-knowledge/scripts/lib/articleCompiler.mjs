@@ -151,7 +151,6 @@ function loadCatalogEntries(knowledgeDir) {
     return (catalog.entries || []).filter(e => e && e.slug)
   } catch { return [] }
 }
-export { loadCatalogEntries }
 
 function findAvailableSlug(dir, baseSlug) {
   if (!existsSync(join(dir, `${baseSlug}.md`))) return baseSlug
@@ -165,4 +164,4 @@ function buildRetryCommand(source, runKey) {
 }
 
 // Internal exports for orchestrator-pattern callers (cmd-compile.mjs).
-export { readRawFiles, loadCatalogSlugs, buildRetryCommand }
+export { readRawFiles, loadCatalogSlugs, loadCatalogEntries, buildRetryCommand }

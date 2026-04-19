@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { compileFromLlmOutput } from '../lib/articleCompiler.mjs'
@@ -33,6 +33,10 @@ describe('compileFromLlmOutput merge signal', () => {
     expect(result.target.slug).toBe('existing-BCIN-2681')
     expect(result.existingArticle).toContain('title: Existing')
     expect(result.proposedFrontmatter).toBeDefined()
+    // Confirm no new slug was created
+    const files = readdirSync(join(dir, 'operational'))
+    expect(files).toHaveLength(1) // only the seeded existing-BCIN-2681.md
+    expect(files[0]).toBe('existing-BCIN-2681.md')
     rmSync(dir, { recursive: true, force: true })
   })
 })
