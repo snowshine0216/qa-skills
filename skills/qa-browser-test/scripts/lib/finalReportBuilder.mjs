@@ -2,6 +2,21 @@
 
 import { join } from 'node:path'
 
+export const USAGE_REPORTING_INSTRUCTION = `## Usage reporting (REQUIRED)
+
+At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
+
+\`\`\`
+## Usage
+
+- input_tokens: 0
+- output_tokens: 0
+- cache_read_tokens: 0
+- cache_creation_tokens: 0
+\`\`\`
+
+If a number is not available, record it as 0. Do not omit the section — the cost tracker relies on it to reconcile usage.`
+
 export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, lessonsLearnedPath, outputFile,
 }) {
@@ -72,6 +87,8 @@ ${perScenarioRows}
 - Cite screenshot paths as relative paths (\`screenshots/<scenario-id>/<file>.png\`).
 - Keep section bodies concise (~3-6 lines each); the appendix is the per-scenario detail block.
 - Do not hallucinate metadata — read the inputs.
+
+${USAGE_REPORTING_INSTRUCTION}
 `
 }
 

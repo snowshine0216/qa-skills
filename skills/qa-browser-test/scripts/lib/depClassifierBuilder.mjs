@@ -6,6 +6,21 @@
 import { join } from 'node:path'
 import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
 
+export const USAGE_REPORTING_INSTRUCTION = `## Usage reporting (REQUIRED)
+
+At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
+
+\`\`\`
+## Usage
+
+- input_tokens: 0
+- output_tokens: 0
+- cache_read_tokens: 0
+- cache_creation_tokens: 0
+\`\`\`
+
+If a number is not available, record it as 0. Do not omit the section — the cost tracker relies on it to reconcile usage.`
+
 /**
  * Pure: build the prompt for the qa-dep-classifier subagent.
  *
@@ -124,6 +139,8 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
 \`\`\`
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
+
+${USAGE_REPORTING_INSTRUCTION}
 \`\`\``
 }
 
