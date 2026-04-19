@@ -7,12 +7,13 @@ This directory contains the bash testing infrastructure for qa-skills using bats
 ```
 tests/bash/
 ├── helpers/
-│   ├── test_helper.bash          # Common testing utilities
-│   └── qa_skills_helper.bash     # qa-skills specific testing utilities
-├── setup.test.bats               # Tests for testing infrastructure setup
-├── npm-integration.test.bats     # Tests for npm script integration
-├── helpers.test.bats             # Tests for helper functions
-└── qa-skills-helpers.test.bats   # Tests for qa-skills specific helpers
+│   └── test_helper              # Shared utilities (loaded via `load helpers/test_helper`)
+├── error_handling.bats          # Tests for helper error handling and isolation
+├── example_helpers.bats         # Example tests demonstrating helper usage
+├── infrastructure.bats          # Smoke tests for the bats framework + repo access
+├── orchestrator-paths.bats      # Subprocess tests for rca-orchestrator script paths
+├── repo_root_detection.bats     # Tests for QA_SKILLS_ROOT detection
+└── spawn-manifest.bats          # Unit tests for SPAWN_MANIFEST detection/extraction
 ```
 
 ## Running Tests
@@ -24,11 +25,11 @@ npm run test:bash
 
 ### Run specific test files
 ```bash
-bats tests/bash/setup.test.bats
-bats tests/bash/helpers.test.bats
+bats tests/bash/infrastructure.bats
+bats tests/bash/error_handling.bats
 ```
 
-### Run tests with verbose output
+### Run tests with verbose (TAP) output
 ```bash
 bats -t tests/bash/*.bats
 ```
@@ -41,11 +42,10 @@ bats -t tests/bash/*.bats
 #!/usr/bin/env bats
 # Description of test file
 
-# Load helpers if needed
+# Load shared helpers (no .bash extension — bats resolves this via BATS_LIB_PATH)
 load helpers/test_helper
 
 @test "test description" {
-    # Test code here
     run some_command
     [ "$status" -eq 0 ]
     [[ "$output" == *"expected"* ]]
@@ -54,92 +54,71 @@ load helpers/test_helper
 
 ### Using Helper Functions
 
-#### Basic helpers (from `test_helper.bash`)
-
 ```bash
-# Load helper functions
 load helpers/test_helper
 
-@test "example using basic helpers" {
-    # Set up isolated test directory
+@test "example using helpers" {
+    # Set up a named isolated test directory (exports $TEST_DIR)
     setup_test_dir "my_test"
-    
-    # Create test file
+
+    # Create a file inside the isolated dir
     echo "test content" > "$TEST_DIR/test.txt"
-    
-    # Use assertion helpers
-    assert_file_contains "$TEST_DIR/test.txt" "test"
+
+    # Assertions
+    assert_file_exists "$TEST_DIR/test.txt"
     assert_directory_exists "$TEST_DIR"
-    
-    # Clean up
+
+    # Tear down
     cleanup_test_dir
 }
 ```
 
-#### qa-skills specific helpers (from `qa_skills_helper.bash`)
+> Note: `setup()`/`teardown()` in the helper already create and remove a per-test
+> `$TEST_TEMP_DIR` for isolation. `setup_test_dir`/`cleanup_test_dir` are an
+> additional, named scratch directory used by orchestrator tests that need a
+> stable label.
+
+## Helper Reference (`helpers/test_helper`)
+
+### Environment
+- `QA_SKILLS_ROOT` — exported on load; path to the qa-skills repo root.
+- `TEST_TEMP_DIR` — per-test temp dir, created in `setup()`, removed in `teardown()`.
+- `ORIGINAL_PWD`, `ORIGINAL_PATH` — saved before the test starts so teardown can restore.
+
+### Directory management
+- `setup_test_dir [name]` — create a named isolated dir and export `$TEST_DIR`.
+- `cleanup_test_dir` — remove `$TEST_DIR` (only under `/tmp`, `/var/folders`, or `$TMPDIR`).
+- `run_in_qa_skills_root "<cmd>"` — run a command with cwd at `$QA_SKILLS_ROOT` via bats' `run`.
+
+### Assertions
+- `assert_file_exists <path>`
+- `assert_directory_exists <path>`
+- `assert_command_exists <command>` — fails if the command is not on `$PATH`.
+- `assert_success` — expects `$status == 0` after a `run` call.
+- `assert_failure` — expects `$status != 0` after a `run` call.
+- `assert_output_contains <text>` — greps the captured `$output` from the last `run`.
+
+### Gotcha: `assert_output_contains` on failure cases
+The helper reads the parent shell's `$output`, so wrapping it in `run` breaks
+the check. For "should NOT contain" use negation:
 
 ```bash
-# Load qa-skills helpers (automatically loads basic helpers too)
-load helpers/qa_skills_helper
-
-@test "example testing a qa-skills script" {
-    # Set up qa-skills environment with mocks
-    setup_qa_skills_run_dir "my-skill" "TEST-123"
-    setup_qa_skills_mocks
-    
-    # Test script behavior
-    assert_script_exits_with 0 path/to/script.sh
-    assert_script_output_contains "expected output" path/to/script.sh
-    
-    # Clean up
-    cleanup_qa_skills_mocks
-    cleanup_test_dir
-}
+run some_command_that_succeeds
+! assert_output_contains "nonexistent"
 ```
-
-## Helper Functions Reference
-
-### Basic Helpers (`test_helper.bash`)
-
-- `setup_test_dir(test_name)` - Create isolated test directory
-- `cleanup_test_dir()` - Remove test directory
-- `assert_command_exists(command)` - Assert command is available
-- `assert_file_contains(file, content)` - Assert file contains text
-- `assert_directory_exists(directory)` - Assert directory exists
-- `setup_qa_skills_env()` - Set test environment variables
-
-### qa-skills Helpers (`qa_skills_helper.bash`)
-
-- `setup_qa_skills_mocks()` - Create mocks for external commands (gh, jq, curl)
-- `cleanup_qa_skills_mocks()` - Remove mocks
-- `setup_qa_skills_run_dir(skill_name, issue_key)` - Set up qa-skills output structure
-- `assert_script_exits_with(exit_code, script_path, ...args)` - Assert script exit code
-- `assert_script_output_contains(content, script_path, ...args)` - Assert script output
-
-## Environment Variables
-
-When using qa-skills helpers, these variables are automatically set:
-
-- `QA_SKILLS_TEST_MODE=true` - Indicates test mode
-- `NODE_ENV=test` - Node.js test environment
-- `SKIP_EXTERNAL_CALLS=true` - Skip external API calls
-- `DRY_RUN=true` - Enable dry-run mode
-- `ISSUE_KEY` - Set by `setup_qa_skills_run_dir`
-- `SKILL_NAME` - Set by `setup_qa_skills_run_dir`
-- `OUTPUT_DIR` - Set to qa-skills output directory structure
 
 ## Integration with Existing Tests
 
-This bash testing setup complements the existing vitest setup:
+This bash suite complements the existing vitest setup:
 
-- JavaScript/Node.js logic: Use vitest (`npm test`)
-- Bash scripts: Use bats (`npm run test:bash`)
-- Both can be run independently or together
+- JavaScript/Node.js logic: vitest via `npm run test:vitest`
+- Bash scripts: bats via `npm run test:bash`
+- Both together: `npm test`
 
 ## Best Practices
 
-1. **Isolation**: Always use `setup_test_dir` for test isolation
-2. **Cleanup**: Always call cleanup functions in tests
-3. **Mocking**: Use qa-skills mocks for external commands
-4. **Assertions**: Use helper assertions for better error messages
-5. **Test naming**: Use descriptive test names that explain the behavior being tested
+1. **Isolation** — use `setup_test_dir` (or rely on the auto `$TEST_TEMP_DIR`) so tests never write into the repo.
+2. **Cleanup** — always call `cleanup_test_dir` at the end of tests that use `setup_test_dir`.
+3. **Assertions** — prefer the helper assertions for clearer failure messages over bare `[ ... ]` tests where applicable.
+4. **Subprocess execution** — bats' `run` captures `$status`/`$output`; call helpers that read `$output` directly (not via `run`).
+5. **Descriptive names** — `@test "..."` should describe the behavior under test, not the mechanics.

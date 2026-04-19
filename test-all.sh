@@ -25,8 +25,9 @@ run_test_suite() {
 # Track overall result
 OVERALL_RESULT=0
 
-# Run JavaScript tests
-if ! run_test_suite "JavaScript (vitest)" "npm test"; then
+# Run JavaScript tests (vitest only — `npm test` also runs bats, which we run
+# separately below; use `npm run test:vitest` so each suite runs exactly once).
+if ! run_test_suite "JavaScript (vitest)" "npm run test:vitest"; then
     OVERALL_RESULT=1
 fi
 

@@ -1,16 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { runWithSlidingWindow } from '../sliding-semaphore.mjs'
-
-// Helper: create a delayed task that records when it started/finished
-function makeTimedTask(label, delayMs, results) {
-  return async () => {
-    const startedAt = Date.now()
-    await new Promise(resolve => setTimeout(resolve, delayMs))
-    const finishedAt = Date.now()
-    results.push({ label, startedAt, finishedAt })
-    return label
-  }
-}
 
 describe('runWithSlidingWindow', () => {
   it('runs all tasks and returns all results in input order', async () => {
@@ -51,33 +40,48 @@ describe('runWithSlidingWindow', () => {
   })
 
   it('starts next task as soon as a slot opens (true sliding window)', async () => {
-    // With concurrency=2: tasks 0 and 1 start immediately.
-    // Task 0 finishes fast (10ms), task 2 should start before task 1 finishes (50ms).
-    const startTimes = {}
-    const FAST = 10
-    const SLOW = 80
+    // Deterministic proof of sliding-window behavior — no wall-clock timing:
+    // - concurrency=2, so tasks 0 and 1 start immediately.
+    // - task 0 finishes synchronously; task 1 is held indefinitely by a gate.
+    // - task 2 MUST start (and finish) before task 1's gate is released,
+    //   which proves the worker picks up the next task as soon as its slot
+    //   opens (rather than waiting for the whole batch to drain).
+    const events = []
+    let releaseTask1
+    const task1Gate = new Promise(resolve => { releaseTask1 = resolve })
 
     const tasks = [
-      async () => { startTimes[0] = Date.now(); await new Promise(r => setTimeout(r, FAST)); return 0 },
-      async () => { startTimes[1] = Date.now(); await new Promise(r => setTimeout(r, SLOW)); return 1 },
-      async () => { startTimes[2] = Date.now(); await new Promise(r => setTimeout(r, FAST)); return 2 },
+      async () => { events.push('task0:start'); events.push('task0:end'); return 0 },
+      async () => { events.push('task1:start'); await task1Gate; events.push('task1:end'); return 1 },
+      async () => { events.push('task2:start'); events.push('task2:end'); return 2 },
     ]
 
-    const t0 = Date.now()
-    await runWithSlidingWindow(tasks, 2)
+    const runPromise = runWithSlidingWindow(tasks, 2)
 
-    // Task 2 should start shortly after task 0 finishes (~10ms from start),
-    // well before task 1 finishes (~80ms from start).
-    // Allow generous tolerance: task 2 must start before 60ms elapsed.
-    expect(startTimes[2] - t0).toBeLessThan(60)
+    // Drain pending microtasks so tasks 0 and 2 complete on worker 0 while
+    // worker 1 is still blocked on task 1's gate. Number of ticks is generous
+    // (>> number of awaits in the state machine) so the test is robust without
+    // depending on scheduler timing.
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+
+    expect(events).toContain('task2:end')
+    expect(events).not.toContain('task1:end')
+
+    releaseTask1()
+    const results = await runPromise
+    expect(results).toEqual([0, 1, 2])
   })
 
   it('preserves result order regardless of completion order', async () => {
-    // Task 0 is slow (50ms), task 1 is fast (5ms) — task 1 finishes first,
-    // but result at index 0 must still correspond to task 0.
+    // Deterministic: task 0 is gated so it only resolves after task 1 has
+    // already completed. Task 1 finishes first, but result[0] must still be
+    // the value from task 0.
+    let releaseSlow
+    const slowGate = new Promise(resolve => { releaseSlow = resolve })
+
     const tasks = [
-      async () => { await new Promise(r => setTimeout(r, 50)); return 'slow' },
-      async () => { await new Promise(r => setTimeout(r, 5));  return 'fast' },
+      async () => { await slowGate; return 'slow' },
+      async () => { releaseSlow(); return 'fast' },
     ]
     const results = await runWithSlidingWindow(tasks, 2)
     expect(results[0]).toBe('slow')
@@ -118,5 +122,17 @@ describe('runWithSlidingWindow', () => {
     const results = await runWithSlidingWindow(tasks, concurrency)
     expect(results).toHaveLength(count)
     expect(results).toEqual(Array.from({ length: count }, (_, i) => i))
+  })
+
+  it.each([
+    ['zero', 0],
+    ['negative', -3],
+    ['NaN', NaN],
+    ['non-number', 'abc'],
+    ['undefined', undefined],
+  ])('clamps invalid concurrency (%s) to at least 1 instead of silently no-op', async (_label, badValue) => {
+    const tasks = [async () => 'a', async () => 'b', async () => 'c']
+    const results = await runWithSlidingWindow(tasks, badValue)
+    expect(results).toEqual(['a', 'b', 'c'])
   })
 })

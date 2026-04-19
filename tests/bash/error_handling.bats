@@ -46,10 +46,11 @@ load 'helpers/test_helper'
     assert_output_contains "world"
     assert_output_contains "hello world"
 
-    # Test failure case
+    # Test failure case — call helper directly (not via `run`) so it evaluates
+    # against the previous run's $output. `run assert_output_contains ...` would
+    # execute in a subshell where $output isn't the captured parent value.
     run bash -c "echo 'hello world'; exit 0"
-    run assert_output_contains "nonexistent"
-    [ "$status" -eq 1 ]
+    ! assert_output_contains "nonexistent"
 }
 
 @test "run_in_qa_skills_root preserves exit codes" {

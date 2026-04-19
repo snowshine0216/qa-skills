@@ -296,16 +296,6 @@ EOF
 }
 EOF
 
-    cat > "${RUN_DIR}/run.json" << EOF
-{
-  "data_fetched_at": null,
-  "output_generated_at": null,
-  "jira_published_at": null,
-  "feishu_published_at": null,
-  "spawn_sessions": {}
-}
-EOF
-
     # Should fail gracefully when .gen-manifest.json is missing
     run bash "${REPO_ROOT}/skills/rca-orchestrator/scripts/phase3_generate_rcas.sh" "${RUN_DATE}" "--post"
     error_status="$status"

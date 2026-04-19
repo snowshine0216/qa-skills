@@ -5,15 +5,14 @@
  * Uses real filesystem temp dirs, controlled Jenkins API fixtures, and TEST_SPAWN_OUTPUT_MODE=materialize
  * so no LLM API calls are made.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
+import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest'
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { fileURLToPath } from 'node:url'
 
 import { buildImagePairRequest, parseClassification } from '../../skills/jenkins/scripts/analyze-image.mjs'
 import { runFromManifest } from '../../lib/spawn-from-manifest.mjs'
-import { buildReport, buildOverview, categorizeResults } from '../../skills/jenkins/scripts/build-report.mjs'
+import { buildReport, buildOverview } from '../../skills/jenkins/scripts/build-report.mjs'
 import { buildRunKey } from '../../skills/jenkins/scripts/analyze.mjs'
 import { extractFailures, matchArtifactsToTests } from '../../skills/jenkins/scripts/extract-failures.mjs'
 
@@ -78,9 +77,23 @@ const STUB_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // Helpers
 // ---------------------------------------------------------------------------
 
+// Track temp dirs created by this test file so we can remove them at the end.
+// Prevents leakage of `jenkins-flow-test-*` folders under the OS temp dir,
+// which adds up quickly in CI where the suite runs on every change.
+const createdTempDirs = []
+
 function createTempDir() {
-  return mkdtempSync(join(tmpdir(), 'jenkins-flow-test-'))
+  const dir = mkdtempSync(join(tmpdir(), 'jenkins-flow-test-'))
+  createdTempDirs.push(dir)
+  return dir
 }
+
+afterAll(() => {
+  for (const dir of createdTempDirs) {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  createdTempDirs.length = 0
+})
 
 function writePng(filePath) {
   mkdirSync(resolve(filePath, '..'), { recursive: true })

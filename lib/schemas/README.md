@@ -23,15 +23,15 @@ Prevent contract drift between skills by:
 import { validateMetadata, validateFinalFailures } from 'lib/schemas/index.mjs'
 
 // Validate metadata.json
-const metadata = { jobUrl: 'http://ci/job/123', date: '2026-04-19' }
+const metadata = { jobUrl: 'http://ci/job/123', date: '2026-04-19', baseUrl: null }
 if (validateMetadata(metadata)) {
   console.log('✓ Valid metadata')
 } else {
   console.log('✗ Invalid metadata (warnings logged)')
 }
 
-// Validate final-failures.json
-const failures = [{ tcId: 'TC001', specFile: 'test.spec.js' }]
+// Validate final-failures.json (tcId, specFile, errorMsg all required)
+const failures = [{ tcId: 'TC001', specFile: 'test.spec.js', errorMsg: 'AssertionError' }]
 if (validateFinalFailures(failures)) {
   console.log('✓ Valid failures')
 }
@@ -69,13 +69,17 @@ function processMetadata(metadata: JobMetadata) {
 
 ## Artifact Schemas
 
+These mirror the contract enforced by `schema-validator.mjs`. Fields marked
+`Required` must be present with the declared type; optional fields may be
+omitted, but when present they must satisfy the stated type/shape.
+
 ### metadata.json
 
 ```typescript
 {
-  jobUrl: string      // Required: Full Jenkins job URL
-  date: string        // Required: Date in YYYY-MM-DD format
-  baseUrl?: string    // Optional: Base URL of app under test
+  jobUrl: string           // Required: Full Jenkins job URL
+  date: string             // Required: Date in YYYY-MM-DD format
+  baseUrl: string | null   // Required: Base URL of app under test (null allowed)
 }
 ```
 
@@ -84,19 +88,19 @@ function processMetadata(metadata: JobMetadata) {
 ```typescript
 Array<{
   tcId: string                 // Required: Test case ID
-  specFile?: string           // Optional: Spec file path
-  errorMsg?: string           // Optional: Error message
-  spectreUrl?: string         // Optional: Spectre URL for image failures
-  verdict?: {                 // Optional: Orchestrator verdict
-    verdict: 'false_alarm' | 'real_failure' | 'update_baseline' | 'pending'
-    reason?: string
+  specFile: string             // Required: Spec file path
+  errorMsg: string             // Required: Error message
+  spectreUrl?: string          // Optional: Spectre URL for image failures
+  verdict?: {                  // Optional: Orchestrator verdict (if present, both fields required)
+    verdict: 'false_alarm' | 'real_failure' | 'update_baseline' | 'pending'  // Required
+    reason: string                                                           // Required
   }
-  images?: {                  // Optional: Image artifacts
-    baselineImg?: string
-    actualImg?: string
-    diffImg?: string
-    spectreStatus?: 'ok' | 'error'
-  } | null
+  images?: {                   // Optional: Image artifacts (if present, all fields required)
+    baselineImg: string        // Required
+    actualImg: string          // Required
+    diffImg: string            // Required
+    spectreStatus: string      // Required (e.g. 'ok' | 'error')
+  }
 }>
 ```
 
