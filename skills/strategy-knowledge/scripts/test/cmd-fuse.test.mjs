@@ -41,6 +41,22 @@ describe('cmd-fuse orchestrator emit', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it('exits 1 with error when --fuse-output is given but spawn_manifest_fuse.json is missing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cmd-fuse-'))
+    mkdirSync(join(dir, 'operational'), { recursive: true })
+    writeFileSync(join(dir, '_catalog.json'), JSON.stringify({ schema_version: 1, content_hash: 'x', entries: [] }))
+    const rawDir = join(dir, 'raw', 'qa-browser-test', 'BCIN-2681')
+    mkdirSync(rawDir, { recursive: true })
+    const fuseOutFile = join(rawDir, 'llm_fuse_output.md')
+    writeFileSync(fuseOutFile, 'content')
+    const res = spawnSync(process.execPath, [
+      CMD, dir, '--source', 'qa-browser-test', '--run', 'BCIN-2681', '--fuse-output', fuseOutFile,
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    expect(res.status).toBe(1)
+    expect(res.stderr).toMatch(/missing manifest/i)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it('prints a message and exits 0 when fewer than 2 same-source articles exist', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cmd-fuse-'))
     mkdirSync(join(dir, 'operational'), { recursive: true })

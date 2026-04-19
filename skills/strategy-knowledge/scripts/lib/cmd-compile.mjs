@@ -12,7 +12,7 @@
 import { join, dirname, resolve } from 'node:path'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { compile, compileFromLlmOutput, truncateRawContent, readRawFiles, loadCatalogSlugs, writeFusedArticle } from './articleCompiler.mjs'
+import { compile, compileFromLlmOutput, truncateRawContent, readRawFiles, loadCatalogSlugs, loadCatalogEntries, writeFusedArticle } from './articleCompiler.mjs'
 import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
@@ -132,10 +132,15 @@ async function runOrchestratorResume() {
     const rawRunDir = join(knowledgeDir, 'raw', source, runKey)
     mkdirSync(rawRunDir, { recursive: true })
     const fuseOutFile = join(rawRunDir, 'llm_fuse_output.md')
+    const sourceKey = `${source}/${runKey}`
+    const catalogEntries = loadCatalogEntries(knowledgeDir)
+    const archiveEntries = catalogEntries
+      .filter(e => e.source === sourceKey && e.status !== 'reviewed' && e.slug !== result.target.slug)
+      .map(e => ({ slug: e.slug, type: e.type }))
     const fuseManifest = {
       ...buildFuseManifest({ source, runKey, prompt: fusePrompt, outputFile: fuseOutFile }),
       _target: { slug: result.target.slug, type: result.target.type },
-      _archives: [],
+      _archives: archiveEntries,
     }
     const fuseManifestPath = join(rawRunDir, 'spawn_manifest_fuse.json')
     writeFileSync(fuseManifestPath, JSON.stringify(fuseManifest, null, 2))

@@ -91,4 +91,16 @@ describe('buildFuseCompilePrompt', () => {
     })
     expect(prompt).toMatch(/do not drop .*key facts/i)
   })
+
+  it('appends the USAGE_REPORTING_INSTRUCTION so the cost tracker can parse token counts', () => {
+    const prompt = buildFuseCompilePrompt({
+      existingArticle,
+      newRawContent: 'x',
+      target,
+      source: 'qa-browser-test/BCIN-2681',
+      runKey: 'BCIN-2681',
+      nowIso: '2026-04-19T00:00:00Z',
+    })
+    expect(prompt).toContain('## Usage reporting (REQUIRED)')
+  })
 })

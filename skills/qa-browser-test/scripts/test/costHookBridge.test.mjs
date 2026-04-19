@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { buildStageFileMap } from '../lib/costHookBridge.mjs'
 
 describe('buildStageFileMap', () => {
-  it('returns the 8 base stages for an empty task (no scenarios, no wiki injection)', () => {
+  it('returns the 7 base stages for an empty task (no scenarios, no wiki injection)', () => {
     const map = buildStageFileMap({ runDir: '/tmp/run', task: {} })
     expect(Object.keys(map)).toEqual(expect.arrayContaining([
       'dependency_classification',
