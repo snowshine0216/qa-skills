@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runProfileCollection } from '../lib/runStage.mjs'
-import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+import { defaultTask, defaultRun, saveState } from '../lib/workflowState.mjs'
 
 let tmpDir
 beforeEach(() => {
@@ -41,5 +41,33 @@ describe('runProfileCollection — manifest emission', () => {
     expect(manifest.profiles.length).toBe(1)
     expect(manifest.profiles[0].name).toBe('p1')
     expect(manifest.profiles[0].missing.length).toBeGreaterThan(0)
+  })
+})
+
+describe('runProfileCollection — auto-complete path', () => {
+  it('writes profiles_snapshot.json and marks completed when registry has everything', async () => {
+    const registryPath = join(tmpDir, 'registry.json')
+    writeFileSync(registryPath, JSON.stringify({
+      version: 1,
+      default_profile: 'p1',
+      profiles: {
+        p1: {
+          role: 'library', url: 'https://x', username: 'u', password: 'p',
+          project: 'P', target_path: '/x/',
+        },
+      },
+    }))
+
+    const { task, run, state, opts } = setupRun({
+      objects: { strategy_objects: [{ name: 'A', creation_profile: 'p1', scenarios: ['s1'] }], standalone_files: [] },
+      registryPath,
+    })
+    await saveState(state)
+    const result = await runProfileCollection(state, opts)
+
+    expect(existsSync(join(tmpDir, 'profiles_snapshot.json'))).toBe(true)
+    expect(result.task.stages.profile_collection.status).toBe('completed')
+    const snapshot = JSON.parse(readFileSync(join(tmpDir, 'profiles_snapshot.json'), 'utf8'))
+    expect(snapshot.profiles.p1.role).toBe('library')
   })
 })
