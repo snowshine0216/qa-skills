@@ -28,6 +28,8 @@ How to add: `bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh <KEY>`
 
 ## qa-plan-v2 dashboard — replace inline onclick with addEventListener
 
+**Status:** ✅ COMPLETED (2026-04-19)
+
 **What:** `dashboard.mjs:42` builds cell onclick attributes by interpolating `escapeHtml(caseId)` and `escapeHtml(phaseId)` inside a JavaScript string literal. The browser decodes HTML entities before the onclick JS parses, so a single-quote in the interpolated value would close the JS string. Current inputs are controlled (JIRA keys like `BCIN-7289`, phase IDs like `phase4a`) so real-world risk is nil, but a defensive refactor to `data-case`/`data-phase` attributes with a delegated event listener removes the latent coupling and would also make the dashboard safer against future fixtures with unusual IDs.
 
 **Why:** Flagged during pre-landing review on `claude/pedantic-carson-c7faa9`. Not shipped with the initial PR to keep scope minimal.
@@ -37,6 +39,9 @@ How to add: `bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh <KEY>`
 ---
 
 ## qa-plan-orchestrator advisory gate
+
+**Status:** ✅ COMPLETED (2026-04-19) 
+**Implementation:** Added `bypass-review | <reviewer-id> | <reason>` terminal status with audit logging to `run.bypass_audit_log[]`
 
 **What:** Add an escape hatch for cases where an advisory finding is genuinely inapplicable and `accepted-risk` is not expressive enough (e.g., AI hallucination flags on scope-correct content). Without a bypass, an advisory finding that can't be dismissed blocks all `accept` verdicts.
 
