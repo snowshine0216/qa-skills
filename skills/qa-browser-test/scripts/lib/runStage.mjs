@@ -30,6 +30,8 @@ import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLe
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
+import { loadRegistry } from './profileRegistry.mjs'
+import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -277,6 +279,63 @@ async function runDependencyClassification(state, opts) {
     attempt: (run.spawn_history || []).filter(s => s.stage === 'dependency_classification').length + 1,
   })
 
+  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  throw spawnSignal(manifestPath)
+}
+
+export async function runProfileCollection(state, opts) {
+  const { task, run } = state
+  if (task.stages.profile_collection?.status === 'completed') return state
+
+  // Resume check: if in_progress and profiles_snapshot.json exists → complete
+  if (task.stages.profile_collection?.status === 'in_progress') {
+    const snapshotExists = await fileExists(join(opts.runDir, 'profiles_snapshot.json'))
+    if (snapshotExists) {
+      const { task: completedTask, run: completedRun } = finishStage(task, run, 'profile_collection')
+      return { ...state, task: completedTask, run: completedRun }
+    }
+  }
+
+  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), { strategy_objects: [], standalone_files: [] })
+  const registry = await loadRegistry(opts.registryPath)
+
+  const manifest = buildProfilesManifest({
+    runId: task.run_id,
+    runDir: opts.runDir,
+    registryPath: opts.registryPath,
+    objectsToCreate,
+    registry,
+    runtimeProfiles: opts.runtimeProfiles || {},
+    flagOverrides: opts.flagOverrides || {},
+    cliDefault: opts.cliDefault || null,
+  })
+
+  const needsPrompt = manifest.profiles.some((p) => p.missing.length > 0 || p.conflicts.length > 0)
+  if (!needsPrompt && manifest.profiles.length > 0) {
+    // Auto-complete: write snapshot directly and advance
+    const runDefault = opts.cliDefault
+      || registry.default_profile
+      || (manifest.profiles[0]?.name ?? null)
+    const snapshot = {
+      version: 1,
+      default_profile: runDefault,
+      profiles: Object.fromEntries(manifest.profiles.map((p) => [p.name, p.known])),
+    }
+    await writeJson(join(opts.runDir, 'profiles_snapshot.json'), snapshot)
+    const { task: completedTask, run: completedRun } = finishStage(task, run, 'profile_collection')
+    await saveState({ ...state, task: completedTask, run: completedRun })
+    return { ...state, task: completedTask, run: completedRun }
+  }
+
+  const manifestPath = join(opts.runDir, 'spawn_manifest_profiles.json')
+  await writeJson(manifestPath, manifest)
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'profile_collection')
+  const runWithHistory = appendSpawnHistory(updatedRun, {
+    stage: 'profile_collection',
+    subagent: 'orchestrator',
+    manifest: manifestPath,
+    status: 'pending',
+  })
   await saveState({ ...state, task: updatedTask, run: runWithHistory })
   throw spawnSignal(manifestPath)
 }
@@ -1122,6 +1181,7 @@ const STAGE_HANDLERS = {
   init: runInit,
   knowledge_retrieval: runKnowledgeRetrieval,
   dependency_classification: runDependencyClassification,
+  profile_collection: runProfileCollection,
   test_plan: runTestPlan,
   review: runReview,
   user_plan_approval: runUserPlanApproval,

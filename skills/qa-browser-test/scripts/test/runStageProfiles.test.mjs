@@ -1,0 +1,45 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { runProfileCollection } from '../lib/runStage.mjs'
+import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+
+let tmpDir
+beforeEach(() => {
+  tmpDir = mkdtempSync(join(tmpdir(), 'runStageProf-'))
+  mkdirSync(join(tmpDir, 'context'))
+})
+afterEach(() => { rmSync(tmpDir, { recursive: true, force: true }) })
+
+function setupRun({ objects, registryPath }) {
+  const task = defaultTask('R', '/plan.md', null, {})
+  task.stages.dependency_classification.status = 'completed'
+  const run = defaultRun('R')
+  writeFileSync(join(tmpDir, 'objects_to_create.json'), JSON.stringify(objects))
+  writeFileSync(join(tmpDir, 'context', 'environment.json'), JSON.stringify({ envs: {} }))
+  // Write task.json and run.json so saveState inside the handler can persist state
+  const taskPath = join(tmpDir, 'task.json')
+  const runPath = join(tmpDir, 'run.json')
+  writeFileSync(taskPath, JSON.stringify(task))
+  writeFileSync(runPath, JSON.stringify(run))
+  const state = { taskPath, runPath, task, run, runDir: tmpDir }
+  return { task, run, state, opts: { runDir: tmpDir, registryPath, cliDefault: null, flagOverrides: {}, supportingOverrides: {}, runtimeProfiles: {} } }
+}
+
+describe('runProfileCollection — manifest emission', () => {
+  it('emits spawn_manifest_profiles.json when registry is empty and prompts are needed', async () => {
+    const { state, opts } = setupRun({
+      objects: { strategy_objects: [{ name: 'A', creation_profile: 'p1', scenarios: ['s1'] }], standalone_files: [] },
+      registryPath: join(tmpDir, 'registry.json'),
+    })
+    await expect(runProfileCollection(state, opts)).rejects.toMatchObject({ type: 'SpawnSignal' })
+    const path = join(tmpDir, 'spawn_manifest_profiles.json')
+    expect(existsSync(path)).toBe(true)
+    const manifest = JSON.parse(readFileSync(path, 'utf8'))
+    expect(manifest.type).toBe('profile_collection')
+    expect(manifest.profiles.length).toBe(1)
+    expect(manifest.profiles[0].name).toBe('p1')
+    expect(manifest.profiles[0].missing.length).toBeGreaterThan(0)
+  })
+})
