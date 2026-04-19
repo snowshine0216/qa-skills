@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'child_process'
-import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from 'fs'
+import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -144,5 +144,71 @@ describe('qa-skills update', () => {
     expect(result.status).toBe(1)
     const output = result.stdout + result.stderr
     expect(output.toLowerCase()).toMatch(/uncommitted|dirty|changes/)
+  })
+})
+
+// ── qa-skills update (clone-based) ───────────────────────────────────────────
+// Tests that set up an upstream git repo + a clone, then copy bin/qa-skills
+// into the clone so SCRIPT_DIR resolves to the clone's directory.
+describe('qa-skills update (clone-based)', () => {
+  let upstream, home
+
+  beforeEach(() => {
+    upstream = mkdtempSync(join(tmpdir(), 'qa-skills-upstream-'))
+    home = mkdtempSync(join(tmpdir(), 'qa-skills-home-'))
+
+    // Build minimal upstream with a VERSION file, a seed article, and a setup script
+    spawnSync('git', ['-C', upstream, 'init', '-q', '-b', 'main'], { encoding: 'utf8' })
+    writeFileSync(join(upstream, 'VERSION'), '0.1.0\n')
+    mkdirSync(join(upstream, 'knowledge', 'domain'), { recursive: true })
+    writeFileSync(join(upstream, 'knowledge', 'domain', 'seed.md'), `---
+title: Seed
+type: domain
+tags: [seed]
+source: "upstream/seed"
+status: reviewed
+created_at: "2026-04-19T00:00:00Z"
+updated_at: "2026-04-19T00:00:00Z"
+---
+
+# Seed
+Upstream content.
+`)
+    writeFileSync(join(upstream, 'setup'), '#!/usr/bin/env bash\nexit 0\n')
+    spawnSync('chmod', ['+x', join(upstream, 'setup')])
+    spawnSync('git', ['-C', upstream, 'add', '-A'], { encoding: 'utf8' })
+    spawnSync('git', ['-C', upstream, 'commit', '-q', '-m', 'seed'], {
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' },
+    })
+
+    // Clone upstream into home
+    spawnSync('git', ['clone', '-q', upstream, home], { encoding: 'utf8' })
+
+    // Copy the real bin/qa-skills into the clone so SCRIPT_DIR → home, then commit it
+    mkdirSync(join(home, 'bin'), { recursive: true })
+    writeFileSync(join(home, 'bin', 'qa-skills'), readFileSync(SCRIPT, 'utf-8'))
+    spawnSync('chmod', ['+x', join(home, 'bin', 'qa-skills')])
+    spawnSync('git', ['-C', home, 'add', 'bin/qa-skills'], { encoding: 'utf8' })
+    spawnSync('git', ['-C', home, 'commit', '-q', '-m', 'add qa-skills'], {
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' },
+    })
+  })
+
+  afterEach(() => {
+    rmSync(upstream, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  })
+
+  it('clean tree, no upstream changes: prints "Already up to date"', () => {
+    const bin = join(home, 'bin', 'qa-skills')
+    const r = spawnSync('bash', [bin, 'update'], {
+      cwd: home,
+      encoding: 'utf8',
+      env: { ...process.env, CI: 'true' },
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout + r.stderr).toMatch(/Already up to date|Pulling latest changes/)
   })
 })
