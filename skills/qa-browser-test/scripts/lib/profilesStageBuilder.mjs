@@ -55,6 +55,7 @@ export function buildProfilesManifest({
   runtimeProfiles,
   flagOverrides,
   cliDefault,
+  supportingOverrides,
 }) {
   const runDefault = resolveDefaultProfile(registry, cliDefault)
   const needed = extractProfilesNeeded(objectsToCreate, runDefault)
@@ -64,7 +65,11 @@ export function buildProfilesManifest({
     const runProfile = runtimeProfiles[name] || {}
     const flagProfile = flagOverrides[name] || {}
     const base = computeMissingFields(name, regProfile, runProfile, flagProfile)
-    return { ...base, used_by: needed.used_by[name] || [] }
+    const supportingList = (supportingOverrides || {})[name]
+    const known = supportingList
+      ? { ...base.known, supporting_objects: supportingList }
+      : base.known
+    return { ...base, known, used_by: needed.used_by[name] || [] }
   })
 
   return {

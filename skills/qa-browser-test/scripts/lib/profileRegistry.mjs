@@ -50,30 +50,61 @@ export function mergeProfileWithOverrides(profile, overrides) {
 }
 
 export const REQUIRED_PROFILE_FIELDS = Object.freeze([
-  'role', 'url', 'username', 'password', 'project', 'target_path',
+  'role', 'project', 'target_path',
 ])
+
+function hasNonEmptyString(value) {
+  return typeof value === 'string' && value.length > 0
+}
 
 export function missingRequiredFields(profile) {
   const p = profile || {}
-  return REQUIRED_PROFILE_FIELDS.filter((f) => {
-    const v = p[f]
-    return typeof v !== 'string' || v.length === 0
-  })
+  const missing = REQUIRED_PROFILE_FIELDS.filter((field) => !hasNonEmptyString(p[field]))
+
+  if (!hasNonEmptyString(p.url) && !hasNonEmptyString(p.url_slot)) {
+    missing.push('url')
+  }
+  if (!hasNonEmptyString(p.user_slot)) {
+    if (!hasNonEmptyString(p.username)) missing.push('username')
+    if (!hasNonEmptyString(p.password)) missing.push('password')
+  }
+
+  return missing
 }
 
-const CONFLICTABLE_FIELDS = ['url', 'username', 'password', 'project', 'target_path']
+const DIRECT_CONFLICTABLE_FIELDS = ['project', 'target_path']
+
+function detectFieldConflict(reg, run, field) {
+  const regVal = reg[field]
+  const runVal = run[field]
+  if (!hasNonEmptyString(regVal)) return []
+  if (!hasNonEmptyString(runVal)) return []
+  if (regVal === runVal) return []
+  return [{ field, registry_value: regVal, runtime_value: runVal }]
+}
 
 export function detectConflicts(registryProfile, runtimeProfile) {
   const reg = registryProfile || {}
   const run = runtimeProfile || {}
-  return CONFLICTABLE_FIELDS.flatMap((field) => {
-    const regVal = reg[field]
-    const runVal = run[field]
-    if (typeof regVal !== 'string' || regVal.length === 0) return []
-    if (typeof runVal !== 'string' || runVal.length === 0) return []
-    if (regVal === runVal) return []
-    return [{ field, registry_value: regVal, runtime_value: runVal }]
-  })
+  const conflicts = DIRECT_CONFLICTABLE_FIELDS.flatMap((field) => detectFieldConflict(reg, run, field))
+
+  if (hasNonEmptyString(reg.url) && hasNonEmptyString(run.url)) {
+    conflicts.push(...detectFieldConflict(reg, run, 'url'))
+  } else if (hasNonEmptyString(reg.url_slot) && hasNonEmptyString(run.url_slot)) {
+    conflicts.push(...detectFieldConflict(reg, run, 'url_slot'))
+  }
+
+  if (hasNonEmptyString(reg.user_slot) && hasNonEmptyString(run.user_slot)) {
+    conflicts.push(...detectFieldConflict(reg, run, 'user_slot'))
+  } else if (
+    hasNonEmptyString(reg.username) && hasNonEmptyString(reg.password) &&
+    hasNonEmptyString(run.username) && hasNonEmptyString(run.password)
+  ) {
+    conflicts.push(...detectFieldConflict(reg, run, 'username'))
+    conflicts.push(...detectFieldConflict(reg, run, 'password'))
+  }
+
+  return conflicts
 }
 
 export async function loadRegistry(path) {

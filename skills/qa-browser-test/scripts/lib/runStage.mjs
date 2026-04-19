@@ -71,6 +71,7 @@ function parseArgs(argv) {
     else if (rest[i] === '--profiles-list') { opts.profilesListMode = true }
     else if (rest[i] === '--profiles-delete') { opts.profilesDeleteMode = rest[++i] }
     else if (rest[i] === '--profile-registry') { opts.profileRegistry = rest[++i] }
+    else if (rest[i] === '--profile') { opts.profileCliDefault = rest[++i] }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -312,6 +313,7 @@ export async function runProfileCollection(state, opts) {
     runtimeProfiles: opts.runtimeProfiles || {},
     flagOverrides: opts.flagOverrides || {},
     cliDefault: opts.cliDefault || null,
+    supportingOverrides: opts.supportingOverrides || {},
   })
 
   const needsPrompt = manifest.profiles.some((p) => p.missing.length > 0 || p.conflicts.length > 0)
@@ -1323,13 +1325,14 @@ async function main() {
 
   // Thread profile opts from envParserCli through to stage handlers
   const profileOpts = opts.profiles || {}
+  const defaultRegistryPath = join(homedir(), '.qa-skills', 'qa-browser-test', 'profiles.json')
   const stageOpts = {
     ...opts,
-    registryPath: profileOpts.registryPath,
-    cliDefault: profileOpts.cliDefault || null,
+    registryPath: profileOpts.registryPath || opts.profileRegistry || defaultRegistryPath,
+    cliDefault: profileOpts.cliDefault || opts.profileCliDefault || null,
     flagOverrides: profileOpts.overrides || {},
     supportingOverrides: profileOpts.supporting || {},
-    runtimeProfiles: {},
+    runtimeProfiles: profileOpts.overrides || {},
   }
 
   try {

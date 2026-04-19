@@ -166,19 +166,17 @@ describe('profileRegistry — mergeProfileWithOverrides', () => {
 import { missingRequiredFields, REQUIRED_PROFILE_FIELDS } from '../lib/profileRegistry.mjs'
 
 describe('profileRegistry — missingRequiredFields', () => {
-  it('exports the canonical required field list', () => {
-    expect(REQUIRED_PROFILE_FIELDS).toEqual([
-      'role', 'url', 'username', 'password', 'project', 'target_path',
-    ])
+  it('exports the canonical required field list (no url/credentials — slot-aware)', () => {
+    expect(REQUIRED_PROFILE_FIELDS).toEqual(['role', 'project', 'target_path'])
   })
 
   it('returns all fields for an empty profile', () => {
     expect(missingRequiredFields({})).toEqual([
-      'role', 'url', 'username', 'password', 'project', 'target_path',
+      'role', 'project', 'target_path', 'url', 'username', 'password',
     ])
   })
 
-  it('omits fields that are non-empty strings', () => {
+  it('omits fields that are non-empty strings (direct credentials)', () => {
     const profile = {
       role: 'library', url: 'https://x', username: 'u',
       password: 'p', project: 'P', target_path: '/x/',
@@ -193,6 +191,30 @@ describe('profileRegistry — missingRequiredFields', () => {
     }
     expect(missingRequiredFields(profile)).toEqual(['url'])
   })
+
+  it('accepts url_slot in place of url', () => {
+    const profile = {
+      role: 'library', url_slot: 'default', username: 'u',
+      password: 'p', project: 'P', target_path: '/x/',
+    }
+    expect(missingRequiredFields(profile)).toEqual([])
+  })
+
+  it('accepts user_slot in place of username+password', () => {
+    const profile = {
+      role: 'library', url: 'https://x', user_slot: 'admin',
+      project: 'P', target_path: '/x/',
+    }
+    expect(missingRequiredFields(profile)).toEqual([])
+  })
+
+  it('accepts both url_slot and user_slot', () => {
+    const profile = {
+      role: 'library', url_slot: 'default', user_slot: 'admin',
+      project: 'P', target_path: '/x/',
+    }
+    expect(missingRequiredFields(profile)).toEqual([])
+  })
 })
 
 import { detectConflicts } from '../lib/profileRegistry.mjs'
@@ -205,31 +227,54 @@ describe('profileRegistry — detectConflicts', () => {
   })
 
   it('returns empty array when values match', () => {
-    const registry = { url: 'https://a', username: 'u' }
-    const runtime = { url: 'https://a', username: 'u' }
+    const registry = { url: 'https://a', username: 'u', password: 'p' }
+    const runtime = { url: 'https://a', username: 'u', password: 'p' }
     expect(detectConflicts(registry, runtime)).toEqual([])
   })
 
   it('returns a conflict entry when url differs', () => {
-    const registry = { url: 'https://a', username: 'u' }
+    const registry = { url: 'https://a' }
     const runtime = { url: 'https://b' }
     expect(detectConflicts(registry, runtime)).toEqual([
       { field: 'url', registry_value: 'https://a', runtime_value: 'https://b' },
     ])
   })
 
-  it('reports multiple conflicts', () => {
-    const registry = { url: 'https://a', username: 'u' }
-    const runtime = { url: 'https://b', username: 'v' }
+  it('reports url + direct-credential conflicts when both sides have full credentials', () => {
+    const registry = { url: 'https://a', username: 'u', password: 'p1' }
+    const runtime = { url: 'https://b', username: 'v', password: 'p2' }
     expect(detectConflicts(registry, runtime)).toEqual([
       { field: 'url', registry_value: 'https://a', runtime_value: 'https://b' },
       { field: 'username', registry_value: 'u', runtime_value: 'v' },
+      { field: 'password', registry_value: 'p1', runtime_value: 'p2' },
     ])
   })
 
   it('ignores fields missing from registry', () => {
     const registry = {}
     const runtime = { url: 'https://b' }
+    expect(detectConflicts(registry, runtime)).toEqual([])
+  })
+
+  it('detects url_slot conflict', () => {
+    const registry = { url_slot: 'default' }
+    const runtime = { url_slot: 'staging' }
+    expect(detectConflicts(registry, runtime)).toEqual([
+      { field: 'url_slot', registry_value: 'default', runtime_value: 'staging' },
+    ])
+  })
+
+  it('detects user_slot conflict', () => {
+    const registry = { user_slot: 'admin' }
+    const runtime = { user_slot: 'viewer' }
+    expect(detectConflicts(registry, runtime)).toEqual([
+      { field: 'user_slot', registry_value: 'admin', runtime_value: 'viewer' },
+    ])
+  })
+
+  it('does not flag direct-credential conflict when only one side has full credentials', () => {
+    const registry = { username: 'u' }
+    const runtime = { username: 'v' }
     expect(detectConflicts(registry, runtime)).toEqual([])
   })
 })

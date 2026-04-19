@@ -64,7 +64,7 @@ describe('profilesStageBuilder — computeMissingFields', () => {
   it('lists REQUIRED fields absent from registry + runtime + flag overrides', () => {
     const result = computeMissingFields('p1', {}, {}, {})
     expect(result.missing).toEqual([
-      'role', 'url', 'username', 'password', 'project', 'target_path',
+      'role', 'project', 'target_path', 'url', 'username', 'password',
     ])
   })
 
