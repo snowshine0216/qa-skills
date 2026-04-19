@@ -80,6 +80,11 @@ describe('standaloneFileCreatorBuilder', () => {
       // Should still produce a valid prompt (empty spec)
       expect(prompt).toContain('{}')
     })
+
+    it('standalone file creator prompt includes shared USAGE_REPORTING_INSTRUCTION', () => {
+      const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir')
+      expect(prompt).toMatch(/## Usage reporting \(REQUIRED\)/)
+    })
   })
 
   describe('buildStandaloneFileCreatorRequest', () => {

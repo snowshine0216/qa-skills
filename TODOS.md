@@ -316,6 +316,13 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 
 ## qa-browser-test
 
+> **Completed 2026-04-19 (branch `claude/thirsty-williamson-8669a8`):**
+> - Cost tracker fix (PR 1): `costHookBridge.mjs` dynamic 13-stage map + `collectUsageReportsWithFallback` + `USAGE_REPORTING_INSTRUCTION` enforced across all subagent prompt builders and agent definition files.
+> - Wiki dedup/fuse (PR 2): `mergeDetector.mjs` same-source + tag/title Jaccard detector; `fusePromptBuilder`, `fuseManifestBuilder`, `cmd-fuse.mjs`; `articleCompiler.mjs` fuse signal; `run.sh fuse` subcommand; `compilePromptBuilder.mjs` `source_history` field.
+> - BCIN-2681 migration: fused two draft duplicates → single article `system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681.md`; duplicate archived.
+>
+> **Remaining follow-ups (pending):** See items below.
+
 ### progressReconciler double-run idempotency
 
 **What:** `reconcileProgress(runDir)` is not idempotent across multiple runs against fail/blocked scenarios. Symptom: running `--reconcile-progress` twice in a row leaves 10 `[~]` markers instead of 5. Root cause: on the second pass, `STEP_BOX_PATTERN` only matches `[ ]` lines; `stepIdx` resets to 0 but `markerGlyph` still applies at `stepIdx === stepsPass + 1` — so the next-still-`[ ]` step gets ticked with the status glyph again. The Status Summary block is still correct; only the step-level glyph counts overstate failures.
@@ -381,6 +388,39 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 **Effort:** S
 **Priority:** ~~P1~~ DONE (claude/clever-feynman)
 **Depends on:** Fix scenario result file extension mismatch
+
+### Capture Copilot `<usage>` stdout in spawn-bridge orchestrator path
+
+**What:** Modify `lib/spawn-bridge.mjs` orchestrator runtime to try to capture `<usage>...</usage>` stdout from the Copilot subagent runtime and write `usage_<stage>.json` sidecars next to the subagent output file. The cost tracker would then pick these up via the existing `collectUsageReportsWithFallback` + `parseUsageSidecar` path.
+
+**Why:** Parked as out-of-scope in the 2026-04-19 cost-tracking + wiki-dedup design spec. The design ports `qa-plan-orchestrator`'s cost-tracker pattern to `qa-browser-test` (broad stage map + `estimateTokensFromText` fallback + `USAGE_REPORTING_INSTRUCTION` on every subagent prompt). That covers output-side tokens via self-reporting or char/4 estimation. Input-side tokens and true precision still require the bridge to capture Copilot runtime usage. Revisit only if A+C is insufficient after a real end-to-end run.
+
+**Priority:** P3
+**Depends on:** A+C cost-tracker port landed and evaluated against a real run.
+
+---
+
+### Cross-skill wiki article fuse (qa-plan-orchestrator ↔ qa-browser-test)
+
+**What:** Extend the wiki merge detector + fuse flow to also consider articles sourced from a different skill when topic overlap is high. Today the 2026-04-19 design locks same-source fuse to `(skill, runKey)` and uses a tag+title heuristic only within the same skill namespace. Cross-skill means `qa-plan-orchestrator/BCIN-2681` and `qa-browser-test/BCIN-2681` could converge on one article if they cover the same operational topic.
+
+**Why:** Scoped out of the 2026-04-19 design to keep the first rollout single-skill and reduce blast radius. Cross-skill fuse is speculative YAGNI until we see real cross-skill duplicates accumulate in `knowledge/operational/`.
+
+**Priority:** P3
+**Depends on:** Single-skill fuse (2026-04-19 design) shipped and stable.
+
+---
+
+### Retroactive/scheduled wiki fuse reconciliation
+
+**What:** Beyond the one-shot `strategy-knowledge fuse` CLI shipped with the 2026-04-19 design, add a scheduled or watched reconciler that periodically scans `knowledge/` for duplicates (same-source or high-overlap) and emits a review manifest. Could run nightly or on pre-commit.
+
+**Why:** The one-shot CLI handles known duplicates at runtime. A scheduled reconciler would catch drift where new articles slip past the merge detector (e.g., LLM picks a title that falls below the tag+title threshold). Deferred until we have post-ship data showing real drift volume.
+
+**Priority:** P4
+**Depends on:** Single-skill fuse (2026-04-19 design) shipped; ≥4 weeks of run data to judge drift frequency.
+
+---
 
 ## Completed
 

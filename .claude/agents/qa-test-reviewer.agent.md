@@ -36,3 +36,4 @@ Output:
 
 Be specific. Name the scenario IDs that have issues. Quote the test plan text that needs fixing.
 Do NOT edit the test plan — report findings only.
+- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.

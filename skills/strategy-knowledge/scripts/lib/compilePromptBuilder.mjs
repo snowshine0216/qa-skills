@@ -2,10 +2,11 @@
 // No I/O, no callBridge — that lives in the orchestrator-driven cmd-compile.mjs path.
 
 import { parse } from './articleFrontmatter.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 const VALID_TYPES = new Set(['domain', 'operational'])
 const ALLOWED_FM_FIELDS = new Set([
-  'title', 'type', 'tags', 'source', 'source_files',
+  'title', 'type', 'tags', 'source', 'source_files', 'source_history',
   'created_at', 'updated_at', 'status',
 ])
 const WORD_LIMIT = 6000
@@ -46,6 +47,8 @@ IMPORTANT: Output ONLY the markdown file. No explanation or commentary.
 RAW INPUT:
 
 ${rawContent}
+
+${USAGE_REPORTING_INSTRUCTION}
 `
 }
 

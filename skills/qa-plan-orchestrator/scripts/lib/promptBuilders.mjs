@@ -14,6 +14,9 @@ import {
   readJson,
   syncTaskDraftState,
 } from './workflowState.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+
+export { USAGE_REPORTING_INSTRUCTION }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = join(__dirname, '..', '..')
@@ -21,21 +24,6 @@ const SKILL_ROOT = join(__dirname, '..', '..')
 const DEFAULT_AGENT_ID = 'qa-plan-orchestrator'
 const DEFAULT_RUNTIME = 'subagent'
 const DEFAULT_MODE = 'run'
-
-export const USAGE_REPORTING_INSTRUCTION = `## Usage reporting (REQUIRED)
-
-At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
-
-\`\`\`
-## Usage
-
-- input_tokens: 0
-- output_tokens: 0
-- cache_read_tokens: 0
-- cache_creation_tokens: 0
-\`\`\`
-
-If a number is not available, record it as 0. Do not omit the section — the cost tracker relies on it to reconcile usage.`
 
 function getNormalizedTaskText(request) {
   return request?.request?.task || ''

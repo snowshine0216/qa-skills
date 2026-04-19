@@ -65,3 +65,4 @@ Write a single JSON file (`objects_to_create.json`) with two arrays:
 - `created` is always `false`
 - Empty arrays are valid when there are no dependencies of that type
 - Write ONLY valid JSON to the output file — no markdown wrapping, no explanations
+- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.

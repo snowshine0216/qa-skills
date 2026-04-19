@@ -21,6 +21,7 @@ import {
   stripCodeFences,
   truncateRawContent,
 } from './compilePromptBuilder.mjs'
+import { findMergeTarget } from './mergeDetector.mjs'
 
 export { truncateRawContent }
 
@@ -76,6 +77,26 @@ export async function compileFromLlmOutput({ source, runKey, llmOutput, knowledg
       typeof f === 'string' && !f.startsWith('/') && !f.includes('..'))
   }
 
+  const catalogEntries = loadCatalogEntries(knowledgeDir)
+  const merge = findMergeTarget({ catalogEntries, newFrontmatter: cleanFm })
+  if (merge) {
+    const targetPath = join(knowledgeDir, merge.target.type, `${merge.target.slug}.md`)
+    let existingArticle = ''
+    try { existingArticle = readFileSync(targetPath, 'utf-8') } catch { /* missing; treat as no fuse */ }
+    if (existingArticle) {
+      return {
+        needsFuse: true,
+        target: merge.target,
+        targetPath,
+        existingArticle,
+        proposedFrontmatter: cleanFm,
+        proposedBody: body,
+        reason: merge.reason,
+        warnings,
+      }
+    }
+  }
+
   const articleType = cleanFm.type
   const articleDir = join(knowledgeDir, articleType)
   mkdirSync(articleDir, { recursive: true })
@@ -123,6 +144,14 @@ function loadCatalogSlugs(knowledgeDir) {
   } catch { return [] }
 }
 
+function loadCatalogEntries(knowledgeDir) {
+  const catalogPath = join(knowledgeDir, '_catalog.json')
+  try {
+    const catalog = JSON.parse(readFileSync(catalogPath, 'utf-8'))
+    return (catalog.entries || []).filter(e => e && e.slug)
+  } catch { return [] }
+}
+
 function findAvailableSlug(dir, baseSlug) {
   if (!existsSync(join(dir, `${baseSlug}.md`))) return baseSlug
   let counter = 2
@@ -134,5 +163,40 @@ function buildRetryCommand(source, runKey) {
   return `bash skills/strategy-knowledge/scripts/run.sh compile --source ${source} --run ${runKey}`
 }
 
+export async function writeFusedArticle({ knowledgeDir, target, fusedLlmOutput, sourcesToArchive = [] }) {
+  const cleaned = stripCodeFences(fusedLlmOutput)
+  const validation = validateAndPrepareArticle(cleaned)
+  if (!validation.ok) {
+    return { error: `Invalid fused article: ${validation.reason}` }
+  }
+  const { frontmatter, body } = validation
+  if (!frontmatter.created_at) {
+    return { error: 'Fused article frontmatter is missing created_at — must be preserved from existing article.' }
+  }
+  const cleanFm = whitelistFrontmatter(frontmatter)
+  cleanFm.status = 'draft'
+  const targetDir = join(knowledgeDir, target.type)
+  mkdirSync(targetDir, { recursive: true })
+  const articlePath = join(targetDir, `${target.slug}.md`)
+  const finalContent = serialize(cleanFm, body)
+  const tmpPath = `${articlePath}.tmp`
+  writeFileSync(tmpPath, finalContent, 'utf-8')
+  renameSync(tmpPath, articlePath)
+
+  const archived = []
+  for (const source of sourcesToArchive) {
+    try {
+      const src = join(knowledgeDir, source.type, `${source.slug}.md`)
+      if (existsSync(src)) {
+        const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+        const dest = `${src}.archived-${stamp}`
+        renameSync(src, dest)
+        archived.push(dest)
+      }
+    } catch { /* continue archiving other sources */ }
+  }
+  return { articlePath, archived }
+}
+
 // Internal exports for orchestrator-pattern callers (cmd-compile.mjs).
-export { readRawFiles, loadCatalogSlugs, buildRetryCommand }
+export { readRawFiles, loadCatalogSlugs, loadCatalogEntries, buildRetryCommand }
