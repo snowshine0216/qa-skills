@@ -194,3 +194,42 @@ describe('profileRegistry — missingRequiredFields', () => {
     expect(missingRequiredFields(profile)).toEqual(['url'])
   })
 })
+
+import { detectConflicts } from '../lib/profileRegistry.mjs'
+
+describe('profileRegistry — detectConflicts', () => {
+  it('returns empty array when runtime values are absent', () => {
+    const registry = { url: 'https://a' }
+    const runtime = {}
+    expect(detectConflicts(registry, runtime)).toEqual([])
+  })
+
+  it('returns empty array when values match', () => {
+    const registry = { url: 'https://a', username: 'u' }
+    const runtime = { url: 'https://a', username: 'u' }
+    expect(detectConflicts(registry, runtime)).toEqual([])
+  })
+
+  it('returns a conflict entry when url differs', () => {
+    const registry = { url: 'https://a', username: 'u' }
+    const runtime = { url: 'https://b' }
+    expect(detectConflicts(registry, runtime)).toEqual([
+      { field: 'url', registry_value: 'https://a', runtime_value: 'https://b' },
+    ])
+  })
+
+  it('reports multiple conflicts', () => {
+    const registry = { url: 'https://a', username: 'u' }
+    const runtime = { url: 'https://b', username: 'v' }
+    expect(detectConflicts(registry, runtime)).toEqual([
+      { field: 'url', registry_value: 'https://a', runtime_value: 'https://b' },
+      { field: 'username', registry_value: 'u', runtime_value: 'v' },
+    ])
+  })
+
+  it('ignores fields missing from registry', () => {
+    const registry = {}
+    const runtime = { url: 'https://b' }
+    expect(detectConflicts(registry, runtime)).toEqual([])
+  })
+})

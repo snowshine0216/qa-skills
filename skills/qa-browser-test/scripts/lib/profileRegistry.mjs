@@ -57,3 +57,18 @@ export function missingRequiredFields(profile) {
     return typeof v !== 'string' || v.length === 0
   })
 }
+
+const CONFLICTABLE_FIELDS = ['url', 'username', 'password', 'project', 'target_path']
+
+export function detectConflicts(registryProfile, runtimeProfile) {
+  const reg = registryProfile || {}
+  const run = runtimeProfile || {}
+  return CONFLICTABLE_FIELDS.flatMap((field) => {
+    const regVal = reg[field]
+    const runVal = run[field]
+    if (typeof regVal !== 'string' || regVal.length === 0) return []
+    if (typeof runVal !== 'string' || runVal.length === 0) return []
+    if (regVal === runVal) return []
+    return [{ field, registry_value: regVal, runtime_value: runVal }]
+  })
+}
