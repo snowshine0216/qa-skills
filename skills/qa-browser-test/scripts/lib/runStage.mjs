@@ -14,6 +14,7 @@ import { readFile, writeFile, unlink, cp, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, dirname, resolve, basename } from 'node:path'
+import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import {
   loadState, saveState, defaultTask, defaultRun,
@@ -30,7 +31,7 @@ import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLe
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
-import { loadRegistry, mergeProfileWithOverrides } from './profileRegistry.mjs'
+import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
@@ -67,6 +68,9 @@ function parseArgs(argv) {
     else if (rest[i] === '--fallback-used') { opts.fallbackUsed = rest[++i] === 'true' }
     else if (rest[i] === '--started-at') { opts.startedAt = rest[++i] }
     else if (rest[i] === '--completed-at') { opts.completedAt = rest[++i] }
+    else if (rest[i] === '--profiles-list') { opts.profilesListMode = true }
+    else if (rest[i] === '--profiles-delete') { opts.profilesDeleteMode = rest[++i] }
+    else if (rest[i] === '--profile-registry') { opts.profileRegistry = rest[++i] }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -1225,6 +1229,20 @@ const STAGE_HANDLERS = {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
+
+  if (opts.profilesListMode) {
+    const reg = await loadRegistry(opts.profileRegistry || opts.profiles?.registryPath || join(homedir(), '.qa-skills', 'qa-browser-test', 'profiles.json'))
+    process.stdout.write(JSON.stringify(reg, null, 2) + '\n')
+    return
+  }
+  if (opts.profilesDeleteMode) {
+    const path = opts.profileRegistry || opts.profiles?.registryPath || join(homedir(), '.qa-skills', 'qa-browser-test', 'profiles.json')
+    const reg = await loadRegistry(path)
+    const next = deleteProfile(reg, opts.profilesDeleteMode)
+    await saveRegistry(path, next)
+    process.stdout.write(`Deleted profile: ${opts.profilesDeleteMode}\n`)
+    return
+  }
 
   if (!opts.stage || !opts.runDir) {
     console.error('Usage: runStage.mjs <stage|write-meta> <runDir> [options]')
