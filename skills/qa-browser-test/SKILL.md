@@ -38,6 +38,7 @@ and outputs back into the wiki knowledge base via `strategy-knowledge`.
 | 1 | Init | Validate inputs, create output directory, initialize state | `task.json`, `run.json`, `context/` |
 | 2 | Knowledge Retrieval | Bootstrap wiki catalog if missing; retrieve operational knowledge from `strategy-knowledge` via `lib/wiki-retrieval.mjs`; write `context/wiki_knowledge.md`. Non-fatal — marked `completed` even if no articles found. | `context/wiki_knowledge.md` (if articles found) |
 | 3 | Dependency Classification | LLM subagent reads QA plan, writes `objects_to_create.json` with meaningful names and `created: false` defaults. Does not halt — pipeline advances immediately. | `objects_to_create.json`, `spawn_manifest_dep_classifier.json` |
+| 3.5 | Profile Collection | Loads registry + `objects_to_create.json`, builds `spawn_manifest_profiles.json`. Orchestrator prompts for missing/conflicting fields, writes `profiles_snapshot.json`. Auto-completes when registry has everything; errors under `--skip-confirm` if incomplete. | `spawn_manifest_profiles.json`, `profiles_snapshot.json` |
 | 4 | Test Plan Creation | `qa-test-planner` subagent reads `objects_to_create.json` and writes `test_progress.md` with exact object names in every step | `test_progress.md`, `spawn_manifest_test_plan.json` |
 | 5 | Review | `qa-test-reviewer` reviews `test_progress.md` against 6 rubrics (always on) | `review_result.md`, `spawn_manifest_review.json` |
 | 5.5 | User Plan Approval | Orchestrator-driven: pauses for human review of `test_progress.md`; loops back through Stage 4+5 if feedback provided; skipped when `--skip-confirm` is set | `spawn_manifest_user_approval.json`, `user_approval_result.json` (consumed), `user_feedback_iteration_N.md` (if revised) |
@@ -90,6 +91,44 @@ Stage 3 writes one JSON file listing every dependency. Names are meaningful iden
 - `env_info: {}` is always empty from Stage 3 — the orchestrator collects values in Stage 6 via `AskUserQuestion`
 - `created: false` everywhere — Stage 6 flips to `true` on success
 
+## Stage 3.5 — Profile Collection (Orchestrator-Driven)
+
+Stage 3.5 emits `spawn_manifest_profiles.json` when any creation profile is
+missing fields or conflicts with runtime values. Read `type` from the manifest:
+
+**`type: "profile_collection"`** — for each entry in `manifest.profiles[]`:
+
+1. Show `used_by[]` so the user sees which objects/scenarios depend on this
+   profile.
+2. For each `conflicts[]` entry, `AskUserQuestion` with three choices:
+   - Use runtime value `<X>` and update registry
+   - Use runtime value `<X>` for this run only
+   - Keep registry value `<Y>` (ignore runtime)
+3. For each field in `missing[]`, prompt once. Password fields are prompted
+   through the same path (plaintext storage is explicit — see Registry Secrecy
+   Contract below).
+4. If `supporting_objects_prompt: true`, ask once per profile whether any
+   existing datasets / attributes / filters should be recorded; repeat until
+   the user enters blank.
+5. Merge answers into `known`; write `profiles_snapshot.json` with just the
+   profiles this run touched. Update the global registry at
+   `manifest.registry_path` for every field the user did not mark "this run
+   only".
+6. Call `--resume <RUN_ID>`.
+
+If there is nothing to prompt (no `missing`, no `conflicts`), Stage 3.5 writes
+the snapshot itself and marks `completed` without emitting a manifest.
+
+## Registry Secrecy Contract
+
+`~/.qa-skills/qa-browser-test/profiles.json` stores test-environment
+credentials (including passwords) in plaintext JSON. The file is written with
+mode `0600`; its parent directory with mode `0700`. Passwords travel
+user-scoped only — never commit the registry, never copy it to shared
+locations, and never reuse production credentials in it. The per-run
+`environment.json` continues to carry only a `pass_env` reference and is safe
+to preserve alongside runs.
+
 ## Stage 5.5 — User Plan Approval (Orchestrator-Driven)
 
 Stage 5.5 emits `spawn_manifest_user_approval.json` and exits. Read `type` from the manifest before acting:
@@ -113,7 +152,7 @@ Stage 5.5 emits `spawn_manifest_user_approval.json` and exits. Read `type` from 
 Stage 6 emits `spawn_manifest_objects.json` and exits. The main Claude session takes over:
 
 1. **Approval prompt** via `AskUserQuestion`: proceed with creating N standalone files and M strategy objects?
-2. **Env info** via `AskUserQuestion` for each strategy object whose `env_info` is empty.
+2. `env_info` is pre-filled from `profiles_snapshot.json` (Stage 3.5). The orchestrator no longer prompts per-object for env info.
 3. **Standalone files**: spawn `qa-standalone-file-creator` subagents (one per file).
 4. **Strategy objects**: orchestrator drives browser creation via playwright-cli skill (no subagent).
 5. **Per-item bookkeeping**: after each success, flip `created: true` in `objects_to_create.json`, update the corresponding row in `test_progress.md`, and update `task.json`/`run.json`.
@@ -214,6 +253,21 @@ bash skills/qa-browser-test/scripts/run.sh \
 | `--skip-confirm` | Skip the Stage 5.5 user plan approval gate (for CI/automation) | No |
 | `--reconcile-progress` | Replay step-tick + Status Summary writes against existing `scenario_result_*.json` files; also lifts any `skipped` stages back to `pending` so they can re-run on `--resume` (used to bring older runs onto the new schema). | No |
 | `--status <RUN_ID>` | Print run status and exit | No |
+
+**Profile flags (all optional; see Stage 3.5):**
+
+| Flag | Description | Repeatable |
+|------|-------------|-----|
+| `--profile <name>` | Override the run's default profile (else registry default). | No |
+| `--profile-registry <path>` | Override registry location. Default `~/.qa-skills/qa-browser-test/profiles.json`. | No |
+| `--profile-project <name>=<value>` | Non-interactive profile project. | Yes |
+| `--profile-path <name>=<value>` | Non-interactive profile target path. | Yes |
+| `--profile-role <name>=<role>` | `library` / `webstation` / `bi_web`. | Yes |
+| `--profile-url-slot <name>=<slot>` | Link profile URL to an existing URL slot. | Yes |
+| `--profile-user-slot <name>=<slot>` | Link profile user to an existing user slot. | Yes |
+| `--profile-supporting <name>=<obj_name>:<type>:<location>` | Append a supporting platform object. | Yes |
+| `--profiles-list` | Print the registry JSON and exit. | No |
+| `--profiles-delete <name>` | Delete a named profile and exit. | No |
 
 ## Environment URL Conventions (MicroStrategy)
 

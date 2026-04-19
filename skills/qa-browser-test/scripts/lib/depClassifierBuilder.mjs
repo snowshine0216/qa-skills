@@ -81,6 +81,7 @@ Analyze the QA plan above and produce a JSON file listing every dependency neede
 2. **Strategy objects** — Platform objects that must exist in the test environment (dashboards, reports, dossiers, prompts, etc.).
    - Name them with a clear prefix and PascalCase (e.g., \`QA-AttrQual-Category-Dashboard\`).
    - Leave \`env_info: {}\` — environment details will be collected later.
+   - Fill in \`creation_profile\` with a short descriptive kebab-case name (e.g., \`admin-shared\`, \`bced-4945-folder\`). Reuse the same profile for objects that share creation context (same user, same folder, same project). Use \`"default"\` if unsure.
 
 ## Rules
 
@@ -119,6 +120,7 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
       "when_to_use": "Prompted dossier used by scenarios 08, 10 for category attribute import.",
       "creation_steps": "Create dashboard with category attribute import grid.",
       "scenarios": ["scenario-08", "scenario-10"],
+      "creation_profile": "admin-shared",
       "env_info": {},
       "created": false
     }

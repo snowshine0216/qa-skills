@@ -16,6 +16,9 @@
 
 import { writeFileSync } from 'node:fs'
 import { buildEnvs, stripPasswords, EnvParseError } from './envParser.mjs'
+import { parseProfileFlags } from './profileCli.mjs'
+import { homedir } from 'node:os'
+import { join as pathJoin } from 'node:path'
 
 function parseArgv(argv) {
   const collect = {
@@ -59,6 +62,40 @@ function parseArgv(argv) {
 // Pure: shell-escape a string for single-quoted safe assignment.
 function shellEscape(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`
+}
+
+/**
+ * Pure: parse argv into opts for use by the stage pipeline.
+ * Handles --profile-* flags (delegating to profileCli.parseProfileFlags)
+ * and --profiles-list / --profiles-delete short-circuits.
+ */
+export function parseCliArgs(argv) {
+  const opts = {}
+
+  const profileFlags = parseProfileFlags(argv)
+
+  // --profile-registry is a plain path value (not name=value)
+  let registryPath = null
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--profile-registry') { registryPath = argv[++i] }
+  }
+  if (!registryPath) {
+    registryPath = pathJoin(homedir(), '.qa-skills', 'qa-browser-test', 'profiles.json')
+  }
+
+  opts.profiles = {
+    cliDefault: profileFlags.cliDefault,
+    registryPath,
+    overrides: profileFlags.overrides,
+    supporting: profileFlags.supporting,
+  }
+
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--profiles-list') opts.profilesListMode = true
+    if (argv[i] === '--profiles-delete') opts.profilesDeleteMode = argv[++i]
+  }
+
+  return opts
 }
 
 function main() {
@@ -126,4 +163,8 @@ function main() {
   process.exit(0)
 }
 
-main()
+import { realpathSync } from 'node:fs'
+const _realArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })()
+if (import.meta.url === `file://${_realArgv1}`) {
+  main()
+}

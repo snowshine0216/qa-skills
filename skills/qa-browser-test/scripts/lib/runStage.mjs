@@ -14,6 +14,7 @@ import { readFile, writeFile, unlink, cp, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, dirname, resolve, basename } from 'node:path'
+import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import {
   loadState, saveState, defaultTask, defaultRun,
@@ -31,6 +32,8 @@ import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLe
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
+import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './profileRegistry.mjs'
+import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -66,6 +69,10 @@ function parseArgs(argv) {
     else if (rest[i] === '--fallback-used') { opts.fallbackUsed = rest[++i] === 'true' }
     else if (rest[i] === '--started-at') { opts.startedAt = rest[++i] }
     else if (rest[i] === '--completed-at') { opts.completedAt = rest[++i] }
+    else if (rest[i] === '--profiles-list') { opts.profilesListMode = true }
+    else if (rest[i] === '--profiles-delete') { opts.profilesDeleteMode = rest[++i] }
+    else if (rest[i] === '--profile-registry') { opts.profileRegistry = rest[++i] }
+    else if (rest[i] === '--profile') { opts.profileCliDefault = rest[++i] }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -278,6 +285,83 @@ async function runDependencyClassification(state, opts) {
     attempt: (run.spawn_history || []).filter(s => s.stage === 'dependency_classification').length + 1,
   })
 
+  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  throw spawnSignal(manifestPath)
+}
+
+export async function runProfileCollection(state, opts) {
+  const { task, run } = state
+  if (task.stages.profile_collection?.status === 'completed') return state
+
+  // Resume check: if in_progress and profiles_snapshot.json exists → complete
+  if (task.stages.profile_collection?.status === 'in_progress') {
+    const snapshotExists = await fileExists(join(opts.runDir, 'profiles_snapshot.json'))
+    if (snapshotExists) {
+      const { task: completedTask, run: completedRun } = finishStage(task, run, 'profile_collection')
+      return { ...state, task: completedTask, run: completedRun }
+    }
+  }
+
+  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), { strategy_objects: [], standalone_files: [] })
+  const registry = await loadRegistry(opts.registryPath)
+
+  const manifest = buildProfilesManifest({
+    runId: task.run_id,
+    runDir: opts.runDir,
+    registryPath: opts.registryPath,
+    objectsToCreate,
+    registry,
+    runtimeProfiles: opts.runtimeProfiles || {},
+    flagOverrides: opts.flagOverrides || {},
+    cliDefault: opts.cliDefault || null,
+    supportingOverrides: opts.supportingOverrides || {},
+  })
+
+  const needsPrompt = manifest.profiles.some((p) => p.missing.length > 0 || p.conflicts.length > 0)
+
+  if (manifest.profiles.length === 0) {
+    const { task: t, run: r } = finishStage(task, run, 'profile_collection', {
+      status: 'skipped',
+      skipped_reason: 'no strategy objects require profiles',
+    })
+    await saveState({ ...state, task: t, run: r })
+    return { ...state, task: t, run: r }
+  }
+
+  if (needsPrompt && task.flags?.skip_confirm) {
+    const missingByProfile = manifest.profiles
+      .filter((p) => p.missing.length > 0 || p.conflicts.length > 0)
+      .map((p) => `${p.name}: missing [${p.missing.join(', ')}]${p.conflicts.length ? `, conflicts on [${p.conflicts.map((c) => c.field).join(', ')}]` : ''}`)
+      .join('; ')
+    throw new Error(
+      `profile_collection: cannot prompt under --skip-confirm. Missing fields — ${missingByProfile}. Populate the registry or pass --profile-* flags.`,
+    )
+  }
+  if (!needsPrompt && manifest.profiles.length > 0) {
+    // Auto-complete: write snapshot directly and advance
+    const runDefault = opts.cliDefault
+      || registry.default_profile
+      || (manifest.profiles[0]?.name ?? null)
+    const snapshot = {
+      version: 1,
+      default_profile: runDefault,
+      profiles: Object.fromEntries(manifest.profiles.map((p) => [p.name, p.known])),
+    }
+    await writeJson(join(opts.runDir, 'profiles_snapshot.json'), snapshot)
+    const { task: completedTask, run: completedRun } = finishStage(task, run, 'profile_collection')
+    await saveState({ ...state, task: completedTask, run: completedRun })
+    return { ...state, task: completedTask, run: completedRun }
+  }
+
+  const manifestPath = join(opts.runDir, 'spawn_manifest_profiles.json')
+  await writeJson(manifestPath, manifest)
+  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'profile_collection')
+  const runWithHistory = appendSpawnHistory(updatedRun, {
+    stage: 'profile_collection',
+    subagent: 'orchestrator',
+    manifest: manifestPath,
+    status: 'pending',
+  })
   await saveState({ ...state, task: updatedTask, run: runWithHistory })
   throw spawnSignal(manifestPath)
 }
@@ -572,20 +656,40 @@ async function runUserPlanApproval(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
-async function runObjectCreation(state, opts) {
+export async function runObjectCreation(state, opts) {
   const { task, run } = state
   if (task.stages.object_creation.status === 'completed' || task.stages.object_creation.status === 'skipped') {
     return state
   }
 
   // Read objects_to_create.json — if it doesn't exist or is empty, skip
-  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  let objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
   if (!objectsToCreate) {
     const { task: updatedTask, run: updatedRun } = finishStage(task, run, 'object_creation', {
       status: 'skipped',
       skipped_reason: 'objects_to_create.json not found',
     })
     return { ...state, task: updatedTask, run: updatedRun }
+  }
+
+  // Stage 3.5 snapshot merge — pre-fill env_info from profile+overrides.
+  // Safe no-op if snapshot absent (legacy run or no profiles needed).
+  const snapshotPath = join(opts.runDir, 'profiles_snapshot.json')
+  if (await fileExists(snapshotPath)) {
+    const snapshot = await readJson(snapshotPath, { profiles: {}, default_profile: null })
+    const runDefault = snapshot.default_profile
+    const strategyObjs = objectsToCreate.strategy_objects || []
+    const mergedObjs = strategyObjs.map((obj) => {
+      const profileName = obj.creation_profile || runDefault || 'default'
+      const profile = snapshot.profiles[profileName]
+      if (!profile) return obj
+      const envInfo = mergeProfileWithOverrides(profile, obj.creation_profile_overrides)
+      return { ...obj, env_info: envInfo }
+    })
+    if (mergedObjs.length > 0) {
+      objectsToCreate = { ...objectsToCreate, strategy_objects: mergedObjs }
+      await writeJson(join(opts.runDir, 'objects_to_create.json'), objectsToCreate)
+    }
   }
 
   const standaloneFiles = (objectsToCreate.standalone_files || []).filter(f => !f.created)
@@ -1123,6 +1227,7 @@ const STAGE_HANDLERS = {
   init: runInit,
   knowledge_retrieval: runKnowledgeRetrieval,
   dependency_classification: runDependencyClassification,
+  profile_collection: runProfileCollection,
   test_plan: runTestPlan,
   review: runReview,
   user_plan_approval: runUserPlanApproval,
@@ -1137,6 +1242,20 @@ const STAGE_HANDLERS = {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
+
+  if (opts.profilesListMode) {
+    const reg = await loadRegistry(opts.profileRegistry || opts.profiles?.registryPath || join(homedir(), '.qa-skills', 'qa-browser-test', 'profiles.json'))
+    process.stdout.write(JSON.stringify(reg, null, 2) + '\n')
+    return
+  }
+  if (opts.profilesDeleteMode) {
+    const path = opts.profileRegistry || opts.profiles?.registryPath || join(homedir(), '.qa-skills', 'qa-browser-test', 'profiles.json')
+    const reg = await loadRegistry(path)
+    const next = deleteProfile(reg, opts.profilesDeleteMode)
+    await saveRegistry(path, next)
+    process.stdout.write(`Deleted profile: ${opts.profilesDeleteMode}\n`)
+    return
+  }
 
   if (!opts.stage || !opts.runDir) {
     console.error('Usage: runStage.mjs <stage|write-meta> <runDir> [options]')
@@ -1205,8 +1324,24 @@ async function main() {
     return
   }
 
+  // Thread profile opts from envParserCli through to stage handlers
+  const profileOpts = opts.profiles || {}
+  const defaultRegistryPath = join(homedir(), '.qa-skills', 'qa-browser-test', 'profiles.json')
+  const stageOpts = {
+    ...opts,
+    registryPath: profileOpts.registryPath || opts.profileRegistry || defaultRegistryPath,
+    cliDefault: profileOpts.cliDefault || opts.profileCliDefault || null,
+    flagOverrides: profileOpts.overrides || {},
+    supportingOverrides: profileOpts.supporting || {},
+    // runtimeProfiles intentionally mirrors flagOverrides: CLI flag-overrides are the
+    // only runtime source available here, so they serve double duty — filling in missing
+    // fields (via flagOverrides in mergeLayered) and driving conflict detection against
+    // the registry (via runtimeProfiles in detectConflicts).
+    runtimeProfiles: profileOpts.overrides || {},
+  }
+
   try {
-    state = await handler(state, opts)
+    state = await handler(state, stageOpts)
     await saveState(state)
   } catch (err) {
     if (err?.type === 'SpawnSignal') {
@@ -1228,10 +1363,40 @@ import { realpathSync } from 'node:fs'
 const _realArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })()
 
 if (import.meta.url === `file://${_realArgv1}`) {
-  main().catch((err) => {
-    console.error(err.message)
-    process.exit(1)
-  })
+  // Handle 'run-stage profile_collection' subcommand for subprocess testing
+  if (process.argv[2] === 'run-stage' && process.argv[3] === 'profile_collection') {
+    const argv = process.argv.slice(4)
+    const runDirIdx = argv.indexOf('--run-dir')
+    const registryIdx = argv.indexOf('--registry')
+    const runDir = runDirIdx !== -1 ? argv[runDirIdx + 1] : null
+    const registryPath = registryIdx !== -1 ? argv[registryIdx + 1] : null
+    if (!runDir) { console.error('--run-dir required'); process.exit(1) }
+    ;(async () => {
+      try {
+        const state = await loadState(runDir, { runId: 'smoke', qaPlanPath: '', envs: null })
+        await runProfileCollection(state, {
+          runDir,
+          registryPath,
+          cliDefault: null,
+          flagOverrides: {},
+          runtimeProfiles: {},
+          supportingOverrides: {},
+        })
+      } catch (err) {
+        if (err?.type === 'SpawnSignal') {
+          console.log(`SPAWN_MANIFEST: ${err.manifestPath}`)
+          process.exit(0)
+        }
+        console.error(err.message)
+        process.exit(1)
+      }
+    })()
+  } else {
+    main().catch((err) => {
+      console.error(err.message)
+      process.exit(1)
+    })
+  }
 }
 
 // ---------------------------------------------------------------------------

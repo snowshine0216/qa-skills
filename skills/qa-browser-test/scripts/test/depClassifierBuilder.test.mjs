@@ -198,3 +198,26 @@ describe('buildDepClassifierPrompt — Usage block', () => {
     expect(prompt).toMatch(/cache_creation_tokens/)
   })
 })
+
+describe('depClassifierBuilder — creation_profile instruction', () => {
+  it('instructs the classifier to set a creation_profile on every strategy object', () => {
+    const prompt = buildDepClassifierPrompt('qa plan', 'X-1', '/run', '')
+    expect(prompt).toMatch(/creation_profile/i)
+    expect(prompt).toMatch(/kebab-case/i)
+  })
+
+  it('includes creation_profile in the schema example', () => {
+    const prompt = buildDepClassifierPrompt('qa plan', 'X-1', '/run', '')
+    expect(prompt).toMatch(/"creation_profile":\s*"[a-z0-9-]+"/)
+  })
+
+  it('tells the classifier to reuse the same profile for objects that share context', () => {
+    const prompt = buildDepClassifierPrompt('qa plan', 'X-1', '/run', '')
+    expect(prompt).toMatch(/reuse the same/i)
+  })
+
+  it('uses the string "default" as the fallback name', () => {
+    const prompt = buildDepClassifierPrompt('qa plan', 'X-1', '/run', '')
+    expect(prompt).toMatch(/"default"/)
+  })
+})

@@ -108,6 +108,10 @@ SKIP_CONFIRM=""
 SCENARIO_FILTER=""
 RECONCILE_PROGRESS=""
 ENV_ARGS=()
+PROFILE_REGISTRY=""
+PROFILE_NAME=""
+PROFILES_LIST=""
+PROFILES_DELETE=""
 
 reject_legacy_flag() {
   local flag="$1"
@@ -183,6 +187,28 @@ while [[ $# -gt 0 ]]; do
         printf 'Error: --scenario requires comma-separated IDs\n\n' >&2
         usage >&2
         exit 1
+      fi
+      ;;
+    --profile-registry)
+      shift
+      PROFILE_REGISTRY="${1:-}"
+      if [[ -z "${PROFILE_REGISTRY}" ]]; then
+        printf 'Error: --profile-registry requires a path\n\n' >&2; usage >&2; exit 1
+      fi
+      ;;
+    --profile)
+      shift
+      PROFILE_NAME="${1:-}"
+      if [[ -z "${PROFILE_NAME}" ]]; then
+        printf 'Error: --profile requires a name\n\n' >&2; usage >&2; exit 1
+      fi
+      ;;
+    --profiles-list) PROFILES_LIST="true" ;;
+    --profiles-delete)
+      shift
+      PROFILES_DELETE="${1:-}"
+      if [[ -z "${PROFILES_DELETE}" ]]; then
+        printf 'Error: --profiles-delete requires a profile name\n\n' >&2; usage >&2; exit 1
       fi
       ;;
     --*)
@@ -299,6 +325,18 @@ run_stage() {
   fi
 }
 
+# Early-exit modes: profile registry list/delete (no run state needed)
+if [[ -n "${PROFILES_LIST}" ]]; then
+  node "${SCRIPT_DIR}/lib/runStage.mjs" profile_collection . --profiles-list \
+    ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"}
+  exit 0
+fi
+if [[ -n "${PROFILES_DELETE}" ]]; then
+  node "${SCRIPT_DIR}/lib/runStage.mjs" profile_collection . --profiles-delete "${PROFILES_DELETE}" \
+    ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"}
+  exit 0
+fi
+
 log_info "--- Stage 1: Init ---"
 run_stage init --qa-plan "${QA_PLAN:-}"
 
@@ -307,6 +345,11 @@ run_stage knowledge_retrieval
 
 log_info "--- Stage 3: Dependency Classification ---"
 run_stage dependency_classification
+
+log_info "--- Stage 3.5: Profile Collection ---"
+run_stage profile_collection \
+  ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"} \
+  ${PROFILE_NAME:+--profile "${PROFILE_NAME}"}
 
 log_info "--- Stage 4: Test Plan Creation ---"
 run_stage test_plan

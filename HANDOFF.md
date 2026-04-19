@@ -1,14 +1,18 @@
 # Handoff Document
-*Last updated: 2026-04-19 12:15 GMT+8*
+*Last updated: 2026-04-19 ~14:55 GMT+8*
 
 ## Goal
 
-Fix two problems in `skills/qa-browser-test/` surfaced on the BCIN-2681 run:
+Enhance `skills/qa-browser-test` so that, when tests need to create strategy
+objects, the skill collects and **persists** the creation context — project,
+target path, user, URL (library/webstation/bi_web), and supporting datasets —
+so the user isn't re-prompted on every run. Requirements: support multiple
+values matched to different scenarios, prompt for missing info, save
+correctly, and cover the prompt/save flow with tests.
 
-1. **Cost report shows all zeros** (`output/qa-browser-test/BCIN-2681/cost_report.md`) — token coverage 1/13 stages, totals 0 across the board.
-2. **Wiki injection creates duplicate articles every run** — three same-source articles for BCIN-2681 in `knowledge/operational/`, all `status: draft`, heavy Key Facts overlap.
-
-**Worktree branch:** `claude/thirsty-williamson-8669a8` (this worktree).
+**Branch:** `claude/hardcore-curran-24fd98` (worktree)
+**Base:** `main` at `34afb83`
+**Local commits ahead of main:** `9a6438c` (spec), `34e72f5` (plan)
 
 ---
 
@@ -16,133 +20,132 @@ Fix two problems in `skills/qa-browser-test/` surfaced on the BCIN-2681 run:
 
 ### Design Phase — ✅ COMPLETED
 
-- Full design spec written and committed: [docs/superpowers/specs/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup-design.md](docs/superpowers/specs/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup-design.md)
-- User-approved solution direction:
-  - **Cost tracker: A + C** — port qa-plan-orchestrator's pattern (broad dynamic stage map + estimator fallback) *and* enforce `USAGE_REPORTING_INSTRUCTION` on every subagent prompt.
-  - **Wiki dedup: Hybrid detector + LLM fuse** — same-source lock first, then tag+title overlap heuristic (≥2 shared tags, Jaccard ≥ 0.4). On match, re-prompt `qa-wiki-compiler` with both articles to emit one unified article written to the existing slug.
-  - **One-shot migration CLI** — `bash skills/strategy-knowledge/scripts/run.sh fuse --source qa-browser-test --run BCIN-2681` to consolidate the three BCIN-2681 articles.
-- Three "out of scope" items parked in [TODOS.md](TODOS.md).
-- Design spec + TODOs committed: `a5f5042 docs: add design spec for qa-browser-test cost tracking fix + wiki dedup/fuse`.
+- **Design spec** written and committed:
+  [`docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md`](docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md) (commit `9a6438c`)
+- All 5 clarifying questions resolved via brainstorming:
+  - **Persistence:** Global registry + per-run snapshot
+  - **Shape:** Named profiles + run default + per-object override
+  - **Prompting:** Eager, in new **Stage 3.5**
+  - **Registry location:** `~/.qa-skills/qa-browser-test/profiles.json` (JSON, `0600`)
+  - **Secrets:** Store everything incl. passwords (user-explicit choice; test-only credentials, user-scoped file, `0600` perms enforced)
 
 ### Planning Phase — ✅ COMPLETED
 
-- TDD implementation plan written: [docs/superpowers/plans/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup.md](docs/superpowers/plans/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup.md)
-- 26 bite-sized tasks, split into PR 1 (Tasks 1-12, cost tracker), PR 2 (Tasks 13-23, wiki fuse), and migration/verification/closeout (Tasks 24-26).
-- Each task ships with: failing test → implementation → passing test → commit. Full code blocks included; no placeholders.
-- Self-review confirms full spec coverage + no placeholders + type/name consistency across tasks.
-- Plan has NOT been committed yet — stage + commit it before opening PRs so subagent-driven execution has an authoritative artifact to point at.
+- **Implementation plan** written and committed:
+  [`docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md`](docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md) (commit `34e72f5`)
+- **24 TDD tasks** — each red → green → commit, with full code blocks, no placeholders
+- Self-review fixed one type-consistency bug in Task 15 (auto-complete was using `task.run_id` as snapshot default_profile instead of the resolved run default)
 
 ### Implementation Phase — ✅ COMPLETED
 
-- PR 1 (cost tracker): costHookBridge + dynamic stage map + shared USAGE_REPORTING_INSTRUCTION + fallback parser. Verified on BCIN-2681 resume: coverage > 8/13.
-- PR 2 (wiki dedup/fuse): mergeDetector + fusePromptBuilder + fuseManifestBuilder + cmd-fuse + articleCompiler fuse signal + run.sh fuse subcommand.
-- BCIN-2681 migration: one consolidated article; one archived (duo not trio — third article was never created).
-- All new + existing tests green (2343 tests across 236 files).
+- All 24 tasks implemented via subagent-driven-development
+- 527 vitest tests pass (42 test files), 58 bats tests pass
+- PR [#122](https://github.com/xuyin_mstr/qa-skills/pull/122) opened against `main`
+- Code review found and fixed 4 issues: dead import, infinite-spin on empty objects, null-path crash in loadRegistry, test fixture mutations
 
 ---
 
 ## What Worked
 
-1. **Using qa-plan-orchestrator as the reference implementation.** Its `costHookBridge.mjs` + `collectUsageReportsWithFallback` pattern is already battle-tested — the plan ports it directly into `qa-browser-test` with per-scenario expansion.
-2. **Treating same-source-key lock as the primary dedup signal.** All three BCIN-2681 duplicates share `source: qa-browser-test/BCIN-2681` — covers the concrete bug. Tag+title Jaccard is additive for future cross-run cases.
-3. **Reusing the `cmd-compile.mjs` orchestrator two-pass pattern** for the fuse path: emit `spawn_manifest_fuse.json`, exit 0, orchestrator dispatches `qa-wiki-compiler`, `--fuse-output` resume writes the article. No new runtime plumbing.
-4. **Wiring `_target` + `_archives` as side-channel fields on the fuse manifest** so the resume path has the target slug and archive list without re-running `findMergeTarget`.
+- **Brainstorming skill with one-question-at-a-time** — kept the scope debate tight; resolved each decision before moving on.
+- **Separating "store passwords?" from "design is approved?"** — user explicitly opted into plaintext-password storage for test credentials after two rounds of confirmation; documented as the "Registry Secrecy Contract" in SKILL.md and the spec.
+- **Mapping new stage (3.5) to existing skill patterns** — pure lib + manifest-driven orchestrator prompt + `--resume` semantics — so the design and plan slot into the skill's existing architecture without new concepts.
 
----
+## What Didn't Work / Ruled Out
 
-## What Didn't Work
-
-1. **Option A only (port without prompt enforcement).** Would have left ~5 stages on the `estimated` path forever because subagents would never self-report `## Usage`. User chose A+C — more prompt-builder edits but much stronger guarantee. Captured across Tasks 3-9 of the plan.
-2. **Option A only for dedup (same-source lock alone).** Covers the observed bug but cross-run duplication is inevitable. User chose hybrid detector (C). Task 13 implements both rules.
+- **Approach 2 (reuse Stage 6 manifest, no new stage)** — would conflate profile collection with object creation in one manifest, making Stage 6 prompts more sprawling. Rejected.
+- **Approach 3 (CLI-only, no interactive prompts)** — fails the explicit "prompt when missing" requirement. Rejected.
+- **Rule-based matcher for profile→scenario mapping** — harder to reason about and test than explicit per-object `creation_profile`. Non-goal in the spec.
+- **System keychain integration** — deferred; user explicitly said plaintext-in-0600-file is fine for test-env credentials.
 
 ---
 
 ## Next Steps
 
-### Immediate — commit the plan
+### Immediate (pick one):
 
-```bash
-git add docs/superpowers/plans/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup.md HANDOFF.md
-git commit -m "docs: add TDD implementation plan for qa-browser-test cost + wiki-fuse fixes"
+**Option 1 — Subagent-driven execution (recommended):**
 ```
+Use superpowers:subagent-driven-development
+```
+Dispatches a fresh subagent per plan task, reviews between tasks. Best for this 24-task plan because each task is small and independent enough to verify in isolation.
 
-### Execute — subagent-driven (recommended)
+**Option 2 — Inline execution:**
+```
+Use superpowers:executing-plans
+```
+Executes tasks in-session with batch checkpoints. Faster if you want to watch everything happen here.
 
-Invoke `superpowers:subagent-driven-development` with the plan. Process: one task per subagent dispatch, review diff between tasks, fast iteration. Recommended checkpoint after Task 12 (PR 1 end) and Task 23 (PR 2 unit/integration end, before migration).
+### Start of implementation (either mode)
 
-### Execute — inline alternative
+The plan's first 8 tasks build the pure `profileRegistry.mjs` module end-to-end (parse, upsert, delete, merge-with-overrides, required-fields, detectConflicts, loadRegistry, saveRegistry with `0600`). These have zero dependencies on the rest of the skill and are safe to build in a tight TDD loop.
 
-Invoke `superpowers:executing-plans` to run batches in this session. Pause for user review at Task 12 and Task 23.
+### After implementation
 
-### Post-implementation verification (Task 25)
-
-- Re-run `SPAWN_BRIDGE=orchestrator bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681`. Confirm `cost_report.md` shows ≥ 8/13 stages with non-`not_reported` sources and non-zero totals.
-- Confirm `ls knowledge/operational/ | grep BCIN-2681 | grep -v archived` returns exactly one file.
-- `npm test` green.
+- Run `npm run test:vitest` and `npm run test:bash` (Task 24 handles this explicitly)
+- Push branch + open PR against `main`
+- Update `SKILL.md` was included in plan Task 23 (don't forget this — it's the only user-facing doc change)
 
 ---
 
 ## Key Files & Locations
 
-### Plan + Spec + TODOs
-- [docs/superpowers/plans/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup.md](docs/superpowers/plans/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup.md) — **the authoritative plan (26 tasks)**
-- [docs/superpowers/specs/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup-design.md](docs/superpowers/specs/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup-design.md) — the approved design spec
-- [TODOS.md](TODOS.md) — three parked follow-ups under qa-browser-test
+### Created in this session
 
-### PR 1 — Cost tracker (files to create)
-- `lib/cost-tracker/usageReportingInstruction.mjs` + tests
-- `skills/qa-browser-test/scripts/lib/costHookBridge.mjs` + tests
-- `skills/qa-browser-test/scripts/test/costTrackerHook.integration.test.mjs`
-- `skills/qa-browser-test/scripts/lib/reviewPromptBuilder.mjs` + tests (extracted from `runStage.mjs`)
+- [`docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md`](docs/superpowers/specs/2026-04-19-qa-browser-test-creation-profiles-design.md) — 429 lines, spec
+- [`docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md`](docs/superpowers/plans/2026-04-19-qa-browser-test-creation-profiles.md) — 2,472 lines, 24-task plan
 
-### PR 1 — Cost tracker (files to modify)
-- `skills/qa-browser-test/scripts/lib/costTrackerHook.mjs`
-- `skills/qa-browser-test/scripts/lib/{depClassifierBuilder,finalReportBuilder,testPlanBuilder,scenarioRunner,standaloneFileCreatorBuilder,suggestionAgent,runStage}.mjs`
-- `skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs` (refactor import)
-- `skills/strategy-knowledge/scripts/lib/compilePromptBuilder.mjs` (append instruction)
-- `.claude/agents/{qa-dep-classifier,qa-test-planner,qa-test-reviewer,qa-scenario-executor,qa-standalone-file-creator,qa-run-summarizer,qa-wiki-compiler,improvement-suggester}.agent.md` (audit for `## Usage` rule)
+### Files that will be created during implementation
 
-### PR 2 — Wiki fuse (files to create)
-- `skills/strategy-knowledge/scripts/lib/{mergeDetector,fusePromptBuilder,fuseManifestBuilder,cmd-fuse}.mjs` + tests
-- `skills/strategy-knowledge/scripts/test/{articleCompiler.mergeSignal,articleCompiler.fuseWrite,cmd-compile.fuseEmit,fuse.integration}.test.mjs`
+- `skills/qa-browser-test/scripts/lib/profileRegistry.mjs`
+- `skills/qa-browser-test/scripts/lib/profilesStageBuilder.mjs`
+- `skills/qa-browser-test/scripts/lib/profileCli.mjs`
+- `skills/qa-browser-test/scripts/test/profileRegistry.test.mjs`
+- `skills/qa-browser-test/scripts/test/profileRegistryPersistence.test.mjs`
+- `skills/qa-browser-test/scripts/test/profilesStageBuilder.test.mjs`
+- `skills/qa-browser-test/scripts/test/profileCli.test.mjs`
+- `skills/qa-browser-test/scripts/test/runStageProfiles.test.mjs`
+- `skills/qa-browser-test/scripts/test/runStageProfilesSnapshot.test.mjs`
 
-### PR 2 — Wiki fuse (files to modify)
-- `skills/strategy-knowledge/scripts/lib/{articleCompiler,cmd-compile,compilePromptBuilder}.mjs`
-- `skills/strategy-knowledge/scripts/run.sh` (add `fuse` subcommand)
+### Files that will be modified during implementation
 
-### Reference implementations (read-only — copy patterns from)
-- `skills/qa-plan-orchestrator/scripts/lib/{costHookBridge,costTrackerHook}.mjs`
-- `lib/cost-tracker/usageParser.mjs::collectUsageReportsWithFallback`
-- `lib/cost-tracker/tokenEstimator.mjs::estimateTokensFromText`
-- `skills/strategy-knowledge/scripts/lib/{compileManifestBuilder,cmd-compile}.mjs`
-
-### Input data for migration (Task 24)
-- `knowledge/operational/system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681.md` (oldest — migration target)
-- `knowledge/operational/status-message-schedule-editor-and-timezone-api-behaviors-bcin-2681-smoke-subset-BCIN-2681.md`
-- `knowledge/operational/system-status-schedule-api-date-format-and-banner-verification-bcin-2681-sc-01-BCIN-2681.md`
-- `output/qa-browser-test/BCIN-2681/cost_report.md` (current all-zero output)
+- `skills/qa-browser-test/scripts/lib/runStage.mjs` — add `runProfileCollection`, Stage 6 snapshot merge, CLI subcommand for `--profiles-list/delete`
+- `skills/qa-browser-test/scripts/lib/workflowState.mjs` — insert `profile_collection` in `STAGE_ORDER`, `defaultTask`, `defaultRun`
+- `skills/qa-browser-test/scripts/lib/depClassifierBuilder.mjs` — add `creation_profile` instruction to Stage 3 prompt
+- `skills/qa-browser-test/scripts/lib/envParserCli.mjs` — wire `--profile-*` parsing, `--profiles-list/delete` modes, default registry path
+- `skills/qa-browser-test/scripts/run.sh` — no flag filtering (verify during Task 19)
+- `skills/qa-browser-test/SKILL.md` — new Stage 3.5 section, pipeline table row, flags table, Registry Secrecy Contract
 
 ---
 
 ## Context & Notes
 
-- **Node 22 required.** `source "$HOME/.nvm/nvm.sh" && nvm use 22` before running tests.
-- **SPAWN_BRIDGE = orchestrator** is the production mode. All two-pass (compile → fuse) flows use manifest + resume semantics, mirroring `cmd-compile.mjs`.
-- **TDD is mandated** by CLAUDE.md. Every task in the plan starts with a failing test.
-- **Pure + I/O separation** is mandated. `mergeDetector`, `buildStageFileMap`, `buildFuseCompilePrompt`, `buildFuseManifest` are pure; file I/O lives in the hook/CLI boundary.
-- **Auto mode** was active for this session — user prefers action over confirmation loops once a design is approved.
+### Environment
 
-### Design Decision Log
-- **A+C over A-only for cost tracker** — A is minimum viable but leaves 5 stages on `estimated` because subagents would never self-report without prompt enforcement. C closes that gap.
-- **C over A for dedup detection** — same-source alone covers the observed bug but cross-run duplication is inevitable. Hybrid handles both without adding LLM cost (detection stays mechanical; only the fuse step hits an LLM).
-- **LLM fuse over mechanical append** — appending bullets produces messy articles with repeated Key Facts. LLM fuse lets the compiler consolidate and rewrite.
-- **Archive-by-default on migration** — `.archived-YYYYMMDD` rename over hard delete; users often realise days later a merged article missed a fact.
-- **`SPAWN_MANIFEST_FUSE:` stdout token (distinct from `SPAWN_MANIFEST:`)** — lets the orchestrator wrapper distinguish "dispatch qa-wiki-compiler for compile" vs "dispatch qa-wiki-compiler for fuse" without parsing the manifest body.
+- **Worktree path:** `/Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/hardcore-curran-24fd98`
+- **Branch:** `claude/hardcore-curran-24fd98`
+- **Node 22 required** (nvm): `source "$HOME/.nvm/nvm.sh" && nvm use 22`
+- **Test commands:** `npx vitest run <path>` for single file, `npm run test:vitest` for full suite, `npm run test:bash` for bats
 
-### Start Your Next Session
-```
-continue from HANDOFF.md — design and plan are done and approved.
-Run /superpowers:subagent-driven-development against
-docs/superpowers/plans/2026-04-19-qa-browser-test-cost-tracking-and-wiki-dedup.md,
-starting from Task 1 (extract USAGE_REPORTING_INSTRUCTION to lib/cost-tracker/).
-```
+### Architectural decisions baked into the plan
+
+1. **Pure helpers + thin I/O boundary** — all merge/resolve/manifest logic is pure. Only `loadRegistry`/`saveRegistry` touch the filesystem. This is the repo's stated functional-programming style (see `CLAUDE.md`).
+2. **Precedence** (highest → lowest): per-object `creation_profile_overrides` → `--profile-*` flags → runtime URL/user flags → registry values → prompt. Critically, **runtime `--library-url` always wins over registry** — user asked about this explicitly.
+3. **Stage 3.5 auto-completes** when every profile is known; emits manifest only when prompts are needed. Reduces orchestrator work to zero in the happy path.
+4. **`--skip-confirm` + missing fields = hard error** with clear field list. CI must pre-populate the registry (or pass `--profile-*` flags).
+5. **`profiles_snapshot.json` is the Stage-6 source of truth** — never re-reads the global registry, so `--resume` is deterministic even if the registry changes mid-run.
+
+### User preferences observed
+
+- Auto mode was active throughout — user expects autonomous execution, minimal interruptions.
+- User chose plaintext password storage despite initial warnings; reason: test-only credentials. Don't second-guess that in future sessions.
+- User uses short, terse replies ("ok", "yes", letter-only option picks). Match the tone; don't over-explain.
+
+### Upstream pointers worth re-reading
+
+- Existing spawn-manifest pattern: `skills/qa-browser-test/scripts/lib/runStage.mjs` functions `runDependencyClassification` and `runUserPlanApproval` — both are the template for the new `runProfileCollection`.
+- Existing slot/env system: `skills/qa-browser-test/scripts/lib/envParser.mjs` — Stage 3.5's `runtimeProfiles` should be derived from this parsed structure in a later follow-up if needed (current plan passes `{}`).
+
+### Restart phrase for the next session
+
+> *"Continue from HANDOFF.md — implement the creation-profiles plan. Use subagent-driven-development to work through the 24 tasks."*
