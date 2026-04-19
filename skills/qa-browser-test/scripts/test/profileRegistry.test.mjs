@@ -124,3 +124,41 @@ describe('profileRegistry — resolveDefaultProfile', () => {
     expect(resolveDefaultProfile(registry, null)).toBeNull()
   })
 })
+
+import { mergeProfileWithOverrides } from '../lib/profileRegistry.mjs'
+
+describe('profileRegistry — mergeProfileWithOverrides', () => {
+  const baseProfile = {
+    role: 'library',
+    project: 'Tutorial',
+    target_path: '/Shared/',
+    supporting_objects: [{ name: 'DS', type: 'dataset', location: '/Public/' }],
+  }
+
+  it('returns the profile unchanged when overrides are undefined', () => {
+    expect(mergeProfileWithOverrides(baseProfile, undefined)).toEqual(baseProfile)
+    expect(mergeProfileWithOverrides(baseProfile, null)).toEqual(baseProfile)
+    expect(mergeProfileWithOverrides(baseProfile, {})).toEqual(baseProfile)
+  })
+
+  it('shallow-merges top-level fields', () => {
+    const merged = mergeProfileWithOverrides(baseProfile, { target_path: '/Custom/' })
+    expect(merged.target_path).toBe('/Custom/')
+    expect(merged.project).toBe('Tutorial')
+  })
+
+  it('replaces supporting_objects array (does not append)', () => {
+    const merged = mergeProfileWithOverrides(baseProfile, {
+      supporting_objects: [{ name: 'X', type: 'attr', location: '/Other/' }],
+    })
+    expect(merged.supporting_objects).toEqual([
+      { name: 'X', type: 'attr', location: '/Other/' },
+    ])
+  })
+
+  it('does not mutate inputs', () => {
+    const snap = JSON.parse(JSON.stringify(baseProfile))
+    mergeProfileWithOverrides(baseProfile, { target_path: '/X/' })
+    expect(baseProfile).toEqual(snap)
+  })
+})

@@ -38,3 +38,10 @@ export function resolveDefaultProfile(registry, cliDefault) {
   if (cliDefault) return cliDefault
   return registry.default_profile || null
 }
+
+export function mergeProfileWithOverrides(profile, overrides) {
+  if (!overrides || typeof overrides !== 'object') return { ...profile }
+  const keys = Object.keys(overrides)
+  if (keys.length === 0) return { ...profile }
+  return { ...profile, ...overrides }
+}
