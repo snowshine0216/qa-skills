@@ -16,7 +16,7 @@
  *   node dashboard.mjs --benchmark <path> --out <html-path>
  */
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -34,15 +34,54 @@ function passRateColor(rate) {
   return `hsl(${hue}, 60%, 45%)`
 }
 
-function renderHeatmapCell(caseId, phaseId, cell) {
-  const rate = cell.pass_rate
-  const color = cell.missing ? '#222' : passRateColor(rate)
-  const label = cell.missing ? '—' : (rate === null ? '?' : `${Math.round(rate * 100)}%`)
-  const cellId = `cell-${escapeHtml(caseId)}-${escapeHtml(phaseId)}`
-  return `<td class="cell" style="background:${color}" data-cell="${cellId}" data-case="${escapeHtml(caseId)}" data-phase="${escapeHtml(phaseId)}">${label}</td>`
+// Pure: map a per-phase eval cell with retry metadata to a CSS class token.
+// exhausted > rescue > round1_ok → red > amber > green. Cells that carry no
+// retry metadata (non-retry phases like phase3/phase7, or older benchmarks)
+// map to 'neutral' and fall back to the passRateColor gradient.
+export function retryCellColor(cell) {
+  if (cell?.exhausted) return 'red'
+  if (cell?.rescue) return 'amber'
+  if (cell?.round1_ok) return 'green'
+  return 'neutral'
 }
 
-function renderHeatmap(perPhase) {
+// Pure: tooltip string for a retry cell. Empty when the cell has no
+// final_round (so callers can skip the title attr entirely). Otherwise
+// `round N/M` with an optional — rescue / — exhausted suffix.
+export function retryCellTooltip(cell, maxRounds) {
+  if (!cell || typeof cell.final_round !== 'number') return ''
+  const base = `round ${cell.final_round}/${maxRounds}`
+  if (cell.exhausted) return `${base} — exhausted`
+  if (cell.rescue) return `${base} — rescue`
+  return base
+}
+
+function renderHeatmapCell(caseId, phaseId, cell, maxRounds, dashboardDir) {
+  const hasRetryMetadata = typeof cell?.round1_ok === 'boolean'
+  const rate = cell.pass_rate
+  const label = cell.missing ? '—' : (rate === null ? '?' : `${Math.round(rate * 100)}%`)
+  const cellId = `cell-${escapeHtml(caseId)}-${escapeHtml(phaseId)}`
+  const dataAttrs = `data-cell="${cellId}" data-case="${escapeHtml(caseId)}" data-phase="${escapeHtml(phaseId)}"`
+
+  if (hasRetryMetadata) {
+    const color = retryCellColor(cell)
+    const tooltip = retryCellTooltip(cell, maxRounds)
+    const titleAttr = tooltip ? ` title="${escapeHtml(tooltip)}"` : ''
+    if (cell.exhausted && cell.run_dir) {
+      const resolvedRunDir = dashboardDir
+        ? (relative(dashboardDir, cell.run_dir) || '.').replace(/\\/g, '/')
+        : cell.run_dir
+      const href = `${escapeHtml(resolvedRunDir)}/eval/failure_report_${escapeHtml(phaseId)}.md`
+      return `<td class="cell-wrap"><a class="cell ${color}" href="${href}"${titleAttr} ${dataAttrs}>${label}</a></td>`
+    }
+    return `<td class="cell ${color}"${titleAttr} ${dataAttrs}>${label}</td>`
+  }
+
+  const color = cell.missing ? '#222' : passRateColor(rate)
+  return `<td class="cell" style="background:${color}" ${dataAttrs}>${label}</td>`
+}
+
+function renderHeatmap(perPhase, maxRounds, dashboardDir) {
   const phases = perPhase.phases
   const cases = perPhase.cases
   let html = '<table class="heatmap"><thead><tr><th>Phase</th>'
@@ -52,7 +91,7 @@ function renderHeatmap(perPhase) {
     html += `<tr><th class="phase-row">${escapeHtml(phaseId)}</th>`
     for (const c of cases) {
       const cell = perPhase.matrix[c]?.[phaseId] || { pass_rate: null, missing: true }
-      html += renderHeatmapCell(c, phaseId, cell)
+      html += renderHeatmapCell(c, phaseId, cell, maxRounds, dashboardDir)
     }
     html += '</tr>'
   }
@@ -164,6 +203,12 @@ table { border-collapse: collapse; }
 .heatmap .phase-row { text-align: left; background: #f5f5f5; font-weight: 500; font-family: monospace; }
 .cell { color: white; cursor: pointer; user-select: none; }
 .cell:hover { outline: 2px solid #000; }
+/* Retry-loop heatmap palette — green = round1_ok, amber = rescued, red = exhausted (one-click link to eval/failure_report_<phase>.md), neutral for cells without retry metadata. */
+.cell.green { background: #2a8d3a; }
+.cell.amber { background: #d6951c; }
+.cell.red { background: #c33; }
+.cell.neutral { background: #666; }
+a.cell { text-decoration: none; display: inline-block; }
 .timing-chart { margin: 8px 0 24px; }
 .timing-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .timing-label { width: 100px; font-family: monospace; font-size: 12px; }
@@ -216,10 +261,15 @@ window.addEventListener('DOMContentLoaded', () => {
 })
 `
 
-export function renderDashboard(benchmark) {
+export function renderDashboard(benchmark, options = {}) {
+  const { dashboardDir = null } = options
   const per_phase = benchmark.per_phase || { phases: [], cases: [], matrix: {}, artifact_links: {} }
   const summary = benchmark.run_summary?.with_skill || {}
   const meta = benchmark.metadata || {}
+  // maxRounds is plumbed from aggregate.mjs via benchmark.metadata.max_rounds
+  // (which reads getMaxRounds() at aggregation time); fall back to 3 — the
+  // runtime default in retry-config — when the benchmark predates this field.
+  const maxRounds = typeof meta.max_rounds === 'number' && meta.max_rounds > 0 ? meta.max_rounds : 3
 
   const summaryHtml = `
     <div class="summary">
@@ -248,8 +298,8 @@ export function renderDashboard(benchmark) {
   </nav>
   <div id="tab-per-phase" class="tab-panel">
     <h2>Pass-rate heatmap</h2>
-    <p class="muted">Click a cell to expand validator detail. Cells: green = all pass, red = all fail, dark = missing artifact.</p>
-    ${renderHeatmap(per_phase)}
+    <p class="muted">Click a cell to expand validator detail. Cells: green = round1-ok, amber = rescued, red = exhausted (click opens failure report), dark = missing artifact.</p>
+    ${renderHeatmap(per_phase, maxRounds, dashboardDir)}
     <div id="details">${renderDetailPanels(per_phase)}</div>
   </div>
   <div id="tab-timing" class="tab-panel" style="display:none">
@@ -273,7 +323,7 @@ async function main() {
   }
 
   const benchmark = JSON.parse(await readFile(benchmarkPath, 'utf8'))
-  const html = renderDashboard(benchmark)
+  const html = renderDashboard(benchmark, { dashboardDir: dirname(resolve(outPath)) })
   await mkdir(dirname(resolve(outPath)), { recursive: true })
   await writeFile(outPath, html, 'utf8')
   process.stderr.write(`[dashboard] wrote ${outPath}\n`)

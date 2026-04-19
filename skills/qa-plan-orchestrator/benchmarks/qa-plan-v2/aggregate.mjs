@@ -21,6 +21,7 @@
  */
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { getMaxRounds } from './lib/retryConfig.mjs'
 import { EVALUATED_PHASES } from './perPhase/index.mjs'
 
 async function readJsonFile(path) {
@@ -62,7 +63,7 @@ function passRateOf(evaluation) {
   return +(passed / evaluation.validators.length).toFixed(3)
 }
 
-function buildPerPhaseMatrix(cases) {
+export function buildPerPhaseMatrix(cases) {
   const matrix = {}
   const artifactLinks = {}
 
@@ -84,6 +85,20 @@ function buildPerPhaseMatrix(cases) {
         quantitative: evaluation.quantitative || {},
         llm_grade: evaluation.llm_grade || null,
         missing: Boolean(evaluation.missing),
+        // Retry metadata merged into eval/<phase>.json by run-eval.mjs after
+        // the round loop completes. Non-retry phases (phase3, phase7) pass
+        // through as undefined — dashboard's `typeof round1_ok === 'boolean'`
+        // check filters them out and falls back to the pass-rate gradient.
+        round1_ok: evaluation.round1_ok,
+        final_round: evaluation.final_round,
+        rescue: evaluation.rescue,
+        exhausted: evaluation.exhausted,
+        // run_dir is passed through as-is (typically an absolute path from
+        // run-eval.mjs, or relative when callers construct it that way).
+        // Dashboard hrefs will resolve if dashboard.html is written alongside
+        // the run tree; otherwise the caller is responsible for making
+        // run_dir reachable from the dashboard's HTML location.
+        run_dir: c.run_dir,
       }
       artifactLinks[c.feature_id][phaseId] = evaluation.artifact_paths || []
     }
@@ -187,6 +202,32 @@ function stat(values) {
   }
 }
 
+// Pure: compute round1_pass_rate / retry_rescue_count / exhausted_count from
+// the per-case map { <featureId>: { <phaseId>: {round1_ok, rescue, exhausted} } }.
+// Only cells carrying retry metadata are counted; non-retry phases (phase3,
+// phase7) are ignored so their absence doesn't dilute the denominator.
+export function computeRoundHeadlines(perCase) {
+  let round1Ok = 0
+  let cellsWithRetry = 0
+  let rescue = 0
+  let exhausted = 0
+  for (const phases of Object.values(perCase || {})) {
+    for (const cell of Object.values(phases || {})) {
+      if (cell && typeof cell.round1_ok === 'boolean') {
+        cellsWithRetry += 1
+        if (cell.round1_ok) round1Ok += 1
+        if (cell.rescue) rescue += 1
+        if (cell.exhausted) exhausted += 1
+      }
+    }
+  }
+  return {
+    round1_pass_rate: cellsWithRetry > 0 ? round1Ok / cellsWithRetry : null,
+    retry_rescue_count: rescue,
+    exhausted_count: exhausted,
+  }
+}
+
 export async function buildBenchmark(report) {
   const cases = await Promise.all(
     (report.cases || []).map(async (c) => ({
@@ -198,6 +239,12 @@ export async function buildBenchmark(report) {
   const runs = buildSkillCreatorRuns(cases)
   const per_phase = buildPerPhaseMatrix(cases)
 
+  // Reshape cases → { featureId: { phaseId: phaseEvalJson } } for round headlines.
+  const perCasePhaseFiles = Object.fromEntries(
+    cases.map((c) => [c.feature_id, c.phaseEvals || {}])
+  )
+  const roundHeadlines = computeRoundHeadlines(perCasePhaseFiles)
+
   return {
     metadata: {
       skill_name: 'qa-plan-orchestrator',
@@ -205,10 +252,24 @@ export async function buildBenchmark(report) {
       evals_run: cases.map((c) => c.feature_id),
       runs_per_configuration: 1,
       dry_run: Boolean(report.dry_run),
+      // Resolved from MAX_PHASE_ROUNDS (same env var run-eval.mjs uses when
+      // driving the retry loop). The dashboard reads this for tooltip
+      // rendering ("round N/M") so the heatmap reflects the ceiling the
+      // run actually used rather than dashboard.mjs's fallback default.
+      //
+      // Process-lifetime assumption: aggregate.mjs is invoked as its own
+      // Node subprocess (either via `node aggregate.mjs` or via npm scripts
+      // that spawn it fresh). The memoized cache in retryConfig.mjs is
+      // therefore scoped to a single aggregation run. If a future caller
+      // imports buildBenchmark into a long-lived process that also drives
+      // run-eval under a different MAX_PHASE_ROUNDS, call
+      // __resetMaxRoundsCache() between invocations.
+      max_rounds: getMaxRounds(),
     },
     runs,
     run_summary: summarize(runs),
     per_phase,
+    round_headlines: roundHeadlines,
     notes: [],
   }
 }

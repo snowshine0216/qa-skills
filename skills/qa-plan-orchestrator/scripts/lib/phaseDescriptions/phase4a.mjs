@@ -1,0 +1,73 @@
+// Phase 4a (subcategory-only draft) description builder. Lifted
+// verbatim from promptBuilders.mjs as part of the phase-description
+// split (PR #114 follow-up e). The byte-identical snapshot test in
+// scripts/test/phaseDescriptions.byteIdentical.test.mjs guards against
+// any whitespace drift introduced by this move.
+
+export function buildPhase4aDescription({ featureId, runDir, paths, task, featureTokenBlock }) {
+  return `Read the following source evidence artifacts completely before drafting — these are your primary coverage inputs:
+- ${runDir}/context/confluence_design_${featureId}.md (if present)
+- ${runDir}/context/jira_issue_${featureId}.md (if present)
+- ${runDir}/context/jira_related_issues_${featureId}.md (if present)
+- ${runDir}/context/deep_research_*.md (all, if present)
+- ${runDir}/context/coverage_ledger_${featureId}.md — this is the floor (minimum coverage), NOT the ceiling
+- ${runDir}/context/knowledge_pack_summary_${featureId}.md and knowledge_pack_retrieval_${featureId}.md (when a knowledge pack is active)
+
+Then write a COMPREHENSIVE subcategory-only QA draft at ${paths.outputDraftPath}.
+
+Coverage mandate:
+- Extract EVERY distinct user-facing behavior from every source artifact, no matter how minor.
+- For each behavior: cover all entry points, all user types, all data variants, all error/recovery paths.
+- If confluence_design describes 20 behaviors, produce at least 20 scenario chains in the draft.
+- Cover i18n: locale-aware verification for each dialog string added/changed in this release.
+- Cover privilege boundaries: include scenarios for users with and without required privileges.
+- Cover version/compatibility gates: scenarios for each version path mentioned in evidence.
+- Do not stop once you exhaust coverage_ledger rows — continue until ALL evidence-backed behaviors are represented.
+- When you encounter evidence about platform support (Workstation, iOS, Android), version upgrade paths, responsive UI behavior (mobile view, tablet view), or analytics tracking (Pendo), include those as subcategory-level scenarios. These will be grouped into standard checklist sections in Phase 4b.
+
+CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, framework method names, or any of the banned implementation tokens below at leaf depth. Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
+
+Banned implementation tokens (validateExecutableSteps at qaPlanValidators.mjs:816 rejects any leaf line containing any of these as a substring, case-insensitive):
+- "service" (e.g. "embed page manager service" ❌; use "embed page manager", "embedding controller", or a user-visible action like "the authoring window loads")
+- "bridge api", "bridge function", "internal api", "hook", "sdk"
+- "renderproxy", "updatefuncreactcomponent"
+And the following all-caps acronyms ANYWHERE in leaf lines: DOM, API, CSS, SDK, XSS. Spell them out ("document object", "programmatic entry point", "style sheet", "software development kit", "cross-site scripting") or remove the detail entirely.
+
+Translation guidance — turn every service/component name into an observable action, not another noun: instead of "the report authoring service throws an origin-check error", say "the authoring view fails to load and the user sees an origin-check error". Instead of "call the public programmatic entry for the authoring", say "a page outside Workstation opens the authoring component and it refuses to load".
+
+Negative-example trap: do NOT write banned identifiers at leaf depth even as negative examples ("not \`newReportWithApplication\`", "no raw \`internalKey\`", "not seeing \`EmbedPageManager\`", etc.). The validator is a pure substring scan — it does not understand negation, backticks, or parenthetical asides. If you need to assert that a raw internal token is NOT visible to the user, phrase it generically: "no untranslated placeholder text is visible", "the raw English key is not shown", "the internal routing identifier never reaches the title bar". Save the specific token name for the subcategory title at indent 4 if you must reference it.
+
+Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header".
+
+Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a priority tag of the form \`* <P0>\`, \`* <P1>\`, \`* <P2>\`, or \`* <P3>\` followed by plain-prose description. The downstream layering validator detects scenario bullet rows by matching \`<P\\d+>\` anywhere on the line (see qaPlanValidators.mjs); a bullet without a \`<P?>\` tag is treated as a non-scenario layer and counts as zero scenario coverage. Use \`<P3>\` for Out of Scope / lowest-signal scenarios that phase4b may group under Out of Scope / Assumptions. Worked example:
+
+    - Report open
+        - Happy path
+            * <P0> open a saved report linked to a production dashboard and confirm data loads without errors
+            * <P1> open a saved report from the library, see the last-saved layout render within 3 seconds
+            * <P2> open a saved report with a stale data source, see a clear "refresh needed" banner
+            * <P3> open a saved report with an experimental layout toggle and note any rendering differences
+
+Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}${String(task?.feature_classification || '').trim().toLowerCase() !== 'non_user_facing' ? `
+
+## Journey Synthesis Table (user-facing features only)
+
+After identifying user journeys, emit a literal \`## Journey Synthesis Table\` heading in the draft followed by a markdown table with at least one row per journey. Required columns:
+
+    journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification
+
+See references/journey-synthesis-contract.md for format rules and N/A justification patterns. The \`## Journey Synthesis Table\` heading is preserved verbatim through later phases — if the heading is missing at phase4a, phase4a re-runs.
+
+Concrete example row (use the Unicode arrow "→" U+2192, NOT the ASCII "->" digraph):
+| Edit embedded report | Open report → Edit cell → Save draft | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |
+
+CRITICAL — no ASCII arrows anywhere in the draft. validatePhase4aSubcategoryDraft (qaPlanValidators.mjs:1017) fails the draft the moment it sees the literal two-character sequence "->" (dash + greater-than). Use the Unicode arrow "→" (U+2192) or the plain word "then" in every chain step, including rows of the Journey Synthesis Table. Search the finished draft for "->" before signalling completion; if any match, replace each with "→" or "then".
+
+MANDATORY FINAL CHECKLIST before writing ${paths.outputDraftPath}:
+- [ ] The draft contains \`## Journey Synthesis Table\` as a literal \`## \` heading (copy verbatim — no h3, no renaming).
+- [ ] \`## Journey Synthesis Table\` has at least one data row following the pipe-delimited header (\`| journey_name | … |\`); an empty table fails the post-validator at qaPlanValidators.mjs:1730.
+- [ ] Every journey identified in the draft appears as its own row; if a journey has no interruption or recovery path, fill the column with an N/A justification rather than leaving the row out.
+- [ ] The draft contains zero occurrences of the ASCII "->" digraph (grep for it in the finished file); every chain arrow uses "→" or "then".
+- [ ] Every subcategory bullet (indent 2) MUST be followed by at least one scenario bullet (\`* <P?>\`) before the next subcategory or end-of-file. \`validatePhase4aSubcategoryDraft\` iterates each block and fails if a block has zero scenario bullets. Commentary-only subcategories (deferred / out-of-scope / "operational concern") are not allowed — either add a \`<P3>\` scenario bullet or move the text into \`## Explicit Exclusions\` at the end of the draft.
+Do not report completion until every box is checked — the retry loop will fail this phase otherwise.` : ''}`
+}
