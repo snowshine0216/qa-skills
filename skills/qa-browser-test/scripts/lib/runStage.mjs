@@ -1293,8 +1293,19 @@ async function main() {
     return
   }
 
+  // Thread profile opts from envParserCli through to stage handlers
+  const profileOpts = opts.profiles || {}
+  const stageOpts = {
+    ...opts,
+    registryPath: profileOpts.registryPath,
+    cliDefault: profileOpts.cliDefault || null,
+    flagOverrides: profileOpts.overrides || {},
+    supportingOverrides: profileOpts.supporting || {},
+    runtimeProfiles: {},
+  }
+
   try {
-    state = await handler(state, opts)
+    state = await handler(state, stageOpts)
     await saveState(state)
   } catch (err) {
     if (err?.type === 'SpawnSignal') {

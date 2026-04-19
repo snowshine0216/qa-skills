@@ -85,3 +85,29 @@ describe('runProfileCollection — skip-confirm', () => {
       .rejects.toThrow(/profile_collection.*missing.*p1/i)
   })
 })
+
+describe('runProfileCollection — end-to-end wiring', () => {
+  it('honors cliDefault from opts when registry has no default_profile', async () => {
+    const registryPath = join(tmpDir, 'registry.json')
+    writeFileSync(registryPath, JSON.stringify({
+      version: 1,
+      default_profile: null,
+      profiles: {
+        'chosen-one': {
+          role: 'library', url: 'https://x', username: 'u', password: 'p',
+          project: 'P', target_path: '/x/',
+        },
+      },
+    }))
+
+    const objects = { strategy_objects: [{ name: 'A', scenarios: ['s1'] }], standalone_files: [] }
+    const { task, run, state, opts } = setupRun({ objects, registryPath })
+    opts.cliDefault = 'chosen-one'
+    await saveState({ task, run, taskPath: state.taskPath, runPath: state.runPath })
+
+    const result = await runProfileCollection({ task, run, runDir: tmpDir, taskPath: state.taskPath, runPath: state.runPath }, opts)
+    expect(result.task.stages.profile_collection.status).toBe('completed')
+    const snapshot = JSON.parse(readFileSync(join(tmpDir, 'profiles_snapshot.json'), 'utf8'))
+    expect(snapshot.profiles['chosen-one']).toBeDefined()
+  })
+})
