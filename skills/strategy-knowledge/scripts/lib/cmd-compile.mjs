@@ -132,9 +132,11 @@ async function runOrchestratorResume() {
     const rawRunDir = join(knowledgeDir, 'raw', source, runKey)
     mkdirSync(rawRunDir, { recursive: true })
     const fuseOutFile = join(rawRunDir, 'llm_fuse_output.md')
-    const fuseManifest = buildFuseManifest({ source, runKey, prompt: fusePrompt, outputFile: fuseOutFile })
-    fuseManifest._target = { slug: result.target.slug, type: result.target.type }
-    fuseManifest._archives = []
+    const fuseManifest = {
+      ...buildFuseManifest({ source, runKey, prompt: fusePrompt, outputFile: fuseOutFile }),
+      _target: { slug: result.target.slug, type: result.target.type },
+      _archives: [],
+    }
     const fuseManifestPath = join(rawRunDir, 'spawn_manifest_fuse.json')
     writeFileSync(fuseManifestPath, JSON.stringify(fuseManifest, null, 2))
     console.log(`SPAWN_MANIFEST_FUSE: ${fuseManifestPath}`)
