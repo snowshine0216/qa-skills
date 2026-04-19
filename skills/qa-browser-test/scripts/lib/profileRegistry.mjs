@@ -1,3 +1,6 @@
+import { readFile, stat, writeFile, mkdir, chmod, rename } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
 export const REGISTRY_VERSION = 1
 
 export function emptyRegistry() {
@@ -71,4 +74,33 @@ export function detectConflicts(registryProfile, runtimeProfile) {
     if (regVal === runVal) return []
     return [{ field, registry_value: regVal, runtime_value: runVal }]
   })
+}
+
+export async function loadRegistry(path) {
+  try {
+    await stat(path)
+  } catch {
+    return emptyRegistry()
+  }
+  let text
+  try {
+    text = await readFile(path, 'utf8')
+  } catch {
+    return emptyRegistry()
+  }
+  try {
+    return parseRegistry(JSON.parse(text))
+  } catch {
+    return emptyRegistry()
+  }
+}
+
+export async function saveRegistry(path, registry) {
+  const dir = dirname(path)
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  await chmod(dir, 0o700)
+  const tmp = `${path}.tmp`
+  await writeFile(tmp, JSON.stringify(registry, null, 2), { mode: 0o600 })
+  await chmod(tmp, 0o600)
+  await rename(tmp, path)
 }
