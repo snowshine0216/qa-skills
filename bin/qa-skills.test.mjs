@@ -125,28 +125,6 @@ describe('qa-skills doctor --offline', () => {
   })
 })
 
-// ── qa-skills update — basic invocation guard ─────────────────────────────────
-describe('qa-skills update', () => {
-  it('TC-09: exits 1 with message when working tree is dirty', () => {
-    // Run update from a temp non-git dir so git status detects changes
-    const tmpDir = mkdtempSync(join(tmpdir(), 'qa-skills-update-test-'))
-    spawnSync('git', ['init', tmpDir], { encoding: 'utf8' })
-    spawnSync('git', ['-C', tmpDir, 'commit', '--allow-empty', '-m', 'init'], { encoding: 'utf8' })
-    writeFileSync(join(tmpDir, 'dirty.txt'), 'change')
-
-    const result = spawnSync('bash', [SCRIPT, 'update'], {
-      cwd: tmpDir,
-      encoding: 'utf8',
-    })
-
-    rmSync(tmpDir, { recursive: true, force: true })
-
-    expect(result.status).toBe(1)
-    const output = result.stdout + result.stderr
-    expect(output.toLowerCase()).toMatch(/uncommitted|dirty|changes/)
-  })
-})
-
 // ── qa-skills update (clone-based) ───────────────────────────────────────────
 // Tests that set up an upstream git repo + a clone, then copy bin/qa-skills
 // into the clone so SCRIPT_DIR resolves to the clone's directory.
@@ -176,24 +154,18 @@ Upstream content.
 `)
     writeFileSync(join(upstream, 'setup'), '#!/usr/bin/env bash\nexit 0\n')
     spawnSync('chmod', ['+x', join(upstream, 'setup')])
+    // Add bin/qa-skills to upstream so the clone starts in sync (no divergent history)
+    mkdirSync(join(upstream, 'bin'), { recursive: true })
+    writeFileSync(join(upstream, 'bin', 'qa-skills'), readFileSync(SCRIPT, 'utf-8'))
+    spawnSync('chmod', ['+x', join(upstream, 'bin', 'qa-skills')])
     spawnSync('git', ['-C', upstream, 'add', '-A'], { encoding: 'utf8' })
     spawnSync('git', ['-C', upstream, 'commit', '-q', '-m', 'seed'], {
       encoding: 'utf8',
       env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' },
     })
 
-    // Clone upstream into home
+    // Clone upstream into home — clone already has bin/qa-skills, in sync with upstream
     spawnSync('git', ['clone', '-q', upstream, home], { encoding: 'utf8' })
-
-    // Copy the real bin/qa-skills into the clone so SCRIPT_DIR → home, then commit it
-    mkdirSync(join(home, 'bin'), { recursive: true })
-    writeFileSync(join(home, 'bin', 'qa-skills'), readFileSync(SCRIPT, 'utf-8'))
-    spawnSync('chmod', ['+x', join(home, 'bin', 'qa-skills')])
-    spawnSync('git', ['-C', home, 'add', 'bin/qa-skills'], { encoding: 'utf8' })
-    spawnSync('git', ['-C', home, 'commit', '-q', '-m', 'add qa-skills'], {
-      encoding: 'utf8',
-      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' },
-    })
   })
 
   afterEach(() => {
@@ -210,5 +182,41 @@ Upstream content.
     })
     expect(r.status).toBe(0)
     expect(r.stdout + r.stderr).toMatch(/Already up to date|Pulling latest changes/)
+  })
+
+  it('dirty tree, upstream advances unrelated file: edits preserved, pull succeeds', () => {
+    const bin = join(home, 'bin', 'qa-skills')
+    // Simulate upstream adding a new article
+    writeFileSync(join(upstream, 'knowledge', 'domain', 'new-upstream.md'), `---
+title: New Upstream
+type: domain
+tags: [new]
+source: "upstream/new"
+status: reviewed
+created_at: "2026-04-19T00:00:00Z"
+updated_at: "2026-04-19T00:00:00Z"
+---
+
+# New Upstream
+`)
+    spawnSync('git', ['-C', upstream, 'add', '-A'], { encoding: 'utf8' })
+    spawnSync('git', ['-C', upstream, 'commit', '-q', '-m', 'add new'], {
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' },
+    })
+    // User locally edits the seed article (uncommitted)
+    writeFileSync(join(home, 'knowledge', 'domain', 'seed.md'),
+      readFileSync(join(home, 'knowledge', 'domain', 'seed.md'), 'utf-8') + '\nLocal edit.\n')
+
+    const r = spawnSync('bash', [bin, 'update'], {
+      cwd: home,
+      encoding: 'utf8',
+      env: { ...process.env, CI: 'true' },
+    })
+    expect(r.status).toBe(0)
+    // User's edit is preserved
+    expect(readFileSync(join(home, 'knowledge', 'domain', 'seed.md'), 'utf-8')).toContain('Local edit.')
+    // Upstream's new article was pulled in
+    expect(existsSync(join(home, 'knowledge', 'domain', 'new-upstream.md'))).toBe(true)
   })
 })
