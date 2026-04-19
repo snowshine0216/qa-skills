@@ -3,6 +3,12 @@ import { join } from 'node:path'
 import { sanitizeJobRunKey } from '../../../lib/jenkins-auth.mjs'
 import { TABLE_HEADER, buildFailureRow, resolveAction } from '../../../lib/report-columns.mjs'
 import { sanitizeForMarkdownTable } from '../../../lib/markdown-sanitizer.mjs'
+import { validateMetadata, validateFinalFailures } from '../../../lib/schemas/index.mjs'
+
+// Pure: check whether schema validation is enabled via env flag
+function isSchemaValidationEnabled() {
+  return process.env.QA_SKILLS_SCHEMA_VALIDATION === 'true'
+}
 
 // Pure: count jobs by status
 function countByStatus(jobResults, status) {
@@ -181,7 +187,9 @@ export function loadMetadata(repoRoot, jobName, buildNumber) {
   try {
     const raw = readFileSync(filePath, 'utf8')
     if (!raw.trim()) return {}
-    return JSON.parse(raw)
+    const parsed = JSON.parse(raw)
+    if (isSchemaValidationEnabled()) validateMetadata(parsed)
+    return parsed
   } catch (err) {
     if (err.code === 'ENOENT') return {}
     console.warn(`[ci-batch-report] Could not parse ${filePath}: ${err.message}`)
@@ -205,7 +213,9 @@ export function loadFinalFailures(repoRoot, jobName, buildNumber) {
   try {
     const raw = readFileSync(filePath, 'utf8')
     if (!raw.trim()) return []
-    return JSON.parse(raw)
+    const parsed = JSON.parse(raw)
+    if (isSchemaValidationEnabled()) validateFinalFailures(parsed)
+    return parsed
   } catch (err) {
     if (err.code === 'ENOENT') return []
     console.warn(`[ci-batch-report] Could not parse ${filePath}: ${err.message}`)
