@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+
+# Shared test utilities for bats-core tests
+# This file is loaded by test files via: load 'helpers/test_helper'
+
+# Set up QA_SKILLS_ROOT to point to the repository root
+# Try multiple methods to reliably find the repository root
+detect_repo_root() {
+    local test_dir="${BATS_TEST_DIRNAME}"
+
+    # Method 1: Use git to find repository root
+    if [[ -n "$test_dir" ]]; then
+        local git_root
+        git_root="$(cd "$test_dir" && git rev-parse --show-toplevel 2>/dev/null)"
+        if [[ -n "$git_root" && -f "$git_root/package.json" ]]; then
+            echo "$git_root"
+            return 0
+        fi
+    fi
+
+    # Method 2: Walk up directory tree looking for package.json
+    local current_dir="$test_dir"
+    while [[ "$current_dir" != "/" && -n "$current_dir" ]]; do
+        if [[ -f "$current_dir/package.json" ]]; then
+            # Verify it's the qa-skills repo
+            if grep -q '"name": "qa-skills"' "$current_dir/package.json" 2>/dev/null; then
+                echo "$current_dir"
+                return 0
+            fi
+        fi
+        current_dir="$(dirname "$current_dir")"
+    done
+
+    # Method 3: Fallback - use relative path from BATS_TEST_DIRNAME
+    if [[ -n "$test_dir" ]]; then
+        local fallback_root
+        fallback_root="$(cd "$test_dir/../.." && pwd)"
+        if [[ -f "$fallback_root/package.json" ]]; then
+            echo "$fallback_root"
+            return 0
+        fi
+    fi
+
+    # If all methods fail, return error
+    echo "ERROR: Could not determine qa-skills repository root" >&2
+    return 1
+}
+
+# Detect and export QA_SKILLS_ROOT
+export QA_SKILLS_ROOT
+QA_SKILLS_ROOT="$(detect_repo_root)" || {
+    echo "FATAL: Could not determine repository root directory" >&2
+    exit 1
+}
+
+# Common test utilities
+setup() {
+    # Create a temporary directory for each test
+    export TEST_TEMP_DIR="$(mktemp -d)"
+    export ORIGINAL_PWD="$PWD"
+
+    # Save original PATH in case tests modify it
+    export ORIGINAL_PATH="$PATH"
+
+    # Change to temporary directory for test isolation
+    cd "$TEST_TEMP_DIR" || {
+        echo "FATAL: Could not change to temporary directory: $TEST_TEMP_DIR" >&2
+        exit 1
+    }
+}
+
+teardown() {
+    # Clean up temporary directory after each test
+    # Be defensive about directory changes and cleanup
+    local cleanup_status=0
+
+    # Restore original working directory
+    if [[ -n "$ORIGINAL_PWD" && -d "$ORIGINAL_PWD" ]]; then
+        cd "$ORIGINAL_PWD" || {
+            echo "Warning: Could not restore original directory: $ORIGINAL_PWD" >&2
+            cleanup_status=1
+        }
+    fi
+
+    # Clean up temporary directory
+    if [[ -n "$TEST_TEMP_DIR" && -d "$TEST_TEMP_DIR" ]]; then
+        # Verify it's actually a temp directory before removal
+        case "$TEST_TEMP_DIR" in
+            /tmp/* | /var/folders/* | "$TMPDIR"*)
+                rm -rf "$TEST_TEMP_DIR" || {
+                    echo "Warning: Could not remove temporary directory: $TEST_TEMP_DIR" >&2
+                    cleanup_status=1
+                }
+                ;;
+            *)
+                echo "Warning: Skipping cleanup of suspicious temp directory: $TEST_TEMP_DIR" >&2
+                cleanup_status=1
+                ;;
+        esac
+        unset TEST_TEMP_DIR
+    fi
+
+    # Restore original PATH if it was modified (prevent PATH pollution)
+    if [[ -n "$ORIGINAL_PATH" ]]; then
+        export PATH="$ORIGINAL_PATH"
+        unset ORIGINAL_PATH
+    fi
+
+    return $cleanup_status
+}
+
+# Helper function to run commands in the qa-skills root
+run_in_qa_skills_root() {
+    run bash -c "cd '$QA_SKILLS_ROOT' && $*"
+}
+
+# Helper function to assert file exists
+assert_file_exists() {
+    local file="$1"
+    [ -f "$file" ] || {
+        echo "Expected file does not exist: $file" >&2
+        return 1
+    }
+}
+
+# Helper function to assert directory exists
+assert_directory_exists() {
+    local dir="$1"
+    [ -d "$dir" ] || {
+        echo "Expected directory does not exist: $dir" >&2
+        return 1
+    }
+}
+
+# Helper function to assert command succeeds
+assert_success() {
+    [ "$status" -eq 0 ] || {
+        echo "Expected success but got exit code: $status" >&2
+        echo "Output: $output" >&2
+        return 1
+    }
+}
+
+# Helper function to assert command fails
+assert_failure() {
+    [ "$status" -ne 0 ] || {
+        echo "Expected failure but command succeeded" >&2
+        echo "Output: $output" >&2
+        return 1
+    }
+}
+
+# Helper function to assert output contains text
+assert_output_contains() {
+    local expected="$1"
+    echo "$output" | grep -q "$expected" || {
+        echo "Expected output to contain: $expected" >&2
+        echo "Actual output: $output" >&2
+        return 1
+    }
+}
