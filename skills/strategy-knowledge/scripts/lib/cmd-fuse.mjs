@@ -25,13 +25,14 @@ if (!knowledgeDir || process.argv.includes('--help') || process.argv.includes('-
   process.exit(process.argv.includes('--help') || process.argv.includes('-h') ? 0 : 1)
 }
 
-const args = process.argv.slice(3)
-let source = null, runKey = null, fuseOutputFile = null
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--source' && args[i + 1]) source = args[++i]
-  else if (args[i] === '--run' && args[i + 1]) runKey = args[++i]
-  else if (args[i] === '--fuse-output' && args[i + 1]) fuseOutputFile = args[++i]
+function parseArgs(argv) {
+  const get = flag => {
+    const i = argv.indexOf(flag)
+    return i !== -1 && argv[i + 1] ? argv[i + 1] : null
+  }
+  return { source: get('--source'), runKey: get('--run'), fuseOutputFile: get('--fuse-output') }
 }
+const { source, runKey, fuseOutputFile } = parseArgs(process.argv.slice(3))
 if (!source || !runKey) { console.error('Error: --source and --run required'); usage(); process.exit(1) }
 
 const sourceKey = `${source}/${runKey}`
@@ -44,6 +45,10 @@ const matches = catalog
 if (fuseOutputFile) {
   if (!existsSync(fuseOutputFile)) { console.error(`Missing --fuse-output ${fuseOutputFile}`); process.exit(1) }
   const manifestPath = join(dirname(fuseOutputFile), 'spawn_manifest_fuse.json')
+  if (!existsSync(manifestPath)) {
+    console.error(`Missing manifest at ${manifestPath} (expected alongside --fuse-output)`)
+    process.exit(1)
+  }
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   const fusedLlmOutput = readFileSync(fuseOutputFile, 'utf8')
   const result = await writeFusedArticle({
