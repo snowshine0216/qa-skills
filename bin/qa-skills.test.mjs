@@ -268,4 +268,54 @@ updated_at: "2026-04-19T00:00:00Z"
     expect(r.stdout + r.stderr).toMatch(/rebase/)
     expect(r.stdout + r.stderr).toContain('pull --rebase')
   })
+
+  it('both sides edit the same article: prints conflict guidance, exits 0', () => {
+    const bin = join(home, 'bin', 'qa-skills')
+    // Upstream edits seed.md
+    writeFileSync(join(upstream, 'knowledge', 'domain', 'seed.md'), `---
+title: Seed (upstream change)
+type: domain
+tags: [seed]
+source: "upstream/seed"
+status: reviewed
+created_at: "2026-04-19T00:00:00Z"
+updated_at: "2026-04-19T00:00:00Z"
+---
+
+# Seed
+Upstream edited.
+`)
+    spawnSync('git', ['-C', upstream, 'add', '-A'], { encoding: 'utf8' })
+    spawnSync('git', ['-C', upstream, 'commit', '-q', '-m', 'edit seed'], {
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' },
+    })
+    // Local edits the same article (uncommitted)
+    writeFileSync(join(home, 'knowledge', 'domain', 'seed.md'), `---
+title: Seed (local change)
+type: domain
+tags: [seed]
+source: "upstream/seed"
+status: reviewed
+created_at: "2026-04-19T00:00:00Z"
+updated_at: "2026-04-19T00:00:00Z"
+---
+
+# Seed
+Locally edited.
+`)
+
+    const r = spawnSync('bash', [bin, 'update'], {
+      cwd: home,
+      encoding: 'utf8',
+      env: { ...process.env, CI: 'true' },
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout + r.stderr).toMatch(/conflict/i)
+    expect(r.stdout + r.stderr).toContain('stash drop')
+    // Conflict markers present in the file
+    const seed = readFileSync(join(home, 'knowledge', 'domain', 'seed.md'), 'utf-8')
+    expect(seed).toMatch(/<<<<<<< /)
+    expect(seed).toMatch(/>>>>>>> /)
+  })
 })
