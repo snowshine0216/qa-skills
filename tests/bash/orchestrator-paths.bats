@@ -124,8 +124,12 @@ EOF
 }
 
 # Test 2: skills/rca-orchestrator/scripts/run.sh SPAWN_MANIFEST detection
+# NOTE: Unit-level coverage for the SPAWN_MANIFEST detection/extraction regex lives
+# in `tests/bash/spawn-manifest.bats` (32 tests for the exact grep/sed patterns used
+# here). This placeholder tracks the remaining gap: the end-to-end `run.sh` early-exit
+# path, which needs a mocked RCA runtime to execute without a live API.
 @test "rca-orchestrator run.sh detects SPAWN_MANIFEST and exits early" {
-    skip "Requires full RCA orchestrator runtime setup with API mocks - integration test placeholder"
+    skip "End-to-end run.sh exit path needs mocked RCA runtime; regex logic covered by spawn-manifest.bats"
     setup_test_dir "orchestrator_spawn_manifest"
 
     export DEFAULT_RUN_TZ="America/New_York"
@@ -218,12 +222,13 @@ EOF
 }
 
 # Test 3: skills/qa-summary/scripts/orchestrate.sh SPAWN_BRIDGE branching
+# NOTE: The SPAWN_BRIDGE=orchestrator condition itself is covered by unit tests in
+# `tests/bash/spawn-manifest.bats` (see "SPAWN_BRIDGE=orchestrator branch" cases).
+# The placeholder below tracks the remaining gap: exercising the actual
+# `orchestrate.sh` entry point end-to-end, which needs Node deps and the
+# qa-summary phase scripts wired up.
 @test "qa-summary orchestrate.sh branches correctly on SPAWN_BRIDGE=orchestrator" {
-    skip "Requires Node.js dependencies and phase script setup - placeholder for real implementation"
-    # This test requires more complex setup of the qa-summary environment
-    # Including Node.js modules and phase scripts that may not be present
-    # in all test environments. This should be implemented when the
-    # qa-summary skill structure is more stable.
+    skip "End-to-end orchestrate.sh needs Node deps and phase-script scaffolding; branch condition covered by spawn-manifest.bats"
 }
 
 # Test 4: Integration test - verify real subprocess calls work as expected
