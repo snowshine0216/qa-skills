@@ -1332,6 +1332,10 @@ async function main() {
     cliDefault: profileOpts.cliDefault || opts.profileCliDefault || null,
     flagOverrides: profileOpts.overrides || {},
     supportingOverrides: profileOpts.supporting || {},
+    // runtimeProfiles intentionally mirrors flagOverrides: CLI flag-overrides are the
+    // only runtime source available here, so they serve double duty — filling in missing
+    // fields (via flagOverrides in mergeLayered) and driving conflict detection against
+    // the registry (via runtimeProfiles in detectConflicts).
     runtimeProfiles: profileOpts.overrides || {},
   }
 
@@ -1375,6 +1379,7 @@ if (import.meta.url === `file://${_realArgv1}`) {
           cliDefault: null,
           flagOverrides: {},
           runtimeProfiles: {},
+          supportingOverrides: {},
         })
       } catch (err) {
         if (err?.type === 'SpawnSignal') {
