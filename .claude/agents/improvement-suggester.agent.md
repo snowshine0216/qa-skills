@@ -60,3 +60,4 @@ At the end of your output, append your own `## Usage` block with token counts:
 ```
 
 If any value is unknown, emit `0`. Do not omit the section.
+- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.

@@ -68,3 +68,4 @@ The file must use EXACTLY this structure (anchors are load-bearing — downstrea
 - If there are no prerequisites, write `### Standalone Files\n(none)\n\n### Strategy Objects\n(none)`
 - Write steps as natural language instructions (not CLI syntax)
 - Write the output to the path specified in the task — the directory already exists, do not run mkdir
+- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.

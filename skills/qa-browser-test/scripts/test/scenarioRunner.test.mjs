@@ -7,6 +7,7 @@ import {
   buildExecutionPlan,
   filterByIds,
 } from '../lib/scenarioRunner.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 // headless=true is the default test mode
 
@@ -360,5 +361,13 @@ describe('buildScenarioPrompt — unresolved slot refs', () => {
     const prompt = buildScenarioPrompt(scenario, ENV, '', true)
     expect(prompt).toContain('UNRESOLVED_SLOT_REF')
     expect(prompt).toContain('library.typo.url')
+  })
+})
+
+describe('buildScenarioPrompt — usage reporting instruction', () => {
+  it('scenario executor prompt includes the shared USAGE_REPORTING_INSTRUCTION', () => {
+    const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+    expect(prompt).toMatch(/## Usage reporting \(REQUIRED\)/)
+    expect(prompt).toMatch(/cache_creation_tokens:/)
   })
 })

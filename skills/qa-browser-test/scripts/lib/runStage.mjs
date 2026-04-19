@@ -23,7 +23,8 @@ import {
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
-import { buildRubrics, formatReviewPrompt, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
+import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
+import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds } from './scenarioRunner.mjs'
@@ -525,7 +526,7 @@ async function runReview(state, opts) {
   } catch { /* no wiki — marker will say 0 */ }
 
   const rubrics = buildRubrics()
-  const prompt = formatReviewPrompt(rubrics, testPlanMd, objectsToCreate, reviewWiki)
+  const prompt = buildReviewPrompt({ testPlanText: testPlanMd, rubrics, objectsToCreate, wikiKnowledge: reviewWiki })
 
   // Debug: review dispatch
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:dispatch', {

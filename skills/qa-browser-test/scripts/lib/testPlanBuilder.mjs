@@ -9,6 +9,7 @@
 
 import { join } from 'node:path'
 import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -274,6 +275,8 @@ ${scenarioTemplate(envInfo)}
 ${envSlotRule(envInfo)}
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
+
+${USAGE_REPORTING_INSTRUCTION}
 `
 }
 

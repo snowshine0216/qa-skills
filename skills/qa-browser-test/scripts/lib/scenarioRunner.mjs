@@ -12,6 +12,7 @@
 import { join } from 'node:path'
 import { countWikiArticles, wikiMarker } from './wikiPromptHelpers.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -182,7 +183,7 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, wi
 
 `
 
-  return `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
+  const promptBody = `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 ${wikiMarker(articleCount)}
 
 ## Preflight (do this first)
@@ -244,6 +245,7 @@ Output a JSON summary:
 }
 \`\`\`
 `
+  return `${promptBody}\n${USAGE_REPORTING_INSTRUCTION}\n`
 }
 
 // Pure: build spawn manifest for one scenario.

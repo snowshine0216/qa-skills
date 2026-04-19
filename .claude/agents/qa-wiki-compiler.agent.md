@@ -38,3 +38,4 @@ The file MUST contain:
 - Do not invent tags outside the supplied registry.
 - Prefer reusable operational lessons (selectors, login flows, gotchas) over scenario-specific narratives.
 - If the raw input is too thin to support an article (no concrete facts), still emit valid frontmatter with a one-line body explaining what was missing.
+- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
