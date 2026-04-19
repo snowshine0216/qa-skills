@@ -30,7 +30,7 @@ import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLe
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
-import { loadRegistry } from './profileRegistry.mjs'
+import { loadRegistry, mergeProfileWithOverrides } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
@@ -639,20 +639,40 @@ async function runUserPlanApproval(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
-async function runObjectCreation(state, opts) {
+export async function runObjectCreation(state, opts) {
   const { task, run } = state
   if (task.stages.object_creation.status === 'completed' || task.stages.object_creation.status === 'skipped') {
     return state
   }
 
   // Read objects_to_create.json — if it doesn't exist or is empty, skip
-  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  let objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
   if (!objectsToCreate) {
     const { task: updatedTask, run: updatedRun } = finishStage(task, run, 'object_creation', {
       status: 'skipped',
       skipped_reason: 'objects_to_create.json not found',
     })
     return { ...state, task: updatedTask, run: updatedRun }
+  }
+
+  // Stage 3.5 snapshot merge — pre-fill env_info from profile+overrides.
+  // Safe no-op if snapshot absent (legacy run or no profiles needed).
+  const snapshotPath = join(opts.runDir, 'profiles_snapshot.json')
+  if (await fileExists(snapshotPath)) {
+    const snapshot = await readJson(snapshotPath, { profiles: {}, default_profile: null })
+    const runDefault = snapshot.default_profile
+    const strategyObjs = objectsToCreate.strategy_objects || []
+    const mergedObjs = strategyObjs.map((obj) => {
+      const profileName = obj.creation_profile || runDefault || 'default'
+      const profile = snapshot.profiles[profileName]
+      if (!profile) return obj
+      const envInfo = mergeProfileWithOverrides(profile, obj.creation_profile_overrides)
+      return { ...obj, env_info: envInfo }
+    })
+    if (mergedObjs.length > 0) {
+      objectsToCreate = { ...objectsToCreate, strategy_objects: mergedObjs }
+      await writeJson(join(opts.runDir, 'objects_to_create.json'), objectsToCreate)
+    }
   }
 
   const standaloneFiles = (objectsToCreate.standalone_files || []).filter(f => !f.created)
