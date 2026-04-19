@@ -15,6 +15,7 @@
 import { readFileSync, existsSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildCatalog } from './catalogBuilder.mjs'
+import { writeCatalogAndIndex } from './catalogWriter.mjs'
 
 /**
  * Search the knowledge catalog by keyword query.
@@ -38,12 +39,16 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   const catalogPath = join(knowledgeDir, '_catalog.json')
 
   if (!existsSync(catalogPath)) {
-    return {
-      articles: [],
-      warnings: [
-        '[catalog:missing] Catalog not found. Run: bash skills/strategy-knowledge/scripts/run.sh reindex',
-      ],
-      stale: false,
+    // Lazy rebuild: catalog missing (fresh install or gitignored).
+    try {
+      const { catalog: fresh } = await buildCatalog(knowledgeDir)
+      writeCatalogAndIndex(knowledgeDir, fresh)
+    } catch (err) {
+      return {
+        articles: [],
+        warnings: [`[catalog:rebuild-failed] Could not build catalog: ${err.message}`],
+        stale: false,
+      }
     }
   }
 
