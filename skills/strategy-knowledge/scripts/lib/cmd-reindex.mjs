@@ -17,7 +17,7 @@ const { catalog, warnings } = await buildCatalog(knowledgeDir)
 try {
   writeCatalogAndIndex(knowledgeDir, catalog)
 } catch (err) {
-  console.error(`Error writing catalog: ${err.message}`)
+  console.error(`Error writing derived artifacts (_catalog.json and _index.md): ${err.message}`)
   process.exit(1)
 }
 

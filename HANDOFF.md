@@ -38,9 +38,9 @@ Plan written and committed:
 
 **12 TDD tasks**, each red→green→commit with full code, exact commands, and expected output. Self-review confirmed spec coverage per-section and type consistency (`writeCatalogAndIndex` signature stable across Tasks 1-4; `_update()` logic stable across Tasks 7-9).
 
-### Implementation Phase — NOT STARTED
+### Implementation Phase — COMPLETED
 
-User was asked to choose subagent-driven vs inline execution. They ran `/handoff` instead, so the choice is still open. The plan is ready to execute as-is.
+All 12 TDD tasks executed and merged. stash/pull/pop update flow, lazy catalog rebuild, catalogWriter DRY extraction, and bash integration tests are all in place.
 
 ---
 

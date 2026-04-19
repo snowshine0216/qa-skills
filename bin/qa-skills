@@ -462,16 +462,18 @@ _update() {
     stashed=1
   fi
 
+  local pull_err_file
+  pull_err_file="$(mktemp /tmp/qa-skills-pull-err.XXXXXX)"
   echo "Pulling latest changes..."
-  if ! git -C "$script_dir" pull --ff-only 2>/tmp/qa-skills-pull-err; then
+  if ! git -C "$script_dir" pull --ff-only 2>"$pull_err_file"; then
     local pull_err
-    pull_err="$(cat /tmp/qa-skills-pull-err 2>/dev/null || true)"
-    rm -f /tmp/qa-skills-pull-err
+    pull_err="$(cat "$pull_err_file" 2>/dev/null || true)"
+    rm -f "$pull_err_file"
     if echo "$pull_err" | grep -qiE 'not possible to fast-forward|diverging'; then
-      echo "Error: your local $script_dir has commits not on the remote."
-      echo "Upgrade requires a rebase. Run:"
-      echo "  git -C $script_dir pull --rebase"
-      echo "Then re-run: qa-skills update"
+      echo "Error: your local $script_dir has commits not on the remote." >&2
+      echo "Upgrade requires a rebase. Run:" >&2
+      echo "  git -C $script_dir pull --rebase" >&2
+      echo "Then re-run: qa-skills update" >&2
     else
       echo "Error: pull failed — $pull_err" >&2
     fi
@@ -480,7 +482,7 @@ _update() {
     fi
     exit 1
   fi
-  rm -f /tmp/qa-skills-pull-err
+  rm -f "$pull_err_file"
 
   if [ "$stashed" -eq 1 ]; then
     if ! git -C "$script_dir" stash pop >/dev/null 2>&1; then
@@ -493,6 +495,10 @@ _update() {
       echo "  git -C $script_dir add <file> && git -C $script_dir stash drop"
       echo "Or discard your local version:"
       echo "  git -C $script_dir checkout -- <file> && git -C $script_dir stash drop"
+      local after_version_conflict
+      after_version_conflict="$(cat "$VERSION_FILE" 2>/dev/null || echo "unknown")"
+      echo ""
+      echo "Upgrade to $after_version_conflict complete. Resolve the conflicts above to finish."
       # Exit 0 — the pull itself succeeded; user just needs to resolve content conflict.
       return 0
     fi

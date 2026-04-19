@@ -8,9 +8,12 @@
 //   search_text  → 1 pt per term (search_text embeds title, so title adds 4 pts effective)
 // Empty query → all eligible articles are returned (score = 1 each).
 //
-// Staleness: after loading _catalog.json, rebuild the catalog in memory and
-// compare content_hash. If they differ the catalog is stale and results are
-// marked accordingly (stale:true + [catalog:stale] warning).
+// Catalog lifecycle:
+//   missing  → lazy rebuild: buildCatalog() + writeCatalogAndIndex(); warns [catalog:rebuild-failed] on failure
+//   present  → staleness check: rebuild in memory, compare content_hash; on drift rewrite disk copy;
+//              stale:true + [catalog:stale] warning only if rewrite fails; [catalog:stale-check-failed]
+//              if the check itself errors.
+//   parse error → warns [catalog:parse-failed], returns empty articles
 
 import { readFileSync, existsSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -38,11 +41,13 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
 
   const catalogPath = join(knowledgeDir, '_catalog.json')
 
+  let catalogBuiltFresh = false
   if (!existsSync(catalogPath)) {
     // Lazy rebuild: catalog missing (fresh install or gitignored).
     try {
       const { catalog: fresh } = await buildCatalog(knowledgeDir)
       writeCatalogAndIndex(knowledgeDir, fresh)
+      catalogBuiltFresh = true
     } catch (err) {
       return {
         articles: [],
@@ -65,21 +70,24 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
 
   // Staleness check: rebuild catalog and compare content_hash; on drift,
   // replace on disk and use fresh catalog for this query.
+  // Skip if we just built the catalog above — it's guaranteed fresh.
   let stale = false
   const warnings = []
-  try {
-    const { catalog: fresh } = await buildCatalog(knowledgeDir)
-    if (fresh.content_hash !== catalog.content_hash) {
-      try {
-        writeCatalogAndIndex(knowledgeDir, fresh)
-        catalog = fresh
-      } catch (err) {
-        stale = true
-        warnings.push(`[catalog:stale] Catalog outdated and rewrite failed: ${err.message}`)
+  if (!catalogBuiltFresh) {
+    try {
+      const { catalog: fresh } = await buildCatalog(knowledgeDir)
+      if (fresh.content_hash !== catalog.content_hash) {
+        try {
+          writeCatalogAndIndex(knowledgeDir, fresh)
+          catalog = fresh
+        } catch (err) {
+          stale = true
+          warnings.push(`[catalog:stale] Catalog outdated and rewrite failed: ${err.message}`)
+        }
       }
+    } catch (err) {
+      warnings.push(`[catalog:stale-check-failed] Could not verify freshness: ${err.message}`)
     }
-  } catch (err) {
-    warnings.push(`[catalog:stale-check-failed] Could not verify freshness: ${err.message}`)
   }
 
   const allEntries = catalog.entries || []
