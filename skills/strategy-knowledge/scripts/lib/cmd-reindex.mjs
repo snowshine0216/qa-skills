@@ -2,10 +2,8 @@
 // CLI command: reindex
 // Rebuilds _catalog.json and _index.md from articles in knowledge/domain/ and knowledge/operational/.
 
-import { writeFileSync, renameSync } from 'node:fs'
-import { join } from 'node:path'
 import { buildCatalog } from './catalogBuilder.mjs'
-import { renderIndex } from './indexRenderer.mjs'
+import { writeCatalogAndIndex } from './catalogWriter.mjs'
 
 const knowledgeDir = process.argv[2]
 
@@ -16,25 +14,10 @@ if (!knowledgeDir || process.argv.includes('--help')) {
 
 const { catalog, warnings } = await buildCatalog(knowledgeDir)
 
-// Atomic write: catalog
-const catalogPath = join(knowledgeDir, '_catalog.json')
-const tmpCatalog = catalogPath + '.tmp'
 try {
-  writeFileSync(tmpCatalog, JSON.stringify(catalog, null, 2) + '\n')
-  renameSync(tmpCatalog, catalogPath)
+  writeCatalogAndIndex(knowledgeDir, catalog)
 } catch (err) {
   console.error(`Error writing catalog: ${err.message}`)
-  process.exit(1)
-}
-
-// Atomic write: index
-const indexPath = join(knowledgeDir, '_index.md')
-const tmpIndex = indexPath + '.tmp'
-try {
-  writeFileSync(tmpIndex, renderIndex(catalog))
-  renameSync(tmpIndex, indexPath)
-} catch (err) {
-  console.error(`Error writing index: ${err.message}`)
   process.exit(1)
 }
 
