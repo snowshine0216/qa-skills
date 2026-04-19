@@ -21,6 +21,7 @@ import {
   stripCodeFences,
   truncateRawContent,
 } from './compilePromptBuilder.mjs'
+import { findMergeTarget } from './mergeDetector.mjs'
 
 export { truncateRawContent }
 
@@ -76,6 +77,26 @@ export async function compileFromLlmOutput({ source, runKey, llmOutput, knowledg
       typeof f === 'string' && !f.startsWith('/') && !f.includes('..'))
   }
 
+  const catalogEntries = loadCatalogEntries(knowledgeDir)
+  const merge = findMergeTarget({ catalogEntries, newFrontmatter: cleanFm })
+  if (merge) {
+    const targetPath = join(knowledgeDir, merge.target.type, `${merge.target.slug}.md`)
+    let existingArticle = ''
+    try { existingArticle = readFileSync(targetPath, 'utf-8') } catch { /* missing; treat as no fuse */ }
+    if (existingArticle) {
+      return {
+        needsFuse: true,
+        target: merge.target,
+        targetPath,
+        existingArticle,
+        proposedFrontmatter: cleanFm,
+        proposedBody: body,
+        reason: merge.reason,
+        warnings,
+      }
+    }
+  }
+
   const articleType = cleanFm.type
   const articleDir = join(knowledgeDir, articleType)
   mkdirSync(articleDir, { recursive: true })
@@ -122,6 +143,15 @@ function loadCatalogSlugs(knowledgeDir) {
     return (catalog.entries || []).map(e => e.slug).filter(Boolean)
   } catch { return [] }
 }
+
+function loadCatalogEntries(knowledgeDir) {
+  const catalogPath = join(knowledgeDir, '_catalog.json')
+  try {
+    const catalog = JSON.parse(readFileSync(catalogPath, 'utf-8'))
+    return (catalog.entries || []).filter(e => e && e.slug)
+  } catch { return [] }
+}
+export { loadCatalogEntries }
 
 function findAvailableSlug(dir, baseSlug) {
   if (!existsSync(join(dir, `${baseSlug}.md`))) return baseSlug
