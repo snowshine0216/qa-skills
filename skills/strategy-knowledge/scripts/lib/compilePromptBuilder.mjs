@@ -2,6 +2,7 @@
 // No I/O, no callBridge — that lives in the orchestrator-driven cmd-compile.mjs path.
 
 import { parse } from './articleFrontmatter.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 const VALID_TYPES = new Set(['domain', 'operational'])
 const ALLOWED_FM_FIELDS = new Set([
@@ -46,6 +47,8 @@ IMPORTANT: Output ONLY the markdown file. No explanation or commentary.
 RAW INPUT:
 
 ${rawContent}
+
+${USAGE_REPORTING_INSTRUCTION}
 `
 }
 

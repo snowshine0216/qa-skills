@@ -66,3 +66,11 @@ describe('buildSlug', () => {
     expect(buildSlug('Login Flow Patterns!', 'BCIN-2681')).toBe('login-flow-patterns-BCIN-2681')
   })
 })
+
+describe('buildCompilePrompt — shared USAGE_REPORTING_INSTRUCTION', () => {
+  it('appends the shared USAGE_REPORTING_INSTRUCTION', () => {
+    const prompt = buildCompilePrompt('qa-browser-test', 'BCIN-2681', 'raw body', [], '2026-04-19T00:00:00Z')
+    expect(prompt).toMatch(/## Usage reporting \(REQUIRED\)/)
+    expect(prompt).toMatch(/output_tokens:/)
+  })
+})
