@@ -7,8 +7,11 @@
  *   --post: validate feature_design.json + feature_prs.json → merge into seeds
  */
 
-import { readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { readFile, writeFile, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join, resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { resolvePlannerArtifact } from './resolvePlannerArtifact.mjs';
 import { buildFeatureOverviewTable } from './buildFeatureOverviewTable.mjs';
 import { persistPlannerResolution } from './persistPlannerResolution.mjs';
@@ -20,13 +23,14 @@ import {
   buildFeatureContextManifest,
 } from './build_feature_context_spawn_manifest.mjs';
 
+const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
 /**
  * Extract prose from the Jira plain-text view between "**1. Description**" and the next
  * bold-numbered section (e.g. "**2. Use Cases**").  Returns empty string on any failure.
  */
 async function fetchJiraDescriptionText(featureKey) {
   try {
-    const { spawnSync } = await import('node:child_process');
     const result = spawnSync('jira', ['issue', 'view', featureKey], {
       encoding: 'utf8',
       env: { ...process.env },
@@ -65,7 +69,6 @@ function buildSeedFromJiraDescription(descriptionText) {
 async function fetchJiraFeatureMeta(featureKey, deps = {}) {
   try {
     if (deps.spawnJira) return deps.spawnJira(featureKey);
-    const { spawnSync } = await import('node:child_process');
     const result = spawnSync('jira', ['issue', 'view', featureKey, '--output', 'json'], {
       encoding: 'utf8',
       env: { ...process.env },
@@ -113,7 +116,11 @@ async function runPhase1Post(featureKey, runDir) {
     return 2;
   }
 
-  const { existsSync } = await import('node:fs');
+  if (task.phase1_step !== 'feature_context_spawned') {
+    console.error(`BLOCKED: Expected phase1_step 'feature_context_spawned', got '${task.phase1_step}'.`);
+    return 2;
+  }
+
   const featureDesignPath = join(runDir, 'context', 'feature_design.json');
   const featurePrsPath = join(runDir, 'context', 'feature_prs.json');
 
@@ -140,11 +147,13 @@ async function runPhase1Post(featureKey, runDir) {
       featureDesignPageId = design.pageId || null;
       const merged = mergeFeatureDesignSeed(seed, design);
       await writeFile(seedPath, `${JSON.stringify(merged, null, 2)}\n`, 'utf8');
-      // Also update the markdown seed
+      // Only rewrite the markdown seed when merged content is non-empty to avoid wiping existing seed
       const rawMd = merged.backgroundText
         ? `## Background\n\n${merged.backgroundText}\n\n## Problem\n\n${merged.problemText}\n\n## Solution\n\n${merged.solutionText}`
-        : '';
-      await writeFile(join(runDir, 'context', 'background_solution_seed.md'), rawMd, 'utf8');
+        : null;
+      if (rawMd) {
+        await writeFile(join(runDir, 'context', 'background_solution_seed.md'), rawMd, 'utf8');
+      }
     } catch { /* ignore bad JSON from subagent */ }
   }
 
@@ -160,26 +169,31 @@ async function runPhase1Post(featureKey, runDir) {
   }
 
   const ts = new Date().toISOString();
-  task.phase1_step = 'feature_context_done';
-  task.feature_design_source = featureDesignSource;
-  task.feature_design_page_id = featureDesignPageId;
-  task.feature_prs_count = featurePrsCount;
-  task.feature_prs_source = featurePrsSource;
-  task.current_phase = 'phase1';
-  task.updated_at = ts;
-  await writeFile(taskPath, `${JSON.stringify(task, null, 2)}\n`, 'utf8');
+  const updatedTask = {
+    ...task,
+    phase1_step: 'feature_context_done',
+    feature_design_source: featureDesignSource,
+    feature_design_page_id: featureDesignPageId,
+    feature_prs_count: featurePrsCount,
+    feature_prs_source: featurePrsSource,
+    current_phase: 'phase1',
+    updated_at: ts,
+  };
+  await writeFile(taskPath, `${JSON.stringify(updatedTask, null, 2)}\n`, 'utf8');
 
   const runPath = join(runDir, 'run.json');
   let run = {};
   try {
     run = JSON.parse(await readFile(runPath, 'utf8'));
   } catch { /* ignore */ }
-  run.planner_context_resolved_at = run.planner_context_resolved_at || ts;
-  run.feature_context_collected_at = ts;
-  run.subtask_timestamps = run.subtask_timestamps || {};
-  run.subtask_timestamps.feature_context = ts;
-  run.updated_at = ts;
-  await writeFile(runPath, `${JSON.stringify(run, null, 2)}\n`, 'utf8');
+  const updatedRun = {
+    ...run,
+    planner_context_resolved_at: run.planner_context_resolved_at || ts,
+    feature_context_collected_at: ts,
+    subtask_timestamps: { ...(run.subtask_timestamps || {}), feature_context: ts },
+    updated_at: ts,
+  };
+  await writeFile(runPath, `${JSON.stringify(updatedRun, null, 2)}\n`, 'utf8');
 
   console.log('PHASE1_DONE');
   return 0;
@@ -269,7 +283,6 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
       );
     } catch { /* not present */ }
     try {
-      const { readdir } = await import('node:fs/promises');
       const files = await readdir(plannerContextDir);
       const synthFile = files.find(
         (f) => f.startsWith('deep_research_synthesis') && f.includes(featureKey) && f.endsWith('.md')
@@ -327,11 +340,7 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
   await persistPlannerResolution(runDir, resolved);
 
   // Emit SPAWN_MANIFEST for Feature Context subagent
-  const { join: pathJoin, dirname } = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
-  const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const featureContextRef = pathJoin(SKILL_ROOT, 'references', 'feature-context.md');
-
+  const featureContextRef = join(SKILL_ROOT, 'references', 'feature-context.md');
   const subTaskKeys = jiraMeta?.subtasks ?? [];
   const seDesignUrl = process.env.SE_DESIGN_URL || null;
 
@@ -349,20 +358,21 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
   // Update task.json
   const persistedTask = JSON.parse(await readFile(taskPath, 'utf8'));
   const ts = new Date().toISOString();
-  persistedTask.current_phase = 'phase1';
-  persistedTask.phase1_step = 'feature_context_spawned';
-  persistedTask.updated_at = ts;
-  await writeFile(taskPath, `${JSON.stringify(persistedTask, null, 2)}\n`, 'utf8');
+  const spawnedTask = {
+    ...persistedTask,
+    current_phase: 'phase1',
+    phase1_step: 'feature_context_spawned',
+    updated_at: ts,
+  };
+  await writeFile(taskPath, `${JSON.stringify(spawnedTask, null, 2)}\n`, 'utf8');
 
   const runPath = join(runDir, 'run.json');
   let run = {};
   try {
-    const raw = await readFile(runPath, 'utf8');
-    run = JSON.parse(raw);
+    run = JSON.parse(await readFile(runPath, 'utf8'));
   } catch { /* ignore */ }
-  run.planner_context_resolved_at = ts;
-  run.updated_at = ts;
-  await writeFile(runPath, `${JSON.stringify(run, null, 2)}\n`, 'utf8');
+  const spawnedRun = { ...run, planner_context_resolved_at: ts, updated_at: ts };
+  await writeFile(runPath, `${JSON.stringify(spawnedRun, null, 2)}\n`, 'utf8');
 
   console.log(`SPAWN_MANIFEST: ${manifestPath}`);
   return 0;
@@ -380,7 +390,7 @@ async function main() {
   process.exit(code);
 }
 
-if (process.argv[1]?.includes('phase1.mjs')) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);

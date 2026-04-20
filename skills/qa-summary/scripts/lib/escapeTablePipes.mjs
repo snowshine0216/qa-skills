@@ -2,11 +2,12 @@
  * Pure function: escape unescaped | characters inside GFM table cells.
  *
  * Rules:
- *  - Only processes lines that are part of a GFM table (start with |)
- *  - Skips separator rows (|---| patterns)
+ *  - Only processes data rows (rows after the separator) in GFM tables
+ *  - Skips separator rows (|---| patterns) and header rows (before separator)
  *  - Skips content inside fenced code blocks (``` or ~~~)
  *  - Preserves already-escaped \| sequences
  *  - Is idempotent (running twice yields the same result)
+ *  - Only escapes pipes beyond the expected column count; column delimiters are preserved
  */
 
 const SEPARATOR_PATTERN = /^\|[\s\-|:]+\|?\s*$/;
@@ -20,62 +21,65 @@ function isTableRow(line) {
   return line.trimStart().startsWith('|');
 }
 
-function escapeCellPipes(line) {
-  // Replace | that are:
-  // - not at the start of the line (leading |)
-  // - not at the end of the line (trailing | possibly with whitespace)
-  // - not already escaped (\|)
-  //
-  // Strategy: split by the delimiter | (but not \|), then re-join with |
-  // We escape by replacing unescaped | with a placeholder, then restoring \| intact.
+/** Count columns by stripping the outer | delimiters and splitting on | */
+export function getColumnCount(separatorLine) {
+  const inner = separatorLine.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return inner.split('|').length;
+}
 
-  // Temporarily replace \| with a safe placeholder
-  const ESCAPED_PIPE_PLACEHOLDER = '\x00EP\x00';
-  const working = line.replace(/\\\|/g, ESCAPED_PIPE_PLACEHOLDER);
+/**
+ * Escape extra `|` characters in a table data row.
+ * Pipes acting as column delimiters (up to columnCount) are preserved.
+ * Any additional interior pipes are escaped as `\|`.
+ */
+function escapeCellPipes(line, columnCount) {
+  const PLACEHOLDER = '\x00EP\x00';
+  const working = line.replace(/\\\|/g, PLACEHOLDER);
 
-  // Split on remaining unescaped |
   const parts = working.split('|');
+  const restored = parts.map((p) => p.replace(new RegExp(PLACEHOLDER, 'g'), '\\|'));
 
-  // parts[0] is before the leading |, parts[last] is after trailing |
-  // The leading and trailing | are the table delimiters — keep them as |
-  // Any additional | characters in intermediate parts need escaping
-  // but we only need to escape | within cell content, not the delimiters.
-
-  // After splitting, parts look like: ['', ' cell1 ', ' cell2 | extra ', ' ']
-  // We want the leading | (delimiter) and trailing | (delimiter) to stay as |,
-  // and any extra | within a cell to become \|.
-  // But since we split on |, any extra pipes created more parts.
-
-  // Restore placeholders before joining
-  const restored = parts.map((p) => p.replace(new RegExp(ESCAPED_PIPE_PLACEHOLDER, 'g'), '\\|'));
-
-  // Re-join: first and last delimiters stay as |, interior delimiters become \|
-  if (restored.length <= 2) {
-    // Only leading + trailing | — nothing to escape
-    return restored.join('|');
-  }
-
-  // The first element is before the leading | (empty string for |...) and
-  // last is after the trailing |. Join interior splits with \| instead of |.
   const first = restored[0];
   const last = restored[restored.length - 1];
-  const middle = restored.slice(1, -1).join('\\|');
-  return `${first}|${middle}|${last}`;
+  const interior = restored.slice(1, -1);
+
+  // Exactly the right number of cells — nothing to escape
+  if (interior.length <= columnCount) {
+    return line;
+  }
+
+  // Keep first columnCount cells as column-delimited; fold overflow into the last cell
+  const cells = interior.slice(0, columnCount);
+  const overflow = interior.slice(columnCount);
+  cells[cells.length - 1] += overflow.map((p) => `\\|${p}`).join('');
+  return `${first}|${cells.join('|')}|${last}`;
 }
 
 export function escapeTablePipes(markdown) {
   const lines = markdown.split('\n');
   let inFence = false;
+  // columnCount > 0 means we've seen a separator row and are inside a table's data section
+  let columnCount = 0;
+
   const result = lines.map((line) => {
     const fenceMatch = FENCE_PATTERN.exec(line.trimStart());
     if (fenceMatch) {
       inFence = !inFence;
+      columnCount = 0;
       return line;
     }
     if (inFence) return line;
-    if (!isTableRow(line)) return line;
-    if (isSeparatorRow(line)) return line;
-    return escapeCellPipes(line);
+    if (!isTableRow(line)) {
+      columnCount = 0;
+      return line;
+    }
+    if (isSeparatorRow(line)) {
+      columnCount = getColumnCount(line);
+      return line;
+    }
+    // Header row (columnCount still 0, before separator) — leave unchanged
+    // Data row (columnCount set by separator) — escape extra pipes
+    return columnCount > 0 ? escapeCellPipes(line, columnCount) : line;
   });
   return result.join('\n');
 }

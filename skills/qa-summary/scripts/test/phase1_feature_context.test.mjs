@@ -97,19 +97,19 @@ describe('phase1 — feature context spawn (pre-spawn)', () => {
     }
   });
 
-  it('writes jira_feature_meta.json even when only summary resolves', async () => {
+  it('writes jira_feature_meta.json with summary when jira returns minimal fields', async () => {
     const root = await mkdtemp(join(tmpdir(), 'phase1-meta-'));
     const featureKey = 'FEAT-6002';
     const runDir = await makeRunDir(root, featureKey);
     const binDir = join(root, 'bin');
     await mkdir(binDir, { recursive: true });
     await makePlannerArtifacts(root, featureKey);
-    // Stub jira returning minimal fields
+    // Stub jira returning minimal valid JSON with only summary
     const jiraPath = join(binDir, 'jira');
     await writeFile(jiraPath, [
       '#!/usr/bin/env bash',
       'if [[ "${4:-}" == "--output" ]]; then',
-      "  echo '{\"fields\":{\"summary\":\"Minimal summary\",\"fixVersions\":[],\"subtasks[]}}'",
+      "  echo '{\"fields\":{\"summary\":\"Minimal summary\",\"fixVersions\":[],\"subtasks\":[]}}'",
       '  exit 0',
       'fi',
       "echo '**1. Description**'",
@@ -127,12 +127,13 @@ describe('phase1 — feature context spawn (pre-spawn)', () => {
       );
       await writeFile(join(runDir, 'run.json'), JSON.stringify({}), 'utf8');
 
-      await runPhase1(featureKey, runDir);
+      const code = await runPhase1(featureKey, runDir);
+      expect(code).toBe(0);
 
-      // jira_feature_meta.json should always be written when jira returns anything
-      const { existsSync } = await import('node:fs');
-      // If jira stub returns valid JSON, file must exist; otherwise accept absence gracefully
-      // Key assertion: no crash
+      const meta = JSON.parse(await readFile(join(runDir, 'context', 'jira_feature_meta.json'), 'utf8'));
+      expect(meta.summary).toBe('Minimal summary');
+      expect(meta.release).toBeNull();
+      expect(Array.isArray(meta.subtasks)).toBe(true);
     } finally {
       process.env.PATH = originalPath;
       cap.restore();

@@ -147,7 +147,7 @@ Examples:
 
 | Correct | Incorrect |
 | --- | --- |
-| `A \| B` | `A \| B` (already escaped — fine) |
+| `A \| B` | `A | B` (raw pipe — breaks the table) |
 | Use `A \| B` in cell text | Do NOT use raw `A | B` inside a cell |
 
 The `escapeTablePipes.mjs` post-processor applies this rule automatically after the

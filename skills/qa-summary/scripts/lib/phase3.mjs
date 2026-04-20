@@ -89,8 +89,13 @@ export async function runPhase3(featureKey, runDir, mode = 'main') {
       if (sanitized !== draftContent) {
         await writeFile(draftPath, sanitized, 'utf8');
       }
-    } catch {
-      /* draft may not exist if subagent wrote it with a different name — skip silently */
+    } catch (error) {
+      if (error?.code === 'ENOENT') {
+        /* draft may not exist if subagent wrote it with a different name */
+      } else {
+        console.error(`Failed to sanitize draft at ${draftPath}:`, error);
+        throw error;
+      }
     }
 
     const ts = new Date().toISOString();
