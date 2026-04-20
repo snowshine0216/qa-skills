@@ -21,14 +21,36 @@ export function truncateRawContent(content) {
   return `${firstPart}\n\n[... truncated ...]\n\n${lastPart}`
 }
 
-export function buildCompilePrompt(source, runKey, rawContent, catalogSlugs, nowIso) {
+export function buildCompilePrompt(source, runKey, rawContent, catalogSlugs, nowIso, knowledgeGaps) {
   const wikilinkContext = catalogSlugs.length > 0
     ? `\nExisting wiki articles (use these slugs in [[wikilinks]]):\n${catalogSlugs.map(s => `- ${s}`).join('\n')}\n`
     : ''
 
+  let coverageSection = ''
+  if (knowledgeGaps && (Array.isArray(knowledgeGaps.covered_seeds) || Array.isArray(knowledgeGaps.uncovered_seeds))) {
+    const covered = knowledgeGaps.covered_seeds || []
+    const uncovered = knowledgeGaps.uncovered_seeds || []
+    const coveredBullets = covered.length > 0 ? covered.map(s => `- ${s}`).join('\n') : '- (none)'
+    const uncoveredBullets = uncovered.length > 0 ? uncovered.map(s => `- ${s}`).join('\n') : '- (none — if nothing new was learned, prefer to skip writing a new article)'
+    const guidance = uncovered.length === 0
+      ? 'Nothing new to document — if the raw input only reinforces existing articles, output the single line "SKIP: already covered" instead of a new article.'
+      : 'Focus the new article on the Not-yet-covered list. Do NOT restate guidance that already lives in the Covered articles above; link to them with [[wikilinks]] instead.'
+    coverageSection = `
+## Coverage Context
+
+Already covered by existing wiki articles — do not duplicate:
+${coveredBullets}
+
+Not yet covered — focus the new article here:
+${uncoveredBullets}
+
+${guidance}
+`
+  }
+
   return `You are a technical wiki editor. Synthesize the raw QA output below into a wiki article.
 
-${wikilinkContext}
+${wikilinkContext}${coverageSection}
 Output a complete markdown file with:
 1. Valid YAML frontmatter between --- delimiters with these fields:
    - title: (concise article title)
