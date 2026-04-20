@@ -32,6 +32,7 @@ export_missing_env_var() {
   [[ -n "${!key:-}" ]] && return 0
   value="$(read_env_var "$key" "$file")"
   [[ -n "${value}" ]] && export "$key=$value"
+  return 0
 }
 
 load_daily_update_env() {

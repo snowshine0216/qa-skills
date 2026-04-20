@@ -83,6 +83,8 @@ Edit `skills/daily-update/config/sources.json` to set default repos and users.
 
 ## Required Environment Variables
 
+The shell entrypoint auto-loads missing values from the repo root `.env`, then falls back to `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env`. Already-exported environment variables still win.
+
 ```bash
 JIRA_BASE_URL=https://your-org.atlassian.net
 JIRA_EMAIL=your_email@example.com
