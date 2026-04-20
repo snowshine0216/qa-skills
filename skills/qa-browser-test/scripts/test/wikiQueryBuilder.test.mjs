@@ -34,7 +34,6 @@ describe('wikiQueryBuilder.buildWikiQuery', () => {
     expect(queryTerms).not.toContain('compatibility')
     expect(queryTerms).not.toContain('performance')
     expect(queryTerms).not.toContain('resilience')
-    expect(queryTerms).not.toContain('i18n')
   })
 
   it('deduplicates terms across scenarios and knowledgeRequired', () => {

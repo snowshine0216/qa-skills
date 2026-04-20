@@ -31,7 +31,7 @@ function filterTokens(tokens) {
 }
 
 function extractPhrase(title) {
-  const tokens = tokenize(title).filter(t => !STOPWORDS.has(t) || CANONICAL_TAGS.has(t))
+  const tokens = filterTokens(tokenize(title))
   return tokens.length >= 2 ? tokens.join(' ') : ''
 }
 
@@ -65,7 +65,11 @@ export function buildWikiQuery({ parsedPlan, knowledgeRequired = [] }) {
 export function classifyGaps({ gapSeeds, articles }) {
   const articleVocabs = (articles || []).map(a => {
     const titleTokens = new Set(tokenize(a.title))
-    for (const tag of a.tags || []) titleTokens.add(String(tag).toLowerCase())
+    for (const tag of a.tags || []) {
+      const rawTag = String(tag).toLowerCase()
+      titleTokens.add(rawTag)
+      for (const part of rawTag.split('-')) if (part) titleTokens.add(part)
+    }
     return titleTokens
   })
 
