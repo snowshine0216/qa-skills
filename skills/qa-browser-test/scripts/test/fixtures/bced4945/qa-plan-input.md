@@ -1,0 +1,37 @@
+# BCED-4945 Prompt File Import Coverage
+
+- Core Functional Flows
+    - Prompt File Import
+        - Prompt file import works with DataTransfer <P1>
+            - Open Library
+                - Confirm the dossier loads
+        - Attribute qualification prompt with large element set <P1>
+            - Open Library
+                - Confirm qualification prompt renders
+        - Expression constant prompt handling <P1>
+            - Open Library
+                - Confirm expression prompt accepts constants
+        - CSV multi-delimiter parsing <P1>
+            - Open Library
+                - Confirm semicolon-delimited file parses
+        - File size and element count limits <P2>
+            - Open Library
+                - Confirm oversized file rejects gracefully
+        - Web and Library parity check <P2>
+            - Open Library
+                - Confirm parity
+- Regression / Known Risks
+    - Session Expiry Handling
+        - Prompt import after idle session <P2>
+            - Wait past session timeout, import file
+                - Confirm re-auth prompt
+- i18n
+    - Locale switch
+        - Import prompt with non-English locale <P2>
+            - Switch language, import
+                - Confirm labels render in switched locale
+- Compatibility
+    - Browser compatibility
+        - Same flow in second browser <P2>
+            - Repeat in Chrome
+                - Confirm behavior

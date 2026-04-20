@@ -115,7 +115,9 @@ describe('runStage — execution stage wiki read path', () => {
     writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('TEST-RUN-1')))
 
     const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
-      env: { ...process.env },
+      // Disable auto-discovery of the repo's real knowledge dir so the per-scenario
+      // wiki refresh finds nothing and falls back to context/wiki_knowledge.md.
+      env: { ...process.env, KNOWLEDGE_DIR: '/nonexistent-knowledge-dir-for-test' },
       timeout: 10000,
     })
 
@@ -171,7 +173,9 @@ describe('runStage — execution stage wiki read path', () => {
     writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('TEST-RUN-1')))
 
     const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
-      env: { ...process.env },
+      // Disable auto-discovery of the repo's real knowledge dir so the per-scenario
+      // wiki refresh finds nothing and wikiText stays empty.
+      env: { ...process.env, KNOWLEDGE_DIR: '/nonexistent-knowledge-dir-for-test' },
       timeout: 10000,
     })
 

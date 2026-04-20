@@ -36,7 +36,7 @@ and outputs back into the wiki knowledge base via `strategy-knowledge`.
 | Stage | Name | Description | Output |
 |-------|------|-------------|--------|
 | 1 | Init | Validate inputs, create output directory, initialize state | `task.json`, `run.json`, `context/` |
-| 2 | Knowledge Retrieval | Bootstrap wiki catalog if missing; retrieve operational knowledge from `strategy-knowledge` via `lib/wiki-retrieval.mjs`; write `context/wiki_knowledge.md`. Non-fatal — marked `completed` even if no articles found. | `context/wiki_knowledge.md` (if articles found) |
+| 2 | Knowledge Retrieval | Bootstrap wiki catalog if missing; build a focused query via `wikiQueryBuilder` (scenario titles + `knowledge_required`; generic plan category names dropped); retrieve operational knowledge with `minScore: 4`; write `context/wiki_knowledge.md` and `context/knowledge_gaps.json`. Non-fatal — marked `completed` even if no articles found. | `context/wiki_knowledge.md` (if articles found), `context/knowledge_gaps.json` |
 | 3 | Dependency Classification | LLM subagent reads QA plan, writes `objects_to_create.json` with meaningful names and `created: false` defaults. Does not halt — pipeline advances immediately. | `objects_to_create.json`, `spawn_manifest_dep_classifier.json` |
 | 3.5 | Profile Collection | Loads registry + `objects_to_create.json`, builds `spawn_manifest_profiles.json`. Orchestrator prompts for missing/conflicting fields, writes `profiles_snapshot.json`. Auto-completes when registry has everything; errors under `--skip-confirm` if incomplete. | `spawn_manifest_profiles.json`, `profiles_snapshot.json` |
 | 4 | Test Plan Creation | `qa-test-planner` subagent reads `objects_to_create.json` and writes `test_progress.md` with exact object names in every step | `test_progress.md`, `spawn_manifest_test_plan.json` |
@@ -45,7 +45,7 @@ and outputs back into the wiki knowledge base via `strategy-knowledge`.
 | 6 | Object Creation | Orchestrator-driven: main session asks user for approval, collects env_info per strategy object, spawns file-creator subagents, drives browser via playwright-cli for strategy objects | `objects_to_create.json` (updated), `test_progress.md` (updated), `spawn_manifest_objects.json`, files in `test-data/` |
 | 7 | Test Execution | Per-scenario subagents execute tests via playwright-cli skill; lessons propagate forward | `test_progress.md` (updated per scenario), per-scenario screenshots, `scenario_meta_<scenarioId>.json` (wiki/lesson/agent telemetry per scenario), `context/wiki_knowledge_<scenarioId>.md` (per-scenario fresh wiki snapshot), `lessons_learned.md` (mid-run appends via `capture-lesson.sh`) |
 | 8 | Learning Capture | Finalize `lessons_learned.md` | `lessons_learned.md` |
-| 9 | Knowledge Injection | Collects raw outputs, then emits `spawn_manifest_compile.json`; the `qa-wiki-compiler` subagent writes the article. On `--resume` the stage validates the LLM output and writes a `status: draft` article to `knowledge/operational/`. Non-fatal — marks `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
+| 9 | Knowledge Injection | Collects raw outputs; reads `context/knowledge_gaps.json` (written by Stage 2) to build a gap-aware compile prompt; emits `spawn_manifest_compile.json`. The `qa-wiki-compiler` subagent writes the article, instructed to focus on uncovered seeds and skip if everything is already covered. On `--resume` the stage validates the LLM output and writes a `status: draft` article to `knowledge/operational/`. Non-fatal — marks `completed` or `skipped` (prints advisory on failure). | wiki article in `knowledge/operational/` (status: draft) |
 | 10 | Final Report | `qa-run-summarizer` subagent aggregates `scenario_result_*.json` + `lessons_learned.md` into `final_report.md` (Summary, Pass/Fail Matrix, Failures grouped by root cause, Aggregated Findings, Per-Scenario Detail). | `final_report.md`, `spawn_manifest_final_report.json` |
 | 10.5 | Suggestion Generation | `improvement-suggester` subagent reads `cost_report.json`, `final_report.md`, and `lessons_learned.md` to produce ranked, actionable findings. Best-effort — not in `defaultTask()`; pipeline continues if the manifest isn't picked up. | `improvement_suggestions.md`, `spawn_manifest_suggestions.json` |
 | 11 | GitHub Issues | Parses `improvement_suggestions.md`, prompts the user (interactive) for a bulk selection (`1,3,5` / `all` / `none`), then files issues via `gh issue create`. Auto-skipped under `QA_BROWSER_SKIP_CONFIRM=true` unless `QA_BROWSER_AUTO_FILE_ISSUES=true` opts in explicitly. Non-fatal — `skipped` field records the reason when nothing was filed. | `github_issues_filed.json` |
@@ -170,12 +170,15 @@ Stage 2 (Knowledge Retrieval) and Stage 9 (Knowledge Injection) make this skill 
 - Bootstraps `knowledge/_catalog.json` by running `strategy-knowledge reindex` if the catalog does not yet exist.
 - Calls `lib/wiki-retrieval.mjs` → `loadRelevantKnowledge()` with query keywords derived from the parsed QA plan structure: categories, subcategories, and any `knowledge_required` hints. Retrieval intentionally does **not** use the issue key / run ID as a search term, so results are driven by the plan's domain metadata rather than ticket identifiers.
 - If articles are found: writes `context/wiki_knowledge.md` (marked UNTRUSTED). Stages 4 and 7 inject this into their LLM prompts.
+- Query is built by `scripts/lib/wikiQueryBuilder.mjs` from scenario titles and `knowledge_required` hints. Category/subcategory strings are dropped to prevent over-match via the tag-scoring rule (e.g., generic headings like `Core Functional Flows`, `i18n`, `Compatibility` routinely over-match otherwise).
+- Articles scoring below `minScore: 4` are rejected. `context/knowledge_gaps.json` is always written, listing `covered_seeds`, `uncovered_seeds`, `query_terms`, and `rejected_articles` for Stage 9 and telemetry.
 - If no articles found or retrieval errors: logs `[wiki] No relevant operational knowledge found` or `[wiki] Retrieval skipped: ...` and continues. Always marks stage `completed`.
 
 **Stage 9 — Inject:**
 - Calls `strategy-knowledge collect` then `compile` for this run via `injectKnowledge('qa-browser-test', runKey)`.
 - On success: logs `[wiki:inject] Knowledge compiled for <key>` and marks stage `completed`.
 - On `no-files-collected` or compilation error: marks stage `skipped` (with reason) and prints the advisory `collect + compile` commands for manual follow-up.
+- The orchestrator-emit prompt includes a `## Coverage Context` section listing `covered_seeds` and `uncovered_seeds` from `context/knowledge_gaps.json`. The compiler is instructed to focus new content on uncovered seeds and to emit `SKIP: already covered` when nothing new was learned, preventing near-duplicate article creation.
 - Always non-fatal — never fails the run.
 
 Both stages are tracked in `task.json` `.stages` and appear in `--status` output. They are resumable and idempotent.
@@ -316,6 +319,7 @@ output/qa-browser-test/<RUN_ID>/
 ├── review_result.md              ← Stage 5 output
 ├── lessons_learned.md            ← Stage 8 output
 ├── context/wiki_knowledge.md     ← Stage 2 output (present only when articles found)
+├── context/knowledge_gaps.json   ← Stage 2 output (always written; used by Stage 9)
 ├── spawn_manifest_*.json         ← one per spawn point
 ├── context/
 │   ├── qa_plan_input.md

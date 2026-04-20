@@ -217,6 +217,64 @@ describe('runStage — knowledge_injection stage', () => {
     }
   })
 
+  it('spawn manifest prompt contains ## Coverage Context when context/knowledge_gaps.json exists in runDir', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'runstage-ki-gaps-'))
+    const repoOutput = mkdtempSync(join(tmpdir(), 'output-ki-gaps-'))
+    const knowledgeDir = mkdtempSync(join(tmpdir(), 'kb-ki-gaps-'))
+    try {
+      createRunDirForInjection(runDir)
+      // task.run_id must be a valid Jira key for rawCollector regex
+      const t = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      t.run_id = 'TESTKI-2'
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+
+      // Seed context/knowledge_gaps.json so injectKnowledge can read it
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      writeFileSync(join(runDir, 'context', 'knowledge_gaps.json'), JSON.stringify({
+        covered_seeds: ['prompt file import'],
+        uncovered_seeds: ['attribute qualification prompt'],
+        gap_seeds: ['attribute qualification prompt'],
+        query_terms: ['attribute', 'qualification'],
+        articles_found: [],
+        rejected_articles: [],
+      }))
+
+      // Raw input that injectKnowledge will collect
+      mkdirSync(join(repoOutput, 'qa-browser-test', 'TESTKI-2'), { recursive: true })
+      writeFileSync(join(repoOutput, 'qa-browser-test', 'TESTKI-2', 'lessons_learned.md'), '# lesson\nx')
+      mkdirSync(join(knowledgeDir, 'operational'), { recursive: true })
+      writeFileSync(join(knowledgeDir, '_catalog.json'), JSON.stringify({ entries: [] }))
+
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'knowledge_injection', runDir], {
+        env: {
+          ...process.env,
+          SPAWN_BRIDGE: 'orchestrator',
+          KNOWLEDGE_DIR: knowledgeDir,
+          QA_BROWSER_TEST_OUTPUT_DIR: repoOutput,
+        },
+        timeout: 15000,
+      })
+      expect(result.status).toBe(0)
+      const stdout = result.stdout?.toString() || ''
+      expect(stdout).toMatch(/^SPAWN_MANIFEST: /m)
+
+      // Extract the actual manifest path from the SPAWN_MANIFEST line in stdout
+      const manifestMatch = stdout.match(/^SPAWN_MANIFEST: (.+)$/m)
+      expect(manifestMatch).not.toBeNull()
+      const manifestPath = manifestMatch[1].trim()
+      expect(existsSync(manifestPath)).toBe(true)
+
+      // Load the manifest and verify the prompt contains Coverage Context
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      const prompt = manifest.requests?.[0]?.openclaw?.args?.task
+      expect(prompt).toMatch(/## Coverage Context/)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+      rmSync(repoOutput, { recursive: true, force: true })
+      rmSync(knowledgeDir, { recursive: true, force: true })
+    }
+  })
+
   it('post-learning hook in runStageWithTelemetry no longer triggers wiki injection', () => {
     // After refactor: completing the 'learning' stage must NOT trigger auto-injection.
     // We verify this by checking the learning stage handler exits without calling injectKnowledge.

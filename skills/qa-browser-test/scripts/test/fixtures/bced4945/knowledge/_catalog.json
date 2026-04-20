@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "content_hash": "bced4945-fixture",
+  "entries": [
+    {
+      "slug": "prompt-file-import-datatransfer",
+      "title": "Prompt File Import via DataTransfer",
+      "type": "operational",
+      "tags": ["prompt", "import"],
+      "status": "reviewed",
+      "search_text": "prompt file import via datatransfer prompt import",
+      "body_path": "operational/prompt-file-import-datatransfer.md"
+    },
+    {
+      "slug": "session-timeout-handling",
+      "title": "Session Timeout Handling",
+      "type": "operational",
+      "tags": ["session"],
+      "status": "reviewed",
+      "search_text": "session timeout handling session",
+      "body_path": "operational/session-timeout-handling.md"
+    },
+    {
+      "slug": "system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681",
+      "title": "System Status Banner Schedule, Locale, and Timezone Patterns",
+      "type": "operational",
+      "tags": ["library", "i18n"],
+      "status": "reviewed",
+      "search_text": "system status banner schedule locale and timezone patterns library i18n",
+      "body_path": "operational/system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681.md"
+    },
+    {
+      "slug": "admin-modeling-application-url",
+      "title": "Admin Modeling Application URL",
+      "type": "operational",
+      "tags": ["library", "navigation"],
+      "status": "reviewed",
+      "search_text": "admin modeling application url library navigation",
+      "body_path": "operational/admin-modeling-application-url.md"
+    },
+    {
+      "slug": "language-preference-requires-relogin",
+      "title": "Language Preference Requires Re-Login",
+      "type": "operational",
+      "tags": ["i18n", "login", "session"],
+      "status": "reviewed",
+      "search_text": "language preference requires re-login i18n login session",
+      "body_path": "operational/language-preference-requires-relogin.md"
+    },
+    {
+      "slug": "report-editor-selectors",
+      "title": "Report Editor Selectors",
+      "type": "operational",
+      "tags": ["report", "selector"],
+      "status": "reviewed",
+      "search_text": "report editor selectors report selector",
+      "body_path": "operational/report-editor-selectors.md"
+    }
+  ]
+}

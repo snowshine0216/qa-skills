@@ -29,9 +29,11 @@ import { writeCatalogAndIndex } from './catalogWriter.mjs'
  *   limit?: number,
  *   type?: string,
  *   includeDeprecated?: boolean,
+ *   minScore?: number,
  * }} [opts]
  * @returns {Promise<{
- *   articles: Array<{ slug, title, type, tags, body, status }>,
+ *   articles: Array<{ slug, title, type, tags, body, status, score: number, matchedTerms: string[] }>,
+ *   rejectedArticles: Array<{ slug, title, score: number, matchedTerms: string[] }>,
  *   warnings: string[],
  *   stale: boolean,
  * }>}
@@ -51,6 +53,7 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
     } catch (err) {
       return {
         articles: [],
+        rejectedArticles: [],
         warnings: [`[catalog:rebuild-failed] Could not build catalog: ${err.message}`],
         stale: false,
       }
@@ -63,6 +66,7 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   } catch (err) {
     return {
       articles: [],
+      rejectedArticles: [],
       warnings: [`[catalog:parse-failed] Failed to parse catalog: ${err.message}`],
       stale: false,
     }
@@ -105,17 +109,26 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
     .split(/\s+/)
     .filter(Boolean)
 
-  const scored = eligible.map(entry => ({
-    entry,
-    score: queryTerms.length === 0 ? 1 : scoreEntry(entry, queryTerms),
-  })).filter(({ score }) => score > 0)
+  // Empty query: bypass minScore so callers always get results (empty query = "all eligible")
+  const minScore = queryTerms.length === 0 ? 0 : (typeof opts.minScore === 'number' ? opts.minScore : 0)
+
+  const scored = eligible.map(entry => {
+    if (queryTerms.length === 0) {
+      return { entry, score: 1, matchedTerms: [] }
+    }
+    const { score, matchedTerms } = scoreEntry(entry, queryTerms)
+    return { entry, score, matchedTerms }
+  }).filter(({ score }) => score > 0)
 
   scored.sort((a, b) => b.score - a.score)
 
-  const topEntries = scored.slice(0, limit).map(({ entry }) => entry)
+  const retained = scored.filter(({ score }) => score >= minScore)
+  const rejectedScored = scored.filter(({ score }) => score < minScore)
+
+  const topEntries = retained.slice(0, limit)
 
   // Load article bodies
-  const articles = topEntries.map(entry => {
+  const articles = topEntries.map(({ entry, score, matchedTerms }) => {
     let body = ''
     try {
       body = readFileSync(join(knowledgeDir, entry.body_path), 'utf-8')
@@ -129,13 +142,22 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
       tags: Array.isArray(entry.tags) ? entry.tags : [],
       body,
       status: entry.status,
+      score,
+      matchedTerms,
     }
   })
+
+  const rejectedArticles = rejectedScored.map(({ entry, score, matchedTerms }) => ({
+    slug: entry.slug,
+    title: entry.title,
+    score,
+    matchedTerms,
+  }))
 
   // Write telemetry (non-fatal)
   writeTelemetry(knowledgeDir, query, articles.length, type)
 
-  return { articles, warnings, stale }
+  return { articles, rejectedArticles, warnings, stale }
 }
 
 // --- Internal helpers ---
@@ -146,7 +168,7 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
  *
  * @param {{ title: string, tags: string[], search_text: string }} entry
  * @param {string[]} terms
- * @returns {number}
+ * @returns {{ score: number, matchedTerms: string[] }}
  */
 function scoreEntry(entry, terms) {
   const title = String(entry.title || '').toLowerCase()
@@ -154,12 +176,13 @@ function scoreEntry(entry, terms) {
   const searchText = String(entry.search_text || '').toLowerCase()
 
   let score = 0
+  const matched = new Set()
   for (const term of terms) {
-    if (title.includes(term)) score += 3
-    if (tags.some(t => t.includes(term))) score += 2
-    if (searchText.includes(term)) score += 1
+    if (title.includes(term)) { score += 3; matched.add(term) }
+    if (tags.some(t => t.includes(term))) { score += 2; matched.add(term) }
+    if (searchText.includes(term)) { score += 1; matched.add(term) }
   }
-  return score
+  return { score, matchedTerms: [...matched] }
 }
 
 /**
