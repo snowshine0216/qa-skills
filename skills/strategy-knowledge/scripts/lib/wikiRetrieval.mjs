@@ -53,6 +53,7 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
     } catch (err) {
       return {
         articles: [],
+        rejectedArticles: [],
         warnings: [`[catalog:rebuild-failed] Could not build catalog: ${err.message}`],
         stale: false,
       }
@@ -65,6 +66,7 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   } catch (err) {
     return {
       articles: [],
+      rejectedArticles: [],
       warnings: [`[catalog:parse-failed] Failed to parse catalog: ${err.message}`],
       stale: false,
     }
