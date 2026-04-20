@@ -1,11 +1,33 @@
 // skills/qa-browser-test/scripts/lib/wikiQueryBuilder.mjs
 import { CANONICAL_TAGS } from '../../../strategy-knowledge/scripts/lib/tagRegistry.mjs'
 
+// Tokens shorter than this are noise (single letters "e", "g", "s"; two-letter
+// "no", "ok", "ui", "id") — these match substrings across nearly every article
+// title/search_text, inflating scores for off-topic content.
+const MIN_TOKEN_LEN = 3
+
 const STOPWORDS = new Set([
+  // Articles, prepositions, conjunctions
   'a', 'an', 'the', 'and', 'or', 'of', 'for', 'with', 'to', 'from', 'on', 'in',
   'at', 'by', 'as', 'is', 'it', 'its', 'be', 'are', 'was', 'were', 'has', 'have',
   'after', 'before', 'during', 'while', 'when', 'where', 'which', 'that', 'this',
   'via', 'vs', 'per',
+  'but', 'yet', 'nor', 'though', 'although',
+  // Modals and auxiliaries
+  'can', 'cannot', 'should', 'must', 'may', 'will', 'would', 'could', 'shall',
+  'does', 'did', 'doing', 'done', 'being', 'been',
+  // Generic filler words that appear in almost every QA plan
+  'user', 'users',
+  'not', 'yes',
+  'all', 'any', 'some', 'both', 'each', 'every', 'none', 'only', 'just',
+  'still', 'also', 'too', 'then', 'thus', 'else', 'even',
+  'out', 'off', 'pre', 'post', 'over', 'under',
+  'other', 'others', 'same', 'another',
+  'using', 'used', 'uses',
+  'shows', 'opens',
+  'standard',
+  'first', 'second',
+  // Plan-template headers (keep existing set)
   'core', 'functional', 'flows', 'flow',
   'regression', 'known', 'risks', 'risk',
   'compatibility', 'performance', 'resilience',
@@ -15,7 +37,7 @@ const STOPWORDS = new Set([
   'new', 'existing', 'basic', 'advanced',
   'large', 'element', 'set', 'parsing',
   'works', 'handling', 'behavior',
-  'same', 'second', 'browser', 'open', 'click', 'confirm',
+  'browser', 'click', 'confirm',
 ])
 
 function tokenize(text) {
@@ -27,11 +49,21 @@ function tokenize(text) {
     .filter(Boolean)
 }
 
+// Pure: decide whether a tokenized term carries enough signal to be a query term.
+// - Reject tokens shorter than MIN_TOKEN_LEN: 1-char ("e", "g", "s") and 2-char
+//   ("no", "ok", "ui", "id", "05", "26") tokens match incidentally in search_text
+//   and title substrings, inflating off-topic article scores.
+// - Reject STOPWORDS unless they are also canonical domain tags
+//   (e.g. "test" and "locale" stay because they are both stopwords and tags).
+function isMeaningfulToken(t) {
+  if (!t) return false
+  if (t.length < MIN_TOKEN_LEN) return false
+  if (STOPWORDS.has(t)) return CANONICAL_TAGS.has(t)
+  return true
+}
+
 function filterTokens(tokens) {
-  return tokens.filter(t => {
-    if (!STOPWORDS.has(t)) return true
-    return CANONICAL_TAGS.has(t)
-  })
+  return tokens.filter(isMeaningfulToken)
 }
 
 function extractPhrase(title) {
