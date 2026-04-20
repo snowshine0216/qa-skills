@@ -943,12 +943,11 @@ async function runExecution(state, opts) {
       const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
       const qaPlanText = await readFile(join(opts.runDir, 'context', 'qa_plan_input.md'), 'utf8').catch(() => '')
       const parsedForWiki = parseQaPlan(qaPlanText)
-      const planKeywords = [
-        ...parsedForWiki.categories,
-        ...parsedForWiki.scenarios.map(s => s.subcategory).filter(Boolean),
-        ...(Array.isArray(stagedTask.knowledge_required) ? stagedTask.knowledge_required : []),
-      ]
-      const freshWiki = await loadRelevantKnowledge({ queryTexts: planKeywords, limit: 5, type: 'operational' })
+      const { queryTerms: scenarioQueryTerms } = buildWikiQuery({
+        parsedPlan: parsedForWiki,
+        knowledgeRequired: Array.isArray(stagedTask.knowledge_required) ? stagedTask.knowledge_required : [],
+      })
+      const freshWiki = await loadRelevantKnowledge({ queryTexts: scenarioQueryTerms, limit: 5, type: 'operational', minScore: 3 })
       if (freshWiki.articles.length > 0) {
         const wikiArtifact = _formatWikiKnowledgeArtifact(stagedTask.run_id, freshWiki)
         await writeFile(scenarioWikiPath, wikiArtifact, 'utf8')
