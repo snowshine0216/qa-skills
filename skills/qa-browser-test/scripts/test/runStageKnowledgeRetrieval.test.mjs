@@ -29,7 +29,7 @@ const NODE = process.execPath
 function createRunDir(opts = {}) {
   const runDir = mkdtempSync(join(tmpdir(), 'runstage-kr-'))
   const qaPlanPath = join(runDir, 'qa_plan.md')
-  writeFileSync(qaPlanPath, '# QA Plan\n- Prompts\n    - Import file button visibility <P1>\n        - Open Library\n            - Click import\n')
+  writeFileSync(qaPlanPath, '# QA Plan\n- Prompts\n    - Import file button visibility\n        - Prompt import file button <P1>\n            - Click import\n')
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), readFileSync(qaPlanPath, 'utf8'))
   writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
@@ -154,7 +154,8 @@ describe('runStage — knowledge_retrieval stage', () => {
       expect(stdout).toMatch(/\[wiki\] Loaded \d+ operational articles?/)
 
       // Must log each article title after the count (Fix 3)
-      expect(stdout).toContain('  - operational/prompt-import (Prompt Import Testing)')
+      // Slug comes from the rebuilt catalog (filename without extension)
+      expect(stdout).toContain('  - prompt-import (Prompt Import Testing)')
 
       // Must write wiki_knowledge.md
       expect(existsSync(join(runDir, 'context', 'wiki_knowledge.md'))).toBe(true)

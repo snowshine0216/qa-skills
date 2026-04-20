@@ -34,6 +34,7 @@ import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
+import { buildWikiQuery, classifyGaps } from './wikiQueryBuilder.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -175,48 +176,73 @@ async function runKnowledgeRetrieval(state, opts) {
     console.log(`[wiki] Bootstrap skipped: ${err.message}`)
   }
 
-  // Extract keywords from QA plan content — never use the issue key as a query term
-  let planKeywords = []
+  // Refined query: scenario titles + knowledge_required only (categories dropped).
+  let queryTerms = []
+  let gapSeeds = []
   try {
     const qaPlanText = await readFile(join(contextDir, 'qa_plan_input.md'), 'utf8')
     const parsedPlan = parseQaPlan(qaPlanText)
-    planKeywords = [
-      ...parsedPlan.categories,
-      ...parsedPlan.scenarios.map(s => s.subcategory).filter(Boolean),
-      ...(Array.isArray(task.knowledge_required) ? task.knowledge_required : []),
-    ]
+    const built = buildWikiQuery({
+      parsedPlan,
+      knowledgeRequired: Array.isArray(task.knowledge_required) ? task.knowledge_required : [],
+    })
+    queryTerms = built.queryTerms
+    gapSeeds = built.gapSeeds
   } catch { /* plan not readable — empty query returns all eligible articles */ }
 
   // Wiki knowledge retrieval (non-fatal, operational knowledge only)
+  let retrievedArticles = []
+  let rejectedArticles = []
   try {
     const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
     const wikiKnowledge = await loadRelevantKnowledge({
-      queryTexts: planKeywords,
+      queryTexts: queryTerms,
       limit: 5,
       type: 'operational',
+      minScore: 3,
     })
-    if (wikiKnowledge.articles.length > 0) {
+    retrievedArticles = wikiKnowledge.articles || []
+    rejectedArticles = wikiKnowledge.rejectedArticles || []
+    if (retrievedArticles.length > 0) {
       const wikiArtifact = _formatWikiKnowledgeArtifact(task.run_id, wikiKnowledge)
       await writeFile(join(contextDir, 'wiki_knowledge.md'), wikiArtifact, 'utf8')
-      console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} operational articles`)
-      for (const article of wikiKnowledge.articles) {
+      console.log(`[wiki] Loaded ${retrievedArticles.length} operational articles`)
+      for (const article of retrievedArticles) {
         console.log(`  - ${article.slug} (${article.title})`)
       }
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
-        articlesFound: wikiKnowledge.articles.length,
-        query: planKeywords.join(' '),
+        articlesFound: retrievedArticles.length,
+        rejectedCount: rejectedArticles.length,
+        query: queryTerms.join(' '),
         status: wikiKnowledge.status || 'ok',
       }))
     } else {
-      console.log(`[wiki] No relevant operational knowledge found`)
+      console.log(`[wiki] No relevant operational knowledge found (${rejectedArticles.length} rejected below minScore)`)
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
         articlesFound: 0,
-        query: planKeywords.join(' '),
+        rejectedCount: rejectedArticles.length,
+        query: queryTerms.join(' '),
         status: 'empty',
       }))
     }
   } catch (err) {
     console.log(`[wiki] Retrieval skipped: ${err.message}`)
+  }
+
+  // Persist knowledge_gaps.json (always — even when retrieval is empty).
+  try {
+    const { covered, uncovered } = classifyGaps({ gapSeeds, articles: retrievedArticles })
+    const gapsDoc = {
+      query_terms: queryTerms,
+      gap_seeds: gapSeeds,
+      covered_seeds: covered,
+      uncovered_seeds: uncovered,
+      articles_found: retrievedArticles.map(a => ({ slug: a.slug, title: a.title, score: a.score ?? null, matched_terms: a.matchedTerms ?? [] })),
+      rejected_articles: rejectedArticles,
+    }
+    await writeFile(join(contextDir, 'knowledge_gaps.json'), JSON.stringify(gapsDoc, null, 2), 'utf8')
+  } catch (err) {
+    console.log(`[wiki] Could not write knowledge_gaps.json: ${err.message}`)
   }
 
   const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'knowledge_retrieval')
