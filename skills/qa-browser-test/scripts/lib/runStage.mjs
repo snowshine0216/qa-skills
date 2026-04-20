@@ -1100,7 +1100,7 @@ async function runKnowledgeInjection(state, opts) {
   if (stage?.status === 'in_progress' && existsSync(llmOutputFile)) {
     try {
       const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
-      const result = await injectKnowledge('qa-browser-test', runKey, undefined, {
+      const result = await injectKnowledge('qa-browser-test', runKey, opts.runDir, {
         outputDir, knowledgeDir, llmOutputFile,
       })
       if (result.compiled) {
@@ -1135,7 +1135,7 @@ async function runKnowledgeInjection(state, opts) {
   const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_injection')
   try {
     const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
-    const result = await injectKnowledge('qa-browser-test', runKey, undefined, {
+    const result = await injectKnowledge('qa-browser-test', runKey, opts.runDir, {
       outputDir, knowledgeDir, bridge: 'orchestrator',
     })
     if (result.pending && result.manifestPath) {
