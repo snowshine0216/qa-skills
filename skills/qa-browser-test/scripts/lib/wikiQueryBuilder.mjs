@@ -3,15 +3,19 @@ import { CANONICAL_TAGS } from '../../../strategy-knowledge/scripts/lib/tagRegis
 
 const STOPWORDS = new Set([
   'a', 'an', 'the', 'and', 'or', 'of', 'for', 'with', 'to', 'from', 'on', 'in',
+  'at', 'by', 'as', 'is', 'it', 'its', 'be', 'are', 'was', 'were', 'has', 'have',
+  'after', 'before', 'during', 'while', 'when', 'where', 'which', 'that', 'this',
+  'via', 'vs', 'per',
   'core', 'functional', 'flows', 'flow',
   'regression', 'known', 'risks', 'risk',
   'compatibility', 'performance', 'resilience',
-  'i18n', 'localization',
+  'i18n', 'localization', 'locale',
   'coverage', 'tests', 'test', 'testing',
   'scenario', 'scenarios',
   'new', 'existing', 'basic', 'advanced',
   'large', 'element', 'set', 'parsing',
   'works', 'handling', 'behavior',
+  'same', 'second', 'browser', 'open', 'click', 'confirm',
 ])
 
 function tokenize(text) {

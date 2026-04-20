@@ -199,7 +199,7 @@ async function runKnowledgeRetrieval(state, opts) {
       queryTexts: queryTerms,
       limit: 5,
       type: 'operational',
-      minScore: 3,
+      minScore: 4,
     })
     retrievedArticles = wikiKnowledge.articles || []
     rejectedArticles = wikiKnowledge.rejectedArticles || []
@@ -947,7 +947,7 @@ async function runExecution(state, opts) {
         parsedPlan: parsedForWiki,
         knowledgeRequired: Array.isArray(stagedTask.knowledge_required) ? stagedTask.knowledge_required : [],
       })
-      const freshWiki = await loadRelevantKnowledge({ queryTexts: scenarioQueryTerms, limit: 5, type: 'operational', minScore: 3 })
+      const freshWiki = await loadRelevantKnowledge({ queryTexts: scenarioQueryTerms, limit: 5, type: 'operational', minScore: 4 })
       if (freshWiki.articles.length > 0) {
         const wikiArtifact = _formatWikiKnowledgeArtifact(stagedTask.run_id, freshWiki)
         await writeFile(scenarioWikiPath, wikiArtifact, 'utf8')
