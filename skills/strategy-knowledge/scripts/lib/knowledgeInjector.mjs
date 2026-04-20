@@ -42,6 +42,15 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 // scripts/lib → scripts → skill → skills → repo root
 const DEFAULT_REPO_ROOT = join(__dirname, '..', '..', '..', '..')
 
+function _readGaps(runDir) {
+  if (!runDir) return undefined
+  try {
+    const p = join(runDir, 'context', 'knowledge_gaps.json')
+    if (!existsSync(p)) return undefined
+    return JSON.parse(readFileSync(p, 'utf8'))
+  } catch { return undefined }
+}
+
 function defaultPaths() {
   const knowledgeDir = join(DEFAULT_REPO_ROOT, 'knowledge')
   return {
@@ -56,7 +65,7 @@ function defaultPaths() {
  *
  * @param {string} source - Source skill name (e.g., 'qa-browser-test')
  * @param {string} runKey - Jira issue key (e.g., 'BCIN-2681')
- * @param {string} [_runDir] - Unused; accepted for signature compatibility with callers
+ * @param {string} [runDir] - Run directory; used to read context/knowledge_gaps.json when present
  * @param {{
  *   outputDir?: string, knowledgeDir?: string, rawDir?: string,
  *   bridge?: string, llmOutputFile?: string,
@@ -74,7 +83,7 @@ function defaultPaths() {
  *   warnings?: string[]
  * }>}
  */
-export async function injectKnowledge(source, runKey, _runDir, opts = {}) {
+export async function injectKnowledge(source, runKey, runDir, opts = {}) {
   const paths = defaultPaths()
   const outputDir = opts.outputDir ?? paths.outputDir
   const knowledgeDir = opts.knowledgeDir ?? paths.knowledgeDir
@@ -123,7 +132,8 @@ export async function injectKnowledge(source, runKey, _runDir, opts = {}) {
       const rawContent = truncateRawContent(readRawFiles(rawRunDir))
       const catalogSlugs = loadCatalogSlugs(knowledgeDir)
       const nowIso = new Date().toISOString()
-      const prompt = buildCompilePrompt(source, runKey, rawContent, catalogSlugs, nowIso)
+      const knowledgeGaps = _readGaps(runDir)
+      const prompt = buildCompilePrompt(source, runKey, rawContent, catalogSlugs, nowIso, knowledgeGaps)
       const llmOutputFile = join(rawRunDir, 'llm_compile_output.md')
       const manifestPath = join(rawRunDir, 'spawn_manifest_compile.json')
       const manifest = buildCompileManifest({ source, runKey, prompt, outputFile: llmOutputFile })
