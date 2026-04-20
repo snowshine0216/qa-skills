@@ -52,6 +52,23 @@ async function makeJiraStub(binDir) {
   await chmod(jiraPath, 0o755);
 }
 
+function captureConsole() {
+  const logs = [];
+  const errors = [];
+  const origLog = console.log;
+  const origError = console.error;
+  console.log = (...args) => logs.push(args.join(' '));
+  console.error = (...args) => errors.push(args.join(' '));
+  return {
+    restore() {
+      console.log = origLog;
+      console.error = origError;
+    },
+    logs,
+    errors,
+  };
+}
+
 describe('phase1', () => {
   it('falls back to Jira description text when planner seed has no background/solution sections', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase1-'));
@@ -64,6 +81,7 @@ describe('phase1', () => {
 
     const originalPath = process.env.PATH || '';
     process.env.PATH = `${binDir}:${originalPath}`;
+    const cap = captureConsole();
 
     try {
       await writeFile(
@@ -92,8 +110,20 @@ describe('phase1', () => {
       );
       expect(seedMarkdown).toContain('## Background');
       expect(seedMarkdown).toContain('This release improves first-time setup reliability.');
+
+      // After main phase-1 run, SPAWN_MANIFEST should be emitted for feature context subagent
+      const spawnLine = cap.logs.find((l) => l.includes('SPAWN_MANIFEST'));
+      expect(spawnLine).toBeTruthy();
+      expect(spawnLine).toContain('phase1_feature_context_manifest.json');
+
+      const { existsSync } = await import('node:fs');
+      expect(existsSync(join(runDir, 'phase1_feature_context_manifest.json'))).toBe(true);
+
+      const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
+      expect(task.phase1_step).toBe('feature_context_spawned');
     } finally {
       process.env.PATH = originalPath;
+      cap.restore();
       await rm(root, { recursive: true, force: true });
     }
   });

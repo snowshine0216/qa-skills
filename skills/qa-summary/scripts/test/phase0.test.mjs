@@ -216,6 +216,43 @@ describe('phase0 — defects-analysis informational log', () => {
   });
 });
 
+describe('phase0 — new task.json / run.json defaults', () => {
+  it('writes phase1_step, feature_design_source, feature_prs_count defaults to task.json', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'phase0-defaults-'));
+    const runDir = await makeRunDir(root, 'FEAT-D1');
+    await makePlanFile(root, 'FEAT-D1');
+    const cap = captureConsole();
+    try {
+      await runPhase0('FEAT-D1', runDir, { confluence_page_url: 'https://wiki.example.com/pages/100' });
+      const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
+      expect(task.phase1_step).toBe('planner_resolved');
+      expect(task.feature_design_source).toBeNull();
+      expect(task.feature_design_page_id).toBeNull();
+      expect(task.feature_prs_source).toBeNull();
+      expect(task.feature_prs_count).toBe(0);
+    } finally {
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('writes feature_context_collected_at and subtask_timestamps.feature_context as null to run.json', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'phase0-run-defaults-'));
+    const runDir = await makeRunDir(root, 'FEAT-D2');
+    await makePlanFile(root, 'FEAT-D2');
+    const cap = captureConsole();
+    try {
+      await runPhase0('FEAT-D2', runDir, { confluence_page_url: 'https://wiki.example.com/pages/101' });
+      const run = JSON.parse(await readFile(join(runDir, 'run.json'), 'utf8'));
+      expect(run.feature_context_collected_at).toBeNull();
+      expect(run.subtask_timestamps.feature_context).toBeNull();
+    } finally {
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('phase0 — existing behavior preserved (skip validation in non-FRESH states)', () => {
   it('skips validation when reportState is DRAFT_EXISTS (resume mode)', async () => {
     const root = await mkdtemp(join(tmpdir(), 'phase0-'));

@@ -137,3 +137,19 @@ Draft structure used in report-draft mode and review:
 - Missing data uses `[PENDING — <specific reason>]`.
 - No section may be omitted.
 - Placeholder table content must keep table structure valid.
+
+## Table Cell Pipe Escaping
+
+Any literal `|` character inside a GFM table cell **must** be written as `\|`.
+Failure to escape causes Confluence to misparse the table and split the cell incorrectly.
+
+Examples:
+
+| Correct | Incorrect |
+| --- | --- |
+| `A \| B` | `A | B` (raw pipe — breaks the table) |
+| Use `A \| B` in cell text | Do NOT use raw `A | B` inside a cell |
+
+The `escapeTablePipes.mjs` post-processor applies this rule automatically after the
+draft is accepted, but LLM-generated content should follow this rule proactively to
+avoid diff noise.

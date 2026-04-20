@@ -15,7 +15,11 @@ import { fileURLToPath } from 'node:url';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export function buildSubagentPrompt({ runDir, defectsRunDir, schemaRefPath }) {
+export function buildSubagentPrompt({ runDir, defectsRunDir, schemaRefPath, featurePrsPath }) {
+  const featurePrsSection = featurePrsPath
+    ? `\n## Feature Implementation PRs (phase 1 context)\n\nA list of feature implementation PRs was collected during phase 1. Read: \`${featurePrsPath}\`\n\nMerge every entry as \`"sourceKind": "feature_change"\` into the \`prs\` array. Skip if file is missing or empty.\n`
+    : '';
+
   return `# Defect Summary Generation Task
 
 ## Role
@@ -39,7 +43,7 @@ For PR data, read:
 - \`${defectsRunDir}/context/pr_impact_summary.json\` (feature-level PRs, optional)
 - Any \`${defectsRunDir}/context/prs/\` subdirectory files (optional)
 - Defect issue comment fields for defect-fix PR URLs
-
+${featurePrsSection}
 ## Required Output
 
 Write exactly one of:
