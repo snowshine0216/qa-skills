@@ -41,6 +41,8 @@ const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 // Max times a stage can emit SPAWN_MANIFEST before erroring out
 const MAX_SPAWN_ATTEMPTS = 3
 
+const WIKI_MIN_SCORE = 4
+
 // Parse CLI args
 function parseArgs(argv) {
   const [stage, runDir, ...rest] = argv
@@ -199,7 +201,7 @@ async function runKnowledgeRetrieval(state, opts) {
       queryTexts: queryTerms,
       limit: 5,
       type: 'operational',
-      minScore: 4,
+      minScore: WIKI_MIN_SCORE,
     })
     retrievedArticles = wikiKnowledge.articles || []
     rejectedArticles = wikiKnowledge.rejectedArticles || []
@@ -947,7 +949,7 @@ async function runExecution(state, opts) {
         parsedPlan: parsedForWiki,
         knowledgeRequired: Array.isArray(stagedTask.knowledge_required) ? stagedTask.knowledge_required : [],
       })
-      const freshWiki = await loadRelevantKnowledge({ queryTexts: scenarioQueryTerms, limit: 5, type: 'operational', minScore: 4 })
+      const freshWiki = await loadRelevantKnowledge({ queryTexts: scenarioQueryTerms, limit: 5, type: 'operational', minScore: WIKI_MIN_SCORE })
       if (freshWiki.articles.length > 0) {
         const wikiArtifact = _formatWikiKnowledgeArtifact(stagedTask.run_id, freshWiki)
         await writeFile(scenarioWikiPath, wikiArtifact, 'utf8')

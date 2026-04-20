@@ -109,7 +109,8 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
     .split(/\s+/)
     .filter(Boolean)
 
-  const minScore = typeof opts.minScore === 'number' ? opts.minScore : 0
+  // Empty query: bypass minScore so callers always get results (empty query = "all eligible")
+  const minScore = queryTerms.length === 0 ? 0 : (typeof opts.minScore === 'number' ? opts.minScore : 0)
 
   const scored = eligible.map(entry => {
     if (queryTerms.length === 0) {
