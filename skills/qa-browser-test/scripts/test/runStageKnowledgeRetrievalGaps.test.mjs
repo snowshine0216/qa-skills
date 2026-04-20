@@ -74,7 +74,7 @@ describe('runStage knowledge_retrieval — gap tracking + refined query', () => 
     }
   })
 
-  it('applies minScore=3 so low-score articles are rejected', () => {
+  it('applies minScore=4 so low-score articles are rejected', () => {
     const runDir = createRunDir(`# Plan
 - Core Functional Flows
     - Prompt Import

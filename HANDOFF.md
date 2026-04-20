@@ -91,7 +91,7 @@ Manually replay Stage 2 against the real BCED-4945 plan to confirm only `prompt-
 ### Architectural decisions baked into the plan
 
 1. **Scenario titles are the primary signal, not categories.** Generic plan headings (`Core Functional Flows`, `i18n`, `Regression`, `Compatibility`, `Performance`) over-match via tag-scoring. Stopword list drops them *unless* the token is in `CANONICAL_TAGS` (so "library", "prompt" stay).
-2. **`minScore` default = 3.** That's exactly one title match, or two tag matches. Anything that only hits `search_text` via a single generic term falls below threshold.
+2. **`retrieve()` defaults `minScore` to 0; `qa-browser-test` Stage 2/7 explicitly uses `minScore: 4`.** The stricter Stage-2 threshold is the shipped noise-reduction setting. Anything that only hits `search_text` via a single generic term should stay below that Stage-2 filter unless stronger title/tag evidence is present.
 3. **`knowledge_gaps.json` is JSON, not Markdown.** `rawCollector` only copies `.md` — so it won't get muddled into `RAW INPUT`. `injectKnowledge` reads it separately and passes to `buildCompilePrompt` as prompt metadata.
 4. **Gap seeds = multi-word phrases from scenario titles.** A seed is "covered" when ≥2 of its tokens overlap some retained article's `title + tags`. Uncovered seeds tell the compiler where to focus; covered seeds tell it where to `[[wikilink]]`.
 5. **"SKIP: already covered" escape hatch.** When every gap seed is already covered, the prompt instructs the compiler to emit the literal `SKIP: already covered` string instead of a new article. Prevents duplicate insertion even if the mergeDetector misses.

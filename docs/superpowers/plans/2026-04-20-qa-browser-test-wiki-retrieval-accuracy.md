@@ -6,7 +6,7 @@
 
 **Architecture:** Three coordinated changes.
 
-1. **Refine the retrieval query.** Replace the "dump every category/subcategory name" approach with a pure `wikiQueryBuilder` module that emits a deduplicated, focused term list: scenario titles (specific phrases) + explicit `knowledge_required` hints; category/subcategory strings are dropped unless they are canonical tags. Add a `minScore` option to `wikiRetrieval.retrieve()` (default 3) so broad keyword matches drop below threshold.
+1. **Refine the retrieval query.** Replace the "dump every category/subcategory name" approach with a pure `wikiQueryBuilder` module that emits a deduplicated, focused term list: scenario titles (specific phrases) + explicit `knowledge_required` hints; category/subcategory strings are dropped unless they are canonical tags. Add a `minScore` option to `wikiRetrieval.retrieve()` (default 0; `qa-browser-test` Stage 2/7 passes `minScore: 4` explicitly) so broad keyword matches drop below threshold.
 2. **Track coverage gaps in Stage 2.** Persist `context/knowledge_gaps.json` listing `{query_terms, covered_seeds, uncovered_seeds, rejected_articles}`. The "gap seeds" are scenario-title phrases that did not match any retained article. This is the artifact Stage 9 consumes.
 3. **Make Stage 9 gap-aware.** Pipe `knowledge_gaps.json` into `buildCompilePrompt` so the LLM compiler is instructed to focus its new article on uncovered seeds and explicitly avoid reiterating content that already lives in the covered articles. `mergeDetector.mjs` (existing) still handles same-source fuse; the gap-aware prompt prevents creating the near-duplicate in the first place.
 
@@ -27,9 +27,9 @@
 
 ### Modify (PR 1 — Stage 2 refinement)
 
-- `skills/strategy-knowledge/scripts/lib/wikiRetrieval.mjs` — accept `opts.minScore` (default 3); return `rejectedArticles` (below-threshold matches) and add `score` + `matchedTerms` to each article result.
+- `skills/strategy-knowledge/scripts/lib/wikiRetrieval.mjs` — accept `opts.minScore` (default 0); return `rejectedArticles` (below-threshold matches) and add `score` + `matchedTerms` to each article result.
 - `lib/wiki-retrieval.mjs` — pass `minScore` into `retrieve`; expose `rejectedArticles`, `score`, `matchedTerms` in facade return.
-- `skills/qa-browser-test/scripts/lib/runStage.mjs` — `runKnowledgeRetrieval` uses `buildWikiQuery`, passes `minScore: 3`, writes `context/knowledge_gaps.json` via `classifyGaps`. Stage 7 per-scenario refresh uses the same builder.
+- `skills/qa-browser-test/scripts/lib/runStage.mjs` — `runKnowledgeRetrieval` uses `buildWikiQuery`, passes `minScore: 4`, writes `context/knowledge_gaps.json` via `classifyGaps`. Stage 7 per-scenario refresh uses the same builder.
 
 ### Create (PR 2 — Stage 9 gap-aware compile)
 
@@ -726,7 +726,7 @@ describe('runStage knowledge_retrieval — gap tracking + refined query', () => 
     }
   })
 
-  it('applies minScore=3 so low-score articles are rejected', () => {
+  it('applies minScore=4 so low-score articles are rejected', () => {
     const runDir = createRunDir(`# Plan
 - Core Functional Flows
     - Prompt Import
@@ -794,7 +794,7 @@ import { buildWikiQuery, classifyGaps } from './wikiQueryBuilder.mjs'
       queryTexts: queryTerms,
       limit: 5,
       type: 'operational',
-      minScore: 3,
+      minScore: 4,
     })
     retrievedArticles = wikiKnowledge.articles || []
     rejectedArticles = wikiKnowledge.rejectedArticles || []
@@ -850,7 +850,7 @@ npx vitest run \
   skills/qa-browser-test/scripts/test/runStageKnowledgeRetrieval.test.mjs \
   skills/qa-browser-test/scripts/test/runStageWiki.test.mjs
 ```
-Expected: PASS across new + existing tests. (If the existing "writes wiki_knowledge.md" test fails because of minScore filtering, adjust its fixture to use a term with score ≥ 3 — the test seed already has title+tag hits, so it should be fine.)
+Expected: PASS across new + existing tests. (If the existing "writes wiki_knowledge.md" test fails because of minScore filtering, adjust its fixture to use a term with score ≥ 4 — the test seed already has title+tag hits, so it should be fine.)
 
 - [ ] **Step 5: Commit**
 
@@ -883,7 +883,7 @@ Replace the block starting at `const { loadRelevantKnowledge } = await import(..
         parsedPlan: parsedForWiki,
         knowledgeRequired: Array.isArray(stagedTask.knowledge_required) ? stagedTask.knowledge_required : [],
       })
-      const freshWiki = await loadRelevantKnowledge({ queryTexts: scenarioQueryTerms, limit: 5, type: 'operational', minScore: 3 })
+      const freshWiki = await loadRelevantKnowledge({ queryTexts: scenarioQueryTerms, limit: 5, type: 'operational', minScore: 4 })
 ```
 
 (The rest of the block — `if (freshWiki.articles.length > 0) ...` — stays the same.)
@@ -1377,12 +1377,12 @@ Old:
 
 New:
 ```
-| 2 | Knowledge Retrieval | Bootstrap wiki catalog if missing; build a focused query via `wikiQueryBuilder` (scenario titles + `knowledge_required`; generic plan category names dropped); retrieve operational knowledge with `minScore: 3`; write `context/wiki_knowledge.md` and `context/knowledge_gaps.json`. Non-fatal — marked `completed` even if no articles found. | `context/wiki_knowledge.md` (if articles found), `context/knowledge_gaps.json` |
+| 2 | Knowledge Retrieval | Bootstrap wiki catalog if missing; build a focused query via `wikiQueryBuilder` (scenario titles + `knowledge_required`; generic plan category names dropped); retrieve operational knowledge with `minScore: 4`; write `context/wiki_knowledge.md` and `context/knowledge_gaps.json`. Non-fatal — marked `completed` even if no articles found. | `context/wiki_knowledge.md` (if articles found), `context/knowledge_gaps.json` |
 ```
 
 Update the "Stage 2 — Retrieve" block under "Knowledge Integration (Stages 2 & 9)" to mention:
 - "Query is built by `scripts/lib/wikiQueryBuilder.mjs` from scenario titles and `knowledge_required` hints. Category/subcategory strings are dropped to prevent over-match via the tag-scoring rule."
-- "Articles scoring below `minScore` (default 3) are rejected and recorded in `context/knowledge_gaps.json` under `rejected_articles` for telemetry."
+- "Articles scoring below `minScore` (default 0; Stage 2/7 uses 4) are rejected and recorded in `context/knowledge_gaps.json` under `rejected_articles` for telemetry."
 
 Update the "Stage 9 — Inject" block to mention:
 - "The orchestrator-emit prompt includes a `## Coverage Context` section listing `covered_seeds` and `uncovered_seeds` from `context/knowledge_gaps.json`. The compiler is instructed to focus new content on uncovered seeds and to emit `SKIP: already covered` when nothing new was learned."

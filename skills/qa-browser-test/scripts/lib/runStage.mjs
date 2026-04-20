@@ -240,7 +240,12 @@ async function runKnowledgeRetrieval(state, opts) {
       covered_seeds: covered,
       uncovered_seeds: uncovered,
       articles_found: retrievedArticles.map(a => ({ slug: a.slug, title: a.title, score: a.score ?? null, matched_terms: a.matchedTerms ?? [] })),
-      rejected_articles: rejectedArticles,
+      rejected_articles: rejectedArticles.map(a => ({
+        slug: a.slug,
+        title: a.title,
+        score: a.score ?? null,
+        matched_terms: a.matchedTerms ?? [],
+      })),
     }
     await writeFile(join(contextDir, 'knowledge_gaps.json'), JSON.stringify(gapsDoc, null, 2), 'utf8')
   } catch (err) {
