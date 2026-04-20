@@ -14,6 +14,7 @@ import {
   buildManifest,
 } from './build_summary_draft_spawn_manifest.mjs';
 import { parseVerdict, updateTaskForRerun } from './validate_summary_review.mjs';
+import { escapeTablePipes } from './escapeTablePipes.mjs';
 
 const MAX_ROUNDS = 3;
 
@@ -80,6 +81,18 @@ export async function runPhase3(featureKey, runDir, mode = 'main') {
   }
 
   if (verdict === 'accept') {
+    // Sanitize pipe characters in GFM tables before the draft advances to phase 5
+    const draftPath = join(runDir, 'drafts', `${featureKey}_QA_SUMMARY_DRAFT.md`);
+    try {
+      const draftContent = await readFile(draftPath, 'utf8');
+      const sanitized = escapeTablePipes(draftContent);
+      if (sanitized !== draftContent) {
+        await writeFile(draftPath, sanitized, 'utf8');
+      }
+    } catch {
+      /* draft may not exist if subagent wrote it with a different name — skip silently */
+    }
+
     const ts = new Date().toISOString();
     task.current_phase = 'phase3';
     task.overall_status = 'review_in_progress';

@@ -118,10 +118,15 @@ async function emitDefectSummarySpawn({ featureKey, runDir, task, taskPath, defe
   const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const schemaRefPath = pathJoin(SKILL_ROOT, 'references', 'planner-and-defects.md');
 
+  const { existsSync } = await import('node:fs');
+  const candidateFeaturePrsPath = pathJoin(runDir, 'context', 'feature_prs.json');
+  const featurePrsPath = existsSync(candidateFeaturePrsPath) ? candidateFeaturePrsPath : null;
+
   const prompt = buildSubagentPrompt({
     runDir,
     defectsRunDir: defectSummaryRunDir,
     schemaRefPath,
+    featurePrsPath,
   });
   const manifest = buildManifest(prompt);
 

@@ -222,17 +222,25 @@ export async function runPhase0(featureKey, runDir, input = {}) {
     current_phase: 'phase0',
     review_status: null,
     notification_status: 'pending',
+    phase1_step: 'planner_resolved',
+    feature_design_source: null,
+    feature_design_page_id: null,
+    feature_prs_source: null,
+    feature_prs_count: 0,
     updated_at: ts,
   };
 
   const run = {
     planner_context_resolved_at: null,
+    feature_context_collected_at: null,
     defect_context_resolved_at: null,
     output_generated_at: null,
     review_completed_at: null,
     confluence_published_at: null,
     notification_pending: null,
-    subtask_timestamps: {},
+    subtask_timestamps: {
+      feature_context: null,
+    },
     updated_at: ts,
   };
 
