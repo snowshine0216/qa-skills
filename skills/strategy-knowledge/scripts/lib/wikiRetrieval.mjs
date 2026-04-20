@@ -2,9 +2,11 @@
 // Exported `retrieve` is the sole entry point used by lib/wiki-retrieval.mjs
 // and by CLI commands. Writes retrieval telemetry to _retrieval.log.jsonl.
 //
-// Scoring:
+// Scoring (word-boundary matching — term must appear as a standalone word, not
+// a substring, to count):
 //   title match  → 3 pts (+ 1 pt from search_text overlap = 4 pts effective)
-//   tag match    → 2 pts per term
+//   tag match    → 2 pts per term (tag compounds split on - _ whitespace,
+//                  so "browser-automation" matches "browser" but NOT "browse")
 //   search_text  → 1 pt per term (search_text embeds title, so title adds 4 pts effective)
 // Empty query → all eligible articles are returned (score = 1 each).
 //
@@ -162,9 +164,34 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
 
 // --- Internal helpers ---
 
+// Escape a user-supplied query term for use inside a RegExp.
+function escapeRegex(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+// Build a set of matchable tokens from an article's tags:
+//   - the full tag itself (e.g. "browser-automation")
+//   - each component after splitting on -, _, or whitespace (e.g. "browser", "automation")
+// A query term matches only by exact equality against one of these tokens — this
+// prevents substring matches where "browse" would incidentally hit "browser-automation".
+function tagTokenSet(tags) {
+  const tokens = new Set()
+  for (const raw of tags || []) {
+    const t = String(raw).toLowerCase()
+    if (!t) continue
+    tokens.add(t)
+    for (const part of t.split(/[-_\s]+/)) if (part) tokens.add(part)
+  }
+  return tokens
+}
+
 /**
- * Score a catalog entry against a list of query terms.
+ * Score a catalog entry against a list of query terms using word-boundary matching.
  * Higher weight for title > tags > full search_text.
+ *
+ * A term matches title/search_text only when it appears as a standalone word
+ * (bounded by non-word characters or string edges). A term matches tags only
+ * when it equals the full tag OR one of its hyphen-split components.
  *
  * @param {{ title: string, tags: string[], search_text: string }} entry
  * @param {string[]} terms
@@ -172,15 +199,16 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
  */
 function scoreEntry(entry, terms) {
   const title = String(entry.title || '').toLowerCase()
-  const tags = (entry.tags || []).map(t => String(t).toLowerCase())
   const searchText = String(entry.search_text || '').toLowerCase()
+  const tagTokens = tagTokenSet(entry.tags)
 
   let score = 0
   const matched = new Set()
   for (const term of terms) {
-    if (title.includes(term)) { score += 3; matched.add(term) }
-    if (tags.some(t => t.includes(term))) { score += 2; matched.add(term) }
-    if (searchText.includes(term)) { score += 1; matched.add(term) }
+    const wordRe = new RegExp(`\\b${escapeRegex(term)}\\b`, 'i')
+    if (wordRe.test(title)) { score += 3; matched.add(term) }
+    if (tagTokens.has(term)) { score += 2; matched.add(term) }
+    if (wordRe.test(searchText)) { score += 1; matched.add(term) }
   }
   return { score, matchedTerms: [...matched] }
 }

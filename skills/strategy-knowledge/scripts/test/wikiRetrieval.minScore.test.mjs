@@ -74,3 +74,52 @@ describe('wikiRetrieval.retrieve minScore option', () => {
     expect(res.articles[0].matchedTerms.sort()).toEqual(['import', 'prompt'])
   })
 })
+
+describe('wikiRetrieval.retrieve word-boundary matching', () => {
+  let knowledgeDir
+  beforeEach(() => { knowledgeDir = mkdtempSync(join(tmpdir(), 'retrieval-word-boundary-')) })
+  afterEach(() => { rmSync(knowledgeDir, { recursive: true, force: true }) })
+
+  it('does not let a short query term match longer words as a substring', async () => {
+    // Without word boundaries, "browse" would erroneously match the tag
+    // "browser-automation" (substring) and the title "Browser testing", inflating
+    // scores for tangentially-related articles.
+    seedCatalog(knowledgeDir, [
+      { slug: 'tangential', title: 'Browser testing patterns', type: 'operational', tags: ['browser-automation'], status: 'reviewed', search_text: 'browser automation testing patterns', body_path: 'operational/tangential.md' },
+      { slug: 'direct', title: 'Browse values button flow', type: 'operational', tags: ['browse', 'prompt'], status: 'reviewed', search_text: 'browse values button flow prompt', body_path: 'operational/direct.md' },
+    ])
+    const res = await retrieve(knowledgeDir, 'browse')
+    const direct = res.articles.find(a => a.slug === 'direct')
+    const tangential = res.articles.find(a => a.slug === 'tangential')
+    // Direct match uses the exact word "browse" — retained with real score.
+    expect(direct).toBeDefined()
+    expect(direct.matchedTerms).toContain('browse')
+    // Tangential article never contains the word "browse" as a standalone word,
+    // only as a prefix of "browser" — it should NOT match.
+    expect(tangential).toBeUndefined()
+  })
+
+  it('matches a query term against a tag component after splitting on hyphens', async () => {
+    // Tag "file-import" should match query terms "file" and "import" individually
+    // (via component-level equality), plus the full tag "file-import".
+    seedCatalog(knowledgeDir, [
+      { slug: 'compound-tag', title: 'File import flow', type: 'operational', tags: ['file-import', 'prompt'], status: 'reviewed', search_text: 'file import flow prompt', body_path: 'operational/compound-tag.md' },
+    ])
+    const res = await retrieve(knowledgeDir, 'file import')
+    expect(res.articles[0].matchedTerms.sort()).toEqual(['file', 'import'])
+    // Title (3) + tag-component (2) + search_text (1) = 6 per term, × 2 terms = 12
+    expect(res.articles[0].score).toBe(12)
+  })
+
+  it('does not let a 1-character or 2-character query term match as a substring', async () => {
+    // Historically "e" or "g" would match any title containing the letter "e" or "g".
+    // Word-boundary matching prevents this unless the article literally uses them
+    // as standalone tokens (rare).
+    seedCatalog(knowledgeDir, [
+      { slug: 'mentions-letters', title: 'Engineering guidelines', type: 'operational', tags: ['engineering'], status: 'reviewed', search_text: 'engineering guidelines and governance practices', body_path: 'operational/mentions-letters.md' },
+    ])
+    const res = await retrieve(knowledgeDir, 'e g')
+    // Neither "e" nor "g" appears as a standalone word in the article.
+    expect(res.articles).toEqual([])
+  })
+})

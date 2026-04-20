@@ -36,6 +36,58 @@ describe('wikiQueryBuilder.buildWikiQuery', () => {
     expect(queryTerms).not.toContain('resilience')
   })
 
+  it('drops common English filler words that inflate off-topic search_text matches', () => {
+    // These tokens appear in nearly every article's body and match as substrings,
+    // letting unrelated articles rank above the threshold.
+    const parsedPlan = {
+      title: '',
+      categories: [],
+      scenarios: [
+        { id: 'scenario-01', title: 'User can not submit form but still opens dialog', subcategory: 'x' },
+        { id: 'scenario-02', title: 'Uploading shows both pre and post states using standard flow', subcategory: 'x' },
+      ],
+    }
+    const { queryTerms } = buildWikiQuery({ parsedPlan, knowledgeRequired: [] })
+    for (const stop of ['user', 'can', 'not', 'but', 'still', 'opens', 'shows', 'both', 'pre', 'post', 'using', 'standard', 'all', 'does', 'out']) {
+      expect(queryTerms).not.toContain(stop)
+    }
+  })
+
+  it('drops tokens shorter than 3 characters (single letters, short noise)', () => {
+    // Single-letter "e" and "g" and 2-char "no", "ok", "ui", "id" match substrings
+    // in nearly any title or search_text — they should never reach the scorer.
+    const parsedPlan = {
+      title: '',
+      categories: [],
+      scenarios: [
+        { id: 'scenario-01', title: 'Renders e g renamed exe no ok ui id behavior', subcategory: 'x' },
+      ],
+    }
+    const { queryTerms } = buildWikiQuery({ parsedPlan, knowledgeRequired: [] })
+    for (const short of ['e', 'g', 'no', 'ok', 'ui', 'id']) {
+      expect(queryTerms).not.toContain(short)
+    }
+    // Keep legitimate 3-char domain tokens.
+    expect(queryTerms).toContain('exe')
+  })
+
+  it('drops 2-char numeric tokens (dates/section numbers) via min-length rule', () => {
+    const parsedPlan = {
+      title: '',
+      categories: [],
+      scenarios: [
+        { id: 'scenario-01', title: 'Ticket 4945 pre 26 05 with 300 entries', subcategory: 'x' },
+      ],
+    }
+    const { queryTerms } = buildWikiQuery({ parsedPlan, knowledgeRequired: [] })
+    // Short numbers (< 3 digits) are noise.
+    expect(queryTerms).not.toContain('05')
+    expect(queryTerms).not.toContain('26')
+    // 3+ digit numbers may carry signal (limits like 300, ticket IDs like 4945).
+    expect(queryTerms).toContain('300')
+    expect(queryTerms).toContain('4945')
+  })
+
   it('deduplicates terms across scenarios and knowledgeRequired', () => {
     const parsedPlan = {
       title: '',
