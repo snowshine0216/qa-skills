@@ -1,5 +1,32 @@
 {
   "cases": [
-    { "feature_id": "BCIN-7289", "knowledge_pack_key": "report-editor" }
+    {
+      "id": "BCIN-7289",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-7289",
+      "suite": "regression",
+      "expected_verdict": "pass",
+      "tags": ["regression", "user_facing"]
+    },
+    {
+      "id": "NUF-0001",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/NUF-0001",
+      "suite": "capability",
+      "expected_verdict": "pass",
+      "tags": ["capability", "non_user_facing"]
+    },
+    {
+      "id": "EDGE-0001",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/EDGE-0001",
+      "suite": "capability",
+      "expected_verdict": "pass",
+      "tags": ["capability", "sparse_context"]
+    },
+    {
+      "id": "NEG-0001",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/NEG-0001",
+      "suite": "regression",
+      "expected_verdict": "fail",
+      "tags": ["regression", "negative"]
+    }
   ]
 }

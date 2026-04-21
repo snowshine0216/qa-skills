@@ -17,9 +17,12 @@ import {
 } from '../../scripts/lib/qaPlanValidators.mjs'
 import { findLatestDraft } from './perPhase/shared/readArtifact.mjs'
 import { PHASE_EVALUATORS } from './perPhase/index.mjs'
+import { spawnLlmGrader } from './lib/llmGrader.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(__dirname, '..', '..')
+
+export const defaultCasesPath = resolve(__dirname, 'cases.json')
 
 const REQUIRED_LEDGER_SECTIONS = [
   '## Feature Summary',
