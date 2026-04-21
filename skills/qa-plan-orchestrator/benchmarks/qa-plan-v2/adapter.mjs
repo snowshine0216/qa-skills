@@ -13,7 +13,6 @@ import { spawnLlmGrader } from './lib/llmGrader.mjs'
 import { GUARDRAILS } from './lib/guardrails.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const LLM_GRADER_ENABLED = process.env.ENABLE_LLM_GRADER === 'true'
 
 export const defaultCasesPath = resolve(__dirname, 'cases.json')
 
@@ -67,7 +66,7 @@ export const adapter = defineAdapter({
 
   loadCase: async ({ caseDef }) => ({ featureId: caseDef.id }),
 
-  runStage: async ({ stageId, runDir, caseCtx }) => {
+  runStage: async ({ stageId, runDir, caseCtx, env = {} }) => {
     const { featureId } = caseCtx
 
     if (!Object.prototype.hasOwnProperty.call(STAGE_TO_PHASE, stageId)) {
@@ -90,7 +89,7 @@ export const adapter = defineAdapter({
     const validatorsPass = !result.missing && result.validators.every((v) => v.ok)
     const ok = OBSERVABILITY_ONLY_STAGES.has(stageId) ? true : validatorsPass
 
-    if (LLM_GRADER_ENABLED) {
+    if (env.ENABLE_LLM_GRADER === 'true') {
       const graderResult = await spawnLlmGrader({ phaseId, featureId, runDir })
       return { ok, durationMs, judge: bridgeGraderResult(graderResult) }
     }

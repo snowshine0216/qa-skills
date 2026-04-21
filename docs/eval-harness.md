@@ -78,9 +78,9 @@ mkdir -p skills/<skill>/benchmarks/qa-plan-v2/fixtures/<CASE-ID>
   { "key": "CASE-ID", "current_phase": "phase_2_artifact_index", … }
   ```
 
-- **`evidence_manifest.json`** — Pinned evidence generator hash (for reproducibility)
+- **`evidence_manifest.json`** — Reserved for future fixture integrity checking. The `generator_hash` SHA256 field is an intentional empty placeholder; it is not read or validated by the harness today. Leave it as-is when creating new fixtures.
   ```json
-  { "generator_hash": "sha256…", "generated_at": "2026-04-21T…" }
+  { "generator_hash": "", "generated_at": "2026-04-21T…" }
   ```
 
 - **`context/`** — Markdown documents (Confluence pages, Jira descriptions, etc.)
@@ -100,9 +100,12 @@ Add an entry to `skills/<skill>/benchmarks/qa-plan-v2/cases.json`:
   "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/CASE-ID",
   "suite": "regression|capability",
   "expected_verdict": "pass|fail",
+  "max_rounds": 2,
   "tags": ["user_facing", "sparse_context", …]
 }
 ```
+
+**`max_rounds` (optional):** Overrides the per-stage `maxRounds` value defined in the adapter for every retryable stage in this case. Useful for capping retry budgets on known-flaky fixtures or granting extra rounds to difficult cases without changing the adapter defaults. Non-retryable stages (`retryable: false`) are always capped at 1 round regardless of this field.
 
 ## Adding a new adapter
 
