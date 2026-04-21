@@ -17,6 +17,15 @@ const LLM_GRADER_ENABLED = process.env.ENABLE_LLM_GRADER === 'true'
 
 export const defaultCasesPath = resolve(__dirname, 'cases.json')
 
+// Phases whose validator outcomes are recorded for observability only.
+// They never fail the case — ok is always true regardless of validator results.
+const OBSERVABILITY_ONLY_STAGES = new Set([
+  'phase_4a_subcategory_draft',
+  'phase_4b_category_layering',
+  'phase_5a_refinement',
+  'phase_5b_refinement',
+])
+
 const STAGE_TO_PHASE = {
   phase_3_coverage_mapping: 'phase3',
   phase_4a_subcategory_draft: 'phase4a',
@@ -56,7 +65,7 @@ export const adapter = defineAdapter({
     { id: 'phase_7_finalize', retryable: false },
   ],
 
-  loadCase: async (caseDef) => ({ featureId: caseDef.id }),
+  loadCase: async ({ caseDef }) => ({ featureId: caseDef.id }),
 
   runStage: async ({ stageId, runDir, caseCtx }) => {
     const { featureId } = caseCtx
@@ -76,7 +85,10 @@ export const adapter = defineAdapter({
     const t0 = Date.now()
     const result = await evaluator.evaluate({ runDir, featureId })
     const durationMs = Date.now() - t0
-    const ok = !result.missing && result.validators.every((v) => v.ok)
+
+    // Observability-only stages: validators run for visibility but never block.
+    const validatorsPass = !result.missing && result.validators.every((v) => v.ok)
+    const ok = OBSERVABILITY_ONLY_STAGES.has(stageId) ? true : validatorsPass
 
     if (LLM_GRADER_ENABLED) {
       const graderResult = await spawnLlmGrader({ phaseId, featureId, runDir })

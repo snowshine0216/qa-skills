@@ -27,13 +27,18 @@ const ARTIFACT_CHECKS = {
   stage_4_test_plan_creation: [
     { id: 'test_progress_exists', check: builtInChecks.fileExists({ path: 'test_progress.md' }) },
     { id: 'test_progress_nonempty', check: builtInChecks.nonEmptyFile({ path: 'test_progress.md' }) },
+    { id: 'test_progress_has_scenarios', check: builtInChecks.containsSections({ path: 'test_progress.md', sections: ['## Scenario'] }) },
+    { id: 'test_progress_has_steps', check: builtInChecks.lineCountAtLeast({ path: 'test_progress.md', min: 10 }) },
   ],
   stage_5_test_plan_review: [
     { id: 'test_progress_exists', check: builtInChecks.fileExists({ path: 'test_progress.md' }) },
+    { id: 'test_progress_substantive', check: builtInChecks.lineCountAtLeast({ path: 'test_progress.md', min: 10 }) },
   ],
   stage_10_report_generation: [
     { id: 'final_report_exists', check: builtInChecks.fileExists({ path: 'final_report.md' }) },
     { id: 'final_report_nonempty', check: builtInChecks.nonEmptyFile({ path: 'final_report.md' }) },
+    { id: 'final_report_has_summary', check: builtInChecks.containsSections({ path: 'final_report.md', sections: ['## Summary'] }) },
+    { id: 'final_report_has_failures', check: builtInChecks.containsSections({ path: 'final_report.md', sections: ['## Failures'] }) },
   ],
 }
 
@@ -53,8 +58,8 @@ export const adapter = defineAdapter({
     { id: 'stage_10_report_generation', retryable: false },
   ],
 
-  loadCase: async (caseDef) => {
-    const planPath = join(caseDef.fixture, 'qa_plan.md')
+  loadCase: async ({ caseDef, fixtureDir }) => {
+    const planPath = join(fixtureDir || caseDef.fixture || '', 'qa_plan.md')
     let planExists = false
     try { await readFile(planPath); planExists = true } catch { /* no plan yet */ }
     return { caseId: caseDef.id, planPath, planExists }

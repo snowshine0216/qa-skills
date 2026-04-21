@@ -331,7 +331,7 @@ async function scoreCase(featureId, runDir) {
 }
 
 async function runCase(caseEntry, phases, allowStale, runDirOverride = null) {
-  const { feature_id: featureId } = caseEntry
+  const featureId = caseEntry.id ?? caseEntry.feature_id
   const fixtureDir = join(FIXTURE_BASE, featureId)
   // When resuming an existing run, skip fixture setup phases (0-2 already done)
   const runDir = runDirOverride ?? mkdtempSync(join(tmpdir(), `eval-${featureId}-`))
@@ -528,7 +528,7 @@ async function main() {
   const phases = dryRun ? DRY_RUN_PHASES : FULL_PHASES
 
   const raw = JSON.parse(await readFile(CASES_FILE, 'utf8'))
-  const cases = (raw.cases || []).filter((c) => !caseFilter || c.feature_id === caseFilter)
+  const cases = (raw.cases || []).filter((c) => !caseFilter || (c.id ?? c.feature_id) === caseFilter)
   if (cases.length === 0) {
     console.error(`No cases found${caseFilter ? ` matching --case ${caseFilter}` : ''}`)
     process.exit(1)

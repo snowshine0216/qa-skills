@@ -6,10 +6,10 @@
 //
 // Usage:
 //   node benchmarks/qa-plan-v2/run-eval-harness.mjs [options]
-//   node benchmarks/qa-plan-v2/run-eval-harness.mjs --case BCIN-7289
-//   node benchmarks/qa-plan-v2/run-eval-harness.mjs --dry-run
+//   node benchmarks/qa-plan-v2/run-eval-harness.mjs --cases benchmarks/qa-plan-v2/cases.json
+//   node benchmarks/qa-plan-v2/run-eval-harness.mjs --judge-mode dispatch
 //
-// All options are forwarded to run-eval.mjs (--cases, --out, --concurrency, --no-cleanup, --help).
+// All options are forwarded to run-eval.mjs (--cases, --out, --concurrency, --judge-mode, --no-cleanup, --help).
 
 import { spawnSync } from 'node:child_process'
 import { resolve, dirname } from 'node:path'
