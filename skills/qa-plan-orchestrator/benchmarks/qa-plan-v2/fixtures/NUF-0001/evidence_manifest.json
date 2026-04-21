@@ -1,0 +1,11 @@
+{
+  "generated_at": "2026-04-21T00:00:00Z",
+  "source_ticket": "NUF-0001",
+  "generator_version": "1.0.0",
+  "generator_code_hash": "synthetic",
+  "description": "Non-user-facing API fixture — backend-only feature. Stresses Compatibility/Permissions layers over User Journeys.",
+  "files": [
+    { "path": "task.json", "sha256": "" },
+    { "path": "context/jira_issue_NUF-0001.md", "sha256": "" }
+  ]
+}
