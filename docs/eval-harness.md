@@ -78,9 +78,16 @@ mkdir -p skills/<skill>/benchmarks/qa-plan-v2/fixtures/<CASE-ID>
   { "key": "CASE-ID", "current_phase": "phase_2_artifact_index", … }
   ```
 
-- **`evidence_manifest.json`** — Reserved for future fixture integrity checking. The `generator_hash` SHA256 field is an intentional empty placeholder; it is not read or validated by the harness today. Leave it as-is when creating new fixtures.
+- **`evidence_manifest.json`** — Records fixture integrity metadata. Use the same schema as the checked-in fixture manifests: include a top-level `generator_code_hash`, a `generated_at` timestamp, and per-file `sha256` values for the fixture contents. SHA256 values may be left empty (`""`) for synthetic fixtures.
   ```json
-  { "generator_hash": "", "generated_at": "2026-04-21T…" }
+  {
+    "generated_at": "2026-04-21T00:00:00Z",
+    "generator_code_hash": "synthetic",
+    "files": {
+      "task.json": { "sha256": "" },
+      "context/jira_issue_CASE-ID.md": { "sha256": "" }
+    }
+  }
   ```
 
 - **`context/`** — Markdown documents (Confluence pages, Jira descriptions, etc.)

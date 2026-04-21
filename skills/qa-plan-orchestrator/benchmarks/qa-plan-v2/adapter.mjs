@@ -60,7 +60,8 @@ function bridgeGraderResult(graderResult) {
 function normalizeGraderScore(score) {
   if (score === 'unknown') return score
   if (typeof score !== 'number' || !Number.isFinite(score)) return null
-  const normalized = score > 1 ? score / 5 : score
+  // Grader always uses a 1–5 rubric scale; always divide by 5 to normalize to 0–1.
+  const normalized = score / 5
   if (normalized < 0) return 0
   if (normalized > 1) return 1
   return normalized
@@ -72,11 +73,11 @@ export const adapter = defineAdapter({
 
   stages: [
     { id: 'phase_3_coverage_mapping', retryable: false },
-    { id: 'phase_4a_subcategory_draft', retryable: true, maxRounds: 3 },
-    { id: 'phase_4b_category_layering', retryable: true, maxRounds: 3 },
-    { id: 'phase_5a_refinement', retryable: true, maxRounds: 3 },
-    { id: 'phase_5b_refinement', retryable: true, maxRounds: 3 },
-    { id: 'phase_6_quality_refactor', retryable: true, maxRounds: 3 },
+    { id: 'phase_4a_subcategory_draft', retryable: false },
+    { id: 'phase_4b_category_layering', retryable: false },
+    { id: 'phase_5a_refinement', retryable: false },
+    { id: 'phase_5b_refinement', retryable: false },
+    { id: 'phase_6_quality_refactor', retryable: false },
     { id: 'phase_7_finalize', retryable: false },
   ],
 

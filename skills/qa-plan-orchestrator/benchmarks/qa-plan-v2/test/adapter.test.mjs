@@ -121,4 +121,23 @@ describe('qa-plan eval adapter dispatch grading', () => {
     expect(mocks.phase4aEvaluate).toHaveBeenCalledTimes(2)
     expect(mocks.spawnLlmGrader).toHaveBeenCalledTimes(2)
   })
+
+  it('normalizes rubric score=1 to 0.2 (not 1.0)', async () => {
+    mocks.graderResultsByFeature = {
+      'CASE-MIN': { scores: { scenario_concreteness: 1, expected_result_specificity: 1 }, rationale: '' },
+    }
+    const { adapter } = await import('../adapter.mjs')
+    const report = await runBatch(adapter, [
+      { id: 'CASE-MIN', fixture: 'fixture-min' },
+    ], {
+      runRoot,
+      judgeMode: 'dispatch',
+      env: { ENABLE_LLM_GRADER: 'true' },
+      concurrency: 1,
+      cleanup: true,
+    })
+    const phase4a = report.cases[0].stages.find((s) => s.stageId === 'phase_4a_subcategory_draft')
+    expect(phase4a.judge.scores.scenario_concreteness).toBeCloseTo(0.2, 5)
+    expect(phase4a.judge.scores.expected_result_specificity).toBeCloseTo(0.2, 5)
+  })
 })
