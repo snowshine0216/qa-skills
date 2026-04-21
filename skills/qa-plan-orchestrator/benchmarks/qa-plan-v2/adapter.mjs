@@ -38,16 +38,32 @@ const STAGE_TO_PHASE = {
 /**
  * Bridge spawnLlmGrader output to the shape runCase.mjs expects for judges:
  *   { scores, overall, rationale }
- * spawnLlmGrader does not aggregate an overall score, so overall is null.
+ * qa-plan's grader emits 1-5 rubric scores, so they are normalized into the
+ * harness's 0-1 judge scale before computing overall.
  * Used when ENABLE_LLM_GRADER=true; raw.judge is forwarded by runCase when
  * judgeMode !== 'stub'.
  */
 function bridgeGraderResult(graderResult) {
+  const scores = Object.fromEntries(
+    Object.entries(graderResult.scores ?? {}).map(([dimension, score]) => [dimension, normalizeGraderScore(score)]),
+  )
+  const numericScores = Object.values(scores).filter((score) => typeof score === 'number' && Number.isFinite(score))
   return {
-    scores: graderResult.scores ?? {},
-    overall: null,
+    scores,
+    overall: numericScores.length > 0
+      ? numericScores.reduce((sum, score) => sum + score, 0) / numericScores.length
+      : null,
     rationale: graderResult.rationale ?? '',
   }
+}
+
+function normalizeGraderScore(score) {
+  if (score === 'unknown') return score
+  if (typeof score !== 'number' || !Number.isFinite(score)) return null
+  const normalized = score > 1 ? score / 5 : score
+  if (normalized < 0) return 0
+  if (normalized > 1) return 1
+  return normalized
 }
 
 export const adapter = defineAdapter({

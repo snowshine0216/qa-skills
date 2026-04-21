@@ -56,7 +56,7 @@ Scaffold adapter for fixture-backed qa-browser-test eval coverage.
 
 - **Location**: `skills/qa-browser-test/benchmarks/adapter.mjs`
 - **Default cases**: `skills/qa-browser-test/benchmarks/cases.json`
-- **Stages**: stage_2_knowledge_retrieval, stage_3_dep_classification, stage_4_test_plan, stage_5_review, stage_10_final_report
+- **Stages**: stage_2_knowledge_retrieval, stage_3_dependency_classification, stage_4_test_plan_creation, stage_5_test_plan_review, stage_10_report_generation
 - **Guardrails**: JSON validity, structure checks
 - **Judges**: test plan specificity, review coverage, summary faithfulness
 - **Current limitation**: `runStage()` is still stubbed, so this adapter validates prepared fixture artifacts rather than driving the live qa-browser-test pipeline end-to-end.
@@ -145,9 +145,11 @@ export const adapter = defineAdapter({
   },
 
   judges: {
-    stage_2: [
-      { dimension: 'clarity', rubricPath: 'rubrics/clarity.md', weight: 0.5 },
-    ],
+    stage_2: {
+      rubrics: [
+        { dimension: 'clarity', rubricPath: 'rubrics/clarity.md', weight: 0.5 },
+      ],
+    },
   },
 
   gates: {

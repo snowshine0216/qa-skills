@@ -182,7 +182,8 @@ lib/eval-harness/
 - Lives at `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/adapter.mjs`.
 - Reuses existing `perPhase/phase*.mjs` evaluators for guardrails (wrapped: convert
   `validators` array into `{ id, ok, failure }` records).
-- Reuses existing `spawnLlmGrader` for judges (wrap to return decomposed scores).
+- Reuses existing `spawnLlmGrader` for judges (normalize its 1-5 rubric scores into
+  the harness's 0-1 judge scale and derive `overall`).
 - Reuses existing fixture staging (copies `fixtures/<id>` into runDir).
 - New gate policy declares per-phase hard gates.
 - `benchmarks/qa-plan-v2/run-eval.mjs` stays as-is; new entrypoint
@@ -191,9 +192,9 @@ lib/eval-harness/
 ### qa-browser-test adapter
 
 - Lives at `skills/qa-browser-test/benchmarks/adapter.mjs` (directory is new).
-- Stages: `stage_2_knowledge_retrieval`, `stage_3_dep_classification`, `stage_4_test_plan`,
-  `stage_5_review`, `stage_10_final_report` (skip orchestrator-driven stages 6/7/11 for
-  automated eval — they require browser + user).
+- Stages: `stage_2_knowledge_retrieval`, `stage_3_dependency_classification`,
+  `stage_4_test_plan_creation`, `stage_5_test_plan_review`, `stage_10_report_generation`
+  (skip orchestrator-driven stages 6/7/11 for automated eval — they require browser + user).
 - Initial guardrails: `objects_to_create.json is valid`, `test_progress.md has all scenarios`,
   `final_report.md structure`.
 - Initial judge dimensions: `test_plan_specificity`, `review_coverage`, `summary_faithfulness`.
