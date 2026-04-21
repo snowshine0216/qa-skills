@@ -106,12 +106,17 @@ lib/eval-harness/
   },
 
   // LLM-as-judge rubrics per stage. Decomposed: one call per dimension.
+  // Each stage value is { rubrics: [...] } — NOT a plain array.
+  // runCase spreads the stage value into runJudges({ stageId, runDir, mode, ...stageValue })
+  // so the rubrics key must be present for runJudges to pick it up.
   judges: {
-    phase_4a_subcategory_draft: [
-      { dimension: 'scenario_concreteness', rubricPath: 'rubrics/concreteness.md', weight: 0.4 },
-      { dimension: 'coverage_breadth',      rubricPath: 'rubrics/breadth.md',      weight: 0.3 },
-      { dimension: 'edge_case_depth',       rubricPath: 'rubrics/edge.md',         weight: 0.3 },
-    ]
+    phase_4a_subcategory_draft: {
+      rubrics: [
+        { dimension: 'scenario_concreteness', rubricPath: 'rubrics/concreteness.md', weight: 0.4 },
+        { dimension: 'coverage_breadth',      rubricPath: 'rubrics/breadth.md',      weight: 0.3 },
+        { dimension: 'edge_case_depth',       rubricPath: 'rubrics/edge.md',         weight: 0.3 },
+      ]
+    }
   },
 
   // Gate policy — which guardrails block the case verdict.
