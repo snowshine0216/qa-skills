@@ -130,6 +130,19 @@ const GUARDRAILS = {
   ],
 }
 
+/**
+ * Bridge spawnLlmGrader output to the shape runCase.mjs expects for judges:
+ *   { scores, overall, rationale }
+ * spawnLlmGrader does not aggregate an overall score, so overall is null.
+ */
+function bridgeGraderResult(graderResult) {
+  return {
+    scores: graderResult.scores ?? {},
+    overall: null,
+    rationale: graderResult.rationale ?? '',
+  }
+}
+
 export const adapter = defineAdapter({
   name: 'qa-plan-orchestrator',
   version: '2.0.0',
@@ -148,14 +161,30 @@ export const adapter = defineAdapter({
 
   runStage: async ({ stageId, runDir, caseCtx }) => {
     const { featureId } = caseCtx
+
+    if (!Object.prototype.hasOwnProperty.call(STAGE_TO_PHASE, stageId)) {
+      return { ok: false, failure: `unknown stage: ${stageId}` }
+    }
+
     const phaseId = STAGE_TO_PHASE[stageId]
     const evaluator = PHASE_EVALUATORS[phaseId]
-    if (!evaluator) return { ok: true }
+
+    if (!evaluator) {
+      process.stderr.write(`[adapter] no evaluator for phaseId "${phaseId}" (stageId: "${stageId}") — skipping\n`)
+      return { ok: true }
+    }
 
     const t0 = Date.now()
     const result = await evaluator.evaluate({ runDir, featureId })
     const durationMs = Date.now() - t0
     const ok = !result.missing && result.validators.every((v) => v.ok)
+
+    const graderEnabled = process.env.ENABLE_LLM_GRADER === 'true'
+    if (graderEnabled) {
+      const graderResult = await spawnLlmGrader({ phaseId, featureId, runDir })
+      return { ok, durationMs, judge: bridgeGraderResult(graderResult) }
+    }
+
     return { ok, durationMs }
   },
 
