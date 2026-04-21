@@ -4,6 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runBatch } from '../../../../../lib/eval-harness/runBatch.mjs'
 
+// Scope: unit test for score normalization and dispatch wiring only.
+// spawnLlmGrader is a true I/O boundary (spawns subprocess) — mocked by convention.
+// PHASE_EVALUATORS and GUARDRAILS require live orchestrator subprocess + fixture filesystem;
+// they are mocked here to isolate the adapter's normalization and routing logic.
+// A companion integration test with real fixtures should be added before live pipeline use.
 const mocks = vi.hoisted(() => {
   const state = {
     graderResultsByFeature: {},

@@ -20,7 +20,6 @@
   },
   "devDependencies": {
     "bats": "^1.11.0",
-    "jsdom": "^29.0.2",
     "vitest": "^3.1.1"
   }
 }

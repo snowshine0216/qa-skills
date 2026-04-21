@@ -42,10 +42,6 @@ const ARTIFACT_CHECKS = {
   ],
 }
 
-function makeGuardrails(stageId) {
-  return (ARTIFACT_CHECKS[stageId] || [])
-}
-
 export const adapter = defineAdapter({
   name: 'qa-browser-test',
   version: '0.1.0',
@@ -70,13 +66,7 @@ export const adapter = defineAdapter({
   // { ok: exitCode === 0, durationMs }.
   runStage: async ({ stageId, round, runDir, env, caseCtx }) => ({ ok: true }),
 
-  guardrails: {
-    stage_2_knowledge_retrieval: makeGuardrails('stage_2_knowledge_retrieval'),
-    stage_3_dependency_classification: makeGuardrails('stage_3_dependency_classification'),
-    stage_4_test_plan_creation: makeGuardrails('stage_4_test_plan_creation'),
-    stage_5_test_plan_review: makeGuardrails('stage_5_test_plan_review'),
-    stage_10_report_generation: makeGuardrails('stage_10_report_generation'),
-  },
+  guardrails: ARTIFACT_CHECKS,
 
   judges: {
     stage_4_test_plan_creation: {

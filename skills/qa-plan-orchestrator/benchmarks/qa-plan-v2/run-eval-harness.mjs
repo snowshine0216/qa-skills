@@ -9,7 +9,7 @@
 //   node benchmarks/qa-plan-v2/run-eval-harness.mjs --cases benchmarks/qa-plan-v2/cases.json
 //   node benchmarks/qa-plan-v2/run-eval-harness.mjs --judge-mode dispatch
 //
-// All options are forwarded to run-eval.mjs (--cases, --out, --concurrency, --judge-mode, --no-cleanup, --help).
+// All options are forwarded to run-eval.mjs (--cases, --out, --concurrency, --judge-mode, --cleanup, --help).
 
 import { spawnSync } from 'node:child_process'
 import { resolve, dirname } from 'node:path'
