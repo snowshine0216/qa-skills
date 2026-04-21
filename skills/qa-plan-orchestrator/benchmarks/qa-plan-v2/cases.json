@@ -2,7 +2,6 @@
   "cases": [
     {
       "id": "BCIN-7289",
-      "feature_id": "BCIN-7289",
       "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-7289",
       "suite": "regression",
       "expected_verdict": "pass",
@@ -10,7 +9,6 @@
     },
     {
       "id": "NUF-0001",
-      "feature_id": "NUF-0001",
       "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/NUF-0001",
       "suite": "capability",
       "expected_verdict": "pass",
@@ -18,7 +16,6 @@
     },
     {
       "id": "EDGE-0001",
-      "feature_id": "EDGE-0001",
       "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/EDGE-0001",
       "suite": "capability",
       "expected_verdict": "pass",
@@ -26,7 +23,6 @@
     },
     {
       "id": "NEG-0001",
-      "feature_id": "NEG-0001",
       "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/NEG-0001",
       "suite": "regression",
       "expected_verdict": "fail",
