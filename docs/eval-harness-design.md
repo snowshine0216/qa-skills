@@ -145,8 +145,9 @@ lib/eval-harness/
 
 // BatchReport
 { adapter: 'qa-plan-orchestrator', cases: [CaseReport],
-  aggregate: { pass_rate, first_pass_quality_mean, rescued_count, exhausted_count,
-               cost_mean, p95_latency_ms, judge_mean_by_dimension: {...} } }
+  aggregate: { pass_rate, first_pass_quality_mean, quality_score_mean, overall_judge,
+               rescued_count, exhausted_count, cost_mean, p95_latency_ms,
+               judge_mean_by_dimension: {...}, suite_breakdown: {...} } }
 ```
 
 ### Limitation fixes — mapped

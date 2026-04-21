@@ -8,7 +8,11 @@ The eval harness is a generic, parallel evaluation framework for qa-skills. It f
 2. **Invisible first-pass quality** → Now tracked as a headline metric
 3. **Serial, non-isolated case execution** → Now parallel with per-case tmpdir isolation
 
-Two adapters are currently supported: `qa-plan-orchestrator` and `qa-browser-test`.
+One adapter is fully wired today: `qa-plan-orchestrator`.
+
+`qa-browser-test` is included as an eval scaffold: it has real fixture loading,
+guardrails, cases, and judge rubrics, but its benchmark adapter still uses stubbed
+stage execution rather than invoking the live stage subprocesses.
 
 ## Quick start
 
@@ -22,14 +26,14 @@ npm run eval -- --adapter qa-plan-orchestrator --cases ./my-cases.json
 # Run with concurrency limit
 npm run eval -- --concurrency 4
 
-# Keep per-case run directories (for debugging)
-npm run eval -- --no-cleanup
+# Remove per-case run directories after completion
+npm run eval -- --cleanup
 
 # Show all options
 npm run eval -- --help
 ```
 
-Output is written to `output/eval-harness/<adapter>/<timestamp>/`:
+Output is written to `output/eval-harness/<adapter>/<runId>/`:
 - `eval_report.json` — structured results + metrics
 - `eval_report.md` — human-readable summary
 - `eval_report.html` — interactive dashboard
@@ -48,13 +52,14 @@ Plugs the qa-plan orchestrator skill into the harness.
 
 ### qa-browser-test
 
-Plugs the qa-browser-test skill into the harness.
+Scaffold adapter for fixture-backed qa-browser-test eval coverage.
 
 - **Location**: `skills/qa-browser-test/benchmarks/adapter.mjs`
-- **Default cases**: TBD (scaffold fixture)
+- **Default cases**: `skills/qa-browser-test/benchmarks/cases.json`
 - **Stages**: stage_2_knowledge_retrieval, stage_3_dep_classification, stage_4_test_plan, stage_5_review, stage_10_final_report
 - **Guardrails**: JSON validity, structure checks
 - **Judges**: test plan specificity, review coverage, summary faithfulness
+- **Current limitation**: `runStage()` is still stubbed, so this adapter validates prepared fixture artifacts rather than driving the live qa-browser-test pipeline end-to-end.
 
 ## Adding a new fixture
 
@@ -194,4 +199,12 @@ LLM_GRADER_BRIDGE=claude npm run eval
 LLM_GRADER_TIMEOUT_MS=120000 npm run eval
 ```
 
-Stub mode uses synthetic scores for development; set `ENABLE_LLM_GRADER=true` to run real judges.
+Stub mode uses synthetic scores for development.
+
+If `ENABLE_LLM_GRADER=true` is set and `--judge-mode` is omitted, the CLI switches to
+`dispatch` mode automatically so adapter-provided judge results are preserved. Pass
+`--judge-mode stub` explicitly if you need to force stub mode while the env var is set.
+
+Today, real judge output is fully wired for the `qa-plan-orchestrator` adapter. The
+`qa-browser-test` adapter already defines rubric metadata, but its stage execution remains
+fixture-backed until subprocess wiring is added.
