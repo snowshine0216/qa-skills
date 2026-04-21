@@ -1,0 +1,7 @@
+{
+  "generated_at": "2026-04-21T00:00:00Z",
+  "source_ticket": "BCED-4945",
+  "generator_version": "0.1.0",
+  "description": "Minimal fixture for wiki retrieval regression — derived from wikiRetrieval.bced4945.eval.test.mjs",
+  "files": []
+}

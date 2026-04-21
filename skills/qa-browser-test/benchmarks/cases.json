@@ -1,0 +1,11 @@
+{
+  "cases": [
+    {
+      "id": "BCED-4945",
+      "fixture": "skills/qa-browser-test/benchmarks/fixtures/BCED-4945",
+      "suite": "regression",
+      "expected_verdict": "pass",
+      "tags": ["regression", "wiki_retrieval"]
+    }
+  ]
+}

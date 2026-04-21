@@ -8,36 +8,37 @@
 // actual subprocess invocation (via runBrowserTestStage) as the pipeline matures.
 
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineAdapter, builtInChecks } from '../../../lib/eval-harness/index.mjs'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+export const defaultCasesPath = resolve(__dirname, 'cases.json')
 
 const ARTIFACT_CHECKS = {
   stage_2_knowledge_retrieval: [
-    builtInChecks.fileExists({ path: 'context/wiki_knowledge.md' }),
-    builtInChecks.nonEmptyFile({ path: 'context/wiki_knowledge.md' }),
+    { id: 'wiki_knowledge_exists', check: builtInChecks.fileExists({ path: 'context/wiki_knowledge.md' }) },
+    { id: 'wiki_knowledge_nonempty', check: builtInChecks.nonEmptyFile({ path: 'context/wiki_knowledge.md' }) },
   ],
   stage_3_dependency_classification: [
-    builtInChecks.fileExists({ path: 'objects_to_create.json' }),
-    builtInChecks.jsonValid({ path: 'objects_to_create.json' }),
+    { id: 'objects_json_exists', check: builtInChecks.fileExists({ path: 'objects_to_create.json' }) },
+    { id: 'objects_json_valid', check: builtInChecks.jsonValid({ path: 'objects_to_create.json' }) },
   ],
   stage_4_test_plan_creation: [
-    builtInChecks.fileExists({ path: 'test_progress.md' }),
-    builtInChecks.nonEmptyFile({ path: 'test_progress.md' }),
+    { id: 'test_progress_exists', check: builtInChecks.fileExists({ path: 'test_progress.md' }) },
+    { id: 'test_progress_nonempty', check: builtInChecks.nonEmptyFile({ path: 'test_progress.md' }) },
   ],
   stage_5_test_plan_review: [
-    builtInChecks.fileExists({ path: 'test_progress.md' }),
+    { id: 'test_progress_exists', check: builtInChecks.fileExists({ path: 'test_progress.md' }) },
   ],
   stage_10_report_generation: [
-    builtInChecks.fileExists({ path: 'final_report.md' }),
-    builtInChecks.nonEmptyFile({ path: 'final_report.md' }),
+    { id: 'final_report_exists', check: builtInChecks.fileExists({ path: 'final_report.md' }) },
+    { id: 'final_report_nonempty', check: builtInChecks.nonEmptyFile({ path: 'final_report.md' }) },
   ],
 }
 
 function makeGuardrails(stageId) {
-  return (ARTIFACT_CHECKS[stageId] || []).map((checkFn, i) => ({
-    id: `${stageId}_check_${i}`,
-    check: checkFn,
-  }))
+  return (ARTIFACT_CHECKS[stageId] || [])
 }
 
 export const adapter = defineAdapter({
@@ -73,8 +74,8 @@ export const adapter = defineAdapter({
   },
 
   gates: {
-    stage_3_dependency_classification: ['stage_3_dependency_classification_check_0', 'stage_3_dependency_classification_check_1'],
-    stage_4_test_plan_creation: ['stage_4_test_plan_creation_check_0'],
-    stage_10_report_generation: ['stage_10_report_generation_check_0'],
+    stage_3_dependency_classification: ['objects_json_exists', 'objects_json_valid'],
+    stage_4_test_plan_creation: ['test_progress_exists'],
+    stage_10_report_generation: ['final_report_exists'],
   },
 })
