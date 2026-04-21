@@ -73,6 +73,24 @@ export const adapter = defineAdapter({
     stage_10_report_generation: makeGuardrails('stage_10_report_generation'),
   },
 
+  judges: {
+    stage_4_test_plan_creation: {
+      rubrics: [
+        { dimension: 'test_plan_specificity', rubricPath: resolve(__dirname, 'rubrics/test_plan_specificity.md'), weight: 1 },
+      ],
+    },
+    stage_5_test_plan_review: {
+      rubrics: [
+        { dimension: 'review_coverage', rubricPath: resolve(__dirname, 'rubrics/review_coverage.md'), weight: 1 },
+      ],
+    },
+    stage_10_report_generation: {
+      rubrics: [
+        { dimension: 'summary_faithfulness', rubricPath: resolve(__dirname, 'rubrics/summary_faithfulness.md'), weight: 1 },
+      ],
+    },
+  },
+
   gates: {
     stage_3_dependency_classification: ['objects_json_exists', 'objects_json_valid'],
     stage_4_test_plan_creation: ['test_progress_exists'],
