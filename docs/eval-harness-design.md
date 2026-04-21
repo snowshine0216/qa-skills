@@ -27,7 +27,7 @@ is a single user-facing ticket — no non-UF, no negative, no edge coverage.
 ## 2. Non-goals
 
 - Not rewriting `run-eval.mjs`. The v2 harness stays usable.
-- Not building a model-agnostic benchmark DB. Reports go to `eval_report.{json,md,html}`.
+- Not building a model-agnostic benchmark DB. Reports go to `eval_report.{json,md,html}` — all three formats are implemented.
 - Not replacing cost-tracker. `lib/cost-tracker` already does tokens + cost;
   the harness consumes its output.
 
