@@ -29,11 +29,12 @@
 
 ## File structure
 
-Final tree (31 committed files + 1 gitignored placeholder):
+Final tree (32 committed files + 1 gitignored placeholder):
 
 ```
 skills/strategy-test/
 ├── SKILL.md                                               # entry point — Topic Map
+├── .env.example                                           # credential contract with concrete slot names
 ├── workflows/
 │   └── custom-application-banner.md                       # 5-step BCIN-2681 recipe
 ├── domain-skills/
@@ -292,11 +293,48 @@ Expected:
 - `wc -l` reports somewhere in the 100–170 line range (≤ ~150 goal; some slack is fine for the capture template inside a fence).
 - `rg -n "^## "` shows these sections in order: `Quick start`, `Credential contract`, `Topic map`, `Capture & consolidate`, `Non-negotiables`, `Contribute back`.
 
-- [ ] **Step 3: Commit**
+- [ ] **Step 3: Create `.env.example`**
+
+Write `skills/strategy-test/.env.example` to make the credential contract concrete for consumers:
 
 ```bash
-git add skills/strategy-test/SKILL.md
-git commit -m "feat(strategy-test): add SKILL.md with Topic Map and capture/consolidate loop"
+# strategy-test credential contract — copy to .env and fill in your values
+# ROLE ∈ LIBRARY | WEBSTATION | BI
+# SLOT is caller-defined; DEFAULT and ADMIN are the conventional starting points
+
+# Library surface
+QA_LIBRARY_DEFAULT_URL=https://<host>/MicroStrategyLibrary
+QA_LIBRARY_DEFAULT_USER=mstr1
+QA_LIBRARY_DEFAULT_PASS=
+
+QA_LIBRARY_ADMIN_URL=https://<host>/MicroStrategyLibrary
+QA_LIBRARY_ADMIN_USER=Administrator
+QA_LIBRARY_ADMIN_PASS=
+
+# Webstation surface (admin-modeling SPA)
+QA_WEBSTATION_DEFAULT_URL=https://<host>/MicroStrategyLibrary/apps/admin-modeling
+QA_WEBSTATION_DEFAULT_USER=Administrator
+QA_WEBSTATION_DEFAULT_PASS=
+
+# BI Web surface
+QA_BI_DEFAULT_URL=https://<host>/MicroStrategy
+QA_BI_DEFAULT_USER=mstr1
+QA_BI_DEFAULT_PASS=
+```
+
+Verify:
+
+```bash
+head -5 skills/strategy-test/.env.example
+```
+
+Expected: comment lines starting with `#`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add skills/strategy-test/SKILL.md skills/strategy-test/.env.example
+git commit -m "feat(strategy-test): add SKILL.md with Topic Map, capture/consolidate loop, and .env.example"
 ```
 
 ---
@@ -1425,7 +1463,7 @@ Write `skills/strategy-test/interaction-skills/cdp-attach.md`:
 
 ````markdown
 **Purpose:** Attach `playwright-cli` to the user's already-running Chrome via CDP — the default entry point for every strategy-test scenario.
-**Related:** [../../SKILL.md](../SKILL.md), [./login.md](./login.md)
+**Related:** [../SKILL.md](../SKILL.md), [./login.md](./login.md)
 
 ## Default attach
 
@@ -1456,7 +1494,7 @@ Write `skills/strategy-test/interaction-skills/login.md`:
 
 ````markdown
 **Purpose:** Logging into MicroStrategy Library / Webstation / BI Web via the login page, using slot-based env credentials from the SKILL.md credential contract.
-**Related:** [../../SKILL.md](../SKILL.md), [./cdp-attach.md](./cdp-attach.md), [./session-handling.md](./session-handling.md), [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md)
+**Related:** [../SKILL.md](../SKILL.md), [./cdp-attach.md](./cdp-attach.md), [./session-handling.md](./session-handling.md), [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md)
 
 ## Slot-based credentials
 
@@ -1537,7 +1575,7 @@ Write `skills/strategy-test/interaction-skills/screenshots.md`:
 
 ````markdown
 **Purpose:** When to take a `screenshot` vs a `snapshot` — choosing the right tool for the step.
-**Related:** [../../SKILL.md](../SKILL.md), [./waits.md](./waits.md)
+**Related:** [../SKILL.md](../SKILL.md), [./waits.md](./waits.md)
 
 ## `snapshot` (default for most steps)
 
@@ -1632,8 +1670,9 @@ Write `skills/strategy-test/interaction-skills/downloads.md`:
 # Trigger the download action (export, save-as, etc.) via the UI
 playwright-cli click <ref-to-export-button>
 
-# playwright-cli records the download event — inspect the output
-playwright-cli eval "() => document.querySelector('a[download]')?.href"
+# Check playwright-cli --help for download/save-download subcommands.
+# Most downloads are triggered programmatically — look for a download event
+# in the browser's network activity rather than querying DOM for a[download].
 ```
 
 (Exact download-handling command depends on playwright-cli version. Use `playwright-cli --help` to find `download` / `save-download` subcommands if present.)
@@ -1740,7 +1779,7 @@ On the rendered app, assert:
 If a scenario needs to clear a required field the admin-modeling UI blocks (banner text, schedule window), use GET-modify-PUT:
 
 - Auth: `POST /api/auth/login` → capture `X-MSTR-AuthToken`. See [../domain-skills/library/api-patterns.md](../domain-skills/library/api-patterns.md) § Auth.
-- Roundtrip: `GET /api/v2/applications/<id>?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL` → mutate → `PUT` with the same query params.
+- Roundtrip: GET-modify-PUT per [../domain-skills/library/api-patterns.md](../domain-skills/library/api-patterns.md) § GET-modify-PUT roundtrip. Always include both `outputFlag` params.
 - **Always re-GET before the next PUT** — stale `objectVersion` → HTTP 500. Same file § Stale objectVersion.
 - Non-IANA TZ → HTTP 400 ERR006. Same file § Server-side TZ validation.
 
@@ -1760,8 +1799,7 @@ The file must describe steps and LINK to detail; it must NOT inline selector str
 ```bash
 # These selectors live in linked files — workflow should NOT contain them as code blocks
 rg -n 'mstr-rc-3-dropdown__list-wrapper' skills/strategy-test/workflows/custom-application-banner.md && echo "FAIL: duplicated selector" || echo "OK: selector not inlined"
-rg -n 'outputFlag=INCLUDE_LOCALE' skills/strategy-test/workflows/custom-application-banner.md
-# The second is acceptable ONLY in a textual cross-reference, not as a full code block. Manually review.
+rg -n 'outputFlag=INCLUDE_LOCALE' skills/strategy-test/workflows/custom-application-banner.md && echo "FAIL: API detail inlined — workflow must link, not duplicate" || echo "OK: not inlined"
 wc -l skills/strategy-test/workflows/custom-application-banner.md
 head -2 skills/strategy-test/workflows/custom-application-banner.md
 ```
@@ -2027,6 +2065,32 @@ git status
 
 If validation passed on the first run, no commit is needed.
 
+- [ ] **Step 14: Criterion 13 — all cross-links resolve to existing files**
+
+Extract every markdown href from `Related:` and `Read:` lines across all committed files; verify each relative path resolves:
+
+```bash
+echo "=== Cross-link validity ==="
+SKILL_DIR="skills/strategy-test"
+FAIL=0
+for f in $(find "$SKILL_DIR" -name "*.md" ! -path "*/drafts/*"); do
+  dir=$(dirname "$f")
+  # Extract hrefs from markdown links [text](href)
+  hrefs=$(grep -oE '\]\([^)]+\)' "$f" | sed 's/^](//;s/)$//' | grep -v '^http' | grep -v '^#' | sed 's/#.*//')
+  for href in $hrefs; do
+    [ -z "$href" ] && continue
+    target="$dir/$href"
+    if [ ! -f "$target" ] && [ ! -d "$target" ]; then
+      echo "✗ DEAD LINK in $f: $href"
+      FAIL=1
+    fi
+  done
+done
+[ "$FAIL" -eq 0 ] && echo "✓ All cross-links resolve to existing files" || { echo "FAIL: dead links found — fix before committing"; exit 1; }
+```
+
+Expected: "✓ All cross-links resolve to existing files". If any ✗, open the file and correct the relative path.
+
 ---
 
 ## Self-review (author's check before handoff)
@@ -2061,5 +2125,23 @@ Type consistency — file paths, selector names, and env-var shapes match across
 **1. Subagent-Driven (recommended)** — I dispatch a fresh subagent per task, review between tasks, fast iteration.
 
 **2. Inline Execution** — Execute tasks in this session using `superpowers:executing-plans`, batch execution with checkpoints.
+
+---
+
+## GSTACK REVIEW REPORT
+
+| Review | Trigger | Why | Runs | Status | Findings |
+|--------|---------|-----|------|--------|----------|
+| CEO Review | `/plan-ceo-review` | Scope & strategy | 0 | — | — |
+| Codex Review | `/codex review` | Independent 2nd opinion | 0 | — | — |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 1 | CLEAR (PLAN) | 4 issues, 0 critical gaps |
+| Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | — |
+| DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
+
+**OUTSIDE VOICE:** Claude subagent ran inline — 5 findings challenged, 1 genuine catch applied (`.env.example` added), 4 were design tradeoffs already accounted for.
+
+**UNRESOLVED:** 0
+
+**VERDICT:** ENG CLEARED — ready to implement.
 
 **Which approach?**
