@@ -2,7 +2,7 @@
 
 **Date:** 2026-04-22
 **Status:** Draft (pending user review)
-**Scope:** `skills/qa-browser-test/`, `skills/qa-browser-test/SKILL.md`, `skills/strategy-knowledge/` (transition only), `bin/qa-skills`, agent definitions (`.github/agents/` or the repo's active agent directory), `setup`, `install.sh`, `README.md`
+**Scope:** `skills/qa-browser-test/`, `skills/qa-browser-test/SKILL.md`, `skills/browser-harness/`, `skills/strategy-knowledge/` (transition only), `bin/qa-skills`, agent definitions (`.github/agents/` or the repo's active agent directory), `setup`, `install.sh`, `README.md`
 **External reference:** `browser-use/browser-harness`
 
 ---
@@ -13,7 +13,7 @@
 
 1. **Skill contract and prompts.** The skill docs, Stage 6 object-creation flow, and Stage 7 scenario-execution prompts all instruct agents to use `playwright-cli`.
 2. **Knowledge flow.** Stage 2 retrieves local `strategy-knowledge` articles into `context/wiki_knowledge.md`, and Stage 9 compiles new local wiki output back into `knowledge/operational/`.
-3. **Setup and onboarding.** `setup` and `README.md` install `@playwright/cli` globally and treat that as the primary browser prerequisite.
+3. **Setup and onboarding.** `README.md` still treats `@playwright/cli` as the primary browser prerequisite, `setup` / `install.sh` do not yet install the shipped `browser-harness` runtime, and the vendored `skills/browser-harness/` docs still describe a separate install flow.
 
 That model works, but it is not optimised for the main goal approved during brainstorming: **higher execution success on tricky real-world UIs**. `browser-harness` offers a stronger fit for that goal because it is built around direct CDP control of a real browser, screenshots-first interaction, editable helpers, and reusable site/domain skills.
 
@@ -30,9 +30,10 @@ The design therefore needs to **make browser-harness the primary interactive exe
 - **Goal 1.** Local interactive `qa-browser-test` runs use `browser-harness` as the default browser backend.
 - **Goal 2.** CI and unattended runs keep a safe fallback backend during migration.
 - **Goal 3.** Durable browser/site mechanics move toward `browser-harness` domain and interaction skills rather than remaining primarily in `strategy-knowledge`.
-- **Goal 4.** `qa-skills` installs and documents `browser-harness` as a global tool, with clear local-vs-CI guidance.
-- **Goal 5.** Backend selection and knowledge-source fallback are explicit in run state and logs — no silent fail-open behavior.
-- **Goal 6.** Existing orchestration stages, evidence files, review loops, and resumability stay intact.
+- **Goal 4.** `setup` and `install.sh` install the shipped `browser-harness` runtime for local users instead of sending them through a separate manual install path.
+- **Goal 5.** `README.md` documents `browser-harness` as the primary local tool without any external clone/install prompt; the only post-install browser step is explicit `browser-harness --setup` attach/bootstrap when needed.
+- **Goal 6.** Backend selection and knowledge-source fallback are explicit in run state and logs — no silent fail-open behavior.
+- **Goal 7.** Existing orchestration stages, evidence files, review loops, and resumability stay intact.
 
 ## 3. Proposed approach
 
@@ -44,13 +45,23 @@ Instead, introduce a small set of new units with clear boundaries:
 
 | Unit | Responsibility | Inputs | Outputs |
 | --- | --- | --- | --- |
+| Harness runtime packaging/bootstrap | Make the shipped harness installable from repo bootstrap | vendored `skills/browser-harness/`, local/ci mode, Python/`uv` availability | installed `browser-harness` command + bootstrap status |
 | Browser backend resolver | Decide which browser backend this run uses | CLI/env config, local install availability, execution mode | backend record stored in run/task state |
 | Backend prompt adapter | Build backend-specific browser instructions for Stage 6 and Stage 7 prompts | backend record, env pool, headless/runtime info | prompt fragments + capability notes |
-| Harness knowledge bridge | Pull relevant browser-harness skill knowledge into the run | harness checkout, URLs, scenario titles, knowledge hints | `context/knowledge_for_agents.md`, manifest JSON |
+| Harness knowledge bridge | Pull relevant browser-harness skill knowledge into the run | vendored harness tree, URLs, scenario titles, knowledge hints | `context/knowledge_for_agents.md`, manifest JSON |
 | Learning exporter | Turn run lessons into browser-harness-ready review artifacts | lessons, outputs, run metadata, matched skills | reviewable patch/note artifact |
-| Setup bootstrap | Install, validate, and document the global harness runtime | local machine / CI mode / agent runtime | installed command, validation output, setup guidance |
 
 Each unit is small, independently testable, and replaceable without changing the rest of the pipeline.
+
+Browser-harness now ships inside this repo at `skills/browser-harness/`, so the design shifts install ownership into repo bootstrap. `setup` and `install.sh` install or update the vendored runtime for local users, while `setup --ci` keeps the compatibility backend only.
+
+Current repo state matters here: the shipped `skills/browser-harness/` tree contains `SKILL.md`, `install.md`, `helpers.py`, and domain/interaction skills, but it does not yet expose an installable package boundary or repo-owned executable. The first implementation slice must therefore make the vendored harness installable before the backend switch can rely on it.
+
+#### Repo-owned install shape
+
+1. **Recommended:** add a repo-owned executable at `bin/browser-harness` backed by vendored runtime code under `skills/browser-harness/` plus a repo-local Python environment created by `setup`. This fits the current bootstrap shape because `install.sh` already adds the repo `bin/` directory to `PATH`.
+2. **Acceptable fallback:** make `skills/browser-harness/` an installable Python project and have `setup` install it from the vendored path with `uv`.
+3. **Rejected for this plan:** keep the external clone/manual install flow as the primary path.
 
 ### 3.2 Browser backend model
 
@@ -66,24 +77,18 @@ QA_BROWSER_EXECUTION_MODE=interactive|ci
 Behavior:
 
 1. **Execution mode resolution precedence:** CLI flag → `QA_BROWSER_EXECUTION_MODE` → inferred default.
-2. **Inferred default mode:** `ci` when `CI=true`; otherwise use the local setup default written by `qa-skills setup`; if no local setup default exists, fall back to `ci`.
-3. **Local setup default:** `qa-skills setup` writes `${QA_SKILLS_HOME:-$HOME/.qa-skills}/config/runtime-preferences.json` with:
-
-```json
-{ "default_execution_mode": "interactive" }
-```
-
-`run.sh` reads that file only when neither the CLI flag nor `QA_BROWSER_EXECUTION_MODE` is set. On legacy resume backfill, the same precedence applies before writing the persisted `execution` field into `task.json`.
+2. **Inferred default mode:** `ci` when `CI=true`; otherwise `interactive`.
+3. **Unattended non-CI runners:** any unattended run that should avoid local browser attach must set `--execution-mode ci` or `QA_BROWSER_EXECUTION_MODE=ci` explicitly.
 4. **Backend resolution precedence:** CLI flag → `QA_BROWSER_BACKEND` → `auto`.
 5. **Local interactive runs:** `auto` prefers `browser-harness` if the command is installed and healthy.
 6. **CI/unattended runs:** `auto` resolves to the compatibility backend during the migration window.
 7. **Explicit override:** `browser-harness` or `playwright-cli` forces the selection and errors clearly if unavailable.
-8. **Explicit CI guardrail:** `--execution-mode ci --browser-backend browser-harness` fails fast in the initial design, because remote harness support is out of scope and `setup --ci` provisions only the compatibility backend.
+8. **Explicit CI guardrail:** `--execution-mode ci --browser-backend browser-harness` fails fast in the initial design, because remote harness support is out of scope and this repo does not provision an unattended harness session.
 
 Auto-selection health contract for `browser-harness`:
 
-1. `command -v browser-harness` succeeds
-2. `BROWSER_HARNESS_HOME` (or its default path) exists
+1. `command -v browser-harness` succeeds after repo bootstrap
+2. the vendored harness home at `<repo>/skills/browser-harness` exists
 3. `browser-harness --doctor` exits successfully
 
 If any of those checks fail, `auto` resolves to the compatibility backend and records that choice in persisted state.
@@ -97,7 +102,7 @@ The selected mode/backend is written into `task.json` so every later stage can r
     "backend": "browser-harness|playwright-cli",
     "selection_reason": "explicit-browser-harness|explicit-playwright-cli|auto-interactive|auto-ci|legacy-resume-backfill",
     "compat_backend_used": true,
-    "backend_fallback_reason": "not-installed|doctor-failed|auto-ci-mode|legacy-resume-backfill|null"
+    "backend_fallback_reason": "not-bootstrapped|doctor-failed|auto-ci-mode|legacy-resume-backfill|null"
   }
 }
 ```
@@ -439,13 +444,13 @@ Manifest contract:
       "source_hosts": ["github.com"]
     }
   ],
-  "review_handoff": "Review patch markdown, apply manually to harness checkout if accepted, then open PR upstream."
+  "review_handoff": "Review patch markdown, apply it to the vendored `skills/browser-harness/` tree in this repo if accepted, then land it with the qa-skills change."
 }
 ```
 
 `source_files` are run-relative paths rooted at `<runDir>/`, not absolute paths.
 `run_dir` is the base path for resolving all run-relative paths in the manifest.
-`matched_skills` are run-relative snapshot paths under `<runDir>/context/browser_harness_source_snapshot/`. Before emitting the learning manifest, Stage 9 snapshots every referenced harness file into that directory so retries/resume read stable inputs rather than live `harness_home` state.
+`matched_skills` are run-relative snapshot paths under `<runDir>/context/browser_harness_source_snapshot/`. Before emitting the learning manifest, Stage 9 snapshots every referenced harness file into that directory so retries/resume read stable inputs rather than the live vendored tree.
 `topic_seed`, `uncovered_topics`, and `summary` are per-proposal fields so slugging and patch text do not need to infer topic ownership from the top-level manifest.
 
 `context/knowledge_injection_result.json` contract:
@@ -560,79 +565,84 @@ Stage 9 aggregation rule:
 
 Scenario-specific matches override root matches only for that scenario's evidence selection; the final target-path decision is still deduplicated across the whole run.
 
-The stage should not auto-commit into the external harness checkout or upstream repository. Human review remains the gate before cross-repo knowledge updates.
+The stage should not auto-apply patches into the vendored harness tree. Human review remains the gate before mutating shipped browser-harness content in this repo.
 
 `strategy-knowledge` remains available only as transitional compatibility machinery until the browser-harness knowledge path is proven good enough to retire it.
 
-## 4. Setup, install, and README design
+## 4. Bootstrap, setup, and README design
 
-### 4.1 Global install model
+### 4.1 Repo-owned install path
 
-If `browser-harness` becomes the primary browser layer, it should be installed **globally** as a durable editable tool. This aligns with the harness's own install guidance and fits the way `qa-skills` is used across repos and sessions.
+`qa-skills` should now take ownership of installing the shipped browser-harness runtime for local users because the harness lives inside this repo. The external clone/install prompt should be removed from the design entirely.
 
-Recommended global location:
+Preferred lifecycle:
 
-```text
-${BROWSER_HARNESS_HOME:-$HOME/.browser-harness}
-```
+1. `setup` or `install.sh` installs or updates the vendored browser-harness runtime from this repo.
+2. `setup` verifies the command with `browser-harness --doctor`.
+3. If doctor says browser attach/bootstrap is still needed, the user runs `browser-harness --setup` once.
+4. Upstream browser-use docs remain a reference link only, not the primary installation path.
 
-Resolution order: `BROWSER_HARNESS_HOME` env var → default path above. The default path intentionally lives outside the qa-skills checkout so browser-harness remains an independent editable repo.
+Implementation note: the current shipped `skills/browser-harness/` tree is not yet directly installable. This plan therefore explicitly adds a bootstrap slice to expose a repo-owned executable first, rather than pretending `setup` can install the current tree unchanged.
 
-Recommended install shape:
+### 4.2 `setup` / `install.sh` behavior
 
-1. clone or update the checkout in that durable path
-2. run `uv tool install -e <checkout>`
-3. validate with `browser-harness --doctor`
-4. on local interactive machines, optionally guide the user through `browser-harness --setup`
+`setup` becomes the owner of local browser-harness installation. Based on the current script shape, the design change should be:
 
-The global tool path matters because `browser-harness` expects its own repo checkout to be editable over time (helpers, learned skills, updates).
+1. Keep the existing Node / npm dependency work intact.
+2. Add a local-workstation branch (default) that bootstraps browser-harness from the vendored repo content.
+3. Recommended implementation: create or refresh a repo-local Python environment for the vendored harness and expose `bin/browser-harness` as the stable command. This avoids depending on a second global tool-bin path because `install.sh` already exports the repo `bin/` directory.
+4. If the chosen implementation still depends on `uv`, `setup` should check for it explicitly and fail with one clear install hint rather than falling back silently.
+5. Run `browser-harness --doctor` as post-install validation in local mode.
+6. If doctor passes but browser attach is incomplete, print `browser-harness --setup` as the next step instead of embedding a long manual bootstrap recipe in the README.
+7. Keep `setup --ci` compatibility-backend-only during migration: install `@playwright/cli`, skip local browser-harness attach/bootstrap, and record that the compatibility backend is the CI path.
+8. Print an explicit summary line showing whether browser-harness was installed, verified, skipped for CI, or failed.
 
-### 4.2 `setup` behavior
+`install.sh` also needs a corresponding change. The current script always calls `setup --ci`, which would prevent local installs from ever receiving browser-harness. The revised plan should therefore:
 
-Interactive `qa-skills setup` should add a browser-harness bootstrap path alongside the current Node/npm setup:
-
-- detect `uv`
-- clone/update the harness checkout
-- install or upgrade the global `browser-harness` command
-- validate with `browser-harness --doctor`
-- offer or document `browser-harness --setup`
-- continue provisioning the local Playwright compatibility backend so explicit fallback runs still work on developer machines
-- write the local default execution-mode preference used by `auto` backend resolution
-- continue provisioning the local Playwright compatibility backend so explicit fallback runs still work on developer machines
-
-`setup --ci` has a single deterministic role: provision the **compatibility backend** and repo assets for unattended runs without trying to bootstrap, install, doctor-check, or attach a local browser-harness session.
+1. stop hard-coding `setup --ci` for every install
+2. call plain `setup` for normal workstation installs
+3. reserve `setup --ci` for explicit CI bootstrap only
+4. preserve the existing repo `bin/` PATH export, which is why the wrapper/entrypoint approach is preferred
 
 Operational split:
 
-1. **`install.sh`** remains the non-interactive repo installer. It clones/updates `qa-skills` and runs `setup --ci`.
-2. **Plain `setup`** remains the repo-local dependency/bootstrap script. After migration it still owns Node deps and Playwright compatibility provisioning, but it is **not** the local browser-harness entrypoint.
-3. **`qa-skills setup`** is the interactive local bootstrap. It may shell out to plain `setup` first, then handles credentials plus browser-harness install/doctor/setup.
-4. **`setup --ci`** continues installing the compatibility backend (`@playwright/cli` and its browser binary) because Goal 2 requires a concrete CI path during migration.
-5. **CI** continues to use the compatibility backend during the migration window. Remote harness support is future work, not part of this initial design.
-6. **`qa-skills update`** remains repo-oriented and may continue rerunning `setup --ci`, but it does **not** auto-update or auto-doctor the external browser-harness checkout.
-7. **`qa-skills doctor`** should surface browser-harness health on local interactive setups, but browser-harness lifecycle actions remain explicit (`browser-harness --doctor`, `browser-harness --update -y`, or rerunning `qa-skills setup`).
-
-The important constraint is that CI setup and local interactive setup are **different workflows** and are owned by different entrypoints.
+1. **`install.sh`** bootstraps the repo checkout and then calls local `setup` unless the caller explicitly wants CI mode.
+2. **Plain `setup`** installs or updates browser-harness from the vendored repo content and verifies it.
+3. **`browser-harness --setup`** remains the one-time interactive browser attach step when doctor reports it is needed.
+4. **CI** continues to use the compatibility backend during the migration window.
 
 ### 4.3 README changes
 
-`README.md` should split browser usage into two sections:
+`README.md` should split browser usage into two sections and remove the external install prompt entirely:
 
 1. **Local interactive mode**
-   - browser-harness as the default
-   - install/update/doctor/setup flow
-   - real Chrome attach expectations
+  - browser-harness as the default runtime for `qa-browser-test`
+  - document `bash setup` (or `bash install.sh`) as the way to install the shipped browser-harness runtime
+  - show a short verification flow: `browser-harness --doctor`, then `browser-harness --setup` only if attach/bootstrap is still needed
+  - add `uv` as a local prerequisite only if the chosen packaging approach still requires it
+  - keep the upstream `browser-use/browser-harness` URL as a reference for provenance or deeper docs, not as a required install step
 2. **CI / unattended mode**
-   - compatibility backend during migration
-   - unattended non-CI runners must set `--execution-mode ci` / `QA_BROWSER_EXECUTION_MODE=ci` explicitly
-   - explicit note that local Chrome attach is not the CI path
-   - future note for remote harness support if implemented later
+  - compatibility backend during migration
+  - unattended non-CI runners must set `--execution-mode ci` / `QA_BROWSER_EXECUTION_MODE=ci` explicitly
+  - explicit note that local Chrome attach is not the CI path
+  - future note for remote harness support if implemented later
 
-`playwright-cli` should move from “primary prerequisite” to “migration compatibility backend” in the docs.
+`playwright-cli` should move from “primary prerequisite” to “migration compatibility backend” in the docs, and the `skills/qa-browser-test/` description should say that scenarios run via browser-harness by default with Playwright as the fallback path.
 
 ## 5. Rollout plan
 
-### 5.1 Phase 1 — backend abstraction
+### 5.1 Phase 0 — package the vendored harness and wire bootstrap
+
+Ship the repo-owned install path first. Until this exists, the rest of the backend plan cannot rely on browser-harness actually being present after setup.
+
+Deliverables:
+
+- repo-owned browser-harness executable boundary (preferred: `bin/browser-harness` backed by vendored runtime)
+- local `setup` path installs or updates the shipped harness from this repo
+- `install.sh` stops forcing `setup --ci` for workstation installs
+- local post-install `browser-harness --doctor` verification plus explicit `browser-harness --setup` handoff when attach is still needed
+
+### 5.2 Phase 1 — backend abstraction
 
 Ship the backend resolver and prompt adapters first.
 
@@ -645,7 +655,7 @@ Deliverables:
 
 This phase improves architecture without changing the knowledge model yet.
 
-### 5.2 Phase 2 — harness knowledge bridge
+### 5.3 Phase 2 — harness knowledge bridge
 
 Make Stage 2 read browser-harness knowledge as the primary source and write the new `knowledge_for_agents.*` artifacts.
 
@@ -659,7 +669,7 @@ Deliverables:
 - Stage 6 object-creation browser contract path + manifest linkage
 - tests for skill matching, no-match behavior, and artifact generation
 
-### 5.3 Phase 3 — learning export
+### 5.4 Phase 3 — learning export
 
 Change Stage 9 from local wiki-first compilation to harness-learning export.
 
@@ -671,14 +681,14 @@ Deliverables:
 - manifest of matched skills vs uncovered lessons
 - backend-specific write ownership (`browser-harness` writes harness artifacts, `playwright-cli` keeps legacy wiki injection)
 
-### 5.4 Phase 4 — default shift in setup/docs
+### 5.5 Phase 4 — docs/default shift
 
 Once the backend and knowledge bridge are stable, switch onboarding defaults.
 
 Deliverables:
 
-- `qa-skills setup` boots browser-harness by default on local interactive machines while still provisioning the local compatibility backend
-- `README.md` presents browser-harness as the main path
+- `README.md` presents browser-harness as the main path through repo-managed setup plus one-time `browser-harness --setup` when needed
+- `setup` and `install.sh` install the shipped browser-harness runtime for local users
 - compatibility backend remains documented until CI coverage is strong enough to remove it
 
 ## 6. Error handling and operational rules
@@ -687,13 +697,14 @@ Deliverables:
 - **Explicit compatibility fallback.** Only `auto` may pick the compatibility backend, and the chosen backend must be written to state/logs.
 - **No hidden knowledge fallback.** If Stage 2 uses compatibility fallback, the artifact must label the fallback source and set `knowledge_fallback_used: true` in the manifest.
 - **Run evidence stays local.** Screenshots, scenario JSON, lessons, final reports, and review artifacts remain in the qa-browser-test run directory regardless of the durable knowledge destination.
-- **Cross-repo knowledge publication is review-gated.** Stage 9 prepares contribution-ready artifacts; it does not silently mutate an external repo and push it.
+- **Repo-owned knowledge publication is review-gated.** Stage 9 prepares reviewable artifacts; it does not silently patch vendored browser-harness files.
 
 ## 7. Testing plan
 
 ### 7.1 Unit tests
 
 - backend resolver selects the correct backend from explicit config and execution mode
+- local bootstrap mode selects repo-managed browser-harness install while `--ci` keeps the compatibility backend path
 - legacy resume backfill writes the persisted backend/runtime state correctly
 - backend prompt adapters render the correct browser instructions per backend
 - harness knowledge bridge scores and selects expected domain/interaction skills
@@ -713,6 +724,8 @@ Deliverables:
 - Stage 9 writes `context/knowledge_injection_result.json` with correct drafting/completed/skipped/invalid states
 - Stage 9 emits reviewable harness-learning artifacts without losing run-local evidence
 - Stage 9 invalid-patch resume path stays resumable and does not mark the stage completed
+- `setup` local mode installs and verifies browser-harness from the repo-managed path, while `setup --ci` skips it and keeps the Playwright compatibility backend
+- `install.sh` invokes the local setup path for workstation installs instead of always forcing CI mode
 
 ### 7.3 Regression coverage
 
@@ -724,24 +737,26 @@ Keep the existing end-to-end and repo test suite green.
 
 - Removing the compatibility backend immediately
 - Making Browser Use remote browsers the default CI path in the first migration step
-- Automatic PR creation or auto-merge into the external browser-harness repository
+- Automatic application or auto-merge of Stage 9 proposals into vendored browser-harness files
 - Migrating all historical `strategy-knowledge` content into browser-harness in one shot
 - Replacing the `qa-browser-test` stage machine, approval loop, or final report flow
 
 ## 9. Open risks
 
 - **Knowledge-model mismatch.** Browser-harness domain skills are not a 1:1 equivalent of the current article-based wiki. Mitigation: transitional bridge plus explicit manifests.
-- **Cross-repo review burden.** Moving durable knowledge into browser-harness adds a second review surface. Mitigation: Stage 9 emits focused, reviewable artifacts rather than direct pushes.
+- **Bootstrap gap.** The current vendored browser-harness tree is not yet directly installable from `setup`. Mitigation: ship the packaging/bootstrap phase before switching the default backend or changing docs.
+- **Vendored knowledge review burden.** Moving durable knowledge into browser-harness adds a second review surface inside this repo. Mitigation: Stage 9 emits focused, reviewable artifacts rather than direct edits.
 - **CI drift.** If the compatibility backend lingers too long, two browser paths may diverge in behavior. Mitigation: keep the backend contract narrow and observable.
-- **Install friction.** `uv` + browser attach is a steeper local setup than `npm install -g`. Mitigation: make `qa-skills setup`, `setup --ci`, and `README.md` explicit, validated, and split by local vs CI mode.
+- **Install friction.** Local users may still need `uv` plus a one-time browser attach. Mitigation: let `setup` own runtime installation, keep README focused on verification plus `browser-harness --setup`, and keep CI on the compatibility backend during migration.
 
 ## 10. Acceptance criteria
 
 - A local interactive run can select `browser-harness` as its backend and propagate that choice through Stage 6 and Stage 7 prompts.
+- `setup` and `install.sh` can provision the shipped browser-harness runtime for local users without any separate clone/install flow.
 - CI/unattended runs still have a documented and functioning compatibility backend path during migration.
 - Stage 2 can load browser-harness knowledge into run-local artifacts with explicit source labeling.
 - Stage 9 can emit a reviewable browser-harness learning artifact without dropping run-local evidence, and it always updates `context/knowledge_injection_result.json` for status/resume consumers.
-- `qa-skills setup`, `setup --ci`, `install.sh`, and `README.md` clearly describe browser-harness as the primary local browser path and the compatibility backend as the migration path.
+- `README.md` clearly presents browser-harness as the primary local browser path through repo-managed setup, explains the one-time `browser-harness --setup` attach step, and documents the compatibility backend as the migration path.
 - The related unit and integration tests pass, and the existing repo test suite remains green.
 
 ---
@@ -753,6 +768,9 @@ Keep the existing end-to-end and repo test suite green.
 - `skills/qa-browser-test/scripts/lib/runStage.mjs`
 - `skills/qa-browser-test/scripts/lib/wikiQueryBuilder.mjs`
 - `skills/qa-browser-test/scripts/lib/wikiPromptHelpers.mjs`
+- `skills/browser-harness/SKILL.md`
+- `skills/browser-harness/install.md`
+- `skills/browser-harness/helpers.py`
 - `skills/strategy-knowledge/SKILL.md`
 - `lib/wiki-retrieval.mjs`
 - `setup`
