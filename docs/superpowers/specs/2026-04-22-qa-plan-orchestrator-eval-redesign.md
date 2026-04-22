@@ -21,36 +21,43 @@ with a harness-conformant design that supports both:
    `~/Downloads/qa-plan-bcin-976.md`.
 4. Eval-only exclusion of internal Jira `Defect` issues **during fixture
    generation only**, never during real-user orchestrator runs.
-5. Shared-harness reporting as the only reporting surface for stage, case,
-   phase, mode, and final benchmark outputs, with targeted shared-library
-   extensions for per-phase aggregation, stage performance accounting, and one
-   combined benchmark summary across phase-matrix + live-truth runs.
+5. Shared-harness reporting as the only reporting surface for stage, case, and
+   phase outputs, with targeted shared-library extensions for per-phase
+   aggregation and stage performance accounting.
 
 ## Recommended execution model
 
-Use a **hybrid** design with two benchmark modes:
+Use a **single** benchmark mode:
 
 | Mode | Goal | Case granularity | Parallelism | Recommendation |
 |---|---|---|---|---|
-| **Phase-matrix eval** | Fast regression detection with deterministic, fixture-backed expected outputs | one case per `ticket x phase` | high | **Default** |
-| **Live truth run (sequential eval)** | Truth-check that the real phase runner still works end-to-end | one case per ticket | sequential | **Companion smoke / truth run** |
+| **Phase-matrix eval** | Fast regression detection with deterministic, fixture-backed expected outputs and per-phase real execution | one case per `ticket x phase` | high | **Required** |
 
-Why this hybrid is recommended:
+Why this design is recommended:
 
-- It satisfies the requirement that `adapter.runStage` must actually execute
-  phases in at least one benchmark path.
-- It gives true **phase-level parallelism** without pretending dependent phases
-  can safely run concurrently inside a single run directory.
-- It keeps fixture-backed regression runs deterministic and cheap, while
-  retaining a live path for catching orchestration or prompt-wiring regressions.
+- It satisfies the requirement to run each stage in parallel by mapping each
+  logical phase into an independent benchmark case.
+- It gives each phase its own eval result, duration, token record, and cost
+  record.
+- It keeps the final benchmark output to one shared harness report rather than
+  splitting review across multiple run modes.
+- It avoids fake concurrency inside a single live feature pipeline, where later
+  phases depend on artifacts produced by earlier phases.
 
-Execution invariant:
+Execution invariants:
 
-- **Parallelism applies only to the phase-matrix benchmark mode.**
-- **Any run that represents one real feature pipeline remains sequential**:
-  production orchestrator runs, canonical baseline fixture generation, and the
-  live-truth run all preserve phase order because later phases consume earlier
-  phase artifacts.
+- **Parallelism applies only across phase-matrix benchmark cases.**
+- **Production orchestrator runs and canonical baseline fixture generation
+  remain sequential**, but they are fixture-production workflows, not benchmark
+  modes.
+- **One shared harness report is the final aggregated benchmark artifact** for
+  each eval run.
+- The `npm run eval` entrypoint uses the **spawn bridge** to dispatch each case
+  as an independent subagent — compatible with both Claude Code (Agent tool) and
+  Copilot (`runSubagent`). All 14 cases fan out simultaneously without requiring
+  a single-process semaphore or the Claude CLI's `--concurrency` flag. Subagent
+  runtime is controlled by `SUBAGENT_RUNTIME` env var: `copilot` (default) or
+  `claude`.
 
 ## Scope & non-goals
 
@@ -62,56 +69,59 @@ Execution invariant:
   - one phase fixture per ticket for each of `phase3`, `phase4a`, `phase4b`,
     `phase5a`, `phase5b`, `phase6`, `phase7`,
   - one expected-output snapshot per phase fixture.
-- A **live adapter** whose `runStage` actually invokes phase execution.
-- A **phase-fixture adapter** whose `runStage` executes exactly one phase
-  against a per-phase fixture and compares it with that phase's expected output.
+- A **single benchmark adapter** at `benchmarks/qa-plan-v2/adapter.mjs` whose
+  `runStage` executes exactly one phase against a per-phase fixture and
+  compares it with that phase's expected output.
 - Deterministic phase-6 coverage parity logic (`coverageMatch`) used for
   hard-gating.
 - Observability-only LLM leaf-coverage judging for phase 6.
 - Eval-only `Defect` filtering during fixture generation.
 - A report contract that records per-stage performance data, aggregates results
-  by **phase** across phase-matrix cases, and produces one final benchmark
-  summary across phase-matrix + live-truth runs.
+  by **phase** across phase-matrix cases, and exposes one final aggregated
+  benchmark result in the shared report.
 - A corrected migration surface: update
   `skills/qa-plan-orchestrator/package.json`, not a non-existent
   benchmark-local `package.json`.
 
 **Out of scope**
 
+- No separate live-truth benchmark mode or benchmark-suite runner.
 - No changes to the production orchestrator prompts for phases 3–7.
 - No fixture regeneration on every eval run.
 - No true concurrent execution of dependent phases inside one run directory.
-- No custom benchmark-local scoring engine or dashboard. A thin skill-local
-  suite runner that only orchestrates shared-harness runs and emits a
-  shared-format combined benchmark report is in scope.
+- No custom benchmark-local scoring engine or dashboard.
 - No shared-harness gate-engine rewrite in this iteration. New hard gates use
   the current guardrail-based contract.
-
+- No shared-harness `--adapter-path` addition. The existing adapter-name map is
+  sufficient for this benchmark.
 ## Parallelism scope
 
-Be explicit about the three parallelism layers:
+Be explicit about the three execution layers:
 
-1. **Shared harness case parallelism**  
-   Already supported by `lib/eval-harness/runBatch.mjs`. This remains the
-   mechanism for running multiple cases concurrently.
+1. **Spawn-bridge case parallelism**  
+   Delivered by `scripts/run-eval-orchestrator.mjs`, which reads `cases.json`
+   and dispatches each case as an independent subagent via the spawn bridge. In
+   Claude Code the Agent tool is used; in Copilot, `runSubagent` with
+   `.github/agents/qa-plan-eval-case-runner.agent.md`. This is the parallelism
+   mechanism — not a Node.js semaphore within a single process.
 
-2. **Phase-matrix parallelism (new)**  
-   Delivered by the **phase-matrix** mode: each `ticket x phase` fixture becomes
-   an independent case, so `phase3`, `phase4a`, `phase4b`, `phase5a`,
-   `phase5b`, `phase6`, and `phase7` can all be scheduled in parallel across
-   cases.
+2. **Phase-matrix case independence (new)**  
+   Delivered by the **phase-matrix** fixture design: each `ticket x phase`
+   fixture is a self-contained input snapshot, so `phase3`, `phase4a`,
+   `phase4b`, `phase5a`, `phase5b`, `phase6`, and `phase7` can all be dispatched
+   as independent subagents without any shared run-directory state.
 
-3. **Sequential pipeline modes (required)**  
-  The production orchestrator workflow, the canonical baseline run used to
-  generate fixtures, and the live-truth run all remain sequential for one
-  feature. These modes must preserve phase order because each later phase
-  depends on artifacts created by earlier phases.
+3. **Sequential non-benchmark workflows**  
+   The production orchestrator workflow and the canonical baseline run used to
+   generate fixtures remain sequential for one feature. These workflows must
+   preserve phase order because each later phase depends on artifacts created by
+   earlier phases.
 
 4. **Not supported / not recommended**  
    Running `phase4a`, `phase4b`, `phase5a`, etc. concurrently inside the same
-   live case is explicitly out of scope because those phases are data-dependent
-   in production. The design avoids fake concurrency by lifting them into
-   independently fixture-backed cases.
+   live feature pipeline is explicitly out of scope because those phases are
+   data-dependent in production. The design avoids fake concurrency by lifting
+   them into independently fixture-backed benchmark cases.
 
 ## Fixture prerequisites and lifecycle
 
@@ -164,14 +174,11 @@ plan.
 
 ```text
 benchmarks/qa-plan-v2/
-├── adapter.live.mjs
-├── adapter.phase-fixture.mjs
-├── cases.live.json
-├── cases.phase-matrix.json
+├── adapter.mjs
+├── cases.json
 ├── README.md
 ├── test/
-│   ├── adapter.live.test.mjs
-│   └── adapter.phase-fixture.test.mjs
+│   └── adapter.test.mjs
 ├── fixtures/
 │   ├── BCFR-3801/
 │   │   ├── baseline/
@@ -180,8 +187,7 @@ benchmarks/qa-plan-v2/
 │   │   │   ├── evidence_manifest.json
 │   │   │   ├── context/
 │   │   │   └── expected/
-│   │   │       ├── golden_qa_plan.md
-│   │   │       └── label_map.json
+│   │   │       └── golden_qa_plan.md
 │   │   └── phases/
 │   │       ├── phase3/
 │   │       │   ├── input/
@@ -214,34 +220,26 @@ benchmarks/qa-plan-v2/
 
 ## Architecture
 
-### Data flow — live truth run / sequential eval
-
-```text
-baseline fixture
-  -> allocIsolatedRunDir
-  -> adapter.live.runStage(stageId)
-  -> invoke real phase implementation
-  -> produced artifacts in runDir
-  -> guardrails + evaluation helpers
-  -> shared harness report
-```
-
 ### Data flow — phase-matrix eval
 
 ```text
-phase fixture (input + expected)
-  -> allocIsolatedRunDir
-  -> adapter.phase-fixture.runStage(phase_under_test)
-  -> hydrate input snapshot
-  -> invoke one real phase
-  -> compare produced artifacts with expected snapshot
-  -> stage.evaluation payload
-  -> shared reporter phase_breakdown
+run-eval-orchestrator.mjs reads cases.json (14 cases)
+  -> spawn bridge dispatches one subagent per case (all 14 in parallel)
+  -> [each subagent] allocIsolatedRunDir copies phase input fixture into runDir
+  -> [each subagent] adapter.loadCase derives featureId / phaseId / expectedDir
+  -> [each subagent] adapter.runStage(phase_under_test)
+       -> evalPhaseRunner invokes one real phase against hydrated runDir
+       -> perPhase evaluator compares produced artifacts with expectedDir snapshot
+       -> stage.evaluation payload keyed by phaseId
+  -> [each subagent] writes result.json to output/<runId>/<caseId>/
+  -> orchestrator collects all result.json files
+  -> shared reporter generates phase_breakdown + per-stage performance report
 ```
 
 ## Component specifications
 
 ### 1. Fixture generation — baseline + per-phase materialization
+
 
 Driven by `skills/qa-plan-orchestrator/scripts/generate-fixture.sh <KEY>`.
 
@@ -301,180 +299,129 @@ if (process.env.EVAL_FIXTURE_MODE === '1') {
 Normal `bash scripts/run.sh <KEY>` runs with `EVAL_FIXTURE_MODE` unset, so the
 filter is inert in real usage.
 
-### 3. Live truth run contract (`adapter.live.mjs`)
+### 3. Phase-matrix execution contract (`adapter.mjs`)
 
-The live adapter is the benchmark path that proves the actual phase runner still
-works end-to-end.
+The benchmark adapter is the only benchmark path in this redesign and is what
+enables true phase-parallel execution.
 
-It is intentionally **sequential for one feature**. Its job is to preserve the
-same phase dependency order as the production orchestrator, not to maximize
-parallelism.
+**Core rule:** `adapter.runStage` must invoke the real phase implementation for
+the phase under test. It must not just inspect pre-existing artifacts and
+declare success.
 
-**Core rule:** `adapter.runStage` must invoke the real phase implementation. It
-must not just inspect pre-existing artifacts and declare success.
+Recommended design:
 
-Recommended shape:
+- Each case is one `ticket x phase`.
+- The adapter exposes a single stage, e.g. `phase_under_test`.
+- `loadCase` returns:
+  - `featureId`,
+  - `phaseId`,
+  - `expectedDir`,
+  - thresholds.
+- `caseDef.fixture` must point directly at
+  `fixtures/<KEY>/phases/<phase>/input`. The sibling `expected/` directory is
+  resolved by `loadCase` from the fixture path or `fixture_manifest.json`; it
+  must not be copied into `runDir` because `allocIsolatedRunDir()` recursively
+  copies the configured fixture path as-is.
+- `runStage`:
+  1. treats `runDir` as already hydrated by `allocIsolatedRunDir()` from the
+     phase input fixture,
+  2. invokes the real phase implementation once via `evalPhaseRunner`,
+  3. calls the appropriate `perPhase/phase<N>.mjs` evaluator to compare produced
+     artifacts against `caseCtx.expectedDir`,
+  4. returns `evaluation.phaseId = caseCtx.phaseId`.
+
+**`runStage.ok` composition rule.** `runStage.ok` is `true` only when both
+conditions hold: `runEvalPhase` returned `ok: true` (the phase executed without
+error) AND the perPhase evaluator returned `!missing && validators.every(v =>
+v.ok)` (all produced artifacts match expected). A clean execution with
+non-matching artifacts is still `ok: false`.
+
+Because the adapter uses one constant harness stage name, the logical phase
+identity for reporting and aggregation must come from `evaluation.phaseId`, not
+from `stageId`.
+
+For the same reason, phase-specific guardrails and hard gates cannot both key
+off the constant harness `stageId`. The harness needs two distinct resolution
+points:
+
+- **Pre-execution guardrail selection** resolves by `caseCtx.phaseId` because
+  guardrails run before the stage result is assembled.
+- **Post-execution gate evaluation and reporting** may resolve by
+  `stage.evaluation.phaseId` because the stage result exists by then.
+
+**Shared harness context contract for this adapter**
+
+When `runCase` invokes guardrails for the phase-matrix adapter, it must select
+the guardrail spec list by `caseCtx.phaseId` and pass all three identities
+explicitly:
 
 ```js
-runStage({ stageId, runDir, caseCtx, env }) => {
-  // 1. call the real phase runner
-  // 2. wait for produced artifacts
-  // 3. run guardrails/evaluation against those artifacts
-  // 4. return { ok, durationMs, evaluation, judge? }
+{
+  runDir,
+  caseId: caseDef.id,
+  featureId: caseCtx.featureId,
+  phaseId: caseCtx.phaseId,
 }
 ```
+
+`featureId` here means the logical ticket key such as `BCFR-3801`, not the
+synthetic case ID such as `BCFR-3801-phase3`. This is required so guardrails
+that look up feature-keyed artifacts, including the defect-context check, do
+not accidentally key off the case ID.
+
+This distinction matters because the current shared harness executes guardrails
+before it stores `raw.evaluation` on the emitted stage result. The benchmark
+therefore cannot rely on `stage.evaluation.phaseId` for guardrail lookup.
 
 Recommended implementation detail:
 
 - Add a skill-specific helper `scripts/lib/evalPhaseRunner.mjs` that the
   adapter calls to execute one phase in-process or as a subprocess.
 - `evalPhaseRunner.mjs` may wrap existing `runPhase.mjs` internals, but the
-  benchmark contract should target the new helper explicitly rather than leave
-  the choice open.
+  benchmark contract should target the helper explicitly rather than leave the
+  choice open.
 - The helper belongs to **this skill**, not `lib/eval-harness/`.
 
 Recommended helper interface:
 
 ```js
-runEvalPhase({ phaseId, featureId, runDir, env, dryRun }) => Promise<{
+runEvalPhase({ phaseId, featureId, runDir, env }) => Promise<{
   ok: boolean,
   durationMs: number,
   tokens: {
-    input: number,
-    output: number,
-    total: number,
-    cache_read: number,
-    cache_creation: number,
+    input,
+    output,
+    total,
+    cache_read,
+    cache_creation,
   },
   cost_usd: number,
+  model: string,
   producedArtifacts: string[],
   error?: string,
 }>
 ```
 
-**Token plumbing from subagents.** The real phase runner spawns one or more
-Claude subagents per phase. Token counts must be collected from those subagent
-calls and aggregated before `runEvalPhase` returns. The required collection
-mechanism is:
+**`cost_report.json` schema and aggregation.** The phase runner appends one
+record per agent call to `<runDir>/cost_report.json` as a JSON array:
 
-1. After the phase subprocess completes, `evalPhaseRunner.mjs` reads
-   `runDir/cost_report.json` (written by the orchestrator's cost-tracking
-   helper after every agent call).
-2. It sums all `input_tokens`, `output_tokens`, `cache_read_tokens`, and
-   `cache_creation_tokens` entries across every agent invocation recorded
-   in that file.
-3. `cost_usd` is derived from the same file's per-call `cost_usd` fields.
-4. If `cost_report.json` is absent or malformed, `evalPhaseRunner.mjs` logs a
-   warning and returns zero-valued token fields rather than failing — token
-   tracking is observability, not a gate condition.
-
-This ensures token and cost data for every subagent call within a phase is
-captured and surfaced in the stage result, regardless of whether the phase
-runs one agent or many.
-
-The live adapter keeps the real ordered stage list:
-
-- `phase_3_coverage_mapping`
-- `phase_4a_subcategory_draft`
-- `phase_4b_category_layering`
-- `phase_5a_refinement`
-- `phase_5b_refinement`
-- `phase_6_quality_refactor`
-- `phase_7_finalize`
-
-Those stages execute in order for a given feature. The live-truth run is a
-truth-check against the real pipeline, not a per-phase parallel benchmark.
-
-**Stage → phase evaluator routing.** The live adapter must map each harness
-stage ID to its logical phase ID so it can call the correct `perPhase/*.mjs`
-evaluator after the stage completes:
-
-```js
-const STAGE_TO_PHASE = {
-  phase_3_coverage_mapping:   'phase3',
-  phase_4a_subcategory_draft: 'phase4a',
-  phase_4b_category_layering: 'phase4b',
-  phase_5a_refinement:        'phase5a',
-  phase_5b_refinement:        'phase5b',
-  phase_6_quality_refactor:   'phase6',
-  phase_7_finalize:           'phase7',
-}
+```json
+[
+  { "model": "claude-sonnet-4-6", "tokens": { "input": 1200, "output": 800, "total": 2000, "cache_read": 400, "cache_creation": 0 } },
+  { "model": "claude-sonnet-4-6", "tokens": { "input": 900,  "output": 600, "total": 1500, "cache_read": 200, "cache_creation": 0 } }
+]
 ```
 
-After each `runEvalPhase` call the live adapter resolves
-`STAGE_TO_PHASE[stageId]`, imports `perPhase/<phaseId>.mjs`, runs the
-evaluator against the produced artifacts in `runDir`, and attaches the result
-as `stage.evaluation` with `phaseId` set. This produces the same evaluation
-shape the phase-matrix adapter produces; the only difference is source
-(live run artifacts vs fixture-hydrated artifacts).
+`evalPhaseRunner.mjs` sums all records to produce the aggregated `tokens`
+object, then calls `estimateCostUsd` from `lib/eval-harness/cost.mjs` to derive
+`cost_usd`. If `cost_report.json` is absent, malformed, or empty,
+`evalPhaseRunner` returns zero-valued token fields — token tracking is
+observability, not a gate condition.
 
-**Namespace note.** The live adapter uses harness stage IDs such as
-`phase_3_coverage_mapping`; the phase-matrix adapter uses logical `phaseId`
-values such as `phase3`. The spec treats:
-
-- `stageId` = harness execution stage name
-- `phaseId` = logical qa-plan phase identifier used in fixtures, case defs, and
-  `evaluation.phaseId`
-
-### 4. Phase-matrix execution contract (`adapter.phase-fixture.mjs`)
-
-The phase-matrix adapter is the default regression path and is what enables true
-phase-parallel execution.
-
-Recommended design:
-
-- Each case is one `ticket x phase`.
-- The adapter exposes a single stage with `stageId: 'phase_under_test'` (fixed name, not dynamic).
-- `loadCase` returns:
-  - `featureId`,
-  - `phaseId`,
-  - `fixtureDir`,
-  - `expectedDir`,
-  - thresholds.
-- `runStage`:
-  1. hydrates the phase input fixture into `runDir`,
-  2. invokes the real phase implementation once via `scripts/lib/evalPhaseRunner.mjs`
-     (same helper the live adapter uses), passing `{ phaseId, featureId, runDir, env }`,
-  3. **compares produced artifacts against that phase's expected outputs** — two-layer check:
-     - **Existence check (hard gate):** read the `expected_artifact_list` from
-       `fixtureDir/fixture_manifest.json` and verify every listed file exists in
-       `runDir`. Missing expected artifacts → `ok: false`. Extra artifacts are
-       allowed and not penalised. This check runs before calling the evaluator so
-       that a partially-failed phase produces a clear missing-artifact signal rather
-       than confusing validator failures.
-     - **Structural validation (evaluator):** call `perPhase/<phaseId>.mjs` against
-       the produced artifacts in `runDir` exactly as the live adapter does. The
-       evaluator checks internal correctness (required sections, schema, coverage
-       counts) — it does not diff content against the expected snapshot, because
-       LLM output is non-deterministic across runs. Exact content matching is
-       intentionally out of scope.
-     - The `expected/` directory is the source of `expected_artifact_list` entries
-       and serves as an artifact checklist. It is not used as a content oracle.
-  4. returns the full stage result shape:
-     ```js
-     {
-       ok,
-       durationMs,         // wall-clock from evalPhaseRunner
-       tokens: {           // summed from runDir/cost_report.json by evalPhaseRunner
-         input, output, total, cache_read, cache_creation,
-       },
-       cost_usd,           // summed from runDir/cost_report.json by evalPhaseRunner
-       evaluation: {
-         phaseId,          // = caseCtx.phaseId
-         validators,
-         quantitative,
-         artifact_paths,
-         notes,
-       },
-     }
-     ```
-
-  If `cost_report.json` is absent or malformed, `evalPhaseRunner` returns
-  zero-valued token fields (same behaviour as in the live adapter — token
-  tracking is observability, not a gate condition).
-
-Hydration is a **recursive file copy** from `fixtureDir/input/` into the
-isolated `runDir`. Do not symlink and do not mutate the source fixture tree.
+Hydration is the existing **recursive file copy** performed by
+`allocIsolatedRunDir()` from `caseDef.fixture` into the isolated `runDir`. For
+this benchmark that means `caseDef.fixture` must already be the phase `input/`
+directory. Do not symlink and do not mutate the source fixture tree.
 
 This avoids fake dependency skipping. Every phase case is independent because
 its fixture already contains the exact input state for that phase.
@@ -487,9 +434,14 @@ shape:
 { phase, missing, quantitative, validators, artifact_paths, notes }
 ```
 
-Both adapters attach that structure to `stage.evaluation`.
+The adapter attaches that structure to `stage.evaluation`.
 
-### 5. `coverageMatch.mjs` — deterministic comparison helper
+This ensures token and cost data for every subagent call within a phase is
+captured and surfaced in the stage result, regardless of whether the phase
+runs one agent or many.
+
+
+### 4. `coverageMatch.mjs` — deterministic comparison helper
 
 `coverageMatch.mjs` remains the deterministic phase-6 comparison engine, but in
 this redesign it is treated as a **shared helper used by guardrails**, not as a
@@ -545,10 +497,11 @@ const DEFAULT_ALIASES = {
 }
 ```
 
-If `fixtures/<KEY>/baseline/expected/label_map.json` exists, its string-to-string
-entries shallow-merge on top of `DEFAULT_ALIASES`.
+If `caseCtx.expectedDir/label_map.json` exists for the phase-6 case, its
+string-to-string entries shallow-merge on top of `DEFAULT_ALIASES`.
 
-### 6. LLM leaf-coverage judge (observability only)
+
+### 5. LLM leaf-coverage judge (observability only)
 
 Prompt location: `perPhase/graderPrompts/coverage_leaf.md`.
 
@@ -558,10 +511,10 @@ The grader receives only pre-sliced leaf scenario arrays, not the full plans.
 
 This remains **non-blocking** and is surfaced only as an observability metric.
 
-### 7. `no_defect_issues_in_context` guardrail
+### 6. `no_defect_issues_in_context` guardrail
 
 Keep the earlier `no_defect_issues_in_context` design and attach it to the
-phase-3 live/phase-fixture paths.
+phase-3 phase-matrix benchmark path.
 
 Contract shape remains:
 
@@ -587,13 +540,12 @@ guardrails now**, backed by `coverageMatch.mjs`.
 This matches the current shared harness contract, which hard-gates on
 guardrails rather than on arbitrary evaluator validators.
 
-### Recommended option — guardrail-backed hard gates
-
 **Pros**
 
-- No shared-harness gate-engine change.
+- No broad shared-harness gate-engine rewrite.
 - Lowest-risk migration.
-- Works immediately with `adapter.gates`.
+- Works with a small phase-aware key resolution in the shared harness so this
+  adapter can declare guardrails and gates by logical `phaseId`.
 - Keeps the benchmark harness-conformant.
 
 **Cons**
@@ -603,26 +555,21 @@ guardrails rather than on arbitrary evaluator validators.
 - The same logical comparison may need to be exposed in both evaluation output
   and guardrail output.
 
-### Alternative — extend shared harness to gate on evaluator validators
-
-**Pros**
-
-- Cleaner abstraction long-term.
-- Lets adapters declare hard gates directly on `evaluation.validators`.
-- Potentially useful for other benchmark adapters later.
-
-**Cons**
-
-- Shared-library schema/runtime change.
-- Larger test and migration surface.
-- Not required to deliver this redesign.
-
 ### Decision
 
 Do **not** extend the shared gate engine in this iteration. Implement
 `coverage_match_top` and `coverage_match_sub` as guardrails in
 `benchmarks/qa-plan-v2/lib/guardrails.mjs`, backed by the pure
 `coverageMatch.mjs` helper.
+
+**Existing gates removed.** The rewritten adapter uses a single constant harness
+stage name (`phase_under_test`) and no longer has the old stageId-named gates.
+The following gate names from the current adapter do not exist in the new design
+and must not be carried over: `ledger_exists`, `all_sections_present` (phase 3);
+`xmind_hierarchy`, `executable_steps`, `final_layering`, `e2e_minimum` (phase 6).
+The complete new guardrail set is: `no_defect_issues_in_context` (phase 3 only),
+`coverage_match_top` and `coverage_match_sub` (phase 6 only). All other phases
+have no hard gates in this iteration.
 
 ## Report contract
 
@@ -669,6 +616,13 @@ The shared harness then:
 4. Renders a **Per-Phase Breakdown** section in `reporter.mjs` for JSON, MD,
    and HTML.
 
+**Implementation dependency chain.** `phase_breakdown` requires all three
+harness changes to be in place simultaneously: (1) the adapter returns
+`evaluation.phaseId` in `runStage`; (2) `runCase.mjs` preserves `raw.evaluation`
+as `stage.evaluation`; (3) `metrics.mjs` reads `stage.evaluation.phaseId` to
+key `phase_breakdown`. If any one change is missing, `phase_breakdown` will be
+empty or absent in the final report.
+
 Recommended `phase_breakdown` fields:
 
 ```js
@@ -697,9 +651,9 @@ phase_breakdown: {
 }
 ```
 
-Per-phase breakdown is computed from **phase-matrix cases only**. The
-live-truth run contributes to the final benchmark summary and mode-level
-headline metrics, not to the phase-parallel aggregate.
+Per-phase breakdown is computed from the phase-matrix cases in the single
+benchmark run. Duration fields inside `phase_breakdown` are derived from
+`stage.durationMs` sums and means, not from wall-clock batch elapsed time.
 
 Stage-level report rendering must expose, at minimum:
 
@@ -743,156 +697,10 @@ MD/HTML column specs:
 Extend the shared harness for `stage.evaluation` and `aggregate.phase_breakdown`
 instead of adding a benchmark-local summary layer.
 
-### Combined benchmark report
-
-**Default mode is phase-matrix (parallel).** `npm run eval` is the everyday
-command. It runs all 14 phase-matrix cases with high concurrency and writes a
-`benchmark_report` covering the phase-matrix run only. This is sufficient for
-normal regression checks.
-
-`npm run eval:live` writes a `benchmark_report` for the live-truth run only.
-This is the sequential companion smoke run and is not required on every CI
-push.
-
-`npm run eval:benchmark` is reserved for CI gate checks and human sign-off. It
-runs both modes in sequence and writes one combined `benchmark_report` that
-merges the two sub-run outputs.
-
-**Each mode writes its own `benchmark_report`** before the combiner runs:
-
-| Command | Report written | Content |
-|---|---|---|
-| `npm run eval` | `reports/phase-matrix/benchmark_report.{json,md,html}` | Phase-matrix cases, phase_breakdown, per-stage perf data |
-| `npm run eval:live` | `reports/live-truth/benchmark_report.{json,md,html}` | Live-truth cases, per-stage perf data |
-| `npm run eval:benchmark` | `reports/combined/benchmark_report.{json,md,html}` | Both of the above, merged via shared combiner |
-
-**Shared combiner API.** `run-benchmark-suite.mjs` must not implement its own
-merge logic. Instead, `lib/eval-harness/reporter.mjs` must export:
-
-```js
-combineBenchmarkReports(phaseMatrixReportPath, liveTruthReportPath) =>
-  Promise<BenchmarkReport>
-```
-
-This function reads the two JSON sub-reports and merges them into one combined
-report. `run-benchmark-suite.mjs` calls it, then passes the result back to the
-shared reporter to write the final `benchmark_report.{json,md,html}`.
-
-Recommended combined-report fields:
-
-```js
-{
-  benchmark_verdict,
-  mode_breakdown: {
-    phase_matrix: {
-      case_count,
-      pass_rate,
-      total_duration_ms,
-      total_tokens: {             // full breakdown object, matching stage-level shape
-        input, output, total, cache_read, cache_creation,
-      },
-      total_cost_usd,
-      report_path,
-    },
-    live_truth: {
-      case_count,
-      pass_rate,
-      total_duration_ms,
-      total_tokens: {             // full breakdown object, matching stage-level shape
-        input, output, total, cache_read, cache_creation,
-      },
-      total_cost_usd,
-      report_path,
-    },
-  },
-  combined_duration_ms,
-  combined_tokens: {              // full breakdown object, matching stage-level shape
-    input, output, total, cache_read, cache_creation,
-  },
-  combined_cost_usd,
-  phase_breakdown,
-}
-```
-
-`phase_breakdown` in the combined report comes from the phase-matrix sub-report
-(14 fixture-backed cases with per-phase aggregates). The live-truth sub-report
-contributes only the mode-level headline metrics (`total_duration_ms`,
-`total_tokens`, `total_cost_usd`) — not per-phase aggregates, because the
-live-truth run is a sequential pipeline producing one case per ticket, not
-independent per-phase cases. This is a known and intentional scope limitation.
-
-Recommended combined-verdict rule:
-
-- `benchmark_verdict = pass` only when **both** the phase-matrix run and the
-  live-truth run meet their expected verdicts.
-- A live-truth failure is benchmark-blocking even if the phase-matrix run is
-  green, because the purpose of the live-truth path is to catch integration or
-  orchestration regressions hidden by fixture-backed execution.
-
-### `eval:benchmark` early-exit policy
-
-`run-benchmark-suite.mjs` must distinguish **case-level failures** (phases
-produce bad output, guardrails fail) from **adapter/process-level errors**
-(adapter throws, subprocess crashes before writing any report).
-
-- **Case-level failures are not early-exit triggers.** Both phases run
-  regardless of case pass rates; the combined report records both sub-reports
-  and the combined verdict reflects each mode's pass rate.
-- **Adapter/process error on phase-matrix is an early-exit trigger.** If the
-  phase-matrix invocation exits non-zero before writing
-  `reports/phase-matrix/benchmark_report.json`, `run-benchmark-suite.mjs` must
-  log the error, skip the live-truth run, write no combined report, and exit
-  non-zero. Rationale: `combineBenchmarkReports` requires both sub-report paths
-  to exist; proceeding with a missing phase-matrix report would produce a
-  misleading combined artifact.
-- **Adapter/process error on live-truth does not suppress the combined report.**
-  If the live-truth run exits non-zero before writing its report, treat it as a
-  hard live-truth failure: write the combined report with `live_truth: null` in
-  `mode_breakdown` and set `benchmark_verdict = fail`.
-
-`combineBenchmarkReports` must handle a `null` live-truth path and produce a
-valid (failing) combined report rather than throwing.
-
-### Decision
-
-- `npm run eval` (phase-matrix, parallel, default) writes its own
-  `benchmark_report` scoped to phase-matrix results.
-- `npm run eval:live` (live-truth, sequential) writes its own `benchmark_report`
-  scoped to live-truth results.
-- `npm run eval:benchmark` (CI gate) runs both and uses
-  `lib/eval-harness/reporter.mjs#combineBenchmarkReports` to merge them into
-  one final artifact. No benchmark-local merge logic is permitted.
 
 ## Adapter and cases files
 
-### `cases.live.json`
-
-Two cases only, one per ticket baseline:
-
-```json
-{
-  "cases": [
-    {
-      "id": "BCFR-3801-live",
-      "feature_id": "BCFR-3801",
-      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/baseline",
-      "suite": "truth",
-      "expected_verdict": "pass",
-      "tags": ["truth", "non_user_facing"]
-    },
-    {
-      "id": "BCIN-976-live",
-      "feature_id": "BCIN-976",
-      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/baseline",
-      "suite": "truth",
-      "expected_verdict": "pass",
-      "tags": ["truth", "user_facing"]
-    }
-  ]
-}
-```
-
-### `cases.phase-matrix.json`
+### `cases.json`
 
 One case per `ticket x phase`:
 
@@ -903,8 +711,7 @@ One case per `ticket x phase`:
       "id": "BCFR-3801-phase3",
       "feature_id": "BCFR-3801",
       "phase_id": "phase3",
-      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase3",
-      "suite": "phase-matrix",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase3/input",
       "expected_verdict": "pass",
       "tags": ["phase-matrix", "phase3", "non_user_facing"]
     }
@@ -912,7 +719,11 @@ One case per `ticket x phase`:
 }
 ```
 
-In the final implementation, `cases.phase-matrix.json` contains 14 cases:
+`case.fixture` must always target the phase `input/` directory, never the
+phase root. The adapter derives the sibling `expected/` directory separately so
+expected artifacts are not copied into the isolated `runDir`.
+
+In the final implementation, `cases.json` contains 14 cases:
 2 tickets x 7 phases.
 
 Case ID convention is fixed: `<FEATURE_ID>-<phaseId>`, for example:
@@ -1007,18 +818,16 @@ Recommended root skill scripts:
 {
   "scripts": {
     "test": "vitest run",
-    "eval": "node ../../lib/eval-harness/run-eval.mjs --adapter-path benchmarks/qa-plan-v2/adapter.phase-fixture.mjs --cases benchmarks/qa-plan-v2/cases.phase-matrix.json --concurrency 14 --out benchmarks/qa-plan-v2/reports/phase-matrix",
-    "eval:live": "node ../../lib/eval-harness/run-eval.mjs --adapter-path benchmarks/qa-plan-v2/adapter.live.mjs --cases benchmarks/qa-plan-v2/cases.live.json --concurrency 1 --out benchmarks/qa-plan-v2/reports/live-truth",
-    "eval:benchmark": "node benchmarks/qa-plan-v2/run-benchmark-suite.mjs",
+    "eval": "node scripts/run-eval-orchestrator.mjs",
     "check:fixtures": "node scripts/checkFixtureStaleness.mjs"
   }
 }
 ```
 
-`--concurrency 14` matches the 14 phase-matrix cases (2 tickets × 7 phases),
-allowing all cases to run in parallel. The live run keeps `--concurrency 1`
-because phases within each feature are data-dependent and must execute in
-order.
+`scripts/run-eval-orchestrator.mjs` reads `cases.json`, dispatches all 14 cases
+as independent subagents via the spawn bridge (`SUBAGENT_RUNTIME=copilot` or
+`claude`), collects per-case results, and calls the shared reporter. It contains
+no benchmark logic beyond orchestration and result aggregation.
 
 ## Shared-library vs skill-specific changes
 
@@ -1026,29 +835,28 @@ order.
 
 | File | Change |
 |---|---|
-| `run-eval.mjs` | Add `--adapter-path <path>` flag that accepts a file-system path to a benchmark-local adapter module, bypassing the hardcoded name map entirely. The loaded module must export the same `{ getConfig(), runStage() }` interface as any named adapter. When `--adapter-path` is provided and `--report-name` is not, default `reportName` to `'benchmark_report'`; `--report-name` always overrides. |
-| `schema.mjs` | Add `evaluation` as an optional object field on the stage result schema. The field is unvalidated beyond being a plain object — its internal shape is owned by each adapter's per-phase evaluator. Without this change `runCase.mjs` will silently strip `evaluation` from stage results. |
-| `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation` and forward `tokens` / `cost_usd` onto each stage result. When `raw.evaluation` is absent, omit `stage.evaluation`; do not set it to `undefined`. Implement this change before writing either adapter. |
-| `metrics.mjs` | Aggregate `phase_breakdown`, including duration, token, and cost totals / means. `phase_breakdown` is keyed by `evaluation.phaseId`; cases whose stage result has no `evaluation` are excluded from phase aggregates but still counted in top-level batch metrics. |
-| `reporter.mjs` | Add a `reportName` option to `writeReport()` (default: `'eval_report'`). Benchmark callers pass `reportName: 'benchmark_report'`. Render stage performance data, per-phase aggregate sections, and benchmark-suite summary sections in JSON/MD/HTML. Export `combineBenchmarkReports(phaseMatrixReportPath, liveTruthReportPath)` that reads two sub-report JSON files, merges their `mode_breakdown`, sums combined perf totals, promotes `phase_breakdown` from the phase-matrix sub-report, and applies the combined-verdict rule. Accept `null` for `liveTruthReportPath` and produce a valid failing combined report rather than throwing. |
-| tests under `lib/eval-harness/tests/` | Cover adapter-path loading, stage.evaluation propagation, stage token/cost propagation, phase_breakdown rendering, benchmark_report rendering, and combineBenchmarkReports (both-pass, matrix-fail, live-fail, missing/null live-truth sub-report). |
+| `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation`, forward `tokens` / `cost_usd` onto each stage result, resolve guardrail specs by `caseCtx.phaseId` before execution, and invoke guardrails with `{ caseId, featureId, phaseId }`, where `featureId` comes from `caseCtx.featureId` rather than the synthetic case ID. |
+| `gates.mjs` | Support phase-aware gate lookup so this adapter can declare hard gates by logical `phaseId` after execution instead of the constant harness `stageId`. |
+| `metrics.mjs` | Aggregate `phase_breakdown`, including `total_stage_duration_ms`, `mean_stage_duration_ms`, token totals, and cost totals / means, plus whole-run `total_stage_duration_ms`, token totals, and cost totals. |
+| `runBatch.mjs` | Add batch-level `total_wall_clock_ms` from batch start/end timing after case aggregation completes. Note: this benchmark bypasses `runBatch.mjs` — the orchestrator provides `total_wall_clock_ms` directly when it calls the shared reporter. The `runBatch.mjs` change benefits other adapters that still use it. |
+| `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId` plus both wall-clock and summed-stage timing at the batch level. |
+| tests under `lib/eval-harness/tests/` | Cover `stage.evaluation` propagation, stage token/cost propagation, guardrail selection and ctx carrying logical `featureId` and `phaseId`, gate lookup keyed by logical phase, `phase_breakdown` keyed by `evaluation.phaseId`, separate wall-clock vs summed-stage timing, and stage-performance rendering. |
 
 ### Skill-specific changes (`skills/qa-plan-orchestrator/`)
 
 | File / area | Change |
 |---|---|
-| `benchmarks/qa-plan-v2/adapter.live.mjs` | New live sequential adapter. |
-| `benchmarks/qa-plan-v2/adapter.phase-fixture.mjs` | New phase-matrix adapter. |
-| `benchmarks/qa-plan-v2/run-benchmark-suite.mjs` | Run phase-matrix then live-truth sequentially and write one combined benchmark report via the shared reporter. |
-| `benchmarks/qa-plan-v2/cases.live.json` | Two live truth cases. |
-| `benchmarks/qa-plan-v2/cases.phase-matrix.json` | 14 phase-parallel cases. |
-| `benchmarks/qa-plan-v2/README.md` | Document live-vs-phase-matrix workflows and the final `eval:benchmark` flow. |
+| `benchmarks/qa-plan-v2/adapter.mjs` | Rewrite the existing adapter to phase-matrix behavior with one harness stage per case, `case.fixture` pointing at phase `input/`, derived sibling `expected/`, and real phase execution. |
+| `benchmarks/qa-plan-v2/cases.json` | Replace the current case set with 14 phase-parallel cases. |
+| `benchmarks/qa-plan-v2/README.md` | Document the phase-matrix workflow and the shared-report output path. |
 | `benchmarks/qa-plan-v2/lib/guardrails.mjs` | Add `coverage_match_top`, `coverage_match_sub`, and `no_defect_issues_in_context`. |
 | `benchmarks/qa-plan-v2/perPhase/coverageMatch.mjs` | Pure comparison helper. |
 | `benchmarks/qa-plan-v2/perPhase/*` | Keep phase evaluators for detailed evaluation payloads. |
 | `scripts/generate-fixture.sh` | Generate baseline + per-phase fixture packs and expected outputs. |
-| `scripts/lib/evalPhaseRunner.mjs` or `runPhase.mjs` | Expose phase execution for benchmark invocation. |
-| `skills/qa-plan-orchestrator/package.json` | Rewire `eval` and `eval:live`. |
+| `scripts/lib/evalPhaseRunner.mjs` | Benchmark entry point for phase execution; it may wrap `runPhase.mjs` internally. Sums all `cost_report.json` records and calls `estimateCostUsd` from `lib/eval-harness/cost.mjs`. |
+| `scripts/run-eval-orchestrator.mjs` | Eval orchestrator: reads `cases.json`, dispatches one subagent per case via the spawn bridge (14 in parallel), collects per-case `result.json` outputs, and calls the shared reporter to write the final JSON/MD/HTML report. |
+| `.github/agents/qa-plan-eval-case-runner.agent.md` | Copilot agent definition for the per-case eval subagent. Required when `SUBAGENT_RUNTIME=copilot`. Each instance receives a single case definition and runs `adapter.runStage` via `runCase.mjs`. |
+| `skills/qa-plan-orchestrator/package.json` | Rewire `eval` to `scripts/run-eval-orchestrator.mjs` and remove benchmark-local reporting scripts such as `eval:aggregate` and `eval:dashboard`. |
 
 ## Deletions / retirements
 
@@ -1072,21 +880,11 @@ order.
   - `label_map.json` override,
   - unmapped labels,
   - missing golden / generated artifacts.
-- `test/adapter.live.test.mjs`
-  - `runStage` invokes `scripts/lib/evalPhaseRunner.mjs`,
-  - live stage namespaces stay aligned with harness stage IDs,
-  - `STAGE_TO_PHASE` map covers all 7 stages and maps to the correct `perPhase/*.mjs` evaluator,
-  - `stage.evaluation.phaseId` matches the mapped phase ID for each stage.
-- `test/adapter.phase-fixture.test.mjs`
+- `test/adapter.test.mjs`
   - phase fixture hydration,
+  - `runStage` invokes `scripts/lib/evalPhaseRunner.mjs`,
   - expected artifact comparison,
   - `evaluation.phaseId` matches the case's logical phase ID.
-- `scripts/test/evalPhaseRunner.test.mjs`
-  - `runEvalPhase` reads `cost_report.json` and sums token fields across all
-    agent entries into the return value,
-  - missing or malformed `cost_report.json` returns zero-valued token fields
-    without throwing,
-  - `durationMs` is populated from wall-clock elapsed time.
 - `lib/tests/defectFilter.test.mjs`
   - `EVAL_FIXTURE_MODE=1` strips `Defect`,
   - unset mode is a no-op.
@@ -1094,34 +892,24 @@ order.
   - passes on clean related-issues content,
   - fails on synthetic `Defect` lines.
 - adapter tests
-  - `adapter.live` invokes the real phase runner,
-  - `adapter.phase-fixture` hydrates fixture input and compares against expected.
+  - the phase-matrix adapter invokes the real phase runner,
+  - the adapter keeps one stable harness `stageId` while phase aggregation keys
+    off `evaluation.phaseId`.
 - shared harness tests
-  - `--adapter-path`,
   - `stage.evaluation` propagation,
   - stage `tokens` / `cost_usd` propagation,
-  - `phase_breakdown` aggregation/reporting,
-  - `benchmark_report` aggregation/reporting.
+  - `phase_breakdown` aggregation/reporting keyed by `evaluation.phaseId`,
+  - whole-run duration/token/cost aggregation,
+  - stage-performance rendering.
 
 ### Integration / smoke
 
-- `npm run eval -- --judge-mode stub`
+- `npm run eval` (with `SUBAGENT_RUNTIME=claude` in Claude Code or `SUBAGENT_RUNTIME=copilot` in Copilot)
   - phase-matrix run,
-  - `--concurrency 14` (all 14 cases in parallel),
+  - all 14 cases dispatched in parallel as independent subagents via the spawn
+    bridge,
   - all phase cases pass,
-  - `reports/phase-matrix/benchmark_report.json` written with `phase_breakdown`.
-- `npm run eval:live -- --judge-mode stub`
-  - two live cases,
-  - `--concurrency 1` (sequential),
-  - real phase execution,
-  - all live gates pass,
-  - `reports/live-truth/benchmark_report.json` written.
-- `npm run eval:benchmark -- --judge-mode stub`
-  - phase-matrix run first (parallel),
-  - live-truth run second (sequential),
-  - `combineBenchmarkReports` called with both sub-report paths,
-  - one `reports/combined/benchmark_report.{json,md,html}` emitted with
-    `mode_breakdown`, `phase_breakdown`, and combined perf totals.
+  - shared JSON/MD/HTML report written with `phase_breakdown`.
 - `bash scripts/generate-fixture.sh BCFR-3801` (bash smoke)
   - baseline + all seven per-phase fixtures and expected outputs generated,
   - `fixture_manifest.json` present in each phase directory,
@@ -1135,26 +923,27 @@ The final shared report must expose:
 - case-level verdicts,
 - stage-level duration, tokens, and cost,
 - per-phase breakdown across all phase cases,
-- mode breakdown across phase-matrix vs live-truth runs,
-- one combined benchmark verdict,
+- one final aggregated benchmark result,
 - guardrail pass/fail,
 - phase-level quantitative metrics,
 - observability-only leaf coverage scores when enabled.
 
 ## Risks & open questions
 
-1. **Exact insertion point for Jira related-issues filtering**  
+1. **Exact insertion point for Jira related-issues filtering**
    Resolved: `scripts/lib/runPhase.mjs:spawnPhase1Agents()` after
    `runSourceFamilyAgents()` returns and before post-validation snapshots.
-2. **Shared `--adapter-path` addition**  
-   If rejected, a thin pass-through wrapper is the fallback.
-3. **Report schema churn**  
+2. **Shared harness phase-aware resolution**
+   Guardrails run before stage results exist, so the harness must resolve
+   guardrail specs by `caseCtx.phaseId` pre-execution and gates by logical
+   `phaseId` post-execution without breaking existing stage-keyed adapters.
+3. **Report schema churn**
    `stage.evaluation` and `phase_breakdown` touch shared harness contracts and
    must be versioned carefully in tests.
-4. **Phase fixture drift**  
+4. **Phase fixture drift**
    If a canonical run changes but fixtures are not refreshed, phase-matrix eval
    becomes misleading; the staleness check must remain strict.
-5. **Alias-table completeness**  
+5. **Alias-table completeness**
    The default phase-6 label aliases may need local overrides over time.
 
 ## Success criteria
@@ -1164,23 +953,18 @@ The final shared report must expose:
   - seven per-phase fixtures per ticket,
   - expected outputs for every phase.
 - `npm run eval` does **not** regenerate fixtures; it consumes committed
-  fixtures only. Runs all 14 cases in parallel (`--concurrency 14`) and writes
-  `reports/phase-matrix/benchmark_report.{json,md,html}`.
-- `npm run eval:live` proves `adapter.runStage` executes real phases 3–7
-  sequentially and writes `reports/live-truth/benchmark_report.{json,md,html}`.
-- `npm run eval:benchmark` calls `combineBenchmarkReports` from the shared
-  harness to merge the two sub-reports and emits one
-  `reports/combined/benchmark_report.{json,md,html}` with `mode_breakdown`,
-  `phase_breakdown`, and combined perf totals.
+  fixtures only. Dispatches all 14 cases in parallel as independent subagents
+  via the spawn bridge and writes the shared JSON/MD/HTML report for the
+  phase-matrix run.
 - Every stage result records `durationMs`, `tokens` (summed from
   `cost_report.json` entries), and `cost_usd`.
-- The live adapter's `STAGE_TO_PHASE` map covers all 7 harness stages; each
-  stage result carries `evaluation.phaseId` populated from that map.
+- Every phase case records `evaluation.phaseId` populated from the case's
+  logical phase ID.
 - `coverage_match_top` and `coverage_match_sub` hard-gate through guardrails.
 - The shared JSON/MD/HTML report includes `phase_breakdown` with duration,
   token, and cost fields.
-- Parallelism applies only to phase-matrix cases; production runs, fixture
-  generation baselines, and live-truth runs remain sequential.
+- Parallelism applies only to phase-matrix cases; production runs and fixture
+  generation baselines remain sequential.
 - `skills/qa-plan-orchestrator/package.json` is the script surface that changes.
 - Production `bash scripts/run.sh <KEY>` still includes `Defect` issues when
   `EVAL_FIXTURE_MODE` is unset.
