@@ -76,9 +76,9 @@ skills/strategy-test/
 │   │   ├── api-patterns.md
 │   │   └── preferences.md
 │   ├── webstation/
-│   │   ├── README.md
-│   │   ├── admin-modeling.md
-│   │   └── application-url-pattern.md
+│   │   ├── README.md                       # SPA entry: iframe, right-click edit, tab structure
+│   │   ├── custom-application-banner.md    # banner / schedule / timezone editor UI
+│   │   └── application-url-pattern.md      # rendered-app URL construction
 │   └── bi-web/
 │       └── README.md
 ├── interaction-skills/
@@ -224,7 +224,7 @@ workflow spine and per-surface / interaction files):
 |---|---|
 | `admin-modeling-application-url.md` | `domain-skills/webstation/application-url-pattern.md` |
 | `system-status-banner-schedule...BCIN-2681.md` → recipe stitching the pieces | `workflows/custom-application-banner.md` |
-| `system-status-banner-schedule...BCIN-2681.md` → editor-UI parts | `domain-skills/webstation/admin-modeling.md` |
+| `system-status-banner-schedule...BCIN-2681.md` → editor-UI parts | `domain-skills/webstation/custom-application-banner.md` |
 | `system-status-banner-schedule...BCIN-2681.md` → rendering parts | `domain-skills/library/system-status-banner.md` |
 | `system-status-banner-schedule...BCIN-2681.md` → REST API parts | `domain-skills/library/api-patterns.md` |
 | `system-status-banner-schedule...BCIN-2681.md` → iframe boundary | `interaction-skills/iframes.md` |
@@ -237,8 +237,8 @@ workflow spine and per-surface / interaction files):
 
 The `workflows/custom-application-banner.md` file stitches the split
 pieces of the BCIN-2681 article into a single 5-step recipe:
-1. Edit custom app in Webstation (→ `admin-modeling.md` + iframe / dropdown
-   / dialog interactions).
+1. Edit custom app in Webstation (→ `custom-application-banner.md`
+   + iframe / dropdown / dialog interactions).
 2. Save and capture the application ID (→ `application-url-pattern.md`).
 3. Construct the Library URL and open in a new tab (→ `tabs.md`).
 4. Verify banner / locale on `/app/config/<id>` (→ `system-status-banner.md`).
@@ -263,26 +263,79 @@ are created from scratch with minimum-viable snippets covering the
 default flow and a clearly marked `## TODO` section for future
 contributions.
 
-## 7. Contribution Loop
+## 7. Knowledge Evolution
 
-After a session, the agent reviews what was non-obvious and files a PR
-to the right folder:
+The skill evolves in **two distinct modes**. Do not conflate them.
 
-- **Surface-specific learning** (a new selector, a URL variant, an
-  iframe quirk) → `domain-skills/<role>/<topic>.md`.
-- **Cross-surface UI mechanic** → `interaction-skills/<topic>.md`.
-- **New cross-surface recipe** → `workflows/<name>.md` + add an entry to
-  the Topic Map in `SKILL.md`.
+### 7a. Within-run learning (consumer-owned, not this skill)
 
-Each contribution:
+While a scenario is running, new findings are valuable to the *next
+scenario in the same run* but are **not merged back into
+`strategy-test/`** until post-review. Propagation within a run is the
+**consumer's** responsibility.
 
-- Uses snippet-first shape (`bash` or `javascript` code block).
-- Includes a short **Why** line so edge cases can be judged later.
-- Updates `Related:` cross-links on every file it connects to.
-- Never contains raw pixel coordinates, run narration, or secrets.
+Example: `qa-browser-test` already emits
+`output/qa-browser-test/<run_id>/lessons_learned.md` and
+`scenario_meta_<id>.json`, and later scenarios receive those as
+prompt-injected context. `strategy-test` is stateless for the lifetime
+of a run — it never writes to its own folder tree mid-run.
 
-`SKILL.md` closes with this rule, mirroring browser-harness: *"Default to
-contributing."*
+Consumers capture raw findings however they already do; `strategy-test`
+imposes no schema on this.
+
+### 7b. Cross-run evolution (PR-based)
+
+After a run completes (or in a dedicated post-run review), the agent
+asks an **end-of-session contribution checklist**:
+
+1. **Did I discover a new stable selector or an existing one that
+   flipped?** → `domain-skills/<role>/<topic>.md` (or the matching
+   leaf file if promoted).
+2. **Did I work around a framework/iframe/virtualization quirk that
+   `interaction-skills/` didn't cover?** → `interaction-skills/<topic>.md`.
+3. **Did I stitch together a multi-surface flow that no existing
+   `workflows/<name>.md` describes?** → new `workflows/<name>.md` + add
+   entry to the Topic Map in `SKILL.md`.
+4. **Did I find a URL pattern, private API, or request shape not
+   already written down?** → `domain-skills/<role>/api-patterns.md` or
+   the surface README.
+5. **Did I confirm that an existing note is still correct, or find it
+   stale?** → edit the file; never leave stale guidance in place.
+
+If any answer is yes AND the finding is **durable** (not tied to this
+ticket, this user, this lab env), the agent drafts a PR that:
+
+- Adds / edits the right file(s) per §5 conventions.
+- Updates `Related:` cross-links on every connected file.
+- Updates the Topic Map in `SKILL.md` when a new workflow or top-level
+  topic is added.
+- References the source run / ticket as a one-line evidence tag at the
+  bottom of the file (e.g. `Evidence: BCIN-2681 scenario-17`).
+- Never commits: raw pixel coordinates, run narration, secrets,
+  ticket-specific object IDs.
+
+### 7c. Bar for a contribution
+
+A finding is worth promoting when it meets **all** of:
+
+- **Durable** — applies beyond the current ticket / scenario / env.
+- **Non-obvious** — not derivable by reading the source article or the
+  surface README.
+- **Actionable** — has a concrete snippet (selector, command, payload
+  shape, recipe step), not just prose.
+- **Scoped** — lives clearly in one folder per the routing rules (§6);
+  if it spans two, pick the primary and cross-link.
+
+Below-the-bar findings stay in the consumer's `lessons_learned.md`.
+`strategy-test` is the **curated** layer — aim for signal, not volume.
+
+### 7d. The default stance
+
+`SKILL.md` closes with the browser-harness rule: *"Default to
+contributing."* The checklist is how "default" becomes concrete — the
+agent does not decide in the abstract whether something is worth
+writing down; it runs through the five prompts and promotes what
+qualifies.
 
 ## 8. Runtime Behavior Summary
 
@@ -358,7 +411,7 @@ needs it.
       `downloads`).
 - [ ] All six seeded domain-skills topic files exist
       (`webstation/application-url-pattern.md`,
-      `webstation/admin-modeling.md`,
+      `webstation/custom-application-banner.md`,
       `library/system-status-banner.md`, `library/api-patterns.md`,
       `library/report-editor.md`, `library/preferences.md`).
 - [ ] Every topic / interaction file opens with `purpose` + `Related:`
@@ -372,3 +425,5 @@ needs it.
 - [ ] A consumer can invoke `Skill({ skill: "strategy-test" })`, match a
       cross-surface scenario against the Topic Map, and follow a single
       workflow file to complete the scenario without re-reading source.
+- [ ] `SKILL.md` includes the end-of-session contribution checklist
+      (§7b) so post-run agents have a concrete prompt to run through.
