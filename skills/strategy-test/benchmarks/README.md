@@ -1,5 +1,5 @@
 **Purpose:** Placeholder for the future benchmark adapter that wires strategy-test into the shared eval harness. **No code in v1** — adapter lands when the first consumer (`strategy-browser-test`) needs it.
-**Related:** [../SKILL.md](../SKILL.md)
+**Related:** [../SKILL.md](../SKILL.md), [../../../lib/eval-harness/index.mjs](../../../lib/eval-harness/index.mjs), [../../../skills/qa-browser-test/benchmarks/adapter.mjs](../../../skills/qa-browser-test/benchmarks/adapter.mjs)
 
 ## Target wiring
 

@@ -1,6 +1,8 @@
 **Purpose:** Cross-surface recipe — edit a custom application's System Status banner in Webstation, then verify the rendered banner / locale / timezone / schedule in Library. Stitches the BCIN-2681 findings into a 5-step flow. **Every detail is a link — no duplicated content.**
 
 **Read:** (pull these into context before starting)
+- [../interaction-skills/cdp-attach.md](../interaction-skills/cdp-attach.md)
+- [../interaction-skills/login.md](../interaction-skills/login.md)
 - [../domain-skills/webstation/custom-application-banner.md](../domain-skills/webstation/custom-application-banner.md)
 - [../domain-skills/webstation/application-url-pattern.md](../domain-skills/webstation/application-url-pattern.md)
 - [../domain-skills/library/system-status-banner.md](../domain-skills/library/system-status-banner.md)
@@ -33,13 +35,7 @@ Capture the application ID from the editor URL hash or from `GET /api/v2/applica
 
 ## Step 3 — Construct the Library URL and open in a new tab
 
-Pattern:
-
-```
-<library-url>/app/config/<application-id>
-```
-
-Open in a **NEW tab** — see [../interaction-skills/tabs.md](../interaction-skills/tabs.md). Do not reuse the admin-modeling tab; it may swallow the navigation. The server redirects through `/auth/ui/loginPage?applicationId=<id>` if the session isn't established.
+Construct the URL — see [../domain-skills/webstation/application-url-pattern.md](../domain-skills/webstation/application-url-pattern.md) § (a) Construct the URL directly. Open in a **NEW tab** — see [../interaction-skills/tabs.md](../interaction-skills/tabs.md). Do not reuse the admin-modeling tab; it may swallow the navigation. The server redirects through `/auth/ui/loginPage?applicationId=<id>` if the session isn't established.
 
 ## Step 4 — Verify banner / locale on `/app/config/<id>`
 

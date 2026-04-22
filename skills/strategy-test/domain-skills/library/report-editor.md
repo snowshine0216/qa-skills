@@ -1,5 +1,5 @@
 **Purpose:** Verified CSS selectors for the MicroStrategy Library Report Editor — grid/design view, save dialog, filter panel, attribute elements. Stable across the tested environment version.
-**Related:** [../../interaction-skills/uploads.md](../../interaction-skills/uploads.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [./system-status-banner.md](./system-status-banner.md)
+**Related:** [../../interaction-skills/uploads.md](../../interaction-skills/uploads.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
 
 ## Core selectors
 

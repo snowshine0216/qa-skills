@@ -18,7 +18,7 @@ Response: HTTP 204 + `X-MSTR-AuthToken` response header. Combine that token with
 ```bash
 # Example via curl (for ad-hoc probes — production callers should reuse the browser session)
 curl -s -i -c cookies.txt -H "Content-Type: application/json" \
-  -d '{"username":"mstr1","password":"123456","loginMode":1}' \
+  -d "{\"username\":\"$QA_LIBRARY_DEFAULT_USER\",\"password\":\"$QA_LIBRARY_DEFAULT_PASS\",\"loginMode\":1}" \
   https://<host>/MicroStrategyLibrary/api/auth/login
 # Read X-MSTR-AuthToken from the response headers; use with subsequent -b cookies.txt calls.
 ```

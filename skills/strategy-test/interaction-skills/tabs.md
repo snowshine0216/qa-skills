@@ -14,14 +14,11 @@ After editing an application in admin-modeling, the URL bar shows the editor rou
 ## playwright-cli pattern
 
 ```bash
-# playwright-cli exposes tab control; check your local version
-playwright-cli tabs list
-playwright-cli tabs create "<constructed-url>"
-playwright-cli tabs activate <index>
+playwright-cli tab-list
+playwright-cli tab-new "<constructed-url>"
+playwright-cli tab-select <index>
 playwright-cli snapshot
 ```
-
-(Exact commands may vary by playwright-cli version — inspect `playwright-cli --help` if these don't match.)
 
 ## Session cookies carry over
 
@@ -29,5 +26,4 @@ The new tab inherits the session cookies from the current browser context — no
 
 ## TODO
 
-- [ ] Confirm the exact `playwright-cli tabs` command shape (versions differ). Update with real commands once verified.
 - [ ] Cross-profile tab handling (when the user is logged into multiple MicroStrategy envs in the same Chrome).

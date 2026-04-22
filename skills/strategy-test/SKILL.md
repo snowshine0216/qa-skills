@@ -1,6 +1,7 @@
 ---
 name: strategy-test
 description: Knowledge skill for driving playwright-cli against MicroStrategy Library, Webstation, and BI Web surfaces. Snippet-first markdown only — no runtime code. Consumers (e.g. strategy-browser-test) invoke via Skill() and read topics lazily via the Topic Map below.
+command: echo 'strategy-test is a knowledge skill — invoke via Skill({ skill: "strategy-test" }) to load context'
 ---
 
 # strategy-test
@@ -43,10 +44,13 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
 
+### Benchmarks (read when wiring to the eval harness)
+- [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring strategy-browser-test to the eval harness)
+
 ### By UI mechanic (read when a step hits it)
 - [interaction-skills/cdp-attach.md](interaction-skills/cdp-attach.md) — attach to Chrome, diagnose connection failures
 - [interaction-skills/login.md](interaction-skills/login.md) — login flow, credential slot usage
-- [interaction-skills/waits.md](interaction-skills/waits.md) — waits that `wait_for_load` misses
+- [interaction-skills/waits.md](interaction-skills/waits.md) — waits that the built-in navigation wait misses
 - [interaction-skills/dialogs.md](interaction-skills/dialogs.md) — modal dialogs (including parent-document modals from iframe SPAs)
 - [interaction-skills/screenshots.md](interaction-skills/screenshots.md) — snapshot vs screenshot, when to use which
 - [interaction-skills/tabs.md](interaction-skills/tabs.md) — new tab for constructed URLs, preserving session
@@ -109,6 +113,12 @@ evidence: <ticket id / run id / 1-line context>
    - If the edited file now exceeds ~200 lines, apply the Topic Growth Rule (promote to a sub-folder in the same diff — see §5 of the spec).
 4. Remove consolidated entries from `drafts/inbox.md`. Leftover below-bar entries stay for next-session triage OR are deleted after explicit review.
 5. Stage the edits for a PR. The PR contains **only real file edits** — never `drafts/inbox.md` (it's gitignored).
+
+## Escalation
+
+- **Auth wall** (redirected to login mid-scenario) → stop and ask the user.
+- **Element not found** after snapshot → screenshot + consult the relevant interaction skill → retry once → report blocker if still failing.
+- **CDP disconnect** mid-run → reconnect once (`playwright-cli attach --cdp=chrome`) → report on repeat failure.
 
 ## Non-negotiables
 

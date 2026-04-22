@@ -21,12 +21,6 @@ Pattern:
 <library-url>/app/config/<application-id>
 ```
 
-Example:
-
-```
-https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/575DA7C1A1864C3F92A27F72B5D6142F
-```
-
 Deterministic, clipboard-free, and reproducible across sessions. The server redirects to `/auth/ui/loginPage?applicationId=<id>` if no session; returns to the app after login.
 
 ## (b) Hover-copy from the Applications list (fallback)

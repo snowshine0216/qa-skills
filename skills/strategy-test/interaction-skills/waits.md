@@ -1,11 +1,11 @@
-**Purpose:** Waits that `playwright-cli`'s built-in `wait_for_load` misses — async post-mount state, virtualized list hydration, progress indicators.
+**Purpose:** Waits that `playwright-cli`'s built-in navigation wait misses — async post-mount state, virtualized list hydration, progress indicators.
 **Related:** [./screenshots.md](./screenshots.md), [./dropdowns.md](./dropdowns.md), [./uploads.md](./uploads.md)
 
 ## Default wait
 
 ```bash
 playwright-cli goto <url>
-# playwright-cli's internal navigation wait covers document load, but not all async content
+# internal navigation wait covers document load, but not all async content
 ```
 
 ## When the built-in wait is not enough

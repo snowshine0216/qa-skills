@@ -18,7 +18,7 @@ Missing env vars → stop and escalate. strategy-test never prompts for or persi
 ```bash
 playwright-cli goto "$QA_LIBRARY_DEFAULT_URL"
 playwright-cli snapshot
-# Fill username + password from the snapshot refs (e.g. e5 + e6)
+# refs are illustrative — take your own snapshot to get actual ref numbers
 playwright-cli fill e5 "$QA_LIBRARY_DEFAULT_USER"
 playwright-cli fill e6 "$QA_LIBRARY_DEFAULT_PASS" --submit
 ```
