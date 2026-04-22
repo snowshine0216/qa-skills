@@ -422,15 +422,29 @@ runEvalPhase({ phaseId, featureId, runDir, env }) => Promise<{
 }>
 ```
 
-**`cost_report.json` schema and aggregation.** `evalPhaseRunner.mjs` is the
-**sole author** of `<runDir>/cost_report.json`. It must append one record per
-Claude agent call invoked during phase execution. This file does not pre-exist
-in the phase input fixture and must never be copied in from the fixture tree.
+**`durationMs` scope.** `durationMs` measures **only phase execution time** —
+from the moment `runEvalPhase` spawns (or begins in-process execution of) the
+phase, to the moment that execution returns or the subprocess exits. It
+explicitly excludes:
 
-The write contract: immediately after each Claude agent call completes (whether
-via `runSubagent`, the Agent tool, or a direct API call), `evalPhaseRunner` (or
-an instrumentation shim it wraps around the phase runner) reads the response's
-`usage` metadata and appends one JSON object to `<runDir>/cost_report.json`:
+- fixture hydration time (`allocIsolatedRunDir` runs before `runEvalPhase` is
+  called),
+- perPhase evaluator comparison time (runs after `runEvalPhase` returns),
+- guardrail check time.
+
+This gives a clean signal for "how long did the phase itself take". The
+`result.json` top-level `durationMs` field reflects this same value. The full
+case elapsed time (including setup and evaluation) is captured only indirectly
+via `total_wall_clock_ms` at the batch level.
+
+**`cost_report.json` schema and aggregation.** `evalPhaseRunner.mjs` is the
+**sole author** of `<runDir>/cost_report.json`. It writes this file after the
+phase subprocess exits by aggregating all `*.json` records from
+`<runDir>/.agent_usage/` (written per-call by the phase subprocess — see the
+sidecar mechanism below). This file does not pre-exist in the phase input
+fixture and must never be copied in from the fixture tree.
+
+`cost_report.json` format — an array of one object per captured API call:
 
 ```json
 [
@@ -443,16 +457,35 @@ an instrumentation shim it wraps around the phase runner) reads the response's
 to avoid tight coupling between `evalPhaseRunner.mjs` and the phase execution
 internals. The mechanism has two parts:
 
+**Subprocess execution model (required).** `evalPhaseRunner.mjs` must invoke
+the phase as a **Node.js child process** using `spawnSync` or async `spawn`,
+not as an in-process function call. This is required for three reasons: (1) it
+lets `EVAL_USAGE_TRACKING=1` propagate via the child process's `env`; (2) it
+isolates phase crashes from the harness process; (3) it ensures a single
+sequential writer for `agent_usage/` files within the phase run.
+
+**Token tracking scope and limitation.** The sidecar mechanism captures tokens
+from **direct Anthropic SDK calls** made within the phase subprocess. If a
+phase internally dispatches Claude agents via the spawn bridge (`runSubagent` /
+Agent tool), those nested agents run in separate processes that are not
+observable by `runPhase.mjs`. Token counts for spawn-bridge sub-calls within a
+phase are therefore **not** captured. `durationMs` and direct-SDK-call tokens
+are fully tracked; tokens consumed by nested spawn-bridge agents are a known
+observability gap. Closing this gap (e.g. by extending the spawn bridge to
+return usage metadata) is out of scope for this iteration.
+
 1. **Phase-side instrumentation.** `runPhase.mjs` (and any other module that
    makes direct Claude API calls during phase execution) must check for
-   `EVAL_USAGE_TRACKING=1`. When set, it appends one JSON record to
-   `<runDir>/agent_usage.jsonl` immediately after each Claude API response is
-   received:
+   `EVAL_USAGE_TRACKING=1`. When set, it writes one JSON record per call to a
+   **uniquely-named temp file** under `<runDir>/.agent_usage/` immediately
+   after each Claude API response is received:
 
    ```js
    if (process.env.EVAL_USAGE_TRACKING === '1') {
-     fs.appendFileSync(
-       path.join(runDir, 'agent_usage.jsonl'),
+     const id = `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2)}`
+     fs.mkdirSync(path.join(runDir, '.agent_usage'), { recursive: true })
+     fs.writeFileSync(
+       path.join(runDir, '.agent_usage', `${id}.json`),
        JSON.stringify({
          model: response.model,
          tokens: {
@@ -462,32 +495,37 @@ internals. The mechanism has two parts:
            cache_read:     response.usage.cache_read_input_tokens    ?? 0,
            cache_creation: response.usage.cache_creation_input_tokens ?? 0,
          },
-       }) + '\n',
+       }),
      )
    }
    ```
 
-   `agent_usage.jsonl` does not pre-exist in the phase input fixture and must
-   never be committed to the fixture tree.
+   Using per-call unique filenames (rather than appending to a shared
+   `agent_usage.jsonl`) eliminates concurrent-write corruption if the phase
+   ever makes parallel API calls. The `.agent_usage/` directory does not
+   pre-exist in the phase input fixture and must never be committed to the
+   fixture tree.
 
 2. **`evalPhaseRunner`-side collection.** `evalPhaseRunner.mjs` sets
-   `EVAL_USAGE_TRACKING=1` in the subprocess env (or in `process.env` before
-   calling in-process phase code). After the phase exits it reads
-   `<runDir>/agent_usage.jsonl` line by line, sums all records, and writes
-   `cost_report.json`. If `agent_usage.jsonl` is absent or empty after phase
-   execution, `evalPhaseRunner` returns zero-valued token fields — token
-   tracking is observability, not a gate condition. However the integration
-   smoke test **must** assert at least one phase reports non-zero `tokens.total`
-   to confirm the instrumentation is wired end-to-end.
+   `EVAL_USAGE_TRACKING=1` in the child process env before spawning the phase
+   subprocess. After the subprocess exits it reads all `*.json` files in
+   `<runDir>/.agent_usage/`, parses them, sums all records, and writes the
+   aggregate to `cost_report.json`. If `.agent_usage/` is absent or empty after
+   phase execution (e.g. the phase made no direct SDK calls), `evalPhaseRunner`
+   returns zero-valued token fields — token tracking is observability, not a
+   gate condition. However the integration smoke test **must** assert at least
+   one phase reports non-zero `tokens.total` to confirm the instrumentation is
+   wired end-to-end for at least one SDK-calling phase.
 
-`evalPhaseRunner.mjs` then sums all records to produce the aggregated `tokens`
-object, then calls `estimateCostUsd` from `lib/eval-harness/cost.mjs` to derive
-`cost_usd`. If `cost_report.json` is absent, malformed, or empty after phase
-execution (e.g. the phase made no agent calls), `evalPhaseRunner` returns
-zero-valued token fields — token tracking is observability, not a gate
-condition. A zero-valued result must not mask a missing instrumentation; the
-integration smoke test (below) must assert non-zero token totals for at least
-one phase case.
+`evalPhaseRunner.mjs` reads all `*.json` files from `<runDir>/.agent_usage/`,
+sums the records to produce the aggregated `tokens` object, calls
+`estimateCostUsd` from `lib/eval-harness/cost.mjs` to derive `cost_usd`, and
+writes the aggregate to `cost_report.json`. If `.agent_usage/` is absent or
+contains no parseable records after phase execution (e.g. the phase made no
+direct SDK calls), `evalPhaseRunner` returns zero-valued token fields — token
+tracking is observability, not a gate condition. A zero-valued result must not
+mask a missing instrumentation; the integration smoke test (below) must assert
+non-zero token totals for at least one phase case.
 
 Hydration is the existing **recursive file copy** performed by
 `allocIsolatedRunDir()` from `caseDef.fixture` into the isolated `runDir`. For
@@ -506,6 +544,40 @@ shape:
 ```
 
 The adapter attaches that structure to `stage.evaluation`.
+
+**Per-phase validator definitions.** Each phase evaluator must populate
+`validators` with at minimum the artifact-existence checks below. An artifact is
+considered present if it exists in `runDir` and is non-empty (byte size > 0).
+The `<KEY>` token is the feature ID (e.g. `BCFR-3801`).
+
+| Phase | Validator name | Artifact checked |
+|---|---|---|
+| `phase3` | `ledger_exists` | `context/coverage_ledger_<KEY>.md` |
+| `phase4a` | `draft_phase4a_exists` | `drafts/qa_plan_phase4a_r1.md` |
+| `phase4b` | `draft_phase4b_exists` | `drafts/qa_plan_phase4b_r1.md` |
+| `phase5a` | `review_delta_exists` | `context/review_delta_<KEY>.md` |
+| `phase5a` | `review_notes_exists` | `context/review_notes_<KEY>.md` |
+| `phase5b` | `checkpoint_audit_exists` | `context/checkpoint_audit_<KEY>.md` |
+| `phase5b` | `checkpoint_delta_exists` | `context/checkpoint_delta_<KEY>.md` |
+| `phase6` | `draft_phase6_exists` | `drafts/qa_plan_phase6_r1.md` |
+| `phase7` | `final_plan_exists` | `qa_plan_final.md` |
+| `phase7` | `finalization_record_exists` | `context/finalization_record_<KEY>.md` |
+| `phase7` | `final_plan_summary_exists` | `context/final_plan_summary_<KEY>.md` |
+
+Phase 6 additionally runs `coverage_match_top` and `coverage_match_sub` as
+guardrails (see Gating contract) — these produce `quantitative` data and are the
+only content-level validators in this iteration. All other phases use
+artifact-existence as the sole pass/fail signal. Extending them with
+content-level validators is out of scope for this iteration.
+
+Each validator entry follows the standard shape:
+
+```js
+{ name: 'ledger_exists', ok: true | false, failures: string[] }
+```
+
+`failures` is an empty array on pass; on fail it contains a single human-readable
+string describing the missing or empty artifact.
 
 This ensures token and cost data for every subagent call within a phase is
 captured and surfaced in the stage result, regardless of whether the phase
@@ -741,7 +813,7 @@ aggregate: {
   failed_cases:               2,
   overall_pass_rate:          0.857,   // passed_cases / total_cases
   total_wall_clock_ms:    45320,       // wall clock from orchestrator start to
-                                       // Promise.all settlement + report write;
+                                       // Promise.allSettled settlement + report write;
                                        // provided by run-eval-orchestrator.mjs,
                                        // not derived from stage durations
   total_stage_duration_ms: 198400,     // sum of all stage.durationMs values
@@ -762,6 +834,31 @@ The distinction between `total_wall_clock_ms` and `total_stage_duration_ms` is
 intentional: wall clock reflects the benefit of parallelism (all 14 cases run
 concurrently), while summed stage duration shows the total compute budget
 consumed. Both must appear in the MD/HTML report summary header.
+
+**`total_wall_clock_ms` reporter API.** Because this benchmark bypasses
+`runBatch.mjs`, the orchestrator measures wall clock directly and passes it to
+the shared reporter as an explicit parameter. The shared reporter's `generate`
+(or equivalent entry-point) function must accept an optional
+`totalWallClockMs?: number` argument:
+
+```js
+// In run-eval-orchestrator.mjs:
+const batchStartMs = Date.now()
+// ... await all cases via Promise.allSettled with timeout wrapping ...
+const totalWallClockMs = Date.now() - batchStartMs
+await generateReport({ results, runId, totalWallClockMs })
+
+// In reporter.mjs (shared):
+export async function generateReport({ results, runId, totalWallClockMs }) {
+  // totalWallClockMs is used directly in aggregate.total_wall_clock_ms
+  // when provided; falls back to runBatch.mjs timing when absent.
+}
+```
+
+`runBatch.mjs` populates `total_wall_clock_ms` independently for adapters that
+still use it. When the orchestrator supplies `totalWallClockMs`, the reporter
+uses the provided value and must not re-compute it from stage durations.
+This keeps the two timing semantics distinct at the API boundary.
 
 Per-phase breakdown is computed from the phase-matrix cases in the single
 benchmark run. Duration fields inside `phase_breakdown` are derived from
@@ -834,6 +931,18 @@ One case per `ticket x phase`:
 `case.fixture` must always target the phase `input/` directory, never the
 phase root. The adapter derives the sibling `expected/` directory separately so
 expected artifacts are not copied into the isolated `runDir`.
+
+**Path resolution base.** All `fixture` paths in `cases.json` are relative to
+the **repository root** (the directory containing the top-level `package.json`
+or `.git/`). `run-eval-orchestrator.mjs` resolves them at startup via:
+
+```js
+const REPO_ROOT = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim()
+const absoluteFixture = path.resolve(REPO_ROOT, caseDef.fixture)
+```
+
+This makes `npm run eval` work correctly regardless of the `cwd` from which
+it is invoked.
 
 In the final implementation, `cases.json` contains 14 cases:
 2 tickets x 7 phases.
@@ -909,15 +1018,15 @@ Fields:
 - `ok` — `true` only when the phase executed without error **and** all validators
   passed. A phase execution error sets `ok: false` and populates `error`.
 - `tokens` — summed from `cost_report.json` entries; zero-valued if
-  `agent_usage.jsonl` was absent.
+  `.agent_usage/` was absent or empty.
 - `evaluation` — the full evaluation object returned by `runStage`; uses the
   fallback shape when the phase execution failed.
 - `guardrails` — array of `{ id, ok, failure? }` objects for each guardrail
   evaluated for this case.
 - `error` — string describing the first fatal error, or `null`.
 
-The orchestrator reads all `result.json` files only after `Promise.all` settles
-and passes the array directly to the shared reporter.
+The orchestrator reads all `result.json` files only after `Promise.allSettled`
+returns and passes the array directly to the shared reporter.
 
 ## Fixture staleness contract (`scripts/checkFixtureStaleness.mjs`)
 
@@ -1010,18 +1119,41 @@ orchestration and result aggregation.
 every dispatched subagent has finished. The mechanism differs by runtime:
 
 - **`SUBAGENT_RUNTIME=claude`** (Claude Code Agent tool): dispatch each case
-  with `Agent({ ... })` and `await Promise.all(agentPromises)`. All 14 Agent
-  calls are submitted in a single message to maximize parallelism; resolution
-  happens when the last agent resolves.
+  with `Agent({ ... })` wrapped in the timeout guard, and
+  `await Promise.allSettled(agentPromises)`. All 14 Agent calls are submitted
+  in a single message to maximize parallelism; settlement happens when the last
+  agent resolves or its timeout fires.
 - **`SUBAGENT_RUNTIME=copilot`** (Copilot `runSubagent`): `runSubagent` is
-  async and awaitable; use `Promise.all(cases.map(c => runSubagent(...)))`.
+  async and awaitable; use
+  `Promise.allSettled(cases.map(c => withTimeout(runSubagent(...), MAX_EVAL_CASE_TIMEOUT_MS, c.id)))`.
 
 In both cases, each subagent writes its result to
 `output/<runId>/<caseId>/result.json` before it resolves. The orchestrator
-reads all `result.json` files only after the `Promise.all` settles. A
+reads all `result.json` files only after `Promise.allSettled` returns. A
 subagent that exits with an error must still produce a `result.json` with
 `ok: false` so the orchestrator can aggregate a complete report rather than
 silently dropping the failed case.
+
+**Timeout guard.** Each subagent dispatch must carry a wall-clock deadline.
+The default is `MAX_EVAL_CASE_TIMEOUT_MS` (default: 600 000 ms / 10 minutes),
+overridable via the env var of the same name. The orchestrator wraps each
+case promise with a `Promise.race` against a timeout rejection:
+
+```js
+const withTimeout = (p, ms, caseId) =>
+  Promise.race([
+    p,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`case ${caseId} timed out after ${ms}ms`)), ms)
+    ),
+  ])
+```
+
+On timeout, the orchestrator writes an `ok: false` result.json for that
+case (with `error: "timeout"`) rather than letting the batch stall
+indefinitely. `Promise.allSettled` (not `Promise.all`) is used so that a
+single timeout does not reject the entire batch — each settled promise is
+checked independently before report generation.
 
 ## Shared-library vs skill-specific changes
 
@@ -1033,8 +1165,9 @@ silently dropping the failed case.
 | `gates.mjs` | Support phase-aware gate lookup so this adapter can declare hard gates by logical `phaseId` after execution instead of the constant harness `stageId`. |
 | `metrics.mjs` | Aggregate `phase_breakdown`, including `total_stage_duration_ms`, `mean_stage_duration_ms`, token totals, cost totals / means, and `models` (sorted unique model IDs per phase), plus whole-run `total_stage_duration_ms`, token totals, and cost totals. |
 | `runBatch.mjs` | Add batch-level `total_wall_clock_ms` from batch start/end timing after case aggregation completes. Note: this benchmark bypasses `runBatch.mjs` — the orchestrator provides `total_wall_clock_ms` directly when it calls the shared reporter. The `runBatch.mjs` change benefits other adapters that still use it. |
-| `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId` plus both wall-clock and summed-stage timing at the batch level. |
-| tests under `lib/eval-harness/tests/` | Cover `stage.evaluation` propagation, stage token/cost propagation, guardrail selection and ctx carrying logical `featureId` and `phaseId`, gate lookup keyed by logical phase, `phase_breakdown` keyed by `evaluation.phaseId`, separate wall-clock vs summed-stage timing, and stage-performance rendering. |
+| `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId` plus both wall-clock and summed-stage timing at the batch level. Accept an optional `totalWallClockMs` parameter (see Report contract) for orchestrators that bypass `runBatch.mjs`. |
+| `cost.mjs` | **Create if absent.** Export `estimateCostUsd(tokens, model)` — accepts the aggregated `tokens` object (`{ input, output, total, cache_read, cache_creation }`) and a model ID string, and returns a `number` (USD cost estimate). Pricing must be table-driven and keyed by model ID (e.g. `claude-sonnet-4-6`, `claude-haiku-4-5-20251001`). The table should be sourced from Anthropic's published per-token pricing at the time of implementation. Returns `0` for unknown model IDs rather than throwing. `evalPhaseRunner.mjs` calls this function after summing all `.agent_usage/` records. |
+| tests under `lib/eval-harness/tests/` | Cover `stage.evaluation` propagation, stage token/cost propagation, guardrail selection and ctx carrying logical `featureId` and `phaseId`, gate lookup keyed by logical phase, `phase_breakdown` keyed by `evaluation.phaseId`, separate wall-clock vs summed-stage timing, stage-performance rendering, `estimateCostUsd` for known and unknown model IDs, and `generateReport` accepting an external `totalWallClockMs`. |
 
 ### Skill-specific changes (`skills/qa-plan-orchestrator/`)
 
@@ -1047,8 +1180,8 @@ silently dropping the failed case.
 | `benchmarks/qa-plan-v2/perPhase/coverageMatch.mjs` | Pure comparison helper. |
 | `benchmarks/qa-plan-v2/perPhase/*` | Keep phase evaluators for detailed evaluation payloads. |
 | `scripts/generate-fixture.sh` | Generate baseline + per-phase fixture packs and expected outputs. |
-| `scripts/lib/evalPhaseRunner.mjs` | Benchmark entry point for phase execution; it may wrap `runPhase.mjs` internally. Sums all `cost_report.json` records and calls `estimateCostUsd` from `lib/eval-harness/cost.mjs`. |
-| `scripts/run-eval-orchestrator.mjs` | Eval orchestrator: reads `cases.json`, dispatches all 14 cases in parallel via the spawn bridge, **awaits all subagents via `Promise.all` before collecting results**, reads per-case `result.json` outputs, and calls the shared reporter to write the final JSON/MD/HTML report. Failed subagents must write `ok: false` result files so no case is silently dropped from aggregation. |
+| `scripts/lib/evalPhaseRunner.mjs` | Benchmark entry point for phase execution. Invokes `runPhase.mjs` as a **Node.js child process** with `EVAL_USAGE_TRACKING=1` in the subprocess env. After the subprocess exits, reads all `*.json` files in `<runDir>/.agent_usage/`, sums the records, writes `cost_report.json`, and calls `estimateCostUsd` from `lib/eval-harness/cost.mjs`. Token tracking captures only direct Anthropic SDK calls within the phase subprocess; nested spawn-bridge agents are a documented observability gap. |
+| `scripts/run-eval-orchestrator.mjs` | Eval orchestrator: reads `cases.json`, dispatches all 14 cases in parallel via the spawn bridge with a per-case timeout guard, **awaits all subagents via `Promise.allSettled` before collecting results**, reads per-case `result.json` outputs, and calls the shared reporter with `totalWallClockMs`. Failed and timed-out subagents must write `ok: false` result files so no case is silently dropped from aggregation. |
 | `.github/agents/qa-plan-eval-case-runner.agent.md` | Copilot agent definition for the per-case eval subagent. Required when `SUBAGENT_RUNTIME=copilot`. Each instance receives a single case definition and runs `adapter.runStage` via `runCase.mjs`. |
 | `skills/qa-plan-orchestrator/package.json` | Rewire `eval` to `scripts/run-eval-orchestrator.mjs` and remove benchmark-local reporting scripts such as `eval:aggregate` and `eval:dashboard`. |
 
@@ -1143,8 +1276,8 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
   - phase-matrix run,
   - all 14 cases dispatched in parallel as independent subagents via the spawn
     bridge,
-  - orchestrator awaits all 14 subagents before aggregating (no partial
-    collection),
+  - orchestrator awaits all 14 subagents via `Promise.allSettled` with
+    timeout guard before aggregating (no partial collection),
   - all phase cases pass,
   - shared JSON/MD/HTML report written with `phase_breakdown`,
   - **`phase_breakdown` contains exactly 7 keys** (`phase3`, `phase4a`,
@@ -1159,12 +1292,13 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
 - `bash scripts/generate-fixture.sh BCFR-3801` (bash smoke)
   - baseline + all seven per-phase fixtures and expected outputs generated,
   - `fixture_manifest.json` present in each phase directory,
-  - `agent_usage.jsonl` is **not** present in the canonical run dir (fixture
-    generation runs without `EVAL_USAGE_TRACKING=1`; token data is only
-    collected during eval runs),
+  - `.agent_usage/` directory is **not** present in the canonical run dir
+    (fixture generation runs without `EVAL_USAGE_TRACKING=1`; token data is
+    only collected during eval runs),
   - no fixture generation occurs during normal `npm run eval` runs.
 - `npm run eval` (token instrumentation check, part of the eval smoke above)
-  - `agent_usage.jsonl` present in each per-case `runDir` after eval completes,
+  - `.agent_usage/` directory present in each per-case `runDir` after eval
+    completes (for phases that make direct SDK calls),
   - `cost_report.json` synthesized by `evalPhaseRunner.mjs` in each `runDir`.
 
 ### Regression signal
@@ -1207,9 +1341,11 @@ The final shared report must expose:
   fixtures only. Dispatches all 14 cases in parallel as independent subagents
   via the spawn bridge and writes the shared JSON/MD/HTML report for the
   phase-matrix run.
-- Every stage result records `durationMs`, `tokens` (summed from
-  `agent_usage.jsonl` lines written by phase instrumentation, then aggregated
-  into `cost_report.json` by `evalPhaseRunner`), `cost_usd`, and `model`.
+- Every stage result records `durationMs`, `tokens` (summed from per-call
+  JSON files in `.agent_usage/` written by phase instrumentation for direct SDK
+  calls, then aggregated into `cost_report.json` by `evalPhaseRunner`),
+  `cost_usd`, and `model`. Token counts for nested spawn-bridge sub-calls
+  within a phase are a documented observability gap and may be zero.
 - Every phase case records `evaluation.phaseId` populated from the case's
   logical phase ID, even when the phase execution fails (`runEvalPhase ok:
   false`). Failed phase cases appear in `phase_breakdown` with `ok: false` and
@@ -1220,7 +1356,7 @@ The final shared report must expose:
 - `coverage_match_top` and `coverage_match_sub` hard-gate through guardrails.
 - The shared JSON/MD/HTML report includes `phase_breakdown` with exactly 7 keys
   (`phase3`..`phase7`), each with duration, token, cost, and `models` fields.
-- `npm run eval` awaits all 14 subagents via `Promise.all` before aggregating.
+- `npm run eval` awaits all 14 subagents via `Promise.allSettled` (with per-case timeout guard) before aggregating.
 - Parallelism applies only to phase-matrix cases; production runs and fixture
   generation baselines remain sequential.
 - `skills/qa-plan-orchestrator/package.json` is the script surface that changes.
