@@ -40,12 +40,19 @@ invocation the agent:
    On failure, reads `interaction-skills/cdp-attach.md` for diagnosis before
    asking the user to start Chrome with remote debugging enabled.
 
-2. Reads the relevant `domain-skills/<role>/README.md` before any
-   scenario-specific action.
+2. Scans the **Topic Map** in `SKILL.md` (see §4a) and identifies which
+   files the scenario will touch.
 
-3. Reads `interaction-skills/<topic>.md` when a step touches a known UI
-   mechanic (login, waits, dialogs, iframes, dropdowns, uploads,
-   session-handling).
+3. Reads on demand in this order — **not all upfront**:
+   - **Workflow first** if the scenario spans multiple surfaces — a
+     `workflows/<name>.md` file is the narrative spine and links to the
+     surface / interaction pieces needed.
+   - **Surface README** (`domain-skills/<role>/README.md`) for every
+     surface the scenario touches.
+   - **Surface topic file** when a step requires a deeper surface-specific
+     detail (e.g. `library/system-status-banner.md`).
+   - **Interaction skill** when a step hits a UI mechanic (login, waits,
+     dialogs, iframes, dropdowns, uploads, session-handling).
 
 4. Uses the slot-based credential convention from qa-browser-test:
    - `QA_<ROLE>_<SLOT>_URL` / `_USER` / `_PASS` where `<ROLE>` ∈
@@ -58,7 +65,9 @@ invocation the agent:
 
 ```
 skills/strategy-test/
-├── SKILL.md
+├── SKILL.md                                # quick start + Topic Map + rules
+├── workflows/                              # NARRATIVE SPINE — cross-surface recipes
+│   └── custom-application-banner.md        # edit in Webstation → verify in Library
 ├── domain-skills/
 │   ├── library/
 │   │   ├── README.md
@@ -85,29 +94,72 @@ skills/strategy-test/
 │   ├── downloads.md
 │   └── session-handling.md
 └── benchmarks/
-    └── README.md                         # TODO stub
+    └── README.md                           # TODO stub
 ```
+
+## 4a. Topic Map (lives in `SKILL.md`)
+
+`SKILL.md` contains a compact Topic Map — the only file always in context
+after invocation. The map is the agent's lookup table:
+
+```markdown
+## Topic map (read lazily — only what the scenario touches)
+
+### By workflow (cross-surface — read the workflow FIRST, then its links)
+- `workflows/custom-application-banner.md` — edit custom app in Webstation
+  → open in Library → verify banner / locale / timezone / schedule
+
+### By surface (read the README when the scenario touches this surface)
+- `domain-skills/library/README.md`     — /MicroStrategyLibrary/app/...
+- `domain-skills/webstation/README.md`  — .../apps/admin-modeling
+- `domain-skills/bi-web/README.md`      — /MicroStrategy
+
+### By UI mechanic (read when a step hits it)
+- `interaction-skills/{cdp-attach, login, waits, dialogs, screenshots,
+  tabs, iframes, dropdowns, uploads, downloads, session-handling}.md`
+```
+
+**Lookup flow:**
+1. Agent reads the Topic Map in `SKILL.md`.
+2. Scenario description is matched against workflow names and surface /
+   mechanic keywords.
+3. Agent Reads only the matched files (workflow → surface README →
+   surface topic → interaction).
+4. Workflow files contain explicit `Read:` lines for each linked file so
+   the agent picks them up from a single read.
 
 ## 5. File Conventions
 
-Every markdown file under `domain-skills/` or `interaction-skills/`:
+**Every topic / interaction file** under `domain-skills/` or
+`interaction-skills/`:
 
 - Opens with a one-line **purpose** statement.
+- Second line (right after purpose) is a **`Related:`** line listing
+  cross-links — the agent sees dependencies *before* the body.
 - Body is **snippet-first**: every insight is demonstrated with a
   copy-pasteable ```bash``` or ```javascript``` block, not prose-only.
-- Short **Why** / **Gotcha** lines accompany each snippet to preserve
-  intent (so edge cases can be judged later, not blindly followed).
+- Short **Why** / **Gotcha** lines (1–3 lines each) accompany each
+  snippet to preserve intent — so edge cases can be judged later,
+  not blindly followed.
 - ≤ ~200 lines. Split if it grows.
 - No raw pixel coordinates. No run narration. No secrets, cookies, or
   session tokens.
 
-`SKILL.md` itself is:
+**Workflow files** under `workflows/`:
+
+- Open with a one-line **purpose** + **`Read:`** block listing every
+  linked file the agent should pull in before starting.
+- Body is a numbered recipe (≤ ~150 lines), each step naming the exact
+  linked file(s) for details.
+- Never duplicate selector / API content from surface or interaction
+  files — always link. Duplication is a review blocker.
+
+**`SKILL.md`** itself:
 
 - ≤ ~150 lines.
 - Front-matter: `name`, `description`.
-- Sections: **Quick start**, **Credential contract**, **Where to look**
-  (map of domain + interaction files), **Non-negotiables**, **Contribute
-  back**.
+- Sections: **Quick start**, **Credential contract**, **Topic Map**
+  (see §4a), **Non-negotiables**, **Contribute back**.
 
 ## 6. Seeding Strategy
 
@@ -122,11 +174,13 @@ Each surface gets a minimal `README.md` covering URL shape, entry page,
 and the credential slot convention.
 
 **Source B — existing operational knowledge** in
-`knowledge/operational/`. Seed routing:
+`knowledge/operational/`. Seed routing (each wiki article may feed both a
+workflow spine and per-surface / interaction files):
 
 | Source article | Destination file |
 |---|---|
 | `admin-modeling-application-url.md` | `domain-skills/webstation/application-url-pattern.md` |
+| `system-status-banner-schedule...BCIN-2681.md` → recipe stitching the pieces | `workflows/custom-application-banner.md` |
 | `system-status-banner-schedule...BCIN-2681.md` → editor-UI parts | `domain-skills/webstation/admin-modeling.md` |
 | `system-status-banner-schedule...BCIN-2681.md` → rendering parts | `domain-skills/library/system-status-banner.md` |
 | `system-status-banner-schedule...BCIN-2681.md` → REST API parts | `domain-skills/library/api-patterns.md` |
@@ -137,6 +191,16 @@ and the credential slot convention.
 | `report-editor-selectors.md` | `domain-skills/library/report-editor.md` |
 | `prompt-file-import-datatransfer.md` | `interaction-skills/uploads.md` |
 | `language-preference-requires-relogin.md` | `domain-skills/library/preferences.md` |
+
+The `workflows/custom-application-banner.md` file stitches the split
+pieces of the BCIN-2681 article into a single 5-step recipe:
+1. Edit custom app in Webstation (→ `admin-modeling.md` + iframe / dropdown
+   / dialog interactions).
+2. Save and capture the application ID (→ `application-url-pattern.md`).
+3. Construct the Library URL and open in a new tab (→ `tabs.md`).
+4. Verify banner / locale on `/app/config/<id>` (→ `system-status-banner.md`).
+5. API fallback when the UI can't clear required fields
+   (→ `api-patterns.md`).
 
 Seed rules:
 
@@ -164,11 +228,14 @@ to the right folder:
 - **Surface-specific learning** (a new selector, a URL variant, an
   iframe quirk) → `domain-skills/<role>/<topic>.md`.
 - **Cross-surface UI mechanic** → `interaction-skills/<topic>.md`.
+- **New cross-surface recipe** → `workflows/<name>.md` + add an entry to
+  the Topic Map in `SKILL.md`.
 
 Each contribution:
 
 - Uses snippet-first shape (`bash` or `javascript` code block).
 - Includes a short **Why** line so edge cases can be judged later.
+- Updates `Related:` cross-links on every file it connects to.
 - Never contains raw pixel coordinates, run narration, or secrets.
 
 `SKILL.md` closes with this rule, mirroring browser-harness: *"Default to
@@ -182,11 +249,18 @@ consumer ── Skill("strategy-test") ──▶ SKILL.md in context
                                          ├─▶ playwright-cli attach --cdp=chrome
                                          │      └─▶ fallback: interaction-skills/cdp-attach.md
                                          │
-                                         ├─▶ Read domain-skills/<role>/README.md
-                                         │      (and role-specific topic files)
+                                         ├─▶ Scan Topic Map (§4a) — match scenario keywords
                                          │
-                                         └─▶ When hitting a UI mechanic:
-                                                Read interaction-skills/<topic>.md
+                                         ├─▶ Cross-surface scenario?
+                                         │      └─▶ Read workflows/<name>.md
+                                         │            (spine — links to surface/interaction files)
+                                         │
+                                         ├─▶ Read domain-skills/<role>/README.md
+                                         │      for every surface the scenario touches
+                                         │      └─▶ Then role-specific topic files as needed
+                                         │
+                                         └─▶ Read interaction-skills/<topic>.md
+                                                when a step hits that UI mechanic
 ```
 
 **Escalation rules** (encoded in SKILL.md):
@@ -226,7 +300,10 @@ needs it.
 ## 11. Acceptance Criteria
 
 - [ ] `skills/strategy-test/SKILL.md` exists with front-matter, quick
-      start, credential contract, where-to-look map, contribute-back rule.
+      start, credential contract, **Topic Map** (§4a), non-negotiables,
+      contribute-back rule.
+- [ ] `workflows/custom-application-banner.md` exists with a `Read:` block,
+      5-step recipe, and explicit links to every referenced file.
 - [ ] `domain-skills/{library,webstation,bi-web}/README.md` each exist
       with URL shape, entry page, and cross-links.
 - [ ] All eleven interaction-skills files exist; five seeded from
@@ -239,10 +316,14 @@ needs it.
       `webstation/admin-modeling.md`,
       `library/system-status-banner.md`, `library/api-patterns.md`,
       `library/report-editor.md`, `library/preferences.md`).
+- [ ] Every topic / interaction file opens with `purpose` + `Related:`
+      cross-links on lines 1–2 of the body.
+- [ ] Workflow files do not duplicate selector or API content from their
+      linked files — every detail is a link.
 - [ ] All seeded content keeps its snippets and evidence reference;
       wiki-only front-matter is stripped.
 - [ ] `benchmarks/README.md` exists as a TODO stub referencing
       `lib/eval-harness/` + `qa-browser-test/benchmarks/adapter.mjs`.
-- [ ] A consumer can invoke `Skill({ skill: "strategy-test" })` and
-      follow the snippets to attach, log in, and navigate each surface
-      without reading source code.
+- [ ] A consumer can invoke `Skill({ skill: "strategy-test" })`, match a
+      cross-surface scenario against the Topic Map, and follow a single
+      workflow file to complete the scenario without re-reading source.
