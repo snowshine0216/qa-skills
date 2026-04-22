@@ -141,9 +141,52 @@ after invocation. The map is the agent's lookup table:
 - Short **Why** / **Gotcha** lines (1–3 lines each) accompany each
   snippet to preserve intent — so edge cases can be judged later,
   not blindly followed.
-- ≤ ~200 lines. Split if it grows.
+- ≤ ~200 lines (see Topic Growth Rule below).
 - No raw pixel coordinates. No run narration. No secrets, cookies, or
   session tokens.
+
+### Topic growth rule (UI-heavy features)
+
+When a topic file grows past ~200 lines, **promote it to a sub-folder of
+the same name** in the same PR. The sub-folder contains:
+
+- `README.md` — one-line purpose, `Related:` cross-links, and a **local
+  topic map** listing the leaf files (mirrors the root Topic Map in
+  `SKILL.md`).
+- **Leaf files split by sub-panel / sub-feature**, never by concern —
+  i.e. `grid-view.md`, `filter-panel.md`, `save-dialog.md`, NOT
+  `selectors.md` + `flows.md`.
+- Each leaf file ≤ ~200 lines, snippet-first, opens with `purpose` +
+  `Related:`.
+- Sibling leaf links use relative paths (`./grid-view.md`).
+- The flat file is deleted when promoted — the folder `README.md`
+  replaces it.
+
+After promotion, the corresponding Topic Map entry in `SKILL.md`
+points at the folder (e.g. `library/report-editor/`), and the folder's
+`README.md` becomes the agent's next hop.
+
+**Example (future growth of report-editor):**
+
+```
+domain-skills/library/report-editor/
+├── README.md              # overview + local topic map
+├── grid-view.md
+├── design-view.md
+├── filter-panel.md
+├── save-dialog.md
+├── subtotals.md
+├── context-menu.md
+└── attribute-metric-list.md
+```
+
+**Seed-time posture:** do not pre-split small files. Every topic file
+seeds as a flat `.md` until its first over-cap PR triggers promotion.
+Tiny flat files are cheaper than empty folders.
+
+The same rule applies to `interaction-skills/` — e.g. `dialogs.md`
+promotes to `interaction-skills/dialogs/` with per-dialog leaves once it
+outgrows the cap.
 
 **Workflow files** under `workflows/`:
 
@@ -289,7 +332,9 @@ needs it.
   wiki is the source of truth at seed-time, then the skill evolves
   independently via PRs.
 - **Domain skills fragment into too many files.** Guardrail: ≤ ~200 lines
-  per file; when a file grows, split by sub-topic (not by scenario).
+  per file; when a file grows, apply the Topic Growth Rule (§5) —
+  promote to a sub-folder with `README.md` as the local topic map, split
+  by sub-panel / sub-feature, not by concern.
 - **Consumers inline playwright-cli commands instead of deferring to
   snippets.** Mitigation: the SKILL.md "Where to look" map is the first
   thing the agent reads; a single violation is cheap to fix in review.
