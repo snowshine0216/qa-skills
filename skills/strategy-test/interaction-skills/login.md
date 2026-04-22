@@ -3,7 +3,15 @@
 
 ## Slot-based credentials
 
-Read from env (see SKILL.md § Credential contract):
+Read from env (see SKILL.md § Credential contract). The pattern is the same across all three surfaces — substitute the appropriate prefix:
+
+| Surface | URL var | User var | Pass var |
+|---------|---------|----------|----------|
+| Library | `QA_LIBRARY_<SLOT>_URL` | `QA_LIBRARY_<SLOT>_USER` | `QA_LIBRARY_<SLOT>_PASS` |
+| Webstation | `QA_WEBSTATION_<SLOT>_URL` | `QA_WEBSTATION_<SLOT>_USER` | `QA_WEBSTATION_<SLOT>_PASS` |
+| BI Web | `QA_BI_<SLOT>_URL` | `QA_BI_<SLOT>_USER` | `QA_BI_<SLOT>_PASS` |
+
+Example guard (Library, default slot):
 
 ```bash
 : "${QA_LIBRARY_DEFAULT_URL:?set QA_LIBRARY_DEFAULT_URL}"
@@ -15,6 +23,8 @@ Missing env vars → stop and escalate. strategy-test never prompts for or persi
 
 ## Default UI flow
 
+The login page UI is the same for Library, Webstation, and BI Web — substitute the appropriate env vars. Example for Library:
+
 ```bash
 playwright-cli goto "$QA_LIBRARY_DEFAULT_URL"
 playwright-cli snapshot
@@ -23,7 +33,7 @@ playwright-cli fill e5 "$QA_LIBRARY_DEFAULT_USER"
 playwright-cli fill e6 "$QA_LIBRARY_DEFAULT_PASS" --submit
 ```
 
-On success, the Library home (or the application URL from `/auth/ui/loginPage?applicationId=<id>`) renders and the `JSESSIONID` cookie is set.
+On success, the target surface home renders and the `JSESSIONID` cookie is set. For Library, the redirect may pass through `/auth/ui/loginPage?applicationId=<id>` when reaching a custom application URL.
 
 ## After language change — full re-login required
 

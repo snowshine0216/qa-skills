@@ -15,7 +15,7 @@
 ## Prerequisites
 
 - `playwright-cli attach --cdp=chrome` succeeded (see [../interaction-skills/cdp-attach.md](../interaction-skills/cdp-attach.md)).
-- `QA_WEBSTATION_<slot>_*` and `QA_LIBRARY_<slot>_*` env vars are set (see SKILL.md § Credential contract).
+- `QA_WEBSTATION_<SLOT>_*` and `QA_LIBRARY_<SLOT>_*` env vars are set (see SKILL.md § Credential contract).
 - Logged into Webstation — see [../interaction-skills/login.md](../interaction-skills/login.md).
 
 ## Step 1 — Edit custom app in Webstation

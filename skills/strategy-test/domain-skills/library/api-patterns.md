@@ -10,7 +10,7 @@ POST /api/auth/login HTTP/1.1
 Host: <library-host>
 Content-Type: application/json
 
-{ "username": "<u>", "password": "<p>", "loginMode": 1 }
+{ "username": "<username>", "password": "<password>", "loginMode": 1 }
 ```
 
 Response: HTTP 204 + `X-MSTR-AuthToken` response header. Combine that token with the session cookies for subsequent calls.

@@ -14,6 +14,7 @@ The prompt "Import file..." button opens a hidden `<input type="file">`. `playwr
 const fi = document.getElementById('id_mstr65_file');
 
 // 2. Build a File object from your content string
+const content = 'value1\nvalue2\nvalue3';
 const file = new File([content], 'name.ext', { type: 'text/plain' });
 
 // 3. Inject via DataTransfer
