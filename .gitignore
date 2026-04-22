@@ -82,3 +82,7 @@ coverage/
 
 # playwright-cli runtime logs
 .playwright-cli/
+
+# strategy-test session scratch — never committed, except the .gitkeep placeholder
+skills/strategy-test/drafts/*
+!skills/strategy-test/drafts/.gitkeep

@@ -1,0 +1,34 @@
+**Purpose:** Map of the MicroStrategy Library surface (`/MicroStrategyLibrary/app/...`) — URL shapes, entry page, credential slot, and links to the Library-specific topic files.
+**Related:** [./system-status-banner.md](./system-status-banner.md), [./api-patterns.md](./api-patterns.md), [./report-editor.md](./report-editor.md), [./preferences.md](./preferences.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
+
+## URL shapes
+
+```
+# Library home (renders the built-in "Strategy" app — NOT the custom app)
+https://<host>/MicroStrategyLibrary/app
+
+# Rendered custom application (banners/locale/theme live here)
+https://<host>/MicroStrategyLibrary/app/config/<application-id>
+
+# Login page (server redirects here when the session is missing)
+https://<host>/MicroStrategyLibrary/auth/ui/loginPage?applicationId=<id>
+```
+
+**Gotcha:** The default home does NOT render your custom app's System Status banner. Application-scoped UI lives only on `/app/config/<id>`. See [../webstation/application-url-pattern.md](../webstation/application-url-pattern.md) for the construction pattern.
+
+## Credential slot
+
+```
+QA_LIBRARY_<SLOT>_URL    # usually matches the host root + /MicroStrategyLibrary
+QA_LIBRARY_<SLOT>_USER
+QA_LIBRARY_<SLOT>_PASS
+```
+
+`<SLOT>` is caller-defined (`DEFAULT`, `ADMIN`, etc.). See [../../interaction-skills/login.md](../../interaction-skills/login.md) for the login flow.
+
+## Topic files
+
+- [system-status-banner.md](./system-status-banner.md) — application-scoped banner rendering surface, DOM selector, iframe-isolation quirks. Source: BCIN-2681.
+- [api-patterns.md](./api-patterns.md) — `/api/auth/login` + `X-MSTR-AuthToken`, GET-modify-PUT roundtrip, TZ validation, `objectVersion` staleness. Source: BCIN-2681.
+- [report-editor.md](./report-editor.md) — stable selectors for Report Editor (grid / design view, save dialog, filter panel). Source: report-editor-selectors.
+- [preferences.md](./preferences.md) — Language preference requires re-login; inspect API for save confirmation.
