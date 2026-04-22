@@ -68,6 +68,19 @@ Execution invariants:
   the same response turn and dispatches them in parallel. No explicit batching or
   semaphore is needed — the parallelism emerges from the JavaScript event loop
   completing the `.map()` before any `await` yields control.
+  **Hard guard — standalone invocation detection.** At startup,
+  `run-eval-orchestrator.mjs` must check that `SPAWN_BRIDGE` is set to
+  `orchestrator`. If it is not (e.g., the script is invoked directly via
+  `node scripts/run-eval-orchestrator.mjs` without an outer Claude Code agent),
+  the orchestrator must print a clear error and exit before dispatching any
+  subagent:
+  ```
+  Error: SPAWN_BRIDGE must be "orchestrator" for parallel dispatch.
+  Run via a Claude Code agent (SPAWN_BRIDGE=orchestrator) or set SUBAGENT_RUNTIME=copilot.
+  Direct node invocation produces serial execution and is not supported.
+  ```
+  This prevents silent serial degradation that would appear to succeed while
+  violating the parallelism guarantee.
   **Claude Code concurrency ceiling:** Claude Code dispatches all Agent tool
   requests presented in a single response turn simultaneously. At 14 cases, this
   benchmark operates well within the observed parallel dispatch capacity. No
@@ -542,8 +555,25 @@ measurement path (normal vs timeout).
 > spawn bridge. If token cost visibility is required on the Copilot path, the
 > phases would need to be refactored to make direct SDK calls — that is out of
 > scope for this iteration. Consumers of the benchmark report must check
-> `aggregate.token_coverage` (`"full"` vs `"partial"`) before interpreting
-> per-phase token and cost figures.
+> `aggregate.token_coverage` before interpreting per-phase token and cost
+> figures. The value is one of three states:
+> - `"full"` — `SUBAGENT_RUNTIME=claude`; Agent tool usage covers all API calls
+>   (including nested spawn-bridge agents). All token and cost fields are reliable.
+> - `"partial"` — `SUBAGENT_RUNTIME=copilot` and at least one phase makes direct
+>   SDK calls. Direct SDK calls are captured; spawn-bridge sub-calls are a gap.
+> - `"none"` — `SUBAGENT_RUNTIME=copilot` and **no** phase makes direct SDK calls
+>   (the current state for all 14 cases in this benchmark). All token and cost
+>   fields are structural zeroes, not meaningful measurements. The MD/HTML report
+>   must label all token/cost columns with `"N/A (Copilot: no direct SDK calls)"`
+>   rather than rendering `0` values, to prevent readers from interpreting the
+>   zeroes as free execution.
+>
+> `"none"` is determined at report generation time: if `SUBAGENT_RUNTIME=copilot`
+> AND the pre-implementation audit table lists all phases as `spawn-bridge`, set
+> `token_coverage = "none"`. The check is static (derived from the runtime env var
+> and the audit table embedded in this spec), not dynamic (do not try to infer it
+> from whether the sum of all tokens happens to be zero, as that would be fragile
+> if one phase ever gains a direct SDK call).
 
 Token data in `result.json` is assembled from two complementary sources, one
 per runtime path:
@@ -566,22 +596,43 @@ It writes this file after the phase subprocess exits by aggregating all `*.json`
 records from `<runDir>/.agent_usage/`. This file provides a per-call breakdown
 for debugging and is independent of the case-level token tracking above.
 
-`cost_report.json` format — an array of one object per captured API call.
-Each record includes `cost_usd` so the file is self-contained for post-hoc
-analysis without needing to re-import the pricing table:
+`cost_report.json` format — a top-level object with a `coverage` field and a
+`calls` array of one object per captured API call. Each record includes
+`cost_usd` so the file is self-contained for post-hoc analysis without needing
+to re-import the pricing table:
 
 ```json
-[
-  { "model": "claude-sonnet-4-6", "tokens": { "input": 1200, "output": 800, "total": 2000, "cache_read": 400, "cache_creation": 0 }, "cost_usd": 0.00182 },
-  { "model": "claude-sonnet-4-6", "tokens": { "input": 900,  "output": 600, "total": 1500, "cache_read": 200, "cache_creation": 0 }, "cost_usd": 0.00130 }
-]
+{
+  "coverage": "direct_sdk_only",
+  "note": "Only direct Anthropic SDK calls within the phase subprocess are captured. Spawn-bridge sub-agents are not visible on this path.",
+  "calls": [
+    { "model": "claude-sonnet-4-6", "tokens": { "input": 1200, "output": 800, "total": 2000, "cache_read": 400, "cache_creation": 0 }, "cost_usd": 0.00182 },
+    { "model": "claude-sonnet-4-6", "tokens": { "input": 900,  "output": 600, "total": 1500, "cache_read": 200, "cache_creation": 0 }, "cost_usd": 0.00130 }
+  ]
+}
 ```
+
+When `.agent_usage/` is absent or empty (i.e., the phase made no direct SDK
+calls, which is the current state for all 14 cases on the Copilot path),
+`evalPhaseRunner.mjs` must still write `cost_report.json` with an explicit
+`coverage: "none"` so a reader can distinguish "evaluated and zero" from
+"file missing / phase crashed before reporting":
+
+```json
+{
+  "coverage": "none",
+  "note": "No direct Anthropic SDK calls detected in this phase. All LLM calls flow through the spawn bridge and are not captured on the Copilot path.",
+  "calls": []
+}
+```
+
+Valid `coverage` values: `"direct_sdk_only"` (partial coverage, at least one
+direct call captured), `"none"` (no calls captured — all spawn-bridge or zero
+LLM activity).
 
 `evalPhaseRunner.mjs` calls `estimateCostUsd(record.tokens, record.model)` for
 each individual record before writing `cost_report.json`, so per-call costs are
-captured at the time the pricing table is current. The file's aggregate `cost_usd`
-is independently re-derived by summing all records and calling `estimateCostUsd`
-on the total — the two values must agree when the pricing table is unchanged.
+captured at the time the pricing table is current.
 
 This file does not pre-exist in the phase input fixture and must never be
 copied in from the fixture tree.
@@ -1001,17 +1052,26 @@ phase whose `case_count` is 0 has `pass_rate: null`.
 phase_breakdown: {
   phase3: {
     case_count,
-    timeout_case_count,     // number of timed-out cases in this phase (orchestrator-derived caseElapsedMs)
+    timeout_case_count,         // number of timed-out cases in this phase (orchestrator-derived caseElapsedMs)
+    self_reported_case_count,   // number of cases that self-reported caseElapsedMs (subagent measured from startup)
+    timeout_derived_case_count, // same as timeout_case_count — separate field for clarity alongside
+                                // self_reported_case_count when computing elapsed means per origin.
+                                // Invariant: self_reported_case_count + timeout_derived_case_count === case_count
     pass_rate,
+    phase_execution_failure_count, // number of cases whose evaluation.validators is the empty-array fallback
     total_duration_ms,
     mean_duration_ms,
-    total_case_elapsed_ms,  // sum of caseElapsedMs for all cases in this phase
-    mean_case_elapsed_ms,   // mean of caseElapsedMs (total_case_elapsed_ms / case_count)
-                            // ⚠ Mixed-origin warning: when timeout_case_count > 0, some values are
-                            //   orchestrator-derived (includes spawn scheduling overhead) while others
-                            //   are subagent self-reported. The mean is correct arithmetic but the
-                            //   two populations are not directly comparable. Check timeout_case_count
-                            //   before drawing performance conclusions from mean_case_elapsed_ms.
+    total_case_elapsed_ms,      // sum of caseElapsedMs for all cases in this phase (both origins)
+    mean_case_elapsed_ms,       // mean of caseElapsedMs (total_case_elapsed_ms / case_count)
+                                // ⚠ Mixed-origin warning: when timeout_derived_case_count > 0, some
+                                //   values are orchestrator-derived (includes spawn scheduling overhead)
+                                //   while others are subagent self-reported. The mean spans both origins.
+                                //   Use self_reported_case_count / timeout_derived_case_count to assess
+                                //   comparability before drawing conclusions from mean_case_elapsed_ms.
+    mean_self_reported_case_elapsed_ms,   // mean of self-reported caseElapsedMs only (null if no self-reported cases)
+    mean_timeout_derived_case_elapsed_ms, // mean of orchestrator-derived caseElapsedMs only (null if no timeouts)
+                                          // These two per-origin means let readers compare like with like
+                                          // without filtering raw result.json files manually.
     total_tokens: {
       input,
       output,
@@ -1023,7 +1083,11 @@ phase_breakdown: {
     total_cost_usd,
     mean_cost_usd,
     models: string[],      // sorted unique list of model IDs seen across all stage results for this phase
-    token_coverage: 'full' | 'partial',  // 'full' on claude path (Agent tool); 'partial' on copilot path (direct SDK only)
+    token_coverage: 'full' | 'partial' | 'none',
+                                         // 'full'    — claude path (Agent tool, all API calls captured)
+                                         // 'partial' — copilot path, at least one phase makes direct SDK calls
+                                         // 'none'    — copilot path, no phases make direct SDK calls (current state
+                                         //             for all 14 cases). All token/cost values are structural zeroes.
                                          // Note: token_coverage is a run-level characteristic (set by SUBAGENT_RUNTIME) and
                                          // will always be the same value for every phase in a single run. It is included
                                          // per-phase for query convenience when comparing individual phase breakdowns across
@@ -1050,6 +1114,49 @@ in different cases) without requiring the reader to inspect individual stage
 records. A stage result with a missing or null `model` contributes nothing to
 the array.
 
+**`model: null` on the Copilot path is structural, not a bug.** When
+`SUBAGENT_RUNTIME=copilot` and all phases use spawn-bridge only (the current
+audit result), every `result.json` will have `"model": null` and every
+`phase_breakdown[phase].models` will be `[]`. This is expected and must not be
+treated as a wiring failure. The MD/HTML report must display `"N/A"` rather
+than an empty cell or `null` in the `Model` column for these cases, with a
+footnote: `"Model is not captured on the Copilot path when phases exclusively
+dispatch via spawn bridge (token_coverage: none)."` This prevents operators
+from filing bugs against a correctly-functioning system.
+
+**Unknown `phaseId` validation.** `metrics.mjs` must validate every incoming
+`result.json`'s `phaseId` against the canonical phase set
+`{ phase3, phase4a, phase4b, phase5a, phase5b, phase6, phase7 }` before
+keying `phase_breakdown`. If a `result.json` contains an unrecognised `phaseId`
+(e.g., `"phase4A"` vs `"phase4a"`, or a future phase not yet registered),
+`metrics.mjs` must emit:
+```
+[eval][metrics] WARNING: result.json for case "<caseId>" has unknown phaseId "<value>".
+It will not appear in phase_breakdown. Known phases: phase3, phase4a, phase4b, phase5a, phase5b, phase6, phase7.
+```
+After processing, if any expected phase key is absent from `phase_breakdown`
+(i.e., no `result.json` with that `phaseId` was processed), `metrics.mjs` must
+also warn:
+```
+[eval][metrics] WARNING: phase_breakdown missing expected phase(s): <list>.
+Check that cases.json contains one case per phase and that phaseId values are lowercase.
+```
+These are warnings, not errors — the report is still generated with whatever
+data is available.
+
+**`phase_execution_failure_count` field.** Each `phase_breakdown[phase]` entry
+must include a `phase_execution_failure_count` field: the number of cases in
+that phase whose `evaluation.validators` is the empty-array fallback (i.e.,
+the phase process itself failed before any evaluator ran). This distinguishes
+"no validators are defined for this phase" (valid design state, `case_count`
+is non-zero but validators list is intentionally absent) from "all cases crashed
+before validators could run" (a real failure). When
+`phase_execution_failure_count === case_count`, the reporter must render a note
+in the phase breakdown row: `"⚠ all cases failed during phase execution — no
+validator data"`. When `validator_pass_rate` is empty `{}` and
+`phase_execution_failure_count === 0`, the reporter must render a note:
+`"no validators defined for this phase"`.
+
 **`validator_pass_rate` aggregation rule.** For each validator name that appears
 in at least one case's `evaluation.validators` for a given phase, compute:
 
@@ -1063,7 +1170,7 @@ failed (`validators: []` fallback shape) contribute neither to numerator nor
 denominator — they are not counted as "validator evaluated" for any validator
 name. This means `validator_pass_rate` reflects the quality of cases that
 actually ran, not a penalty for pre-execution failures (which are already
-captured by `pass_rate`).
+captured by `pass_rate` and `phase_execution_failure_count`).
 
 `validator_pass_rate` covers **evaluator validators only** (artifact-existence
 checks from `perPhase/phase<N>.mjs`). It does not include guardrail results.
@@ -1104,7 +1211,7 @@ aggregate: {
     cache_creation:  1100,
   },
   total_cost_usd:             0.0481,
-  token_coverage: "full",              // "full" (claude path, Agent tool) or "partial" (copilot path, direct SDK only)
+  token_coverage: "full",              // "full" | "partial" | "none" — see Token tracking section for definitions
   eval_model:       "claude-sonnet-4-6",  // model declared in .agent.md / SUBAGENT_RUNTIME config
   models: ["claude-sonnet-4-6"],           // sorted unique models observed across all stage results
   phase_breakdown: { ... },                // per-phase details as above
@@ -1140,8 +1247,16 @@ priority (first wins):
    the first **fulfilled** case in `cases.json` index order after
    `Promise.allSettled` settles. Scan `agentSettled[0]`, `agentSettled[1]`, …
    until a `status === 'fulfilled'` entry is found. Using index order (not
-   settlement order) avoids non-determinism. If no case fulfilled (all timed
-   out), fall through to priority 4.
+   settlement order) avoids non-determinism. After finding the first fulfilled
+   model, **scan all remaining fulfilled cases** and check whether any reports a
+   different model ID. If mixed models are observed, emit:
+   ```
+   [eval] WARNING: eval_model set to "<first-model>" but <N> case(s) reported a different
+   model. Set EVAL_MODEL env var explicitly to override auto-detection. Observed models: <list>.
+   ```
+   This surfaces mixed-model runs (e.g., from concurrent quota rebalancing) rather
+   than silently attributing the wrong model to the entire benchmark.
+   If no case fulfilled (all timed out), fall through to priority 4.
 4. Default fallback: `null`. Emit a console warning: `"[eval] eval_model could not
    be determined — set EVAL_MODEL env var to record the dispatching model."`. Do
    **not** hardcode a model string here; a silent wrong value is harder to debug
@@ -1196,6 +1311,23 @@ export async function generateReport({ results, runId, totalWallClockMs }) {
   // when provided; falls back to runBatch.mjs timing when absent.
 }
 ```
+
+**`generateReport` caller migration.** Adding `totalWallClockMs` to the
+`generateReport` signature is a shared-library change. All existing callers of
+`generateReport` in `lib/eval-harness/` must be updated to remain compatible.
+The parameter is optional (`totalWallClockMs?: number`) so callers that omit it
+continue to compile and function correctly — but implementors must audit every
+call site to confirm the new field does not cause a destructuring mismatch.
+Known callers to audit and update before shipping this change:
+
+| File | Action |
+|---|---|
+| `lib/eval-harness/runBatch.mjs` | Add batch-level `totalWallClockMs` derived from batch start/end timing; pass it to `generateReport`. |
+| `scripts/run-eval-orchestrator.mjs` | Pass the orchestrator-measured `totalWallClockMs` (already spec'd above). |
+| Any existing benchmark `run-eval*.mjs` files that call `generateReport` directly | Audit each: if they produce a meaningful wall-clock figure, pass it; otherwise omit and accept the fallback. |
+
+Run `grep -r "generateReport" lib/ skills/ --include="*.mjs" -l` to find all
+call sites before implementation to ensure none are missed.
 
 **`collectResults` contract.** `collectResults(cases, runId)` reads every
 `result.json` in the run, preserving `cases` array order:
@@ -1689,11 +1821,11 @@ incremented, not silently absent.
 |---|---|
 | `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation`, forward `tokens` / `cost_usd` onto each stage result, resolve guardrail specs by `caseCtx.phaseId` before execution, and invoke guardrails with `{ runDir, caseId, featureId, phaseId }`, where `featureId` comes from `caseCtx.featureId` (not the synthetic case ID). **Backward-compatibility note:** existing guardrail implementations accept `{ runDir, featureId }` via named destructuring; the new `caseId` and `phaseId` fields are additional named props and are silently ignored by guardrails that don't destructure them. No existing guardrail tests break from this change. **`caseElapsedMs` note:** `runCase.mjs` does not populate `caseElapsedMs` — that field is computed and written by the subagent directly into `result.json` (see subagent agent spec). `metrics.mjs` reads `caseElapsedMs` from the top-level field of the parsed `result.json` objects passed to `generateReport`, not from the in-memory stage result built by `runCase`. |
 | `gates.mjs` | Support phase-aware gate lookup so this adapter can declare hard gates by logical `phaseId` after execution instead of the constant harness `stageId`. |
-| `metrics.mjs` | Aggregate `phase_breakdown`, including `case_count`, `timeout_case_count` (number of cases whose `error === "timeout"` in a given phase), `total_duration_ms` (sum of `durationMs` for all cases in the phase), `mean_duration_ms`, `total_case_elapsed_ms` (sum of `caseElapsedMs` top-level field from each parsed `result.json`), `mean_case_elapsed_ms`, token totals, cost totals / means, `models` (sorted unique model IDs per phase), `token_coverage` ('full' on claude path, 'partial' on copilot path), `validator_pass_rate` (per evaluator validator name, denominator = cases where that validator appeared in `evaluation.validators`, excluding empty-validators fallback cases), and `guardrail_pass_rate` (per guardrail id, denominator = cases where that guardrail appeared in `result.json.guardrails[]`, excluding timeout sentinels). Aggregate whole-run `total_duration_ms` (sum of all `durationMs` across all cases; same field name as in `phase_breakdown`), `total_case_elapsed_ms`, token totals, cost totals, `token_coverage`, and `eval_model` (using the priority-order population rule in Report contract, scanning fulfilled cases by index if `cases[0]` timed out). For this benchmark path (orchestrator bypasses `runBatch.mjs`), all input elements are parsed `result.json` objects with top-level `phaseId`, `caseElapsedMs`, `tokens`, `cost_usd`, `model`, `evaluation`, `guardrails` fields — not the harness's in-memory stage result shape. |
+| `metrics.mjs` | Aggregate `phase_breakdown`, including `case_count`, `timeout_case_count` (cases whose `error === "timeout"`), `self_reported_case_count` (cases that self-reported `caseElapsedMs`), `timeout_derived_case_count` (cases whose `caseElapsedMs` was orchestrator-derived — same as `timeout_case_count`, kept as a parallel field for per-origin mean computation), `phase_execution_failure_count` (cases whose `evaluation.validators === []` fallback), `total_duration_ms`, `mean_duration_ms`, `total_case_elapsed_ms`, `mean_case_elapsed_ms`, `mean_self_reported_case_elapsed_ms` (mean over self-reported cases only; `null` if none), `mean_timeout_derived_case_elapsed_ms` (mean over timed-out cases only; `null` if none), token totals, cost totals/means, `models` (sorted unique non-null model IDs per phase), `token_coverage` (`'full'` / `'partial'` / `'none'` — see Token tracking section), `validator_pass_rate`, `guardrail_pass_rate`. Validate each `result.json.phaseId` against the canonical set `{ phase3, phase4a, phase4b, phase5a, phase5b, phase6, phase7 }` and emit warnings for unknown or missing phases (see Unknown phaseId validation section). For `eval_model`: scan fulfilled cases by index; after selecting the first model, warn if other fulfilled cases report a different model ID. Aggregate whole-run totals and `eval_model`. For this benchmark path (orchestrator bypasses `runBatch.mjs`), all input elements are parsed `result.json` objects. |
 | `runBatch.mjs` | Add batch-level `total_wall_clock_ms` from batch start/end timing after case aggregation completes. Note: this benchmark bypasses `runBatch.mjs` — the orchestrator provides `total_wall_clock_ms` directly when it calls the shared reporter. The `runBatch.mjs` change benefits other adapters that still use it. |
-| `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId`, `caseElapsedMs`, `eval_model`, `token_coverage`, both wall-clock and summed-stage and summed-case-elapsed timing at the batch level, `validator_pass_rate` per evaluator validator name, and `guardrail_pass_rate` per guardrail id in phase breakdown. Accept an optional `totalWallClockMs` parameter (see Report contract) for orchestrators that bypass `runBatch.mjs`. |
+| `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId`, both `durationMs` and `caseElapsedMs` columns, `eval_model`, `token_coverage` (render all token/cost columns as `"N/A"` when `token_coverage === "none"` with footnote explaining Copilot spawn-bridge gap), `model` as `"N/A"` when `null` and `token_coverage === "none"` (with footnote), both wall-clock and summed-stage and summed-case-elapsed timing, `validator_pass_rate`, `guardrail_pass_rate`, `phase_execution_failure_count` note in phase rows, and per-origin elapsed mean columns (`mean_self_reported_case_elapsed_ms`, `mean_timeout_derived_case_elapsed_ms`). Accept an optional `totalWallClockMs` parameter for orchestrators that bypass `runBatch.mjs`. Footer must include: `"* Wall clock covers case dispatch through settlement. Token patching and report write are excluded."` |
 | `cost.mjs` | **Create if absent.** Export `estimateCostUsd(tokens, model)` — accepts the aggregated `tokens` object (`{ input, output, total, cache_read, cache_creation }`) and a model ID string, and returns a `number` (USD cost estimate). Pricing must be table-driven and keyed by model ID (e.g. `claude-sonnet-4-6`, `claude-haiku-4-5-20251001`). The table should be sourced from Anthropic's published per-token pricing at the time of implementation. When `model` is non-null and not present in the pricing table, the function must emit `console.warn('[eval] estimateCostUsd: unknown model "<model>" — cost reported as 0. Add it to cost.mjs pricing table.')` and return `0`. When `model` is `null` or `undefined`, return `0` silently (no warning). This ensures stale pricing tables surface immediately rather than silently zeroing real costs. `evalPhaseRunner.mjs` calls this function after summing all `.agent_usage/` records. |
-| tests under `lib/eval-harness/tests/` | Cover `stage.evaluation` propagation, stage token/cost propagation, guardrail selection and ctx carrying logical `featureId` and `phaseId` (verify existing guardrails are not broken by the additional fields), gate lookup keyed by logical phase, `phase_breakdown` keyed by `evaluation.phaseId`, `validator_pass_rate` aggregation rule (pass/fail across multiple cases, cases with empty `validators` excluded from denominator), `guardrail_pass_rate` aggregation rule (pass/fail across multiple cases keyed by `result.json.guardrails[].id`, timeout-sentinel cases excluded from denominator), `total_case_elapsed_ms` and `mean_case_elapsed_ms` aggregated per phase, `token_coverage` present in both aggregate and per-phase breakdown ('full' on claude path, 'partial' on copilot path), separate wall-clock vs summed-stage vs summed-case-elapsed timing, `caseElapsedMs` present in result, `eval_model` present in aggregate (fallback scans fulfilled cases by index when `cases[0]` timed out), stage-performance rendering including `caseElapsedMs` column, `estimateCostUsd` for known and unknown model IDs (`null` model ID returns 0), and `generateReport` accepting an external `totalWallClockMs`. |
+| tests under `lib/eval-harness/tests/` | Cover `stage.evaluation` propagation, stage token/cost propagation, guardrail selection and ctx carrying logical `featureId` and `phaseId`, gate lookup keyed by logical phase, `phase_breakdown` keyed by `evaluation.phaseId`, unknown/missing phase warning in `metrics.mjs`, `phase_execution_failure_count` distinguishes "all cases crashed" from "no validators defined", `validator_pass_rate` aggregation rule (empty-validators cases excluded from denominator), `guardrail_pass_rate` aggregation rule (timeout-sentinel cases excluded from denominator), `total_case_elapsed_ms` + `mean_case_elapsed_ms` + `mean_self_reported_case_elapsed_ms` + `mean_timeout_derived_case_elapsed_ms` per phase, `token_coverage` is `'none'` on Copilot when all phases are spawn-bridge-only (separate test for `'partial'` and `'full'`), reporter renders token/cost columns as `"N/A"` when `token_coverage === "none"`, reporter renders `model` as `"N/A"` with footnote on `"none"` path, `eval_model` mixed-model warning emitted when multiple model IDs observed across fulfilled cases, `generateReport` accepts external `totalWallClockMs`, `estimateCostUsd` for known and unknown and null model IDs. |
 
 ### Skill-specific changes (`skills/qa-plan-orchestrator/`)
 
@@ -1706,7 +1838,7 @@ incremented, not silently absent.
 | `benchmarks/qa-plan-v2/perPhase/coverageMatch.mjs` | Pure comparison helper. |
 | `benchmarks/qa-plan-v2/perPhase/*` | Keep phase evaluators for detailed evaluation payloads. |
 | `scripts/generate-fixture.sh` | Generate baseline + per-phase fixture packs and expected outputs. Requires the canonical run to have been produced with `EVAL_FIXTURE_MODE=1 bash scripts/run.sh <KEY>` first. Verifies this precondition at startup (checks for Defect-free `jira_related_issues` artifact) and fails loudly if not met. Uses the phase input file inclusion contract to populate each `phase<N>/input/` directory with exactly the artifacts present before that phase. Asserts no phase's own expected artifacts appear in its own `input/` before committing. Does **not** export or consume `EVAL_FIXTURE_MODE` itself. |
-| `scripts/lib/evalPhaseRunner.mjs` | Benchmark entry point for phase execution. Invokes `runPhase.mjs` as a **Node.js child process** with `EVAL_USAGE_TRACKING=1` in the subprocess env. After the subprocess exits, reads all `*.json` files in `<runDir>/.agent_usage/`, sums the records, writes `cost_report.json`, and returns the aggregated `tokens`, first non-null `model`, and `cost_usd` (via `estimateCostUsd`). For `SUBAGENT_RUNTIME=copilot` these values become `result.json.tokens`; for `SUBAGENT_RUNTIME=claude` the orchestrator overwrites them from the Agent tool response. |
+| `scripts/lib/evalPhaseRunner.mjs` | Benchmark entry point for phase execution. Invokes `runPhase.mjs` as a **Node.js child process** with `EVAL_USAGE_TRACKING=1` in the subprocess env. After the subprocess exits, reads all `*.json` files in `<runDir>/.agent_usage/`, sums the records, and writes `cost_report.json` in the updated format (top-level `coverage` + `note` + `calls` array). Sets `coverage: "none"` with an empty `calls: []` when `.agent_usage/` is absent or empty (Copilot path with spawn-bridge-only phases). Returns the aggregated `tokens`, first non-null `model`, and `cost_usd` (via `estimateCostUsd`). For `SUBAGENT_RUNTIME=copilot` these values become `result.json.tokens`; for `SUBAGENT_RUNTIME=claude` the orchestrator overwrites them from the Agent tool response. Also verifies `SPAWN_BRIDGE` is set to `orchestrator` before dispatching and fails loudly if not (see standalone invocation guard). |
 | `scripts/run-eval-orchestrator.mjs` | Eval orchestrator: validates all fixture paths from `cases.json` at startup and exits with a clear error before dispatching if any path is missing or empty. Pre-creates all 14 case output directories (`output/<runId>/<caseId>/`) synchronously before dispatching any subagent. Records `dispatchTime[caseId] = Date.now()` for each case before dispatch so timed-out cases can report accurate `caseElapsedMs`. Dispatches all 14 cases in parallel via the spawn bridge with a per-case timeout guard, **awaits all subagents via `Promise.allSettled` before collecting results**. For `SUBAGENT_RUNTIME=claude`: patches `result.json.tokens` from Agent tool response for fulfilled cases only (skips rejected/timed-out cases) using `Promise.all` for parallel reads/writes. Writes timeout fallback `result.json` files using `flag: 'wx'` (create-exclusive) so a late-arriving subagent cannot silently overwrite them. Measures `totalWallClockMs` immediately after `Promise.allSettled` settles (before patch loop and report write) and passes it to the shared reporter. |
 | `.github/agents/qa-plan-eval-case-runner.agent.md` | Copilot agent definition for the per-case eval subagent. Required when `SUBAGENT_RUNTIME=copilot`. Each instance receives a single case definition and runs `adapter.runStage` via `runCase.mjs`. |
 | `skills/qa-plan-orchestrator/package.json` | Rewire `eval` to `scripts/run-eval-orchestrator.mjs` and remove benchmark-local reporting scripts such as `eval:aggregate` and `eval:dashboard`. |
@@ -1831,6 +1963,20 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
     in any `async` sub-expression. If `dispatchTime` recording were moved to an
     async context it would bypass the parallelism guarantee even if no `await`
     appeared directly in the callback.
+  - **Helper scope extension.** The AST walk must not stop at the callback's
+    direct function body — it must also walk the bodies of any helper functions
+    called synchronously from inside the callback (e.g., a `dispatch(caseDef)`
+    helper defined in the same file). If any such helper is declared `async` or
+    contains an `AwaitExpression` at the top level of its own body (rather than
+    inside a nested closure that is not immediately invoked), the test must fail.
+    The check applies to functions defined in the same source file; imported
+    helpers are documented as trusted and excluded from the scope of this test.
+    Recommended implementation: collect all `FunctionDeclaration` and
+    `VariableDeclarator` → `ArrowFunctionExpression` / `FunctionExpression` nodes
+    by name in the file; for each call expression inside the `.map()` callback
+    whose callee name resolves to one of those local declarations, check that the
+    resolved function body contains no top-level `AwaitExpression`. Log which
+    helper name triggered the failure so the error message is actionable.
 
 ### Unit (deterministic, no network)
 
@@ -1880,15 +2026,27 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
     - `SUBAGENT_RUNTIME=claude`: **all 14 cases** must have non-zero
       `tokens.total` in `result.json` — a zero on this path means the
       orchestrator is not reading Agent tool usage and is a wiring failure,
-    - `SUBAGENT_RUNTIME=copilot`: at least the phases known to make direct
-      SDK calls in `runPhase.mjs` must have non-zero `tokens.total` — phases
-      that exclusively dispatch via spawn-bridge may legitimately report zero,
+    - `SUBAGENT_RUNTIME=copilot`: given the audit table shows all phases are
+      spawn-bridge-only, `tokens.total` must be `0` for **all 14 cases** and
+      `aggregate.token_coverage` must equal `"none"`. A non-zero value on this
+      path unexpectedly indicates a phase gained a direct SDK call and the audit
+      table must be updated before the next eval run.
+  - **`token_coverage: "none"` rendering (Copilot path):** the MD/HTML report
+    must show `"N/A"` (not `0`) in all token and cost columns, and `"N/A"` in
+    the `Model` column, with the required footnotes per the reporter spec. Assert
+    the rendered MD does not contain a bare `0` in any token/cost table cell.
   - every stage result contains `durationMs`, `caseElapsedMs`, `tokens`,
-    `cost_usd`, and `model` fields (tokens/cost may be zero on the Copilot
-    path for spawn-bridge-only phases, but the fields must always be present),
-  - `aggregate.eval_model` is present and non-empty in the final report,
+    `cost_usd`, and `model` fields (all structurally zero/null on Copilot path,
+    but fields must always be present),
+  - `phase_breakdown` per-phase entries include `self_reported_case_count`,
+    `timeout_derived_case_count`, `mean_self_reported_case_elapsed_ms` (non-null
+    when at least one self-reported case exists), and `phase_execution_failure_count`,
+  - `aggregate.eval_model` is present and non-null in the final report,
   - timed-out cases (if any) appear in `phase_breakdown` with `ok: false`
-    rather than being silently absent.
+    rather than being silently absent,
+  - **Standalone invocation guard:** running `node scripts/run-eval-orchestrator.mjs`
+    directly (without `SPAWN_BRIDGE=orchestrator`) must print the guard error
+    and exit with a non-zero code before dispatching any subagent.
 - `bash scripts/generate-fixture.sh BCFR-3801` (bash smoke)
   - baseline + all seven per-phase fixtures and expected outputs generated,
   - `fixture_manifest.json` present in each phase directory,
@@ -1897,9 +2055,10 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
     only collected during eval runs),
   - no fixture generation occurs during normal `npm run eval` runs.
 - `npm run eval` (token instrumentation check, part of the eval smoke above)
-  - `.agent_usage/` directory present in each per-case `runDir` after eval
-    completes (for phases that make direct SDK calls),
-  - `cost_report.json` synthesized by `evalPhaseRunner.mjs` in each `runDir`.
+  - `cost_report.json` present in each per-case `runDir` with `coverage: "none"`
+    and `calls: []` on the Copilot path (all phases spawn-bridge-only),
+  - `cost_report.json` has `coverage: "direct_sdk_only"` and non-empty `calls`
+    on any future phase that gains a direct SDK call (regression guard).
 
 ### Regression signal
 
