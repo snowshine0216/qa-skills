@@ -267,7 +267,11 @@ The script must:
    - expected artifact list.
 
 **Idempotence.** Given the same canonical run and the same goldens, re-running
-the generator produces byte-for-byte identical fixture outputs.
+the generator produces byte-for-byte identical fixture outputs. This guarantee
+holds because the generator reads artifacts from the already-completed canonical
+run directory — it never re-invokes the phase LLMs. If the canonical run
+directory is absent or incomplete, the script must fail loudly rather than
+silently re-executing phases.
 
 ### 2. Eval-only defect filter
 
@@ -474,8 +478,10 @@ This file does not pre-exist in the phase input fixture and must never be
 copied in from the fixture tree.
 
 **Subprocess execution model (required).** `evalPhaseRunner.mjs` must invoke
-the phase as a **Node.js child process** using `spawnSync` or async `spawn`,
-not as an in-process function call. This is required for three reasons: (1) it
+the phase as a **Node.js child process** using `spawnSync`, not as an
+in-process function call and not as async `spawn`. Each case runs inside its
+own dedicated subagent process with no concurrent work, so synchronous blocking
+is correct and keeps the implementation simple. This is required for three reasons: (1) it
 lets `EVAL_USAGE_TRACKING=1` propagate via the child process's `env`; (2) it
 isolates phase crashes from the harness process; (3) it ensures a single
 sequential writer for `agent_usage/` files within the phase run.
@@ -790,6 +796,7 @@ phase_breakdown: {
   phase3: {
     case_count,
     pass_rate,
+    total_duration_ms,
     mean_duration_ms,
     total_tokens: {
       input,
@@ -928,9 +935,10 @@ so readers know which model dispatched the eval cases.
 
 MD/HTML column specs:
 
-- **Stage table**: `Stage | Verdict | Duration (ms) | Case Elapsed (ms) | Tokens | Cost (USD) | Model`
-- **Phase breakdown table**: `Phase | Cases | Pass Rate | Mean Duration (ms) | Total Tokens | Total Cost (USD) | Models`
 - **Report summary header**: `Eval Model | Started | Ended | Wall Clock (ms) | Total Stage Duration (ms) | Total Tokens | Total Cost (USD)`
+- **Phase breakdown table**: `Phase | Cases | Pass Rate | Total Duration (ms) | Mean Duration (ms) | Total Tokens | Total Cost (USD) | Models`
+- **Cases table** (flat, one row per case — provides per-ticket per-phase visibility without reading raw files): `Case ID | Feature | Phase | Verdict | Duration (ms) | Case Elapsed (ms) | Tokens | Cost (USD) | Model`
+- **Stage table** (detail view, one row per stage within a case): `Stage | Verdict | Duration (ms) | Case Elapsed (ms) | Tokens | Cost (USD) | Model`
 
 ### Recommended option — shared reporter extension
 
@@ -975,8 +983,8 @@ One case per `ticket x phase`:
   "cases": [
     {
       "id": "BCFR-3801-phase3",
-      "feature_id": "BCFR-3801",
-      "phase_id": "phase3",
+      "featureId": "BCFR-3801",
+      "phaseId": "phase3",
       "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase3/input",
       "expected_verdict": "pass",
       "tags": ["phase-matrix", "phase3", "non_user_facing"]
@@ -1251,8 +1259,8 @@ a timed-out case:
 }
 ```
 
-`featureId` and `phaseId` are taken directly from `caseDef.feature_id` and
-`caseDef.phase_id` in `cases.json`. `evaluation.phaseId` must match `phaseId`
+`featureId` and `phaseId` are taken directly from `caseDef.featureId` and
+`caseDef.phaseId` in `cases.json`. `evaluation.phaseId` must match `phaseId`
 so `phase_breakdown` aggregation in `metrics.mjs` can key off it — a timed-out
 case must appear in `phase_breakdown` with `ok: false` and `case_count`
 incremented, not silently absent.
@@ -1265,7 +1273,7 @@ incremented, not silently absent.
 |---|---|
 | `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation`, forward `tokens` / `cost_usd` onto each stage result, resolve guardrail specs by `caseCtx.phaseId` before execution, and invoke guardrails with `{ runDir, caseId, featureId, phaseId }`, where `featureId` comes from `caseCtx.featureId` (not the synthetic case ID). **Backward-compatibility note:** existing guardrail implementations accept `{ runDir, featureId }` via named destructuring; the new `caseId` and `phaseId` fields are additional named props and are silently ignored by guardrails that don't destructure them. No existing guardrail tests break from this change. |
 | `gates.mjs` | Support phase-aware gate lookup so this adapter can declare hard gates by logical `phaseId` after execution instead of the constant harness `stageId`. |
-| `metrics.mjs` | Aggregate `phase_breakdown`, including `total_stage_duration_ms`, `mean_stage_duration_ms`, token totals, cost totals / means, `models` (sorted unique model IDs per phase), and `validator_pass_rate` (per validator name, denominator = cases where that validator was evaluated, excluding empty-validators fallback cases). Aggregate whole-run `total_stage_duration_ms`, token totals, cost totals, and `eval_model` (using the priority-order population rule in Report contract). |
+| `metrics.mjs` | Aggregate `phase_breakdown`, including `total_duration_ms` (sum of `durationMs` for all cases in the phase), `mean_duration_ms`, token totals, cost totals / means, `models` (sorted unique model IDs per phase), and `validator_pass_rate` (per validator name, denominator = cases where that validator was evaluated, excluding empty-validators fallback cases). Aggregate whole-run `total_stage_duration_ms`, token totals, cost totals, and `eval_model` (using the priority-order population rule in Report contract). |
 | `runBatch.mjs` | Add batch-level `total_wall_clock_ms` from batch start/end timing after case aggregation completes. Note: this benchmark bypasses `runBatch.mjs` — the orchestrator provides `total_wall_clock_ms` directly when it calls the shared reporter. The `runBatch.mjs` change benefits other adapters that still use it. |
 | `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId`, `caseElapsedMs`, `eval_model`, both wall-clock and summed-stage timing at the batch level, and the `validator_pass_rate` per validator name in phase breakdown. Accept an optional `totalWallClockMs` parameter (see Report contract) for orchestrators that bypass `runBatch.mjs`. |
 | `cost.mjs` | **Create if absent.** Export `estimateCostUsd(tokens, model)` — accepts the aggregated `tokens` object (`{ input, output, total, cache_read, cache_creation }`) and a model ID string, and returns a `number` (USD cost estimate). Pricing must be table-driven and keyed by model ID (e.g. `claude-sonnet-4-6`, `claude-haiku-4-5-20251001`). The table should be sourced from Anthropic's published per-token pricing at the time of implementation. Returns `0` for unknown model IDs rather than throwing. `evalPhaseRunner.mjs` calls this function after summing all `.agent_usage/` records. |
@@ -1335,7 +1343,7 @@ and error: <message>, then exit 0 so the orchestrator receives a complete record
 
 **Token override for `SUBAGENT_RUNTIME=claude`.** After `Promise.allSettled`
 returns, the orchestrator patches each case's `result.json` with full-coverage
-token data before calling `generateReport`:
+token data before calling `generateReport`. Because `Promise.allSettled(cases.map(...))` preserves input order, `settledResults[i]` corresponds to `cases[i]` — the orchestrator must zip the two arrays by index to derive each `{ caseId, agentUsage }` pair; do not attempt to read `caseId` from the agent response itself:
 
 ```js
 // orchestrator patch loop (runs after Promise.allSettled, before generateReport)
