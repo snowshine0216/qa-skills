@@ -1,0 +1,125 @@
+---
+name: strategy-test
+description: Knowledge skill for driving playwright-cli against MicroStrategy Library, Webstation, and BI Web surfaces. Snippet-first markdown only — no runtime code. Consumers (e.g. strategy-browser-test) invoke via Skill() and read topics lazily via the Topic Map below.
+---
+
+# strategy-test
+
+Pure knowledge skill. Teaches agents how to drive `playwright-cli` against MicroStrategy's three browser surfaces: **Library**, **Webstation** (admin-modeling SPA), and **BI Web**. No CLI wrapper, no stage pipeline, no credentials persistence. Every topic file is copy-pasteable snippets plus Why/Gotcha notes.
+
+## Quick start
+
+```bash
+# 1. Attach to the user's running Chrome (default)
+playwright-cli attach --cdp=chrome
+
+# 2. On attach failure, consult interaction-skills/cdp-attach.md, then escalate
+# 3. Scan the Topic Map (below), read only what the scenario touches
+# 4. Capture durable findings in drafts/inbox.md during the run (§ Capture)
+# 5. Consolidate drafts/inbox.md into real files before exiting (§ Consolidate)
+```
+
+The runtime is `playwright-cli` + bash. Everything below tells the agent which markdown file to read for a given surface or UI mechanic. **Do not bundle the whole tree into context — read lazily.**
+
+## Credential contract
+
+Inherits the slot-based convention from `qa-browser-test`:
+
+```
+QA_<ROLE>_<SLOT>_URL     # e.g. QA_LIBRARY_DEFAULT_URL
+QA_<ROLE>_<SLOT>_USER    # e.g. QA_LIBRARY_DEFAULT_USER
+QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
+```
+
+`<ROLE>` ∈ `LIBRARY` | `WEBSTATION` | `BI`. `<SLOT>` is caller-defined (`DEFAULT`, `ADMIN`, `TESTUSER`, etc.). This skill never prompts for or persists credentials. Missing env vars → stop and escalate to the user.
+
+## Topic map (read lazily — only what the scenario touches)
+
+### By workflow (cross-surface — read the workflow FIRST, then its linked files)
+- [workflows/custom-application-banner.md](workflows/custom-application-banner.md) — edit custom app in Webstation → open in Library → verify banner / locale / timezone / schedule
+
+### By surface (read the README when the scenario touches this surface)
+- [domain-skills/library/README.md](domain-skills/library/README.md)     — `/MicroStrategyLibrary/app/...`
+- [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
+- [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
+
+### By UI mechanic (read when a step hits it)
+- [interaction-skills/cdp-attach.md](interaction-skills/cdp-attach.md) — attach to Chrome, diagnose connection failures
+- [interaction-skills/login.md](interaction-skills/login.md) — login flow, credential slot usage
+- [interaction-skills/waits.md](interaction-skills/waits.md) — waits that `wait_for_load` misses
+- [interaction-skills/dialogs.md](interaction-skills/dialogs.md) — modal dialogs (including parent-document modals from iframe SPAs)
+- [interaction-skills/screenshots.md](interaction-skills/screenshots.md) — snapshot vs screenshot, when to use which
+- [interaction-skills/tabs.md](interaction-skills/tabs.md) — new tab for constructed URLs, preserving session
+- [interaction-skills/iframes.md](interaction-skills/iframes.md) — admin-modeling iframe boundary, locale isolation
+- [interaction-skills/dropdowns.md](interaction-skills/dropdowns.md) — virtualized dropdowns, text-append combobox
+- [interaction-skills/uploads.md](interaction-skills/uploads.md) — hidden file input + DataTransfer injection
+- [interaction-skills/downloads.md](interaction-skills/downloads.md) — download handling
+- [interaction-skills/session-handling.md](interaction-skills/session-handling.md) — 30-min timeout, JSESSIONID, re-auth
+
+## Capture & consolidate (self-owned evolution)
+
+strategy-test owns its own evolution loop. Nothing flows through a consumer's `lessons_learned.md`.
+
+### Entry check (every session)
+
+Before starting any work, check `drafts/inbox.md`. If it exists and has entries, run the **Consolidate** step below first. Leftover entries are prior-session debris — do not stack new captures on top.
+
+```bash
+test -s skills/strategy-test/drafts/inbox.md && echo "Consolidate leftovers before starting new captures"
+```
+
+### Capture (during the session — default stance: liberal)
+
+When you encounter a potentially durable finding (a quirky selector, a site-specific wait, a framework trap), append a structured entry to `skills/strategy-test/drafts/inbox.md`. Create the file on first capture.
+
+Template (copy-paste, fill in the fields):
+
+```markdown
+---
+captured_at: <ISO 8601 timestamp, e.g. 2026-04-22T16:55:00Z>
+type: selector | quirk | workflow | url | api | stale
+surface: library | webstation | bi-web | cross-surface
+proposed_destination: <relative path, e.g. domain-skills/webstation/custom-application-banner.md>
+evidence: <ticket id / run id / 1-line context>
+---
+
+**Finding:** <1–3 sentences describing what was observed>
+**Snippet:**
+```bash
+<copy-pasteable command or js block>
+```
+**Why:** <1–2 lines on why this isn't obvious from existing files>
+
+```
+
+**When in doubt, capture.** Capture is cheap; a lost finding costs the next agent hours. The bar is applied at consolidation, not here.
+
+### Consolidate (before exiting — mandatory)
+
+1. Read `drafts/inbox.md`.
+2. For each entry, apply the promotion bar:
+   - **Durable** — applies beyond this ticket / scenario / lab env.
+   - **Non-obvious** — not derivable from existing files.
+   - **Actionable** — includes a concrete snippet, not just prose.
+   - **Scoped** — maps to one file per the routing rules (§6 of the spec); cross-surface goes to `workflows/`.
+3. For qualifying entries:
+   - Edit the real target file per the conventions below (snippet-first, `Related:` line, Why/Gotcha).
+   - Update `Related:` cross-links on every sibling file now connected.
+   - Update the Topic Map in this file (`SKILL.md`) if a new workflow or top-level topic is added.
+   - If the edited file now exceeds ~200 lines, apply the Topic Growth Rule (promote to a sub-folder in the same diff — see §5 of the spec).
+4. Remove consolidated entries from `drafts/inbox.md`. Leftover below-bar entries stay for next-session triage OR are deleted after explicit review.
+5. Stage the edits for a PR. The PR contains **only real file edits** — never `drafts/inbox.md` (it's gitignored).
+
+## Non-negotiables
+
+- **Never commit `drafts/inbox.md`** — the root `.gitignore` enforces this. Review the rule at PR time.
+- **No mid-run writes to real files.** Editing `domain-skills/`, `interaction-skills/`, `workflows/`, or `SKILL.md` during a scenario is forbidden — only during the explicit consolidation step.
+- **No raw pixel coordinates** in any file. Describe how to locate the target (selector, `aria-label`, visible text).
+- **No run narration** or step-by-step of a specific task you just did. Capture the durable shape, not the diary.
+- **No secrets, cookies, or session tokens** anywhere under `skills/strategy-test/`. This tree is shared.
+- **Every topic file opens with `purpose` + `Related:`** on lines 1–2 of the body. Body is snippet-first. ≤ ~200 lines. Over-cap → promote to sub-folder (spec §5 Topic Growth Rule).
+- **Workflow files never duplicate selector or API content.** Every detail is a link.
+
+## Contribute back
+
+If the scenario taught you something durable about a site, capture it in `drafts/inbox.md` as you go, then consolidate before exit. The skill gets better only because agents file what they learn. Default to capturing during a session, and always consolidate before you exit.
