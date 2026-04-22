@@ -424,7 +424,7 @@ phase-parallel execution.
 Recommended design:
 
 - Each case is one `ticket x phase`.
-- The adapter exposes a single stage, e.g. `phase_under_test`.
+- The adapter exposes a single stage with `stageId: 'phase_under_test'` (fixed name, not dynamic).
 - `loadCase` returns:
   - `featureId`,
   - `phaseId`,
@@ -435,7 +435,21 @@ Recommended design:
   1. hydrates the phase input fixture into `runDir`,
   2. invokes the real phase implementation once via `scripts/lib/evalPhaseRunner.mjs`
      (same helper the live adapter uses), passing `{ phaseId, featureId, runDir, env }`,
-  3. compares produced artifacts against that phase's expected outputs,
+  3. **compares produced artifacts against that phase's expected outputs** — two-layer check:
+     - **Existence check (hard gate):** read the `expected_artifact_list` from
+       `fixtureDir/fixture_manifest.json` and verify every listed file exists in
+       `runDir`. Missing expected artifacts → `ok: false`. Extra artifacts are
+       allowed and not penalised. This check runs before calling the evaluator so
+       that a partially-failed phase produces a clear missing-artifact signal rather
+       than confusing validator failures.
+     - **Structural validation (evaluator):** call `perPhase/<phaseId>.mjs` against
+       the produced artifacts in `runDir` exactly as the live adapter does. The
+       evaluator checks internal correctness (required sections, schema, coverage
+       counts) — it does not diff content against the expected snapshot, because
+       LLM output is non-deterministic across runs. Exact content matching is
+       intentionally out of scope.
+     - The `expected/` directory is the source of `expected_artifact_list` entries
+       and serves as an artifact checklist. It is not used as a content oracle.
   4. returns the full stage result shape:
      ```js
      {
