@@ -68,6 +68,11 @@ Execution invariants:
   the same response turn and dispatches them in parallel. No explicit batching or
   semaphore is needed — the parallelism emerges from the JavaScript event loop
   completing the `.map()` before any `await` yields control.
+- **Hard constraint — never `await` inside the `.map()` callback.** All fixture
+  path validation and `dispatchTime` recording must run synchronously before or
+  inside the `.map()` callback. Introducing any `await` inside `.map()` — even for
+  logging or a single file check — silently collapses all 14 cases to serial
+  dispatch. Verify during code review that the `.map()` body contains no `await`.
 
 ## Scope & non-goals
 
@@ -297,7 +302,9 @@ must be produced separately by the caller before this script is invoked.
    - If `context/jira_related_issues_<KEY>.md` exists, confirming it contains no
      lines matching the `Defect` issue type. A missing file is acceptable — it
      indicates the ticket has no related issues and is a valid canonical run
-     state. If the file exists and Defect lines are present, the script fails
+     state. An **empty file** (zero bytes or whitespace-only) is also acceptable
+     and must be treated as Defect-free, not as a missing-file error. If the
+     file exists, is non-empty, and Defect lines are present, the script fails
      with the message:
      `"Canonical run was not produced with EVAL_FIXTURE_MODE=1. Re-run: EVAL_FIXTURE_MODE=1 bash scripts/run.sh <KEY>"`
 2. The hand-authored golden final plan `~/Downloads/qa-plan-<key-lowercase>.md`
@@ -609,6 +616,24 @@ assert:
   exclusively use spawn-bridge internally may legitimately report `tokens: 0` on
   this path; this should be documented per-phase rather than treated as a failure.
 
+  **Required pre-implementation audit.** Before writing the integration smoke
+  test, audit `scripts/lib/runPhase.mjs` for each phase and produce the
+  following table (fill in `direct` or `spawn-bridge` based on actual code):
+
+  | Phase | Token source on Copilot path | Expected non-zero tokens? |
+  |---|---|---|
+  | phase3 | _audit required_ | _to be determined_ |
+  | phase4a | _audit required_ | _to be determined_ |
+  | phase4b | _audit required_ | _to be determined_ |
+  | phase5a | _audit required_ | _to be determined_ |
+  | phase5b | _audit required_ | _to be determined_ |
+  | phase6 | _audit required_ | _to be determined_ |
+  | phase7 | _audit required_ | _to be determined_ |
+
+  Commit this table filled in as part of the implementation — it makes the
+  Copilot-path smoke test assertions concrete and prevents "tokens: 0" from
+  being silently miscounted as a pass or failure.
+
 Hydration is the existing **recursive file copy** performed by
 `allocIsolatedRunDir()` from `caseDef.fixture` into the isolated `runDir`. For
 this benchmark that means `caseDef.fixture` must already be the phase `input/`
@@ -850,6 +875,9 @@ empty or absent in the final report.
 
 Recommended `phase_breakdown` fields:
 
+`pass_rate` formula: `(# cases in this phase where ok === true) / case_count`. A
+phase whose `case_count` is 0 has `pass_rate: null`.
+
 ```js
 phase_breakdown: {
   phase3: {
@@ -871,6 +899,10 @@ phase_breakdown: {
     mean_cost_usd,
     models: string[],      // sorted unique list of model IDs seen across all stage results for this phase
     token_coverage: 'full' | 'partial',  // 'full' on claude path (Agent tool); 'partial' on copilot path (direct SDK only)
+                                         // Note: token_coverage is a run-level characteristic (set by SUBAGENT_RUNTIME) and
+                                         // will always be the same value for every phase in a single run. It is included
+                                         // per-phase for query convenience when comparing individual phase breakdowns across
+                                         // runs that used different runtimes. Derived from aggregate.token_coverage.
     validator_pass_rate: {
       ledger_exists,       // example: phase3 artifact validator
       ...                  // other artifact-existence validators per phase
@@ -971,7 +1003,10 @@ priority (first wins):
    until a `status === 'fulfilled'` entry is found. Using index order (not
    settlement order) avoids non-determinism. If no case fulfilled (all timed
    out), fall through to priority 4.
-4. Default fallback: `"claude-sonnet-4-6"`.
+4. Default fallback: `null`. Emit a console warning: `"[eval] eval_model could not
+   be determined — set EVAL_MODEL env var to record the dispatching model."`. Do
+   **not** hardcode a model string here; a silent wrong value is harder to debug
+   than an explicit null.
 
 The `eval_model` field is distinct from `models` — `models` is derived from
 observed `result.json.model` values and reflects what the phases actually used
@@ -989,7 +1024,7 @@ the shared reporter as an explicit parameter. The shared reporter's `generate`
 const batchStartMs = Date.now()
 await Promise.allSettled(cases.map(c => withTimeout(dispatch(c), MAX_EVAL_CASE_TIMEOUT_MS, c.id)))
 const totalWallClockMs = Date.now() - batchStartMs  // measured BEFORE report write
-const results = collectResults(cases, runId)          // reads result.json files
+const results = collectResults(cases, runId)          // reads result.json files (see contract below)
 await generateReport({ results, runId, totalWallClockMs })
 
 // In reporter.mjs (shared):
@@ -998,6 +1033,40 @@ export async function generateReport({ results, runId, totalWallClockMs }) {
   // when provided; falls back to runBatch.mjs timing when absent.
 }
 ```
+
+**`collectResults` contract.** `collectResults(cases, runId)` reads every
+`result.json` in the run, preserving `cases` array order:
+
+```js
+function collectResults(cases, runId) {
+  // Returns an array of parsed result.json objects, one per case, in cases[] order.
+  // Throws with a clear message if any file is absent — absence indicates the
+  // orchestrator's timeout write also failed, which is a hard invariant violation.
+  return cases.map((caseDef) => {
+    const p = path.join(outputDir, runId, caseDef.id, 'result.json')
+    if (!fs.existsSync(p)) throw new Error(`result.json missing for case ${caseDef.id}: ${p}`)
+    return JSON.parse(fs.readFileSync(p, 'utf8'))
+  })
+}
+```
+
+Preserving `cases[]` index order is required because the token patch loop
+(`agentSettled[i]` corresponds to `cases[i]`) depends on it.
+
+**`generateReport` `results` element schema.** This benchmark bypasses
+`runBatch.mjs`, so `metrics.mjs` and `reporter.mjs` receive **parsed
+`result.json` objects** directly — not the shared harness's in-memory case
+result objects (which embed results under a `stages[]` array). Each element of
+`results` conforms to the `result.json` schema defined in this spec: top-level
+fields `caseId`, `featureId`, `phaseId`, `ok`, `durationMs`, `caseElapsedMs`,
+`tokens`, `cost_usd`, `model`, `evaluation`, `guardrails`, `error`. When
+`metrics.mjs` aggregates `phase_breakdown`, it must key off the top-level
+`phaseId` field (or equivalently `evaluation.phaseId` — they are always
+identical). When computing `total_case_elapsed_ms` per phase, it reads
+`caseElapsedMs` from the top-level field of each element. Existing code paths
+that use `runBatch.mjs` (other adapters) continue to receive the in-memory
+result shape; `metrics.mjs` and `reporter.mjs` must support both shapes or the
+shared reporter must document which shape it accepts.
 
 `runBatch.mjs` populates `total_wall_clock_ms` independently for adapters that
 still use it. When the orchestrator supplies `totalWallClockMs`, the reporter
@@ -1427,9 +1496,9 @@ incremented, not silently absent.
 
 | File | Change |
 |---|---|
-| `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation`, forward `tokens` / `cost_usd` onto each stage result, resolve guardrail specs by `caseCtx.phaseId` before execution, and invoke guardrails with `{ runDir, caseId, featureId, phaseId }`, where `featureId` comes from `caseCtx.featureId` (not the synthetic case ID). **Backward-compatibility note:** existing guardrail implementations accept `{ runDir, featureId }` via named destructuring; the new `caseId` and `phaseId` fields are additional named props and are silently ignored by guardrails that don't destructure them. No existing guardrail tests break from this change. |
+| `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation`, forward `tokens` / `cost_usd` onto each stage result, resolve guardrail specs by `caseCtx.phaseId` before execution, and invoke guardrails with `{ runDir, caseId, featureId, phaseId }`, where `featureId` comes from `caseCtx.featureId` (not the synthetic case ID). **Backward-compatibility note:** existing guardrail implementations accept `{ runDir, featureId }` via named destructuring; the new `caseId` and `phaseId` fields are additional named props and are silently ignored by guardrails that don't destructure them. No existing guardrail tests break from this change. **`caseElapsedMs` note:** `runCase.mjs` does not populate `caseElapsedMs` — that field is computed and written by the subagent directly into `result.json` (see subagent agent spec). `metrics.mjs` reads `caseElapsedMs` from the top-level field of the parsed `result.json` objects passed to `generateReport`, not from the in-memory stage result built by `runCase`. |
 | `gates.mjs` | Support phase-aware gate lookup so this adapter can declare hard gates by logical `phaseId` after execution instead of the constant harness `stageId`. |
-| `metrics.mjs` | Aggregate `phase_breakdown`, including `total_duration_ms` (sum of `durationMs` for all cases in the phase), `mean_duration_ms`, `total_case_elapsed_ms` (sum of `caseElapsedMs`), `mean_case_elapsed_ms`, token totals, cost totals / means, `models` (sorted unique model IDs per phase), `token_coverage` ('full' on claude path, 'partial' on copilot path), `validator_pass_rate` (per evaluator validator name, denominator = cases where that validator appeared in `evaluation.validators`, excluding empty-validators fallback cases), and `guardrail_pass_rate` (per guardrail id, denominator = cases where that guardrail appeared in `result.json.guardrails[]`, excluding timeout sentinels). Aggregate whole-run `total_stage_duration_ms`, `total_case_elapsed_ms`, token totals, cost totals, `token_coverage`, and `eval_model` (using the priority-order population rule in Report contract, scanning fulfilled cases by index if `cases[0]` timed out). |
+| `metrics.mjs` | Aggregate `phase_breakdown`, including `total_duration_ms` (sum of `durationMs` for all cases in the phase), `mean_duration_ms`, `total_case_elapsed_ms` (sum of `caseElapsedMs` top-level field from each parsed `result.json`), `mean_case_elapsed_ms`, token totals, cost totals / means, `models` (sorted unique model IDs per phase), `token_coverage` ('full' on claude path, 'partial' on copilot path), `validator_pass_rate` (per evaluator validator name, denominator = cases where that validator appeared in `evaluation.validators`, excluding empty-validators fallback cases), and `guardrail_pass_rate` (per guardrail id, denominator = cases where that guardrail appeared in `result.json.guardrails[]`, excluding timeout sentinels). Aggregate whole-run `total_stage_duration_ms`, `total_case_elapsed_ms`, token totals, cost totals, `token_coverage`, and `eval_model` (using the priority-order population rule in Report contract, scanning fulfilled cases by index if `cases[0]` timed out). For this benchmark path (orchestrator bypasses `runBatch.mjs`), all input elements are parsed `result.json` objects with top-level `phaseId`, `caseElapsedMs`, `tokens`, `cost_usd`, `model`, `evaluation`, `guardrails` fields — not the harness's in-memory stage result shape. |
 | `runBatch.mjs` | Add batch-level `total_wall_clock_ms` from batch start/end timing after case aggregation completes. Note: this benchmark bypasses `runBatch.mjs` — the orchestrator provides `total_wall_clock_ms` directly when it calls the shared reporter. The `runBatch.mjs` change benefits other adapters that still use it. |
 | `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId`, `caseElapsedMs`, `eval_model`, `token_coverage`, both wall-clock and summed-stage and summed-case-elapsed timing at the batch level, `validator_pass_rate` per evaluator validator name, and `guardrail_pass_rate` per guardrail id in phase breakdown. Accept an optional `totalWallClockMs` parameter (see Report contract) for orchestrators that bypass `runBatch.mjs`. |
 | `cost.mjs` | **Create if absent.** Export `estimateCostUsd(tokens, model)` — accepts the aggregated `tokens` object (`{ input, output, total, cache_read, cache_creation }`) and a model ID string, and returns a `number` (USD cost estimate). Pricing must be table-driven and keyed by model ID (e.g. `claude-sonnet-4-6`, `claude-haiku-4-5-20251001`). The table should be sourced from Anthropic's published per-token pricing at the time of implementation. Returns `0` for unknown model IDs rather than throwing. `evalPhaseRunner.mjs` calls this function after summing all `.agent_usage/` records. |
