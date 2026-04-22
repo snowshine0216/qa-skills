@@ -857,6 +857,8 @@ phase_breakdown: {
     pass_rate,
     total_duration_ms,
     mean_duration_ms,
+    total_case_elapsed_ms,  // sum of caseElapsedMs for all cases in this phase
+    mean_case_elapsed_ms,   // mean of caseElapsedMs (total_case_elapsed_ms / case_count)
     total_tokens: {
       input,
       output,
@@ -868,11 +870,17 @@ phase_breakdown: {
     total_cost_usd,
     mean_cost_usd,
     models: string[],      // sorted unique list of model IDs seen across all stage results for this phase
+    token_coverage: 'full' | 'partial',  // 'full' on claude path (Agent tool); 'partial' on copilot path (direct SDK only)
     validator_pass_rate: {
-      coverage_match_top,
-      coverage_match_sub,
+      ledger_exists,       // example: phase3 artifact validator
+      ...                  // other artifact-existence validators per phase
+    },
+    guardrail_pass_rate: { // keyed by guardrail id; only populated for phases that declare guardrails
+      coverage_match_top,  // phase6 only
+      coverage_match_sub,  // phase6 only
+      no_defect_issues_in_context, // phase3 only
       ...
-    }
+    },
   },
   ...
 }
@@ -899,6 +907,21 @@ denominator — they are not counted as "validator evaluated" for any validator
 name. This means `validator_pass_rate` reflects the quality of cases that
 actually ran, not a penalty for pre-execution failures (which are already
 captured by `pass_rate`).
+
+`validator_pass_rate` covers **evaluator validators only** (artifact-existence
+checks from `perPhase/phase<N>.mjs`). It does not include guardrail results.
+
+**`guardrail_pass_rate` aggregation rule.** For each guardrail `id` that appears
+in at least one case's `result.json.guardrails[]` for a given phase, compute:
+
+```
+pass_rate = (# cases where guardrail.ok === true) / (# cases where guardrail was evaluated)
+```
+
+A case contributes to the denominator only if its `guardrails` array contains
+an entry with that guardrail's `id`. Timed-out cases (where `guardrails: []` in
+the timeout sentinel) contribute neither to numerator nor denominator. This
+keeps `guardrail_pass_rate` distinct from evaluator-validator quality.
 ```
 
 **Top-level `aggregate` schema.** The final JSON report `aggregate` object must
@@ -915,6 +938,7 @@ aggregate: {
                                        // provided by run-eval-orchestrator.mjs,
                                        // not derived from stage durations
   total_stage_duration_ms: 198400,     // sum of all stage.durationMs values (phase exec only)
+  total_case_elapsed_ms:   213800,     // sum of all caseElapsedMs values (full subagent time)
   total_tokens: {
     input:          28400,
     output:          9800,
@@ -923,6 +947,7 @@ aggregate: {
     cache_creation:  1100,
   },
   total_cost_usd:             0.0481,
+  token_coverage: "full",              // "full" (claude path, Agent tool) or "partial" (copilot path, direct SDK only)
   eval_model:       "claude-sonnet-4-6",  // model declared in .agent.md / SUBAGENT_RUNTIME config
   models: ["claude-sonnet-4-6"],           // sorted unique models observed across all stage results
   phase_breakdown: { ... },                // per-phase details as above
@@ -941,9 +966,11 @@ priority (first wins):
 2. `SUBAGENT_RUNTIME=copilot`: the `model:` frontmatter field from
    `.github/agents/qa-plan-eval-case-runner.agent.md` (e.g. `claude-sonnet-4-6`).
 3. `SUBAGENT_RUNTIME=claude`: the model field from the Agent tool response for
-   case `cases[0]` (first entry in `cases.json` order) after `Promise.allSettled`
-   settles. Using a deterministic case (by index, not by settlement order) avoids
-   non-determinism from parallel dispatch.
+   the first **fulfilled** case in `cases.json` index order after
+   `Promise.allSettled` settles. Scan `agentSettled[0]`, `agentSettled[1]`, …
+   until a `status === 'fulfilled'` entry is found. Using index order (not
+   settlement order) avoids non-determinism. If no case fulfilled (all timed
+   out), fall through to priority 4.
 4. Default fallback: `"claude-sonnet-4-6"`.
 
 The `eval_model` field is distinct from `models` — `models` is derived from
@@ -994,8 +1021,8 @@ so readers know which model dispatched the eval cases.
 
 MD/HTML column specs:
 
-- **Report summary header**: `Eval Model | Started | Ended | Wall Clock (ms) | Total Stage Duration (ms) | Total Tokens | Total Cost (USD)`
-- **Phase breakdown table**: `Phase | Cases | Pass Rate | Total Duration (ms) | Mean Duration (ms) | Total Tokens | Total Cost (USD) | Models`
+- **Report summary header**: `Eval Model | Token Coverage | Started | Ended | Wall Clock (ms) | Total Stage Duration (ms) | Total Case Elapsed (ms) | Total Tokens | Total Cost (USD)`
+- **Phase breakdown table**: `Phase | Cases | Pass Rate | Total Duration (ms) | Mean Duration (ms) | Total Case Elapsed (ms) | Mean Case Elapsed (ms) | Total Tokens | Total Cost (USD) | Models`
 - **Cases table** (flat, one row per case — provides per-ticket per-phase visibility without reading raw files): `Case ID | Feature | Phase | Verdict | Duration (ms) | Case Elapsed (ms) | Tokens | Cost (USD) | Model`
 - **Stage table** (detail view, one row per stage within a case): `Stage | Verdict | Duration (ms) | Case Elapsed (ms) | Tokens | Cost (USD) | Model`
 
@@ -1129,12 +1156,12 @@ Required schema:
   "model":       "claude-sonnet-4-6",
   "evaluation": {
     "phaseId":        "phase3",
-    "validators":     [],
+    "validators":     [{ "name": "ledger_exists", "ok": true, "failures": [] }],
     "quantitative":   null,
-    "artifact_paths": [],
+    "artifact_paths": ["context/coverage_ledger_BCFR-3801.md"],
     "notes":          []
   },
-  "guardrails": [],
+  "guardrails": [{ "id": "no_defect_issues_in_context", "ok": true }],
   "error":       null
 }
 ```
@@ -1313,10 +1340,11 @@ derive it:
 
 ```js
 const dispatchTime = {}  // caseId -> Date.now() at dispatch
-for (const caseDef of cases) {
+const batchStartMs = Date.now()
+const agentPromises = cases.map((caseDef) => {
   dispatchTime[caseDef.id] = Date.now()
-  agentPromises.push(withTimeout(dispatch(caseDef), MAX_EVAL_CASE_TIMEOUT_MS, caseDef.id))
-}
+  return withTimeout(dispatch(caseDef), MAX_EVAL_CASE_TIMEOUT_MS, caseDef.id)
+})
 ```
 
 On timeout, `caseElapsedMs = Date.now() - dispatchTime[caseId]` (measured at
@@ -1401,11 +1429,11 @@ incremented, not silently absent.
 |---|---|
 | `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation`, forward `tokens` / `cost_usd` onto each stage result, resolve guardrail specs by `caseCtx.phaseId` before execution, and invoke guardrails with `{ runDir, caseId, featureId, phaseId }`, where `featureId` comes from `caseCtx.featureId` (not the synthetic case ID). **Backward-compatibility note:** existing guardrail implementations accept `{ runDir, featureId }` via named destructuring; the new `caseId` and `phaseId` fields are additional named props and are silently ignored by guardrails that don't destructure them. No existing guardrail tests break from this change. |
 | `gates.mjs` | Support phase-aware gate lookup so this adapter can declare hard gates by logical `phaseId` after execution instead of the constant harness `stageId`. |
-| `metrics.mjs` | Aggregate `phase_breakdown`, including `total_duration_ms` (sum of `durationMs` for all cases in the phase), `mean_duration_ms`, token totals, cost totals / means, `models` (sorted unique model IDs per phase), and `validator_pass_rate` (per validator name, denominator = cases where that validator was evaluated, excluding empty-validators fallback cases). Aggregate whole-run `total_stage_duration_ms`, token totals, cost totals, and `eval_model` (using the priority-order population rule in Report contract). |
+| `metrics.mjs` | Aggregate `phase_breakdown`, including `total_duration_ms` (sum of `durationMs` for all cases in the phase), `mean_duration_ms`, `total_case_elapsed_ms` (sum of `caseElapsedMs`), `mean_case_elapsed_ms`, token totals, cost totals / means, `models` (sorted unique model IDs per phase), `token_coverage` ('full' on claude path, 'partial' on copilot path), `validator_pass_rate` (per evaluator validator name, denominator = cases where that validator appeared in `evaluation.validators`, excluding empty-validators fallback cases), and `guardrail_pass_rate` (per guardrail id, denominator = cases where that guardrail appeared in `result.json.guardrails[]`, excluding timeout sentinels). Aggregate whole-run `total_stage_duration_ms`, `total_case_elapsed_ms`, token totals, cost totals, `token_coverage`, and `eval_model` (using the priority-order population rule in Report contract, scanning fulfilled cases by index if `cases[0]` timed out). |
 | `runBatch.mjs` | Add batch-level `total_wall_clock_ms` from batch start/end timing after case aggregation completes. Note: this benchmark bypasses `runBatch.mjs` — the orchestrator provides `total_wall_clock_ms` directly when it calls the shared reporter. The `runBatch.mjs` change benefits other adapters that still use it. |
-| `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId`, `caseElapsedMs`, `eval_model`, both wall-clock and summed-stage timing at the batch level, and the `validator_pass_rate` per validator name in phase breakdown. Accept an optional `totalWallClockMs` parameter (see Report contract) for orchestrators that bypass `runBatch.mjs`. |
+| `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId`, `caseElapsedMs`, `eval_model`, `token_coverage`, both wall-clock and summed-stage and summed-case-elapsed timing at the batch level, `validator_pass_rate` per evaluator validator name, and `guardrail_pass_rate` per guardrail id in phase breakdown. Accept an optional `totalWallClockMs` parameter (see Report contract) for orchestrators that bypass `runBatch.mjs`. |
 | `cost.mjs` | **Create if absent.** Export `estimateCostUsd(tokens, model)` — accepts the aggregated `tokens` object (`{ input, output, total, cache_read, cache_creation }`) and a model ID string, and returns a `number` (USD cost estimate). Pricing must be table-driven and keyed by model ID (e.g. `claude-sonnet-4-6`, `claude-haiku-4-5-20251001`). The table should be sourced from Anthropic's published per-token pricing at the time of implementation. Returns `0` for unknown model IDs rather than throwing. `evalPhaseRunner.mjs` calls this function after summing all `.agent_usage/` records. |
-| tests under `lib/eval-harness/tests/` | Cover `stage.evaluation` propagation, stage token/cost propagation, guardrail selection and ctx carrying logical `featureId` and `phaseId` (verify existing guardrails are not broken by the additional fields), gate lookup keyed by logical phase, `phase_breakdown` keyed by `evaluation.phaseId`, `validator_pass_rate` aggregation rule (pass/fail across multiple cases, cases with empty validators excluded from denominator), separate wall-clock vs summed-stage timing, `caseElapsedMs` present in result, `eval_model` present in aggregate, stage-performance rendering including `caseElapsedMs` column, `estimateCostUsd` for known and unknown model IDs (`null` model ID returns 0), and `generateReport` accepting an external `totalWallClockMs`. |
+| tests under `lib/eval-harness/tests/` | Cover `stage.evaluation` propagation, stage token/cost propagation, guardrail selection and ctx carrying logical `featureId` and `phaseId` (verify existing guardrails are not broken by the additional fields), gate lookup keyed by logical phase, `phase_breakdown` keyed by `evaluation.phaseId`, `validator_pass_rate` aggregation rule (pass/fail across multiple cases, cases with empty `validators` excluded from denominator), `guardrail_pass_rate` aggregation rule (pass/fail across multiple cases keyed by `result.json.guardrails[].id`, timeout-sentinel cases excluded from denominator), `total_case_elapsed_ms` and `mean_case_elapsed_ms` aggregated per phase, `token_coverage` present in both aggregate and per-phase breakdown ('full' on claude path, 'partial' on copilot path), separate wall-clock vs summed-stage vs summed-case-elapsed timing, `caseElapsedMs` present in result, `eval_model` present in aggregate (fallback scans fulfilled cases by index when `cases[0]` timed out), stage-performance rendering including `caseElapsedMs` column, `estimateCostUsd` for known and unknown model IDs (`null` model ID returns 0), and `generateReport` accepting an external `totalWallClockMs`. |
 
 ### Skill-specific changes (`skills/qa-plan-orchestrator/`)
 
@@ -1647,8 +1675,11 @@ The final shared report must expose:
   by the eval case subagents.
 - `coverage_match_top` and `coverage_match_sub` hard-gate through guardrails.
 - The shared JSON/MD/HTML report includes `phase_breakdown` with exactly 7 keys
-  (`phase3`..`phase7`), each with duration, token, cost, and `models` fields,
-  plus a defined `validator_pass_rate` per validator name.
+  (`phase3`, `phase4a`, `phase4b`, `phase5a`, `phase5b`, `phase6`, `phase7`),
+  each with duration (`total_duration_ms`, `mean_duration_ms`), case elapsed
+  (`total_case_elapsed_ms`, `mean_case_elapsed_ms`), token, cost, `models`,
+  `token_coverage`, `validator_pass_rate` per evaluator validator name, and
+  `guardrail_pass_rate` per guardrail id.
 - `npm run eval` awaits all 14 subagents via `Promise.allSettled` (with per-case timeout guard) before aggregating. `totalWallClockMs` is measured before `generateReport` is called.
 - Parallelism applies only to phase-matrix cases; production runs and fixture
   generation baselines remain sequential.
