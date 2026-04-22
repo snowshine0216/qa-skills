@@ -45,8 +45,7 @@ Open in a **NEW tab** — see [../interaction-skills/tabs.md](../interaction-ski
 
 On the rendered app, assert:
 
-- Banner **presence**: `div.mstrd-SystemStatusBar` — see [../domain-skills/library/system-status-banner.md](../domain-skills/library/system-status-banner.md) § DOM selector.
-- Banner **content**: `div.mstrd-SystemStatusBar > div.mstrd-SystemStatusBar-content`.
+- Banner **presence** and **content** selectors — see [../domain-skills/library/system-status-banner.md](../domain-skills/library/system-status-banner.md) § DOM selector.
 - **Schedule-window boundary crossing requires a RELOAD** — no live-tick recomputation. See the same file § Schedule-window behavior.
 - Match timezone by **zone name string**, never by list index. See the same file § Timezone picker list.
 
@@ -54,10 +53,10 @@ On the rendered app, assert:
 
 If a scenario needs to clear a required field the admin-modeling UI blocks (banner text, schedule window), use GET-modify-PUT:
 
-- Auth: `POST /api/auth/login` → capture `X-MSTR-AuthToken`. See [../domain-skills/library/api-patterns.md](../domain-skills/library/api-patterns.md) § Auth.
-- Roundtrip: GET-modify-PUT per [../domain-skills/library/api-patterns.md](../domain-skills/library/api-patterns.md) § GET-modify-PUT roundtrip. Always include both `outputFlag` params.
-- **Always re-GET before the next PUT** — stale `objectVersion` → HTTP 500. Same file § Stale objectVersion.
-- Non-IANA TZ → HTTP 400 ERR006. Same file § Server-side TZ validation.
+- Auth flow — see [../domain-skills/library/api-patterns.md](../domain-skills/library/api-patterns.md) § Auth.
+- Roundtrip — see same file § GET-modify-PUT roundtrip. Always include both `outputFlag` params.
+- PUT staleness trap — see same file § Stale object version.
+- TZ validation — see same file § Server-side TZ validation.
 
 ## Capture anything new
 
