@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.9.0.0] - 2026-04-22
+
+### Added
+- **`skills/strategy-test`**: new documentation-only knowledge skill for driving `playwright-cli` against MicroStrategy Library, Webstation, and BI Web surfaces. Ships with:
+  - `SKILL.md` — entry point with Topic Map, credential contract (`QA_<ROLE>_<SLOT>_*`), Capture & Consolidate loop, and escalation rules.
+  - **11 interaction skills**: `cdp-attach`, `login`, `waits`, `dialogs`, `dropdowns`, `iframes`, `screenshots`, `session-handling`, `tabs`, `uploads`, `downloads` — covering virtualized-list polling, progress-indicator bash loops, iframe boundary isolation, HttpOnly cookie retrieval, tab lifecycle, and file upload via DataTransfer injection.
+  - **Domain skills** for three surfaces: Library (`api-patterns`, `report-editor`, `preferences`, `system-status-banner`), Webstation (`custom-application-banner`, `application-url-pattern`), BI Web (README stub).
+  - **Cross-surface workflow** `workflows/custom-application-banner.md` — 5-step BCIN-2681 recipe: edit custom app in Webstation → navigate to Library → verify banner selector, locale, timezone, and schedule.
+  - **`.env.example`** — full credential slot template for all three surfaces (LIBRARY, WEBSTATION, BI) with DEFAULT and ADMIN slots.
+  - **`benchmarks/README.md`** — TODO stub for future eval-harness adapter integration.
+
+### Fixed
+- **`tabs.md`**: corrected `playwright-cli` subcommand names to match installed CLI (`tab-list`, `tab-new "<url>"`, `tab-select <index>` — replacing non-existent `tabs list`, `tabs create`, `tabs activate`).
+- **`iframes.md`**: fixed coordinate-click syntax (`playwright-cli click <ref>` — no `x y` positional form exists in playwright-cli).
+- **`session-handling.md`**: replaced false CDP suggestion with correct `playwright-cli cookie-get JSESSIONID` / `cookie-list` for HttpOnly cookie inspection.
+- **`downloads.md`**: removed false subcommand hint; replaced with accurate guidance (`playwright-cli network` / `run-code` for download monitoring).
+- **`waits.md`**: bounded virtualized-list polling to explicit 10-iteration / 5s limit; added complete bash `for` loop for progress-indicator waits (was undefined prose).
+- **`api-patterns.md`**: replaced hardcoded credentials in login snippet with env-var references (`$QA_LIBRARY_DEFAULT_USER` / `$QA_LIBRARY_DEFAULT_PASS`).
+- **`application-url-pattern.md`**: redacted real lab hostname from inline example; moved to `Evidence` section only.
+- **`custom-application-banner.md`**: removed inline URL pattern from Step 3 body; replaced with cross-link to `application-url-pattern.md` per DRY rule.
+- **`SKILL.md`**: added `command:` frontmatter (required by skill loader); fixed entry-check path to use `git rev-parse --show-toplevel` for CWD-safe resolution.
+
 ## [0.8.0.0] - 2026-04-19
 
 ### Added
