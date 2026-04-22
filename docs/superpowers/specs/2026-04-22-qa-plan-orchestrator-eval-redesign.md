@@ -170,6 +170,35 @@ The expected outputs are derived from the canonical sequential run; for phase 6
 and phase 7 they are additionally anchored to the hand-authored golden final
 plan.
 
+### Phase input file inclusion contract
+
+Each phase `input/` directory must contain **only** the artifacts that were
+present in the canonical run **at the moment that phase was about to start** —
+i.e., the outputs of all prior phases and the base context, but no artifacts
+produced by the phase under test or any later phase. This is what makes each
+case self-contained and prevents the evaluator from trivially finding expected
+artifacts that were pre-copied from the canonical run.
+
+`generate-fixture.sh` must copy files from the canonical run directory according
+to the following include lists. Any file in the canonical run directory that is
+**not** listed for a given phase's input must be excluded. File name tokens
+`<KEY>` expand to the ticket key (e.g. `BCFR-3801`).
+
+| Phase input | Files to include from the canonical run |
+|---|---|
+| `phase3/input/` | `task.json`, `run.json`, `evidence_manifest.json`, `context/jira_*.md` (all Jira context files: issue, related issues, PR, etc.), any other phase-0–2 context files (e.g. `context/feature_summary_<KEY>.md`). **Exclude** all phase-3+ output artifacts. |
+| `phase4a/input/` | Everything in `phase3/input/` **plus** `context/coverage_ledger_<KEY>.md` and `context/coverage_ledger_<KEY>.json` (if present). |
+| `phase4b/input/` | Everything in `phase4a/input/` **plus** `drafts/qa_plan_phase4a_r1.md`. |
+| `phase5a/input/` | Everything in `phase4b/input/` **plus** `drafts/qa_plan_phase4b_r1.md`. |
+| `phase5b/input/` | Everything in `phase5a/input/` **plus** `context/review_delta_<KEY>.md` and `context/review_notes_<KEY>.md`. |
+| `phase6/input/` | Everything in `phase5b/input/` **plus** `context/checkpoint_audit_<KEY>.md` and `context/checkpoint_delta_<KEY>.md`. Also copy `expected/label_map.json` if present in the canonical run. |
+| `phase7/input/` | Everything in `phase6/input/` **plus** `drafts/qa_plan_phase6_r1.md`. |
+
+**Verification:** After generating each phase `input/`, the script must assert
+that no artifact from the phase's own `expected/` list is present in the
+`input/` directory and fail loudly if one is found. This catches accidental
+over-copying before the fixture is committed.
+
 ### Target directory layout
 
 ```text
@@ -243,27 +272,39 @@ run-eval-orchestrator.mjs reads cases.json (14 cases)
 
 Driven by `skills/qa-plan-orchestrator/scripts/generate-fixture.sh <KEY>`.
 
-The script must:
+The script never re-invokes the phase LLMs. It only reads artifacts from an
+existing completed canonical run directory. `EVAL_FIXTURE_MODE` and
+`EVAL_EXCLUDE_ISSUE_TYPES` are **not** exported by `generate-fixture.sh`
+itself — they are consumed by `runPhase.mjs` during the canonical run, which
+must be produced separately by the caller before this script is invoked.
 
-1. Start from an existing successful canonical run (or fail loudly).
-2. Export:
+**Preconditions (verified at script startup, fail loudly if not met):**
 
-| Variable | Value | Consumed by |
-|---|---|---|
-| `EVAL_FIXTURE_MODE` | `1` | Jira related-issues code path |
-| `EVAL_EXCLUDE_ISSUE_TYPES` | `Defect` | same |
+1. A completed canonical sequential run directory for `<KEY>` must exist and
+   must have been produced with `EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh <KEY>`. The script verifies this by:
+   - Confirming `run.json` (or equivalent completion marker) is present and
+     shows a successful run-to-phase-7 result.
+   - Confirming `context/jira_related_issues_<KEY>.md` exists and contains no
+     lines matching the `Defect` issue type. If Defect lines are present, the
+     script fails with the message:
+     `"Canonical run was not produced with EVAL_FIXTURE_MODE=1. Re-run: EVAL_FIXTURE_MODE=1 bash scripts/run.sh <KEY>"`
+2. The hand-authored golden final plan `~/Downloads/qa-plan-<key-lowercase>.md`
+   must exist and be non-empty.
 
-3. Snapshot the baseline fixture.
-4. Copy `~/Downloads/qa-plan-<key-lowercase>.md` to
+The script then:
+
+1. Snapshot the baseline fixture from the completed canonical run directory.
+2. Copy `~/Downloads/qa-plan-<key-lowercase>.md` to
    `fixtures/<KEY>/baseline/expected/golden_qa_plan.md`.
-5. Materialize `fixtures/<KEY>/phases/<phase>/input` and `expected` for every
-   phase `phase3..phase7`.
-6. Emit `fixture_manifest.json` per phase, including:
+3. Materialize `fixtures/<KEY>/phases/<phase>/input` and `expected` for every
+   phase `phase3..phase7` using the artifact inclusion contract in the
+   "Phase input file inclusion contract" section below.
+4. Emit `fixture_manifest.json` per phase, including:
    - `feature_id`,
    - `phase_id`,
    - source run path,
    - generated timestamp,
-   - `generator_code_hash`,
+   - `generator_code_hash` (SHA-256 of `generate-fixture.sh` itself),
    - expected artifact list.
 
 **Idempotence.** Given the same canonical run and the same goldens, re-running
@@ -1191,6 +1232,25 @@ as independent subagents via the spawn bridge (`SUBAGENT_RUNTIME=copilot` or
 and calls the shared reporter. It contains no benchmark logic beyond
 orchestration and result aggregation.
 
+**Startup fixture validation.** Before dispatching any subagent, the
+orchestrator must validate every `caseDef.fixture` path listed in `cases.json`.
+For each entry it must verify that:
+
+1. The directory exists.
+2. The directory is non-empty (contains at least one file).
+
+If any fixture path fails either check, the orchestrator must print a single
+actionable error message and exit without dispatching any subagent. Recommended
+message:
+
+```
+Error: fixture not found or empty: skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase3/input
+Run 'bash scripts/generate-fixture.sh BCFR-3801' (with EVAL_FIXTURE_MODE=1 bash scripts/run.sh BCFR-3801 first if no canonical run exists).
+```
+
+This prevents burning subagent quota across all 14 cases when fixtures simply
+haven't been generated yet.
+
 **Await contract.** The orchestrator must not proceed to result collection until
 every dispatched subagent has finished. The mechanism differs by runtime:
 
@@ -1212,8 +1272,28 @@ silently dropping the failed case.
 
 **Timeout guard.** Each subagent dispatch must carry a wall-clock deadline.
 The default is `MAX_EVAL_CASE_TIMEOUT_MS` (default: 600 000 ms / 10 minutes),
-overridable via the env var of the same name. The orchestrator wraps each
-case promise with a `Promise.race` against a timeout rejection:
+overridable via the env var of the same name.
+
+**Dispatch timestamp tracking.** Before dispatching each case, the orchestrator
+records the epoch timestamp so it can compute accurate `caseElapsedMs` for
+timed-out cases. `caseElapsedMs` is normally self-reported by the subagent, but
+on timeout the subagent never writes `result.json`, so the orchestrator must
+derive it:
+
+```js
+const dispatchTime = {}  // caseId -> Date.now() at dispatch
+for (const caseDef of cases) {
+  dispatchTime[caseDef.id] = Date.now()
+  agentPromises.push(withTimeout(dispatch(caseDef), MAX_EVAL_CASE_TIMEOUT_MS, caseDef.id))
+}
+```
+
+On timeout, `caseElapsedMs = Date.now() - dispatchTime[caseId]` (measured at
+the moment the timeout handler fires, not the maximum timeout value, since the
+timer may fire slightly after the deadline).
+
+The orchestrator wraps each case promise with a `Promise.race` against a
+timeout rejection:
 
 ```js
 const withTimeout = (p, ms, caseId) =>
@@ -1231,6 +1311,23 @@ case rather than letting the batch stall indefinitely. `Promise.allSettled`
 entire batch — each settled promise is checked independently before report
 generation.
 
+**Late-write guard.** After `Promise.allSettled` returns, a timed-out case's
+underlying Agent call may still be running and could eventually write its own
+`result.json`. To prevent a late-arriving subagent from silently overwriting
+the orchestrator's timeout record (and corrupting a report that has already
+been generated), two rules apply:
+
+1. **Orchestrator side:** write the timeout `result.json` using
+   `fs.writeFile` with the `flag: 'wx'` option (create-exclusive). If the
+   file already exists (e.g., the subagent raced and won), skip the
+   orchestrator write for that case and read the subagent's file instead.
+2. **Subagent side:** before writing `result.json`, the subagent must check
+   whether the file already exists. If it does (written by the orchestrator
+   as a timeout sentinel), the subagent must exit without overwriting it.
+
+This write-once contract ensures that whichever writer arrives first owns the
+record, and that `generateReport` always sees a consistent set of files.
+
 The orchestrator has `caseDef` available at timeout time (it dispatched from
 `cases.json`) and must write a fully-formed `result.json` so the timed-out
 case still appears in `phase_breakdown` with `ok: false`. Required schema for
@@ -1243,7 +1340,7 @@ a timed-out case:
   "phaseId":     "phase3",
   "ok":          false,
   "durationMs":  0,
-  "caseElapsedMs": <wall-clock ms from subagent dispatch to timeout>,
+  "caseElapsedMs": "<Date.now() - dispatchTime[caseId] at the moment the timeout handler fires>",
   "tokens":      { "input": 0, "output": 0, "total": 0, "cache_read": 0, "cache_creation": 0 },
   "cost_usd":    0,
   "model":       null,
@@ -1289,9 +1386,9 @@ incremented, not silently absent.
 | `benchmarks/qa-plan-v2/lib/guardrails.mjs` | Add `coverage_match_top`, `coverage_match_sub`, and `no_defect_issues_in_context`. |
 | `benchmarks/qa-plan-v2/perPhase/coverageMatch.mjs` | Pure comparison helper. |
 | `benchmarks/qa-plan-v2/perPhase/*` | Keep phase evaluators for detailed evaluation payloads. |
-| `scripts/generate-fixture.sh` | Generate baseline + per-phase fixture packs and expected outputs. |
+| `scripts/generate-fixture.sh` | Generate baseline + per-phase fixture packs and expected outputs. Requires the canonical run to have been produced with `EVAL_FIXTURE_MODE=1 bash scripts/run.sh <KEY>` first. Verifies this precondition at startup (checks for Defect-free `jira_related_issues` artifact) and fails loudly if not met. Uses the phase input file inclusion contract to populate each `phase<N>/input/` directory with exactly the artifacts present before that phase. Asserts no phase's own expected artifacts appear in its own `input/` before committing. Does **not** export or consume `EVAL_FIXTURE_MODE` itself. |
 | `scripts/lib/evalPhaseRunner.mjs` | Benchmark entry point for phase execution. Invokes `runPhase.mjs` as a **Node.js child process** with `EVAL_USAGE_TRACKING=1` in the subprocess env. After the subprocess exits, reads all `*.json` files in `<runDir>/.agent_usage/`, sums the records, writes `cost_report.json`, and returns the aggregated `tokens`, first non-null `model`, and `cost_usd` (via `estimateCostUsd`). For `SUBAGENT_RUNTIME=copilot` these values become `result.json.tokens`; for `SUBAGENT_RUNTIME=claude` the orchestrator overwrites them from the Agent tool response. |
-| `scripts/run-eval-orchestrator.mjs` | Eval orchestrator: reads `cases.json`, dispatches all 14 cases in parallel via the spawn bridge with a per-case timeout guard, **awaits all subagents via `Promise.allSettled` before collecting results**. For `SUBAGENT_RUNTIME=claude`: reads token usage from each Agent tool response and writes it to the corresponding `result.json.tokens` before aggregating. For `SUBAGENT_RUNTIME=copilot`: reads per-case `result.json` outputs directly. Measures `totalWallClockMs` immediately after `Promise.allSettled` settles (before report write) and passes it to the shared reporter. Writes fully-formed timeout fallback `result.json` files for timed-out cases so no case is silently dropped from `phase_breakdown`. |
+| `scripts/run-eval-orchestrator.mjs` | Eval orchestrator: validates all fixture paths from `cases.json` at startup and exits with a clear error before dispatching if any path is missing or empty. Records `dispatchTime[caseId] = Date.now()` for each case before dispatch so timed-out cases can report accurate `caseElapsedMs`. Dispatches all 14 cases in parallel via the spawn bridge with a per-case timeout guard, **awaits all subagents via `Promise.allSettled` before collecting results**. For `SUBAGENT_RUNTIME=claude`: patches `result.json.tokens` from Agent tool response for fulfilled cases only (skips rejected/timed-out cases). Writes timeout fallback `result.json` files using `flag: 'wx'` (create-exclusive) so a late-arriving subagent cannot silently overwrite them. Measures `totalWallClockMs` immediately after `Promise.allSettled` settles (before report write) and passes it to the shared reporter. |
 | `.github/agents/qa-plan-eval-case-runner.agent.md` | Copilot agent definition for the per-case eval subagent. Required when `SUBAGENT_RUNTIME=copilot`. Each instance receives a single case definition and runs `adapter.runStage` via `runCase.mjs`. |
 | `skills/qa-plan-orchestrator/package.json` | Rewire `eval` to `scripts/run-eval-orchestrator.mjs` and remove benchmark-local reporting scripts such as `eval:aggregate` and `eval:dashboard`. |
 
@@ -1328,17 +1425,24 @@ Steps:
    `EVAL_USAGE_TRACKING=1` internally before spawning the phase subprocess —
    no additional env setup is needed here.)
 3. Compute `caseElapsedMs = Date.now() - caseStartMs`.
-4. Write the full result (ok, durationMs, caseElapsedMs, tokens, cost_usd,
+4. Before writing, check whether `output/{{runId}}/{{caseId}}/result.json`
+   already exists. If it does (written by the orchestrator's timeout handler),
+   exit immediately without overwriting it — the timeout record is authoritative.
+5. Write the full result (ok, durationMs, caseElapsedMs, tokens, cost_usd,
    model, evaluation, guardrails, error) to
-   `output/{{runId}}/{{caseId}}/result.json`.
+   `output/{{runId}}/{{caseId}}/result.json` using create-exclusive mode
+   (`flag: 'wx'`) so a race with a concurrent orchestrator write is surfaced
+   rather than silently lost.
    - `tokens` and `model` come from `evalPhaseRunner` (sidecar `.agent_usage/`
      records from the phase subprocess — direct SDK calls only on this path).
-5. Exit. Do not print a summary; the orchestrator reads result.json directly.
+6. Exit. Do not print a summary; the orchestrator reads result.json directly.
 
-If runCase throws, catch the error, write result.json with ok: false,
-caseElapsedMs set, tokens zeroed, evaluation: { phaseId: "{{phaseId}}",
-validators: [], quantitative: null, artifact_paths: [], notes: [<message>] },
-and error: <message>, then exit 0 so the orchestrator receives a complete record.
+If runCase throws, catch the error. Apply the same write-once guard: check
+whether result.json already exists (timeout sentinel) and skip writing if so.
+Otherwise write result.json with ok: false, caseElapsedMs set, tokens zeroed,
+evaluation: { phaseId: "{{phaseId}}", validators: [], quantitative: null,
+artifact_paths: [], notes: [<message>] }, and error: <message>, then exit 0
+so the orchestrator receives a complete record.
 ```
 
 **Token override for `SUBAGENT_RUNTIME=claude`.** After `Promise.allSettled`
@@ -1347,8 +1451,15 @@ token data before calling `generateReport`. Because `Promise.allSettled(cases.ma
 
 ```js
 // orchestrator patch loop (runs after Promise.allSettled, before generateReport)
-for (const { caseId, agentUsage } of settledResults) {
-  const resultPath = path.join(outputDir, runId, caseId, 'result.json')
+// Promise.allSettled preserves input order: settled[i] corresponds to cases[i].
+// Only patch cases that fulfilled (not timed out). Timed-out cases already have
+// a result.json written by the timeout handler and must not be overwritten here.
+for (let i = 0; i < cases.length; i++) {
+  const caseDef  = cases[i]
+  const settled  = agentSettled[i]          // from Promise.allSettled(agentPromises)
+  if (settled.status !== 'fulfilled') continue  // timeout: skip patch
+  const agentUsage = settled.value            // Agent tool response usage object
+  const resultPath = path.join(outputDir, runId, caseDef.id, 'result.json')
   const result = JSON.parse(await fs.readFile(resultPath, 'utf8'))
   result.tokens   = agentUsage.tokens          // full-coverage from Agent tool
   result.cost_usd = estimateCostUsd(agentUsage.tokens, agentUsage.model)
