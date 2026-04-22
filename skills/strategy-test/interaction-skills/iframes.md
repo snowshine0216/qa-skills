@@ -37,7 +37,7 @@ idoc.querySelector('<your-selector>');
 
 ## When to reach into the iframe vs use coordinate clicks
 
-- **Coordinate clicks** (`playwright-cli click x y` or refs from `snapshot` that include iframe content) — default, pass through the compositor.
+- **Coordinate clicks** (refs from `playwright-cli snapshot` that include iframe content, or `playwright-cli click <ref>`) — default, pass through the compositor.
 - **Reach into `contentDocument`** — only when you need to query hidden state (e.g., inspecting a readonly input's attributes) that coordinate clicks can't get at.
 
 ## TODO

@@ -31,7 +31,7 @@ Imports, report runs, and other long-running actions are vulnerable to session t
 
 ## Why you can't read the cookie from JS
 
-`document.cookie` won't show `JSESSIONID` because of the `HttpOnly` flag. This is intentional — don't try to work around it. If you need the cookie for an API call, rely on the browser's automatic cookie attachment (same origin) or fetch it via the CDP `Network.getCookies` from inside playwright-cli.
+`document.cookie` won't show `JSESSIONID` because of the `HttpOnly` flag. This is intentional — don't try to work around it. If you need to inspect the cookie value, use `playwright-cli cookie-get JSESSIONID` or `playwright-cli cookie-list` — these access the browser cookie store directly and work for HttpOnly cookies.
 
 ## TODO
 

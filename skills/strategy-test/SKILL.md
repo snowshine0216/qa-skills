@@ -69,7 +69,7 @@ strategy-test owns its own evolution loop. Findings are captured here — not in
 Before starting any work, check `drafts/inbox.md`. If it exists and has entries, run the **Consolidate** step below first. Leftover entries are prior-session debris — do not stack new captures on top.
 
 ```bash
-test -s skills/strategy-test/drafts/inbox.md && echo "Consolidate leftovers before starting new captures"
+test -s "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/skills/strategy-test/drafts/inbox.md" && echo "Consolidate leftovers before starting new captures"
 ```
 
 ### Capture (during the session — default stance: liberal)

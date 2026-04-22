@@ -10,11 +10,15 @@ playwright-cli goto <url>
 
 ## When the built-in wait is not enough
 
-- **Virtualized lists** render in stages — initial snapshot may show 0 options even though the list is populating. Poll: take a snapshot → if zero, wait 500ms → re-snapshot → repeat up to N times.
-- **Progress indicators** (e.g. long report runs, import previews) — wait for the indicator to disappear:
+- **Virtualized lists** render in stages — initial snapshot may show 0 options even though the list is populating. Poll: take a snapshot → if zero, wait 500ms → re-snapshot → repeat up to **10 times** (5s total). After 10 retries, report blocked.
+- **Progress indicators** (e.g. long report runs, import previews) — wait for the indicator to disappear. playwright-cli has no built-in poll loop; implement as:
   ```bash
-  playwright-cli eval "() => !document.querySelector('.mstr-progress-bar, .loading-indicator')"
-  # loop until this returns true
+  for i in $(seq 1 20); do
+    result=$(playwright-cli eval "() => !document.querySelector('.mstr-progress-bar, .loading-indicator')")
+    [ "$result" = "true" ] && break
+    sleep 1
+  done
+  # After 20 iterations (~20s), report blocked if still loading
   ```
 - **Banner render** after navigating to `/app/config/<id>` — session redirect adds a detour through `/auth/ui/loginPage`. Wait for the banner selector rather than a fixed timeout:
   ```bash

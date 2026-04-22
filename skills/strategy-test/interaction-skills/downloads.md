@@ -7,12 +7,10 @@
 # Trigger the download action (export, save-as, etc.) via the UI
 playwright-cli click <ref-to-export-button>
 
-# Check playwright-cli --help for download/save-download subcommands.
-# Most downloads are triggered programmatically — look for a download event
-# in the browser's network activity rather than querying DOM for a[download].
+# playwright-cli has no built-in download subcommand.
+# Monitor via: playwright-cli network (lists all requests since page load)
+# Or intercept the download event via: playwright-cli run-code "<js to hook download>"
 ```
-
-(Exact download-handling command depends on playwright-cli version. Use `playwright-cli --help` to find `download` / `save-download` subcommands if present.)
 
 ## Long downloads and session expiry
 
