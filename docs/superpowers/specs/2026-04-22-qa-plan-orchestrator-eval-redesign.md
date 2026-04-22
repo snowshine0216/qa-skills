@@ -58,6 +58,16 @@ Execution invariants:
   a single-process semaphore or the Claude CLI's `--concurrency` flag. Subagent
   runtime is controlled by `SUBAGENT_RUNTIME` env var: `copilot` (default) or
   `claude`.
+- **Execution context for `SUBAGENT_RUNTIME=claude`:** `run-eval-orchestrator.mjs`
+  is not a standalone Node.js script on this path — it is invoked by a Claude Code
+  agent operating under `SPAWN_BRIDGE=orchestrator`. The spawn bridge routes each
+  `runSubagent()` call back to that outer Claude Code agent as an Agent tool call.
+  Because the orchestrator collects all 14 case promises via `.map()` before
+  awaiting any of them (i.e., all `runSubagent()` calls return promises in a single
+  synchronous frame), the Claude Code agent sees all 14 Agent tool requests within
+  the same response turn and dispatches them in parallel. No explicit batching or
+  semaphore is needed — the parallelism emerges from the JavaScript event loop
+  completing the `.map()` before any `await` yields control.
 
 ## Scope & non-goals
 
@@ -284,9 +294,11 @@ must be produced separately by the caller before this script is invoked.
    must have been produced with `EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh <KEY>`. The script verifies this by:
    - Confirming `run.json` (or equivalent completion marker) is present and
      shows a successful run-to-phase-7 result.
-   - Confirming `context/jira_related_issues_<KEY>.md` exists and contains no
-     lines matching the `Defect` issue type. If Defect lines are present, the
-     script fails with the message:
+   - If `context/jira_related_issues_<KEY>.md` exists, confirming it contains no
+     lines matching the `Defect` issue type. A missing file is acceptable — it
+     indicates the ticket has no related issues and is a valid canonical run
+     state. If the file exists and Defect lines are present, the script fails
+     with the message:
      `"Canonical run was not produced with EVAL_FIXTURE_MODE=1. Re-run: EVAL_FIXTURE_MODE=1 bash scripts/run.sh <KEY>"`
 2. The hand-authored golden final plan `~/Downloads/qa-plan-<key-lowercase>.md`
    must exist and be non-empty.
@@ -481,7 +493,13 @@ This gives a clean signal for "how long did the phase itself take". The
 `result.json` top-level `durationMs` field reflects this same value. The full
 case elapsed time (including fixture hydration, phase execution, evaluator, and
 guardrail time) is recorded as `caseElapsedMs` in each `result.json`, measured
-by the per-case subagent from subagent start to `result.json` write.
+by the per-case subagent from subagent start to `result.json` write. For
+timed-out cases where the subagent never writes `result.json`, the orchestrator
+derives `caseElapsedMs = Date.now() - dispatchTime[caseId]` — this includes
+spawn scheduling overhead and will therefore be slightly higher than a
+self-reported value for equivalent work. These two measurement origins are
+intentionally different; compare `caseElapsedMs` values only within the same
+measurement path (normal vs timeout).
 
 **Token tracking — two-level design.**
 
@@ -1125,11 +1143,20 @@ Fields:
 - `ok` — `true` only when the phase executed without error **and** all validators
   passed. A phase execution error sets `ok: false` and populates `error`.
 - `durationMs` — phase execution time only (see `durationMs` scope above).
-- `caseElapsedMs` — full elapsed time for the subagent case, measured from
-  subagent start to `result.json` write. Includes fixture hydration
-  (`allocIsolatedRunDir`), phase execution, perPhase evaluator, and guardrail
-  time. Used for diagnosing slow cases where phase execution time alone is
-  misleading. Always present; use `0` if timing is unavailable.
+- `caseElapsedMs` — full elapsed time for the subagent case. Includes fixture
+  hydration (`allocIsolatedRunDir`), phase execution, perPhase evaluator, and
+  guardrail time. Used for diagnosing slow cases where phase execution time alone
+  is misleading. Always present; use `0` if timing is unavailable.
+  **Measurement origin differs by case outcome:**
+  - *Normal case:* self-reported by the subagent as `Date.now() - caseStartMs`
+    where `caseStartMs` is recorded at subagent startup. This excludes spawn
+    scheduling and network overhead between `dispatchTime` and subagent start.
+  - *Timeout case:* derived by the orchestrator as
+    `Date.now() - dispatchTime[caseId]` at the moment the timeout handler fires.
+    This includes spawn scheduling overhead, so it is typically slightly larger
+    than an equivalent self-reported value.
+  Compare `caseElapsedMs` values only within the same measurement origin (normal
+  vs timeout cases); the difference in origins is intentional and documented.
 - `tokens` — case-level token usage. For `SUBAGENT_RUNTIME=claude`: written by
   the orchestrator from the Agent tool response (full coverage). For
   `SUBAGENT_RUNTIME=copilot`: summed from `cost_report.json` entries (direct
@@ -1254,11 +1281,15 @@ haven't been generated yet.
 **Await contract.** The orchestrator must not proceed to result collection until
 every dispatched subagent has finished. The mechanism differs by runtime:
 
-- **`SUBAGENT_RUNTIME=claude`** (Claude Code Agent tool): dispatch each case
-  with `Agent({ ... })` wrapped in the timeout guard, and
-  `await Promise.allSettled(agentPromises)`. All 14 Agent calls are submitted
-  in a single message to maximize parallelism; settlement happens when the last
-  agent resolves or its timeout fires.
+- **`SUBAGENT_RUNTIME=claude`** (Claude Code Agent tool): `run-eval-orchestrator.mjs`
+  is executed by an outer Claude Code agent under `SPAWN_BRIDGE=orchestrator`. The
+  orchestrator calls `runSubagent(caseDef)` (via the spawn bridge) for each of the
+  14 cases inside a `.map()`, collecting all promises before any `await`. Because
+  the entire `.map()` completes synchronously in one JavaScript frame, all 14
+  Agent tool requests are visible to the Claude Code agent within the same response
+  turn, which dispatches them in parallel. The orchestrator then awaits settlement:
+  `await Promise.allSettled(agentPromises)`. Settlement happens when the last agent
+  resolves or its timeout fires.
 - **`SUBAGENT_RUNTIME=copilot`** (Copilot `runSubagent`): `runSubagent` is
   async and awaitable; use
   `Promise.allSettled(cases.map(c => withTimeout(runSubagent(...), MAX_EVAL_CASE_TIMEOUT_MS, c.id)))`.
@@ -1470,9 +1501,10 @@ for (let i = 0; i < cases.length; i++) {
 
 The Agent tool captures all Claude API calls made during the subagent run,
 including nested spawn-bridge agents, so this provides complete token visibility
-for the Claude path. The patch runs synchronously after settlement and before
-aggregation; no result.json is read by `generateReport` until all patches are
-applied.
+for the Claude path. The patch loop runs sequentially (awaiting each async
+`fs.readFile` / `fs.writeFile` in turn) after `Promise.allSettled` returns and
+before `generateReport` is called; no result.json is read by `generateReport`
+until all patches are applied.
 
 In Claude Code mode (`SUBAGENT_RUNTIME=claude`) the orchestrator dispatches via
 the Agent tool with the same template rendered as the `prompt` parameter — no
