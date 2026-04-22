@@ -433,9 +433,31 @@ Recommended design:
   - thresholds.
 - `runStage`:
   1. hydrates the phase input fixture into `runDir`,
-  2. invokes the real phase implementation once,
+  2. invokes the real phase implementation once via `scripts/lib/evalPhaseRunner.mjs`
+     (same helper the live adapter uses), passing `{ phaseId, featureId, runDir, env }`,
   3. compares produced artifacts against that phase's expected outputs,
-  4. returns `evaluation.phaseId = caseCtx.phaseId`.
+  4. returns the full stage result shape:
+     ```js
+     {
+       ok,
+       durationMs,         // wall-clock from evalPhaseRunner
+       tokens: {           // summed from runDir/cost_report.json by evalPhaseRunner
+         input, output, total, cache_read, cache_creation,
+       },
+       cost_usd,           // summed from runDir/cost_report.json by evalPhaseRunner
+       evaluation: {
+         phaseId,          // = caseCtx.phaseId
+         validators,
+         quantitative,
+         artifact_paths,
+         notes,
+       },
+     }
+     ```
+
+  If `cost_report.json` is absent or malformed, `evalPhaseRunner` returns
+  zero-valued token fields (same behaviour as in the live adapter — token
+  tracking is observability, not a gate condition).
 
 Hydration is a **recursive file copy** from `fixtureDir/input/` into the
 isolated `runDir`. Do not symlink and do not mutate the source fixture tree.
@@ -671,6 +693,11 @@ Stage-level report rendering must expose, at minimum:
 - `tokens.total` and the token breakdown when available
 - `cost_usd`
 
+MD/HTML column specs:
+
+- **Stage table**: `Stage | Verdict | Duration (ms) | Tokens | Cost (USD)`
+- **Phase breakdown table**: `Phase | Cases | Pass Rate | Mean Duration (ms) | Total Tokens | Total Cost (USD)`
+
 ### Recommended option — shared reporter extension
 
 **Pros**
@@ -747,7 +774,9 @@ Recommended combined-report fields:
       case_count,
       pass_rate,
       total_duration_ms,
-      total_tokens,
+      total_tokens: {             // full breakdown object, matching stage-level shape
+        input, output, total, cache_read, cache_creation,
+      },
       total_cost_usd,
       report_path,
     },
@@ -755,13 +784,17 @@ Recommended combined-report fields:
       case_count,
       pass_rate,
       total_duration_ms,
-      total_tokens,
+      total_tokens: {             // full breakdown object, matching stage-level shape
+        input, output, total, cache_read, cache_creation,
+      },
       total_cost_usd,
       report_path,
     },
   },
   combined_duration_ms,
-  combined_tokens,
+  combined_tokens: {              // full breakdown object, matching stage-level shape
+    input, output, total, cache_read, cache_creation,
+  },
   combined_cost_usd,
   phase_breakdown,
 }
@@ -781,6 +814,30 @@ Recommended combined-verdict rule:
 - A live-truth failure is benchmark-blocking even if the phase-matrix run is
   green, because the purpose of the live-truth path is to catch integration or
   orchestration regressions hidden by fixture-backed execution.
+
+### `eval:benchmark` early-exit policy
+
+`run-benchmark-suite.mjs` must distinguish **case-level failures** (phases
+produce bad output, guardrails fail) from **adapter/process-level errors**
+(adapter throws, subprocess crashes before writing any report).
+
+- **Case-level failures are not early-exit triggers.** Both phases run
+  regardless of case pass rates; the combined report records both sub-reports
+  and the combined verdict reflects each mode's pass rate.
+- **Adapter/process error on phase-matrix is an early-exit trigger.** If the
+  phase-matrix invocation exits non-zero before writing
+  `reports/phase-matrix/benchmark_report.json`, `run-benchmark-suite.mjs` must
+  log the error, skip the live-truth run, write no combined report, and exit
+  non-zero. Rationale: `combineBenchmarkReports` requires both sub-report paths
+  to exist; proceeding with a missing phase-matrix report would produce a
+  misleading combined artifact.
+- **Adapter/process error on live-truth does not suppress the combined report.**
+  If the live-truth run exits non-zero before writing its report, treat it as a
+  hard live-truth failure: write the combined report with `live_truth: null` in
+  `mode_breakdown` and set `benchmark_verdict = fail`.
+
+`combineBenchmarkReports` must handle a `null` live-truth path and produce a
+valid (failing) combined report rather than throwing.
 
 ### Decision
 
@@ -936,8 +993,8 @@ Recommended root skill scripts:
 {
   "scripts": {
     "test": "vitest run",
-    "eval": "node ../../lib/eval-harness/run-eval.mjs --adapter-path benchmarks/qa-plan-v2/adapter.phase-fixture.mjs --cases benchmarks/qa-plan-v2/cases.phase-matrix.json --concurrency 14",
-    "eval:live": "node ../../lib/eval-harness/run-eval.mjs --adapter-path benchmarks/qa-plan-v2/adapter.live.mjs --cases benchmarks/qa-plan-v2/cases.live.json --concurrency 1",
+    "eval": "node ../../lib/eval-harness/run-eval.mjs --adapter-path benchmarks/qa-plan-v2/adapter.phase-fixture.mjs --cases benchmarks/qa-plan-v2/cases.phase-matrix.json --concurrency 14 --out benchmarks/qa-plan-v2/reports/phase-matrix",
+    "eval:live": "node ../../lib/eval-harness/run-eval.mjs --adapter-path benchmarks/qa-plan-v2/adapter.live.mjs --cases benchmarks/qa-plan-v2/cases.live.json --concurrency 1 --out benchmarks/qa-plan-v2/reports/live-truth",
     "eval:benchmark": "node benchmarks/qa-plan-v2/run-benchmark-suite.mjs",
     "check:fixtures": "node scripts/checkFixtureStaleness.mjs"
   }
@@ -949,21 +1006,18 @@ allowing all cases to run in parallel. The live run keeps `--concurrency 1`
 because phases within each feature are data-dependent and must execute in
 order.
 
-If `--adapter-path` is rejected during implementation, the fallback is a
-minimal pass-through wrapper script. That fallback is acceptable only if it
-contains **no benchmark logic** beyond forwarding to the shared harness.
-
 ## Shared-library vs skill-specific changes
 
 ### Shared library changes (`lib/eval-harness/`)
 
 | File | Change |
 |---|---|
-| `run-eval.mjs` | Add `--adapter-path` support so benchmark-local adapters can be used without hardcoding a central map. |
-| `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation` and forward `tokens` / `cost_usd` onto each stage result. |
-| `metrics.mjs` | Aggregate `phase_breakdown`, including duration, token, and cost totals / means. |
-| `reporter.mjs` | Render stage performance data, per-phase aggregate sections, and benchmark-suite summary sections in JSON/MD/HTML. Export `combineBenchmarkReports(phaseMatrixReportPath, liveTruthReportPath)` that reads two sub-report JSON files, merges their `mode_breakdown`, sums combined perf totals, promotes `phase_breakdown` from the phase-matrix sub-report, and applies the combined-verdict rule. |
-| tests under `lib/eval-harness/tests/` | Cover adapter-path loading, stage.evaluation propagation, stage token/cost propagation, phase_breakdown rendering, benchmark_report rendering, and combineBenchmarkReports (both-pass, matrix-fail, live-fail, missing sub-report). |
+| `run-eval.mjs` | Add `--adapter-path <path>` flag that accepts a file-system path to a benchmark-local adapter module, bypassing the hardcoded name map entirely. The loaded module must export the same `{ getConfig(), runStage() }` interface as any named adapter. When `--adapter-path` is provided and `--report-name` is not, default `reportName` to `'benchmark_report'`; `--report-name` always overrides. |
+| `schema.mjs` | Add `evaluation` as an optional object field on the stage result schema. The field is unvalidated beyond being a plain object — its internal shape is owned by each adapter's per-phase evaluator. Without this change `runCase.mjs` will silently strip `evaluation` from stage results. |
+| `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation` and forward `tokens` / `cost_usd` onto each stage result. When `raw.evaluation` is absent, omit `stage.evaluation`; do not set it to `undefined`. Implement this change before writing either adapter. |
+| `metrics.mjs` | Aggregate `phase_breakdown`, including duration, token, and cost totals / means. `phase_breakdown` is keyed by `evaluation.phaseId`; cases whose stage result has no `evaluation` are excluded from phase aggregates but still counted in top-level batch metrics. |
+| `reporter.mjs` | Add a `reportName` option to `writeReport()` (default: `'eval_report'`). Benchmark callers pass `reportName: 'benchmark_report'`. Render stage performance data, per-phase aggregate sections, and benchmark-suite summary sections in JSON/MD/HTML. Export `combineBenchmarkReports(phaseMatrixReportPath, liveTruthReportPath)` that reads two sub-report JSON files, merges their `mode_breakdown`, sums combined perf totals, promotes `phase_breakdown` from the phase-matrix sub-report, and applies the combined-verdict rule. Accept `null` for `liveTruthReportPath` and produce a valid failing combined report rather than throwing. |
+| tests under `lib/eval-harness/tests/` | Cover adapter-path loading, stage.evaluation propagation, stage token/cost propagation, phase_breakdown rendering, benchmark_report rendering, and combineBenchmarkReports (both-pass, matrix-fail, live-fail, missing/null live-truth sub-report). |
 
 ### Skill-specific changes (`skills/qa-plan-orchestrator/`)
 
