@@ -93,9 +93,15 @@ skills/strategy-test/
 │   ├── uploads.md
 │   ├── downloads.md
 │   └── session-handling.md
+├── drafts/                                 # GITIGNORED — transient session scratch
+│   └── .gitkeep                            # ensures the folder exists on fresh clone
 └── benchmarks/
     └── README.md                           # TODO stub
 ```
+
+A root-level `.gitignore` entry (`skills/strategy-test/drafts/*` except
+`.gitkeep`) keeps the folder in the tree while hiding every capture
+file. Nothing in `drafts/` is ever committed.
 
 ## 4a. Topic Map (lives in `SKILL.md`)
 
@@ -202,7 +208,8 @@ outgrows the cap.
 - ≤ ~150 lines.
 - Front-matter: `name`, `description`.
 - Sections: **Quick start**, **Credential contract**, **Topic Map**
-  (see §4a), **Non-negotiables**, **Contribute back**.
+  (see §4a), **Capture & consolidate** (inbox template + entry/exit
+  steps, per §7), **Non-negotiables**, **Contribute back**.
 
 ## 6. Seeding Strategy
 
@@ -263,84 +270,139 @@ are created from scratch with minimum-viable snippets covering the
 default flow and a clearly marked `## TODO` section for future
 contributions.
 
-## 7. Knowledge Evolution
+## 7. Knowledge Evolution (Self-Owned)
 
-The skill evolves in **two distinct modes**. Do not conflate them.
+strategy-test handles its own evolution end-to-end. The capture,
+consolidation, and promotion loop lives **inside this skill's folder
+tree** — no dependency on any consumer's bookkeeping schema.
 
-### 7a. Within-run learning (consumer-owned, not this skill)
+### 7a. Session scratch — `drafts/inbox.md`
 
-While a scenario is running, new findings are valuable to the *next
-scenario in the same run* but are **not merged back into
-`strategy-test/`** until post-review. Propagation within a run is the
-**consumer's** responsibility.
+During a session, when the agent encounters a potentially durable
+finding, it appends a structured capture to
+`skills/strategy-test/drafts/inbox.md` (the agent creates the file on
+first capture):
 
-Example: `qa-browser-test` already emits
-`output/qa-browser-test/<run_id>/lessons_learned.md` and
-`scenario_meta_<id>.json`, and later scenarios receive those as
-prompt-injected context. `strategy-test` is stateless for the lifetime
-of a run — it never writes to its own folder tree mid-run.
+```markdown
+---
+captured_at: <ISO 8601 timestamp>
+type: selector | quirk | workflow | url | api | stale
+surface: library | webstation | bi-web | cross-surface
+proposed_destination: <relative path to target file, e.g.
+  domain-skills/webstation/custom-application-banner.md>
+evidence: <ticket id / run id / 1-line context>
+---
 
-Consumers capture raw findings however they already do; `strategy-test`
-imposes no schema on this.
+**Finding:** <1-3 sentences describing what was observed>
+**Snippet:**
+```bash
+<copy-pasteable command or js block>
+```
+**Why:** <1-2 lines on why this isn't obvious from existing files>
+```
 
-### 7b. Cross-run evolution (PR-based)
+The `drafts/` folder is **gitignored**. Nothing in `drafts/` ever
+reaches a PR — it is transient session scratch, fully owned by
+strategy-test and invisible to consumers.
 
-After a run completes (or in a dedicated post-run review), the agent
-asks an **end-of-session contribution checklist**:
+**Capture stance: liberal.** When in doubt, capture. The bar is
+applied at consolidation, not at capture time. A capture that is later
+rejected costs almost nothing; a real finding that is lost costs the
+next agent hours.
 
-1. **Did I discover a new stable selector or an existing one that
-   flipped?** → `domain-skills/<role>/<topic>.md` (or the matching
-   leaf file if promoted).
-2. **Did I work around a framework/iframe/virtualization quirk that
-   `interaction-skills/` didn't cover?** → `interaction-skills/<topic>.md`.
-3. **Did I stitch together a multi-surface flow that no existing
-   `workflows/<name>.md` describes?** → new `workflows/<name>.md` + add
-   entry to the Topic Map in `SKILL.md`.
-4. **Did I find a URL pattern, private API, or request shape not
-   already written down?** → `domain-skills/<role>/api-patterns.md` or
-   the surface README.
-5. **Did I confirm that an existing note is still correct, or find it
-   stale?** → edit the file; never leave stale guidance in place.
+### 7b. End-of-session consolidation
 
-If any answer is yes AND the finding is **durable** (not tied to this
-ticket, this user, this lab env), the agent drafts a PR that:
+Before finishing, the agent runs an **explicit consolidation step**
+declared in `SKILL.md`:
 
-- Adds / edits the right file(s) per §5 conventions.
-- Updates `Related:` cross-links on every connected file.
-- Updates the Topic Map in `SKILL.md` when a new workflow or top-level
-  topic is added.
-- References the source run / ticket as a one-line evidence tag at the
-  bottom of the file (e.g. `Evidence: BCIN-2681 scenario-17`).
-- Never commits: raw pixel coordinates, run narration, secrets,
-  ticket-specific object IDs.
+1. Read `drafts/inbox.md` (if present).
+2. For each entry, apply the §7c bar.
+3. For qualifying entries:
+   - Edit the real target file per §5 conventions (snippet-first,
+     `Related:` line, Why/Gotcha).
+   - Update `Related:` cross-links on every sibling file now connected
+     to this topic.
+   - Update the Topic Map in `SKILL.md` if a new workflow or
+     top-level topic is added.
+   - Apply the Topic Growth Rule (§5) if the edited file now exceeds
+     ~200 lines — promote to a sub-folder in the same diff.
+4. Remove consolidated entries from `drafts/inbox.md`. Leftover
+   below-bar entries stay for next-session triage or are deleted by
+   the agent after explicit review.
+5. Stage the file edits for a PR (or hand to the user, depending on
+   how the session was started). The PR contains **only** edits to
+   real skill files — never the inbox itself.
 
-### 7c. Bar for a contribution
+If the session ends without consolidation (interrupted, crashed,
+handed off), `drafts/inbox.md` persists locally. The next session that
+invokes strategy-test sees the non-empty inbox on startup and is
+instructed (by `SKILL.md`) to consolidate leftovers before capturing
+new entries.
 
-A finding is worth promoting when it meets **all** of:
+### 7c. Bar for promotion
 
-- **Durable** — applies beyond the current ticket / scenario / env.
-- **Non-obvious** — not derivable by reading the source article or the
-  surface README.
-- **Actionable** — has a concrete snippet (selector, command, payload
-  shape, recipe step), not just prose.
-- **Scoped** — lives clearly in one folder per the routing rules (§6);
-  if it spans two, pick the primary and cross-link.
+A finding qualifies only when it meets **all** of:
 
-Below-the-bar findings stay in the consumer's `lessons_learned.md`.
-`strategy-test` is the **curated** layer — aim for signal, not volume.
+- **Durable** — applies beyond the current ticket / scenario / lab env.
+- **Non-obvious** — not derivable by reading existing files.
+- **Actionable** — includes a concrete snippet (selector, command,
+  payload shape, recipe step), not just prose.
+- **Scoped** — maps cleanly to one file per the routing rules (§6);
+  cross-surface findings go to `workflows/` with links to surface
+  files.
 
-### 7d. The default stance
+Below-the-bar entries stay in `drafts/inbox.md` or are deleted.
+strategy-test is the **curated** layer — signal over volume.
 
-`SKILL.md` closes with the browser-harness rule: *"Default to
-contributing."* The checklist is how "default" becomes concrete — the
-agent does not decide in the abstract whether something is worth
-writing down; it runs through the five prompts and promotes what
-qualifies.
+### 7d. Why self-owned (not consumer-owned)
+
+An earlier revision routed strategy-test's evolution input through the
+consumer's `lessons_learned.md` (e.g. qa-browser-test's Stage 8
+output). That design coupled strategy-test's growth to the consumer's
+bookkeeping schema, which would force every future consumer
+(`strategy-browser-test`, ad-hoc scripts, human debugging) to
+implement the same schema before they could contribute.
+
+Self-owned scratch decouples the two layers:
+- Any caller — consumer skill, human, or another agent — invoking
+  strategy-test inherits the capture loop for free.
+- The capture format is defined once, here.
+- Consumers keep their own lessons for their own purposes (per-scenario
+  propagation, run reports, metrics) without being the source of truth
+  for strategy-test.
+
+Consumers may still *feed* the inbox — e.g., a consumer skill can
+explicitly write capture entries to `skills/strategy-test/drafts/inbox.md`
+as part of its own end-of-scenario hook. But the inbox schema and the
+consolidation loop are owned by strategy-test.
+
+### 7e. Safety and isolation
+
+- **No mid-run writes to real files.** The agent never edits
+  `domain-skills/`, `interaction-skills/`, `workflows/`, or `SKILL.md`
+  during a running scenario. Real-file writes happen only in the
+  explicit consolidation step (§7b).
+- **Inbox is per-repo, not per-run.** Parallel sessions in different
+  worktrees each have their own `drafts/inbox.md` because the worktree
+  isolates the filesystem. Within a single worktree, parallel sessions
+  should not both invoke the capture loop — use a distinct worktree
+  per session.
+- **Never commit the inbox.** The `.gitignore` rule is load-bearing;
+  review it at PR time.
+
+### 7f. Default stance
+
+`SKILL.md` closes with: *"Default to capturing during a session, and
+always consolidate before you exit."* Liberal capture + selective
+consolidation = curated skill files without losing transient signal.
 
 ## 8. Runtime Behavior Summary
 
 ```
 consumer ── Skill("strategy-test") ──▶ SKILL.md in context
+                                         │
+                                         ├─▶ On entry: check drafts/inbox.md
+                                         │      └─▶ If non-empty → consolidate leftovers FIRST (§7b)
                                          │
                                          ├─▶ playwright-cli attach --cdp=chrome
                                          │      └─▶ fallback: interaction-skills/cdp-attach.md
@@ -355,8 +417,15 @@ consumer ── Skill("strategy-test") ──▶ SKILL.md in context
                                          │      for every surface the scenario touches
                                          │      └─▶ Then role-specific topic files as needed
                                          │
-                                         └─▶ Read interaction-skills/<topic>.md
-                                                when a step hits that UI mechanic
+                                         ├─▶ Read interaction-skills/<topic>.md
+                                         │      when a step hits that UI mechanic
+                                         │
+                                         ├─▶ During execution: append durable findings
+                                         │      to drafts/inbox.md (§7a)
+                                         │
+                                         └─▶ On exit: consolidate drafts (§7b)
+                                                → edit real files → update Topic Map
+                                                → stage PR → clear consolidated entries
 ```
 
 **Escalation rules** (encoded in SKILL.md):
@@ -389,11 +458,22 @@ needs it.
   promote to a sub-folder with `README.md` as the local topic map, split
   by sub-panel / sub-feature, not by concern.
 - **Consumers inline playwright-cli commands instead of deferring to
-  snippets.** Mitigation: the SKILL.md "Where to look" map is the first
-  thing the agent reads; a single violation is cheap to fix in review.
+  snippets.** Mitigation: the SKILL.md Topic Map is the first thing the
+  agent reads; a single violation is cheap to fix in review.
 - **Operational wiki articles get edited in `knowledge/operational/`
   without reflecting changes into `skills/strategy-test/`.** Accepted for
   v1; a later sync tool could reconcile if drift becomes painful.
+- **`drafts/inbox.md` accumulates orphan entries** when sessions end
+  without consolidating (crash, hand-off, agent exit). Mitigation:
+  `SKILL.md` instructs every session to consolidate leftovers *before*
+  starting new capture; agents therefore clean up prior-session debris
+  on entry. A manual `ls skills/strategy-test/drafts/` audit catches
+  stale state if the entry check is skipped.
+- **Parallel sessions in the same worktree race on `drafts/inbox.md`.**
+  Accepted: parallel consumers must each run in a distinct worktree
+  (per-worktree filesystem isolation handles the conflict). This
+  matches how qa-browser-test already spawns sub-agents in worktrees
+  for parallel scenarios.
 
 ## 11. Acceptance Criteria
 
@@ -425,5 +505,13 @@ needs it.
 - [ ] A consumer can invoke `Skill({ skill: "strategy-test" })`, match a
       cross-surface scenario against the Topic Map, and follow a single
       workflow file to complete the scenario without re-reading source.
-- [ ] `SKILL.md` includes the end-of-session contribution checklist
-      (§7b) so post-run agents have a concrete prompt to run through.
+- [ ] `SKILL.md` includes: the entry check (consolidate leftover inbox
+      first), the in-session capture template pointing at
+      `drafts/inbox.md`, and the explicit end-of-session consolidation
+      step (§7b).
+- [ ] `skills/strategy-test/drafts/` exists with `.gitkeep`; repo-root
+      `.gitignore` contains the rule
+      `skills/strategy-test/drafts/*` + `!skills/strategy-test/drafts/.gitkeep`.
+- [ ] A consumer invoking strategy-test never needs to implement its
+      own lessons schema for the skill to evolve — capture and
+      consolidation happen entirely inside strategy-test.
