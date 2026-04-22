@@ -7,23 +7,32 @@
 ## Purpose
 
 Replace the existing `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/` eval
-with a harness-conformant design that supports both:
+with a harness-conformant design based on a single benchmark mode:
 
-1. **Live sequential eval** — `adapter.runStage` actually invokes the real phase
-   implementation for phases 3–7, so the benchmark still proves end-to-end
-   pipeline truth.
-2. **Phase-matrix eval** — each phase has a fixture-backed input snapshot and a
-   phase-specific expected output, so cases can run in parallel without relying
-   on previous phases to execute in the same run.
-3. Exactly two ticket baselines — `BCFR-3801` (non-user-facing) and
+1. **Phase-matrix eval** is the only benchmark mode — each phase has a
+   fixture-backed input snapshot and a phase-specific expected output, so cases
+   can run in parallel without relying on previous phases to execute in the same
+   run. Sequential production runs are fixture-generation prerequisites, not a
+   second eval mode.
+2. Exactly two ticket baselines — `BCFR-3801` (non-user-facing) and
    `BCIN-976` (user-facing) — each pinned to a hand-authored golden final plan
    in `~/Downloads/qa-plan-bcfr-3801.md` and
    `~/Downloads/qa-plan-bcin-976.md`.
-4. Eval-only exclusion of internal Jira `Defect` issues **during fixture
+3. Eval-only exclusion of internal Jira `Defect` issues **during fixture
    generation only**, never during real-user orchestrator runs.
-5. Shared-harness reporting as the only reporting surface for stage, case, and
+4. Shared-harness reporting as the only reporting surface for stage, case, and
    phase outputs, with targeted shared-library extensions for per-phase
    aggregation and stage performance accounting.
+
+## Terminology
+
+- **Phase** — the primary unit of work in this design (`phase3`, `phase4a`,
+  `phase4b`, `phase5a`, `phase5b`, `phase6`, `phase7`). All aggregation,
+  reporting, and guardrail selection resolve by `phaseId`.
+- **Harness stage** — used only when discussing shared eval-harness internals
+  (the `runCase.mjs` stage object, `stageId` constant). The benchmark adapter
+  exposes one constant harness stage name (`phase_under_test`); logical phase
+  identity always comes from `evaluation.phaseId`, not from `stageId`.
 
 ## Recommended execution model
 
@@ -310,28 +319,45 @@ run-eval-orchestrator.mjs reads cases.json (14 cases)
 ### 1. Fixture generation — baseline + per-phase materialization
 
 
-Driven by `skills/qa-plan-orchestrator/scripts/generate-fixture.sh <KEY>`.
+Driven by:
 
-The script never re-invokes the phase LLMs. It only reads artifacts from an
-existing completed canonical run directory. `EVAL_FIXTURE_MODE` and
+```
+bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh --source-run <path> <KEY>
+```
+
+`--source-run <path>` is a **required** argument specifying the absolute path
+to the already-completed canonical sequential run directory. There is no
+deterministic lookup fallback — the script fails immediately with a usage error
+if this argument is absent:
+
+```
+Usage: generate-fixture.sh --source-run <path> <KEY>
+Error: --source-run is required. Produce the canonical run first:
+  EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh <KEY>
+```
+
+The script never re-invokes the phase LLMs. It only reads artifacts from the
+supplied source-run directory. `EVAL_FIXTURE_MODE` and
 `EVAL_EXCLUDE_ISSUE_TYPES` are **not** exported by `generate-fixture.sh`
 itself — they are consumed by `runPhase.mjs` during the canonical run, which
 must be produced separately by the caller before this script is invoked.
 
-**Preconditions (verified at script startup, fail loudly if not met):**
+**Preconditions (verified at script startup against `--source-run <path>`, fail loudly if not met):**
 
-1. A completed canonical sequential run directory for `<KEY>` must exist and
-   must have been produced with `EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh <KEY>`. The script verifies this by:
-   - Confirming `run.json` (or equivalent completion marker) is present and
-     shows a successful run-to-phase-7 result.
-   - If `context/jira_related_issues_<KEY>.md` exists, confirming it contains no
-     lines matching the `Defect` issue type. A missing file is acceptable — it
-     indicates the ticket has no related issues and is a valid canonical run
-     state. An **empty file** (zero bytes or whitespace-only) is also acceptable
-     and must be treated as Defect-free, not as a missing-file error. If the
-     file exists, is non-empty, and Defect lines are present, the script fails
-     with the message:
-     `"Canonical run was not produced with EVAL_FIXTURE_MODE=1. Re-run: EVAL_FIXTURE_MODE=1 bash scripts/run.sh <KEY>"`
+1. The supplied `<path>` must be a completed canonical sequential run directory
+   for `<KEY>`, produced with
+   `EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh <KEY>`.
+   The script verifies this by:
+   - Confirming `run.json` (or equivalent completion marker) is present at
+     `<path>/run.json` and shows a successful run-to-phase-7 result.
+   - If `<path>/context/jira_related_issues_<KEY>.md` exists, confirming it
+     contains no lines matching the `Defect` issue type. A missing file is
+     acceptable — it indicates the ticket has no related issues and is a valid
+     canonical run state. An **empty file** (zero bytes or whitespace-only) is
+     also acceptable and must be treated as Defect-free, not as a missing-file
+     error. If the file exists, is non-empty, and Defect lines are present, the
+     script fails with the message:
+     `"Canonical run at <path> was not produced with EVAL_FIXTURE_MODE=1. Re-run: EVAL_FIXTURE_MODE=1 bash scripts/run.sh <KEY>"`
 2. The hand-authored golden final plan `~/Downloads/qa-plan-<key-lowercase>.md`
    must exist and be non-empty.
 
@@ -346,8 +372,13 @@ The script then:
 4. Emit `fixture_manifest.json` per phase, including:
    - `feature_id`,
    - `phase_id`,
-   - source run path,
-   - generated timestamp,
+   - `source_run` (the `--source-run <path>` argument passed to the script),
+   - `generated_at` (ISO-8601 timestamp) — **informational/forensic only**.
+     This field records when the fixture was generated for post-hoc audit but
+     is **excluded from reproducibility and staleness checks**. The staleness
+     checker (`checkFixtureStaleness.mjs`) does not read or hash
+     `fixture_manifest.json`; it hashes only the phase input and expected
+     artifact directories.
    - `generator_code_hash` (SHA-256 of `generate-fixture.sh` itself) —
      **informational/forensic only**. This field lets a reader inspect which
      version of the generator produced a committed fixture pack, but it is
@@ -359,12 +390,15 @@ The script then:
      staleness signal.
    - expected artifact list.
 
-**Idempotence.** Given the same canonical run and the same goldens, re-running
-the generator produces byte-for-byte identical fixture outputs. This guarantee
-holds because the generator reads artifacts from the already-completed canonical
-run directory — it never re-invokes the phase LLMs. If the canonical run
-directory is absent or incomplete, the script must fail loudly rather than
-silently re-executing phases.
+**Idempotence.** Given the same `--source-run` path and the same golden files,
+re-running the generator produces byte-for-byte identical fixture outputs (the
+phase `input/` and `expected/` directories). The `generated_at` timestamp field
+in `fixture_manifest.json` is the only value that varies between re-runs; it is
+explicitly excluded from the reproducibility guarantee and from staleness checks.
+This guarantee holds because the generator reads artifacts from the
+already-completed canonical run directory — it never re-invokes the phase LLMs.
+If the source-run directory is absent, incomplete, or fails the precondition
+checks, the script must fail loudly rather than silently re-executing phases.
 
 ### 2. Eval-only defect filter
 
@@ -435,19 +469,30 @@ error) AND the perPhase evaluator returned `!missing && validators.every(v =>
 v.ok)` (all produced artifacts match expected). A clean execution with
 non-matching artifacts is still `ok: false`.
 
-**Fallback evaluation shape on phase execution failure.** When `runEvalPhase`
+**Fallback contract on phase execution failure.** When `runEvalPhase`
 returns `ok: false`, the perPhase evaluator does not run. `runStage` must still
-return a fully-formed `evaluation` object so `phase_breakdown` aggregation in
-`metrics.mjs` always finds `evaluation.phaseId` and a validator list. The
-required fallback shape is:
+return a fully-formed result so `phase_breakdown` aggregation in `metrics.mjs`
+always finds `phaseId`, `durationMs`, `tokens`, `cost_usd`, and a validator
+list. The `durationMs`, `tokens`, and `cost_usd` values from the failed
+`runEvalPhase` call must be propagated as-is — they are populated by
+`evalPhaseRunner.mjs` even when the phase process crashes or exits non-zero, and
+their inclusion ensures failed cases are accounted for in per-phase performance
+aggregation. The required fallback shape for the `runStage` return value is:
 
 ```js
-evaluation: {
-  phaseId: caseCtx.phaseId,
-  validators: [],
-  quantitative: null,
-  artifact_paths: [],
-  notes: [`phase execution failed: ${runEvalResult.error ?? 'unknown error'}`],
+{
+  ok: false,
+  durationMs:  runEvalResult.durationMs,   // from evalPhaseRunner, even on failure
+  tokens:      runEvalResult.tokens,        // from evalPhaseRunner, even on failure
+  cost_usd:    runEvalResult.cost_usd,      // from evalPhaseRunner, even on failure
+  model:       runEvalResult.model ?? null,
+  evaluation: {
+    phaseId:        caseCtx.phaseId,
+    validators:     [],
+    quantitative:   null,
+    artifact_paths: [],
+    notes:          [`phase execution failed: ${runEvalResult.error ?? 'unknown error'}`],
+  },
 }
 ```
 
@@ -459,14 +504,11 @@ Because the adapter uses one constant harness stage name, the logical phase
 identity for reporting and aggregation must come from `evaluation.phaseId`, not
 from `stageId`.
 
-For the same reason, phase-specific guardrails and hard gates cannot both key
-off the constant harness `stageId`. The harness needs two distinct resolution
-points:
-
-- **Pre-execution guardrail selection** resolves by `caseCtx.phaseId` because
-  guardrails run before the stage result is assembled.
-- **Post-execution gate evaluation and reporting** may resolve by
-  `stage.evaluation.phaseId` because the stage result exists by then.
+Because guardrails run before the stage result is assembled, **guardrail
+selection resolves by `caseCtx.phaseId`**, not by the constant harness
+`stageId`. There are no adapter-level hard gates in this design — all blocking
+is done via guardrails (see Gating contract). The shared harness gate engine is
+not extended in this iteration.
 
 **Shared harness context contract for this adapter**
 
@@ -492,14 +534,14 @@ This distinction matters because the current shared harness executes guardrails
 before it stores `raw.evaluation` on the emitted stage result. The benchmark
 therefore cannot rely on `stage.evaluation.phaseId` for guardrail lookup.
 
-Recommended implementation detail:
+**Required implementation boundary.**
 
-- Add a skill-specific helper `scripts/lib/evalPhaseRunner.mjs` that the
-  adapter calls to execute one phase in-process or as a subprocess.
-- `evalPhaseRunner.mjs` may wrap existing `runPhase.mjs` internals, but the
-  benchmark contract should target the helper explicitly rather than leave the
-  choice open.
-- The helper belongs to **this skill**, not `lib/eval-harness/`.
+`scripts/lib/evalPhaseRunner.mjs` is the **mandatory** execution boundary
+between the adapter and phase execution. The adapter must always invoke it; no
+adapter path may call `runPhase.mjs` directly, bypass it by invoking a phase
+function in-process, or declare success by inspecting pre-existing artifacts
+without executing the phase. The helper belongs to **this skill**, not
+`lib/eval-harness/`.
 
 Recommended helper interface:
 
@@ -542,6 +584,21 @@ spawn scheduling overhead and will therefore be slightly higher than a
 self-reported value for equivalent work. These two measurement origins are
 intentionally different; compare `caseElapsedMs` values only within the same
 measurement path (normal vs timeout).
+
+**Runtime requirement for token and cost data.** Official benchmark runs that
+require meaningful token and cost measurements **must use
+`SUBAGENT_RUNTIME=claude`**. On this path, the Agent tool response captures all
+Claude API calls made during each subagent run, including nested spawn-bridge
+sub-agents, so every `result.json` has non-zero `tokens.total`.
+
+The Copilot path (`SUBAGENT_RUNTIME=copilot`) is available for plumbing and
+debug checks — validating fixtures, testing parallelism, or confirming the
+orchestrator wiring — but it is **non-authoritative for token and cost
+metrics**. Because all phases 3–7 currently dispatch exclusively via the spawn
+bridge and make no direct Anthropic SDK calls, `tokens.total = 0` for all 14
+cases on this path, and `aggregate.token_coverage = "none"`. Results from a
+Copilot-path run must not be compared to Claude-path runs for token/cost
+purposes.
 
 **Token tracking — two-level design.**
 
@@ -860,6 +917,30 @@ This ensures token and cost data for every subagent call within a phase is
 captured and surfaced in the stage result, regardless of whether the phase
 runs one agent or many.
 
+### Per-phase comparison semantics
+
+Each phase evaluator compares produced artifacts against `expectedDir` using
+the mechanism appropriate to that phase. No phase compares artifacts
+byte-for-byte. Artifacts that contain model-generated prose may vary in
+whitespace, section ordering, or wording between runs; evaluators must
+normalize before comparing. JSON artifacts must be compared structurally
+(key-value equivalence after parsing), not byte-for-byte.
+
+| Phase | Comparison mechanism |
+|---|---|
+| `phase3` | Coverage-ledger evaluator checks: assert the ledger document exists and is non-empty; check that all top-level coverage categories from `expectedDir/context/coverage_ledger_<KEY>.md` are present in the produced ledger. Do not compare prose verbatim. |
+| `phase4a` | Normalized evaluator-based check: assert `drafts/qa_plan_phase4a_r1.md` exists and is non-empty. Section-heading presence check against `expectedDir` (all required H2/H3 headings must be present). |
+| `phase4b` | Same as `phase4a`, applied to `drafts/qa_plan_phase4b_r1.md`. |
+| `phase5a` | Normalized evaluator-based check: assert `context/review_delta_<KEY>.md` and `context/review_notes_<KEY>.md` exist and are non-empty. |
+| `phase5b` | Normalized evaluator-based check: assert `context/checkpoint_audit_<KEY>.md` and `context/checkpoint_delta_<KEY>.md` exist and are non-empty. |
+| `phase6` | `coverageMatch.mjs` plus structural validators: coverage parity check (top-level and sub-level ratios) against `expectedDir/golden_qa_plan.md`, using the alias table and optional `label_map.json`. No byte-for-byte prose comparison. |
+| `phase7` | Normalized evaluator-based check: assert `qa_plan_final.md`, `context/finalization_record_<KEY>.md`, and `context/final_plan_summary_<KEY>.md` all exist and are non-empty. |
+
+**JSON comparison rule.** Any JSON artifact (e.g. `coverage_ledger_<KEY>.json`)
+must be compared by parsing both produced and expected files and checking
+structural equivalence, not by string or byte comparison. Array ordering is
+treated as significant only when the schema explicitly requires it.
+
 
 ### 4. `coverageMatch.mjs` — deterministic comparison helper
 
@@ -867,10 +948,30 @@ runs one agent or many.
 this redesign it is treated as a **shared helper used by guardrails**, not as a
 hard-gate validator floating outside the current harness contract.
 
+**Default thresholds — single source of truth.** These values are exported from
+`coverageMatch.mjs` and are the only definition; no other file may define or
+override the default thresholds.
+
+```js
+// coverageMatch.mjs — canonical threshold defaults
+export const DEFAULT_THRESHOLDS = {
+  top_level: 1.0,  // exact parity: all top-level categories must be present
+  sub_level: 1.0,  // exact parity: all sub-level scenarios must be present
+}
+```
+
+`coverage_match_top` passes when `top_level_ratio >= thresholds.top_level`.
+`coverage_match_sub` passes when `sub_level_ratio >= thresholds.sub_level`.
+These are hard-gate thresholds; the guardrail fails the case if either ratio
+falls below 1.0 under the defaults. Callers may pass a stricter or softer
+`thresholds` override (e.g. for exploratory runs), but the committed
+`cases.json` must not pass custom thresholds — default parity applies to all
+official benchmark runs.
+
 **Pure helper contract**
 
 ```js
-computeCoverageMatch({ goldenPlan, generatedPlan, labelMap, thresholds }) => {
+computeCoverageMatch({ goldenPlan, generatedPlan, labelMap, thresholds = DEFAULT_THRESHOLDS }) => {
   quantitative: {
     top_level_matched,
     top_level_expected,
@@ -1820,12 +1921,11 @@ incremented, not silently absent.
 | File | Change |
 |---|---|
 | `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation`, forward `tokens` / `cost_usd` onto each stage result, resolve guardrail specs by `caseCtx.phaseId` before execution, and invoke guardrails with `{ runDir, caseId, featureId, phaseId }`, where `featureId` comes from `caseCtx.featureId` (not the synthetic case ID). **Backward-compatibility note:** existing guardrail implementations accept `{ runDir, featureId }` via named destructuring; the new `caseId` and `phaseId` fields are additional named props and are silently ignored by guardrails that don't destructure them. No existing guardrail tests break from this change. **`caseElapsedMs` note:** `runCase.mjs` does not populate `caseElapsedMs` — that field is computed and written by the subagent directly into `result.json` (see subagent agent spec). `metrics.mjs` reads `caseElapsedMs` from the top-level field of the parsed `result.json` objects passed to `generateReport`, not from the in-memory stage result built by `runCase`. |
-| `gates.mjs` | Support phase-aware gate lookup so this adapter can declare hard gates by logical `phaseId` after execution instead of the constant harness `stageId`. |
 | `metrics.mjs` | Aggregate `phase_breakdown`, including `case_count`, `timeout_case_count` (cases whose `error === "timeout"`), `self_reported_case_count` (cases that self-reported `caseElapsedMs`), `timeout_derived_case_count` (cases whose `caseElapsedMs` was orchestrator-derived — same as `timeout_case_count`, kept as a parallel field for per-origin mean computation), `phase_execution_failure_count` (cases whose `evaluation.validators === []` fallback), `total_duration_ms`, `mean_duration_ms`, `total_case_elapsed_ms`, `mean_case_elapsed_ms`, `mean_self_reported_case_elapsed_ms` (mean over self-reported cases only; `null` if none), `mean_timeout_derived_case_elapsed_ms` (mean over timed-out cases only; `null` if none), token totals, cost totals/means, `models` (sorted unique non-null model IDs per phase), `token_coverage` (`'full'` / `'partial'` / `'none'` — see Token tracking section), `validator_pass_rate`, `guardrail_pass_rate`. Validate each `result.json.phaseId` against the canonical set `{ phase3, phase4a, phase4b, phase5a, phase5b, phase6, phase7 }` and emit warnings for unknown or missing phases (see Unknown phaseId validation section). For `eval_model`: scan fulfilled cases by index; after selecting the first model, warn if other fulfilled cases report a different model ID. Aggregate whole-run totals and `eval_model`. For this benchmark path (orchestrator bypasses `runBatch.mjs`), all input elements are parsed `result.json` objects. |
 | `runBatch.mjs` | Add batch-level `total_wall_clock_ms` from batch start/end timing after case aggregation completes. Note: this benchmark bypasses `runBatch.mjs` — the orchestrator provides `total_wall_clock_ms` directly when it calls the shared reporter. The `runBatch.mjs` change benefits other adapters that still use it. |
 | `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId`, both `durationMs` and `caseElapsedMs` columns, `eval_model`, `token_coverage` (render all token/cost columns as `"N/A"` when `token_coverage === "none"` with footnote explaining Copilot spawn-bridge gap), `model` as `"N/A"` when `null` and `token_coverage === "none"` (with footnote), both wall-clock and summed-stage and summed-case-elapsed timing, `validator_pass_rate`, `guardrail_pass_rate`, `phase_execution_failure_count` note in phase rows, and per-origin elapsed mean columns (`mean_self_reported_case_elapsed_ms`, `mean_timeout_derived_case_elapsed_ms`). Accept an optional `totalWallClockMs` parameter for orchestrators that bypass `runBatch.mjs`. Footer must include: `"* Wall clock covers case dispatch through settlement. Token patching and report write are excluded."` |
 | `cost.mjs` | **Create if absent.** Export `estimateCostUsd(tokens, model)` — accepts the aggregated `tokens` object (`{ input, output, total, cache_read, cache_creation }`) and a model ID string, and returns a `number` (USD cost estimate). Pricing must be table-driven and keyed by model ID (e.g. `claude-sonnet-4-6`, `claude-haiku-4-5-20251001`). The table should be sourced from Anthropic's published per-token pricing at the time of implementation. When `model` is non-null and not present in the pricing table, the function must emit `console.warn('[eval] estimateCostUsd: unknown model "<model>" — cost reported as 0. Add it to cost.mjs pricing table.')` and return `0`. When `model` is `null` or `undefined`, return `0` silently (no warning). This ensures stale pricing tables surface immediately rather than silently zeroing real costs. `evalPhaseRunner.mjs` calls this function after summing all `.agent_usage/` records. |
-| tests under `lib/eval-harness/tests/` | Cover `stage.evaluation` propagation, stage token/cost propagation, guardrail selection and ctx carrying logical `featureId` and `phaseId`, gate lookup keyed by logical phase, `phase_breakdown` keyed by `evaluation.phaseId`, unknown/missing phase warning in `metrics.mjs`, `phase_execution_failure_count` distinguishes "all cases crashed" from "no validators defined", `validator_pass_rate` aggregation rule (empty-validators cases excluded from denominator), `guardrail_pass_rate` aggregation rule (timeout-sentinel cases excluded from denominator), `total_case_elapsed_ms` + `mean_case_elapsed_ms` + `mean_self_reported_case_elapsed_ms` + `mean_timeout_derived_case_elapsed_ms` per phase, `token_coverage` is `'none'` on Copilot when all phases are spawn-bridge-only (separate test for `'partial'` and `'full'`), reporter renders token/cost columns as `"N/A"` when `token_coverage === "none"`, reporter renders `model` as `"N/A"` with footnote on `"none"` path, `eval_model` mixed-model warning emitted when multiple model IDs observed across fulfilled cases, `generateReport` accepts external `totalWallClockMs`, `estimateCostUsd` for known and unknown and null model IDs. |
+| tests under `lib/eval-harness/tests/` | Cover `stage.evaluation` propagation, stage token/cost propagation, guardrail selection and ctx carrying logical `featureId` and `phaseId`, `phase_breakdown` keyed by `evaluation.phaseId`, unknown/missing phase warning in `metrics.mjs`, `phase_execution_failure_count` distinguishes "all cases crashed" from "no validators defined", `validator_pass_rate` aggregation rule (empty-validators cases excluded from denominator), `guardrail_pass_rate` aggregation rule (timeout-sentinel cases excluded from denominator), `total_case_elapsed_ms` + `mean_case_elapsed_ms` + `mean_self_reported_case_elapsed_ms` + `mean_timeout_derived_case_elapsed_ms` per phase, `token_coverage` is `'none'` on Copilot when all phases are spawn-bridge-only (separate test for `'partial'` and `'full'`), reporter renders token/cost columns as `"N/A"` when `token_coverage === "none"`, reporter renders `model` as `"N/A"` with footnote on `"none"` path, `eval_model` mixed-model warning emitted when multiple model IDs observed across fulfilled cases, `generateReport` accepts external `totalWallClockMs`, `estimateCostUsd` for known and unknown and null model IDs. |
 
 ### Skill-specific changes (`skills/qa-plan-orchestrator/`)
 
@@ -1837,7 +1937,7 @@ incremented, not silently absent.
 | `benchmarks/qa-plan-v2/lib/guardrails.mjs` | Add `coverage_match_top`, `coverage_match_sub`, and `no_defect_issues_in_context`. |
 | `benchmarks/qa-plan-v2/perPhase/coverageMatch.mjs` | Pure comparison helper. |
 | `benchmarks/qa-plan-v2/perPhase/*` | Keep phase evaluators for detailed evaluation payloads. |
-| `scripts/generate-fixture.sh` | Generate baseline + per-phase fixture packs and expected outputs. Requires the canonical run to have been produced with `EVAL_FIXTURE_MODE=1 bash scripts/run.sh <KEY>` first. Verifies this precondition at startup (checks for Defect-free `jira_related_issues` artifact) and fails loudly if not met. Uses the phase input file inclusion contract to populate each `phase<N>/input/` directory with exactly the artifacts present before that phase. Asserts no phase's own expected artifacts appear in its own `input/` before committing. Does **not** export or consume `EVAL_FIXTURE_MODE` itself. |
+| `scripts/generate-fixture.sh` | Signature: `generate-fixture.sh --source-run <path> <KEY>`. `--source-run <path>` is required; the script fails immediately with a usage error if absent. Reads artifacts from the already-completed canonical run at `<path>` — never re-invokes phase LLMs. Verifies preconditions at startup (Defect-free `jira_related_issues` artifact at `<path>`, golden plan at `~/Downloads/qa-plan-<key-lowercase>.md`) and fails loudly if not met. Uses the phase input file inclusion contract to populate each `phase<N>/input/` directory with exactly the artifacts present before that phase. Asserts no phase's own expected artifacts appear in its own `input/` before committing. Does **not** export or consume `EVAL_FIXTURE_MODE` itself. The `generated_at` timestamp in `fixture_manifest.json` is the only field that varies between runs of the same inputs; all other outputs are byte-for-byte identical given the same `--source-run` path and golden files. |
 | `scripts/lib/evalPhaseRunner.mjs` | Benchmark entry point for phase execution. Invokes `runPhase.mjs` as a **Node.js child process** with `EVAL_USAGE_TRACKING=1` in the subprocess env. After the subprocess exits, reads all `*.json` files in `<runDir>/.agent_usage/`, sums the records, and writes `cost_report.json` in the updated format (top-level `coverage` + `note` + `calls` array). Sets `coverage: "none"` with an empty `calls: []` when `.agent_usage/` is absent or empty (Copilot path with spawn-bridge-only phases). Returns the aggregated `tokens`, first non-null `model`, and `cost_usd` (via `estimateCostUsd`). For `SUBAGENT_RUNTIME=copilot` these values become `result.json.tokens`; for `SUBAGENT_RUNTIME=claude` the orchestrator overwrites them from the Agent tool response. Also verifies `SPAWN_BRIDGE` is set to `orchestrator` before dispatching and fails loudly if not (see standalone invocation guard). |
 | `scripts/run-eval-orchestrator.mjs` | Eval orchestrator: validates all fixture paths from `cases.json` at startup and exits with a clear error before dispatching if any path is missing or empty. Pre-creates all 14 case output directories (`output/<runId>/<caseId>/`) synchronously before dispatching any subagent. Records `dispatchTime[caseId] = Date.now()` for each case before dispatch so timed-out cases can report accurate `caseElapsedMs`. Dispatches all 14 cases in parallel via the spawn bridge with a per-case timeout guard, **awaits all subagents via `Promise.allSettled` before collecting results**. For `SUBAGENT_RUNTIME=claude`: patches `result.json.tokens` from Agent tool response for fulfilled cases only (skips rejected/timed-out cases) using `Promise.all` for parallel reads/writes. Writes timeout fallback `result.json` files using `flag: 'wx'` (create-exclusive) so a late-arriving subagent cannot silently overwrite them. Measures `totalWallClockMs` immediately after `Promise.allSettled` settles (before patch loop and report write) and passes it to the shared reporter. |
 | `.github/agents/qa-plan-eval-case-runner.agent.md` | Copilot agent definition for the per-case eval subagent. Required when `SUBAGENT_RUNTIME=copilot`. Each instance receives a single case definition and runs `adapter.runStage` via `runCase.mjs`. |
@@ -1871,16 +1971,20 @@ Case:
 
 Steps:
 1. Record the current timestamp as `caseStartMs = Date.now()`.
-2. Import `lib/eval-harness/runCase.mjs` and call `runCase({ caseDef, runId })`,
-   where `caseDef` is the case object above. (`evalPhaseRunner.mjs` sets
-   `EVAL_USAGE_TRACKING=1` internally before spawning the phase subprocess —
-   no additional env setup is needed here.)
+2. Import `benchmarks/qa-plan-v2/adapter.mjs` and `lib/eval-harness/runCase.mjs`.
+   Resolve the isolated `runDir` via `allocIsolatedRunDir` (the harness creates
+   this from `caseDef.fixture`). Then call:
+   ```js
+   const result = await runCase(adapter, caseDef, { runDir, fixtureDir: caseDef.fixture, judgeMode: 'standard', env: process.env })
+   ```
+   (`evalPhaseRunner.mjs` sets `EVAL_USAGE_TRACKING=1` internally before
+   spawning the phase subprocess — no additional env setup is needed here.)
 3. Compute `caseElapsedMs = Date.now() - caseStartMs`.
 4. Before writing, check whether `output/{{runId}}/{{caseId}}/result.json`
    already exists. If it does (written by the orchestrator's timeout handler),
    exit immediately without overwriting it — the timeout record is authoritative.
 5. Write the full result (ok, durationMs, caseElapsedMs, tokens, cost_usd,
-   model, evaluation, guardrails, error) to
+   model, evaluation, guardrails, judge, error) to
    `output/{{runId}}/{{caseId}}/result.json` using create-exclusive mode
    (`flag: 'wx'`) so a race with a concurrent orchestrator write is surfaced
    rather than silently lost.
@@ -2047,7 +2151,7 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
   - **Standalone invocation guard:** running `node scripts/run-eval-orchestrator.mjs`
     directly (without `SPAWN_BRIDGE=orchestrator`) must print the guard error
     and exit with a non-zero code before dispatching any subagent.
-- `bash scripts/generate-fixture.sh BCFR-3801` (bash smoke)
+- `bash scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801` (bash smoke)
   - baseline + all seven per-phase fixtures and expected outputs generated,
   - `fixture_manifest.json` present in each phase directory,
   - `.agent_usage/` directory is **not** present in the canonical run dir
@@ -2074,21 +2178,23 @@ The final shared report must expose:
 
 ## Risks & open questions
 
-1. **Exact insertion point for Jira related-issues filtering**
-   Resolved: `scripts/lib/runPhase.mjs:spawnPhase1Agents()` after
-   `runSourceFamilyAgents()` returns and before post-validation snapshots.
-2. **Shared harness phase-aware resolution**
-   Guardrails run before stage results exist, so the harness must resolve
-   guardrail specs by `caseCtx.phaseId` pre-execution and gates by logical
-   `phaseId` post-execution without breaking existing stage-keyed adapters.
-3. **Report schema churn**
+1. **Report schema churn**
    `stage.evaluation` and `phase_breakdown` touch shared harness contracts and
-   must be versioned carefully in tests.
-4. **Phase fixture drift**
-   If a canonical run changes but fixtures are not refreshed, phase-matrix eval
-   becomes misleading; the staleness check must remain strict.
-5. **Alias-table completeness**
-   The default phase-6 label aliases may need local overrides over time.
+   must be versioned carefully in tests. Any change to the `result.json` shape
+   or `phase_breakdown` fields must be accompanied by updated tests in both
+   `lib/eval-harness/tests/` and the benchmark's own test suite.
+2. **Phase fixture drift**
+   If the canonical run changes (e.g. a phase output contract changes) but
+   fixtures are not regenerated with the updated `--source-run`, phase-matrix
+   eval silently measures against stale expected outputs. The staleness check
+   (`npm run check:fixtures`) must remain strict and must be run in CI before
+   accepting any fixture commit.
+3. **Alias-table completeness**
+   The default phase-6 label aliases in `DEFAULT_ALIASES` may need local
+   per-ticket overrides as new coverage categories are introduced. Monitor
+   `unmapped_reference_labels` in `phase_breakdown[phase6].quantitative` after
+   each eval run and update `DEFAULT_ALIASES` or commit a `label_map.json`
+   override when unmapped labels appear.
 
 ## Success criteria
 
@@ -2101,11 +2207,13 @@ The final shared report must expose:
   via the spawn bridge and writes the shared JSON/MD/HTML report for the
   phase-matrix run.
 - Every stage result records `durationMs`, `caseElapsedMs`, `tokens`, `cost_usd`,
-  and `model`. For `SUBAGENT_RUNTIME=claude`, all 14 cases have non-zero
-  `tokens.total` (from Agent tool usage). For `SUBAGENT_RUNTIME=copilot`,
-  phases that make direct SDK calls in `runPhase.mjs` have non-zero
-  `tokens.total`; phases that only dispatch via spawn-bridge may report zero
-  and this is documented per-phase.
+  and `model` (all structurally present in every `result.json`). Official
+  benchmark runs must use `SUBAGENT_RUNTIME=claude`; on that path all 14 cases
+  have non-zero `tokens.total` from the Agent tool response. The Copilot path
+  (`SUBAGENT_RUNTIME=copilot`) is non-authoritative for token/cost metrics: all
+  phases 3–7 are spawn-bridge-only, so `tokens.total = 0` for all 14 cases and
+  `aggregate.token_coverage = "none"`. Copilot-path results must not be used to
+  compare token or cost figures across runs.
 - Every phase case records `evaluation.phaseId` populated from the case's
   logical phase ID, even when the phase execution fails (`runEvalPhase ok:
   false`). Failed and timed-out phase cases appear in `phase_breakdown` with
