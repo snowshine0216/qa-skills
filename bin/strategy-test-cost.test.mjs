@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -63,5 +63,37 @@ describe('strategy-test-cost CLI', () => {
     expect(existsSync(join(runDir, 'stage_index.json'))).toBe(true)
     expect(runCli(['end', runDir, 'Attach Chrome']).status).toBe(0)
     expect(runCli(['aggregate', runDir, '--run-id', 'bootstrap']).status).toBe(0)
+  })
+
+  it('records trimmed stage names as a single aggregated stage', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'trimmed-stage')
+    const stage = '  Trim Stage  '
+
+    expect(runCli(['init', runDir, '--run-id', 'trimmed-stage']).status).toBe(0)
+    expect(runCli(['start', runDir, stage]).status).toBe(0)
+    expect(runCli(['end', runDir, stage]).status).toBe(0)
+    expect(runCli(['aggregate', runDir, '--run-id', 'trimmed-stage']).status).toBe(0)
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.stages).toHaveLength(1)
+    expect(report.stages[0]).toMatchObject({ stage: 'Trim Stage', attempt: 1 })
+  })
+
+  it('fails instead of recreating a malformed stage index', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'malformed-index')
+    mkdirSync(runDir, { recursive: true })
+    writeFileSync(join(runDir, 'stage_index.json'), '{"run_id":', 'utf8')
+
+    const result = runCli(['start', runDir, 'Execute Scenario 1'])
+
+    expect(result.status).toBe(1)
+    expect(readFileSync(join(runDir, 'stage_index.json'), 'utf8')).toBe('{"run_id":')
+    expect(existsSync(join(runDir, 'stage_index.json.bak'))).toBe(false)
   })
 })
