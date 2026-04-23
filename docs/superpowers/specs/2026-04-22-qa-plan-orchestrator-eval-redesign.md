@@ -103,13 +103,15 @@ Execution invariants:
   guarantee. To make this verifiable and enforceable as a benchmark contract,
   the orchestrator must record concurrency evidence and the smoke test must
   assert it:
-  1. **Record `dispatch_spread_ms`** — after the `.map()` loop completes,
-     compute `max(dispatchTime values) - min(dispatchTime values)` and store it
-     in the aggregate as `dispatch_spread_ms`. Because all `dispatchTime` entries
-     are recorded synchronously inside the `.map()` callback (no `await`),
-     `dispatch_spread_ms` reflects only JavaScript event-loop jitter — it will
-     be single-digit milliseconds for true parallel dispatch and grow linearly
-     with case count for serial dispatch.
+  1. **Record `dispatch_spread_ms`** — immediately after the synchronous `.map()`
+     call returns and **before** `await Promise.allSettled(...)`, compute
+     `max(dispatchTime values) - min(dispatchTime values)` and store it in the
+     aggregate as `dispatch_spread_ms`. This computation must happen before the
+     `await` because `dispatchTime` records are stale by the time settlement
+     completes. Because all `dispatchTime` entries are recorded synchronously
+     inside the `.map()` callback (no `await`), `dispatch_spread_ms` reflects
+     only JavaScript event-loop jitter — it will be single-digit milliseconds for
+     true parallel dispatch and grow linearly with case count for serial dispatch.
   2. **Emit a warning if spread is large.** After `.map()` completes, if
      `dispatch_spread_ms >= PARALLEL_DISPATCH_THRESHOLD_MS` (default: 2000 ms,
      overridable via env var), the orchestrator must print:
@@ -1400,6 +1402,10 @@ phase_breakdown: {
                                    // zero validators by design (ok: true, validators: []).
                                    // The error !== "timeout" guard excludes timed-out cases,
                                    // which are already counted in timeout_case_count.
+                                   // ⚠ Pre-startup crash cases (caseElapsedMs: null) satisfy all
+                                   //   three conditions and are counted here AND in
+                                   //   self_reported_case_count (crash handler writes ok: false,
+                                   //   validators: [], error: <message>, not "timeout").
     duration_observed_count,     // number of cases with non-null durationMs (excludes timed-out cases
                                  // and agent-level crash cases — both write durationMs: null)
     total_duration_ms,           // sum of durationMs for duration_observed_count cases only (null cases excluded)
@@ -1424,6 +1430,9 @@ phase_breakdown: {
                                           // pre-startup crash cases (caseElapsedMs: null) within the
                                           // self-reported cohort are excluded from both numerator and
                                           // denominator. null if no self-reported case has non-null elapsed.
+                                          // ⚠ The denominator is NOT self_reported_case_count — it is the
+                                          // count of self-reported cases with non-null caseElapsedMs
+                                          // (i.e., self_reported_case_count minus pre-startup crashes).
     mean_timeout_derived_case_elapsed_ms, // mean of orchestrator-derived caseElapsedMs only (null if no timeouts)
                                           // These two per-origin means let readers compare like with like
                                           // without filtering raw result.json files manually.
@@ -1562,13 +1571,14 @@ include the following fields alongside `phase_breakdown`:
 
 ```js
 aggregate: {
-  total_cases:               14,       // total cases dispatched
+  total_cases:               14,       // total cases dispatched (computed from cases.json length at runtime)
   passed_cases:              12,       // direct count of result.json records where ok === true
                                        // (not derived from phase_breakdown; computed independently)
   failed_cases:               2,
   overall_pass_rate:          0.857,   // passed_cases / total_cases
-  startedAt:  "2026-04-22T10:30:00.000Z",  // ISO-8601 timestamp when orchestrator dispatched first case
+  startedAt:  "2026-04-22T10:30:00.000Z",  // ISO-8601 timestamp of batchStartMs (before .map() / dispatch)
   endedAt:    "2026-04-22T10:30:45.320Z",  // ISO-8601 timestamp after Promise.allSettled resolved
+                                            // total_wall_clock_ms === new Date(endedAt) - new Date(startedAt)
   total_wall_clock_ms:    45320,       // wall clock from orchestrator start to
                                        // Promise.allSettled settlement (before report write);
                                        // provided by run-eval-orchestrator.mjs,
@@ -1659,10 +1669,15 @@ the shared reporter as an explicit parameter. The shared reporter's `generate`
 // In run-eval-orchestrator.mjs — canonical merged form (dispatchTime + wall clock):
 const dispatchTime = {}  // caseId -> Date.now() at dispatch (used for caseElapsedMs on timeout)
 const batchStartMs = Date.now()
-const agentSettled = await Promise.allSettled(cases.map((caseDef) => {
+const agentPromises = cases.map((caseDef) => {
   dispatchTime[caseDef.id] = Date.now()
   return withTimeout(dispatch(caseDef), MAX_EVAL_CASE_TIMEOUT_MS, caseDef.id)
-}))
+})
+// Compute dispatch_spread_ms BEFORE await — dispatchTime entries are all recorded
+// synchronously inside .map(), so all values are available now without waiting for settlement.
+const dispatchTimes = Object.values(dispatchTime)
+const dispatch_spread_ms = Math.max(...dispatchTimes) - Math.min(...dispatchTimes)
+const agentSettled = await Promise.allSettled(agentPromises)
 const totalWallClockMs = Date.now() - batchStartMs  // measured BEFORE patch loop and report write
 
 // SUBAGENT_RUNTIME=claude only: patch result.json.tokens from Agent tool response.
@@ -2343,7 +2358,7 @@ incremented, not silently absent.
 
 | File | Change |
 |---|---|
-| `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation`, forward `tokens` / `cost_usd` onto each stage result, resolve guardrail specs by `caseCtx.phaseId` before execution, and invoke guardrails with `{ runDir, caseId, featureId, phaseId }`, where `featureId` comes from `caseCtx.featureId` (not the synthetic case ID). After all guardrails run, set the stage's `ok` to `runStage.ok && guardrails.every(g => g.ok)` before emitting the stage result — a blocking guardrail failure must propagate `ok: false` even when the phase itself succeeded. **Backward-compatibility note:** existing guardrail implementations accept `{ runDir, featureId }` via named destructuring; the new `caseId` and `phaseId` fields are additional named props and are silently ignored by guardrails that don't destructure them. No existing guardrail tests break from this change. **`caseElapsedMs` note:** `runCase.mjs` does not populate `caseElapsedMs` — that field is computed and written by the subagent directly into `result.json` (see subagent agent spec). `metrics.mjs` reads `caseElapsedMs` from the top-level field of the parsed `result.json` objects passed to `generateReport`, not from the in-memory stage result built by `runCase`. **`runCase` return schema:** `runCase` returns an object containing all `runStage` return fields (`ok`, `durationMs`, `tokens`, `cost_usd`, `model`, `judge`, `evaluation`) with `ok` overwritten to `runStage.ok && guardrails.every(g => g.ok)`, plus a `guardrails` array appended by `runCase`. It does NOT include `caseElapsedMs` — the subagent computes that independently and must not assume `result.caseElapsedMs` is present. |
+| `runCase.mjs` | Preserve `raw.evaluation` as `stage.evaluation`, forward `tokens` / `cost_usd` onto each stage result, resolve guardrail specs by `caseCtx.phaseId` before execution, and invoke guardrails with `{ runDir, caseId, featureId, phaseId }`, where `featureId` comes from `caseCtx.featureId` (not the synthetic case ID). After all guardrails run, set the stage's `ok` to `runStage.ok && guardrails.every(g => g.ok)` before emitting the stage result — a blocking guardrail failure must propagate `ok: false` even when the phase itself succeeded. **Backward-compatibility note:** existing guardrail implementations accept `{ runDir, featureId }` via named destructuring; the new `caseId` and `phaseId` fields are additional named props and are silently ignored by guardrails that don't destructure them. No existing guardrail tests break from this change. **`runCase` return schema:** `runCase` returns an object containing all `runStage` return fields (`ok`, `durationMs`, `tokens`, `cost_usd`, `model`, `judge`, `evaluation`) with `ok` overwritten to `runStage.ok && guardrails.every(g => g.ok)`, plus a `guardrails` array appended by `runCase`. It does NOT include `caseElapsedMs` — the subagent computes that field independently. **`caseElapsedMs` sourcing:** `runCase.mjs` does not populate `caseElapsedMs`; the subagent writes it directly into `result.json` (see subagent agent spec). `metrics.mjs` reads `caseElapsedMs` from the top-level field of the parsed `result.json` objects passed to `generateReport`, not from the in-memory stage result built by `runCase`. |
 | `metrics.mjs` | Aggregate `phase_breakdown`, including `case_count`, `timeout_case_count` (cases whose `error === "timeout"`), `self_reported_case_count` (non-timeout cases where the subagent wrote `result.json` — includes pre-startup crash cases that wrote `null` for `caseElapsedMs`; see phase_breakdown schema for the authoritative definition), `timeout_derived_case_count` (cases whose `caseElapsedMs` was orchestrator-derived — same as `timeout_case_count`, kept as a parallel field for per-origin mean computation), `phase_execution_failure_count` (cases where `ok === false AND evaluation.validators.length === 0 AND error !== "timeout"` — the `ok === false` guard excludes zero-validator-by-design phases; the `error !== "timeout"` guard excludes timed-out cases already in `timeout_case_count`), `duration_observed_count` (non-null `durationMs` cases), `total_duration_ms` (null-excluded sum), `mean_duration_ms` (null when `duration_observed_count === 0`), `total_case_elapsed_ms` (null-excluded sum), `case_elapsed_observed_count` (number of cases with non-null `caseElapsedMs`; equals `case_count` minus pre-startup crash cases that wrote `null`), `mean_case_elapsed_ms` (`total_case_elapsed_ms / case_elapsed_observed_count`; null when `case_elapsed_observed_count === 0`), `mean_self_reported_case_elapsed_ms` (mean over non-null self-reported cases only; `null` if none), `mean_timeout_derived_case_elapsed_ms` (mean over timed-out cases only; `null` if none), `token_observed_count` (non-null `tokens` cases), token totals and means (null-excluded), cost totals/means (null-excluded), `models` (sorted unique non-null model IDs per phase), `token_coverage` (`'full'` / `'partial'` / `'none'` — see Token tracking section), `validator_pass_rate`, `guardrail_pass_rate`. **Null-exclusion rule:** timed-out cases have `durationMs: null`, `tokens: null`, and `cost_usd: null` in their `result.json`; these must be excluded from sums/means (not counted as zero). See "Aggregation rules for null performance fields" above. Validate each `result.json.phaseId` against the canonical set `{ phase3, phase4a, phase4b, phase5a, phase5b, phase6, phase7 }` and emit warnings for unknown or missing phases (see Unknown phaseId validation section). For `eval_model`: `metrics.mjs` does NOT compute the primary `eval_model` value — that is computed by the orchestrator (see the `eval_model` priority spec) and passed to `generateReport` alongside `totalWallClockMs`. `metrics.mjs` does NOT independently emit the mixed-model warning — that is the orchestrator's responsibility (it has access to live Agent tool responses during the run). `metrics.mjs` receives `eval_model` as a parameter and uses it only for report rendering. For the `models` aggregate field (list of unique observed inner-phase models), `metrics.mjs` uses `result.json.model !== null` to filter cases — this is independent of `eval_model` and unrelated to Agent tool settlement status. Aggregate whole-run totals. For this benchmark path (orchestrator bypasses `runBatch.mjs`), all input elements are parsed `result.json` objects. |
 | `runBatch.mjs` | Add batch-level `total_wall_clock_ms` from batch start/end timing after case aggregation completes. Note: this benchmark bypasses `runBatch.mjs` — the orchestrator provides `total_wall_clock_ms` directly when it calls the shared reporter. The `runBatch.mjs` change benefits other adapters that still use it. |
 | `reporter.mjs` | Render stage performance data and per-phase aggregate sections in JSON/MD/HTML, including logical `phaseId`, both `durationMs` and `caseElapsedMs` columns, `eval_model`, `token_coverage` (render all token/cost columns as `"N/A"` when `token_coverage === "none"` with footnote explaining Copilot spawn-bridge gap), `model` as `"N/A"` when `null` and `token_coverage === "none"` (with footnote), both wall-clock and summed-stage and summed-case-elapsed timing, `validator_pass_rate`, `guardrail_pass_rate`, `phase_execution_failure_count` note in phase rows, per-origin elapsed mean columns (`mean_self_reported_case_elapsed_ms`, `mean_timeout_derived_case_elapsed_ms`), and per-phase null-exclusion footnote when `duration_observed_count < case_count` (any null durationMs case, including timeouts and agent-level crashes). **`authoritative` enforcement:** when `aggregate.authoritative === false`, the MD/HTML report must open with a top-of-document banner: `"⚠ NON-AUTHORITATIVE RUN — token and cost figures are not meaningful on this path (SUBAGENT_RUNTIME=copilot, token_coverage=none). Do not use this report for benchmark comparison. Re-run with SUBAGENT_RUNTIME=claude for authoritative data."` In JSON output, `"authoritative": false` must be the first key of the `aggregate` object (not the file-level root). No banner is shown when `authoritative === true`. Accept an optional `totalWallClockMs` parameter for orchestrators that bypass `runBatch.mjs`. Footer must include: `"* Wall clock covers case dispatch through settlement. Token patching and report write are excluded."` |
@@ -2422,6 +2437,7 @@ Steps:
      ...result,
      caseId:     '{{caseId}}',
      featureId:  '{{featureId}}',
+     phaseId:    '{{phaseId}}',   // top-level promotion of evaluation.phaseId
      caseElapsedMs,
      error:      null,   // null on normal completion; set by crash handler on error path
    }
@@ -2446,7 +2462,7 @@ If runCase throws (or any error is thrown before or after step 1), catch the
 error. Apply the same write-once guard: check whether result.json already exists
 (timeout sentinel) and skip writing if so.
 Otherwise write result.json with ok: false,
-caseId: "{{caseId}}", featureId: "{{featureId}}",
+caseId: "{{caseId}}", featureId: "{{featureId}}", phaseId: "{{phaseId}}",
 caseElapsedMs: (typeof caseStartMs !== 'undefined') ? Date.now() - caseStartMs : null,
 tokens: null, cost_usd: null, durationMs: null, model: null, guardrails: [],
 evaluation: { phaseId: "{{phaseId}}", validators: [], quantitative: null,
@@ -2473,8 +2489,10 @@ token data before calling `generateReport`. Because `Promise.allSettled(cases.ma
 // orchestrator patch loop (runs after Promise.allSettled, before generateReport)
 // Promise.allSettled preserves input order: settled[i] corresponds to cases[i].
 // Only patch cases that fulfilled (not timed out). Timed-out cases have
-// settled.status === 'rejected'; skip them here. The timeout sentinel result.json
-// is written after this patch loop (not before — see "Timeout guard" section).
+// settled.status === 'rejected'; skip them here — the patch loop never touches
+// a timeout case's result.json, so the timeout sentinel need not exist yet.
+// The timeout sentinel result.json is written after this patch loop;
+// see "Timeout guard" section.
 // All 14 patches run in parallel (Promise.all) to avoid serial read/write latency.
 //
 // Spawn bridge response shape (SPAWN_BRIDGE=orchestrator / Claude Code Agent tool):
