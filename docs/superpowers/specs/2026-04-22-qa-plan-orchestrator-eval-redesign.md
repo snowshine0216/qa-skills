@@ -835,7 +835,7 @@ calls, which is the current state for all 14 cases on the Copilot path),
 ```json
 {
   "coverage": "none",
-  "note": "No direct Anthropic SDK calls detected in this phase. All LLM calls flow through the spawn bridge and are not captured on the Copilot path.",
+  "note": "No direct Anthropic SDK calls detected in this phase. All LLM calls flow through the spawn bridge; cost_report.json reflects only direct SDK calls and does not capture spawn-bridge sub-agents.",
   "calls": []
 }
 ```
@@ -1186,6 +1186,13 @@ computeCoverageMatch({ goldenPlan, generatedPlan, labelMap, thresholds = DEFAULT
   ],
 }
 ```
+
+**Shape transformation — validators → guardrails.** `guardrails.mjs` maps the
+`computeCoverageMatch` `validators` array to the `result.json` `guardrails` schema
+(`{ id, ok, failure? }`) by: renaming `name` → `id`, and collapsing `failures[]`
+to an optional singular `failure` string (e.g. `failures.join('; ') || undefined`).
+The `failures` array is an intermediate helper field inside `computeCoverageMatch`;
+the `result.json` guardrail entry uses only the `id`, `ok`, and optional `failure`.
 
 The alias-table behavior and `label_map.json` override remain as in the earlier
 draft, reproduced here so the planner does not need another document.
@@ -1556,6 +1563,8 @@ aggregate: {
                                        // (not derived from phase_breakdown; computed independently)
   failed_cases:               2,
   overall_pass_rate:          0.857,   // passed_cases / total_cases
+  startedAt:  "2026-04-22T10:30:00.000Z",  // ISO-8601 timestamp when orchestrator dispatched first case
+  endedAt:    "2026-04-22T10:30:45.320Z",  // ISO-8601 timestamp after Promise.allSettled resolved
   total_wall_clock_ms:    45320,       // wall clock from orchestrator start to
                                        // Promise.allSettled settlement (before report write);
                                        // provided by run-eval-orchestrator.mjs,
@@ -1665,14 +1674,15 @@ const totalWallClockMs = Date.now() - batchStartMs  // measured BEFORE patch loo
 // [omitted here to avoid duplication]
 
 const results = collectResults(cases, runId)  // reads result.json files (now patched on claude path)
-await generateReport({ results, runId, totalWallClockMs, eval_model })
+await generateReport({ results, runId, totalWallClockMs, eval_model, startedAt, endedAt })
 
 // In reporter.mjs (shared):
-export async function generateReport({ results, runId, totalWallClockMs, eval_model }) {
+export async function generateReport({ results, runId, totalWallClockMs, eval_model, startedAt, endedAt }) {
   // totalWallClockMs is used directly in aggregate.total_wall_clock_ms
   // when provided; falls back to runBatch.mjs timing when absent.
   // eval_model is orchestrator-computed (see eval_model priority spec) and used
   // only for report rendering; metrics.mjs does not derive it independently.
+  // startedAt / endedAt are ISO-8601 timestamps for the report header "Started | Ended" columns.
 }
 ```
 
@@ -1701,6 +1711,8 @@ function collectResults(cases, runId) {
   // Returns an array of parsed result.json objects, one per case, in cases[] order.
   // Throws with a clear message if any file is absent — absence indicates the
   // orchestrator's timeout write also failed, which is a hard invariant violation.
+  // `outputDir` resolves to path.join(REPO_ROOT, 'output') where REPO_ROOT is the
+  // git repository root (same resolution as fixture paths).
   return cases.map((caseDef) => {
     const p = path.join(outputDir, runId, caseDef.id, 'result.json')
     if (!fs.existsSync(p)) throw new Error(`result.json missing for case ${caseDef.id}: ${p}`)
@@ -2445,8 +2457,9 @@ token data before calling `generateReport`. Because `Promise.allSettled(cases.ma
 ```js
 // orchestrator patch loop (runs after Promise.allSettled, before generateReport)
 // Promise.allSettled preserves input order: settled[i] corresponds to cases[i].
-// Only patch cases that fulfilled (not timed out). Timed-out cases already have
-// a result.json written by the timeout handler and must not be overwritten here.
+// Only patch cases that fulfilled (not timed out). Timed-out cases have
+// settled.status === 'rejected'; skip them here. The timeout sentinel result.json
+// is written after this patch loop (not before — see "Timeout guard" section).
 // All 14 patches run in parallel (Promise.all) to avoid serial read/write latency.
 //
 // Spawn bridge response shape (SPAWN_BRIDGE=orchestrator / Claude Code Agent tool):
