@@ -2616,18 +2616,17 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
   - phase fixture hydration,
   - `runStage` invokes `scripts/lib/evalPhaseRunner.mjs`,
   - expected artifact comparison,
-  - `evaluation.phaseId` matches the case's logical phase ID.
+  - `evaluation.phaseId` matches the case's logical phase ID,
+  - the phase-matrix adapter invokes the real phase runner,
+  - the adapter keeps one stable harness `stageId` while phase aggregation keys
+    off `evaluation.phaseId`.
 - `benchmarks/qa-plan-v2/lib/tests/defectFilter.test.mjs`
   - `EVAL_FIXTURE_MODE=1` strips `Defect`,
   - unset mode is a no-op.
 - `benchmarks/qa-plan-v2/lib/tests/noDefectGuardrail.test.mjs`
   - passes on clean related-issues content,
   - fails on synthetic `Defect` lines.
-- adapter tests
-  - the phase-matrix adapter invokes the real phase runner,
-  - the adapter keeps one stable harness `stageId` while phase aggregation keys
-    off `evaluation.phaseId`.
-- shared harness tests
+- `lib/eval-harness/tests/` (covered in full by the Shared Library Changes table above)
   - `stage.evaluation` propagation,
   - stage `tokens` / `cost_usd` propagation,
   - `phase_breakdown` aggregation/reporting keyed by `evaluation.phaseId`,
