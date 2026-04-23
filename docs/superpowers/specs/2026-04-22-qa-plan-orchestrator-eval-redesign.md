@@ -1460,7 +1460,7 @@ phase_breakdown: {
     mean_tokens_total,           // total_tokens.total / token_observed_count; null when token_observed_count === 0
     total_cost_usd,              // summed from token_observed_count cases only (null cases excluded)
     mean_cost_usd,               // total_cost_usd / token_observed_count; null when token_observed_count === 0
-    models: string[],      // sorted unique list of model IDs seen across all stage results for this phase
+    models: string[],      // sorted unique list of model IDs seen across all result.json elements for this phase
     token_coverage: 'full' | 'partial' | 'none',
                                          // 'full'    — claude path (Agent tool, all API calls captured)
                                          // 'partial' — copilot path, at least one phase makes direct SDK calls
@@ -1485,12 +1485,13 @@ phase_breakdown: {
 }
 ```
 
-**`models` field.** `metrics.mjs` collects the `model` string from every
-`stage` result for a given phase and deduplicates them into a sorted array.
-This surfaces mixed-model phases (e.g. a phase that used both Sonnet and Haiku
-in different cases) without requiring the reader to inspect individual stage
-records. A stage result with a missing or null `model` contributes nothing to
-the array.
+**`models` field.** `metrics.mjs` collects the top-level `model` string from every
+`result.json` element for a given phase and deduplicates them into a sorted array.
+(In this single-stage-per-case benchmark, each `result.json` is the stage result —
+there is no nested `stages[]` array.) This surfaces mixed-model phases (e.g. a
+phase that used both Sonnet and Haiku in different cases) without requiring the
+reader to inspect individual result files. A result with a missing or null `model`
+contributes nothing to the array.
 
 **`model: null` on the Copilot path is structural, not a bug.** When
 `SUBAGENT_RUNTIME=copilot` and phases 3–6 use spawn-bridge only with phase 7
@@ -1613,7 +1614,7 @@ aggregate: {
                                        // false = SUBAGENT_RUNTIME=copilot (token/cost data is structural zeroes)
                                        // reporter shows a ⚠ banner and JSON puts this field first when false
   eval_model:       "claude-sonnet-4-6",  // model declared in .agent.md / SUBAGENT_RUNTIME config
-  models: ["claude-sonnet-4-6"],           // sorted unique models observed across all stage results
+  models: ["claude-sonnet-4-6"],           // sorted unique models observed across all result.json elements (run-wide)
   dispatch_spread_ms:               12,   // max(dispatchTime) - min(dispatchTime) across all cases; near-zero means parallel dispatch
   dispatch_serial_warning:       false,   // true if dispatch_spread_ms >= PARALLEL_DISPATCH_THRESHOLD_MS
   parallel_dispatch_threshold_ms: 2000,  // threshold used for dispatch_serial_warning (from env or default)
@@ -1668,7 +1669,7 @@ priority (first wins):
 The `eval_model` field is distinct from `models` — `models` is derived from
 observed `result.json.model` values and reflects what the phases actually used
 (the inner LLM), while `eval_model` identifies the outer agent dispatcher model.
-`eval_model` must appear in the MD/HTML report summary header; `models` (per-phase sorted unique observed model IDs) must appear in the phase breakdown table (one column per phase row), not the summary header.
+`eval_model` must appear in the MD/HTML report summary header; `models` (per-phase sorted unique observed model IDs) must appear in the phase breakdown table (one column per phase row), not the summary header. The aggregate-level `models` field in `aggregate` (the run-wide union across all phases) is JSON-only and is not separately rendered in the MD/HTML report — the per-phase breakdown table is the only rendered location for model visibility.
 
 **`total_wall_clock_ms` reporter API.** Because this benchmark bypasses
 `runBatch.mjs`, the orchestrator measures wall clock directly and passes it to
