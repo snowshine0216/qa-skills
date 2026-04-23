@@ -477,6 +477,12 @@ production behavior.
 - `saveState(freshState)`,
 - `postValidatePhase1(state)`.
 
+> **Implementation note.** `spawnPhase1Agents`, `runSourceFamilyAgents`, and
+> `postValidatePhase1` are **existing production symbols** in
+> `scripts/lib/runPhase.mjs`. "Phase 1" here refers to the Jira source-family
+> agent collection step that precedes the phase3–phase7 benchmark phases; it is
+> not a benchmark phase in its own right.
+
 The filter is applied **in memory** on the `issues` array **before** `saveState`
 writes the artifact, so the persisted `runDir/context/jira_related_issues_<KEY>.md`
 is already filtered when later phases and fixture generation snapshot it.
@@ -1095,9 +1101,31 @@ treated as significant only when the schema explicitly requires it.
 
 ### 4. `coverageMatch.mjs` — deterministic comparison helper
 
-`coverageMatch.mjs` remains the deterministic phase-6 comparison engine, but in
-this redesign it is treated as a **shared helper used by guardrails**, not as a
+`coverageMatch.mjs` remains the deterministic phase-6 comparison engine. It is
+called from **two independent sites** with distinct purposes:
+
+1. **Phase-6 evaluator (`perPhase/phase6.mjs`) — observability.** The evaluator
+   calls `computeCoverageMatch` and places the returned `quantitative` object
+   into `evaluation.quantitative` in `result.json`. This makes per-case coverage
+   ratios and unmapped labels visible in the report without affecting gating.
+2. **Guardrails (`lib/guardrails.mjs`) — gating.** `guardrails.mjs` makes its
+   own independent call to `computeCoverageMatch` and uses the returned
+   `validators` array to gate the case. These results appear in `result.json`
+   under `guardrails[]` and count toward `guardrail_pass_rate`, not toward
+   `evaluation.validators` or `validator_pass_rate`.
+
+In this redesign `coverageMatch.mjs` is treated as a **shared helper**, not as a
 hard-gate validator floating outside the current harness contract.
+
+**Cross-directory import note.** `coverageMatch.mjs` lives in `perPhase/` but is
+imported by `lib/guardrails.mjs` — a cross-directory reference that violates the
+usual convention where `lib/` is the source of shared helpers. This is an
+acknowledged layering quirk. If the unusual import direction causes friction
+during implementation, move `coverageMatch.mjs` to
+`benchmarks/qa-plan-v2/lib/coverageMatch.mjs` and update all import paths; both
+`perPhase/phase6.mjs` and `lib/guardrails.mjs` would then import from `lib/`.
+Either layout is acceptable in this iteration — the file location is an
+implementation detail as long as both call sites import from the same file.
 
 **Default thresholds — single source of truth.** These values are exported from
 `coverageMatch.mjs` and are the only definition; no other file may define or
@@ -1320,14 +1348,15 @@ phase_breakdown: {
   phase3: {
     case_count,
     timeout_case_count,         // number of timed-out cases in this phase (orchestrator-derived caseElapsedMs)
-    self_reported_case_count,   // number of cases that self-reported caseElapsedMs (subagent measured
-                                // from startup) — includes both normal and crashed cases; crash cases
-                                // also self-report via the catch block (Date.now() - caseStartMs).
-                                // "Self-reported" means any non-timeout case where the subagent wrote
-                                // result.json. Crashes before step 1 (e.g. import failures before
-                                // caseStartMs is set) must still write result.json with
-                                // caseElapsedMs: null; these cases count as self-reported for the
-                                // invariant but contribute null to caseElapsedMs aggregates.
+    self_reported_case_count,   // number of non-timeout cases where the subagent wrote result.json.
+                                // This includes: (a) normal cases with non-null caseElapsedMs,
+                                // (b) post-step-1 crash cases that computed elapsed via
+                                // Date.now() - caseStartMs (non-null), and (c) pre-startup crash
+                                // cases that wrote result.json with caseElapsedMs: null (import
+                                // failures before caseStartMs was set). All three count here.
+                                // ⚠ "Self-reported" refers to result.json authorship, NOT to
+                                // meaningful caseElapsedMs data. Pre-startup crash cases are counted
+                                // but contribute null to elapsed-time aggregates.
     timeout_derived_case_count, // same as timeout_case_count — separate field for clarity alongside
                                 // self_reported_case_count when computing elapsed means per origin.
                                 // Invariant: self_reported_case_count + timeout_derived_case_count === case_count
@@ -2188,6 +2217,19 @@ and triggers the exclusion rules below. `caseElapsedMs` is still populated with
 the orchestrator-derived wall-clock elapsed time, because that value *is*
 observed (the orchestrator started a timer at dispatch).
 
+**`tokens: null` vs structural-zero tokens.** `tokens: null` applies only to
+timeout cases and crash cases that result.json before token data is available.
+Non-timeout Copilot cases (both normal completions and post-step-1 crashes that
+wrote result.json) always write a structural-zero tokens object:
+```json
+"tokens": { "input": 0, "output": 0, "total": 0, "cache_read": 0, "cache_creation": 0 }
+```
+This zero object is non-null and participates in `token_observed_count` and
+`total_tokens` sums (adding zero, which is correct — the run produced no
+observable API cost on the Copilot path). The null-exclusion rules below apply
+exclusively to `tokens: null` cases (timeouts and pre-result-json crashes), not
+to structural-zero cases.
+
 **Aggregation rules for `null` performance fields in `metrics.mjs`.** When
 computing `phase_breakdown` aggregates, `null` performance fields must be
 excluded from sums and means rather than treated as zero:
@@ -2544,9 +2586,12 @@ The final shared report must expose:
 3. **Alias-table completeness**
    The default phase-6 label aliases in `DEFAULT_ALIASES` may need local
    per-ticket overrides as new coverage categories are introduced. Monitor
-   `unmapped_reference_labels` in `phase_breakdown[phase6].quantitative` after
-   each eval run and update `DEFAULT_ALIASES` or commit a `label_map.json`
-   override when unmapped labels appear.
+   `unmapped_reference_labels` in each phase-6 case's
+   `result.json.evaluation.quantitative.unmapped_reference_labels` after each
+   eval run and update `DEFAULT_ALIASES` or commit a `label_map.json`
+   override when unmapped labels appear. (`phase_breakdown` does not carry
+   `quantitative` data — check individual `result.json` files for phase-6
+   cases to inspect per-case coverage ratios.)
 
 ## Success criteria
 
