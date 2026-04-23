@@ -298,7 +298,8 @@ benchmarks/qa-plan-v2/
 ├── cases.json
 ├── README.md
 ├── test/
-│   └── adapter.test.mjs
+│   ├── adapter.test.mjs
+│   └── orchestratorParallelism.test.mjs
 ├── fixtures/
 │   ├── BCFR-3801/
 │   │   ├── baseline/
