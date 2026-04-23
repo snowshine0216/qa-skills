@@ -280,7 +280,7 @@ to the following include lists. Any file in the canonical run directory that is
 | `phase5b/expected/` | `context/checkpoint_audit_<KEY>.md` and `context/checkpoint_delta_<KEY>.md` (both required). |
 | `phase6/input/` | Everything in `phase5b/input/` **plus** `context/checkpoint_audit_<KEY>.md` and `context/checkpoint_delta_<KEY>.md`. |
 | `phase6/expected/` | `golden_qa_plan.md` (required). Also copy `label_map.json` into `expected/` (not `input/`) if present in the canonical run — the phase-6 evaluator reads it from `caseCtx.expectedDir/label_map.json`, which resolves to this directory. |
-| `phase7/input/` | Everything in `phase6/input/` **plus** `drafts/qa_plan_phase6_r1.md`. |
+| `phase7/input/` | Everything in `phase6/input/` **plus** `drafts/qa_plan_phase6_r1.md` (copied from `<source-run>/drafts/qa_plan_phase6_r1.md` — the artifact produced by the phase-6 canonical run, not from `phase6/expected/` which contains `golden_qa_plan.md`). |
 | `phase7/expected/` | `qa_plan_final.md`, `context/finalization_record_<KEY>.md`, `context/final_plan_summary_<KEY>.md` (all required). |
 
 **Verification:** After generating each phase `input/`, the script must assert
@@ -588,6 +588,14 @@ This ensures failed cases appear in `phase_breakdown` with `ok: false` and
 zero validators rather than being silently dropped or causing an aggregation
 crash.
 
+> **Clarification — `runStage` fallback vs crash handler.** This fallback
+> shape is returned by `runStage` and written into `result.json` via the
+> normal `runCase` path. The returned `tokens` object is non-null (possibly
+> all-zero) because `evalPhaseRunner` always returns a structured tokens
+> object, never null. The `tokens: null` sentinel described elsewhere applies
+> only when the outer agent `catch` block fires (e.g., `runCase` itself
+> throws) — not when `runStage` returns `ok: false` cleanly.
+
 Because the adapter uses one constant harness stage name, the logical phase
 identity for reporting and aggregation must come from `evaluation.phaseId`, not
 from `stageId`.
@@ -657,6 +665,9 @@ runEvalPhase({ phaseId, featureId, runDir, env }) => Promise<{
     cache_read,
     cache_creation,
   },
+  // tokens is always a structured object, never null. When .agent_usage/ is
+  // absent or empty (no direct SDK calls), all fields are 0. The tokens: null
+  // sentinel appears only in the outer agent crash handler, never here.
   cost_usd: number,
   model: string | null,   // first non-null model from .agent_usage/ records; null if no records
   producedArtifacts: string[],
@@ -725,8 +736,10 @@ The reporter must enforce visibility of this flag:
   ```
   In JSON output, `"authoritative": false` must be the first key of the
   `aggregate` object (not the file-level root) so it is the first field a reader
-  sees when parsing the aggregate block.
-- When `authoritative: true`, no banner is shown.
+  sees when parsing the aggregate block. To guarantee key order, construct the
+  aggregate object with `authoritative` first:
+  `const aggregate = { authoritative: false, ...otherFields }`.
+- When `authoritative: true`, no banner is shown and key order is not required.
 
 This converts "non-authoritative" from a reporting footnote into a hard runtime
 marker: a Copilot-path report is visually distinguishable from a Claude-path
@@ -2367,12 +2380,18 @@ Steps:
 5. Write the full result (ok, durationMs, caseElapsedMs, tokens, cost_usd,
    model, evaluation, guardrails, judge, error) to
    `output/{{runId}}/{{caseId}}/result.json` using create-exclusive mode
-   (`flag: 'wx'`). The step-4 existence check and the `wx` flag serve
-   complementary roles: step 4 is the fast path that avoids a write attempt
-   entirely; the `wx` flag is the TOCTOU defense for the narrow race where the
-   orchestrator writes the timeout sentinel between step 4 and step 5. If `wx`
-   throws `EEXIST`, handle it identically to step 4 — exit without overwriting
-   (do not propagate the error as a crash).
+   (`flag: 'wx'`). `caseElapsedMs` is not part of the `runCase` return value —
+   the subagent must merge it in explicitly before writing:
+   ```js
+   const payload = { ...result, caseElapsedMs }
+   await fs.writeFile(resultPath, JSON.stringify(payload, null, 2), { flag: 'wx' })
+   ```
+   The step-4 existence check and the `wx` flag serve complementary roles:
+   step 4 is the fast path that avoids a write attempt entirely; the `wx` flag
+   is the TOCTOU defense for the narrow race where the orchestrator writes the
+   timeout sentinel between step 4 and step 5. If `wx` throws `EEXIST`, handle
+   it identically to step 4 — exit without overwriting (do not propagate the
+   error as a crash).
    - `tokens` and `model` for `result.json` come from the `runCase` return
      value, which propagates them from `runStage`, which in turn reads them from
      the `evalPhaseRunner` return value (sidecar `.agent_usage/` records from the
@@ -2571,18 +2590,16 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
     than `aggregate.parallel_dispatch_threshold_ms`. If the threshold is exceeded,
     `aggregate.dispatch_serial_warning` must be `true`, a warning line must appear
     in the console output, and the smoke test must fail with the message:
-    `"dispatch_spread_ms=<N> exceeds threshold <T>ms — cases dispatched serially or throttled"`.
+    `"dispatch_spread_ms=<N> meets or exceeds threshold <T>ms — cases dispatched serially or throttled"`.
     This enforces the parallelism guarantee as a regression signal rather than
     relying on observed runtime behavior.
 - `bash scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801` (bash smoke)
   - baseline + all seven per-phase fixtures and expected outputs generated,
   - `fixture_manifest.json` present in each phase directory,
-  - `.agent_usage/` directory is **not** present in the canonical run dir
-    (fixture generation runs without `EVAL_USAGE_TRACKING=1`; token data is
-    only collected during eval runs),
   - `.agent_usage/` directory is **not** present in any generated
     `phase*/input/` or `phase*/expected/` directory (the artifact inclusion
-    contract must exclude it; verify the generated fixture tree, not just the
+    contract must exclude it from copying regardless of whether it exists in
+    the canonical run dir; verify the generated fixture tree, not just the
     source run),
   - no fixture generation occurs during normal `npm run eval` runs.
 - `npm run eval` (token instrumentation check, part of the eval smoke above)
