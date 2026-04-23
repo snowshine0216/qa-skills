@@ -2153,7 +2153,7 @@ message:
 
 ```
 Error: fixture not found or empty: skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase3/input
-Run 'bash scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801' (run 'EVAL_FIXTURE_MODE=1 bash scripts/run.sh BCFR-3801' first to produce a canonical run if one does not exist).
+Run 'bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801' (run 'EVAL_FIXTURE_MODE=1 bash scripts/run.sh BCFR-3801' first to produce a canonical run if one does not exist).
 ```
 
 This prevents burning subagent quota across all 14 cases when fixtures simply
@@ -2684,7 +2684,7 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
     `"dispatch_spread_ms=<N> meets or exceeds threshold <T>ms — cases dispatched serially or throttled"`.
     This enforces the parallelism guarantee as a regression signal rather than
     relying on observed runtime behavior.
-- `bash scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801` (bash smoke)
+- `bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801` (bash smoke)
   - baseline + all seven per-phase fixtures and expected outputs generated,
   - `fixture_manifest.json` present in each phase directory,
   - `.agent_usage/` directory is **not** present in any generated
