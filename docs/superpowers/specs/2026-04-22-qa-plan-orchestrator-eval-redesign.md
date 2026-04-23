@@ -2153,7 +2153,7 @@ message:
 
 ```
 Error: fixture not found or empty: skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase3/input
-Run 'bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801' (run 'EVAL_FIXTURE_MODE=1 bash scripts/run.sh BCFR-3801' first to produce a canonical run if one does not exist).
+Run 'bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801' (run 'EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh BCFR-3801' first to produce a canonical run if one does not exist).
 ```
 
 This prevents burning subagent quota across all 14 cases when fixtures simply
@@ -2511,7 +2511,7 @@ post-`runStage` throw, so `durationMs: null` is the correct sentinel in
 
 **Token override for `SUBAGENT_RUNTIME=claude`.** After `Promise.allSettled`
 returns, the orchestrator patches each case's `result.json` with full-coverage
-token data before calling `generateReport`. Because `Promise.allSettled(cases.map(...))` preserves input order, `settledResults[i]` corresponds to `cases[i]` — the orchestrator must zip the two arrays by index to derive each `{ caseId, agentUsage }` pair; do not attempt to read `caseId` from the agent response itself:
+token data before calling `generateReport`. Because `Promise.allSettled(cases.map(...))` preserves input order, `agentSettled[i]` corresponds to `cases[i]` — the orchestrator must zip the two arrays by index to derive each `{ caseId, agentUsage }` pair; do not attempt to read `caseId` from the agent response itself:
 
 ```js
 // orchestrator patch loop (runs after Promise.allSettled, before generateReport)
