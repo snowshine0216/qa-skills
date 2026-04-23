@@ -1043,7 +1043,7 @@ const EVALUATORS = {
  * failure.
  *
  * @param {string} phaseId — e.g. "phase3", "phase4a"
- * @returns {(ctx: { runDir, featureId, expectedDir }) => Promise<EvalShape>}
+ * @returns {(ctx: { runDir, featureId, expectedDir }) => EvalShape}
  */
 export function getEvaluator(phaseId) {
   const fn = EVALUATORS[phaseId]
@@ -1740,8 +1740,11 @@ function collectResults(cases, runId) {
 }
 ```
 
-Preserving `cases[]` index order is required because the token patch loop
-(`agentSettled[i]` corresponds to `cases[i]`) depends on it.
+Preserving `cases[]` index order is required so `generateReport` consumers
+(`metrics.mjs`, `reporter.mjs`) receive results in a deterministic, predictable
+order. (The token patch loop indexes `agentSettled[i]` ↔ `cases[i]` via
+`.map()` order — it runs **before** `collectResults` is called and does not
+depend on `collectResults` order.)
 
 **`generateReport` `results` element schema — canonical shape decision.** This benchmark bypasses
 `runBatch.mjs`, so `metrics.mjs` and `reporter.mjs` receive **parsed
@@ -2192,6 +2195,11 @@ derive it:
 // Dispatch-tracking detail — see the canonical merged form in the totalWallClockMs
 // section above, which shows dispatchTime recording + Promise.allSettled together.
 // agentSettled[i] corresponds to cases[i] (Promise.allSettled preserves input order).
+// ⚠ SIMPLIFIED FORM: this block inlines cases.map() into Promise.allSettled(), which
+//   makes it impossible to compute dispatch_spread_ms before the await. The canonical
+//   form (above) separates agentPromises = cases.map(...) from await Promise.allSettled(),
+//   so dispatch_spread_ms can be computed between the two steps. Do not implement the
+//   inlined form — use the canonical split form for implementation.
 const dispatchTime = {}  // caseId -> Date.now() at dispatch
 const batchStartMs = Date.now()
 const agentSettled = await Promise.allSettled(cases.map((caseDef) => {
