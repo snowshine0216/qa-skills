@@ -713,7 +713,8 @@ debug checks — validating fixtures, testing parallelism, or confirming the
 orchestrator wiring — but it is **non-authoritative for token and cost
 metrics**. Because all phases 3–7 currently dispatch exclusively via the spawn
 bridge and make no direct Anthropic SDK calls, `tokens.total = 0` for all 14
-cases on this path, and `aggregate.token_coverage = "none"`. Results from a
+cases on this path (assuming no agent-level crashes — Copilot-path crash cases
+write `tokens: null`, not structural zero), and `aggregate.token_coverage = "none"`. Results from a
 Copilot-path run must not be compared to Claude-path runs for token/cost
 purposes.
 
@@ -2637,10 +2638,12 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
       `tokens.total` in `result.json` — a zero on this path means the
       orchestrator is not reading Agent tool usage and is a wiring failure,
     - `SUBAGENT_RUNTIME=copilot`: given the audit table shows all phases are
-      spawn-bridge-only, `tokens.total` must be `0` for **all 14 cases** and
-      `aggregate.token_coverage` must equal `"none"`. A non-zero value on this
-      path unexpectedly indicates a phase gained a direct SDK call and the audit
-      table must be updated before the next eval run.
+      spawn-bridge-only, non-crash cases must have `tokens.total === 0` (structural
+      zero from an empty `.agent_usage/` directory). Copilot-path agent-level crash
+      cases write `tokens: null` rather than structural zero — skip the `.total === 0`
+      check for any crash cases. `aggregate.token_coverage` must equal `"none"`. A
+      non-zero value on a non-crash case on this path unexpectedly indicates a phase
+      gained a direct SDK call and the audit table must be updated before the next eval run.
   - **`token_coverage: "none"` rendering (Copilot path):** the MD/HTML report
     must show `"N/A"` (not `0`) in all token and cost columns, and `"N/A"` in
     the `Model` column, with the required footnotes per the reporter spec. Assert
@@ -2650,7 +2653,7 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
     but fields must always be present),
   - `phase_breakdown` per-phase entries include `self_reported_case_count`,
     `timeout_derived_case_count`, `mean_self_reported_case_elapsed_ms` (non-null
-    when at least one self-reported case exists), and `phase_execution_failure_count`,
+    when at least one self-reported case with non-null `caseElapsedMs` exists), and `phase_execution_failure_count`,
   - `aggregate.eval_model` is present and non-null in the final report,
   - timed-out cases (if any) appear in `phase_breakdown` with `ok: false`
     rather than being silently absent,
@@ -2730,8 +2733,9 @@ The final shared report must expose:
   benchmark runs must use `SUBAGENT_RUNTIME=claude`; on that path all 14 cases
   have non-zero `tokens.total` from the Agent tool response and
   `aggregate.authoritative === true`. The Copilot path (`SUBAGENT_RUNTIME=copilot`) sets `aggregate.authoritative = false`
-  and `aggregate.token_coverage = "none"`; non-timed-out cases on this path have
-  `tokens.total = 0` (structural zero from an empty `.agent_usage/` directory).
+  and `aggregate.token_coverage = "none"`; non-timed-out, non-crash cases on this
+  path have `tokens.total = 0` (structural zero from an empty `.agent_usage/`
+  directory); Copilot-path agent-level crash cases write `tokens: null`.
   Separately — on **both** paths — timed-out cases have `tokens: null` (the entire
   `tokens` object is null, not just `.total`; reading `.total` on a null object
   throws). The MD/HTML report must open with a ⚠ NON-AUTHORITATIVE banner on the
