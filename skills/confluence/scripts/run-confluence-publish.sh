@@ -86,6 +86,25 @@ publish_by_title() {
   local existing_id
   local find_status=0
 
+  if [ -n "$PARENT_ID" ]; then
+    if existing_id="$(find_child_page_id_by_title "$PAGE_TITLE" "$PARENT_ID")"; then
+      update_page_from_storage "$existing_id" "$OUTPUT_HTML"
+      printf 'page_id=%s\nhtml=%s\naction=update\n' "$existing_id" "$OUTPUT_HTML"
+      return 0
+    else
+      find_status=$?
+    fi
+
+    [ "$find_status" -eq 1 ] || return "$find_status"
+
+    local create_out
+    create_out="$(create_child_page_from_storage "$PAGE_TITLE" "$PARENT_ID" "$OUTPUT_HTML" 2>/dev/null)"
+    local created_id
+    created_id="$(printf '%s\n' "$create_out" | grep -Eo '[0-9]{5,}' | head -1 || true)"
+    printf 'page_id=%s\nhtml=%s\naction=create-child\n' "$created_id" "$OUTPUT_HTML"
+    return 0
+  fi
+
   if existing_id="$(find_page_id_by_title "$PAGE_TITLE" "$SPACE_KEY")"; then
     update_page_from_storage "$existing_id" "$OUTPUT_HTML"
     printf 'page_id=%s\nhtml=%s\naction=update\n' "$existing_id" "$OUTPUT_HTML"
@@ -95,14 +114,6 @@ publish_by_title() {
   fi
 
   [ "$find_status" -eq 1 ] || return "$find_status"
-  if [ -n "$PARENT_ID" ]; then
-    local create_out
-    create_out="$(create_child_page_from_storage "$PAGE_TITLE" "$PARENT_ID" "$OUTPUT_HTML" 2>/dev/null)"
-    local created_id
-    created_id="$(printf '%s\n' "$create_out" | grep -Eo '[0-9]{5,}' | head -1 || true)"
-    printf 'page_id=%s\nhtml=%s\naction=create-child\n' "$created_id" "$OUTPUT_HTML"
-    return 0
-  fi
 
   local create_out
   create_out="$(create_page_from_storage "$PAGE_TITLE" "$SPACE_KEY" "$OUTPUT_HTML" 2>/dev/null)"

@@ -234,6 +234,7 @@ fi
 if phase_not_done "${RUN_DATE}" "finalize"; then
   trap 'mark_phase_failed "${RUN_DATE}" "finalize" "$?" "${BASH_COMMAND}"' ERR
   set_task_phase "${RUN_DATE}" "finalize" "in_progress"
+  clear_run_error "${RUN_DATE}"
   set_task_overall_status "${RUN_DATE}" "completed"
   set_task_phase "${RUN_DATE}" "finalize" "completed"
   trap - ERR

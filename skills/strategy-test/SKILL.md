@@ -14,6 +14,10 @@ Pure knowledge skill. Teaches agents how to drive `playwright-cli` against Micro
 # 1. Attach to the user's running Chrome (default)
 playwright-cli attach --cdp=chrome
 
+# 1a. When you need machine-readable output from the page, prefer --raw
+#     Example: playwright-cli --raw eval '() => ({ ready: true })'
+#     Plain eval/goto output appends page metadata that can bury small JSON results.
+
 # 2. On attach failure, consult interaction-skills/cdp-attach.md, then escalate
 # 3. Scan the Topic Map (below), read only what the scenario touches
 # 4. Capture durable findings in drafts/inbox.md during the run (§ Capture)
@@ -95,6 +99,7 @@ evidence: <ticket id / run id / 1-line context>
 **Why:** <1–2 lines on why this isn't obvious from existing files>
 
 ```
+
 
 **When in doubt, capture.** Capture is cheap; a lost finding costs the next agent hours. The bar is applied at consolidation, not here.
 

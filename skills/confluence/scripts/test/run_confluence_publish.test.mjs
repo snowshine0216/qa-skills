@@ -48,6 +48,17 @@ case "$cmd" in
         printf '%s\n' '111111111 TEAM Release Notes https://example.atlassian.net/wiki/spaces/TEAM/pages/111111111/Release+Notes'
         printf '%s\n' '222222222 TEAM Release Notes https://example.atlassian.net/wiki/spaces/TEAM/pages/222222222/Release+Notes'
         ;;
+      parent-match)
+        printf '%s\n' '111111111 TEAM Release Notes https://example.atlassian.net/wiki/spaces/TEAM/pages/111111111/Release+Notes'
+        printf '%s\n' '222222222 TEAM Release Notes https://example.atlassian.net/wiki/spaces/TEAM/pages/222222222/Release+Notes'
+        ;;
+    esac
+    ;;
+  children)
+    case "${mode}" in
+      parent-match)
+        printf '%s\n' '[{"id":"333444555","title":"Release Notes"},{"id":"999000111","title":"Another Page"}]'
+        ;;
     esac
     ;;
   update)
@@ -173,8 +184,43 @@ test('creates a child page when no existing match is found', () => {
 
   const logLines = readLog(logPath);
   assert.deepEqual(logLines, [
-    'find Release Notes --space TEAM',
+    'children 999888777 --format json',
     `create-child Release Notes 999888777 --file ${outputPath} --format storage`,
+  ]);
+});
+
+test('updates the matching child page when title lookup is ambiguous but parent-id is provided', () => {
+  const tempDir = makeTempDir();
+  const inputPath = makeMarkdownFile(tempDir);
+  const outputPath = path.join(tempDir, 'output.html');
+  const { logPath, mockPath } = makeMockConfluence(tempDir, 'parent-match');
+
+  execFileSync(
+    '/bin/bash',
+    [
+      scriptPath,
+      '--input',
+      inputPath,
+      '--space',
+      'TEAM',
+      '--title',
+      'Release Notes',
+      '--parent-id',
+      '999888777',
+      '--output-html',
+      outputPath,
+    ],
+    {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      env: { ...process.env, CONFLUENCE_BIN: mockPath },
+    },
+  );
+
+  const logLines = readLog(logPath);
+  assert.deepEqual(logLines, [
+    'children 999888777 --format json',
+    `update 333444555 --file ${outputPath} --format storage`,
   ]);
 });
 

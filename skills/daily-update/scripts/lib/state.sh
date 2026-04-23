@@ -69,6 +69,15 @@ set_run_field() {
   jq "$2 | .updated_at = \"${ts}\"" "${run_file}" > "${tmp}" && mv "${tmp}" "${run_file}"
 }
 
+clear_run_error() {
+  local run_file tmp ts
+  run_file="$(run_dir "$1")/run.json"
+  [[ -f "${run_file}" ]] || return 0
+  tmp="$(mktemp)"
+  ts="$(timestamp_utc)"
+  jq '.last_error = null | .updated_at = "'"${ts}"'"' "${run_file}" > "${tmp}" && mv "${tmp}" "${run_file}"
+}
+
 mark_phase_failed() {
   local run_date="$1" phase="$2" exit_code="$3" failed_command="$4"
   local task_file run_file tmp ts
