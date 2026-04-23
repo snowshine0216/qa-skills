@@ -47,7 +47,15 @@ describe('strategy-test-cost CLI', () => {
 
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
     expect(report.run_id).toBe('smoke')
-    expect(report.run_usage.source).toBe('usage.json')
+    expect(report.run_usage).toEqual({
+      source: 'usage.json',
+      tokens: {
+        input: 12,
+        output: 3,
+        cache_read: 0,
+        cache_creation: 0,
+      },
+    })
     expect(report.totals.total_tokens).toBe(15)
     expect(report.stages[0]).toMatchObject({ stage: 'Execute Scenario 1', attempt: 1 })
     expect(readFileSync(join(runDir, 'cost_report.md'), 'utf8')).toContain('Token scope: run-level only')
@@ -92,6 +100,7 @@ describe('strategy-test-cost CLI', () => {
 
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('Usage:')
+    expect(result.stderr).toContain('strategy-test-cost start <runDir> <stage> [--attempt N] [--run-id <id>]')
   })
 
   it('returns exit code 1 when --run-id is missing a value', () => {
@@ -187,7 +196,9 @@ describe('strategy-test-cost CLI', () => {
     expect(result.stderr).toContain('recovered stage_index.json from .bak')
 
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    const repairedIndex = JSON.parse(readFileSync(join(runDir, 'stage_index.json'), 'utf8'))
     expect(report.stages[0]).toMatchObject({ stage: 'Recover Stage', attempt: 1 })
+    expect(repairedIndex.stages[0]).toMatchObject({ stage: 'Recover Stage', attempt: 1 })
   })
 
   it('recovers aggregate when stage_index.json is missing and only .bak remains', () => {
@@ -205,7 +216,9 @@ describe('strategy-test-cost CLI', () => {
     expect(result.stderr).toContain('recovered stage_index.json from .bak')
 
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    const repairedIndex = JSON.parse(readFileSync(join(runDir, 'stage_index.json'), 'utf8'))
     expect(report.stages[0]).toMatchObject({ stage: 'Recover Missing Primary', attempt: 1 })
+    expect(repairedIndex.stages[0]).toMatchObject({ stage: 'Recover Missing Primary', attempt: 1 })
   })
 
   it('skips corrupt cost_events.jsonl lines during aggregate', () => {
@@ -226,6 +239,28 @@ describe('strategy-test-cost CLI', () => {
     const result = runCli(['aggregate', runDir, '--run-id', 'corrupt-events'])
     expect(result.status).toBe(0)
     expect(result.stderr).toContain('skipping corrupt events line 2')
+  })
+
+  it('reports the original line number for corrupt events even with blank lines', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'corrupt-events-line-numbers')
+
+    expect(runCli(['start', runDir, 'Corrupt Events']).status).toBe(0)
+    expect(runCli(['end', runDir, 'Corrupt Events']).status).toBe(0)
+    writeFileSync(join(runDir, 'cost_events.jsonl'), [
+      '',
+      JSON.stringify({ kind: 'start', stage: 'Corrupt Events', attempt: 1, timestamp: '2026-04-23T04:00:00.000Z' }),
+      '',
+      'not-json',
+      JSON.stringify({ kind: 'end', stage: 'Corrupt Events', attempt: 1, timestamp: '2026-04-23T04:00:05.000Z' }),
+      '',
+    ].join('\n'), 'utf8')
+
+    const result = runCli(['aggregate', runDir, '--run-id', 'corrupt-events-line-numbers'])
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain('skipping corrupt events line 4')
   })
 
   it('warns when aggregate --run-id overrides the stored run_id', () => {
