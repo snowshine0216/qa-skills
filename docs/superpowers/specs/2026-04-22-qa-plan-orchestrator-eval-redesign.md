@@ -670,7 +670,9 @@ runEvalPhase({ phaseId, featureId, runDir, env }) => Promise<{
   // sentinel appears only in the outer agent crash handler, never here.
   cost_usd: number,
   model: string | null,   // first non-null model from .agent_usage/ records; null if no records
-  producedArtifacts: string[],
+  producedArtifacts: string[], // informational/debug only — not propagated to result.json.
+                               // artifact_paths in result.json.evaluation comes from the
+                               // perPhase evaluator, not from evalPhaseRunner.
   error?: string,
 }>
 ```
@@ -959,12 +961,14 @@ this benchmark that means `caseDef.fixture` must already be the phase `input/`
 directory. Do not symlink and do not mutate the source fixture tree.
 
 **Critical: copy semantics — named precondition P-COPY-SEMANTICS.**
-`allocIsolatedRunDir(fixture, runDir)` must copy the **contents** of `fixture`
-into `runDir`, not the directory itself as a subdirectory. After hydration, a
-file that lives at `fixture/context/foo.md` must be accessible at
-`runDir/context/foo.md`, not at `runDir/input/context/foo.md`. All phase
+`allocIsolatedRunDir(fixture)` creates a new isolated temp directory (`runDir`),
+copies the **contents** of `fixture` into it, and returns the `runDir` path.
+It must copy the contents of `fixture`, not the directory itself as a subdirectory.
+After hydration, a file that lives at `fixture/context/foo.md` must be accessible
+at `runDir/context/foo.md`, not at `runDir/input/context/foo.md`. All phase
 evaluators and `evalPhaseRunner.mjs` assume artifacts are rooted at `runDir/`
-directly.
+directly. **Canonical call form:** `const runDir = await allocIsolatedRunDir(caseDef.fixture)` —
+the function creates and returns the runDir; the caller does not supply a destination path.
 
 **This is a hard prerequisite (P-COPY-SEMANTICS).** Before writing any phase
 evaluator test or adapter code, an implementor must:
@@ -1876,7 +1880,10 @@ const absoluteFixture = path.resolve(REPO_ROOT, caseDef.fixture)
 ```
 
 This makes `npm run eval` work correctly regardless of the `cwd` from which
-it is invoked.
+it is invoked. The orchestrator substitutes `{{fixturePath}}` in the agent
+prompt template with `absoluteFixture` (the resolved absolute path), not with
+the relative path from `cases.json` — using a relative path would break path
+resolution inside subagents that may run in a different working directory.
 
 In the final implementation, `cases.json` contains 14 cases:
 2 tickets x 7 phases.
@@ -2317,7 +2324,7 @@ any aggregate cell that excludes one or more null cases (i.e., when
 `duration_observed_count < case_count` or `token_observed_count < case_count`)
 with a footnote:
 `"* N case(s) excluded from this aggregate (durationMs/tokens/cost_usd
-unobserved — timed out or crashed before result.json was written)."` This
+unobserved — case timed out or crashed)."` This
 prevents readers from treating the aggregate as a full-population figure. Note
 that the trigger condition is `observed_count < case_count` (any null case),
 not `timeout_case_count > 0` — agent-level crash cases also write null
@@ -2408,9 +2415,16 @@ Steps:
    model, evaluation, guardrails, judge, error) to
    `output/{{runId}}/{{caseId}}/result.json` using create-exclusive mode
    (`flag: 'wx'`). `caseElapsedMs` is not part of the `runCase` return value —
-   the subagent must merge it in explicitly before writing:
+   the subagent must merge it in explicitly before writing. `caseId`, `featureId`,
+   and `error` are also not part of the `runCase` return value and must be added:
    ```js
-   const payload = { ...result, caseElapsedMs }
+   const payload = {
+     ...result,
+     caseId:     '{{caseId}}',
+     featureId:  '{{featureId}}',
+     caseElapsedMs,
+     error:      null,   // null on normal completion; set by crash handler on error path
+   }
    await fs.writeFile(resultPath, JSON.stringify(payload, null, 2), { flag: 'wx' })
    ```
    The step-4 existence check and the `wx` flag serve complementary roles:
@@ -2432,6 +2446,7 @@ If runCase throws (or any error is thrown before or after step 1), catch the
 error. Apply the same write-once guard: check whether result.json already exists
 (timeout sentinel) and skip writing if so.
 Otherwise write result.json with ok: false,
+caseId: "{{caseId}}", featureId: "{{featureId}}",
 caseElapsedMs: (typeof caseStartMs !== 'undefined') ? Date.now() - caseStartMs : null,
 tokens: null, cost_usd: null, durationMs: null, model: null, guardrails: [],
 evaluation: { phaseId: "{{phaseId}}", validators: [], quantitative: null,
