@@ -65,6 +65,24 @@ describe('strategy-test-cost CLI', () => {
     expect(runCli(['aggregate', runDir, '--run-id', 'bootstrap']).status).toBe(0)
   })
 
+  it('returns exit code 1 when start is called without a stage argument', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'no-stage')
+    const result = runCli(['start', runDir])
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('Stage name must not be empty')
+  })
+
+  it('returns exit code 1 for an unknown subcommand', () => {
+    const result = runCli(['unknown-subcommand', '/tmp/nonexistent'])
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('Usage:')
+  })
+
   it('records trimmed stage names as a single aggregated stage', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
     tempRoots.push(tempRoot)
@@ -198,6 +216,23 @@ describe('strategy-test-cost CLI', () => {
     expect(report.stages).toHaveLength(1)
   })
 
+  it('produces an empty-stages report when aggregate is called after init only', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'empty-run')
+
+    expect(runCli(['init', runDir, '--run-id', 'empty-run']).status).toBe(0)
+
+    const result = runCli(['aggregate', runDir, '--run-id', 'empty-run'])
+
+    expect(result.status).toBe(0)
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.stages).toHaveLength(0)
+    expect(report.totals.total_tokens).toBe(0)
+  })
+
   it('returns exit code 1 for an invalid stage name', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
     tempRoots.push(tempRoot)
@@ -252,5 +287,20 @@ describe('strategy-test-cost CLI', () => {
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
     expect(report.run_usage).toBeNull()
     expect(report.totals.total_tokens).toBe(0)
+  })
+
+  it('returns exit code 1 when cost_events.jsonl exists but cannot be read', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'bad-events-file')
+
+    expect(runCli(['init', runDir, '--run-id', 'bad-events-file']).status).toBe(0)
+    mkdirSync(join(runDir, 'cost_events.jsonl'))
+
+    const result = runCli(['aggregate', runDir, '--run-id', 'bad-events-file'])
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('unable to read cost_events.jsonl')
   })
 })
