@@ -96,4 +96,105 @@ describe('strategy-test-cost CLI', () => {
     expect(readFileSync(join(runDir, 'stage_index.json'), 'utf8')).toBe('{"run_id":')
     expect(existsSync(join(runDir, 'stage_index.json.bak'))).toBe(false)
   })
+
+  it('derives rows from events when stage_index.json is missing during aggregate', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'events-only')
+    rmSync(runDir, { recursive: true, force: true })
+
+    expect(runCli(['start', runDir, 'Event Only Stage']).status).toBe(0)
+    expect(runCli(['end', runDir, 'Event Only Stage']).status).toBe(0)
+    rmSync(join(runDir, 'stage_index.json'), { force: true })
+    rmSync(join(runDir, 'stage_index.json.bak'), { force: true })
+
+    const result = runCli(['aggregate', runDir, '--run-id', 'events-only'])
+    expect(result.status).toBe(0)
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.stages).toMatchObject([
+      { stage: 'Event Only Stage', attempt: 1, duration_ms: expect.any(Number) },
+    ])
+  })
+
+  it('recovers aggregate from stage_index.json.bak', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'recover')
+
+    expect(runCli(['init', runDir, '--run-id', 'recover']).status).toBe(0)
+    expect(runCli(['start', runDir, 'Recover Stage']).status).toBe(0)
+    writeFileSync(join(runDir, 'stage_index.json'), '{broken json', 'utf8')
+
+    const result = runCli(['aggregate', runDir, '--run-id', 'recover'])
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain('recovered stage_index.json from .bak')
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.stages[0]).toMatchObject({ stage: 'Recover Stage', attempt: 1 })
+  })
+
+  it('skips corrupt cost_events.jsonl lines during aggregate', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'corrupt-events')
+
+    expect(runCli(['start', runDir, 'Corrupt Events']).status).toBe(0)
+    expect(runCli(['end', runDir, 'Corrupt Events']).status).toBe(0)
+    writeFileSync(join(runDir, 'cost_events.jsonl'), [
+      JSON.stringify({ kind: 'start', stage: 'Corrupt Events', attempt: 1, timestamp: '2026-04-23T04:00:00.000Z' }),
+      'not-json',
+      JSON.stringify({ kind: 'end', stage: 'Corrupt Events', attempt: 1, timestamp: '2026-04-23T04:00:05.000Z' }),
+      '',
+    ].join('\n'), 'utf8')
+
+    const result = runCli(['aggregate', runDir, '--run-id', 'corrupt-events'])
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain('skipping corrupt events line 2')
+  })
+
+  it('warns when aggregate --run-id overrides the stored run_id', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'override')
+
+    expect(runCli(['init', runDir, '--run-id', 'from-init']).status).toBe(0)
+    const result = runCli(['aggregate', runDir, '--run-id', 'from-flag'])
+
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain('overrides stored run_id')
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    const index = JSON.parse(readFileSync(join(runDir, 'stage_index.json'), 'utf8'))
+
+    expect(report.run_id).toBe('from-flag')
+    expect(index.run_id).toBe('from-init')
+  })
+
+  it('keeps the first duplicate stage_index entry during aggregate', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'duplicates')
+
+    expect(runCli(['init', runDir, '--run-id', 'duplicates']).status).toBe(0)
+    writeFileSync(join(runDir, 'stage_index.json'), JSON.stringify({
+      run_id: 'duplicates',
+      stages: [
+        { stage: 'Duplicate Stage', attempt: 1, stage_key: 'duplicate-stage', registered_at: '2026-04-23T04:00:00.000Z' },
+        { stage: 'Duplicate Stage', attempt: 1, stage_key: 'duplicate-stage--badbad00', registered_at: '2026-04-23T04:01:00.000Z' },
+      ],
+    }, null, 2), 'utf8')
+
+    const result = runCli(['aggregate', runDir, '--run-id', 'duplicates'])
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain('duplicate stage_index entry ignored')
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.stages).toHaveLength(1)
+  })
 })
