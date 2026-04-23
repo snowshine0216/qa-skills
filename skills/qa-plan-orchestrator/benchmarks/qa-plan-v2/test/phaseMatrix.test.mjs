@@ -80,4 +80,11 @@ describe('phaseMatrix', () => {
     })
     expect(Object.isFrozen(firstCase.tags)).toBe(true)
   })
+
+  it('verifies exported constants are immutable', () => {
+    expect(Object.isFrozen(PHASE_IDS)).toBe(true)
+    expect(Object.isFrozen(BASELINE_TICKETS)).toBe(true)
+    expect(Object.isFrozen(BASELINE_TICKETS[0])).toBe(true)
+    expect(Object.isFrozen(BASELINE_TICKETS[0].tags)).toBe(true)
+  })
 })
