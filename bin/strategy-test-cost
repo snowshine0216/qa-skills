@@ -1,0 +1,11 @@
+#!/usr/bin/env node
+import { runStrategyTestCostCli } from '../lib/strategy-test/costRecordingCli.mjs'
+
+runStrategyTestCostCli(process.argv.slice(2))
+  .then((code) => {
+    process.exit(code)
+  })
+  .catch((error) => {
+    console.error(`strategy-test-cost: ${error.message}`)
+    process.exit(1)
+  })
