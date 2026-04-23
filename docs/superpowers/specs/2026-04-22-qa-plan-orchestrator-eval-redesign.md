@@ -469,9 +469,9 @@ production behavior.
 - `saveState(freshState)`,
 - `postValidatePhase1(state)`.
 
-In practice, the implementation post-processes the already-written
-`runDir/context/jira_related_issues_<KEY>.md` artifact in that function, so the
-filtered artifact is what later phases and fixture generation snapshot.
+The filter is applied **in memory** on the `issues` array **before** `saveState`
+writes the artifact, so the persisted `runDir/context/jira_related_issues_<KEY>.md`
+is already filtered when later phases and fixture generation snapshot it.
 
 ```js
 if (process.env.EVAL_FIXTURE_MODE === '1') {
@@ -571,11 +571,13 @@ Because the adapter uses one constant harness stage name, the logical phase
 identity for reporting and aggregation must come from `evaluation.phaseId`, not
 from `stageId`.
 
-Because guardrails run before the stage result is assembled, **guardrail
-selection resolves by `caseCtx.phaseId`**, not by the constant harness
-`stageId`. There are no adapter-level hard gates in this design — all blocking
-is done via guardrails (see Gating contract). The shared harness gate engine is
-not extended in this iteration.
+Because guardrails run **after `runStage` returns** but **before the stage
+result is finalized and emitted by `runCase`** (i.e. before `raw.evaluation`
+is stored on the emitted stage object), **guardrail selection resolves by
+`caseCtx.phaseId`**, not by the constant harness `stageId`. There are no
+adapter-level hard gates in this design — all blocking is done via guardrails
+(see Gating contract). The shared harness gate engine is not extended in this
+iteration.
 
 **Shared harness context contract for this adapter**
 
@@ -1298,7 +1300,8 @@ phase_breakdown: {
     duration_observed_count,     // number of cases with non-null durationMs (excludes timed-out cases)
     total_duration_ms,           // sum of durationMs for duration_observed_count cases only (null cases excluded)
     mean_duration_ms,            // total_duration_ms / duration_observed_count; null when duration_observed_count === 0
-    total_case_elapsed_ms,      // sum of caseElapsedMs for all cases in this phase (both origins)
+    total_case_elapsed_ms,      // sum of non-null caseElapsedMs for cases in this phase (both origins);
+                                // null values (pre-startup crashes) are excluded from the sum
     mean_case_elapsed_ms,       // mean of caseElapsedMs (total_case_elapsed_ms / case_count)
                                 // ⚠ Mixed-origin warning: when timeout_derived_case_count > 0, some
                                 //   values are orchestrator-derived (includes spawn scheduling overhead)
@@ -1453,7 +1456,8 @@ aggregate: {
                                        // null (timed-out) cases are excluded — same null-exclusion
                                        // rule as phase_breakdown[phase].total_duration_ms, summed
                                        // across all phases
-  total_case_elapsed_ms:   213800,     // sum of all caseElapsedMs values (full subagent time)
+  total_case_elapsed_ms:   213800,     // sum of non-null caseElapsedMs values (full subagent time);
+                                       // null values (pre-startup crashes) are excluded from the sum
   total_tokens: {
     input:          28400,
     output:          9800,
@@ -1829,13 +1833,18 @@ Fields:
 - `caseElapsedMs` — full elapsed time for the subagent case. Includes fixture
   hydration (`allocIsolatedRunDir`), phase execution, perPhase evaluator, and
   guardrail time. Used for diagnosing slow cases where phase execution time alone
-  is misleading. Always present — every documented code path (normal case,
-  crash, and timeout) has a start timestamp available, so this field must never
-  be written as `0`; write the computed elapsed time even in error and crash paths.
+  is misleading. Must never be written as `0`; write the computed elapsed time
+  even in error and crash paths. **Exception:** crashes before step 1 (e.g.
+  import failures before `caseStartMs` is set) must write `null` because no
+  start timestamp is available — see phase_breakdown schema for null-exclusion
+  rules. In all other code paths this field is non-null.
   **Measurement origin differs by case outcome:**
   - *Normal case:* self-reported by the subagent as `Date.now() - caseStartMs`
     where `caseStartMs` is recorded at subagent startup. This excludes spawn
     scheduling and network overhead between `dispatchTime` and subagent start.
+  - *Crash after step 1:* self-reported by the catch block as
+    `Date.now() - caseStartMs` (caseStartMs already set).
+  - *Crash before step 1:* written as `null` (caseStartMs not yet set).
   - *Timeout case:* derived by the orchestrator as
     `Date.now() - dispatchTime[caseId]` at the moment the timeout handler fires.
     This includes spawn scheduling overhead, so it is typically slightly larger
@@ -2133,8 +2142,11 @@ excluded from sums and means rather than treated as zero:
   Track `token_observed_count` alongside `timeout_case_count`.
 - Timed-out cases still increment `case_count`, `timeout_case_count`, and the
   `timeout_derived_case_count` / `self_reported_case_count` split.
-  `total_case_elapsed_ms` and its derived means still include timed-out cases
-  because `caseElapsedMs` is always present (orchestrator-derived for timeouts).
+  `total_case_elapsed_ms` and its derived means include timed-out cases
+  (orchestrator-derived `caseElapsedMs` is always non-null for timeouts) and
+  post-step-1 crash cases (self-reported). Pre-step-1 crash cases write
+  `caseElapsedMs: null` and are excluded from `total_case_elapsed_ms` and all
+  derived means.
 - `pass_rate` formula is unchanged: `passed_cases / case_count` — timed-out
   cases count toward the denominator (they failed with `ok: false`).
 
@@ -2244,13 +2256,17 @@ Steps:
      and `cost_usd` after `Promise.allSettled` using the Agent tool response.
 6. Exit. Do not print a summary; the orchestrator reads result.json directly.
 
-If runCase throws, catch the error. Apply the same write-once guard: check
-whether result.json already exists (timeout sentinel) and skip writing if so.
-Otherwise write result.json with ok: false, caseElapsedMs: Date.now() - caseStartMs,
+If runCase throws (or any error is thrown before or after step 1), catch the
+error. Apply the same write-once guard: check whether result.json already exists
+(timeout sentinel) and skip writing if so.
+Otherwise write result.json with ok: false,
+caseElapsedMs: (typeof caseStartMs !== 'undefined') ? Date.now() - caseStartMs : null,
 tokens: null, cost_usd: null, durationMs: null, model: null, guardrails: [],
 evaluation: { phaseId: "{{phaseId}}", validators: [], quantitative: null,
 artifact_paths: [], notes: [<message>] }, judge: null, and error: <message>, then exit 0
-so the orchestrator receives a complete record.
+so the orchestrator receives a complete record. The `caseElapsedMs: null` form
+applies only to pre-startup crashes (before step 1 sets `caseStartMs`); all
+post-step-1 crashes use the computed elapsed value.
 ```
 
 **Token override for `SUBAGENT_RUNTIME=claude`.** After `Promise.allSettled`
