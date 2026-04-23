@@ -737,7 +737,7 @@ The reporter must enforce visibility of this flag:
   prominently styled banner:
   ```
   ⚠ NON-AUTHORITATIVE RUN — token and cost figures are not meaningful on this path
-  (SUBAGENT_RUNTIME=copilot, token_coverage=none). Do not use this report for
+  (SUBAGENT_RUNTIME=copilot, token_coverage=<computed — "none" or "partial">). Do not use this report for
   benchmark comparison. Re-run with SUBAGENT_RUNTIME=claude for authoritative data.
   ```
   In JSON output, `"authoritative": false` must be the first key of the
@@ -773,9 +773,9 @@ report, and any automated system that ingests benchmark reports can gate on
 > - `"none"` — `SUBAGENT_RUNTIME=copilot` and **no** phase makes direct SDK calls
 >   (the current state for all 14 cases in this benchmark). All token and cost
 >   fields are structural zeroes, not meaningful measurements. The MD/HTML report
->   must label all token/cost columns with `"N/A (Copilot: no direct SDK calls)"`
->   rather than rendering `0` values, to prevent readers from interpreting the
->   zeroes as free execution.
+>   must render all token/cost columns as `"N/A"` with a footnote explaining the
+>   Copilot spawn-bridge gap (do not render `0` values, to prevent readers from
+>   interpreting the zeroes as free execution).
 >
 > **Determination rules:**
 >
@@ -950,7 +950,7 @@ assert:
   | phase5a | `spawn-bridge` — `runSpawnPhase` → `buildSinglePhaseReviewAgent` → `runSingleAgent` → spawn bridge | no |
   | phase5b | `spawn-bridge` — same as phase5a | no |
   | phase6 | `spawn-bridge` — same as phase3 | no |
-  | phase7 | `spawn-bridge` (N/A — `runPhase7` is pure file manipulation + notifications; zero LLM calls) | no |
+  | phase7 | `N/A` — `runPhase7` is pure file manipulation + notifications; zero LLM calls, no spawn-bridge dispatch | no |
 
   **Audit result:** all phases 3–7 exclusively use the spawn bridge and make no
   direct Anthropic SDK calls. Therefore `tokens.total` will legitimately be `0`
