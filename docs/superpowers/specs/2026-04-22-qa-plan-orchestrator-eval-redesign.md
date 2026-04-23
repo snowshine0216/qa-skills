@@ -2618,10 +2618,10 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
   - `runStage` invokes `scripts/lib/evalPhaseRunner.mjs`,
   - expected artifact comparison,
   - `evaluation.phaseId` matches the case's logical phase ID.
-- `lib/tests/defectFilter.test.mjs`
+- `benchmarks/qa-plan-v2/lib/tests/defectFilter.test.mjs`
   - `EVAL_FIXTURE_MODE=1` strips `Defect`,
   - unset mode is a no-op.
-- `lib/tests/noDefectGuardrail.test.mjs`
+- `benchmarks/qa-plan-v2/lib/tests/noDefectGuardrail.test.mjs`
   - passes on clean related-issues content,
   - fails on synthetic `Defect` lines.
 - adapter tests
