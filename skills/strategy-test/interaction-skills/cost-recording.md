@@ -56,7 +56,7 @@ Gotcha: if both files exist, `run_usage.json` wins. If `run_usage.json` exists b
 strategy-test-cost aggregate "$RUN_DIR" --run-id "$RUN_ID"
 ```
 
-Why: writes `cost_report.json` and `cost_report.md`. If no `run_usage.*` exists, token totals remain `not_reported`.
+Why: writes `cost_report.json` and `cost_report.md`. If no `run_usage.*` exists, the run-level token source is reported as `not reported`, and numeric token totals remain `0`.
 
 ## Machine contract
 
