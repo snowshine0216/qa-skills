@@ -76,11 +76,47 @@ describe('strategy-test-cost CLI', () => {
     expect(result.stderr).toContain('Stage name must not be empty')
   })
 
+  it('returns exit code 1 when a flag occupies the stage position', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'flag-stage')
+    const result = runCli(['start', runDir, '--attempt', '2'])
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('Stage name must not be empty')
+  })
+
   it('returns exit code 1 for an unknown subcommand', () => {
     const result = runCli(['unknown-subcommand', '/tmp/nonexistent'])
 
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('Usage:')
+  })
+
+  it('returns exit code 1 when --run-id is missing a value', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'missing-run-id')
+    const result = runCli(['aggregate', runDir, '--run-id', '--attempt'])
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('--run-id requires a value')
+  })
+
+  it('preserves registered stages when init is run twice', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'reinit')
+
+    expect(runCli(['init', runDir, '--run-id', 'reinit']).status).toBe(0)
+    expect(runCli(['start', runDir, 'Keep Stage']).status).toBe(0)
+    expect(runCli(['init', runDir, '--run-id', 'reinit']).status).toBe(0)
+
+    const index = JSON.parse(readFileSync(join(runDir, 'stage_index.json'), 'utf8'))
+    expect(index.stages).toMatchObject([{ stage: 'Keep Stage', attempt: 1 }])
   })
 
   it('records trimmed stage names as a single aggregated stage', () => {
