@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.10.0.0] - 2026-04-23
+
+### Added
+- **`strategy-test-cost` shared helper**: new `bin/strategy-test-cost` CLI and `lib/strategy-test/*` support for `init`, `start`, `end`, and `aggregate` flows. Operators can now record manual browser-run timings into `stage_index.json`, `cost_events.jsonl`, `cost_report.json`, and `cost_report.md` without adding runtime code under `skills/strategy-test/`.
+- **Run-level usage support in `lib/cost-tracker`**: strict `run_usage.json` / `run_usage.md` parsing, optional run-level totals, and markdown rendering that makes the “run totals only, no per-stage token attribution” contract explicit.
+
+### Changed
+- **`skills/strategy-test` documentation**: updated `SKILL.md` and added `interaction-skills/cost-recording.md` so the docs-first skill now points operators at the shared helper and its file contracts.
+- **Cost report resilience**: aggregate writes `cost_report.json` and `cost_report.md` atomically, escapes markdown table cells safely, and keeps run-level token messaging aligned with per-stage coverage.
+
+### Fixed
+- **`strategy-test-cost` recovery and validation edge cases**: hardened malformed `stage_index.json`, duplicate entries, corrupt `cost_events.jsonl`, missing-primary `.bak` recovery, `--run-id` override warnings, negative usage-token rejection, and end-before-start / multi-attempt coverage.
+
+### For contributors
+- **`lib/eval-harness` test reliability**: stabilized the judge concurrency assertion so full-suite timing noise no longer produces a false failure.
+
 ## [0.9.0.0] - 2026-04-22
 
 ### Added

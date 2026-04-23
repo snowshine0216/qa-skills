@@ -1,12 +1,12 @@
 ---
 name: strategy-test
-description: Knowledge skill for driving playwright-cli against MicroStrategy Library, Webstation, and BI Web surfaces. Snippet-first markdown only — no runtime code. Consumers (e.g. strategy-browser-test) invoke via Skill() and read topics lazily via the Topic Map below.
+description: Knowledge skill for driving playwright-cli against MicroStrategy Library, Webstation, and BI Web surfaces. Snippet-first markdown plus an optional shared cost-recording helper. Consumers (e.g. strategy-browser-test) invoke via Skill() and read topics lazily via the Topic Map below.
 command: echo 'strategy-test is a knowledge skill — invoke via Skill({ skill: "strategy-test" }) to load context'
 ---
 
 # strategy-test
 
-Pure knowledge skill. Teaches agents how to drive `playwright-cli` against MicroStrategy's three browser surfaces: **Library**, **Webstation** (admin-modeling SPA), and **BI Web**. No CLI wrapper, no stage pipeline, no credentials persistence. Every topic file is copy-pasteable snippets plus Why/Gotcha notes.
+Pure knowledge skill. Teaches agents how to drive `playwright-cli` against MicroStrategy's three browser surfaces: **Library**, **Webstation** (admin-modeling SPA), and **BI Web**. No in-skill CLI wrapper, no stage pipeline, and no credentials persistence. Optional cost recording uses the shared `strategy-test-cost` helper documented in `interaction-skills/cost-recording.md`.
 
 ## Quick start
 
@@ -22,6 +22,8 @@ playwright-cli attach --cdp=chrome
 # 3. Scan the Topic Map (below), read only what the scenario touches
 # 4. Capture durable findings in drafts/inbox.md during the run (§ Capture)
 # 5. Consolidate drafts/inbox.md into real files before exiting (§ Consolidate)
+# 6. Optional: initialize timing + cost recording for a long manual run
+strategy-test-cost init output/strategy-test/runs/<run-id> --run-id <run-id>
 ```
 
 The runtime is `playwright-cli` + bash. Everything below tells the agent which markdown file to read for a given surface or UI mechanic. **Do not bundle the whole tree into context — read lazily.**
@@ -53,6 +55,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 
 ### By UI mechanic (read when a step hits it)
 - [interaction-skills/cdp-attach.md](interaction-skills/cdp-attach.md) — attach to Chrome, diagnose connection failures
+- [interaction-skills/cost-recording.md](interaction-skills/cost-recording.md) — optional run-artifact helper for timing and run-level cost reports
 - [interaction-skills/login.md](interaction-skills/login.md) — login flow, credential slot usage
 - [interaction-skills/waits.md](interaction-skills/waits.md) — waits that the built-in navigation wait misses
 - [interaction-skills/dialogs.md](interaction-skills/dialogs.md) — modal dialogs (including parent-document modals from iframe SPAs)

@@ -1,6 +1,6 @@
 {
   "name": "qa-skills",
-  "version": "0.9.0.0",
+  "version": "0.10.0.0",
   "description": "Consolidated QA skills monorepo — dual-channel notifications (Feishu + Teams), CLI utilities, Jenkins cron",
   "type": "module",
   "engines": {
