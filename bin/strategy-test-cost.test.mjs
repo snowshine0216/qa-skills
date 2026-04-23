@@ -190,6 +190,24 @@ describe('strategy-test-cost CLI', () => {
     expect(report.stages[0]).toMatchObject({ stage: 'Recover Stage', attempt: 1 })
   })
 
+  it('recovers aggregate when stage_index.json is missing and only .bak remains', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'recover-missing-primary')
+
+    expect(runCli(['init', runDir, '--run-id', 'recover-missing-primary']).status).toBe(0)
+    expect(runCli(['start', runDir, 'Recover Missing Primary']).status).toBe(0)
+    rmSync(join(runDir, 'stage_index.json'))
+
+    const result = runCli(['aggregate', runDir, '--run-id', 'recover-missing-primary'])
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain('recovered stage_index.json from .bak')
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.stages[0]).toMatchObject({ stage: 'Recover Missing Primary', attempt: 1 })
+  })
+
   it('skips corrupt cost_events.jsonl lines during aggregate', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
     tempRoots.push(tempRoot)
@@ -358,5 +376,24 @@ describe('strategy-test-cost CLI', () => {
     expect(report.stages.find((s) => s.attempt === 1)).toBeDefined()
     expect(report.stages.find((s) => s.attempt === 2)).toBeDefined()
     expect(report.stages.every((s) => s.stage === 'Execute Scenario 1')).toBe(true)
+  })
+
+  it('keeps duration at 0 when a stage is ended before any start event exists', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'end-before-start')
+
+    expect(runCli(['init', runDir, '--run-id', 'end-before-start']).status).toBe(0)
+    expect(runCli(['end', runDir, 'Ends First']).status).toBe(0)
+    expect(runCli(['aggregate', runDir, '--run-id', 'end-before-start']).status).toBe(0)
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.stages[0]).toMatchObject({
+      stage: 'Ends First',
+      attempt: 1,
+      started_at: null,
+      duration_ms: 0,
+    })
   })
 })
