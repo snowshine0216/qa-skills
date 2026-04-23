@@ -281,7 +281,7 @@ to the following include lists. Any file in the canonical run directory that is
 | `phase5b/input/` | Everything in `phase5a/input/` **plus** `context/review_delta_<KEY>.md` and `context/review_notes_<KEY>.md`. |
 | `phase5b/expected/` | `context/checkpoint_audit_<KEY>.md` and `context/checkpoint_delta_<KEY>.md` (both required). |
 | `phase6/input/` | Everything in `phase5b/input/` **plus** `context/checkpoint_audit_<KEY>.md` and `context/checkpoint_delta_<KEY>.md`. |
-| `phase6/expected/` | `golden_qa_plan.md` (required). Also copy `label_map.json` into `expected/` (not `input/`) if present in the canonical run — the phase-6 evaluator reads it from `caseCtx.expectedDir/label_map.json`, which resolves to this directory. |
+| `phase6/expected/` | `golden_qa_plan.md` (required — sourced from `~/Downloads/qa-plan-<key-lowercase>.md`, the same hand-authored file copied in step 2 above; NOT from the canonical run directory). Also copy `label_map.json` into `expected/` (not `input/`) if present in the canonical run — the phase-6 evaluator reads it from `caseCtx.expectedDir/label_map.json`, which resolves to this directory. |
 | `phase7/input/` | Everything in `phase6/input/` **plus** `drafts/qa_plan_phase6_r1.md` (copied from `<source-run>/drafts/qa_plan_phase6_r1.md` — the artifact produced by the phase-6 canonical run, not from `phase6/expected/` which contains `golden_qa_plan.md`). |
 | `phase7/expected/` | `qa_plan_final.md`, `context/finalization_record_<KEY>.md`, `context/final_plan_summary_<KEY>.md` (all required). |
 
@@ -430,7 +430,7 @@ The script then:
 3. Materialize `fixtures/<KEY>/phases/<phase>/input` and `expected` for every
    phase — `phase3`, `phase4a`, `phase4b`, `phase5a`, `phase5b`, `phase6`,
    `phase7` (7 phases total) — using the artifact inclusion contract in the
-   "Phase input file inclusion contract" section below. Do not use a numeric
+   "Phase input file inclusion contract" section above. Do not use a numeric
    range; the sub-variant suffixes (`4a`, `4b`, `5a`, `5b`) make a sequential
    range ambiguous and incorrect.
 4. Emit `fixture_manifest.json` per phase, including:
