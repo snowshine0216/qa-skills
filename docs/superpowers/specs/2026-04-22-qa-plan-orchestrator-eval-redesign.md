@@ -449,7 +449,10 @@ The script then:
      hash sources are intentionally separate: the manifest hash is frozen at
      generation time for post-hoc audit; the baseline hash is the live
      staleness signal.
-   - expected artifact list.
+   - `expected_artifacts` (array of strings) — the relative paths of all
+     expected output files committed to `expected/` for this phase (e.g.
+     `["golden_qa_plan.md"]` for phase6, or `["golden_qa_plan.md", "label_map.json"]`
+     when label_map is present). Snake_case matches the rest of `fixture_manifest.json`.
 
 **Idempotence.** Given the same `--source-run` path and the same golden files,
 re-running the generator produces byte-for-byte identical fixture outputs (the
@@ -742,12 +745,20 @@ report, and any automated system that ingests benchmark reports can gate on
 >   rather than rendering `0` values, to prevent readers from interpreting the
 >   zeroes as free execution.
 >
-> `"none"` is determined at report generation time: if `SUBAGENT_RUNTIME=copilot`
-> AND the pre-implementation audit table lists all phases as `spawn-bridge`, set
-> `token_coverage = "none"`. The check is static (derived from the runtime env var
-> and the audit table embedded in this spec), not dynamic (do not try to infer it
-> from whether the sum of all tokens happens to be zero, as that would be fragile
-> if one phase ever gains a direct SDK call).
+> **Determination rules:**
+>
+> - `"full"`: `SUBAGENT_RUNTIME=claude`. All token data comes from the Agent tool response.
+> - `"none"`: `SUBAGENT_RUNTIME=copilot` AND the audit table lists all phases as
+>   `spawn-bridge`. Determined **statically** (derived from the runtime env var and
+>   the audit table embedded in this spec) — do not infer from observed zero token
+>   sums, as that would be fragile if one phase gains a direct SDK call.
+> - `"partial"`: `SUBAGENT_RUNTIME=copilot` AND at least one phase makes direct SDK
+>   calls. Determined **dynamically**: if the audit table is updated to list one or
+>   more phases as `direct-sdk`, use `"partial"`. At report generation time this can
+>   also be confirmed by checking whether any `result.json.tokens.total > 0` (a
+>   non-zero total indicates direct SDK activity on the Copilot path). Currently all
+>   phases are `spawn-bridge` so `"partial"` does not occur, but the enum value is
+>   reserved and tests must cover it.
 
 Token data in `result.json` is assembled from two complementary sources, one
 per runtime path:
@@ -1112,6 +1123,9 @@ computeCoverageMatch({ goldenPlan, generatedPlan, labelMap, thresholds = DEFAULT
     sub_level_ratio,
     unmapped_reference_labels,
   },
+  // NOTE: "validators" is a local helper field name only — these results are
+  // consumed by guardrails.mjs and routed through the guardrail path, NOT through
+  // evaluation.validators. They count toward guardrail_pass_rate, not validator_pass_rate.
   validators: [
     { name: 'coverage_match_top', ok, failures },
     { name: 'coverage_match_sub', ok, failures },
@@ -1235,9 +1249,15 @@ report path rather than in a benchmark-local sidecar.
 
 `adapter.runStage` may return:
 
+> **`ok` scope note:** The `ok` in this shape is `runStage.ok` — it reflects
+> only phase execution and validator results. `runCase.mjs` overwrites `ok` to
+> `runStage.ok && guardrails.every(g => g.ok)` before the subagent writes
+> `result.json`. The `ok` in `result.json` therefore includes guardrail results;
+> the `ok` here does not. Do not use this shape's `ok` as the final pass/fail.
+
 ```js
 {
-  ok,
+  ok,           // runStage-only: phase exec + validators. runCase overwrites before result.json write.
   durationMs,
   tokens: {
     input,
@@ -1319,9 +1339,14 @@ phase_breakdown: {
     mean_duration_ms,            // total_duration_ms / duration_observed_count; null when duration_observed_count === 0
     total_case_elapsed_ms,      // sum of non-null caseElapsedMs for cases in this phase (both origins);
                                 // null values (pre-startup crashes) are excluded from the sum
-    case_elapsed_observed_count, // number of cases with non-null caseElapsedMs; equals
-                                 // case_count minus any pre-startup crash cases that wrote null.
-                                 // In the common case (no pre-startup crashes) this equals case_count.
+    case_elapsed_observed_count, // number of cases with non-null caseElapsedMs. Computed directly
+                                 // by counting non-null caseElapsedMs values across all result.json
+                                 // files — NOT derived from self_reported_case_count.
+                                 // Relationship to split fields:
+                                 //   case_elapsed_observed_count
+                                 //     = self_reported_case_count - (# pre-startup crash cases)
+                                 //       + timeout_derived_case_count
+                                 // In the common case (no pre-startup crashes) equals case_count.
     mean_case_elapsed_ms,       // total_case_elapsed_ms / case_elapsed_observed_count;
                                 // null when case_elapsed_observed_count === 0.
                                 // ⚠ Mixed-origin warning: when timeout_derived_case_count > 0, some
