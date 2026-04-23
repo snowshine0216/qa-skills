@@ -197,4 +197,60 @@ describe('strategy-test-cost CLI', () => {
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
     expect(report.stages).toHaveLength(1)
   })
+
+  it('returns exit code 1 for an invalid stage name', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'bad-stage')
+    const result = runCli(['start', runDir, 'Bad\nStage'])
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('Stage name must not contain control characters')
+  })
+
+  it('returns exit code 1 for a non-positive attempt', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'bad-attempt')
+    const result = runCli(['start', runDir, 'Valid Stage', '--attempt', '0'])
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('Attempt must be a positive integer')
+  })
+
+  it('returns exit code 1 when aggregate is pointed at a missing run directory', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'missing')
+    const result = runCli(['aggregate', runDir, '--run-id', 'missing'])
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('run directory does not exist')
+  })
+
+  it('keeps run_usage null when run_usage.json is malformed even if run_usage.md is valid', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'bad-usage')
+
+    expect(runCli(['start', runDir, 'Usage Stage']).status).toBe(0)
+    expect(runCli(['end', runDir, 'Usage Stage']).status).toBe(0)
+
+    writeFileSync(join(runDir, 'run_usage.json'), '{"input_tokens":', 'utf8')
+    writeFileSync(join(runDir, 'run_usage.md'),
+      '## Usage\n\n- input_tokens: 90\n- output_tokens: 10\n',
+      'utf8')
+
+    const result = runCli(['aggregate', runDir, '--run-id', 'bad-usage'])
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain('malformed usage artifact: run_usage.json')
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.run_usage).toBeNull()
+    expect(report.totals.total_tokens).toBe(0)
+  })
 })
