@@ -114,7 +114,7 @@ Execution invariants:
      `dispatch_spread_ms >= PARALLEL_DISPATCH_THRESHOLD_MS` (default: 2000 ms,
      overridable via env var), the orchestrator must print:
      ```
-     [eval] WARNING: dispatch_spread_ms=<N> exceeds threshold <T>ms.
+     [eval] WARNING: dispatch_spread_ms=<N> meets or exceeds threshold <T>ms.
      Cases may have been dispatched serially or with heavy throttling.
      Parallelism guarantee is not satisfied — benchmark results are not comparable to a parallel run.
      ```
@@ -689,7 +689,8 @@ This gives a clean signal for "how long did the phase itself take". The
 `result.json` top-level `durationMs` field reflects this same value. The full
 case elapsed time (including fixture hydration, phase execution, evaluator, and
 guardrail time) is recorded as `caseElapsedMs` in each `result.json`, measured
-by the per-case subagent from subagent start to `result.json` write. For
+by the per-case subagent from subagent start through completion of `runCase`
+(i.e., `Date.now() - caseStartMs` after `runCase` returns, before the write). For
 timed-out cases where the subagent never writes `result.json`, the orchestrator
 derives `caseElapsedMs = Date.now() - dispatchTime[caseId]` — this includes
 spawn scheduling overhead and will therefore be slightly higher than a
@@ -1068,11 +1069,14 @@ The `<KEY>` token is the feature ID (e.g. `BCFR-3801`).
 | `phase7` | `finalization_record_exists` | `context/finalization_record_<KEY>.md` |
 | `phase7` | `final_plan_summary_exists` | `context/final_plan_summary_<KEY>.md` |
 
-Phase 6 additionally runs `coverage_match_top` and `coverage_match_sub` as
-guardrails (see Gating contract) — these produce `quantitative` data and are the
-only content-level validators in this iteration. All other phases use
-artifact-existence as the sole pass/fail signal. Extending them with
-content-level validators is out of scope for this iteration.
+Phase 6 additionally hard-gates via `coverage_match_top` and `coverage_match_sub`
+guardrails (see Gating contract). The phase-6 evaluator also calls
+`computeCoverageMatch` independently to populate `evaluation.quantitative`
+(coverage ratios and unmapped labels) for observability — this is a separate
+call from the guardrail's own invocation. These are the only content-level checks
+in this iteration; all other phases use artifact-existence as their sole pass/fail
+signal. Extending other phases with content-level checks is out of scope for this
+iteration.
 
 Each validator entry follows the standard shape:
 
@@ -1412,8 +1416,11 @@ phase_breakdown: {
     mean_timeout_derived_case_elapsed_ms, // mean of orchestrator-derived caseElapsedMs only (null if no timeouts)
                                           // These two per-origin means let readers compare like with like
                                           // without filtering raw result.json files manually.
-    token_observed_count,        // number of cases with non-null tokens (excludes timed-out cases
-                                 // and agent-level crash cases — both write tokens: null)
+    token_observed_count,        // number of cases with non-null tokens. Excludes:
+                                 //   - timed-out cases (tokens: null, not patched)
+                                 //   - Copilot-path agent-level crash cases (tokens: null, no patch loop)
+                                 // Includes Claude-path crash cases (patch loop overwrites tokens with
+                                 // Agent tool usage, making them non-null even for crashes)
     total_tokens: {              // summed from token_observed_count cases only (null cases excluded)
       input,
       output,
@@ -2243,11 +2250,18 @@ ended:
 
 - **Timeout cases:** `tokens: null` (orchestrator writes the timeout sentinel
   before any token data is available).
-- **Agent-level crashes (any exception caught by the subagent catch block):**
-  `tokens: null`. This applies to both pre-step-1 crashes (import failures) and
-  post-step-1 crashes (exceptions inside `runCase`). The catch block cannot
-  reliably recover token data regardless of where the exception occurred, so
-  `null` is used uniformly.
+- **Agent-level crashes (any exception caught by the subagent catch block) —
+  Copilot path (`SUBAGENT_RUNTIME=copilot`):** `tokens: null`. Pre-step-1 and
+  post-step-1 crashes alike; the catch block cannot recover token data. These
+  cases are excluded from `token_observed_count`.
+- **Agent-level crashes — Claude path (`SUBAGENT_RUNTIME=claude`):** the
+  subagent catch block writes `tokens: null`, but the orchestrator's patch loop
+  runs after `Promise.allSettled` and overwrites `tokens` and `cost_usd` for
+  every fulfilled case (including crash cases) using the Agent tool usage object.
+  The Agent tool always provides usage for any resolved promise, so `tokens`
+  becomes non-null after patching. These cases ARE included in
+  `token_observed_count`. Only `durationMs` remains `null` on both paths for
+  agent-level crashes (the patch loop does not touch `durationMs`).
 - **Copilot normal completions (runCase returned without throwing):** even when
   `runStage` returned `ok: false` (phase execution failed cleanly), the subagent
   writes a structural-zero tokens object:
@@ -2259,7 +2273,8 @@ ended:
   observable API cost on the Copilot path).
 
 The null-exclusion rules below apply to `tokens: null` cases (timeouts and
-agent-level crashes), not to structural-zero cases.
+Copilot-path agent-level crashes), not to structural-zero cases or Claude-path
+crash cases (which are patched to non-null).
 
 **Aggregation rules for `null` performance fields in `metrics.mjs`.** When
 computing `phase_breakdown` aggregates, `null` performance fields must be
