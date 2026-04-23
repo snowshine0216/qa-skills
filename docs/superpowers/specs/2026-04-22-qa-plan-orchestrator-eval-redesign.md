@@ -1698,7 +1698,7 @@ const endedAt = new Date(batchStartMs + totalWallClockMs).toISOString()  // guar
 
 // SUBAGENT_RUNTIME=claude only: patch result.json.tokens from Agent tool response.
 // See the authoritative patch loop implementation in the
-// "qa-plan-eval-case-runner.agent.md" section below — that code block is the
+// "Token override for SUBAGENT_RUNTIME=claude" section below — that code block is the
 // canonical contract. The loop here is intentionally omitted to avoid two
 // diverging copies of the same logic.
 
@@ -2606,13 +2606,13 @@ the Agent tool with the same template rendered as the `prompt` parameter — no
 
 ### Unit (deterministic, no network)
 
-- `perPhase/test/coverageMatch.test.mjs`
+- `benchmarks/qa-plan-v2/perPhase/test/coverageMatch.test.mjs`
   - alias table,
   - threshold math,
   - `label_map.json` override,
   - unmapped labels,
   - missing golden / generated artifacts.
-- `test/adapter.test.mjs`
+- `benchmarks/qa-plan-v2/test/adapter.test.mjs`
   - phase fixture hydration,
   - `runStage` invokes `scripts/lib/evalPhaseRunner.mjs`,
   - expected artifact comparison,
