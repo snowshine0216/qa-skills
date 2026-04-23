@@ -303,4 +303,24 @@ describe('strategy-test-cost CLI', () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('unable to read cost_events.jsonl')
   })
+
+  it('records start and end events for attempt 2 and produces two stage rows after aggregate', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
+    tempRoots.push(tempRoot)
+
+    const runDir = join(tempRoot, 'output', 'strategy-test', 'runs', 'multi-attempt')
+
+    expect(runCli(['init', runDir, '--run-id', 'multi-attempt']).status).toBe(0)
+    expect(runCli(['start', runDir, 'Execute Scenario 1', '--attempt', '1']).status).toBe(0)
+    expect(runCli(['end',   runDir, 'Execute Scenario 1', '--attempt', '1']).status).toBe(0)
+    expect(runCli(['start', runDir, 'Execute Scenario 1', '--attempt', '2']).status).toBe(0)
+    expect(runCli(['end',   runDir, 'Execute Scenario 1', '--attempt', '2']).status).toBe(0)
+    expect(runCli(['aggregate', runDir, '--run-id', 'multi-attempt']).status).toBe(0)
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.stages).toHaveLength(2)
+    expect(report.stages.find((s) => s.attempt === 1)).toBeDefined()
+    expect(report.stages.find((s) => s.attempt === 2)).toBeDefined()
+    expect(report.stages.every((s) => s.stage === 'Execute Scenario 1')).toBe(true)
+  })
 })
