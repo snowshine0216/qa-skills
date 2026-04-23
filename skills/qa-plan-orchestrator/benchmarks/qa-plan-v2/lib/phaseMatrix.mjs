@@ -1,4 +1,4 @@
-export const PHASE_IDS = [
+export const PHASE_IDS = Object.freeze([
   'phase3',
   'phase4a',
   'phase4b',
@@ -6,20 +6,20 @@ export const PHASE_IDS = [
   'phase5b',
   'phase6',
   'phase7',
-]
+])
 
-export const BASELINE_TICKETS = [
-  {
+export const BASELINE_TICKETS = Object.freeze([
+  Object.freeze({
     featureId: 'BCFR-3801',
     suite: 'non_user_facing',
-    tags: ['canonical', 'non_user_facing'],
-  },
-  {
+    tags: Object.freeze(['canonical', 'non_user_facing']),
+  }),
+  Object.freeze({
     featureId: 'BCIN-976',
     suite: 'user_facing',
-    tags: ['canonical', 'user_facing'],
-  },
-]
+    tags: Object.freeze(['canonical', 'user_facing']),
+  }),
+])
 
 export function buildCaseId(featureId, phaseId) {
   return `${featureId}-${phaseId}`
@@ -48,7 +48,7 @@ export function buildPhaseCases() {
       expectedDir: buildExpectedDir(featureId, phaseId),
       golden: buildGoldenPath(featureId),
       expected_verdict: 'pass',
-      tags: [...tags, phaseId],
+      tags: Object.freeze([...tags, phaseId]),
     })),
   )
 }
