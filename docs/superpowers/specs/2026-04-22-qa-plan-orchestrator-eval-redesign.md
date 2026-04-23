@@ -387,7 +387,7 @@ if this argument is absent:
 ```
 Usage: generate-fixture.sh --source-run <path> <KEY>
 Error: --source-run is required. Produce the canonical run first:
-  EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh <KEY>
+  EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash skills/qa-plan-orchestrator/scripts/run.sh <KEY>
 ```
 
 The script never re-invokes the phase LLMs. It only reads artifacts from the
@@ -400,7 +400,7 @@ must be produced separately by the caller before this script is invoked.
 
 1. The supplied `<path>` must be a completed canonical sequential run directory
    for `<KEY>`, produced with
-   `EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh <KEY>`.
+   `EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash skills/qa-plan-orchestrator/scripts/run.sh <KEY>`.
    The script verifies this by:
    - Confirming `run.json` (or equivalent completion marker) is present at
      `<path>/run.json` and shows a successful run-to-phase-7 result.
@@ -411,7 +411,7 @@ must be produced separately by the caller before this script is invoked.
      also acceptable and must be treated as Defect-free, not as a missing-file
      error. If the file exists, is non-empty, and Defect lines are present, the
      script fails with the message:
-     `"Canonical run at <path> was not produced with EVAL_FIXTURE_MODE=1. Re-run: EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh <KEY>"`
+     `"Canonical run at <path> was not produced with EVAL_FIXTURE_MODE=1. Re-run: EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash skills/qa-plan-orchestrator/scripts/run.sh <KEY>"`
      **Limitation:** this check can only detect runs where Defect issues exist
      and were not filtered out. For tickets that have **no Defect issues at all**,
      the `jira_related_issues` file will be Defect-free regardless of whether
@@ -500,7 +500,7 @@ if (process.env.EVAL_FIXTURE_MODE === '1') {
 }
 ```
 
-Normal `bash scripts/run.sh <KEY>` runs with `EVAL_FIXTURE_MODE` unset, so the
+Normal `bash skills/qa-plan-orchestrator/scripts/run.sh <KEY>` runs with `EVAL_FIXTURE_MODE` unset, so the
 filter is inert in real usage.
 
 ### 3. Phase-matrix execution contract (`adapter.mjs`)
@@ -2153,7 +2153,7 @@ message:
 
 ```
 Error: fixture not found or empty: skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase3/input
-Run 'bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801' (run 'EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash scripts/run.sh BCFR-3801' first to produce a canonical run if one does not exist).
+Run 'bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh --source-run <canonical-run-path> BCFR-3801' (run 'EVAL_FIXTURE_MODE=1 EVAL_EXCLUDE_ISSUE_TYPES=Defect bash skills/qa-plan-orchestrator/scripts/run.sh BCFR-3801' first to produce a canonical run if one does not exist).
 ```
 
 This prevents burning subagent quota across all 14 cases when fixtures simply
@@ -2776,5 +2776,5 @@ The final shared report must expose:
 - Parallelism applies only to phase-matrix cases; production runs and fixture
   generation baselines remain sequential.
 - `skills/qa-plan-orchestrator/package.json` is the script surface that changes.
-- Production `bash scripts/run.sh <KEY>` still includes `Defect` issues when
+- Production `bash skills/qa-plan-orchestrator/scripts/run.sh <KEY>` still includes `Defect` issues when
   `EVAL_FIXTURE_MODE` is unset.
