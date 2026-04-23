@@ -1083,10 +1083,12 @@ Phase 6 additionally hard-gates via `coverage_match_top` and `coverage_match_sub
 guardrails (see Gating contract). The phase-6 evaluator also calls
 `computeCoverageMatch` independently to populate `evaluation.quantitative`
 (coverage ratios and unmapped labels) for observability — this is a separate
-call from the guardrail's own invocation. These are the only content-level checks
-in this iteration; all other phases use artifact-existence as their sole pass/fail
-signal. Extending other phases with content-level checks is out of scope for this
-iteration.
+call from the guardrail's own invocation. These are the only guardrail-backed
+quantitative content checks in this iteration. Phases 3, 4a, and 4b also have
+evaluator-level normalized content checks (coverage-category presence and
+section-heading presence respectively); phases 5a, 5b, and 7 use artifact-existence
+as their sole pass/fail signal. Extending other phases with guardrail-backed content
+checks is out of scope for this iteration.
 
 Each validator entry follows the standard shape:
 
@@ -1352,9 +1354,9 @@ report path rather than in a benchmark-local sidecar.
 
 The shared harness then:
 
-1. Promotes `raw.evaluation.phaseId` to the top-level `phaseId` field of the
-   `result.json` record **and** stores `raw.evaluation` verbatim as the
-   top-level `evaluation` field in `runCase`.
+1. Returns a stage result that stores `raw.evaluation` verbatim; the subagent
+   step-5 payload then promotes `evaluation.phaseId` to the top-level `phaseId`
+   field of `result.json` (via the explicit `phaseId: '{{phaseId}}'` assignment).
 2. Preserves `raw.tokens` and `raw.cost_usd` on each result record so every
    case writes down time cost, token cost, and dollar cost.
 3. Aggregates `aggregate.phase_breakdown[phaseId]` in `metrics.mjs` by keying
@@ -1364,9 +1366,10 @@ The shared harness then:
 
 **Implementation dependency chain.** `phase_breakdown` requires all three
 harness changes to be in place simultaneously: (1) the adapter returns
-`evaluation.phaseId` in `runStage`; (2) `runCase.mjs` promotes
-`raw.evaluation.phaseId` to the top-level `phaseId` field of `result.json`
-alongside preserving `raw.evaluation` verbatim; (3) `metrics.mjs` reads the
+`evaluation.phaseId` in `runStage`; (2) the subagent step-5 payload promotes
+`evaluation.phaseId` to the top-level `phaseId` field of `result.json`
+(via `phaseId: '{{phaseId}}'`) while `runCase.mjs` preserves `raw.evaluation` verbatim;
+(3) `metrics.mjs` reads the
 top-level `phaseId` field of each result element to key `phase_breakdown`, and
 asserts it matches `evaluation.phaseId`, logging a warning on divergence. If
 any one change is missing, `phase_breakdown` will be empty or absent in the
@@ -1663,7 +1666,7 @@ priority (first wins):
 The `eval_model` field is distinct from `models` — `models` is derived from
 observed `result.json.model` values and reflects what the phases actually used
 (the inner LLM), while `eval_model` identifies the outer agent dispatcher model.
-Both must appear in the MD/HTML report header.
+`eval_model` must appear in the MD/HTML report summary header; `models` (per-phase sorted unique observed model IDs) must appear in the phase breakdown table (one column per phase row), not the summary header.
 
 **`total_wall_clock_ms` reporter API.** Because this benchmark bypasses
 `runBatch.mjs`, the orchestrator measures wall clock directly and passes it to
