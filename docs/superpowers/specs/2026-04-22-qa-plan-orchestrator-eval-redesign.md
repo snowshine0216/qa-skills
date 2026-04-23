@@ -281,7 +281,7 @@ to the following include lists. Any file in the canonical run directory that is
 | `phase5b/input/` | Everything in `phase5a/input/` **plus** `context/review_delta_<KEY>.md` and `context/review_notes_<KEY>.md`. |
 | `phase5b/expected/` | `context/checkpoint_audit_<KEY>.md` and `context/checkpoint_delta_<KEY>.md` (both required). |
 | `phase6/input/` | Everything in `phase5b/input/` **plus** `context/checkpoint_audit_<KEY>.md` and `context/checkpoint_delta_<KEY>.md`. |
-| `phase6/expected/` | `golden_qa_plan.md` (required — sourced from `~/Downloads/qa-plan-<key-lowercase>.md`, the same hand-authored file copied in step 2 above; NOT from the canonical run directory). Also copy `label_map.json` into `expected/` (not `input/`) if present in the canonical run — the phase-6 evaluator reads it from `caseCtx.expectedDir/label_map.json`, which resolves to this directory. |
+| `phase6/expected/` | `golden_qa_plan.md` (required — sourced from `~/Downloads/qa-plan-<key-lowercase>.md`, the same hand-authored file that "The script then:" step 2 copies to `fixtures/<KEY>/baseline/expected/golden_qa_plan.md`; NOT from the canonical run directory). Also copy `label_map.json` into `expected/` (not `input/`) if present in the canonical run — the phase-6 evaluator reads it from `caseCtx.expectedDir/label_map.json`, which resolves to this directory. |
 | `phase7/input/` | Everything in `phase6/input/` **plus** `drafts/qa_plan_phase6_r1.md` (copied from `<source-run>/drafts/qa_plan_phase6_r1.md` — the artifact produced by the phase-6 canonical run, not from `phase6/expected/` which contains `golden_qa_plan.md`). |
 | `phase7/expected/` | `qa_plan_final.md`, `context/finalization_record_<KEY>.md`, `context/final_plan_summary_<KEY>.md` (all required). |
 
@@ -2187,8 +2187,7 @@ every dispatched subagent has finished. The mechanism differs by runtime:
   `await Promise.allSettled(agentPromises)`. Settlement happens when the last agent
   resolves or its timeout fires.
 - **`SUBAGENT_RUNTIME=copilot`** (Copilot `runSubagent`): `runSubagent` is
-  async and awaitable; use
-  `Promise.allSettled(cases.map(c => withTimeout(runSubagent(...), MAX_EVAL_CASE_TIMEOUT_MS, c.id)))`.
+  async and awaitable. Use the **split form** — `agentPromises = cases.map(c => { dispatchTime[c.id] = Date.now(); return withTimeout(runSubagent(...), MAX_EVAL_CASE_TIMEOUT_MS, c.id) })`, then compute `dispatch_spread_ms`, then `const agentSettled = await Promise.allSettled(agentPromises)`. Do NOT use the inlined form `Promise.allSettled(cases.map(...))` — that collapses the two steps and makes `dispatch_spread_ms` uncomputable before the `await`.
 
 In both cases, each subagent writes its result to
 `output/<runId>/<caseId>/result.json` before it resolves. The orchestrator
