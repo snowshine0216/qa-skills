@@ -8,8 +8,10 @@ Consolidated QA skills monorepo. Sends notifications via Microsoft Teams and Fei
 bin/teams-send               Send a Teams message or adaptive card
 bin/feishu-send              Send a Feishu message
 bin/qa-skills                List, run, and manage QA skills
+bin/strategy-test-cost       Record strategy-test run timings and cost data (init/start/end/aggregate)
 lib/teams/                   Teams notification library (adaptive cards, mentions)
 lib/feishu/                  Feishu notification library
+lib/cost-tracker/            Cost data aggregation, usage parsing, and report rendering
 skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
 skills/ci-batch-report/      Run analyze-job-report in batch for all Jenkins jobs in a version
 skills/analyze-job-report/   Analyze a single Jenkins build for CI failures — extracts TCs, fetches Spectre data, produces MD report

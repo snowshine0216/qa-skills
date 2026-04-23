@@ -12,6 +12,8 @@
 
 ### Fixed
 - **`strategy-test-cost` recovery and validation edge cases**: hardened malformed `stage_index.json`, duplicate entries, corrupt `cost_events.jsonl`, missing-primary `.bak` recovery, `--run-id` override warnings, negative usage-token rejection, and end-before-start / multi-attempt coverage.
+
+### For contributors
 - **`lib/eval-harness` test reliability**: stabilized the judge concurrency assertion so full-suite timing noise no longer produces a false failure.
 
 ## [0.9.0.0] - 2026-04-22
