@@ -1,5 +1,43 @@
 # TODOS
 
+## strategy-test
+
+### Revisit per-stage token capture after v1 adoption
+
+**What:** Re-evaluate whether `strategy-test` should add back per-stage token artifacts after the simplified timing-first v1 ships.
+
+**Why:** The reviewed plan intentionally cut per-stage token bookkeeping from v1 in favor of one optional run-level token artifact. That is the right smaller product now, but stage-level cost attribution may still become valuable if operators consistently record usage data and ask for finer breakdowns.
+
+**Context:** This was deferred during plan-eng-review on branch `copilot/enhance-strategy-test-cost-recording` after outside-voice feedback that the original MVP was overbuilt for a manual workflow. Revisit only after 3-5 real manual runs show whether operators want stage-level cost visibility badly enough to justify the extra artifact contract, parser rules, and tests.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** Simplified v1 shipped and a few real manual runs collected
+
+### Add concurrent-writer support for run directories
+
+**What:** Add locking or merge-safe updates for run metadata if future automation invokes overlapping `start` or `end` commands against one run directory.
+
+**Why:** The reviewed v1 design explicitly chooses a single-writer contract per run directory. That is the right boring assumption for a manual operator workflow, but it will break down if wrapper scripts or multiple agents start touching the same run concurrently.
+
+**Context:** Outside voice flagged lost-update races around run metadata updates. The review chose to document single-writer behavior instead of adding concurrency machinery in v1. Revisit this only if a later wrapper, agent, or automation layer needs overlapping writes.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** Evidence of multi-writer or automated usage
+
+### Clean up root gitignore for skill scripts
+
+**What:** Rework the root `.gitignore` pattern that silently ignores new `skills/*/scripts/**` files.
+
+**Why:** This review chose the smallest safe move for the current branch, explicit `git add -f` instructions in the implementation plan. That protects this feature, but the underlying repo footgun remains for the next skill author.
+
+**Context:** Prior learning `gitignore-scripts-dir` already bit this repo. Before changing the rule, audit which ignored skill paths are truly intentional so the cleanup does not accidentally expose generated or scratch files.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** Repo-wide audit of ignored skill paths
+
 ## strategy-knowledge scan test — cross-test contamination flake
 
 **What:** `skills/strategy-knowledge/scripts/test/run-sh.test.mjs > scan command > reports no uncollected runs when output dir is empty` passes in isolation but fails in the full `npm test` run because another test writes to `output/defects-analysis/` before it. Needs isolation to a tmp dir (`mkdtempSync`) or an `OUTPUT_DIR` env var that `run.sh scan` honors.
