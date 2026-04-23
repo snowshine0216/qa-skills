@@ -1638,13 +1638,21 @@ const totalWallClockMs = Date.now() - batchStartMs  // measured BEFORE patch loo
 // canonical contract. The loop here is intentionally omitted to avoid two
 // diverging copies of the same logic.
 
+// For each rejected (timed-out) case: write the timeout sentinel result.json using
+// flag:'wx' before collectResults() is called. collectResults() throws a hard error
+// if any case is missing its result.json, so this write must precede it.
+// See "Timeout guard" and "Late-write guard" sections for the canonical sentinel shape.
+// [omitted here to avoid duplication]
+
 const results = collectResults(cases, runId)  // reads result.json files (now patched on claude path)
-await generateReport({ results, runId, totalWallClockMs })
+await generateReport({ results, runId, totalWallClockMs, eval_model })
 
 // In reporter.mjs (shared):
-export async function generateReport({ results, runId, totalWallClockMs }) {
+export async function generateReport({ results, runId, totalWallClockMs, eval_model }) {
   // totalWallClockMs is used directly in aggregate.total_wall_clock_ms
   // when provided; falls back to runBatch.mjs timing when absent.
+  // eval_model is orchestrator-computed (see eval_model priority spec) and used
+  // only for report rendering; metrics.mjs does not derive it independently.
 }
 ```
 
