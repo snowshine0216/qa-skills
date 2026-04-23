@@ -712,10 +712,12 @@ sub-agents, so every `result.json` has non-zero `tokens.total`.
 The Copilot path (`SUBAGENT_RUNTIME=copilot`) is available for plumbing and
 debug checks — validating fixtures, testing parallelism, or confirming the
 orchestrator wiring — but it is **non-authoritative for token and cost
-metrics**. Because all phases 3–7 currently dispatch exclusively via the spawn
-bridge and make no direct Anthropic SDK calls, `tokens.total = 0` for all 14
-cases on this path (assuming no agent-level crashes — Copilot-path crash cases
-write `tokens: null`, not structural zero), and `aggregate.token_coverage = "none"`. Results from a
+metrics**. Because phases 3–6 dispatch exclusively via the spawn bridge and
+phase 7 makes no LLM calls at all (pure file manipulation + notifications),
+none of the 14 cases make direct Anthropic SDK calls. Therefore `tokens.total = 0`
+for all 14 cases on this path (assuming no agent-level crashes — Copilot-path
+crash cases write `tokens: null`, not structural zero), and
+`aggregate.token_coverage = "none"`. Results from a
 Copilot-path run must not be compared to Claude-path runs for token/cost
 purposes.
 
