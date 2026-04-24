@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+import { runStrategyTestRunCli } from '../lib/strategy-test/runnerCli.mjs'
+
+try {
+  const code = await runStrategyTestRunCli(process.argv.slice(2))
+  process.exit(code)
+} catch (error) {
+  process.stderr.write(`strategy-test-run: ${error.message ?? error}\n`)
+  process.exit(1)
+}
