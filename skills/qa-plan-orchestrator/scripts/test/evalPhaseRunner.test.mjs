@@ -74,6 +74,27 @@ describe('runEvalPhase', () => {
       error: null,
     })
   })
+
+  it('captures thrown execution errors as structured failures', async () => {
+    const result = await runEvalPhase({
+      phaseId: 'phase7',
+      featureId: 'BCIN-976',
+      runDir: makeTempDir('eval-phase-run-error-'),
+      executePhase: async () => {
+        throw new Error('agent output never arrived')
+      },
+    })
+
+    expect(result).toEqual({
+      ok: false,
+      durationMs: null,
+      tokens: zeroTokens(),
+      cost_usd: 0,
+      model: null,
+      producedArtifacts: [],
+      error: 'agent output never arrived',
+    })
+  })
 })
 
 describe('runEvalPhaseCase', () => {

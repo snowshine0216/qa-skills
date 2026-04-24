@@ -129,4 +129,20 @@ describe('checkFixtureStaleness.mjs subprocess behavior', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it('fails fast when the stored baseline schema is unsupported', () => {
+    const dir = setupTmpSkillRoot()
+    try {
+      writeFileSync(join(dir, 'benchmarks', 'qa-plan-v2', '.fixture-baseline.json'), JSON.stringify({
+        schema_version: 1,
+        source_hashes: {},
+        fixture_hashes: {},
+      }, null, 2))
+      const r = runScript([], { SKILL_ROOT_OVERRIDE: dir })
+      expect(r.status).toBe(1)
+      expect(r.stderr).toContain('Unsupported fixture baseline schema')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

@@ -151,6 +151,128 @@ describe('qa-plan phase-matrix adapter', () => {
     })
   })
 
+  it('rejects case definitions whose expectedDir does not match the sibling fixture pack', async () => {
+    const { adapter } = await import('../adapter.mjs')
+    const phase3 = makePhasePack(fixturesRoot, 'phase3')
+
+    await expect(adapter.loadCase({
+      caseDef: {
+        id: 'BCFR-3801-phase3',
+        featureId: 'BCFR-3801',
+        phaseId: 'phase3',
+        fixture: phase3.inputDir,
+        expectedDir: join(fixturesRoot, 'phase3', 'wrong-expected'),
+      },
+      fixtureDir: phase3.inputDir,
+      runDir: runRoot,
+    })).rejects.toThrow(/expectedDir mismatch/)
+  })
+
+  it('returns a failure evaluation when asked to run an unknown stage', async () => {
+    const { adapter } = await import('../adapter.mjs')
+
+    const result = await adapter.runStage({
+      stageId: 'phase3',
+      runDir: runRoot,
+      caseCtx: {
+        featureId: 'BCFR-3801',
+        phaseId: 'phase3',
+        expectedDir: join(fixturesRoot, 'phase3', 'expected'),
+      },
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      durationMs: null,
+      judge: null,
+      evaluation: {
+        phaseId: 'phase3',
+        validators: [],
+        quantitative: null,
+        artifact_paths: [],
+        notes: ['phase execution failed: unknown stage: phase3'],
+      },
+    })
+  })
+
+  it('returns a failure stage when phase execution fails before evaluation runs', async () => {
+    const { adapter, PHASE_UNDER_TEST_STAGE_ID } = await import('../adapter.mjs')
+    const phase3 = makePhasePack(fixturesRoot, 'phase3')
+    mocks.runEvalPhase.mockResolvedValueOnce({
+      ok: false,
+      durationMs: 19,
+      tokens: {
+        input: 3,
+        output: 1,
+        total: 4,
+        cache_read: 0,
+        cache_creation: 0,
+      },
+      cost_usd: 0.12,
+      model: 'claude-sonnet-4-6',
+      error: 'phase subprocess failed',
+    })
+
+    const result = await adapter.runStage({
+      stageId: PHASE_UNDER_TEST_STAGE_ID,
+      runDir: runRoot,
+      caseCtx: {
+        featureId: 'BCFR-3801',
+        phaseId: 'phase3',
+        expectedDir: phase3.expectedDir,
+      },
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      durationMs: 19,
+      cost_usd: 0.12,
+      model: 'claude-sonnet-4-6',
+      evaluation: {
+        phaseId: 'phase3',
+        validators: [],
+        quantitative: null,
+        artifact_paths: [],
+        notes: ['phase execution failed: phase subprocess failed'],
+      },
+    })
+    expect(result.tokens).toEqual({
+      input: 3,
+      output: 1,
+      total: 4,
+      cache_read: 0,
+      cache_creation: 0,
+    })
+    expect(mocks.phaseEvaluate).not.toHaveBeenCalled()
+  })
+
+  it('returns a failure stage when no evaluator exists for the requested phase', async () => {
+    const { adapter, PHASE_UNDER_TEST_STAGE_ID } = await import('../adapter.mjs')
+    const phase5a = makePhasePack(fixturesRoot, 'phase5a')
+
+    const result = await adapter.runStage({
+      stageId: PHASE_UNDER_TEST_STAGE_ID,
+      runDir: runRoot,
+      caseCtx: {
+        featureId: 'BCFR-3801',
+        phaseId: 'phase5a',
+        expectedDir: phase5a.expectedDir,
+      },
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      durationMs: 17,
+      evaluation: {
+        phaseId: 'phase5a',
+        validators: [],
+        quantitative: null,
+        artifact_paths: [],
+        notes: ['phase execution failed: No evaluator for phase5a'],
+      },
+    })
+  })
+
   it('uses one stable stageId while phase reporting keys off evaluation.phaseId', async () => {
     const { adapter, PHASE_UNDER_TEST_STAGE_ID } = await import('../adapter.mjs')
     const phase4a = makePhasePack(join(fixturesRoot, 'BCFR-3801'), 'phase4a')

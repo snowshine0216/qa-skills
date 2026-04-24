@@ -129,6 +129,42 @@ describe('generateFixtureFromSourceRun', () => {
     const manifest = JSON.parse(readFileSync(join(fixtureRoot, 'phases', 'phase6', 'fixture_manifest.json'), 'utf8'))
     expect(manifest.expected_artifacts).toEqual(['golden_qa_plan.md', 'label_map.json'])
   })
+
+  it('rejects source runs whose related-issues context still contains Defect entries', async () => {
+    const featureId = 'FEAT-3'
+    const skillRoot = setupTmpSkillRoot(featureId)
+    const sourceRunDir = setupCanonicalRun(featureId, {
+      relatedIssuesContent: [
+        `# Jira Related Issues: ${featureId}`,
+        '',
+        '| Key | Issue Type | Summary |',
+        '| --- | --- | --- |',
+        '| DEF-1 | Defect | This should have been filtered |',
+      ].join('\n'),
+    })
+
+    await expect(generateFixtureFromSourceRun({
+      skillRoot,
+      featureId,
+      sourceRunDir,
+      generatedAt: '2026-04-24T00:00:00.000Z',
+    })).rejects.toThrow(/not produced with EVAL_FIXTURE_MODE=1/i)
+  })
+
+  it('rejects source runs when the repo-local golden is missing', async () => {
+    const featureId = 'FEAT-4'
+    const skillRoot = setupTmpSkillRoot(featureId)
+    const sourceRunDir = setupCanonicalRun(featureId)
+
+    rmSync(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'goldens', `${featureId}.md`), { force: true })
+
+    await expect(generateFixtureFromSourceRun({
+      skillRoot,
+      featureId,
+      sourceRunDir,
+      generatedAt: '2026-04-24T00:00:00.000Z',
+    })).rejects.toThrow(/Repo-local golden not found or empty/i)
+  })
 })
 
 describe('generate-fixture.sh', () => {
