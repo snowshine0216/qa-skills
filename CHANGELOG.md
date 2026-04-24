@@ -12,7 +12,7 @@
 - **Git staging helpers (`gitStaging.mjs`)**: safe `git add` / `git rm` wrappers scoped to `skills/strategy-test/`, with pre-existing modified-file detection for conflict gating.
 - **Related links management (`relatedLinks.mjs`)**: `Related:` header lines in skill docs are parsed, merged, and re-rendered automatically so cross-references stay current.
 - **Insertion anchor (`insertionAnchor.mjs`)**: snippet sections are inserted at the correct position in existing skill docs, after the last existing snippet or at the scaffold location.
-- **Usage capture (`usageCapture.mjs`)**: parses structured `<run_usage>` blocks from AI output, writes a canonical `run_usage.json` with coverage status, and seeds the usage file at run start.
+- **Usage capture (`usageCapture.mjs`)**: parses structured `<usage> ... </usage>` blocks from AI output, writes a canonical `run_usage.json` with coverage status, and seeds the usage file at run start.
 - **Run state store (`runStateStore.mjs`)**: atomic run lifecycle state with checkpoint hashes for partial-write resume; `hashFile`/`hashString` helpers enable idempotent finalize retries.
 - **Companion runner documented**: `skills/strategy-test/SKILL.md` and `interaction-skills/cost-recording.md` updated to describe the companion runner as the default lifecycle for agent-driven sessions.
 
