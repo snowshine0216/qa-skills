@@ -1,4 +1,9 @@
-Purpose: Record timing and optional run-level token totals for a manual `strategy-test` browser run.
+Purpose: Record timing + optional run-level token totals for manual
+`strategy-test` browser runs. For agent-driven runs, use the companion runner
+at `bin/strategy-test-run`, which wraps `strategy-test-cost init/start/end/aggregate`
+internally and also handles `<usage>` capture and end-of-run consolidation.
+This doc covers the **legacy manual path**; the companion runner's default
+behavior is documented in `SKILL.md` Quick start.
 **Related:** [../SKILL.md](../SKILL.md), [./session-handling.md](./session-handling.md)
 
 # Cost recording
@@ -52,6 +57,13 @@ Gotcha: if both files exist, `run_usage.json` wins. If `run_usage.json` exists b
 
 ## Aggregate the run
 
+`strategy-test-cost aggregate <run-dir> [--run-id <id>] [--run-usage <path>]`
+
+When `--run-usage <path>` is provided, the aggregate reads the canonical
+`run_usage.json` shape (`captured_keys`, `missing_keys`, `totals`, etc.) and
+renders `cost_report.json.run_usage_capture` alongside stage timing. Missing /
+unreadable / invalid files exit non-zero with `RUN_USAGE_INVALID`.
+
 ```bash
 strategy-test-cost aggregate "$RUN_DIR" --run-id "$RUN_ID"
 ```
@@ -83,3 +95,22 @@ Why: it owns run identity, canonical stage keys, and registration order. It is n
 - Token scope is run-level only in v1.
 - No diary file is maintained for this run in v1.
 - One operator or one agent should write to a run directory at a time. Concurrent `start` / `end` commands against the same run are out of scope.
+
+## Companion runner integration
+
+When running under `strategy-test-run`, the operator does **not** call
+`strategy-test-cost` directly. The companion runner:
+
+1. issues `strategy-test-cost init` on run start
+2. manages three fixed stages:
+   - `strategy-test session`
+   - `consolidate findings`
+   - `aggregate cost report`
+3. passes `--run-usage <path>` to `strategy-test-cost aggregate` so token totals
+   reflect exact captured `<usage>` data from `run_usage.json`
+4. emits `cost_report.json.run_usage_capture` with `captured_keys`,
+   `missing_keys`, `coverage_status`, and `breakdown_status`
+
+When running manually, operators must still supply `run_usage.json` or
+`run_usage.md` themselves and call `strategy-test-cost aggregate` directly —
+`--run-usage` is optional.
