@@ -218,3 +218,111 @@ describe('runEvalPhaseCase', () => {
     expect(payload.error).toBe('phase runner crashed')
   })
 })
+
+describe('runEvalPhaseCase EVAL_USAGE_TRACKING', () => {
+  it('writes a .agent_usage sidecar and cost_report.json when EVAL_USAGE_TRACKING=1', async () => {
+    const runRoot = makeTempDir('eval-usage-run-')
+    const outputRoot = makeTempDir('eval-usage-output-')
+    const fixtureDir = join(makeTempDir('eval-usage-fixture-'), 'input')
+    mkdirSync(join(fixtureDir, 'context'), { recursive: true })
+    writeFileSync(join(fixtureDir, 'context', 'seed.md'), '# seed\n', 'utf8')
+
+    const caseDef = {
+      id: 'BCFR-3801-phase3',
+      featureId: 'BCFR-3801',
+      phaseId: 'phase3',
+      fixture: fixtureDir,
+      expectedDir: join(makeTempDir('eval-usage-expected-'), 'expected'),
+    }
+
+    const outcome = await runEvalPhaseCase({
+      caseDef,
+      runRoot,
+      runId: 'run-usage',
+      outputRoot,
+      env: { EVAL_USAGE_TRACKING: '1' },
+      cleanup: false,
+      loadAdapter: async () => ({ name: 'qa-plan-orchestrator' }),
+      runCaseFn: async () => ({
+        caseId: caseDef.id,
+        featureId: caseDef.featureId,
+        phaseId: caseDef.phaseId,
+        verdict: 'pass',
+        stages: [{
+          stageId: 'phase_under_test',
+          ok: true,
+          durationMs: 10,
+          tokens: { input: 5, output: 3, total: 8, cache_read: 0, cache_creation: 0 },
+          cost_usd: 0.01,
+          model: 'claude-sonnet-4-6',
+          evaluation: { phaseId: caseDef.phaseId, validators: [], quantitative: null, artifact_paths: [], notes: [] },
+          guardrails: [],
+          judge: null,
+        }],
+      }),
+    })
+
+    const { runDir } = outcome
+    const agentUsageDir = join(runDir, '.agent_usage')
+    const { readdirSync } = await import('node:fs')
+    const sidecars = readdirSync(agentUsageDir)
+    expect(sidecars.length).toBe(1)
+    expect(sidecars[0]).toMatch(/^BCFR-3801-phase3_\d+\.json$/)
+
+    const sidecar = JSON.parse(readFileSync(join(agentUsageDir, sidecars[0]), 'utf8'))
+    expect(sidecar.caseId).toBe('BCFR-3801-phase3')
+    expect(sidecar.tokens).toEqual({ input: 5, output: 3, total: 8, cache_read: 0, cache_creation: 0 })
+    expect(sidecar.cost_usd).toBeCloseTo(0.01)
+
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.cases).toHaveLength(1)
+    expect(report.totals.input).toBe(5)
+    expect(report.totals.cost_usd).toBeCloseTo(0.01)
+  })
+
+  it('does not write .agent_usage files when EVAL_USAGE_TRACKING is not set', async () => {
+    const runRoot = makeTempDir('eval-no-usage-run-')
+    const outputRoot = makeTempDir('eval-no-usage-output-')
+    const fixtureDir = join(makeTempDir('eval-no-usage-fixture-'), 'input')
+    mkdirSync(join(fixtureDir, 'context'), { recursive: true })
+    writeFileSync(join(fixtureDir, 'context', 'seed.md'), '# seed\n', 'utf8')
+
+    const caseDef = {
+      id: 'BCFR-3801-phase3',
+      featureId: 'BCFR-3801',
+      phaseId: 'phase3',
+      fixture: fixtureDir,
+      expectedDir: join(makeTempDir('eval-no-usage-expected-'), 'expected'),
+    }
+
+    const outcome = await runEvalPhaseCase({
+      caseDef,
+      runRoot,
+      runId: 'run-no-usage',
+      outputRoot,
+      cleanup: false,
+      loadAdapter: async () => ({ name: 'qa-plan-orchestrator' }),
+      runCaseFn: async () => ({
+        caseId: caseDef.id,
+        featureId: caseDef.featureId,
+        phaseId: caseDef.phaseId,
+        verdict: 'pass',
+        stages: [{
+          stageId: 'phase_under_test',
+          ok: true,
+          durationMs: 5,
+          tokens: { input: 2, output: 1, total: 3, cache_read: 0, cache_creation: 0 },
+          cost_usd: 0.005,
+          model: 'claude-sonnet-4-6',
+          evaluation: { phaseId: caseDef.phaseId, validators: [], quantitative: null, artifact_paths: [], notes: [] },
+          guardrails: [],
+          judge: null,
+        }],
+      }),
+    })
+
+    const { existsSync } = await import('node:fs')
+    expect(existsSync(join(outcome.runDir, '.agent_usage'))).toBe(false)
+    expect(existsSync(join(outcome.runDir, 'cost_report.json'))).toBe(false)
+  })
+})

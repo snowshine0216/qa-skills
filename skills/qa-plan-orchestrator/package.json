@@ -8,8 +8,6 @@
   "scripts": {
     "test": "vitest run",
     "eval": "SPAWN_BRIDGE=orchestrator node scripts/run-eval-orchestrator.mjs",
-    "eval:aggregate": "node benchmarks/qa-plan-v2/aggregate.mjs",
-    "eval:dashboard": "node benchmarks/qa-plan-v2/dashboard.mjs",
     "check:fixtures": "node scripts/checkFixtureStaleness.mjs"
   },
   "devDependencies": {

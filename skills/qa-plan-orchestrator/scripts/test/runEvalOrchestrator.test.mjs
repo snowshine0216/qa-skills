@@ -109,13 +109,20 @@ describe('run-eval-orchestrator helpers', () => {
     const stderr = { write: vi.fn() }
     const runLegacyEvalFn = vi.fn().mockResolvedValue(0)
 
+    // Legacy cases lack phaseId/expectedDir — the orchestrator detects this and delegates.
+    const legacyCaseDef = { id: 'BCIN-7289', featureId: 'BCIN-7289' }
+
     const code = await runEvalOrchestratorCli(
       ['--cases', 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/legacy-cases.json'],
       {
-        env: {},
+        env: { SUBAGENT_RUNTIME: 'copilot' },
         stdout,
         stderr,
         runLegacyEvalFn,
+        loadStateFn: async () => null,
+        persistStateFn: async () => {},
+        clearStateFn: async () => {},
+        loadCaseDefsFn: async () => [legacyCaseDef],
       },
     )
 
@@ -130,7 +137,7 @@ describe('run-eval-orchestrator helpers', () => {
     let capturedReport
 
     const code = await runEvalOrchestratorCli(['--out', '/tmp/qpo-parse-err-test'], {
-      env: {},
+      env: { SUBAGENT_RUNTIME: 'copilot' },
       stdout,
       stderr,
       loadStateFn: async () => null,
@@ -162,7 +169,7 @@ describe('run-eval-orchestrator helpers', () => {
     const runLegacyEvalFn = vi.fn().mockResolvedValue(0)
 
     const code = await runEvalOrchestratorCli([], {
-      env: {},
+      env: { SUBAGENT_RUNTIME: 'copilot' },
       stdout,
       stderr,
       loadStateFn: async () => null,
@@ -253,5 +260,44 @@ describe('resolveEvalAuthority', () => {
       eval_model: null,
       eval_model_source: 'unknown',
     })
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SPAWN_BRIDGE hard guard — standalone invocation detection
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('runEvalOrchestratorCli — SPAWN_BRIDGE hard guard', () => {
+  it('exits 1 and prints error when neither SPAWN_BRIDGE=orchestrator nor SUBAGENT_RUNTIME=copilot is set', async () => {
+    const stderr = { write: vi.fn() }
+    const code = await runEvalOrchestratorCli([], { env: {}, stderr, stdout: { write: vi.fn() } })
+    expect(code).toBe(1)
+    expect(stderr.write).toHaveBeenCalledWith(expect.stringContaining('SPAWN_BRIDGE'))
+  })
+
+  it('passes the guard when SPAWN_BRIDGE=orchestrator (Claude Code path)', async () => {
+    const stderr = { write: vi.fn() }
+    // Use a loadCaseDefsFn that throws so we exit cleanly without running the full pipeline
+    const code = await runEvalOrchestratorCli(['--help'], {
+      env: { SPAWN_BRIDGE: 'orchestrator' },
+      stderr,
+      stdout: { write: vi.fn() },
+    })
+    // --help exits 0
+    expect(code).toBe(0)
+    const guardError = stderr.write.mock.calls.some(([msg]) => typeof msg === 'string' && msg.includes('SPAWN_BRIDGE must be'))
+    expect(guardError).toBe(false)
+  })
+
+  it('passes the guard when SUBAGENT_RUNTIME=copilot (Copilot path)', async () => {
+    const stderr = { write: vi.fn() }
+    const code = await runEvalOrchestratorCli(['--help'], {
+      env: { SUBAGENT_RUNTIME: 'copilot' },
+      stderr,
+      stdout: { write: vi.fn() },
+    })
+    expect(code).toBe(0)
+    const guardError = stderr.write.mock.calls.some(([msg]) => typeof msg === 'string' && msg.includes('SPAWN_BRIDGE must be'))
+    expect(guardError).toBe(false)
   })
 })

@@ -593,6 +593,21 @@ export async function runEvalOrchestratorCli(argv = process.argv.slice(2), deps 
   const runLegacyEvalFn = deps.runLegacyEvalFn ?? runLegacyEval
   const nowFn = deps.nowFn ?? Date.now
 
+  // Hard guard — standalone invocation detection (spec §3.1).
+  // Both SPAWN_BRIDGE=orchestrator (Claude Code path) and SUBAGENT_RUNTIME=copilot
+  // (Copilot runner path) are valid. Anything else means direct `node` invocation
+  // which produces serial execution and must be rejected before any subagent dispatch.
+  const spawnBridge = String(env.SPAWN_BRIDGE || '').trim()
+  const subagentRuntime = String(env.SUBAGENT_RUNTIME || '').trim()
+  if (spawnBridge !== 'orchestrator' && subagentRuntime !== 'copilot') {
+    stderr.write(
+      'Error: SPAWN_BRIDGE must be "orchestrator" (Claude path) or SUBAGENT_RUNTIME must be "copilot" (Copilot path).\n' +
+      'Run via a Claude Code agent (SPAWN_BRIDGE=orchestrator) or via the Copilot runner (SUBAGENT_RUNTIME=copilot).\n' +
+      'Direct node invocation produces serial execution and is not supported.\n',
+    )
+    return 1
+  }
+
   if (usesLegacyOnlyOptions(argv)) {
     stderr.write('[eval] canonical phase-matrix orchestrator does not support this flag set yet; using legacy eval\n')
     return runLegacyEvalFn(argv, { env })

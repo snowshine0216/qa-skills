@@ -156,6 +156,28 @@ async function defaultLoadAdapter() {
   return adapter
 }
 
+async function writeUsageSidecar(runDir, caseId, tokens, costUsd, model, durationMs) {
+  const agentUsageDir = join(runDir, '.agent_usage')
+  await mkdir(agentUsageDir, { recursive: true })
+  const ts = Date.now()
+  const sidecar = { caseId, timestamp: ts, tokens, cost_usd: costUsd, model, durationMs }
+  await writeFile(join(agentUsageDir, `${caseId}_${ts}.json`), JSON.stringify(sidecar, null, 2) + '\n', 'utf8')
+
+  const reportPath = join(runDir, 'cost_report.json')
+  let report = { cases: [], totals: { input: 0, output: 0, total: 0, cache_read: 0, cache_creation: 0, cost_usd: 0 } }
+  try {
+    const existing = JSON.parse(await readFile(reportPath, 'utf8'))
+    if (Array.isArray(existing.cases) && existing.totals) report = existing
+  } catch { /* start fresh */ }
+
+  report.cases.push(sidecar)
+  for (const key of ['input', 'output', 'total', 'cache_read', 'cache_creation']) {
+    report.totals[key] += tokens?.[key] ?? 0
+  }
+  report.totals.cost_usd += costUsd ?? 0
+  await writeFile(reportPath, JSON.stringify(report, null, 2) + '\n', 'utf8')
+}
+
 function buildCaseResultPayload(caseDef, report, caseElapsedMs) {
   const stage = report.stages?.[0]
   const phaseId = report.phaseId ?? stage?.evaluation?.phaseId ?? caseDef.phaseId
@@ -222,6 +244,9 @@ export async function runEvalPhaseCase({
     const resultPath = join(outputRoot, runId, caseDef.id, 'result.json')
     await mkdir(dirname(resultPath), { recursive: true })
     await writeFile(resultPath, JSON.stringify(payload, null, 2) + '\n', 'utf8')
+    if ((env.EVAL_USAGE_TRACKING || process.env.EVAL_USAGE_TRACKING) === '1') {
+      await writeUsageSidecar(runDir, payload.caseId, payload.tokens, payload.cost_usd, payload.model, payload.durationMs)
+    }
     return { runDir, resultPath, payload }
   } catch (error) {
     const payload = {
