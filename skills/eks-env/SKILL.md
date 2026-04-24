@@ -94,6 +94,32 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Script reference (get-version, use-ns, update-env) | [references/scripts.md](references/scripts.md) |
 | Enable MySQL ODBC 8.0 driver (install + odbc.ini + odbcinst.ini) | [references/mysql-odbc.md](references/mysql-odbc.md) |
 | Edit Library configOverride.properties (feature flags, service URLs) | [references/library-config-override.md](references/library-config-override.md) |
+| Expose iserver & repository via NodePort + save to .env | [references/nodeport.md](references/nodeport.md) |
+
+---
+
+## Expose iServer & Repository NodePorts
+
+NodePort services let you reach iserver (34952) and the metadata repository
+(PostgreSQL, 5432) directly from the cluster network without Istio.
+
+Create or refresh both services and update `.env` in one command:
+
+```bash
+bash skills/eks-env/scripts/expose-nodeport.sh u6btx
+bash skills/eks-env/scripts/expose-nodeport.sh pq2sm
+```
+
+Current NodePorts (written to `/Users/xuyin/Documents/Repository/eks/.env`):
+
+| Alias | Node IP | iserver (client) | iserver (admin) | repository |
+|---|---|---|---|---|
+| `u6btx` | 10.16.34.103 | 31461 | 31925 | 30485 |
+| `pq2sm` | 10.16.34.107 | 31122 | 30422 | 32159 |
+
+NodePorts survive upgrades but **not** environment recreation — re-run the
+script after `kubectl delete mstrenvironment`. See
+[references/nodeport.md](references/nodeport.md) for full details.
 
 ---
 
