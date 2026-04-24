@@ -38,15 +38,21 @@ function extractHeadings(content, level) {
     .map((line) => line.slice(prefix.length).trim().toLowerCase())
 }
 
-function normalize(label, labelMap) {
-  const step1 = labelMap[label] ?? label
-  return labelMap[step1] ?? step1
+// Step 1: apply the user-supplied labelMap (project-specific alias takes priority).
+// Step 2: apply DEFAULT_ALIASES to normalise to the global canonical form.
+// Keeping the two maps separate prevents user entries from corrupting
+// DEFAULT_ALIASES destinations (e.g. { endtoend: 'X' } in labelMap redirects
+// explicit 'endtoend' headings to 'X' but does NOT reroute 'e2e' → 'endtoend',
+// since that hop happens at step 2 through DEFAULT_ALIASES, not the merged map).
+function normalize(label, userLabelMap) {
+  const step1 = userLabelMap[label] ?? label
+  return DEFAULT_ALIASES[step1] ?? step1
 }
 
-function coverageRatio(goldenLabels, generatedLabels, labelMap) {
+function coverageRatio(goldenLabels, generatedLabels, userLabelMap) {
   if (goldenLabels.length === 0) return 1.0
-  const generatedNorm = new Set(generatedLabels.map((l) => normalize(l, labelMap)))
-  const matched = goldenLabels.filter((l) => generatedNorm.has(normalize(l, labelMap)))
+  const generatedNorm = new Set(generatedLabels.map((l) => normalize(l, userLabelMap)))
+  const matched = goldenLabels.filter((l) => generatedNorm.has(normalize(l, userLabelMap)))
   return matched.length / goldenLabels.length
 }
 
@@ -70,14 +76,13 @@ export function computeCoverageMatch({
   labelMap = {},
   thresholds = DEFAULT_THRESHOLDS,
 }) {
-  const effectiveLabelMap = { ...DEFAULT_ALIASES, ...labelMap }
   const goldenTop = extractHeadings(goldenPlan, 2)
   const genTop = extractHeadings(generatedPlan, 2)
   const goldenSub = extractHeadings(goldenPlan, 3)
   const genSub = extractHeadings(generatedPlan, 3)
 
-  const topRatio = coverageRatio(goldenTop, genTop, effectiveLabelMap)
-  const subRatio = coverageRatio(goldenSub, genSub, effectiveLabelMap)
+  const topRatio = coverageRatio(goldenTop, genTop, labelMap)
+  const subRatio = coverageRatio(goldenSub, genSub, labelMap)
 
   const topOk = topRatio >= thresholds.top_level
   const subOk = subRatio >= thresholds.sub_level

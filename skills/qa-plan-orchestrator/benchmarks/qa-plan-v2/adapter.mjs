@@ -94,7 +94,7 @@ export const adapter = defineAdapter({
     await assertDirectory(resolvedExpectedDir, 'expectedDir')
 
     if (caseDef.expectedDir && resolve(caseDef.expectedDir) !== resolvedExpectedDir) {
-      throw new Error(`expectedDir mismatch for ${caseDef.id}: ${caseDef.expectedDir}`)
+      throw new Error(`expectedDir mismatch for ${caseDef.id ?? caseDef.featureId ?? '<unknown>'}: ${caseDef.expectedDir}`)
     }
 
     return {
@@ -128,7 +128,12 @@ export const adapter = defineAdapter({
       return buildFailureStage({ ...runEvalResult, error: e.message }, phaseId)
     }
 
-    const evaluation = await evaluateFn({ runDir, featureId, expectedDir })
+    let evaluation
+    try {
+      evaluation = await evaluateFn({ runDir, featureId, expectedDir })
+    } catch (e) {
+      return buildFailureStage({ ...runEvalResult, error: e.message }, phaseId)
+    }
     const validatorsPass = !evaluation.missing && (evaluation.validators ?? []).every((validator) => validator.ok)
     const judge = env.ENABLE_LLM_GRADER === 'true'
       ? bridgeGraderResult(await spawnLlmGrader({ phaseId, featureId, runDir }))

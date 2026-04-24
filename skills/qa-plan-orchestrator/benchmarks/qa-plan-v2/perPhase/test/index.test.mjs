@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getEvaluator, PHASE_EVALUATORS, EVALUATED_PHASES } from '../index.mjs'
+import { getEvaluator, PHASE_EVALUATORS } from '../index.mjs'
 
 describe('getEvaluator', () => {
   it('returns the evaluator for a known phaseId', () => {

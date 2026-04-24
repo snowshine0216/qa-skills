@@ -37,5 +37,8 @@ export function getEvaluator(phaseId) {
       `perPhase/index: unknown phaseId "${phaseId}". Known: ${Object.keys(PHASE_EVALUATORS).join(', ')}`
     )
   }
+  if (typeof mod.evaluate !== 'function') {
+    throw new Error(`perPhase/index: phase module "${phaseId}" has no evaluate export`)
+  }
   return mod.evaluate
 }
