@@ -1,0 +1,294 @@
+# Feature QA Plan (BCIN-976)
+- EndToEnd
+    - End-to-End Export Chain
+        - Exported data reflects the unsaved change made in Design Mode <P1>
+            - Open a report in Library
+                - Click Edit to enter Design Mode
+                    - Add a new column or apply a filter that changes the displayed data
+                        - Open the File menu and click Export to Excel without saving the report
+                            - Open the downloaded Excel file
+                                - The exported data includes the change made during the editing session
+                                - The Library report still shows the unsaved-changes indicator
+- Core Functional Flows
+    - Export Without Saving — Design Mode
+        - Export to Excel from Design Mode without saving the report <P1>
+            - Open a report in Library
+                - Click Edit (top right) to enter Design Mode
+                    - Make at least one change to the report (for example, move a column)
+                        - Open the File menu
+                            - Click Export to Excel
+                                - Configure export settings and confirm
+                                    - The Excel file downloads successfully
+                                    - The report remains in an unsaved state in the browser (unsaved indicator is still visible; no save confirmation was shown)
+        - Export to CSV from Design Mode without saving the report <P1>
+            - Open a report in Library
+                - Click Edit to enter Design Mode
+                    - Make at least one change to the report
+                        - Open the File menu
+                            - Click Export to CSV
+                                - Configure export settings and confirm
+                                    - The CSV file downloads successfully
+                                    - The report remains unsaved after the export completes
+        - Export to PDF from Design Mode without saving the report <P1>
+            - Open a report in Library
+                - Click Edit to enter Design Mode
+                    - Make at least one change to the report
+                        - Open the File menu
+                            - Click Export to PDF
+                                - Configure export settings and confirm
+                                    - The PDF file downloads or opens successfully
+                                    - The report remains unsaved after the export completes
+        - Export to Google Sheets from Design Mode without saving the report <P1>
+            - Open a report in Library in a non-MCG, non-guest account environment
+                - Click Edit to enter Design Mode
+                    - Make at least one change to the report
+                        - Open the File menu
+                            - Click Export to Google Sheets
+                                - Complete the Google Sheets authorization flow if prompted
+                                    - Configure export settings and confirm
+                                        - The report data appears in a new Google Sheets document
+                                        - The report remains unsaved in Library after the export
+    - Export Without Saving — Resume Data Retrieval
+        - Export to Excel from the Resume Data Retrieval view without saving <P1>
+            - Open a report in Library
+                - Click Edit to enter Design Mode
+                    - Make changes and click Resume Data Retrieval without saving
+                        - Open the File menu in the Resume Data Retrieval view
+                            - Click Export to Excel
+                                - Configure settings and confirm
+                                    - The Excel file downloads successfully
+                                    - The report remains unsaved after the export
+        - Export to PDF from the Resume Data Retrieval view without saving <P1>
+            - Open a report in Library
+                - Click Edit to enter Design Mode
+                    - Make changes and click Resume Data Retrieval without saving
+                        - Open the File menu in the Resume Data Retrieval view
+                            - Click Export to PDF
+                                - Configure settings and confirm
+                                    - The PDF file downloads or opens successfully
+                                    - The PDF content reflects the report data as it appeared at the time of export, including any changes made before triggering Resume Data Retrieval
+                                    - The report remains unsaved after the export
+        - Export to Google Sheets
+        - Export to CSV
+    - Export Without Saving — After Adding a New Metric
+        - Export after adding a new metric in Design Mode, without saving <P1>
+            - Open a report in Library as a user who has access to enter Design Mode (edit access enabled)
+                - Click Edit to enter Design Mode
+                    - Add a new metric to the report
+                        - Open the File menu
+                            - Click Export to Excel
+                                - Configure settings and confirm
+                                    - The Excel file downloads and includes the newly added metric column
+                                    - The report remains unsaved; no implicit save was triggered on the shared report object; no save confirmation dialog appeared
+    - Prompt Handling in Pause Mode
+        - Export in pause mode prompts for answers before sending the export request <P1>
+            - Open a prompted report in Library
+                - Click Edit to enter Design Mode
+                    - Leave the report in pause mode (do not answer prompts and do not execute data retrieval)
+                        - Open the File menu and click Export to Excel
+                            - A prompt answer dialog appears before the export proceeds
+                                - Answer the prompts and confirm
+                                    - The Excel file downloads successfully with the data matching the prompt answers
+        - Answering prompts for export does not alter the report's original prompt state <P1>
+            - Open a prompted report in Library
+                - Click Edit to enter Design Mode
+                    - Leave the report in pause mode
+                        - Open the File menu and click Export to Excel
+                            - Answer the prompts in the export prompt dialog and complete the export
+                                - The export completes and the file downloads
+                                    - Return focus to the report view
+                                        - The report still shows the pause mode state with the original (pre-answer) prompt state — the user is still required to answer prompts to retrieve data
+        - Export in data retrieval mode (non-paused) proceeds without a prompt dialog <P1>
+            - Open a prompted report in Library
+                - Click Edit to enter Design Mode
+                    - Answer prompts to enter data retrieval mode (report is no longer paused)
+                        - Open the File menu and click Export to CSV
+                            - No additional prompt dialog appears
+                                - The CSV file downloads directly
+    - PageBy Settings Behavior
+        - Export settings for page-by selection are active when the report includes a page-by attribute <P1>
+            - Open a report in Library that includes a page-by attribute
+                - Click Edit to enter Design Mode
+                    - Open the File menu and click Export to Excel
+                        - Observe the export settings panel
+                            - The controls for page-by selection are available for use
+        - Export settings for page-by selection are unavailable when the report has no page-by attribute <P1>
+            - Open a report in Library that has no page-by attribute
+                - Click Edit to enter Design Mode
+                    - Open the File menu and click Export to Excel
+                        - Observe the export settings panel
+                            - The controls for page-by selection are shown as unavailable
+- Error Handling / Recovery
+    - Export Error Dialog Behavior
+        - A server error during export displays the expected error dialog and the report remains unsaved <P1>
+            - Open a report in Library and click Edit to enter Design Mode
+                - Make at least one unsaved change
+                    - Simulate or trigger a server error condition (for example, disconnect from the server, or use a test environment configured to return an export error)
+                        - Open the File menu and click Export to Excel
+                            - Attempt to trigger the export
+                                - An error dialog appears indicating the export failed
+                                - The report remains in the unsaved state (unsaved indicator still visible; no save was triggered)
+        - Dismissing the export panel without completing the export leaves the report unsaved <P1>
+            - Open a report in Library and click Edit to enter Design Mode
+                - Make at least one unsaved change
+                    - Open the File menu and click Export to Excel
+                        - When the export settings panel appears, click Cancel or close the panel without confirming
+                            - The export panel closes
+                                - The report remains in the unsaved state (unsaved indicator still visible)
+                                - No export file was generated
+- Security
+    - Privilege Gating
+        - Excel export is blocked when the user lacks the Export to Excel privilege <P1>
+            - Sign in as a user who does not have the Export to Excel privilege
+                - Open a report in Library and click Edit to enter Design Mode
+                    - Open the File menu
+                        - The Export to Excel item is absent or disabled in the File menu
+        - Google Sheets export is blocked when the user lacks the Export to Google Sheets privilege <P1>
+            - Sign in as a user who does not have the Export to Google Sheets privilege
+                - Open a report in Library and click Edit to enter Design Mode
+                    - Open the File menu
+                        - The Export to Google Sheets item is absent or disabled in the File menu
+        - CSV export is blocked when the user lacks the Export to CSV privilege <P1>
+            - Sign in as a user who does not have the Export to CSV privilege
+                - Open a report in Library and click Edit to enter Design Mode
+                    - Open the File menu
+                        - The Export to CSV item is absent or disabled in the File menu
+        - PDF export is blocked when the user lacks the Export to PDF privilege <P1>
+            - Sign in as a user who does not have the Export to PDF privilege
+                - Open a report in Library and click Edit to enter Design Mode
+                    - Open the File menu
+                        - The Export to PDF item is absent or disabled in the File menu
+    - App Settings Gating
+        - Each export format is hidden when its Custom App setting is disabled <P1>
+            - In the Custom App Settings administration page, disable the export setting for one format (for example, Export to Excel)
+                - Open a report in Library as a regular user and click Edit to enter Design Mode
+                    - Open the File menu
+                        - The export item for the disabled format is not visible in the File menu
+                            - The remaining three export items are still visible
+        - respect export settings in application
+            - workstation
+            - library
+- Compatibility
+    - iServer Version Gate
+        - All four export menu items are absent when the connected server version is below 11.3.0760 <P1>
+        - All four export menu items are present when the connected server meets the minimum version requirement <P1>
+    - Embedding and Workstation Context
+        - Library-vs-Workstation export parity is preserved for report authoring mode entry points and gating behavior <P1>
+            - Open the same report in Library Design Mode and in Workstation authoring mode
+                - Compare the File menu export entry points that are available before saving
+                    - Compare which export options are shown or hidden for the same user and environment conditions
+                        - The Library authoring surface exposes the same intended export capabilities and gating behavior as the Workstation parity target for supported formats
+                            - Any remaining difference is explicitly documented as out of scope rather than silently diverging
+        - Export menu is present in a report embedded in Workstation authoring mode <P2>
+            - Open a report embedded inside Workstation in authoring/editing mode
+                - Open the File menu within the embedded report view
+                    - All four export items are visible (subject to privilege and App Settings)
+                        - Triggering an export (for example, Export to Excel) initiates the export dialog
+                            - The export completes successfully
+- Performance / Resilience
+    - Export Timing Parity
+        - Export time from authoring mode is comparable to export time from consumption mode for the same report <P2>
+            - Open a report in Library in View Mode (consumption mode)
+                - Export the report to Excel and note the time from clicking Export to the file becoming available
+                    - Open the same report in Library and click Edit to enter Design Mode without making changes
+                        - Export the report to Excel and note the time from clicking Export to the file becoming available
+                            - The authoring mode export completes within a comparable time to the consumption mode export
+                            - No unexpectedly long delay or timeout is observed in the authoring mode export path
+    - Chaos and Resilience
+        - A network interruption occurring after the export request is sent but before the file downloads shows the expected error state and leaves the report unsaved <P2>
+            - Open a report in Library and click Edit to enter Design Mode
+                - Make at least one unsaved change
+                    - Open the File menu and click Export to Excel
+                        - After the export request is sent (for example, after clicking confirm in the settings panel), interrupt the network connection before the file download completes
+                            - The UI shows an error state or timeout dialog indicating the export did not complete
+                                - The report remains in the unsaved state (unsaved indicator still visible)
+                                - The partially received file (if any) is not presented as a completed export
+        - Initiating a second export from the same report in a separate browser tab while the first export is still in progress does not corrupt either file or leave the report in an unexpected state <P2>
+            - Open a large report in Library in two separate browser tabs
+                - In both tabs, click Edit to enter Design Mode
+                    - In Tab 1, trigger an Export to Excel and do not wait for it to complete
+                        - Immediately in Tab 2, trigger an Export to Excel
+                            - Both exports eventually complete (or one fails gracefully)
+                                - Each file that downloads is a valid Excel file with the expected report data
+                                - The report in both tabs retains its unsaved state after both exports complete
+    - export large dataset
+- Regression / Known Risks
+    - Regression — Consumption Mode Export
+        - Existing export behavior in View Mode (consumption mode) is unchanged after deployment <P1>
+            - Open a report in Library in View Mode (not Design Mode)
+                - Open the export menu or use the existing export option
+                    - Export to Excel
+                        - The export completes as before; the behavior is identical to the pre-BCIN-976 baseline
+                            - No unexpected changes to the export dialog or file output
+    - Regression — Dashboard Export
+        - Dashboard File menu in authoring mode does not contain the new report export items <P1>
+            - Open a dashboard (dossier) in Library in authoring mode
+                - Open the File menu
+                    - The File menu does not include Export to Excel, Export to Google Sheets, Export to CSV, or Export to PDF as new additions
+                        - Existing dashboard export options are unchanged
+        - Dashboard export behavior is unchanged after BCIN-976 deployment <P1>
+            - Open a dashboard in Library in authoring mode
+                - Use the existing dashboard export flow (for example, Share / Export)
+                    - The export completes successfully
+                        - The output format and content are consistent with the pre-BCIN-976 baseline
+        - MCG Google Sheets block applies consistently to both report export and dashboard export <P2>
+            - Access Library from an MCG environment
+                - Open a report in Design Mode and confirm Google Sheets export is absent
+                    - Open a dashboard in authoring mode and confirm Google Sheets export is absent
+                        - The MCG constraint is enforced uniformly for both surfaces
+    - Regression — Workstation Application Export Settings
+        - Workstation application-level Export Settings page is not affected by BCIN-976 Library changes <P2>
+            - Open Workstation and navigate to the Export Settings page under Application Settings
+                - Verify that the Export Settings page loads correctly and displays the expected configuration options
+                    - All Export Settings for Workstation remain functional and unaffected
+- i18n
+- Accessibility
+- Exploratory Testing
+    - Design Mode Export Edge Cases
+        - Charter: explore edge-case behavior of the four export formats when triggered in unusual or boundary states within Design Mode <P2>
+            - Target area: File menu export entry points in Design Mode when the report is in unusual states
+                - Suggested angles to explore:
+                    - Trigger Export to Excel, then immediately trigger Export to CSV before the first export completes — observe whether both proceed or one is blocked
+                        - Attempt to export a report that has an unsaved formula change that produces an error cell — observe what the exported file contains
+                            - Switch export formats (for example, open the Excel settings panel, then cancel and open the CSV settings panel immediately) — observe whether any state leaks between panels
+                                - Trigger an export immediately after undoing the last change in Design Mode — observe whether the exported file reflects the undone or re-applied state
+                                    - Document unexpected behaviors as potential defects
+    - Gating Enforcement Edge Cases
+        - Charter: explore boundary and enforcement-order edge cases for privilege and App Settings gating <P2>
+            - Target area: File menu visibility and accessibility under gating conditions
+                - Suggested angles to explore:
+                    - Open the File menu, then revoke the Export to Excel privilege from another session while the menu is still open — observe whether the menu item becomes inactive or whether the export proceeds
+                        - Disable an export format in Custom App Settings while a user has the export settings panel open for that format — observe whether the panel closes or the export is blocked at confirmation
+                            - Test all four privilege-revocation combinations and verify that each produces a consistent and non-confusing user-visible indication (absent, disabled, or error)
+                                - Document inconsistencies across formats as potential defects
+    - Cross-Format Consistency
+        - Charter: explore whether the four export formats behave consistently with respect to unsaved-state preservation, prompt handling, and error recovery <P2>
+            - Target area: behavioral consistency across Excel, CSV, PDF, and Google Sheets in Design Mode
+                - Suggested angles to explore:
+                    - Run all four export formats sequentially on the same unsaved report — verify that all four leave the unsaved indicator intact
+                        - Run all four export formats on a report in pause mode — verify that all four trigger the prompt dialog before proceeding
+                            - Trigger a server error for each of the four formats and verify that all four show a consistent error dialog and all four leave the report unsaved
+                                - Document format-specific behavioral differences that are not explained by the design document
+    - Drill 
+- Shift-Right Monitoring
+    - Post-Deployment Smoke Verification
+        - Verify that all four export menu items are visible in Library Design Mode immediately after the BCIN-976 build is deployed to production <P1>
+            - On the production (or staging-to-production) environment after deployment, sign in with an account that has all four export privileges
+                - Open a report in Library and click Edit to enter Design Mode
+                    - Open the File menu
+                        - All four export items (Export to Excel, Export to Google Sheets, Export to CSV, Export to PDF) are visible in the File menu
+                            - No unexpected visible error appears when the File menu is opened
+        - Verify that at least one export format completes a full end-to-end export in the production environment after deployment <P1>
+            - On the production (or staging-to-production) environment after deployment, sign in with a full-privilege account
+                - Open a known stable report in Library and click Edit to enter Design Mode
+                    - Open the File menu and click Export to Excel
+                        - Configure settings and confirm
+                            - The Excel file downloads successfully
+                                - The file contains the expected report data
+                                    - The report remains in the unsaved state after the export completes
+        - Verify that privilege-based gating continues to function correctly in the production environment after deployment <P2>
+            - On the production environment after deployment, sign in with an account that lacks the Export to Excel privilege
+                - Open a report in Library and click Edit to enter Design Mode
+                    - Open the File menu
+                        - The Export to Excel item is absent or disabled
+                            - The other three export items are present if their privileges are enabled for this account

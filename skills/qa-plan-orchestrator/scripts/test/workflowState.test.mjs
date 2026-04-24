@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
@@ -7,6 +7,9 @@ import {
   defaultTask,
   defaultRun,
   appendAdvisory,
+  appendBypassAuditLog,
+  classifyReportState,
+  saveState,
 } from '../lib/workflowState.mjs'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -24,6 +27,27 @@ function writeDraftFile(runDir, phaseId, round) {
   const name = `qa_plan_${phaseId}_r${round}.md`
   writeFileSync(join(runDir, 'drafts', name), `# Draft ${phaseId} r${round}`)
   return join('drafts', name)
+}
+
+async function withEnv(overrides, fn) {
+  const previous = {
+    EVAL_FIXTURE_MODE: process.env.EVAL_FIXTURE_MODE,
+    EVAL_EXCLUDE_ISSUE_TYPES: process.env.EVAL_EXCLUDE_ISSUE_TYPES,
+  }
+
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+
+  try {
+    await fn()
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -163,5 +187,199 @@ describe('defaultTask — rerun_active_for_phase field (Gap #3)', () => {
     const task = defaultTask('FEAT-1', 'run-1')
     expect(task).toHaveProperty('rerun_active_for_phase')
     expect(task.rerun_active_for_phase).toBe('')
+  })
+})
+
+describe('saveState — eval fixture provenance', () => {
+  let runDir
+
+  beforeEach(() => { runDir = makeTempRunDir() })
+  afterEach(() => { try { rmSync(runDir, { recursive: true, force: true }) } catch { /* ignore */ } })
+
+  it('persists default eval fixture provenance and defensive run arrays', async () => {
+    const task = defaultTask('FEAT-1', 'run-1')
+    const run = { ...defaultRun('run-1') }
+    delete run.blocking_issues
+    delete run.advisories
+    delete run.bypass_audit_log
+    delete run.eval_fixture_provenance
+
+    await withEnv({
+      EVAL_FIXTURE_MODE: undefined,
+      EVAL_EXCLUDE_ISSUE_TYPES: undefined,
+    }, async () => {
+      await saveState({
+        taskPath: join(runDir, 'task.json'),
+        runPath: join(runDir, 'run.json'),
+        task,
+        run,
+      })
+    })
+
+    const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(savedRun.blocking_issues).toEqual([])
+    expect(savedRun.advisories).toEqual([])
+    expect(savedRun.bypass_audit_log).toEqual([])
+    expect(savedRun.eval_fixture_provenance).toEqual({
+      eval_fixture_mode: false,
+      excluded_issue_types: [],
+      supporting_issue_policy: 'context_only_no_defect_analysis',
+    })
+  })
+
+  it('persists effective eval fixture provenance from env and task policy', async () => {
+    const task = {
+      ...defaultTask('FEAT-1', 'run-1'),
+      supporting_issue_policy: 'fixture_only_with_custom_policy',
+    }
+    const run = defaultRun('run-1')
+
+    await withEnv({
+      EVAL_FIXTURE_MODE: '1',
+      EVAL_EXCLUDE_ISSUE_TYPES: undefined,
+    }, async () => {
+      await saveState({
+        taskPath: join(runDir, 'task.json'),
+        runPath: join(runDir, 'run.json'),
+        task,
+        run,
+      })
+    })
+
+    const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(savedRun.eval_fixture_provenance).toEqual({
+      eval_fixture_mode: true,
+      excluded_issue_types: ['Defect'],
+      supporting_issue_policy: 'fixture_only_with_custom_policy',
+    })
+  })
+
+  it('preserves prior eval fixture provenance when later saves run without env', async () => {
+    const task = defaultTask('FEAT-1', 'run-1')
+    const run = {
+      ...defaultRun('run-1'),
+      eval_fixture_provenance: {
+        eval_fixture_mode: true,
+        excluded_issue_types: ['Defect'],
+        supporting_issue_policy: 'context_only_no_defect_analysis',
+      },
+    }
+
+    await withEnv({
+      EVAL_FIXTURE_MODE: undefined,
+      EVAL_EXCLUDE_ISSUE_TYPES: undefined,
+    }, async () => {
+      await saveState({
+        taskPath: join(runDir, 'task.json'),
+        runPath: join(runDir, 'run.json'),
+        task,
+        run,
+      })
+    })
+
+    const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(savedRun.eval_fixture_provenance).toEqual({
+      eval_fixture_mode: true,
+      excluded_issue_types: ['Defect'],
+      supporting_issue_policy: 'context_only_no_defect_analysis',
+    })
+  })
+
+  it('persists custom excluded issue types from env when explicitly configured', async () => {
+    const task = defaultTask('FEAT-1', 'run-1')
+    const run = defaultRun('run-1')
+
+    await withEnv({
+      EVAL_FIXTURE_MODE: '1',
+      EVAL_EXCLUDE_ISSUE_TYPES: 'Defect, Spike',
+    }, async () => {
+      await saveState({
+        taskPath: join(runDir, 'task.json'),
+        runPath: join(runDir, 'run.json'),
+        task,
+        run,
+      })
+    })
+
+    const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(savedRun.eval_fixture_provenance).toEqual({
+      eval_fixture_mode: true,
+      excluded_issue_types: ['Defect', 'Spike'],
+      supporting_issue_policy: 'context_only_no_defect_analysis',
+    })
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// classifyReportState — all 4 branches
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('classifyReportState', () => {
+  let runDir
+
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'classify-report-state-'))
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+  })
+
+  afterEach(() => { try { rmSync(runDir, { recursive: true, force: true }) } catch { /* ignore */ } })
+
+  it('returns FINAL_EXISTS when qa_plan_final.md is present', async () => {
+    writeFileSync(join(runDir, 'qa_plan_final.md'), '# Final plan', 'utf8')
+    expect(await classifyReportState(runDir)).toBe('FINAL_EXISTS')
+  })
+
+  it('returns DRAFT_EXISTS when a phase draft file exists in drafts/', async () => {
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase3_r1.md'), '# Phase 3 draft', 'utf8')
+    expect(await classifyReportState(runDir)).toBe('DRAFT_EXISTS')
+  })
+
+  it('returns DRAFT_EXISTS for versioned draft pattern qa_plan_v1.md', async () => {
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_v1.md'), '# Versioned draft', 'utf8')
+    expect(await classifyReportState(runDir)).toBe('DRAFT_EXISTS')
+  })
+
+  it('returns CONTEXT_ONLY when context has files but no draft exists', async () => {
+    writeFileSync(join(runDir, 'context', 'jira_issue.json'), '{}', 'utf8')
+    expect(await classifyReportState(runDir)).toBe('CONTEXT_ONLY')
+  })
+
+  it('returns FRESH when runDir is empty (no final, no drafts, no context files)', async () => {
+    expect(await classifyReportState(runDir)).toBe('FRESH')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// appendBypassAuditLog — init and cap
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('appendBypassAuditLog', () => {
+  it('initializes bypass_audit_log array when absent and appends the entry', () => {
+    const run = {}
+    appendBypassAuditLog(run, 'phase3', 'finding-1', 'reviewer-A', 'confirmed false positive')
+    expect(Array.isArray(run.bypass_audit_log)).toBe(true)
+    expect(run.bypass_audit_log).toHaveLength(1)
+    expect(run.bypass_audit_log[0]).toMatchObject({
+      phase_id: 'phase3',
+      finding_id: 'finding-1',
+      reviewer_id: 'reviewer-A',
+      reason: 'confirmed false positive',
+    })
+    expect(typeof run.bypass_audit_log[0].timestamp).toBe('string')
+  })
+
+  it('does not append when bypass_audit_log is already at 50 entries', () => {
+    const run = { bypass_audit_log: Array.from({ length: 50 }, (_, i) => ({ phase_id: 'p', finding_id: `f${i}` })) }
+    appendBypassAuditLog(run, 'phase6', 'finding-51', 'reviewer-B', 'should not appear')
+    expect(run.bypass_audit_log).toHaveLength(50)
+  })
+
+  it('appends up to but not beyond 50 entries', () => {
+    const run = { bypass_audit_log: Array.from({ length: 49 }, (_, i) => ({ phase_id: 'p', finding_id: `f${i}` })) }
+    appendBypassAuditLog(run, 'phase6', 'finding-50', 'reviewer-C', 'last allowed')
+    expect(run.bypass_audit_log).toHaveLength(50)
+    appendBypassAuditLog(run, 'phase6', 'finding-51', 'reviewer-C', 'over cap')
+    expect(run.bypass_audit_log).toHaveLength(50)
   })
 })

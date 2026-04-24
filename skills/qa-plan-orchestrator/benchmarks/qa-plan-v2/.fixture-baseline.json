@@ -1,5 +1,11 @@
 {
-  "validator_hash": "752dfe2bd723232038072f64aca2ad2e68dabf09f7a4001c14e1adbefb259bcf",
-  "fixture_hash": "03ba13ec2562a150ce8b9778380a4d8f3294796d41309b83343181e946fa60b0",
-  "baseline_commit": "b265601485402ea1505b98cf20409197bba2589b"
+  "schema_version": 2,
+  "baseline_commit": "48989c9c526fca36979865e48cb237f0baa52312",
+  "source_hashes": {
+    "scripts/generate-fixture.sh": "53204fdfe0c9bc33bef2df0c0b2346fc813c9f5453676145da1f6f9eb53cc598",
+    "scripts/lib/generateFixture.mjs": "0cf0f346a4d917913ef3e32f6958c79690b790b4a8a01258698cf4ed084a7c7c",
+    "scripts/lib/evalFixtures.mjs": "204df94ef6d2f24ed7e507264146ddafe268360109292e36068b2ee237e16a94",
+    "scripts/lib/qaPlanValidators.mjs": "71ebbcd5028dd3662bbd133ef3fe70e459459149203d4b525dbb054fd15d7594"
+  },
+  "fixture_hashes": {}
 }

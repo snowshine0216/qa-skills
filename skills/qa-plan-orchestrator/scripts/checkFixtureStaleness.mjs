@@ -4,30 +4,61 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { collectFixtureHashes } from './lib/evalFixtures.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // SKILL_ROOT_OVERRIDE lets tests redirect all paths to an isolated tmp dir so
 // `--seed` doesn't rewrite the real baseline file under version control.
 const SKILL_ROOT = process.env.SKILL_ROOT_OVERRIDE || join(__dirname, '..')
 const BASELINE_PATH = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', '.fixture-baseline.json')
-const VALIDATOR_PATH = join(SKILL_ROOT, 'scripts', 'lib', 'qaPlanValidators.mjs')
-const FIXTURE_PATH = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'fixtures', 'BCIN-7289', 'expected', 'drafts', 'qa_plan_phase6_r1.md')
+const TRACKED_SOURCE_FILES = [
+  'scripts/generate-fixture.sh',
+  'scripts/lib/generateFixture.mjs',
+  'scripts/lib/evalFixtures.mjs',
+  'scripts/lib/qaPlanValidators.mjs',
+]
 
-// Pure: compute sha256 hex of file contents
 function sha256(filePath) {
   const content = readFileSync(filePath)
   return createHash('sha256').update(content).digest('hex')
 }
 
+function collectSourceHashes() {
+  return Object.fromEntries(
+    TRACKED_SOURCE_FILES
+      .filter((relPath) => existsSync(join(SKILL_ROOT, relPath)))
+      .map((relPath) => [relPath, sha256(join(SKILL_ROOT, relPath))]),
+  )
+}
+
+function diffHashes(stored = {}, current = {}) {
+  return [...new Set([...Object.keys(stored), ...Object.keys(current)])]
+    .filter((key) => stored[key] !== current[key])
+    .sort((left, right) => left.localeCompare(right))
+}
+
 // Pure: determine pass/fail result given hash comparison
-function checkStaleness({ storedValidatorHash, storedFixtureHash, currentValidatorHash, currentFixtureHash }) {
-  const validatorChanged = storedValidatorHash !== currentValidatorHash
-  const fixtureChanged = storedFixtureHash !== currentFixtureHash
-  if (!validatorChanged) return { ok: true, reason: 'validator unchanged' }
-  if (fixtureChanged) return { ok: true, reason: 'coordinated update' }
+function checkStaleness({
+  storedSourceHashes = {},
+  currentSourceHashes = {},
+  storedFixtureHashes = {},
+  currentFixtureHashes = {},
+}) {
+  const changedSources = diffHashes(storedSourceHashes, currentSourceHashes)
+  if (changedSources.length === 0) {
+    return { ok: true, reason: 'tracked source hashes unchanged', changedSources, changedFixtures: [] }
+  }
+
+  const changedFixtures = diffHashes(storedFixtureHashes, currentFixtureHashes)
+  if (changedFixtures.length > 0) {
+    return { ok: true, reason: 'tracked sources and fixture hashes changed together', changedSources, changedFixtures }
+  }
+
   return {
     ok: false,
-    reason: 'qaPlanValidators.mjs changed but expected fixture did not. Either (a) update the fixture if the validator change affects output format, OR (b) update .fixture-baseline.json validator_hash with commit message citing why validator change does not require fixture update (e.g. refactor-only, unreachable-branch addition).',
+    reason: `Tracked source hashes changed (${changedSources.join(', ')}) but fixture hashes did not change.`,
+    changedSources,
+    changedFixtures,
   }
 }
 
@@ -37,14 +68,18 @@ function getGitHead() {
   return (r.stdout || '').trim() || 'unknown'
 }
 
-// I/O: main entry point
-function main() {
+async function main() {
   const seed = process.argv.includes('--seed')
-  const currentValidatorHash = sha256(VALIDATOR_PATH)
-  const currentFixtureHash = sha256(FIXTURE_PATH)
+  const currentSourceHashes = collectSourceHashes()
+  const currentFixtureHashes = await collectFixtureHashes(SKILL_ROOT)
 
   if (seed) {
-    const baseline = { validator_hash: currentValidatorHash, fixture_hash: currentFixtureHash, baseline_commit: getGitHead() }
+    const baseline = {
+      schema_version: 2,
+      baseline_commit: getGitHead(),
+      source_hashes: currentSourceHashes,
+      fixture_hashes: currentFixtureHashes,
+    }
     writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2) + '\n')
     console.log('[check:fixtures] Baseline seeded:', BASELINE_PATH)
     return
@@ -56,11 +91,16 @@ function main() {
   }
 
   const baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'))
+  if (baseline.schema_version !== 2) {
+    console.error('[check:fixtures] Unsupported fixture baseline schema. Re-run with --seed.')
+    process.exit(1)
+  }
+
   const result = checkStaleness({
-    storedValidatorHash: baseline.validator_hash,
-    storedFixtureHash: baseline.fixture_hash,
-    currentValidatorHash,
-    currentFixtureHash,
+    storedSourceHashes: baseline.source_hashes,
+    currentSourceHashes,
+    storedFixtureHashes: baseline.fixture_hashes,
+    currentFixtureHashes,
   })
 
   if (result.ok) {

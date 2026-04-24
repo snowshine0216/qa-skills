@@ -4,6 +4,7 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { resolveCasesFile } from '../../benchmarks/qa-plan-v2/run-eval.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(__dirname, '..', '..')
@@ -21,6 +22,10 @@ function runEval(args, timeoutMs = 15000) {
 }
 
 describe('run-eval.mjs --validators-only mode', () => {
+  it('prefers explicit --cases over the default benchmark cases file', () => {
+    expect(resolveCasesFile(['--cases', '/tmp/custom-cases.json'])).toBe('/tmp/custom-cases.json')
+  })
+
   // G9a: --validators-only without --run-dir → helpful error, exit != 0
   it('exits non-zero with helpful error when --validators-only given without --run-dir', () => {
     const r = runEval(['--validators-only'])

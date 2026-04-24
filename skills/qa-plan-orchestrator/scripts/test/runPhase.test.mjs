@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { isPhase3ResumeAfterDispatch, logBypassEntries, runValidations } from '../lib/runPhase.mjs'
+import {
+  applyEvalFixtureIssueFilter,
+  isPhase3ResumeAfterDispatch,
+  logBypassEntries,
+  runValidations,
+} from '../lib/runPhase.mjs'
 import { defaultRun } from '../lib/workflowState.mjs'
 
 describe('runValidations', () => {
@@ -92,5 +97,50 @@ describe('logBypassEntries', () => {
 
   it('does nothing when run is null', () => {
     expect(() => logBypassEntries(null, 'phase5a', '## Advisory Findings Resolution\n- none')).not.toThrow()
+  })
+})
+
+describe('applyEvalFixtureIssueFilter', () => {
+  it('strips defect sections and defect-shaped rows in eval fixture mode', () => {
+    const content = `# Jira Related Issues: FEAT-1
+
+## Related Stories
+
+| Key | Issue Type | Summary |
+| --- | --- | --- |
+| FEAT-100 | Story | Keep me |
+| FEAT-101 | Defect | Remove me |
+
+- related issue: FEAT-102 | issuetype: Defect | remove me too
+
+## Open Defects (To Do Status)
+
+### BCIN-123 — Spinner loops forever (To Do, Dev)
+**Description**: Broken.
+
+## Customer Notes
+
+- Keep this section.
+`
+
+    const filtered = applyEvalFixtureIssueFilter(content, {
+      EVAL_FIXTURE_MODE: '1',
+    })
+
+    expect(filtered).toContain('| FEAT-100 | Story | Keep me |')
+    expect(filtered).not.toContain('| FEAT-101 | Defect | Remove me |')
+    expect(filtered).not.toContain('issuetype: Defect')
+    expect(filtered).not.toContain('Open Defects')
+    expect(filtered).not.toContain('BCIN-123')
+    expect(filtered).toContain('Customer Notes')
+  })
+
+  it('is a no-op when EVAL_FIXTURE_MODE is unset', () => {
+    const content = `## Open Defects
+### BCIN-123 — Spinner loops forever (To Do, Dev)
+- related issue: FEAT-102 | issuetype: Defect | still present
+`
+
+    expect(applyEvalFixtureIssueFilter(content, {})).toBe(content)
   })
 })

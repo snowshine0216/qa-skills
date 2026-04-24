@@ -17,21 +17,26 @@ stage execution rather than invoking the live stage subprocesses.
 ## Quick start
 
 ```bash
-# Run all cases for the default adapter (qa-plan-orchestrator)
+# Repo shortcut: qa-plan-orchestrator's public eval wrapper
 npm run eval
 
-# Run with explicit adapter + custom case set
-npm run eval -- --adapter qa-plan-orchestrator --cases ./my-cases.json
+# Generic harness CLI with explicit adapter + custom case set
+node lib/eval-harness/run-eval.mjs --adapter qa-plan-orchestrator --cases ./my-cases.json
 
-# Run with concurrency limit
-npm run eval -- --concurrency 4
+# Generic harness CLI with concurrency limit
+node lib/eval-harness/run-eval.mjs --adapter qa-plan-orchestrator --concurrency 4
 
-# Remove per-case run directories after completion
-npm run eval -- --cleanup
+# Generic harness CLI: remove per-case run directories after completion
+node lib/eval-harness/run-eval.mjs --adapter qa-plan-orchestrator --cleanup
 
-# Show all options
-npm run eval -- --help
+# Show generic harness options
+node lib/eval-harness/run-eval.mjs --help
 ```
+
+`npm run eval` is no longer the generic harness entrypoint. It now routes to the
+qa-plan-orchestrator wrapper in `skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs`.
+Use `node lib/eval-harness/run-eval.mjs` when you need harness-level flags such as
+`--adapter`, `--concurrency`, or `--cleanup`.
 
 Output is written to `output/eval-harness/<adapter>/<runId>/`:
 - `eval_report.json` — structured results + metrics

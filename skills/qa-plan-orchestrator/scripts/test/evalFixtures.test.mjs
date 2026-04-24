@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  collectFixtureHashes,
+  computeDirectoryHash,
   checkGeneratorCodeHash,
   computeCodeHash,
   copyFixtures,
@@ -331,5 +333,45 @@ describe('validateManifest null-field guard', () => {
     const result = await validateManifest(fixtureDir)
     expect(result.ok).toBe(false)
     expect(result.failures[0]).toMatch(/INVALID/)
+  })
+})
+
+describe('computeDirectoryHash', () => {
+  it('ignores fixture_manifest.json changes when hashing a phase pack', async () => {
+    const dir = await newTmp()
+    await mkdir(join(dir, 'input'), { recursive: true })
+    await mkdir(join(dir, 'expected'), { recursive: true })
+    await writeFile(join(dir, 'input', 'task.json'), '{"feature_id":"FEAT-1"}', 'utf8')
+    await writeFile(join(dir, 'fixture_manifest.json'), JSON.stringify({ generated_at: '2026-04-24T00:00:00Z' }), 'utf8')
+
+    const before = await computeDirectoryHash(dir)
+    await writeFile(join(dir, 'fixture_manifest.json'), JSON.stringify({ generated_at: '2026-04-24T00:05:00Z' }), 'utf8')
+    const after = await computeDirectoryHash(dir)
+
+    expect(before).toBe(after)
+  })
+})
+
+describe('collectFixtureHashes', () => {
+  it('hashes baseline and phase packs using relative fixture keys', async () => {
+    const skillRoot = await newTmp()
+    await mkdir(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures', 'FEAT-1', 'baseline', 'context'), { recursive: true })
+    await mkdir(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures', 'FEAT-1', 'phases', 'phase3', 'input'), { recursive: true })
+    await mkdir(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures', 'FEAT-1', 'phases', 'phase3', 'expected'), { recursive: true })
+    await writeFile(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures', 'FEAT-1', 'baseline', 'task.json'), '{"feature_id":"FEAT-1"}', 'utf8')
+    await writeFile(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures', 'FEAT-1', 'baseline', 'run.json'), '{"run_key":"run-1"}', 'utf8')
+    await writeFile(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures', 'FEAT-1', 'baseline', 'context', 'jira_issue_FEAT-1.md'), '# Jira Issue', 'utf8')
+    await writeFile(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures', 'FEAT-1', 'phases', 'phase3', 'input', 'task.json'), '{"feature_id":"FEAT-1"}', 'utf8')
+    await writeFile(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures', 'FEAT-1', 'phases', 'phase3', 'expected', 'coverage.md'), '# Coverage', 'utf8')
+    await writeFile(join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures', 'FEAT-1', 'phases', 'phase3', 'fixture_manifest.json'), JSON.stringify({ generated_at: '2026-04-24T00:00:00Z' }), 'utf8')
+
+    const hashes = await collectFixtureHashes(skillRoot)
+
+    expect(Object.keys(hashes)).toEqual([
+      'FEAT-1/baseline',
+      'FEAT-1/phases/phase3',
+    ])
+    expect(hashes['FEAT-1/baseline']).toMatch(/^[0-9a-f]{64}$/)
+    expect(hashes['FEAT-1/phases/phase3']).toMatch(/^[0-9a-f]{64}$/)
   })
 })

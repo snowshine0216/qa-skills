@@ -12,7 +12,8 @@
     "test:vitest": "vitest run",
     "test:bash": "bats tests/bash/*.bats",
     "test:all": "./test-all.sh",
-    "eval": "node lib/eval-harness/run-eval.mjs"
+    "eval": "SPAWN_BRIDGE=orchestrator node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
+    "check:fixtures": "node skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs"
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.40.0",
