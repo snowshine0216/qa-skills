@@ -12,6 +12,7 @@ bin/strategy-test-cost       Record strategy-test run timings and cost data (ini
 lib/teams/                   Teams notification library (adaptive cards, mentions)
 lib/feishu/                  Feishu notification library
 lib/cost-tracker/            Cost data aggregation, usage parsing, and report rendering
+lib/eval-harness/            Generic parallel eval framework — adapters, metrics, reporter, runCase/runBatch
 skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
 skills/ci-batch-report/      Run analyze-job-report in batch for all Jenkins jobs in a version
 skills/analyze-job-report/   Analyze a single Jenkins build for CI failures — extracts TCs, fetches Spectre data, produces MD report
@@ -405,11 +406,16 @@ npm test
 
 # Watch mode
 npm run test:watch
+
+# Run the qa-plan-orchestrator eval harness (requires SUBAGENT_RUNTIME=claude or copilot)
+npm run eval
 ```
 
 Tests use [vitest](https://vitest.dev/). Test files mirror source: `lib/foo.mjs` → `lib/foo.test.mjs`.
 
 All coding follows TDD (red-green-refactor) and functional programming principles. See `CLAUDE.md`.
+
+See `docs/eval-harness.md` for the full eval harness guide — quick start, adapter API, fixture format, environment variables, and output format.
 
 ---
 

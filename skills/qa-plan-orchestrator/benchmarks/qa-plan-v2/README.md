@@ -151,10 +151,14 @@ output/eval-harness/qa-plan-orchestrator/<runId>/
 
 ## Known Calibration Limits
 
-Regression fixtures currently cover one case (BCIN-7289, user_facing). Expanding to ≥2
-diverse fixtures is tracked in TODOS.md; until that lands, validator-only pass on BCIN-7289
-is necessary but not sufficient — run the full interactive eval on any new ticket shape
-before trusting the regression.
+Regression fixtures cover two canonical tickets — BCFR-3801 (`non_user_facing`) and
+BCIN-976 (`user_facing`) — across 7 phases each (14 cases total). BCIN-7289 remains
+available as a legacy whole-feature fixture via `legacy-cases.json`.
+
+Validator-only pass across both canonical tickets is a strong regression signal, but
+threshold calibration (scenario minimums, journey-type vocabulary, rewrite-claim
+heuristics) benefits from additional diverse tickets. Adding a third or fourth fixture
+via `bash scripts/generate-fixture.sh <KEY>` is tracked in TODOS.md.
 
 ## Per-case observability
 

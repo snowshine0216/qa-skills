@@ -50,17 +50,13 @@
 
 ## qa-plan-v2 benchmark — add Fixtures B and C
 
+**Status:** ✅ COMPLETED (v0.10.1.0 — 2026-04-24)
+
 **What:** Add two more benchmark fixtures for `qa-plan-v2`:
-- **Fixture B (`non_user_facing`)** — backend/infra/platform ticket whose `task.feature_classification === "non_user_facing"`. Exercises the non_user_facing branches in `validateE2EMinimum`, `validatePhase4bCategoryLayering`, and `validateQualityDelta`.
-- **Fixture C (different code path)** — `user_facing` but with a meaningfully different shape from BCIN-7289: supporting issues present, non-empty `deep_research_topics`, or a different source-family mix (jira + figma, or jira + github with a PR).
+- **Fixture B (`non_user_facing`)** — BCFR-3801 (`non_user_facing`). Exercises the non_user_facing branches in `validateE2EMinimum`, `validatePhase4bCategoryLayering`, and `validateQualityDelta`. Golden plan at `goldens/BCFR-3801.md`.
+- **Fixture C (different code path)** — BCIN-976 (`user_facing` with a different shape from BCIN-7289). Golden plan at `goldens/BCIN-976.md`.
 
-How to add: `bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh <KEY>` for each chosen ticket, append to `cases.json`, re-baseline `.fixture-baseline.json`. Acceptance: `npm run eval -- --dry-run` passes for all three cases and the full live run passes end-to-end and per-phase validators on all three.
-
-**Why:** The current benchmark has a single fixture (BCIN-7289, user_facing, jira + confluence). One ticket can't surface code-path divergence. See [PLAN_PER_PHASE_EVAL.md §1 / §4](skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/PLAN_PER_PHASE_EVAL.md).
-
-**Blocked on:** User to nominate two recent qa-plan-orchestrator tickets that fit the shapes above.
-
-**Priority:** P1
+The canonical phase matrix now covers 2 tickets × 7 phases = 14 cases. Both are registered in `cases.json` and `lib/phaseMatrix.mjs`. Use `bash scripts/generate-fixture.sh <KEY>` to add more.
 
 ---
 
@@ -145,17 +141,9 @@ How to add: `bash skills/qa-plan-orchestrator/scripts/generate-fixture.sh <KEY>`
 
 ### QPO fixture corpus expansion
 
-**What:** Add ≥2 additional real-ticket fixtures to `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/` so threshold calibration and advisory-check tightening have multiple baseline runs to compare against.
+**Status:** ✅ COMPLETED (v0.10.1.0 — 2026-04-24)
 
-**Why:** BCIN-7289 is the only comprehensive fixture today. Calibrating thresholds (scenario minimums, journey-type vocabulary, rewrite-claim heuristics) against a single fixture over-fits. Both the outside voice and the plan-eng-review flagged this as a weakness.
-
-**Pros:** unlocks Gap #4 blocking upgrade, unlocks journey-type vocabulary tightening, strengthens the eval signal by averaging across ticket diversity.
-
-**Cons:** each fixture is a few hours of curation work (capture real run inputs, verify promoted plan quality, freeze).
-
-**Priority:** P2 — prerequisite for the two TODOs above.
-
-**Depends on / blocked by:** Should happen alongside or immediately after PR1 lands. Without more fixtures, calibration is guesswork.
+**What:** The canonical phase matrix now covers 2 real-ticket fixtures — BCFR-3801 (`non_user_facing`) and BCIN-976 (`user_facing`) — in addition to BCIN-7289. 14 phase cases total. Golden plans committed to `goldens/`. Unlocks Gap #4 blocking upgrade and journey-type vocabulary tightening (see TODOs above).
 
 ### Prompt-rule stickiness instrumentation
 
