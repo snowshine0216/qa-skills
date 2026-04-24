@@ -6,6 +6,30 @@
 
 export const DEFAULT_THRESHOLDS = { top_level: 1.0, sub_level: 1.0 }
 
+export const DEFAULT_ALIASES = {
+  'e2e': 'endtoend',
+  'end-to-end': 'endtoend',
+  'endtoend': 'endtoend',
+  'acc': 'core functional flows',
+  'fun': 'core functional flows',
+  'core functional flows': 'core functional flows',
+  'error handling': 'error handling / recovery',
+  'error handling / recovery': 'error handling / recovery',
+  'regression': 'regression / known risks',
+  'regression / known risks': 'regression / known risks',
+  'compatibility': 'compatibility',
+  'upgrade and compatibility': 'compatibility',
+  'upgrade': 'upgrade',
+  'security': 'security',
+  'i18n': 'i18n',
+  'accessibility': 'accessibility',
+  'performance': 'performance / resilience',
+  'performance / resilience': 'performance / resilience',
+  'stability': 'performance / resilience',
+  'platform': 'platform',
+  'platform certification': 'platform',
+}
+
 function extractHeadings(content, level) {
   const prefix = '#'.repeat(level) + ' '
   return content
@@ -14,14 +38,21 @@ function extractHeadings(content, level) {
     .map((line) => line.slice(prefix.length).trim().toLowerCase())
 }
 
-function normalize(label, labelMap) {
-  return labelMap[label] ?? label
+// Step 1: apply the user-supplied labelMap (project-specific alias takes priority).
+// Step 2: apply DEFAULT_ALIASES to normalise to the global canonical form.
+// Keeping the two maps separate prevents user entries from corrupting
+// DEFAULT_ALIASES destinations (e.g. { endtoend: 'X' } in labelMap redirects
+// explicit 'endtoend' headings to 'X' but does NOT reroute 'e2e' → 'endtoend',
+// since that hop happens at step 2 through DEFAULT_ALIASES, not the merged map).
+function normalize(label, userLabelMap) {
+  const step1 = userLabelMap[label] ?? label
+  return DEFAULT_ALIASES[step1] ?? step1
 }
 
-function coverageRatio(goldenLabels, generatedLabels, labelMap) {
+function coverageRatio(goldenLabels, generatedLabels, userLabelMap) {
   if (goldenLabels.length === 0) return 1.0
-  const generatedNorm = new Set(generatedLabels.map((l) => normalize(l, labelMap)))
-  const matched = goldenLabels.filter((l) => generatedNorm.has(normalize(l, labelMap)))
+  const generatedNorm = new Set(generatedLabels.map((l) => normalize(l, userLabelMap)))
+  const matched = goldenLabels.filter((l) => generatedNorm.has(normalize(l, userLabelMap)))
   return matched.length / goldenLabels.length
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runBatch } from '../../../../../lib/eval-harness/runBatch.mjs'
@@ -41,14 +41,22 @@ vi.mock('../../../scripts/lib/evalPhaseRunner.mjs', () => ({
   runEvalPhase: mocks.runEvalPhase,
 }))
 
-vi.mock('../perPhase/index.mjs', () => ({
-  PHASE_EVALUATORS: {
+vi.mock('../perPhase/index.mjs', () => {
+  const evaluators = {
     phase3: { evaluate: mocks.phaseEvaluate },
     phase4a: { evaluate: mocks.phaseEvaluate },
     phase6: { evaluate: mocks.phaseEvaluate },
     phase7: { evaluate: mocks.phaseEvaluate },
-  },
-}))
+  }
+  return {
+    PHASE_EVALUATORS: evaluators,
+    getEvaluator: (phaseId) => {
+      const mod = evaluators[phaseId]
+      if (!mod) throw new Error(`perPhase/index: unknown phaseId "${phaseId}". Known: ${Object.keys(evaluators).join(', ')}`)
+      return mod.evaluate
+    },
+  }
+})
 
 vi.mock('../lib/llmGrader.mjs', () => ({
   spawnLlmGrader: mocks.spawnLlmGrader,
@@ -268,25 +276,14 @@ describe('qa-plan phase-matrix adapter', () => {
         validators: [],
         quantitative: null,
         artifact_paths: [],
-        notes: ['phase execution failed: No evaluator for phase5a'],
+        notes: [expect.stringContaining('unknown phaseId')],
       },
     })
   })
 
-  it('copies expected artifacts into runDir before evaluator execution', async () => {
+  it('runStage does not copy expectedDir contents into runDir/expected/', async () => {
     const { adapter, PHASE_UNDER_TEST_STAGE_ID } = await import('../adapter.mjs')
     const phase3 = makePhasePack(fixturesRoot, 'phase3')
-    mocks.phaseEvaluate.mockImplementationOnce(async ({ runDir: evaluatorRunDir, expectedDir }) => {
-      expect(expectedDir).toBe(phase3.expectedDir)
-      expect(readFileSync(join(evaluatorRunDir, 'expected', 'drafts', 'qa_plan_phase3_r1.md'), 'utf8')).toBe('# phase3\n')
-      return {
-        missing: false,
-        validators: [{ name: 'validator_ok', ok: true, failures: [] }],
-        quantitative: null,
-        artifact_paths: ['drafts/qa_plan_phase3_r1.md'],
-        notes: [],
-      }
-    })
 
     const result = await adapter.runStage({
       stageId: PHASE_UNDER_TEST_STAGE_ID,
@@ -299,7 +296,8 @@ describe('qa-plan phase-matrix adapter', () => {
     })
 
     expect(result.ok).toBe(true)
-    expect(result.evaluation.artifact_paths).toEqual(['drafts/qa_plan_phase3_r1.md'])
+    // spec: expectedDir must NOT be copied into runDir
+    expect(() => statSync(join(runRoot, 'expected'))).toThrow()
   })
 
   it('uses one stable stageId while phase reporting keys off evaluation.phaseId', async () => {

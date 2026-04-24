@@ -69,6 +69,39 @@ export function contextPath(runDir, fileName) {
 }
 
 /**
+ * Read the golden QA plan from expectedDir, trying golden_qa_plan.md first,
+ * then qa_plan_final.md as a fallback. Returns null when neither exists or
+ * expectedDir is absent.
+ */
+export async function readGoldenPlan(expectedDir) {
+  if (!expectedDir) return null
+  const candidates = [
+    join(expectedDir, 'golden_qa_plan.md'),
+    join(expectedDir, 'qa_plan_final.md'),
+  ]
+  for (const p of candidates) {
+    const content = await readFile(p, 'utf8').catch(() => null)
+    if (content) return content
+  }
+  return null
+}
+
+/**
+ * Read and parse label_map.json from expectedDir. Returns {} when absent,
+ * unreadable, or not a plain object.
+ */
+export async function readLabelMap(expectedDir) {
+  if (!expectedDir) return {}
+  try {
+    const raw = await readFile(join(expectedDir, 'label_map.json'), 'utf8')
+    const parsed = JSON.parse(raw)
+    return typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+/**
  * Convert an absolute path to a path relative to runDir, suitable for use in
  * the dashboard's artifact_links field. Returns the original path when it is
  * not under runDir (defensive — should not happen in practice).

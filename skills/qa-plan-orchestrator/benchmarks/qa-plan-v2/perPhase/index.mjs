@@ -29,3 +29,16 @@ export const EVALUATED_PHASES = Object.keys(PHASE_EVALUATORS)
 export function hasEvaluator(phaseId) {
   return Object.prototype.hasOwnProperty.call(PHASE_EVALUATORS, phaseId)
 }
+
+export function getEvaluator(phaseId) {
+  const mod = PHASE_EVALUATORS[phaseId]
+  if (!mod) {
+    throw new Error(
+      `perPhase/index: unknown phaseId "${phaseId}". Known: ${Object.keys(PHASE_EVALUATORS).join(', ')}`
+    )
+  }
+  if (typeof mod.evaluate !== 'function') {
+    throw new Error(`perPhase/index: phase module "${phaseId}" has no evaluate export`)
+  }
+  return mod.evaluate
+}
