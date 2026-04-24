@@ -11,10 +11,49 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 
 ## Environment Inventory
 
-| Namespace | Kubeconfig | DNS |
-|---|---|---|
-| `env-ar1sr7v6ys5jhq96` | `env-ar1sr7v6ys5jhq96.kubeconfig` | `env-ar1sr7v6ys5jhq96.hypernow.microstrategy.com` |
-| `env-h3j8i7mvvjo85j7g` | `env-h3j8i7mvvjo85j7g.kubeconfig` | `env-h3j8i7mvvjo85j7g.hypernow.microstrategy.com` |
+| Alias | Namespace | Kubeconfig | DNS |
+|---|---|---|---|
+| `u6btx` | `env-ar1sr7v6ys5jhq96` | `env-ar1sr7v6ys5jhq96.kubeconfig` | `mci-u6btx-dev.hypernow.microstrategy.com` |
+| `pq2sm` | `env-h3j8i7mvvjo85j7g` | `env-h3j8i7mvvjo85j7g.kubeconfig` | `mci-pq2sm-dev.hypernow.microstrategy.com` |
+
+All scripts accept either the short alias (`u6btx`, `pq2sm`) or the full namespace name.
+
+---
+
+## 0. Shell setup (one-time)
+
+Add to `~/.zshrc` then run `source ~/.zshrc`:
+
+```bash
+cat >> ~/.zshrc << 'EOF'
+
+# EKS env aliases
+EKS_DIR="/Users/xuyin/Documents/Repository/eks"
+EKS_SCRIPTS="/Users/xuyin/Documents/Repository/qa-skills/skills/eks-env/scripts"
+
+eks-use()     { eval "$($EKS_SCRIPTS/use-ns.sh $1)"; }
+eks-version() { bash $EKS_SCRIPTS/get-version.sh $1; }
+eks-update()  { bash $EKS_SCRIPTS/update-env.sh "$@"; }
+
+alias u6btx='eks-use u6btx'
+alias pq2sm='eks-use pq2sm'
+EOF
+
+source ~/.zshrc
+```
+
+After setup, daily usage:
+
+```bash
+u6btx                          # switch KUBECONFIG to env-ar1sr7v6ys5jhq96
+pq2sm                          # switch KUBECONFIG to env-h3j8i7mvvjo85j7g
+
+eks-version u6btx              # check version of u6btx env
+eks-version pq2sm              # check version of pq2sm env
+
+eks-update u6btx --revision 2  # same-version upgrade on u6btx
+eks-update pq2sm --version 26.06  # cross-version upgrade on pq2sm
+```
 
 ---
 
@@ -193,6 +232,59 @@ kubectl delete mstrenvironment <namespace> -n <namespace>
 ## 8. DNS record
 
 After the environment reaches `RUNNING`, contact the EKS cluster admin to add the DNS record for `<namespace>.hypernow.microstrategy.com`.
+
+---
+
+## Scripts
+
+Reusable shell scripts live in `skills/eks-env/scripts/`.
+
+### get-version.sh — check build/installed version
+
+```bash
+bash skills/eks-env/scripts/get-version.sh <namespace>
+```
+
+Prints `spec.microstrategyVersion`, `status.installedVersion`, and `spec.internalRevision`.
+
+Example:
+```
+Namespace:         env-ar1sr7v6ys5jhq96
+Desired version:   26.05
+Installed version: 26.05
+internalRevision:  1
+```
+
+---
+
+### use-ns.sh — switch to a namespace
+
+```bash
+eval "$(bash skills/eks-env/scripts/use-ns.sh <namespace>)"
+```
+
+Exports `KUBECONFIG` for the namespace into your current shell. Use `eval` so the export takes effect in your session.
+
+---
+
+### update-env.sh — upgrade an environment
+
+```bash
+# Cross-version upgrade (change microstrategyVersion):
+bash skills/eks-env/scripts/update-env.sh <namespace> --version 26.06
+
+# Same-version upgrade (new Operator build or Helm chart — bump internalRevision):
+bash skills/eks-env/scripts/update-env.sh <namespace> --revision 2
+
+# Both at once:
+bash skills/eks-env/scripts/update-env.sh <namespace> --version 26.06 --revision 1
+```
+
+Edits the YAML file in-place and runs `kubectl apply`. After applying, monitor with:
+```bash
+eval "$(bash skills/eks-env/scripts/use-ns.sh <namespace>)"
+kubectl get mstrenvironment <namespace> -n <namespace> -w
+```
 
 ---
 
