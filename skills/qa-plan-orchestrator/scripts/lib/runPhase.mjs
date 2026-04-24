@@ -16,6 +16,7 @@ import {
   getNextPhaseRound,
   loadState,
   normalizeIssueKeys,
+  parseExcludedIssueTypes,
   normalizeRequestedSourceFamilies,
   nowCompactTimestamp,
   resolveDefaultRunDir,
@@ -81,6 +82,9 @@ const PHASE_TO_GATE = {
   phase5b: 'phase_5b_checkpoint_refactor',
   phase6: 'phase_6_quality_refactor',
 }
+
+const DEFECT_SECTION_RE = /\bopen defects?\b|\bdefects?\b|\bbugs?\b/i
+const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]+-\d+$/
 
 export async function runPhaseCli(argv = process.argv.slice(2)) {
   const [phaseId, featureId, maybeRunDir, maybeFlag] = argv
@@ -166,6 +170,61 @@ function safeUrlDisplay(raw) {
   } catch {
     return raw.length > 50 ? `${raw.slice(0, 50)}…` : raw
   }
+}
+
+function buildExcludedIssueTypeSet(env = process.env) {
+  const configured = parseExcludedIssueTypes(env.EVAL_EXCLUDE_ISSUE_TYPES)
+  const excluded = configured.length > 0
+    ? configured
+    : (String(env.EVAL_FIXTURE_MODE || '').trim() === '1' ? ['Defect'] : [])
+  return new Set(excluded.map((issueType) => issueType.toLowerCase()))
+}
+
+function isExcludedIssueBullet(line, excludedIssueTypes) {
+  const match = line.match(/\bissuetype\s*:\s*([^|\n]+)/i)
+  if (!match) return false
+  return excludedIssueTypes.has(match[1].trim().toLowerCase())
+}
+
+function isExcludedIssueTableRow(line, excludedIssueTypes) {
+  const trimmed = line.trim()
+  if (!trimmed.startsWith('|')) return false
+  const cells = trimmed.split('|').slice(1, -1).map((cell) => cell.trim())
+  const lowerCells = cells.map((cell) => cell.toLowerCase())
+  const hasIssueKey = cells.some((cell) => ISSUE_KEY_RE.test(cell))
+  return hasIssueKey && lowerCells.some((cell) => excludedIssueTypes.has(cell))
+}
+
+export function applyEvalFixtureIssueFilter(content, env = process.env) {
+  const excludedIssueTypes = buildExcludedIssueTypeSet(env)
+  if (String(env.EVAL_FIXTURE_MODE || '').trim() !== '1' || !excludedIssueTypes.has('defect')) {
+    return content
+  }
+
+  let skipSection = false
+  return content
+    .split('\n')
+    .filter((line) => {
+      const sectionMatch = line.match(/^##\s+(.+)$/)
+      if (sectionMatch) {
+        skipSection = DEFECT_SECTION_RE.test(sectionMatch[1].trim())
+        return !skipSection
+      }
+      if (skipSection) return false
+      if (isExcludedIssueBullet(line, excludedIssueTypes)) return false
+      if (isExcludedIssueTableRow(line, excludedIssueTypes)) return false
+      return true
+    })
+    .join('\n')
+}
+
+async function rewritePhase1JiraRelatedIssuesArtifact(featureId, runDir, env = process.env) {
+  const jiraRelatedPath = join(runDir, 'context', `jira_related_issues_${featureId}.md`)
+  if (!(await fileExists(jiraRelatedPath))) return
+  const originalContent = await readFile(jiraRelatedPath, 'utf8')
+  const filteredContent = applyEvalFixtureIssueFilter(originalContent, env)
+  if (filteredContent === originalContent) return
+  await writeFile(jiraRelatedPath, filteredContent, 'utf8')
 }
 
 // Exported so tests can exercise the real validation logic directly.
@@ -405,6 +464,7 @@ async function spawnPhase1Agents(featureId, runDir, state) {
   // Reload state (agents may have written task/run via other processes in future)
   const freshState = await loadState(featureId, runDir)
   freshState.run.spawn_history = spawnHistory
+  await rewritePhase1JiraRelatedIssuesArtifact(featureId, runDir)
 
   // Warn (non-blocking) when expected artifacts were not written by phase1 agents
   const missingArtifacts = []

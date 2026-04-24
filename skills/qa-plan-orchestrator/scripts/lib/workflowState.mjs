@@ -86,6 +86,42 @@ export function normalizeRequestedSourceFamilies(value) {
     .filter(Boolean);
 }
 
+export function parseExcludedIssueTypes(value) {
+  return String(value || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function normalizeSupportingIssuePolicy(task = {}) {
+  const policy = String(task.supporting_issue_policy || '').trim();
+  return policy || DEFAULT_SUPPORTING_ISSUE_POLICY;
+}
+
+function normalizeExcludedIssueTypes(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item || '').trim()).filter(Boolean);
+  }
+  return parseExcludedIssueTypes(value);
+}
+
+export function buildEvalFixtureProvenance(task = {}, env = process.env, previous = null) {
+  const previousMode = Boolean(previous?.eval_fixture_mode);
+  const evalFixtureMode = previousMode || String(env.EVAL_FIXTURE_MODE || '').trim() === '1';
+  const configuredExcludedIssueTypes = parseExcludedIssueTypes(env.EVAL_EXCLUDE_ISSUE_TYPES);
+  const previousExcludedIssueTypes = normalizeExcludedIssueTypes(previous?.excluded_issue_types);
+  const effectiveExcludedIssueTypes = configuredExcludedIssueTypes.length > 0
+    ? configuredExcludedIssueTypes
+    : (evalFixtureMode
+        ? (previousExcludedIssueTypes.length > 0 ? previousExcludedIssueTypes : ['Defect'])
+        : previousExcludedIssueTypes);
+  return {
+    eval_fixture_mode: evalFixtureMode,
+    excluded_issue_types: effectiveExcludedIssueTypes,
+    supporting_issue_policy: normalizeSupportingIssuePolicy(task),
+  };
+}
+
 function ensureRequestedSourceFamilies(task) {
   const requested = normalizeRequestedSourceFamilies(task.requested_source_families);
   const normalized = requested.length > 0 ? requested : ['jira'];
@@ -192,6 +228,11 @@ export function defaultRun(runKey) {
     blocking_issues: [],
     advisories: [],
     bypass_audit_log: [],
+    eval_fixture_provenance: {
+      eval_fixture_mode: false,
+      excluded_issue_types: [],
+      supporting_issue_policy: DEFAULT_SUPPORTING_ISSUE_POLICY,
+    },
   };
 }
 
@@ -233,6 +274,10 @@ export async function saveState({ taskPath, runPath, task, run }) {
   const timestamp = nowIso();
   task.updated_at = timestamp;
   run.updated_at = timestamp;
+  if (!Array.isArray(run.blocking_issues)) run.blocking_issues = [];
+  if (!Array.isArray(run.advisories)) run.advisories = [];
+  if (!Array.isArray(run.bypass_audit_log)) run.bypass_audit_log = [];
+  run.eval_fixture_provenance = buildEvalFixtureProvenance(task, process.env, run.eval_fixture_provenance);
   await writeJson(taskPath, task);
   await writeJson(runPath, run);
 }

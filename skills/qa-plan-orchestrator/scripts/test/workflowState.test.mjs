@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
@@ -7,6 +7,7 @@ import {
   defaultTask,
   defaultRun,
   appendAdvisory,
+  saveState,
 } from '../lib/workflowState.mjs'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -24,6 +25,27 @@ function writeDraftFile(runDir, phaseId, round) {
   const name = `qa_plan_${phaseId}_r${round}.md`
   writeFileSync(join(runDir, 'drafts', name), `# Draft ${phaseId} r${round}`)
   return join('drafts', name)
+}
+
+async function withEnv(overrides, fn) {
+  const previous = {
+    EVAL_FIXTURE_MODE: process.env.EVAL_FIXTURE_MODE,
+    EVAL_EXCLUDE_ISSUE_TYPES: process.env.EVAL_EXCLUDE_ISSUE_TYPES,
+  }
+
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+
+  try {
+    await fn()
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -163,5 +185,101 @@ describe('defaultTask — rerun_active_for_phase field (Gap #3)', () => {
     const task = defaultTask('FEAT-1', 'run-1')
     expect(task).toHaveProperty('rerun_active_for_phase')
     expect(task.rerun_active_for_phase).toBe('')
+  })
+})
+
+describe('saveState — eval fixture provenance', () => {
+  let runDir
+
+  beforeEach(() => { runDir = makeTempRunDir() })
+  afterEach(() => { try { rmSync(runDir, { recursive: true, force: true }) } catch { /* ignore */ } })
+
+  it('persists default eval fixture provenance and defensive run arrays', async () => {
+    const task = defaultTask('FEAT-1', 'run-1')
+    const run = { ...defaultRun('run-1') }
+    delete run.blocking_issues
+    delete run.advisories
+    delete run.bypass_audit_log
+    delete run.eval_fixture_provenance
+
+    await withEnv({
+      EVAL_FIXTURE_MODE: undefined,
+      EVAL_EXCLUDE_ISSUE_TYPES: undefined,
+    }, async () => {
+      await saveState({
+        taskPath: join(runDir, 'task.json'),
+        runPath: join(runDir, 'run.json'),
+        task,
+        run,
+      })
+    })
+
+    const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(savedRun.blocking_issues).toEqual([])
+    expect(savedRun.advisories).toEqual([])
+    expect(savedRun.bypass_audit_log).toEqual([])
+    expect(savedRun.eval_fixture_provenance).toEqual({
+      eval_fixture_mode: false,
+      excluded_issue_types: [],
+      supporting_issue_policy: 'context_only_no_defect_analysis',
+    })
+  })
+
+  it('persists effective eval fixture provenance from env and task policy', async () => {
+    const task = {
+      ...defaultTask('FEAT-1', 'run-1'),
+      supporting_issue_policy: 'fixture_only_with_custom_policy',
+    }
+    const run = defaultRun('run-1')
+
+    await withEnv({
+      EVAL_FIXTURE_MODE: '1',
+      EVAL_EXCLUDE_ISSUE_TYPES: undefined,
+    }, async () => {
+      await saveState({
+        taskPath: join(runDir, 'task.json'),
+        runPath: join(runDir, 'run.json'),
+        task,
+        run,
+      })
+    })
+
+    const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(savedRun.eval_fixture_provenance).toEqual({
+      eval_fixture_mode: true,
+      excluded_issue_types: ['Defect'],
+      supporting_issue_policy: 'fixture_only_with_custom_policy',
+    })
+  })
+
+  it('preserves prior eval fixture provenance when later saves run without env', async () => {
+    const task = defaultTask('FEAT-1', 'run-1')
+    const run = {
+      ...defaultRun('run-1'),
+      eval_fixture_provenance: {
+        eval_fixture_mode: true,
+        excluded_issue_types: ['Defect'],
+        supporting_issue_policy: 'context_only_no_defect_analysis',
+      },
+    }
+
+    await withEnv({
+      EVAL_FIXTURE_MODE: undefined,
+      EVAL_EXCLUDE_ISSUE_TYPES: undefined,
+    }, async () => {
+      await saveState({
+        taskPath: join(runDir, 'task.json'),
+        runPath: join(runDir, 'run.json'),
+        task,
+        run,
+      })
+    })
+
+    const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(savedRun.eval_fixture_provenance).toEqual({
+      eval_fixture_mode: true,
+      excluded_issue_types: ['Defect'],
+      supporting_issue_policy: 'context_only_no_defect_analysis',
+    })
   })
 })
