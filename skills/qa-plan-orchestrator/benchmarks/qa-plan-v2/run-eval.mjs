@@ -57,6 +57,12 @@ export function shouldActivateInteractiveMode() {
   return Boolean(process.stdout.isTTY && process.stdin.isTTY)
 }
 
+export function resolveCasesFile(args = [], defaultCasesFile = CASES_FILE) {
+  const index = args.indexOf('--cases')
+  if (index === -1) return defaultCasesFile
+  return args[index + 1] || defaultCasesFile
+}
+
 // Exported for tests — production callers use it through the retry loop in
 // handleRoundFailure. The round value in task.json advances by 1 each round.
 export { bumpTaskPhaseRound, writeFailureReportFile }
@@ -535,7 +541,7 @@ async function main() {
     process.exit(1)
   }
 
-  const raw = JSON.parse(await readFile(CASES_FILE, 'utf8'))
+  const raw = JSON.parse(await readFile(resolve(resolveCasesFile(args)), 'utf8'))
   const cases = (raw.cases || []).filter((c) => !caseFilter || (c.id ?? c.feature_id) === caseFilter)
   if (cases.length === 0) {
     console.error(`No cases found${caseFilter ? ` matching --case ${caseFilter}` : ''}`)

@@ -12,17 +12,17 @@ cd skills/qa-plan-orchestrator
 # Unit tests (< 5s, deterministic, no API keys needed)
 npm test
 
-# Full eval — live LLM against frozen evidence fixtures (< 10 min, requires API keys)
-npm run eval
+# Fixture freshness gate — deterministic CI check
+npm run check:fixtures
 
-# Single case
-npm run eval -- --case BCIN-7289
+# Full eval wrapper — authoritative when SUBAGENT_RUNTIME=claude
+SUBAGENT_RUNTIME=claude npm run eval
 
-# Validate fixtures only — no LLM, no API keys (for CI smoke tests or fast iteration)
-npm run eval -- --dry-run
+# Single committed legacy case (current repo fallback path)
+SUBAGENT_RUNTIME=claude npm run eval -- --case BCIN-7289
 
-# Skip generator_code_hash staleness check (use after intentional code changes)
-npm run eval -- --allow-stale
+# Legacy-only validation path still works through the same wrapper
+npm run eval -- --validators-only --run-dir benchmarks/qa-plan-v2/fixtures/BCIN-7289/expected
 
 # Manual single-phase re-run after tweaking a prompt
 EVAL_FIXTURES_DIR=benchmarks/qa-plan-v2/fixtures/BCIN-7289 \
@@ -34,7 +34,8 @@ EVAL_FIXTURES_DIR=benchmarks/qa-plan-v2/fixtures/BCIN-7289 \
 | Tier | Command | Time | When to run |
 |------|---------|------|-------------|
 | Unit tests | `npm test` | < 5s | Every code change |
-| Eval | `npm run eval` | < 10 min | Before merging, after prompt changes |
+| Fixture freshness | `npm run check:fixtures` | < 5s | Before merge, in CI |
+| Eval | `SUBAGENT_RUNTIME=claude npm run eval` | < 10 min | Before merging, after prompt changes |
 
 ## How It Works
 
@@ -60,14 +61,12 @@ This means:
    bash scripts/generate-fixture.sh YOUR-TICKET-KEY
    ```
 
-3. Add the case to `cases.json`:
-   ```json
-   { "feature_id": "YOUR-TICKET-KEY", "knowledge_pack_key": "your-pack-key" }
-   ```
+3. Add the baseline ticket to `benchmarks/qa-plan-v2/lib/phaseMatrix.mjs`.
+   The canonical seven phase cases are generated from that matrix.
 
 4. Validate the fixture:
    ```sh
-   npm run eval -- --case YOUR-TICKET-KEY --dry-run
+   npm run check:fixtures
    ```
 
 5. Commit the fixture directory to the repo. This drops TTHW from 20-40 min to ~10 min
@@ -108,46 +107,47 @@ Final-output validators applied to `qa_plan_final.md`:
 
 ## Running the eval
 
-### Full eval (interactive)
+### Orchestrated eval
 
-The full eval requires an AI orchestrator because phases 4a, 4b, 5a, 5b, and 6 dispatch
-agents via `SPAWN_MANIFEST` lines on stdout. The harness pauses, waits for the agent
-to write its `output_file`, then resumes. Running as a headless background bash task
-will deadlock at the first spawn phase.
+`npm run eval` now routes through `scripts/run-eval-orchestrator.mjs`. The package
+script sets `SPAWN_BRIDGE=orchestrator`.
 
-From inside Claude Code:
+Current behavior is intentionally compatibility-first:
 
-    /qa-plan-orchestrator BCIN-7289
+1. **Phase-matrix path** — when the canonical phase-pack fixtures exist, the wrapper
+   fans out the 14-case phase matrix and writes one report bundle under
+   `output/eval-harness/qa-plan-orchestrator/<runId>/`.
+2. **Legacy fallback path** — when those phase-pack fixtures are absent in the
+   worktree, the wrapper prints a warning and relays to
+   `benchmarks/qa-plan-v2/run-eval.mjs --cases benchmarks/qa-plan-v2/legacy-cases.json`
+   so `npm run eval` remains runnable with the committed whole-feature fixtures.
+3. **Legacy-only options** — `--validators-only`, `--run-dir`, `--dry-run`, and
+   `--allow-stale` are forwarded directly to the legacy runner.
 
-Or directly invoking the harness (Claude Code or Copilot must be attached to stdout):
+Use Claude for authoritative runs:
 
-    npm run eval -- --case BCIN-7289
+```sh
+SUBAGENT_RUNTIME=claude npm run eval
+SUBAGENT_RUNTIME=claude npm run eval -- --case BCIN-7289
+```
 
-Expected stdout pattern during spawn phases:
+Leave `SUBAGENT_RUNTIME` unset (or set it to `copilot`) for smoke-only runs. Those
+reports intentionally carry `aggregate.authoritative=false` and
+`aggregate.eval_model_source=configured-only`.
 
-    SPAWN_MANIFEST: /tmp/.../phase4a_manifest.json
-    [eval] phase4a: agent dispatched — waiting for output (up to 1800s)…
+When the canonical phase packs are present, phase-case IDs such as
+`BCFR-3801-phase3` become available on the phase-matrix path.
 
-The orchestrator reads the `SPAWN_MANIFEST` line, executes the phase4a agent, writes
-the declared `output_file`, and the harness resumes.
+The phase-matrix path writes:
 
-### Validator regression test (headless)
-
-For validator-only regression tests against a saved run-dir, use `--validators-only`:
-
-    npm run eval -- --validators-only --run-dir path/to/runs/BCIN-7289
-
-Runs all final-plan validators against `drafts/qa_plan_phase6_r<N>.md` without
-dispatching any agent. Exits 0 on pass, non-zero on any validator failure.
-
-The `--run-dir` argument must point to a directory containing:
-- `drafts/qa_plan_phase6_r<N>.md` (highest-numbered round is used)
-- `task.json` (for `feature_classification`)
-- `context/coverage_ledger_<feature-id>.json` (optional; skipped if absent)
-
-To run against the committed BCIN-7289 reference fixture:
-
-    npm run eval -- --validators-only --run-dir benchmarks/qa-plan-v2/fixtures/BCIN-7289/expected
+```text
+output/eval-harness/qa-plan-orchestrator/<runId>/
+├── eval_report.json
+├── eval_report.md
+├── eval_report.html
+└── <caseId>/
+    └── result.json
+```
 
 ## Known Calibration Limits
 
@@ -156,63 +156,35 @@ diverse fixtures is tracked in TODOS.md; until that lands, validator-only pass o
 is necessary but not sufficient — run the full interactive eval on any new ticket shape
 before trusting the regression.
 
-## Per-phase observability (additive layer)
+## Per-case observability
 
-The end-to-end validators above are the merge gate. On top of them, every full
-`npm run eval` run also produces per-phase observability under
-`<runDir>/eval/<phase>.json`:
+On the phase-matrix path, the merge gate lives in `eval_report.{json,md,html}`.
+Each dispatched case also keeps its own `result.json`, so you can inspect a single
+feature/phase pair without re-running the whole matrix:
 
-```
-runDir/
-├── eval/
-│   ├── phase3.json     ← coverage_ledger validators + counts + duration_ms
-│   ├── phase4a.json    ← subcategory draft checks
-│   ├── phase4b.json    ← top-category taxonomy checks
-│   ├── phase5a.json    ← review verdict + actionability proxy
-│   ├── phase5b.json    ← checkpoint coverage + verdict
-│   ├── phase6.json     ← final-output validators wrapped per-phase
-│   └── phase7.json     ← finalization records + summary checks
+```text
+output/eval-harness/qa-plan-orchestrator/<runId>/<caseId>/result.json
 ```
 
-Per-phase failures are observability-first — they do not abort the eval run. Use
-them to bisect prompt regressions: a sudden phase 4a `banned_phrase_hits > 0`
-or phase 5b `missing_checkpoints` array tells you exactly which prompt drifted.
+Each `result.json` records the shared-harness payload for that case: `ok`,
+`durationMs`, `caseElapsedMs`, `tokens`, `cost_usd`, `model`, `evaluation`,
+`guardrails`, `judge`, and `error`.
 
-### Aggregate + dashboard
+### Report bundle
 
-After `npm run eval`, capture the JSON report and turn it into a static
-dashboard:
+On the phase-matrix path, `npm run eval` already writes the aggregate JSON,
+Markdown, and HTML outputs. Open the emitted `eval_report.html` directly; there is
+no separate post-processing step.
 
-```sh
-npm run eval -- --case BCIN-7289 > /tmp/eval-report.json
-npm run eval:aggregate -- --report /tmp/eval-report.json --out /tmp/benchmark.json
-npm run eval:dashboard  -- --benchmark /tmp/benchmark.json --out /tmp/dashboard.html
-open /tmp/dashboard.html
-```
+### Authority + model metadata
 
-The dashboard shows a pass-rate heatmap (rows = phases, cols = cases),
-per-phase timing bars, click-through to validator detail, and quantitative
-counts. Self-contained HTML — no server, no external assets.
+The aggregate report now tells you whether the run is authoritative:
 
-### Token / cost side-car (best-effort)
+- `SUBAGENT_RUNTIME=claude` → `aggregate.authoritative=true`
+- `SUBAGENT_RUNTIME=copilot` → `aggregate.authoritative=false`
 
-The current spawn bridges (`orchestrator`, `claude`, `codex`, `stub`) do not
-surface per-call token counts to the eval harness, so `tokens` is `null` on
-every run today. The reader contract is already in place so a future bridge
-can light it up without touching the evaluators: drop a file at
-`<runDir>/eval/spawn_meta_<phase>.json` with the shape
-
-```json
-{
-  "tokens": { "input": 1500, "output": 820, "total": 2320 },
-  "model": "claude-sonnet-4-6",
-  "finish_reason": "stop_sequence"
-}
-```
-
-and the per-phase evaluator will merge `tokens` into `eval/<phase>.json` and
-copy `spawn_meta` alongside it. Absent file → `tokens: null`; malformed JSON →
-`tokens: null`. Best-effort, never blocks.
+On the Copilot path, `aggregate.eval_model_source=configured-only` comes from
+`.github/agents/qa-plan-eval-case-runner.agent.md`.
 
 ### Optional LLM grader
 
@@ -220,7 +192,7 @@ Subjective dimensions (scenario concreteness, review-note actionability) are
 graded by an LLM subagent. Disabled by default. Enable per-run:
 
 ```sh
-ENABLE_LLM_GRADER=true npm run eval -- --case BCIN-7289       # manifest mode (default)
+ENABLE_LLM_GRADER=true npm run eval -- --case BCIN-7289
 ENABLE_LLM_GRADER=true LLM_GRADER_BRIDGE=stub npm run eval ...  # write prompts only, no LLM call
 ```
 

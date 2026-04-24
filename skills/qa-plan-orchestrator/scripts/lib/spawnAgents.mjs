@@ -46,6 +46,14 @@ async function runOneAgent(agentId, prompt, outputFile, opts = {}) {
   }
 }
 
+async function runAgentsSequentially(agents, opts = {}) {
+  const results = []
+  for (const agent of agents) {
+    results.push(await runOneAgent(agent.agentId, agent.prompt, agent.outputFile, opts))
+  }
+  return results
+}
+
 // I/O: Phase 1 — run multiple source-family agents concurrently
 // Note: with SPAWN_BRIDGE=claude or codex, callBridge() uses spawnSync (blocking),
 // so Promise.all serializes them. True parallelism requires SPAWN_BRIDGE=api or copilot.
@@ -70,7 +78,7 @@ export async function runSourceFamilyAgents(agents, opts = {}) {
     await writeManifestFile(manifestPath, buildOrchManifest(agents))
     throw new OrchestratorSpawnSignal(manifestPath)
   }
-  return Promise.all(agents.map((a) => runOneAgent(a.agentId, a.prompt, a.outputFile, opts)))
+  return runAgentsSequentially(agents, opts)
 }
 
 // I/O: Phases 3–6 — run a single agent

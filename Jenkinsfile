@@ -26,6 +26,7 @@ pipeline {
 
         stage('Test') {
             steps {
+                sh 'npm run check:fixtures'
                 sh 'npm test'
             }
         }
