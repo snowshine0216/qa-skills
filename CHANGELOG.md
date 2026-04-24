@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.10.1.0] - 2026-04-24
+
+### Added
+- **`qa-plan-orchestrator` eval harness redesign**: full rewrite of the benchmark eval system with a canonical phase matrix, single-case phase runner, outer orchestrator (`run-eval-orchestrator.mjs`), phase-aware metrics and reporting, repo-local golden fixtures, and a fixture generation toolchain. Evals now run per-phase (phase3, phase6) rather than full-plan-only, enabling finer-grained regression detection.
+- **Phase-aware guardrails**: new `guardrails.mjs` exports `GUARDRAILS.phase3` (`no_defect_issues_in_context`) and `GUARDRAILS.phase6` (`xmind_hierarchy`, `executable_steps`, `final_layering`, `e2e_minimum`, `coverage_match_top`, `coverage_match_sub`). Each guardrail receives structured context from the runner — no more ad-hoc file scans inside phase scripts.
+- **Coverage-match guardrails**: `coverage_match_top` and `coverage_match_sub` compare top-level and sub-level headings of generated QA plans against repo-local golden plans using fuzzy word-overlap scoring, enabling automated regression detection when the model drops required coverage areas.
+- **Eval fixture toolchain** (`generateFixture.mjs`, `generate-fixture.sh`): snapshots a live eval run into a canonical `fixtures/<ISSUE>/<phase>/` directory tree with input context, expected output, and a golden QA plan. Fixtures are committed to the repo so CI can compare future runs without re-executing agents.
+- **Phase-pack format**: a compact JSON snapshot (`phase_pack.json`) captures all context files a phase needs, enabling deterministic replay without re-fetching Jira or running upstream phases.
+- **`EVAL_USAGE_TRACKING` sidecar**: opt-in usage and cost recording for eval runs. When `EVAL_USAGE_TRACKING=1`, each agent call writes a per-call sidecar to `{runDir}/.agent_usage/` and aggregates into `cost_report.json`.
+- **Eval provenance filter** (`evalFixtureProvenance`): classifies each eval run as `fixture` (deterministic, from committed fixture), `live` (real agent), or `mixed`, and writes the classification to `task.json` for auditing.
+- **SPAWN_BRIDGE hard guard** in `run-eval-orchestrator.mjs`: refuses to start without `SPAWN_BRIDGE=orchestrator` or `SUBAGENT_RUNTIME=copilot`, preventing accidental silent no-ops from wrong environment config.
+
+### Changed
+- **`readGoldenPlan` path correction**: the coverage-match guardrails now read from `expectedDir/golden_qa_plan.md` (the path the fixture generator actually writes) instead of `expectedDir/drafts/qa_plan_phase6_r1.md` (which never exists in `expectedDir`). Previously both `coverage_match_top` and `coverage_match_sub` silently always passed.
+- **Defect regex tightened**: the `no_defect_issues_in_context` table regex now matches `\bDefect\b` (word boundary) instead of `Defect` substring, avoiding false positives on issue summaries that contain "Defective", "Defects" as part of other words.
+
+### Fixed
+- **Stale comment in `runSourceFamilyAgents`**: removed outdated reference to `Promise.all` serialization and `SPAWN_BRIDGE=api/copilot` parallelism; replaced with accurate description of the orchestrator manifest pattern.
+
+### For contributors
+- **291 test files, 3022 tests**: eval harness has comprehensive unit coverage across `lib/eval-harness` (runBatch, runCase, metrics, reporter), the adapter layer, guardrails, coverage-match logic, phase matrix helpers, and the outer orchestrator dispatch paths.
+- **Spec-first development**: 30+ spec-iteration commits refined the eval redesign spec before any implementation began; the final spec lives at `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/EVAL_REDESIGN.md`.
+
 ## [0.10.0.0] - 2026-04-23
 
 ### Added
