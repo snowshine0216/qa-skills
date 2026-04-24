@@ -2776,3 +2776,28 @@ The final shared report must expose:
 - `skills/qa-plan-orchestrator/package.json` is the script surface that changes.
 - Production `bash skills/qa-plan-orchestrator/scripts/run.sh <KEY>` still includes `Defect` issues when
   `EVAL_FIXTURE_MODE` is unset.
+
+## GSTACK REVIEW REPORT
+
+**Outcome:** Approved for implementation with the decisions below treated as authoritative over stale spec text.
+
+### Locked decisions
+
+- **Scope:** migration-first implementation, not a broader eval-harness redesign.
+- **Goldens:** committed inside the repo, not under `~/Downloads`.
+- **Fixture provenance:** every canonical snapshot run must record provenance in `run.json`.
+- **Runtime authority:** `SUBAGENT_RUNTIME=claude` is benchmark-authoritative; `SUBAGENT_RUNTIME=copilot` is smoke-only.
+- **Model metadata:** Copilot-path `eval_model` is configured-only metadata, not observed authority evidence.
+- **Fixture helpers:** reuse and extend `skills/qa-plan-orchestrator/scripts/lib/evalFixtures.mjs` instead of rebuilding snapshot logic in bash.
+- **Case matrix:** use one canonical phase-list helper to drive the 14 reviewed cases.
+- **Parallelism:** keep it narrow and specific to the eval phase-matrix orchestrator.
+- **Removed metric:** `timeout_derived_case_count` stays deleted.
+- **CI gate:** add a concrete `npm run check:fixtures` enforcement point.
+- **Testing:** include subprocess/integration coverage for repo-local goldens, canonical provenance, and runtime authority split.
+
+### Implementation implications
+
+- Preserve the existing shared eval-harness contracts unless the reviewed migration requires an additive extension.
+- Keep `expected_verdict` in the established snake_case schema used by the current harness.
+- Do not change production phase execution behavior just to satisfy eval-fixture generation; benchmark-only filtering must stay gated.
+- Reports must clearly mark non-authoritative smoke runs so token and cost data are not misread as benchmark-comparable.
