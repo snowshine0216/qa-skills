@@ -167,8 +167,7 @@ describe('qa-plan guardrails', () => {
     const expectedDir = mkdtempSync(join(tmpdir(), 'qa-plan-guardrails-expected-'))
     try {
       mkdirSync(join(runDir, 'drafts'), { recursive: true })
-      mkdirSync(join(expectedDir, 'drafts'), { recursive: true })
-      writeFileSync(join(expectedDir, 'drafts', 'qa_plan_phase6_r1.md'), '## Happy Path\n## Error Handling\n', 'utf8')
+      writeFileSync(join(expectedDir, 'golden_qa_plan.md'), '## Happy Path\n## Error Handling\n', 'utf8')
       writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), '## Happy Path\n## Error Handling\n## Edge Case\n', 'utf8')
       const g = GUARDRAILS.phase6.find(({ id }) => id === 'coverage_match_top')
       const result = await g.check({ runDir, featureId: 'FEAT-1', expectedDir })
@@ -184,8 +183,7 @@ describe('qa-plan guardrails', () => {
     const expectedDir = mkdtempSync(join(tmpdir(), 'qa-plan-guardrails-expected-'))
     try {
       mkdirSync(join(runDir, 'drafts'), { recursive: true })
-      mkdirSync(join(expectedDir, 'drafts'), { recursive: true })
-      writeFileSync(join(expectedDir, 'drafts', 'qa_plan_phase6_r1.md'), '## Happy Path\n## Error Handling\n', 'utf8')
+      writeFileSync(join(expectedDir, 'golden_qa_plan.md'), '## Happy Path\n## Error Handling\n', 'utf8')
       writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), '## Happy Path\n', 'utf8')
       const g = GUARDRAILS.phase6.find(({ id }) => id === 'coverage_match_top')
       const result = await g.check({ runDir, featureId: 'FEAT-1', expectedDir })
@@ -215,9 +213,8 @@ describe('qa-plan guardrails', () => {
     const expectedDir = mkdtempSync(join(tmpdir(), 'qa-plan-guardrails-expected-'))
     try {
       mkdirSync(join(runDir, 'drafts'), { recursive: true })
-      mkdirSync(join(expectedDir, 'drafts'), { recursive: true })
       writeFileSync(
-        join(expectedDir, 'drafts', 'qa_plan_phase6_r1.md'),
+        join(expectedDir, 'golden_qa_plan.md'),
         '## Happy Path\n### login flow\n### logout flow\n### session timeout\n',
         'utf8',
       )

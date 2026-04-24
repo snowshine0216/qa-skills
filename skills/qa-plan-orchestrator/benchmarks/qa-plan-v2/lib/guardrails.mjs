@@ -24,7 +24,7 @@ async function readPhase6Draft(runDir) {
 async function readGoldenPlan(expectedDir) {
   if (!expectedDir) return null
   const candidates = [
-    join(expectedDir, 'drafts', 'qa_plan_phase6_r1.md'),
+    join(expectedDir, 'golden_qa_plan.md'),
     join(expectedDir, 'qa_plan_final.md'),
   ]
   for (const p of candidates) {
@@ -59,7 +59,7 @@ export const GUARDRAILS = {
         const defects = []
 
         // Match markdown-table rows: | ISSUE-KEY | ... Defect ... |
-        const tableRe = /^\|([^|]+)\|[^|]*Defect[^|]*/gim
+        const tableRe = /^\|([^|]+)\|[^|]*\bDefect\b[^|]*/gim
         for (const m of content.matchAll(tableRe)) {
           const key = m[1].trim()
           if (/^[A-Z]+-\d+$/.test(key)) defects.push(key)
