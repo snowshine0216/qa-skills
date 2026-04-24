@@ -1,10 +1,10 @@
-import { cp, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineAdapter } from '../../../../lib/eval-harness/index.mjs'
 import { spawnLlmGrader } from './lib/llmGrader.mjs'
 import { GUARDRAILS } from './lib/guardrails.mjs'
-import { PHASE_EVALUATORS } from './perPhase/index.mjs'
+import { getEvaluator } from './perPhase/index.mjs'
 import { runEvalPhase } from '../../scripts/lib/evalPhaseRunner.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -67,10 +67,6 @@ function normalizeEvaluation(phaseId, evaluation) {
   }
 }
 
-async function hydrateExpectedArtifacts(runDir, expectedDir) {
-  await cp(expectedDir, resolve(runDir, 'expected'), { recursive: true, force: true })
-}
-
 function deriveExpectedDir(fixtureDir) {
   return resolve(dirname(fixtureDir), 'expected')
 }
@@ -125,11 +121,14 @@ export const adapter = defineAdapter({
     const runEvalResult = await runEvalPhase({ phaseId, featureId, runDir, env })
     if (!runEvalResult.ok) return buildFailureStage(runEvalResult, phaseId)
 
-    await hydrateExpectedArtifacts(runDir, expectedDir)
-    const evaluator = PHASE_EVALUATORS[phaseId]
-    if (!evaluator) return buildFailureStage({ ...runEvalResult, error: `No evaluator for ${phaseId}` }, phaseId)
+    let evaluateFn
+    try {
+      evaluateFn = getEvaluator(phaseId)
+    } catch (e) {
+      return buildFailureStage({ ...runEvalResult, error: e.message }, phaseId)
+    }
 
-    const evaluation = await evaluator.evaluate({ runDir, featureId, expectedDir })
+    const evaluation = await evaluateFn({ runDir, featureId, expectedDir })
     const validatorsPass = !evaluation.missing && (evaluation.validators ?? []).every((validator) => validator.ok)
     const judge = env.ENABLE_LLM_GRADER === 'true'
       ? bridgeGraderResult(await spawnLlmGrader({ phaseId, featureId, runDir }))
