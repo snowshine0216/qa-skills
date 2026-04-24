@@ -15,8 +15,9 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 |---|---|---|---|
 | `u6btx` | `env-ar1sr7v6ys5jhq96` | `env-ar1sr7v6ys5jhq96.kubeconfig` | `mci-u6btx-dev.hypernow.microstrategy.com` |
 | `pq2sm` | `env-h3j8i7mvvjo85j7g` | `env-h3j8i7mvvjo85j7g.kubeconfig` | `mci-pq2sm-dev.hypernow.microstrategy.com` |
+| `v85h4` | `env-mdhjqg9uxfde763c` | `env-mdhjqg9uxfde763c.kubeconfig` | `mci-v85h4-dev.hypernow.microstrategy.com` |
 
-All scripts accept either the short alias (`u6btx`, `pq2sm`) or the full namespace name.
+All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`) or the full namespace name.
 
 ---
 
@@ -37,6 +38,7 @@ eks-update()  { bash $EKS_SCRIPTS/update-env.sh "$@"; }
 
 alias u6btx='eks-use u6btx'
 alias pq2sm='eks-use pq2sm'
+alias v85h4='eks-use v85h4'
 EOF
 
 source ~/.zshrc
@@ -47,6 +49,7 @@ Daily usage:
 ```bash
 u6btx                          # switch KUBECONFIG to env-ar1sr7v6ys5jhq96
 pq2sm                          # switch KUBECONFIG to env-h3j8i7mvvjo85j7g
+v85h4                          # switch KUBECONFIG to env-mdhjqg9uxfde763c
 
 eks-version u6btx              # check version of u6btx env
 eks-update u6btx --revision 2  # same-version upgrade on u6btx

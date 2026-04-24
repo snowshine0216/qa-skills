@@ -11,7 +11,8 @@ resolve_ns() {
   case "$input" in
     u6btx|env-ar1sr7v6ys5jhq96) resolved="env-ar1sr7v6ys5jhq96" ;;
     pq2sm|env-h3j8i7mvvjo85j7g) resolved="env-h3j8i7mvvjo85j7g" ;;
-    *) echo "Error: unknown namespace or alias '$input'. Valid aliases: u6btx, pq2sm" >&2; return 1 ;;
+    v85h4|env-mdhjqg9uxfde763c) resolved="env-mdhjqg9uxfde763c" ;;
+    *) echo "Error: unknown namespace or alias '$input'. Valid aliases: u6btx, pq2sm, v85h4" >&2; return 1 ;;
   esac
   echo "$resolved"
 }
