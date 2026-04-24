@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { generateFixtureFromSourceRun } from '../lib/generateFixture.mjs'
+import { generateFixtureCli, generateFixtureFromSourceRun } from '../lib/generateFixture.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const REPO_SKILL_ROOT = resolve(__dirname, '..', '..')
@@ -165,9 +165,30 @@ describe('generateFixtureFromSourceRun', () => {
       generatedAt: '2026-04-24T00:00:00.000Z',
     })).rejects.toThrow(/Repo-local golden not found or empty/i)
   })
+
+  it('rejects CLI invocations that omit required arguments', async () => {
+    await expect(generateFixtureCli([], { skillRoot: REPO_SKILL_ROOT }))
+      .rejects.toThrow(/--source-run and ISSUE_KEY are required/)
+  })
+
+  it('rejects unknown CLI options', async () => {
+    await expect(generateFixtureCli(['--bogus'], { skillRoot: REPO_SKILL_ROOT }))
+      .rejects.toThrow(/Unknown option: --bogus/)
+  })
 })
 
 describe('generate-fixture.sh', () => {
+  it('passes --help through to the node CLI', () => {
+    const result = spawnSync('bash', [SCRIPT, '--help'], {
+      cwd: REPO_SKILL_ROOT,
+      encoding: 'utf8',
+      timeout: 10000,
+    })
+
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('Usage: node scripts/lib/generateFixture.mjs --source-run <path> <ISSUE_KEY>')
+  })
+
   it('rejects source runs that are missing eval fixture provenance in run.json', () => {
     const featureId = 'FEAT-2'
     const skillRoot = setupTmpSkillRoot(featureId)

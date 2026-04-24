@@ -273,6 +273,35 @@ describe('qa-plan phase-matrix adapter', () => {
     })
   })
 
+  it('copies expected artifacts into runDir before evaluator execution', async () => {
+    const { adapter, PHASE_UNDER_TEST_STAGE_ID } = await import('../adapter.mjs')
+    const phase3 = makePhasePack(fixturesRoot, 'phase3')
+    mocks.phaseEvaluate.mockImplementationOnce(async ({ runDir: evaluatorRunDir, expectedDir }) => {
+      expect(expectedDir).toBe(phase3.expectedDir)
+      expect(readFileSync(join(evaluatorRunDir, 'expected', 'drafts', 'qa_plan_phase3_r1.md'), 'utf8')).toBe('# phase3\n')
+      return {
+        missing: false,
+        validators: [{ name: 'validator_ok', ok: true, failures: [] }],
+        quantitative: null,
+        artifact_paths: ['drafts/qa_plan_phase3_r1.md'],
+        notes: [],
+      }
+    })
+
+    const result = await adapter.runStage({
+      stageId: PHASE_UNDER_TEST_STAGE_ID,
+      runDir: runRoot,
+      caseCtx: {
+        featureId: 'BCFR-3801',
+        phaseId: 'phase3',
+        expectedDir: phase3.expectedDir,
+      },
+    })
+
+    expect(result.ok).toBe(true)
+    expect(result.evaluation.artifact_paths).toEqual(['drafts/qa_plan_phase3_r1.md'])
+  })
+
   it('uses one stable stageId while phase reporting keys off evaluation.phaseId', async () => {
     const { adapter, PHASE_UNDER_TEST_STAGE_ID } = await import('../adapter.mjs')
     const phase4a = makePhasePack(join(fixturesRoot, 'BCFR-3801'), 'phase4a')

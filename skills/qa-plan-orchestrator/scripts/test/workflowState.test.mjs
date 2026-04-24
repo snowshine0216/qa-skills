@@ -282,4 +282,28 @@ describe('saveState — eval fixture provenance', () => {
       supporting_issue_policy: 'context_only_no_defect_analysis',
     })
   })
+
+  it('persists custom excluded issue types from env when explicitly configured', async () => {
+    const task = defaultTask('FEAT-1', 'run-1')
+    const run = defaultRun('run-1')
+
+    await withEnv({
+      EVAL_FIXTURE_MODE: '1',
+      EVAL_EXCLUDE_ISSUE_TYPES: 'Defect, Spike',
+    }, async () => {
+      await saveState({
+        taskPath: join(runDir, 'task.json'),
+        runPath: join(runDir, 'run.json'),
+        task,
+        run,
+      })
+    })
+
+    const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(savedRun.eval_fixture_provenance).toEqual({
+      eval_fixture_mode: true,
+      excluded_issue_types: ['Defect', 'Spike'],
+      supporting_issue_policy: 'context_only_no_defect_analysis',
+    })
+  })
 })
