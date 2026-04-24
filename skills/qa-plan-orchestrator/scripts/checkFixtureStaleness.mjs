@@ -18,7 +18,6 @@ const TRACKED_SOURCE_FILES = [
   'scripts/lib/qaPlanValidators.mjs',
 ]
 
-// Pure: compute sha256 hex of file contents
 function sha256(filePath) {
   const content = readFileSync(filePath)
   return createHash('sha256').update(content).digest('hex')

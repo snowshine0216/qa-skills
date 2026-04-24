@@ -186,8 +186,8 @@ export async function checkGeneratorCodeHash(fixtureDir, skillRoot) {
   return { stale: current !== stored, stored, current }
 }
 
-async function listRelativeFiles(rootDir, currentDir = rootDir) {
-  const entries = await readdir(currentDir, { withFileTypes: true })
+export async function listRelativeFiles(rootDir, currentDir = rootDir) {
+  const entries = await readdir(currentDir, { withFileTypes: true }).catch(() => [])
   const nested = await Promise.all(entries.map(async (entry) => {
     const fullPath = join(currentDir, entry.name)
     if (entry.isDirectory()) {

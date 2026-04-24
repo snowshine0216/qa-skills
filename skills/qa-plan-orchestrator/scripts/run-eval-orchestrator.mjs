@@ -288,8 +288,24 @@ function payloadVerdict(payload) {
   return payload?.error ? 'error' : 'fail'
 }
 
-function parseCasePayload(output) {
-  return JSON.parse(stripJsonFences(output))
+function parseCasePayload(output, caseId = 'unknown') {
+  try {
+    return JSON.parse(stripJsonFences(output))
+  } catch {
+    return {
+      caseId,
+      ok: false,
+      durationMs: null,
+      caseElapsedMs: null,
+      tokens: null,
+      cost_usd: null,
+      model: null,
+      evaluation: null,
+      guardrails: [],
+      judge: null,
+      error: 'output parse failed',
+    }
+  }
 }
 
 function buildDispatchStats(dispatchTimes = {}, env = process.env) {
@@ -505,7 +521,7 @@ export function buildLegacyArgv(argv = [], legacyCasesPath = LEGACY_CASES_PATH, 
       legacyArgs.push(arg)
       if (argv[index + 1]) {
         const value = argv[index + 1]
-        const normalizedValue = (arg === '--cases' || arg === '--run-dir') && !value.startsWith('/')
+        const normalizedValue = (arg === '--case' || arg === '--cases' || arg === '--run-dir') && !value.startsWith('/')
           ? resolve(invocationCwd, value)
           : value
         legacyArgs.push(normalizedValue)
@@ -652,7 +668,7 @@ export async function runEvalOrchestratorCli(argv = process.argv.slice(2), deps 
     onManifest: (manifestPath) => stdout.write(`SPAWN_MANIFEST: ${manifestPath}\n`),
     nowFn,
   })
-  const payloads = outputs.map((output) => parseCasePayload(output.output))
+  const payloads = outputs.map((output, i) => parseCasePayload(output.output, caseDefs[i]?.id))
   const report = buildOrchestratorReport({
     caseDefs,
     payloads,

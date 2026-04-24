@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto'
-import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { computeCodeHash } from './evalFixtures.mjs'
+import { computeCodeHash, listRelativeFiles } from './evalFixtures.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_SKILL_ROOT = resolve(MODULE_DIR, '..', '..')
@@ -32,17 +32,6 @@ async function fileExists(path) {
   }
 }
 
-async function listRelativeFiles(rootDir, currentDir = rootDir) {
-  const entries = await readdir(currentDir, { withFileTypes: true }).catch(() => [])
-  const nested = await Promise.all(entries.map(async (entry) => {
-    const fullPath = join(currentDir, entry.name)
-    if (entry.isDirectory()) {
-      return listRelativeFiles(rootDir, fullPath)
-    }
-    return [relative(rootDir, fullPath).replace(/\\/g, '/')]
-  }))
-  return nested.flat().sort((left, right) => left.localeCompare(right))
-}
 
 async function sha256File(path) {
   return createHash('sha256').update(await readFile(path)).digest('hex')

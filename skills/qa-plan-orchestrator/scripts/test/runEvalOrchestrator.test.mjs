@@ -22,6 +22,15 @@ describe('run-eval-orchestrator helpers', () => {
     ])
   })
 
+  it('resolves relative --case (singular) path from invocationCwd', () => {
+    const args = buildLegacyArgv(
+      ['--case', 'benchmarks/qa-plan-v2/fixtures/BCIN-7289/expected'],
+      '/tmp/legacy-cases.json',
+      '/repo',
+    )
+    expect(args).toContain('/repo/benchmarks/qa-plan-v2/fixtures/BCIN-7289/expected')
+  })
+
   it('retries after emitting a manifest and waits for case outputs before collecting results', async () => {
     const runAgents = vi.fn()
       .mockRejectedValueOnce(new OrchestratorSpawnSignal('/tmp/orch-manifest.json'))
@@ -113,6 +122,38 @@ describe('run-eval-orchestrator helpers', () => {
     expect(code).toBe(0)
     expect(runLegacyEvalFn).toHaveBeenCalledTimes(1)
     expect(stderr.write).toHaveBeenCalledWith(expect.stringContaining('using legacy eval'))
+  })
+
+  it('handles non-JSON agent output gracefully — produces error case rather than crashing', async () => {
+    const stdout = { write: vi.fn() }
+    const stderr = { write: vi.fn() }
+    let capturedReport
+
+    const code = await runEvalOrchestratorCli(['--out', '/tmp/qpo-parse-err-test'], {
+      env: {},
+      stdout,
+      stderr,
+      loadStateFn: async () => null,
+      persistStateFn: async () => {},
+      clearStateFn: async () => {},
+      loadCaseDefsFn: async () => ([
+        { id: 'BCFR-3801-phase3', featureId: 'BCFR-3801', phaseId: 'phase3', fixture: '/f', expectedDir: '/e', golden: '/g' },
+      ]),
+      validateCasePathsFn: async () => {},
+      writeReportFn: async (report) => {
+        capturedReport = report
+        return { jsonPath: '/tmp/r.json', mdPath: '/tmp/r.md', htmlPath: '/tmp/r.html' }
+      },
+      mkdirFn: async () => {},
+      dispatchCasesFn: async (caseDefs) => ({
+        outputs: [{ agentId: caseDefs[0].id, outputFile: '/tmp/result.json', status: 'completed', output: 'not valid json {{{{' }],
+        dispatchTimes: {},
+      }),
+    })
+
+    expect(code).toBe(0)
+    expect(capturedReport.cases[0].error).toBe('output parse failed')
+    expect(capturedReport.cases[0].caseId).toBe('BCFR-3801-phase3')
   })
 
   it('falls back to the legacy eval path when canonical fixtures are unavailable for the default invocation', async () => {
