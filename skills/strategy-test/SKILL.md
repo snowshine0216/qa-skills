@@ -28,6 +28,34 @@ strategy-test-cost init output/strategy-test/runs/<run-id> --run-id <run-id>
 
 The runtime is `playwright-cli` + bash. Everything below tells the agent which markdown file to read for a given surface or UI mechanic. **Do not bundle the whole tree into context — read lazily.**
 
+### Default run path (companion runner)
+
+The companion runner at `bin/strategy-test-run` is the default lifecycle for
+agent-driven runs. It handles stage timing, `<usage>` collection, structured
+finding capture, and end-of-run consolidation automatically.
+
+```bash
+# 1. Begin — creates output/strategy-test/runs/<run-id>/ and writes usage_instruction.txt
+strategy-test-run begin <run-id> --json
+
+# 2. During the run — append candidate findings as JSON (one object per call)
+strategy-test-run capture-finding <run-dir> --from-file finding.json --json
+
+# 3. If your runtime returns raw output that may contain <usage>…</usage>,
+#    pipe that text through record-usage to accumulate canonical totals.
+strategy-test-run record-usage <run-dir> --usage-key main --from-file child-output.txt --json
+
+# 4. Finalize — stages consolidated doc edits and emits cost_report.{json,md}.
+strategy-test-run finalize <run-dir> --json
+```
+
+Agent contract: every `invoke` or spawned child prompt must end with the literal
+`<usage>` block requested in `usage_instruction.txt`. If the runtime does not
+return one, token totals remain `not_reported` — no estimator runs by default.
+
+Manual fallback: `drafts/inbox.md` still works for manual sessions. Use it when
+you are not running under the companion runner.
+
 ## Credential contract
 
 Inherits the slot-based convention from `qa-browser-test`:

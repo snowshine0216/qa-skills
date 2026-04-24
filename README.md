@@ -8,6 +8,7 @@ Consolidated QA skills monorepo. Sends notifications via Microsoft Teams and Fei
 bin/teams-send               Send a Teams message or adaptive card
 bin/feishu-send              Send a Feishu message
 bin/qa-skills                List, run, and manage QA skills
+bin/strategy-test-run        Drive a strategy-test session end-to-end: begin/capture-finding/record-usage/finalize
 bin/strategy-test-cost       Record strategy-test run timings and cost data (init/start/end/aggregate)
 lib/teams/                   Teams notification library (adaptive cards, mentions)
 lib/feishu/                  Feishu notification library

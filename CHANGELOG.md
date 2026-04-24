@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.11.0.0] - 2026-04-24
+
+### Added
+- **`strategy-test-run` CLI**: new `bin/strategy-test-run` entry point with four subcommands — `begin`, `capture-finding`, `record-usage`, and `finalize`. Operators can now drive a complete knowledge-capture session end-to-end from the command line without writing any agent scaffolding.
+- **Session lifecycle (`sessionRunner.mjs`)**: `beginRun` creates the run directory and seeds state, `captureFinding` appends validated findings as JSONL with state-gating, `recordUsage` captures per-run token usage blocks, `runChildTask` augments an AI prompt and records usage, and `finalizeRun` consolidates findings into skill documentation with conflict detection and idempotent retry via checkpoint hashes.
+- **Conflict detection**: `finalizeRun` emits `DOC_CONFLICT` when a target file has uncommitted edits and `TOPIC_GROWTH_CONFLICT` when a promoted skill doc would exceed the 200-line threshold, blocking unsafe writes and preserving manual edits.
+- **Consolidation engine**: `consolidator.mjs` reads candidates, deduplicates within-run duplicates, gates not-durable findings, renders snippet/scaffold fragments, updates `Related:` links on parent READMEs, and plans Topic Growth folder promotions.
+- **Topic Growth Rule (`topicGrowth.mjs`)**: skill docs that grow past 200 lines are automatically promoted to a per-topic folder, keeping individual skill files focused.
+- **Topic Map support (`topicMap.mjs`)**: `SKILL.md` topic-map entries are kept in sync as new fragments are added or promoted.
+- **Git staging helpers (`gitStaging.mjs`)**: safe `git add` / `git rm` wrappers scoped to `skills/strategy-test/`, with pre-existing modified-file detection for conflict gating.
+- **Related links management (`relatedLinks.mjs`)**: `Related:` header lines in skill docs are parsed, merged, and re-rendered automatically so cross-references stay current.
+- **Insertion anchor (`insertionAnchor.mjs`)**: snippet sections are inserted at the correct position in existing skill docs, after the last existing snippet or at the scaffold location.
+- **Usage capture (`usageCapture.mjs`)**: parses structured `<usage> ... </usage>` blocks from AI output, writes a canonical `run_usage.json` with coverage status, and seeds the usage file at run start.
+- **Run state store (`runStateStore.mjs`)**: atomic run lifecycle state with checkpoint hashes for partial-write resume; `hashFile`/`hashString` helpers enable idempotent finalize retries.
+- **Companion runner documented**: `skills/strategy-test/SKILL.md` and `interaction-skills/cost-recording.md` updated to describe the companion runner as the default lifecycle for agent-driven sessions.
+
+### Fixed
+- `readCanonicalRunUsage` now validates that `captured_keys` and `missing_keys` are arrays before spreading, preventing crashes from malformed usage files.
+- Removed unused `writeFile` import and dynamic `readdir` import from `sessionRunner.mjs`.
+- `exitCodeFor` test table now covers `RUN_FINALIZE_FAILED` and `TOPIC_GROWTH_CONFLICT` exit-code mappings.
+
 ## [0.10.1.0] - 2026-04-24
 
 ### Added
