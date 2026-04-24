@@ -34,10 +34,20 @@ case "$ALIAS" in
     REPO_SVC_NP="${PREFIX}-repository-nodeport"
     ENV_KEY_PREFIX="ENV_H3J"
     ;;
+  v85h4|env-mdhjqg9uxfde763c)
+    NS="env-mdhjqg9uxfde763c"
+    KUBECONFIG="${EKS_DIR}/env-mdhjqg9uxfde763c.kubeconfig"
+    PREFIX="mstr-env-nt3pv"
+    ISERVER_POD="mstr-env-nt3pv-iserver-0"
+    ISERVER_SVC_NP="${PREFIX}-iserver-nodeport"
+    REPO_SVC_NP="${PREFIX}-repository-nodeport"
+    ENV_KEY_PREFIX="ENV_MDH"
+    ;;
   *)
-    echo "Usage: $0 <u6btx|pq2sm>"
+    echo "Usage: $0 <u6btx|pq2sm|v85h4>"
     echo "       $0 u6btx    # env-ar1sr7v6ys5jhq96"
     echo "       $0 pq2sm    # env-h3j8i7mvvjo85j7g"
+    echo "       $0 v85h4    # env-mdhjqg9uxfde763c"
     exit 1
     ;;
 esac

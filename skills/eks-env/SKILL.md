@@ -127,11 +127,10 @@ script after `kubectl delete mstrenvironment`. See
 ---
 
 ## Notes
-
-- Presigned URLs expire — use `--expires-in 604800` (7 days) and regenerate if the download pod shows a 403.
 - `@` is not valid in Kubernetes label values — encode as `_at_` (e.g. `xuyin_at_strategy.com`).
 - The admission webhook (`mstr-env-validate.v1beta1.k8s`) blocks spec changes while `PROVISIONING` — always wait for `RUNNING` before patching.
 - `replica` (singular) is rejected by the CRD — use `replicas` (plural).
 - The iserver container name is the pod name with the trailing `-0` removed (e.g., pod `mstr-env-0gcea-iserver-0` → container `mstr-env-0gcea-iserver`). Use `-c $(kubectl get pod <pod> -n <ns> -o jsonpath='{.spec.containers[0].name}')` to get it dynamically.
+- The `env-mdhjqg9uxfde763c.kubeconfig` contains **multiple contexts** (tkgs stress-test clusters + the real EKS cluster). The default context may point to a wrong cluster. Always verify with `kubectl cluster-info` — the control plane must be `https://10.16.34.50:6443`. If not, run `kubectl config use-context ` to switch to the correct one.
 - `odbcinst.ini` (`/opt/mstr/MicroStrategy/odbcinst.ini`) lives in the image FS and must be re-patched after every pod restart. `odbc.ini` (`/opt/mstr/ContainerState/odbc.ini`) is PVC-mounted and persists.
 - Library `configOverride.properties` (`/usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties`) lives in the container FS — **always restart the deployment after editing**: `kubectl rollout restart deployment/mstr-env-rtbin-library -n <namespace>`. Changes are lost on pod replacement (upgrades, node recycling).
