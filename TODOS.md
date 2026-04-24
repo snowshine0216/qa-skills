@@ -458,7 +458,22 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 
 ---
 
+## qa-plan-v2 benchmark — delete legacy lib files when run-eval.mjs is retired
+
+**What:** Delete `lib/roundLoop.mjs`, `lib/retryConfig.mjs`, `lib/phaseRetryConfig.mjs`, `lib/feedbackFile.mjs`, `lib/enhancementHints.mjs`, `lib/failureReport.mjs` and their tests, plus `fixtures/BCIN-7289/`. These were intentionally kept in the 2026-04-24 eval redesign because `run-eval.mjs` (the legacy fallback path) still imports them.
+
+**Why:** The simplification PR (`claude/recursing-feistel-d3127d`, v0.11.1.0) hit the plan stop condition: do NOT delete files still imported by production code. Once `run-eval.mjs` is retired or updated to no longer import from these modules, this cleanup becomes safe.
+
+**Priority:** P3
+**Depends on:** `run-eval.mjs` legacy fallback path removed or updated
+
 ## Completed
+
+### qa-plan-v2 eval benchmark simplified
+
+**What:** Removed deprecated phase6 guardrails (`xmind_hierarchy`, `executable_steps`, `final_layering`, `e2e_minimum`), added `DEFAULT_ALIASES` to coverageMatch for canonical heading normalization, loaded `label_map.json` from `expectedDir` in coverage_match guardrails, exported `getEvaluator` from `perPhase/index.mjs`, removed `hydrateExpectedArtifacts` from adapter, simplified phase6 evaluator to one structural validator + observability quantitative, deleted retired benchmark files and fixtures.
+
+**Completed:** v0.11.1.0 (2026-04-24)
 
 ### Fix pre-existing broken test suites
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.11.1.0] - 2026-04-24
+
+### Changed
+- **qa-plan-v2 eval benchmark simplified**: phase6 evaluator now produces one structural validator (`draft_phase6_exists`) plus an observability-only `quantitative` coverage score, replacing four rigid structural validators (`xmind_hierarchy`, `executable_steps`, `final_layering`, `e2e_minimum`) that were encoding implementation detail rather than outcome quality.
+- **Heading coverage matching uses default aliases**: `computeCoverageMatch` now ships with `DEFAULT_ALIASES` — a built-in table that normalises common heading synonyms (`e2e` → `endtoend`, `acc` / `fun` → `core functional flows`, etc.) before comparing golden and generated plans. Fixture-level `label_map.json` entries are applied first (project-specific aliases), then `DEFAULT_ALIASES` normalises to the canonical form, preventing user entries from corrupting global alias destinations.
+- **Guardrails load `label_map.json` from `expectedDir`**: `coverage_match_top` and `coverage_match_sub` guardrails in phase6 now read a `label_map.json` next to the golden plan and pass it to `computeCoverageMatch`, making fixture-level alias customisation possible without touching source code.
+- **`getEvaluator` exported from `perPhase/index.mjs`**: adapters that need to dispatch phase evaluators now call `getEvaluator(phaseId)` — which throws a clear error for unknown phases and validates the module has an `evaluate` export — rather than reaching into `PHASE_EVALUATORS` directly.
+- **`hydrateExpectedArtifacts` removed**: the adapter no longer copies `expected/` contents into `runDir/expected/`. Evaluators read directly from `expectedDir` (passed as `caseCtx`), removing a redundant file-copy step and simplifying the fixture contract.
+
+### Removed
+- Retired benchmark files: `aggregate.mjs`, `dashboard.mjs`, `lib/comprehensiveAnalyzer.mjs`, `lib/interactiveDebugger.mjs` and their tests, plus stale fixtures `EDGE-0001`, `NEG-0001`, `NUF-0001`.
+
+### Fixed
+- `getEvaluator` now throws immediately if the phase module exists but has no `evaluate` export, preventing a silent `undefined` from propagating to the call site.
+- Evaluator invocation in `adapter.runStage` is now wrapped in its own `try/catch`; errors from the evaluator return a structured `buildFailureStage` result instead of escaping to the harness's opaque error path.
+
 ## [0.11.0.0] - 2026-04-24
 
 ### Added
