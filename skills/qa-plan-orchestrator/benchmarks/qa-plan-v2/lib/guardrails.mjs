@@ -15,6 +15,17 @@ async function readPhase6Draft(runDir) {
   return readFile(draft.path, 'utf8').catch(() => null)
 }
 
+async function readLabelMap(expectedDir) {
+  if (!expectedDir) return {}
+  try {
+    const raw = await readFile(join(expectedDir, 'label_map.json'), 'utf8')
+    const parsed = JSON.parse(raw)
+    return typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
 async function readGoldenPlan(expectedDir) {
   if (!expectedDir) return null
   const candidates = [
@@ -69,13 +80,14 @@ export const GUARDRAILS = {
     {
       id: 'coverage_match_top',
       check: async ({ runDir, expectedDir }) => {
-        const [generated, golden] = await Promise.all([
+        const [generated, golden, labelMap] = await Promise.all([
           readPhase6Draft(runDir),
           readGoldenPlan(expectedDir),
+          readLabelMap(expectedDir),
         ])
         if (!generated) return { ok: false, failure: 'phase6 draft not found' }
         if (!golden) return { ok: true } // no golden available — skip check
-        const { validators } = computeCoverageMatch({ goldenPlan: golden, generatedPlan: generated })
+        const { validators } = computeCoverageMatch({ goldenPlan: golden, generatedPlan: generated, labelMap })
         const v = validators.find(({ id }) => id === 'coverage_match_top')
         return v.ok ? { ok: true } : { ok: false, failure: v.failure }
       },
@@ -83,13 +95,14 @@ export const GUARDRAILS = {
     {
       id: 'coverage_match_sub',
       check: async ({ runDir, expectedDir }) => {
-        const [generated, golden] = await Promise.all([
+        const [generated, golden, labelMap] = await Promise.all([
           readPhase6Draft(runDir),
           readGoldenPlan(expectedDir),
+          readLabelMap(expectedDir),
         ])
         if (!generated) return { ok: false, failure: 'phase6 draft not found' }
         if (!golden) return { ok: true } // no golden available — skip check
-        const { validators } = computeCoverageMatch({ goldenPlan: golden, generatedPlan: generated })
+        const { validators } = computeCoverageMatch({ goldenPlan: golden, generatedPlan: generated, labelMap })
         const v = validators.find(({ id }) => id === 'coverage_match_sub')
         return v.ok ? { ok: true } : { ok: false, failure: v.failure }
       },

@@ -4,6 +4,46 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { GUARDRAILS } from '../lib/guardrails.mjs'
 
+describe('coverage_match guardrails label_map.json loading', () => {
+  it('coverage_match_top uses label_map.json from expectedDir when present', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qa-plan-guardrails-'))
+    const expectedDir = mkdtempSync(join(tmpdir(), 'qa-plan-guardrails-expected-'))
+    try {
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), '## MyCustomSection\n### scenario\n', 'utf8')
+      writeFileSync(join(expectedDir, 'golden_qa_plan.md'), '## GoldenSection\n### scenario\n', 'utf8')
+      // Without label_map: should FAIL (MyCustomSection != GoldenSection)
+      const resultWithout = await GUARDRAILS.phase6.find(({ id }) => id === 'coverage_match_top').check({ runDir, expectedDir })
+      expect(resultWithout.ok).toBe(false)
+      // With label_map: mycustomsection -> goldensection — should PASS
+      writeFileSync(join(expectedDir, 'label_map.json'), JSON.stringify({ 'mycustomsection': 'goldensection' }), 'utf8')
+      const resultWith = await GUARDRAILS.phase6.find(({ id }) => id === 'coverage_match_top').check({ runDir, expectedDir })
+      expect(resultWith.ok).toBe(true)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+      rmSync(expectedDir, { recursive: true, force: true })
+    }
+  })
+
+  it('coverage_match_sub uses label_map.json from expectedDir when present', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qa-plan-guardrails-'))
+    const expectedDir = mkdtempSync(join(tmpdir(), 'qa-plan-guardrails-expected-'))
+    try {
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), '## Section\n### my custom sub\n', 'utf8')
+      writeFileSync(join(expectedDir, 'golden_qa_plan.md'), '## Section\n### golden sub\n', 'utf8')
+      const resultWithout = await GUARDRAILS.phase6.find(({ id }) => id === 'coverage_match_sub').check({ runDir, expectedDir })
+      expect(resultWithout.ok).toBe(false)
+      writeFileSync(join(expectedDir, 'label_map.json'), JSON.stringify({ 'my custom sub': 'golden sub' }), 'utf8')
+      const resultWith = await GUARDRAILS.phase6.find(({ id }) => id === 'coverage_match_sub').check({ runDir, expectedDir })
+      expect(resultWith.ok).toBe(true)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+      rmSync(expectedDir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('qa-plan guardrails', () => {
   it('exports the real phase-keyed guardrail map', () => {
     expect(Object.keys(GUARDRAILS).sort()).toEqual(['phase3', 'phase6'])
