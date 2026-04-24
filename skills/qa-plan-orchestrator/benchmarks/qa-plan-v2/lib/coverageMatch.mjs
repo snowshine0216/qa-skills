@@ -6,6 +6,30 @@
 
 export const DEFAULT_THRESHOLDS = { top_level: 1.0, sub_level: 1.0 }
 
+export const DEFAULT_ALIASES = {
+  'e2e': 'endtoend',
+  'end-to-end': 'endtoend',
+  'endtoend': 'endtoend',
+  'acc': 'core functional flows',
+  'fun': 'core functional flows',
+  'core functional flows': 'core functional flows',
+  'error handling': 'error handling / recovery',
+  'error handling / recovery': 'error handling / recovery',
+  'regression': 'regression / known risks',
+  'regression / known risks': 'regression / known risks',
+  'compatibility': 'compatibility',
+  'upgrade and compatibility': 'compatibility',
+  'upgrade': 'upgrade',
+  'security': 'security',
+  'i18n': 'i18n',
+  'accessibility': 'accessibility',
+  'performance': 'performance / resilience',
+  'performance / resilience': 'performance / resilience',
+  'stability': 'performance / resilience',
+  'platform': 'platform',
+  'platform certification': 'platform',
+}
+
 function extractHeadings(content, level) {
   const prefix = '#'.repeat(level) + ' '
   return content
@@ -15,7 +39,8 @@ function extractHeadings(content, level) {
 }
 
 function normalize(label, labelMap) {
-  return labelMap[label] ?? label
+  const step1 = labelMap[label] ?? label
+  return labelMap[step1] ?? step1
 }
 
 function coverageRatio(goldenLabels, generatedLabels, labelMap) {
@@ -45,13 +70,14 @@ export function computeCoverageMatch({
   labelMap = {},
   thresholds = DEFAULT_THRESHOLDS,
 }) {
+  const effectiveLabelMap = { ...DEFAULT_ALIASES, ...labelMap }
   const goldenTop = extractHeadings(goldenPlan, 2)
   const genTop = extractHeadings(generatedPlan, 2)
   const goldenSub = extractHeadings(goldenPlan, 3)
   const genSub = extractHeadings(generatedPlan, 3)
 
-  const topRatio = coverageRatio(goldenTop, genTop, labelMap)
-  const subRatio = coverageRatio(goldenSub, genSub, labelMap)
+  const topRatio = coverageRatio(goldenTop, genTop, effectiveLabelMap)
+  const subRatio = coverageRatio(goldenSub, genSub, effectiveLabelMap)
 
   const topOk = topRatio >= thresholds.top_level
   const subOk = subRatio >= thresholds.sub_level

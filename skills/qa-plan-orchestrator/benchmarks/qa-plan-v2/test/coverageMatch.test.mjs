@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeCoverageMatch, DEFAULT_THRESHOLDS } from '../lib/coverageMatch.mjs'
+import { computeCoverageMatch, DEFAULT_THRESHOLDS, DEFAULT_ALIASES } from '../lib/coverageMatch.mjs'
 
 describe('DEFAULT_THRESHOLDS', () => {
   it('sets both top_level and sub_level to 1.0', () => {
@@ -80,5 +80,53 @@ describe('computeCoverageMatch', () => {
     expect(quantitative.generated_top_count).toBe(3)
     expect(quantitative.golden_sub_count).toBe(2)
     expect(quantitative.generated_sub_count).toBe(3)
+  })
+})
+
+describe('DEFAULT_ALIASES', () => {
+  it('exports DEFAULT_ALIASES as a non-empty object', () => {
+    expect(typeof DEFAULT_ALIASES).toBe('object')
+    expect(Object.keys(DEFAULT_ALIASES).length).toBeGreaterThan(0)
+  })
+
+  it('maps e2e to endtoend (lowercase keys)', () => {
+    expect(DEFAULT_ALIASES['e2e']).toBe('endtoend')
+  })
+
+  it('maps error handling to error handling / recovery', () => {
+    expect(DEFAULT_ALIASES['error handling']).toBe('error handling / recovery')
+  })
+
+  it('maps acc to core functional flows', () => {
+    expect(DEFAULT_ALIASES['acc']).toBe('core functional flows')
+  })
+})
+
+describe('computeCoverageMatch with DEFAULT_ALIASES applied', () => {
+  it('treats E2E in generated as matching EndToEnd in golden by default', () => {
+    const golden = '## EndToEnd\n### scenario\n'
+    const generated = '## E2E\n### scenario\n'
+    const { validators } = computeCoverageMatch({ goldenPlan: golden, generatedPlan: generated })
+    expect(validators.find((v) => v.id === 'coverage_match_top').ok).toBe(true)
+  })
+
+  it('treats Error Handling in generated as matching Error Handling / Recovery in golden by default', () => {
+    const golden = '## Error Handling / Recovery\n'
+    const generated = '## Error Handling\n'
+    const { validators } = computeCoverageMatch({ goldenPlan: golden, generatedPlan: generated })
+    expect(validators.find((v) => v.id === 'coverage_match_top').ok).toBe(true)
+  })
+
+  it('explicit labelMap merges on top of DEFAULT_ALIASES', () => {
+    const golden = '## CustomSection\n'
+    const generated = '## MySection\n'
+    const { validators: withoutMap } = computeCoverageMatch({ goldenPlan: golden, generatedPlan: generated })
+    expect(withoutMap.find((v) => v.id === 'coverage_match_top').ok).toBe(false)
+    const { validators: withMap } = computeCoverageMatch({
+      goldenPlan: golden,
+      generatedPlan: generated,
+      labelMap: { 'mysection': 'customsection' },
+    })
+    expect(withMap.find((v) => v.id === 'coverage_match_top').ok).toBe(true)
   })
 })
