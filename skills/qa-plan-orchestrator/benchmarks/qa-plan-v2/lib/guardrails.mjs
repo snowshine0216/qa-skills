@@ -4,39 +4,15 @@
 // ctx includes: { runDir, featureId, expectedDir? }
 // Grouped by logical phaseId.
 
+import { findLatestDraft, readGoldenPlan, readLabelMap } from '../perPhase/shared/readArtifact.mjs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { findLatestDraft } from '../perPhase/shared/readArtifact.mjs'
 import { computeCoverageMatch } from './coverageMatch.mjs'
 
 async function readPhase6Draft(runDir) {
   const draft = await findLatestDraft(runDir, 'phase6')
   if (!draft) return null
   return readFile(draft.path, 'utf8').catch(() => null)
-}
-
-async function readLabelMap(expectedDir) {
-  if (!expectedDir) return {}
-  try {
-    const raw = await readFile(join(expectedDir, 'label_map.json'), 'utf8')
-    const parsed = JSON.parse(raw)
-    return typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
-  } catch {
-    return {}
-  }
-}
-
-async function readGoldenPlan(expectedDir) {
-  if (!expectedDir) return null
-  const candidates = [
-    join(expectedDir, 'golden_qa_plan.md'),
-    join(expectedDir, 'qa_plan_final.md'),
-  ]
-  for (const p of candidates) {
-    const content = await readFile(p, 'utf8').catch(() => null)
-    if (content) return content
-  }
-  return null
 }
 
 export const GUARDRAILS = {

@@ -1,21 +1,5 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { findLatestDraft, readTextIfExists, relativeTo } from './shared/readArtifact.mjs'
+import { findLatestDraft, readGoldenPlan, readLabelMap, readTextIfExists, relativeTo } from './shared/readArtifact.mjs'
 import { computeCoverageMatch } from '../lib/coverageMatch.mjs'
-
-async function readGoldenPlan(expectedDir) {
-  if (!expectedDir) return null
-  try { return await readFile(join(expectedDir, 'golden_qa_plan.md'), 'utf8') } catch { return null }
-}
-
-async function readLabelMap(expectedDir) {
-  if (!expectedDir) return {}
-  try {
-    const raw = await readFile(join(expectedDir, 'label_map.json'), 'utf8')
-    const parsed = JSON.parse(raw)
-    return typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
-  } catch { return {} }
-}
 
 export async function evaluate({ runDir, featureId, expectedDir }) {
   const draft = await findLatestDraft(runDir, 'phase6')

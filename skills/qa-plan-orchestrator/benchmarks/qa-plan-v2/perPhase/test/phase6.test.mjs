@@ -64,6 +64,22 @@ describe('perPhase/phase6 — simplified evaluator', () => {
     }
   })
 
+  it('uses qa_plan_final.md as fallback golden plan for quantitative', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'phase6-fallback-'))
+    const expectedDir = mkdtempSync(join(tmpdir(), 'phase6-fallback-exp-'))
+    try {
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), '## Happy Path\n### scenario\n', 'utf8')
+      writeFileSync(join(expectedDir, 'qa_plan_final.md'), '## Happy Path\n### scenario\n', 'utf8')
+      const result = await evaluate({ runDir, featureId: 'X-1', expectedDir })
+      expect(result.quantitative).not.toBeNull()
+      expect(typeof result.quantitative.top_level_ratio).toBe('number')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+      rmSync(expectedDir, { recursive: true, force: true })
+    }
+  })
+
   it('returns null quantitative when no golden plan is available', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'phase6-no-golden-'))
     try {
