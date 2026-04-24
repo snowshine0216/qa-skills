@@ -67,4 +67,51 @@ describe('qa-plan guardrails', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  it('passes e2e_minimum for non_user_facing when Out of Scope justifies the omission', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qa-plan-guardrails-nuf-'))
+    try {
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      const draft = [
+        '# QA Plan',
+        '',
+        '- Out of Scope / Assumptions',
+        '  - This is a non-user-facing background job; no end-to-end journey required.',
+        '',
+      ].join('\n')
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), draft, 'utf8')
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_classification: 'non_user_facing' }, null, 2), 'utf8')
+
+      const e2eMinimum = GUARDRAILS.phase6.find(({ id }) => id === 'e2e_minimum')
+      const result = await e2eMinimum.check({ runDir, featureId: 'FEAT-1' })
+
+      expect(result.ok).toBe(true)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('fails e2e_minimum for non_user_facing when Out of Scope omission is not justified', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qa-plan-guardrails-nuf-fail-'))
+    try {
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      const draft = [
+        '# QA Plan',
+        '',
+        '- Scope',
+        '  - Some scope item without any justification for missing E2E.',
+        '',
+      ].join('\n')
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), draft, 'utf8')
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_classification: 'non_user_facing' }, null, 2), 'utf8')
+
+      const e2eMinimum = GUARDRAILS.phase6.find(({ id }) => id === 'e2e_minimum')
+      const result = await e2eMinimum.check({ runDir, featureId: 'FEAT-1' })
+
+      expect(result.ok).toBe(false)
+      expect(result.failure).toMatch(/non-user-facing|Out of Scope/i)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })

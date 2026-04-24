@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it, expect, vi } from 'vitest'
-import { buildLegacyArgv, dispatchCases, runEvalOrchestratorCli } from '../run-eval-orchestrator.mjs'
+import { buildLegacyArgv, dispatchCases, resolveEvalAuthority, runEvalOrchestratorCli } from '../run-eval-orchestrator.mjs'
 import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 
 describe('run-eval-orchestrator helpers', () => {
@@ -187,5 +187,71 @@ describe('run-eval-orchestrator helpers', () => {
     expect(code).toBe(0)
     expect(runLegacyEvalFn).toHaveBeenCalledTimes(1)
     expect(stderr.write).toHaveBeenCalledWith(expect.stringContaining('falling back to legacy eval'))
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// resolveEvalAuthority — all 4 branches
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('resolveEvalAuthority', () => {
+  it('env-override: returns override model and marks authoritative=false when runtime is copilot', () => {
+    const result = resolveEvalAuthority(
+      { SUBAGENT_RUNTIME: 'copilot', EVAL_MODEL: 'claude-opus-4-7' },
+      { configuredEvalModel: 'claude-sonnet-4-6', settledModels: [] },
+    )
+    expect(result).toEqual({
+      authoritative: false,
+      eval_model: 'claude-opus-4-7',
+      eval_model_source: 'env-override',
+    })
+  })
+
+  it('env-override: marks authoritative=true when runtime is claude and EVAL_MODEL is set', () => {
+    const result = resolveEvalAuthority(
+      { SUBAGENT_RUNTIME: 'claude', EVAL_MODEL: 'claude-haiku-4-5' },
+      {},
+    )
+    expect(result).toEqual({
+      authoritative: true,
+      eval_model: 'claude-haiku-4-5',
+      eval_model_source: 'env-override',
+    })
+  })
+
+  it('copilot runtime: returns configured-only model and is not authoritative', () => {
+    const result = resolveEvalAuthority(
+      { SUBAGENT_RUNTIME: 'copilot' },
+      { configuredEvalModel: 'claude-sonnet-4-6', settledModels: [] },
+    )
+    expect(result).toEqual({
+      authoritative: false,
+      eval_model: 'claude-sonnet-4-6',
+      eval_model_source: 'configured-only',
+    })
+  })
+
+  it('claude runtime with observed model: returns first non-empty settled model and is authoritative', () => {
+    const result = resolveEvalAuthority(
+      { SUBAGENT_RUNTIME: 'claude' },
+      { configuredEvalModel: null, settledModels: ['', 'claude-opus-4-7', 'claude-sonnet-4-6'] },
+    )
+    expect(result).toEqual({
+      authoritative: true,
+      eval_model: 'claude-opus-4-7',
+      eval_model_source: 'observed-runtime',
+    })
+  })
+
+  it('claude runtime with no settled models: returns unknown source and null model', () => {
+    const result = resolveEvalAuthority(
+      { SUBAGENT_RUNTIME: 'claude' },
+      { configuredEvalModel: null, settledModels: [] },
+    )
+    expect(result).toEqual({
+      authoritative: true,
+      eval_model: null,
+      eval_model_source: 'unknown',
+    })
   })
 })
