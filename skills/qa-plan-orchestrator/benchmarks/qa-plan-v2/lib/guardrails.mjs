@@ -1,7 +1,7 @@
-// guardrails.mjs — per-stage guardrail specs for the qa-plan-orchestrator adapter.
+// guardrails.mjs — per-phase guardrail specs for the qa-plan-orchestrator adapter.
 //
 // Each guardrail has { id, check: async ({ runDir, featureId }) => { ok, failure? } }.
-// Grouped by stageId.
+// Grouped by logical phaseId.
 
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -47,7 +47,7 @@ function validatorCheck(id, fn) {
 }
 
 export const GUARDRAILS = {
-  phase_3_coverage_mapping: [
+  phase3: [
     {
       id: 'ledger_exists',
       check: async ({ runDir, featureId }) => {
@@ -73,7 +73,7 @@ export const GUARDRAILS = {
       },
     },
   ],
-  phase_6_quality_refactor: [
+  phase6: [
     validatorCheck('xmind_hierarchy', validateXMindMarkHierarchy),
     validatorCheck('executable_steps', validateExecutableSteps),
     {

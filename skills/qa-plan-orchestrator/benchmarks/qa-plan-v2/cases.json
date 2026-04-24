@@ -1,32 +1,158 @@
 {
   "cases": [
     {
-      "id": "BCIN-7289",
-      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-7289",
-      "suite": "regression",
+      "id": "BCFR-3801-phase3",
+      "featureId": "BCFR-3801",
+      "phaseId": "phase3",
+      "suite": "non_user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase3/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase3/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCFR-3801.md",
       "expected_verdict": "pass",
-      "tags": ["regression", "user_facing"]
+      "tags": ["canonical", "non_user_facing", "phase3"]
     },
     {
-      "id": "NUF-0001",
-      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/NUF-0001",
-      "suite": "capability",
+      "id": "BCFR-3801-phase4a",
+      "featureId": "BCFR-3801",
+      "phaseId": "phase4a",
+      "suite": "non_user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase4a/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase4a/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCFR-3801.md",
       "expected_verdict": "pass",
-      "tags": ["capability", "non_user_facing"]
+      "tags": ["canonical", "non_user_facing", "phase4a"]
     },
     {
-      "id": "EDGE-0001",
-      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/EDGE-0001",
-      "suite": "capability",
+      "id": "BCFR-3801-phase4b",
+      "featureId": "BCFR-3801",
+      "phaseId": "phase4b",
+      "suite": "non_user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase4b/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase4b/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCFR-3801.md",
       "expected_verdict": "pass",
-      "tags": ["capability", "sparse_context"]
+      "tags": ["canonical", "non_user_facing", "phase4b"]
     },
     {
-      "id": "NEG-0001",
-      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/NEG-0001",
-      "suite": "regression",
-      "expected_verdict": "fail",
-      "tags": ["regression", "negative"]
+      "id": "BCFR-3801-phase5a",
+      "featureId": "BCFR-3801",
+      "phaseId": "phase5a",
+      "suite": "non_user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase5a/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase5a/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCFR-3801.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "non_user_facing", "phase5a"]
+    },
+    {
+      "id": "BCFR-3801-phase5b",
+      "featureId": "BCFR-3801",
+      "phaseId": "phase5b",
+      "suite": "non_user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase5b/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase5b/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCFR-3801.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "non_user_facing", "phase5b"]
+    },
+    {
+      "id": "BCFR-3801-phase6",
+      "featureId": "BCFR-3801",
+      "phaseId": "phase6",
+      "suite": "non_user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase6/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase6/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCFR-3801.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "non_user_facing", "phase6"]
+    },
+    {
+      "id": "BCFR-3801-phase7",
+      "featureId": "BCFR-3801",
+      "phaseId": "phase7",
+      "suite": "non_user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase7/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCFR-3801/phases/phase7/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCFR-3801.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "non_user_facing", "phase7"]
+    },
+    {
+      "id": "BCIN-976-phase3",
+      "featureId": "BCIN-976",
+      "phaseId": "phase3",
+      "suite": "user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase3/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase3/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-976.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "user_facing", "phase3"]
+    },
+    {
+      "id": "BCIN-976-phase4a",
+      "featureId": "BCIN-976",
+      "phaseId": "phase4a",
+      "suite": "user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase4a/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase4a/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-976.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "user_facing", "phase4a"]
+    },
+    {
+      "id": "BCIN-976-phase4b",
+      "featureId": "BCIN-976",
+      "phaseId": "phase4b",
+      "suite": "user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase4b/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase4b/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-976.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "user_facing", "phase4b"]
+    },
+    {
+      "id": "BCIN-976-phase5a",
+      "featureId": "BCIN-976",
+      "phaseId": "phase5a",
+      "suite": "user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase5a/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase5a/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-976.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "user_facing", "phase5a"]
+    },
+    {
+      "id": "BCIN-976-phase5b",
+      "featureId": "BCIN-976",
+      "phaseId": "phase5b",
+      "suite": "user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase5b/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase5b/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-976.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "user_facing", "phase5b"]
+    },
+    {
+      "id": "BCIN-976-phase6",
+      "featureId": "BCIN-976",
+      "phaseId": "phase6",
+      "suite": "user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase6/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase6/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-976.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "user_facing", "phase6"]
+    },
+    {
+      "id": "BCIN-976-phase7",
+      "featureId": "BCIN-976",
+      "phaseId": "phase7",
+      "suite": "user_facing",
+      "fixture": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase7/input",
+      "expectedDir": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-976/phases/phase7/expected",
+      "golden": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-976.md",
+      "expected_verdict": "pass",
+      "tags": ["canonical", "user_facing", "phase7"]
     }
   ]
 }

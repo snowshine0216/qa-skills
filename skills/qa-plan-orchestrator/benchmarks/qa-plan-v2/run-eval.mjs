@@ -527,6 +527,14 @@ async function main() {
   const allowStale = args.includes('--allow-stale')
   const phases = dryRun ? DRY_RUN_PHASES : FULL_PHASES
 
+  if (runDirOverride && !existsSync(join(runDirOverride, 'task.json'))) {
+    console.error(
+      `[eval] ERROR: --run-dir ${runDirOverride} has no task.json. ` +
+      `Resume requires a run dir previously created by running eval without --run-dir (phases 0-2 must complete first).`
+    )
+    process.exit(1)
+  }
+
   const raw = JSON.parse(await readFile(CASES_FILE, 'utf8'))
   const cases = (raw.cases || []).filter((c) => !caseFilter || (c.id ?? c.feature_id) === caseFilter)
   if (cases.length === 0) {
@@ -539,15 +547,6 @@ async function main() {
     process.exit(1)
   }
   if (runDirOverride) {
-    // Fail fast if --run-dir points at a directory that was never set up by
-    // run-eval.mjs (no task.json means phase3+ cannot resume).
-    if (!existsSync(join(runDirOverride, 'task.json'))) {
-      console.error(
-        `[eval] ERROR: --run-dir ${runDirOverride} has no task.json. ` +
-        `Resume requires a run dir previously created by running eval without --run-dir (phases 0-2 must complete first).`
-      )
-      process.exit(1)
-    }
     console.error(`[eval] Resuming from existing run dir: ${runDirOverride}`)
   }
   console.error(`[eval] Running ${cases.length} case(s), phases: ${phases.join(', ')}${dryRun ? ' (dry-run)' : ''}`)
