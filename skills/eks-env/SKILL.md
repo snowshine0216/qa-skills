@@ -92,6 +92,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Get passwords | [references/passwords.md](references/passwords.md) |
 | Debug OUTAGE / common failures | [references/debug.md](references/debug.md) |
 | Script reference (get-version, use-ns, update-env) | [references/scripts.md](references/scripts.md) |
+| Enable MySQL ODBC 8.0 driver (install + odbc.ini + odbcinst.ini) | [references/mysql-odbc.md](references/mysql-odbc.md) |
 
 ---
 
@@ -101,3 +102,5 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 - `@` is not valid in Kubernetes label values — encode as `_at_` (e.g. `xuyin_at_strategy.com`).
 - The admission webhook (`mstr-env-validate.v1beta1.k8s`) blocks spec changes while `PROVISIONING` — always wait for `RUNNING` before patching.
 - `replica` (singular) is rejected by the CRD — use `replicas` (plural).
+- The iserver container name is the pod name with the trailing `-0` removed (e.g., pod `mstr-env-0gcea-iserver-0` → container `mstr-env-0gcea-iserver`). Use `-c $(kubectl get pod <pod> -n <ns> -o jsonpath='{.spec.containers[0].name}')` to get it dynamically.
+- `odbcinst.ini` (`/opt/mstr/MicroStrategy/odbcinst.ini`) lives in the image FS and must be re-patched after every pod restart. `odbc.ini` (`/opt/mstr/ContainerState/odbc.ini`) is PVC-mounted and persists.
