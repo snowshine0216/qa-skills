@@ -1,40 +1,32 @@
-/**
- * phase6 evaluator — quality refactor.
- *
- * Phase 6 is the last phase before promotion to qa_plan_final.md, so we run
- * the existing four final-output validators *under the per-phase namespace*.
- * The dashboard heatmap then has the same row shape for every phase, and a
- * regression in phase 6 surfaces alongside phase-3/4/5 regressions in one
- * view rather than as a separate "score" block.
- *
- * Reuses the production validators directly — when those move, this module
- * does not need to be touched.
- */
-import { findLatestDraft, readJsonIfExists, readTextIfExists, relativeTo } from './shared/readArtifact.mjs'
-import { contextPath } from './shared/readArtifact.mjs'
-import {
-  validateE2EMinimum,
-  validateExecutableSteps,
-  validateFinalLayering,
-  validateXMindMarkHierarchy,
-} from '../../../scripts/lib/qaPlanValidators.mjs'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { findLatestDraft, readTextIfExists, relativeTo } from './shared/readArtifact.mjs'
+import { computeCoverageMatch } from '../lib/coverageMatch.mjs'
 
-function classifyFeature(task) {
-  return String(task?.feature_classification || '').toLowerCase() === 'non_user_facing'
-    ? 'non_user_facing'
-    : 'user_facing'
+async function readGoldenPlan(expectedDir) {
+  if (!expectedDir) return null
+  try { return await readFile(join(expectedDir, 'golden_qa_plan.md'), 'utf8') } catch { return null }
 }
 
-export async function evaluate({ runDir, featureId, task = {} }) {
+async function readLabelMap(expectedDir) {
+  if (!expectedDir) return {}
+  try {
+    const raw = await readFile(join(expectedDir, 'label_map.json'), 'utf8')
+    const parsed = JSON.parse(raw)
+    return typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch { return {} }
+}
+
+export async function evaluate({ runDir, featureId, expectedDir }) {
   const draft = await findLatestDraft(runDir, 'phase6')
   if (!draft) {
     return {
       phase: 'phase6',
       missing: true,
-      quantitative: {},
-      validators: [{ name: 'phase6_draft_present', ok: false, failures: ['No drafts/qa_plan_phase6_r<N>.md found'] }],
+      quantitative: null,
+      validators: [{ name: 'draft_phase6_exists', ok: false, failures: ['No drafts/qa_plan_phase6_r<N>.md found'] }],
       artifact_paths: [],
-      notes: ['phase 6 draft not present — fixture incomplete'],
+      notes: ['phase 6 draft not present'],
     }
   }
 
@@ -43,54 +35,33 @@ export async function evaluate({ runDir, featureId, task = {} }) {
     return {
       phase: 'phase6',
       missing: true,
-      quantitative: {},
-      validators: [{ name: 'phase6_draft_present', ok: false, failures: [`Draft unreadable: ${draft.path}`] }],
+      quantitative: null,
+      validators: [{ name: 'draft_phase6_exists', ok: false, failures: [`Draft unreadable: ${draft.path}`] }],
       artifact_paths: [],
       notes: [],
     }
   }
 
-  const ledger = await readJsonIfExists(contextPath(runDir, `coverage_ledger_${featureId}.json`))
-  const fc = classifyFeature(task)
-
-  const checks = [
-    {
-      name: 'phase6_draft_present',
-      result: { ok: true, failures: [] },
-    },
-    {
-      name: 'xmind_hierarchy',
-      result: validateXMindMarkHierarchy(content),
-    },
-    {
-      name: 'executable_steps',
-      result: validateExecutableSteps(content),
-    },
-    {
-      name: 'final_layering',
-      result: validateFinalLayering(content, { minScenariosPerCanonical: 2, coverageLedger: ledger }),
-    },
-    {
-      name: 'e2e_minimum',
-      result: validateE2EMinimum(content, { featureClassification: fc }),
-    },
+  const validators = [
+    { name: 'draft_phase6_exists', ok: true, failures: [] },
   ]
 
-  const validators = checks.map(({ name, result }) => ({
-    name,
-    ok: Boolean(result.ok),
-    failures: Array.isArray(result.failures) ? result.failures : [],
-  }))
+  // Observability-only coverage quantitative — does NOT affect ok/missing.
+  // Guardrails make the actual gating decision independently.
+  let quantitative = null
+  const [golden, labelMap] = await Promise.all([
+    readGoldenPlan(expectedDir),
+    readLabelMap(expectedDir),
+  ])
+  if (golden) {
+    const { quantitative: cq } = computeCoverageMatch({ goldenPlan: golden, generatedPlan: content, labelMap })
+    quantitative = cq
+  }
 
   return {
     phase: 'phase6',
     missing: false,
-    quantitative: {
-      draft_round: draft.round,
-      line_count: content.split('\n').length,
-      byte_size: content.length,
-      feature_classification: fc,
-    },
+    quantitative,
     validators,
     artifact_paths: [relativeTo(runDir, draft.path)],
     notes: [],
