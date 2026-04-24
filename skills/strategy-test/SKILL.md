@@ -1,7 +1,7 @@
 ---
 name: strategy-test
 description: Knowledge skill for driving playwright-cli against MicroStrategy Library, Webstation, and BI Web surfaces. Snippet-first markdown plus an optional shared cost-recording helper. Consumers (e.g. strategy-browser-test) invoke via Skill() and read topics lazily via the Topic Map below.
-command: echo 'strategy-test is a knowledge skill — invoke via Skill({ skill: "strategy-test" }) to load context'
+command: echo 'strategy-test is a knowledge skill — invoke via Skill({ skill:"strategy-test" }) to load context'
 ---
 
 # strategy-test
