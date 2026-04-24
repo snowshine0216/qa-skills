@@ -100,7 +100,9 @@ mkdir -p skills/<skill>/benchmarks/qa-plan-v2/fixtures/<CASE-ID>
   - `confluence_requirements_CASE-ID.md`
   - `jira_issue_CASE-ID.md`
 
-- **`expected/` (optional)** — Golden reference output for comparison
+- **`expected/` (optional)** — Golden reference output. Evaluators read from `expectedDir` (the fixture's `expected/` directory) directly — no copy step needed. For the `qa-plan-orchestrator` phase6 evaluator:
+  - `golden_qa_plan.md` — golden QA plan used by `coverage_match_top` and `coverage_match_sub` guardrails
+  - `label_map.json` (optional) — fixture-level heading alias overrides, e.g. `{ "e2e": "end to end" }`
 
 ### Step 3: Register in cases.json
 

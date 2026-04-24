@@ -202,7 +202,13 @@ lib/eval-harness/
 
 ## 6. Fixture expansion (qa-plan-orchestrator)
 
-Add under `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/`:
+> **Retired (v0.11.1.0):** `NUF-0001`, `EDGE-0001`, and `NEG-0001` were created as
+> planned and then retired. They depended on guardrails (`xmind_hierarchy`,
+> `executable_steps`, `final_layering`, `e2e_minimum`) that were removed during the
+> phase6 evaluator simplification. The active fixture set is `BCIN-7289`,
+> `BCFR-3801`, and `BCIN-976` (see `cases.json`).
+
+Originally planned fixtures:
 
 | New fixture | Suite | Purpose |
 |-------------|-------|---------|
