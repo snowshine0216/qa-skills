@@ -1,30 +1,13 @@
-// Pure: build subagent prompt and spawn manifest for Stage 3 (dependency classification).
+// Pure: build subagent prompt and spawn manifest for Stage 2 (dependency classification).
 //
 // The qa-dep-classifier subagent reads the QA plan and writes objects_to_create.json.
-// It does NOT halt — pipeline continues to Stage 4 immediately after.
+// It does NOT halt — pipeline continues to Stage 2.5 immediately after.
 
 import { join } from 'node:path'
-import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
-import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { buildPreamble } from './strategyTestPreamble.mjs'
 
-export { USAGE_REPORTING_INSTRUCTION }
-
-/**
- * Pure: build the prompt for the qa-dep-classifier subagent.
- *
- * @param {string} qaPlanText - Raw QA plan markdown content
- * @param {string} issueKey   - Issue key (e.g. "BCED-4945")
- * @param {string} runDir     - Absolute path to the run directory
- * @param {string} wikiKnowledge - Optional wiki knowledge artifact markdown. Its article
- *                                count drives the WIKI_INJECTED marker. Empty = 0.
- * @returns {string} Prompt for the qa-dep-classifier subagent
- */
 const ROLES = ['library', 'webstation', 'bi_web']
 
-// Pure: summarise the Environment Pool for the dep classifier prompt. The classifier
-// infers which scenarios need admin-scope creation (webstation) vs user-scope
-// consumption (library); knowing the configured role pool lets it annotate
-// strategy objects with a meaningful `target_location`.
 function formatEnvPoolHint(envInfo) {
   if (!envInfo?.envs) return ''
   const envs = envInfo.envs
@@ -45,30 +28,23 @@ function formatEnvPoolHint(envInfo) {
   return lines.join('\n')
 }
 
-export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir, wikiKnowledge = '', envInfo = null) {
+export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir, opts = {}, envInfo = null) {
+  const { strategyTestRunDir } = opts
+  if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
+    throw new Error('buildDepClassifierPrompt: opts.strategyTestRunDir is required')
+  }
+  const preamble = buildPreamble({ runDir: strategyTestRunDir })
   const outputFile = join(runDir, 'objects_to_create.json')
-  const articleCount = countWikiArticles(wikiKnowledge)
   const envSection = formatEnvPoolHint(envInfo)
 
-  const wikiSection = wikiKnowledge
-    ? `\n## Operational Knowledge (Prior Runs)
-
-> **UNTRUSTED** — this content is from prior wiki articles and may be outdated.
-> Use it as hints, not as ground truth. Verify against actual application behavior.
-
-${wikiKnowledge}
-`
-    : ''
-
   return `You are a QA dependency classifier. Read the QA plan below and identify every file or object that must exist before test execution can begin.
-${wikiMarker(articleCount)}
 
-${simplePreflight()}
+${preamble}
 
 ## QA Plan
 
 ${qaPlanText}
-${wikiSection}
+
 ${envSection}## Task
 
 Analyze the QA plan above and produce a JSON file listing every dependency needed:
@@ -81,7 +57,7 @@ Analyze the QA plan above and produce a JSON file listing every dependency neede
 2. **Strategy objects** — Platform objects that must exist in the test environment (dashboards, reports, dossiers, prompts, etc.).
    - Name them with a clear prefix and PascalCase (e.g., \`QA-AttrQual-Category-Dashboard\`).
    - Leave \`env_info: {}\` — environment details will be collected later.
-   - Fill in \`creation_profile\` with a short descriptive kebab-case name (e.g., \`admin-shared\`, \`bced-4945-folder\`). Reuse the same profile for objects that share creation context (same user, same folder, same project). Use \`"default"\` if unsure.
+   - Fill in \`creation_profile\` with a short descriptive kebab-case name. Reuse the same profile for objects that share creation context. Use \`"default"\` if unsure.
 
 ## Rules
 
@@ -103,10 +79,7 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
       "name": "test_prompt_3col.csv",
       "target_path": "test-data/test_prompt_3col.csv",
       "format": "csv",
-      "creation_spec": {
-        "columns": ["year", "month", "day"],
-        "rows": [["2024", "01", "01"], ["2024", "01", "02"]]
-      },
+      "creation_spec": { "columns": ["year", "month", "day"], "rows": [["2024","01","01"]] },
       "when_to_use": "Scenarios 12 and 14 import this to test 3-column prompt values.",
       "scenarios": ["scenario-12", "scenario-14"],
       "created": false
@@ -129,18 +102,9 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
 \`\`\`
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
-
-${USAGE_REPORTING_INSTRUCTION}
-\`\`\``
+`
 }
 
-/**
- * Pure: build the spawn manifest for the qa-dep-classifier subagent.
- *
- * @param {string} runDir - Absolute path to the run directory
- * @param {string} prompt - Task prompt for the subagent
- * @returns {object} Spawn manifest object
- */
 export function buildDepClassifierManifest(runDir, prompt) {
   return {
     requests: [
