@@ -84,6 +84,10 @@ describe('buildTestPlanPrompt / buildRewritePrompt — strategy-test preamble', 
   it('buildTestPlanPrompt throws when strategyTestRunDir is missing', () => {
     expect(() => buildTestPlanPrompt(PARSED, ENV, {}, null, '/run/x')).toThrow(/strategyTestRunDir/)
   })
+
+  it('buildRewritePrompt throws when strategyTestRunDir is missing', () => {
+    expect(() => buildRewritePrompt(PARSED, ENV, 'feedback', {}, null, '/run/x')).toThrow(/strategyTestRunDir/)
+  })
 })
 
 describe('testPlanBuilder', () => {
