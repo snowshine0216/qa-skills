@@ -427,9 +427,13 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 
 ### Capture Copilot `<usage>` stdout in spawn-bridge orchestrator path
 
+**Status:** Superseded (v0.12.0.0 — 2026-04-25)
+
 **What:** Modify `lib/spawn-bridge.mjs` orchestrator runtime to try to capture `<usage>...</usage>` stdout from the Copilot subagent runtime and write `usage_<stage>.json` sidecars next to the subagent output file. The cost tracker would then pick these up via the existing `collectUsageReportsWithFallback` + `parseUsageSidecar` path.
 
 **Why:** Parked as out-of-scope in the 2026-04-19 cost-tracking + wiki-dedup design spec. The design ports `qa-plan-orchestrator`'s cost-tracker pattern to `qa-browser-test` (broad stage map + `estimateTokensFromText` fallback + `USAGE_REPORTING_INSTRUCTION` on every subagent prompt). That covers output-side tokens via self-reporting or char/4 estimation. Input-side tokens and true precision still require the bridge to capture Copilot runtime usage. Revisit only if A+C is insufficient after a real end-to-end run.
+
+**Note:** `costHookBridge.mjs`, `costTrackerHook.mjs`, and `collectUsageReportsWithFallback` were removed in v0.12.0.0 as part of the strategy-test delegation refactor. Cost/usage capture is now handled by `bin/strategy-test-run record-usage` and `finalize`. This TODO no longer applies.
 
 **Priority:** P3
 **Depends on:** A+C cost-tracker port landed and evaluated against a real run.
@@ -438,9 +442,13 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 
 ### Cross-skill wiki article fuse (qa-plan-orchestrator ↔ qa-browser-test)
 
+**Status:** Superseded (v0.12.0.0 — 2026-04-25)
+
 **What:** Extend the wiki merge detector + fuse flow to also consider articles sourced from a different skill when topic overlap is high. Today the 2026-04-19 design locks same-source fuse to `(skill, runKey)` and uses a tag+title heuristic only within the same skill namespace. Cross-skill means `qa-plan-orchestrator/BCIN-2681` and `qa-browser-test/BCIN-2681` could converge on one article if they cover the same operational topic.
 
 **Why:** Scoped out of the 2026-04-19 design to keep the first rollout single-skill and reduce blast radius. Cross-skill fuse is speculative YAGNI until we see real cross-skill duplicates accumulate in `knowledge/operational/`.
+
+**Note:** The wiki/fuse infrastructure (`wikiQueryBuilder.mjs`, `wikiPromptHelpers.mjs`, merge detector, fuse manifests) was removed in v0.12.0.0. Knowledge capture is now delegated entirely to the strategy-test skill via `bin/strategy-test-run`. This TODO no longer applies to qa-browser-test.
 
 **Priority:** P3
 **Depends on:** Single-skill fuse (2026-04-19 design) shipped and stable.
@@ -449,9 +457,13 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 
 ### Retroactive/scheduled wiki fuse reconciliation
 
+**Status:** Superseded (v0.12.0.0 — 2026-04-25)
+
 **What:** Beyond the one-shot `strategy-knowledge fuse` CLI shipped with the 2026-04-19 design, add a scheduled or watched reconciler that periodically scans `knowledge/` for duplicates (same-source or high-overlap) and emits a review manifest. Could run nightly or on pre-commit.
 
 **Why:** The one-shot CLI handles known duplicates at runtime. A scheduled reconciler would catch drift where new articles slip past the merge detector (e.g., LLM picks a title that falls below the tag+title threshold). Deferred until we have post-ship data showing real drift volume.
+
+**Note:** The wiki/fuse infrastructure was removed in v0.12.0.0 as part of the strategy-test delegation refactor. Reconciliation of knowledge articles is now handled by `bin/strategy-test-run finalize`. This TODO no longer applies.
 
 **Priority:** P4
 **Depends on:** Single-skill fuse (2026-04-19 design) shipped; ≥4 weeks of run data to judge drift frequency.
