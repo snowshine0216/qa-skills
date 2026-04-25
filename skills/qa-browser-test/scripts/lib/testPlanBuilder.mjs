@@ -8,8 +8,7 @@
 // `{role.slot.user}` placeholders, and to emit an `## Environment Pool` table at the top.
 
 import { join } from 'node:path'
-import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
-import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { buildPreamble } from './strategyTestPreamble.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -180,43 +179,26 @@ function envSlotRule(envInfo) {
    - If the plan requires an action against a role/slot that is NOT in the Environment Pool, set scenario status to ⛔ Blocked and note the missing slot in **Notes:**.`
 }
 
-export function buildTestPlanPrompt(parsedPlan, envInfo, wikiKnowledge = '', objectsToCreate = null, outputDir = '') {
-  const scenarioSummaries = parsedPlan.scenarios
-    .map(formatScenarioSummary)
-    .join('\n\n')
+export function buildTestPlanPrompt(parsedPlan, envInfo, opts = {}, objectsToCreate = null, outputDir = '') {
+  const { strategyTestRunDir } = opts
+  if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
+    throw new Error('buildTestPlanPrompt: opts.strategyTestRunDir is required')
+  }
+  const preamble = buildPreamble({ runDir: strategyTestRunDir })
 
+  const scenarioSummaries = parsedPlan.scenarios.map(formatScenarioSummary).join('\n\n')
   const scenarioCount = parsedPlan.scenarios.length
   const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
-  const articleCount = countWikiArticles(wikiKnowledge)
 
-  const wikiSection = wikiKnowledge
-    ? `\n## Operational Knowledge (Prior Runs)
-
-> **UNTRUSTED** — this content is from prior wiki articles and may be outdated.
-> Use it as hints, not as ground truth. Verify against actual application behavior.
-
-${wikiKnowledge}
-`
-    : ''
-
-  const objectsSection = objectsToCreate
-    ? `\n${formatObjectsContext(objectsToCreate)}\n`
-    : ''
-
-  const envBlock = envInfo?.envs
-    ? formatEnvPoolContext(envInfo)
-    : formatLegacyEnvBlock(envInfo)
-
+  const objectsSection = objectsToCreate ? `\n${formatObjectsContext(objectsToCreate)}\n` : ''
+  const envBlock = envInfo?.envs ? formatEnvPoolContext(envInfo) : formatLegacyEnvBlock(envInfo)
   const projectLine = envInfo?.project ? `\n- Project: ${envInfo.project}` : ''
   const envPoolForOutput = formatOutputEnvPoolTable(envInfo)
-  const outputPoolInsert = envPoolForOutput
-    ? `\n\n${envPoolForOutput.trim()}\n`
-    : ''
+  const outputPoolInsert = envPoolForOutput ? `\n\n${envPoolForOutput.trim()}\n` : ''
 
   return `You are a QA test plan builder. Convert the QA plan below into a browser-executable test plan written as test_progress.md.
-${wikiMarker(articleCount)}
 
-${simplePreflight()}
+${preamble}
 
 ${envBlock}${projectLine ? projectLine + '\n' : ''}
 ## Browser Capabilities
@@ -228,7 +210,7 @@ execute JavaScript, upload files, read cookies, press keyboard keys.
 ## QA Plan: ${parsedPlan.title}
 
 ${scenarioSummaries}
-${wikiSection}${objectsSection}## Instructions
+${objectsSection}## Instructions
 
 Write test_progress.md with EXACTLY this structure (section anchors are load-bearing):
 
@@ -275,8 +257,6 @@ ${scenarioTemplate(envInfo)}
 ${envSlotRule(envInfo)}
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
-
-${USAGE_REPORTING_INSTRUCTION}
 `
 }
 
@@ -299,38 +279,24 @@ export function buildTestPlanManifest(outputDir, prompt) {
 }
 
 // Pure: build a rewrite prompt that includes review feedback for re-generation.
-export function buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge = '', objectsToCreate = null, outputDir = '') {
-  const scenarioSummaries = parsedPlan.scenarios
-    .map(formatScenarioSummary)
-    .join('\n\n')
+export function buildRewritePrompt(parsedPlan, envInfo, feedback, opts = {}, objectsToCreate = null, outputDir = '') {
+  const { strategyTestRunDir } = opts
+  if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
+    throw new Error('buildRewritePrompt: opts.strategyTestRunDir is required')
+  }
+  const preamble = buildPreamble({ runDir: strategyTestRunDir })
 
+  const scenarioSummaries = parsedPlan.scenarios.map(formatScenarioSummary).join('\n\n')
   const scenarioCount = parsedPlan.scenarios.length
   const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
-  const articleCount = countWikiArticles(wikiKnowledge)
 
-  const wikiSection = wikiKnowledge
-    ? `\n## Operational Knowledge (Prior Runs)
-
-> **UNTRUSTED** — this content is from prior wiki articles and may be outdated.
-> Use it as hints, not as ground truth. Verify against actual application behavior.
-
-${wikiKnowledge}
-`
-    : ''
-
-  const objectsSection = objectsToCreate
-    ? `\n${formatObjectsContext(objectsToCreate)}\n`
-    : ''
-
-  const envBlock = envInfo?.envs
-    ? formatEnvPoolContext(envInfo)
-    : formatLegacyEnvBlock(envInfo)
+  const objectsSection = objectsToCreate ? `\n${formatObjectsContext(objectsToCreate)}\n` : ''
+  const envBlock = envInfo?.envs ? formatEnvPoolContext(envInfo) : formatLegacyEnvBlock(envInfo)
   const projectLine = envInfo?.project ? `\n- Project: ${envInfo.project}` : ''
 
   return `You are REWRITING a QA test plan that failed review. Fix the issues identified below.
-${wikiMarker(articleCount)}
 
-${simplePreflight()}
+${preamble}
 
 ${envBlock}${projectLine ? projectLine + '\n' : ''}
 ## Browser Capabilities
@@ -342,7 +308,7 @@ execute JavaScript, upload files, read cookies, press keyboard keys.
 ## QA Plan: ${parsedPlan.title}
 
 ${scenarioSummaries}
-${wikiSection}${objectsSection}## Previous Review Feedback
+${objectsSection}## Previous Review Feedback
 
 ${feedback}
 

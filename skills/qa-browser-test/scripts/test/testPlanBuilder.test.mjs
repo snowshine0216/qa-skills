@@ -61,72 +61,65 @@ const OBJECTS_TO_CREATE = {
   ],
 }
 
-describe('testPlanBuilder', () => {
-  describe('buildTestPlanPrompt — WIKI_INJECTED marker (Block 1)', () => {
-    it('includes WIKI_INJECTED: 0 articles when no wiki provided', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null)
-      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
-    })
+const OPTS = { strategyTestRunDir: '/runs/test-run' }
 
-    it('includes WIKI_INJECTED: 0 articles when wiki arg is omitted', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
-      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
-    })
+describe('buildTestPlanPrompt / buildRewritePrompt — strategy-test preamble', () => {
+  const PARSED = { title: 'Plan', scenarios: [{ id: 'scenario-01', title: 'X', priority: 'P1', category: 'C', subcategory: 'S', steps: [{ action: 'a', expected: 'e' }] }] }
+  const ENV = { url: 'https://e', user: 'u', project: 'P' }
 
-    it('includes WIKI_INJECTED with correct count when wiki has articles', () => {
-      const wiki = '# Operational Wiki Knowledge\n\n**Status**: ok | **Articles loaded**: 2\n\n## A (a)\n\nbody\n\n---\n'
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, wiki)
-      expect(prompt).toContain('<!-- WIKI_INJECTED: 2 articles -->')
-    })
-
-    it('includes Preflight block before Environment section', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
-      const preflightPos = prompt.indexOf('## Preflight')
-      const envPos = prompt.indexOf('## Environment')
-      expect(preflightPos).toBeGreaterThan(-1)
-      expect(envPos).toBeGreaterThan(-1)
-      expect(preflightPos).toBeLessThan(envPos)
-    })
-
-    it('preflight instructs to abort if WIKI_INJECTED marker missing', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
-      expect(prompt).toContain('ABORT: Missing WIKI_INJECTED marker')
-    })
+  it('buildTestPlanPrompt embeds the strategy-test preamble', () => {
+    const out = buildTestPlanPrompt(PARSED, ENV, { strategyTestRunDir: '/runs/abc' }, null, '/run/x')
+    expect(out).toContain('Skill({skill:"strategy-test"})')
+    expect(out).toContain('STRATEGY_TEST_RUN_DIR = /runs/abc')
+    expect(out).not.toContain('WIKI_INJECTED')
   })
 
+  it('buildRewritePrompt embeds the strategy-test preamble', () => {
+    const out = buildRewritePrompt(PARSED, ENV, 'feedback text', { strategyTestRunDir: '/runs/abc' }, null, '/run/x')
+    expect(out).toContain('Skill({skill:"strategy-test"})')
+    expect(out).toContain('STRATEGY_TEST_RUN_DIR = /runs/abc')
+    expect(out).not.toContain('WIKI_INJECTED')
+  })
+
+  it('buildTestPlanPrompt throws when strategyTestRunDir is missing', () => {
+    expect(() => buildTestPlanPrompt(PARSED, ENV, {}, null, '/run/x')).toThrow(/strategyTestRunDir/)
+  })
+})
+
+describe('testPlanBuilder', () => {
   describe('buildTestPlanPrompt', () => {
     it('includes the QA plan title', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('BCIN-2681 Feature QA Plan')
     })
 
     it('includes all scenario titles', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('Admin configures schedule')
       expect(prompt).toContain('Error on invalid time')
     })
 
     it('includes environment URL but not password', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('https://test.example.com/Library/')
       expect(prompt).toContain('testuser')
       expect(prompt).not.toContain('password')
     })
 
     it('includes browser capabilities description', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('navigate to any URL')
       expect(prompt).toContain('screenshots')
     })
 
     it('instructs to write test_progress.md (not JSON)', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('test_progress.md')
       expect(prompt).not.toContain('test_progress.json')
     })
 
     it('includes mandatory section structure instructions', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('## Status Summary')
       expect(prompt).toContain('**Status:**')
       expect(prompt).toContain('### Standalone Files')
@@ -134,46 +127,27 @@ describe('testPlanBuilder', () => {
     })
 
     it('includes exact-name reference mandate', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('EXACT name')
     })
 
-    it('includes wiki knowledge section when provided', () => {
-      const wiki = '## Login Issues\nAlways wait 2s after clicking login button.'
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, wiki)
-      expect(prompt).toContain('Operational Knowledge')
-      expect(prompt).toContain('UNTRUSTED')
-      expect(prompt).toContain('Always wait 2s after clicking login button')
-    })
-
-    it('excludes wiki knowledge section when empty string', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '')
-      expect(prompt).not.toContain('Operational Knowledge')
-    })
-
-    it('backward compat: 2-arg call works without wiki section', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
-      expect(prompt).not.toContain('Operational Knowledge')
-      expect(prompt).toContain('test_progress.md')
-    })
-
     it('does NOT contain $B command syntax', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).not.toContain('$B')
     })
 
     it('contains scenario count mandate matching QA plan', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('exactly 2')
     })
 
     it('includes NLG instruction for natural language steps', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('natural language')
     })
 
     it('describes browser capabilities instead of listing commands', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).toContain('navigate to any URL')
       expect(prompt).toContain('click elements')
       expect(prompt).toContain('fill inputs')
@@ -181,35 +155,29 @@ describe('testPlanBuilder', () => {
     })
 
     it('includes objects_to_create context when provided', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', OBJECTS_TO_CREATE)
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, OBJECTS_TO_CREATE)
       expect(prompt).toContain('test_prompt_3col.csv')
       expect(prompt).toContain('QA-AttrQual-Category-Dashboard')
       expect(prompt).toContain('Dependencies')
     })
 
     it('excludes objects context when null', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null)
-      expect(prompt).not.toContain('Dependencies (from objects_to_create.json)')
-    })
-
-    it('backward compat: 3-arg call works without objects context', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '')
-      expect(prompt).toContain('test_progress.md')
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
       expect(prompt).not.toContain('Dependencies (from objects_to_create.json)')
     })
 
     it('includes outputDir-based output_file path when outputDir provided', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null, '/abs/output/qa-browser-test/BCIN-2681')
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null, '/abs/output/qa-browser-test/BCIN-2681')
       expect(prompt).toContain('/abs/output/qa-browser-test/BCIN-2681/test_progress.md')
     })
 
     it('does NOT contain mkdir instruction', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null, '/abs/output/dir')
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null, '/abs/output/dir')
       expect(prompt).not.toContain('mkdir')
     })
 
     it('says directory already exists, do not run mkdir', () => {
-      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null, '/abs/output/dir')
+      const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null, '/abs/output/dir')
       expect(prompt).toContain('already exists')
       expect(prompt).toContain('do not')
     })
@@ -244,51 +212,39 @@ describe('testPlanBuilder', () => {
 **environment_accuracy** (score: 5/10): URL path incorrect for 2 scenarios`
 
     it('includes feedback section', () => {
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, OPTS)
       expect(prompt).toContain('Review Feedback')
       expect(prompt).toContain('step_specificity')
     })
 
     it('includes REWRITING instruction', () => {
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, OPTS)
       expect(prompt).toContain('REWRITING')
     })
 
     it('includes scenario count mandate', () => {
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, OPTS)
       expect(prompt).toContain('exactly 2')
     })
 
-    it('includes wiki knowledge when provided', () => {
-      const wiki = '## Login tips\nWait after submit.'
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, wiki)
-      expect(prompt).toContain('Operational Knowledge')
-      expect(prompt).toContain('Wait after submit')
-    })
-
-    it('excludes wiki section when not provided', () => {
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
-      expect(prompt).not.toContain('Operational Knowledge')
-    })
-
     it('includes objects_to_create context when provided', () => {
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', OBJECTS_TO_CREATE)
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, OPTS, OBJECTS_TO_CREATE)
       expect(prompt).toContain('test_prompt_3col.csv')
       expect(prompt).toContain('QA-AttrQual-Category-Dashboard')
     })
 
     it('includes absolute outputDir file path when outputDir provided', () => {
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', null, '/abs/output/dir')
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, OPTS, null, '/abs/output/dir')
       expect(prompt).toContain('/abs/output/dir/test_progress.md')
     })
 
     it('does NOT contain mkdir instruction', () => {
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, '', null, '/abs/output/dir')
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, OPTS, null, '/abs/output/dir')
       expect(prompt).not.toContain('mkdir')
     })
 
     it('works without outputDir (backward compat)', () => {
-      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK)
+      const prompt = buildRewritePrompt(PARSED_PLAN, ENV_INFO, FEEDBACK, OPTS)
       expect(prompt).toContain('test_progress.md')
     })
   })
@@ -313,7 +269,7 @@ describe('buildTestPlanPrompt — multi-env (envs shape)', () => {
   }
 
   it('emits an Environment Pool context block naming all configured slots', () => {
-    const prompt = buildTestPlanPrompt(PARSED_PLAN, MULTI_ENV_INFO)
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, MULTI_ENV_INFO, OPTS)
     expect(prompt).toContain('## Environment Pool')
     expect(prompt).toContain('| library | default | admin, user2 |')
     expect(prompt).toContain('| webstation | default | admin |')
@@ -321,14 +277,14 @@ describe('buildTestPlanPrompt — multi-env (envs shape)', () => {
   })
 
   it('tells the planner to emit {role.slot.url} / {role.slot.user} placeholders', () => {
-    const prompt = buildTestPlanPrompt(PARSED_PLAN, MULTI_ENV_INFO)
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, MULTI_ENV_INFO, OPTS)
     expect(prompt).toContain('{role.slot.url}')
     expect(prompt).toContain('{role.slot.user}')
     expect(prompt).toContain('Never paraphrase')
   })
 
   it('injects the Environment Pool table into the output template', () => {
-    const prompt = buildTestPlanPrompt(PARSED_PLAN, MULTI_ENV_INFO)
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, MULTI_ENV_INFO, OPTS)
     // Output template section (inside triple backticks) must mention Environment Pool
     const outputBlockStart = prompt.indexOf('```markdown')
     const outputBlockEnd = prompt.indexOf('```', outputBlockStart + 3)
@@ -338,18 +294,10 @@ describe('buildTestPlanPrompt — multi-env (envs shape)', () => {
   })
 
   it('still works with the legacy `url`/`user` flat shape when envs is absent', () => {
-    const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO)
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS)
     expect(prompt).toContain('## Environment')
     expect(prompt).toContain('- URL: https://test.example.com/Library/')
     expect(prompt).not.toContain('## Environment Pool')
-  })
-})
-
-describe('buildTestPlanPrompt — USAGE_REPORTING_INSTRUCTION', () => {
-  it('prompt appends the shared USAGE_REPORTING_INSTRUCTION', () => {
-    const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, '', null, '')
-    expect(prompt).toMatch(/## Usage reporting \(REQUIRED\)/)
-    expect(prompt).toMatch(/input_tokens:/)
   })
 })
 
@@ -365,7 +313,7 @@ describe('buildRewritePrompt — multi-env', () => {
   }
 
   it('inherits the Environment Pool block and slot-ref rules', () => {
-    const prompt = buildRewritePrompt(PARSED_PLAN, MULTI_ENV_INFO, 'feedback', '', null, '')
+    const prompt = buildRewritePrompt(PARSED_PLAN, MULTI_ENV_INFO, 'feedback', OPTS, null, '')
     expect(prompt).toContain('## Environment Pool')
     expect(prompt).toContain('{role.slot.url}')
   })
