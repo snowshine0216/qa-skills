@@ -52,7 +52,7 @@ function createRunDir(opts = {}) {
     },
   }
   writeFileSync(join(runDir, 'task.json'), JSON.stringify(patchedTask))
-  writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun(opts.runId || 'TEST-KR-1')))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(opts.runId || 'TEST-KR-1'), strategy_test_run_dir: '/tmp/st-stub' }))
   return { runDir, qaPlanPath }
 }
 

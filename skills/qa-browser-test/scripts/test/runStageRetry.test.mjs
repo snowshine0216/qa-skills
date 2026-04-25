@@ -225,6 +225,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-TP-MAX'),
+          strategy_test_run_dir: '/tmp/st-stub',
           spawn_history: [
             { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' },
             { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' },
@@ -319,6 +320,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-EXEC-MAX'),
+          strategy_test_run_dir: '/tmp/st-stub',
           spawn_history: [
             { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
             { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
@@ -468,6 +470,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-RV-MAX'),
+          strategy_test_run_dir: '/tmp/st-stub',
           spawn_history: [
             { stage: 'review', subagent: 'qa-test-reviewer', status: 'pending' },
             { stage: 'review', subagent: 'qa-test-reviewer', status: 'pending' },

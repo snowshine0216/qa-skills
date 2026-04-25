@@ -57,7 +57,7 @@ function setupDir(runId, taskOverrides = {}) {
   writeFileSync(join(runDir, 'test_progress.md'), PLAN_CONTENT)
   const task = { ...makeTask(runId), ...taskOverrides }
   writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-  writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun(runId)))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/st-stub' }))
   return runDir
 }
 
@@ -69,7 +69,7 @@ describe('runStage — user_plan_approval', () => {
       writeFileSync(join(runDir, 'test_progress.md'), PLAN_CONTENT)
       const task = makeTask('UPA-SKIP-01', 'pending', 0, true)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('UPA-SKIP-01')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-SKIP-01'), strategy_test_run_dir: '/tmp/st-stub' }))
 
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
@@ -96,7 +96,7 @@ describe('runStage — user_plan_approval', () => {
       writeFileSync(join(runDir, 'test_progress.md'), PLAN_CONTENT)
       const task = makeTask('UPA-ENVSKIP-01', 'pending', 0, false)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('UPA-ENVSKIP-01')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-ENVSKIP-01'), strategy_test_run_dir: '/tmp/st-stub' }))
 
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env, QA_BROWSER_SKIP_CONFIRM: 'true' },
@@ -153,7 +153,7 @@ describe('runStage — user_plan_approval', () => {
       writeFileSync(join(runDir, 'test_progress.md'), PLAN_CONTENT)
       const task = makeTask('UPA-REEMIT-01', 'in_progress', 0)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('UPA-REEMIT-01')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-REEMIT-01'), strategy_test_run_dir: '/tmp/st-stub' }))
       // No user_approval_result.json written
 
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
@@ -180,7 +180,7 @@ describe('runStage — user_plan_approval', () => {
       writeFileSync(join(runDir, 'test_progress.md'), PLAN_CONTENT)
       const task = makeTask('UPA-APPROVED-01', 'in_progress', 0)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('UPA-APPROVED-01')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-APPROVED-01'), strategy_test_run_dir: '/tmp/st-stub' }))
       writeFileSync(join(runDir, 'user_approval_result.json'), JSON.stringify({ approved: true }))
 
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
@@ -211,7 +211,7 @@ describe('runStage — user_plan_approval', () => {
       writeFileSync(join(runDir, 'test_progress.md'), PLAN_CONTENT)
       const task = makeTask('UPA-FEEDBACK-01', 'in_progress', 0)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('UPA-FEEDBACK-01')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-FEEDBACK-01'), strategy_test_run_dir: '/tmp/st-stub' }))
       writeFileSync(join(runDir, 'user_approval_result.json'), JSON.stringify({
         approved: false,
         feedback: 'Add a scenario for the logout flow. Steps should be more specific.',
@@ -264,7 +264,7 @@ describe('runStage — user_plan_approval', () => {
       // Start at iteration 1 (prior feedback already happened)
       const task = makeTask('UPA-ITER2-01', 'in_progress', 1)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('UPA-ITER2-01')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-ITER2-01'), strategy_test_run_dir: '/tmp/st-stub' }))
       writeFileSync(join(runDir, 'user_approval_result.json'), JSON.stringify({
         approved: false,
         feedback: 'Still missing edge cases.',

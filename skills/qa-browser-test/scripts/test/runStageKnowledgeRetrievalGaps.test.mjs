@@ -21,7 +21,7 @@ function createRunDir(planText) {
     status: 'in_progress',
     stages: { ...task.stages, init: { status: 'completed' }, knowledge_retrieval: { status: 'pending' } },
   }))
-  writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('T-1')))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('T-1'), strategy_test_run_dir: '/tmp/st-stub' }))
   return runDir
 }
 

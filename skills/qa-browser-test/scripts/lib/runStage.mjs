@@ -1283,6 +1283,17 @@ async function main() {
     state = { ...state, task: liftSkippedToPending(state.task) }
   }
 
+  // Resume guard: runs created before the strategy-test delegation refactor have
+  // strategy_test_run_dir=null. Resuming them is not supported — the stage handlers
+  // require a valid strategy_test_run_dir set by the init stage.
+  if (opts.stage !== 'init' && opts.stage !== 'write-meta' && state.run.strategy_test_run_dir == null) {
+    console.error(
+      `runStage: this run was created before the strategy-test delegation refactor (run.json.strategy_test_run_dir is null).\n` +
+      `  Resuming is not supported. Start a fresh run with: bash skills/qa-browser-test/scripts/run.sh --qa-plan <path> ...\n`
+    )
+    process.exit(2)
+  }
+
   // Check if already completed
   if (isRunCompleted(state.task)) {
     console.log(`Run ${state.task.run_id} is already completed.`)
