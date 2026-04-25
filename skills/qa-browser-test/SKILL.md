@@ -225,7 +225,7 @@ bash skills/qa-browser-test/scripts/run.sh \
 | Flag | Description | Required |
 |------|-------------|----------|
 | `--qa-plan <path>` | Path to qa_plan_final.md | Yes (unless --resume) |
-| `--run-id <id>` | Run identifier (default: parent dir of qa-plan) | No |
+| `--run-id <id>` | Run identifier (default: Jira key in filename, or parent dir name) | No |
 | `--no-headless` | Show browser window | No |
 | `--scenario-timeout <min>` | Per-scenario timeout in minutes (default: 10) | No |
 | `--batch-size <n>` | Scenarios per execution batch (default: 8) | No |
