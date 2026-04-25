@@ -18,6 +18,7 @@ import {
   appendSpawnHistory,
   beginStageWithEvent,
   finishStageWithEvent,
+  resetStage,
 } from '../lib/workflowState.mjs'
 
 describe('workflowState', () => {
@@ -530,5 +531,42 @@ describe('beginStageWithEvent / finishStageWithEvent', () => {
     const { task: t2, run: r2 } = await finishStageWithEvent(t1, r1, 'init', { runDir })
     expect(t2.stages.init.status).toBe('completed')
     expect(r2.init_completed_at).toBeTruthy()
+  })
+})
+
+describe('resetStage', () => {
+  it('returns a fresh pending stage — clears started_at and completed_at', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: inProgress } = beginStage(task, run, 'init')
+    const reset = resetStage(inProgress, 'init')
+    expect(reset.stages.init.status).toBe('pending')
+    expect(reset.stages.init.started_at).toBeNull()
+    expect(reset.stages.init.completed_at).toBeNull()
+  })
+
+  it('does not mutate the input task', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const original = { ...task.stages }
+    resetStage(task, 'init')
+    expect(task.stages).toEqual(original)
+  })
+
+  it('leaves other stages untouched', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const task2 = {
+      ...task,
+      stages: {
+        ...task.stages,
+        test_plan: {
+          status: 'completed',
+          started_at: '2026-04-25T08:00:00.000Z',
+          completed_at: '2026-04-25T08:01:00.000Z',
+        },
+      },
+    }
+    const result = resetStage(task2, 'review')
+    expect(result.stages.test_plan.status).toBe('completed')
+    expect(result.stages.review.status).toBe('pending')
   })
 })

@@ -20,7 +20,7 @@ import {
   loadState, saveState, defaultTask, defaultRun,
   updateStageStatus, updateScenarioStatus, isRunCompleted,
   beginStage, finishStage, appendSpawnHistory,
-  beginStageWithEvent, finishStageWithEvent,
+  beginStageWithEvent, finishStageWithEvent, resetStage,
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
@@ -433,8 +433,8 @@ async function runReview(state, opts) {
       }))
 
       // Reset stages for rewrite
-      let resetTask = updateStageStatus(task, 'test_plan', 'pending')
-      resetTask = updateStageStatus(resetTask, 'review', 'pending')
+      let resetTask = resetStage(task, 'test_plan')
+      resetTask = resetStage(resetTask, 'review')
       resetTask = { ...resetTask, review_iteration: iteration + 1 }
 
       await saveState({ ...state, task: resetTask, run })
@@ -544,8 +544,8 @@ async function runUserPlanApproval(state, opts) {
         feedbackLength: feedback.length,
       }))
 
-      let resetTask = updateStageStatus(task, 'test_plan', 'pending')
-      resetTask = updateStageStatus(resetTask, 'review', 'pending')
+      let resetTask = resetStage(task, 'test_plan')
+      resetTask = resetStage(resetTask, 'review')
       resetTask = { ...resetTask, user_plan_approval_iteration: iteration }
       const runWithHistory = appendSpawnHistory(run, {
         stage: 'user_plan_approval',

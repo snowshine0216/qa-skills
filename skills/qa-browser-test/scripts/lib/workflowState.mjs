@@ -212,6 +212,17 @@ export function finishStage(task, run, stageKey, { status = 'completed', skipped
   return { task: updatedTask, run: updatedRun }
 }
 
+// Pure: reset a stage to fresh pending state, clearing any stale timestamps.
+export function resetStage(task, stageKey) {
+  return {
+    ...task,
+    stages: {
+      ...task.stages,
+      [stageKey]: defaultStage('pending'),
+    },
+  }
+}
+
 // Pure: record completion of one item in a multi-item stage (e.g., object_creation).
 // Bumps items_completed, removes itemKey from items_pending.
 export function recordItemCompletion(task, stageKey, itemKey) {
