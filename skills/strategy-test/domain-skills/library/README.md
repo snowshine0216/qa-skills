@@ -33,4 +33,5 @@ QA_LIBRARY_<SLOT>_PASS
 - [report-editor.md](./report-editor.md) — stable selectors for Report Editor (grid / design view, save dialog, filter panel). Source: report-editor-selectors.
 - [report-authoring.md](./report-authoring.md) — end-to-end workflows: create blank report, add objects to rows/columns, add view filter, save to folder, sort metric column. Source: strategy-test session 2026-04-25.
 - [document-authoring.md](./document-authoring.md) — end-to-end workflows: create document from template, add dataset (with prompt handling), Save As to a specific folder. Source: strategy-test session 2026-04-25.
+- [dashboard-authoring.md](./dashboard-authoring.md) — end-to-end workflows: create dashboard, select dataset, add pages, change visualization type (full sub-type inventory), add data, Save As to folder. Source: strategy-test session 2026-04-25.
 - [preferences.md](./preferences.md) — Language preference requires re-login; inspect API for save confirmation.
