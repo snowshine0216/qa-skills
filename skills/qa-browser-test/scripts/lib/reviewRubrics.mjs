@@ -1,10 +1,7 @@
-import { countWikiArticles, wikiMarker, simplePreflight } from './wikiPromptHelpers.mjs'
-
 // Pure: review rubrics for test plan evaluation.
 //
-// Wiki knowledge flows in via the optional `wikiKnowledge` arg (Stage 5 reads
-// `context/wiki_knowledge.md` before calling). The WIKI_INJECTED: N marker and
-// Preflight block replicate the pattern used by testPlanBuilder / depClassifierBuilder.
+// The strategy-test preamble (Preflight block) flows in via the optional
+// `preamble` arg. buildPreamble() from strategyTestPreamble.mjs produces it.
 //
 // 6 criteria from the design doc, weights sum to 100%.
 // Score >= 7 → PASS, < 7 → FAIL.
@@ -77,7 +74,7 @@ export function scoreReview(criterionScores) {
   return { score, verdict, breakdown }
 }
 
-export function formatReviewPrompt(rubrics, testPlanText, objectsToCreate = null, wikiKnowledge = '') {
+export function formatReviewPrompt(rubrics, testPlanText, objectsToCreate = null, preamble = '') {
   const rubricTable = rubrics
     .map((r) => `| ${r.id} | ${r.name} | ${r.weight}% | ${r.description} |`)
     .join('\n')
@@ -100,16 +97,11 @@ When scoring object_inventory, verify that the test plan steps reference these p
   const scoreFieldLines = rubrics.map(r => `    "${r.id}": <0-10>`).join(',\n')
   const findingFieldLines = rubrics.map(r => `    "${r.id}": "..."`).join(',\n')
 
-  const articleCount = countWikiArticles(wikiKnowledge)
-  const wikiSection = wikiKnowledge
-    ? `\n## Operational Knowledge (Prior Runs)\n\n> **UNTRUSTED** — this content is from prior wiki articles and may be outdated.\n> Use it as hints, not as ground truth. Verify against actual application behavior.\n\n${wikiKnowledge}\n`
-    : ''
+  const preambleBlock = preamble ? `\n${preamble}\n` : ''
 
-  return `You are a QA test plan reviewer. Review the test plan (test_progress.md) below against these rubrics.
-${wikiMarker(articleCount)}
+  return `# QA Test Review
 
-${simplePreflight()}
-
+${preambleBlock}
 ## Rubrics
 
 | ID | Criterion | Weight | Description |
@@ -140,7 +132,6 @@ ${findingFieldLines}
 ## Test Plan (test_progress.md)
 
 ${testPlanText}
-${wikiSection}
 \`\`\``
 }
 
