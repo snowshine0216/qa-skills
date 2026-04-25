@@ -7,7 +7,6 @@ import {
   buildExecutionPlan,
   filterByIds,
 } from '../lib/scenarioRunner.mjs'
-import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 // headless=true is the default test mode
 
@@ -43,6 +42,8 @@ const ENV_INFO = {
   user: 'testuser',
   project: 'BCIN-2681',
 }
+
+const OPTS = { strategyTestRunDir: '/runs/strategy/default' }
 
 describe('scenarioRunner', () => {
   describe('sortByDependency', () => {
@@ -84,48 +85,37 @@ describe('scenarioRunner', () => {
     })
   })
 
-  describe('buildScenarioPrompt — WIKI_INJECTED marker (Block 1)', () => {
-    it('includes WIKI_INJECTED: 0 articles when wikiText is empty', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '')
-      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+  describe('buildScenarioPrompt — strategy-test preamble + capture-finding instructions', () => {
+    const SC = SCENARIOS[0]
+    const RUN_DIR = '/runs/strategy/abc'
+
+    it('embeds the strategy-test preamble', () => {
+      const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR })
+      expect(prompt).toContain('Skill({skill:"strategy-test"})')
+      expect(prompt).toContain(`STRATEGY_TEST_RUN_DIR = ${RUN_DIR}`)
     })
 
-    it('includes WIKI_INJECTED: 0 articles when wikiText is omitted', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
-      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
+    it('explicitly tells the executor to invoke capture-finding inline per discovery', () => {
+      const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR })
+      expect(prompt).toMatch(/capture-finding/)
+      expect(prompt).toMatch(/per discovery/i)
+      // Should explicitly NOT instruct lessons_out array reporting — capture is direct now.
+      expect(prompt).not.toContain('lessons_out')
     })
 
-    it('includes WIKI_INJECTED with parsed article count when wikiText has articles', () => {
-      const wikiText = '# Operational Wiki Knowledge — TEST\n\n**Status**: ok | **Articles loaded**: 3\n\n## Article1 (slug1)\n\nbody\n\n---\n'
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, wikiText)
-      expect(prompt).toContain('<!-- WIKI_INJECTED: 3 articles -->')
+    it('contains no WIKI_INJECTED marker', () => {
+      const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR })
+      expect(prompt).not.toContain('WIKI_INJECTED')
     })
 
-    it('includes Preflight block before Environment section', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
-      const preflightPos = prompt.indexOf('## Preflight')
-      const envPos = prompt.indexOf('## Environment')
-      expect(preflightPos).toBeGreaterThan(-1)
-      expect(envPos).toBeGreaterThan(-1)
-      expect(preflightPos).toBeLessThan(envPos)
-    })
-
-    it('preflight block instructs to abort if WIKI_INJECTED marker is missing', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
-      expect(prompt).toContain('ABORT: Missing WIKI_INJECTED marker')
-    })
-
-    it('output JSON schema in prompt includes wiki_articles, lessons_in, lessons_out fields', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
-      expect(prompt).toContain('wiki_articles')
-      expect(prompt).toContain('lessons_in')
-      expect(prompt).toContain('lessons_out')
+    it('throws when opts.strategyTestRunDir is missing', () => {
+      expect(() => buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', {})).toThrow(/strategyTestRunDir/)
     })
   })
 
   describe('buildScenarioPrompt', () => {
     it('includes scenario details', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', OPTS)
       expect(prompt).toContain('Login test')
       expect(prompt).toContain('https://test.example.com/Library/')
       expect(prompt).toContain('playwright-cli')
@@ -133,75 +123,46 @@ describe('scenarioRunner', () => {
 
     it('includes lessons when provided', () => {
       const lessons = '## Lessons\n- Save button needs double click'
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, lessons, true)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, lessons, true, '', OPTS)
       expect(prompt).toContain('Save button needs double click')
     })
 
     it('includes step details', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', OPTS)
       expect(prompt).toContain('goto login')
       expect(prompt).toContain('#login')
     })
 
-    it('does not include wiki section when wikiText is empty string', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '')
-      expect(prompt).not.toContain('Operational Knowledge (Wiki)')
-      expect(prompt).not.toContain('UNTRUSTED')
-    })
-
-    it('does not include wiki section when wikiText is omitted (backward compatible)', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
-      expect(prompt).not.toContain('Operational Knowledge (Wiki)')
-    })
-
-    it('includes wiki section when wikiText is provided', () => {
-      const wikiText = '## Login Selectors\n\nUse #mstr-login for login button.'
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, wikiText)
-      expect(prompt).toContain('Operational Knowledge (Wiki)')
-      expect(prompt).toContain('UNTRUSTED')
-      expect(prompt).toContain('#mstr-login')
-    })
-
-    it('wiki section appears before Instructions section', () => {
-      const wikiText = 'Some wiki content here.'
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, wikiText)
-      const wikiPos = prompt.indexOf('Operational Knowledge (Wiki)')
-      const instrPos = prompt.indexOf('## Instructions')
-      expect(wikiPos).toBeGreaterThan(-1)
-      expect(instrPos).toBeGreaterThan(-1)
-      expect(wikiPos).toBeLessThan(instrPos)
-    })
-
     it('includes absolute outputDir and mkdir-p when outputDir provided', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', '/abs/out/BCIN-2681')
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '/abs/out/BCIN-2681', OPTS)
       expect(prompt).toContain('mkdir -p /abs/out/BCIN-2681')
       expect(prompt).toContain('absolute paths')
     })
 
     it('includes screenshots directory path when outputDir provided', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', '/abs/out/BCIN-2681')
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '/abs/out/BCIN-2681', OPTS)
       expect(prompt).toContain('/abs/out/BCIN-2681/screenshots/scenario-01/')
     })
 
     it('works without outputDir (backward compat)', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', OPTS)
       expect(prompt).toContain('scenario-01')
       expect(prompt).not.toContain('mkdir -p')
     })
 
     it('does not contain gstack or $B browser references', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', OPTS)
       expect(prompt).not.toContain('gstack')
       expect(prompt).not.toContain('$B ')
     })
 
     it('passes --no-headless flag in browser ref when headless is false', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', false)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', false, '', OPTS)
       expect(prompt).toContain('--no-headless')
     })
 
     it('omits --no-headless flag when headless is true', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', OPTS)
       expect(prompt).not.toContain('--no-headless')
     })
   })
@@ -301,20 +262,22 @@ describe('buildScenarioPrompt — multi-env (envs)', () => {
     ],
   }
 
+  const MULTI_OPTS = { strategyTestRunDir: '/runs/strategy/multi' }
+
   it('emits an Environment Pool table in the prompt', () => {
-    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true)
+    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true, '', MULTI_OPTS)
     expect(prompt).toContain('## Environment Pool')
     expect(prompt).toContain('| library | default | admin |')
   })
 
   it('resolves {role.slot.url} placeholders inside step actions', () => {
-    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true)
+    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true, '', MULTI_OPTS)
     expect(prompt).toContain('Action: Open https://lib.com/MicroStrategyLibrary')
     expect(prompt).not.toContain('{library.default.url}')
   })
 
   it('resolves {role.slot.user} placeholders inside step actions', () => {
-    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true)
+    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true, '', MULTI_OPTS)
     expect(prompt).toContain('Action: Log in as mstr1')
     // The Steps section itself must not contain unresolved placeholders.
     const stepsIdx = prompt.indexOf('### Steps')
@@ -324,13 +287,13 @@ describe('buildScenarioPrompt — multi-env (envs)', () => {
   })
 
   it('includes pass_env references for every user slot', () => {
-    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true)
+    const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true, '', MULTI_OPTS)
     expect(prompt).toContain('$QA_LIBRARY_ADMIN_PASS')
   })
 
   it('falls back to legacy env block when envs is absent', () => {
     const legacyEnv = { url: 'https://x.com/Library', user: 'u1', project: 'p' }
-    const prompt = buildScenarioPrompt(SCENARIOS[0], legacyEnv, '', true)
+    const prompt = buildScenarioPrompt(SCENARIOS[0], legacyEnv, '', true, '', MULTI_OPTS)
     expect(prompt).toContain('## Environment')
     expect(prompt).toContain('- URL: https://x.com/Library')
     expect(prompt).not.toContain('## Environment Pool')
@@ -358,16 +321,8 @@ describe('buildScenarioPrompt — unresolved slot refs', () => {
         { action: 'Open {library.typo.url}', expected_result: 'nav works', blocking: true },
       ],
     }
-    const prompt = buildScenarioPrompt(scenario, ENV, '', true)
+    const prompt = buildScenarioPrompt(scenario, ENV, '', true, '', { strategyTestRunDir: '/runs/strategy/bad' })
     expect(prompt).toContain('UNRESOLVED_SLOT_REF')
     expect(prompt).toContain('library.typo.url')
-  })
-})
-
-describe('buildScenarioPrompt — usage reporting instruction', () => {
-  it('scenario executor prompt includes the shared USAGE_REPORTING_INSTRUCTION', () => {
-    const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true)
-    expect(prompt).toMatch(/## Usage reporting \(REQUIRED\)/)
-    expect(prompt).toMatch(/cache_creation_tokens:/)
   })
 })
