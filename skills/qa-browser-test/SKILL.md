@@ -302,6 +302,7 @@ output/qa-browser-test/<RUN_ID>/
 │   ├── qa_plan_input.md
 │   └── environment.json
 ├── test-data/                    ← standalone files created in Stage 5
+├── lessons_learned.md            ← optional; read by Stage 6 if present (legacy compatibility)
 └── screenshots/<scenario-id>/   ← Stage 6
 ```
 
