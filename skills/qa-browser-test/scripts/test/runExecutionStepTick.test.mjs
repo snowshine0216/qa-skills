@@ -17,14 +17,13 @@ describe('runExecution — step tick + status summary', () => {
       const t = defaultTask('TICK-1', '/plan.md', { library: { urls: { default: 'http://x' }, users: { default: { user: 'u', pass_env: 'P' } } } }, { headless: true })
       t.scenarios = [{ id: 'scenario-01', title: 'T', priority: 'P1', status: 'pending', steps_total: 3, steps_pass: 0 }]
       t.stages.init.status = 'completed'
-      t.stages.knowledge_retrieval.status = 'completed'
       t.stages.dependency_classification.status = 'completed'
       t.stages.test_plan.status = 'completed'
       t.stages.review.status = 'completed'
       t.stages.user_plan_approval.status = 'completed'
       t.stages.object_creation.status = 'skipped'
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('TICK-1')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('TICK-1'), strategy_test_run_dir: '/tmp/st-stub' }))
       mkdirSync(join(runDir, 'context'), { recursive: true })
       writeFileSync(join(runDir, 'context', 'qa_plan_input.md'),
         `## Category\n### scenario-01 — T (P1)\n- Step: do x\n`)
