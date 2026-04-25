@@ -74,7 +74,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [workflows/custom-application-banner.md](workflows/custom-application-banner.md) — edit custom app in Webstation → open in Library → verify banner / locale / timezone / schedule
 
 ### By surface (read the README when the scenario touches this surface)
-- [domain-skills/library/README.md](domain-skills/library/README.md)     — `/MicroStrategyLibrary/app/...`
+- [domain-skills/library/README.md](domain-skills/library/README.md)     — `/MicroStrategyLibrary/app/...` (includes [document-authoring.md](domain-skills/library/document-authoring.md) for Document create/dataset/save workflows)
 - [domain-skills/library/report-authoring.md](domain-skills/library/report-authoring.md) — create blank report, add objects to rows/columns, view filter, save dialog, sort metric column
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
