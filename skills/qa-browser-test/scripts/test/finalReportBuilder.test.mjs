@@ -13,8 +13,8 @@ describe('buildFinalReportPrompt', () => {
       runDir: '/abs/run',
       summary: { total: 2, pass: 1, fail: 1, blocked: 0 },
       scenarioResults: sampleResults,
-      lessonsLearnedPath: '/abs/run/lessons_learned.md',
       outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
     })
     expect(prompt).toContain('BCIN-2681')
     expect(prompt).toContain('Total: 2')
@@ -23,7 +23,6 @@ describe('buildFinalReportPrompt', () => {
     expect(prompt).toContain('scenario-01')
     expect(prompt).toContain('scenario-02')
     expect(prompt).toContain('/abs/run/final_report.md')
-    expect(prompt).toContain('/abs/run/lessons_learned.md')
   })
 })
 
@@ -37,20 +36,22 @@ describe('buildFinalReportManifest', () => {
   })
 })
 
-describe('buildFinalReportPrompt — Usage block', () => {
-  it('prompt instructs the agent to append a ## Usage block with token counts', () => {
-    const prompt = buildFinalReportPrompt({
-      runId: 'BCIN-2681',
-      runDir: '/abs/run',
-      summary: { total: 2, pass: 1, fail: 1, blocked: 0 },
-      scenarioResults: sampleResults,
-      lessonsLearnedPath: '/abs/run/lessons_learned.md',
-      outputFile: '/abs/run/final_report.md',
+
+describe('buildFinalReportPrompt — strategyTestRunDir', () => {
+  it('embeds the strategy-test run dir cost-report path in the prompt', () => {
+    const out = buildFinalReportPrompt({
+      runId: 'X', runDir: '/run/x', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+      scenarioResults: [], outputFile: '/run/x/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
     })
-    expect(prompt).toMatch(/## Usage/)
-    expect(prompt).toMatch(/input_tokens/)
-    expect(prompt).toMatch(/output_tokens/)
-    expect(prompt).toMatch(/cache_read_tokens/)
-    expect(prompt).toMatch(/cache_creation_tokens/)
+    expect(out).toContain('/runs/strategy/abc/cost_report.json')
+    expect(out).not.toContain('lessons_learned.md')
+  })
+
+  it('throws when strategyTestRunDir is missing', () => {
+    expect(() => buildFinalReportPrompt({
+      runId: 'X', runDir: '/run/x', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+      scenarioResults: [], outputFile: '/run/x/final_report.md',
+    })).toThrow('strategyTestRunDir is required')
   })
 })

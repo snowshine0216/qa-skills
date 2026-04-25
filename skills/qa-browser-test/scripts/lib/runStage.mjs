@@ -1144,13 +1144,15 @@ async function runFinalReport(state, opts) {
     return acc
   }, { pass: 0, fail: 0, blocked: 0 })
 
+  const strategyTestRunDir = run.strategy_test_run_dir
+  if (!strategyTestRunDir) throw new Error('runFinalReport: run.strategy_test_run_dir is missing — Stage 1 must complete first')
   const prompt = buildFinalReportPrompt({
     runId: task.run_id,
     runDir: opts.runDir,
     summary: { total: scenarioResults.length, ...counts },
     scenarioResults,
-    lessonsLearnedPath: join(opts.runDir, 'lessons_learned.md'),
     outputFile: reportPath,
+    strategyTestRunDir,
   })
   const manifest = buildFinalReportManifest(opts.runDir, prompt)
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
@@ -1170,7 +1172,9 @@ async function runFinalReport(state, opts) {
 
 async function runSuggestionGeneration(state, opts) {
   const { runId } = state.run
-  await (await import('./suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir })
+  const strategyTestRunDir = state.run.strategy_test_run_dir
+  if (!strategyTestRunDir) throw new Error('runSuggestionGeneration: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  await (await import('./suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
   return state
 }
 

@@ -18,7 +18,8 @@ function setupReadyForFinalReport(runDir, runId = 'FR-1') {
   for (const k of Object.keys(t.stages)) t.stages[k].status = 'completed'
   t.stages.final_report.status = 'pending'
   writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
-  writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun(runId)))
+  const run = { ...defaultRun(runId), strategy_test_run_dir: '/runs/strategy/test-1' }
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
   writeFileSync(join(runDir, 'lessons_learned.md'), '# lessons')

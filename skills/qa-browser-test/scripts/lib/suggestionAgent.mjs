@@ -12,12 +12,13 @@ export function buildSuggesterPrompt({ runId, costReportRelPath, finalReportRelP
   return `${baseTask}\n\n${USAGE_REPORTING_INSTRUCTION}\n`
 }
 
-export function buildSuggestionSpawnRequest({ runId, runDir }) {
+export function buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir }) {
+  if (!strategyTestRunDir) throw new Error('buildSuggestionSpawnRequest: strategyTestRunDir is required')
   const manifest = buildSuggestionManifest({
     runId,
-    costReportRelPath: 'cost_report.json',
+    costReportRelPath: join(strategyTestRunDir, 'cost_report.json'),
     finalReportRelPath: 'final_report.md',
-    lessonsRelPath: 'lessons_learned.md',
+    lessonsRelPath: '',
     outputRelPath: 'improvement_suggestions.md',
   })
   return {
@@ -27,8 +28,8 @@ export function buildSuggestionSpawnRequest({ runId, runDir }) {
   }
 }
 
-export async function runSuggestionGeneration({ runId, runDir }) {
-  const { manifest, manifestPath } = buildSuggestionSpawnRequest({ runId, runDir })
+export async function runSuggestionGeneration({ runId, runDir, strategyTestRunDir }) {
+  const { manifest, manifestPath } = buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir })
   await mkdir(runDir, { recursive: true })
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
   console.log(`SPAWN_MANIFEST: ${manifestPath}`)
