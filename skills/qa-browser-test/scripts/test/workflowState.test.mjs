@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
@@ -16,6 +16,8 @@ import {
   recordItemCompletion,
   listPendingItems,
   appendSpawnHistory,
+  beginStageWithEvent,
+  finishStageWithEvent,
 } from '../lib/workflowState.mjs'
 
 describe('workflowState', () => {
@@ -482,5 +484,51 @@ describe('workflowState', () => {
         rmSync(dir, { recursive: true, force: true })
       }
     })
+  })
+})
+
+describe('beginStageWithEvent / finishStageWithEvent', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-ws-events-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('beginStageWithEvent appends a start event to events.jsonl', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    await beginStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    const raw = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    expect(raw).toContain('"kind":"start"')
+    expect(raw).toContain('"stage":"init"')
+  })
+
+  it('finishStageWithEvent appends an end event', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    await beginStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    await finishStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    const lines = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n')
+    expect(lines).toHaveLength(2)
+    expect(JSON.parse(lines[0]).kind).toBe('start')
+    expect(JSON.parse(lines[1]).kind).toBe('end')
+  })
+
+  it('is idempotent across re-invocation (resume scenario)', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    await beginStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    await beginStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    const lines = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n')
+    expect(lines).toHaveLength(1)
+  })
+
+  it('returns the same shape as the pure beginStage/finishStage', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'init', { runDir })
+    expect(t1.stages.init.status).toBe('in_progress')
+    expect(r1.last_active_stage).toBe('init')
+    const { task: t2, run: r2 } = await finishStageWithEvent(t1, r1, 'init', { runDir })
+    expect(t2.stages.init.status).toBe('completed')
+    expect(r2.init_completed_at).toBeTruthy()
   })
 })

@@ -20,6 +20,7 @@ import {
   loadState, saveState, defaultTask, defaultRun,
   updateStageStatus, updateScenarioStatus, isRunCompleted,
   beginStage, finishStage, appendSpawnHistory,
+  beginStageWithEvent, finishStageWithEvent,
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
@@ -112,7 +113,7 @@ async function runInit(state, opts) {
   const { task, run } = state
   if (task.stages.init.status === 'completed') return state
 
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'init')
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'init', { runDir: opts.runDir })
 
   await debugInit(opts.runDir, task.run_id || 'unknown')
 
@@ -164,7 +165,7 @@ async function runInit(state, opts) {
 
   const runWithPath = { ...updatedRun, strategy_test_run_dir: payload.run_dir }
 
-  const { task: completedTask, run: completedRun } = finishStage(updatedTask, runWithPath, 'init')
+  const { task: completedTask, run: completedRun } = await finishStageWithEvent(updatedTask, runWithPath, 'init', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }
 }
 
@@ -176,7 +177,7 @@ async function runDependencyClassification(state, opts) {
   if (task.stages.dependency_classification?.status === 'in_progress') {
     const outputExists = await fileExists(join(opts.runDir, 'objects_to_create.json'))
     if (outputExists) {
-      const { task: completedTask, run: completedRun } = finishStage(task, run, 'dependency_classification')
+      const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
       return { ...state, task: completedTask, run: completedRun }
     }
 
@@ -217,7 +218,7 @@ async function runDependencyClassification(state, opts) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_dep_classifier.json')
   await writeJson(manifestPath, manifest)
 
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'dependency_classification')
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
   const runWithHistory = appendSpawnHistory(updatedRun, {
     stage: 'dependency_classification',
     subagent: 'qa-dep-classifier',
@@ -238,7 +239,7 @@ export async function runProfileCollection(state, opts) {
   if (task.stages.profile_collection?.status === 'in_progress') {
     const snapshotExists = await fileExists(join(opts.runDir, 'profiles_snapshot.json'))
     if (snapshotExists) {
-      const { task: completedTask, run: completedRun } = finishStage(task, run, 'profile_collection')
+      const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
       return { ...state, task: completedTask, run: completedRun }
     }
   }
@@ -261,7 +262,8 @@ export async function runProfileCollection(state, opts) {
   const needsPrompt = manifest.profiles.some((p) => p.missing.length > 0 || p.conflicts.length > 0)
 
   if (manifest.profiles.length === 0) {
-    const { task: t, run: r } = finishStage(task, run, 'profile_collection', {
+    const { task: t, run: r } = await finishStageWithEvent(task, run, 'profile_collection', {
+      runDir: opts.runDir,
       status: 'skipped',
       skipped_reason: 'no strategy objects require profiles',
     })
@@ -289,14 +291,14 @@ export async function runProfileCollection(state, opts) {
       profiles: Object.fromEntries(manifest.profiles.map((p) => [p.name, p.known])),
     }
     await writeJson(join(opts.runDir, 'profiles_snapshot.json'), snapshot)
-    const { task: completedTask, run: completedRun } = finishStage(task, run, 'profile_collection')
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
     await saveState({ ...state, task: completedTask, run: completedRun })
     return { ...state, task: completedTask, run: completedRun }
   }
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_profiles.json')
   await writeJson(manifestPath, manifest)
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'profile_collection')
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
   const runWithHistory = appendSpawnHistory(updatedRun, {
     stage: 'profile_collection',
     subagent: 'orchestrator',
@@ -315,7 +317,7 @@ async function runTestPlan(state, opts) {
   if (task.stages.test_plan.status === 'in_progress') {
     const mdExists = await fileExists(join(opts.runDir, 'test_progress.md'))
     if (mdExists) {
-      const { task: completedTask, run: completedRun } = finishStage(task, run, 'test_plan')
+      const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'test_plan', { runDir: opts.runDir })
       return { ...state, task: completedTask, run: completedRun }
     }
 
@@ -370,7 +372,7 @@ async function runTestPlan(state, opts) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_test_plan.json')
   await writeJson(manifestPath, manifest)
 
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'test_plan')
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'test_plan', { runDir: opts.runDir })
   const runWithHistory = appendSpawnHistory(updatedRun, {
     stage: 'test_plan',
     subagent: 'qa-test-planner',
@@ -409,7 +411,7 @@ async function runReview(state, opts) {
         if (iteration >= 3 && reviewResult && reviewResult.verdict === 'FAIL') {
           console.log(`[review] Max iterations (3) reached with score ${reviewResult.rawScore}. Proceeding.`)
         }
-        const { task: completedTask, run: completedRun } = finishStage(task, run, 'review')
+        const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
         return { ...state, task: completedTask, run: completedRun }
       }
 
@@ -486,7 +488,7 @@ async function runReview(state, opts) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_review.json')
   await writeJson(manifestPath, manifest)
 
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'review')
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'review', { runDir: opts.runDir })
   const runWithHistory = appendSpawnHistory(updatedRun, {
     stage: 'review',
     subagent: 'qa-test-reviewer',
@@ -505,8 +507,8 @@ async function runUserPlanApproval(state, opts) {
 
   const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
   if (skipConfirm) {
-    const { task: t1, run: r1 } = beginStage(task, run, 'user_plan_approval')
-    const { task: t2, run: r2 } = finishStage(t1, r1, 'user_plan_approval')
+    const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
+    const { task: t2, run: r2 } = await finishStageWithEvent(t1, r1, 'user_plan_approval', { runDir: opts.runDir })
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:skipped', { reason: 'skip_confirm' }))
     return { ...state, task: t2, run: r2 }
   }
@@ -521,7 +523,7 @@ async function runUserPlanApproval(state, opts) {
       await unlink(approvalPath).catch(() => {})
 
       if (result.approved) {
-        const { task: completedTask, run: completedRun } = finishStage(task, run, 'user_plan_approval')
+        const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
         await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:approved', {
           iteration: task.user_plan_approval_iteration ?? 0,
         }))
@@ -573,7 +575,7 @@ async function runUserPlanApproval(state, opts) {
   }
 
   // First entry: begin stage and emit approval signal
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'user_plan_approval')
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
   const runWithHistory = appendSpawnHistory(updatedRun, {
     stage: 'user_plan_approval',
     status: 'pending',
@@ -600,7 +602,8 @@ export async function runObjectCreation(state, opts) {
   // Read objects_to_create.json — if it doesn't exist or is empty, skip
   let objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
   if (!objectsToCreate) {
-    const { task: updatedTask, run: updatedRun } = finishStage(task, run, 'object_creation', {
+    const { task: updatedTask, run: updatedRun } = await finishStageWithEvent(task, run, 'object_creation', {
+      runDir: opts.runDir,
       status: 'skipped',
       skipped_reason: 'objects_to_create.json not found',
     })
@@ -631,7 +634,8 @@ export async function runObjectCreation(state, opts) {
   const strategyObjects = (objectsToCreate.strategy_objects || []).filter(o => !o.created)
 
   if (standaloneFiles.length === 0 && strategyObjects.length === 0) {
-    const { task: updatedTask, run: updatedRun } = finishStage(task, run, 'object_creation', {
+    const { task: updatedTask, run: updatedRun } = await finishStageWithEvent(task, run, 'object_creation', {
+      runDir: opts.runDir,
       status: 'skipped',
       skipped_reason: 'No pending items in objects_to_create.json',
     })
@@ -682,7 +686,7 @@ export async function runObjectCreation(state, opts) {
     ...strategyObjects.map(o => o.name),
   ]
 
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'object_creation')
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'object_creation', { runDir: opts.runDir })
   const taskWithItems = {
     ...updatedTask,
     stages: {
@@ -810,7 +814,7 @@ async function runExecution(state, opts) {
     }
   }
 
-  const { task: stagedTask, run: stagedRun } = beginStage(updatedTask, run, 'execution')
+  const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
 
   // Find next pending/error scenario (apply SCENARIO_FILTER if set)
   const { testable: allTestable } = buildExecutionPlan(scenarios)
@@ -827,7 +831,7 @@ async function runExecution(state, opts) {
   })
 
   if (!nextScenario) {
-    const { task: completedTask, run: completedRun } = finishStage(stagedTask, stagedRun, 'execution')
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
     return { ...state, task: completedTask, run: completedRun }
   }
 
@@ -894,7 +898,7 @@ async function runKnowledgeSave(state, opts) {
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) {
     const reason = 'run.strategy_test_run_dir is missing — Stage 1 must complete first'
-    const { task: skippedTask, run: skippedRun } = finishStage(task, run, 'knowledge_save', { status: 'skipped', skipped_reason: reason })
+    const { task: skippedTask, run: skippedRun } = await finishStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir, status: 'skipped', skipped_reason: reason })
     return { ...state, task: skippedTask, run: skippedRun }
   }
 
@@ -906,27 +910,27 @@ async function runKnowledgeSave(state, opts) {
 
   // Idempotent: if finalize already ran, mark completed without re-running.
   if (existsSync(costReportPath)) {
-    const { task: completedTask, run: completedRun } = finishStage(task, run, 'knowledge_save')
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir })
     return { ...state, task: completedTask, run: completedRun }
   }
 
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_save')
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir })
 
   const result = spawnSync(process.execPath, [stCli, 'finalize', strategyTestRunDir, '--repo-root', repoRoot, '--json'], { encoding: 'utf8', timeout: 30 * 60 * 1000 })
   if (result.signal === 'SIGTERM') {
     console.log(`[knowledge_save] finalize timed out after 30 minutes — check status: ${stCli} finalize ${strategyTestRunDir}`)
-    const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_save', { status: 'skipped', skipped_reason: 'finalize timed out after 30 minutes' })
+    const { task: skippedTask, run: skippedRun } = await finishStageWithEvent(updatedTask, updatedRun, 'knowledge_save', { runDir: opts.runDir, status: 'skipped', skipped_reason: 'finalize timed out after 30 minutes' })
     return { ...state, task: skippedTask, run: skippedRun }
   }
   if (result.status !== 0) {
     const errOut = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n')
     console.log(`[knowledge_save] finalize failed: ${errOut.split('\n')[0]}`)
     console.log(`[knowledge_save] retry: ${stCli} finalize ${strategyTestRunDir} --repo-root ${repoRoot} --json`)
-    const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_save', { status: 'skipped', skipped_reason: errOut.split('\n')[0].slice(0, 200) })
+    const { task: skippedTask, run: skippedRun } = await finishStageWithEvent(updatedTask, updatedRun, 'knowledge_save', { runDir: opts.runDir, status: 'skipped', skipped_reason: errOut.split('\n')[0].slice(0, 200) })
     return { ...state, task: skippedTask, run: skippedRun }
   }
 
-  const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'knowledge_save')
+  const { task: completedTask, run: completedRun } = await finishStageWithEvent(updatedTask, updatedRun, 'knowledge_save', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }
 }
 
@@ -939,7 +943,7 @@ async function runFinalReport(state, opts) {
 
   // Resume: subagent already wrote final_report.md
   if (stage?.status === 'in_progress' && existsSync(reportPath)) {
-    const { task: completedTask, run: completedRun } = finishStage(task, run, 'final_report')
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
     return { ...state, task: completedTask, run: completedRun }
   }
 
@@ -982,7 +986,7 @@ async function runFinalReport(state, opts) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
   await writeJson(manifestPath, manifest)
 
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'final_report')
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
   const runWithHistory = appendSpawnHistory(updatedRun, {
     stage: 'final_report',
     subagent: 'qa-run-summarizer',
