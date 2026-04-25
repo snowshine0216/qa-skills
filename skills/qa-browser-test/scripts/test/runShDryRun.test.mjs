@@ -54,4 +54,33 @@ describe('run.sh --dry-run', () => {
       expect(text).not.toContain('WIKI_INJECTED')
     }
   })
+
+  it('derives run ID from Jira key in filename when parent dir has no key', () => {
+    const keyFromFilename = 'BCFR-3695'
+    const planFile = join(tmpPlanDir, `${keyFromFilename}-qa-plan.md`)
+    writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
+    const expectedRunDir = join(RUNS_ROOT, keyFromFilename)
+
+    const result = spawnSync('bash', [RUN_SH,
+      '--qa-plan', planFile,
+      '--library-url', 'https://lib',
+      '--library-user', 'u:p',
+      '--dry-run',
+      '--skip-confirm',
+    ], {
+      env: {
+        ...process.env,
+        QA_LIBRARY_DEFAULT_PASS: 'p',
+      },
+      timeout: 60000,
+      encoding: 'utf8',
+    })
+
+    try {
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain(`qa-browser-test: ${keyFromFilename}`)
+    } finally {
+      try { rmSync(expectedRunDir, { recursive: true, force: true }) } catch (_) {}
+    }
+  })
 })
