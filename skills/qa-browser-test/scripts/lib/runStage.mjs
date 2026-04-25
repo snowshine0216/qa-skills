@@ -831,12 +831,10 @@ async function runExecution(state, opts) {
     return { ...state, task: completedTask, run: completedRun }
   }
 
-  const lessonsText = await readFile(join(opts.runDir, 'lessons_learned.md'), 'utf8').catch(() => '')
-
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runExecution: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
-  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, envInfo.headless, opts.runDir, { strategyTestRunDir })
+  const prompt = buildScenarioPrompt(nextScenario, envInfo, '', envInfo.headless, opts.runDir, { strategyTestRunDir })
   const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt)
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
@@ -997,7 +995,7 @@ async function runFinalReport(state, opts) {
 }
 
 async function runSuggestionGeneration(state, opts) {
-  const { runId } = state.run
+  const runId = state.run.run_id
   const strategyTestRunDir = state.run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runSuggestionGeneration: run.strategy_test_run_dir is missing — Stage 1 must complete first')
   await (await import('./suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
@@ -1005,7 +1003,7 @@ async function runSuggestionGeneration(state, opts) {
 }
 
 async function runGithubIssues(state, opts) {
-  const { runId } = state.run
+  const runId = state.run.run_id
   await (await import('./githubIssuesStage.mjs')).runGithubIssuesStage({
     runId,
     runDir: opts.runDir,

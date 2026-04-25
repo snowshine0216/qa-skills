@@ -30,7 +30,7 @@ describe('buildSuggestionSpawnRequest', () => {
 
 describe('buildSuggesterPrompt', () => {
   it('suggestion agent prompt includes the shared USAGE_REPORTING_INSTRUCTION', () => {
-    const prompt = buildSuggesterPrompt({ runId: 'R1', costReportRelPath: 'cost_report.json', finalReportRelPath: 'final_report.md', lessonsRelPath: 'lessons_learned.md', outputRelPath: 'improvement_suggestions.md' })
+    const prompt = buildSuggesterPrompt({ runId: 'R1', costReportRelPath: 'cost_report.json', finalReportRelPath: 'final_report.md', outputRelPath: 'improvement_suggestions.md' })
     expect(prompt).toMatch(/## Usage reporting \(REQUIRED\)/)
   })
 })

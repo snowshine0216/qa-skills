@@ -131,6 +131,7 @@ ${findingFieldLines}
 
 ## Test Plan (test_progress.md)
 
+\`\`\`markdown
 ${testPlanText}
 \`\`\``
 }

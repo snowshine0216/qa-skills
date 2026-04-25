@@ -72,7 +72,6 @@ async function cmdSuggest(runDir, runId) {
     runId: runId || 'unknown',
     costReportRelPath: 'cost_report.json',
     finalReportRelPath: 'qa_plan_final.md',
-    lessonsRelPath: 'lessons_learned.md',
     outputRelPath: 'improvement_suggestions.md',
   })
   const manifestPath = join(runDir, 'suggestion_manifest.json')

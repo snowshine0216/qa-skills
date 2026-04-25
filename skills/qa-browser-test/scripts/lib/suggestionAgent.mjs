@@ -7,8 +7,8 @@ import { writeFile, mkdir } from 'node:fs/promises'
 import { buildSuggestionManifest } from '../../../../lib/cost-tracker/suggestionManifest.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
-export function buildSuggesterPrompt({ runId, costReportRelPath, finalReportRelPath, lessonsRelPath, outputRelPath, skillName = 'qa-browser-test' }) {
-  const manifest = buildSuggestionManifest({ skillName, runId, costReportRelPath, finalReportRelPath, lessonsRelPath, outputRelPath })
+export function buildSuggesterPrompt({ runId, costReportRelPath, finalReportRelPath, outputRelPath, skillName = 'qa-browser-test' }) {
+  const manifest = buildSuggestionManifest({ skillName, runId, costReportRelPath, finalReportRelPath, outputRelPath })
   const baseTask = manifest.requests[0].openclaw.args.task
   return `${baseTask}\n\n${USAGE_REPORTING_INSTRUCTION}\n`
 }
@@ -19,7 +19,6 @@ export function buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir,
     runId,
     costReportRelPath: costReportAvailable ? join(strategyTestRunDir, 'cost_report.json') : '(unavailable)',
     finalReportRelPath: 'final_report.md',
-    lessonsRelPath: '(unavailable)',
     outputRelPath: 'improvement_suggestions.md',
   })
   return {

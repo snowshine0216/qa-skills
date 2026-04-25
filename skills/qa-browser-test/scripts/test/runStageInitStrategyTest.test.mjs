@@ -6,38 +6,26 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+import { createStrategyTestRepoFixture, mustSpawn } from './testHelpers.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE = join(REPO_ROOT, 'skills/qa-browser-test/scripts/lib/runStage.mjs')
 
-function setupRepoFixture(repoRoot) {
-  spawnSync('git', ['init', '-q'], { cwd: repoRoot })
-  spawnSync('git', ['config', 'user.email', 't@t'], { cwd: repoRoot })
-  spawnSync('git', ['config', 'user.name', 'T'], { cwd: repoRoot })
-  spawnSync('git', ['config', 'commit.gpgsign', 'false'], { cwd: repoRoot })
-  mkdirSync(join(repoRoot, 'skills/strategy-test/drafts'), { recursive: true })
-  mkdirSync(join(repoRoot, 'skills/strategy-test/domain-skills/bi-web'), { recursive: true })
-  writeFileSync(join(repoRoot, 'skills/strategy-test/SKILL.md'),
-    '# strategy-test\n\n## Topic map\n\n### By workflow\n\n### By surface\n\n### By UI mechanic\n\n### Benchmarks\n', 'utf8')
-  writeFileSync(join(repoRoot, 'skills/strategy-test/domain-skills/bi-web/README.md'), 'Purpose: BI Web\nRelated:\n', 'utf8')
-  // Mirror the bin script and lib/ used by qa-browser-test
-  spawnSync('cp', ['-R', join(REPO_ROOT, 'bin'), repoRoot])
-  spawnSync('cp', ['-R', join(REPO_ROOT, 'lib'), repoRoot])
-  mkdirSync(join(repoRoot, 'skills/qa-browser-test/scripts/lib'), { recursive: true })
-  spawnSync('cp', ['-R', join(REPO_ROOT, 'skills/qa-browser-test/scripts'), join(repoRoot, 'skills/qa-browser-test')])
-  spawnSync('git', ['add', '.'], { cwd: repoRoot })
-  spawnSync('git', ['commit', '-q', '-m', 'init'], { cwd: repoRoot })
-}
-
 describe('runStage init — strategy-test-run begin integration', () => {
   let repoRoot, runDir, runsRoot, qaPlanPath
   beforeEach(() => {
-    repoRoot = mkdtempSync(join(tmpdir(), 'qabt-init-repo-'))
+    ;({ repoRoot, runsRoot } = createStrategyTestRepoFixture())
     runDir = mkdtempSync(join(tmpdir(), 'qabt-init-rundir-'))
-    runsRoot = mkdtempSync(join(tmpdir(), 'qabt-init-strruns-'))
     qaPlanPath = join(repoRoot, 'qa_plan.md')
-    setupRepoFixture(repoRoot)
+    mkdirSync(join(repoRoot, 'skills/strategy-test/domain-skills/bi-web'), { recursive: true })
+    writeFileSync(join(repoRoot, 'skills/strategy-test/SKILL.md'),
+      '# strategy-test\n\n## Topic map\n\n### By workflow\n\n### By surface\n\n### By UI mechanic\n\n### Benchmarks\n', 'utf8')
+    writeFileSync(join(repoRoot, 'skills/strategy-test/domain-skills/bi-web/README.md'), 'Purpose: BI Web\nRelated:\n', 'utf8')
+    mkdirSync(join(repoRoot, 'skills/qa-browser-test'), { recursive: true })
+    mustSpawn('cp', ['-R', join(REPO_ROOT, 'skills/qa-browser-test/scripts'), join(repoRoot, 'skills/qa-browser-test')])
+    mustSpawn('git', ['add', '.'], { cwd: repoRoot })
+    mustSpawn('git', ['commit', '-q', '-m', 'setup'], { cwd: repoRoot })
     writeFileSync(qaPlanPath, '# QA Plan\n\n## scenario-01\n', 'utf8')
     const task = defaultTask('TEST-INIT-1', qaPlanPath, { library: { urls: { default: 'https://x' }, users: { default: { user: 'u', pass_env: 'P' } } } }, { headless: true })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))

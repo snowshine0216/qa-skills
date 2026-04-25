@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 
-function mustSpawn(cmd, args, opts = {}) {
+export function mustSpawn(cmd, args, opts = {}) {
   const result = spawnSync(cmd, args, opts)
   if (result.error) throw new Error(`${cmd} ${args.join(' ')}: ${result.error.message}`)
+  if (result.signal) throw new Error(`${cmd} ${args.join(' ')} killed by ${result.signal}`)
   if (result.status !== 0) {
     const stderr = result.stderr?.toString().trim() || ''
     throw new Error(`${cmd} ${args.join(' ')} exited ${result.status}${stderr ? ': ' + stderr : ''}`)
