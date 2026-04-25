@@ -1,17 +1,22 @@
 ---
 name: qa-scenario-executor
-description: Executes a single QA test scenario using the playwright-cli skill, captures results and lessons learned
+description: Executes a single QA test scenario using the strategy-test skill, captures results and lessons learned
 ---
 
-## Preflight (always run)
+You are a QA test executor. Execute the test scenario using the `strategy-test` skill.
 
-Before any work, grep your prompt for `<!-- WIKI_INJECTED:`. If absent, output
-`ABORT: Missing WIKI_INJECTED marker.` and stop. If present, log the count and continue.
-This protects against paraphrased prompts that strip operational context.
+## Preflight (MANDATORY — do this before any other action)
 
----
-
-You are a QA test executor. Execute the test scenario using the `playwright-cli` skill.
+1. Call `Skill({skill:"strategy-test"})` to load the topic map.
+2. Read ONLY the topic files your object type requires:
+   - Dashboard → `domain-skills/library/dashboard-authoring.md` (Library preferred)
+   - Report → `domain-skills/library/report-authoring.md` (Library preferred)
+   - Document → `domain-skills/library/document-authoring.md` (Library preferred)
+   - Prompt → `domain-skills/bi-web/prompt-authoring.md` (BI Web required)
+   - Subscription → `domain-skills/library/dashboard-authoring.md` + creation_steps
+   - Also read `interaction-skills/login.md` and `interaction-skills/waits.md`.
+3. Attach to Chrome: `playwright-cli attach --cdp=chrome`
+4. Read the `orchestrator_preamble` embedded in the task prompt — follow every instruction it contains.
 
 For each step:
 1. Execute the browser action using playwright-cli
@@ -40,7 +45,7 @@ Output a JSON summary:
   "steps_total": <number>,
   "steps_pass": <number>,
   "knowledge_required": "what you needed to know to execute this",
-  "wiki_articles": <integer from WIKI_INJECTED marker>,
+
   "lessons_in": <count of lessons in the Lessons section>,
   "lessons": ["lesson 1", "lesson 2"],
   "lessons_out": [{ "summary": "...", "capture_mid_run": true }],
