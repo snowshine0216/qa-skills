@@ -299,10 +299,10 @@ describe('workflowState', () => {
 
     it('isRunCompleted requires final_report (not knowledge_save) to be done', () => {
       const t = defaultTask('R1', '/p', null, {})
-      t.stages.knowledge_save.status = 'completed'
-      expect(isRunCompleted(t)).toBe(false)
-      t.stages.final_report.status = 'completed'
-      expect(isRunCompleted(t)).toBe(true)
+      const withKs = updateStageStatus(t, 'knowledge_save', 'completed')
+      expect(isRunCompleted(withKs)).toBe(false)
+      const withFr = updateStageStatus(withKs, 'final_report', 'completed')
+      expect(isRunCompleted(withFr)).toBe(true)
     })
 
     it('finishStage on final_report sets task.status to completed', () => {

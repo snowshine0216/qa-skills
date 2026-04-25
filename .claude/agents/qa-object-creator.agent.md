@@ -61,8 +61,11 @@ next object — without it, Stage 5 deadlocks.
 
 ```json
 {
+  "object_type": "dashboard",
   "object_name": "QA-PromptN-FivePrompt-Dashboard",
   "status": "created",
+  "location": "path or GUID where the object was saved",
+  "surface": "library | bi-web | webstation",
   "env_info": { "object_id": "...", "location": "..." },
   "screenshots": ["screenshots/QA-PromptN-FivePrompt-Dashboard-final.png"],
   "notes": "Created via Library; required prompt embedded.",
@@ -79,21 +82,6 @@ the `## Usage` token data captured by the cost tracker.
 - Take a screenshot of the error state.
 - Try up to 2 alternative approaches documented in the strategy-test skill.
 - If still failing, set `status: "failed"` in output and describe the blocker.
-
-## Output (JSON)
-
-```json
-{
-  "object_type": "...",
-  "object_name": "...",
-  "status": "created | failed",
-  "location": "path or GUID where the object was saved",
-  "surface": "library | bi-web | webstation",
-  "env_info": { "object_id": "...", "location": "..." },
-  "screenshots": ["path1.png"],
-  "notes": "any issues or alternative approaches used"
-}
-```
 
 ## Usage
 

@@ -33,6 +33,16 @@ describe('eventsLogger', () => {
     expect(events[0].timestamp).toBe('2026-04-25T08:00:00.000Z')
   })
 
+  it('appendEndEvent is idempotent — duplicate end event keeps first timestamp', async () => {
+    await appendStartEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:00.000Z' })
+    await appendEndEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:01.000Z' })
+    await appendEndEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:10.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events[1].kind).toBe('end')
+    expect(events[1].timestamp).toBe('2026-04-25T08:00:01.000Z')
+  })
+
   it('allows distinct attempts for the same stage', async () => {
     await appendStartEvent(runDir, { stage: 'review', attempt: 1, timestamp: '2026-04-25T08:00:00.000Z' })
     await appendEndEvent(runDir, { stage: 'review', attempt: 1, timestamp: '2026-04-25T08:00:05.000Z' })

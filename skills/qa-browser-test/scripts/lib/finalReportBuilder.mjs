@@ -12,7 +12,7 @@ export function buildFinalReportPrompt({
   const perScenarioRows = scenarioResults
     .map(r => {
       const obsList = (r.observations || []).map(o => `    - ${o}`).join('\n')
-      const lessons = (r.lessons_out || [])
+      const lessons = (r.lessons || [])
         .map(l => typeof l === 'string' ? `    - ${l}` : `    - ${l.summary || ''}`)
         .join('\n')
       return [

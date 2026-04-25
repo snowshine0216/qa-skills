@@ -53,8 +53,7 @@ describe('buildObjectCreatorPrompt', () => {
 
   it('embeds env_info JSON-encoded so the agent gets URL/credentials inline', () => {
     const prompt = buildObjectCreatorPrompt(sampleObj, '/tmp/runs/R1', opts)
-    expect(prompt).toContain('mstr1')
-    expect(prompt).toContain('https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary')
+    expect(prompt).toContain(JSON.stringify(sampleObj.env_info, null, 2))
   })
 
   it('throws when strategyTestRunDir is not provided', () => {
@@ -79,8 +78,9 @@ describe('buildObjectCreatorRequest', () => {
   })
 
   it('embeds the prompt in args.task verbatim', () => {
+    const expectedPrompt = buildObjectCreatorPrompt(sampleObj, '/tmp/runs/R1', opts)
     const entry = buildObjectCreatorRequest(sampleObj, '/tmp/runs/R1', 0, opts)
-    expect(entry.openclaw.args.task).toBe(buildObjectCreatorPrompt(sampleObj, '/tmp/runs/R1', opts))
+    expect(entry.openclaw.args.task).toBe(expectedPrompt)
   })
 
   it('includes a label that identifies the object', () => {
