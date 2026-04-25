@@ -1,3 +1,9 @@
+// Pure: build the strategy-test Preflight block prepended to every subagent prompt.
+//
+// Replaces the older wikiPromptHelpers preflight + WIKI_INJECTED marker. There is
+// no machine-readable marker — discipline is enforced by the prompt contract and
+// the orchestrator's existing output_file existence check on each spawn.
+
 export function buildPreamble({ runDir } = {}) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
     throw new Error('strategyTestPreamble.buildPreamble: runDir must be a non-empty string')
