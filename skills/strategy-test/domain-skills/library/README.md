@@ -31,4 +31,5 @@ QA_LIBRARY_<SLOT>_PASS
 - [system-status-banner.md](./system-status-banner.md) — application-scoped banner rendering surface, DOM selector, iframe-isolation quirks. Source: BCIN-2681.
 - [api-patterns.md](./api-patterns.md) — `/api/auth/login` + `X-MSTR-AuthToken`, GET-modify-PUT roundtrip, TZ validation, `objectVersion` staleness. Source: BCIN-2681.
 - [report-editor.md](./report-editor.md) — stable selectors for Report Editor (grid / design view, save dialog, filter panel). Source: report-editor-selectors.
+- [report-authoring.md](./report-authoring.md) — end-to-end workflows: create blank report, add objects to rows/columns, add view filter, save to folder, sort metric column. Source: strategy-test session 2026-04-25.
 - [preferences.md](./preferences.md) — Language preference requires re-login; inspect API for save confirmation.

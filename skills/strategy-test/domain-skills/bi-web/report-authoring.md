@@ -97,6 +97,25 @@ The ObjectBrowser dialog used for Save As follows the same pagination pattern as
 | `Shared Reports > _strategy-test > prompt` | `6E677589CC42E49F55AEBF90AF9129B4` |
 | `Shared Reports > _strategy-test > dashboard` | `06CCA1233543F4FA6F3CDA96157BBBD1` |
 
+## Add metric to REPORT FILTER via drag — context menu blocker
+
+When a metric has been right-clicked previously, the context menu div (`#ReportObjB1`) stays in the DOM and intercepts pointer events. `playwright-cli drag` will fail with "element intercepts pointer events". Hide the menu via JS before dragging.
+
+```bash
+# Dismiss leftover context menu before drag
+playwright-cli eval '() => { document.querySelector("#ReportObjB1").style.display = "none"; return "done"; }'
+# Then drag the metric from Report Objects panel to the REPORT FILTER drop zone
+playwright-cli drag <metric-ref> <filter-drop-zone-ref>
+```
+
+After the drag, the REPORT FILTER shows a qualification row (e.g. "Revenue Greater than or equal to 0") with an **Apply** button. Click Apply to commit the condition before saving.
+
+```bash
+playwright-cli click <apply-button-ref>   # look for button "Apply" in the filter row
+```
+
+**Gotcha:** The context menu `#ReportObjB1` is session-persistent — check for it whenever a prior right-click occurred in the same session.
+
 ## Object browser item title quirk
 
 Items in the object browser use double-space in the `title` attribute:

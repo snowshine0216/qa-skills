@@ -75,6 +75,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 
 ### By surface (read the README when the scenario touches this surface)
 - [domain-skills/library/README.md](domain-skills/library/README.md)     — `/MicroStrategyLibrary/app/...`
+- [domain-skills/library/report-authoring.md](domain-skills/library/report-authoring.md) — create blank report, add objects to rows/columns, view filter, save dialog, sort metric column
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
 

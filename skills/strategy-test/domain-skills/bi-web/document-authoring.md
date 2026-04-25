@@ -75,17 +75,37 @@ If the report dataset has a prompt, the document will prompt the user at run/vie
 playwright-cli click "text=Run Document"  # or "Finish" button
 ```
 
+## Add Dataset button — JS click required
+
+The **Add Dataset** button (`#tbDatasetNew2Button`) inside the Dataset Objects panel is often intercepted by invisible overlay elements. `playwright-cli click` on its `aria-ref` times out. Use a JS click instead:
+
+```bash
+playwright-cli eval '() => { document.querySelector("#tbDatasetNew2Button").click(); return "clicked"; }'
+```
+
+After clicking, the Select Dataset browser opens showing Shared Reports. Navigate with `dblclick` (folder navigation) and single `click` (select report).
+
+## Select Dataset dialog — two OK buttons
+
+The page contains two `<input type="button" value="OK">` elements when the Select Dataset dialog is open. `playwright-cli click` matches the first one (`#ok`) which belongs to a different widget and has no effect. Click the dataset dialog's OK by ID:
+
+```bash
+playwright-cli eval '() => { document.getElementById("id_mstr260").click(); return "clicked OK"; }'
+```
+
+**Gotcha:** `id_mstr260` is the dataset dialog OK as of 2026-04-25. If the dialog fails to close, enumerate with `document.querySelectorAll('input[value="OK"]')` and identify by offsetParent visibility.
+
 ## Known folder IDs (from env.json)
 
 | Path | ID |
 |---|---|
 | `Shared Reports > _strategy-test > report` | `60723D5F6B43E7B183529B91268C29A9` |
-| `Shared Reports > _strategy-test > document` | not yet in env.json — discover and add |
+| `Shared Reports > _strategy-test > document` | `5AE4FB0CF5477B83C0FB6A80D868CB8C` |
 | `Shared Reports > _strategy-test > prompt` | `6E677589CC42E49F55AEBF90AF9129B4` |
 
 ## TODO
 
-- [ ] Discover `documentFolderId` and add to `env.json`.
+- [x] Discover `documentFolderId` and add to `env.json`. (ID: `5AE4FB0CF5477B83C0FB6A80D868CB8C`)
 - [ ] Capture real widget IDs for the Document editor ObjectBrowser.
 - [ ] Verify prompted document prompt-panel selectors.
 
