@@ -2,7 +2,8 @@
 
 **Date:** 2026-04-25
 **Status:** Approved (brainstorming gate)
-**Scope:** `skills/qa-browser-test/`, `.claude/agents/qa-*.agent.md`
+**Scope:** `skills/qa-browser-test/`, `.claude/agents/qa-*.agent.md`,
+reuse of `lib/cost-tracker/`
 
 ## Goal
 
@@ -16,10 +17,13 @@ identified while inspecting the in-progress `Downloads` run:
 2. **`objects_to_create.json` bookkeeping is verified.** After each per-object
    subagent returns, the orchestrator confirms the matching item is now
    `created: true` with populated `env_info` before advancing.
-3. **Phase-level cost tracking covers all stages.** A new `phase_costs.json`
-   is appended to incrementally as each stage completes. Stage 8's final
-   report merges it with the existing `cost_report.json` from
-   `strategy-test-run finalize`.
+3. **Phase-level cost tracking covers all stages.** Reuse the existing
+   `lib/cost-tracker/` infrastructure (already used by `strategy-test`):
+   - `finishStage()` appends start/end events to a per-run JSONL events file
+   - Every subagent prompt gets `USAGE_REPORTING_INSTRUCTION` appended; the
+     subagent writes a `## Usage` block in its output file
+   - Stage 8 calls `aggregateEvents` + `collectUsageReportsWithFallback` to
+     emit `cost_report.json` / `cost_report.md` at the qa-browser-test run dir
 4. **SKILL.md is the single authoritative source.** It absorbs the
    orchestrator-driven stage protocols currently in `reference/stages.md`
    (Stages 2.5, 4.5, 5) and adds the new cost-tracking contract. Target:
@@ -29,15 +33,17 @@ identified while inspecting the in-progress `Downloads` run:
 
 1. **Sequential dispatch for Stage 5 strategy objects.** Avoids JSON write
    races and lets later objects reference earlier objects' GUIDs.
-2. **Subagents do NOT compute or report token cost.** Token data comes from
-   the runtime (Copilot CLI / Claude Agent tool) at dispatch time. Subagents
-   only add `started_at` / `completed_at` to their result files so wall-clock
-   duration is captured even when the runtime omits it.
-3. **`phase_costs.json` is incremental and survives partial runs.** Cost data
-   is available from Stage 1 onward, even if Stage 7 (`knowledge_save`) never
-   completes.
-4. **`final_report.md` degrades gracefully.** If `cost_report.json` is
-   missing (Stage 7 skipped), only the per-phase table is rendered.
+2. **Subagents report their own token cost via `## Usage` block.** This is
+   the existing convention — 7 of 8 qa-* agents already document it.
+   `qa-object-creator` is the only missing one and gets updated.
+3. **Reuse `lib/cost-tracker/` end-to-end.** No new parsers, no new
+   aggregators, no new schemas. The Stage 8 summarizer calls
+   `collectUsageReportsWithFallback` + `aggregateEvents` exactly as
+   `strategy-test` does in `costRecordingCli.mjs`.
+4. **Run-level (orchestrator main-session) cost is captured via
+   `run_usage.json`** seeded at run init — same pattern as
+   `lib/strategy-test/usageCapture.mjs`. Optional: when absent, the report
+   shows only per-subagent costs.
 5. **`reference/stages.md` is deleted, not deprecated.** SKILL.md is the
    single source. `reference/cli-flags.md` stays — different concern.
 
@@ -48,94 +54,106 @@ Stage 5 (object_creation)
 ├── runStage.mjs reads objects_to_create.json
 ├── For each strategy_object with created:false → emit one manifest entry:
 │     {agentName: "qa-object-creator",
-│      args: { task, objects_to_create_path, output_file: object_result_<name>.json }}
+│      args: { task: <prompt + USAGE_REPORTING_INSTRUCTION>,
+│              objects_to_create_path,
+│              output_file: object_result_<name>.json }}
 ├── For each standalone_file with created:false → emit one entry:
-│     {agentName: "qa-standalone-file-creator", ...}
+│     {agentName: "qa-standalone-file-creator", ...}  (unchanged)
 └── Manifest written to spawn_manifest_objects.json; stage exits.
 
 Orchestrator loop (existing)
 ├── Reads manifest entries sequentially
 ├── Dispatches each via runSubagent(agentName, task)
 ├── Waits for output_file to exist (max 3 attempts)
-├── Captures runtime cost (input_tokens, output_tokens, model)
-├── Appends to phase_costs.json under matching stage entry
 └── Verifies objects_to_create.json[name].created === true before next entry
 
+Subagents (every text-output agent)
+├── Receive task prompt with USAGE_REPORTING_INSTRUCTION appended
+├── Append `## Usage` block to their output file (or write usage_<stage>.json sidecar)
+└── Already implemented for 7 of 8 qa-* agents — extend to qa-object-creator
+
 workflowState.finishStage()
-├── Records duration_ms in task.json (existing)
-└── Appends to phase_costs.json (NEW): {stage, status, started_at,
-    completed_at, duration_ms, agents_dispatched: []}
+├── Records timestamps in task.json (existing)
+└── Appends start/end events (NEW) to <runDir>/events.jsonl using
+    buildStartEvent / buildEndEvent from lib/cost-tracker/index.mjs
+
+Stage 1 (init) — in addition to existing work:
+└── Calls seedRunUsageFile equivalent → <runDir>/run_usage.json
+    (same shape as lib/strategy-test/usageCapture.mjs)
 
 Stage 8 (final_report)
-├── qa-run-summarizer receives phase_costs_path + cost_report_path
-├── Reads both; renders Phase Cost Summary + Strategy-Test Cost Summary
-└── If cost_report.json absent → only phase summary rendered
+├── qa-run-summarizer receives:
+│     - phase_events_path: <runDir>/events.jsonl
+│     - phase_stage_files: { dependency_classification: "objects_to_create.json",
+│                            test_plan: "test_progress.md",
+│                            review: "review_result.md",
+│                            object_creation: ["object_result_*.json"],
+│                            execution: ["scenario_result_*.json"], ... }
+│     - run_usage_path: <runDir>/run_usage.json (optional)
+│     - strategy_test_cost_report_path: <strategyTestRunDir>/cost_report.json (optional)
+├── Calls collectUsageReportsWithFallback + aggregateEvents
+└── Writes:
+      - <runDir>/cost_report.json — qa-browser-test run-level aggregate
+      - <runDir>/cost_report.md — human-readable summary
+      - <runDir>/final_report.md — full report including Cost Summary section
 ```
 
 ## Component changes
 
 ### `skills/qa-browser-test/scripts/lib/runStage.mjs`
 
-**Stage 5 (`runObjectCreation` and friends):**
+**Stage 5 (`runObjectCreation`):**
 
 - Replace the current "emit one batch manifest" path with a per-entry builder.
 - Each strategy_object becomes one `entries[]` item with
-  `agentName: "qa-object-creator"` and `args.output_file:
+  `agentName: "qa-object-creator"`, prompt that ends with
+  `USAGE_REPORTING_INSTRUCTION`, and `args.output_file:
   object_result_<name>.json`.
 - Each standalone_file remains one entry with
-  `agentName: "qa-standalone-file-creator"` (same as today).
-- Manifest is still written to `spawn_manifest_objects.json` and the stage
-  still exits 0.
+  `agentName: "qa-standalone-file-creator"`. Note: standalone-file prompts
+  intentionally do NOT include `USAGE_REPORTING_INSTRUCTION` (the file
+  output would be corrupted by a markdown block); the existing test
+  `standaloneFileCreatorBuilder.test.mjs:107` enforces this.
+- Manifest still written to `spawn_manifest_objects.json`; stage still
+  exits 0.
 - Resume semantics unchanged: items already `created: true` are skipped on
   re-run.
 
+**Stage 1 (`runInit`):**
+
+- After existing work, call `seedRunUsageFile(<runDir>)` (port the helper
+  from `lib/strategy-test/usageCapture.mjs` or factor it into
+  `lib/cost-tracker/runUsageCapture.mjs` and import from both places).
+
 **Stage 8 (`runFinalReport`):**
 
-- Add `phase_costs_path` to the manifest's `args` so `qa-run-summarizer`
-  receives it alongside `cost_report_path`.
-- Both fields are passed even if the files don't yet exist (subagent handles
-  absence).
+- Add to the manifest's `args`:
+  - `phase_events_path: <runDir>/events.jsonl`
+  - `phase_stage_files: { ... }` — map of stage → primary output file path
+  - `run_usage_path: <runDir>/run_usage.json`
+  - `strategy_test_cost_report_path: <strategyTestRunDir>/cost_report.json`
+    (optional)
+- All paths are passed even if files don't yet exist (subagent handles
+  absence gracefully).
 
 ### `skills/qa-browser-test/scripts/lib/workflowState.mjs`
 
 **`finishStage(task, run, stageName, opts)`:**
 
-- After the existing `task.json` / `run.json` updates, append a single entry
-  to `<runDir>/phase_costs.json`:
-  ```json
-  {
-    "stage": "object_creation",
-    "status": "completed",
-    "started_at": "...",
-    "completed_at": "...",
-    "duration_ms": 14200,
-    "agents_dispatched": []
-  }
-  ```
-- Read–modify–write atomically (existing `writeJson` already does this).
-- Idempotent: if the file already contains an entry for this stage with
-  `status: completed`, skip the append.
-- `agents_dispatched[]` starts empty. The orchestrator (or `recordAgentCost`
-  helper) appends to it during dispatch.
+- After the existing `task.json` / `run.json` updates, append
+  `buildEndEvent({ stage: stageName, attempt, timestamp: now })` to
+  `<runDir>/events.jsonl`.
+- Idempotent: skip the append if the last `end` event for this
+  `(stage, attempt)` is already present (avoid duplicates on resume).
 
-**New helper `recordAgentCost(runDir, stageName, entry)`:**
+**`beginStage(task, run, stageName, opts)`:**
 
-- Appends one agent dispatch record to the matching stage's
-  `agents_dispatched[]` in `phase_costs.json`.
-- Entry shape:
-  ```json
-  {
-    "agentName": "qa-object-creator",
-    "object": "QA-PromptN-FivePrompt-Dashboard",
-    "duration_ms": 4200,
-    "input_tokens": 1234,
-    "output_tokens": 567,
-    "model": "claude-sonnet-4-6"
-  }
-  ```
-- Token / model fields are optional — omitted when the runtime doesn't
-  report them.
-- Used by the orchestrator after every `runSubagent` call.
+- Symmetric: append `buildStartEvent({ stage, attempt, timestamp })`.
+- Idempotent: skip if a start event for this `(stage, attempt)` already
+  exists.
+
+**No new schemas.** `events.jsonl` is JSONL with the exact shape produced
+by `buildStartEvent` / `buildEndEvent` (already exercised by strategy-test).
 
 ### `skills/qa-browser-test/SKILL.md`
 
@@ -143,86 +161,114 @@ Stage 8 (final_report)
   protocols verbatim from `reference/stages.md`.
 - Replace the brief Stage 5 description with the new per-object spawning
   protocol (see Architecture).
-- Add a new **Cost Tracking** section explaining `phase_costs.json` and the
-  `recordAgentCost` contract.
-- Update the Pipeline table's Stage 5 row to reference per-object subagents
-  rather than orchestrator-driven creation.
+- Add a new **Cost Tracking** section with three short subsections:
+  - *Stage events* — what `finishStage` writes
+  - *Subagent usage* — every text-output subagent appends `## Usage`;
+    standalone-file creators don't (would corrupt files)
+  - *Orchestrator session usage* — `run_usage.json` is optional, seeded
+    at Stage 1
+- Update the Pipeline table's Stage 5 row to reference per-object subagents.
 - Target line count: 200–300. Estimated final length: 240–280 lines.
 - Delete `reference/stages.md` after migration.
 
 ### `.claude/agents/qa-object-creator.agent.md`
 
-- Document that the task prompt always includes `objects_to_create_path`
-  (absolute path).
-- Add a **Final action** requirement: write
-  `<runDir>/object_result_<object_name>.json` with
-  `{ object_name, status, env_info, screenshots, notes, started_at,
-  completed_at }` as the final action. This file is the orchestrator's
-  completion sentinel.
-- Existing Preflight, Bookkeeping, and Failure handling sections remain
-  unchanged.
+Three additions:
+
+1. **Add the `## Usage` clause** the other 7 qa-* agents have:
+   > "Always include the `## Usage` section exactly as instructed in the
+   > prompt. Do not omit it — the cost tracker relies on it."
+2. Document that the task prompt always includes `objects_to_create_path`
+   (absolute path).
+3. Add a **Final action** requirement: write
+   `<runDir>/object_result_<object_name>.json` with
+   `{ object_name, status, env_info, screenshots, notes, started_at,
+   completed_at }`. This file is the orchestrator's completion sentinel
+   AND carries the wall-clock timing that supplements the `## Usage`
+   token data.
+
+Existing Preflight, Bookkeeping, and Failure handling sections remain
+unchanged.
 
 ### `.claude/agents/qa-dep-classifier.agent.md`
 
-- Add `creation_profile` to the strategy_object schema (it already appears
-  in real outputs but is not formally documented).
+- Add `creation_profile` to the strategy_object schema (already appears in
+  real outputs but is not formally documented).
 - No other changes.
 
 ### `.claude/agents/qa-run-summarizer.agent.md`
 
-- Add `phase_costs_path` to the inputs list.
-- Add a **Phase Cost Summary** template section: a table with columns
-  `stage | duration | agents | total tokens (if available)`.
-- Document graceful degradation: when `cost_report.json` is absent, only the
-  Phase Cost Summary is rendered (no Strategy-Test Cost section).
+- Add inputs: `phase_events_path`, `phase_stage_files`, `run_usage_path`,
+  `strategy_test_cost_report_path`.
+- Add a **Cost Summary** template section: a table with columns
+  `stage | attempt | duration | input_tok | output_tok | cache_read |
+  cache_creation | total | source`.
+- Document graceful degradation: when `run_usage.json` is absent, the
+  per-subagent rows are still rendered. When the strategy-test cost report
+  is absent, only the qa-browser-test row breakdown is shown.
+- The summarizer must use `collectUsageReportsWithFallback` + 
+  `aggregateEvents` from `lib/cost-tracker/`. Do NOT re-implement.
 
 ### `.claude/agents/improvement-suggester.agent.md`
 
-- Add `phase_costs.json` as a fallback input when `cost_report.json` is
-  absent.
+- Add `<runDir>/cost_report.json` (qa-browser-test top-level, written by
+  Stage 8) to the inputs list. Falls back to `events.jsonl` + per-stage
+  usage when the report isn't yet written.
 - Document that suggestions can reference per-stage timing
-  (e.g. "Stage 5 took 8 minutes for 12 objects — consider parallelizing").
+  (e.g. "Stage 5 took 8 minutes for 12 objects — investigate
+  per-object overhead").
 
-### `.claude/agents/qa-scenario-executor.agent.md` and `qa-standalone-file-creator.agent.md`
+### `.claude/agents/qa-scenario-executor.agent.md`
 
-- Add `started_at` / `completed_at` to the output JSON schema.
-- No other changes — neither agent computes token costs.
+- Add `started_at` / `completed_at` to the output JSON schema for
+  `scenario_result_<id>.json` (supplements the `## Usage` block already
+  required).
+
+### `.claude/agents/qa-standalone-file-creator.agent.md`
+
+- No change to the `## Usage` reporting clause (it already states the
+  contract). Add `started_at` / `completed_at` to the result file written
+  alongside the data file (NOT inside the data file itself).
 
 ## Data files
 
-### `<runDir>/phase_costs.json`
+### `<runDir>/events.jsonl`
 
-Created by `finishStage()` on first stage completion. Schema:
+Created by `beginStage` / `finishStage` on the first stage transition.
+JSONL — one event per line, each produced by `buildStartEvent` /
+`buildEndEvent`:
+
+```jsonl
+{"kind":"start","stage":"init","attempt":1,"timestamp":"2026-04-25T08:00:00.000Z"}
+{"kind":"end","stage":"init","attempt":1,"timestamp":"2026-04-25T08:00:01.500Z"}
+{"kind":"start","stage":"dependency_classification","attempt":1,"timestamp":"..."}
+```
+
+### `<runDir>/run_usage.json`
+
+Seeded by Stage 1 with the canonical shape from `usageCapture.mjs`:
 
 ```json
-[
-  {
-    "stage": "init",
-    "status": "completed",
-    "started_at": "2026-04-25T08:00:00.000Z",
-    "completed_at": "2026-04-25T08:00:01.500Z",
-    "duration_ms": 1500,
-    "agents_dispatched": []
-  },
-  {
-    "stage": "object_creation",
-    "status": "completed",
-    "started_at": "...",
-    "completed_at": "...",
-    "duration_ms": 840000,
-    "agents_dispatched": [
-      {
-        "agentName": "qa-object-creator",
-        "object": "QA-PromptN-FivePrompt-Dashboard",
-        "duration_ms": 70000,
-        "input_tokens": 8200,
-        "output_tokens": 1100,
-        "model": "claude-sonnet-4-6"
-      }
-    ]
+{
+  "requested": true,
+  "captured_keys": [],
+  "missing_keys": [],
+  "coverage_status": "not_reported",
+  "breakdown_status": "not_reported",
+  "totals": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cache_read_tokens": 0,
+    "cache_creation_tokens": 0,
+    "total_tokens": 0
   }
-]
+}
 ```
+
+The runtime (Claude Code session usage tracker, Copilot session report,
+or a post-run hook) populates the `totals` and `captured_keys` fields.
+When the runtime cannot supply these values, the file remains in its
+seed state and the cost report omits the run-level row.
 
 ### `<runDir>/object_result_<name>.json`
 
@@ -240,37 +286,58 @@ Written by `qa-object-creator` as its final action. Schema:
 }
 ```
 
+The token-usage data lives in the agent's `## Usage` block in its
+chat-message response (parsed by `collectUsageReportsWithFallback` via
+`agentUsageBlock` candidate match) — it is NOT duplicated inside this
+JSON file.
+
+### `<runDir>/cost_report.json` and `<runDir>/cost_report.md`
+
+Generated by Stage 8 `qa-run-summarizer` via `aggregateEvents`. Same
+schema as the strategy-test `cost_report.json` — already documented in
+`lib/cost-tracker/index.mjs`.
+
 ## Backward compatibility
 
-- **Existing runs** (e.g. `BCED-4945`) already have `cost_report.json` from
-  the old pipeline and are unaffected.
+- **Existing runs** (e.g. `BCED-4945`) already have a strategy-test
+  `cost_report.json` from the old pipeline. The new top-level
+  `<runDir>/cost_report.json` is additive — old runs simply lack it.
 - **In-progress runs** (e.g. `Downloads`, currently at `object_creation`)
-  resume cleanly: `finishStage()` will start emitting `phase_costs.json`
-  from the next completed stage onward; earlier stages are absent but the
-  file is still valid.
+  resume cleanly: `events.jsonl` will start being written from the next
+  stage transition onward. Earlier stages have no events; the cost
+  report shows them as "missing" rows but doesn't fail.
 - **`reference/stages.md` deletion** is safe — no production code reads
   the file at runtime; only humans / agents do.
 
 ## Testing
 
-- **Unit tests** for `recordAgentCost` and the new `finishStage` append
-  path in `scripts/test/workflowState.test.mjs`.
+- **Unit tests** for the new `beginStage` / `finishStage` event-write
+  paths in `scripts/test/workflowState.test.mjs`. Verify idempotency
+  (no duplicate events on resume).
 - **Unit tests** for the new Stage 5 manifest builder (one entry per
-  uncreated strategy_object) in `scripts/test/runStage*.test.mjs`.
+  uncreated strategy_object, each with `USAGE_REPORTING_INSTRUCTION`
+  appended) in `scripts/test/runStage*.test.mjs`.
 - **Integration test:** dry-run Stage 5 against `Downloads/objects_to_create.json`
   fixture; assert manifest contains N entries with `agentName:
-  qa-object-creator`.
+  qa-object-creator` and that each entry's `task` includes the usage
+  instruction.
 - **Integration test:** end-to-end mini run that completes Stages 1–8
-  against a stubbed runtime; assert `phase_costs.json` contains entries
-  for every completed stage and `final_report.md` includes the Phase Cost
-  Summary section.
+  against a stubbed runtime; assert `<runDir>/events.jsonl` contains
+  matched start/end pairs for every completed stage and
+  `<runDir>/cost_report.json` is generated by Stage 8 with a row for
+  each stage.
 - **SKILL.md line-count assertion:** add a test that fails if SKILL.md
   drifts outside 200–300 lines.
+- **`qa-object-creator.agent.md` lint:** add a test that asserts the
+  `## Usage` clause is present (mirror the existing tests for the other
+  qa-* agents).
 
 ## Out of scope
 
 - Parallel dispatch of strategy objects (sequential only — locked).
-- Token-cost introspection inside subagents (runtime captures it).
+- Inventing a new cost schema — we reuse `lib/cost-tracker/` fully.
+- Auto-population of `run_usage.json` by Claude Code — that's a runtime
+  concern; this spec only seeds the file and reads it if populated.
 - Migration of historical runs' cost data into the new format.
 - Changes to `qa-test-planner`, `qa-test-reviewer`, `qa-reviewer`, or
   `qa-wiki-compiler` — these agents already have correct scoping.
