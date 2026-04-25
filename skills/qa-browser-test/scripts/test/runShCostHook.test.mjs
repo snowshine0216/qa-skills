@@ -6,13 +6,10 @@ import { fileURLToPath } from 'node:url'
 const SKILL_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 describe('run.sh cost tracker wiring (smoke)', () => {
-  it('references costTrackerHook start/end/aggregate invocations in run.sh', async () => {
-    // Use --status which short-circuits the full pipeline but still exercises run.sh.
-    // We only verify grep presence of `costTrackerHook.mjs` in run.sh; deeper behavior
-    // is covered by costTrackerHook.test.mjs.
+  it('does not reference costTrackerHook invocations in run.sh (removed in strategy-test refactor)', async () => {
+    // costTrackerHook was removed from run.sh as part of the strategy-test delegation refactor.
+    // This test guards against accidental re-introduction.
     const raw = await readFile(join(SKILL_ROOT, 'run.sh'), 'utf8')
-    expect(raw).toMatch(/costTrackerHook\.mjs["']?\s+start/)
-    expect(raw).toMatch(/costTrackerHook\.mjs["']?\s+end/)
-    expect(raw).toMatch(/costTrackerHook\.mjs["']?\s+aggregate/)
+    expect(raw).not.toMatch(/costTrackerHook\.mjs/)
   })
 })

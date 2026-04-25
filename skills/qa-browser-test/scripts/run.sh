@@ -310,19 +310,12 @@ fi
 # Stage runner
 run_stage() {
   local stage_name="$1"; shift
-  node "${SCRIPT_DIR}/lib/costTrackerHook.mjs" start "${RUN_DIR}" "${stage_name}" 2>/dev/null || true
   local out
   out=$(node "${SCRIPT_DIR}/lib/runStage.mjs" "${stage_name}" "${RUN_DIR}" "$@")
   local rc=$?
-  node "${SCRIPT_DIR}/lib/costTrackerHook.mjs" end "${RUN_DIR}" "${stage_name}" 2>/dev/null || true
   printf '%s\n' "${out}"
-  if [[ ${rc} -ne 0 ]]; then
-    exit ${rc}
-  fi
-  if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then
-    node "${SCRIPT_DIR}/lib/costTrackerHook.mjs" aggregate "${RUN_DIR}" --run-id "${RUN_ID}" 2>/dev/null || true
-    exit 0
-  fi
+  if [[ ${rc} -ne 0 ]]; then exit ${rc}; fi
+  if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then exit 0; fi
 }
 
 # Early-exit modes: profile registry list/delete (no run state needed)
@@ -340,21 +333,18 @@ fi
 log_info "--- Stage 1: Init ---"
 run_stage init --qa-plan "${QA_PLAN:-}"
 
-log_info "--- Stage 2: Knowledge Retrieval ---"
-run_stage knowledge_retrieval
-
-log_info "--- Stage 3: Dependency Classification ---"
+log_info "--- Stage 2: Dependency Classification ---"
 run_stage dependency_classification
 
-log_info "--- Stage 3.5: Profile Collection ---"
+log_info "--- Stage 2.5: Profile Collection ---"
 run_stage profile_collection \
   ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"} \
   ${PROFILE_NAME:+--profile "${PROFILE_NAME}"}
 
-log_info "--- Stage 4: Test Plan Creation ---"
+log_info "--- Stage 3: Test Plan Creation ---"
 run_stage test_plan
 
-log_info "--- Stage 5: Review ---"
+log_info "--- Stage 4: Review ---"
 run_stage review
 
 if [[ -n "${DRY_RUN}" ]]; then
@@ -362,31 +352,25 @@ if [[ -n "${DRY_RUN}" ]]; then
   exit 0
 fi
 
-log_info "--- Stage 5.5: User Plan Approval ---"
+log_info "--- Stage 4.5: User Plan Approval ---"
 run_stage user_plan_approval
 
-log_info "--- Stage 6: Object Creation ---"
+log_info "--- Stage 5: Object Creation ---"
 run_stage object_creation
 
-log_info "--- Stage 7: Test Execution ---"
+log_info "--- Stage 6: Test Execution ---"
 run_stage execution --scenario-timeout "${SCENARIO_TIMEOUT}"
 
-log_info "--- Stage 8: Learning Capture ---"
-run_stage learning
+log_info "--- Stage 7: Knowledge Save ---"
+run_stage knowledge_save
 
-log_info "--- Stage 9: Knowledge Injection ---"
-run_stage knowledge_injection
-
-log_info "--- Stage 10: Final Report ---"
+log_info "--- Stage 8: Final Report ---"
 run_stage final_report
 
-log_info "--- Stage 10.5: Improvement Suggestions ---"
+log_info "--- Stage 8.5: Improvement Suggestions ---"
 run_stage suggestion_generation
 
-log_info "--- Stage 11: GitHub Issues ---"
+log_info "--- Stage 9: GitHub Issues ---"
 run_stage github_issues
-
-log_info "--- Aggregating cost report ---"
-node "${SCRIPT_DIR}/lib/costTrackerHook.mjs" aggregate "${RUN_DIR}" --run-id "${RUN_ID}" 2>/dev/null || true
 
 log_info "=== qa-browser-test Complete: ${RUN_ID} ==="
