@@ -37,7 +37,8 @@ After confirming the object was created successfully:
 
 ```bash
 # Flip created: true and populate env_info in objects_to_create.json
-# Use the path provided in the task as objects_to_create_path
+# The task prompt always includes an absolute objects_to_create_path under the
+# "Bookkeeping target" header — use that exact path; never guess.
 node -e "
 const fs = require('fs');
 const p = process.argv[1];
@@ -51,6 +52,27 @@ fs.writeFileSync(p, JSON.stringify(data, null, 2));
 ```
 
 Update `objects_to_create.json` **immediately** — do not batch after multiple objects.
+
+## Final action (REQUIRED — orchestrator's completion sentinel)
+
+After the bookkeeping write succeeds, write `<runDir>/object_result_<object_name>.json`
+with the schema below. The orchestrator polls for this file before dispatching the
+next object — without it, Stage 5 deadlocks.
+
+```json
+{
+  "object_name": "QA-PromptN-FivePrompt-Dashboard",
+  "status": "created",
+  "env_info": { "object_id": "...", "location": "..." },
+  "screenshots": ["screenshots/QA-PromptN-FivePrompt-Dashboard-final.png"],
+  "notes": "Created via Library; required prompt embedded.",
+  "started_at": "2026-04-25T08:10:00.000Z",
+  "completed_at": "2026-04-25T08:11:10.000Z"
+}
+```
+
+`started_at` / `completed_at` are wall-clock ISO-8601 strings that supplement
+the `## Usage` token data captured by the cost tracker.
 
 ## Failure handling
 
@@ -72,3 +94,7 @@ Update `objects_to_create.json` **immediately** — do not batch after multiple 
   "notes": "any issues or alternative approaches used"
 }
 ```
+
+## Usage
+
+Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
