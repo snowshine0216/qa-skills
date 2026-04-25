@@ -108,7 +108,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
       // Write task.json with review = in_progress, iteration = 0
       const task = makeReviewInProgressTask('REVIEW-LOOP-01', 0)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('REVIEW-LOOP-01')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('REVIEW-LOOP-01'), strategy_test_run_dir: '/tmp/test-st-run-dir' }))
 
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
         env: { ...process.env },
@@ -146,7 +146,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
       // iteration = 3 → max reached, must proceed to completed
       const task = makeReviewInProgressTask('REVIEW-LOOP-02', 3)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('REVIEW-LOOP-02')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('REVIEW-LOOP-02'), strategy_test_run_dir: '/tmp/test-st-run-dir' }))
 
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
         env: { ...process.env },
@@ -178,7 +178,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
 
       const task = makeReviewInProgressTask('REVIEW-LOOP-03', 0)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('REVIEW-LOOP-03')))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('REVIEW-LOOP-03'), strategy_test_run_dir: '/tmp/test-st-run-dir' }))
 
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
         env: { ...process.env },

@@ -304,23 +304,19 @@ async function runDependencyClassification(state, opts) {
   const qaPlanText = await readFile(qaPlanPath, 'utf8')
   const parsedPlan = parseQaPlan(qaPlanText)
 
-  // Read wiki knowledge from Stage 2 (mirror testPlanBuilder pattern) — blank if absent
-  let wikiKnowledge = ''
-  try {
-    wikiKnowledge = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
-  } catch { /* wiki knowledge not available — prompt will embed WIKI_INJECTED: 0 */ }
-
   // Read the envs structure written in Stage 1 so the classifier knows which roles are configured
   const envInfoForDep = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
+  const strategyTestRunDir = run.strategy_test_run_dir
+  if (!strategyTestRunDir) throw new Error('runDependencyClassification: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+
   // Build and write spawn manifest
-  const prompt = buildDepClassifierPrompt(qaPlanText, task.run_id, opts.runDir, wikiKnowledge, envInfoForDep)
+  const prompt = buildDepClassifierPrompt(qaPlanText, task.run_id, opts.runDir, { strategyTestRunDir }, envInfoForDep)
   const manifest = buildDepClassifierManifest(opts.runDir, prompt)
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'dependency_classification:build', {
     scenarioCount: parsedPlan.scenarios?.length || 0,
     promptLength: prompt.length,
-    wikiArticles: wikiKnowledge ? Number(wikiKnowledge.match(/\*\*Articles loaded\*\*:\s*(\d+)/)?.[1] ?? 0) : 0,
   }))
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_dep_classifier.json')
@@ -450,12 +446,6 @@ async function runTestPlan(state, opts) {
   // Read env info
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
-  // Read wiki knowledge if available (written during init stage)
-  let wikiKnowledge = ''
-  try {
-    wikiKnowledge = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
-  } catch { /* wiki knowledge not available — proceed without it */ }
-
   // Read objects_to_create.json for prerequisite context
   const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
 
@@ -465,10 +455,13 @@ async function runTestPlan(state, opts) {
     feedback = await readFile(join(opts.runDir, 'review_feedback.md'), 'utf8')
   } catch { /* no feedback — first write */ }
 
+  const strategyTestRunDir = run.strategy_test_run_dir
+  if (!strategyTestRunDir) throw new Error('runTestPlan: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+
   // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt
   const prompt = feedback
-    ? buildRewritePrompt(parsedPlan, envInfo, feedback, wikiKnowledge, objectsToCreate, opts.runDir)
-    : buildTestPlanPrompt(parsedPlan, envInfo, wikiKnowledge, objectsToCreate, opts.runDir)
+    ? buildRewritePrompt(parsedPlan, envInfo, feedback, { strategyTestRunDir }, objectsToCreate, opts.runDir)
+    : buildTestPlanPrompt(parsedPlan, envInfo, { strategyTestRunDir }, objectsToCreate, opts.runDir)
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
 
   // Debug: test plan build
@@ -569,14 +562,11 @@ async function runReview(state, opts) {
   // Read objects_to_create.json for review context
   const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
 
-  // Read wiki knowledge so the reviewer prompt carries WIKI_INJECTED: N (not 0)
-  let reviewWiki = ''
-  try {
-    reviewWiki = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
-  } catch { /* no wiki — marker will say 0 */ }
+  const strategyTestRunDir = run.strategy_test_run_dir
+  if (!strategyTestRunDir) throw new Error('runReview: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
   const rubrics = buildRubrics()
-  const prompt = buildReviewPrompt({ testPlanText: testPlanMd, rubrics, objectsToCreate, wikiKnowledge: reviewWiki })
+  const prompt = buildReviewPrompt({ testPlanText: testPlanMd, rubrics, objectsToCreate, strategyTestRunDir })
 
   // Debug: review dispatch
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:dispatch', {
@@ -759,9 +749,15 @@ export async function runObjectCreation(state, opts) {
   // 2. AskUserQuestion for env_info on each strategy object
   // 3. Spawning qa-standalone-file-creator subagents for files
   // 4. Driving browser directly for strategy objects
-  const requests = standaloneFiles.map((f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i))
+  const strategyTestRunDir = run.strategy_test_run_dir
+  if (!strategyTestRunDir) throw new Error('runObjectCreation: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  const requests = standaloneFiles.map((f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, { strategyTestRunDir }))
+
+  const { buildPreamble } = await import('./strategyTestPreamble.mjs')
+  const orchestratorPreamble = buildPreamble({ runDir: strategyTestRunDir })
 
   const manifest = {
+    orchestrator_preamble: orchestratorPreamble,
     pending_standalone_files: standaloneFiles.map(f => ({
       name: f.name,
       target_path: f.target_path,
