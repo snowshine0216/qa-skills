@@ -55,3 +55,52 @@ describe('buildFinalReportPrompt — strategyTestRunDir', () => {
     })).toThrow('strategyTestRunDir is required')
   })
 })
+
+describe('buildFinalReportPrompt — cost-tracking inputs', () => {
+  const baseArgs = {
+    runId: 'R1',
+    runDir: '/tmp/runs/R1',
+    summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+    scenarioResults: [],
+    outputFile: '/tmp/runs/R1/final_report.md',
+    strategyTestRunDir: '/tmp/strategy-test/runs/R1',
+  }
+
+  it('includes phase_events_path pointing at events.jsonl', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toContain('/tmp/runs/R1/events.jsonl')
+  })
+
+  it('includes run_usage_path pointing at run_usage.json', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toContain('/tmp/runs/R1/run_usage.json')
+  })
+
+  it('includes strategy_test_cost_report_path under the strategy-test run dir', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toContain('/tmp/strategy-test/runs/R1/cost_report.json')
+  })
+
+  it('lists per-stage candidate output files for usage parsing', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toContain('test_progress.md')
+    expect(prompt).toContain('review_result.md')
+  })
+
+  it('instructs the agent to call collectUsageReportsWithFallback + aggregateEvents', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toMatch(/collectUsageReportsWithFallback/)
+    expect(prompt).toMatch(/aggregateEvents/)
+  })
+
+  it('requires a Cost Summary section in the report template', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toContain('## Cost Summary')
+  })
+
+  it('still works when costReportAvailable is false (graceful degradation)', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, costReportAvailable: false })
+    expect(prompt).toContain('cost_report.json unavailable')
+    expect(prompt).toContain('## Cost Summary')
+  })
+})

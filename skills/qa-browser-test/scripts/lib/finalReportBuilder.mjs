@@ -24,9 +24,17 @@ export function buildFinalReportPrompt({
     })
     .join('\n\n')
 
+  const phaseEventsPath = join(runDir, 'events.jsonl')
+  const runUsagePath = join(runDir, 'run_usage.json')
+  const strategyTestCostReport = join(strategyTestRunDir, 'cost_report.json')
+
   const costReportLines = costReportAvailable
     ? `- \`${strategyTestRunDir}/cost_report.json\` — strategy-test consolidated cost / finding report\n- \`${strategyTestRunDir}/cost_report.md\` — human-readable cost summary`
     : `- (cost_report.json unavailable — knowledge_save was skipped)`
+
+  const costReportNote = costReportAvailable
+    ? `- \`${strategyTestCostReport}\` — strategy-test consolidated cost report`
+    : `- (cost_report.json unavailable — knowledge_save was skipped; use events.jsonl + run_usage.json only)`
 
   return `You are a QA run summarizer. Build the final, customer-facing report for run ${runId}.
 
@@ -36,6 +44,17 @@ export function buildFinalReportPrompt({
 - \`scenario_result_scenario-NN.json\` (one per scenario) under ${runDir} — authoritative per-scenario data
 - \`screenshots/<scenario-id>/\` under ${runDir} — referenceable screenshots
 ${costReportLines}
+
+## Cost-tracking inputs
+
+Use these to populate the Cost Summary section:
+
+- \`${phaseEventsPath}\` — phase-level cost events (one JSON line per phase completion)
+- \`${runUsagePath}\` — aggregated run-level usage (token counts, cost totals)
+- Per-stage candidate usage files (check each scenario dir for): \`test_progress.md\`, \`review_result.md\`
+${costReportNote}
+
+To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stage files, then call \`aggregateEvents\` on \`${phaseEventsPath}\` to reconcile phase-level costs. Prefer \`run_usage.json\` as the authoritative total when available.
 
 ## Required output (write to ${outputFile} via the Write tool)
 
@@ -57,6 +76,9 @@ ${costReportLines}
 
 ## Per-Scenario Detail
 (condensed per-scenario block: title, status, knowledge_required, key observations)
+
+## Cost Summary
+(total tokens used, total cost in USD broken down by phase if available; source from run_usage.json + events.jsonl + strategy-test cost_report.json)
 
 ## Per-scenario raw input (use as ground truth)
 
