@@ -18,7 +18,6 @@ import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
 
 export const STAGE_ORDER = [
   'init',
-  'knowledge_retrieval',
   'dependency_classification',
   'profile_collection',
   'test_plan',
@@ -26,8 +25,7 @@ export const STAGE_ORDER = [
   'user_plan_approval',
   'object_creation',
   'execution',
-  'learning',
-  'knowledge_injection',
+  'knowledge_save',
   'final_report',
 ]
 
@@ -87,7 +85,6 @@ export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeF
     },
     stages: {
       init: defaultStage(),
-      knowledge_retrieval: defaultStage(),
       dependency_classification: defaultStage(),
       profile_collection: defaultStage(),
       test_plan: defaultStage(),
@@ -95,8 +92,7 @@ export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeF
       user_plan_approval: defaultStage(),
       object_creation: defaultStage('pending'),
       execution: defaultStage(),
-      learning: defaultStage(),
-      knowledge_injection: defaultStage(),
+      knowledge_save: defaultStage(),
       final_report: defaultStage(),
     },
     review_iteration: 0,
@@ -112,11 +108,11 @@ export function defaultRun(runId) {
   const timestamp = nowIso()
   return {
     run_id: runId,
+    strategy_test_run_dir: null,
     started_at: timestamp,
     updated_at: timestamp,
     last_active_stage: null,
     init_completed_at: null,
-    knowledge_retrieval_completed_at: null,
     dependency_classification_completed_at: null,
     profile_collection_completed_at: null,
     test_plan_completed_at: null,
@@ -124,8 +120,7 @@ export function defaultRun(runId) {
     user_plan_approval_completed_at: null,
     object_creation_completed_at: null,
     execution_completed_at: null,
-    learning_completed_at: null,
-    knowledge_injection_completed_at: null,
+    knowledge_save_completed_at: null,
     final_report_completed_at: null,
     spawn_history: [],
     summary: null,
