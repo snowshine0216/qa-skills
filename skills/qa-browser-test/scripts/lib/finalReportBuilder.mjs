@@ -3,7 +3,7 @@
 import { join } from 'node:path'
 
 export function buildFinalReportPrompt({
-  runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir,
+  runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true,
 }) {
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildFinalReportPrompt: strategyTestRunDir is required')
@@ -24,6 +24,10 @@ export function buildFinalReportPrompt({
     })
     .join('\n\n')
 
+  const costReportLines = costReportAvailable
+    ? `- \`${strategyTestRunDir}/cost_report.json\` — strategy-test consolidated cost / finding report\n- \`${strategyTestRunDir}/cost_report.md\` — human-readable cost summary`
+    : `- (cost_report.json unavailable — knowledge_save was skipped)`
+
   return `You are a QA run summarizer. Build the final, customer-facing report for run ${runId}.
 
 ## Inputs (already on disk)
@@ -31,8 +35,7 @@ export function buildFinalReportPrompt({
 - \`task.json\` and \`run.json\` under ${runDir} — workflow state and run metadata
 - \`scenario_result_scenario-NN.json\` (one per scenario) under ${runDir} — authoritative per-scenario data
 - \`screenshots/<scenario-id>/\` under ${runDir} — referenceable screenshots
-- \`${strategyTestRunDir}/cost_report.json\` — strategy-test consolidated cost / finding report
-- \`${strategyTestRunDir}/cost_report.md\` — human-readable cost summary
+${costReportLines}
 
 ## Required output (write to ${outputFile} via the Write tool)
 
@@ -50,7 +53,7 @@ export function buildFinalReportPrompt({
 (one subsection per fail/blocked scenario; cite screenshot paths if present)
 
 ## Aggregated Product Findings
-(group findings from cost_report.json plus per-scenario observations into 3-7 top-level findings; deduplicate)
+(group findings from cost_report.json (if available) plus per-scenario observations into 3-7 top-level findings; deduplicate)
 
 ## Per-Scenario Detail
 (condensed per-scenario block: title, status, knowledge_required, key observations)

@@ -2,6 +2,7 @@
 // emit the SPAWN_MANIFEST marker on stdout so run.sh pauses for orchestrator dispatch.
 
 import { join } from 'node:path'
+import { existsSync } from 'node:fs'
 import { writeFile, mkdir } from 'node:fs/promises'
 import { buildSuggestionManifest } from '../../../../lib/cost-tracker/suggestionManifest.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
@@ -12,11 +13,11 @@ export function buildSuggesterPrompt({ runId, costReportRelPath, finalReportRelP
   return `${baseTask}\n\n${USAGE_REPORTING_INSTRUCTION}\n`
 }
 
-export function buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir }) {
+export function buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir, costReportAvailable = true }) {
   if (!strategyTestRunDir) throw new Error('buildSuggestionSpawnRequest: strategyTestRunDir is required')
   const manifest = buildSuggestionManifest({
     runId,
-    costReportRelPath: join(strategyTestRunDir, 'cost_report.json'),
+    costReportRelPath: costReportAvailable ? join(strategyTestRunDir, 'cost_report.json') : '',
     finalReportRelPath: 'final_report.md',
     lessonsRelPath: '',
     outputRelPath: 'improvement_suggestions.md',
@@ -29,7 +30,8 @@ export function buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir 
 }
 
 export async function runSuggestionGeneration({ runId, runDir, strategyTestRunDir }) {
-  const { manifest, manifestPath } = buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir })
+  const costReportPath = join(strategyTestRunDir, 'cost_report.json')
+  const { manifest, manifestPath } = buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir, costReportAvailable: existsSync(costReportPath) })
   await mkdir(runDir, { recursive: true })
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
   console.log(`SPAWN_MANIFEST: ${manifestPath}`)

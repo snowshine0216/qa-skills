@@ -143,7 +143,13 @@ async function runInit(state, opts) {
   if (process.env.QA_STRATEGY_TEST_RUNS_ROOT) {
     args.push('--runs-root', resolve(process.env.QA_STRATEGY_TEST_RUNS_ROOT))
   }
-  const result = spawnSync(process.execPath, [stCli, ...args], { encoding: 'utf8' })
+  const result = spawnSync(process.execPath, [stCli, ...args], { encoding: 'utf8', timeout: 30 * 60 * 1000 })
+  if (result.signal === 'SIGTERM') {
+    throw new Error(
+      `strategy-test-run begin timed out after 30 minutes. The strategy-test-run process is still running.\n` +
+      `  Check status manually: ${stCli} ${args.join(' ')}`
+    )
+  }
   if (result.status !== 0) {
     const errOut = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n')
     throw new Error(`strategy-test-run begin failed: ${errOut}\n  retry: ${stCli} ${args.join(' ')}`)
@@ -908,7 +914,12 @@ async function runKnowledgeSave(state, opts) {
 
   const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_save')
 
-  const result = spawnSync(process.execPath, [stCli, 'finalize', strategyTestRunDir, '--repo-root', repoRoot, '--json'], { encoding: 'utf8' })
+  const result = spawnSync(process.execPath, [stCli, 'finalize', strategyTestRunDir, '--repo-root', repoRoot, '--json'], { encoding: 'utf8', timeout: 30 * 60 * 1000 })
+  if (result.signal === 'SIGTERM') {
+    console.log(`[knowledge_save] finalize timed out after 30 minutes — check status: ${stCli} finalize ${strategyTestRunDir}`)
+    const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_save', { status: 'skipped', skipped_reason: 'finalize timed out after 30 minutes' })
+    return { ...state, task: skippedTask, run: skippedRun }
+  }
   if (result.status !== 0) {
     const errOut = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n')
     console.log(`[knowledge_save] finalize failed: ${errOut.split('\n')[0]}`)
@@ -967,6 +978,7 @@ async function runFinalReport(state, opts) {
     scenarioResults,
     outputFile: reportPath,
     strategyTestRunDir,
+    costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
   })
   const manifest = buildFinalReportManifest(opts.runDir, prompt)
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
