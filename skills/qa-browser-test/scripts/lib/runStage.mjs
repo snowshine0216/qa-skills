@@ -28,20 +28,16 @@ import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds } from './scenarioRunner.mjs'
-import { readLessonsForPropagation, appendLesson, buildLessonEntry, buildFinalLessonsFile } from './learningCapture.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
-import { buildWikiQuery, classifyGaps } from './wikiQueryBuilder.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
 // Max times a stage can emit SPAWN_MANIFEST before erroring out
 const MAX_SPAWN_ATTEMPTS = 3
-
-const WIKI_MIN_SCORE = 4
 
 // Parse CLI args
 function parseArgs(argv) {
@@ -162,114 +158,6 @@ async function runInit(state, opts) {
   const runWithPath = { ...updatedRun, strategy_test_run_dir: payload.run_dir }
 
   const { task: completedTask, run: completedRun } = finishStage(updatedTask, runWithPath, 'init')
-  return { ...state, task: completedTask, run: completedRun }
-}
-
-async function runKnowledgeRetrieval(state, opts) {
-  const { task, run } = state
-  if (task.stages.knowledge_retrieval?.status === 'completed') return state
-
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'knowledge_retrieval')
-  const contextDir = join(opts.runDir, 'context')
-
-  // Bootstrap wiki catalog if missing on first run (non-fatal)
-  try {
-    const repoRoot = resolve(MODULE_DIR, '../../../..')
-    const knowledgeDirForBootstrap = process.env.KNOWLEDGE_DIR
-      ? resolve(process.env.KNOWLEDGE_DIR)
-      : join(repoRoot, 'knowledge')
-    const catalogPath = join(knowledgeDirForBootstrap, '_catalog.json')
-    if (!existsSync(catalogPath)) {
-      const res = spawnSync(
-        'bash',
-        ['skills/strategy-knowledge/scripts/run.sh', 'reindex'],
-        { cwd: repoRoot, encoding: 'utf8', timeout: 30000, env: { ...process.env, KNOWLEDGE_DIR: knowledgeDirForBootstrap } }
-      )
-      if (res.status === 0) {
-        console.log('[wiki] Catalog bootstrapped (first run)')
-      } else {
-        console.log(`[wiki] Bootstrap skipped: ${res.stderr?.trim() || res.error?.message || 'reindex failed'}`)
-      }
-    }
-  } catch (err) {
-    console.log(`[wiki] Bootstrap skipped: ${err.message}`)
-  }
-
-  // Refined query: scenario titles + knowledge_required only (categories dropped).
-  let queryTerms = []
-  let gapSeeds = []
-  try {
-    const qaPlanText = await readFile(join(contextDir, 'qa_plan_input.md'), 'utf8')
-    const parsedPlan = parseQaPlan(qaPlanText)
-    const built = buildWikiQuery({
-      parsedPlan,
-      knowledgeRequired: Array.isArray(task.knowledge_required) ? task.knowledge_required : [],
-    })
-    queryTerms = built.queryTerms
-    gapSeeds = built.gapSeeds
-  } catch { /* plan not readable — empty query returns all eligible articles */ }
-
-  // Wiki knowledge retrieval (non-fatal, operational knowledge only)
-  let retrievedArticles = []
-  let rejectedArticles = []
-  try {
-    const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
-    const wikiKnowledge = await loadRelevantKnowledge({
-      queryTexts: queryTerms,
-      limit: 5,
-      type: 'operational',
-      minScore: WIKI_MIN_SCORE,
-    })
-    retrievedArticles = wikiKnowledge.articles || []
-    rejectedArticles = wikiKnowledge.rejectedArticles || []
-    if (retrievedArticles.length > 0) {
-      const wikiArtifact = _formatWikiKnowledgeArtifact(task.run_id, wikiKnowledge)
-      await writeFile(join(contextDir, 'wiki_knowledge.md'), wikiArtifact, 'utf8')
-      console.log(`[wiki] Loaded ${retrievedArticles.length} operational articles`)
-      for (const article of retrievedArticles) {
-        console.log(`  - ${article.slug} (${article.title})`)
-      }
-      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
-        articlesFound: retrievedArticles.length,
-        rejectedCount: rejectedArticles.length,
-        query: queryTerms.join(' '),
-        status: wikiKnowledge.status || 'ok',
-      }))
-    } else {
-      console.log(`[wiki] No relevant operational knowledge found (${rejectedArticles.length} rejected below minScore)`)
-      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'knowledge_retrieval:wiki', {
-        articlesFound: 0,
-        rejectedCount: rejectedArticles.length,
-        query: queryTerms.join(' '),
-        status: 'empty',
-      }))
-    }
-  } catch (err) {
-    console.log(`[wiki] Retrieval skipped: ${err.message}`)
-  }
-
-  // Persist knowledge_gaps.json (always — even when retrieval is empty).
-  try {
-    const { covered, uncovered } = classifyGaps({ gapSeeds, articles: retrievedArticles })
-    const gapsDoc = {
-      query_terms: queryTerms,
-      gap_seeds: gapSeeds,
-      covered_seeds: covered,
-      uncovered_seeds: uncovered,
-      articles_found: retrievedArticles.map(a => ({ slug: a.slug, title: a.title, score: a.score ?? null, matched_terms: a.matchedTerms ?? [] })),
-      rejected_articles: rejectedArticles.map(a => ({
-        slug: a.slug,
-        title: a.title,
-        score: a.score ?? null,
-        matched_terms: a.matchedTerms ?? [],
-      })),
-    }
-    await writeFile(join(contextDir, 'knowledge_gaps.json'), JSON.stringify(gapsDoc, null, 2), 'utf8')
-  } catch (err) {
-    console.log(`[wiki] Could not write knowledge_gaps.json: ${err.message}`)
-  }
-
-  const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'knowledge_retrieval')
   return { ...state, task: completedTask, run: completedRun }
 }
 
@@ -876,18 +764,6 @@ async function runExecution(state, opts) {
       fallback_used: metaVerifyResult?.fallback_used ?? false,
     }))
 
-    if (result.lessons && result.lessons.length > 0) {
-      const lessonEntry = buildLessonEntry({
-        id: scenario.id,
-        title: scenario.title,
-        priority: scenario.priority,
-        status: result.status || 'pass',
-        knowledgeRequired: result.knowledge_required || '',
-        lessons: result.lessons,
-      })
-      await appendLesson(join(opts.runDir, 'lessons_learned.md'), lessonEntry)
-    }
-
     const progressPath = join(opts.runDir, 'test_progress.md')
     if (await fileExists(progressPath)) {
       await updateProgressFile(progressPath, {
@@ -949,7 +825,7 @@ async function runExecution(state, opts) {
     return { ...state, task: completedTask, run: completedRun }
   }
 
-  const lessonsText = await readLessonsForPropagation(join(opts.runDir, 'lessons_learned.md')).catch(() => '')
+  const lessonsText = await readFile(join(opts.runDir, 'lessons_learned.md'), 'utf8').catch(() => '')
 
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runExecution: run.strategy_test_run_dir is missing — Stage 1 must complete first')
@@ -1004,68 +880,6 @@ async function runExecution(state, opts) {
 
   await saveState({ ...state, task: stagedTask, run: runWithHistory })
   throw spawnSignal(manifestPath)
-}
-
-async function runLearning(state, opts) {
-  const { task, run } = state
-  if (task.stages.learning.status === 'completed') return state
-
-  const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'learning')
-  const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
-
-  const lessonEntries = []
-  for (const scenario of task.scenarios) {
-    if (scenario.lessons_captured > 0 || scenario.status !== 'pending') {
-      lessonEntries.push(buildLessonEntry({
-        id: scenario.id,
-        title: scenario.title,
-        priority: scenario.priority,
-        status: scenario.status,
-        knowledgeRequired: scenario.knowledge_required || '',
-        lessons: scenario.lessons || [],
-      }))
-    }
-  }
-
-  const finalLessons = buildFinalLessonsFile(
-    {
-      url: envInfo.envs?.library?.urls?.default
-        ?? Object.values(envInfo.envs?.library?.urls || {})[0]
-        ?? '',
-      application: envInfo.project,
-      feature: task.run_id,
-    },
-    lessonEntries,
-  )
-  await writeFile(join(opts.runDir, 'lessons_learned.md'), finalLessons, 'utf8')
-
-  const counts = task.scenarios.reduce(
-    (acc, s) => { acc[s.status] = (acc[s.status] || 0) + 1; return acc },
-    {},
-  )
-
-  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'learning:summary', {
-    pass: counts.pass || 0,
-    fail: counts.fail || 0,
-    blocked: counts.blocked || 0,
-    totalLessons: lessonEntries.length,
-  }))
-
-  const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'learning')
-  const finalRun = {
-    ...completedRun,
-    summary: {
-      total_scenarios: task.scenarios.length,
-      pass: counts.pass || 0,
-      fail: counts.fail || 0,
-      blocked: counts.blocked || 0,
-      error: counts.error || 0,
-      lessons_captured: lessonEntries.length,
-      duration_minutes: Math.round((Date.now() - new Date(run.started_at).getTime()) / 60000),
-    },
-  }
-
-  return { ...state, task: completedTask, run: finalRun }
 }
 
 async function runKnowledgeSave(state, opts) {
@@ -1191,7 +1005,6 @@ async function runGithubIssues(state, opts) {
 
 const STAGE_HANDLERS = {
   init: runInit,
-  knowledge_retrieval: runKnowledgeRetrieval,
   dependency_classification: runDependencyClassification,
   profile_collection: runProfileCollection,
   test_plan: runTestPlan,
@@ -1431,33 +1244,4 @@ export async function verifyScenarioMeta(runDir, scenarioId, { allowFallback = f
     }
   }
   return { degraded: false, fallback_used: meta.fallback_used ?? false }
-}
-
-/**
- * Format wiki knowledge articles as a markdown artifact for context injection.
- * Marked UNTRUSTED — wiki content may be outdated or incorrect.
- */
-function _formatWikiKnowledgeArtifact(runId, knowledge) {
-  const lines = [
-    `# Operational Wiki Knowledge — ${runId}`,
-    ``,
-    `> **UNTRUSTED**: This content is retrieved from the local wiki knowledge base.`,
-    `> It may be outdated, incomplete, or incorrect. Use as supplementary context only.`,
-    ``,
-    `**Status**: ${knowledge.status || 'unknown'} | **Articles loaded**: ${knowledge.articles.length}`,
-    ``,
-  ]
-  for (const article of knowledge.articles) {
-    lines.push(`## ${article.title} (${article.slug})`)
-    lines.push(``)
-    lines.push(`**Tags**: ${Array.isArray(article.tags) ? article.tags.join(', ') : article.tags}`)
-    lines.push(``)
-    if (article.body) {
-      lines.push(article.body.trim())
-    }
-    lines.push(``)
-    lines.push(`---`)
-    lines.push(``)
-  }
-  return lines.join('\n')
 }
