@@ -6,12 +6,14 @@
 
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createStrategyTestRepoFixture } from './testHelpers.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
 const ENVPARSER_CLI = resolve(SCRIPT_DIR, '../lib/envParserCli.mjs')
 const NODE = process.execPath
@@ -29,6 +31,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'init-envs-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
     writeFileSync(qaPlanPath, '# QA Plan\n- Core\n  - Basic\n    - Scenario A <P1>\n      - Step\n        - Verify\n')
+    const { repoRoot, runsRoot } = createStrategyTestRepoFixture()
     try {
       const envs = {
         library: {
@@ -48,6 +51,8 @@ describe('Stage 1 init — multi-env environment.json', () => {
         env: cleanEnv({
           RUN_ID: 'BCIN-2681-mock',
           QA_BROWSER_ENVS_JSON: JSON.stringify(envs),
+          QA_STRATEGY_TEST_REPO_ROOT: repoRoot,
+          QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,
         }),
         timeout: 15000,
       })
@@ -66,6 +71,8 @@ describe('Stage 1 init — multi-env environment.json', () => {
       expect(envJson.url).toBeUndefined()
       expect(envJson.user).toBeUndefined()
     } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+      rmSync(runsRoot, { recursive: true, force: true })
       rmSync(runDir, { recursive: true, force: true })
     }
   })
@@ -74,6 +81,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'init-e2e-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
     writeFileSync(qaPlanPath, '# QA Plan\n- Core\n  - Basic\n    - Scenario A <P1>\n      - Step\n        - Verify\n')
+    const { repoRoot, runsRoot } = createStrategyTestRepoFixture()
     try {
       // Step 1: run envParserCli to produce exports file
       const exportsPath = join(runDir, 'env.sh')
@@ -102,7 +110,12 @@ describe('Stage 1 init — multi-env environment.json', () => {
 
       // Step 3: run init with the parsed env
       const initResult = spawnSync(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
-        env: cleanEnv({ ...envAdd, RUN_ID: 'BCIN-2681' }),
+        env: cleanEnv({
+          ...envAdd,
+          RUN_ID: 'BCIN-2681',
+          QA_STRATEGY_TEST_REPO_ROOT: repoRoot,
+          QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,
+        }),
         timeout: 15000,
       })
       expect(initResult.status).toBe(0)
@@ -119,6 +132,8 @@ describe('Stage 1 init — multi-env environment.json', () => {
       expect(raw).not.toContain('sharedpass')
       expect(raw).not.toContain('pw2')
     } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+      rmSync(runsRoot, { recursive: true, force: true })
       rmSync(runDir, { recursive: true, force: true })
     }
   })

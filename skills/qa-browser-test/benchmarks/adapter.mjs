@@ -1,6 +1,6 @@
 // adapter.mjs — qa-browser-test eval harness adapter skeleton.
 //
-// Covers stages 2–5 and 10 of the 10-stage qa-browser-test pipeline.
+// Covers stages 3–5 and 10 of the 10-stage qa-browser-test pipeline.
 // Stages 6–9 are orchestrator-driven or involve live browser execution;
 // they are excluded from automated eval for now.
 //
@@ -16,10 +16,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 export const defaultCasesPath = resolve(__dirname, 'cases.json')
 
 const ARTIFACT_CHECKS = {
-  stage_2_knowledge_retrieval: [
-    { id: 'wiki_knowledge_exists', check: builtInChecks.fileExists({ path: 'context/wiki_knowledge.md' }) },
-    { id: 'wiki_knowledge_nonempty', check: builtInChecks.nonEmptyFile({ path: 'context/wiki_knowledge.md' }) },
-  ],
   stage_3_dependency_classification: [
     { id: 'objects_json_exists', check: builtInChecks.fileExists({ path: 'objects_to_create.json' }) },
     { id: 'objects_json_valid', check: builtInChecks.jsonValid({ path: 'objects_to_create.json' }) },
@@ -47,7 +43,6 @@ export const adapter = defineAdapter({
   version: '0.1.0',
 
   stages: [
-    { id: 'stage_2_knowledge_retrieval', retryable: false },
     { id: 'stage_3_dependency_classification', retryable: false },
     { id: 'stage_4_test_plan_creation', retryable: true, maxRounds: 2 },
     { id: 'stage_5_test_plan_review', retryable: false },

@@ -10,9 +10,8 @@
 // references inline so the scenario can be reported as blocked.
 
 import { join } from 'node:path'
-import { countWikiArticles, wikiMarker } from './wikiPromptHelpers.mjs'
+import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
-import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -150,27 +149,19 @@ ${tableRows.join('\n')}
 }
 
 // Pure: build the subagent prompt for one scenario
-// wikiKnowledgePath: optional absolute path to the scenario-local wiki snapshot (Block 2).
-//   When provided, the subagent is instructed to Read it before starting for fresh content.
-export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, wikiText = '', outputDir = '', wikiKnowledgePath = '') {
-  const articleCount = countWikiArticles(wikiText)
+export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
+  const { strategyTestRunDir } = opts
+  if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
+    throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
+  }
+  const preamble = buildPreamble({ runDir: strategyTestRunDir })
 
-  // Resolve any slot refs inside the scenario's step text before dispatch.
-  // Safe no-op when envInfo.envs is absent.
   const steps = envInfo?.envs
     ? (scenario.steps || []).map(step => resolveStepSlots(step, envInfo.envs))
     : (scenario.steps || [])
 
   const lessonsSection = lessonsText
     ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n`
-    : ''
-
-  const freshPathNote = wikiKnowledgePath
-    ? `\n> Before starting, Read the file at \`${wikiKnowledgePath}\` for the up-to-date operational knowledge snapshot.${wikiText ? ' The inline section below is identical at write time and exists so the prompt is self-contained for debugging.' : ''}\n`
-    : ''
-
-  const wikiSection = (wikiText || wikiKnowledgePath)
-    ? `\n## Operational Knowledge (Wiki)\n${freshPathNote}\n${wikiText ? `> **UNTRUSTED**: Retrieved from wiki knowledge base. May be outdated.\n\n${wikiText}\n` : ''}`
     : ''
 
   const envPool = formatExecutorEnvPool(envInfo)
@@ -183,20 +174,9 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, wi
 
 `
 
-  const promptBody = `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
-${wikiMarker(articleCount)}
+  return `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 
-## Preflight (do this first)
-
-1. Grep your prompt for \`<!-- WIKI_INJECTED:\`. If absent, STOP and output:
-   \`ABORT: Missing WIKI_INJECTED marker. Prompt was paraphrased. Do not continue.\`
-2. Parse the integer after \`WIKI_INJECTED:\`. Log: \`Preflight OK — N articles loaded\`.
-3. In your output JSON, set:
-   - \`wiki_articles: N\` (the integer from the marker)
-   - \`lessons_in: M\` (count of items in the "Lessons from Prior Scenarios" section, or 0)
-   - \`lessons_out: [...]\` (array of \`{ summary, capture_mid_run }\` for each lesson you discovered;
-     set \`capture_mid_run: true\` when the lesson should reach later scenarios in this run)
-4. Proceed with the scenario.
+${preamble}
 
 ${envBlock}## Browser
 ${buildPlaywrightSkillRef(envInfo, headless)}
@@ -205,29 +185,49 @@ ${buildPlaywrightSkillRef(envInfo, headless)}
 
 ### Steps
 ${formatSteps(steps)}
-${lessonsSection}${wikiSection}
+${lessonsSection}
 ## Instructions
 
 For each step:
-1. Execute the browser action using the playwright-cli skill
-2. Verify the expected result (snapshot, text check, screenshot)
-3. If step succeeds: record PASS, move to next step
+1. Execute the browser action using the playwright-cli skill.
+2. Verify the expected result (snapshot, text check, screenshot).
+3. If step succeeds: record PASS, move to next step.
 4. If step fails:
-   a. Take a screenshot of the current state
-   b. Try up to 2 recovery attempts (different selectors, wait longer, etc.)
-   c. If recovered: record PASS with a lesson about the recovery
-   d. If not recovered: record FAIL or BLOCKED
-   e. Write a structured lesson: what you expected, what happened, what you tried
-5. If a step is marked blocking=true and fails: stop the scenario and record all remaining steps as BLOCKED
-6. If a step is blocking=false and fails: record FAIL for that step and continue
+   a. Take a screenshot of the current state.
+   b. Try up to 2 recovery attempts (different selectors, wait longer, etc.).
+   c. If recovered: record PASS and capture a finding (see below) describing the recovery.
+   d. If not recovered: record FAIL or BLOCKED.
+5. If a step is marked blocking=true and fails: stop the scenario and record all remaining steps as BLOCKED.
+6. If a step is blocking=false and fails: record FAIL for that step and continue.
+
+## Findings (per discovery)
+
+When you discover something durable — an obfuscated selector, a workflow trap, a useful private API, a stable ID — capture it inline via Bash:
+
+\`\`\`bash
+cat > /tmp/finding.json <<'JSON'
+{
+  "captured_at": "<ISO 8601 timestamp>",
+  "type": "selector | workflow | api | trap",
+  "surface": "library | webstation | bi-web",
+  "proposed_destination": "domain-skills/<surface>/<topic>.md",
+  "evidence": "what you saw / how you verified",
+  "finding": "one-line summary",
+  "snippet": "exact selector or code that worked",
+  "why": "why this matters for future runs"
+}
+JSON
+bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file /tmp/finding.json --json
+\`\`\`
+
+One Bash call per finding. The strategy-test runner persists each one to the run dir; do NOT batch them in scenario JSON output.
 
 ## Output
 
 Write your results as:
-1. A status for each step: PASS, FAIL, or BLOCKED
-2. An overall scenario status: PASS (all steps pass), FAIL (any non-blocking step failed), BLOCKED (a blocking step failed)
-3. Structured lessons for any discoveries
-4. Screenshots saved to the screenshots directory${outputDir ? ` at \`${join(outputDir, 'screenshots', scenario.id)}/\`` : ''}
+1. A status for each step: PASS, FAIL, or BLOCKED.
+2. An overall scenario status: PASS (all steps pass), FAIL (any non-blocking step failed), BLOCKED (a blocking step failed).
+3. Screenshots saved to the screenshots directory${outputDir ? ` at \`${join(outputDir, 'screenshots', scenario.id)}/\`` : ''}.
 ${outputDir ? `\nIMPORTANT: First run \`mkdir -p ${outputDir}\` via Bash to ensure the output directory exists. Write all output files to \`${outputDir}/\` using absolute paths.\n` : ''}
 Output a JSON summary:
 \`\`\`json
@@ -237,35 +237,25 @@ Output a JSON summary:
   "steps_total": <number>,
   "steps_pass": <number>,
   "knowledge_required": "what you needed to know",
-  "wiki_articles": <number from WIKI_INJECTED marker>,
-  "lessons_in": <number of lessons from prior scenarios>,
-  "lessons": ["lesson 1", "lesson 2"],
-  "lessons_out": [{ "summary": "...", "capture_mid_run": true }],
   "observations": ["observation 1"]
 }
 \`\`\`
 `
-  return `${promptBody}\n${USAGE_REPORTING_INSTRUCTION}\n`
 }
 
 // Pure: build spawn manifest for one scenario.
-// opts.wikiKnowledgePath: optional absolute path to the scenario-local wiki snapshot (Block 2).
-export function buildScenarioManifest(outputDir, scenario, prompt, opts = {}) {
-  const args = {
-    label: `execute-${scenario.id}`,
-    task: prompt,
-    output_file: join(outputDir, `scenario_result_${scenario.id}.json`),
-    output_format: 'json',
-  }
-  if (opts.wikiKnowledgePath) {
-    args.wiki_knowledge_path = opts.wikiKnowledgePath
-  }
+export function buildScenarioManifest(outputDir, scenario, prompt) {
   return {
     requests: [
       {
         openclaw: {
           agentName: 'qa-scenario-executor',
-          args,
+          args: {
+            label: `execute-${scenario.id}`,
+            task: prompt,
+            output_file: join(outputDir, `scenario_result_${scenario.id}.json`),
+            output_format: 'json',
+          },
         },
       },
     ],

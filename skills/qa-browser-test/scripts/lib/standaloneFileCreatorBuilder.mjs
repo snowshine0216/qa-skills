@@ -1,23 +1,23 @@
-// Pure: build subagent prompt for Stage 6 standalone file creation.
+// Pure: build the prompt and openclaw manifest for the qa-standalone-file-creator subagent.
 //
-// The qa-standalone-file-creator subagent receives a single file entry from
-// objects_to_create.json and writes the file to the specified target_path.
+// Stage 5 calls buildStandaloneFileCreatorRequest once per standalone_file entry in
+// objects_to_create.json. Each call is independent; the orchestrator spawns them in parallel.
 
 import { join } from 'node:path'
-import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { buildPreamble } from './strategyTestPreamble.mjs'
 
-/**
- * Pure: build the prompt for the qa-standalone-file-creator subagent.
- *
- * @param {object} fileEntry  - Entry from objects_to_create.json standalone_files[]
- * @param {string} runDir     - Absolute path to the run directory
- * @returns {string} Prompt for the subagent
- */
-export function buildStandaloneFileCreatorPrompt(fileEntry, runDir) {
+export function buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts = {}) {
+  const { strategyTestRunDir } = opts
+  if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
+    throw new Error('buildStandaloneFileCreatorPrompt: strategyTestRunDir is required')
+  }
+  const preamble = buildPreamble({ runDir: strategyTestRunDir })
   const absolutePath = join(runDir, fileEntry.target_path)
   const specJson = JSON.stringify(fileEntry.creation_spec || {}, null, 2)
 
   return `You are a test data file creator. Create the file described below and write it to the exact path specified.
+
+${preamble}
 
 ## File to Create
 
@@ -42,21 +42,11 @@ ${fileEntry.when_to_use || 'Required for test execution.'}
 5. Write the file to the exact path: ${absolutePath}
 6. The directory already exists; do not create it.
 7. Write ONLY the file content — no markdown, no commentary.
-
-${USAGE_REPORTING_INSTRUCTION}
 `
 }
 
-/**
- * Pure: build a spawn manifest entry for one standalone file creator subagent.
- *
- * @param {object} fileEntry  - Entry from objects_to_create.json standalone_files[]
- * @param {string} runDir     - Absolute path to the run directory
- * @param {number} index      - 0-based index (used for label)
- * @returns {object} Single openclaw request object
- */
-export function buildStandaloneFileCreatorRequest(fileEntry, runDir, index) {
-  const prompt = buildStandaloneFileCreatorPrompt(fileEntry, runDir)
+export function buildStandaloneFileCreatorRequest(fileEntry, runDir, index, opts = {}) {
+  const prompt = buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts)
   return {
     openclaw: {
       agentName: 'qa-standalone-file-creator',

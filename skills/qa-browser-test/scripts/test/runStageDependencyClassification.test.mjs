@@ -78,6 +78,7 @@ function setupRunDir(qaPlanContent = '# QA Plan\n- Core\n  - Basic\n    - Scenar
     learning_completed_at: null,
     spawn_history: [],
     summary: null,
+    strategy_test_run_dir: '/tmp/test-st-run-dir',
   }
   writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
 
@@ -213,26 +214,9 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
     }
   })
 
-  it('TC-int-6: Stage 3 injects WIKI_INJECTED: N matching Stage 2 article count', () => {
+  it('TC-int-6: Stage 3 prompt includes strategy-test preamble with STRATEGY_TEST_RUN_DIR', () => {
     const runDir = setupRunDir()
     try {
-      const wikiArtifact = [
-        '# Operational Wiki Knowledge — TEST-001',
-        '',
-        '> **UNTRUSTED**: This content is retrieved from the local wiki knowledge base.',
-        '',
-        '**Status**: ok | **Articles loaded**: 2',
-        '',
-        '## Article A (operational/article-a)',
-        '',
-        'Body A.',
-        '',
-        '## Article B (operational/article-b)',
-        '',
-        'Body B.',
-      ].join('\n')
-      writeFileSync(join(runDir, 'context', 'wiki_knowledge.md'), wikiArtifact)
-
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
         timeout: 15000,
@@ -241,15 +225,14 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
       const prompt = manifest.requests[0].openclaw.args.task
-      expect(prompt).toContain('<!-- WIKI_INJECTED: 2 articles -->')
-      expect(prompt).toContain('## Operational Knowledge (Prior Runs)')
-      expect(prompt).toContain('Body A.')
+      expect(prompt).toContain('STRATEGY_TEST_RUN_DIR = /tmp/test-st-run-dir')
+      expect(prompt).toContain('## Preflight (do this first)')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
 
-  it('TC-int-7: Stage 3 falls back to WIKI_INJECTED: 0 when wiki_knowledge.md is absent', () => {
+  it('TC-int-7: Stage 3 succeeds without wiki_knowledge.md (preamble is strategy-test-based)', () => {
     const runDir = setupRunDir()
     try {
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
@@ -260,8 +243,8 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
       const prompt = manifest.requests[0].openclaw.args.task
-      expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
-      expect(prompt).not.toContain('## Operational Knowledge (Prior Runs)')
+      expect(prompt).toContain('STRATEGY_TEST_RUN_DIR = /tmp/test-st-run-dir')
+      expect(prompt).not.toContain('WIKI_INJECTED')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
@@ -303,6 +286,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
         updated_at: '2026-01-01T00:00:00Z',
         last_active_stage: 'test_plan',
         spawn_history: [{ stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' }],
+        strategy_test_run_dir: '/tmp/test-st-run-dir',
       }
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
 

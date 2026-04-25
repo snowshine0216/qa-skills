@@ -45,7 +45,7 @@ describe('runObjectCreation — snapshot merge', () => {
 
     let task = defaultTask('R', '/plan.md', null, {})
     task = { ...task, stages: { ...task.stages, profile_collection: { ...task.stages.profile_collection, status: 'completed' }, object_creation: { ...task.stages.object_creation, status: 'pending' } } }
-    const run = defaultRun('R')
+    const run = { ...defaultRun('R'), strategy_test_run_dir: '/tmp/st-stub' }
     const state = makeState(task, run)
     await saveState(state)
 
@@ -86,7 +86,7 @@ describe('runObjectCreation — snapshot merge', () => {
 
     let task = defaultTask('R', '/plan.md', null, {})
     task = { ...task, stages: { ...task.stages, profile_collection: { ...task.stages.profile_collection, status: 'completed' }, object_creation: { ...task.stages.object_creation, status: 'pending' } } }
-    const run = defaultRun('R')
+    const run = { ...defaultRun('R'), strategy_test_run_dir: '/tmp/st-stub' }
     const state = makeState(task, run)
     await saveState(state)
 

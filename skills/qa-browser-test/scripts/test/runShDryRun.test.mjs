@@ -1,0 +1,57 @@
+// skills/qa-browser-test/scripts/test/runShDryRun.test.mjs
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
+const RUN_SH = join(REPO_ROOT, 'skills/qa-browser-test/scripts/run.sh')
+const RUNS_ROOT = join(REPO_ROOT, 'output', 'qa-browser-test')
+
+describe('run.sh --dry-run', () => {
+  let tmpPlanDir, qaPlan, runId
+
+  beforeEach(() => {
+    tmpPlanDir = mkdtempSync(join(tmpdir(), 'qabt-runsh-plan-'))
+    // Use a unique run ID so we can find and clean it up
+    runId = `test-dry-run-${Date.now()}`
+    qaPlan = join(tmpPlanDir, 'qa_plan.md')
+    writeFileSync(qaPlan, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
+  })
+
+  afterEach(() => {
+    rmSync(tmpPlanDir, { recursive: true, force: true })
+    const runDir = join(RUNS_ROOT, runId)
+    try { rmSync(runDir, { recursive: true, force: true }) } catch (_) {}
+  })
+
+  it('exits 0 and produces no spawn manifest containing WIKI_INJECTED', () => {
+    const result = spawnSync('bash', [RUN_SH,
+      '--qa-plan', qaPlan,
+      '--run-id', runId,
+      '--library-url', 'https://lib',
+      '--library-user', 'u:p',
+      '--dry-run',
+      '--skip-confirm',
+    ], {
+      env: {
+        ...process.env,
+        QA_LIBRARY_DEFAULT_PASS: 'p',
+      },
+      timeout: 60000,
+      encoding: 'utf8',
+    })
+
+    expect(result.status).toBe(0)
+
+    const runDir = join(RUNS_ROOT, runId)
+    const manifests = readdirSync(runDir).filter((f) => f.startsWith('spawn_manifest_'))
+    for (const m of manifests) {
+      const text = readFileSync(join(runDir, m), 'utf8')
+      expect(text).not.toContain('WIKI_INJECTED')
+    }
+  })
+})

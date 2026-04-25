@@ -225,6 +225,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-TP-MAX'),
+          strategy_test_run_dir: '/tmp/st-stub',
           spawn_history: [
             { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' },
             { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' },
@@ -271,6 +272,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-TP-BELOW'),
+          strategy_test_run_dir: '/tmp/fake-st-run',
           spawn_history: [
             { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' },
           ],
@@ -318,6 +320,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-EXEC-MAX'),
+          strategy_test_run_dir: '/tmp/st-stub',
           spawn_history: [
             { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
             { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
@@ -366,6 +369,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-EXEC-BELOW'),
+          strategy_test_run_dir: '/tmp/fake-st-run',
           spawn_history: [
             { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
           ],
@@ -413,6 +417,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-EXEC-INDEP'),
+          strategy_test_run_dir: '/tmp/fake-st-run',
           // scenario-01 is capped at 3 attempts; scenario-02 has 0 attempts
           spawn_history: [
             { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
@@ -465,6 +470,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-RV-MAX'),
+          strategy_test_run_dir: '/tmp/st-stub',
           spawn_history: [
             { stage: 'review', subagent: 'qa-test-reviewer', status: 'pending' },
             { stage: 'review', subagent: 'qa-test-reviewer', status: 'pending' },
@@ -513,6 +519,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-RV-BELOW'),
+          strategy_test_run_dir: '/tmp/fake-st-run',
           spawn_history: [
             { stage: 'review', subagent: 'qa-test-reviewer', status: 'pending' },
           ],

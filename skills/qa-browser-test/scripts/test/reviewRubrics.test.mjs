@@ -278,22 +278,22 @@ The test plan looks good overall.`
   })
 })
 
-describe('reviewRubrics — wiki marker (formatReviewPrompt)', () => {
-  it('injects WIKI_INJECTED: 0 when no wiki knowledge is passed', () => {
-    const prompt = formatReviewPrompt(buildRubrics(), 'plan')
-    expect(prompt).toContain('<!-- WIKI_INJECTED: 0 articles -->')
-  })
-
-  it('embeds WIKI_INJECTED: N when the wiki artifact carries an article count', () => {
-    const wiki = '# header\n\n**Status**: ok | **Articles loaded**: 4\n\n## Title (key)\n\nbody\n'
-    const prompt = formatReviewPrompt(buildRubrics(), 'plan', null, wiki)
-    expect(prompt).toContain('<!-- WIKI_INJECTED: 4 articles -->')
-    expect(prompt).toContain('## Operational Knowledge (Prior Runs)')
-  })
-
+describe('reviewRubrics — formatReviewPrompt', () => {
   it('describes env_slot_specificity in the rubric table', () => {
-    const prompt = formatReviewPrompt(buildRubrics(), 'plan')
+    const prompt = formatReviewPrompt(buildRubrics(), 'plan', null, '')
     expect(prompt).toContain('env_slot_specificity')
     expect(prompt).toContain('Environment Pool')
+  })
+
+  it('injects preamble content at the top when provided', () => {
+    const preamble = '## Preflight (do this first)\n\n1. Invoke `Skill({skill:"strategy-test"})`.'
+    const prompt = formatReviewPrompt(buildRubrics(), 'plan', null, preamble)
+    expect(prompt).toContain('Skill({skill:"strategy-test"})')
+    expect(prompt).not.toContain('WIKI_INJECTED')
+  })
+
+  it('no preamble content when empty string passed', () => {
+    const prompt = formatReviewPrompt(buildRubrics(), 'plan', null, '')
+    expect(prompt).not.toContain('WIKI_INJECTED')
   })
 })
