@@ -72,12 +72,19 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 
 ### By workflow (cross-surface — read the workflow FIRST, then its linked files)
 - [workflows/custom-application-banner.md](workflows/custom-application-banner.md) — edit custom app in Webstation → open in Library → verify banner / locale / timezone / schedule
+- [workflows/report-based-authoring.md](workflows/report-based-authoring.md) — 4 BI Web variants: simple/prompted × dashboard/document; create prompt → create report → create dashboard or document
 
 ### By surface (read the README when the scenario touches this surface)
-- [domain-skills/library/README.md](domain-skills/library/README.md)     — `/MicroStrategyLibrary/app/...` (includes [document-authoring.md](domain-skills/library/document-authoring.md) for Document create/dataset/save workflows)
+- [domain-skills/library/README.md](domain-skills/library/README.md)     — `/MicroStrategyLibrary/app/...`
 - [domain-skills/library/report-authoring.md](domain-skills/library/report-authoring.md) — create blank report, add objects to rows/columns, view filter, save dialog, sort metric column
+- [domain-skills/library/document-authoring.md](domain-skills/library/document-authoring.md) — create document from template, add dataset (with prompt handling), Save As to folder
+- [domain-skills/library/dashboard-authoring.md](domain-skills/library/dashboard-authoring.md) — create dashboard, dataset, pages, change visualization type (full sub-type inventory), Save As
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
+- [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — create BI Web dashboard, ObjectBrowser widget map, search vs browse, 50-item pagination
+- [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes, add prompt to filter, save
+- [domain-skills/bi-web/prompt-authoring.md](domain-skills/bi-web/prompt-authoring.md) — create value/element-list/qualification/object prompts via UI; `promptType` URL mapping
+- [domain-skills/bi-web/document-authoring.md](domain-skills/bi-web/document-authoring.md) — create BI Web Report Services Document, add dataset section, save
 
 ### Benchmarks (read when wiring to the eval harness)
 - [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring strategy-browser-test to the eval harness)

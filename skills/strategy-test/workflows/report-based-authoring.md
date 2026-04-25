@@ -35,7 +35,7 @@ playwright-cli goto "mstrWeb?evt=3110&src=mstrWeb.3110"
 ```
 
 - Navigate the object browser to the desired metrics folder (e.g. Sales Metrics).
-- Add metrics to the report grid — see [../domain-skills/bi-web/report-authoring.md](../domain-skills/bi-web/report-authoring.md) § Add metric to grid.
+- Add metrics to the report grid — see [../domain-skills/bi-web/report-authoring.md](../domain-skills/bi-web/report-authoring.md) § Add objects from object browser to grid.
 
 ### Step 2 — Save report
 
@@ -117,11 +117,11 @@ Step 6  Save dashboard
 
 ### Step 1 — Create or re-use the prompt
 
-**Re-use:** Check the prompt folder — see [../domain-skills/bi-web/prompt-authoring.md](../domain-skills/bi-web/prompt-authoring.md) § Check if a prompt already exists.
+**Re-use:** If a suitable prompt already exists in `Shared Reports > _strategy-test > prompt`, note its name and ID. Navigate there via the ObjectBrowser (browse mode, page through if needed — see [../domain-skills/bi-web/dashboard-authoring.md](../domain-skills/bi-web/dashboard-authoring.md) § 50-item pagination).
 
 Existing: `strategy-test numeric value prompt` (ID: `E200DEA1D54D5C25480EF49302D8014F`).
 
-**Create:** Use task-API approach — see [../domain-skills/bi-web/prompt-authoring.md](../domain-skills/bi-web/prompt-authoring.md) § Create prompt — task API.
+**Create:** See [../domain-skills/bi-web/prompt-authoring.md](../domain-skills/bi-web/prompt-authoring.md) § Create prompt — UI flow (primary browser path).
 
 ### Step 2 — Create report with prompt in filter
 
@@ -131,7 +131,7 @@ playwright-cli goto "mstrWeb?evt=3110&src=mstrWeb.3110"
 
 - Add metrics to grid (Variant A Step 1).
 - Navigate object browser to the prompt folder (`Shared Reports > _strategy-test > prompt`).
-- Add the prompt to the **REPORT FILTER** section — see [../domain-skills/bi-web/report-authoring.md](../domain-skills/bi-web/report-authoring.md) § Add prompt to report filter.
+- Add the prompt to the **REPORT FILTER** section — see [../domain-skills/bi-web/report-authoring.md](../domain-skills/bi-web/report-authoring.md) § Add metric to REPORT FILTER via drag (same drag pattern applies to prompts).
 
 ### Step 3 — Save report
 

@@ -1,5 +1,5 @@
-**Purpose:** Map of the BI Web surface (`/MicroStrategy`) — URL shape, entry page, credential slot. No topic files yet.
-**Related:** [../library/README.md](../library/README.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/login.md](../../interaction-skills/login.md)
+**Purpose:** Map of the BI Web surface (`/MicroStrategy`) — URL shape, entry page, credential slot.
+**Related:** [../library/README.md](../library/README.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/login.md](../../interaction-skills/login.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
 
 ## URL shape
 
@@ -19,11 +19,10 @@ QA_BI_<SLOT>_PASS
 
 ## Topic files
 
-None yet. When automation against BI Web starts producing durable findings, capture them in `drafts/inbox.md` during the run and consolidate into per-feature topic files under this folder (named by FEATURE, not by surface).
-
-## Topic files
-
 - [dashboard-authoring.md](dashboard-authoring.md) — create dashboard, ObjectBrowser widget map, search vs browse mode, 50-item pagination, data provider API
+- [report-authoring.md](report-authoring.md) — create report in Design Mode, add metrics/attributes, add prompt to filter, save to folder
+- [prompt-authoring.md](prompt-authoring.md) — create value/element-list/qualification/object prompts; `promptType` URL mapping
+- [document-authoring.md](document-authoring.md) — create Report Services Document, add dataset section, handle two-OK-button quirk, save
 
 ## TODO
 
