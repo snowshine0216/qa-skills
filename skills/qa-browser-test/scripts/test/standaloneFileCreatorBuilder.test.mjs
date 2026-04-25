@@ -24,101 +24,144 @@ const TEXT_FILE_ENTRY = {
   created: false,
 }
 
-describe('standaloneFileCreatorBuilder', () => {
-  describe('buildStandaloneFileCreatorPrompt', () => {
-    it('includes the file name', () => {
-      const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir')
-      expect(prompt).toContain('test_prompt_3col.csv')
+describe('buildStandaloneFileCreatorPrompt', () => {
+  it('includes the file name', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
     })
-
-    it('includes the absolute target path', () => {
-      const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir')
-      expect(prompt).toContain('/run/dir/test-data/test_prompt_3col.csv')
-    })
-
-    it('includes the creation spec as JSON', () => {
-      const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir')
-      expect(prompt).toContain('"columns"')
-      expect(prompt).toContain('year')
-      expect(prompt).toContain('month')
-      expect(prompt).toContain('day')
-    })
-
-    it('includes the when_to_use description', () => {
-      const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir')
-      expect(prompt).toContain('3-column prompt values')
-    })
-
-    it('includes CSV format instruction', () => {
-      const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir')
-      expect(prompt).toContain('CSV')
-      expect(prompt).toContain('header row')
-      expect(prompt).toContain('data rows')
-    })
-
-    it('says the directory already exists, do not run mkdir', () => {
-      const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir')
-      expect(prompt).toContain('already exists')
-      expect(prompt).not.toContain('mkdir')
-    })
-
-    it('includes the format field', () => {
-      const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir')
-      expect(prompt).toContain('csv')
-    })
-
-    it('handles text format correctly', () => {
-      const prompt = buildStandaloneFileCreatorPrompt(TEXT_FILE_ENTRY, '/run/dir')
-      expect(prompt).toContain('test_5values.txt')
-      expect(prompt).toContain('/run/dir/test-data/test_5values.txt')
-    })
-
-    it('handles missing creation_spec gracefully', () => {
-      const entry = { ...CSV_FILE_ENTRY, creation_spec: undefined }
-      const prompt = buildStandaloneFileCreatorPrompt(entry, '/run/dir')
-      expect(prompt).toContain('test_prompt_3col.csv')
-      // Should still produce a valid prompt (empty spec)
-      expect(prompt).toContain('{}')
-    })
-
-    it('standalone file creator prompt includes shared USAGE_REPORTING_INSTRUCTION', () => {
-      const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir')
-      expect(prompt).toMatch(/## Usage reporting \(REQUIRED\)/)
-    })
+    expect(prompt).toContain('test_prompt_3col.csv')
   })
 
-  describe('buildStandaloneFileCreatorRequest', () => {
-    it('returns an openclaw request object', () => {
-      const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0)
-      expect(req).toHaveProperty('openclaw')
-      expect(req.openclaw.agentName).toBe('qa-standalone-file-creator')
+  it('includes the absolute target path', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
     })
+    expect(prompt).toContain('/run/dir/test-data/test_prompt_3col.csv')
+  })
 
-    it('includes a descriptive label with index and name', () => {
-      const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0)
-      expect(req.openclaw.args.label).toContain('create-file-1')
-      expect(req.openclaw.args.label).toContain('test_prompt_3col.csv')
+  it('includes the creation spec as JSON', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
     })
+    expect(prompt).toContain('"columns"')
+    expect(prompt).toContain('year')
+    expect(prompt).toContain('month')
+    expect(prompt).toContain('day')
+  })
 
-    it('uses 1-based index in label', () => {
-      const req = buildStandaloneFileCreatorRequest(TEXT_FILE_ENTRY, '/run/dir', 2)
-      expect(req.openclaw.args.label).toContain('create-file-3')
+  it('includes the when_to_use description', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
     })
+    expect(prompt).toContain('3-column prompt values')
+  })
 
-    it('sets output_file to the absolute target path', () => {
-      const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0)
-      expect(req.openclaw.args.output_file).toBe('/run/dir/test-data/test_prompt_3col.csv')
+  it('includes CSV format instruction', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
     })
+    expect(prompt).toContain('CSV')
+    expect(prompt).toContain('header row')
+    expect(prompt).toContain('data rows')
+  })
 
-    it('sets output_format to text', () => {
-      const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0)
-      expect(req.openclaw.args.output_format).toBe('text')
+  it('says the directory already exists, do not run mkdir', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
     })
+    expect(prompt).toContain('already exists')
+    expect(prompt).not.toContain('mkdir')
+  })
 
-    it('includes a non-empty task prompt', () => {
-      const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0)
-      expect(typeof req.openclaw.args.task).toBe('string')
-      expect(req.openclaw.args.task.length).toBeGreaterThan(50)
+  it('includes the format field', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
     })
+    expect(prompt).toContain('csv')
+  })
+
+  it('handles text format correctly', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(TEXT_FILE_ENTRY, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(prompt).toContain('test_5values.txt')
+    expect(prompt).toContain('/run/dir/test-data/test_5values.txt')
+  })
+
+  it('handles missing creation_spec gracefully', () => {
+    const entry = { ...CSV_FILE_ENTRY, creation_spec: undefined }
+    const prompt = buildStandaloneFileCreatorPrompt(entry, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(prompt).toContain('test_prompt_3col.csv')
+    // Should still produce a valid prompt (empty spec)
+    expect(prompt).toContain('{}')
+  })
+
+  it('prepends the preamble to the prompt', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(prompt).toContain('Skill({skill:"strategy-test"})')
+    expect(prompt).toContain('STRATEGY_TEST_RUN_DIR = /runs/strategy/abc')
+    expect(prompt).not.toContain('USAGE_REPORTING_INSTRUCTION')
+  })
+
+  it('throws when strategyTestRunDir is missing', () => {
+    expect(() =>
+      buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {}),
+    ).toThrow(/strategyTestRunDir/)
+  })
+})
+
+describe('buildStandaloneFileCreatorRequest', () => {
+  it('returns an openclaw request object', () => {
+    const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(req).toHaveProperty('openclaw')
+    expect(req.openclaw.agentName).toBe('qa-standalone-file-creator')
+  })
+
+  it('includes a descriptive label with index and name', () => {
+    const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(req.openclaw.args.label).toContain('create-file-1')
+    expect(req.openclaw.args.label).toContain('test_prompt_3col.csv')
+  })
+
+  it('uses 1-based index in label', () => {
+    const req = buildStandaloneFileCreatorRequest(TEXT_FILE_ENTRY, '/run/dir', 2, {
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(req.openclaw.args.label).toContain('create-file-3')
+  })
+
+  it('sets output_file to the absolute target path', () => {
+    const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(req.openclaw.args.output_file).toBe('/run/dir/test-data/test_prompt_3col.csv')
+  })
+
+  it('sets output_format to text', () => {
+    const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(req.openclaw.args.output_format).toBe('text')
+  })
+
+  it('includes a non-empty task prompt', () => {
+    const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(typeof req.openclaw.args.task).toBe('string')
+    expect(req.openclaw.args.task.length).toBeGreaterThan(50)
+  })
+
+  it('throws when strategyTestRunDir is missing', () => {
+    expect(() => buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {}))
+      .toThrow(/strategyTestRunDir/)
   })
 })
