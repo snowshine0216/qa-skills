@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.1.0] - 2026-04-25
+
+### Added
+- **Regression tests for run ID extraction from filename**: two new tests in `runShDryRun.test.mjs` verify that a Jira key embedded in the plan filename (e.g. `BCFR-3695-qa-plan.md`) takes precedence over the parent directory name as the default run ID, and that the fallback to the parent directory name still works when the filename contains no key.
+
+### Changed
+- **`--run-id` flag description updated** in `reference/cli-flags.md` to reflect the full behavior: defaults to Jira key in filename, or parent directory name.
+
 ## [0.12.0.0] - 2026-04-25
 
 ### Added
