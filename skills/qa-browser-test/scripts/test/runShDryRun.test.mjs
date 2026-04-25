@@ -56,7 +56,7 @@ describe('run.sh --dry-run', () => {
   })
 
   it('derives run ID from Jira key in filename when parent dir has no key', () => {
-    const keyFromFilename = 'BCFR-3695'
+    const keyFromFilename = `BCFR-${Date.now()}`
     const planFile = join(tmpPlanDir, `${keyFromFilename}-qa-plan.md`)
     writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
     const expectedRunDir = join(RUNS_ROOT, keyFromFilename)
