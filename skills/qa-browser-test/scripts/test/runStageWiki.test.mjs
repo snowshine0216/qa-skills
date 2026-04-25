@@ -17,7 +17,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,8 +25,29 @@ import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
 const NODE = process.execPath
+
+/**
+ * Create a minimal git repo fixture that satisfies strategy-test-run begin requirements.
+ * Returns { repoRoot, runsRoot } for use as QA_STRATEGY_TEST_REPO_ROOT / QA_STRATEGY_TEST_RUNS_ROOT.
+ */
+function createStrategyTestRepoFixture() {
+  const repoRoot = mkdtempSync(join(tmpdir(), 'st-repo-'))
+  const runsRoot = mkdtempSync(join(tmpdir(), 'st-runs-'))
+  spawnSync('git', ['init', '-q'], { cwd: repoRoot })
+  spawnSync('git', ['config', 'user.email', 't@t'], { cwd: repoRoot })
+  spawnSync('git', ['config', 'user.name', 'T'], { cwd: repoRoot })
+  spawnSync('git', ['config', 'commit.gpgsign', 'false'], { cwd: repoRoot })
+  mkdirSync(join(repoRoot, 'skills/strategy-test/drafts'), { recursive: true })
+  writeFileSync(join(repoRoot, 'skills/strategy-test/SKILL.md'), '# strategy-test\n', 'utf8')
+  spawnSync('cp', ['-R', join(REPO_ROOT, 'bin'), repoRoot])
+  spawnSync('cp', ['-R', join(REPO_ROOT, 'lib'), repoRoot])
+  spawnSync('git', ['add', '.'], { cwd: repoRoot })
+  spawnSync('git', ['commit', '-q', '-m', 'init'], { cwd: repoRoot })
+  return { repoRoot, runsRoot }
+}
 
 // ---------------------------------------------------------------------------
 // Tests: init stage (wiki retrieval moved to knowledge_retrieval stage)
@@ -37,37 +58,49 @@ describe('runStage — init stage (no wiki retrieval)', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-wiki-test-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
     writeFileSync(qaPlanPath, '# QA Plan\n')
+    const { repoRoot, runsRoot } = createStrategyTestRepoFixture()
+    try {
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
+        env: { ...process.env, QA_STRATEGY_TEST_REPO_ROOT: repoRoot, QA_STRATEGY_TEST_RUNS_ROOT: runsRoot },
+        timeout: 15000,
+      })
 
-    const result = spawnSync(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
-      env: { ...process.env },
-      timeout: 10000,
-    })
+      // Stage must exit cleanly
+      expect(result.status).toBe(0)
 
-    // Stage must exit cleanly
-    expect(result.status).toBe(0)
+      // context/ directory must have been created
+      expect(existsSync(join(runDir, 'context'))).toBe(true)
 
-    // context/ directory must have been created
-    expect(existsSync(join(runDir, 'context'))).toBe(true)
-
-    // No unhandled errors in stderr
-    const stderr = result.stderr?.toString() || ''
-    expect(stderr).not.toContain('Cannot read properties of undefined')
-    expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
+      // No unhandled errors in stderr
+      const stderr = result.stderr?.toString() || ''
+      expect(stderr).not.toContain('Cannot read properties of undefined')
+      expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
+    } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+      rmSync(runsRoot, { recursive: true, force: true })
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 
   it('does NOT write wiki_knowledge.md during init (wiki moved to knowledge_retrieval)', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-init-nowiki-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
     writeFileSync(qaPlanPath, '# QA Plan\n')
+    const { repoRoot, runsRoot } = createStrategyTestRepoFixture()
+    try {
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
+        env: { ...process.env, QA_STRATEGY_TEST_REPO_ROOT: repoRoot, QA_STRATEGY_TEST_RUNS_ROOT: runsRoot },
+        timeout: 15000,
+      })
 
-    const result = spawnSync(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
-      env: { ...process.env },
-      timeout: 10000,
-    })
-
-    expect(result.status).toBe(0)
-    // After refactor: init must NOT produce wiki_knowledge.md
-    expect(existsSync(join(runDir, 'context', 'wiki_knowledge.md'))).toBe(false)
+      expect(result.status).toBe(0)
+      // After refactor: init must NOT produce wiki_knowledge.md
+      expect(existsSync(join(runDir, 'context', 'wiki_knowledge.md'))).toBe(false)
+    } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+      rmSync(runsRoot, { recursive: true, force: true })
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 })
 

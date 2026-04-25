@@ -117,34 +117,51 @@ async function runInit(state, opts) {
 
   const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'init')
 
-  // Debug: initialize debug log
   await debugInit(opts.runDir, task.run_id || 'unknown')
 
-  // Copy QA plan to context/
   const contextDir = join(opts.runDir, 'context')
   await mkdir(contextDir, { recursive: true })
   if (opts.qaPlan) {
     await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
   }
 
-  // Write environment.json — new multi-env schema.
-  // Passwords are never persisted: each user slot carries `pass_env` pointing at the
-  // environment variable name where the password lives at runtime.
   const envData = {
     envs: task.envs || {},
     project: task.run_id,
     headless: task.flags?.headless ?? true,
   }
   await writeJson(join(contextDir, 'environment.json'), envData)
-
-  // Debug: env config
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
 
-  // Create screenshots and test-data dirs
   await mkdir(join(opts.runDir, 'screenshots'), { recursive: true })
   await mkdir(join(opts.runDir, 'test-data'), { recursive: true })
 
-  const { task: completedTask, run: completedRun } = finishStage(updatedTask, updatedRun, 'init')
+  // Begin the strategy-test run that owns knowledge for this qa-browser-test run.
+  // Fails hard on error — no subagent prompt is buildable without strategy_test_run_dir.
+  const repoRoot = process.env.QA_STRATEGY_TEST_REPO_ROOT
+    ? resolve(process.env.QA_STRATEGY_TEST_REPO_ROOT)
+    : resolve(MODULE_DIR, '../../../..')
+  const stCli = join(repoRoot, 'bin', 'strategy-test-run')
+  const args = ['begin', task.run_id, '--repo-root', repoRoot, '--json']
+  if (process.env.QA_STRATEGY_TEST_RUNS_ROOT) {
+    args.push('--runs-root', resolve(process.env.QA_STRATEGY_TEST_RUNS_ROOT))
+  }
+  const result = spawnSync(process.execPath, [stCli, ...args], { encoding: 'utf8' })
+  if (result.status !== 0) {
+    const errOut = (result.stderr || result.stdout || '').toString()
+    throw new Error(`strategy-test-run begin failed: ${errOut}\n  retry: ${stCli} ${args.join(' ')}`)
+  }
+  let payload
+  try { payload = JSON.parse(result.stdout) } catch {
+    throw new Error(`strategy-test-run begin returned non-JSON output: ${result.stdout}`)
+  }
+  if (!payload?.ok || typeof payload.run_dir !== 'string') {
+    throw new Error(`strategy-test-run begin payload missing ok/run_dir: ${result.stdout}`)
+  }
+
+  const runWithPath = { ...updatedRun, strategy_test_run_dir: payload.run_dir }
+
+  const { task: completedTask, run: completedRun } = finishStage(updatedTask, runWithPath, 'init')
   return { ...state, task: completedTask, run: completedRun }
 }
 

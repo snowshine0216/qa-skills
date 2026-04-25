@@ -19,8 +19,29 @@ import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
 const NODE = process.execPath
+
+/**
+ * Create a minimal git repo fixture that satisfies strategy-test-run begin requirements.
+ * Returns { repoRoot, runsRoot } for use as QA_STRATEGY_TEST_REPO_ROOT / QA_STRATEGY_TEST_RUNS_ROOT.
+ */
+function createStrategyTestRepoFixture() {
+  const repoRoot = mkdtempSync(join(tmpdir(), 'st-repo-'))
+  const runsRoot = mkdtempSync(join(tmpdir(), 'st-runs-'))
+  spawnSync('git', ['init', '-q'], { cwd: repoRoot })
+  spawnSync('git', ['config', 'user.email', 't@t'], { cwd: repoRoot })
+  spawnSync('git', ['config', 'user.name', 'T'], { cwd: repoRoot })
+  spawnSync('git', ['config', 'commit.gpgsign', 'false'], { cwd: repoRoot })
+  mkdirSync(join(repoRoot, 'skills/strategy-test/drafts'), { recursive: true })
+  writeFileSync(join(repoRoot, 'skills/strategy-test/SKILL.md'), '# strategy-test\n', 'utf8')
+  spawnSync('cp', ['-R', join(REPO_ROOT, 'bin'), repoRoot])
+  spawnSync('cp', ['-R', join(REPO_ROOT, 'lib'), repoRoot])
+  spawnSync('git', ['add', '.'], { cwd: repoRoot })
+  spawnSync('git', ['commit', '-q', '-m', 'init'], { cwd: repoRoot })
+  return { repoRoot, runsRoot }
+}
 
 /**
  * Create a minimal run dir with task.json/run.json already past init stage.
@@ -171,6 +192,7 @@ describe('runStage — knowledge_retrieval stage', () => {
   it('init stage NO LONGER does wiki retrieval (wiki moved to knowledge_retrieval)', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-init-nowiki-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
+    const { repoRoot, runsRoot } = createStrategyTestRepoFixture()
     try {
       writeFileSync(qaPlanPath, '# QA Plan\n')
 
@@ -187,7 +209,12 @@ describe('runStage — knowledge_retrieval stage', () => {
 
       try {
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
-          env: { ...process.env, KNOWLEDGE_DIR: knowledgeDir },
+          env: {
+            ...process.env,
+            KNOWLEDGE_DIR: knowledgeDir,
+            QA_STRATEGY_TEST_REPO_ROOT: repoRoot,
+            QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,
+          },
           timeout: 15000,
         })
 
@@ -198,6 +225,8 @@ describe('runStage — knowledge_retrieval stage', () => {
         rmSync(knowledgeDir, { recursive: true, force: true })
       }
     } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+      rmSync(runsRoot, { recursive: true, force: true })
       rmSync(runDir, { recursive: true, force: true })
     }
   })
