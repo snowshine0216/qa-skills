@@ -949,46 +949,13 @@ async function runExecution(state, opts) {
     return { ...state, task: completedTask, run: completedRun }
   }
 
-  const lessonsText = await readLessonsForPropagation(join(opts.runDir, 'lessons_learned.md'))
+  const lessonsText = await readLessonsForPropagation(join(opts.runDir, 'lessons_learned.md')).catch(() => '')
 
-  // Per-scenario wiki refresh (Block 2): re-retrieve wiki right before dispatch.
-  // Writes context/wiki_knowledge_<scenarioId>.md as the scenario-local snapshot.
-  // Falls back to the Stage-2 snapshot if retrieval fails.
-  let wikiText = ''
-  let wikiKnowledgePath = ''
-  try {
-    const scenarioWikiPath = join(opts.runDir, 'context', `wiki_knowledge_${nextScenario.id}.md`)
-    let refreshed = false
-    try {
-      const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
-      const qaPlanText = await readFile(join(opts.runDir, 'context', 'qa_plan_input.md'), 'utf8').catch(() => '')
-      const parsedForWiki = parseQaPlan(qaPlanText)
-      const { queryTerms: scenarioQueryTerms } = buildWikiQuery({
-        parsedPlan: parsedForWiki,
-        knowledgeRequired: Array.isArray(stagedTask.knowledge_required) ? stagedTask.knowledge_required : [],
-      })
-      const freshWiki = await loadRelevantKnowledge({ queryTexts: scenarioQueryTerms, limit: 5, type: 'operational', minScore: WIKI_MIN_SCORE })
-      if (freshWiki.articles.length > 0) {
-        const wikiArtifact = _formatWikiKnowledgeArtifact(stagedTask.run_id, freshWiki)
-        await writeFile(scenarioWikiPath, wikiArtifact, 'utf8')
-        wikiText = wikiArtifact
-        wikiKnowledgePath = scenarioWikiPath
-        refreshed = true
-      }
-    } catch { /* wiki refresh failed — fall back to Stage-2 snapshot */ }
+  const strategyTestRunDir = run.strategy_test_run_dir
+  if (!strategyTestRunDir) throw new Error('runExecution: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
-    if (!refreshed) {
-      try {
-        wikiText = await readFile(join(opts.runDir, 'context', 'wiki_knowledge.md'), 'utf8')
-        // Copy Stage-2 snapshot as the per-scenario file so wiki_knowledge_path is always present
-        await writeFile(scenarioWikiPath, wikiText, 'utf8')
-        wikiKnowledgePath = scenarioWikiPath
-      } catch { /* wiki knowledge not available */ }
-    }
-  } catch { /* outer guard: wiki is non-fatal */ }
-
-  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, envInfo.headless, wikiText, opts.runDir, wikiKnowledgePath)
-  const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt, { wikiKnowledgePath })
+  const prompt = buildScenarioPrompt(nextScenario, envInfo, lessonsText, envInfo.headless, opts.runDir, { strategyTestRunDir })
+  const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt)
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
     scenarioId: nextScenario.id,
