@@ -35,6 +35,7 @@ import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEnt
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
+import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -133,6 +134,7 @@ async function runInit(state, opts) {
 
   await mkdir(join(opts.runDir, 'screenshots'), { recursive: true })
   await mkdir(join(opts.runDir, 'test-data'), { recursive: true })
+  await seedRunUsageFile(opts.runDir)
 
   // Begin the strategy-test run that owns knowledge for this qa-browser-test run.
   // Fails hard on error — no subagent prompt is buildable without strategy_test_run_dir.
