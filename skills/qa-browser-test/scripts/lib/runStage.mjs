@@ -33,6 +33,7 @@ import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
+import { buildPreamble } from './strategyTestPreamble.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -144,7 +145,7 @@ async function runInit(state, opts) {
   }
   const result = spawnSync(process.execPath, [stCli, ...args], { encoding: 'utf8' })
   if (result.status !== 0) {
-    const errOut = (result.stderr || result.stdout || '').toString()
+    const errOut = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n')
     throw new Error(`strategy-test-run begin failed: ${errOut}\n  retry: ${stCli} ${args.join(' ')}`)
   }
   let payload
@@ -641,7 +642,6 @@ export async function runObjectCreation(state, opts) {
   if (!strategyTestRunDir) throw new Error('runObjectCreation: run.strategy_test_run_dir is missing — Stage 1 must complete first')
   const requests = standaloneFiles.map((f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, { strategyTestRunDir }))
 
-  const { buildPreamble } = await import('./strategyTestPreamble.mjs')
   const orchestratorPreamble = buildPreamble({ runDir: strategyTestRunDir })
 
   const manifest = {
@@ -885,7 +885,7 @@ async function runExecution(state, opts) {
 async function runKnowledgeSave(state, opts) {
   const { task, run } = state
   const stage = task.stages.knowledge_save
-  if (stage?.status === 'completed') return state
+  if (stage?.status === 'completed' || stage?.status === 'skipped') return state
 
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) {
@@ -910,7 +910,7 @@ async function runKnowledgeSave(state, opts) {
 
   const result = spawnSync(process.execPath, [stCli, 'finalize', strategyTestRunDir, '--repo-root', repoRoot, '--json'], { encoding: 'utf8' })
   if (result.status !== 0) {
-    const errOut = (result.stderr || result.stdout || '').toString()
+    const errOut = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n')
     console.log(`[knowledge_save] finalize failed: ${errOut.split('\n')[0]}`)
     console.log(`[knowledge_save] retry: ${stCli} finalize ${strategyTestRunDir} --repo-root ${repoRoot} --json`)
     const { task: skippedTask, run: skippedRun } = finishStage(updatedTask, updatedRun, 'knowledge_save', { status: 'skipped', skipped_reason: errOut.split('\n')[0].slice(0, 200) })
@@ -1099,7 +1099,7 @@ async function main() {
   // Resume guard: runs created before the strategy-test delegation refactor have
   // strategy_test_run_dir=null. Resuming them is not supported — the stage handlers
   // require a valid strategy_test_run_dir set by the init stage.
-  if (opts.stage !== 'init' && opts.stage !== 'write-meta' && state.run.strategy_test_run_dir == null) {
+  if (opts.stage !== 'init' && opts.stage !== 'write-meta' && (state.run.strategy_test_run_dir == null || state.run.strategy_test_run_dir === '')) {
     console.error(
       `runStage: this run was created before the strategy-test delegation refactor (run.json.strategy_test_run_dir is null).\n` +
       `  Resuming is not supported. Start a fresh run with: bash skills/qa-browser-test/scripts/run.sh --qa-plan <path> ...\n`
