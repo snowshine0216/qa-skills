@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.12.0.0] - 2026-04-25
+
+### Added
+- **Strategy-test delegation for all subagent prompts**: new `strategyTestPreamble.mjs` module injects a `## Preflight` block into every subagent prompt, pointing agents at the live strategy-test run directory for context. All stage builders (dep-classifier, test-planner, reviewer, standalone-file-creator, scenario executor, final-report, suggestions) now receive and propagate `strategyTestRunDir`.
+- **`knowledge_save` stage** replaces `knowledge_injection`: Stage 1 calls `strategy-test-run begin` to open a strategy-test session and write the run directory into `run.json`. After all scenarios complete, `knowledge_save` calls `strategy-test-run finalize` to consolidate findings into skill documentation. The skill pipeline now delegates knowledge management entirely to the strategy-test skill.
+- **Resume guard for pre-migration runs**: any run.json created before this release (missing `strategy_test_run_dir`) is rejected immediately with a clear message and exit 2 rather than silently breaking mid-pipeline.
+- **30-minute spawnSync timeout** for `strategy-test-run begin` and `finalize`. On timeout, `begin` throws with a status-check command; `finalize` degrades to a skip (same path as other finalize failures) so the pipeline continues.
+
+### Changed
+- **`run.sh` pipeline simplified**: drops `knowledge_retrieval`, `learning`, and `knowledge_injection` stage calls; adds `knowledge_save` after execution. The `costTrackerHook` and `captureLesson` calls are removed.
+- **Final report and improvement suggestions conditionally reference `cost_report.json`**: prompts include the cost report path only when the file actually exists, preventing phantom-path hallucinations when `knowledge_save` was skipped.
+- **`knowledge_save` idempotency**: the stage also short-circuits on a prior `skipped` status, avoiding redundant `finalize` calls on resume.
+
+### Removed
+- Dead modules: `wikiQueryBuilder.mjs`, `wikiPromptHelpers.mjs`, `costHookBridge.mjs`, `costTrackerHook.mjs`, `learningCapture.mjs`, `capture-lesson.sh`.
+- All tests for the removed modules (12 test files).
+- Per-scenario wiki refresh from `runExecution`.
+
 ## [0.11.1.0] - 2026-04-24
 
 ### Changed
