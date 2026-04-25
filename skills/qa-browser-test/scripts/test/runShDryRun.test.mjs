@@ -10,22 +10,24 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUN_SH = join(REPO_ROOT, 'skills/qa-browser-test/scripts/run.sh')
 const RUNS_ROOT = join(REPO_ROOT, 'output', 'qa-browser-test')
+const STRATEGY_RUNS_ROOT = join(REPO_ROOT, 'output', 'strategy-test', 'runs')
 
 describe('run.sh --dry-run', () => {
-  let tmpPlanDir, qaPlan, runId
+  let tmpPlanDir, qaPlan, runId, extraTmpDir
 
   beforeEach(() => {
     tmpPlanDir = mkdtempSync(join(tmpdir(), 'qabt-runsh-plan-'))
-    // Use a unique run ID so we can find and clean it up
     runId = `test-dry-run-${Date.now()}`
+    extraTmpDir = null
     qaPlan = join(tmpPlanDir, 'qa_plan.md')
     writeFileSync(qaPlan, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
   })
 
   afterEach(() => {
     rmSync(tmpPlanDir, { recursive: true, force: true })
-    const runDir = join(RUNS_ROOT, runId)
-    try { rmSync(runDir, { recursive: true, force: true }) } catch (_) {}
+    if (extraTmpDir) try { rmSync(extraTmpDir, { recursive: true, force: true }) } catch (_) {}
+    try { rmSync(join(RUNS_ROOT, runId), { recursive: true, force: true }) } catch (_) {}
+    try { rmSync(join(STRATEGY_RUNS_ROOT, runId), { recursive: true, force: true }) } catch (_) {}
   })
 
   it('exits 0 and produces no spawn manifest containing WIKI_INJECTED', () => {
@@ -56,10 +58,9 @@ describe('run.sh --dry-run', () => {
   })
 
   it('derives run ID from Jira key in filename when parent dir has no key', () => {
-    const keyFromFilename = `BCFR-${Date.now()}`
-    const planFile = join(tmpPlanDir, `${keyFromFilename}-qa-plan.md`)
+    runId = `BCFR-${Date.now()}`
+    const planFile = join(tmpPlanDir, `${runId}-qa-plan.md`)
     writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
-    const expectedRunDir = join(RUNS_ROOT, keyFromFilename)
 
     const result = spawnSync('bash', [RUN_SH,
       '--qa-plan', planFile,
@@ -76,23 +77,17 @@ describe('run.sh --dry-run', () => {
       encoding: 'utf8',
     })
 
-    try {
-      expect(result.status).toBe(0)
-      expect(result.stdout).toContain(`qa-browser-test: ${keyFromFilename}`)
-    } finally {
-      try { rmSync(expectedRunDir, { recursive: true, force: true }) } catch (_) {}
-      try { rmSync(join(REPO_ROOT, 'output', 'strategy-test', 'runs', keyFromFilename), { recursive: true, force: true }) } catch (_) {}
-    }
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain(`qa-browser-test: ${runId}`)
   })
 
   it('falls back to parent directory name when filename has no Jira key', () => {
     // qa_plan_final.md has no Jira key in its name → parent dir name used
     // mkdtempSync gives an atomic, unique dir; qabt- prefix guarantees no Jira-key match
-    const parentDir = mkdtempSync(join(tmpdir(), 'qabt-'))
-    const fallbackRunId = basename(parentDir)
-    const planFile = join(parentDir, 'qa_plan_final.md')
+    extraTmpDir = mkdtempSync(join(tmpdir(), 'qabt-'))
+    runId = basename(extraTmpDir)
+    const planFile = join(extraTmpDir, 'qa_plan_final.md')
     writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
-    const expectedRunDir = join(RUNS_ROOT, fallbackRunId)
 
     const result = spawnSync('bash', [RUN_SH,
       '--qa-plan', planFile,
@@ -109,13 +104,7 @@ describe('run.sh --dry-run', () => {
       encoding: 'utf8',
     })
 
-    try {
-      expect(result.status).toBe(0)
-      expect(result.stdout).toContain(`qa-browser-test: ${fallbackRunId}`)
-    } finally {
-      try { rmSync(parentDir, { recursive: true, force: true }) } catch (_) {}
-      try { rmSync(expectedRunDir, { recursive: true, force: true }) } catch (_) {}
-      try { rmSync(join(REPO_ROOT, 'output', 'strategy-test', 'runs', fallbackRunId), { recursive: true, force: true }) } catch (_) {}
-    }
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain(`qa-browser-test: ${runId}`)
   })
 })

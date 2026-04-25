@@ -37,7 +37,7 @@ fi
 With:
 ```bash
 if [[ -z "${RUN_ID}" ]]; then
-  _filename_key="$(basename "${QA_PLAN}" | grep -oE '[A-Z]+-[0-9]+' | head -1)"
+  _filename_key="$(basename "${QA_PLAN}" | grep -oE '[A-Z]+-[0-9]+' | head -1)" || _filename_key=""
   RUN_ID="${_filename_key:-$(basename "$(dirname "${QA_PLAN}")")}"
 fi
 ```

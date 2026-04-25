@@ -67,7 +67,6 @@
 - [ ] **Step 2: Run the test to confirm it fails**
 
   ```bash
-  cd /Users/xuyin/Documents/Repository/qa-skills
   npm test -- skills/qa-browser-test/scripts/test/runShDryRun.test.mjs 2>&1 | tail -30
   ```
 
@@ -96,7 +95,7 @@
   ```bash
   # Default run ID: Jira key from filename, or parent directory name
   if [[ -z "${RUN_ID}" ]]; then
-    _filename_key="$(basename "${QA_PLAN}" | grep -oE '[A-Z]+-[0-9]+' | head -1)"
+    _filename_key="$(basename "${QA_PLAN}" | grep -oE '[A-Z]+-[0-9]+' | head -1)" || _filename_key=""
     RUN_ID="${_filename_key:-$(basename "$(dirname "${QA_PLAN}")")}"
   fi
   ```
@@ -116,7 +115,6 @@
 - [ ] **Step 3: Run the test suite to confirm the new test passes and existing tests still pass**
 
   ```bash
-  cd /Users/xuyin/Documents/Repository/qa-skills
   npm test -- skills/qa-browser-test/scripts/test/runShDryRun.test.mjs 2>&1 | tail -30
   ```
 
