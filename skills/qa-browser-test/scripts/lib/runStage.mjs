@@ -28,6 +28,7 @@ import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewR
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
+import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds } from './scenarioRunner.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
@@ -652,12 +653,21 @@ export async function runObjectCreation(state, opts) {
   // 4. Driving browser directly for strategy objects
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runObjectCreation: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  const requests = standaloneFiles.map((f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, { strategyTestRunDir }))
+  const standaloneRequests = standaloneFiles.map(
+    (f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, { strategyTestRunDir })
+  )
+  const objectRequests = strategyObjects.map(
+    (o, i) => buildObjectCreatorRequest(o, opts.runDir, i, { strategyTestRunDir })
+  )
 
   const orchestratorPreamble = buildPreamble({ runDir: strategyTestRunDir })
 
   const manifest = {
     orchestrator_preamble: orchestratorPreamble,
+    requests: [...standaloneRequests, ...objectRequests],
+    objects_to_create_path: join(opts.runDir, 'objects_to_create.json'),
+    test_progress_md_path: join(opts.runDir, 'test_progress.md'),
+    // backward-compat legacy fields
     pending_standalone_files: standaloneFiles.map(f => ({
       name: f.name,
       target_path: f.target_path,
@@ -674,9 +684,6 @@ export async function runObjectCreation(state, opts) {
       creation_steps: o.creation_steps,
       scenarios: o.scenarios,
     })),
-    standalone_file_requests: requests,
-    objects_to_create_path: join(opts.runDir, 'objects_to_create.json'),
-    test_progress_md_path: join(opts.runDir, 'test_progress.md'),
   }
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')
