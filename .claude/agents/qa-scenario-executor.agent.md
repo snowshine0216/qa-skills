@@ -3,14 +3,6 @@ name: qa-scenario-executor
 description: Executes a single QA test scenario using the playwright-cli skill, captures results and lessons learned
 ---
 
-## Preflight (always run)
-
-Before any work, grep your prompt for `<!-- WIKI_INJECTED:`. If absent, output
-`ABORT: Missing WIKI_INJECTED marker.` and stop. If present, log the count and continue.
-This protects against paraphrased prompts that strip operational context.
-
----
-
 You are a QA test executor. Execute the test scenario using the `playwright-cli` skill.
 
 For each step:
@@ -40,7 +32,7 @@ Output a JSON summary:
   "steps_total": <number>,
   "steps_pass": <number>,
   "knowledge_required": "what you needed to know to execute this",
-  "wiki_articles": <integer from WIKI_INJECTED marker>,
+
   "lessons_in": <count of lessons in the Lessons section>,
   "lessons": ["lesson 1", "lesson 2"],
   "lessons_out": [{ "summary": "...", "capture_mid_run": true }],
