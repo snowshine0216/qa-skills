@@ -1,9 +1,9 @@
 // skills/qa-browser-test/scripts/test/runShDryRun.test.mjs
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, dirname, resolve } from 'node:path'
+import { join, basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -87,9 +87,9 @@ describe('run.sh --dry-run', () => {
 
   it('falls back to parent directory name when filename has no Jira key', () => {
     // qa_plan_final.md has no Jira key in its name → parent dir name used
-    const fallbackRunId = `BCIN-${Date.now()}`
-    const parentDir = join(tmpdir(), fallbackRunId)
-    mkdirSync(parentDir, { recursive: true })
+    // mkdtempSync gives an atomic, unique dir; qabt- prefix guarantees no Jira-key match
+    const parentDir = mkdtempSync(join(tmpdir(), 'qabt-'))
+    const fallbackRunId = basename(parentDir)
     const planFile = join(parentDir, 'qa_plan_final.md')
     writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
     const expectedRunDir = join(RUNS_ROOT, fallbackRunId)
