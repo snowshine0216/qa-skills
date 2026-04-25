@@ -1,7 +1,7 @@
 // skills/qa-browser-test/scripts/test/runShDryRun.test.mjs
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -81,6 +81,41 @@ describe('run.sh --dry-run', () => {
       expect(result.stdout).toContain(`qa-browser-test: ${keyFromFilename}`)
     } finally {
       try { rmSync(expectedRunDir, { recursive: true, force: true }) } catch (_) {}
+      try { rmSync(join(REPO_ROOT, 'output', 'strategy-test', 'runs', keyFromFilename), { recursive: true, force: true }) } catch (_) {}
+    }
+  })
+
+  it('falls back to parent directory name when filename has no Jira key', () => {
+    // qa_plan_final.md has no Jira key in its name → parent dir name used
+    const fallbackRunId = `BCIN-${Date.now()}`
+    const parentDir = join(tmpdir(), fallbackRunId)
+    mkdirSync(parentDir, { recursive: true })
+    const planFile = join(parentDir, 'qa_plan_final.md')
+    writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
+    const expectedRunDir = join(RUNS_ROOT, fallbackRunId)
+
+    const result = spawnSync('bash', [RUN_SH,
+      '--qa-plan', planFile,
+      '--library-url', 'https://lib',
+      '--library-user', 'u:p',
+      '--dry-run',
+      '--skip-confirm',
+    ], {
+      env: {
+        ...process.env,
+        QA_LIBRARY_DEFAULT_PASS: 'p',
+      },
+      timeout: 60000,
+      encoding: 'utf8',
+    })
+
+    try {
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain(`qa-browser-test: ${fallbackRunId}`)
+    } finally {
+      try { rmSync(parentDir, { recursive: true, force: true }) } catch (_) {}
+      try { rmSync(expectedRunDir, { recursive: true, force: true }) } catch (_) {}
+      try { rmSync(join(REPO_ROOT, 'output', 'strategy-test', 'runs', fallbackRunId), { recursive: true, force: true }) } catch (_) {}
     }
   })
 })
