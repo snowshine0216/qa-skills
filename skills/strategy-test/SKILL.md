@@ -94,6 +94,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [interaction-skills/uploads.md](interaction-skills/uploads.md) — hidden file input + DataTransfer injection
 - [interaction-skills/downloads.md](interaction-skills/downloads.md) — download handling
 - [interaction-skills/session-handling.md](interaction-skills/session-handling.md) — 30-min timeout, JSESSIONID, re-auth
+- [interaction-skills/mstrmojo-events.md](interaction-skills/mstrmojo-events.md) — bypass isTrusted check in mstrmojo widgets via captureDomEvent
 
 ## Capture & consolidate (self-owned evolution)
 
@@ -118,7 +119,7 @@ Template (copy-paste, fill in the fields):
 captured_at: <ISO 8601 timestamp, e.g. 2026-04-22T16:55:00Z>
 type: selector | quirk | workflow | url | api | stale
 surface: library | webstation | bi-web | cross-surface
-proposed_destination: <relative path, e.g. domain-skills/webstation/custom-application-banner.md>
+proposed_destination: <path RELATIVE TO skills/strategy-test/ — see routing table below>
 evidence: <ticket id / run id / 1-line context>
 ---
 
@@ -132,6 +133,18 @@ evidence: <ticket id / run id / 1-line context>
 ```
 
 
+**`proposed_destination` routing table** — pick the correct prefix:
+
+| Finding type | `proposed_destination` prefix | Example |
+|---|---|---|
+| BI Web domain knowledge | `domain-skills/bi-web/<feature>.md` | `domain-skills/bi-web/dashboard-authoring.md` |
+| Library domain knowledge | `domain-skills/library/<feature>.md` | `domain-skills/library/prompt-dialog.md` |
+| Webstation domain knowledge | `domain-skills/webstation/<feature>.md` | `domain-skills/webstation/custom-application-banner.md` |
+| Browser interaction mechanic | `interaction-skills/<mechanic>.md` | `interaction-skills/mstrmojo-events.md` |
+| Cross-surface workflow | `workflows/<workflow>.md` | `workflows/custom-application-banner.md` |
+
+> ⚠️ **Never use `knowledge/` as a destination.** `knowledge/` is the repo-level cross-skill wiki owned by `strategy-knowledge`. Findings from `strategy-test` sessions always go under `skills/strategy-test/`.
+
 **When in doubt, capture.** Capture is cheap; a lost finding costs the next agent hours. The bar is applied at consolidation, not here.
 
 ### Consolidate (before exiting — mandatory)
@@ -143,6 +156,7 @@ evidence: <ticket id / run id / 1-line context>
    - **Actionable** — includes a concrete snippet, not just prose.
    - **Scoped** — maps to one file per the routing rules (§6 of the spec); cross-surface goes to `workflows/`.
 3. For qualifying entries:
+   - Resolve the write path: `skills/strategy-test/<proposed_destination>`. Verify the prefix is one of `domain-skills/`, `interaction-skills/`, or `workflows/`. **Never write to `knowledge/`.**
    - Edit the real target file per the conventions below (snippet-first, `Related:` line, Why/Gotcha).
    - Update `Related:` cross-links on every sibling file now connected.
    - Update the Topic Map in this file (`SKILL.md`) if a new workflow or top-level topic is added.
@@ -164,6 +178,7 @@ evidence: <ticket id / run id / 1-line context>
 - **No run narration** or step-by-step of a specific task you just did. Capture the durable shape, not the diary.
 - **No secrets, cookies, or session tokens** anywhere under `skills/strategy-test/`. This tree is shared.
 - **Every topic file opens with `purpose` + `Related:`** on lines 1–2 of the body. Body is snippet-first. ≤ ~200 lines. Over-cap → promote to sub-folder (spec §5 Topic Growth Rule).
+- **REST API is forbidden in browser tests except as a mock/stub.** The only permitted exception is mocking a server response to simulate an error state when no browser-only path exists — and that exception requires explicit user confirmation before proceeding. For all other needs (navigation, object discovery, GUID lookup, state verification) you MUST use browser interactions via `playwright-cli`. Never call `fetch()`, REST endpoints, or `playwright-cli eval` with HTTP calls during a browser test run.
 - **Workflow files never duplicate selector or API content.** Every detail is a link.
 
 ## Contribute back
