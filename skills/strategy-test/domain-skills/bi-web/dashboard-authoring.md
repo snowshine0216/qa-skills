@@ -96,24 +96,22 @@ mstrmojo.all["mstr615"].captureDomEvent(
 // Wait ~500ms, then re-enumerate
 ```
 
-## Data provider API (advanced)
 
-If UI pagination is too slow, call `fetchFolderContents` directly:
+## Attribute prompt panel when running a saved dashboard
 
-```javascript
-const ob = mstrmojo.all["mstr583"];
-const dp = ob.getDataProvider();
-// dp.fetchFolderContents({ folderLinksContextId: 1, blockCount: 50, blockBegin: 50, ... })
-// taskId: "searchMetadata", styleName: "MojoFolderStyle"
-// folderLinksContextId: 1 = Shared Reports root
-// blockBegin: pagination offset
+When a newly-saved dashboard was built from a prompted report, BI Web re-presents the prompt panel on first run. This is expected — the server requires a prompt answer before rendering the grid.
+
+```bash
+# After clicking "Run newly saved dashboard", the prompt panel appears automatically.
+# Inspect the snapshot file to find the current "Run Dashboard" button ref:
+ls -t .playwright-cli/*.yml | head -1 | xargs grep -E 'Run Dashboard.*ref=|button.*Run Dashboard' | head -3
+
+# Answer the prompt (list-box: Available | Selected columns)
+# Attributes are pre-selected from the original run — verify via snapshot before proceeding
+# Click the Run Dashboard button (ref is session-dependent, e.g. e131):
+playwright-cli click "e131"
+# Dashboard grid renders with the prompt answer applied
 ```
 
-**Gotcha:** `dp.fetchFolderContents` uses relative path `taskProc`. If the session has expired, the response is an HTML redirect that mstrmojo intercepts with `{silent:true}` — callbacks are never called and there is no error. Verify session health first (see [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)).
+**Why:** File > Save As preserves the original prompt configuration. The "Run Dashboard" button at the bottom of the prompt row is distinct from the Save As dialog's "OK" — do not confuse the two. Refs are dynamic; always read them from the latest snapshot file rather than hardcoding.
 
-```javascript
-// Quick session health check before using the data provider:
-const r = await fetch("/MicroStrategy/servlet/taskProc?taskId=getSessionState&taskEnv=xhr&taskContentType=json");
-const text = await r.text();
-// Contains "session has been lost" → expired, re-login required
-```

@@ -178,6 +178,7 @@ evidence: <ticket id / run id / 1-line context>
 - **No run narration** or step-by-step of a specific task you just did. Capture the durable shape, not the diary.
 - **No secrets, cookies, or session tokens** anywhere under `skills/strategy-test/`. This tree is shared.
 - **Every topic file opens with `purpose` + `Related:`** on lines 1–2 of the body. Body is snippet-first. ≤ ~200 lines. Over-cap → promote to sub-folder (spec §5 Topic Growth Rule).
+- **REST API is forbidden in browser tests except as a mock/stub.** The only permitted exception is mocking a server response to simulate an error state when no browser-only path exists — and that exception requires explicit user confirmation before proceeding. For all other needs (navigation, object discovery, GUID lookup, state verification) you MUST use browser interactions via `playwright-cli`. Never call `fetch()`, REST endpoints, or `playwright-cli eval` with HTTP calls during a browser test run.
 - **Workflow files never duplicate selector or API content.** Every detail is a link.
 
 ## Contribute back
