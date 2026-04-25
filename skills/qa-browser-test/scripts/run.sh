@@ -36,7 +36,7 @@ Env-var equivalents (flag always wins):
   where <ROLE> is LIBRARY, WEBSTATION, or BI.
 
 Optional:
-  --run-id <id>                    Run identifier (defaults to basename of qa-plan parent dir)
+  --run-id <id>                    Run identifier (defaults to Jira key in filename, or parent dir name)
   --no-headless                    Show browser (disable headless mode)
   --scenario-timeout <min>         Per-scenario timeout in minutes (default: 10)
   --batch-size <n>                 Scenarios per execution batch (default: 8)
@@ -246,9 +246,10 @@ else
     exit 1
   fi
 
-  # Default run ID from qa-plan parent directory name
+  # Default run ID: Jira key from filename, or parent directory name
   if [[ -z "${RUN_ID}" ]]; then
-    RUN_ID="$(basename "$(dirname "${QA_PLAN}")")"
+    _filename_key="$(basename "${QA_PLAN}" | grep -oE '[A-Z]+-[0-9]+' | head -1)" || _filename_key=""
+    RUN_ID="${_filename_key:-$(basename "$(dirname "${QA_PLAN}")")}"
   fi
   RUN_DIR="$(run_dir "${RUN_ID}")"
   mkdir -p "${RUN_DIR}"
