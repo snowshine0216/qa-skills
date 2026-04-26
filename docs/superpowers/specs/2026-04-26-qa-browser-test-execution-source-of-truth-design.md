@@ -92,17 +92,85 @@ parseTestProgress(markdownText) -> {
 
 ### Parsing rules
 
-- Scenario header: `^### (scenario-\d+) — (.+?)(?:\s*\((P[123])\))?\s*$`
-- Sections are H4 paragraph keys: `**Status:**`, `**Uses:**`, `**Steps:**`,
-  `**Expected:**`, `**Notes:**`.
-- Steps: greedy match for `^\s*(\d+)\.\s*\[[ x]\]\s*(.+)$` until a blank
-  line or next `**...:**` section.
-- A `**Steps:** (none)` literal yields `steps: []` (used for blocked or
-  reference-only scenarios).
-- Status line emoji-to-status mapping: `⏳ Pending` → `pending`,
-  `✅ Pass` → `pass`, `❌ Fail` → `fail`, `⛔ Blocked` → `blocked`.
-- The parser preserves `{role.slot.*}` placeholders verbatim — slot
-  resolution remains the responsibility of `scenarioRunner.resolveStepSlots`.
+**Headers and sections.**
+
+- Scenario header: `^### (scenario-\d+) — (.+?)(?:\s*\((P[123])\))?\s*$`.
+- Section keys (one per scenario): `**Status:**`, `**Uses:**`,
+  `**Steps:**`, `**Expected:**`, `**Notes:**`. All sections optional
+  except the header.
+
+**Section bodies are blocks, not single lines.**
+
+A section runs from its header line until the next `**...:**` header
+or the next scenario header (`### scenario-`) or end of file. The
+parser concatenates all body lines per section, preserving order.
+This handles both the inline form (`**Uses:** library.default`) and
+the bulleted-block form:
+
+```markdown
+**Uses:**
+- webstation.default + webstation.admin    (enable feature flag)
+- library.default + library.admin          (sign in as full-access user)
+```
+
+- `**Uses:**` returns `uses: string[]` — one entry per non-empty line in
+  the block (bullet-stripped). The legacy single-line form yields a
+  one-element array.
+- `**Notes:**` and `**Expected:**` return joined-string bodies.
+
+**Steps.**
+
+- Step pattern: `^\s*(\d+)\.\s*\[(.)\]\s*(.+)$`. The bracket character
+  is preserved as `done` boolean (`x` → true, anything else → false).
+- Steps are collected from the `**Steps:**` block until the next section
+  or scenario boundary.
+- `**Steps:** (none)` literal (any case, optional whitespace) yields
+  `steps: []`. Used for blocked or reference-only scenarios.
+- Steps preserve `{role.slot.*}` placeholders verbatim — slot
+  resolution remains the responsibility of
+  `scenarioRunner.resolveStepSlots`.
+
+**Status glyph mapping.**
+
+The planner produces these status forms; the parser maps them:
+
+| Glyph form (line content) | Parsed status |
+| --- | --- |
+| `⏳ Pending` | `pending` |
+| `🔄 In Progress` | `in_progress` |
+| `✅ Pass` (also `✅ Passed`) | `pass` |
+| `❌ Fail` (also `❌ Failed`) | `fail` |
+| `⛔ Blocked` | `blocked` |
+| `⏭️ Skipped` (also `⏭ Skipped`) | `skipped` |
+| `⚠️ Degraded` | `degraded` |
+| `📝 Reference` (any `**Steps:** (none)` scenario regardless of glyph) | `skipped` with reason `reference-only` |
+
+If the status line doesn't match any glyph, the parser falls back to
+`pending` and records a parse warning. The full glyph inventory is
+maintained alongside `progressMdWriter.mjs` so emit-side and parse-side
+stay in sync.
+
+**Status preservation across re-parse.**
+
+Status preservation is a first-class responsibility of `runExecution`,
+not the parser. Each `--resume` re-reads `test_progress.md`, but the
+authoritative status for already-dispatched scenarios is in
+`task.scenarios[i].status` (kept in `task.json`). Reconciliation rules:
+
+1. For each parsed scenario, look up the matching entry in
+   `task.scenarios` by `id`.
+2. If the task entry has terminal status (`pass`, `fail`, `blocked`,
+   `skipped`, `degraded`), keep that status; the parsed glyph is the
+   *display* state and may already reflect the terminal value.
+3. If the task entry is `pending`/`in_progress` and a
+   `scenario_result_<id>.json` exists, defer to the consumer block at
+   `runStage.mjs:746-784` to derive the new status.
+4. New scenarios in the parsed plan but absent from `task.scenarios`
+   are appended in `pending` state.
+
+This makes `task.json` the source of truth for execution state and
+`test_progress.md` the source of truth for plan content. Re-running the
+parser does not regress completed scenarios.
 
 ### `runExecution` changes
 
@@ -124,16 +192,38 @@ are dropped from the executable set.
 
 ### Failure mode if `test_progress.md` is absent
 
-`test_progress.md` is written by Stage 3 (`qa-test-planner`). If Stage 6
-ever runs without Stage 3 having completed, that's a workflow bug, not a
-parser concern. `runExecution` should hard-fail with a clear message:
+`test_progress.md` is written by Stage 3 (`qa-test-planner`). The
+default behaviour is a hard-fail for fresh Stage 6 entry — the file
+must exist before scenarios can be dispatched.
 
 ```
 test_progress.md is missing — Stage 3 (qa-test-planner) must complete
 before Stage 6 can dispatch scenarios.
 ```
 
-No fallback to `qa_plan_input.md`. The two paths must not silently diverge.
+**Legacy-resume escape hatch.** Some pre-upgrade runs may have
+execution artefacts (`task.scenarios` populated, `scenario_result_*.json`
+files present) but no `test_progress.md`. Hard-failing those runs would
+break in-flight resumes for users who upgrade mid-run. The fallback
+rule:
+
+1. If `test_progress.md` is absent AND `task.scenarios.length === 0`
+   AND no `scenario_result_*.json` files exist → hard-fail (this is a
+   workflow bug — fresh Stage 6 entry needs a planner artefact).
+2. If `test_progress.md` is absent AND
+   (`task.scenarios.length > 0` OR any `scenario_result_*.json` exists)
+   → emit a stderr warning `LEGACY_RESUME_NO_TEST_PROGRESS` and continue
+   from `task.json` state. New scenarios cannot be added; existing ones
+   resume to completion. The warning is sticky in `final_report.md` so
+   the legacy run is auditable.
+
+This is a one-time migration concession. Once a run has cycled through
+Stage 3 on the new code, `test_progress.md` exists and the fallback
+never fires again.
+
+We still do **not** fall back to `qa_plan_input.md`. The two parsers
+must not silently diverge — the legacy resume uses the persisted state,
+not the input plan.
 
 ### `parseQaPlan` retention
 
@@ -163,14 +253,34 @@ and document its intended caller in the file header.
 Pure tests over fixture markdown. Cases:
 
 - Single scenario with 7 steps → asserts step list, title, priority.
-- Scenario with `**Steps:** (none)` → `steps: []`.
+- Scenario with `**Steps:** (none)` → `steps: []`, status forced to
+  `skipped` with reason `reference-only`.
 - Multiple scenarios in sequence → asserts ordering and IDs.
 - Scenario with `{role.slot.*}` placeholders → preserved verbatim.
-- Scenario with status `⛔ Blocked` → status === `'blocked'`.
-- Mixed checked / unchecked checkboxes (`[x]` vs `[ ]`) → both captured.
+- All status glyph forms (Pending, In Progress, Pass, Passed, Fail,
+  Failed, Blocked, Skipped, Degraded) round-trip to the right
+  `status` value.
+- Unknown status glyph → defaults to `pending` with parse warning.
+- Mixed checked / unchecked checkboxes (`[x]` vs `[ ]`) → both
+  captured with `done` boolean.
+- Inline `**Uses:**` (single line) → `uses: [oneEntry]`.
+- Bullet-block `**Uses:**` → `uses: [entryA, entryB, ...]`.
 - Edge case: missing `**Expected:**` section → returned as `''`.
-- Edge case: malformed header (missing priority tag) → priority defaults
-  to `'P2'`.
+- Edge case: malformed header (missing priority tag) → priority
+  defaults to `'P2'`.
+
+### Reconciliation tests — `parseTestProgressReconcile.test.mjs` (new)
+
+Pure tests over the status-preservation rules. Cases:
+
+- Parsed scenario `pending`, task entry `pass` → keeps `pass`.
+- Parsed scenario `pending`, task entry `pending`, no result file →
+  keeps `pending`.
+- Parsed scenario `pending`, task entry `pending`, result file present
+  → consumer logic resolves status (covered in `runExecution` test).
+- Parsed scenario absent from task → appended as `pending`.
+- Task entry absent from parsed plan → dropped from `task.scenarios`
+  with a warning (planner removed a scenario).
 
 ### Integration tests
 
@@ -187,6 +297,12 @@ Pure tests over fixture markdown. Cases:
   run dir with a `test_progress.md` fixture and a stub
   `qa_plan_input.md` that, if read, would yield wrong scenarios; assert
   the spawn manifest reflects `test_progress.md` content.
+- Subprocess test
+  `runStageExecutionLegacyResume.test.mjs` (new) — drive a temp run
+  dir with NO `test_progress.md`, populated `task.scenarios`, and one
+  `scenario_result_<id>.json`; assert `runExecution` continues, emits
+  the `LEGACY_RESUME_NO_TEST_PROGRESS` stderr warning, and dispatches
+  the next pending scenario from `task.json`.
 
 ## Migration / backward compatibility
 

@@ -112,37 +112,54 @@ adds a new section to `final_report.md`:
 A "Subagents with no findings captured" call-out section lists the
 zero-capture entries when there are any.
 
-### 3B — mandatory `--findings-count` on `write-meta`
+### 3B — `--findings-count` on `write-meta` (transition mode → mandatory)
 
 The orchestrator already calls
 `node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta <runDir> <scenarioId>` with
-`--agent-name`, `--agent-runtime`, and `--fallback-used`. Add a required
-flag:
+`--agent-name`, `--agent-runtime`, and `--fallback-used`. Add a flag:
 
 ```
 --findings-count <integer>
 ```
 
-`runStage.mjs write-meta` validates and rejects calls without it. The
-orchestrator must compute the count via `countFindings` (or by
-`wc -l findings.jsonl` if shelling) and pass it.
+**Two-phase rollout** to avoid breaking in-flight orchestrator loops on
+upgrade:
 
-This makes the contract a literal CLI requirement, not a prose
-suggestion. The skill loop instructions in `SKILL.md` are updated to
-include the snapshot/diff step.
+**Phase 1 (transition, this plan):** the flag is *optional*. When
+omitted, `runStage.mjs write-meta` writes `findings_captured: null`
+to the meta file and emits a stderr warning
+`FINDINGS_COUNT_MISSING\n  scenario_id: <id>\n  Recovery: orchestrator must
+compute findings.jsonl line delta and pass --findings-count`. `--status`
+output marks scenarios with `findings_captured: null` distinctly from
+`0` so the operator sees which dispatches were stale-loop. SKILL.md is
+updated immediately to include the snapshot/diff step; new orchestrator
+loops always pass the flag.
 
-For Stage 5 we add a new write-meta subcommand:
+**Phase 2 (next minor version):** the flag becomes required. Calls
+without it exit 2 with `MISSING_FINDINGS_COUNT`. Phase 2 ships only
+after we observe one full release cycle with no `FINDINGS_COUNT_MISSING`
+warnings in real runs.
+
+Phase 1 lands as part of this plan. Phase 2 is a follow-up commit that
+flips the validator default and bumps the minor version.
+
+For Stage 5 we add a new subcommand:
 
 ```
-write-object-meta <runDir> <objectName> --findings-count <n>
+write-object-meta <runDir> <objectName> [--findings-count <n>]
                                         --created <true|false>
                                         --object-result-path <path>
 ```
 
-`write-object-meta` writes `object_meta_<name>.json` and is mandatory
-after each Stage 5 subagent in the orchestrator loop.
+Same Phase 1 / Phase 2 rules as `write-meta`.
 
 ### 3C — prompt-on-zero handoff (interactive only)
+
+`runStage.mjs` is a Node CLI invoked between resumes; it cannot run
+`AskUserQuestion` itself. The actual prompt happens in the orchestrator
+session (the main Claude Code conversation driving `--resume`). The
+contract between `runStage.mjs` and the orchestrator is a manifest
+artefact, not in-process UI.
 
 Behaviour controlled by the env var:
 
@@ -151,9 +168,30 @@ QA_BROWSER_PROMPT_ON_MISSING_FINDINGS  (default: 1 unless --skip-confirm or
                                         QA_BROWSER_SKIP_CONFIRM=true)
 ```
 
-When the orchestrator records `findings_captured === 0` after a Stage 6
-subagent and the prompt is enabled, it runs
-`AskUserQuestion`:
+#### Stage 6 — per-scenario prompt protocol
+
+Stage 6 is already sequential per scenario (orchestrator dispatches one
+scenario subagent at a time, then `--resume`s). After the orchestrator
+writes `scenario_meta_<id>.json` with `findings_captured: 0` and calls
+`--resume`, `runStage.mjs` does the following at re-entry:
+
+1. If `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS != 1` → no manifest emitted;
+   continue normal Stage 6 flow.
+2. If the just-completed scenario has `findings_captured: 0` AND
+   `nothing_durable !== true` → emit a manifest and exit 0:
+
+```
+<runDir>/spawn_manifest_findings_prompt_scenario-<id>.json:
+{
+  "type": "findings_prompt",
+  "scope": "scenario",
+  "scenario_id": "scenario-XX",
+  "findings_count": 0,
+  "result_path": "<absolute path to scenario_result_<id>.json>"
+}
+```
+
+The orchestrator reads the manifest, runs `AskUserQuestion`:
 
 ```
 Subagent <scenario-id> captured 0 findings.
@@ -163,26 +201,84 @@ B) Skip — record "nothing durable to learn".
 C) View `scenario_result_<id>.json` and decide.
 ```
 
-On choice (A): the orchestrator collects the JSON via a follow-up
-free-text question, validates it against
-[`findingSchema.mjs`](lib/strategy-test/findingSchema.mjs), and shells out
-to `strategy-test-run capture-finding`. On success, it re-snapshots and
-re-records the `findings_captured` annotation.
+- On (A): orchestrator collects JSON via a follow-up free-text question,
+  validates against [`findingSchema.mjs`](lib/strategy-test/findingSchema.mjs),
+  shells out to `strategy-test-run capture-finding`, then re-runs
+  `runStage.mjs write-meta` with the new `--findings-count` value.
+- On (B): orchestrator updates `scenario_meta_<id>.json` to set
+  `nothing_durable: true` (additive; uses an `update-meta` subcommand
+  added in this plan), then `--resume`s.
+- On (C): orchestrator prints the file (truncated), re-prompts (A)/(B).
 
-On choice (B): annotation gains `nothing_durable: true`. The final report
-distinguishes "zero (forgotten)" from "zero (deliberate)".
+After the user-chosen action, orchestrator calls `--resume`. On
+re-entry `runStage.mjs` sees the updated meta and proceeds to the next
+scenario.
 
-On choice (C): orchestrator prints the file contents (truncated to the
-relevant fields), then re-prompts with (A) / (B).
+#### Stage 5 — end-of-stage batched prompt protocol
 
-Stage 5 batches the prompt at end-of-stage. After all object subagents
-complete, if any have `findings_captured: 0`, the orchestrator runs one
-`AskUserQuestion` summarising the gap and offers to address them in
-sequence. This avoids 13 prompts in a row for a 13-object plan.
+Stage 5 dispatches up to N objects (13 in BCFR-3695). Per-object
+prompts would produce 13 interruptions; we batch at the stage
+boundary. When Stage 5 reaches its terminal state (all items
+`created: true`):
 
-When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=0` (autonomous CI), no prompt
-fires; only the 3A annotations and 3B mandatory count remain. Final
-report still surfaces the gap as a soft warning.
+1. `runStage.mjs` enumerates `object_meta_<name>.json` files and
+   counts entries with `findings_captured: 0`.
+2. If `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS != 1` OR zero such
+   entries → finalize Stage 5 normally; no prompt.
+3. Otherwise emit:
+
+```
+<runDir>/spawn_manifest_findings_prompt_objects.json:
+{
+  "type": "findings_prompt",
+  "scope": "stage_5_objects",
+  "items": [
+    { "object_name": "QA-...-User", "result_path": "<path>", "object_result_path": "<path>" },
+    ...
+  ]
+}
+```
+
+and exit 0 with the spawn signal.
+
+The orchestrator reads the manifest, runs one summary
+`AskUserQuestion`:
+
+```
+Stage 5 finished — N objects created. M of them captured 0 findings.
+
+A) Review each missing-finding now (orchestrator iterates per item:
+   capture | skip | view).
+B) Skip all — mark all as "nothing durable".
+C) Defer to the final report; do not capture now.
+```
+
+On (A): orchestrator iterates the `items[]` array, prompting per object
+with the same 3-option pattern (capture / skip / view).
+
+On (B): orchestrator runs `update-meta` for each object setting
+`nothing_durable: true`, then `--resume`s.
+
+On (C): orchestrator `--resume`s without changes; final report
+surfaces the gap as a warning.
+
+After completion, orchestrator deletes the manifest file (or
+`runStage.mjs` ignores stale manifests on subsequent resumes — TBD;
+current other manifests are removed by the orchestrator after action).
+
+#### Autonomous-mode behaviour
+
+When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=0`:
+
+- No findings_prompt manifests are emitted.
+- The 3A annotations are still written.
+- The 3B `--findings-count` flag is still required (Phase 2) /
+  recommended (Phase 1).
+- Final report surfaces the gap as a soft warning.
+
+This keeps the autonomous CI path identical to today (no new gates),
+adds no new manifests to spawn, and treats the prompt as opt-in
+interaction.
 
 ## Public artefact changes
 
@@ -213,17 +309,37 @@ report still surfaces the gap as a soft warning.
 ## SKILL.md updates
 
 The orchestrator loop section gets a new MANDATORY step explaining the
-count snapshot:
+count snapshot, and a new manifest-handling block.
 
-> **Findings capture verification (per subagent dispatch):**
+### Findings capture verification (per subagent dispatch)
+
 > 1. Before dispatch: `before=$(wc -l < <strategyTestRunDir>/findings.jsonl 2>/dev/null || echo 0)`
 > 2. Dispatch the subagent.
 > 3. After dispatch: `after=$(wc -l < <strategyTestRunDir>/findings.jsonl 2>/dev/null || echo 0)`
 > 4. Compute delta = after - before.
 > 5. Pass `--findings-count $delta` to `runStage.mjs write-meta` (or `write-object-meta`).
-> 6. If delta == 0 and `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, the
->    next `--resume` will surface an interactive prompt; respond per
->    user instruction.
+>    Phase 1: omitting the flag emits a `FINDINGS_COUNT_MISSING` warning
+>    but does not fail. Phase 2 (next minor): omission is fatal.
+
+### Findings prompt manifest handling
+
+> When `runStage.mjs` emits `spawn_manifest_findings_prompt_*.json`,
+> the orchestrator reads `manifest.type === "findings_prompt"` and:
+>
+> - `scope: "scenario"` → prompt once for the named scenario.
+> - `scope: "stage_5_objects"` → prompt once with summary, then per-item
+>   if user chose "review each".
+>
+> For each prompt, run `AskUserQuestion` with options:
+> - **Capture** — collect JSON via free-text follow-up; validate against
+>   `lib/strategy-test/findingSchema.mjs`; shell to
+>   `bin/strategy-test-run capture-finding`; re-run `write-meta` with
+>   updated `--findings-count`.
+> - **Skip** — call `runStage.mjs update-meta <runDir> <id-or-name>
+>   --nothing-durable true`.
+> - **View** — print `result_path` content (truncated), re-prompt.
+>
+> After the manifest is fully handled, call `--resume <RUN_ID>`.
 
 ## Tests
 
@@ -235,11 +351,18 @@ count snapshot:
     OR counts all lines (decision: count newlines, leave validation to
     `capture-finding` upstream).
   - `deltaFindings` — symmetric edge cases.
-- `runStage.write-meta` extension test
-  - Missing `--findings-count` → exit 2 with clear message.
-  - Negative value → rejected.
-  - Valid value → annotation written.
-- `runStage.write-object-meta` (new subcommand) — full round-trip test.
+- `runStage.write-meta` extension test (Phase 1)
+  - Missing `--findings-count` → exit 0, writes
+    `findings_captured: null`, emits `FINDINGS_COUNT_MISSING` to stderr.
+  - Negative value → exit 2.
+  - Zero → annotation written with `findings_captured: 0`.
+  - Positive integer → annotation written with the value.
+- `runStage.write-object-meta` (new subcommand) — full round-trip test
+  with same Phase 1 semantics for `--findings-count`.
+- `runStage.update-meta` (new subcommand) — set `nothing_durable: true`
+  on an existing meta file; reject if file missing.
+- Phase-2-flip test — guarded by an env var or a flag in `runStage.mjs`
+  config so the same test suite locks in Phase 2 once flipped.
 
 ### Integration tests (subprocess)
 
@@ -248,10 +371,19 @@ count snapshot:
   `scenario_meta` annotations.
 - `runStageFinalReport.test.mjs` extension — assert "Findings captured"
   table in the final report when meta files contain findings_captured.
+- `runStageFindingsPromptManifest.test.mjs` (new) — for both Stage 5
+  and Stage 6 boundaries:
+  - With `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1` and at least one
+    zero-finding meta entry, assert
+    `spawn_manifest_findings_prompt_*.json` is written with the right
+    `type`, `scope`, and contents.
+  - With `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=0`, assert no prompt
+    manifest is emitted regardless of zero entries.
+  - Stale prompt manifest from a prior resume → orchestrator-side
+    handling is documented; runStage tolerates the file's presence
+    (does not reject it).
 - Manual prompt path is *not* covered by automated tests (orchestrator
-  AskUserQuestion is a UI gesture). The `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=0`
-  path *is* covered: assert no prompt-related output and the report
-  still surfaces the gap.
+  `AskUserQuestion` is a UI gesture). The autonomous path is covered.
 
 ## Decisions / explicitly out of scope
 
@@ -273,14 +405,16 @@ count snapshot:
 - Existing runs without `object_meta_<name>.json` continue to work; the
   Stage 8 summarizer treats absent meta as "no annotation, count
   unknown".
-- Mandatory `--findings-count` is enforced on the runStage CLI — this
-  is a breaking change for any out-of-tree caller. In-tree, the only
-  caller is the orchestrator-loop instructions in
-  `skills/qa-browser-test/SKILL.md`; updating those instructions is
-  part of the plan.
-- The new env var has a safe default (`1` for interactive,
-  auto-derived to `0` when `--skip-confirm` or
+- Phase-1 `--findings-count` is **optional**, with a stderr warning
+  when omitted. No in-flight orchestrator loops break on upgrade.
+  Phase-2 (mandatory) ships in a follow-up minor version after the
+  warning has been observed in production runs.
+- The `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS` env var has a safe default
+  (`1` for interactive, auto-derived to `0` when `--skip-confirm` or
   `QA_BROWSER_SKIP_CONFIRM=true`).
+- Findings prompt manifests are additive artefacts that orchestrators
+  may ignore; SKILL.md is updated so new orchestrator loops handle
+  them, but existing manifest types continue to work unchanged.
 
 ## Open questions
 

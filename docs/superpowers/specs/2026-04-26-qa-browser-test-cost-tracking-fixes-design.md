@@ -40,6 +40,26 @@ blocks already captured in agent output files.
 
 ## Defects in detail
 
+### D0: `beginStage` overwrites `started_at` on every resume *(added per codex review)*
+
+[`workflowState.mjs:172-184`](skills/qa-browser-test/scripts/lib/workflowState.mjs:172) sets
+`started_at: timestamp` unconditionally on every call to `beginStage`:
+
+```js
+const updatedStage = { ...currentStage, status: 'in_progress', started_at: timestamp }
+```
+
+Stage 6 (`runExecution`) calls `beginStageWithEvent` on every resume
+([`runStage.mjs:826`](skills/qa-browser-test/scripts/lib/runStage.mjs:826)). The
+events.jsonl `start::execution::1` line is idempotent so its timestamp is
+correct, but `task.stages.execution.started_at` in `task.json` shifts to
+the latest resume timestamp. Any consumer that reads the started_at from
+state instead of from events.jsonl gets a wrong value, and `--status`
+output drifts forward across resumes.
+
+This is a lifecycle bug independent of D1/D2. Fixing only the event-emit
+fallback (D1) is not enough — the underlying state must stop lying.
+
 ### D1: skipped-stage end timestamp falls back to `started_at`
 
 `lib/strategy-test/...` is unaffected. The bug is in
@@ -110,6 +130,48 @@ existing artefacts.
 
 ## Design
 
+### Fix D0 — preserve `started_at` across resumes
+
+Modify `beginStage` ([`workflowState.mjs:172`](skills/qa-browser-test/scripts/lib/workflowState.mjs:172))
+so it preserves an existing `started_at` when the stage is already
+`in_progress`:
+
+```js
+export function beginStage(task, run, stageKey) {
+  const timestamp = nowIso()
+  const currentStage = task.stages[stageKey] || defaultStage()
+  const isResume = currentStage.status === 'in_progress' && currentStage.started_at
+  const updatedStage = {
+    ...currentStage,
+    status: 'in_progress',
+    started_at: isResume ? currentStage.started_at : timestamp,
+  }
+  // ...
+}
+```
+
+Modify `finishStage` ([`workflowState.mjs:189`](skills/qa-browser-test/scripts/lib/workflowState.mjs:189))
+so the skipped branch also stamps a terminal timestamp. Add `skipped_at`
+parallel to `completed_at`:
+
+```js
+const updatedStage = {
+  ...currentStage,
+  status,
+  ...(status === 'completed' ? { completed_at: timestamp } : {}),
+  ...(status === 'skipped' ? { skipped_at: timestamp } : {}),
+  ...(skipped_reason ? { skipped_reason } : {}),
+}
+```
+
+This makes `task.json` honest about timing without depending on the
+event log: any consumer reading state directly gets the original
+start moment plus a real terminal moment for both completed and
+skipped finishes.
+
+`finishStageWithEvent`'s end-event timestamp logic in D1 below picks
+up the new `skipped_at` field as part of the chain.
+
 ### Fix D1 — current-time fallback
 
 Modify `finishStageWithEvent` so the end-event timestamp is **always** the
@@ -121,19 +183,19 @@ export async function finishStageWithEvent(task, run, stageKey, opts = {}) {
   const result = finishStage(task, run, stageKey, rest)
   if (runDir) {
     const stage = result.task.stages[stageKey]
-    const ts = stage.completed_at || stage.updated_at || nowIso()
+    const ts = stage.completed_at || stage.skipped_at || stage.updated_at || nowIso()
     await appendEndEvent(runDir, { stage: stageKey, attempt, timestamp: ts })
   }
   return result
 }
 ```
 
-Rationale: `finishStage` always sets `updated_at: timestamp` regardless of
-status, so `updated_at` reflects the actual moment of the finish call. The
-`started_at` fallback is removed entirely — it was the bug.
-
-If both `completed_at` and `updated_at` are absent (impossible in normal
-flow but defensive), use `nowIso()`.
+Rationale: with D0 in place, `finishStage` sets `completed_at` for
+terminal `'completed'` and `skipped_at` for terminal `'skipped'`. Both
+reflect the actual moment of the finish call. `updated_at` is the final
+fallback for any future status not enumerated, and `nowIso()` is the
+defensive last resort. The `started_at` fallback is removed entirely —
+it was the bug.
 
 ### Fix D2 — distinguish "completed via no pending" from "skipped"
 
@@ -170,35 +232,60 @@ if (noPending) {
 This change alone — combined with D1's fix — gives `events.jsonl` a real
 `object_creation` duration spanning manifest-build to all-objects-created.
 
-### Fix D3 — emit per-attempt execution events
+### Fix D3 — emit per-scenario and progress events with extended idempotency
 
-Add a per-scenario *progress* event so partial runs have visible duration.
-Two parts:
+Add two new event kinds that capture per-scenario timing and
+resume-checkpoint signals. **Critical**: the existing
+[`eventsLogger.mjs:9-11`](skills/qa-browser-test/scripts/lib/eventsLogger.mjs:9)
+idempotency key is `${kind}::${stage}::${attempt}` — emitting 13
+`scenario_start::execution::1` events would dedupe to one. The fix
+requires extending the idempotency key for events that carry an
+event-specific identifier.
+
+**(D3-pre) Extend `eventsLogger` to honour an explicit `id`.**
+
+Modify `idempotencyKey` to include the event's optional `id` field:
+
+```js
+function idempotencyKey(event) {
+  const idPart = event.id ? `::${event.id}` : ''
+  return `${event.kind}::${event.stage}::${event.attempt}${idPart}`
+}
+```
+
+`buildStartEvent` / `buildEndEvent` ignore the new `id` (existing
+behaviour preserved). New emitter helpers — `buildScenarioStartEvent`,
+`buildScenarioEndEvent`, `buildProgressEvent` — set `id` so events
+key uniquely.
+
+Existing tests for `start`/`end` deduplication continue to pass
+(empty `id` yields the same key). New tests cover keyed-by-id
+deduplication for the new kinds.
 
 **(D3-a) Per-scenario start/end events.** When `runExecution` reaches a
 specific scenario:
 
-- Before dispatching: append `{kind: "scenario_start", stage: "execution",
-  scenario_id, attempt, timestamp}` to `events.jsonl`.
+- Before dispatching: append
+  `{kind: "scenario_start", stage: "execution", attempt: 1,
+    id: "<scenario_id>", scenario_id, timestamp}`.
 - After consuming the result file (the post-dispatch verification block at
-  `runStage.mjs:746-784`): append
-  `{kind: "scenario_end", stage: "execution", scenario_id, attempt,
-   status: <pass|fail|blocked|degraded>, timestamp}`.
+  [`runStage.mjs:746-784`](skills/qa-browser-test/scripts/lib/runStage.mjs:746)):
+  append
+  `{kind: "scenario_end", stage: "execution", attempt: 1,
+    id: "<scenario_id>", scenario_id, status, timestamp}`.
 
-These are new event kinds (`scenario_start`, `scenario_end`) — additive to the
-existing `start` / `end` schema. The cost-tracker aggregator and the qa-run
-summarizer ignore unknown kinds; we can add aggregation later.
+Idempotency keys are
+`scenario_start::execution::1::scenario-01`, etc. — one entry per
+scenario per run.
 
-**(D3-b) `progress` checkpoint event on each resume.** In addition to
-the per-scenario events, on every `runExecution` re-entry that has at
-least one completed scenario, append a checkpoint:
+**(D3-b) `progress` checkpoint on each resume.** On every `runExecution`
+re-entry that has at least one completed scenario, append:
 
-- New event kind `progress` with idempotency key
-  `progress::execution::<resume_count>` where `resume_count` is the
-  length of `run.json.spawn_history` execution entries at re-entry
-  time.
-- The kind is additive; existing aggregation in `lib/cost-tracker/`
-  ignores unknown kinds.
+- `{kind: "progress", stage: "execution", attempt: 1,
+   id: "<resume_count>", resume_count, timestamp}`.
+- `resume_count` is the length of `run.json.spawn_history` execution
+  entries at re-entry time. Each resume produces a distinct id, so
+  events accumulate.
 - The single terminal `end::execution::1` event still fires only when
   all scenarios complete (unchanged from current behaviour).
 
@@ -206,10 +293,21 @@ This lets `--status` and partial-report rendering compute
 "elapsed = (latest progress event timestamp) − (start event timestamp)"
 without needing a terminal end event.
 
+**Aggregator compatibility.** `lib/cost-tracker/` aggregation matches on
+`(kind, stage, attempt)` for `start`/`end` pairs. Unknown kinds
+(`scenario_start`, `scenario_end`, `progress`) are ignored by current
+readers; no breakage. A future aggregator can opt into the new kinds
+without re-parsing legacy logs (events without `id` keep their old
+shape).
+
 ### Fix D4 — derive `run_usage.json` from subagent aggregate at Stage 8
 
-Add a new step in Stage 8 (`final_report`), executed *before*
-`qa-run-summarizer` is dispatched:
+Two parts: **D4-a** writes the canonical file, **D4-b** ensures the
+existing readers honour the new `source` field.
+
+**(D4-a) Aggregator runs at Stage 8 entry.**
+
+Before `qa-run-summarizer` is dispatched in Stage 8 (`final_report`):
 
 ```
 Step 1: Stage 8 reads:
@@ -228,29 +326,52 @@ Step 4: Write canonical run_usage.json with:
   - coverage_status: "complete" | "partial" | "not_reported"
 ```
 
-This adds **one new field**: `source: "subagent_aggregate"`. Consumers
-(`qa-run-summarizer`, `lib/strategy-test/costRecordingCli.mjs`) need a
-one-line guard to render this honestly in the cost report ("orchestrator
-session not measured; sum is across N subagents").
+Aggregator helper lives at
+`skills/qa-browser-test/scripts/lib/runUsageAggregator.mjs` with
+`aggregateRunUsage({ runDir }) -> { canonical, source, captured_keys,
+missing_keys }`. ~40 lines of glue over existing
+`lib/cost-tracker/usageParser` + `collectUsageReportsWithFallback`.
 
-The seed shape stays compatible — adding `source` to the canonical document
-is non-breaking because the existing aggregator path
-([`costRecordingCli.mjs:225`](lib/strategy-test/costRecordingCli.mjs:225))
-always sets `source: 'run_usage.json'`. We extend the schema with one
-optional field.
+**(D4-b) Canonical reader + source preservation.**
 
-Implementation detail: `lib/cost-tracker/` already exposes
-`collectUsageReportsWithFallback` and `aggregateEvents`. The new code is
-about ~40 lines of glue: read manifest list, dispatch the existing
-collector, sum, write canonical JSON. The aggregator helper lives in a new
-module:
+Two readers today produce divergent results:
 
-```
-skills/qa-browser-test/scripts/lib/runUsageAggregator.mjs
-```
+- [`collectUsageReportsWithFallback`](lib/cost-tracker/index.mjs) reads
+  legacy top-level token fields (`{ input_tokens, output_tokens, ... }`).
+- [`readCanonicalRunUsage` in `costRecordingCli.mjs`](lib/strategy-test/costRecordingCli.mjs:180)
+  reads the new shape (`{ totals: { ... } }`) but only when called via
+  `--run-usage`.
+- [`buildRunUsageCapture`](lib/strategy-test/costRecordingCli.mjs:225)
+  hard-codes `source: 'run_usage.json'`, ignoring whatever value the
+  canonical document carries.
 
-with `aggregateRunUsage({ runDir }) -> { canonical, source, captured_keys,
-missing_keys }` returning data that callers write to `run_usage.json`.
+Without fixing the readers, our new `source: "subagent_aggregate"` is
+silently dropped on the floor and `qa-run-summarizer` would mislabel the
+totals as native run-usage capture.
+
+**Required reader changes:**
+
+1. Promote `readCanonicalRunUsage` to the single canonical reader. Move
+   it (or a thin wrapper) into `lib/cost-tracker/runUsageReader.mjs`.
+   Both qa-browser-test Stage 8 and `strategy-test-cost aggregate`
+   call this reader.
+2. The reader returns `{ totals, source, captured_keys, missing_keys,
+   coverage_status, breakdown_status }`. Legacy top-level shape is
+   migrated transparently: if `totals` is absent, the reader maps the
+   top-level fields into a `totals` object and sets `source:
+   'legacy_top_level'`.
+3. `buildRunUsageCapture` accepts the canonical structure as input and
+   passes through `canonical.source` verbatim instead of hard-coding
+   the string. The cost-report render line for run-level usage uses
+   the source name to label the row honestly:
+   - `subagent_aggregate` → "Run usage (subagent aggregate; orchestrator session not measured)"
+   - `run_usage.json` → "Run usage (canonical)"
+   - `legacy_top_level` → "Run usage (legacy shape)"
+
+Test impact: existing tests for `buildRunUsageCapture` that assert
+`source === 'run_usage.json'` need to opt in to the new pass-through
+behaviour. The shared reader gets its own unit tests covering the
+three shapes (canonical, legacy, missing).
 
 ### Configuration / opt-out
 
@@ -262,10 +383,23 @@ default.
 
 - `<runDir>/events.jsonl`
   - End-event timestamps for skipped stages now reflect the finish moment.
-  - New event kinds: `scenario_start`, `scenario_end`, `progress`.
+  - New event kinds: `scenario_start`, `scenario_end`, `progress`, each
+    carrying an explicit `id` (scenario id or resume_count). The
+    `eventsLogger` idempotency key extends to include `id` so events
+    do not collapse.
   - The terminal `end::execution::1` event continues to fire once when
     all scenarios complete; partial-run duration is derived from
     `start` → latest `progress` on the consumer side.
+- `<runDir>/task.json`
+  - `task.stages.<stage>.started_at` is now stable across resumes (D0).
+  - `task.stages.<stage>.skipped_at` is a new optional terminal-timestamp
+    field, set when `status === 'skipped'`. Existing readers ignore
+    unknown keys so this is additive.
+- `lib/cost-tracker/runUsageReader.mjs` *(new shared module)* — single
+  canonical reader for `run_usage.json` used by qa-browser-test Stage 8
+  and `strategy-test-cost aggregate`. Replaces the divergent paths in
+  `collectUsageReportsWithFallback` and `costRecordingCli` for the
+  run-level row only.
 - `<runDir>/run_usage.json`
   - Same seed shape; on Stage 8 it's overwritten with derived totals.
   - New optional field: `source: "subagent_aggregate"`.
@@ -277,12 +411,18 @@ All tests added under existing pattern:
 
 ### Unit tests
 
-- `eventsLogger.test.mjs` — extend with case asserting end timestamp differs
-  from start when status='skipped'. (Currently the test does not exercise
-  the fallback path.)
-- `workflowState.test.mjs` — add cases for D1 fix:
-  - finishStageWithEvent with `status='skipped'` writes end event with
-    a non-`started_at` timestamp.
+- `eventsLogger.test.mjs` — extend with cases for:
+  - end timestamp differs from start when `status='skipped'` (D1 fix).
+  - `idempotencyKey` honours optional `id` field — two events with same
+    kind+stage+attempt but different ids both get appended (D3-pre fix).
+  - empty `id` preserves legacy keying (`start::execution::1` still
+    deduplicates as before).
+- `workflowState.test.mjs` — add cases for D0/D1 fixes:
+  - `beginStage` on already-`in_progress` stage preserves
+    `started_at` (does not overwrite).
+  - `finishStage` with `status='skipped'` sets `skipped_at`.
+  - `finishStageWithEvent` with `status='skipped'` writes end event
+    using `skipped_at`, not `started_at`.
 - `runStageObjectCreationManifest.test.mjs` — add cases for D2 fix:
   - re-entry with all items `created: true` finishes with `'completed'`,
     not `'skipped'`.
@@ -291,7 +431,15 @@ All tests added under existing pattern:
 - `runUsageAggregator.test.mjs` *(new)* — pure tests for the aggregator
   given a fixture run dir with three subagent output files containing
   `## Usage` blocks. Asserts canonical shape, captured/missing keys,
-  totals.
+  totals, `source: "subagent_aggregate"`.
+- `runUsageReader.test.mjs` *(new in `lib/cost-tracker/tests/`)* — tests
+  for the shared canonical reader (D4-b):
+  - canonical shape (`{ totals: {...}, source }`) passes through.
+  - legacy top-level shape (no `totals` key) migrates transparently and
+    reports `source: 'legacy_top_level'`.
+  - missing file returns null (caller handles).
+- `costRecordingCli.test.mjs` — extend `buildRunUsageCapture` to assert
+  `source` passes through unchanged for all three known shapes.
 
 ### Integration tests (subprocess)
 
