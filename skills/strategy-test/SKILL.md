@@ -80,6 +80,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/document-authoring.md](domain-skills/library/document-authoring.md) — create document from template, add dataset (with prompt handling), Save As to folder
 - [domain-skills/library/dashboard-authoring.md](domain-skills/library/dashboard-authoring.md) — create dashboard, dataset, pages, change visualization type (full sub-type inventory), Save As
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
+- [domain-skills/webstation/user-authoring.md](domain-skills/webstation/user-authoring.md) — create users: iframe selectors, React input filling, ag-grid groups, Save modal
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
 - [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — create BI Web dashboard, ObjectBrowser widget map, search vs browse, 50-item pagination
 - [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes, add prompt to filter, save

@@ -18,6 +18,8 @@ export function buildPreamble({ runDir } = {}) {
    \`bin/strategy-test-run capture-finding "${runDir}" --from-file <finding.json> --json\`
    The finding JSON must satisfy \`lib/strategy-test/findingSchema.mjs\` (required keys:
    captured_at, type, surface, proposed_destination, evidence, finding, snippet, why).
-   Stages 2-5 typically discover nothing; Stage 6 is the active capture point.
+   Stage 6 is the primary capture point for test findings. Stage 5 (object creation)
+   should still capture operational findings — new form selectors, iframe quirks, React
+   input patterns — that improve the strategy-test skill for future runs.
 `
 }

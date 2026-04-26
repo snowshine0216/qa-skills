@@ -3,6 +3,8 @@
 
 ## Create a new dashboard
 
+### With a dataset (standard flow)
+
 From Library home → "Create New" → "Dashboard" menuitem.
 
 ```bash
@@ -15,6 +17,36 @@ playwright-cli click e<create-btn-ref>    # button "Create" (exact: true)
 ```
 
 **Gotcha:** The Create button text is "Create" (exact match required — `getByRole('button', {name:'Create', exact:true})`).
+
+### Blank dashboard (no dataset — preferred for batch creation)
+
+The "Create New" navbar button and "Dashboard" menu item both have stable `data-feature-id` attributes. Use JS eval to avoid ref churn:
+
+```python
+# Step 1 — Navigate to Library (goto is reliable; "Go back to navigation" button is fragile)
+pc('goto', 'https://<host>/MicroStrategyLibrary/app')
+time.sleep(3)
+
+# Step 2 — Open Create New dropdown
+pc('eval', 'document.querySelector(\'[data-feature-id="navbar-create-new"]\').click()')
+time.sleep(1)
+
+# Step 3 — Click Dashboard menu item (note the em-dash \u2014 in the feature-id)
+pc('eval', 'document.querySelector(\'[data-feature-id="create-new-dashboard\u2014navbar"]\').click()')
+time.sleep(1.5)
+
+# Step 4 — Click "Blank Dashboard" button (navigates directly; no Create button needed)
+snap = snapshot()
+blank_refs = re.findall(r'button \"Blank Dashboard\" \[ref=([\w]+)\]', snap)
+pc('click', blank_refs[0])
+time.sleep(2)
+# Editor opens at K53--K46/edit?isNew=true — ready for Save As
+```
+
+**Gotchas:**
+- `File > New Dashboard` inside the editor navigates back to Library home (closes current dashboard). **Never use for batch creation** — use `goto` + the Create New flow above instead.
+- After clicking "Blank Dashboard", the page navigates immediately. No separate "Create" button appears.
+- When creating multiple dashboards in sequence, always call `goto` the Library URL first — do not rely on the "Go back to navigation" back-button (it may not appear or may be slow).
 
 ## Add a page
 
@@ -79,23 +111,58 @@ playwright-cli dblclick e<metric-ref>  # e.g. "Number of Flights"
 
 Uses Ctrl+S for in-place save after the first Save As. First save requires the dialog:
 
-```bash
-playwright-cli click e<file-menu-ref>     # generic "File"
-playwright-cli click e<save-as-ref>       # link/generic "Save As..."
+### Finding the File menu ref
 
-playwright-cli click e<name-textbox-ref>
-playwright-cli press "Control+A"
-playwright-cli fill e<name-textbox-ref> "my-dashboard-name"
-
-# Open Save in: dropdown by clicking current location text
-playwright-cli click e<save-in-value-ref>
-playwright-cli click e<shared-reports-opt>   # generic "Shared Reports"
-playwright-cli dblclick e<strategy-test-folder>  # navigate into _strategy-test
-playwright-cli dblclick e<dashboard-folder>      # navigate into dashboard
-
-playwright-cli click e<save-btn-ref>      # button "Save"
-# URL changes from ?isNew=true to stable dossier path
+The File menu in the snapshot appears as a **child line** under a cursor=pointer parent:
 ```
+- generic [ref=eXXXX] [cursor=pointer]:       ← parent container (empty label)
+  - generic [ref=eYYYY] [cursor=pointer]: File ← THIS is the clickable File element
+```
+
+Pattern to find it in Python:
+```python
+def find_file_ref(snap):
+    for l in snap.splitlines():
+        if ': File' in l and 'generic' in l:
+            refs = re.findall(r'\[ref=([\w]+)\]', l)
+            if refs:
+                return refs[-1]  # last ref on the line = the File element itself
+    return None
+```
+
+**Do NOT** match on `generic \[ref=\w+\] \[cursor=pointer\]: File` with a regex — the element label text is on the same line but the `[cursor=pointer]` may not be. Use the line-text approach above.
+
+### Save As flow
+
+```python
+# 1. Open File menu
+file_ref = find_file_ref(snapshot())
+pc('click', file_ref)
+time.sleep(0.8)
+
+# 2. Click Save As (label in accessibility tree is "Save As" — no ellipsis)
+snap2 = snapshot()
+save_as_refs = re.findall(r'generic \[ref=([\w]+)\]: Save As', snap2)
+pc('click', save_as_refs[0])
+time.sleep(2)
+
+# 3. Fill name (default text is "New Dashboard")
+snap3 = snapshot()
+name_tb = re.findall(r'textbox \[ref=([\w]+)\]: New Dashboard', snap3)
+pc('fill', name_tb[0], 'my-dashboard-name')
+
+# 4. Save (folder remembers last location — no need to navigate if reusing same folder)
+snap4 = snapshot()
+save_btn = re.findall(r'button \"Save\" \[ref=([\w]+)\]', snap4)
+pc('click', save_btn[0])
+time.sleep(3)
+# Page title changes to the new name — verify with snapshot
+```
+
+**Gotchas:**
+- The accessibility tree label is `Save As` (no `...`). Regex `Save As\.\.\.` will not match.
+- The "Save in:" row shows the last-used folder — it persists across dashboards in the same session. Confirm it shows the right folder before clicking Save.
+- Name textbox default value is `New Dashboard`. Use `pc('fill', ref, name)` to replace it (no need to triple-click or Ctrl+A).
 
 **Shortcut:** Recent folders appear as direct clickable options in the Save in: dropdown (e.g., "dashboard", "report", "My Reports"). Click directly to skip double-click navigation.
 
