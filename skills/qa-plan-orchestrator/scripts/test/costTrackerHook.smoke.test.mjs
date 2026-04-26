@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -75,7 +75,6 @@ describe('costTrackerHook subprocess', () => {
         deep_research_topics: [],
         phase4a_round: 1,
       }), 'utf8')
-      const { mkdir } = await import('node:fs/promises')
       await mkdir(join(runDir, 'drafts'), { recursive: true })
       // 40 chars, no ## Usage block → estimator outputs ~10 tokens
       await writeFile(join(runDir, 'drafts/qa_plan_phase4a_r1.md'), 'x'.repeat(40), 'utf8')
@@ -216,7 +215,6 @@ describe('costTrackerHook subprocess', () => {
   it('aggregates lifecycle duration and tokens across r1/r2/r3 attempts', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-rounds-'))
     try {
-      const { mkdir } = await import('node:fs/promises')
       await mkdir(join(runDir, 'drafts'), { recursive: true })
       await writeFile(join(runDir, 'task.json'), JSON.stringify({
         feature_id: 'BCIN-7624',
@@ -241,7 +239,7 @@ describe('costTrackerHook subprocess', () => {
       expect(phase4bRows.map((stage) => stage.attempt)).toEqual([1, 2, 3])
       expect(reportJson.totals.tokens_covered_stages).toBe(3)
       expect(reportJson.totals.input_tokens).toBe(40)
-      expect(reportJson.totals.output_tokens).toBeGreaterThan(60)
+      expect(reportJson.totals.output_tokens).toBe(80)
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
