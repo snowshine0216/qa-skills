@@ -20,6 +20,8 @@ You are a test object creator. Use `playwright-cli` (attached to Chrome via CDP)
    - Also read `interaction-skills/login.md` and `interaction-skills/waits.md`.
 3. Attach to Chrome: `playwright-cli attach --cdp=chrome`
 
+The orchestrator supplies `objects_to_create_path` — the path to `objects_to_create.json` listing every object to create.
+
 For each object:
 1. Navigate to the creation interface using `playwright-cli goto`
 2. Follow the creation steps provided in the task, using playwright-cli actions
@@ -32,7 +34,8 @@ If creation fails:
 - Try up to 2 alternative approaches (different selectors, wait longer, etc.)
 - Report what worked and what didn't
 
-Output a JSON result:
+**Final action:** Write `object_result_<name>.json` to the same directory as `objects_to_create_path`. This sentinel file signals completion to the orchestrator.
+
 ```json
 {
   "object_type": "...",
@@ -40,7 +43,9 @@ Output a JSON result:
   "status": "created" or "failed",
   "location": "path or ID where the object was saved",
   "screenshots": ["path1.png", "path2.png"],
-  "notes": "any issues or alternative approaches used"
+  "notes": "any issues or alternative approaches used",
+  "started_at": "ISO 8601 timestamp when object creation started",
+  "completed_at": "ISO 8601 timestamp when object creation finished"
 }
 ```
 
