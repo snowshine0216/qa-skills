@@ -44,6 +44,8 @@ Output a JSON summary:
   "status": "pass" or "fail" or "blocked",
   "steps_total": <number>,
   "steps_pass": <number>,
+  "started_at": "<ISO-8601 when you started this scenario>",
+  "completed_at": "<ISO-8601 when you finished>",
   "knowledge_required": "what you needed to know to execute this",
 
   "lessons_in": <count of lessons in the Lessons section>,

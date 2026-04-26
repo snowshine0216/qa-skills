@@ -19,10 +19,19 @@ You receive the prompt from the orchestrator. It includes the run ID, the absolu
 - `scenario_result_scenario-NN.json` (authoritative per-scenario data)
 - `screenshots/<scenario-id>/` (use for citations only — do not read the bytes)
 - `context/environment.json` (library URL for the Summary)
+- `events.jsonl` (stage start/end events written by `beginStage` / `finishStage`)
+- `run_usage.json` (orchestrator session usage; may be in seed state — handle gracefully)
+- Strategy-test cost report at `<strategyTestRunDir>/cost_report.json` if present
+- Per-stage agent output candidates for `collectUsageReportsWithFallback` —
+  these are listed verbatim in the orchestrator's prompt
 
 ## Your Output
 
-Write a single `.md` file to the absolute `output_file` path supplied in the manifest using the Write tool. Do NOT print the report inline.
+Write **three files** using the Write tool. Do NOT print anything inline.
+
+1. **`output_file`** (absolute path from the manifest) — the full markdown report described in Mandatory Sections.
+2. **`<runDir>/cost_report.json`** — the raw aggregated cost data. Call `aggregateEvents` on `events.jsonl`, merge with `run_usage.json` totals, and write the resulting object as JSON. Shape: `{ stages: [...], total: { input_tok, output_tok, cache_read, cache_creation, duration_ms } }`.
+3. **`<runDir>/cost_report.md`** — a concise, human-readable cost summary. Include one row per stage (stage name, attempt, duration, total tokens, source) and a totals row. Matches the `## Cost Summary` table in the main report — you may extract it verbatim.
 
 ## Mandatory Sections (in this order)
 
@@ -30,9 +39,17 @@ Write a single `.md` file to the absolute `output_file` path supplied in the man
 2. `## Summary` — bullet list (Total, Pass, Fail, Blocked, Duration, Test environment URL)
 3. `## Pass / Fail / Blocked Matrix` — one row per scenario `| # | Scenario | Priority | Status | Steps | Notes |`
 4. `## Failures` — one `### scenario-NN — <title>` subsection per fail and blocked; root cause, repro link, screenshot path
-5. `## Aggregated Product Findings` — 3-7 top-level findings synthesized from `lessons_out` across scenarios. Deduplicate.
-6. `## Lessons for Future Runs` — operational lessons (selectors, login flow, gotchas) that belong in the strategy-knowledge wiki
-7. `## Per-Scenario Detail` — condensed block per scenario (title, status, key observations, lesson summaries)
+5. `## Cost Summary` — table with columns
+   `stage | attempt | duration | input_tok | output_tok | cache_read |
+    cache_creation | total | source`. Build it by calling
+   `collectUsageReportsWithFallback` (from `lib/cost-tracker/usageParser.mjs`)
+   plus `aggregateEvents` (from `lib/cost-tracker/index.mjs`) — do NOT
+   re-implement parsing or aggregation. If `run_usage.json` is in seed
+   state, omit the run-level row but still render per-stage rows. If the
+   strategy-test cost report is missing, omit the strategy-test row.
+6. `## Aggregated Product Findings` — 3-7 top-level findings synthesized from `lessons_out` across scenarios. Deduplicate.
+7. `## Lessons for Future Runs` — operational lessons (selectors, login flow, gotchas) that belong in the strategy-knowledge wiki
+8. `## Per-Scenario Detail` — condensed block per scenario (title, status, key observations, lesson summaries)
 
 ## Rules
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.13.0.0] - 2026-04-26
+
+### Added
+- **Per-object cost tracking**: Stage 5 now spawns one `qa-object-creator` subagent per object (was a single batched call). You can now see per-object cost in the final report alongside stage-level cost from the existing `lib/cost-tracker/` pipeline.
+- **Full cost visibility in the final report**: `events.jsonl`, `run_usage.json`, and `strategy-test/cost_report.json` are threaded into the final report prompt — the summarizer now has everything it needs to produce a Cost Summary section.
+
+### Fixed
+- **Retried stages no longer carry phantom timestamps**: `resetStage` now zeroes `started_at`/`completed_at` so a resumed run shows accurate stage timing.
+
+### For contributors
+- **`eventsLogger`**: idempotent stage event JSONL writer — records `begin`/`end` events per stage/attempt to `events.jsonl`, enabling phase-level cost reconstruction without re-parsing scenario results.
+- **`objectCreatorBuilder`**: pure builder for `qa-object-creator` subagent requests, including the `USAGE_REPORTING_INSTRUCTION` clause so every object-creation agent logs its own cost.
+- **`run_usage.json` seeded at Stage 1 init**: canonical shape written at workflow start so downstream stages and the final report always have a consistent aggregation target.
+- **`SKILL.md` is now the single source of truth**: `stages.md` content absorbed into `SKILL.md`; Cost Tracking section added covering the full events → run_usage → cost_report pipeline.
+- **`qa-object-creator` agent**: Usage clause added (usage reporting format and sentinel-file final action); target path documentation clarified.
+- **`qa-run-summarizer` agent**: Cost Summary section now required; cost input paths and aggregation instructions documented.
+- **`beginStageWithEvent`/`finishStageWithEvent`** wired into all stage call sites for consistent event recording.
+- Pre-existing vitest flakiness fixed: added explicit 120 s test timeouts to bash-heavy integration tests (`iteration-loop`, `orchestrate.integration`) and capped vitest `maxThreads` at 6 to prevent CPU saturation from concurrent `spawnSync` calls.
+
 ## [0.12.1.0] - 2026-04-25
 
 ### Changed

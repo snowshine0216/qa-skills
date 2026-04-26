@@ -19,3 +19,21 @@ Your task is to create exactly one file according to the specification provided 
 - The directory already exists — do not run mkdir or create directories
 - Write to the exact absolute path specified in the prompt
 - Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
+
+## Result-file timestamps
+
+Alongside the data file you create, also write a sidecar
+`<runDir>/standalone_result_<file_name>.json` with:
+
+```json
+{
+  "file_name": "test_prompt_3col.csv",
+  "status": "created" | "failed",
+  "started_at": "<ISO-8601>",
+  "completed_at": "<ISO-8601>"
+}
+```
+
+The data file itself must remain free of any markdown — the timestamps and
+status live in this sidecar so the cost tracker can attribute wall-clock
+time to this stage.

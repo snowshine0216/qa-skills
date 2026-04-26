@@ -31,11 +31,11 @@ subagents load only the topic files they need (lazy retrieval).
 |-------|------|-------------|--------|
 | 1 | Init | Validate inputs, create output dir, run `strategy-test-run begin` | `task.json`, `run.json`, `context/` |
 | 2 | Dependency Classification | `qa-dep-classifier` writes `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` |
-| 2.5 | Profile Collection | Orchestrator collects missing/conflicting profile fields — see `reference/stages.md` | `profiles_snapshot.json` |
+| 2.5 | Profile Collection | Orchestrator collects missing/conflicting profile fields | `profiles_snapshot.json` |
 | 3 | Test Plan Creation | `qa-test-planner` writes `test_progress.md` — see `templates/test_progress.md` | `test_progress.md` |
 | 4 | Review | `qa-test-reviewer` validates `test_progress.md` against rubrics | `review_result.md` |
-| 4.5 | User Plan Approval | Pauses for human review; supports `--skip-confirm` — see `reference/stages.md` | `user_approval_result.json` |
-| 5 | Object Creation | Orchestrator creates standalone files + strategy objects — see `reference/stages.md` | `objects_to_create.json` updated |
+| 4.5 | User Plan Approval | Pauses for human review; supports `--skip-confirm` | `user_approval_result.json` |
+| 5 | Object Creation | Per-object subagents (`qa-object-creator`) dispatched sequentially; standalone files via `qa-standalone-file-creator`. See **Stage 5 Protocol** below. | `objects_to_create.json` updated, `object_result_<name>.json` per object |
 | 6 | Test Execution | Per-scenario subagents drive browser; capture findings via `bin/strategy-test-run capture-finding` | `scenario_result_*.json`, screenshots |
 | 7 | Knowledge Save | `bin/strategy-test-run finalize` → `cost_report.{json,md}`, staged strategy-test edits | `cost_report.*` |
 | 8 | Final Report | `qa-run-summarizer` → `final_report.md` | `final_report.md` |
@@ -133,3 +133,101 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 
 `<ROLE>`: `LIBRARY`, `WEBSTATION`, or `BI`. `<SLOT>`: uppercased slot name (`DEFAULT` for shorthand).
 At least one library URL + user required (flag or env).
+
+## Stage 2.5 Protocol — Profile Collection (Orchestrator-Driven)
+
+Stage 2.5 emits `spawn_manifest_profiles.json` when any profile is missing fields or
+conflicts with runtime values. Read `type` from the manifest:
+
+**`type: "profile_collection"`** — for each entry in `manifest.profiles[]`:
+
+1. Show `used_by[]` so the user sees which objects/scenarios depend on this profile.
+2. For each `conflicts[]` entry, `AskUserQuestion` with three choices:
+   - Use runtime value `<X>` and update registry
+   - Use runtime value `<X>` for this run only
+   - Keep registry value `<Y>` (ignore runtime)
+3. For each field in `missing[]`, prompt once (passwords too — see Registry Secrecy Contract).
+4. If `supporting_objects_prompt: true`, ask once per profile whether any existing
+   datasets/attributes/filters should be recorded; repeat until blank.
+5. Merge answers into `known`; write `profiles_snapshot.json` with just the profiles this run
+   touched. Update the global registry at `manifest.registry_path` for every field not marked
+   "this run only".
+6. Call `--resume <RUN_ID>`.
+
+If nothing to prompt (no `missing`, no `conflicts`), write the snapshot directly and mark
+`completed` without emitting a manifest.
+
+### Registry Secrecy Contract
+
+`~/.qa-skills/qa-browser-test/profiles.json` stores test-environment credentials in plaintext
+JSON (mode `0600`; parent dir mode `0700`).
+
+- **Never commit** the registry
+- **Never copy** it to shared locations
+- **Never reuse** production credentials
+- `environment.json` carries only a `pass_env` reference — safe to preserve alongside runs
+
+## Stage 4.5 Protocol — User Plan Approval (Orchestrator-Driven)
+
+Stage 4.5 emits `spawn_manifest_user_approval.json` and exits. Read `type` from the manifest:
+
+**`type: "user_plan_approval"`**:
+1. Read `test_progress.md` at `manifest.test_plan_path`. Summarise: total scenarios, P1/P2
+   breakdown, object count.
+2. `AskUserQuestion`: **A) Approve** → proceed to object creation, or **B) Revise** → free-text
+   feedback (what to add, fix, or change).
+3. Write `<runDir>/user_approval_result.json`:
+   - Approved: `{ "approved": true }` → call `--resume`
+   - Feedback: `{ "approved": false, "feedback": "<text>" }` → call `--resume`; pipeline resets
+     Stages 3–4 and re-dispatches the planner with the feedback.
+
+**`type: "user_plan_revision"`** — Stages were reset; call `--resume` immediately (no user
+prompt). Pipeline reruns Stages 3–4 then re-presents the approval gate.
+
+**`--skip-confirm`**: Stage 4.5 auto-completes with no user prompt. Each feedback cycle is
+recorded in `run.json.spawn_history` and `task.user_plan_approval_iteration`.
+
+## Stage 5 Protocol — Object Creation (Per-Object Subagents)
+
+Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated item under
+`requests[]`. The orchestrator dispatches each entry **sequentially**:
+
+1. **Approval prompt** via `AskUserQuestion`: proceed with creating N standalone files and M
+   strategy objects?
+2. `env_info` is pre-filled from `profiles_snapshot.json` (Stage 2.5) — no per-object env
+   prompts.
+3. For each entry in `requests[]`:
+   - `qa-standalone-file-creator` entries write a data file to `args.output_file`.
+   - `qa-object-creator` entries drive the browser via `playwright-cli` and write
+     `object_result_<name>.json` to `args.output_file` as their final action.
+4. After each subagent returns, **verify** that the matching item in
+   `objects_to_create.json` is now `created: true` with `env_info` populated. If not,
+   retry the entry up to 3 times before marking the run degraded.
+5. Call `--resume` once every item is `created: true`.
+
+**Resume semantics:** items already `created: true` are skipped on re-run. Killing the
+orchestrator mid-stage and resuming only re-runs uncreated items.
+
+## Cost Tracking
+
+qa-browser-test reuses `lib/cost-tracker/` infrastructure end-to-end. Three artefacts
+participate:
+
+**Stage events (`<runDir>/events.jsonl`)** — `beginStage` / `finishStage` append
+`buildStartEvent` / `buildEndEvent` records. Idempotent: duplicate `(stage, attempt, kind)`
+lines are skipped on resume. The file appears from the first stage transition onward.
+
+**Subagent usage (per-stage agent output files)** — every text-output subagent prompt has
+`USAGE_REPORTING_INSTRUCTION` appended; the agent writes a `## Usage` block in its primary
+output. Standalone file creators are the lone exception (a markdown block would corrupt the
+file output) and rely on their sidecar `standalone_result_<name>.json` for timing.
+
+**Orchestrator session usage (`<runDir>/run_usage.json`)** — seeded at Stage 1 by
+`seedRunUsageFile`. The runtime (Claude Code session usage tracker, Copilot session report,
+or a post-run hook) populates `totals` and `captured_keys`. Optional: when absent, the cost
+report omits the run-level row.
+
+Stage 8 (`qa-run-summarizer`) reads all three plus the strategy-test
+`<strategyTestRunDir>/cost_report.json`, calls `collectUsageReportsWithFallback` and
+`aggregateEvents`, and writes the `## Cost Summary` section of `final_report.md`. Do NOT
+re-implement the parser or aggregator — both live in `lib/cost-tracker/`.

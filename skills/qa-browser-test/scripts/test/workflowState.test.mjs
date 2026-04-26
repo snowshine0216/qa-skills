@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
@@ -16,6 +16,9 @@ import {
   recordItemCompletion,
   listPendingItems,
   appendSpawnHistory,
+  beginStageWithEvent,
+  finishStageWithEvent,
+  resetStage,
 } from '../lib/workflowState.mjs'
 
 describe('workflowState', () => {
@@ -296,10 +299,10 @@ describe('workflowState', () => {
 
     it('isRunCompleted requires final_report (not knowledge_save) to be done', () => {
       const t = defaultTask('R1', '/p', null, {})
-      t.stages.knowledge_save.status = 'completed'
-      expect(isRunCompleted(t)).toBe(false)
-      t.stages.final_report.status = 'completed'
-      expect(isRunCompleted(t)).toBe(true)
+      const withKs = updateStageStatus(t, 'knowledge_save', 'completed')
+      expect(isRunCompleted(withKs)).toBe(false)
+      const withFr = updateStageStatus(withKs, 'final_report', 'completed')
+      expect(isRunCompleted(withFr)).toBe(true)
     })
 
     it('finishStage on final_report sets task.status to completed', () => {
@@ -482,5 +485,106 @@ describe('workflowState', () => {
         rmSync(dir, { recursive: true, force: true })
       }
     })
+  })
+})
+
+describe('beginStageWithEvent / finishStageWithEvent', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-ws-events-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('beginStageWithEvent appends a start event to events.jsonl', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    await beginStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    const raw = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    expect(raw).toContain('"kind":"start"')
+    expect(raw).toContain('"stage":"init"')
+  })
+
+  it('finishStageWithEvent appends an end event', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    await beginStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    await finishStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    const lines = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n')
+    expect(lines).toHaveLength(2)
+    expect(JSON.parse(lines[0]).kind).toBe('start')
+    expect(JSON.parse(lines[1]).kind).toBe('end')
+  })
+
+  it('is idempotent across re-invocation (resume scenario)', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    await beginStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    await beginStageWithEvent(task, run, 'init', { runDir, attempt: 1 })
+    const lines = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n')
+    expect(lines).toHaveLength(1)
+  })
+
+  it('returns the same shape as the pure beginStage/finishStage', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'init', { runDir })
+    expect(t1.stages.init.status).toBe('in_progress')
+    expect(r1.last_active_stage).toBe('init')
+    const { task: t2, run: r2 } = await finishStageWithEvent(t1, r1, 'init', { runDir })
+    expect(t2.stages.init.status).toBe('completed')
+    expect(r2.init_completed_at).toBeTruthy()
+  })
+
+  it('finishStageWithEvent passes skipped status and skipped_reason through to finishStage', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'init', { runDir })
+    const { task: t2 } = await finishStageWithEvent(t1, r1, 'init', { runDir, status: 'skipped', skipped_reason: 'no objects' })
+    expect(t2.stages.init.status).toBe('skipped')
+    expect(t2.stages.init.skipped_reason).toBe('no objects')
+  })
+
+  it('beginStageWithEvent and finishStageWithEvent return the pure result when runDir is omitted', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'init')
+    expect(t1.stages.init.status).toBe('in_progress')
+    const { task: t2 } = await finishStageWithEvent(t1, r1, 'init')
+    expect(t2.stages.init.status).toBe('completed')
+  })
+})
+
+describe('resetStage', () => {
+  it('returns a fresh pending stage — clears started_at and completed_at', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: inProgress } = beginStage(task, run, 'init')
+    const reset = resetStage(inProgress, 'init')
+    expect(reset.stages.init.status).toBe('pending')
+    expect(reset.stages.init.started_at).toBeNull()
+    expect(reset.stages.init.completed_at).toBeNull()
+  })
+
+  it('does not mutate the input task', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const original = { ...task.stages }
+    resetStage(task, 'init')
+    expect(task.stages).toEqual(original)
+  })
+
+  it('leaves other stages untouched', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const task2 = {
+      ...task,
+      stages: {
+        ...task.stages,
+        test_plan: {
+          status: 'completed',
+          started_at: '2026-04-25T08:00:00.000Z',
+          completed_at: '2026-04-25T08:01:00.000Z',
+        },
+      },
+    }
+    const result = resetStage(task2, 'review')
+    expect(result.stages.test_plan.status).toBe('completed')
+    expect(result.stages.review.status).toBe('pending')
   })
 })

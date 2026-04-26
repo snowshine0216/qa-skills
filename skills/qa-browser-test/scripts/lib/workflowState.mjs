@@ -15,6 +15,7 @@
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
+import { appendStartEvent, appendEndEvent } from './eventsLogger.mjs'
 
 export const STAGE_ORDER = [
   'init',
@@ -211,6 +212,17 @@ export function finishStage(task, run, stageKey, { status = 'completed', skipped
   return { task: updatedTask, run: updatedRun }
 }
 
+// Pure: reset a stage to fresh pending state, clearing any stale timestamps.
+export function resetStage(task, stageKey) {
+  return {
+    ...task,
+    stages: {
+      ...task.stages,
+      [stageKey]: defaultStage('pending'),
+    },
+  }
+}
+
 // Pure: record completion of one item in a multi-item stage (e.g., object_creation).
 // Bumps items_completed, removes itemKey from items_pending.
 export function recordItemCompletion(task, stageKey, itemKey) {
@@ -276,4 +288,29 @@ export async function saveState({ taskPath, runPath, task, run }) {
   const updatedRun = { ...run, updated_at: timestamp }
   await writeJson(taskPath, updatedTask)
   await writeJson(runPath, updatedRun)
+}
+
+// I/O: wrap beginStage with an idempotent start-event append to events.jsonl.
+export async function beginStageWithEvent(task, run, stageKey, { runDir, attempt = 1 } = {}) {
+  const result = beginStage(task, run, stageKey)
+  if (runDir) {
+    await appendStartEvent(runDir, {
+      stage: stageKey,
+      attempt,
+      timestamp: result.task.stages[stageKey].started_at,
+    })
+  }
+  return result
+}
+
+// I/O: wrap finishStage with an idempotent end-event append to events.jsonl.
+export async function finishStageWithEvent(task, run, stageKey, opts = {}) {
+  const { runDir, attempt = 1, ...rest } = opts
+  const result = finishStage(task, run, stageKey, rest)
+  if (runDir) {
+    const stage = result.task.stages[stageKey]
+    const ts = stage.completed_at || stage.started_at || nowIso()
+    await appendEndEvent(runDir, { stage: stageKey, attempt, timestamp: ts })
+  }
+  return result
 }

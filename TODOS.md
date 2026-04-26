@@ -50,9 +50,13 @@
 
 ## fix-script-failure iteration-loop test — timeout flake
 
+**Status:** ✅ COMPLETED (v0.13.0.0 — 2026-04-26)
+
 **What:** `skills/fix-script-failure/scripts/test/iteration-loop.test.mjs > 3 FAIL stubs → ESCALATION_CHOICE with Attempt 1/2/3 + Options` times out at 30000ms during the full `npm test` run.
 
 **Why:** Surfaced during `/ship` on `claude/busy-davinci-dc25cf` (2026-04-24). Branch diff does not touch `skills/fix-script-failure/`; the failure is pre-existing. Unhandled `[vitest-worker]: Timeout calling "onTaskUpdate"` error appears alongside it, suggesting a worker hang under load.
+
+**Fix:** Added explicit 120 s timeouts to all three test cases in `iteration-loop.test.mjs` and capped `vitest maxThreads` at 6 in `vitest.config.js` to prevent CPU saturation from concurrent `spawnSync` calls.
 
 **Priority:** P0
 
