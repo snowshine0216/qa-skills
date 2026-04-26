@@ -21,10 +21,12 @@ describe('buildStageFileMap', () => {
       task: { requested_source_families: ['jira', 'confluence'], deep_research_topics: [] },
     })
     expect(map['phase1::jira']).toEqual({
+      stage: 'phase1',
       path: 'phase1_jira_output.md',
       attempt: 1,
     })
     expect(map['phase1::confluence']).toEqual({
+      stage: 'phase1',
       path: 'phase1_confluence_output.md',
       attempt: 1,
     })

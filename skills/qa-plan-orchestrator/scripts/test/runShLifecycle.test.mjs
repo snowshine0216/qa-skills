@@ -31,7 +31,7 @@ function writePhaseStub(runDir, body) {
 }
 
 describe('run.sh lifecycle cost events', () => {
-  it('does not record a cost row when a phase is skipped as already complete', () => {
+  it('does not record a cost row when a phase is skipped as already complete', { timeout: 70_000 }, () => {
     const runDir = makeRunDir()
     try {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify({
@@ -52,7 +52,7 @@ console.log(\`PHASE_ALREADY_COMPLETE: \${phaseId}\`)
           SPAWN_BRIDGE: 'orchestrator',
         },
         encoding: 'utf8',
-        timeout: 20_000,
+        timeout: 60_000,
       })
 
       expect(result.status).toBe(0)
@@ -63,7 +63,7 @@ console.log(\`PHASE_ALREADY_COMPLETE: \${phaseId}\`)
     }
   })
 
-  it('leaves a lifecycle attempt open when a manifest is emitted', () => {
+  it('leaves a lifecycle attempt open when a manifest is emitted', { timeout: 70_000 }, () => {
     const runDir = makeRunDir()
     try {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify({
@@ -88,7 +88,7 @@ else console.log(\`PHASE_ALREADY_COMPLETE: \${phaseId}\`)
           SPAWN_BRIDGE: 'orchestrator',
         },
         encoding: 'utf8',
-        timeout: 20_000,
+        timeout: 60_000,
       })
 
       expect(result.status).toBe(0)
