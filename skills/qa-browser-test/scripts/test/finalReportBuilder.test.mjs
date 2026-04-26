@@ -115,4 +115,9 @@ describe('buildFinalReportPrompt — cost-tracking inputs', () => {
     const prompt = buildFinalReportPrompt({ ...baseArgs, costReportAvailable: false })
     expect(prompt).not.toContain('see strategy-test cost report above')
   })
+
+  it('references the cost report when costReportAvailable is true', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toContain('see strategy-test cost report above for consolidated totals')
+  })
 })
