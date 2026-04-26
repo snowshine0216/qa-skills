@@ -75,6 +75,15 @@ function parseArgs(argv) {
     else if (rest[i] === '--fallback-used') { opts.fallbackUsed = rest[++i] === 'true' }
     else if (rest[i] === '--started-at') { opts.startedAt = rest[++i] }
     else if (rest[i] === '--completed-at') { opts.completedAt = rest[++i] }
+    else if (rest[i] === '--findings-count') {
+      const v = rest[++i]
+      const n = Number(v)
+      if (!Number.isInteger(n) || n < 0) {
+        console.error(`findings-count must be a non-negative integer (got ${v})`)
+        process.exit(2)
+      }
+      opts.findingsCount = n
+    }
     else if (rest[i] === '--profiles-list') { opts.profilesListMode = true }
     else if (rest[i] === '--profiles-delete') { opts.profilesDeleteMode = rest[++i] }
     else if (rest[i] === '--profile-registry') { opts.profileRegistry = rest[++i] }
@@ -1131,16 +1140,19 @@ async function main() {
   }
 
   if (!opts.stage || !opts.runDir) {
-    console.error('Usage: runStage.mjs <stage|write-meta> <runDir> [options]')
+    console.error('Usage: runStage.mjs <stage|write-meta|write-object-meta|update-meta> <runDir> [options]')
     process.exit(1)
   }
 
   // write-meta subcommand: orchestrator calls this post-dispatch to record scenario metadata.
-  // Usage: node runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--fallback-used true] ...
+  // Usage: node runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--findings-count N] [--fallback-used true] ...
   if (opts.stage === 'write-meta') {
     if (!opts.runDir || !opts.scenarioId) {
-      console.error('Usage: runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N ...]')
+      console.error('Usage: runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--findings-count N] ...')
       process.exit(1)
+    }
+    if (opts.findingsCount === undefined) {
+      console.error(`FINDINGS_COUNT_MISSING\n  scenario_id: ${opts.scenarioId}\n  Recovery: orchestrator must compute findings.jsonl line delta and pass --findings-count`)
     }
     await writeScenarioMeta(opts.runDir, opts.scenarioId, {
       wiki_articles: opts.wikiArticles,
@@ -1151,6 +1163,7 @@ async function main() {
       fallback_used: opts.fallbackUsed ?? false,
       started_at: opts.startedAt,
       completed_at: opts.completedAt,
+      findings_captured: opts.findingsCount === undefined ? null : opts.findingsCount,
     })
     console.log(`[meta] Written scenario_meta_${opts.scenarioId}.json`)
     return
@@ -1308,6 +1321,8 @@ export async function writeScenarioMeta(runDir, scenarioId, fields = {}) {
     fallback_used: fields.fallback_used ?? false,
     started_at: fields.started_at ?? null,
     completed_at: fields.completed_at ?? null,
+    findings_captured: fields.findings_captured ?? null,
+    nothing_durable: fields.nothing_durable ?? false,
   }
   await writeJson(join(runDir, `scenario_meta_${scenarioId}.json`), meta)
 }
