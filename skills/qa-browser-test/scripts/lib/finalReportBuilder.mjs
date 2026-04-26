@@ -32,6 +32,10 @@ export function buildFinalReportPrompt({
     ? `- \`${strategyTestCostReport}\` — strategy-test consolidated cost / finding report\n- \`${strategyTestRunDir}/cost_report.md\` — human-readable cost summary`
     : `- (cost_report.json unavailable — knowledge_save was skipped; use events.jsonl + run_usage.json only)`
 
+  const costReportRef = costReportAvailable
+    ? `- (see strategy-test cost report above for consolidated totals)`
+    : `- (strategy-test cost report not available — use events.jsonl + run_usage.json as the authoritative total)`
+
   return `You are a QA run summarizer. Build the final, customer-facing report for run ${runId}.
 
 ## Inputs (already on disk)
@@ -48,7 +52,7 @@ Use these to populate the Cost Summary section:
 - \`${phaseEventsPath}\` — phase-level cost events (one JSON line per phase completion)
 - \`${runUsagePath}\` — aggregated run-level usage (token counts, cost totals)
 - Per-stage candidate usage files (check each scenario dir for): \`test_progress.md\`, \`review_result.md\`
-- (see strategy-test cost report above for consolidated totals)
+${costReportRef}
 
 To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stage files, then call \`aggregateEvents\` on \`${phaseEventsPath}\` to reconcile phase-level costs. Prefer \`run_usage.json\` as the authoritative total when available.
 

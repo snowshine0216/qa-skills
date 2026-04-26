@@ -110,4 +110,9 @@ describe('buildFinalReportPrompt — cost-tracking inputs', () => {
     const occurrences = (prompt.match(/cost_report\.json unavailable/g) || []).length
     expect(occurrences).toBe(1)
   })
+
+  it('does not reference the cost report as available when costReportAvailable is false', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, costReportAvailable: false })
+    expect(prompt).not.toContain('see strategy-test cost report above')
+  })
 })
