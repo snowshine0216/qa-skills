@@ -251,30 +251,8 @@ When all items are created and `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 
 
 When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, the skill emits findings-prompt manifests at two points:
 
-- **After Stage 6 scenario dispatch** — `spawn_manifest_findings_prompt_<scenario-id>.json` — one per zero-finding scenario.
-- **After Stage 5 all-done** — `spawn_manifest_findings_prompt_objects.json` — batched list of zero-finding objects.
-
-**Manifest schema:**
-
-```json
-// Scenario-level (scope: "scenario")
-{
-  "type": "findings_prompt",
-  "scope": "scenario",
-  "scenario_id": "scenario-01",
-  "findings_count": 0,
-  "result_path": "<runDir>/scenario_result_scenario-01.json"
-}
-
-// Object-level (scope: "stage_5_objects")
-{
-  "type": "findings_prompt",
-  "scope": "stage_5_objects",
-  "items": [
-    { "object_name": "MyDash", "result_path": "<runDir>/MyDash.json", "object_result_path": "<runDir>/MyDash.json" }
-  ]
-}
-```
+- **After Stage 6 scenario dispatch** — `spawn_manifest_findings_prompt_<scenario-id>.json` — one per zero-finding scenario. Fields: `type: "findings_prompt"`, `scope: "scenario"`, `scenario_id`, `findings_count: 0`, `result_path`.
+- **After Stage 5 all-done** — `spawn_manifest_findings_prompt_objects.json` — batched list. Fields: `type: "findings_prompt"`, `scope: "stage_5_objects"`, `items: [{object_name, result_path, object_result_path}]`.
 
 **Orchestrator handling:**
 
