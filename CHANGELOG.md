@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.13.1.1] - 2026-04-26
+
+### Fixed (BCFR-3695 Plan 1 — cost tracking D0–D4)
+- **D0 — stage timing preserved across resumes**: `started_at` is no longer overwritten when a stage re-enters; `skipped_at` terminal timestamp added to `finishStage` so skipped stages have accurate wall-clock times.
+- **D1 — real terminal timestamp for skipped end events**: skipped stage `end` events now record the actual clock time instead of carrying over the begin timestamp.
+- **D2 — re-entered Stage 5 correctly terminates**: when Stage 5 re-enters with all items already done it is now marked `completed` instead of looping indefinitely.
+- **D3 — per-scenario progress events in execution stage**: `runExecution` emits `begin`/`end` events per scenario (with optional idempotency `id`) so the events log reflects real execution progress.
+- **D4-a — `run_usage.json` derived from subagent aggregate at Stage 8**: the final-report stage now reads the subagent-aggregate `run_usage.json` written by `runUsageAggregator` instead of re-computing from scratch.
+- **D4-b — canonical `run_usage.json` reader with legacy migration**: new `lib/cost-tracker/runUsageReader.mjs` provides a single entry point for reading `run_usage.json`, upgrading legacy single-entry files on the fly; `costRecordingCli` updated to use it.
+
+### Added
+- **`runUsageAggregator`** (`skills/qa-browser-test/scripts/lib/runUsageAggregator.mjs`): aggregates per-subagent `run_usage.json` entries into a single canonical file at Stage 8 (D4-a).
+- **`runUsageReader`** (`lib/cost-tracker/runUsageReader.mjs`): canonical reader for `run_usage.json` with backward-compatible migration from the single-entry legacy format (D4-b).
+
 ## [0.13.1.0] - 2026-04-26
 
 ### Added
