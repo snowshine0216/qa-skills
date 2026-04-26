@@ -87,7 +87,7 @@ describe('eventsLogger — D3-pre id-keyed idempotency', () => {
 
   it('events with same kind+stage+attempt+id deduplicate', async () => {
     await appendEvent(runDir, { kind: 'progress', stage: 'execution', attempt: 1, id: '1', timestamp: '2026-04-26T00:00:00.000Z' })
-    await appendEvent(runDir, { kind: 'progress', stage: 'execution', attempt: 1, id: '1', timestamp: '2026-04-26T00:00:99.000Z' })
+    await appendEvent(runDir, { kind: 'progress', stage: 'execution', attempt: 1, id: '1', timestamp: '2026-04-26T00:00:59.000Z' })
     const events = await readEvents(runDir)
     expect(events).toHaveLength(1)
     expect(events[0].timestamp).toBe('2026-04-26T00:00:00.000Z')
@@ -95,7 +95,7 @@ describe('eventsLogger — D3-pre id-keyed idempotency', () => {
 
   it('events with absent id preserve legacy keying (start::execution::1 still dedupes)', async () => {
     await appendStartEvent(runDir, { stage: 'execution', attempt: 1, timestamp: '2026-04-26T00:00:00.000Z' })
-    await appendStartEvent(runDir, { stage: 'execution', attempt: 1, timestamp: '2026-04-26T00:00:99.000Z' })
+    await appendStartEvent(runDir, { stage: 'execution', attempt: 1, timestamp: '2026-04-26T00:00:59.000Z' })
     const events = await readEvents(runDir)
     expect(events).toHaveLength(1)
   })

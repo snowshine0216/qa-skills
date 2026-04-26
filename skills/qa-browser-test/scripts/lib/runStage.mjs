@@ -844,7 +844,7 @@ async function runExecution(state, opts) {
     s => s.status !== 'pending' && s.status !== 'error',
   ).length
   if (completedScenariosSoFar > 0) {
-    const resumeCount = (run.spawn_history || []).filter(e => e.stage === 'execution').length + 1
+    const resumeCount = (run.spawn_history || []).filter(e => e.stage === 'execution').length
     await appendProgressEvent(opts.runDir, {
       stage: 'execution',
       attempt: 1,

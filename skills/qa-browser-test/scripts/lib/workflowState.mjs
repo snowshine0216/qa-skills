@@ -194,13 +194,12 @@ export function beginStage(task, run, stageKey) {
 export function finishStage(task, run, stageKey, { status = 'completed', skipped_reason } = {}) {
   const timestamp = nowIso()
   const currentStage = task.stages[stageKey] || defaultStage()
-  const { completed_at: _dropCompleted, skipped_at: _dropSkipped, ...stageRest } = currentStage
+  const { completed_at: _dropCompleted, skipped_at: _dropSkipped, skipped_reason: _dropSkippedReason, ...stageRest } = currentStage
   const updatedStage = {
     ...stageRest,
     status,
     ...(status === 'completed' ? { completed_at: timestamp } : {}),
-    ...(status === 'skipped' ? { skipped_at: timestamp } : {}),
-    ...(skipped_reason ? { skipped_reason } : {}),
+    ...(status === 'skipped' ? { skipped_at: timestamp, ...(skipped_reason ? { skipped_reason } : {}) } : {}),
   }
   // final_report is the final stage; completed OR skipped both close the run
   const taskStatus = stageKey === 'final_report' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress'

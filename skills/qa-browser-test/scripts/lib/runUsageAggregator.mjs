@@ -1,5 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, basename, extname } from 'node:path'
 import { parseAgentUsageBlock } from '../../../../lib/cost-tracker/usageParser.mjs'
 
 const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
@@ -39,8 +39,8 @@ async function collectRequests(runDir) {
 
 async function readUsageForRequest(req, runDir) {
   if (req.agentName === 'qa-standalone-file-creator') {
-    const base = req.label.replace(/[^A-Za-z0-9._-]/g, '_')
-    const sidecar = await readJsonFile(join(runDir, `standalone_result_${base}.json`), null)
+    const stem = basename(req.outputFile, extname(req.outputFile))
+    const sidecar = await readJsonFile(join(runDir, `standalone_result_${stem}.json`), null)
     if (!sidecar) return null
     return { total_tokens: Number(sidecar.total_tokens ?? 0), tool_uses: Number(sidecar.tool_uses ?? 0), duration_ms: Number(sidecar.duration_ms ?? 0) }
   }

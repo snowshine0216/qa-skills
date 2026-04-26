@@ -10,7 +10,7 @@ const EVENTS_FILE = 'events.jsonl'
 // (scenario_start, scenario_end, progress) key uniquely without colliding with
 // legacy stage-level events whose id is absent.
 function idempotencyKey(event) {
-  const idPart = event.id ? `::${event.id}` : ''
+  const idPart = (event.id !== undefined && event.id !== null) ? `::${event.id}` : ''
   return `${event.kind}::${event.stage}::${event.attempt}${idPart}`
 }
 
