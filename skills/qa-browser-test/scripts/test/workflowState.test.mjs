@@ -532,6 +532,24 @@ describe('beginStageWithEvent / finishStageWithEvent', () => {
     expect(t2.stages.init.status).toBe('completed')
     expect(r2.init_completed_at).toBeTruthy()
   })
+
+  it('finishStageWithEvent passes skipped status and skipped_reason through to finishStage', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'init', { runDir })
+    const { task: t2 } = await finishStageWithEvent(t1, r1, 'init', { runDir, status: 'skipped', skipped_reason: 'no objects' })
+    expect(t2.stages.init.status).toBe('skipped')
+    expect(t2.stages.init.skipped_reason).toBe('no objects')
+  })
+
+  it('beginStageWithEvent and finishStageWithEvent return the pure result when runDir is omitted', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'init')
+    expect(t1.stages.init.status).toBe('in_progress')
+    const { task: t2 } = await finishStageWithEvent(t1, r1, 'init')
+    expect(t2.stages.init.status).toBe('completed')
+  })
 })
 
 describe('resetStage', () => {
