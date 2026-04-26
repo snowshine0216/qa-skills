@@ -12,6 +12,13 @@ import {
   buildEndEvent,
   aggregateEvents,
 } from '../../../../lib/cost-tracker/index.mjs'
+import {
+  buildCloseEvent,
+  buildFailEvent,
+  buildOpenEvent,
+  shouldRecordClose,
+  shouldRecordOpen,
+} from '../../../../lib/cost-tracker/lifecycle.mjs'
 import { renderReportMarkdown } from '../../../../lib/cost-tracker/reportBuilder.mjs'
 import { collectUsageReportsWithFallback } from '../../../../lib/cost-tracker/usageParser.mjs'
 import { estimateTokensFromText } from '../../../../lib/cost-tracker/tokenEstimator.mjs'
@@ -24,6 +31,44 @@ async function readTask(runDir) {
     const raw = await readFile(join(runDir, 'task.json'), 'utf8')
     return JSON.parse(raw)
   } catch { return {} }
+}
+
+async function readEvents(runDir) {
+  const eventsPath = join(runDir, 'cost_events.jsonl')
+  let raw = ''
+  try { raw = await readFile(eventsPath, 'utf8') } catch { return [] }
+  return raw.trim().split('\n').filter(Boolean).flatMap((line) => {
+    try { return [JSON.parse(line)] } catch { return [] }
+  })
+}
+
+async function appendEvent(runDir, event) {
+  await mkdir(runDir, { recursive: true })
+  await appendFile(join(runDir, 'cost_events.jsonl'), JSON.stringify(event) + '\n', 'utf8')
+}
+
+async function cmdLifecycle(kind, runDir, stage, attemptArg, message = '') {
+  if (!stage) return
+  const attempt = Number(attemptArg || 1) || 1
+  const timestamp = new Date().toISOString()
+  const events = await readEvents(runDir)
+
+  if (kind === 'open') {
+    if (!shouldRecordOpen(events, stage, attempt)) return
+    await appendEvent(runDir, buildOpenEvent({ stage, attempt, timestamp }))
+    return
+  }
+
+  if (kind === 'close') {
+    if (!shouldRecordClose(events, stage, attempt)) return
+    await appendEvent(runDir, buildCloseEvent({ stage, attempt, timestamp }))
+    return
+  }
+
+  if (kind === 'fail') {
+    if (!shouldRecordClose(events, stage, attempt)) return
+    await appendEvent(runDir, buildFailEvent({ stage, attempt, timestamp, error: message }))
+  }
 }
 
 async function cmdStartEnd(kind, runDir, stage, attemptArg) {
@@ -104,6 +149,10 @@ async function main() {
   try {
     const [sub, runDir, ...rest] = process.argv.slice(2)
     if (!sub || !runDir) return
+    if (sub === 'open' || sub === 'close' || sub === 'fail') {
+      await cmdLifecycle(sub, runDir, rest[0], rest[1], rest.slice(2).join(' '))
+      return
+    }
     if (sub === 'start' || sub === 'end') {
       await cmdStartEnd(sub, runDir, rest[0], rest[1])
       return
@@ -129,4 +178,4 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   main()
 }
 
-export { cmdAggregate, cmdStartEnd, cmdSuggest, cmdFileIssues }
+export { cmdAggregate, cmdStartEnd, cmdSuggest, cmdFileIssues, cmdLifecycle }

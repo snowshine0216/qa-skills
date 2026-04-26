@@ -163,4 +163,53 @@ describe('costTrackerHook subprocess', () => {
       await rm(runDir, { recursive: true, force: true })
     }
   })
+
+  it('open is idempotent and close records lifecycle duration across resumes', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-lifecycle-'))
+    try {
+      await writeFile(join(runDir, 'task.json'), JSON.stringify({
+        feature_id: 'BCIN-2',
+        requested_source_families: [],
+        deep_research_topics: [],
+      }), 'utf8')
+
+      expect(runHook(['open', runDir, 'phase4b', '2']).status).toBe(0)
+      expect(runHook(['open', runDir, 'phase4b', '2']).status).toBe(0)
+      expect(runHook(['close', runDir, 'phase4b', '2']).status).toBe(0)
+      expect(runHook(['aggregate', runDir, '--run-id', 'BCIN-2']).status).toBe(0)
+
+      const events = (await readFile(join(runDir, 'cost_events.jsonl'), 'utf8'))
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+      expect(events.filter((event) => event.kind === 'start')).toHaveLength(1)
+      expect(events.filter((event) => event.kind === 'end')).toHaveLength(1)
+
+      const reportJson = JSON.parse(await readFile(join(runDir, 'cost_report.json'), 'utf8'))
+      expect(reportJson.stages).toHaveLength(1)
+      expect(reportJson.stages[0]).toMatchObject({ stage: 'phase4b', attempt: 2 })
+    } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('fail closes an open lifecycle row with status=error', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-lifecycle-'))
+    try {
+      await writeFile(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'BCIN-3' }), 'utf8')
+      runHook(['open', runDir, 'phase6', '1'])
+      runHook(['fail', runDir, 'phase6', '1', 'validator failed'])
+      runHook(['aggregate', runDir, '--run-id', 'BCIN-3'])
+
+      const reportJson = JSON.parse(await readFile(join(runDir, 'cost_report.json'), 'utf8'))
+      expect(reportJson.stages[0]).toMatchObject({
+        stage: 'phase6',
+        attempt: 1,
+        status: 'error',
+        error: 'validator failed',
+      })
+    } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  })
 })
