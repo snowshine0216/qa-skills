@@ -20,9 +20,11 @@ Group the Phase 4a draft into the canonical top-layer taxonomy without merging a
 - group scenarios under canonical top-layer categories
 - preserve the subcategory layer between top layer and scenario
 - preserve scenario nodes, atomic action chains, and observable verification leaves
+- **preserve the `## Journey Synthesis Table` verbatim** — copy it from the Phase 4a draft as-is; do not drop or truncate it (validator enforces row count ≥ Phase 4a row count)
 - grouping and refactor may not silently shrink coverage
 - when `coverage_ledger_<feature-id>.json` contains pack-backed candidates, grouping must not drop or merge scenarios that trace to those candidates
 - do not apply few-shot cleanup in this phase; Phase 6 owns the final few-shot rewrite pass
+- **do not append `## Usage` inside the draft artifact file** — Usage reporting belongs only in the agent's return message, not in the `.md` file written to disk
 
 ## Canonical Top Layer
 

@@ -72,6 +72,14 @@ of: `accept`, `return phase5a`, `return phase5b`.
 - Did I use only canonical top-layer labels?
 - Did I avoid duplicating the same label as both a grouping node and a scenario node unless truly required?
 - When retitling a scenario from Phase 4a, did I keep at least 50% token overlap with the original title?
+- Did I preserve the `## Journey Synthesis Table` from the previous draft verbatim (row count must not decrease)?
+- Did I NOT write `## Usage` inside the draft `.md` file? (Usage belongs in the agent return message only.)
+
+### For Phase 6 specifically — minimum scenario count (CRITICAL)
+The validator rejects any canonical top layer with fewer than 2 executable scenario lines.
+Before writing `qa_plan_phase6_r<round>.md`, count `* <P` lines under each canonical top layer:
+- If any layer has exactly 1 → add a second scenario or merge the layer
+- Layers that appear in the draft must meet the minimum; omitting a sparse layer entirely is safer than leaving it with 1 scenario
 
 ### For Phase 4a / 4b — banned at indent ≥ 8 (leaf steps)
 
@@ -85,6 +93,7 @@ The validator rejects any leaf step containing:
   - `supportMSTRFile` → "the file-support feature flag" or "this feature"
   - `ExpressionConstantPopup` → "the expression constant dialog"
   - `X-MSTR-AuthToken` → "the authentication token header"
+  - **`iOS`** — flagged because `i` → `O` matches the camelCase pattern; replace with "Apple mobile devices" or "iPhone and iPad" depending on context
 
 Technical identifiers are only acceptable in scenario titles at indent 4 (subcategory
 depth), never in nested action steps (indent ≥ 8).
