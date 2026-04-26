@@ -20,7 +20,7 @@ import {
   loadState, saveState, defaultTask, defaultRun,
   updateStageStatus, updateScenarioStatus, isRunCompleted,
   beginStage, finishStage, appendSpawnHistory,
-  beginStageWithEvent, finishStageWithEvent,
+  beginStageWithEvent, finishStageWithEvent, resetStage,
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
@@ -28,6 +28,7 @@ import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewR
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
+import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds } from './scenarioRunner.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
@@ -35,6 +36,7 @@ import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEnt
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
+import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -133,6 +135,7 @@ async function runInit(state, opts) {
 
   await mkdir(join(opts.runDir, 'screenshots'), { recursive: true })
   await mkdir(join(opts.runDir, 'test-data'), { recursive: true })
+  await seedRunUsageFile(opts.runDir)
 
   // Begin the strategy-test run that owns knowledge for this qa-browser-test run.
   // Fails hard on error — no subagent prompt is buildable without strategy_test_run_dir.
@@ -431,8 +434,8 @@ async function runReview(state, opts) {
       }))
 
       // Reset stages for rewrite
-      let resetTask = updateStageStatus(task, 'test_plan', 'pending')
-      resetTask = updateStageStatus(resetTask, 'review', 'pending')
+      let resetTask = resetStage(task, 'test_plan')
+      resetTask = resetStage(resetTask, 'review')
       resetTask = { ...resetTask, review_iteration: iteration + 1 }
 
       await saveState({ ...state, task: resetTask, run })
@@ -542,8 +545,8 @@ async function runUserPlanApproval(state, opts) {
         feedbackLength: feedback.length,
       }))
 
-      let resetTask = updateStageStatus(task, 'test_plan', 'pending')
-      resetTask = updateStageStatus(resetTask, 'review', 'pending')
+      let resetTask = resetStage(task, 'test_plan')
+      resetTask = resetStage(resetTask, 'review')
       resetTask = { ...resetTask, user_plan_approval_iteration: iteration }
       const runWithHistory = appendSpawnHistory(run, {
         stage: 'user_plan_approval',
@@ -650,12 +653,21 @@ export async function runObjectCreation(state, opts) {
   // 4. Driving browser directly for strategy objects
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runObjectCreation: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  const requests = standaloneFiles.map((f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, { strategyTestRunDir }))
+  const standaloneRequests = standaloneFiles.map(
+    (f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, { strategyTestRunDir })
+  )
+  const objectRequests = strategyObjects.map(
+    (o, i) => buildObjectCreatorRequest(o, opts.runDir, i, { strategyTestRunDir })
+  )
 
   const orchestratorPreamble = buildPreamble({ runDir: strategyTestRunDir })
 
   const manifest = {
     orchestrator_preamble: orchestratorPreamble,
+    requests: [...standaloneRequests, ...objectRequests],
+    objects_to_create_path: join(opts.runDir, 'objects_to_create.json'),
+    test_progress_md_path: join(opts.runDir, 'test_progress.md'),
+    // backward-compat legacy fields
     pending_standalone_files: standaloneFiles.map(f => ({
       name: f.name,
       target_path: f.target_path,
@@ -672,9 +684,6 @@ export async function runObjectCreation(state, opts) {
       creation_steps: o.creation_steps,
       scenarios: o.scenarios,
     })),
-    standalone_file_requests: requests,
-    objects_to_create_path: join(opts.runDir, 'objects_to_create.json'),
-    test_progress_md_path: join(opts.runDir, 'test_progress.md'),
   }
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')

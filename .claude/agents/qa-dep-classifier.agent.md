@@ -49,6 +49,7 @@ Write a single JSON file (`objects_to_create.json`) with two arrays:
       "when_to_use": "One sentence describing which scenarios use this and why.",
       "creation_steps": "Brief description of how to create this object.",
       "scenarios": ["scenario-08", "scenario-10"],
+      "creation_profile": "admin-shared",
       "env_info": {},
       "created": false
     }
@@ -63,6 +64,8 @@ Write a single JSON file (`objects_to_create.json`) with two arrays:
 - `target_path` is always under `test-data/` (relative to run dir)
 - `env_info` is always `{}` for strategy objects — never populate it
 - `created` is always `false`
+- `creation_profile` is the registry profile name used to fill `env_info`
+  during Stage 2.5 (Profile Collection). Default is `default`.
 - Empty arrays are valid when there are no dependencies of that type
 - Write ONLY valid JSON to the output file — no markdown wrapping, no explanations
 - Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.

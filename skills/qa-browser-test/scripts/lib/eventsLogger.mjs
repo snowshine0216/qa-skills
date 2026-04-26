@@ -14,8 +14,9 @@ export async function readEvents(runDir) {
   let raw
   try {
     raw = await readFile(join(runDir, EVENTS_FILE), 'utf8')
-  } catch {
-    return []
+  } catch (error) {
+    if (error.code === 'ENOENT') return []
+    throw error
   }
   return raw.split('\n').filter(l => l.trim()).flatMap(l => {
     try { return [JSON.parse(l)] } catch { return [] }
@@ -29,12 +30,12 @@ async function appendEvent(runDir, event) {
   await appendFile(join(runDir, EVENTS_FILE), JSON.stringify(event) + '\n', 'utf8')
 }
 
-export async function appendStartEvent(runDir, { stage, attempt, timestamp }) {
+export async function appendStartEvent(runDir, { stage, attempt = 1, timestamp }) {
   const event = buildStartEvent({ stage, attempt, timestamp })
   await appendEvent(runDir, event)
 }
 
-export async function appendEndEvent(runDir, { stage, attempt, timestamp }) {
+export async function appendEndEvent(runDir, { stage, attempt = 1, timestamp }) {
   const event = buildEndEvent({ stage, attempt, timestamp })
   await appendEvent(runDir, event)
 }

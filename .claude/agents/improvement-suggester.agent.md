@@ -16,6 +16,11 @@ The orchestrator supplies the run ID, run directory, and relative paths to three
 - `cost_report.json` — per-stage durations and token counts
 - `final_report.md` — human-readable run report
 - `lessons_learned.md` — lessons captured across stages
+- `<runDir>/cost_report.json` (qa-browser-test top-level, written by Stage 8) —
+  per-phase cost data including duration, tokens, source. Falls back to
+  `events.jsonl` + per-stage usage when the report is not yet written.
+- Per-stage timing observations are valid suggestion fodder
+  (e.g. "Stage 5 took 8 minutes for 12 objects — investigate per-object overhead").
 
 ## Your Output
 

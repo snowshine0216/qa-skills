@@ -1,0 +1,106 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { runObjectCreation } from '../lib/runStage.mjs'
+import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+
+function buildState(runDir, overrides = {}) {
+  const task = defaultTask('R1', '/p.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval']) {
+    task.stages[k] = { ...task.stages[k], status: 'completed' }
+  }
+  const run = defaultRun('R1')
+  run.strategy_test_run_dir = '/tmp/strategy-test/runs/R1'
+  return {
+    taskPath: join(runDir, 'task.json'),
+    runPath: join(runDir, 'run.json'),
+    task: { ...task, ...(overrides.task || {}) },
+    run: { ...run, ...(overrides.run || {}) },
+  }
+}
+
+async function captureManifest(state, runDir) {
+  try {
+    await runObjectCreation(state, { runDir })
+  } catch (e) {
+    if (e?.message === 'spawn' && e.manifestPath) return e.manifestPath
+    throw e
+  }
+  return null
+}
+
+describe('Stage 5 (object_creation) — per-object manifest', () => {
+  let runDir
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+  })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('emits one openclaw entry per uncreated strategy_object (sequential dispatch)', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], created: false, env_info: { role: 'library' } },
+        { name: 'Obj-B', object_type: 'report',    creation_steps: 'B', scenarios: ['s2'], created: false, env_info: { role: 'library' } },
+        { name: 'Obj-C', object_type: 'dashboard', creation_steps: 'C', scenarios: ['s3'], created: true,  env_info: { role: 'library' } },
+      ],
+    }))
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    expect(manifestPath).toContain('spawn_manifest_objects.json')
+
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const objectEntries = (manifest.requests || []).filter(r => r.openclaw?.agentName === 'qa-object-creator')
+    expect(objectEntries.map(e => e.openclaw.args.label)).toEqual([
+      'create-object-1-Obj-A',
+      'create-object-2-Obj-B',
+    ])
+    const requestLabels = (manifest.requests || []).map(r => r.openclaw.args.label).join('|')
+    expect(requestLabels).not.toContain('Obj-C')
+
+    expect(manifest.pending_strategy_objects).toHaveLength(2)
+    expect(manifest.pending_standalone_files).toHaveLength(0)
+  })
+
+  it('each strategy_object entry includes USAGE_REPORTING_INSTRUCTION in the task prompt', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], created: false, env_info: {} },
+      ],
+    }))
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const obj = (manifest.requests || []).find(r => r.openclaw?.agentName === 'qa-object-creator')
+    expect(obj).toBeDefined()
+    expect(obj.openclaw.args.task).toContain('## Usage reporting')
+  })
+
+  it('also emits standalone_file entries WITHOUT the usage instruction', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [
+        { name: 'fixture.csv', target_path: 'test-data/fixture.csv', format: 'csv', creation_spec: { columns: ['a'], rows: [['1']] }, scenarios: ['s1'], created: false },
+      ],
+      strategy_objects: [],
+    }))
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const fileEntry = (manifest.requests || []).find(r => r.openclaw?.agentName === 'qa-standalone-file-creator')
+    expect(fileEntry).toBeDefined()
+    expect(fileEntry.openclaw.args.task).not.toContain('## Usage reporting')
+  })
+
+  it('skips the stage cleanly when nothing is pending', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [{ name: 'x.csv', created: true, target_path: 't', format: 'csv', creation_spec: {}, scenarios: [] }],
+      strategy_objects: [{ name: 'Y', created: true, object_type: 'dashboard', creation_steps: '', scenarios: [], env_info: {} }],
+    }))
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('skipped')
+    expect(result.task.stages.object_creation.skipped_reason).toMatch(/no pending/i)
+  })
+})

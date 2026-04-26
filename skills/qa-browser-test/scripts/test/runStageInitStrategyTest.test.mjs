@@ -84,4 +84,28 @@ describe('runStage init — strategy-test-run begin integration', () => {
     const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
     expect(run.strategy_test_run_dir).toBe(null)
   })
+
+  it('runInit seeds run_usage.json with canonical shape', async () => {
+    const result = spawnSync(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], {
+      env: {
+        ...process.env,
+        QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,
+        QA_STRATEGY_TEST_REPO_ROOT: repoRoot,
+      },
+      timeout: 15000,
+      encoding: 'utf8',
+    })
+    expect(result.status).toBe(0)
+
+    const usagePath = join(runDir, 'run_usage.json')
+    expect(existsSync(usagePath)).toBe(true)
+    const parsed = JSON.parse(readFileSync(usagePath, 'utf8'))
+    expect(parsed).toMatchObject({
+      captured_keys: expect.any(Array),
+      totals: expect.objectContaining({
+        input_tokens: expect.any(Number),
+        output_tokens: expect.any(Number),
+      }),
+    })
+  })
 })

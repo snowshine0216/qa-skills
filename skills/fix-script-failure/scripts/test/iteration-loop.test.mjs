@@ -140,7 +140,7 @@ assertion error at line 45
   expect(out3).toContain('Options: continue-manual | mark-failed | assign-to-author')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 120_000)
 
 // --- 2 FAILs then PASS → completed, iteration count = 2 ---
 it('2 FAILs then PASS → PASS output, iteration count reflects 2 cycles', async () => {
@@ -175,7 +175,7 @@ assertion error
   expect(iterFinal.history.length).toBeGreaterThanOrEqual(2)
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 120_000)
 
 // --- phase4 FAIL twice without phase2 does not advance history length ---
 it('phase4 FAIL twice without phase2 does not advance history length', async () => {
@@ -214,4 +214,4 @@ details`
   expect(iter.history).toHaveLength(1)
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 120_000)

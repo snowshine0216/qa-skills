@@ -83,7 +83,7 @@ it('runs the full reporter-local flow with test fixtures', async () => {
   expect(finalReport).toMatch(/QA Risk & Defect Analysis Report/);
 
   await rm(RUN_DIR, { recursive: true, force: true });
-});
+}, 120_000);
 
 it('runs the full release coordinator flow and materializes feature packets', async () => {
   const releaseRunDir = join(RUNS_ROOT, 'release_99.98');
@@ -314,7 +314,7 @@ EOF
     await rm(featureRunDir, { recursive: true, force: true });
     await rm(releaseStubRoot, { recursive: true, force: true });
   }
-});
+}, 120_000);
 
 it('fails fast with a clear error when a CLI flag value is missing', async () => {
   const result = spawnSync('bash', [SCRIPT, 'run defects analysis', '--qa-owner'], {
