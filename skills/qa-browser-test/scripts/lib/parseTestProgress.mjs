@@ -146,7 +146,7 @@ function summarize(scenarios) {
   const out = { total: scenarios.length, completed: 0, failed: 0, blocked: 0, skipped: 0, pending: 0 }
   for (const s of scenarios) {
     if (s.status === 'pass') out.completed += 1
-    else if (s.status === 'fail') out.failed += 1
+    else if (s.status === 'fail' || s.status === 'degraded') out.failed += 1
     else if (s.status === 'blocked') out.blocked += 1
     else if (s.status === 'skipped' || s.status === 'reference') out.skipped += 1
     else out.pending += 1

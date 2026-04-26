@@ -212,4 +212,22 @@ describe('parseTestProgress — BCFR-3695 fixture', () => {
     // reference-only scenarios must not inflate pending
     expect(status_summary.pending).toBeLessThan(status_summary.total)
   })
+
+  it('status_summary counts degraded as failed (terminal non-passing)', () => {
+    const md = `### scenario-01 — A (P1)
+**Status:** ⚠️ Degraded
+**Steps:**
+1. [ ] step one
+
+### scenario-02 — B (P1)
+**Status:** ✅ Pass
+**Steps:**
+1. [x] step two
+`
+    const { status_summary } = parseTestProgress(md)
+    expect(status_summary.failed).toBe(1)
+    expect(status_summary.completed).toBe(1)
+    expect(status_summary.pending).toBe(0)
+    expect(status_summary.pending + status_summary.completed + status_summary.failed + status_summary.blocked + status_summary.skipped).toBe(status_summary.total)
+  })
 })
