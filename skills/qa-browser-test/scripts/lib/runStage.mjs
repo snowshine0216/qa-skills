@@ -61,6 +61,10 @@ function parseArgs(argv) {
     opts.objectName = rest[0]
     startIdx = 1
   }
+  if (stage === 'update-meta' && rest.length > 0 && !rest[0].startsWith('--')) {
+    opts.metaId = rest[0]
+    startIdx = 1
+  }
 
   for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
@@ -88,6 +92,7 @@ function parseArgs(argv) {
       }
       opts.findingsCount = n
     }
+    else if (rest[i] === '--nothing-durable') { opts.nothingDurable = rest[++i] === 'true' }
     else if (rest[i] === '--created') { opts.created = rest[++i] === 'true' }
     else if (rest[i] === '--object-result-path') { opts.objectResultPath = rest[++i] }
     else if (rest[i] === '--profiles-list') { opts.profilesListMode = true }
@@ -1148,6 +1153,32 @@ async function main() {
   if (!opts.stage || !opts.runDir) {
     console.error('Usage: runStage.mjs <stage|write-meta|write-object-meta|update-meta> <runDir> [options]')
     process.exit(1)
+  }
+
+  // update-meta subcommand: orchestrator calls this to update nothing_durable flag on an existing meta file.
+  // Usage: node runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>
+  if (opts.stage === 'update-meta') {
+    if (!opts.runDir || !opts.metaId) {
+      console.error('Usage: runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>')
+      process.exit(1)
+    }
+    const candidates = [
+      join(opts.runDir, `scenario_meta_${opts.metaId}.json`),
+      join(opts.runDir, `object_meta_${opts.metaId}.json`),
+    ]
+    let metaFilePath = null
+    for (const c of candidates) {
+      if (existsSync(c)) { metaFilePath = c; break }
+    }
+    if (!metaFilePath) {
+      console.error(`update-meta: no matching meta file for ${opts.metaId} (looked for scenario_meta_*/object_meta_*)`)
+      process.exit(2)
+    }
+    const current = await readJson(metaFilePath, {})
+    const next = { ...current, nothing_durable: opts.nothingDurable ?? true }
+    await writeJson(metaFilePath, next)
+    console.log(`[meta] Updated ${metaFilePath}`)
+    return
   }
 
   // write-object-meta subcommand: orchestrator calls this after Stage 5 dispatch.
