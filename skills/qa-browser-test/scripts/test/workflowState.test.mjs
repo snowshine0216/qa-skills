@@ -143,6 +143,18 @@ describe('workflowState', () => {
       expect(finished.stages.object_creation.skipped_reason).toBe('No pending items')
     })
 
+    it('finishStage completed after previously skipped does not carry stale skipped_reason', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const run = defaultRun('X')
+      const { task: skipped } = finishStage(task, run, 'object_creation', {
+        status: 'skipped',
+        skipped_reason: 'No pending items',
+      })
+      const { task: completed } = finishStage(skipped, run, 'object_creation', { status: 'completed' })
+      expect(completed.stages.object_creation.status).toBe('completed')
+      expect(completed.stages.object_creation.skipped_reason).toBeUndefined()
+    })
+
     it('finishStage on knowledge_save does NOT mark task as completed (final_report is the final stage)', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const run = defaultRun('X')

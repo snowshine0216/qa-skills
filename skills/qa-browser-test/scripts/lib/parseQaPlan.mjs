@@ -1,5 +1,10 @@
 // Pure: parse a qa_plan_final.md into structured categories and scenarios.
 //
+// IMPORTANT: as of 2026-04, this strict 4-space-indent parser is used ONLY by
+// `qa-test-planner` to seed its own planning input. `runExecution` no longer
+// reads `qa_plan_input.md` — it consumes the structured `test_progress.md`
+// produced by the planner via `parseTestProgress.mjs`.
+//
 // The QA plan format is a hierarchical dash-indented markdown:
 //   Title line (no dash)
 //   - Category (4-space indent level 0)

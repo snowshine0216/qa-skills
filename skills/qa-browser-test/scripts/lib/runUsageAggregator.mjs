@@ -41,8 +41,11 @@ async function collectRequests(runDir) {
 
 async function readUsageForRequest(req, runDir) {
   if (req.agentName === 'qa-standalone-file-creator') {
-    const stem = basename(req.outputFile, extname(req.outputFile))
-    const sidecar = await readJsonFile(join(runDir, `standalone_result_${stem}.json`), null)
+    // Key uses req.label (sanitised), matching what qa-standalone-file-creator writes as its
+    // sidecar filename. Previous versions keyed by basename(outputFile) which diverged when
+    // the producer switched to label-derived names — new runs use label exclusively.
+    const base = req.label.replace(/[^A-Za-z0-9._-]/g, '_')
+    const sidecar = await readJsonFile(join(runDir, `standalone_result_${base}.json`), null)
     if (!sidecar) return null
     return { total_tokens: Number(sidecar.total_tokens ?? 0), tool_uses: Number(sidecar.tool_uses ?? 0), duration_ms: Number(sidecar.duration_ms ?? 0) }
   }

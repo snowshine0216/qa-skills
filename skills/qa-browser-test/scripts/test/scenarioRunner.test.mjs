@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname as _dirname, resolve as _resolve } from 'node:path'
+import { fileURLToPath as _ftu } from 'node:url'
 import { describe, it, expect } from 'vitest'
 import {
   sortByDependency,
@@ -7,6 +10,9 @@ import {
   buildExecutionPlan,
   filterByIds,
 } from '../lib/scenarioRunner.mjs'
+import { parseTestProgress } from '../lib/parseTestProgress.mjs'
+
+const __scenarioDir = _dirname(_ftu(import.meta.url))
 
 // headless=true is the default test mode
 
@@ -324,5 +330,20 @@ describe('buildScenarioPrompt — unresolved slot refs', () => {
     const prompt = buildScenarioPrompt(scenario, ENV, '', true, '', { strategyTestRunDir: '/runs/strategy/bad' })
     expect(prompt).toContain('UNRESOLVED_SLOT_REF')
     expect(prompt).toContain('library.typo.url')
+  })
+})
+
+describe('buildScenarioPrompt — fed by parseTestProgress', () => {
+  it('includes all steps from the BCFR-3695 fixture for a multi-step scenario', () => {
+    const md = readFileSync(_resolve(__scenarioDir, 'fixtures/test_progress_BCFR-3695.md'), 'utf8')
+    const { scenarios } = parseTestProgress(md)
+    // Pick the scenario with the most steps to assert full step transmission
+    const target = scenarios.reduce((best, s) =>
+      (s.steps || []).length > (best.steps || []).length ? s : best, scenarios[0])
+    expect(target).toBeTruthy()
+    expect((target.steps || []).length).toBeGreaterThanOrEqual(5)
+    const prompt = buildScenarioPrompt(target, { envs: {} }, '', true, '/tmp/x', { strategyTestRunDir: '/tmp/st' })
+    const stepCount = (prompt.match(/^\d+\. Action:/gm) || []).length
+    expect(stepCount).toBe(target.steps.length)
   })
 })
