@@ -212,4 +212,38 @@ describe('costTrackerHook subprocess', () => {
       await rm(runDir, { recursive: true, force: true })
     }
   })
+
+  it('aggregates lifecycle duration and tokens across r1/r2/r3 attempts', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-rounds-'))
+    try {
+      const { mkdir } = await import('node:fs/promises')
+      await mkdir(join(runDir, 'drafts'), { recursive: true })
+      await writeFile(join(runDir, 'task.json'), JSON.stringify({
+        feature_id: 'BCIN-7624',
+        requested_source_families: [],
+        deep_research_topics: [],
+        phase4b_round: 3,
+      }), 'utf8')
+      await writeFile(join(runDir, 'phase4b_output_r1.md'), '## Usage\n\n- input_tokens: 10\n- output_tokens: 20\n', 'utf8')
+      await writeFile(join(runDir, 'drafts/qa_plan_phase4b_r2.md'), 'x'.repeat(80), 'utf8')
+      await writeFile(join(runDir, 'phase4b_output_r3.md'), '## Usage\n\n- input_tokens: 30\n- output_tokens: 40\n', 'utf8')
+
+      runHook(['open', runDir, 'phase4b', '1'])
+      runHook(['close', runDir, 'phase4b', '1'])
+      runHook(['open', runDir, 'phase4b', '2'])
+      runHook(['close', runDir, 'phase4b', '2'])
+      runHook(['open', runDir, 'phase4b', '3'])
+      runHook(['close', runDir, 'phase4b', '3'])
+      runHook(['aggregate', runDir, '--run-id', 'BCIN-7624'])
+
+      const reportJson = JSON.parse(await readFile(join(runDir, 'cost_report.json'), 'utf8'))
+      const phase4bRows = reportJson.stages.filter((stage) => stage.stage === 'phase4b')
+      expect(phase4bRows.map((stage) => stage.attempt)).toEqual([1, 2, 3])
+      expect(reportJson.totals.tokens_covered_stages).toBe(3)
+      expect(reportJson.totals.input_tokens).toBe(40)
+      expect(reportJson.totals.output_tokens).toBeGreaterThan(60)
+    } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  })
 })
