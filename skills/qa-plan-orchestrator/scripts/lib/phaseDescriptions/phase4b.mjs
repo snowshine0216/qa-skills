@@ -29,5 +29,7 @@ Out of Scope / Assumptions must be a 3-level tree, not 2-level. Format example (
             - Navigate to the panel and attempt to drag a file onto it
             - Confirm the feature is not supported in this release
 
-Top-layer bullet, subcategory bullet, scenario bullet (with <P?> tag), then atomic action steps underneath the scenario. Never collapse subcategory and scenario into a single level.${featureTokenBlock}`
+Top-layer bullet, subcategory bullet, scenario bullet (with <P?> tag), then atomic action steps underneath the scenario. Never collapse subcategory and scenario into a single level.
+
+Journey Synthesis Table preservation: if ${paths.inputDraftPath} contains \`## Journey Synthesis Table\`, copy that section heading and table rows copied verbatim into ${paths.outputDraftPath}. Do not delete or reduce data rows — row-count preservation is validator-enforced. Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.${featureTokenBlock}`
 }

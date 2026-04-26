@@ -22,6 +22,7 @@ import {
   validateJourneySynthesisTablePreservation,
   validateArtifactInventoryCoverage,
   parseJourneySynthesisTableRows,
+  validateNoDraftUsageSection,
 } from '../lib/qaPlanValidators.mjs'
 
 // ---------------------------------------------------------------------------
@@ -1718,5 +1719,30 @@ describe('runPhase wiring — validateE2EMinimum flag check', () => {
       requireJourneySynthesisTable: true,
     })
     expect(result.ok).toBe(false)
+  })
+})
+
+describe('draft Usage prohibition', () => {
+  it('fails when a generated draft contains ## Usage', () => {
+    const content = `Plan
+
+- EndToEnd
+    - Main flow
+        * <P1> Open and save
+            - Open the page
+            - Confirm the save succeeds
+
+## Usage
+- input_tokens: 1
+`
+    const result = validateNoDraftUsageSection(content)
+    expect(result.ok).toBe(false)
+    expect(result.failures[0]).toContain('Draft markdown must not contain ## Usage')
+  })
+
+  it('passes when draft has no ## Usage section', () => {
+    const result = validateNoDraftUsageSection('# Plan\n\n- EndToEnd\n')
+    expect(result.ok).toBe(true)
+    expect(result.failures).toHaveLength(0)
   })
 })

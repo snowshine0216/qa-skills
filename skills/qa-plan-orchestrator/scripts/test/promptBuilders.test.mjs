@@ -596,6 +596,32 @@ describe('buildSinglePhaseAgent round-feedback injection — phase4b and phase6'
   })
 })
 
+describe('buildSinglePhaseAgent — phase4b Journey Synthesis and draft Usage contract', () => {
+  it('phase4b prompt requires Journey Synthesis preservation and forbids draft Usage', async () => {
+    const dir = await makeFullRunDir('FEAT-JOURNEY')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-JOURNEY', dir, {})
+      expect(agent.prompt).toContain('Journey Synthesis Table')
+      expect(agent.prompt).toContain('copied verbatim')
+      expect(agent.prompt).toContain('Do not write `## Usage` inside the draft')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase6 prompt mentions the two-scenario canonical minimum', async () => {
+    const dir = await makeFullRunDir('FEAT-PHASE6')
+    try {
+      await writeFile(join(dir, 'drafts', 'qa_plan_phase5b_r1.md'), '# draft\n')
+      const agent = await buildSinglePhaseAgent('phase6', 'FEAT-PHASE6', dir, {})
+      expect(agent.prompt).toContain('minScenariosPerCanonical = 2')
+      expect(agent.prompt).toContain('at least two scenario lines')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('round-tracked output paths', () => {
   it('phase4b attempt 3 uses r3 draft and r3 output summary', async () => {
     const dir = await makeFullRunDir('FEAT-R3')

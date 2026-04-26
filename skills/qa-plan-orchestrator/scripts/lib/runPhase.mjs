@@ -58,6 +58,7 @@ import {
   validateJourneySynthesisTablePresent,
   validateJourneySynthesisTablePreservation,
   validateArtifactInventoryCoverage,
+  validateNoDraftUsageSection,
 } from './qaPlanValidators.mjs'
 import {
   buildPhase1Agents,
@@ -595,6 +596,7 @@ async function postValidatePhase4a(featureId, runDir, state) {
     { label: 'phase4a subcategory draft', result: validatePhase4aSubcategoryDraft(content, buildDesignValidationContext(state.task)) },
     { label: 'phase4a draft', result: validateExecutableSteps(content) },
     { label: 'phase4a journey synthesis table', result: validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }) },
+    { label: 'phase4a draft usage section', result: validateNoDraftUsageSection(content) },
   ])
   state.task.current_phase = 'phase_4a_subcategory_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4a')
@@ -621,6 +623,7 @@ async function postValidatePhase4b(runDir, state) {
     { label: 'phase4b hierarchy', result: validateXMindMarkHierarchy(content) },
     { label: 'phase4b executable steps', result: validateExecutableSteps(content) },
     { label: 'phase4b e2e minimum', result: validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }) },
+    { label: 'phase4b draft usage section', result: validateNoDraftUsageSection(content) },
   ])
   state.task.current_phase = 'phase_4b_top_category_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4b')
@@ -672,6 +675,7 @@ async function postValidatePhase5a(featureId, runDir, state) {
       unsatisfiedBlockingRequirements: collectUnsatisfiedBlockingRequirements(requestFulfillment),
       unresolvedPackRows: collectUnresolvedPackRows(coverageLedger?.candidates || []),
     }) },
+    { label: 'phase5a draft usage section', result: validateNoDraftUsageSection(afterContent) },
   ])
 
   logBypassEntries(state.run, 'phase5a', reviewDeltaContent)
@@ -712,6 +716,7 @@ async function postValidatePhase5b(featureId, runDir, state) {
       unresolvedBlockingAnalogRowIds: collectUnresolvedBlockingAnalogRowIds(coverageLedger?.candidates || []),
     }) },
     { label: 'phase5b checkpoint delta', result: validateCheckpointDelta(checkpointDeltaContent) },
+    { label: 'phase5b draft usage section', result: validateNoDraftUsageSection(afterContent) },
   ])
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const unsatisfiedBlockingRequirements = collectUnsatisfiedBlockingRequirements(requestFulfillment)
@@ -757,6 +762,7 @@ async function postValidatePhase6(runDir, state) {
       beforeContent,
       afterContent: draftContent,
     }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 draft usage section', result: validateNoDraftUsageSection(draftContent), advisoryContext: advisoryCtx6 },
   ])
 
   state.task.current_phase = 'phase_6_quality_refactor'
