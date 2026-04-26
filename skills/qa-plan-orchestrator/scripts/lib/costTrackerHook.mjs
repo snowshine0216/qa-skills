@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // I/O CLI boundary for qa-plan-orchestrator cost tracking.
-// Subcommands: start, end, aggregate, suggest, file-issues.
+// Subcommands: open, close, fail (lifecycle), start, end, aggregate, suggest, file-issues.
 // Fire-and-forget: any failure logs a warning and exits 0 to never fail the
 // parent run.sh flow.
 

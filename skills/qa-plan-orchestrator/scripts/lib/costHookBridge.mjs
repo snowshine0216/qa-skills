@@ -16,10 +16,10 @@ function completedRounds(task, phaseId) {
 
 function phase1Entry(sourceFamily) {
   switch (sourceFamily) {
-    case 'jira':      return { path: 'phase1_jira_output.md',      attempt: 1 }
-    case 'confluence':return { path: 'phase1_confluence_output.md', attempt: 1 }
-    case 'github':    return { path: 'phase1_github_output.md',     attempt: 1 }
-    case 'figma':     return { path: 'phase1_figma_output.md',      attempt: 1 }
+    case 'jira':      return { stage: 'phase1', path: 'phase1_jira_output.md',      attempt: 1 }
+    case 'confluence':return { stage: 'phase1', path: 'phase1_confluence_output.md', attempt: 1 }
+    case 'github':    return { stage: 'phase1', path: 'phase1_github_output.md',     attempt: 1 }
+    case 'figma':     return { stage: 'phase1', path: 'phase1_figma_output.md',      attempt: 1 }
     default:          return null
   }
 }
