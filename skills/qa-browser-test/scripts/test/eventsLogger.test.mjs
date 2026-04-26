@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { appendStartEvent, appendEndEvent, readEvents } from '../lib/eventsLogger.mjs'
@@ -54,6 +54,12 @@ describe('eventsLogger', () => {
   it('readEvents returns [] when events.jsonl is missing', async () => {
     const events = await readEvents(runDir)
     expect(events).toEqual([])
+  })
+
+  it('readEvents re-throws non-ENOENT errors (e.g. EISDIR)', async () => {
+    // Place a directory where the file should be to trigger EISDIR
+    mkdirSync(join(runDir, 'events.jsonl'))
+    await expect(readEvents(runDir)).rejects.toThrow()
   })
 
   it('readEvents skips malformed lines (defensive)', async () => {

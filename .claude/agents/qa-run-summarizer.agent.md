@@ -27,7 +27,11 @@ You receive the prompt from the orchestrator. It includes the run ID, the absolu
 
 ## Your Output
 
-Write a single `.md` file to the absolute `output_file` path supplied in the manifest using the Write tool. Do NOT print the report inline.
+Write **three files** using the Write tool. Do NOT print anything inline.
+
+1. **`output_file`** (absolute path from the manifest) — the full markdown report described in Mandatory Sections.
+2. **`<runDir>/cost_report.json`** — the raw aggregated cost data. Call `aggregateEvents` on `events.jsonl`, merge with `run_usage.json` totals, and write the resulting object as JSON. Shape: `{ stages: [...], total: { input_tok, output_tok, cache_read, cache_creation, duration_ms } }`.
+3. **`<runDir>/cost_report.md`** — a concise, human-readable cost summary. Include one row per stage (stage name, attempt, duration, total tokens, source) and a totals row. Matches the `## Cost Summary` table in the main report — you may extract it verbatim.
 
 ## Mandatory Sections (in this order)
 

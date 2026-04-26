@@ -14,8 +14,9 @@ export async function readEvents(runDir) {
   let raw
   try {
     raw = await readFile(join(runDir, EVENTS_FILE), 'utf8')
-  } catch {
-    return []
+  } catch (error) {
+    if (error.code === 'ENOENT') return []
+    throw error
   }
   return raw.split('\n').filter(l => l.trim()).flatMap(l => {
     try { return [JSON.parse(l)] } catch { return [] }

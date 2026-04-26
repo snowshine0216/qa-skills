@@ -1,7 +1,7 @@
 // Pure: build the prompt and openclaw manifest for the qa-object-creator subagent.
 //
 // Stage 5 calls buildObjectCreatorRequest once per object entry in
-// objects_to_create.json. Each call is independent; the orchestrator spawns them in parallel.
+// objects_to_create.json. The orchestrator dispatches them sequentially to avoid JSON write races.
 // Unlike standaloneFileCreatorBuilder, this builder appends USAGE_REPORTING_INSTRUCTION
 // so the subagent's JSON output includes a Usage block for cost tracking.
 
@@ -47,7 +47,7 @@ ${obj.when_to_use || 'Required for test execution.'}
 ${envJson}
 \`\`\`
 
-## Bookkeeping
+## Bookkeeping target
 
 - Objects manifest: ${objectsToCreatePath}
 - Output file (write your result here): ${outputFile}
