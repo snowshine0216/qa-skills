@@ -73,56 +73,52 @@ export DRY_RUN_FLAG="${DRY_RUN:+--dry-run}"
 export ISSUE_KEY
 export FQPO_SEED_CONFLUENCE_URL="${CONFLUENCE_URL:-}"
 
-RUN_DIR="$(run_dir "${ISSUE_KEY}")"
+RUN_DIR="${FQPO_RUN_DIR:-$(run_dir "${ISSUE_KEY}")}"
 mkdir -p "${RUN_DIR}"
 
 HOOK="${SCRIPT_DIR}/lib/costTrackerHook.mjs"
-
-# Reads task.json (if present) and returns phase<N>_round + 1 for round-tracked
-# phases, else 1. Prints "1" on any parse error so tracking keeps working.
-current_round_for_phase() {
-  local phase="$1"
-  local run_dir="$2"
-  local task_file="${run_dir}/task.json"
-  if [[ ! -f "${task_file}" ]]; then
-    printf '1\n'
-    return
-  fi
-  case "${phase}" in
-    phase4a|phase4b|phase5a|phase5b|phase6)
-      node -e '
-        const fs = require("node:fs");
-        try {
-          const t = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-          const r = Number(t[process.argv[2] + "_round"] || 0) + 1;
-          process.stdout.write(String(r));
-        } catch { process.stdout.write("1"); }
-      ' "${task_file}" "${phase}" || printf '1'
-      ;;
-    *)
-      printf '1\n'
-      ;;
-  esac
-}
+LIFECYCLE="${SCRIPT_DIR}/lib/phaseLifecycle.mjs"
+PHASE_BIN="${FQPO_RUN_PHASE_BIN:-${SCRIPT_DIR}/lib/runPhase.mjs}"
 
 log_info "=== QA Plan Orchestrator: ${ISSUE_KEY} [dry_run=${RUN_MODE:-no}] ==="
 
 run_phase() {
   local phase_name="$1"; shift
-  local round
-  round="$(current_round_for_phase "${phase_name}" "${RUN_DIR}")"
-  local out
-  out=$(node "${SCRIPT_DIR}/lib/runPhase.mjs" "${phase_name}" "${ISSUE_KEY}" "${RUN_DIR}" "$@")
-  local phase_status=$?
-  # Only emit cost events when the phase actually ran (not resumed/already-complete)
-  if ! printf '%s\n' "${out}" | grep -q '^PHASE_ALREADY_COMPLETE'; then
-    node "${HOOK}" start "${RUN_DIR}" "${phase_name}" "${round}" || true
-    node "${HOOK}" end   "${RUN_DIR}" "${phase_name}" "${round}" || true
+  local decision_json action round out phase_status
+
+  decision_json="$(node "${LIFECYCLE}" "${RUN_DIR}" "${phase_name}" 2>/dev/null || printf '{"action":"open","attempt":1}')"
+  action="$(node -e 'const d=JSON.parse(process.argv[1]); process.stdout.write(d.action || "open")' "${decision_json}")"
+  round="$(node -e 'const d=JSON.parse(process.argv[1]); process.stdout.write(String(d.attempt || 1))' "${decision_json}")"
+
+  if [[ "${action}" == "skip" ]]; then
+    out="$(node "${PHASE_BIN}" "${phase_name}" "${ISSUE_KEY}" "${RUN_DIR}" "$@")"
+    printf '%s\n' "${out}"
+    return 0
   fi
+
+  node "${HOOK}" open "${RUN_DIR}" "${phase_name}" "${round}" || true
+
+  set +e
+  out="$(node "${PHASE_BIN}" "${phase_name}" "${ISSUE_KEY}" "${RUN_DIR}" "$@" 2>&1)"
+  phase_status=$?
+  set -e
+
   printf '%s\n' "${out}"
+
   if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then
     exit 0
   fi
+
+  if [[ "${phase_status}" -ne 0 ]]; then
+    node "${HOOK}" fail "${RUN_DIR}" "${phase_name}" "${round}" "${out}" || true
+    return "${phase_status}"
+  fi
+
+  if printf '%s\n' "${out}" | grep -q '^PHASE_ALREADY_COMPLETE'; then
+    return 0
+  fi
+
+  node "${HOOK}" close "${RUN_DIR}" "${phase_name}" "${round}" || true
 }
 
 log_info "--- Phase 0: Runtime Setup ---"
