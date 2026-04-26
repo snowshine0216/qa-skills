@@ -667,6 +667,23 @@ export async function runObjectCreation(state, opts) {
       ...(objectsToCreate.strategy_objects || []),
     ]
     const anyCreated = allItems.some(o => o.created === true)
+    if (anyCreated && process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS === '1') {
+      const zeroEntries = await collectZeroFindingObjectEntries(opts.runDir, allItems)
+      if (zeroEntries.length > 0) {
+        const fpManifest = {
+          type: 'findings_prompt',
+          scope: 'stage_5_objects',
+          items: zeroEntries.map(e => ({
+            object_name: e.object_name,
+            result_path: e.object_result_path ?? null,
+            object_result_path: e.object_result_path ?? null,
+          })),
+        }
+        const fpManifestPath = join(opts.runDir, 'spawn_manifest_findings_prompt_objects.json')
+        await writeJson(fpManifestPath, fpManifest)
+        throw spawnSignal(fpManifestPath)
+      }
+    }
     const status = anyCreated ? 'completed' : 'skipped'
     const finishOpts = anyCreated
       ? { runDir: opts.runDir, status }
@@ -741,6 +758,18 @@ export async function runObjectCreation(state, opts) {
 
   await saveState({ ...state, task: taskWithItems, run: updatedRun })
   throw spawnSignal(manifestPath)
+}
+
+async function collectZeroFindingObjectEntries(runDir, allItems) {
+  const out = []
+  for (const item of allItems) {
+    const meta = await readJson(join(runDir, `object_meta_${item.name}.json`), null)
+    if (!meta) continue
+    if (meta.findings_captured === 0 && meta.nothing_durable !== true) {
+      out.push({ object_name: item.name, object_result_path: meta.object_result_path ?? null })
+    }
+  }
+  return out
 }
 
 async function hasAnyScenarioResult(runDir) {
