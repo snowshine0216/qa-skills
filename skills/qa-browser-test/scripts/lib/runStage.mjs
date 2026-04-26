@@ -754,18 +754,24 @@ async function runExecution(state, opts) {
     const executable = parsed.scenarios.filter(s => s.status !== 'skipped' && (s.steps || []).length > 0)
     scenarios = executable.map(s => ({ ...s, testable: true }))
     const reconciled = reconcileScenariosWithTask(scenarios, task.scenarios || [])
+    const taskById = new Map((task.scenarios || []).map(s => [s.id, s]))
     updatedTask = {
       ...task,
-      scenarios: reconciled.map(s => ({
-        id: s.id,
-        title: s.title,
-        priority: s.priority,
-        status: s.status === 'pending' || s.status === 'in_progress' ? 'pending' : s.status,
-        steps_total: (s.steps || []).length,
-        steps_pass: 0,
-        lessons_captured: 0,
-        screenshots: [],
-      })),
+      scenarios: reconciled.map(s => {
+        const mappedStatus = s.status === 'pending' || s.status === 'in_progress' ? 'pending' : s.status
+        const existing = taskById.get(s.id)
+        const isTerminal = existing && mappedStatus !== 'pending'
+        return {
+          id: s.id,
+          title: s.title,
+          priority: s.priority,
+          status: mappedStatus,
+          steps_total: (s.steps || []).length,
+          steps_pass: isTerminal ? (existing.steps_pass ?? 0) : 0,
+          lessons_captured: isTerminal ? (existing.lessons_captured ?? 0) : 0,
+          screenshots: isTerminal ? (existing.screenshots ?? []) : [],
+        }
+      }),
     }
   } else {
     scenarios = (task.scenarios || []).map(s => ({ ...s, testable: true, steps: s.steps || [] }))
