@@ -309,7 +309,7 @@ export async function finishStageWithEvent(task, run, stageKey, opts = {}) {
   const result = finishStage(task, run, stageKey, rest)
   if (runDir) {
     const stage = result.task.stages[stageKey]
-    const ts = stage.completed_at || stage.started_at || new Date().toISOString()
+    const ts = stage.completed_at || stage.started_at || nowIso()
     await appendEndEvent(runDir, { stage: stageKey, attempt, timestamp: ts })
   }
   return result

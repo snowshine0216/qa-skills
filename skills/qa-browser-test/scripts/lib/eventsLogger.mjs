@@ -30,12 +30,12 @@ async function appendEvent(runDir, event) {
   await appendFile(join(runDir, EVENTS_FILE), JSON.stringify(event) + '\n', 'utf8')
 }
 
-export async function appendStartEvent(runDir, { stage, attempt, timestamp }) {
+export async function appendStartEvent(runDir, { stage, attempt = 1, timestamp }) {
   const event = buildStartEvent({ stage, attempt, timestamp })
   await appendEvent(runDir, event)
 }
 
-export async function appendEndEvent(runDir, { stage, attempt, timestamp }) {
+export async function appendEndEvent(runDir, { stage, attempt = 1, timestamp }) {
   const event = buildEndEvent({ stage, attempt, timestamp })
   await appendEvent(runDir, event)
 }

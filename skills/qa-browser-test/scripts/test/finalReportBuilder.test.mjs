@@ -104,4 +104,10 @@ describe('buildFinalReportPrompt — cost-tracking inputs', () => {
     expect(prompt).toContain('cost_report.json unavailable')
     expect(prompt).toContain('## Cost Summary')
   })
+
+  it('emits exactly one unavailability note when costReportAvailable is false', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, costReportAvailable: false })
+    const occurrences = (prompt.match(/cost_report\.json unavailable/g) || []).length
+    expect(occurrences).toBe(1)
+  })
 })

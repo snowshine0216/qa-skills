@@ -57,8 +57,8 @@ ${envJson}
 1. Follow the creation steps above to create the object in the target application.
 2. Use the environment credentials provided above to authenticate.
 3. After successful creation, write a JSON result to: ${outputFile}
-4. The result JSON must include at least: { "name": "${obj.name}", "status": "created", "location": "<actual location>" }
-5. If creation fails, write: { "name": "${obj.name}", "status": "failed", "error": "<reason>" }
+4. The result JSON must include: { "name": "${obj.name}", "status": "created", "location": "<actual location>", "started_at": "<ISO-8601 when you began>", "completed_at": "<ISO-8601 when you finished>" }
+5. If creation fails, write: { "name": "${obj.name}", "status": "failed", "error": "<reason>", "started_at": "<ISO-8601>", "completed_at": "<ISO-8601>" }
 
 ${USAGE_REPORTING_INSTRUCTION}`
 }

@@ -59,6 +59,12 @@ describe('buildObjectCreatorPrompt', () => {
   it('throws when strategyTestRunDir is not provided', () => {
     expect(() => buildObjectCreatorPrompt(sampleObj, '/tmp/runs/R1', {})).toThrow(/strategyTestRunDir is required/)
   })
+
+  it('instructs the agent to include started_at and completed_at in the result JSON for cost attribution', () => {
+    const prompt = buildObjectCreatorPrompt(sampleObj, '/tmp/runs/R1', opts)
+    expect(prompt).toContain('started_at')
+    expect(prompt).toContain('completed_at')
+  })
 })
 
 describe('buildObjectCreatorRequest', () => {

@@ -61,6 +61,9 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     ])
     const requestLabels = (manifest.requests || []).map(r => r.openclaw.args.label).join('|')
     expect(requestLabels).not.toContain('Obj-C')
+
+    expect(manifest.pending_strategy_objects).toHaveLength(2)
+    expect(manifest.pending_standalone_files).toHaveLength(0)
   })
 
   it('each strategy_object entry includes USAGE_REPORTING_INSTRUCTION in the task prompt', async () => {

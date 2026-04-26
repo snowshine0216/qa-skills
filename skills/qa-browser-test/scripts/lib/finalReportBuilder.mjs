@@ -28,12 +28,8 @@ export function buildFinalReportPrompt({
   const runUsagePath = join(runDir, 'run_usage.json')
   const strategyTestCostReport = join(strategyTestRunDir, 'cost_report.json')
 
-  const costReportLines = costReportAvailable
-    ? `- \`${strategyTestRunDir}/cost_report.json\` — strategy-test consolidated cost / finding report\n- \`${strategyTestRunDir}/cost_report.md\` — human-readable cost summary`
-    : `- (cost_report.json unavailable — knowledge_save was skipped)`
-
-  const costReportNote = costReportAvailable
-    ? `- \`${strategyTestCostReport}\` — strategy-test consolidated cost report`
+  const costReportEntry = costReportAvailable
+    ? `- \`${strategyTestCostReport}\` — strategy-test consolidated cost / finding report\n- \`${strategyTestRunDir}/cost_report.md\` — human-readable cost summary`
     : `- (cost_report.json unavailable — knowledge_save was skipped; use events.jsonl + run_usage.json only)`
 
   return `You are a QA run summarizer. Build the final, customer-facing report for run ${runId}.
@@ -43,7 +39,7 @@ export function buildFinalReportPrompt({
 - \`task.json\` and \`run.json\` under ${runDir} — workflow state and run metadata
 - \`scenario_result_scenario-NN.json\` (one per scenario) under ${runDir} — authoritative per-scenario data
 - \`screenshots/<scenario-id>/\` under ${runDir} — referenceable screenshots
-${costReportLines}
+${costReportEntry}
 
 ## Cost-tracking inputs
 
@@ -52,7 +48,7 @@ Use these to populate the Cost Summary section:
 - \`${phaseEventsPath}\` — phase-level cost events (one JSON line per phase completion)
 - \`${runUsagePath}\` — aggregated run-level usage (token counts, cost totals)
 - Per-stage candidate usage files (check each scenario dir for): \`test_progress.md\`, \`review_result.md\`
-${costReportNote}
+- (see strategy-test cost report above for consolidated totals)
 
 To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stage files, then call \`aggregateEvents\` on \`${phaseEventsPath}\` to reconcile phase-level costs. Prefer \`run_usage.json\` as the authoritative total when available.
 
