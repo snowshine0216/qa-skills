@@ -4,11 +4,13 @@ import { parseAgentUsageBlock } from '../../../../lib/cost-tracker/usageParser.m
 
 const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
 
+// total_tokens_scope constants
+const SCOPE_SUBAGENT_AGGREGATE = 'subagent_aggregate'
+const SCOPE_NOT_REPORTED = 'not_reported'
+
 function emptyTotals() {
-  return {
-    input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0,
-    total_tokens: 0, tool_uses: 0, duration_ms: 0, total_tokens_scope: 'subagent_aggregate',
-  }
+  // input/output/cache token breakdown is unavailable from agent usage blocks (total_only)
+  return { total_tokens: 0, tool_uses: 0, duration_ms: 0, total_tokens_scope: SCOPE_SUBAGENT_AGGREGATE }
 }
 
 async function readJsonFile(path, fallback) {
@@ -62,16 +64,19 @@ export async function aggregateRunUsage({ runDir }) {
     totals.tool_uses += Number(tokens.tool_uses ?? 0)
     totals.duration_ms += Number(tokens.duration_ms ?? 0)
   }
-  const coverage_status = capturedKeys.length === 0 ? 'not_reported' : missingKeys.length === 0 ? 'complete' : 'partial'
+  let coverage_status
+  if (capturedKeys.length === 0) coverage_status = SCOPE_NOT_REPORTED
+  else if (missingKeys.length === 0) coverage_status = 'complete'
+  else coverage_status = 'partial'
   return {
     canonical: {
       requested: true,
       captured_keys: capturedKeys.sort(),
       missing_keys: missingKeys.sort(),
       coverage_status,
-      breakdown_status: capturedKeys.length === 0 ? 'not_reported' : 'total_only',
+      breakdown_status: capturedKeys.length === 0 ? SCOPE_NOT_REPORTED : 'total_only',
       totals,
-      source: 'subagent_aggregate',
+      source: SCOPE_SUBAGENT_AGGREGATE,
     },
   }
 }

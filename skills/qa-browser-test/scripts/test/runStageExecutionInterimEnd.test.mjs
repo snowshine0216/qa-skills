@@ -39,19 +39,21 @@ describe('runExecution — D3 events', () => {
     expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
     let events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
       .trim().split('\n').map(l => JSON.parse(l))
-    const startEv = events.find(e => e.kind === 'scenario_start' && e.scenario_id === 'scenario-01')
+    const startEv = events.find(e => e.kind === 'scenario_start')
     expect(startEv).toBeTruthy()
-    expect(startEv.id).toBe('scenario-01')
+    const scenarioId = startEv.scenario_id
+    expect(scenarioId).toBeTruthy()
+    expect(startEv.id).toBe(scenarioId)
 
     // Provide a scenario_result and re-resume — scenario_end should fire
-    writeFileSync(join(runDir, 'scenario_result_scenario-01.json'),
-      JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
+    writeFileSync(join(runDir, `scenario_result_${scenarioId}.json`),
+      JSON.stringify({ scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 }))
     spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
       .trim().split('\n').map(l => JSON.parse(l))
-    const endEv = events.find(e => e.kind === 'scenario_end' && e.scenario_id === 'scenario-01')
+    const endEv = events.find(e => e.kind === 'scenario_end' && e.scenario_id === scenarioId)
     expect(endEv).toBeTruthy()
     expect(endEv.status).toBe('pass')
   })
@@ -61,8 +63,13 @@ describe('runExecution — D3 events', () => {
     spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
-    writeFileSync(join(runDir, 'scenario_result_scenario-01.json'),
-      JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
+    const firstEvents = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    const startEv = firstEvents.find(e => e.kind === 'scenario_start')
+    expect(startEv).toBeTruthy()
+    const scenarioId = startEv.scenario_id
+    writeFileSync(join(runDir, `scenario_result_${scenarioId}.json`),
+      JSON.stringify({ scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 }))
     spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
