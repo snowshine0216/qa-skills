@@ -91,8 +91,7 @@ run_phase() {
   round="$(node -e 'const d=JSON.parse(process.argv[1]); process.stdout.write(String(d.attempt || 1))' "${decision_json}")"
 
   if [[ "${action}" == "skip" ]]; then
-    out="$(node "${PHASE_BIN}" "${phase_name}" "${ISSUE_KEY}" "${RUN_DIR}" "$@")"
-    printf '%s\n' "${out}"
+    log_info "Skipping ${phase_name} (already complete)"
     return 0
   fi
 
