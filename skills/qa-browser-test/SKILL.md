@@ -115,6 +115,23 @@ node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta \
 
 If a scenario is marked `degraded` by `runStage.mjs` (stderr: `SCENARIO_DEGRADED`), the run continues — degraded scenarios are visible in `--status` output. Set `ALLOW_FALLBACK=1` to suppress the degraded marking.
 
+### Findings Capture (Stage 6 — per scenario)
+
+After each Stage 6 scenario subagent completes, optionally record how many findings were captured via the `--findings-count` flag:
+
+```bash
+node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta \
+  <runDir> <scenarioId> \
+  --agent-name <agentName> \
+  --agent-runtime <copilot|claude|general-purpose> \
+  --fallback-used <true|false> \
+  --findings-count <N>
+```
+
+- `--findings-count` accepts any non-negative integer. Omitting it emits `FINDINGS_COUNT_MISSING` to stderr (non-fatal warning).
+- A count of `0` means the scenario ran but captured no durable findings (bugs, observations, screenshots). When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 6 will pause and emit a `findings_prompt` manifest for the orchestrator to handle.
+- Set `--nothing-durable true` (via `update-meta`) when zero findings is intentional (e.g., scenario confirmed feature works as expected). This suppresses the prompt.
+
 ### Stage 5 Execution Loop
 
 Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles Stage 5 directly (see above). Stage 6 emits one `SPAWN_MANIFEST` per scenario (sequential execution for finding propagation).
@@ -129,6 +146,7 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 | `SPAWN_BRIDGE` | Use `orchestrator` for production |
 | `QA_BROWSER_SKIP_CONFIRM` | `true` skips Stage 4.5 gate (prefer `--skip-confirm`) |
 | `QA_BROWSER_AUTO_FILE_ISSUES` | `true` enables Stage 9 under `--skip-confirm`; off by default |
+| `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS` | `1` enables zero-findings prompt manifests at Stage 5 and 6 |
 | `SUBAGENT_RUNTIME` | `copilot` (default) or `claude` |
 
 `<ROLE>`: `LIBRARY`, `WEBSTATION`, or `BI`. `<SLOT>`: uppercased slot name (`DEFAULT` for shorthand).
@@ -207,6 +225,63 @@ Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated item
 
 **Resume semantics:** items already `created: true` are skipped on re-run. Killing the
 orchestrator mid-stage and resuming only re-runs uncreated items.
+
+### Findings Capture (Stage 5 — per object)
+
+After each Stage 5 object subagent completes, record findings via `write-object-meta`:
+
+```bash
+node skills/qa-browser-test/scripts/lib/runStage.mjs write-object-meta \
+  <runDir> <objectName> \
+  --created <true|false> \
+  --object-result-path <path>
+```
+
+Then record findings count:
+
+```bash
+node skills/qa-browser-test/scripts/lib/runStage.mjs update-meta \
+  <runDir> object_meta_<objectName>.json \
+  --nothing-durable     # only if zero findings is intentional
+```
+
+When all items are created and `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 5 will emit a `spawn_manifest_findings_prompt_objects.json` manifest for objects with `findings_captured: 0` (excluding `nothing_durable: true`).
+
+## Findings Prompt Manifest Handling
+
+When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, the skill emits findings-prompt manifests at two points:
+
+- **After Stage 6 scenario dispatch** — `spawn_manifest_findings_prompt_<scenario-id>.json` — one per zero-finding scenario.
+- **After Stage 5 all-done** — `spawn_manifest_findings_prompt_objects.json` — batched list of zero-finding objects.
+
+**Manifest schema:**
+
+```json
+// Scenario-level (scope: "scenario")
+{
+  "type": "findings_prompt",
+  "scope": "scenario",
+  "scenario_id": "scenario-01",
+  "findings_count": 0,
+  "result_path": "<runDir>/scenario_result_scenario-01.json"
+}
+
+// Object-level (scope: "stage_5_objects")
+{
+  "type": "findings_prompt",
+  "scope": "stage_5_objects",
+  "items": [
+    { "object_name": "MyDash", "result_path": "<runDir>/MyDash.json", "object_result_path": "<runDir>/MyDash.json" }
+  ]
+}
+```
+
+**Orchestrator handling:**
+
+1. Detect `type: "findings_prompt"` in the manifest.
+2. `AskUserQuestion`: "Scenario <id> (or object <name>) captured 0 findings — was this expected?"
+3. If intentional: call `update-meta <runDir> <meta-file> --nothing-durable` then `--resume`.
+4. If not intentional: ask the user to re-run the scenario/object subagent and capture findings before resuming.
 
 ## Cost Tracking
 
