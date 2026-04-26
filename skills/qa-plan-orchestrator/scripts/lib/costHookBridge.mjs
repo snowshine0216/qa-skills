@@ -8,9 +8,10 @@
 
 const ROUND_TRACKED = ['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6']
 
-function currentRound(task, phaseId) {
+function completedRounds(task, phaseId) {
   const round = Number(task?.[`${phaseId}_round`] || 0)
-  return round > 0 ? round : 1
+  const max = round > 0 ? round : 1
+  return Array.from({ length: max }, (_, index) => index + 1)
 }
 
 function phase1Entry(sourceFamily) {
@@ -24,8 +25,6 @@ function phase1Entry(sourceFamily) {
 }
 
 function phase3ResearchEntry(topic, featureId) {
-  // The orchestrator maps a handful of topics to friendlier filenames; for
-  // anything else the default filename is deep_research_tavily_<topic>_<id>.md
   const RENAMED = {
     report_editor_workstation_functionality: 'report_editor_workstation',
     report_editor_library_vs_workstation_gap: 'library_vs_workstation_gap',
@@ -34,16 +33,53 @@ function phase3ResearchEntry(topic, featureId) {
   return { path: `context/deep_research_tavily_${slug}_${featureId}.md`, attempt: 1 }
 }
 
-function phasePrimaryEntry(phaseId, attempt) {
-  switch (phaseId) {
-    case 'phase3': return { path: 'phase3_output.md',        attempt: 1 }
-    case 'phase4a':return { path: `drafts/qa_plan_phase4a_r${attempt}.md`, attempt }
-    case 'phase4b':return { path: `drafts/qa_plan_phase4b_r${attempt}.md`, attempt }
-    case 'phase5a':return { path: 'phase5a_review_output.md', attempt }
-    case 'phase5b':return { path: 'phase5b_output.md',        attempt }
-    case 'phase6': return { path: 'phase6_output.md',         attempt }
-    default: return null
+function phaseEntry(phaseId, attempt) {
+  const draft = `drafts/qa_plan_${phaseId}_r${attempt}.md`
+  if (phaseId === 'phase4a') {
+    return {
+      stage: phaseId,
+      attempt,
+      candidates: [
+        { path: `phase4a_output_r${attempt}.md`, estimate: false },
+        { path: 'phase4a_output.md', estimate: false },
+        { path: draft, estimate: true },
+      ],
+    }
   }
+  if (phaseId === 'phase4b') {
+    return {
+      stage: phaseId,
+      attempt,
+      candidates: [
+        { path: `phase4b_output_r${attempt}.md`, estimate: false },
+        { path: 'phase4b_output.md', estimate: false },
+        { path: draft, estimate: true },
+      ],
+    }
+  }
+  if (phaseId === 'phase5a' || phaseId === 'phase5b') {
+    return {
+      stage: phaseId,
+      attempt,
+      candidates: [
+        { path: `${phaseId}_review_output_r${attempt}.md`, estimate: false },
+        { path: `${phaseId}_review_output.md`, estimate: false },
+        { path: draft, estimate: true },
+      ],
+    }
+  }
+  if (phaseId === 'phase6') {
+    return {
+      stage: phaseId,
+      attempt,
+      candidates: [
+        { path: `phase6_output_r${attempt}.md`, estimate: false },
+        { path: 'phase6_output.md', estimate: false },
+        { path: draft, estimate: true },
+      ],
+    }
+  }
+  return null
 }
 
 export function buildStageFileMap({ featureId, task = {} }) {
@@ -54,11 +90,20 @@ export function buildStageFileMap({ featureId, task = {} }) {
     if (entry) map[`phase1::${family}`] = entry
   }
 
-  const primaryPhases = ['phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6']
-  for (const phaseId of primaryPhases) {
-    const attempt = ROUND_TRACKED.includes(phaseId) ? currentRound(task, phaseId) : 1
-    const entry = phasePrimaryEntry(phaseId, attempt)
-    if (entry) map[phaseId] = entry
+  for (const phaseId of ROUND_TRACKED) {
+    for (const attempt of completedRounds(task, phaseId)) {
+      const entry = phaseEntry(phaseId, attempt)
+      if (entry) map[`${phaseId}::attempt::${attempt}`] = entry
+    }
+  }
+
+  map.phase3 = {
+    stage: 'phase3',
+    attempt: 1,
+    candidates: [
+      { path: 'phase3_output.md', estimate: false },
+      { path: `context/coverage_ledger_${featureId}.md`, estimate: true },
+    ],
   }
 
   for (const topic of task.deep_research_topics || []) {

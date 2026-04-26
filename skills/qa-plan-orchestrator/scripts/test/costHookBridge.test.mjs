@@ -38,43 +38,43 @@ describe('buildStageFileMap', () => {
         deep_research_topics: ['report_editor_workstation_functionality'],
       },
     })
-    expect(map.phase3).toEqual({
-      path: 'phase3_output.md',
-      attempt: 1,
-    })
+    expect(map.phase3).toMatchObject({ stage: 'phase3', attempt: 1 })
+    expect(map.phase3.candidates[0].path).toBe('phase3_output.md')
     expect(map['phase3::research::report_editor_workstation_functionality']).toEqual({
       path: `context/deep_research_tavily_report_editor_workstation_${featureId}.md`,
       attempt: 1,
     })
   })
 
-  it('maps phase4a/4b/5a/5b/6 with their current round number from task', () => {
+  it('maps every discovered round for phase4a/4b/5a/5b/6', () => {
     const map = buildStageFileMap({
       featureId,
       task: {
         requested_source_families: [],
         deep_research_topics: [],
-        phase4a_round: 2,
-        phase5a_round: 1,
+        phase4a_round: 3,
+        phase4b_round: 3,
+        phase5a_round: 3,
+        phase5b_round: 3,
+        phase6_round: 3,
       },
     })
-    expect(map.phase4a).toEqual({
-      path: 'drafts/qa_plan_phase4a_r2.md',
-      attempt: 2,
-    })
-    expect(map.phase5a).toEqual({
-      path: 'phase5a_review_output.md',
-      attempt: 1,
-    })
+
+    expect(map['phase4a::attempt::1']).toMatchObject({ stage: 'phase4a', attempt: 1 })
+    expect(map['phase4a::attempt::2']).toMatchObject({ stage: 'phase4a', attempt: 2 })
+    expect(map['phase4a::attempt::3']).toMatchObject({ stage: 'phase4a', attempt: 3 })
+    expect(map['phase5b::attempt::3'].candidates[0].path).toBe('phase5b_review_output_r3.md')
+    expect(map['phase5b::attempt::3'].candidates[1].path).toBe('phase5b_review_output.md')
+    expect(map['phase5b::attempt::3'].candidates[2].path).toBe('drafts/qa_plan_phase5b_r3.md')
   })
 
-  it('defaults round to 1 when task does not have the round key', () => {
+  it('defaults attempt 1 when task does not have the round key', () => {
     const map = buildStageFileMap({
       featureId,
       task: { requested_source_families: [], deep_research_topics: [] },
     })
-    expect(map.phase4a.attempt).toBe(1)
-    expect(map.phase4a.path).toBe('drafts/qa_plan_phase4a_r1.md')
+    expect(map['phase4a::attempt::1']).toMatchObject({ stage: 'phase4a', attempt: 1 })
+    expect(map['phase4a::attempt::1'].candidates[0].path).toBe('phase4a_output_r1.md')
   })
 
   it('phase1 source families map to *_output.md files, not context/* side-effects', () => {
@@ -90,9 +90,9 @@ describe('buildStageFileMap', () => {
       featureId: 'F123',
       task: { phase5a_round: 1, phase5b_round: 1, phase6_round: 1 },
     })
-    expect(map['phase3'].path).toBe('phase3_output.md')
-    expect(map['phase5a'].path).toBe('phase5a_review_output.md')
-    expect(map['phase5b'].path).toBe('phase5b_output.md')
-    expect(map['phase6'].path).toBe('phase6_output.md')
+    expect(map['phase3'].candidates[0].path).toBe('phase3_output.md')
+    expect(map['phase5a::attempt::1'].candidates[0].path).toBe('phase5a_review_output_r1.md')
+    expect(map['phase5b::attempt::1'].candidates[0].path).toBe('phase5b_review_output_r1.md')
+    expect(map['phase6::attempt::1'].candidates[0].path).toBe('phase6_output_r1.md')
   })
 })
