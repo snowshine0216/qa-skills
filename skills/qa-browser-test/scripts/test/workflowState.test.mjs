@@ -610,3 +610,27 @@ describe('beginStage — D0 resume safety', () => {
     expect(result.task.stages.object_creation.status).toBe('in_progress')
   })
 })
+
+describe('finishStage — D0 skipped_at', () => {
+  it('sets skipped_at when status is skipped', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1 } = beginStage(task, run, 'object_creation')
+    const { task: t2 } = finishStage(t1, run, 'object_creation', {
+      status: 'skipped',
+      skipped_reason: 'no work',
+    })
+    expect(t2.stages.object_creation.skipped_at).toBeTruthy()
+    expect(t2.stages.object_creation.completed_at).toBeUndefined()
+    expect(t2.stages.object_creation.skipped_reason).toBe('no work')
+  })
+
+  it('sets completed_at (not skipped_at) when status is completed', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1 } = beginStage(task, run, 'object_creation')
+    const { task: t2 } = finishStage(t1, run, 'object_creation', { status: 'completed' })
+    expect(t2.stages.object_creation.completed_at).toBeTruthy()
+    expect(t2.stages.object_creation.skipped_at).toBeUndefined()
+  })
+})
