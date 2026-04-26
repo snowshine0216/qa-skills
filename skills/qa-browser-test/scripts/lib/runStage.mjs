@@ -23,6 +23,7 @@ import {
   beginStageWithEvent, finishStageWithEvent, resetStage,
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
+import { parseTestProgress, reconcileScenariosWithTask } from './parseTestProgress.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
@@ -722,35 +723,55 @@ export async function runObjectCreation(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+async function hasAnyScenarioResult(runDir) {
+  const { readdir } = await import('node:fs/promises')
+  const entries = await readdir(runDir).catch(() => [])
+  return entries.some(f => /^scenario_result_scenario-\d+\.json$/.test(f))
+}
+
 async function runExecution(state, opts) {
   const { task, run } = state
   if (task.stages.execution.status === 'completed') return state
 
-  // Load test plan from test_progress.md — extract scenario list from parsed plan
-  const qaPlanPath = join(opts.runDir, 'context', 'qa_plan_input.md')
-  const qaPlanText = await readFile(qaPlanPath, 'utf8')
-  const parsedPlan = parseQaPlan(qaPlanText)
-  const scenarios = (parsedPlan.scenarios || []).map(s => ({ ...s, testable: true }))
+  const testProgressPath = join(opts.runDir, 'test_progress.md')
+  const hasProgress = await fileExists(testProgressPath)
+  const hasResultFiles = await hasAnyScenarioResult(opts.runDir)
 
-  const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
+  if (!hasProgress) {
+    if (task.scenarios.length === 0 && !hasResultFiles) {
+      throw new Error(
+        'test_progress.md is missing — Stage 3 (qa-test-planner) must complete before Stage 6 can dispatch scenarios.',
+      )
+    }
+    console.error('LEGACY_RESUME_NO_TEST_PROGRESS\n  Continuing from task.json scenario state. New scenarios cannot be added.')
+  }
 
-  // If scenarios not yet in task, populate them
+  let scenarios
   let updatedTask = task
-  if (task.scenarios.length === 0 && scenarios.length > 0) {
+  if (hasProgress) {
+    const testProgressText = await readFile(testProgressPath, 'utf8')
+    const parsed = parseTestProgress(testProgressText)
+    const executable = parsed.scenarios.filter(s => s.status !== 'skipped' && (s.steps || []).length > 0)
+    scenarios = executable.map(s => ({ ...s, testable: true }))
+    const reconciled = reconcileScenariosWithTask(scenarios, task.scenarios || [])
     updatedTask = {
       ...task,
-      scenarios: scenarios.map((s) => ({
+      scenarios: reconciled.map(s => ({
         id: s.id,
         title: s.title,
         priority: s.priority,
-        status: 'pending',
-        steps_total: s.steps?.length || 0,
+        status: s.status === 'pending' || s.status === 'in_progress' ? 'pending' : s.status,
+        steps_total: (s.steps || []).length,
         steps_pass: 0,
         lessons_captured: 0,
         screenshots: [],
       })),
     }
+  } else {
+    scenarios = (task.scenarios || []).map(s => ({ ...s, testable: true, steps: s.steps || [] }))
   }
+
+  const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
   // Consume any completed scenario results (from prior subagent runs)
   for (const scenario of updatedTask.scenarios) {

@@ -21,6 +21,8 @@ function setupExecutionRun(runDir, runId = 'EX-1') {
   writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
   writeFileSync(join(runDir, 'context', 'qa_plan_input.md'),
     'Title\n- Cat\n        - Sub\n            - Scenario A <P1>\n                - Step one\n')
+  writeFileSync(join(runDir, 'test_progress.md'),
+    `# Test Progress — ${runId}\n\n## Scenarios\n\n### scenario-01 — Scenario A (P1)\n**Status:** ⏳ Pending\n**Steps:**\n1. [ ] Step one\n\n**Expected:** Pass.\n**Notes:** none\n`)
   writeFileSync(join(runDir, 'objects_to_create.json'),
     JSON.stringify({ standalone_files: [], strategy_objects: [] }))
 }
