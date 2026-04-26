@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.13.3.0] - 2026-04-26
+
+### Added
+- **`parseTestProgress.mjs`**: Pure parser that converts `test_progress.md` (produced by `qa-test-planner`) into structured `{ scenarios, status_summary }`. Replaces the brittle 4-space-indent `parseQaPlan` path for Stage 6 execution.
+- **`reconcileScenariosWithTask`**: Helper that merges freshly-parsed scenarios with `task.json` terminal statuses so already-completed/failed scenarios survive a re-parse.
+- **BCFR-3695 fixture** (`test_progress_BCFR-3695.md`): Committed snapshot of the real 54-scenario test_progress.md from the reference run, used as a regression fixture.
+
+### Changed
+- **Stage 6 (`runExecution`) now reads `test_progress.md` as the canonical scenario source** instead of `context/qa_plan_input.md`. This eliminates silent step truncation caused by strict 4-space-indent parsing. All 7+ steps per scenario are now passed to `buildScenarioPrompt`.
+- **Legacy-resume escape hatch**: If `test_progress.md` is absent (runs created before this release), `runExecution` falls back to `task.json`'s existing `scenarios` array with a `LEGACY_RESUME_NO_TEST_PROGRESS` warning.
+
+### For contributors
+- `parseQaPlan.mjs` header updated to document it is now planner-only; it is no longer called by `runExecution`.
+- Full status-glyph map tested: ⏳ ✅ ❌ ⛔ ⏭️ ⚠️ 📝 and edge cases (reference-only → skipped, unknown glyph → pending).
+- Subprocess test (`runStageExecutionUsesTestProgress.test.mjs`) verifies real `spawnSync` execution reads from `test_progress.md`.
+
 ## [0.13.1.1] - 2026-04-26
 
 ### Fixed (BCFR-3695 Plan 1 — cost tracking D0–D4)
