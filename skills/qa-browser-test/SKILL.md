@@ -214,18 +214,23 @@ qa-browser-test reuses `lib/cost-tracker/` infrastructure end-to-end. Three arte
 participate:
 
 **Stage events (`<runDir>/events.jsonl`)** — `beginStage` / `finishStage` append
-`buildStartEvent` / `buildEndEvent` records. Idempotent: duplicate `(stage, attempt, kind)`
-lines are skipped on resume. The file appears from the first stage transition onward.
+`buildStartEvent` / `buildEndEvent` records. Idempotent: duplicate
+`(kind, stage, attempt[, id])` lines are skipped on resume. Per-scenario
+`scenario_start`/`scenario_end` events and per-resume `progress` checkpoints
+share the `(stage, attempt)` triplet but key uniquely on their `id` field
+(scenario id or resume_count).
 
 **Subagent usage (per-stage agent output files)** — every text-output subagent prompt has
 `USAGE_REPORTING_INSTRUCTION` appended; the agent writes a `## Usage` block in its primary
-output. Standalone file creators are the lone exception (a markdown block would corrupt the
-file output) and rely on their sidecar `standalone_result_<name>.json` for timing.
+output. Standalone file creators rely on their sidecar `standalone_result_<name>.json`.
 
-**Orchestrator session usage (`<runDir>/run_usage.json`)** — seeded at Stage 1 by
-`seedRunUsageFile`. The runtime (Claude Code session usage tracker, Copilot session report,
-or a post-run hook) populates `totals` and `captured_keys`. Optional: when absent, the cost
-report omits the run-level row.
+**Derived run usage (`<runDir>/run_usage.json`)** — seeded at Stage 1 by
+`seedRunUsageFile`. At Stage 8 entry, `runUsageAggregator.aggregateRunUsage` reads each
+spawn manifest's referenced output file, parses the `## Usage` block via
+`lib/cost-tracker/usageParser.parseAgentUsageBlock`, and overwrites `run_usage.json`
+with `source: "subagent_aggregate"` and the summed totals. The orchestrator session's own
+Claude Code usage is not measured by this skill — the file is honest about that. Set
+`QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1` to skip aggregation and leave the seed in place.
 
 Stage 8 (`qa-run-summarizer`) reads all three plus the strategy-test
 `<strategyTestRunDir>/cost_report.json`, calls `collectUsageReportsWithFallback` and

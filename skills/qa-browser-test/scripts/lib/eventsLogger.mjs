@@ -6,8 +6,12 @@ import { buildStartEvent, buildEndEvent } from '../../../../lib/cost-tracker/ind
 
 const EVENTS_FILE = 'events.jsonl'
 
+// Idempotency key. Optional `id` lets event kinds carrying their own identifier
+// (scenario_start, scenario_end, progress) key uniquely without colliding with
+// legacy stage-level events whose id is absent.
 function idempotencyKey(event) {
-  return `${event.kind}::${event.stage}::${event.attempt}`
+  const idPart = (event.id !== undefined && event.id !== null) ? `::${event.id}` : ''
+  return `${event.kind}::${event.stage}::${event.attempt}${idPart}`
 }
 
 export async function readEvents(runDir) {
@@ -23,7 +27,7 @@ export async function readEvents(runDir) {
   })
 }
 
-async function appendEvent(runDir, event) {
+export async function appendEvent(runDir, event) {
   const existing = await readEvents(runDir)
   const key = idempotencyKey(event)
   if (existing.some(e => idempotencyKey(e) === key)) return
@@ -31,11 +35,27 @@ async function appendEvent(runDir, event) {
 }
 
 export async function appendStartEvent(runDir, { stage, attempt = 1, timestamp }) {
-  const event = buildStartEvent({ stage, attempt, timestamp })
-  await appendEvent(runDir, event)
+  await appendEvent(runDir, buildStartEvent({ stage, attempt, timestamp }))
 }
 
 export async function appendEndEvent(runDir, { stage, attempt = 1, timestamp }) {
-  const event = buildEndEvent({ stage, attempt, timestamp })
-  await appendEvent(runDir, event)
+  await appendEvent(runDir, buildEndEvent({ stage, attempt, timestamp }))
+}
+
+export async function appendScenarioStartEvent(runDir, { stage, attempt = 1, scenario_id, timestamp }) {
+  await appendEvent(runDir, {
+    kind: 'scenario_start', stage, attempt, id: scenario_id, scenario_id, timestamp,
+  })
+}
+
+export async function appendScenarioEndEvent(runDir, { stage, attempt = 1, scenario_id, status, timestamp }) {
+  await appendEvent(runDir, {
+    kind: 'scenario_end', stage, attempt, id: scenario_id, scenario_id, status, timestamp,
+  })
+}
+
+export async function appendProgressEvent(runDir, { stage, attempt = 1, resume_count, timestamp }) {
+  await appendEvent(runDir, {
+    kind: 'progress', stage, attempt, id: String(resume_count), resume_count, timestamp,
+  })
 }

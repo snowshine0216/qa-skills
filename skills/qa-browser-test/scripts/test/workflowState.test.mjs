@@ -588,3 +588,75 @@ describe('resetStage', () => {
     expect(result.stages.review.status).toBe('pending')
   })
 })
+
+describe('beginStage — D0 resume safety', () => {
+  it('preserves started_at when stage is already in_progress', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const first = beginStage(task, run, 'object_creation')
+    const originalStartedAt = first.task.stages.object_creation.started_at
+    expect(originalStartedAt).toBeTruthy()
+
+    const second = beginStage(first.task, first.run, 'object_creation')
+    expect(second.task.stages.object_creation.started_at).toBe(originalStartedAt)
+  })
+
+  it('sets started_at on first call from pending', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    expect(task.stages.object_creation.started_at).toBe(null)
+    const result = beginStage(task, run, 'object_creation')
+    expect(result.task.stages.object_creation.started_at).toBeTruthy()
+    expect(result.task.stages.object_creation.status).toBe('in_progress')
+  })
+})
+
+describe('finishStage — D0 skipped_at', () => {
+  it('sets skipped_at when status is skipped', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1 } = beginStage(task, run, 'object_creation')
+    const { task: t2 } = finishStage(t1, run, 'object_creation', {
+      status: 'skipped',
+      skipped_reason: 'no work',
+    })
+    expect(t2.stages.object_creation.skipped_at).toBeTruthy()
+    expect(t2.stages.object_creation.completed_at).toBeUndefined()
+    expect(t2.stages.object_creation.skipped_reason).toBe('no work')
+  })
+
+  it('sets completed_at (not skipped_at) when status is completed', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const { task: t1 } = beginStage(task, run, 'object_creation')
+    const { task: t2 } = finishStage(t1, run, 'object_creation', { status: 'completed' })
+    expect(t2.stages.object_creation.completed_at).toBeTruthy()
+    expect(t2.stages.object_creation.skipped_at).toBeUndefined()
+  })
+})
+
+describe('finishStageWithEvent — D1 end timestamp', () => {
+  it('end event for skipped stage uses skipped_at, not started_at', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qabt-d1-'))
+    try {
+      const task = defaultTask('R1', '/p.md', null, {})
+      const run = defaultRun('R1')
+      const begun = await beginStageWithEvent(task, run, 'object_creation', { runDir })
+      await new Promise(r => setTimeout(r, 10))
+      const finished = await finishStageWithEvent(begun.task, begun.run, 'object_creation', {
+        runDir,
+        status: 'skipped',
+        skipped_reason: 'no work',
+      })
+      const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+        .trim().split('\n').map(l => JSON.parse(l))
+      const start = events.find(e => e.kind === 'start')
+      const end = events.find(e => e.kind === 'end')
+      expect(start.timestamp).toBe(begun.task.stages.object_creation.started_at)
+      expect(end.timestamp).toBe(finished.task.stages.object_creation.skipped_at)
+      expect(end.timestamp).not.toBe(start.timestamp)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})

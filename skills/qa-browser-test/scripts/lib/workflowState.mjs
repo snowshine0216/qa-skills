@@ -172,7 +172,12 @@ export function isRunCompleted(task) {
 export function beginStage(task, run, stageKey) {
   const timestamp = nowIso()
   const currentStage = task.stages[stageKey] || defaultStage()
-  const updatedStage = { ...currentStage, status: 'in_progress', started_at: timestamp }
+  const isResume = currentStage.status === 'in_progress' && currentStage.started_at
+  const updatedStage = {
+    ...currentStage,
+    status: 'in_progress',
+    started_at: isResume ? currentStage.started_at : timestamp,
+  }
   const updatedTask = {
     ...task,
     status: task.status === 'completed' ? 'completed' : 'in_progress',
@@ -189,11 +194,12 @@ export function beginStage(task, run, stageKey) {
 export function finishStage(task, run, stageKey, { status = 'completed', skipped_reason } = {}) {
   const timestamp = nowIso()
   const currentStage = task.stages[stageKey] || defaultStage()
+  const { completed_at: _dropCompleted, skipped_at: _dropSkipped, skipped_reason: _dropSkippedReason, ...stageRest } = currentStage
   const updatedStage = {
-    ...currentStage,
+    ...stageRest,
     status,
     ...(status === 'completed' ? { completed_at: timestamp } : {}),
-    ...(skipped_reason ? { skipped_reason } : {}),
+    ...(status === 'skipped' ? { skipped_at: timestamp, ...(skipped_reason ? { skipped_reason } : {}) } : {}),
   }
   // final_report is the final stage; completed OR skipped both close the run
   const taskStatus = stageKey === 'final_report' ? 'completed' : task.status === 'completed' ? 'completed' : 'in_progress'
@@ -304,12 +310,14 @@ export async function beginStageWithEvent(task, run, stageKey, { runDir, attempt
 }
 
 // I/O: wrap finishStage with an idempotent end-event append to events.jsonl.
+// Timestamp chain: completed_at → skipped_at → updated_at → nowIso().
+// `started_at` is NOT a fallback — using it would collapse the duration to 0.
 export async function finishStageWithEvent(task, run, stageKey, opts = {}) {
   const { runDir, attempt = 1, ...rest } = opts
   const result = finishStage(task, run, stageKey, rest)
   if (runDir) {
     const stage = result.task.stages[stageKey]
-    const ts = stage.completed_at || stage.started_at || nowIso()
+    const ts = stage.completed_at || stage.skipped_at || result.task.updated_at || nowIso()
     await appendEndEvent(runDir, { stage: stageKey, attempt, timestamp: ts })
   }
   return result

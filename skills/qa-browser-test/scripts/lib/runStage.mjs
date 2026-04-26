@@ -37,6 +37,8 @@ import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } 
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
+import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent } from './eventsLogger.mjs'
+import { aggregateRunUsage } from './runUsageAggregator.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -637,11 +639,18 @@ export async function runObjectCreation(state, opts) {
   const strategyObjects = (objectsToCreate.strategy_objects || []).filter(o => !o.created)
 
   if (standaloneFiles.length === 0 && strategyObjects.length === 0) {
-    const { task: updatedTask, run: updatedRun } = await finishStageWithEvent(task, run, 'object_creation', {
-      runDir: opts.runDir,
-      status: 'skipped',
-      skipped_reason: 'No pending items in objects_to_create.json',
-    })
+    // Distinguish "all items already done" (re-entry → completed) from
+    // "nothing was ever pending" (first entry → skipped). The created flag is the signal.
+    const allItems = [
+      ...(objectsToCreate.standalone_files || []),
+      ...(objectsToCreate.strategy_objects || []),
+    ]
+    const anyCreated = allItems.some(o => o.created === true)
+    const status = anyCreated ? 'completed' : 'skipped'
+    const finishOpts = anyCreated
+      ? { runDir: opts.runDir, status }
+      : { runDir: opts.runDir, status, skipped_reason: 'No pending items in objects_to_create.json' }
+    const { task: updatedTask, run: updatedRun } = await finishStageWithEvent(task, run, 'object_creation', finishOpts)
     return { ...state, task: updatedTask, run: updatedRun }
   }
 
@@ -776,6 +785,14 @@ async function runExecution(state, opts) {
       observations: result.observations || [],
     })
 
+    await appendScenarioEndEvent(opts.runDir, {
+      stage: 'execution',
+      attempt: 1,
+      scenario_id: scenario.id,
+      status: resolvedStatus,
+      timestamp: nowIso(),
+    })
+
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:result', {
       scenarioId: scenario.id,
       status: resolvedStatus,
@@ -821,6 +838,19 @@ async function runExecution(state, opts) {
         pending: counts.pending,
       })
     }
+  }
+
+  const completedScenariosSoFar = updatedTask.scenarios.filter(
+    s => s.status !== 'pending' && s.status !== 'error',
+  ).length
+  if (completedScenariosSoFar > 0) {
+    const resumeCount = (run.spawn_history || []).filter(e => e.stage === 'execution').length
+    await appendProgressEvent(opts.runDir, {
+      stage: 'execution',
+      attempt: 1,
+      resume_count: resumeCount,
+      timestamp: nowIso(),
+    })
   }
 
   const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
@@ -895,6 +925,13 @@ async function runExecution(state, opts) {
     })
   }
 
+  await appendScenarioStartEvent(opts.runDir, {
+    stage: 'execution',
+    attempt: 1,
+    scenario_id: nextScenario.id,
+    timestamp: nowIso(),
+  })
+
   await saveState({ ...state, task: stagedTask, run: runWithHistory })
   throw spawnSignal(manifestPath)
 }
@@ -943,10 +980,18 @@ async function runKnowledgeSave(state, opts) {
   return { ...state, task: completedTask, run: completedRun }
 }
 
+async function maybeWriteDerivedRunUsage(runDir) {
+  if (process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE === '1') return
+  const { canonical } = await aggregateRunUsage({ runDir })
+  await writeJson(join(runDir, 'run_usage.json'), canonical)
+}
+
 async function runFinalReport(state, opts) {
   const { task, run } = state
   const stage = task.stages.final_report
   if (stage?.status === 'completed') return state
+
+  await maybeWriteDerivedRunUsage(opts.runDir)
 
   const reportPath = join(opts.runDir, 'final_report.md')
 

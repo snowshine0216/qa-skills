@@ -1,0 +1,83 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+
+function setupExecutionRun(runDir, runId = 'EX-1') {
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+    t.stages[k].status = 'completed'
+  }
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+  const run = { ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'context', 'qa_plan_input.md'),
+    'Title\n- Cat\n        - Sub\n            - Scenario A <P1>\n                - Step one\n')
+  writeFileSync(join(runDir, 'objects_to_create.json'),
+    JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+}
+
+describe('runExecution — D3 events', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-d3-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('emits scenario_start when dispatching a scenario, scenario_end when consuming the result', () => {
+    setupExecutionRun(runDir)
+    // First call: dispatch scenario-01
+    const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
+    let events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    const startEv = events.find(e => e.kind === 'scenario_start')
+    expect(startEv).toBeTruthy()
+    const scenarioId = startEv.scenario_id
+    expect(scenarioId).toBeTruthy()
+    expect(startEv.id).toBe(scenarioId)
+
+    // Provide a scenario_result and re-resume — scenario_end should fire
+    writeFileSync(join(runDir, `scenario_result_${scenarioId}.json`),
+      JSON.stringify({ scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 }))
+    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    const endEv = events.find(e => e.kind === 'scenario_end' && e.scenario_id === scenarioId)
+    expect(endEv).toBeTruthy()
+    expect(endEv.status).toBe('pass')
+  })
+
+  it('emits a progress event on each resume that has at least one completed scenario', () => {
+    setupExecutionRun(runDir)
+    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    const firstEvents = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    const startEv = firstEvents.find(e => e.kind === 'scenario_start')
+    expect(startEv).toBeTruthy()
+    const scenarioId = startEv.scenario_id
+    writeFileSync(join(runDir, `scenario_result_${scenarioId}.json`),
+      JSON.stringify({ scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 }))
+    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    const progressEvents = events.filter(e => e.kind === 'progress')
+    expect(progressEvents.length).toBeGreaterThanOrEqual(1)
+    expect(progressEvents[0].id).toBeTruthy()
+    expect(progressEvents[0].resume_count).toBeGreaterThanOrEqual(1)
+  })
+})

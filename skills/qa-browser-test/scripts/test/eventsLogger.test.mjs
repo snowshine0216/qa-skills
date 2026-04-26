@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { appendStartEvent, appendEndEvent, readEvents } from '../lib/eventsLogger.mjs'
+import { appendStartEvent, appendEndEvent, appendEvent, readEvents } from '../lib/eventsLogger.mjs'
 
 describe('eventsLogger', () => {
   let runDir
@@ -67,6 +67,35 @@ describe('eventsLogger', () => {
     const path = join(runDir, 'events.jsonl')
     const raw = readFileSync(path, 'utf8')
     writeFileSync(path, raw + 'not-json\n', 'utf8')
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+  })
+})
+
+describe('eventsLogger — D3-pre id-keyed idempotency', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-d3-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('two events with same kind+stage+attempt but different id both append', async () => {
+    await appendEvent(runDir, { kind: 'scenario_start', stage: 'execution', attempt: 1, id: 'scenario-01', timestamp: '2026-04-26T00:00:00.000Z' })
+    await appendEvent(runDir, { kind: 'scenario_start', stage: 'execution', attempt: 1, id: 'scenario-02', timestamp: '2026-04-26T00:00:01.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map(e => e.id)).toEqual(['scenario-01', 'scenario-02'])
+  })
+
+  it('events with same kind+stage+attempt+id deduplicate', async () => {
+    await appendEvent(runDir, { kind: 'progress', stage: 'execution', attempt: 1, id: '1', timestamp: '2026-04-26T00:00:00.000Z' })
+    await appendEvent(runDir, { kind: 'progress', stage: 'execution', attempt: 1, id: '1', timestamp: '2026-04-26T00:00:59.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('2026-04-26T00:00:00.000Z')
+  })
+
+  it('events with absent id preserve legacy keying (start::execution::1 still dedupes)', async () => {
+    await appendStartEvent(runDir, { stage: 'execution', attempt: 1, timestamp: '2026-04-26T00:00:00.000Z' })
+    await appendStartEvent(runDir, { stage: 'execution', attempt: 1, timestamp: '2026-04-26T00:00:59.000Z' })
     const events = await readEvents(runDir)
     expect(events).toHaveLength(1)
   })
