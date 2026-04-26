@@ -57,6 +57,10 @@ function parseArgs(argv) {
     opts.scenarioId = rest[0]
     startIdx = 1
   }
+  if (stage === 'write-object-meta' && rest.length > 0 && !rest[0].startsWith('--')) {
+    opts.objectName = rest[0]
+    startIdx = 1
+  }
 
   for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
@@ -84,6 +88,8 @@ function parseArgs(argv) {
       }
       opts.findingsCount = n
     }
+    else if (rest[i] === '--created') { opts.created = rest[++i] === 'true' }
+    else if (rest[i] === '--object-result-path') { opts.objectResultPath = rest[++i] }
     else if (rest[i] === '--profiles-list') { opts.profilesListMode = true }
     else if (rest[i] === '--profiles-delete') { opts.profilesDeleteMode = rest[++i] }
     else if (rest[i] === '--profile-registry') { opts.profileRegistry = rest[++i] }
@@ -1144,6 +1150,28 @@ async function main() {
     process.exit(1)
   }
 
+  // write-object-meta subcommand: orchestrator calls this after Stage 5 dispatch.
+  // Usage: node runStage.mjs write-object-meta <runDir> <objectName> --created <true|false> --object-result-path <path> [--findings-count N] ...
+  if (opts.stage === 'write-object-meta') {
+    if (!opts.runDir || !opts.objectName) {
+      console.error('Usage: runStage.mjs write-object-meta <runDir> <objectName> --created <true|false> --object-result-path <path> [--findings-count N] [--agent-name X] [--fallback-used true|false]')
+      process.exit(1)
+    }
+    if (opts.findingsCount === undefined) {
+      console.error(`FINDINGS_COUNT_MISSING\n  object_name: ${opts.objectName}\n  Recovery: orchestrator must compute findings.jsonl line delta and pass --findings-count`)
+    }
+    await writeObjectMeta(opts.runDir, opts.objectName, {
+      created: opts.created ?? false,
+      object_result_path: opts.objectResultPath,
+      agent_name: opts.agentName,
+      agent_runtime: opts.agentRuntime,
+      fallback_used: opts.fallbackUsed ?? false,
+      findings_captured: opts.findingsCount === undefined ? null : opts.findingsCount,
+    })
+    console.log(`[meta] Written object_meta_${opts.objectName}.json`)
+    return
+  }
+
   // write-meta subcommand: orchestrator calls this post-dispatch to record scenario metadata.
   // Usage: node runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--findings-count N] [--fallback-used true] ...
   if (opts.stage === 'write-meta') {
@@ -1325,6 +1353,24 @@ export async function writeScenarioMeta(runDir, scenarioId, fields = {}) {
     nothing_durable: fields.nothing_durable ?? false,
   }
   await writeJson(join(runDir, `scenario_meta_${scenarioId}.json`), meta)
+}
+
+/**
+ * I/O: write object_meta_<name>.json. Stage-5 analogue of writeScenarioMeta.
+ */
+export async function writeObjectMeta(runDir, objectName, fields = {}) {
+  const meta = {
+    object_name: objectName,
+    object_result_path: fields.object_result_path ?? null,
+    created: fields.created ?? false,
+    findings_captured: fields.findings_captured ?? null,
+    nothing_durable: fields.nothing_durable ?? false,
+    agent_name: fields.agent_name ?? 'qa-object-creator',
+    agent_runtime: fields.agent_runtime ?? 'copilot',
+    fallback_used: fields.fallback_used ?? false,
+    written_at: nowIso(),
+  }
+  await writeJson(join(runDir, `object_meta_${objectName}.json`), meta)
 }
 
 /**
