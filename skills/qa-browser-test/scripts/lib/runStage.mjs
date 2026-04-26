@@ -637,11 +637,18 @@ export async function runObjectCreation(state, opts) {
   const strategyObjects = (objectsToCreate.strategy_objects || []).filter(o => !o.created)
 
   if (standaloneFiles.length === 0 && strategyObjects.length === 0) {
-    const { task: updatedTask, run: updatedRun } = await finishStageWithEvent(task, run, 'object_creation', {
-      runDir: opts.runDir,
-      status: 'skipped',
-      skipped_reason: 'No pending items in objects_to_create.json',
-    })
+    // Distinguish "all items already done" (re-entry → completed) from
+    // "nothing was ever pending" (first entry → skipped). The created flag is the signal.
+    const allItems = [
+      ...(objectsToCreate.standalone_files || []),
+      ...(objectsToCreate.strategy_objects || []),
+    ]
+    const anyCreated = allItems.some(o => o.created === true)
+    const status = anyCreated ? 'completed' : 'skipped'
+    const finishOpts = anyCreated
+      ? { runDir: opts.runDir, status }
+      : { runDir: opts.runDir, status, skipped_reason: 'No pending items in objects_to_create.json' }
+    const { task: updatedTask, run: updatedRun } = await finishStageWithEvent(task, run, 'object_creation', finishOpts)
     return { ...state, task: updatedTask, run: updatedRun }
   }
 

@@ -96,8 +96,45 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
 
   it('skips the stage cleanly when nothing is pending', async () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
-      standalone_files: [{ name: 'x.csv', created: true, target_path: 't', format: 'csv', creation_spec: {}, scenarios: [] }],
-      strategy_objects: [{ name: 'Y', created: true, object_type: 'dashboard', creation_steps: '', scenarios: [], env_info: {} }],
+      standalone_files: [],
+      strategy_objects: [],
+    }))
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('skipped')
+    expect(result.task.stages.object_creation.skipped_reason).toMatch(/no pending/i)
+  })
+})
+
+describe('Stage 5 — D2 re-entry status', () => {
+  let runDir
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-d2-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+  })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('finishes as completed when all items have created:true on re-entry', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [
+        { name: 'fixture.csv', target_path: 't', format: 'csv', creation_spec: {}, scenarios: [], created: true },
+      ],
+      strategy_objects: [
+        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: [], created: true, env_info: {} },
+      ],
+    }))
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('completed')
+    expect(result.task.stages.object_creation.skipped_reason).toBeUndefined()
+    expect(result.task.stages.object_creation.completed_at).toBeTruthy()
+  })
+
+  it('keeps skipped status when objects_to_create.json is empty (first entry)', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [],
     }))
     const result = await runObjectCreation(buildState(runDir), { runDir })
     expect(result.task.stages.object_creation.status).toBe('skipped')
