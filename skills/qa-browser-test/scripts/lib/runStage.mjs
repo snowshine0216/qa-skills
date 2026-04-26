@@ -760,6 +760,25 @@ export async function runObjectCreation(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+async function buildFindingsSectionForReport(runDir, entries) {
+  const rows = []
+  for (const f of entries.sort()) {
+    if (/^scenario_meta_scenario-\d+\.json$/.test(f)) {
+      const m = await readJson(join(runDir, f), null)
+      if (m && typeof m.findings_captured === 'number') {
+        rows.push(`| ${m.scenario_id} | scenario | ${m.findings_captured} |`)
+      }
+    } else if (/^object_meta_.+\.json$/.test(f)) {
+      const m = await readJson(join(runDir, f), null)
+      if (m && typeof m.findings_captured === 'number') {
+        rows.push(`| ${m.object_name} | object | ${m.findings_captured} |`)
+      }
+    }
+  }
+  if (rows.length === 0) return ''
+  return `| Item | Type | Findings Captured |\n|------|------|-------------------|\n${rows.join('\n')}`
+}
+
 async function collectZeroFindingObjectEntries(runDir, allItems) {
   const out = []
   for (const item of allItems) {
@@ -1136,6 +1155,7 @@ async function runFinalReport(state, opts) {
 
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runFinalReport: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  const findingsSection = await buildFindingsSectionForReport(opts.runDir, entries)
   const prompt = buildFinalReportPrompt({
     runId: task.run_id,
     runDir: opts.runDir,
@@ -1144,6 +1164,7 @@ async function runFinalReport(state, opts) {
     outputFile: reportPath,
     strategyTestRunDir,
     costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
+    findingsSection,
   })
   const manifest = buildFinalReportManifest(opts.runDir, prompt)
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')

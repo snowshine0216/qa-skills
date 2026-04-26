@@ -3,7 +3,7 @@
 import { join } from 'node:path'
 
 export function buildFinalReportPrompt({
-  runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true,
+  runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
 }) {
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildFinalReportPrompt: strategyTestRunDir is required')
@@ -83,7 +83,7 @@ To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stag
 ## Per-scenario raw input (use as ground truth)
 
 ${perScenarioRows}
-
+${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
 ## Rules
 
 - Output ONLY the markdown file — no fences, no commentary.
