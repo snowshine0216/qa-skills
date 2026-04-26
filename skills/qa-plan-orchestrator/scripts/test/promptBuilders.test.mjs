@@ -595,3 +595,46 @@ describe('buildSinglePhaseAgent round-feedback injection — phase4b and phase6'
     }
   })
 })
+
+describe('round-tracked output paths', () => {
+  it('phase4b attempt 3 uses r3 draft and r3 output summary', async () => {
+    const dir = await makeFullRunDir('FEAT-R3')
+    try {
+      await writeFile(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), '# r1\n')
+      await writeFile(join(dir, 'drafts', 'qa_plan_phase4b_r2.md'), '# r2\n')
+      const task = {
+        feature_id: 'FEAT-R3',
+        latest_draft_phase: 'phase4b',
+        latest_draft_path: 'drafts/qa_plan_phase4b_r2.md',
+        phase4b_round: 2,
+      }
+      await writeFile(join(dir, 'task.json'), JSON.stringify(task), 'utf8')
+
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-R3', dir, task)
+      expect(agent.outputDraftPath).toBe(join(dir, 'drafts', 'qa_plan_phase4b_r3.md'))
+      expect(agent.outputFile).toBe(join(dir, 'phase4b_output_r3.md'))
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase5b attempt 3 uses r3 review output', async () => {
+    const dir = await makeFullRunDir('FEAT-5B-R3')
+    try {
+      await writeFile(join(dir, 'drafts', 'qa_plan_phase5a_r2.md'), '# phase5a r2\n')
+      const task = {
+        feature_id: 'FEAT-5B-R3',
+        latest_draft_phase: 'phase5a',
+        latest_draft_path: 'drafts/qa_plan_phase5a_r2.md',
+        phase5b_round: 2,
+      }
+      await writeFile(join(dir, 'task.json'), JSON.stringify(task), 'utf8')
+
+      const agent = await buildSinglePhaseReviewAgent('phase5b', 'FEAT-5B-R3', dir, task)
+      expect(agent.outputDraftPath).toBe(join(dir, 'drafts', 'qa_plan_phase5b_r3.md'))
+      expect(agent.outputFile).toBe(join(dir, 'phase5b_review_output_r3.md'))
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})

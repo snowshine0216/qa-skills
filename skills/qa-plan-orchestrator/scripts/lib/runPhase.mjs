@@ -73,6 +73,14 @@ import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 import { toSnakeCase } from './validatorLabels.mjs'
 
+export async function seedOutputDraftCopy({ inputDraftPath, outputDraftPath }) {
+  if (!inputDraftPath || !outputDraftPath) return
+  if (await fileExists(outputDraftPath)) return
+  if (!(await fileExists(inputDraftPath))) return
+  await mkdir(dirname(outputDraftPath), { recursive: true })
+  await copyFile(inputDraftPath, outputDraftPath)
+}
+
 const PHASE_TO_GATE = {
   phase1: 'phase_1_evidence_gathering',
   phase3: 'phase_3_coverage_mapping',
@@ -427,9 +435,17 @@ async function runSpawnPhase(featureId, runDir, phaseId) {
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
     requireOrchestratorBridge(phaseId)
     const agent = await buildSinglePhaseReviewAgent(phaseId, featureId, runDir, state.task)
+    await seedOutputDraftCopy({
+      inputDraftPath: agent.inputDraftPath,
+      outputDraftPath: agent.outputDraftPath,
+    })
     await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, agentName: agent.agentName, outputDraftPath: agent.outputDraftPath })
   } else {
     const agent = await buildSinglePhaseAgent(phaseId, featureId, runDir, state.task)
+    await seedOutputDraftCopy({
+      inputDraftPath: agent.inputDraftPath,
+      outputDraftPath: agent.outputDraftPath,
+    })
     await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId })
   }
 

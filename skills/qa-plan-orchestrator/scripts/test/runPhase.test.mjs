@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -7,6 +7,7 @@ import {
   isPhase3ResumeAfterDispatch,
   logBypassEntries,
   runValidations,
+  seedOutputDraftCopy,
 } from '../lib/runPhase.mjs'
 import { defaultRun } from '../lib/workflowState.mjs'
 
@@ -142,5 +143,28 @@ describe('applyEvalFixtureIssueFilter', () => {
 `
 
     expect(applyEvalFixtureIssueFilter(content, {})).toBe(content)
+  })
+})
+
+describe('seedOutputDraftCopy', () => {
+  it('copies the previous draft into the new round path without overwriting existing output', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'seed-draft-test-'))
+    try {
+      const draftsDir = join(runDir, 'drafts')
+      mkdirSync(draftsDir, { recursive: true })
+      const inputPath = join(draftsDir, 'qa_plan_phase4b_r1.md')
+      const outputPath = join(draftsDir, 'qa_plan_phase4b_r2.md')
+      writeFileSync(inputPath, '# original\n', 'utf8')
+
+      await seedOutputDraftCopy({ inputDraftPath: inputPath, outputDraftPath: outputPath })
+      expect(existsSync(outputPath)).toBe(true)
+      expect(readFileSync(outputPath, 'utf8')).toBe('# original\n')
+
+      writeFileSync(outputPath, '# edited\n', 'utf8')
+      await seedOutputDraftCopy({ inputDraftPath: inputPath, outputDraftPath: outputPath })
+      expect(readFileSync(outputPath, 'utf8')).toBe('# edited\n')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 })
