@@ -172,7 +172,12 @@ export function isRunCompleted(task) {
 export function beginStage(task, run, stageKey) {
   const timestamp = nowIso()
   const currentStage = task.stages[stageKey] || defaultStage()
-  const updatedStage = { ...currentStage, status: 'in_progress', started_at: timestamp }
+  const isResume = currentStage.status === 'in_progress' && currentStage.started_at
+  const updatedStage = {
+    ...currentStage,
+    status: 'in_progress',
+    started_at: isResume ? currentStage.started_at : timestamp,
+  }
   const updatedTask = {
     ...task,
     status: task.status === 'completed' ? 'completed' : 'in_progress',

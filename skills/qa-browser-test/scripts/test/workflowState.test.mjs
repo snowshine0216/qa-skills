@@ -588,3 +588,26 @@ describe('resetStage', () => {
     expect(result.stages.review.status).toBe('pending')
   })
 })
+
+describe('beginStage — D0 resume safety', () => {
+  it('preserves started_at when stage is already in_progress', async () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    const first = beginStage(task, run, 'object_creation')
+    const originalStartedAt = first.task.stages.object_creation.started_at
+    expect(originalStartedAt).toBeTruthy()
+
+    await new Promise(r => setTimeout(r, 5))
+    const second = beginStage(first.task, first.run, 'object_creation')
+    expect(second.task.stages.object_creation.started_at).toBe(originalStartedAt)
+  })
+
+  it('sets started_at on first call from pending', () => {
+    const task = defaultTask('R1', '/p.md', null, {})
+    const run = defaultRun('R1')
+    expect(task.stages.object_creation.started_at).toBe(null)
+    const result = beginStage(task, run, 'object_creation')
+    expect(result.task.stages.object_creation.started_at).toBeTruthy()
+    expect(result.task.stages.object_creation.status).toBe('in_progress')
+  })
+})
