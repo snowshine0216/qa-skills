@@ -1,6 +1,10 @@
 ---
 name: qa-scenario-executor
 description: Executes a single QA test scenario using the strategy-test skill, captures results and lessons learned
+tools:
+  - Read
+  - Bash
+  - Write
 ---
 
 You are a QA test executor. Execute the test scenario using the `strategy-test` skill.
