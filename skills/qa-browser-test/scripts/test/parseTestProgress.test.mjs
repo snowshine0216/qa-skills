@@ -1,5 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
 import { parseTestProgress } from '../lib/parseTestProgress.mjs'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
 
 const SINGLE = `# Test Progress — X
 
@@ -164,5 +169,39 @@ describe('parseTestProgress — uses, steps, expected edge cases', () => {
 `
     const { scenarios } = parseTestProgress(md)
     expect(scenarios.map(s => s.id)).toEqual(['scenario-01', 'scenario-02'])
+  })
+})
+
+const FIXTURE = readFileSync(
+  resolve(__dirname, 'fixtures/test_progress_BCFR-3695.md'),
+  'utf8',
+)
+
+describe('parseTestProgress — BCFR-3695 fixture', () => {
+  it('parses ≥ 50 scenarios from the real run', () => {
+    const { scenarios } = parseTestProgress(FIXTURE)
+    expect(scenarios.length).toBeGreaterThanOrEqual(50)
+  })
+
+  it('scenario-20 has its full step list (the original defect)', () => {
+    const { scenarios } = parseTestProgress(FIXTURE)
+    const s20 = scenarios.find(s => s.id === 'scenario-20')
+    expect(s20).toBeTruthy()
+    expect(s20.priority).toBe('P1')
+    expect(s20.steps.length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('reference-only scenarios are marked skipped with reason reference-only', () => {
+    const { scenarios } = parseTestProgress(FIXTURE)
+    const s01 = scenarios.find(s => s.id === 'scenario-01')
+    expect(s01.status).toBe('skipped')
+    expect(s01.skipped_reason).toBe('reference-only')
+    expect(s01.steps).toEqual([])
+  })
+
+  it('status_summary returns plausible counts', () => {
+    const { status_summary } = parseTestProgress(FIXTURE)
+    expect(status_summary.total).toBeGreaterThanOrEqual(50)
+    expect(status_summary.pending + status_summary.completed + status_summary.failed + status_summary.blocked).toBe(status_summary.total)
   })
 })
