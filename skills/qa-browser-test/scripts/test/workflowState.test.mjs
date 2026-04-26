@@ -634,3 +634,29 @@ describe('finishStage — D0 skipped_at', () => {
     expect(t2.stages.object_creation.skipped_at).toBeUndefined()
   })
 })
+
+describe('finishStageWithEvent — D1 end timestamp', () => {
+  it('end event for skipped stage uses skipped_at, not started_at', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qabt-d1-'))
+    try {
+      const task = defaultTask('R1', '/p.md', null, {})
+      const run = defaultRun('R1')
+      const begun = await beginStageWithEvent(task, run, 'object_creation', { runDir })
+      await new Promise(r => setTimeout(r, 10))
+      const finished = await finishStageWithEvent(begun.task, begun.run, 'object_creation', {
+        runDir,
+        status: 'skipped',
+        skipped_reason: 'no work',
+      })
+      const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+        .trim().split('\n').map(l => JSON.parse(l))
+      const start = events.find(e => e.kind === 'start')
+      const end = events.find(e => e.kind === 'end')
+      expect(start.timestamp).toBe(begun.task.stages.object_creation.started_at)
+      expect(end.timestamp).toBe(finished.task.stages.object_creation.skipped_at)
+      expect(end.timestamp).not.toBe(start.timestamp)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})

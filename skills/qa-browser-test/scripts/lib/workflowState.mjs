@@ -311,12 +311,14 @@ export async function beginStageWithEvent(task, run, stageKey, { runDir, attempt
 }
 
 // I/O: wrap finishStage with an idempotent end-event append to events.jsonl.
+// Timestamp chain: completed_at → skipped_at → updated_at → nowIso().
+// `started_at` is NOT a fallback — using it would collapse the duration to 0.
 export async function finishStageWithEvent(task, run, stageKey, opts = {}) {
   const { runDir, attempt = 1, ...rest } = opts
   const result = finishStage(task, run, stageKey, rest)
   if (runDir) {
     const stage = result.task.stages[stageKey]
-    const ts = stage.completed_at || stage.started_at || nowIso()
+    const ts = stage.completed_at || stage.skipped_at || result.task.updated_at || nowIso()
     await appendEndEvent(runDir, { stage: stageKey, attempt, timestamp: ts })
   }
   return result
