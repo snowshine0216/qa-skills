@@ -38,6 +38,7 @@ import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
 import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent } from './eventsLogger.mjs'
+import { aggregateRunUsage } from './runUsageAggregator.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -979,10 +980,18 @@ async function runKnowledgeSave(state, opts) {
   return { ...state, task: completedTask, run: completedRun }
 }
 
+async function maybeWriteDerivedRunUsage(runDir) {
+  if (process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE === '1') return
+  const { canonical } = await aggregateRunUsage({ runDir })
+  await writeJson(join(runDir, 'run_usage.json'), canonical)
+}
+
 async function runFinalReport(state, opts) {
   const { task, run } = state
   const stage = task.stages.final_report
   if (stage?.status === 'completed') return state
+
+  await maybeWriteDerivedRunUsage(opts.runDir)
 
   const reportPath = join(opts.runDir, 'final_report.md')
 

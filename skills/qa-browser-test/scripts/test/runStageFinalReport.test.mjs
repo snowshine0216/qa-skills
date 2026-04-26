@@ -67,3 +67,62 @@ describe('runStage — final_report', () => {
     }
   })
 })
+
+describe('runStage — final_report — D4-a aggregator', () => {
+  it('writes derived run_usage.json with source subagent_aggregate before dispatching the summarizer', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'fr-aggr-'))
+    try {
+      setupReadyForFinalReport(runDir)
+      // Seed run_usage.json with the zero shape
+      writeFileSync(join(runDir, 'run_usage.json'), JSON.stringify({
+        requested: true, captured_keys: [], missing_keys: [],
+        coverage_status: 'not_reported', breakdown_status: 'not_reported',
+        totals: { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0, total_tokens: 0, tool_uses: 0, duration_ms: 0, total_tokens_scope: 'not_reported' },
+      }))
+      // Drop a spawn manifest + output file with ## Usage block
+      writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+        requests: [{ openclaw: { args: { output_file: join(runDir, 'agent_a.md'), label: 'agent-a' } } }],
+      }))
+      writeFileSync(join(runDir, 'agent_a.md'),
+        '## Usage\n<usage>\ntotal_tokens: 1234\ntool_uses: 7\nduration_ms: 9000\n</usage>\n')
+
+      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+        env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
+      })
+
+      const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
+      expect(usage.source).toBe('subagent_aggregate')
+      expect(usage.totals.total_tokens).toBe(1234)
+      expect(usage.captured_keys).toEqual(['agent-a'])
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('skips aggregation when QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'fr-aggr-skip-'))
+    try {
+      setupReadyForFinalReport(runDir)
+      writeFileSync(join(runDir, 'run_usage.json'), JSON.stringify({
+        requested: true, captured_keys: [], missing_keys: [],
+        coverage_status: 'not_reported', breakdown_status: 'not_reported',
+        totals: { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0, total_tokens: 0, tool_uses: 0, duration_ms: 0, total_tokens_scope: 'not_reported' },
+      }))
+      writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+        requests: [{ openclaw: { args: { output_file: join(runDir, 'agent_a.md'), label: 'agent-a' } } }],
+      }))
+      writeFileSync(join(runDir, 'agent_a.md'),
+        '## Usage\n<usage>\ntotal_tokens: 1234\ntool_uses: 7\nduration_ms: 9000\n</usage>\n')
+
+      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+        env: { ...process.env, RUN_ID: 'FR-1', QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE: '1' },
+        encoding: 'utf8', timeout: 15000,
+      })
+      const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
+      expect(usage.totals.total_tokens).toBe(0)
+      expect(usage.source).toBeUndefined()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
