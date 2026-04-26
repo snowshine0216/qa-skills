@@ -749,6 +749,21 @@ async function hasAnyScenarioResult(runDir) {
   return entries.some(f => /^scenario_result_scenario-\d+\.json$/.test(f))
 }
 
+async function findJustCompletedZeroFindingsScenario(task, runDir) {
+  for (const s of task.scenarios) {
+    if (s.status === 'pending' || s.status === 'error') continue
+    const meta = await readJson(join(runDir, `scenario_meta_${s.id}.json`), null)
+    if (!meta) continue
+    if (meta.findings_captured === 0 && meta.nothing_durable !== true) {
+      // Skip if a prompt manifest already exists for this scenario from a prior resume.
+      const promptPath = join(runDir, `spawn_manifest_findings_prompt_${s.id}.json`)
+      if (existsSync(promptPath)) continue
+      return s
+    }
+  }
+  return null
+}
+
 async function runExecution(state, opts) {
   const { task, run } = state
   if (task.stages.execution.status === 'completed') return state
@@ -898,6 +913,24 @@ async function runExecution(state, opts) {
       resume_count: resumeCount,
       timestamp: nowIso(),
     })
+  }
+
+  // 3C: If prompt-on-missing-findings is enabled, check for zero-finding scenarios
+  if (process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS === '1') {
+    const zeroFindingScenario = await findJustCompletedZeroFindingsScenario(updatedTask, opts.runDir)
+    if (zeroFindingScenario) {
+      const fpManifest = {
+        type: 'findings_prompt',
+        scope: 'scenario',
+        scenario_id: zeroFindingScenario.id,
+        findings_count: 0,
+        result_path: join(opts.runDir, `scenario_result_${zeroFindingScenario.id}.json`),
+      }
+      const fpManifestPath = join(opts.runDir, `spawn_manifest_findings_prompt_${zeroFindingScenario.id}.json`)
+      await writeJson(fpManifestPath, fpManifest)
+      await saveState({ ...state, task: updatedTask, run })
+      throw spawnSignal(fpManifestPath)
+    }
   }
 
   const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
