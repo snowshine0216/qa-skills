@@ -37,6 +37,7 @@ import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } 
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
+import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent } from './eventsLogger.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -783,6 +784,14 @@ async function runExecution(state, opts) {
       observations: result.observations || [],
     })
 
+    await appendScenarioEndEvent(opts.runDir, {
+      stage: 'execution',
+      attempt: 1,
+      scenario_id: scenario.id,
+      status: resolvedStatus,
+      timestamp: nowIso(),
+    })
+
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:result', {
       scenarioId: scenario.id,
       status: resolvedStatus,
@@ -828,6 +837,19 @@ async function runExecution(state, opts) {
         pending: counts.pending,
       })
     }
+  }
+
+  const completedScenariosSoFar = updatedTask.scenarios.filter(
+    s => s.status !== 'pending' && s.status !== 'error',
+  ).length
+  if (completedScenariosSoFar > 0) {
+    const resumeCount = (run.spawn_history || []).filter(e => e.stage === 'execution').length + 1
+    await appendProgressEvent(opts.runDir, {
+      stage: 'execution',
+      attempt: 1,
+      resume_count: resumeCount,
+      timestamp: nowIso(),
+    })
   }
 
   const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
@@ -901,6 +923,13 @@ async function runExecution(state, opts) {
       scenarios,
     })
   }
+
+  await appendScenarioStartEvent(opts.runDir, {
+    stage: 'execution',
+    attempt: 1,
+    scenario_id: nextScenario.id,
+    timestamp: nowIso(),
+  })
 
   await saveState({ ...state, task: stagedTask, run: runWithHistory })
   throw spawnSignal(manifestPath)
