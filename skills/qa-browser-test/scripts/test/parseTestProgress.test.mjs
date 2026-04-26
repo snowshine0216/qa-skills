@@ -202,6 +202,14 @@ describe('parseTestProgress — BCFR-3695 fixture', () => {
   it('status_summary returns plausible counts', () => {
     const { status_summary } = parseTestProgress(FIXTURE)
     expect(status_summary.total).toBeGreaterThanOrEqual(50)
-    expect(status_summary.pending + status_summary.completed + status_summary.failed + status_summary.blocked).toBe(status_summary.total)
+    expect(status_summary.pending + status_summary.completed + status_summary.failed + status_summary.blocked + status_summary.skipped).toBe(status_summary.total)
+  })
+
+  it('status_summary has a skipped key separate from pending', () => {
+    const { status_summary } = parseTestProgress(FIXTURE)
+    expect(typeof status_summary.skipped).toBe('number')
+    expect(status_summary.skipped).toBeGreaterThan(0)
+    // reference-only scenarios must not inflate pending
+    expect(status_summary.pending).toBeLessThan(status_summary.total)
   })
 })

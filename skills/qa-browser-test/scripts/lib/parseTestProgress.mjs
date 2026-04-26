@@ -93,7 +93,7 @@ function buildScenario(headerLine, sectionMap) {
 export function parseTestProgress(markdownText) {
   const text = markdownText || ''
   const lines = text.split('\n')
-  const scenarios = []
+  const raw = []
 
   let i = 0
   while (i < lines.length) {
@@ -128,8 +128,13 @@ export function parseTestProgress(markdownText) {
     }
     flush()
 
-    scenarios.push(buildScenario(headerLine, sectionMap))
+    raw.push(buildScenario(headerLine, sectionMap))
   }
+
+  // Deduplicate by id — last entry wins (handles duplicate H3 headers from malformed planner output)
+  const byId = new Map()
+  for (const s of raw) byId.set(s.id, s)
+  const scenarios = [...byId.values()]
 
   return {
     scenarios,
@@ -138,11 +143,12 @@ export function parseTestProgress(markdownText) {
 }
 
 function summarize(scenarios) {
-  const out = { total: scenarios.length, completed: 0, failed: 0, blocked: 0, pending: 0 }
+  const out = { total: scenarios.length, completed: 0, failed: 0, blocked: 0, skipped: 0, pending: 0 }
   for (const s of scenarios) {
     if (s.status === 'pass') out.completed += 1
     else if (s.status === 'fail') out.failed += 1
     else if (s.status === 'blocked') out.blocked += 1
+    else if (s.status === 'skipped' || s.status === 'reference') out.skipped += 1
     else out.pending += 1
   }
   return out
