@@ -389,6 +389,8 @@ Negative few-shot (analog gate placement):
 
 Minimum canonical scenario rule: Phase 6 is validated with minScenariosPerCanonical = 2. Every canonical top layer must have at least two scenario lines. If a layer has one scenario, split it, add an evidence-backed second scenario, or merge it into the correct canonical layer before writing the final draft.
 
+Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.
+
 ## Usage reporting (REQUIRED)
 
 At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
