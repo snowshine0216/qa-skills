@@ -363,6 +363,35 @@ impact: eliminate ~80% of `fix-script-failure` invocations.
 >
 > **Remaining follow-ups (pending):** See items below.
 
+### Fix agentObjectCreatorUsageClause pre-existing test failures
+
+**What:** `skills/qa-browser-test/scripts/test/agentObjectCreatorUsageClause.test.mjs` has 3 failing tests:
+- `documents the orchestrator-supplied objects_to_create_path`
+- `requires writing object_result_<name>.json as the final action`
+- `includes started_at and completed_at in the sentinel-file schema`
+
+These read clauses from `qa-object-creator.agent.md` that appear to have diverged from what the tests expect.
+
+**Why:** Failing in every full-suite run. Noticed on branch `claude/great-cray-0bd626-plan3` (plan3 ship). Pre-existing — not introduced by plan1/plan2/plan3. Masking real regressions.
+
+**Context:** `skills/qa-browser-test/scripts/test/agentObjectCreatorUsageClause.test.mjs`
+
+**Priority:** P0
+
+---
+
+### Fix strategy-knowledge run-sh bash timeout in full test suite
+
+**What:** `skills/strategy-knowledge/scripts/test/run-sh.test.mjs > run.sh CLI > init command > is safe to re-run (skips existing files)` times out sporadically in the full vitest run, causing a `vitest-worker Timeout calling "onTaskUpdate"` error.
+
+**Why:** Causes a noisy unhandled error in every full-suite run. Not reliably reproducible in isolation — appears to be a bash spawning issue under high concurrency. Noticed on `claude/great-cray-0bd626-plan3`. Pre-existing.
+
+**Context:** `skills/strategy-knowledge/scripts/test/run-sh.test.mjs`. May need `testTimeout` increase or test isolation.
+
+**Priority:** P0
+
+---
+
 ### progressReconciler double-run idempotency
 
 **What:** `reconcileProgress(runDir)` is not idempotent across multiple runs against fail/blocked scenarios. Symptom: running `--reconcile-progress` twice in a row leaves 10 `[~]` markers instead of 5. Root cause: on the second pass, `STEP_BOX_PATTERN` only matches `[ ]` lines; `stepIdx` resets to 0 but `markerGlyph` still applies at `stepIdx === stepsPass + 1` — so the next-still-`[ ]` step gets ticked with the status glyph again. The Status Summary block is still correct; only the step-level glyph counts overstate failures.

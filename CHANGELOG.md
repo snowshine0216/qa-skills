@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.13.4.0] - 2026-04-26
+
+### Added
+- **`findingsTracker.mjs`**: Pure helpers (`countFindings`, `deltaFindings`, `buildFindingsAnnotation`) for tracking how many strategy-test findings a subagent captured during a scenario or object-creation run. Used by `write-meta`, `write-object-meta`, and Stage 5/6 prompt manifests.
+- **`write-meta --findings-count`**: Orchestrators can now pass `--findings-count N` when calling `write-meta` to record how many findings a scenario subagent captured. Emits a `FINDINGS_COUNT_MISSING` warning to stderr when omitted (Phase 1: advisory).
+- **`write-object-meta` subcommand**: Stage 5 analogue of `write-meta`. Records per-object metadata (`created`, `findings_captured`, `object_result_path`, `agent_name`, `fallback_used`) into `object_meta_<name>.json`.
+- **`update-meta` subcommand**: Lets the orchestrator set `nothing_durable: true` on an existing `scenario_meta_*.json` or `object_meta_*.json` file after the user confirms there are genuinely no durable findings.
+- **Stage 6 zero-findings prompt manifest**: When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 6 emits `spawn_manifest_findings_prompt_<scenario-id>.json` after each zero-capture scenario. Includes idempotency guard (skips if manifest already exists from a prior resume).
+- **Stage 5 batched zero-findings prompt manifest**: When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 5 emits `spawn_manifest_findings_prompt_objects.json` listing every created object whose `findings_captured` is 0 and `nothing_durable` is not set.
+- **"Findings captured" table in final report**: Stage 8 now renders a markdown table listing per-scenario and per-object findings counts from `scenario_meta_*.json` / `object_meta_*.json` into the summarizer prompt. The summarizer can include it in the report's Cost/Observability section.
+- **Orchestrator documentation**: `SKILL.md` documents the findings-capture loop pattern (snapshot before dispatch, delta after), all new CLI flags, and the `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS` env var.
+
+### Fixed
+- **Terminal scenario progress preserved on `test_progress.md` re-parse**: When Stage 6 re-enters and rebuilds `updatedTask.scenarios` from `test_progress.md`, scenarios that had already completed (pass/fail/blocked) previously had their `steps_pass`, `lessons_captured`, and `screenshots` reset to zero. These fields are now carried forward from the existing `task.json` entry for terminal scenarios.
+
 ## [0.13.3.0] - 2026-04-26
 
 ### Added
