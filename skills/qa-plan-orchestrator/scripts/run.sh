@@ -109,11 +109,12 @@ run_phase() {
   fi
 
   if [[ "${phase_status}" -ne 0 ]]; then
-    node "${HOOK}" fail "${RUN_DIR}" "${phase_name}" "${round}" "${out}" || true
+    node "${HOOK}" fail "${RUN_DIR}" "${phase_name}" "${round}" "$(printf '%s' "${out}" | head -c 2048)" || true
     return "${phase_status}"
   fi
 
   if printf '%s\n' "${out}" | grep -q '^PHASE_ALREADY_COMPLETE'; then
+    node "${HOOK}" close "${RUN_DIR}" "${phase_name}" "${round}" || true
     return 0
   fi
 
