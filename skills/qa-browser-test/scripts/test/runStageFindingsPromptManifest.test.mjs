@@ -141,8 +141,9 @@ describe('Stage 5 findings prompt manifest', () => {
     } catch (e) {
       if (e?.type === 'SpawnSignal') manifestPath = e.manifestPath
       else throw e
+    } finally {
+      delete process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS
     }
-    delete process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS
     expect(manifestPath).toContain('spawn_manifest_findings_prompt_objects.json')
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     expect(manifest.type).toBe('findings_prompt')
@@ -154,13 +155,13 @@ describe('Stage 5 findings prompt manifest', () => {
   it('does not emit when all object_meta entries have non-zero findings', async () => {
     const state = setupStage5([{ name: 'Foo', findings: 1 }, { name: 'Bar', findings: 2 }])
     process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS = '1'
-    let result
     try {
-      result = await runObjectCreation(state, { runDir: runDir5 })
+      await runObjectCreation(state, { runDir: runDir5 })
     } catch (e) {
       if (e?.type !== 'SpawnSignal') throw e
+    } finally {
+      delete process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS
     }
-    delete process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS
     expect(existsSync(join(runDir5, 'spawn_manifest_findings_prompt_objects.json'))).toBe(false)
   })
 
@@ -183,8 +184,9 @@ describe('Stage 5 findings prompt manifest', () => {
     } catch (e) {
       if (e?.type === 'SpawnSignal') manifestPath = e.manifestPath
       else throw e
+    } finally {
+      delete process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS
     }
-    delete process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS
     if (!manifestPath) throw new Error('Expected SpawnSignal but got none')
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     expect(manifest.items.map(i => i.object_name)).toEqual(['Bar'])

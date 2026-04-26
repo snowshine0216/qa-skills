@@ -234,15 +234,16 @@ After each Stage 5 object subagent completes, record findings via `write-object-
 node skills/qa-browser-test/scripts/lib/runStage.mjs write-object-meta \
   <runDir> <objectName> \
   --created <true|false> \
-  --object-result-path <path>
+  --object-result-path <path> \
+  --findings-count <N>   # delta of findings.jsonl lines captured by the subagent
 ```
 
-Then record findings count:
+If zero findings were intentional (confirmed by user), mark the entry:
 
 ```bash
 node skills/qa-browser-test/scripts/lib/runStage.mjs update-meta \
-  <runDir> object_meta_<objectName>.json \
-  --nothing-durable     # only if zero findings is intentional
+  <runDir> <objectName> \
+  --nothing-durable true
 ```
 
 When all items are created and `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 5 will emit a `spawn_manifest_findings_prompt_objects.json` manifest for objects with `findings_captured: 0` (excluding `nothing_durable: true`).
@@ -258,7 +259,7 @@ When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, the skill emits findings-prompt 
 
 1. Detect `type: "findings_prompt"` in the manifest.
 2. `AskUserQuestion`: "Scenario <id> (or object <name>) captured 0 findings — was this expected?"
-3. If intentional: call `update-meta <runDir> <meta-file> --nothing-durable` then `--resume`.
+3. If intentional: call `update-meta <runDir> <objectName> --nothing-durable true` then `--resume`.
 4. If not intentional: ask the user to re-run the scenario/object subagent and capture findings before resuming.
 
 ## Cost Tracking

@@ -46,6 +46,18 @@ const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 // Max times a stage can emit SPAWN_MANIFEST before erroring out
 const MAX_SPAWN_ATTEMPTS = 3
 
+/**
+ * Guard against path traversal: reject ids/names that contain path separators or '..'.
+ * Throws with a descriptive error if the id is unsafe.
+ * @param {string} id
+ * @param {string} label — human-readable field name for the error message
+ */
+function assertSafeId(id, label) {
+  if (!id || /[/\\]/.test(id) || id.split(/[/\\]/).includes('..')) {
+    throw new Error(`Invalid ${label} "${id}": must not contain path separators or '..'`)
+  }
+}
+
 // Parse CLI args
 function parseArgs(argv) {
   const [stage, runDir, ...rest] = argv
@@ -1245,6 +1257,7 @@ async function main() {
       console.error('Usage: runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>')
       process.exit(1)
     }
+    assertSafeId(opts.metaId, 'metaId')
     const candidates = [
       join(opts.runDir, `scenario_meta_${opts.metaId}.json`),
       join(opts.runDir, `object_meta_${opts.metaId}.json`),
@@ -1271,6 +1284,7 @@ async function main() {
       console.error('Usage: runStage.mjs write-object-meta <runDir> <objectName> --created <true|false> --object-result-path <path> [--findings-count N] [--agent-name X] [--fallback-used true|false]')
       process.exit(1)
     }
+    assertSafeId(opts.objectName, 'objectName')
     if (opts.findingsCount === undefined) {
       console.error(`FINDINGS_COUNT_MISSING\n  object_name: ${opts.objectName}\n  Recovery: orchestrator must compute findings.jsonl line delta and pass --findings-count`)
     }
@@ -1473,6 +1487,7 @@ export async function writeScenarioMeta(runDir, scenarioId, fields = {}) {
  * I/O: write object_meta_<name>.json. Stage-5 analogue of writeScenarioMeta.
  */
 export async function writeObjectMeta(runDir, objectName, fields = {}) {
+  assertSafeId(objectName, 'objectName')
   const meta = {
     object_name: objectName,
     object_result_path: fields.object_result_path ?? null,
