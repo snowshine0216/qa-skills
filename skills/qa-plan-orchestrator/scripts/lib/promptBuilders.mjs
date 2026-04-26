@@ -382,6 +382,15 @@ ${USAGE_REPORTING_INSTRUCTION}`
   return prependRoundFeedback(baseText, runDir, phaseId, task)
 }
 
+const ROUND_TRACKED_PHASES = new Set(['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6'])
+
+function resolvePhaseOutputFile(phaseId, runDir, task = {}, kind = 'agent') {
+  if (!ROUND_TRACKED_PHASES.has(phaseId)) return join(runDir, `${phaseId}_output.md`)
+  const round = getNextPhaseRound(task, phaseId)
+  const suffix = kind === 'review' ? 'review_output' : 'output'
+  return join(runDir, `${phaseId}_${suffix}_r${round}.md`)
+}
+
 function resolvePhasePaths(phaseId, featureId, runDir, task = {}) {
   const currentDraft = resolveLatestDraftPath(task, runDir)
   const outputDrafts = {
@@ -510,8 +519,9 @@ export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task) {
   return {
     agentId: phaseId,
     prompt: getNormalizedTaskText(request),
-    outputFile: join(runDir, `${phaseId}_output.md`),
+    outputFile: resolvePhaseOutputFile(phaseId, runDir, task),
     outputDraftPath: request.source?.output_draft_path || '',
+    inputDraftPath: request.source?.input_draft_path || '',
   }
 }
 
@@ -560,8 +570,9 @@ ${USAGE_REPORTING_INSTRUCTION}`
     agentId: phaseId,
     agentName: 'qa-reviewer',
     prompt: finalPrompt,
-    outputFile: join(runDir, `${phaseId}_review_output.md`),
+    outputFile: resolvePhaseOutputFile(phaseId, runDir, task, 'review'),
     outputDraftPath: paths.outputDraftPath || '',
+    inputDraftPath: paths.inputDraftPath || '',
   }
 }
 

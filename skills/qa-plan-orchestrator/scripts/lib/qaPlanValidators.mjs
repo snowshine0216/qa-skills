@@ -1858,6 +1858,12 @@ export function validateArtifactInventoryCoverage(reviewNotes) {
   return { ok: failures.length === 0, failures, warnings: [] };
 }
 
+export function validateNoDraftUsageSection(content) {
+  return /^##\s+Usage\s*$/m.test(String(content || ''))
+    ? { ok: false, failures: ['Draft markdown must not contain ## Usage; usage belongs in the phase output summary.'], warnings: [] }
+    : { ok: true, failures: [], warnings: [] }
+}
+
 /**
  * Extract bypass-review entries from advisory section for audit logging.
  * Returns array of { findingId, reviewerId, reason } objects.

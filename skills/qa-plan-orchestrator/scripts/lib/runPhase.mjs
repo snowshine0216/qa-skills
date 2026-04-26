@@ -58,6 +58,7 @@ import {
   validateJourneySynthesisTablePresent,
   validateJourneySynthesisTablePreservation,
   validateArtifactInventoryCoverage,
+  validateNoDraftUsageSection,
 } from './qaPlanValidators.mjs'
 import {
   buildPhase1Agents,
@@ -72,6 +73,14 @@ import { copyFixtures, loadManifest, validateManifest } from './evalFixtures.mjs
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 import { toSnakeCase } from './validatorLabels.mjs'
+
+export async function seedOutputDraftCopy({ inputDraftPath, outputDraftPath }) {
+  if (!inputDraftPath || !outputDraftPath) return
+  if (await fileExists(outputDraftPath)) return
+  if (!(await fileExists(inputDraftPath))) return
+  await mkdir(dirname(outputDraftPath), { recursive: true })
+  await copyFile(inputDraftPath, outputDraftPath)
+}
 
 const PHASE_TO_GATE = {
   phase1: 'phase_1_evidence_gathering',
@@ -427,9 +436,17 @@ async function runSpawnPhase(featureId, runDir, phaseId) {
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
     requireOrchestratorBridge(phaseId)
     const agent = await buildSinglePhaseReviewAgent(phaseId, featureId, runDir, state.task)
+    await seedOutputDraftCopy({
+      inputDraftPath: agent.inputDraftPath,
+      outputDraftPath: agent.outputDraftPath,
+    })
     await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, agentName: agent.agentName, outputDraftPath: agent.outputDraftPath })
   } else {
     const agent = await buildSinglePhaseAgent(phaseId, featureId, runDir, state.task)
+    await seedOutputDraftCopy({
+      inputDraftPath: agent.inputDraftPath,
+      outputDraftPath: agent.outputDraftPath,
+    })
     await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId })
   }
 
@@ -579,6 +596,7 @@ async function postValidatePhase4a(featureId, runDir, state) {
     { label: 'phase4a subcategory draft', result: validatePhase4aSubcategoryDraft(content, buildDesignValidationContext(state.task)) },
     { label: 'phase4a draft', result: validateExecutableSteps(content) },
     { label: 'phase4a journey synthesis table', result: validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }) },
+    { label: 'phase4a draft usage section', result: validateNoDraftUsageSection(content) },
   ])
   state.task.current_phase = 'phase_4a_subcategory_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4a')
@@ -605,6 +623,7 @@ async function postValidatePhase4b(runDir, state) {
     { label: 'phase4b hierarchy', result: validateXMindMarkHierarchy(content) },
     { label: 'phase4b executable steps', result: validateExecutableSteps(content) },
     { label: 'phase4b e2e minimum', result: validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }) },
+    { label: 'phase4b draft usage section', result: validateNoDraftUsageSection(content) },
   ])
   state.task.current_phase = 'phase_4b_top_category_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4b')
@@ -656,6 +675,7 @@ async function postValidatePhase5a(featureId, runDir, state) {
       unsatisfiedBlockingRequirements: collectUnsatisfiedBlockingRequirements(requestFulfillment),
       unresolvedPackRows: collectUnresolvedPackRows(coverageLedger?.candidates || []),
     }) },
+    { label: 'phase5a draft usage section', result: validateNoDraftUsageSection(afterContent) },
   ])
 
   logBypassEntries(state.run, 'phase5a', reviewDeltaContent)
@@ -696,6 +716,7 @@ async function postValidatePhase5b(featureId, runDir, state) {
       unresolvedBlockingAnalogRowIds: collectUnresolvedBlockingAnalogRowIds(coverageLedger?.candidates || []),
     }) },
     { label: 'phase5b checkpoint delta', result: validateCheckpointDelta(checkpointDeltaContent) },
+    { label: 'phase5b draft usage section', result: validateNoDraftUsageSection(afterContent) },
   ])
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const unsatisfiedBlockingRequirements = collectUnsatisfiedBlockingRequirements(requestFulfillment)
@@ -741,6 +762,7 @@ async function postValidatePhase6(runDir, state) {
       beforeContent,
       afterContent: draftContent,
     }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 draft usage section', result: validateNoDraftUsageSection(draftContent), advisoryContext: advisoryCtx6 },
   ])
 
   state.task.current_phase = 'phase_6_quality_refactor'

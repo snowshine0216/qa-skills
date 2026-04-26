@@ -12,5 +12,9 @@ Analog-gate placement rule: required analog gate row IDs (e.g. \`(BCIN-7799)\`, 
 
 Negative few-shot (analog gate placement):
 - WRONG: analog gate ID appears only at indent-20 inside a sub-step
-- CORRECT: analog gate ID appears on the \`* <P1> Scenario title (BCIN-7799)\` line at indent-8`
+- CORRECT: analog gate ID appears on the \`* <P1> Scenario title (BCIN-7799)\` line at indent-8
+
+Minimum canonical scenario rule: Phase 6 is validated with minScenariosPerCanonical = 2. Every canonical top layer must have at least two scenario lines. If a layer has one scenario, split it, add an evidence-backed second scenario, or merge it into the correct canonical layer before writing the final draft.
+
+Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.`
 }

@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.13.1.0] - 2026-04-26
+
+### Added
+- **Phase lifecycle tracking**: `run.sh` now emits `open`/`close`/`fail` lifecycle events per phase attempt via `costTrackerHook.mjs`. Cost reports can now distinguish phases that ran to completion, failed, or were skipped — previously all phases were reported as complete regardless of outcome.
+- **Round-versioned output files**: Phase output files (`phase4a_output.md`, `phase4b_output.md`, etc.) are now versioned per round (`phase4a_output_r1.md`, `phase4a_output_r2.md`) so each retry round keeps its own artifact. The cost tracker aggregates usage across all rounds.
+- **Draft seed copy**: When a review phase (`phase5a`, `phase5b`) runs a fresh round, the previous draft is automatically seeded into the new output draft path so the reviewer agent starts from the correct checkpoint rather than an empty file.
+- **Draft `## Usage` validator**: All draft phases (phase4a–phase6) now validate that the agent did not write a `## Usage` section inside the draft. Usage blocks belong only in the phase output summary — this prevents cost tracker mismatches and double-counting.
+- **`phaseLifecycle.mjs`**: New module that reads `task.json` and `cost_events.jsonl` to decide whether a phase should `open`, `skip` (already complete), or `resume` (open attempt exists). Replaces the ad-hoc `current_round_for_phase` bash function in `run.sh`.
+- **`lifecycle.mjs` (cost-tracker)**: Pure lifecycle event builders (`buildOpenEvent`, `buildCloseEvent`, `buildFailEvent`, `buildSkippedEvent`) and query helpers (`findOpenAttempt`, `isAttemptOpen`, `shouldSkipStageRow`). Used by both the hook CLI and the aggregator.
+- **Journey Synthesis Table preservation prompt**: Phase4b prompt now explicitly instructs the agent to copy the Journey Synthesis Table from the input draft verbatim. Row-count preservation is validator-enforced.
+
+### Changed
+- **`costHookBridge.mjs` stage map**: All phase entries now include a `stage` field. Round-tracked phases generate one entry per completed round (`phase4a::attempt::1`, `phase4a::attempt::2`, etc.) so usage is aggregated per attempt, not just the latest.
+- **`usageParser.mjs` normalization**: `normalizeStageFileEntry` now accepts a `stageKey` fallback and propagates `stage` through normalized entries. Candidates can now carry `estimate: false` to suppress fallback estimation.
+- **`aggregateEvents` (cost-tracker)**: Skipped stages are now filtered out of the final rows (via `shouldSkipStageRow`). Stage rows include `status` and `error` fields when present. `effectiveTotal` hoisted to module scope (was accidentally shadowed by a same-named parameter).
+- **`run.sh` `run_phase` function**: Replaced `current_round_for_phase` bash logic with `phaseLifecycle.mjs` for skip/resume decisions. Fail output truncated to 2048 chars to prevent oversized CLI args. `PHASE_ALREADY_COMPLETE` now emits a `close` event.
+- **Phase prompt `outputFile` resolution**: `buildSinglePhaseAgent` and `buildSinglePhaseReviewAgent` now call `resolvePhaseOutputFile` which picks the round-versioned path for round-tracked phases.
+
+### Fixed
+- `costHookBridge.mjs` `phase1Entry` was missing `stage` field — lifecycle events for phase1 had no stage context.
+- `aggregateEvents` had a shadowed `effectiveTotal` parameter that silently used the parameter instead of the module-level function.
+- `isObjectCandidate` check in `usageParser.mjs` was being evaluated inside the candidates loop on every iteration; hoisted before the loop.
+- `run.sh` did not call the close hook when a phase returned `PHASE_ALREADY_COMPLETE` — lifecycle attempts for skipped phases remained permanently open in `cost_events.jsonl`.
+- Integration test timeouts: `runShLifecycle.test.mjs` spawnSync and vitest timeouts increased to 60s/70s to accommodate multi-phase node startup latency.
+
 ## [0.13.0.0] - 2026-04-26
 
 ### Added
