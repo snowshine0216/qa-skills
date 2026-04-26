@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { buildFinalReportPrompt, buildFinalReportManifest } from '../lib/finalReportBuilder.mjs'
 
 const sampleResults = [
-  { scenario_id: 'scenario-01', status: 'pass', steps_total: 3, steps_pass: 3, observations: ['o1'], lessons_out: [{ summary: 'lesson1' }] },
-  { scenario_id: 'scenario-02', status: 'fail', steps_total: 4, steps_pass: 2, observations: ['fail-obs'], lessons_out: [] },
+  { scenario_id: 'scenario-01', status: 'pass', steps_total: 3, steps_pass: 3, observations: ['o1'], lessons: [{ summary: 'lesson1' }] },
+  { scenario_id: 'scenario-02', status: 'fail', steps_total: 4, steps_pass: 2, observations: ['fail-obs'], lessons: [] },
 ]
 
 describe('buildFinalReportPrompt', () => {
@@ -22,6 +22,7 @@ describe('buildFinalReportPrompt', () => {
     expect(prompt).toContain('Fail: 1')
     expect(prompt).toContain('scenario-01')
     expect(prompt).toContain('scenario-02')
+    expect(prompt).toContain('lesson1')
     expect(prompt).toContain('/abs/run/final_report.md')
   })
 })
