@@ -147,3 +147,20 @@ function summarize(scenarios) {
   }
   return out
 }
+
+const TERMINAL = new Set(['pass', 'fail', 'blocked', 'skipped', 'degraded'])
+
+// Pure: combine the freshly-parsed scenarios with the persisted task.scenarios
+// so terminal statuses survive re-parse. Returns a new array sorted by parsed order;
+// task entries with no matching parsed id are dropped.
+export function reconcileScenariosWithTask(parsedScenarios, taskScenarios = []) {
+  const taskById = new Map(taskScenarios.map(s => [s.id, s]))
+  return parsedScenarios.map(parsed => {
+    const taskEntry = taskById.get(parsed.id)
+    if (!taskEntry) return parsed
+    if (TERMINAL.has(taskEntry.status)) {
+      return { ...parsed, status: taskEntry.status }
+    }
+    return parsed
+  })
+}
