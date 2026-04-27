@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -27,6 +27,7 @@ import {
 import { buildRuntimeSetup } from './runtimeEnv.mjs'
 import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coverageLedger.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './wikiHelpers.mjs'
+import { convertMarkdownToXmindmark } from './xmindmarkConverter.mjs'
 import {
   evaluateEvidenceCompleteness,
   evaluateSourceArtifactCompleteness,
@@ -359,20 +360,44 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   await assertRequestFulfillmentReady(featureId, runDir, state.run)
   const sourcePath = await selectPromotionSource(runDir, state.task)
   const finalPath = join(runDir, 'qa_plan_final.md')
+  const archiveTimestamp = nowCompactTimestamp()
   if (await fileExists(finalPath)) {
-    const archiveName = `qa_plan_final_${nowCompactTimestamp()}.md`
+    const archiveName = `qa_plan_final_${archiveTimestamp}.md`
     await rename(finalPath, join(runDir, archiveName))
   }
 
   await copyFile(sourcePath, finalPath)
   const lineage = await buildFinalizationLineage(featureId, runDir)
+  const finalizationRecordPath = join(runDir, 'context', `finalization_record_${featureId}.md`)
   await writeFile(
-    join(runDir, 'context', `finalization_record_${featureId}.md`),
+    finalizationRecordPath,
     `# Finalization Record\n\n- Source: ${sourcePath}\n- Promoted at: ${new Date().toISOString()}\n\n## Supporting Context Lineage\n${lineage.supporting}\n\n## Deep Research Lineage\n${lineage.research}\n`,
     'utf8'
   )
 
   await generateFinalPlanSummaryFromRunDir(featureId, runDir)
+
+  // XMindMark companion artifact — see
+  // docs/superpowers/specs/2026-04-27-qa-plan-orchestrator-xmindmark-design.md.
+  // Warn-and-continue on failure: qa_plan_final.md is the canonical artifact.
+  const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
+  let xmindmarkWritten = false
+  try {
+    if (await fileExists(xmindmarkPath)) {
+      const xmindmarkArchive = `qa_plan_final_${archiveTimestamp}.xmindmark`
+      await rename(xmindmarkPath, join(runDir, xmindmarkArchive))
+    }
+    const finalMd = await readFile(finalPath, 'utf8')
+    await writeFile(xmindmarkPath, convertMarkdownToXmindmark(finalMd), 'utf8')
+    await appendFile(
+      finalizationRecordPath,
+      `\n## XMindMark companion\n\n- File: \`qa_plan_final.xmindmark\`\n- To render as XMind: paste the file contents into <https://markxmind.js.org/> and export.\n`,
+      'utf8'
+    )
+    xmindmarkWritten = true
+  } catch (error) {
+    console.log(`XMINDMARK_CONVERT_FAILED: ${error.message}`)
+  }
 
   state.task.current_phase = 'phase_7_finalization'
   state.task.overall_status = 'completed'
@@ -404,6 +429,9 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 
   await saveState(state)
   console.log(`PHASE_7_COMPLETE: ${finalPath}`)
+  if (xmindmarkWritten) {
+    console.log(`PHASE_7_COMPLETE_XMINDMARK: ${xmindmarkPath}`)
+  }
   console.log('[wiki] Ingest advisory: run the following to feed lessons back into the wiki:')
   console.log(`[wiki]   bash skills/strategy-knowledge/scripts/run.sh collect --source qa-plan-orchestrator --run ${featureId}`)
   console.log(`[wiki]   bash skills/strategy-knowledge/scripts/run.sh compile --source qa-plan-orchestrator --run ${featureId}`)
