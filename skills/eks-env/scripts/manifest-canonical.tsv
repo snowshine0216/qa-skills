@@ -16,6 +16,7 @@ web	web/config/xml/htmlSanitizerConfig.json	web/webapps/web-wa-default/WEB-INF/x
 web	web/config/xml/logger.properties	web/webapps/web-wa-default/WEB-INF/xml/logger.properties
 web	web/config/xml/sys_defaults.properties	web/webapps/web-wa-default/WEB-INF/xml/sys_defaults.properties
 web	web/config/xml/web.xml	web/webapps/web-wa-default/WEB-INF/web.xml
+web	web/auth/Oidc/OidcConfig.json	web/webapps/web-wa-default/WEB-INF/classes/auth/Oidc/OidcConfig.json
 web	web/auth/Oidc/custom	web/webapps/web-wa-default/WEB-INF/classes/auth/custom	path-renamed
 web	web/resources/SAML/IDPMetadata.xml	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/IDPMetadata.xml
 web	web/resources/SAML/MstrSamlConfig.xml	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/MstrSamlConfig.xml
