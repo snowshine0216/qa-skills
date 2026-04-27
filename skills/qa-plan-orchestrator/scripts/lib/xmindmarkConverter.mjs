@@ -18,7 +18,10 @@ const LEADING_STAR_RE = /^(\s*)\* /
  * @returns {string}
  */
 export function convertMarkdownToXmindmark(markdown) {
-  const lines = markdown.split('\n')
+  // Mimic Python's str.splitlines(): split on \n but do not produce a trailing
+  // empty string when the input ends with a newline (unlike String.split('\n')).
+  const raw = markdown.split('\n')
+  const lines = raw[raw.length - 1] === '' ? raw.slice(0, -1) : raw
   const out = []
 
   for (const line of lines) {
