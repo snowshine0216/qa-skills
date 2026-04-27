@@ -257,11 +257,90 @@ phase_5_push_rollout() {
   end_stage 5 push-rollout "$iso" "$ms" pass "pushed (${sz} B verified on-pod); rollout completed"
 }
 
+# ---------- Phase 6 — smoke validation ----------
+phase_6_smoke() {
+  read iso ms <<< "$(begin_stage 6 smoke)"
+  log "=== Phase 6 — smoke validation ==="
+  local fails=0 results=()
+
+  # 1. DNS
+  local dns_ip
+  dns_ip=$(getent hosts "$DNS" 2>/dev/null | awk '{print $1; exit}')
+  [[ -z "$dns_ip" ]] && dns_ip=$(dscacheutil -q host -a name "$DNS" 2>/dev/null | awk '/ip_address/ {print $2; exit}')
+  if [[ "$dns_ip" =~ ^10\.16\.34\.(11|12|13|14|15)$ ]]; then
+    results+=("DNS → $dns_ip ✅")
+  else
+    results+=("DNS → ${dns_ip:-unresolved} ❌"); fails=$((fails+1))
+  fi
+
+  # 2. GET /MicroStrategyLibrary/
+  local lib_code
+  lib_code=$(curl -s -o /dev/null -w "%{http_code}" "https://${DNS}/MicroStrategyLibrary/" -k --max-time 10 -L || echo "000")
+  [[ "$lib_code" == "200" || "$lib_code" == "303" ]] \
+      && results+=("GET /MicroStrategyLibrary/ → $lib_code ✅") \
+      || { results+=("GET /MicroStrategyLibrary/ → $lib_code ❌"); fails=$((fails+1)); }
+
+  # 3. GET /MicroStrategyLibrary/api/sessions  (expect 401)
+  local api_code
+  api_code=$(curl -s -o /dev/null -w "%{http_code}" "https://${DNS}/MicroStrategyLibrary/api/sessions" -k --max-time 10 || echo "000")
+  [[ "$api_code" == "401" ]] \
+      && results+=("GET /api/sessions → 401 ✅") \
+      || { results+=("GET /api/sessions → $api_code ❌"); fails=$((fails+1)); }
+
+  # 4. On-pod file + sentinel keys
+  local on_pod_size sentinels=("iserver.default.hostname=${EKS_ENV_ID}-iserver-0" "auth.modes.available=" "cookie.att.sameSite=NONE")
+  on_pod_size=$(eks_exec stat -c%s "$EKS_CONFIG_PATH" 2>>"$LOG" || echo "0")
+  local missing=""
+  for k in "${sentinels[@]}"; do
+    eks_exec grep -qF "$k" "$EKS_CONFIG_PATH" 2>>"$LOG" || missing="$missing $k"
+  done
+  if [[ -z "$missing" && "$on_pod_size" -gt 100 ]]; then
+    results+=("on-pod size $on_pod_size B + sentinel keys present ✅")
+  else
+    results+=("on-pod check FAIL (missing:$missing, size=$on_pod_size) ❌"); fails=$((fails+1))
+  fi
+
+  # 5. Library log scan
+  local lib_pod
+  lib_pod=$(kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" get pods -o name 2>>"$LOG" \
+            | sed 's|^pod/||' | grep -E "^${EKS_ENV_ID}-library-" | head -1)
+  if [[ -n "$lib_pod" ]]; then
+    if kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" logs --tail=50 "$lib_pod" 2>>"$LOG" \
+         | grep -E -i 'error|exception|fatal' > "$RUN_DIR/library-errors.txt"; then
+      results+=("Library log scan ❌ (see library-errors.txt)"); fails=$((fails+1))
+    else
+      results+=("Library log scan ✅ (no errors in last 50 lines)")
+      rm -f "$RUN_DIR/library-errors.txt"
+    fi
+  else
+    results+=("Library log scan ❌ (no pod found)"); fails=$((fails+1))
+  fi
+
+  # 6. Set-Cookie SameSite=None
+  if curl -s -I "https://${DNS}/MicroStrategyLibrary/" -k --max-time 10 -L 2>>"$LOG" \
+       | grep -i 'Set-Cookie' | grep -qi 'SameSite=None'; then
+    results+=("Set-Cookie SameSite=None ✅")
+  else
+    results+=("Set-Cookie SameSite=None ❌"); fails=$((fails+1))
+  fi
+
+  printf '%s\n' "${results[@]}" > "$RUN_DIR/smoke.txt"
+
+  if [[ $fails -eq 0 ]]; then
+    end_stage 6 smoke "$iso" "$ms" pass "all 6 checks passed"
+  else
+    end_stage 6 smoke "$iso" "$ms" fail "$fails of 6 smoke checks failed (see smoke.txt)"
+    emit_progress
+    exit 1
+  fi
+}
+
 phase_0_auth
 phase_1_discovery
 phase_2_pull_tanzu
 phase_3_snapshot_eks
 phase_4_merge
 [[ $DRY_RUN -eq 0 ]] && phase_5_push_rollout
-log "Phases 0–5 done; Phase 6 (smoke) not yet wired"
+[[ $DRY_RUN -eq 0 ]] && phase_6_smoke
+log "config-only run complete"
 emit_progress
