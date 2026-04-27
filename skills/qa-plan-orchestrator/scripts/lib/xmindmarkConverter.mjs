@@ -18,9 +18,12 @@ const LEADING_STAR_RE = /^(\s*)\* /
  * @returns {string}
  */
 export function convertMarkdownToXmindmark(markdown) {
-  // Mimic Python's str.splitlines(): split on \n but do not produce a trailing
-  // empty string when the input ends with a newline (unlike String.split('\n')).
-  const raw = markdown.split('\n')
+  // Mimic Python's str.splitlines() for common Markdown inputs by splitting on
+  // CRLF, LF, or bare CR line endings without leaving trailing '\r' characters.
+  // String.prototype.split with this regex still produces a trailing empty element
+  // when the input ends with a newline, so strip it to preserve the
+  // no-trailing-empty-line behavior.
+  const raw = markdown.split(/\r\n|\r|\n/)
   const lines = raw[raw.length - 1] === '' ? raw.slice(0, -1) : raw
   const out = []
 

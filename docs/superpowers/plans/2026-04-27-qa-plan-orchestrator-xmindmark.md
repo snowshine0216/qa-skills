@@ -14,12 +14,12 @@
 
 A handful of facts the implementer needs in front of them:
 
-- **Working tree:** `/Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/sharp-grothendieck-5ed77d/`. All file paths in this plan are relative to that root unless otherwise stated.
+- **Working tree:** Use the current checkout / repo root. All file paths in this plan are relative to the repo root unless otherwise stated.
 - **Test command:** `npm test` runs both vitest and bats. For tight loops use `npm run test:vitest`. To run a single test file: `npx vitest run skills/qa-plan-orchestrator/scripts/test/<file>.test.mjs` from the repo root, or `npm test -- <file>` from inside `skills/qa-plan-orchestrator/`. The orchestrator package has its own `package.json` (`skills/qa-plan-orchestrator/package.json`) with `"test": "vitest run"`.
 - **Pure-helper module pattern to mirror:** [skills/qa-plan-orchestrator/scripts/lib/wikiHelpers.mjs](../../../skills/qa-plan-orchestrator/scripts/lib/wikiHelpers.mjs) — JSDoc + named exports, no I/O. The corresponding test file is [skills/qa-plan-orchestrator/scripts/test/wikiHelpers.test.mjs](../../../skills/qa-plan-orchestrator/scripts/test/wikiHelpers.test.mjs).
 - **Fixture-loading pattern to mirror:** [skills/qa-plan-orchestrator/scripts/test/phaseDescriptions.byteIdentical.test.mjs:9-13](../../../skills/qa-plan-orchestrator/scripts/test/phaseDescriptions.byteIdentical.test.mjs) — uses `fileURLToPath(import.meta.url)` to resolve fixtures relative to the test file.
 - **Phase 7 implementation today:** [skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs:357-410](../../../skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs). The plan adds code between line 375 (`generateFinalPlanSummaryFromRunDir`) and line 381 (the Feishu try/catch).
-- **Validated fixture pair lives at** `output/qa-plan-orchestrator/BCIN-7624/qa_plan_final.md` and `qa_plan_final.xmindmark` in the *non-worktree* repo (`/Users/xuyin/Documents/Repository/qa-skills/output/...`). They are operator output and not in git; you will copy them into a committed fixtures directory in Task 4.
+- **Validated fixture pair:** Use the `qa_plan_final.md` / `qa_plan_final.xmindmark` pair produced by the BCIN-7624 operator run from this repository's `output/qa-plan-orchestrator/BCIN-7624/` location as the source material, then copy them into the committed fixtures directory `skills/qa-plan-orchestrator/scripts/test/fixtures/xmindmark/` in Task 4.
 - **The existing Python converter** lives at [skills/qa-plan-orchestrator/scripts/convert_to_xmindmark.py](../../../skills/qa-plan-orchestrator/scripts/convert_to_xmindmark.py). Read it once before starting Task 1 — it is the *exact* algorithm being ported, and the rule order matters. It will be deleted in Task 7.
 
 ## File structure
@@ -325,9 +325,9 @@ Run from repo root:
 
 ```bash
 mkdir -p skills/qa-plan-orchestrator/scripts/test/fixtures/xmindmark
-cp /Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-7624/qa_plan_final.md \
+cp output/qa-plan-orchestrator/BCIN-7624/qa_plan_final.md \
    skills/qa-plan-orchestrator/scripts/test/fixtures/xmindmark/qa_plan_final.md
-cp /Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-7624/qa_plan_final.xmindmark \
+cp output/qa-plan-orchestrator/BCIN-7624/qa_plan_final.xmindmark \
    skills/qa-plan-orchestrator/scripts/test/fixtures/xmindmark/qa_plan_final.xmindmark
 ```
 
