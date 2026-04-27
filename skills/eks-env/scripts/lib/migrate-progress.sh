@@ -30,6 +30,7 @@ eks_namespace=$(_hval eks_namespace)
 eks_iserver_pod=$(_hval eks_iserver_pod)
 dns=$(_hval dns)
 eks_env_id=$(_hval eks_env_id)
+eks_kubeconfig=$(_hval eks_kubeconfig)
 
 # Determine overall result: PASS if every row is pass; otherwise FAIL @ first failed phase.
 overall="pass"
@@ -132,11 +133,11 @@ echo "## Rollback"
 echo
 cat <<EOF
 \`\`\`bash
-kubectl --kubeconfig "/Users/xuyin/Documents/Repository/eks/${eks_namespace}.kubeconfig" \\
+kubectl --kubeconfig "${eks_kubeconfig}" \\
   -n "${eks_namespace}" exec -i "${eks_iserver_pod}" -c "${eks_iserver_pod%-0}" -- \\
   sh -c 'base64 -d > /opt/mstr/ContainerState/library/webapps/library-wa-default/WEB-INF/classes/config/configOverride.properties' \\
   < ${RUN_DIR}/eks-current/configOverride.properties.b64
-kubectl --kubeconfig "/Users/xuyin/Documents/Repository/eks/${eks_namespace}.kubeconfig" \\
+kubectl --kubeconfig "${eks_kubeconfig}" \\
   -n "${eks_namespace}" rollout restart deployment/${eks_env_id}-library
 \`\`\`
 EOF

@@ -10,8 +10,8 @@ full mode covers the whole library + web persisted-files surface.
    `SERVICE_DISRUPTION` for unrelated reasons — Library + biweb pods
    themselves must be `Running`).
 2. You have authenticated to all relevant tanzu clusters via `login_auto`
-   (in `~/.zshrc`) and the matching EKS kubeconfig is in
-   `/Users/xuyin/Documents/Repository/eks/`.
+   (in `~/.zshrc`) and the matching EKS kubeconfig is in `~/.eks/`
+   (convention: `~/.eks/<eks_namespace>.kubeconfig`).
 3. The alias has an entry in `skills/eks-env/scripts/migration-config.json`.
 
 ## Quick start
@@ -69,7 +69,7 @@ Append a block to `skills/eks-env/scripts/migration-config.json`:
 "newalias": {
   "tanzu_context": "tkgs-cluster-X",
   "tanzu_namespace": "mstr-env-mci-newalias-dev",
-  "eks_kubeconfig": "/Users/xuyin/Documents/Repository/eks/env-XYZ.kubeconfig",
+  "eks_kubeconfig": "~/.eks/env-XYZ.kubeconfig",
   "eks_namespace": "env-XYZ",
   "dns": "mci-newalias-dev.hypernow.microstrategy.com"
 }

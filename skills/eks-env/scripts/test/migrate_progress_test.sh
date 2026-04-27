@@ -27,8 +27,8 @@ phase_id	name	status	started_at	finished_at	duration_ms	summary
 6	smoke	pass	2026-04-27T13:43:16Z	2026-04-27T13:43:25Z	9000	all 6 checks passed
 EOF
 cat > "$tmp/header.tsv" <<'EOF'
-alias	mode	tanzu_context	tanzu_namespace	tanzu_iserver_pod	eks_namespace	eks_iserver_pod	dns	eks_env_id
-jlonq	config-only	tkgs-cluster-b	mstr-env-mci-jlonq-dev	mci-jlonq-dev-iserver-0	env-o0glv9rywnajqv7i	mstr-env-xyd9e-iserver-0	mci-jlonq-dev.hypernow.microstrategy.com	mstr-env-xyd9e
+alias	mode	tanzu_context	tanzu_namespace	tanzu_iserver_pod	eks_namespace	eks_iserver_pod	dns	eks_env_id	eks_kubeconfig
+jlonq	config-only	tkgs-cluster-b	mstr-env-mci-jlonq-dev	mci-jlonq-dev-iserver-0	env-o0glv9rywnajqv7i	mstr-env-xyd9e-iserver-0	mci-jlonq-dev.hypernow.microstrategy.com	mstr-env-xyd9e	~/.eks/env-o0glv9rywnajqv7i.kubeconfig
 EOF
 bash "$RENDERER" "$tmp" > "$tmp/progress.md" 2>&1 || { echo "FAIL renderer crashed"; exit 1; }
 assert_contains "$tmp/progress.md" "Result: ✅ PASS" "all-pass renders Result PASS"

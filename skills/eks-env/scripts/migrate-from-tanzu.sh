@@ -54,6 +54,7 @@ while (($#)); do
 done
 
 [[ -n "$ALIAS" ]] || { usage; exit 2; }
+[[ "$ALIAS" =~ ^[a-z0-9]+$ ]] || { echo "error: alias must be lowercase alphanumeric (got: $ALIAS)" >&2; exit 2; }
 [[ "$MODE" == "config-only" || "$MODE" == "full" ]] || { echo "invalid --mode: $MODE" >&2; exit 2; }
 
 # ---------- output dir ----------
@@ -80,8 +81,8 @@ EKS_CTR=""
 
 write_header() {
   cat > "$RUN_DIR/header.tsv" <<EOF
-alias	mode	tanzu_context	tanzu_namespace	tanzu_iserver_pod	eks_namespace	eks_iserver_pod	dns	eks_env_id
-$ALIAS	$MODE	$TANZU_CTX	$TANZU_NS	$TANZU_POD	$EKS_NS	$EKS_POD	$DNS	$EKS_ENV_ID
+alias	mode	tanzu_context	tanzu_namespace	tanzu_iserver_pod	eks_namespace	eks_iserver_pod	dns	eks_env_id	eks_kubeconfig
+$ALIAS	$MODE	$TANZU_CTX	$TANZU_NS	$TANZU_POD	$EKS_NS	$EKS_POD	$DNS	$EKS_ENV_ID	$EKS_KCFG
 EOF
 }
 
@@ -195,8 +196,8 @@ phase_4_merge() {
   secrets=$(echo "$summary" | sed -n 's/^secrets_preserved: //p')
   behavior=$(echo "$summary" | sed -n 's/^behavior_changes: //p')
 
-  log "Unified diff (eks-current → merged):"
-  diff -u "$RUN_DIR/eks-current/configOverride.properties" "$merged" | tee "$RUN_DIR/eks-current/diff.txt" | head -80 || true
+  diff -u "$RUN_DIR/eks-current/configOverride.properties" "$merged" > "$RUN_DIR/eks-current/diff.txt" 2>/dev/null || true
+  log "Unified diff written → $RUN_DIR/eks-current/diff.txt"
 
   if [[ $DRY_RUN -eq 1 ]]; then
     end_stage 4 merge "$iso" "$ms" pass "DRY RUN — merged file written, no push"
