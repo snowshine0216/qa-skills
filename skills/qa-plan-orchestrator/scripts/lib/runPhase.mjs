@@ -75,6 +75,45 @@ import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 import { toSnakeCase } from './validatorLabels.mjs'
 
+/**
+ * Write the XMindMark companion artifact alongside qa_plan_final.md.
+ * Archives any prior .xmindmark file using archiveTimestamp, writes the new one,
+ * and appends a trailer to the finalization record.
+ * Warn-and-continue: returns false on I/O error so Phase 7 can proceed.
+ *
+ * @param {string} xmindmarkPath     - Absolute path to qa_plan_final.xmindmark
+ * @param {string} finalPath         - Absolute path to qa_plan_final.md (source)
+ * @param {string} finalizationRecordPath - Absolute path to finalization_record_*.md
+ * @param {string} archiveTimestamp  - Compact timestamp string for archive name
+ * @param {string} runDir            - Run output directory (for archive target)
+ * @returns {Promise<boolean>}       - true on success, false on failure
+ */
+export async function writeXmindmarkCompanion(
+  xmindmarkPath,
+  finalPath,
+  finalizationRecordPath,
+  archiveTimestamp,
+  runDir
+) {
+  try {
+    if (await fileExists(xmindmarkPath)) {
+      const xmindmarkArchive = `qa_plan_final_${archiveTimestamp}.xmindmark`
+      await rename(xmindmarkPath, join(runDir, xmindmarkArchive))
+    }
+    const finalMd = await readFile(finalPath, 'utf8')
+    await writeFile(xmindmarkPath, convertMarkdownToXmindmark(finalMd), 'utf8')
+    await appendFile(
+      finalizationRecordPath,
+      `\n## XMindMark companion\n\n- File: \`qa_plan_final.xmindmark\`\n- To render as XMind: paste the file contents into <https://markxmind.js.org/> and export.\n`,
+      'utf8'
+    )
+    return true
+  } catch (error) {
+    console.log(`XMINDMARK_CONVERT_FAILED: ${error.message}`)
+    return false
+  }
+}
+
 export async function seedOutputDraftCopy({ inputDraftPath, outputDraftPath }) {
   if (!inputDraftPath || !outputDraftPath) return
   if (await fileExists(outputDraftPath)) return
@@ -379,25 +418,14 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 
   // XMindMark companion artifact — see
   // docs/superpowers/specs/2026-04-27-qa-plan-orchestrator-xmindmark-design.md.
-  // Warn-and-continue on failure: qa_plan_final.md is the canonical artifact.
   const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
-  let xmindmarkWritten = false
-  try {
-    if (await fileExists(xmindmarkPath)) {
-      const xmindmarkArchive = `qa_plan_final_${archiveTimestamp}.xmindmark`
-      await rename(xmindmarkPath, join(runDir, xmindmarkArchive))
-    }
-    const finalMd = await readFile(finalPath, 'utf8')
-    await writeFile(xmindmarkPath, convertMarkdownToXmindmark(finalMd), 'utf8')
-    await appendFile(
-      finalizationRecordPath,
-      `\n## XMindMark companion\n\n- File: \`qa_plan_final.xmindmark\`\n- To render as XMind: paste the file contents into <https://markxmind.js.org/> and export.\n`,
-      'utf8'
-    )
-    xmindmarkWritten = true
-  } catch (error) {
-    console.log(`XMINDMARK_CONVERT_FAILED: ${error.message}`)
-  }
+  const xmindmarkWritten = await writeXmindmarkCompanion(
+    xmindmarkPath,
+    finalPath,
+    finalizationRecordPath,
+    archiveTimestamp,
+    runDir
+  )
 
   state.task.current_phase = 'phase_7_finalization'
   state.task.overall_status = 'completed'
