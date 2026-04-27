@@ -1,9 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.13.5.0] - 2026-04-27
 
 ### Added
 - **`xmindmarkConverter.mjs`**: Pure helper that converts `qa_plan_final.md` (standard Markdown) into XMindMark text suitable for <https://markxmind.js.org/>. Phase 7 of `qa-plan-orchestrator` now writes a `qa_plan_final.xmindmark` companion next to `qa_plan_final.md` on every successful finalization, and emits a `PHASE_7_COMPLETE_XMINDMARK: <path>` log line. A `## XMindMark companion` trailer is appended to `finalization_record_<id>.md`. Conversion failure logs `XMINDMARK_CONVERT_FAILED:` and does not block notifications or completion.
+- **`writeXmindmarkCompanion`** (exported helper in `runPhase.mjs`): Extracted from Phase 7 for testability. Handles archive-on-rerun (same timestamp as the `.md` archive), conversion, and finalization record append. Returns a boolean so callers can gate the `PHASE_7_COMPLETE_XMINDMARK` log. Covered by 3 integration tests (first-run, re-run archive, error path).
 
 ### Removed
 - **`skills/qa-plan-orchestrator/scripts/convert_to_xmindmark.py`**: Replaced by `xmindmarkConverter.mjs`. The Node port is byte-identical on the BCIN-7624 fixture (locked in by `xmindmarkConverter.golden.test.mjs`).
