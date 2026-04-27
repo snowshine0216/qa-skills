@@ -144,7 +144,87 @@ phase_1_discovery() {
   write_header   # back-fill eks_iserver_pod + eks_env_id
 }
 
+TANZU_CONFIG_PATH="/opt/mstr/ContainerState/library/config/configOverride.properties"
+EKS_CONFIG_PATH="/opt/mstr/ContainerState/library/webapps/library-wa-default/WEB-INF/classes/config/configOverride.properties"
+
+tanzu_exec() { kubectl --context "$TANZU_CTX" -n "$TANZU_NS" exec "$TANZU_POD" -c "$TANZU_CTR" -- "$@"; }
+eks_exec()   { kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" exec    "$EKS_POD"   -c "$EKS_CTR"   -- "$@"; }
+
+# ---------- Phase 2 — pull tanzu source ----------
+phase_2_pull_tanzu() {
+  read iso ms <<< "$(begin_stage 2 pull-tanzu)"
+  log "=== Phase 2 — pull tanzu configOverride.properties ==="
+  if ! tanzu_exec cat "$TANZU_CONFIG_PATH" > "$RUN_DIR/tanzu-source/configOverride.properties" 2>>"$LOG"; then
+    end_stage 2 pull-tanzu "$iso" "$ms" fail "tanzu cat failed"
+    fail_run "could not pull tanzu configOverride"
+  fi
+  local sz
+  sz=$(wc -c < "$RUN_DIR/tanzu-source/configOverride.properties")
+  end_stage 2 pull-tanzu "$iso" "$ms" pass "configOverride.properties pulled (${sz} B)"
+}
+
+# ---------- Phase 3 — snapshot EKS-current ----------
+phase_3_snapshot_eks() {
+  read iso ms <<< "$(begin_stage 3 snapshot-eks)"
+  log "=== Phase 3 — snapshot EKS-current configOverride.properties ==="
+  if ! eks_exec cat "$EKS_CONFIG_PATH" > "$RUN_DIR/eks-current/configOverride.properties" 2>>"$LOG"; then
+    end_stage 3 snapshot-eks "$iso" "$ms" fail "eks cat failed"
+    fail_run "could not snapshot EKS configOverride"
+  fi
+  base64 < "$RUN_DIR/eks-current/configOverride.properties" > "$RUN_DIR/eks-current/configOverride.properties.b64"
+  local sz
+  sz=$(wc -c < "$RUN_DIR/eks-current/configOverride.properties")
+  end_stage 3 snapshot-eks "$iso" "$ms" pass "snapshot saved (${sz} B); rollback ready"
+}
+
+# ---------- Phase 4 — auto-merge ----------
+phase_4_merge() {
+  read iso ms <<< "$(begin_stage 4 merge)"
+  log "=== Phase 4 — auto-merge ==="
+  local merged="$RUN_DIR/configOverride.properties.merged"
+  local summary
+  if ! summary=$(python3 "$MERGE" \
+       --tanzu-source "$RUN_DIR/tanzu-source/configOverride.properties" \
+       --eks-current "$RUN_DIR/eks-current/configOverride.properties" \
+       --alias "$ALIAS" \
+       --eks-env-id "$EKS_ENV_ID" \
+       --out "$merged" 2>>"$LOG"); then
+    end_stage 4 merge "$iso" "$ms" fail "merge script exited non-zero"
+    fail_run "merge failed — see $LOG"
+  fi
+  echo "$summary" | tee -a "$LOG"
+
+  local subs secrets behavior
+  subs=$(echo "$summary" | sed -n 's/^substitutions: //p')
+  secrets=$(echo "$summary" | sed -n 's/^secrets_preserved: //p')
+  behavior=$(echo "$summary" | sed -n 's/^behavior_changes: //p')
+
+  log "Unified diff (eks-current → merged):"
+  diff -u "$RUN_DIR/eks-current/configOverride.properties" "$merged" | tee "$RUN_DIR/eks-current/diff.txt" | head -80 || true
+
+  if [[ $DRY_RUN -eq 1 ]]; then
+    end_stage 4 merge "$iso" "$ms" pass "DRY RUN — merged file written, no push"
+    return
+  fi
+
+  if [[ $YES -eq 0 ]]; then
+    read -r -p "Apply merged config to EKS Library? [y/N] " ans
+    if [[ "$ans" != "y" && "$ans" != "Y" ]]; then
+      end_stage 4 merge "$iso" "$ms" skipped "operator declined apply"
+      fail_run "operator aborted at Phase 4"
+    fi
+    local approved="y"
+  else
+    local approved="auto (--yes)"
+  fi
+
+  end_stage 4 merge "$iso" "$ms" pass "subs=$subs; preserved=$secrets; behavior_changes=[$behavior]; approved=$approved"
+}
+
 phase_0_auth
 phase_1_discovery
-log "Phases 0–1 done; further phases not yet implemented in this scaffold"
+phase_2_pull_tanzu
+phase_3_snapshot_eks
+phase_4_merge
+log "Phases 0–4 done; Phase 5 (push+rollout) and Phase 6 (smoke) not yet wired"
 emit_progress
