@@ -21,7 +21,12 @@ stages_init() {
 }
 
 _iso_now()    { date -u +"%Y-%m-%dT%H:%M:%SZ"; }
-_epoch_ms()   { python3 -c 'import time; print(int(time.time()*1000))'; }
+_epoch_ms()   {
+  local t
+  t=$(date +%s%3N 2>/dev/null)
+  # GNU date (Linux) produces all digits; BSD date (macOS) appends literal chars
+  [[ "$t" =~ ^[0-9]+$ ]] && echo "$t" || echo $(( $(date +%s) * 1000 ))
+}
 
 begin_stage() {
   local phase_id="$1" name="$2"

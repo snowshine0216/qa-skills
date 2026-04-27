@@ -10,7 +10,6 @@
 #
 # Usage:
 #   migrate-from-tanzu.sh <alias> [--mode config-only|full] [--yes] [--dry-run]
-#                                 [--include-images-plugins]
 
 set -uo pipefail
 
@@ -27,7 +26,6 @@ ALIAS=""
 MODE="config-only"
 YES=0
 DRY_RUN=0
-INCLUDE_IMAGES_PLUGINS=0
 
 usage() {
   cat <<'EOF'
@@ -37,7 +35,6 @@ Options:
   --mode config-only|full        Migration scope (default: config-only)
   --yes                          Skip y/N prompts (still snapshots EKS-current)
   --dry-run                      Pull + merge to disk; do not push or restart
-  --include-images-plugins       (full mode only) include images/plugins entries
   -h | --help                    Show this help
 EOF
 }
@@ -47,7 +44,6 @@ while (($#)); do
     --mode) MODE="${2:-}"; shift 2;;
     --yes) YES=1; shift;;
     --dry-run) DRY_RUN=1; shift;;
-    --include-images-plugins) INCLUDE_IMAGES_PLUGINS=1; shift;;
     -h|--help) usage; exit 0;;
     --*) echo "unknown flag: $1" >&2; usage; exit 2;;
     *)

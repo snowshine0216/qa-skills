@@ -3,7 +3,7 @@
 # Sourced by migrate-from-tanzu.sh; does not run standalone.
 # Expects vars: TANZU_CTX, TANZU_NS, TANZU_POD, TANZU_CTR,
 #               EKS_KCFG, EKS_NS, EKS_POD, EKS_CTR, EKS_ENV_ID,
-#               RUN_DIR, LOG, ALIAS, INCLUDE_IMAGES_PLUGINS
+#               RUN_DIR, LOG, ALIAS
 
 PV_ROOT="/opt/mstr/ContainerState"
 SCRATCH_REMOTE="/tmp/mig-${ALIAS}-$$"

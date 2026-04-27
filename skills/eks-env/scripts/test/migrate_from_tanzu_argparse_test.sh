@@ -4,7 +4,7 @@
 # Covered gaps:
 #   - --mode invalid exits 2 with message
 #   - Extra unexpected positional arg exits 2
-#   - --include-images-plugins flag accepted (no parse error)
+#   - --include-images-plugins correctly rejected (removed flag)
 #   - No alias at all exits 2 (usage)
 #   - --mode full --dry-run exits before push phases (stubbed kubectl)
 set -uo pipefail
@@ -94,19 +94,13 @@ fi
 rm -rf "$STUB_DIR"
 rm -rf "$REPO_ROOT/output/eks-env/migration-tanzu-to-eks/jlonq"
 
-# ---------- Test 5: --include-images-plugins is accepted (no parse error) ----------
-# Just verify that the flag doesn't cause an immediate arg-parse error.
-# We can check --help first since it exits 0 without needing kubectl.
+# ---------- Test 5: --help regression guard ----------
 out=$("$ENTRY" --help 2>&1) && rc=0 || rc=$?
 [[ $rc -eq 0 ]] && note "PASS --help still exits 0 (regression guard)" || note "FAIL --help rc=$rc"
 
-# include-images-plugins is only valid with --mode full; we test it doesn't cause
-# arg-parse failures by injecting it before the alias-not-found stage with a fake alias
-# that will fail at the discovery/config stage, not at arg-parse.
+# Verify removed flag is now rejected (no dead code).
 out=$("$ENTRY" jlonq --include-images-plugins 2>&1) && rc=0 || rc=$?
-# It will fail at the kubectl/cluster-check stage (no kubectl stub), NOT at arg-parse.
-# As long as the error message is NOT an "unknown flag" error, arg parsing succeeded.
-[[ "$out" != *"unknown flag"* ]] && note "PASS --include-images-plugins is not an unknown flag" || note "FAIL --include-images-plugins triggered unknown-flag error"
+[[ "$out" == *"unknown flag"* ]] && note "PASS --include-images-plugins correctly rejected" || note "FAIL --include-images-plugins should be unknown flag, got: $out"
 
 echo
 echo "summary: $pass passed, $fail failed"
