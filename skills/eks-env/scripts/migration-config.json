@@ -1,0 +1,16 @@
+{
+  "jlonq": {
+    "tanzu_context": "tkgs-cluster-b",
+    "tanzu_namespace": "mstr-env-mci-jlonq-dev",
+    "eks_kubeconfig": "/Users/xuyin/Documents/Repository/eks/env-o0glv9rywnajqv7i.kubeconfig",
+    "eks_namespace": "env-o0glv9rywnajqv7i",
+    "dns": "mci-jlonq-dev.hypernow.microstrategy.com"
+  },
+  "pkb3f": {
+    "tanzu_context": "tkgs-cluster-c",
+    "tanzu_namespace": "mstr-env-mci-pkb3f-dev",
+    "eks_kubeconfig": "/Users/xuyin/Documents/Repository/eks/env-8s08da361qq2jqje.kubeconfig",
+    "eks_namespace": "env-8s08da361qq2jqje",
+    "dns": "mci-pkb3f-dev.hypernow.microstrategy.com"
+  }
+}
