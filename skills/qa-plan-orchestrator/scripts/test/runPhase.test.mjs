@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +8,7 @@ import {
   logBypassEntries,
   runValidations,
   seedOutputDraftCopy,
+  writeXmindmarkCompanion,
 } from '../lib/runPhase.mjs'
 import { defaultRun } from '../lib/workflowState.mjs'
 
@@ -163,6 +164,99 @@ describe('seedOutputDraftCopy', () => {
       writeFileSync(outputPath, '# edited\n', 'utf8')
       await seedOutputDraftCopy({ inputDraftPath: inputPath, outputDraftPath: outputPath })
       expect(readFileSync(outputPath, 'utf8')).toBe('# edited\n')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('writeXmindmarkCompanion', () => {
+  it('first run: writes qa_plan_final.xmindmark and appends section to finalization record', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'xmindmark-companion-test-'))
+    try {
+      const finalPath = join(runDir, 'qa_plan_final.md')
+      const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
+      const recordPath = join(runDir, 'finalization_record.md')
+
+      writeFileSync(finalPath, '# My Plan\n\n## Section One\n\n- item\n', 'utf8')
+      writeFileSync(recordPath, '# Finalization Record\n', 'utf8')
+
+      const result = await writeXmindmarkCompanion(
+        xmindmarkPath,
+        finalPath,
+        recordPath,
+        '20260427T120000',
+        runDir
+      )
+
+      expect(result).toBe(true)
+      expect(existsSync(xmindmarkPath)).toBe(true)
+      const xmindmarkContent = readFileSync(xmindmarkPath, 'utf8')
+      expect(xmindmarkContent).toContain('My Plan')
+      const recordContent = readFileSync(recordPath, 'utf8')
+      expect(recordContent).toContain('## XMindMark companion')
+      expect(recordContent).toContain('markxmind.js.org')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('re-run: archives existing xmindmark then writes a fresh one', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'xmindmark-companion-rerun-'))
+    try {
+      const finalPath = join(runDir, 'qa_plan_final.md')
+      const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
+      const recordPath = join(runDir, 'finalization_record.md')
+      const archiveTimestamp = '20260427T130000'
+
+      writeFileSync(finalPath, '# Updated Plan\n\n## New Section\n', 'utf8')
+      writeFileSync(xmindmarkPath, 'old xmindmark content', 'utf8')
+      writeFileSync(recordPath, '# Finalization Record\n', 'utf8')
+
+      const result = await writeXmindmarkCompanion(
+        xmindmarkPath,
+        finalPath,
+        recordPath,
+        archiveTimestamp,
+        runDir
+      )
+
+      expect(result).toBe(true)
+      const archivePath = join(runDir, `qa_plan_final_${archiveTimestamp}.xmindmark`)
+      expect(existsSync(archivePath)).toBe(true)
+      expect(readFileSync(archivePath, 'utf8')).toBe('old xmindmark content')
+      expect(existsSync(xmindmarkPath)).toBe(true)
+      expect(readFileSync(xmindmarkPath, 'utf8')).toContain('Updated Plan')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('error path: returns false and logs XMINDMARK_CONVERT_FAILED when finalPath is missing', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'xmindmark-companion-error-'))
+    try {
+      const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
+      const recordPath = join(runDir, 'finalization_record.md')
+      writeFileSync(recordPath, '# Finalization Record\n', 'utf8')
+      // finalPath intentionally does NOT exist — readFile will throw ENOENT
+
+      const consoleSpy = vi.spyOn(console, 'log')
+      try {
+        const result = await writeXmindmarkCompanion(
+          xmindmarkPath,
+          join(runDir, 'nonexistent_qa_plan_final.md'),
+          recordPath,
+          '20260427T140000',
+          runDir
+        )
+
+        expect(result).toBe(false)
+        expect(existsSync(xmindmarkPath)).toBe(false)
+        const calls = consoleSpy.mock.calls.map(c => c[0])
+        expect(calls.some(msg => typeof msg === 'string' && msg.startsWith('XMINDMARK_CONVERT_FAILED:'))).toBe(true)
+      } finally {
+        consoleSpy.mockRestore()
+      }
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
