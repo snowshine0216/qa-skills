@@ -72,7 +72,8 @@ All artifacts are written under `output/qa-plan-orchestrator/<ISSUE_KEY>/`:
 output/qa-plan-orchestrator/BCIN-1234/
 ├── task.json                         ← workflow state
 ├── run.json                          ← run metadata
-├── qa_plan_final.md                  ← promoted final plan
+├── qa_plan_final.md                  ← promoted final plan (canonical)
+├── qa_plan_final.xmindmark           ← XMindMark companion: paste into https://markxmind.js.org/ to render as XMind
 ├── context/                          ← evidence and review artifacts
 │   ├── jira_issue_BCIN-1234.md
 │   ├── coverage_ledger_BCIN-1234.md
