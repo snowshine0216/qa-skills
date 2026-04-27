@@ -40,9 +40,13 @@
 
 ## strategy-knowledge scan test — cross-test contamination flake
 
+**Status:** ✅ COMPLETED (PR #111 — 2026-04-18)
+
 **What:** `skills/strategy-knowledge/scripts/test/run-sh.test.mjs > scan command > reports no uncollected runs when output dir is empty` passes in isolation but fails in the full `npm test` run because another test writes to `output/defects-analysis/` before it. Needs isolation to a tmp dir (`mkdtempSync`) or an `OUTPUT_DIR` env var that `run.sh scan` honors.
 
 **Why:** Surfaced during `/ship` on `claude/pedantic-carson-c7faa9` (2026-04-17). Branch diff does not touch `skills/strategy-knowledge/`; isolating the test passed on the stashed base as well — the ordering-dependent failure is pre-existing. Blocks clean `npm test` on every future ship from this repo.
+
+**Fix:** Added `OUTPUT_DIR_OVERRIDE` env hook to `cmd-scan.mjs` (e94ccd5) and `cmd-collect.mjs` (8f55b28). Both scan test cases now create `mkdtempSync` output dirs and pass `OUTPUT_DIR_OVERRIDE`, fully isolating them from the real repo `output/`. Verified 2026-04-27: passes 26/26 in isolation and 3270/3270 in full `npm test`.
 
 **Priority:** P0
 
