@@ -241,19 +241,22 @@ describe('writeXmindmarkCompanion', () => {
       // finalPath intentionally does NOT exist — readFile will throw ENOENT
 
       const consoleSpy = vi.spyOn(console, 'log')
-      const result = await writeXmindmarkCompanion(
-        xmindmarkPath,
-        join(runDir, 'nonexistent_qa_plan_final.md'),
-        recordPath,
-        '20260427T140000',
-        runDir
-      )
+      try {
+        const result = await writeXmindmarkCompanion(
+          xmindmarkPath,
+          join(runDir, 'nonexistent_qa_plan_final.md'),
+          recordPath,
+          '20260427T140000',
+          runDir
+        )
 
-      expect(result).toBe(false)
-      expect(existsSync(xmindmarkPath)).toBe(false)
-      const calls = consoleSpy.mock.calls.map(c => c[0])
-      expect(calls.some(msg => typeof msg === 'string' && msg.startsWith('XMINDMARK_CONVERT_FAILED:'))).toBe(true)
-      consoleSpy.mockRestore()
+        expect(result).toBe(false)
+        expect(existsSync(xmindmarkPath)).toBe(false)
+        const calls = consoleSpy.mock.calls.map(c => c[0])
+        expect(calls.some(msg => typeof msg === 'string' && msg.startsWith('XMINDMARK_CONVERT_FAILED:'))).toBe(true)
+      } finally {
+        consoleSpy.mockRestore()
+      }
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
