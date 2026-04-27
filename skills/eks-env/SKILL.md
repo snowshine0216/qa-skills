@@ -16,6 +16,11 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `u6btx` | `env-ar1sr7v6ys5jhq96` | `env-ar1sr7v6ys5jhq96.kubeconfig` | `mci-u6btx-dev.hypernow.microstrategy.com` |
 | `pq2sm` | `env-h3j8i7mvvjo85j7g` | `env-h3j8i7mvvjo85j7g.kubeconfig` | `mci-pq2sm-dev.hypernow.microstrategy.com` |
 | `v85h4` | `env-mdhjqg9uxfde763c` | `env-mdhjqg9uxfde763c.kubeconfig` | `mci-v85h4-dev.hypernow.microstrategy.com` |
+| `jlonq` | `env-o0glv9rywnajqv7i` | `env-o0glv9rywnajqv7i.kubeconfig` | `mci-jlonq-dev.hypernow.microstrategy.com` |
+| `pkb3f` | `env-8s08da361qq2jqje` | `env-8s08da361qq2jqje.kubeconfig` | `mci-pkb3f-dev.hypernow.microstrategy.com` |
+| `3mfe8` | `env-5lih6wl7pvpnrygl` | `env-5lih6wl7pvpnrygl.kubeconfig` | `mci-3mfe8-dev.hypernow.microstrategy.com` |
+| `9ahb2` | `env-xt7onwm5e9yt8dwa` | `env-xt7onwm5e9yt8dwa.kubeconfig` | `mci-9ahb2-dev.hypernow.microstrategy.com` |
+| `cainb` | `env-fa80od80v0elfksv` | `env-fa80od80v0elfksv.kubeconfig` | `mci-cainb-dev.hypernow.microstrategy.com` |
 
 All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`) or the full namespace name.
 
@@ -40,6 +45,11 @@ eks-migrate() { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
 alias u6btx='eks-use u6btx'
 alias pq2sm='eks-use pq2sm'
 alias v85h4='eks-use v85h4'
+alias jlonq='eks-use jlonq'
+alias pkb3f='eks-use pkb3f'
+alias 3mfe8='eks-use 3mfe8'
+alias 9ahb2='eks-use 9ahb2'
+alias cainb='eks-use cainb'
 EOF
 
 source ~/.zshrc
@@ -51,6 +61,9 @@ Daily usage:
 u6btx                          # switch KUBECONFIG to env-ar1sr7v6ys5jhq96
 pq2sm                          # switch KUBECONFIG to env-h3j8i7mvvjo85j7g
 v85h4                          # switch KUBECONFIG to env-mdhjqg9uxfde763c
+3mfe8                          # switch KUBECONFIG to env-5lih6wl7pvpnrygl
+9ahb2                          # switch KUBECONFIG to env-xt7onwm5e9yt8dwa
+cainb                          # switch KUBECONFIG to env-fa80od80v0elfksv
 
 eks-version u6btx              # check version of u6btx env
 eks-update u6btx --revision 2  # same-version upgrade on u6btx

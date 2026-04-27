@@ -15,9 +15,9 @@ GH_USER="${DAILY_UPDATE_GH_USER:-$(jq -r '.github.default_user // "xuyin_mstr"' 
 GH_COMMITS_LIMIT="${GH_COMMITS_LIMIT:-50}"
 GH_PRS_LIMIT="${GH_PRS_LIMIT:-25}"
 GH_COMMENTS_LIMIT="${GH_COMMENTS_LIMIT:-50}"
-SINCE="${RUN_DATE}T00:00:00Z"
-UNTIL="$(date -j -f '%Y-%m-%d' -v+1d "${RUN_DATE}" +%Y-%m-%d 2>/dev/null \
-  || date -d "${RUN_DATE} + 1 day" +%Y-%m-%d)T00:00:00Z"
+SINCE="${GH_SINCE:-${RUN_DATE}T00:00:00Z}"
+UNTIL="${GH_UNTIL:-$(date -j -f '%Y-%m-%d' -v+1d "${RUN_DATE}" +%Y-%m-%d 2>/dev/null \
+  || date -d "${RUN_DATE} + 1 day" +%Y-%m-%d)T00:00:00Z}"
 
 [[ -f "${OUT}" ]] && { log_info "GitHub: using cached ${OUT}"; exit 0; }
 

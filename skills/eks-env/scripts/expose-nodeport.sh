@@ -43,11 +43,61 @@ case "$ALIAS" in
     REPO_SVC_NP="${PREFIX}-repository-nodeport"
     ENV_KEY_PREFIX="ENV_MDH"
     ;;
+  jlonq|env-o0glv9rywnajqv7i)
+    NS="env-o0glv9rywnajqv7i"
+    KUBECONFIG="${EKS_DIR}/env-o0glv9rywnajqv7i.kubeconfig"
+    PREFIX="mstr-env-xyd9e"
+    ISERVER_POD="mstr-env-xyd9e-iserver-0"
+    ISERVER_SVC_NP="${PREFIX}-iserver-nodeport"
+    REPO_SVC_NP="${PREFIX}-repository-nodeport"
+    ENV_KEY_PREFIX="ENV_O0G"
+    ;;
+  pkb3f|env-8s08da361qq2jqje)
+    NS="env-8s08da361qq2jqje"
+    KUBECONFIG="${EKS_DIR}/env-8s08da361qq2jqje.kubeconfig"
+    PREFIX="mstr-env-wi3u4"
+    ISERVER_POD="mstr-env-wi3u4-iserver-0"
+    ISERVER_SVC_NP="${PREFIX}-iserver-nodeport"
+    REPO_SVC_NP="${PREFIX}-repository-nodeport"
+    ENV_KEY_PREFIX="ENV_8S0"
+    ;;
+  3mfe8|env-5lih6wl7pvpnrygl)
+    NS="env-5lih6wl7pvpnrygl"
+    KUBECONFIG="${EKS_DIR}/env-5lih6wl7pvpnrygl.kubeconfig"
+    PREFIX="mstr-env-sq2ay"
+    ISERVER_POD="mstr-env-sq2ay-iserver-0"
+    ISERVER_SVC_NP="${PREFIX}-iserver-nodeport"
+    REPO_SVC_NP="${PREFIX}-repository-nodeport"
+    ENV_KEY_PREFIX="ENV_5LI"
+    ;;
+  9ahb2|env-xt7onwm5e9yt8dwa)
+    NS="env-xt7onwm5e9yt8dwa"
+    KUBECONFIG="${EKS_DIR}/env-xt7onwm5e9yt8dwa.kubeconfig"
+    PREFIX="mstr-env-o1zo8"
+    ISERVER_POD="mstr-env-o1zo8-iserver-0"
+    ISERVER_SVC_NP="${PREFIX}-iserver-nodeport"
+    REPO_SVC_NP="${PREFIX}-repository-nodeport"
+    ENV_KEY_PREFIX="ENV_XT7"
+    ;;
+  cainb|env-fa80od80v0elfksv)
+    NS="env-fa80od80v0elfksv"
+    KUBECONFIG="${EKS_DIR}/env-fa80od80v0elfksv.kubeconfig"
+    PREFIX="mstr-env-jiat4"
+    ISERVER_POD="mstr-env-jiat4-iserver-0"
+    ISERVER_SVC_NP="${PREFIX}-iserver-nodeport"
+    REPO_SVC_NP="${PREFIX}-repository-nodeport"
+    ENV_KEY_PREFIX="ENV_FA8"
+    ;;
   *)
-    echo "Usage: $0 <u6btx|pq2sm|v85h4>"
+    echo "Usage: $0 <u6btx|pq2sm|v85h4|jlonq|pkb3f|3mfe8|9ahb2|cainb>"
     echo "       $0 u6btx    # env-ar1sr7v6ys5jhq96"
     echo "       $0 pq2sm    # env-h3j8i7mvvjo85j7g"
     echo "       $0 v85h4    # env-mdhjqg9uxfde763c"
+    echo "       $0 jlonq    # env-o0glv9rywnajqv7i"
+    echo "       $0 pkb3f    # env-8s08da361qq2jqje"
+    echo "       $0 3mfe8    # env-5lih6wl7pvpnrygl"
+    echo "       $0 9ahb2    # env-xt7onwm5e9yt8dwa"
+    echo "       $0 cainb    # env-fa80od80v0elfksv"
     exit 1
     ;;
 esac
