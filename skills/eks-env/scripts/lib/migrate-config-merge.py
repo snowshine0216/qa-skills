@@ -56,7 +56,7 @@ def force_set_property(text: str, key: str, value: str) -> str:
 
 def merge(tanzu_text: str, eks_text: str, alias: str, eks_env_id: str) -> tuple[str, dict]:
     src_pattern = f"mci-{alias}-dev-"
-    dst_pattern = f"mstr-env-{eks_env_id}-"
+    dst_pattern = f"{eks_env_id}-"
     substitutions = tanzu_text.count(src_pattern)
     merged = tanzu_text.replace(src_pattern, dst_pattern)
 
