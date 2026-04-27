@@ -2,22 +2,36 @@
   "jlonq": {
     "tanzu_context": "tkgs-cluster-b",
     "tanzu_namespace": "mstr-env-mci-jlonq-dev",
-    "eks_kubeconfig": "~/.eks/env-o0glv9rywnajqv7i.kubeconfig",
+    "eks_kubeconfig": "~/Documents/Repository/eks/env-o0glv9rywnajqv7i.kubeconfig",
     "eks_namespace": "env-o0glv9rywnajqv7i",
     "dns": "mci-jlonq-dev.hypernow.microstrategy.com"
   },
   "pkb3f": {
     "tanzu_context": "tkgs-cluster-c",
     "tanzu_namespace": "mstr-env-mci-pkb3f-dev",
-    "eks_kubeconfig": "~/.eks/env-8s08da361qq2jqje.kubeconfig",
+    "eks_kubeconfig": "~/Documents/Repository/eks/env-8s08da361qq2jqje.kubeconfig",
     "eks_namespace": "env-8s08da361qq2jqje",
     "dns": "mci-pkb3f-dev.hypernow.microstrategy.com"
   },
   "cainb": {
     "tanzu_context": "tkgs-cluster-automation",
     "tanzu_namespace": "mstr-env-mci-cainb-dev",
-    "eks_kubeconfig": "~/.eks/env-fa80od80v0elfksv.kubeconfig",
+    "eks_kubeconfig": "~/Documents/Repository/eks/env-fa80od80v0elfksv.kubeconfig",
     "eks_namespace": "env-fa80od80v0elfksv",
     "dns": "mci-cainb-dev.hypernow.microstrategy.com"
+  },
+  "9ahb2": {
+    "tanzu_context": "tkgs-cluster-automation",
+    "tanzu_namespace": "mstr-env-mci-9ahb2-dev",
+    "eks_kubeconfig": "~/Documents/Repository/eks/env-xt7onwm5e9yt8dwa.kubeconfig",
+    "eks_namespace": "env-xt7onwm5e9yt8dwa",
+    "dns": "mci-9ahb2-dev.hypernow.microstrategy.com"
+  },
+  "3mfe8": {
+    "tanzu_context": "tkgs-cluster-automation",
+    "tanzu_namespace": "mstr-env-mci-3mfe8-dev",
+    "eks_kubeconfig": "~/Documents/Repository/eks/env-5lih6wl7pvpnrygl.kubeconfig",
+    "eks_namespace": "env-5lih6wl7pvpnrygl",
+    "dns": "mci-3mfe8-dev.hypernow.microstrategy.com"
   }
 }

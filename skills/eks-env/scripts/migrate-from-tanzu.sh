@@ -11,13 +11,14 @@
 # Usage:
 #   migrate-from-tanzu.sh <alias> [--mode config-only|full] [--yes] [--dry-run]
 
-set -uo pipefail
+set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB="$HERE/lib"
 DISCOVER="$LIB/migrate-discover.sh"
 MERGE="$LIB/migrate-config-merge.py"
 PROGRESS="$LIB/migrate-progress.sh"
+REPORT="$LIB/migrate-report.sh"
 # shellcheck source=lib/migrate-stages.sh
 source "$LIB/migrate-stages.sh"
 
@@ -89,7 +90,29 @@ EOF
 emit_progress() {
   write_header
   bash "$PROGRESS" "$RUN_DIR" > "$RUN_DIR/progress.md" 2>/dev/null || true
-  log "wrote $RUN_DIR/progress.md"
+  bash "$REPORT"   "$RUN_DIR" > "$RUN_DIR/migration-report.md" 2>/dev/null || true
+  log "wrote $RUN_DIR/progress.md and $RUN_DIR/migration-report.md"
+}
+
+# write_phase_fragment <phase_id> <title> <todo_lines> <outcome_lines>
+# Writes a rich per-phase markdown fragment to $RUN_DIR/phases/<phase_id>.md and
+# re-emits progress.md so operators can tail -f while the migration runs.
+write_phase_fragment() {
+  local phase_id="$1" title="$2" todo_body="$3" outcome_body="$4"
+  mkdir -p "$RUN_DIR/phases"
+  {
+    echo "### Phase ${phase_id} — ${title}"
+    echo
+    echo "**What this phase does:**"
+    echo
+    echo "$todo_body"
+    echo
+    echo "**Outcome:**"
+    echo
+    echo "$outcome_body"
+    echo
+  } > "$RUN_DIR/phases/${phase_id}.md"
+  emit_progress
 }
 
 fail_run() {
@@ -102,6 +125,7 @@ fail_run() {
 TANZU_CTX=$(bash "$DISCOVER" config "$ALIAS" tanzu_context) || fail_run "alias not found"
 TANZU_NS=$(bash "$DISCOVER" config "$ALIAS" tanzu_namespace)
 EKS_KCFG=$(bash "$DISCOVER" config "$ALIAS" eks_kubeconfig)
+EKS_KCFG="${EKS_KCFG/#\~/$HOME}"   # expand leading ~ (shell doesn't expand inside $(...))
 EKS_NS=$(bash "$DISCOVER" config "$ALIAS" eks_namespace)
 DNS=$(bash "$DISCOVER" config "$ALIAS" dns)
 TANZU_POD=$(bash "$DISCOVER" tanzu_iserver_pod "$ALIAS")
@@ -117,12 +141,17 @@ phase_0_auth() {
     fail_run "tanzu context $TANZU_CTX not reachable — run 'login_auto' first?"
   fi
   local cluster
-  cluster=$(kubectl --kubeconfig "$EKS_KCFG" cluster-info 2>&1 | head -1 || true)
+  # Use config view --minify for the URL check (cluster-info may output a blank
+  # first line when the service account lacks kube-system list-services RBAC).
+  cluster=$(kubectl --kubeconfig "$EKS_KCFG" config view --minify -o jsonpath='{.clusters[0].cluster.server}' 2>&1 || true)
   if [[ "$cluster" != *"10.16.34.50:6443"* ]]; then
     end_stage 0 auth "$iso" "$ms" fail "EKS control plane not 10.16.34.50:6443: $cluster"
     fail_run "EKS kubeconfig not pointing at 10.16.34.50:6443 — fix context"
   fi
   end_stage 0 auth "$iso" "$ms" pass "tanzu reachable; EKS control plane verified"
+  write_phase_fragment 0 "auth & cluster sanity" \
+    $'- Verify Tanzu context is reachable\n- Verify EKS control plane responds at 10.16.34.50:6443' \
+    "✅ Tanzu context: \`${TANZU_CTX}\` — reachable  \nEKS control plane: \`${cluster}\`"
 }
 
 # ---------- Phase 1 — discovery ----------
@@ -139,6 +168,9 @@ phase_1_discovery() {
   log "eks   iserver: $EKS_POD / container $EKS_CTR"
   end_stage 1 discovery "$iso" "$ms" pass "eks_env_id=$EKS_ENV_ID; library_deployment=${EKS_ENV_ID}-library"
   write_header   # back-fill eks_iserver_pod + eks_env_id
+  write_phase_fragment 1 "discovery" \
+    $'- Derive EKS env-id from namespace\n- Resolve iServer pod + container names for both clusters' \
+    "✅ EKS env-id: \`${EKS_ENV_ID}\`  \nTanzu iServer: \`${TANZU_POD}\` / \`${TANZU_CTR}\`  \nEKS iServer: \`${EKS_POD}\` / \`${EKS_CTR}\`  \nLibrary deployment: \`${EKS_ENV_ID}-library\`"
 }
 
 TANZU_CONFIG_PATH="/opt/mstr/ContainerState/library/config/configOverride.properties"
@@ -158,6 +190,9 @@ phase_2_pull_tanzu() {
   local sz
   sz=$(wc -c < "$RUN_DIR/tanzu-source/configOverride.properties")
   end_stage 2 pull-tanzu "$iso" "$ms" pass "configOverride.properties pulled (${sz} B)"
+  write_phase_fragment 2 "pull tanzu source" \
+    $'- Pull configOverride.properties from Tanzu iServer pod\n- Persist to tanzu-source/ for diff and merge' \
+    "✅ Pulled \`${TANZU_CONFIG_PATH}\` from Tanzu pod \`${TANZU_POD}\`  \nSize: ${sz} B  \nSaved to: \`tanzu-source/configOverride.properties\`"
 }
 
 # ---------- Phase 3 — snapshot EKS-current ----------
@@ -172,6 +207,9 @@ phase_3_snapshot_eks() {
   local sz
   sz=$(wc -c < "$RUN_DIR/eks-current/configOverride.properties")
   end_stage 3 snapshot-eks "$iso" "$ms" pass "snapshot saved (${sz} B); rollback ready"
+  write_phase_fragment 3 "snapshot EKS-current" \
+    $'- Snapshot the current EKS configOverride.properties\n- Base64-encode it as a rollback artefact' \
+    "✅ Snapshot saved: \`eks-current/configOverride.properties\` (${sz} B)  \nRollback artefact: \`eks-current/configOverride.properties.b64\`"
 }
 
 # ---------- Phase 4 — auto-merge ----------
@@ -196,11 +234,18 @@ phase_4_merge() {
   secrets=$(echo "$summary" | sed -n 's/^secrets_preserved: //p')
   behavior=$(echo "$summary" | sed -n 's/^behavior_changes: //p')
 
+  # Persist merge summary fields so migrate-report.sh can access them without re-parsing migration.log
+  printf "substitutions\t%s\nsecrets_preserved\t%s\nbehavior_changes\t%s\n" \
+    "$subs" "$secrets" "$behavior" > "$RUN_DIR/merge-summary.tsv"
+
   diff -u "$RUN_DIR/eks-current/configOverride.properties" "$merged" > "$RUN_DIR/eks-current/diff.txt" 2>/dev/null || true
   log "Unified diff written → $RUN_DIR/eks-current/diff.txt"
 
   if [[ $DRY_RUN -eq 1 ]]; then
     end_stage 4 merge "$iso" "$ms" pass "DRY RUN — merged file written, no push"
+    write_phase_fragment 4 "auto-merge" \
+      $'- Auto-merge Tanzu configOverride into EKS configOverride\n- Substitute host-specific values (iserver hostname, cookie settings)\n- Preserve EKS-specific secrets' \
+      "⏸ DRY RUN — merged file written to \`configOverride.properties.merged\`  \nSubstitutions: ${subs}  \nSecrets preserved: ${secrets}  \nBehavior changes: ${behavior}  \nDiff: \`eks-current/diff.txt\`"
     return
   fi
 
@@ -216,6 +261,9 @@ phase_4_merge() {
   fi
 
   end_stage 4 merge "$iso" "$ms" pass "subs=$subs; preserved=$secrets; behavior_changes=[$behavior]; approved=$approved"
+  write_phase_fragment 4 "auto-merge" \
+    $'- Auto-merge Tanzu configOverride into EKS configOverride\n- Substitute host-specific values (iserver hostname, cookie settings)\n- Preserve EKS-specific secrets' \
+    "✅ Merge complete  \nSubstitutions: ${subs}  \nSecrets preserved: ${secrets}  \nBehavior changes: ${behavior}  \nApproval: ${approved}  \nDiff: \`eks-current/diff.txt\`"
 }
 
 # ---------- Phase 5 — push merged file + rollout restart ----------
@@ -224,7 +272,7 @@ phase_5_push_rollout() {
   log "=== Phase 5 — push merged configOverride + rollout Library ==="
   local merged="$RUN_DIR/configOverride.properties.merged"
   local sz
-  sz=$(wc -c < "$merged")
+  sz=$(wc -c < "$merged" | tr -d ' ')
 
   # Push via base64-pipe (handles binary-safe encoding through kubectl exec)
   if ! base64 < "$merged" | kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" exec -i "$EKS_POD" -c "$EKS_CTR" -- \
@@ -251,7 +299,18 @@ phase_5_push_rollout() {
     fail_run "rollout status timed out"
   fi
 
-  end_stage 5 push-rollout "$iso" "$ms" pass "pushed (${sz} B verified on-pod); rollout completed"
+  local restarted_at
+  restarted_at=$(kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" get "deployment/${EKS_ENV_ID}-library" \
+    -o 'jsonpath={.spec.template.metadata.annotations.kubectl\.kubernetes\.io/restartedAt}' 2>>"$LOG" || true)
+  if [[ -z "$restarted_at" ]]; then
+    end_stage 5 push-rollout "$iso" "$ms" fail "library deployment has no restartedAt annotation — rollout restart was a no-op"
+    fail_run "library deployment has no restartedAt annotation — rollout restart was a no-op"
+  fi
+
+  end_stage 5 push-rollout "$iso" "$ms" pass "pushed (${sz} B verified on-pod); rollout completed; restartedAt=$restarted_at"
+  write_phase_fragment 5 "push + rollout Library" \
+    $'- Push merged configOverride.properties to EKS via base64 pipe\n- Verify on-pod byte count\n- Trigger library deployment rollout restart\n- Verify restartedAt annotation was updated' \
+    "✅ Pushed ${sz} B (verified on-pod)  \nLibrary rollout complete  \nrestartedAt: ${restarted_at}"
 }
 
 # ---------- Phase 6 — smoke validation ----------
@@ -286,7 +345,7 @@ phase_6_smoke() {
 
   # 4. On-pod file + sentinel keys
   local on_pod_size sentinels=("iserver.default.hostname=${EKS_ENV_ID}-iserver-0" "auth.modes.available=" "cookie.att.sameSite=NONE")
-  on_pod_size=$(eks_exec stat -c%s "$EKS_CONFIG_PATH" 2>>"$LOG" || echo "0")
+  on_pod_size=$(eks_exec sh -c "wc -c < '$EKS_CONFIG_PATH'" 2>>"$LOG" | tr -d ' ' || echo "0")
   local missing=""
   for k in "${sentinels[@]}"; do
     eks_exec grep -qF "$k" "$EKS_CONFIG_PATH" 2>>"$LOG" || missing="$missing $k"
@@ -347,11 +406,21 @@ phase_6_smoke() {
   printf '%s\n' "${results[@]}" > "$RUN_DIR/smoke.txt"
 
   local total=${#results[@]}
+  local smoke_body; smoke_body=$(printf '%s\n' "${results[@]}" | sed 's/^/- /')
   if [[ $fails -eq 0 ]]; then
     end_stage 6 smoke "$iso" "$ms" pass "all $total checks passed"
+    write_phase_fragment 6 "smoke validation" \
+      $'- HTTP health checks (/, /api/sessions)\n- DNS resolution\n- Set-Cookie SameSite=None\n- On-pod sentinel key check\n- Library/biweb log scan for errors' \
+      "✅ All ${total} checks passed
+
+${smoke_body}"
   else
     end_stage 6 smoke "$iso" "$ms" fail "$fails of $total smoke checks failed (see smoke.txt)"
-    emit_progress
+    write_phase_fragment 6 "smoke validation" \
+      $'- HTTP health checks (/, /api/sessions)\n- DNS resolution\n- Set-Cookie SameSite=None\n- On-pod sentinel key check\n- Library/biweb log scan for errors' \
+      "❌ ${fails} of ${total} checks failed (see \`smoke.txt\`)
+
+${smoke_body}"
     exit 1
   fi
 }

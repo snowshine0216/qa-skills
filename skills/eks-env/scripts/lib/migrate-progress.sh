@@ -72,20 +72,27 @@ echo "| iServer   | ${tanzu_iserver_pod}            | ${eks_iserver_pod}    |"
 echo "| DNS       | —                                  | ${dns}                |"
 echo
 
-# Stages
+# Stages — prefer rich per-phase fragments (written by write_phase_fragment) when available;
+# fall back to the compact TSV-derived one-liner for phases that haven't finished yet or were
+# recorded before the fragment feature was introduced.
 echo "## Stages"
 echo
 seen_fail=0
 while IFS=$'\t' read -r phase_id name status started finished duration summary; do
   [[ "$phase_id" == "phase_id" ]] && continue
   if [[ "$seen_fail" -eq 1 ]]; then continue; fi
-  echo "### Phase ${phase_id} — ${name}"
-  case "$status" in
-    pass)    echo "✅ ${summary}" ;;
-    fail)    echo "❌ ${summary}"; seen_fail=1 ;;
-    skipped) echo "⏸ ${summary}" ;;
-  esac
-  echo
+  local_frag="$RUN_DIR/phases/${phase_id}.md"
+  if [[ -f "$local_frag" ]]; then
+    cat "$local_frag"
+  else
+    echo "### Phase ${phase_id} — ${name}"
+    case "$status" in
+      pass)    echo "✅ ${summary}" ;;
+      fail)    echo "❌ ${summary}"; seen_fail=1 ;;
+      skipped) echo "⏸ ${summary}" ;;
+    esac
+    echo
+  fi
 done < "$STAGES"
 
 # If a failure happened, list remaining canonical phases as ⏸ skipped (prior failure).

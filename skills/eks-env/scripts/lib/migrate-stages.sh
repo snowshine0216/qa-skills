@@ -38,6 +38,10 @@ end_stage() {
   local end_iso end_ms duration
   end_iso=$(_iso_now)
   end_ms=$(_epoch_ms)
+  # Guard against non-numeric epoch values (e.g. from a broken _epoch_ms) so the
+  # row is still appended with duration=0 rather than aborting on printf %d failure.
+  [[ "$start_ms" =~ ^[0-9]+$ ]] || start_ms=0
+  [[ "$end_ms"   =~ ^[0-9]+$ ]] || end_ms=0
   duration=$((end_ms - start_ms))
   # Strip tabs/newlines from summary so the TSV stays one row per stage.
   summary=$(printf "%s" "$summary" | tr '\t\n' '  ')

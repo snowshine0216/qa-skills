@@ -37,7 +37,7 @@ make_header() {
   local dir="$1" mode="$2"
   cat > "$dir/header.tsv" <<EOF
 alias	mode	tanzu_context	tanzu_namespace	tanzu_iserver_pod	eks_namespace	eks_iserver_pod	dns	eks_env_id	eks_kubeconfig
-jlonq	${mode}	tkgs-cluster-b	mstr-env-mci-jlonq-dev	mci-jlonq-dev-iserver-0	env-o0glv9rywnajqv7i	mstr-env-xyd9e-iserver-0	mci-jlonq-dev.hypernow.microstrategy.com	mstr-env-xyd9e	~/.eks/env-o0glv9rywnajqv7i.kubeconfig
+jlonq	${mode}	tkgs-cluster-b	mstr-env-mci-jlonq-dev	mci-jlonq-dev-iserver-0	env-o0glv9rywnajqv7i	mstr-env-xyd9e-iserver-0	mci-jlonq-dev.hypernow.microstrategy.com	mstr-env-xyd9e	~/Documents/Repository/eks/env-o0glv9rywnajqv7i.kubeconfig
 EOF
 }
 

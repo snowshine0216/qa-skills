@@ -50,6 +50,7 @@ discover_eks_env_id() {
   local alias="$1"
   local kcfg ns
   kcfg=$(config_field "$alias" eks_kubeconfig)
+  kcfg="${kcfg/#\~/$HOME}"   # expand leading ~ (not expanded inside $(...))
   ns=$(config_field "$alias" eks_namespace)
   local pod
   pod=$(kubectl --kubeconfig "$kcfg" -n "$ns" get pods -o name 2>/dev/null \

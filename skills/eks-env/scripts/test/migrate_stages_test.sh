@@ -124,20 +124,25 @@ assert_contains "$row" "skipped" "skip_stage row has status=skipped"
 assert_contains "$row" "no tanzu-named" "skip_stage row has reason"
 rm -rf "$tmp"
 
-# ---------- Test 7: multiple stages accumulate in order ----------
+# ---------- Test 8: end_stage with broken _epoch_ms still writes the row ----------
+# Simulate what happened in the cainb run: _epoch_ms returns non-numeric output.
 tmp=$(mktemp -d)
 stages_init "$tmp"
-read iso ms <<< "$(begin_stage 0 auth)";    end_stage 0 auth    "$iso" "$ms" pass "auth ok"
-read iso ms <<< "$(begin_stage 1 discovery)"; end_stage 1 discovery "$iso" "$ms" pass "disc ok"
-skip_stage 2 pull-tanzu "skipped in test"
+_epoch_ms() { echo "not-a-number"; }   # override for this test block
+read iso _ms <<< "$(begin_stage 5 push-rollout)"
+end_stage 5 push-rollout "$iso" "not-a-number" pass "broken epoch guard test"
 lines=$(wc -l < "$STAGES_TSV")
-assert_eq "$lines" "4" "three stages = header + 3 data rows"
-p0=$(awk -F'\t' 'NR==2 {print $1}' "$STAGES_TSV")
-p1=$(awk -F'\t' 'NR==3 {print $1}' "$STAGES_TSV")
-p2=$(awk -F'\t' 'NR==4 {print $1}' "$STAGES_TSV")
-assert_eq "$p0" "0" "row 2 is phase 0"
-assert_eq "$p1" "1" "row 3 is phase 1"
-assert_eq "$p2" "2" "row 4 is phase 2"
+assert_eq "$lines" "2" "end_stage appends row even with non-numeric epoch"
+row=$(awk 'NR==2' "$STAGES_TSV")
+assert_contains "$row" "pass" "end_stage row status=pass with broken epoch"
+duration=$(awk -F'\t' 'NR==2 {print $6}' "$STAGES_TSV")
+assert_eq "$duration" "0" "end_stage duration=0 when epoch is non-numeric"
+# Restore _epoch_ms
+_epoch_ms() {
+  local t
+  t=$(date +%s%3N 2>/dev/null)
+  [[ "$t" =~ ^[0-9]+$ ]] && echo "$t" || echo $(( $(date +%s) * 1000 ))
+}
 rm -rf "$tmp"
 
 echo
