@@ -35,6 +35,7 @@ EKS_SCRIPTS="/Users/xuyin/Documents/Repository/qa-skills/skills/eks-env/scripts"
 eks-use()     { eval "$($EKS_SCRIPTS/use-ns.sh $1)"; }
 eks-version() { bash $EKS_SCRIPTS/get-version.sh $1; }
 eks-update()  { bash $EKS_SCRIPTS/update-env.sh "$@"; }
+eks-migrate() { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
 
 alias u6btx='eks-use u6btx'
 alias pq2sm='eks-use pq2sm'
@@ -54,6 +55,9 @@ v85h4                          # switch KUBECONFIG to env-mdhjqg9uxfde763c
 eks-version u6btx              # check version of u6btx env
 eks-update u6btx --revision 2  # same-version upgrade on u6btx
 eks-update pq2sm --version 26.06  # cross-version upgrade on pq2sm
+
+eks-migrate jlonq                 # config-only migration of jlonq from tanzu
+eks-migrate jlonq --mode full     # full migration including biweb
 ```
 
 ---
@@ -98,6 +102,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Enable MySQL ODBC 8.0 driver (install + odbc.ini + odbcinst.ini) | [references/mysql-odbc.md](references/mysql-odbc.md) |
 | Edit Library configOverride.properties (feature flags, service URLs) | [references/library-config-override.md](references/library-config-override.md) |
 | Expose iserver & repository via NodePort + save to .env | [references/nodeport.md](references/nodeport.md) |
+| Tanzu → EKS migration (`migrate-from-tanzu.sh`) | [references/migrate-from-tanzu.md](references/migrate-from-tanzu.md) |
 
 ---
 

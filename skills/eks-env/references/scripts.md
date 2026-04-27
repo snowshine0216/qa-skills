@@ -61,3 +61,26 @@ bash skills/eks-env/scripts/resolve-ns.sh <alias-or-namespace>
 ```
 
 Prints the full namespace name for a given short alias. Used internally by other scripts.
+
+---
+
+## migrate-from-tanzu.sh — migrate an env from tanzu to EKS
+
+```bash
+# config-only (default)
+bash skills/eks-env/scripts/migrate-from-tanzu.sh <alias>
+
+# whole-environment migration
+bash skills/eks-env/scripts/migrate-from-tanzu.sh <alias> --mode full
+
+# preview only
+bash skills/eks-env/scripts/migrate-from-tanzu.sh <alias> --dry-run
+
+# unattended
+bash skills/eks-env/scripts/migrate-from-tanzu.sh <alias> --yes
+```
+
+Reads `migration-config.json` to resolve tanzu and EKS coordinates by alias.
+Writes a stage-level `progress.md` to
+`output/eks-env/migration-tanzu-to-eks/<alias>/progress.md`. See
+[migrate-from-tanzu.md](migrate-from-tanzu.md) for the full operator guide.

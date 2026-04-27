@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.13.6.0] - 2026-04-27
+
+### Added
+- **`migrate-from-tanzu.sh`**: New operator script for end-to-end Tanzu→EKS environment migration. Supports `--mode full` (phases 0–6: discovery, config pull, snapshot, config merge, push, smoke validation) and `--mode dry-run`. Reads environment coordinates from `migration-config.json`. Emits a structured `migration-report.md` with per-phase progress and rollback guidance.
+- **`migrate-discover.sh`**: Discovery library — resolves alias→env mapping, validates source and destination namespaces, writes `migration-stages.json` skeleton.
+- **`migrate-full.sh`**: Full migration orchestration — phases 1a/1b (pull), 4a/4b/4c (merge), 5a (push + rollout), with rollback hooks.
+- **`migrate-progress.sh`**: Progress renderer — reads `migration-stages.json` and emits a human-readable `migration-report.md` with stage status table.
+- **`migrate-stages.sh`**: Stage record helpers — `record_stage_start`, `record_stage_complete`, `record_stage_failed` write typed JSON records into `migration-stages.json`.
+- **`migrate-report.sh`**: Report assembly module — builds the final Markdown migration report from stage records.
+- **`migration-config.json`**: Canonical environment coordinates for `jlonq` and `pkb3f` migrations.
+- **`manifest-canonical.tsv`**: TSV manifest mapping Tanzu service aliases to EKS destination namespaces.
+- **Test suite**: 8 test files covering argparse, discover, stages, progress (with gap coverage), header rendering, and integration dry-run for `migrate-from-tanzu.sh`.
+- **References**: `docs/eks-env/references/migrate-from-tanzu.md` operator runbook and `references/scripts.md` inventory wired into `SKILL.md`.
+
 ## [0.13.5.0] - 2026-04-27
 
 ### Added
