@@ -324,12 +324,36 @@ phase_6_smoke() {
     results+=("Set-Cookie SameSite=None ❌"); fails=$((fails+1))
   fi
 
+  if [[ "$MODE" == "full" ]]; then
+    local web_code
+    web_code=$(curl -s -o /dev/null -w "%{http_code}" "https://${DNS}/MicroStrategy/" -k --max-time 10 -L || echo "000")
+    [[ "$web_code" == "403" ]] \
+      && results+=("GET /MicroStrategy/ → 403 ✅") \
+      || { results+=("GET /MicroStrategy/ → $web_code ❌"); fails=$((fails+1)); }
+
+    local biweb_pod
+    biweb_pod=$(kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" get pods -o name 2>>"$LOG" \
+                | sed 's|^pod/||' | grep -E "^${EKS_ENV_ID}-biweb-" | head -1)
+    if [[ -n "$biweb_pod" ]]; then
+      if kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" logs --tail=50 "$biweb_pod" 2>>"$LOG" \
+           | grep -E -i 'error|exception|fatal' > "$RUN_DIR/biweb-errors.txt"; then
+        results+=("biweb log scan ❌"); fails=$((fails+1))
+      else
+        results+=("biweb log scan ✅")
+        rm -f "$RUN_DIR/biweb-errors.txt"
+      fi
+    else
+      results+=("biweb log scan ❌ (pod not found)"); fails=$((fails+1))
+    fi
+  fi
+
   printf '%s\n' "${results[@]}" > "$RUN_DIR/smoke.txt"
 
+  local total=${#results[@]}
   if [[ $fails -eq 0 ]]; then
-    end_stage 6 smoke "$iso" "$ms" pass "all 6 checks passed"
+    end_stage 6 smoke "$iso" "$ms" pass "all $total checks passed"
   else
-    end_stage 6 smoke "$iso" "$ms" fail "$fails of 6 smoke checks failed (see smoke.txt)"
+    end_stage 6 smoke "$iso" "$ms" fail "$fails of $total smoke checks failed (see smoke.txt)"
     emit_progress
     exit 1
   fi
@@ -337,10 +361,22 @@ phase_6_smoke() {
 
 phase_0_auth
 phase_1_discovery
+if [[ "$MODE" == "full" ]]; then
+  # shellcheck source=lib/migrate-full.sh
+  source "$LIB/migrate-full.sh"
+  phase_1a_volume_audit
+  phase_1b_eks_backup
+fi
 phase_2_pull_tanzu
 phase_3_snapshot_eks
 phase_4_merge
+if [[ "$MODE" == "full" && $DRY_RUN -eq 0 ]]; then
+  phase_4a_manifest
+  phase_4b_web_rename
+  phase_4c_host_specific_diff
+fi
 [[ $DRY_RUN -eq 0 ]] && phase_5_push_rollout
+[[ "$MODE" == "full" && $DRY_RUN -eq 0 ]] && phase_5a_biweb_rollout
 [[ $DRY_RUN -eq 0 ]] && phase_6_smoke
-log "config-only run complete"
+log "$MODE run complete"
 emit_progress
