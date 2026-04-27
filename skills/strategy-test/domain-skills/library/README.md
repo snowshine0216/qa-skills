@@ -35,3 +35,4 @@ QA_LIBRARY_<SLOT>_PASS
 - [document-authoring.md](./document-authoring.md) — end-to-end workflows: create document from template, add dataset (with prompt handling), Save As to a specific folder. Source: strategy-test session 2026-04-25.
 - [dashboard-authoring.md](./dashboard-authoring.md) — end-to-end workflows: create dashboard, select dataset, add pages, change visualization type (full sub-type inventory), add data, Save As to folder. Source: strategy-test session 2026-04-25.
 - [preferences.md](./preferences.md) — Language preference requires re-login; inspect API for save confirmation.
+- [element-selector-error.md](./element-selector-error.md) — Race condition in on-canvas checkbox selectors: unchecking (All) + immediately selecting an element triggers "Cannot retrieve elements of a locked attribute" error; workaround and amplifying factors. Source: BCDA-9359.
