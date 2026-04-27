@@ -235,7 +235,7 @@ phase_5_push_rollout() {
 
   # Verify on-pod size matches what we sent
   local on_pod
-  on_pod=$(eks_exec stat -c%s "$EKS_CONFIG_PATH" 2>>"$LOG" || echo "?")
+  on_pod=$(eks_exec sh -c "wc -c < '$EKS_CONFIG_PATH'" 2>>"$LOG" | tr -d ' ' || echo "?")
   if [[ "$on_pod" != "$sz" ]]; then
     end_stage 5 push-rollout "$iso" "$ms" fail "post-push size mismatch (sent=$sz, on-pod=$on_pod)"
     fail_run "size mismatch after push — manual restore from eks-current/ may be needed"

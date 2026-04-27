@@ -26,7 +26,7 @@ phase_1b_eks_backup() {
   log "=== Phase 1b — EKS backup ==="
   local ts; ts=$(date -u +%Y%m%d-%H%M%S)
   local tarball="$RUN_DIR/eks-backup-libweb-${ts}.tar.gz"
-  if ! eks_exec sh -c "cd $PV_ROOT && tar --exclude='library/images' --exclude='library/plugins' --exclude='web/images' --exclude='web/plugins' --exclude='*/logs/*' -czf - library web" \
+  if ! eks_exec sh -c "cd '$PV_ROOT' && tar --exclude='library/images' --exclude='library/plugins' --exclude='web/images' --exclude='web/plugins' --exclude='*/logs/*' -czf - library web" \
        > "$tarball" 2>>"$LOG"; then
     end_stage 1b eks-backup "$iso" "$ms" fail "tar pipe failed"
     fail_run "EKS backup failed"

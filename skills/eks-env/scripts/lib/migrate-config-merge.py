@@ -49,7 +49,8 @@ def force_set_property(text: str, key: str, value: str) -> str:
     """Replace the first occurrence of `key=...` with `key=value`. Append if absent."""
     pattern = re.compile(rf"^{re.escape(key)}=.*$", re.MULTILINE)
     if pattern.search(text):
-        return pattern.sub(f"{key}={value}", text, count=1)
+        replacement = f"{key}={value}"
+        return pattern.sub(lambda _: replacement, text, count=1)
     sep = "" if text.endswith("\n") else "\n"
     return f"{text}{sep}{key}={value}\n"
 
@@ -107,7 +108,10 @@ def main() -> int:
     merged_text, info = merge(tanzu_text, eks_text, args.alias, args.eks_env_id)
     merged_size = len(merged_text.encode())
 
-    if merged_size < tanzu_size // 2:
+    if tanzu_size == 0:
+        sys.stderr.write("error: tanzu source file is empty — aborting merge\n")
+        return 1
+    if merged_size * 2 < tanzu_size:
         sys.stderr.write(
             f"error: merge produced suspiciously small file ({merged_size} B vs tanzu {tanzu_size} B)\n"
         )
