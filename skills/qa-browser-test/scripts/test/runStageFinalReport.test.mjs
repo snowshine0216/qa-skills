@@ -126,3 +126,45 @@ describe('runStage — final_report — D4-a aggregator', () => {
     }
   })
 })
+
+describe('runStageFinalReport — 3A findings table', () => {
+  it('includes Findings captured section in prompt when meta files have findings_captured', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'fr-findings-'))
+    try {
+      setupReadyForFinalReport(runDir)
+      writeFileSync(join(runDir, 'scenario_meta_scenario-01.json'),
+        JSON.stringify({ scenario_id: 'scenario-01', findings_captured: 3 }))
+      writeFileSync(join(runDir, 'object_meta_MyDash.json'),
+        JSON.stringify({ object_name: 'MyDash', findings_captured: 0 }))
+      const r = spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+        env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
+      })
+      const manifestPath = join(runDir, 'spawn_manifest_final_report.json')
+      expect(existsSync(manifestPath)).toBe(true)
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      const prompt = manifest.requests[0]?.openclaw?.args?.task ?? ''
+      expect(prompt).toContain('Findings captured')
+      expect(prompt).toContain('scenario-01')
+      expect(prompt).toContain('MyDash')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('omits Findings captured section when no meta files are present', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'fr-nofind-'))
+    try {
+      setupReadyForFinalReport(runDir)
+      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+        env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
+      })
+      const manifestPath = join(runDir, 'spawn_manifest_final_report.json')
+      expect(existsSync(manifestPath)).toBe(true)
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      const prompt = manifest.requests[0]?.openclaw?.args?.task ?? ''
+      expect(prompt).not.toContain('Findings captured')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})

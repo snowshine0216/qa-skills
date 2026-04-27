@@ -46,6 +46,18 @@ const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 // Max times a stage can emit SPAWN_MANIFEST before erroring out
 const MAX_SPAWN_ATTEMPTS = 3
 
+/**
+ * Guard against path traversal: reject ids/names that contain path separators or '..'.
+ * Throws with a descriptive error if the id is unsafe.
+ * @param {string} id
+ * @param {string} label — human-readable field name for the error message
+ */
+function assertSafeId(id, label) {
+  if (!id || /[/\\]/.test(id) || id.split(/[/\\]/).includes('..')) {
+    throw new Error(`Invalid ${label} "${id}": must not contain path separators or '..'`)
+  }
+}
+
 // Parse CLI args
 function parseArgs(argv) {
   const [stage, runDir, ...rest] = argv
@@ -55,6 +67,14 @@ function parseArgs(argv) {
   let startIdx = 0
   if (stage === 'write-meta' && rest.length > 0 && !rest[0].startsWith('--')) {
     opts.scenarioId = rest[0]
+    startIdx = 1
+  }
+  if (stage === 'write-object-meta' && rest.length > 0 && !rest[0].startsWith('--')) {
+    opts.objectName = rest[0]
+    startIdx = 1
+  }
+  if (stage === 'update-meta' && rest.length > 0 && !rest[0].startsWith('--')) {
+    opts.metaId = rest[0]
     startIdx = 1
   }
 
@@ -75,6 +95,18 @@ function parseArgs(argv) {
     else if (rest[i] === '--fallback-used') { opts.fallbackUsed = rest[++i] === 'true' }
     else if (rest[i] === '--started-at') { opts.startedAt = rest[++i] }
     else if (rest[i] === '--completed-at') { opts.completedAt = rest[++i] }
+    else if (rest[i] === '--findings-count') {
+      const v = rest[++i]
+      const n = Number(v)
+      if (!Number.isInteger(n) || n < 0) {
+        console.error(`findings-count must be a non-negative integer (got ${v})`)
+        process.exit(2)
+      }
+      opts.findingsCount = n
+    }
+    else if (rest[i] === '--nothing-durable') { opts.nothingDurable = rest[++i] === 'true' }
+    else if (rest[i] === '--created') { opts.created = rest[++i] === 'true' }
+    else if (rest[i] === '--object-result-path') { opts.objectResultPath = rest[++i] }
     else if (rest[i] === '--profiles-list') { opts.profilesListMode = true }
     else if (rest[i] === '--profiles-delete') { opts.profilesDeleteMode = rest[++i] }
     else if (rest[i] === '--profile-registry') { opts.profileRegistry = rest[++i] }
@@ -647,6 +679,23 @@ export async function runObjectCreation(state, opts) {
       ...(objectsToCreate.strategy_objects || []),
     ]
     const anyCreated = allItems.some(o => o.created === true)
+    if (anyCreated && process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS === '1') {
+      const zeroEntries = await collectZeroFindingObjectEntries(opts.runDir, allItems)
+      if (zeroEntries.length > 0) {
+        const fpManifest = {
+          type: 'findings_prompt',
+          scope: 'stage_5_objects',
+          items: zeroEntries.map(e => ({
+            object_name: e.object_name,
+            result_path: e.object_result_path ?? null,
+            object_result_path: e.object_result_path ?? null,
+          })),
+        }
+        const fpManifestPath = join(opts.runDir, 'spawn_manifest_findings_prompt_objects.json')
+        await writeJson(fpManifestPath, fpManifest)
+        throw spawnSignal(fpManifestPath)
+      }
+    }
     const status = anyCreated ? 'completed' : 'skipped'
     const finishOpts = anyCreated
       ? { runDir: opts.runDir, status }
@@ -723,10 +772,56 @@ export async function runObjectCreation(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+async function buildFindingsSectionForReport(runDir, entries) {
+  const rows = []
+  for (const f of entries.sort()) {
+    if (/^scenario_meta_scenario-\d+\.json$/.test(f)) {
+      const m = await readJson(join(runDir, f), null)
+      if (m && typeof m.findings_captured === 'number') {
+        rows.push(`| ${m.scenario_id} | scenario | ${m.findings_captured} |`)
+      }
+    } else if (/^object_meta_.+\.json$/.test(f)) {
+      const m = await readJson(join(runDir, f), null)
+      if (m && typeof m.findings_captured === 'number') {
+        rows.push(`| ${m.object_name} | object | ${m.findings_captured} |`)
+      }
+    }
+  }
+  if (rows.length === 0) return ''
+  return `| Item | Type | Findings Captured |\n|------|------|-------------------|\n${rows.join('\n')}`
+}
+
+async function collectZeroFindingObjectEntries(runDir, allItems) {
+  const out = []
+  for (const item of allItems) {
+    const meta = await readJson(join(runDir, `object_meta_${item.name}.json`), null)
+    if (!meta) continue
+    if (meta.findings_captured === 0 && meta.nothing_durable !== true) {
+      out.push({ object_name: item.name, object_result_path: meta.object_result_path ?? null })
+    }
+  }
+  return out
+}
+
 async function hasAnyScenarioResult(runDir) {
   const { readdir } = await import('node:fs/promises')
   const entries = await readdir(runDir).catch(() => [])
   return entries.some(f => /^scenario_result_scenario-\d+\.json$/.test(f))
+}
+
+async function findJustCompletedZeroFindingsScenario(task, runDir) {
+  for (const s of task.scenarios) {
+    if (s.status === 'pending' || s.status === 'error') continue
+    const meta = await readJson(join(runDir, `scenario_meta_${s.id}.json`), null)
+    if (!meta) continue
+    if (meta.findings_captured === 0 && meta.nothing_durable !== true) {
+      // Skip if a prompt manifest already exists for this scenario from a prior resume.
+      const promptPath = join(runDir, `spawn_manifest_findings_prompt_${s.id}.json`)
+      if (existsSync(promptPath)) continue
+      return s
+    }
+  }
+  return null
 }
 
 async function runExecution(state, opts) {
@@ -878,6 +973,24 @@ async function runExecution(state, opts) {
       resume_count: resumeCount,
       timestamp: nowIso(),
     })
+  }
+
+  // 3C: If prompt-on-missing-findings is enabled, check for zero-finding scenarios
+  if (process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS === '1') {
+    const zeroFindingScenario = await findJustCompletedZeroFindingsScenario(updatedTask, opts.runDir)
+    if (zeroFindingScenario) {
+      const fpManifest = {
+        type: 'findings_prompt',
+        scope: 'scenario',
+        scenario_id: zeroFindingScenario.id,
+        findings_count: 0,
+        result_path: join(opts.runDir, `scenario_result_${zeroFindingScenario.id}.json`),
+      }
+      const fpManifestPath = join(opts.runDir, `spawn_manifest_findings_prompt_${zeroFindingScenario.id}.json`)
+      await writeJson(fpManifestPath, fpManifest)
+      await saveState({ ...state, task: updatedTask, run })
+      throw spawnSignal(fpManifestPath)
+    }
   }
 
   const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
@@ -1054,6 +1167,7 @@ async function runFinalReport(state, opts) {
 
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runFinalReport: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  const findingsSection = await buildFindingsSectionForReport(opts.runDir, entries)
   const prompt = buildFinalReportPrompt({
     runId: task.run_id,
     runDir: opts.runDir,
@@ -1062,6 +1176,7 @@ async function runFinalReport(state, opts) {
     outputFile: reportPath,
     strategyTestRunDir,
     costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
+    findingsSection,
   })
   const manifest = buildFinalReportManifest(opts.runDir, prompt)
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
@@ -1131,16 +1246,69 @@ async function main() {
   }
 
   if (!opts.stage || !opts.runDir) {
-    console.error('Usage: runStage.mjs <stage|write-meta> <runDir> [options]')
+    console.error('Usage: runStage.mjs <stage|write-meta|write-object-meta|update-meta> <runDir> [options]')
     process.exit(1)
   }
 
+  // update-meta subcommand: orchestrator calls this to update nothing_durable flag on an existing meta file.
+  // Usage: node runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>
+  if (opts.stage === 'update-meta') {
+    if (!opts.runDir || !opts.metaId) {
+      console.error('Usage: runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>')
+      process.exit(1)
+    }
+    assertSafeId(opts.metaId, 'metaId')
+    const candidates = [
+      join(opts.runDir, `scenario_meta_${opts.metaId}.json`),
+      join(opts.runDir, `object_meta_${opts.metaId}.json`),
+    ]
+    let metaFilePath = null
+    for (const c of candidates) {
+      if (existsSync(c)) { metaFilePath = c; break }
+    }
+    if (!metaFilePath) {
+      console.error(`update-meta: no matching meta file for ${opts.metaId} (looked for scenario_meta_*/object_meta_*)`)
+      process.exit(2)
+    }
+    const current = await readJson(metaFilePath, {})
+    const next = { ...current, nothing_durable: opts.nothingDurable ?? true }
+    await writeJson(metaFilePath, next)
+    console.log(`[meta] Updated ${metaFilePath}`)
+    return
+  }
+
+  // write-object-meta subcommand: orchestrator calls this after Stage 5 dispatch.
+  // Usage: node runStage.mjs write-object-meta <runDir> <objectName> --created <true|false> --object-result-path <path> [--findings-count N] ...
+  if (opts.stage === 'write-object-meta') {
+    if (!opts.runDir || !opts.objectName) {
+      console.error('Usage: runStage.mjs write-object-meta <runDir> <objectName> --created <true|false> --object-result-path <path> [--findings-count N] [--agent-name X] [--fallback-used true|false]')
+      process.exit(1)
+    }
+    assertSafeId(opts.objectName, 'objectName')
+    if (opts.findingsCount === undefined) {
+      console.error(`FINDINGS_COUNT_MISSING\n  object_name: ${opts.objectName}\n  Recovery: orchestrator must compute findings.jsonl line delta and pass --findings-count`)
+    }
+    await writeObjectMeta(opts.runDir, opts.objectName, {
+      created: opts.created ?? false,
+      object_result_path: opts.objectResultPath,
+      agent_name: opts.agentName,
+      agent_runtime: opts.agentRuntime,
+      fallback_used: opts.fallbackUsed ?? false,
+      findings_captured: opts.findingsCount === undefined ? null : opts.findingsCount,
+    })
+    console.log(`[meta] Written object_meta_${opts.objectName}.json`)
+    return
+  }
+
   // write-meta subcommand: orchestrator calls this post-dispatch to record scenario metadata.
-  // Usage: node runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--fallback-used true] ...
+  // Usage: node runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--findings-count N] [--fallback-used true] ...
   if (opts.stage === 'write-meta') {
     if (!opts.runDir || !opts.scenarioId) {
-      console.error('Usage: runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N ...]')
+      console.error('Usage: runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--findings-count N] ...')
       process.exit(1)
+    }
+    if (opts.findingsCount === undefined) {
+      console.error(`FINDINGS_COUNT_MISSING\n  scenario_id: ${opts.scenarioId}\n  Recovery: orchestrator must compute findings.jsonl line delta and pass --findings-count`)
     }
     await writeScenarioMeta(opts.runDir, opts.scenarioId, {
       wiki_articles: opts.wikiArticles,
@@ -1151,6 +1319,7 @@ async function main() {
       fallback_used: opts.fallbackUsed ?? false,
       started_at: opts.startedAt,
       completed_at: opts.completedAt,
+      findings_captured: opts.findingsCount === undefined ? null : opts.findingsCount,
     })
     console.log(`[meta] Written scenario_meta_${opts.scenarioId}.json`)
     return
@@ -1308,8 +1477,29 @@ export async function writeScenarioMeta(runDir, scenarioId, fields = {}) {
     fallback_used: fields.fallback_used ?? false,
     started_at: fields.started_at ?? null,
     completed_at: fields.completed_at ?? null,
+    findings_captured: fields.findings_captured ?? null,
+    nothing_durable: fields.nothing_durable ?? false,
   }
   await writeJson(join(runDir, `scenario_meta_${scenarioId}.json`), meta)
+}
+
+/**
+ * I/O: write object_meta_<name>.json. Stage-5 analogue of writeScenarioMeta.
+ */
+export async function writeObjectMeta(runDir, objectName, fields = {}) {
+  assertSafeId(objectName, 'objectName')
+  const meta = {
+    object_name: objectName,
+    object_result_path: fields.object_result_path ?? null,
+    created: fields.created ?? false,
+    findings_captured: fields.findings_captured ?? null,
+    nothing_durable: fields.nothing_durable ?? false,
+    agent_name: fields.agent_name ?? 'qa-object-creator',
+    agent_runtime: fields.agent_runtime ?? 'copilot',
+    fallback_used: fields.fallback_used ?? false,
+    written_at: nowIso(),
+  }
+  await writeJson(join(runDir, `object_meta_${objectName}.json`), meta)
 }
 
 /**
