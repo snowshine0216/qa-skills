@@ -221,10 +221,47 @@ phase_4_merge() {
   end_stage 4 merge "$iso" "$ms" pass "subs=$subs; preserved=$secrets; behavior_changes=[$behavior]; approved=$approved"
 }
 
+# ---------- Phase 5 — push merged file + rollout restart ----------
+phase_5_push_rollout() {
+  read iso ms <<< "$(begin_stage 5 push-rollout)"
+  log "=== Phase 5 — push merged configOverride + rollout Library ==="
+  local merged="$RUN_DIR/configOverride.properties.merged"
+  local sz
+  sz=$(wc -c < "$merged")
+
+  # Push via base64-pipe (handles binary-safe encoding through kubectl exec)
+  if ! base64 < "$merged" | kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" exec -i "$EKS_POD" -c "$EKS_CTR" -- \
+       sh -c "base64 -d > '$EKS_CONFIG_PATH'" 2>>"$LOG"; then
+    end_stage 5 push-rollout "$iso" "$ms" fail "push failed (base64 stdin)"
+    fail_run "push failed — see $LOG"
+  fi
+
+  # Verify on-pod size matches what we sent
+  local on_pod
+  on_pod=$(eks_exec stat -c%s "$EKS_CONFIG_PATH" 2>>"$LOG" || echo "?")
+  if [[ "$on_pod" != "$sz" ]]; then
+    end_stage 5 push-rollout "$iso" "$ms" fail "post-push size mismatch (sent=$sz, on-pod=$on_pod)"
+    fail_run "size mismatch after push — manual restore from eks-current/ may be needed"
+  fi
+
+  log "Triggering rollout restart deployment/${EKS_ENV_ID}-library"
+  if ! kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" rollout restart "deployment/${EKS_ENV_ID}-library" >>"$LOG" 2>&1; then
+    end_stage 5 push-rollout "$iso" "$ms" fail "rollout restart command failed"
+    fail_run "rollout restart failed"
+  fi
+  if ! kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" rollout status "deployment/${EKS_ENV_ID}-library" --timeout=5m >>"$LOG" 2>&1; then
+    end_stage 5 push-rollout "$iso" "$ms" fail "rollout did not reach Ready within 5m"
+    fail_run "rollout status timed out"
+  fi
+
+  end_stage 5 push-rollout "$iso" "$ms" pass "pushed (${sz} B verified on-pod); rollout completed"
+}
+
 phase_0_auth
 phase_1_discovery
 phase_2_pull_tanzu
 phase_3_snapshot_eks
 phase_4_merge
-log "Phases 0–4 done; Phase 5 (push+rollout) and Phase 6 (smoke) not yet wired"
+[[ $DRY_RUN -eq 0 ]] && phase_5_push_rollout
+log "Phases 0–5 done; Phase 6 (smoke) not yet wired"
 emit_progress
