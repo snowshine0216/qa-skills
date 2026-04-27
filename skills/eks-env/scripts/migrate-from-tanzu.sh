@@ -128,6 +128,23 @@ phase_0_auth() {
   end_stage 0 auth "$iso" "$ms" pass "tanzu reachable; EKS control plane verified"
 }
 
+# ---------- Phase 1 — discovery ----------
+phase_1_discovery() {
+  read iso ms <<< "$(begin_stage 1 discovery)"
+  log "=== Phase 1 — discovery ==="
+  if ! EKS_ENV_ID=$(bash "$DISCOVER" eks_env_id "$ALIAS" 2>>"$LOG"); then
+    end_stage 1 discovery "$iso" "$ms" fail "could not derive EKS env-id"
+    fail_run "Phase 1 failed — see $LOG"
+  fi
+  EKS_POD="${EKS_ENV_ID}-iserver-0"
+  EKS_CTR="${EKS_ENV_ID}-iserver"
+  log "tanzu iserver: $TANZU_POD / container $TANZU_CTR"
+  log "eks   iserver: $EKS_POD / container $EKS_CTR"
+  end_stage 1 discovery "$iso" "$ms" pass "eks_env_id=$EKS_ENV_ID; library_deployment=${EKS_ENV_ID}-library"
+  write_header   # back-fill eks_iserver_pod + eks_env_id
+}
+
 phase_0_auth
-log "Phase 0 done; further phases not yet implemented in this scaffold"
+phase_1_discovery
+log "Phases 0–1 done; further phases not yet implemented in this scaffold"
 emit_progress
