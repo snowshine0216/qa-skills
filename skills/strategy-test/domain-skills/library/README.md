@@ -1,5 +1,5 @@
 **Purpose:** Map of the MicroStrategy Library surface (`/MicroStrategyLibrary/app/...`) — URL shapes, entry page, credential slot, and links to the Library-specific topic files.
-**Related:** [./system-status-banner.md](./system-status-banner.md), [./api-patterns.md](./api-patterns.md), [./report-editor.md](./report-editor.md), [./preferences.md](./preferences.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
+**Related:** [./system-status-banner.md](./system-status-banner.md), [./api-patterns.md](./api-patterns.md), [./report-editor.md](./report-editor.md), [./filter-panel.md](./filter-panel.md), [./preferences.md](./preferences.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
 
 ## URL shapes
 
@@ -34,5 +34,6 @@ QA_LIBRARY_<SLOT>_PASS
 - [report-authoring.md](./report-authoring.md) — end-to-end workflows: create blank report, add objects to rows/columns, add view filter, save to folder, sort metric column. Source: strategy-test session 2026-04-25.
 - [document-authoring.md](./document-authoring.md) — end-to-end workflows: create document from template, add dataset (with prompt handling), Save As to a specific folder. Source: strategy-test session 2026-04-25.
 - [dashboard-authoring.md](./dashboard-authoring.md) — end-to-end workflows: create dashboard, select dataset, add pages, change visualization type (full sub-type inventory), add data, Save As to folder. Source: strategy-test session 2026-04-25.
+- [filter-panel.md](./filter-panel.md) — insert in-canvas filters (Element/Value, Attribute/Metric, Parameter Selector), enable Filter Panel sidebar, bind attributes, configure Search Box style, set Allow Multiple Selections / Allow Instant Search. Source: BCDA-8653 session 2026-05-03.
 - [preferences.md](./preferences.md) — Language preference requires re-login; inspect API for save confirmation.
 - [element-selector-error.md](./element-selector-error.md) — Race condition in on-canvas checkbox selectors: unchecking (All) + immediately selecting an element triggers "Cannot retrieve elements of a locked attribute" error; workaround and amplifying factors. Source: BCDA-9359.

@@ -79,6 +79,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/report-authoring.md](domain-skills/library/report-authoring.md) — create blank report, add objects to rows/columns, view filter, save dialog, sort metric column
 - [domain-skills/library/document-authoring.md](domain-skills/library/document-authoring.md) — create document from template, add dataset (with prompt handling), Save As to folder
 - [domain-skills/library/dashboard-authoring.md](domain-skills/library/dashboard-authoring.md) — create dashboard, dataset, pages, change visualization type (full sub-type inventory), Save As
+- [domain-skills/library/filter-panel.md](domain-skills/library/filter-panel.md) — insert in-canvas filters, enable Filter Panel sidebar, bind attributes, configure Search Box style, Allow Multiple Selections / Allow Instant Search toggles
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
 - [domain-skills/webstation/user-authoring.md](domain-skills/webstation/user-authoring.md) — create users: iframe selectors, React input filling, ag-grid groups, Save modal
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`

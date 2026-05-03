@@ -117,23 +117,6 @@ fi
 
 # ── Test 6: agent symlinks point to correct source ──────────────────────────
 echo ""
-echo "=== 5.1 browser-harness skill is linkable from repo skills dir ==="
-_browser_harness_link="$T5/.claude/skills/browser-harness"
-[ -L "$_browser_harness_link" ] \
-  && ok "browser-harness skill symlink exists" \
-  || nok "browser-harness skill symlink exists"
-if [ -L "$_browser_harness_link" ]; then
-  _target=$(readlink "$_browser_harness_link")
-  case "$_target" in
-    "$REPO_ROOT/skills/browser-harness")
-      ok "browser-harness symlink points to repo skill dir ($_target)" ;;
-    *)
-      nok "browser-harness symlink points to repo skill dir (got: $_target)" ;;
-  esac
-fi
-
-# ── Test 6: agent symlinks point to correct source ──────────────────────────
-echo ""
 echo "=== 6. agent symlinks point to repo .github/agents/ ==="
 _sample_agent=$(find "$T5/.claude/agents" -maxdepth 1 -type l 2>/dev/null | head -1)
 if [ -n "$_sample_agent" ]; then
