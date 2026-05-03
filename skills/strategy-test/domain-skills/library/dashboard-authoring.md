@@ -83,6 +83,22 @@ playwright-cli click e<subtype-ref>     # button "Vertical Bar Chart" etc.
 | More | Waterfall, Heat Map, Bubble Chart, Histogram, Box Plot, Network, Sankey Diagram, Time Series |
 | Custom | Binary Grid, D3 WordCloud, Demo Bitcoin Visualization, DemoPlugin, Google Timeline, Bar chart with D3js, Sequences Sunburst |
 
+## Create a report first when you need a custom attribute set
+
+When a dossier scenario needs a specific attribute (e.g. Customer with 50+ values) and no suitable report already exists in the target folder, create the report first via Library (Create New → Report → Blank Report), save it to the target folder, then use "Existing Dataset" in the dossier editor to select it.
+
+```python
+# Step 1 — create and save the report (see Library report-authoring.md)
+pc('goto', f'{LIB_URL}/app')
+# ... Create New → Report → Blank Report → add attribute + metric → Save As to folder
+
+# Step 2 — back in the dossier editor, open Existing Dataset picker
+pc('click', existing_dataset_btn_ref)
+# Navigate folder tree → double-click target folder → click the report row → click Select
+```
+
+**Why:** The "Existing Dataset" picker only browses folder trees; it cannot browse by attribute. Building a dedicated report first is faster than hunting for a pre-existing one.
+
 ## Add data to a visualization
 
 Double-click attributes/metrics in the Datasets panel to add them to the default slot.

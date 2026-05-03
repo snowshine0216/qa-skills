@@ -238,6 +238,13 @@ node skills/qa-browser-test/scripts/lib/runStage.mjs write-object-meta \
   --findings-count <N>   # delta of findings.jsonl lines captured by the subagent
 ```
 
+**Immediately after `write-object-meta`**, sync findings into strategy-test skill files (`strategyTestRunDir` = `run.json.strategy_test_run_dir`):
+
+```bash
+node bin/strategy-test-run sync-findings <strategyTestRunDir> --repo-root <repoRoot>
+```
+This promotes findings captured during object creation into their target skill files immediately, marks each finding `synced_at` in `findings.jsonl`, and git-stages the changed skill files. Stage 7 `finalize` will skip already-promoted findings via `gateNonObvious` deduplication. If the run is interrupted after this point, findings are preserved in skill files and not lost.
+
 If zero findings were intentional (confirmed by user), mark the entry:
 
 ```bash
