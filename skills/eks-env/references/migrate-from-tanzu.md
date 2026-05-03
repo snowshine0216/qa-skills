@@ -87,3 +87,17 @@ The EKS env-id is discovered at runtime — no entry needed.
   the EKS values are kept (decided per jlonq + pkb3f).
 - Smoke test gates on DNS having cut over. If DNS hasn't, smoke check 1
   fails — re-run after DNS update.
+
+## Persisted-file coverage (full mode)
+
+Full mode copies all files listed in the [Library/Web Container Persisted
+Files Location](https://microstrategy.atlassian.net/wiki/spaces/~jchen/pages/5215781807)
+Confluence page, **including**:
+
+- **SAML** — `web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/`
+  (IDPMetadata.xml, MstrSamlConfig.xml, SamlKeystore.jks, SPMetadata.xml, custom/)
+  — phase 4a (manifest)
+- **Auth** — `web/webapps/web-wa-default/WEB-INF/classes/auth/` (OidcConfig.json, custom/)
+  — phase 4a (manifest)
+- **Token files** — `web/webapps/web-wa-default/persist/*.token`
+  — phase 4d (glob copy; skipped gracefully when none present)

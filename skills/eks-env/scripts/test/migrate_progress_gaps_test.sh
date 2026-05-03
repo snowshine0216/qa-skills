@@ -89,7 +89,8 @@ phase_id	name	status	started_at	finished_at	duration_ms	summary
 4a	manifest	pass	2026-04-27T10:01:05Z	2026-04-27T10:02:00Z	55000	ok
 4b	web-rename	pass	2026-04-27T10:02:00Z	2026-04-27T10:02:01Z	1000	renamed
 4c	host-specific-diff	pass	2026-04-27T10:02:01Z	2026-04-27T10:02:02Z	1000	review-only
-5	push-rollout	pass	2026-04-27T10:02:02Z	2026-04-27T10:03:02Z	60000	ok
+4d	web-tokens	pass	2026-04-27T10:02:02Z	2026-04-27T10:02:04Z	2000	3 token(s) copied
+5	push-rollout	pass	2026-04-27T10:02:04Z	2026-04-27T10:03:04Z	60000	ok
 5a	biweb-rollout	pass	2026-04-27T10:03:02Z	2026-04-27T10:04:02Z	60000	ok
 6	smoke	pass	2026-04-27T10:04:02Z	2026-04-27T10:04:11Z	9000	all 8 checks passed
 EOF
@@ -100,6 +101,7 @@ assert_contains "$tmp/progress.md" "Phase 1b" "full-mode includes phase 1b"
 assert_contains "$tmp/progress.md" "Phase 4a" "full-mode includes phase 4a"
 assert_contains "$tmp/progress.md" "Phase 4b" "full-mode includes phase 4b"
 assert_contains "$tmp/progress.md" "Phase 4c" "full-mode includes phase 4c"
+assert_contains "$tmp/progress.md" "Phase 4d" "full-mode includes phase 4d"
 assert_contains "$tmp/progress.md" "Phase 5a" "full-mode includes phase 5a"
 assert_contains "$tmp/progress.md" "manifest.tsv" "full-mode artifacts include manifest.tsv"
 assert_contains "$tmp/progress.md" "eks-backup-libweb" "full-mode artifacts include eks-backup glob"

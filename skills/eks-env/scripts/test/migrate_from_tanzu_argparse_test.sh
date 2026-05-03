@@ -45,6 +45,7 @@ cat > "$STUB_DIR/kubectl" <<EOF
 echo "\$@" >> "$LOG_FILE"
 case "\$*" in
   *"cluster-info"*)               echo "Kubernetes control plane is running at https://10.16.34.50:6443"; exit 0;;
+  *"config view"*"--minify"*)     echo "https://10.16.34.50:6443"; exit 0;;
   *"--context"*"get ns"*)         echo "namespace1"; exit 0;;
   *"get pods -o name"*)           echo "pod/mstr-env-xyd9e-iserver-0"; echo "pod/mstr-env-xyd9e-library-12345"; exit 0;;
   *"exec"*"cat"*"library/config/configOverride.properties")

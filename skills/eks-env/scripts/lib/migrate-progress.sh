@@ -105,7 +105,7 @@ if [[ "$overall" == "fail" ]]; then
   done < "$STAGES"
 
   if [[ "$mode_value" == "full" ]]; then
-    all_phases="0 1 1a 1b 2 3 4 4a 4b 4c 5 5a 6"
+    all_phases="0 1 1a 1b 2 3 4 4a 4b 4c 4d 5 5a 6"
   else
     all_phases="0 1 2 3 4 5 6"
   fi

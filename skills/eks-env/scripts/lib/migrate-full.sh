@@ -206,6 +206,67 @@ phase_4c_host_specific_diff() {
     "ℹ️ Review only (no file changes)\n\n${diff_md}"
 }
 
+# ---------- Phase 4d — web persist token files ----------
+phase_4d_web_tokens() {
+  read iso ms <<< "$(begin_stage 4d web-tokens)"
+  log "=== Phase 4d — web persist *.token files ==="
+  local persist_dir="$PV_ROOT/web/webapps/web-wa-default/persist"
+  local scratch_local="$RUN_DIR/scratch/tokens"
+  mkdir -p "$scratch_local"
+
+  # List *.token files; ls exits non-zero when none match, so swallow error
+  local token_names
+  token_names=$(tanzu_exec sh -c "ls '$persist_dir'/*.token 2>/dev/null | xargs -I{} basename {}" 2>>"$LOG" || true)
+
+  if [[ -z "$token_names" ]]; then
+    end_stage 4d web-tokens "$iso" "$ms" skipped "no *.token files in Tanzu persist dir"
+    write_phase_fragment 4d "web token files" \
+      $'- Copy *.token files from Tanzu web/webapps/web-wa-default/persist/ to EKS\n- Preserves active auth sessions across migration' \
+      "⏸ No \`.token\` files found at \`web/webapps/web-wa-default/persist/\` — skipped"
+    return
+  fi
+
+  local ok=0 fail_count=0 token_list=()
+  while IFS= read -r token_name; do
+    [[ -z "$token_name" ]] && continue
+    token_list+=("$token_name")
+    local local_tar="$scratch_local/${token_name}.tgz"
+
+    if ! kubectl --context "$TANZU_CTX" -n "$TANZU_NS" exec "$TANZU_POD" -c "$TANZU_CTR" -- \
+          tar -C "$persist_dir" -czf - "$token_name" 2>/dev/null > "$local_tar"; then
+      log "    FAIL pull $token_name"; fail_count=$((fail_count+1)); continue
+    fi
+    if ! tar -tzf "$local_tar" >/dev/null 2>&1; then
+      log "    FAIL local tar corrupt $token_name"; fail_count=$((fail_count+1)); continue
+    fi
+
+    local push_script="set -e
+mkdir -p '$persist_dir'
+tar -xzf - -C '$persist_dir'
+"
+    if ! kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" exec -i "$EKS_POD" -c "$EKS_CTR" -- \
+          sh -c "$push_script" < "$local_tar" 2>>"$LOG"; then
+      log "    FAIL push $token_name"; fail_count=$((fail_count+1)); continue
+    fi
+    log "    OK $token_name"
+    ok=$((ok+1))
+  done <<< "$token_names"
+
+  local token_list_str="${token_list[*]:-}"
+  if [[ $fail_count -gt 0 ]]; then
+    end_stage 4d web-tokens "$iso" "$ms" fail "$ok OK / $fail_count FAIL"
+    write_phase_fragment 4d "web token files" \
+      $'- Copy *.token files from Tanzu web/webapps/web-wa-default/persist/ to EKS\n- Preserves active auth sessions across migration' \
+      "❌ ${ok} OK / ${fail_count} FAIL  \nTokens: \`${token_list_str}\`"
+    fail_run "web token phase had $fail_count failures"
+  else
+    end_stage 4d web-tokens "$iso" "$ms" pass "$ok token(s) copied: ${token_list_str}"
+    write_phase_fragment 4d "web token files" \
+      $'- Copy *.token files from Tanzu web/webapps/web-wa-default/persist/ to EKS\n- Preserves active auth sessions across migration' \
+      "✅ ${ok} token(s) copied  \nFiles: \`${token_list_str}\`"
+  fi
+}
+
 # ---------- Phase 5a — biweb rollout ----------
 phase_5a_biweb_rollout() {
   read iso ms <<< "$(begin_stage 5a biweb-rollout)"

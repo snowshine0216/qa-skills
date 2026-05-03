@@ -16,13 +16,13 @@ web	web/config/xml/htmlSanitizerConfig.json	web/webapps/web-wa-default/WEB-INF/x
 web	web/config/xml/logger.properties	web/webapps/web-wa-default/WEB-INF/xml/logger.properties
 web	web/config/xml/sys_defaults.properties	web/webapps/web-wa-default/WEB-INF/xml/sys_defaults.properties
 web	web/config/xml/web.xml	web/webapps/web-wa-default/WEB-INF/web.xml
-web	web/auth/Oidc/OidcConfig.json	web/webapps/web-wa-default/WEB-INF/classes/auth/Oidc/OidcConfig.json
-web	web/auth/Oidc/custom	web/webapps/web-wa-default/WEB-INF/classes/auth/custom	path-renamed
-web	web/resources/SAML/IDPMetadata.xml	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/IDPMetadata.xml
-web	web/resources/SAML/MstrSamlConfig.xml	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/MstrSamlConfig.xml
-web	web/resources/SAML/SamlKeystore.jks	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/SamlKeystore.jks
-web	web/resources/SAML/SPMetadata.xml	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/SPMetadata.xml
-web	web/resources/SAML/custom	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/custom
+web	web/webapps/web-wa-default/WEB-INF/classes/auth/Oidc/OidcConfig.json	web/webapps/web-wa-default/WEB-INF/classes/auth/Oidc/OidcConfig.json
+web	web/webapps/web-wa-default/WEB-INF/classes/auth/custom	web/webapps/web-wa-default/WEB-INF/classes/auth/custom
+web	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/IDPMetadata.xml	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/IDPMetadata.xml
+web	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/MstrSamlConfig.xml	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/MstrSamlConfig.xml
+web	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/SamlKeystore.jks	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/SamlKeystore.jks
+web	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/SPMetadata.xml	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/SPMetadata.xml
+web	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/custom	web/webapps/web-wa-default/WEB-INF/classes/resources/SAML/custom
 web	web/config/tomcat-users.xml	web/tomcat/conf/tomcat-users.xml
 web	web/config/setenv.sh	web/tomcat/bin/setenv.sh	HOST-SPECIFIC (small) — copy as-is
 web-rename	web/webapps/web-wa-default/persist/sys_defaults_MCI-PKB3F-DEV-ISERVER-0.properties	web/webapps/web-wa-default/persist/sys_defaults_MSTR-ENV-WI3U4-ISERVER-0.properties	HOST-SPECIFIC rename

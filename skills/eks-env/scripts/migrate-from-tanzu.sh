@@ -440,6 +440,7 @@ if [[ "$MODE" == "full" && $DRY_RUN -eq 0 ]]; then
   phase_4a_manifest
   phase_4b_web_rename
   phase_4c_host_specific_diff
+  phase_4d_web_tokens
 fi
 [[ $DRY_RUN -eq 0 ]] && phase_5_push_rollout
 [[ "$MODE" == "full" && $DRY_RUN -eq 0 ]] && phase_5a_biweb_rollout
