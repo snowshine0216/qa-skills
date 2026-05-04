@@ -86,7 +86,8 @@ describe('runStage write-object-meta (atomic commit)', () => {
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
     const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
-    expect(usage.canonical.totals.total_tokens).toBe(150)
+    expect(usage.totals.total_tokens).toBe(150)
+    expect(usage.canonical).toBeUndefined()
   })
 
   it('reconciles task.json items_completed from disk after commit', () => {

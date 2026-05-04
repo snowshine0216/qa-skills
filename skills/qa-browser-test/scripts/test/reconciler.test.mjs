@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeJson, readJson } from '../../../../lib/json-io.mjs'
@@ -143,6 +143,35 @@ describe('reconcileFromDisk', () => {
     await reconcileFromDisk(runDir)
     const manifest = await readJson(join(runDir, 'objects_to_create.json'))
     expect(manifest.strategy_objects.find(o => o.name === 'A').status).toBe('in_progress')
+  })
+
+  it('marks standalone files created when their test-data target exists', async () => {
+    await seedRun(runDir)
+    await writeJson(join(runDir, 'objects_to_create.json'), {
+      strategy_objects: [],
+      standalone_files: [
+        { name: 'fixture.csv', target_path: 'test-data/fixture.csv', status: 'pending' },
+      ],
+    })
+    await appendObjectStartEvent(runDir, {
+      stage: 'object_creation', attempt: 1, object_name: 'fixture.csv', timestamp: '2026-05-04T00:00:01.000Z',
+    })
+    mkdirSync(join(runDir, 'test-data'), { recursive: true })
+    writeFileSync(join(runDir, 'test-data/fixture.csv'), 'a,b\n1,2\n')
+    await writeJson(join(runDir, 'test-data/fixture.csv.usage.json'), {
+      input_tokens: 10, output_tokens: 5, tool_uses: 1, duration_ms: 100,
+    })
+
+    await reconcileFromDisk(runDir)
+
+    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const fixture = manifest.standalone_files[0]
+    expect(fixture.status).toBe('created')
+    expect(fixture.created).toBe(true)
+    expect(fixture.result_path).toBe('test-data/fixture.csv')
+    const task = await readJson(join(runDir, 'task.json'))
+    expect(task.stages.object_creation.items_completed).toBe(1)
+    expect(task.stages.object_creation.items_pending).toEqual([])
   })
 
   it('detects pre-2026-05 layout (object_result_*.json at root) and throws LEGACY_LAYOUT', async () => {

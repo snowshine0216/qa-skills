@@ -44,6 +44,13 @@ describe('runStage mark-object-dispatched', () => {
     expect(events.find(e => e.kind === 'spawn' && e.subagent === 'qa-object-creator')).toBeDefined()
   })
 
+  it('creates the object screenshots directory before dispatch', () => {
+    seedRun(runDir)
+    const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json'])
+    expect(r.status).toBe(0)
+    expect(existsSync(join(runDir, 'objects/QA-Foo/screenshots'))).toBe(true)
+  })
+
   it('writes objects/QA-Foo/.findings_before snapshot from strategy-test run-dir count', () => {
     const stRunDir = mkdtempSync(join(tmpdir(), 'st-'))
     writeFileSync(join(stRunDir, 'findings.jsonl'),
@@ -84,5 +91,12 @@ describe('runStage mark-scenario-dispatched', () => {
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     expect(events.find(e => e.kind === 'scenario_start' && e.id === 'scenario-01')).toBeDefined()
     expect(events.find(e => e.kind === 'spawn')).toBeDefined()
+  })
+
+  it('creates the scenario screenshots directory before dispatch', () => {
+    seedRun(runDir)
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json'])
+    expect(r.status).toBe(0)
+    expect(existsSync(join(runDir, 'scenarios/scenario-01/screenshots'))).toBe(true)
   })
 })

@@ -103,6 +103,33 @@ describe('commitUnit — object', () => {
     const raw = readFileSync(join(runDir, 'run_usage.json'), 'utf8')
     expect(() => JSON.parse(raw)).not.toThrow()
   })
+
+  it('writes run_usage.json with canonical totals at the top level', async () => {
+    seedObject(runDir, 'QA-Foo')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+    const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
+    expect(usage.totals.total_tokens).toBe(15)
+    expect(usage.canonical).toBeUndefined()
+  })
+
+  it('updates manifest error screenshots after auditing stray root screenshots', async () => {
+    seedObject(runDir, 'QA-Foo', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-Foo/result.json'), JSON.stringify({
+      object_name: 'QA-Foo',
+      status: 'partial',
+      errors: [
+        { code: 'E_SCREEN', message: 'boom', screenshot: 'screenshot-root.png' },
+      ],
+    }))
+    writeFileSync(join(runDir, 'screenshot-root.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+
+    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const screenshot = manifest.strategy_objects[0].errors[0].screenshot
+    expect(screenshot).toMatch(/^objects\/QA-Foo\/screenshots\/001-root\.png$/)
+    expect(existsSync(join(runDir, screenshot))).toBe(true)
+  })
 })
 
 describe('commitUnit — scenario', () => {

@@ -106,8 +106,9 @@ describe('runStage end-to-end (per-unit rework)', () => {
     commitObject('QA-Foo')
     commitObject('QA-Bar')
     const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
-    expect(usage.canonical.totals.total_tokens).toBeGreaterThan(0)
-    expect(usage.canonical.coverage_status).toBe('complete')
+    expect(usage.totals.total_tokens).toBeGreaterThan(0)
+    expect(usage.coverage_status).toBe('complete')
+    expect(usage.canonical).toBeUndefined()
   })
 
   it('objects_to_create.json mirrors errors[] for the partial subagent', () => {

@@ -1,6 +1,6 @@
-import { readdir } from 'node:fs/promises'
+import { access, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, writeJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
 import { readEvents, appendEvent } from './eventsLogger.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from './objectsManifest.mjs'
 
@@ -33,6 +33,29 @@ async function listScenarioResults(runDir) {
   return out
 }
 
+async function fileExists(path) {
+  try {
+    await access(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function standaloneTargetPath(entry) {
+  return entry.target_path || `test-data/${entry.name}`
+}
+
+async function listStandaloneResults(runDir, manifest) {
+  const files = manifest?.standalone_files || []
+  const out = []
+  for (const entry of files) {
+    const target_path = standaloneTargetPath(entry)
+    if (await fileExists(join(runDir, target_path))) out.push({ name: entry.name, target_path })
+  }
+  return out
+}
+
 function eventExists(events, kind, id) {
   return events.some(e => e.kind === kind && e.id === id)
 }
@@ -52,6 +75,7 @@ export async function reconcileFromDisk(runDir) {
 
   let manifest = await readObjectsManifest(runDir)
   if (manifest) {
+    const standaloneResults = await listStandaloneResults(runDir, manifest)
     for (const { name, result } of objectResults) {
       const status = isValidStatus(result.status) ? result.status : 'created'
       const endEvent = events.find(e => e.kind === 'object_end' && e.id === name)
@@ -66,12 +90,44 @@ export async function reconcileFromDisk(runDir) {
         attempts: endEvent?.attempt ?? 1,
       })
     }
+    for (const { name, target_path } of standaloneResults) {
+      const startEvent = events.find(e => e.kind === 'object_start' && e.id === name)
+      const endEvent = events.find(e => e.kind === 'object_end' && e.id === name)
+      manifest = updateEntryStatus(manifest, name, {
+        status: 'created',
+        created: true,
+        errors: [],
+        result_path: target_path,
+        usage_path: `${target_path}.usage.json`,
+        last_attempt_at: endEvent?.timestamp ?? startEvent?.timestamp ?? null,
+        attempts: endEvent?.attempt ?? startEvent?.attempt ?? 1,
+      })
+    }
+    const completedObjectIds = new Set([
+      ...objectResults.map(r => r.name),
+      ...standaloneResults.map(r => r.name),
+    ])
     for (const event of events) {
       if (event.kind !== 'object_start') continue
-      if (objectResults.some(r => r.name === event.id)) continue
+      if (completedObjectIds.has(event.id)) continue
       manifest = updateEntryStatus(manifest, event.id, { status: 'in_progress' })
     }
     await writeObjectsManifest(runDir, manifest)
+
+    for (const { name } of standaloneResults) {
+      if (eventExists(events, 'object_end', name)) continue
+      const startEvent = events.find(e => e.kind === 'object_start' && e.id === name)
+      await appendEvent(runDir, {
+        kind: 'object_end',
+        stage: 'object_creation',
+        attempt: startEvent?.attempt ?? 1,
+        id: name,
+        object_name: name,
+        status: 'created',
+        timestamp: nowIso(),
+        reconciled: true,
+      })
+    }
   }
 
   for (const { name, result } of objectResults) {

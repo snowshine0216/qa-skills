@@ -130,10 +130,15 @@ export function formatObjectsTable(manifest, metas) {
   }).join('\n')
 }
 
+function canonicalUsage(usage) {
+  return usage?.canonical ?? usage
+}
+
 function printUsage(usage) {
-  if (!usage?.canonical) return
-  const t = usage.canonical.totals
-  console.log(`Usage: Tokens: ${t.total_tokens}  Tool uses: ${t.tool_uses}  Duration ms: ${t.duration_ms}  (${usage.canonical.coverage_status})`)
+  const canonical = canonicalUsage(usage)
+  if (!canonical?.totals) return
+  const t = canonical.totals
+  console.log(`Usage: Tokens: ${t.total_tokens}  Tool uses: ${t.tool_uses}  Duration ms: ${t.duration_ms}  (${canonical.coverage_status})`)
 }
 
 // ---------------------------------------------------------------------------
@@ -201,7 +206,7 @@ async function main() {
     const { aggregateRunUsage } = await import('./runUsageAggregator.mjs')
     const fresh = await aggregateRunUsage({ runDir })
     if (fresh.canonical.coverage_status !== 'not_reported') {
-      await writeJsonAtomic(join(runDir, 'run_usage.json'), fresh)
+      await writeJsonAtomic(join(runDir, 'run_usage.json'), fresh.canonical)
     }
   } catch (_) {}
   const usage = readJsonSync(join(runDir, 'run_usage.json'))

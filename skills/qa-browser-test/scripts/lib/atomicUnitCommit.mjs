@@ -72,8 +72,8 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     await appendScenarioEndEvent(runDir, { stage: 'execution', attempt, scenario_id: unitId, status: result.status, timestamp: ts })
   }
 
-  await reconcileFromDisk(runDir)
   const { moved: screenshots_count } = await auditScreenshots(runDir, { kind, name: unitId })
+  await reconcileFromDisk(runDir)
 
   const meta = {
     [kind === 'object' ? 'object_name' : 'scenario_id']: unitId,
@@ -96,7 +96,7 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
   await writeJsonAtomic(unitMetaPath(containerDir), meta)
 
   const usage = await aggregateRunUsage({ runDir })
-  await writeJsonAtomic(join(runDir, 'run_usage.json'), usage)
+  await writeJsonAtomic(join(runDir, 'run_usage.json'), usage.canonical)
 
   return { meta, findingsSynced }
 }

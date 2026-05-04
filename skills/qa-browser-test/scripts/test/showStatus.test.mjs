@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -269,7 +269,8 @@ describe('showStatus (per-unit rework)', () => {
     mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
     writeFileSync(join(runDir, 'objects/QA-Foo/meta.json'), JSON.stringify({ object_name: 'QA-Foo', agent_runtime: 'claude' }))
     writeFileSync(join(runDir, 'run_usage.json'), JSON.stringify({
-      canonical: { totals: { total_tokens: 1234, tool_uses: 7, duration_ms: 9999 }, coverage_status: 'partial' },
+      totals: { total_tokens: 1234, tool_uses: 7, duration_ms: 9999 },
+      coverage_status: 'partial',
     }))
   }
 
@@ -308,5 +309,8 @@ describe('showStatus (per-unit rework)', () => {
     const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/Tokens:\s*600/)
+    const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
+    expect(usage.totals.total_tokens).toBe(600)
+    expect(usage.canonical).toBeUndefined()
   })
 })
