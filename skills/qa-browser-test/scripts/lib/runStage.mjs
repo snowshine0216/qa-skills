@@ -1288,6 +1288,27 @@ async function main() {
     return
   }
 
+  // reconcile subcommand: synthesizes missing events from disk and rebuilds metadata.
+  // Usage: node runStage.mjs reconcile <runDir>
+  if (opts.stage === 'reconcile') {
+    if (!opts.runDir) {
+      console.error('Usage: runStage.mjs reconcile <runDir>')
+      process.exit(1)
+    }
+    const { reconcileFromDisk } = await import('./reconciler.mjs')
+    try {
+      await reconcileFromDisk(opts.runDir)
+    } catch (err) {
+      if (/^LEGACY_LAYOUT/.test(err.message)) {
+        console.error(err.message)
+        process.exit(2)
+      }
+      throw err
+    }
+    console.log(`[reconcile] reconciled ${opts.runDir}`)
+    return
+  }
+
   // mark-object-dispatched / mark-scenario-dispatched subcommands: orchestrator calls these
   // immediately before spawning a subagent for an object or scenario unit.
   // Usage: node runStage.mjs mark-object-dispatched <runDir> <unitId> --subagent <name> --manifest-path <path> [--attempt N]
