@@ -1,0 +1,143 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { commitUnit } from '../lib/atomicUnitCommit.mjs'
+import { readEvents } from '../lib/eventsLogger.mjs'
+
+function makeRunDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'auc-'))
+  writeFileSync(join(dir, 'run.json'), JSON.stringify({
+    run_id: 'R', started_at: '2026-05-04T00:00:00Z',
+  }))
+  return dir
+}
+
+function seedObject(runDir, name, status = 'created') {
+  mkdirSync(join(runDir, 'objects', name), { recursive: true })
+  writeFileSync(join(runDir, 'objects', name, 'result.json'), JSON.stringify({
+    object_name: name, status, completed_at: '2026-05-04T00:01:00Z',
+  }))
+  writeFileSync(join(runDir, 'objects', name, 'usage.json'), JSON.stringify({
+    input_tokens: 10, output_tokens: 5, tool_uses: 1, duration_ms: 100,
+  }))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+    strategy_objects: [{ name, status: 'in_progress' }],
+    standalone_files: [],
+  }))
+}
+
+function seedScenario(runDir, id, status = 'pass') {
+  mkdirSync(join(runDir, 'scenarios', id), { recursive: true })
+  writeFileSync(join(runDir, 'scenarios', id, 'result.json'), JSON.stringify({
+    scenario_id: id, status, completed_at: '2026-05-04T00:01:00Z',
+  }))
+  writeFileSync(join(runDir, 'scenarios', id, 'usage.json'), JSON.stringify({
+    input_tokens: 10, output_tokens: 5, tool_uses: 1, duration_ms: 100,
+  }))
+}
+
+describe('commitUnit — object', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('writes meta.json into the per-unit container', async () => {
+    seedObject(runDir, 'QA-Foo')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+    expect(existsSync(join(runDir, 'objects/QA-Foo/meta.json'))).toBe(true)
+    const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Foo/meta.json'), 'utf8'))
+    expect(meta.object_name).toBe('QA-Foo')
+    expect(meta.attempt).toBe(1)
+  })
+
+  it('appends object_end event to events.jsonl', async () => {
+    seedObject(runDir, 'QA-Foo')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+    const events = await readEvents(runDir)
+    const endEv = events.find(e => e.kind === 'object_end' && e.id === 'QA-Foo')
+    expect(endEv).toBeDefined()
+    expect(endEv.status).toBe('created')
+  })
+
+  it('mirrors status into objects_to_create.json', async () => {
+    seedObject(runDir, 'QA-Foo', 'partial')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const entry = manifest.strategy_objects.find(o => o.name === 'QA-Foo')
+    expect(entry.status).toBe('partial')
+  })
+
+  it('throws RESULT_INVALID when result.json is absent', async () => {
+    mkdirSync(join(runDir, 'objects/QA-Missing'), { recursive: true })
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-Missing', attempt: 1 }).catch(e => e)
+    expect(err.code).toBe('RESULT_INVALID')
+  })
+
+  it('throws RESULT_INVALID when result.json has unknown status', async () => {
+    mkdirSync(join(runDir, 'objects/QA-Bad'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-Bad/result.json'), JSON.stringify({ object_name: 'QA-Bad', status: 'unknown_status' }))
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-Bad', attempt: 1 }).catch(e => e)
+    expect(err.code).toBe('RESULT_INVALID')
+  })
+})
+
+describe('commitUnit — scenario', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('writes meta.json into the scenario container', async () => {
+    seedScenario(runDir, 'scenario-01')
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1 })
+    expect(existsSync(join(runDir, 'scenarios/scenario-01/meta.json'))).toBe(true)
+  })
+
+  it('appends scenario_end event to events.jsonl', async () => {
+    seedScenario(runDir, 'scenario-01')
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1 })
+    const events = await readEvents(runDir)
+    const endEv = events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')
+    expect(endEv).toBeDefined()
+    expect(endEv.status).toBe('pass')
+  })
+})
+
+describe('commitUnit — findingsSync failure logging', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('logs a warning when findingsSync returns ok:false', async () => {
+    // Set up: findings_before=0, findings_after=1 so sync is triggered
+    const stRunDir = mkdtempSync(join(tmpdir(), 'st-'))
+    // findings_before=0 (no .findings_before file)
+    // findings_after=1 (write findings.jsonl with one entry)
+    writeFileSync(join(stRunDir, 'findings.jsonl'), JSON.stringify({ captured_at: '1' }) + '\n')
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      run_id: 'R', strategy_test_run_dir: stRunDir, started_at: '2026-05-04T00:00:00Z',
+    }))
+    seedObject(runDir, 'QA-Foo')
+
+    // Point QA_STRATEGY_TEST_REPO_ROOT to a dir with a fake strategy-test-run CLI that returns ok:false
+    const fakeRepoRoot = mkdtempSync(join(tmpdir(), 'repo-'))
+    mkdirSync(join(fakeRepoRoot, 'bin'), { recursive: true })
+    const fakeCli = join(fakeRepoRoot, 'bin', 'strategy-test-run')
+    writeFileSync(fakeCli, '#!/bin/sh\necho \'{"ok":false,"error":"sync failed"}\'\nexit 0\n')
+    chmodSync(fakeCli, 0o755)
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    process.env.QA_STRATEGY_TEST_REPO_ROOT = fakeRepoRoot
+    try {
+      await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('findings sync'), expect.anything())
+    } finally {
+      delete process.env.QA_STRATEGY_TEST_REPO_ROOT
+      rmSync(stRunDir, { recursive: true, force: true })
+      rmSync(fakeRepoRoot, { recursive: true, force: true })
+    }
+  })
+})

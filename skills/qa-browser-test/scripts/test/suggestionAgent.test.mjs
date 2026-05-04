@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest'
-import { buildSuggestionSpawnRequest, buildSuggesterPrompt, buildSuggestionPrompt } from '../lib/suggestionAgent.mjs'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildSuggestionSpawnRequest, buildSuggesterPrompt, buildSuggestionPrompt, runSuggestionGeneration } from '../lib/suggestionAgent.mjs'
 
 describe('buildSuggestionSpawnRequest', () => {
   it('builds a SPAWN_MANIFEST: request with the correct output file', () => {
@@ -40,4 +43,34 @@ it('prompt mentions the per-unit container layout (objects/<name>/result.json)',
   expect(prompt).toMatch(/objects\/<name>\/result\.json/)
   expect(prompt).toMatch(/scenarios\/<id>\/result\.json/)
   expect(prompt).toMatch(/objects_to_create\.json/)
+})
+
+describe('runSuggestionGeneration — I/O behaviour', () => {
+  let runDir, stRunDir
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'sga-rd-'))
+    stRunDir = mkdtempSync(join(tmpdir(), 'sga-st-'))
+  })
+  afterEach(() => {
+    rmSync(runDir, { recursive: true, force: true })
+    rmSync(stRunDir, { recursive: true, force: true })
+  })
+
+  it('returns { manifestPath } pointing at spawn_manifest_suggestion.json', async () => {
+    const result = await runSuggestionGeneration({ runId: 'R1', runDir, strategyTestRunDir: stRunDir })
+    expect(result).toHaveProperty('manifestPath')
+    expect(result.manifestPath).toMatch(/spawn_manifest_suggestion\.json$/)
+  })
+
+  it('does not call console.log (SPAWN_MANIFEST emission belongs to caller)', async () => {
+    const logged = []
+    const orig = console.log
+    console.log = (...args) => logged.push(args.join(' '))
+    try {
+      await runSuggestionGeneration({ runId: 'R1', runDir, strategyTestRunDir: stRunDir })
+      expect(logged.filter(l => l.includes('SPAWN_MANIFEST'))).toHaveLength(0)
+    } finally {
+      console.log = orig
+    }
+  })
 })

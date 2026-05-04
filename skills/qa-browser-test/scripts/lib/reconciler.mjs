@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, writeJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
 import { readEvents, appendEvent } from './eventsLogger.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from './objectsManifest.mjs'
 
@@ -129,6 +129,6 @@ export async function reconcileFromDisk(runDir) {
         steps_total: r.result.steps_total ?? s.steps_total ?? 0,
       }
     })
-    await writeJson(join(runDir, 'task.json'), { ...task, stages, scenarios, updated_at: nowIso() })
+    await writeJsonAtomic(join(runDir, 'task.json'), { ...task, stages, scenarios, updated_at: nowIso() })
   }
 }

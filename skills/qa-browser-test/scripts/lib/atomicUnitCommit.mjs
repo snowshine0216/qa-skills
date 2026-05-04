@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { readJson, writeJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
+import { resolveRepoRoot } from './repoRoot.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
 import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath } from './unitContainer.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from './objectsManifest.mjs'
@@ -17,7 +18,9 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
   await mkdir(containerDir, { recursive: true })
 
   const result = await readJson(unitResultPath(containerDir), null)
-  if (!result || !isValidStatus(result.status)) {
+  const SCENARIO_STATUSES = ['pass', 'fail', 'blocked']
+  const isResultValid = result && (isValidStatus(result.status) || SCENARIO_STATUSES.includes(result.status))
+  if (!isResultValid) {
     const err = new Error(`RESULT_INVALID: ${unitResultPath(containerDir)} missing required status`)
     err.code = 'RESULT_INVALID'
     throw err
@@ -46,10 +49,10 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     findingsBefore = await readFindingsBeforeCache(containerDir)
     findingsAfter = await countFindings(stRunDir)
     if (findingsAfter > findingsBefore) {
-      const repoRoot = process.env.QA_STRATEGY_TEST_REPO_ROOT
-        ? resolve(process.env.QA_STRATEGY_TEST_REPO_ROOT)
-        : process.cwd()
-      const sync = await runFindingsSync({ strategyTestRunDir: stRunDir, repoRoot })
+      const sync = await runFindingsSync({ strategyTestRunDir: stRunDir, repoRoot: resolveRepoRoot() })
+      if (!sync.ok) {
+        console.warn(`[atomicUnitCommit] findings sync failed for ${unitId}:`, sync.error)
+      }
       findingsSynced = sync.syncedFiles
     }
   }

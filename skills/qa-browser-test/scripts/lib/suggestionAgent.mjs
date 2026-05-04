@@ -56,5 +56,5 @@ export async function runSuggestionGeneration({ runId, runDir, strategyTestRunDi
   const { manifest, manifestPath } = buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir, costReportAvailable: existsSync(costReportPath) })
   await mkdir(runDir, { recursive: true })
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
-  console.log(`SPAWN_MANIFEST: ${manifestPath}`)
+  return { manifestPath }
 }

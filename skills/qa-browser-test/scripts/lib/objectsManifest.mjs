@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { readJson, writeJson } from '../../../../lib/json-io.mjs'
+import { readJson, writeJsonAtomic } from '../../../../lib/json-io.mjs'
 
 export const STATUSES = ['pending', 'in_progress', 'created', 'partial', 'failed']
 
@@ -14,7 +14,7 @@ export async function readObjectsManifest(runDir) {
 }
 
 export async function writeObjectsManifest(runDir, manifest) {
-  await writeJson(join(runDir, FILE), manifest)
+  await writeJsonAtomic(join(runDir, FILE), manifest)
 }
 
 export function updateEntryStatus(manifest, name, fields) {

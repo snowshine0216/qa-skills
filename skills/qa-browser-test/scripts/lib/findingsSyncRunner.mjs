@@ -1,13 +1,11 @@
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
+import { resolveRepoRoot } from './repoRoot.mjs'
 
 const SYNC_FINDINGS_TIMEOUT_MS = 30 * 60 * 1000
 
 function defaultCli() {
-  const repoRoot = process.env.QA_STRATEGY_TEST_REPO_ROOT
-    ? resolve(process.env.QA_STRATEGY_TEST_REPO_ROOT)
-    : process.cwd()
-  return resolve(repoRoot, 'bin', 'strategy-test-run')
+  return resolve(resolveRepoRoot(), 'bin', 'strategy-test-run')
 }
 
 export async function runFindingsSync({ cli = defaultCli(), strategyTestRunDir, repoRoot }) {

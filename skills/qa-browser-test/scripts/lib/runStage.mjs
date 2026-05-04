@@ -22,10 +22,6 @@ import {
   beginStage, finishStage,
   beginStageWithEvent, finishStageWithEvent, resetStage,
 } from './workflowState.mjs'
-// TODO(per-unit-rework Phase 4): appendSpawnHistory was removed from workflowState.mjs.
-// Call sites below will be deleted in Task 4.5 when runObjectCreation/runExecution are rewired.
-// Until then, shim it as an identity so module loading succeeds.
-const appendSpawnHistory = (run) => run
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from './parseTestProgress.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
@@ -42,26 +38,15 @@ import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } 
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
-import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, readEvents } from './eventsLogger.mjs'
+import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, readEvents } from './eventsLogger.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
-import { objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
+import { resolveRepoRoot } from './repoRoot.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
 // Max times a stage can emit SPAWN_MANIFEST before erroring out
 const MAX_SPAWN_ATTEMPTS = 3
-
-/**
- * Guard against path traversal: reject ids/names that contain path separators or '..'.
- * Throws with a descriptive error if the id is unsafe.
- * @param {string} id
- * @param {string} label — human-readable field name for the error message
- */
-function assertSafeId(id, label) {
-  if (!id || /[/\\]/.test(id) || id.split(/[/\\]/).includes('..')) {
-    throw new Error(`Invalid ${label} "${id}": must not contain path separators or '..'`)
-  }
-}
 
 // Parse CLI args
 function parseArgs(argv) {
@@ -186,9 +171,7 @@ async function runInit(state, opts) {
 
   // Begin the strategy-test run that owns knowledge for this qa-browser-test run.
   // Fails hard on error — no subagent prompt is buildable without strategy_test_run_dir.
-  const repoRoot = process.env.QA_STRATEGY_TEST_REPO_ROOT
-    ? resolve(process.env.QA_STRATEGY_TEST_REPO_ROOT)
-    : resolve(MODULE_DIR, '../../../..')
+  const repoRoot = resolveRepoRoot()
   const stCli = join(repoRoot, 'bin', 'strategy-test-run')
   const args = ['begin', task.run_id, '--repo-root', repoRoot, '--json']
   if (process.env.QA_STRATEGY_TEST_RUNS_ROOT) {
@@ -232,7 +215,8 @@ async function runDependencyClassification(state, opts) {
     }
 
     // Output missing after prior spawn — check retry limit
-    const attempts = (run.spawn_history || []).filter(s => s.stage === 'dependency_classification').length
+    const dcSpawnEvents = await readEvents(opts.runDir)
+    const attempts = dcSpawnEvents.filter(e => e.kind === 'spawn' && e.stage === 'dependency_classification').length
     if (attempts >= MAX_SPAWN_ATTEMPTS) {
       const msg = `dependency_classification stage failed after ${attempts} spawn attempts. Missing: objects_to_create.json`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
@@ -269,15 +253,14 @@ async function runDependencyClassification(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'dependency_classification',
-    subagent: 'qa-dep-classifier',
-    manifest: manifestPath,
-    status: 'pending',
-    attempt: (run.spawn_history || []).filter(s => s.stage === 'dependency_classification').length + 1,
+  const dcEvents = await readEvents(opts.runDir)
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'dependency_classification', subagent: 'qa-dep-classifier',
+    attempt: dcEvents.filter(e => e.kind === 'spawn' && e.stage === 'dependency_classification').length + 1,
+    manifest_path: manifestPath, timestamp: nowIso(),
   })
 
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -349,13 +332,8 @@ export async function runProfileCollection(state, opts) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_profiles.json')
   await writeJson(manifestPath, manifest)
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'profile_collection',
-    subagent: 'orchestrator',
-    manifest: manifestPath,
-    status: 'pending',
-  })
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await appendSpawnEvent(opts.runDir, { stage: 'profile_collection', subagent: 'orchestrator', attempt: 1, manifest_path: manifestPath, timestamp: nowIso() })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -372,7 +350,8 @@ async function runTestPlan(state, opts) {
     }
 
     // Output files missing after prior spawn — check retry limit
-    const attempts = (run.spawn_history || []).filter(s => s.stage === 'test_plan').length
+    const tpSpawnEvents = await readEvents(opts.runDir)
+    const attempts = tpSpawnEvents.filter(e => e.kind === 'spawn' && e.stage === 'test_plan').length
     if (attempts >= MAX_SPAWN_ATTEMPTS) {
       const msg = `test_plan stage failed after ${attempts} spawn attempts. Missing: test_progress.md`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
@@ -423,15 +402,14 @@ async function runTestPlan(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'test_plan', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'test_plan',
-    subagent: 'qa-test-planner',
-    manifest: manifestPath,
-    status: 'pending',
-    attempt: (run.spawn_history || []).filter(s => s.stage === 'test_plan').length + 1,
+  const tpEvents = await readEvents(opts.runDir)
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'test_plan', subagent: 'qa-test-planner',
+    attempt: tpEvents.filter(e => e.kind === 'spawn' && e.stage === 'test_plan').length + 1,
+    manifest_path: manifestPath, timestamp: nowIso(),
   })
 
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -490,7 +468,8 @@ async function runReview(state, opts) {
     }
 
     // Review output missing after prior spawn — check retry limit
-    const reviewAttempts = (run.spawn_history || []).filter(s => s.stage === 'review').length
+    const rvSpawnEvents = await readEvents(opts.runDir)
+    const reviewAttempts = rvSpawnEvents.filter(e => e.kind === 'spawn' && e.stage === 'review').length
     if (reviewAttempts >= MAX_SPAWN_ATTEMPTS) {
       const msg = `review stage failed after ${reviewAttempts} spawn attempts. Missing: review_result.md`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
@@ -539,15 +518,14 @@ async function runReview(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'review', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'review',
-    subagent: 'qa-test-reviewer',
-    manifest: manifestPath,
-    status: 'pending',
-    attempt: (run.spawn_history || []).filter(s => s.stage === 'review').length + 1,
+  const rvEvents = await readEvents(opts.runDir)
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'review', subagent: 'qa-test-reviewer',
+    attempt: rvEvents.filter(e => e.kind === 'spawn' && e.stage === 'review').length + 1,
+    manifest_path: manifestPath, timestamp: nowIso(),
   })
 
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -595,11 +573,6 @@ async function runUserPlanApproval(state, opts) {
       let resetTask = resetStage(task, 'test_plan')
       resetTask = resetStage(resetTask, 'review')
       resetTask = { ...resetTask, user_plan_approval_iteration: iteration }
-      const runWithHistory = appendSpawnHistory(run, {
-        stage: 'user_plan_approval',
-        status: 'feedback_received',
-        iteration,
-      })
 
       // Write manifest signalling orchestrator to resume (test_plan will re-dispatch on next resume)
       const manifest = {
@@ -609,7 +582,8 @@ async function runUserPlanApproval(state, opts) {
       }
       const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
       await writeJson(manifestPath, manifest)
-      await saveState({ ...state, task: resetTask, run: runWithHistory })
+      await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: iteration, manifest_path: manifestPath, timestamp: nowIso() })
+      await saveState({ ...state, task: resetTask, run })
       throw spawnSignal(manifestPath)
     }
 
@@ -626,11 +600,6 @@ async function runUserPlanApproval(state, opts) {
 
   // First entry: begin stage and emit approval signal
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'user_plan_approval',
-    status: 'pending',
-    iteration: 0,
-  })
 
   const manifest = {
     type: 'user_plan_approval',
@@ -639,7 +608,8 @@ async function runUserPlanApproval(state, opts) {
   }
   const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
   await writeJson(manifestPath, manifest)
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: 1, manifest_path: manifestPath, timestamp: nowIso() })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -1108,9 +1078,12 @@ async function runExecution(state, opts) {
     })
   }
 
+  const nextScenarioAttempts = eventsForRetry.filter(
+    (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === nextScenario.id
+  ).length
   await appendScenarioStartEvent(opts.runDir, {
     stage: 'execution',
-    attempt: 1,
+    attempt: nextScenarioAttempts + 1,
     scenario_id: nextScenario.id,
     timestamp: nowIso(),
   })
@@ -1131,9 +1104,7 @@ async function runKnowledgeSave(state, opts) {
     return { ...state, task: skippedTask, run: skippedRun }
   }
 
-  const repoRoot = process.env.QA_STRATEGY_TEST_REPO_ROOT
-    ? resolve(process.env.QA_STRATEGY_TEST_REPO_ROOT)
-    : resolve(MODULE_DIR, '../../../..')
+  const repoRoot = resolveRepoRoot()
   const stCli = join(repoRoot, 'bin', 'strategy-test-run')
   const costReportPath = join(strategyTestRunDir, 'cost_report.json')
 
@@ -1186,7 +1157,8 @@ async function runFinalReport(state, opts) {
 
   // Retry guard
   if (stage?.status === 'in_progress') {
-    const attempts = (run.spawn_history || []).filter(s => s.stage === 'final_report').length
+    const frSpawnEvents = await readEvents(opts.runDir)
+    const attempts = frSpawnEvents.filter(e => e.kind === 'spawn' && e.stage === 'final_report').length
     if (attempts >= MAX_SPAWN_ATTEMPTS) {
       throw new Error(`final_report stage failed after ${attempts} spawn attempts. Missing: final_report.md`)
     }
@@ -1227,14 +1199,13 @@ async function runFinalReport(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'final_report',
-    subagent: 'qa-run-summarizer',
-    manifest: manifestPath,
-    status: 'pending',
-    attempt: (run.spawn_history || []).filter(s => s.stage === 'final_report').length + 1,
+  const frEvents = await readEvents(opts.runDir)
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'final_report', subagent: 'qa-run-summarizer',
+    attempt: frEvents.filter(e => e.kind === 'spawn' && e.stage === 'final_report').length + 1,
+    manifest_path: manifestPath, timestamp: nowIso(),
   })
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -1242,7 +1213,8 @@ async function runSuggestionGeneration(state, opts) {
   const runId = state.run.run_id
   const strategyTestRunDir = state.run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runSuggestionGeneration: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  await (await import('./suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
+  const { manifestPath } = await (await import('./suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
+  console.log(`SPAWN_MANIFEST: ${manifestPath}`)
   return state
 }
 
@@ -1294,115 +1266,12 @@ async function main() {
     process.exit(1)
   }
 
-  // update-meta subcommand: orchestrator calls this to update nothing_durable flag on an existing meta file.
-  // Usage: node runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>
-  if (opts.stage === 'update-meta') {
-    if (!opts.runDir || !opts.metaId) {
-      console.error('Usage: runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>')
-      process.exit(1)
-    }
-    assertSafeId(opts.metaId, 'metaId')
-    const candidates = [
-      unitMetaPath(scenarioContainerDir(opts.runDir, opts.metaId)),
-      unitMetaPath(objectContainerDir(opts.runDir, opts.metaId)),
-      join(opts.runDir, `scenario_meta_${opts.metaId}.json`),
-      join(opts.runDir, `object_meta_${opts.metaId}.json`),
-    ]
-    let metaFilePath = null
-    for (const c of candidates) {
-      if (existsSync(c)) { metaFilePath = c; break }
-    }
-    if (!metaFilePath) {
-      console.error(`update-meta: no matching meta file for ${opts.metaId} (looked in scenarios/<id>/meta.json, objects/<id>/meta.json, and legacy root-level paths)`)
-      process.exit(2)
-    }
-    const current = await readJson(metaFilePath, {})
-    const next = { ...current, nothing_durable: opts.nothingDurable ?? true }
-    await writeJson(metaFilePath, next)
-    console.log(`[meta] Updated ${metaFilePath}`)
-    return
-  }
+  const { handleUpdateMeta, handleReconcile, handleMarkDispatched, handleCommitUnit } = await import('./runStageSubCommands.mjs')
 
-  // reconcile subcommand: synthesizes missing events from disk and rebuilds metadata.
-  // Usage: node runStage.mjs reconcile <runDir>
-  if (opts.stage === 'reconcile') {
-    if (!opts.runDir) {
-      console.error('Usage: runStage.mjs reconcile <runDir>')
-      process.exit(1)
-    }
-    const { reconcileFromDisk } = await import('./reconciler.mjs')
-    try {
-      await reconcileFromDisk(opts.runDir)
-    } catch (err) {
-      if (/^LEGACY_LAYOUT/.test(err.message)) {
-        console.error(err.message)
-        process.exit(2)
-      }
-      throw err
-    }
-    console.log(`[reconcile] reconciled ${opts.runDir}`)
-    return
-  }
-
-  // mark-object-dispatched / mark-scenario-dispatched subcommands: orchestrator calls these
-  // immediately before spawning a subagent for an object or scenario unit.
-  // Usage: node runStage.mjs mark-object-dispatched <runDir> <unitId> --subagent <name> --manifest-path <path> [--attempt N]
-  // Usage: node runStage.mjs mark-scenario-dispatched <runDir> <unitId> --subagent <name> --manifest-path <path> [--attempt N]
-  if (opts.stage === 'mark-object-dispatched' || opts.stage === 'mark-scenario-dispatched') {
-    if (!opts.runDir || !opts.unitId) {
-      console.error(`Usage: runStage.mjs ${opts.stage} <runDir> <unitId> --subagent <name> --manifest-path <path> [--attempt N]`)
-      process.exit(1)
-    }
-    try {
-      assertSafeId(opts.unitId, opts.stage === 'mark-object-dispatched' ? 'objectName' : 'scenarioId')
-    } catch (err) {
-      console.error(err.message)
-      process.exit(2)
-    }
-    const { markUnitDispatched } = await import('./runStageMarkDispatched.mjs')
-    await markUnitDispatched({
-      runDir: opts.runDir,
-      kind: opts.stage === 'mark-object-dispatched' ? 'object' : 'scenario',
-      unitId: opts.unitId,
-      subagent: opts.subagent ?? '',
-      manifestPath: opts.manifestPath ?? '',
-      attempt: opts.attempt ?? 1,
-    })
-    return
-  }
-
-  // write-object-meta / write-meta subcommands: atomic per-unit commit (Phase 4 rework).
-  // Reads <unit>/result.json + <unit>/usage.json, writes <unit>/meta.json, mirrors errors
-  // into objects_to_create.json (objects only), appends *_end event, runs sync-findings
-  // when findings count grew, reconciles task.json from disk, audits stray screenshots,
-  // and rebuilds run_usage.json. All writes are idempotency-safe.
-  if (opts.stage === 'write-object-meta' || opts.stage === 'write-meta') {
-    const idArg = opts.stage === 'write-object-meta' ? opts.objectName : opts.scenarioId
-    const usageMsg = opts.stage === 'write-object-meta'
-      ? 'Usage: runStage.mjs write-object-meta <runDir> <objectName> [--agent-name X] [--agent-runtime claude] [--fallback-used true|false] [--attempt N]'
-      : 'Usage: runStage.mjs write-meta <runDir> <scenarioId> [--agent-name X] [--agent-runtime claude] [--fallback-used true|false] [--attempt N]'
-    if (!opts.runDir || !idArg) { console.error(usageMsg); process.exit(1) }
-    try {
-      assertSafeId(idArg, opts.stage === 'write-object-meta' ? 'objectName' : 'scenarioId')
-    } catch (err) { console.error(err.message); process.exit(2) }
-    const { commitUnit } = await import('./atomicUnitCommit.mjs')
-    try {
-      await commitUnit({
-        runDir: opts.runDir,
-        kind: opts.stage === 'write-object-meta' ? 'object' : 'scenario',
-        unitId: idArg,
-        agentName: opts.agentName,
-        agentRuntime: opts.agentRuntime,
-        fallbackUsed: opts.fallbackUsed ?? false,
-        attempt: opts.attempt ?? 1,
-      })
-    } catch (err) {
-      if (err.code === 'RESULT_INVALID') { console.error(err.message); process.exit(3) }
-      throw err
-    }
-    console.log(`[meta] committed ${idArg} (${opts.stage === 'write-object-meta' ? 'object' : 'scenario'})`)
-    return
-  }
+  if (opts.stage === 'update-meta') { await handleUpdateMeta(opts); return }
+  if (opts.stage === 'reconcile') { await handleReconcile(opts); return }
+  if (opts.stage === 'mark-object-dispatched' || opts.stage === 'mark-scenario-dispatched') { await handleMarkDispatched(opts); return }
+  if (opts.stage === 'write-object-meta' || opts.stage === 'write-meta') { await handleCommitUnit(opts); return }
 
   const handler = STAGE_HANDLERS[opts.stage]
   if (!handler) {
@@ -1588,7 +1457,7 @@ export async function writeScenarioMeta(runDir, scenarioId, fields = {}) {
  * I/O: write object_meta_<name>.json. Stage-5 analogue of writeScenarioMeta.
  */
 export async function writeObjectMeta(runDir, objectName, fields = {}) {
-  assertSafeId(objectName, 'objectName')
+  assertSafeUnitName(objectName, 'objectName')
   const meta = {
     object_name: objectName,
     object_result_path: fields.object_result_path ?? null,
