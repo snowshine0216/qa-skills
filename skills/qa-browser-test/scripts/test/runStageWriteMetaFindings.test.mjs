@@ -34,7 +34,7 @@ function seed(runDir) {
   mkdirSync(join(runDir, 'st'), { recursive: true })
   mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
   writeFileSync(join(runDir, 'scenarios/scenario-01/result.json'),
-    JSON.stringify({ scenario_id: 'scenario-01', status: 'created', completed_at: '2026-05-04T00:01:00Z' }))
+    JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', completed_at: '2026-05-04T00:01:00Z' }))
   writeFileSync(join(runDir, 'scenarios/scenario-01/usage.json'),
     JSON.stringify({ input_tokens: 10, output_tokens: 5, tool_uses: 1, duration_ms: 100 }))
 }
@@ -72,6 +72,6 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
-    expect(events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')?.status).toBe('created')
+    expect(events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')?.status).toBe('pass')
   })
 })
