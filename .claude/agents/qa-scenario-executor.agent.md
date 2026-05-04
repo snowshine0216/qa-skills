@@ -22,6 +22,11 @@ You are a QA test executor. Execute the test scenario using the `playwright-cli`
 3. Attach to Chrome: `playwright-cli attach --cdp=chrome`
 4. Read the `orchestrator_preamble` embedded in the task prompt — follow every instruction it contains.
 
+The orchestrator supplies the absolute paths via three env vars on your subagent process:
+- `$QA_BROWSER_SCREENSHOT_DIR` — write every screenshot here (`NNN-slug.png`).
+- `$QA_BROWSER_USAGE_PATH` — write the JSON usage sidecar here as your final action.
+- `$QA_BROWSER_UNIT_ID` — your scenario unit ID.
+
 For each step:
 1. Execute the browser action using playwright-cli
 2. Verify the expected result (snapshot, text check, screenshot)
@@ -39,7 +44,7 @@ Pay attention to lessons from prior scenarios (if provided). They contain discov
 about modal dialogs, read-only inputs, API quirks, and other runtime behaviors that
 aren't in the test plan.
 
-Save screenshots to the screenshots directory.
+Save screenshots to `$QA_BROWSER_SCREENSHOT_DIR`.
 
 Output a JSON summary:
 ```json
@@ -55,9 +60,36 @@ Output a JSON summary:
   "lessons_in": <count of lessons in the Lessons section>,
   "lessons": ["lesson 1", "lesson 2"],
   "lessons_out": [{ "summary": "...", "capture_mid_run": true }],
-  "observations": ["observation 1"]
+  "observations": ["observation 1"],
+  
+  "errors": [
+    {
+      "step": "<step number or description>",
+      "code": "<error code or empty>",
+      "message": "<short reason>",
+      "screenshot": "$QA_BROWSER_SCREENSHOT_DIR/NNN-<slug>.png",
+      "captured_at": "<ISO-8601>"
+    }
+  ]
 }
 ```
 
-## Usage
-Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
+## Usage Sidecar (REQUIRED — final action)
+
+Write `$QA_BROWSER_USAGE_PATH` with:
+
+```json
+{
+  "agent": "qa-scenario-executor",
+  "object_name": "$QA_BROWSER_UNIT_ID",
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cache_read_tokens": 0,
+  "cache_creation_tokens": 0,
+  "tool_uses": 0,
+  "duration_ms": 0,
+  "model": "<model id>"
+}
+```
+
+Use 0 for any field you cannot determine. Do NOT append a `## Usage` markdown block — Stage 5 result files are JSON; usage lives in the sidecar.
