@@ -7,9 +7,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_PATH = join(__dirname, '..', '..', 'SKILL.md')
 
 describe('SKILL.md size budget', () => {
-  it('stays between 200 and 300 lines (absorbed reference/stages.md, no over-stuffing)', () => {
+  it('stays between 200 and 350 lines (per-unit rework adds filesystem layout + stage 5 protocol)', () => {
     const lines = readFileSync(SKILL_PATH, 'utf8').split('\n').length
     expect(lines).toBeGreaterThanOrEqual(200)
-    expect(lines).toBeLessThanOrEqual(300)
+    expect(lines).toBeLessThanOrEqual(350)
   })
 })
