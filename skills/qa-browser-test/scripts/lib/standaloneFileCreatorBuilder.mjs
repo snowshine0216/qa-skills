@@ -42,7 +42,8 @@ ${fileEntry.when_to_use || 'Required for test execution.'}
 4. For text files: write the specified content as plain text.
 5. Write the file to the exact path: ${absolutePath}
 6. The directory already exists; do not create it.
-7. Write ONLY the file content — no markdown, no commentary.
+7. The file must contain raw content only — no markdown fences or commentary inside the data file.
+8. After writing the data file, complete the **Usage Sidecar** action below (a separate file write).
 
 ${usageSidecarBlock('qa-standalone-file-creator')}
 `

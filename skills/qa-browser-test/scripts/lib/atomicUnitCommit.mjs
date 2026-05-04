@@ -49,11 +49,15 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     findingsBefore = await readFindingsBeforeCache(containerDir)
     findingsAfter = await countFindings(stRunDir)
     if (findingsAfter > findingsBefore) {
-      const sync = runFindingsSync({ strategyTestRunDir: stRunDir, repoRoot: resolveRepoRoot() })
-      if (!sync.ok) {
-        console.warn(`[atomicUnitCommit] findings sync failed for ${unitId}:`, sync.error)
+      try {
+        const sync = runFindingsSync({ strategyTestRunDir: stRunDir, repoRoot: resolveRepoRoot() })
+        if (!sync.ok) {
+          console.warn(`[atomicUnitCommit] findings sync failed for ${unitId}:`, sync.error)
+        }
+        findingsSynced = sync.syncedFiles
+      } catch (e) {
+        console.warn(`[atomicUnitCommit] findings sync threw for ${unitId}:`, e.message)
       }
-      findingsSynced = sync.syncedFiles
     }
   }
 

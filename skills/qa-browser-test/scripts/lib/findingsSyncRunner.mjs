@@ -8,14 +8,14 @@ function defaultCli() {
   return resolve(resolveRepoRoot(), 'bin', 'strategy-test-run')
 }
 
-export function runFindingsSync({ cli = defaultCli(), strategyTestRunDir, repoRoot }) {
+export function runFindingsSync({ cli = defaultCli(), strategyTestRunDir, repoRoot, timeout = SYNC_FINDINGS_TIMEOUT_MS }) {
   const args = ['sync-findings', strategyTestRunDir, '--repo-root', repoRoot, '--json']
-  const result = spawnSync(cli, args, { encoding: 'utf8', timeout: SYNC_FINDINGS_TIMEOUT_MS })
+  const result = spawnSync(cli, args, { encoding: 'utf8', timeout })
+  if (result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGTERM') {
+    throw new Error(`SYNC_FINDINGS_TIMEOUT after ${timeout} ms (${cli} ${args.join(' ')})`)
+  }
   if (result.error) {
     throw new Error(`SYNC_FINDINGS_SPAWN_ERROR: ${result.error.message} (${cli})`)
-  }
-  if (result.signal === 'SIGTERM') {
-    throw new Error(`SYNC_FINDINGS_TIMEOUT after ${SYNC_FINDINGS_TIMEOUT_MS} ms (${cli} ${args.join(' ')})`)
   }
   if (result.signal) {
     throw new Error(`SYNC_FINDINGS_KILLED: signal ${result.signal} (${cli} ${args.join(' ')})`)

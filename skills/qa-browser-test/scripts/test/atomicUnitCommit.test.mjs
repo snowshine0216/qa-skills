@@ -161,6 +161,33 @@ describe('commitUnit — findingsSync failure logging', () => {
     rmSync(runDir, { recursive: true, force: true })
   })
 
+  it('does not throw and logs a warning when findingsSync throws (spawn/timeout/bad-json)', async () => {
+    const stRunDir = mkdtempSync(join(tmpdir(), 'st-throw-'))
+    writeFileSync(join(stRunDir, 'findings.jsonl'), JSON.stringify({ captured_at: '1' }) + '\n')
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      run_id: 'R', strategy_test_run_dir: stRunDir, started_at: '2026-05-04T00:00:00Z',
+    }))
+    seedObject(runDir, 'QA-Foo')
+
+    const fakeRepoRoot = mkdtempSync(join(tmpdir(), 'repo-throw-'))
+    mkdirSync(join(fakeRepoRoot, 'bin'), { recursive: true })
+    const fakeCli = join(fakeRepoRoot, 'bin', 'strategy-test-run')
+    // Fake CLI exits non-zero with non-JSON output — triggers SYNC_FINDINGS_BAD_JSON throw
+    writeFileSync(fakeCli, '#!/bin/sh\necho "not json"; exit 1\n')
+    chmodSync(fakeCli, 0o755)
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    process.env.QA_STRATEGY_TEST_REPO_ROOT = fakeRepoRoot
+    try {
+      await expect(commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })).resolves.not.toThrow()
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('findings sync threw'), expect.any(String))
+    } finally {
+      delete process.env.QA_STRATEGY_TEST_REPO_ROOT
+      rmSync(stRunDir, { recursive: true, force: true })
+      rmSync(fakeRepoRoot, { recursive: true, force: true })
+    }
+  })
+
   it('logs a warning when findingsSync returns ok:false', async () => {
     // Set up: findings_before=0, findings_after=1 so sync is triggered
     const stRunDir = mkdtempSync(join(tmpdir(), 'st-'))

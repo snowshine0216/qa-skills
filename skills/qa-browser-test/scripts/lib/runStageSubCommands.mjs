@@ -26,7 +26,9 @@ export async function handleUpdateMeta(opts) {
     process.exit(2)
   }
   const current = await readJson(metaFilePath, {})
-  const next = { ...current, nothing_durable: opts.nothingDurable ?? true }
+  const next = opts.nothingDurable !== undefined
+    ? { ...current, nothing_durable: opts.nothingDurable }
+    : current
   await writeJson(metaFilePath, next)
   console.log(`[meta] Updated ${metaFilePath}`)
 }

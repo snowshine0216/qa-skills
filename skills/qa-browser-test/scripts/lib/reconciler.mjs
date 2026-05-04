@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { readJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
 import { readEvents, appendEvent } from './eventsLogger.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from './objectsManifest.mjs'
+import { assertSafeUnitName } from './unitContainer.mjs'
 
 const LEGACY_LAYOUT = /^(object_result_|scenario_result_|scenario_meta_).+\.json$/
 
@@ -16,6 +17,7 @@ async function listObjectResults(runDir) {
   const dirs = await readdir(objectsRoot).catch(() => [])
   const out = []
   for (const name of dirs) {
+    try { assertSafeUnitName(name, 'objectDir') } catch { continue }
     const result = await readJson(join(objectsRoot, name, 'result.json'), null)
     if (result) out.push({ name, result })
   }
@@ -27,6 +29,7 @@ async function listScenarioResults(runDir) {
   const dirs = await readdir(scenariosRoot).catch(() => [])
   const out = []
   for (const id of dirs) {
+    try { assertSafeUnitName(id, 'scenarioDir') } catch { continue }
     const result = await readJson(join(scenariosRoot, id, 'result.json'), null)
     if (result) out.push({ id, result })
   }

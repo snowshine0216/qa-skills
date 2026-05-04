@@ -44,6 +44,13 @@ describe('findingsSyncRunner', () => {
     expect(() => runFindingsSync({ cli, strategyTestRunDir: '/st', repoRoot: '/repo' })).toThrow(/SYNC_FINDINGS_SPAWN_ERROR/)
   })
 
+  it('throws SYNC_FINDINGS_TIMEOUT when CLI exceeds timeout', () => {
+    const cli = join(tmp, 'slow-cli')
+    writeFileSync(cli, `#!/bin/sh\nsleep 10\n`, 'utf8')
+    chmodSync(cli, 0o755)
+    expect(() => runFindingsSync({ cli, strategyTestRunDir: '/st', repoRoot: '/repo', timeout: 100 })).toThrow(/SYNC_FINDINGS_TIMEOUT/)
+  })
+
   it('throws SYNC_FINDINGS_KILLED when terminated by a non-SIGTERM signal', () => {
     const cli = join(tmp, 'sigkill-cli')
     writeFileSync(cli, `#!/bin/sh\nkill -9 $$\n`, 'utf8')
