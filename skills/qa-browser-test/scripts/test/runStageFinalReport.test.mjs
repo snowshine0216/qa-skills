@@ -72,8 +72,8 @@ describe('runStage — final_report', () => {
 })
 
 describe('runStage — final_report — D4-a aggregator', () => {
-  // TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-  it.skip('writes derived run_usage.json with source subagent_aggregate before dispatching the summarizer', () => {
+  
+  it('writes derived run_usage.json with source subagent_aggregate before dispatching the summarizer', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-aggr-'))
     try {
       setupReadyForFinalReport(runDir)

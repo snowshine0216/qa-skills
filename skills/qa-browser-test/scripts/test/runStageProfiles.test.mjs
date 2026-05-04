@@ -28,8 +28,8 @@ function setupRun({ objects, registryPath }) {
   return { task, run, state, opts: { runDir: tmpDir, registryPath, cliDefault: null, flagOverrides: {}, supportingOverrides: {}, runtimeProfiles: {} } }
 }
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('runProfileCollection — manifest emission', () => {
+
+describe('runProfileCollection — manifest emission', () => {
   it('emits spawn_manifest_profiles.json when registry is empty and prompts are needed', async () => {
     const { state, opts } = setupRun({
       objects: { strategy_objects: [{ name: 'A', creation_profile: 'p1', scenarios: ['s1'] }], standalone_files: [] },
@@ -126,8 +126,8 @@ describe('runProfileCollection — empty objects', () => {
   })
 })
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('runStage subprocess — profile_collection', () => {
+
+describe('runStage subprocess — profile_collection', () => {
   it('emits SPAWN_MANIFEST on stdout and exits 0 when prompting is needed', () => {
     const registryPath = join(tmpDir, 'registry.json')
     writeFileSync(join(tmpDir, 'objects_to_create.json'), JSON.stringify({

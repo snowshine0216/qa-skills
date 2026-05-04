@@ -26,8 +26,8 @@ function cleanEnv(extra = {}) {
   return { ...cleaned, ...extra }
 }
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('Stage 1 init — multi-env environment.json', () => {
+
+describe('Stage 1 init — multi-env environment.json', () => {
   it('writes envs structure (without passwords) when QA_BROWSER_ENVS_JSON is provided', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'init-envs-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')

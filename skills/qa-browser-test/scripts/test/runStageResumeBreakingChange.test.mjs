@@ -9,8 +9,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE = join(REPO_ROOT, 'skills/qa-browser-test/scripts/lib/runStage.mjs')
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('runStage resume guard — breaking change', () => {
+describe('runStage resume guard — breaking change', () => {
   it('non-init stage on a run with strategy_test_run_dir=null exits non-zero with clear error', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'qabt-resume-guard-'))
     try {
@@ -22,7 +21,7 @@ describe.skip('runStage resume guard — breaking change', () => {
       const result = spawnSync(process.execPath, [RUNSTAGE, 'dependency_classification', runDir], { encoding: 'utf8', timeout: 10000 })
       expect(result.status).not.toBe(0)
       expect(result.stderr || result.stdout).toMatch(/strategy_test_run_dir/)
-      expect(result.stderr || result.stdout).toMatch(/start a fresh run/i)
+      expect(result.stderr || result.stdout).toMatch(/Start a fresh run/i)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

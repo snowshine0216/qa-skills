@@ -12,8 +12,8 @@ const RUN_SH = join(REPO_ROOT, 'skills/qa-browser-test/scripts/run.sh')
 const RUNS_ROOT = join(REPO_ROOT, 'output', 'qa-browser-test')
 const STRATEGY_RUNS_ROOT = join(REPO_ROOT, 'output', 'strategy-test', 'runs')
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('run.sh --dry-run', () => {
+
+describe('run.sh --dry-run', () => {
   let tmpPlanDir, qaPlan, runId, extraTmpDir
 
   beforeEach(() => {

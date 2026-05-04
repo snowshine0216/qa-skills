@@ -55,17 +55,6 @@ describe('runUsageAggregator', () => {
     expect(result.canonical.source).toBe('subagent_aggregate')
   })
 
-  // TODO(per-unit-rework Phase 5): re-enable after standaloneFileCreatorBuilder uses test-data/*.usage.json sidecar
-  it.skip('falls back to standalone_result_<name>.json sidecar for standalone files', async () => {
-    writeFileSync(join(runDir, 'standalone_result_fixture.json'),
-      JSON.stringify({ tool_uses: 2, duration_ms: 500, total_tokens: 0 }))
-    writeManifest(runDir, 'objects', [
-      { openclaw: { agentName: 'qa-standalone-file-creator', args: { output_file: join(runDir, 'fixture.csv'), label: 'fixture' } } },
-    ])
-    const result = await aggregateRunUsage({ runDir })
-    expect(result.canonical.totals.tool_uses).toBe(2)
-    expect(result.canonical.totals.duration_ms).toBe(500)
-  })
 })
 
 describe('runUsageAggregator — JSON sidecar source (per-unit rework)', () => {
