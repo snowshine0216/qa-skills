@@ -1,6 +1,17 @@
 **Purpose:** Waits that `playwright-cli`'s built-in navigation wait misses — async post-mount state, virtualized list hydration, progress indicators.
 **Related:** [./screenshots.md](./screenshots.md), [./dropdowns.md](./dropdowns.md), [./uploads.md](./uploads.md)
 
+## Session setup — viewport resize
+
+When attaching to Chrome via CDP on a headless or minimised display, the viewport height may be as low as 44 px. Every `click` will fail with "element intercepts pointer events" from the navbar because all elements cluster at y < 50. Run this immediately after `attach`:
+
+```python
+pc('resize', '1400', '900')
+time.sleep(0.5)
+```
+
+**Gotcha:** The attach output and page title look normal — the symptom is a flood of "intercepts pointer events" errors, not a load failure.
+
 ## Default wait
 
 ```bash

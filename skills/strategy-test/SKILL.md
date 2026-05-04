@@ -75,11 +75,15 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [workflows/report-based-authoring.md](workflows/report-based-authoring.md) — 4 BI Web variants: simple/prompted × dashboard/document; create prompt → create report → create dashboard or document
 
 ### By surface (read the README when the scenario touches this surface)
+
+> **Surface priority for authoring:** Always prefer Library (`/MicroStrategyLibrary/app`) for creating reports, documents, and dashboards. Use BI Web (`/MicroStrategy`) only when the scenario explicitly requires BI Web-specific features (e.g. RWD documents, BI Web prompts). Library's modern editor is more reliable under automation.
+
 - [domain-skills/library/README.md](domain-skills/library/README.md)     — `/MicroStrategyLibrary/app/...`
 - [domain-skills/library/report-authoring.md](domain-skills/library/report-authoring.md) — create blank report, add objects to rows/columns, view filter, save dialog, sort metric column
 - [domain-skills/library/document-authoring.md](domain-skills/library/document-authoring.md) — create document from template, add dataset (with prompt handling), Save As to folder
 - [domain-skills/library/dashboard-authoring.md](domain-skills/library/dashboard-authoring.md) — create dashboard, dataset, pages, change visualization type (full sub-type inventory), Save As
-- [domain-skills/library/filter-panel.md](domain-skills/library/filter-panel.md) — insert in-canvas filters, enable Filter Panel sidebar, bind attributes, configure Search Box style, Allow Multiple Selections / Allow Instant Search toggles
+- [domain-skills/library/filter-panel.md](domain-skills/library/filter-panel.md) — insert in-canvas filters, enable Filter Panel sidebar, add widgets into the Filter Panel sidebar
+- [domain-skills/library/search-box-selector.md](domain-skills/library/search-box-selector.md) — create a Search Box selector widget (Element/Value Filter, Style=Search Box), bind attribute via drag-and-drop (incl. failure protocol: pause and ask user), configure Allow Multiple Selections / Allow Instant Search
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
 - [domain-skills/webstation/user-authoring.md](domain-skills/webstation/user-authoring.md) — create users: iframe selectors, React input filling, ag-grid groups, Save modal
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
