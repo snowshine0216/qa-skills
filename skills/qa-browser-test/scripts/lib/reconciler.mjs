@@ -54,6 +54,7 @@ export async function reconcileFromDisk(runDir) {
   if (manifest) {
     for (const { name, result } of objectResults) {
       const status = isValidStatus(result.status) ? result.status : 'created'
+      const endEvent = events.find(e => e.kind === 'object_end' && e.id === name)
       manifest = updateEntryStatus(manifest, name, {
         status,
         // Mark as created (boolean flag used by runObjectCreation handler to
@@ -62,6 +63,7 @@ export async function reconcileFromDisk(runDir) {
         errors: result.errors || [],
         result_path: `objects/${name}/result.json`,
         last_attempt_at: result.completed_at ?? result.started_at ?? null,
+        attempts: endEvent?.attempt ?? 1,
       })
     }
     for (const event of events) {

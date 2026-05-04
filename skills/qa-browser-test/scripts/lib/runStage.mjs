@@ -90,13 +90,9 @@ function parseArgs(argv) {
     else if (rest[i] === '--started-at') { opts.startedAt = rest[++i] }
     else if (rest[i] === '--completed-at') { opts.completedAt = rest[++i] }
     else if (rest[i] === '--findings-count') {
-      const v = rest[++i]
-      const n = Number(v)
-      if (!Number.isInteger(n) || n < 0) {
-        console.error(`findings-count must be a non-negative integer (got ${v})`)
-        process.exit(2)
-      }
-      opts.findingsCount = n
+      rest[++i] // consume value
+      console.error(`runStage.mjs: --findings-count was removed in the per-unit rework. Findings are computed automatically by write-object-meta.`)
+      process.exit(2)
     }
     else if (rest[i] === '--nothing-durable') { opts.nothingDurable = rest[++i] === 'true' }
     else if (rest[i] === '--created') { opts.created = rest[++i] === 'true' }
@@ -206,6 +202,10 @@ async function runDependencyClassification(state, opts) {
   const { task, run } = state
   if (task.stages.dependency_classification?.status === 'completed') return state
 
+  // Read spawn events once — used for retry guard and attempt numbering below.
+  const dcSpawnCount = (await readEvents(opts.runDir))
+    .filter(e => e.kind === 'spawn' && e.stage === 'dependency_classification').length
+
   // Resume check: if stage is in_progress and objects_to_create.json exists, mark completed
   if (task.stages.dependency_classification?.status === 'in_progress') {
     const outputExists = await fileExists(join(opts.runDir, 'objects_to_create.json'))
@@ -215,17 +215,15 @@ async function runDependencyClassification(state, opts) {
     }
 
     // Output missing after prior spawn — check retry limit
-    const dcSpawnEvents = await readEvents(opts.runDir)
-    const attempts = dcSpawnEvents.filter(e => e.kind === 'spawn' && e.stage === 'dependency_classification').length
-    if (attempts >= MAX_SPAWN_ATTEMPTS) {
-      const msg = `dependency_classification stage failed after ${attempts} spawn attempts. Missing: objects_to_create.json`
+    if (dcSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+      const msg = `dependency_classification stage failed after ${dcSpawnCount} spawn attempts. Missing: objects_to_create.json`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
         'Subagent failed to write output file — check absolute path and directory permissions.'))
       throw new Error(msg)
     }
     await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `dependency_classification output missing after spawn attempt ${attempts}. Missing: objects_to_create.json`,
-      `Re-emitting spawn manifest (attempt ${attempts + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+      `dependency_classification output missing after spawn attempt ${dcSpawnCount}. Missing: objects_to_create.json`,
+      `Re-emitting spawn manifest (attempt ${dcSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
     ))
   }
 
@@ -253,10 +251,9 @@ async function runDependencyClassification(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
-  const dcEvents = await readEvents(opts.runDir)
   await appendSpawnEvent(opts.runDir, {
     stage: 'dependency_classification', subagent: 'qa-dep-classifier',
-    attempt: dcEvents.filter(e => e.kind === 'spawn' && e.stage === 'dependency_classification').length + 1,
+    attempt: dcSpawnCount + 1,
     manifest_path: manifestPath, timestamp: nowIso(),
   })
 
@@ -341,6 +338,10 @@ async function runTestPlan(state, opts) {
   const { task, run } = state
   if (task.stages.test_plan.status === 'completed') return state
 
+  // Read spawn events once — used for retry guard and attempt numbering below.
+  const tpSpawnCount = (await readEvents(opts.runDir))
+    .filter(e => e.kind === 'spawn' && e.stage === 'test_plan').length
+
   // Resume check: if stage is in_progress and test_progress.md exists, mark completed
   if (task.stages.test_plan.status === 'in_progress') {
     const mdExists = await fileExists(join(opts.runDir, 'test_progress.md'))
@@ -350,17 +351,15 @@ async function runTestPlan(state, opts) {
     }
 
     // Output files missing after prior spawn — check retry limit
-    const tpSpawnEvents = await readEvents(opts.runDir)
-    const attempts = tpSpawnEvents.filter(e => e.kind === 'spawn' && e.stage === 'test_plan').length
-    if (attempts >= MAX_SPAWN_ATTEMPTS) {
-      const msg = `test_plan stage failed after ${attempts} spawn attempts. Missing: test_progress.md`
+    if (tpSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+      const msg = `test_plan stage failed after ${tpSpawnCount} spawn attempts. Missing: test_progress.md`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
         'Subagent failed to write output file — check absolute path and directory permissions.'))
       throw new Error(msg)
     }
     await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `test_plan output missing after spawn attempt ${attempts}. Missing: test_progress.md`,
-      `Re-emitting spawn manifest (attempt ${attempts + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+      `test_plan output missing after spawn attempt ${tpSpawnCount}. Missing: test_progress.md`,
+      `Re-emitting spawn manifest (attempt ${tpSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
     ))
   }
 
@@ -402,10 +401,9 @@ async function runTestPlan(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'test_plan', { runDir: opts.runDir })
-  const tpEvents = await readEvents(opts.runDir)
   await appendSpawnEvent(opts.runDir, {
     stage: 'test_plan', subagent: 'qa-test-planner',
-    attempt: tpEvents.filter(e => e.kind === 'spawn' && e.stage === 'test_plan').length + 1,
+    attempt: tpSpawnCount + 1,
     manifest_path: manifestPath, timestamp: nowIso(),
   })
 
@@ -418,6 +416,10 @@ async function runReview(state, opts) {
   if (task.stages.review.status === 'completed') return state
 
   const iteration = task.review_iteration ?? 0
+
+  // Read spawn events once — used for retry guard and attempt numbering below.
+  const rvSpawnCount = (await readEvents(opts.runDir))
+    .filter(e => e.kind === 'spawn' && e.stage === 'review').length
 
   // Resume check: if stage is in_progress and review output exists, parse and decide
   if (task.stages.review.status === 'in_progress') {
@@ -468,17 +470,15 @@ async function runReview(state, opts) {
     }
 
     // Review output missing after prior spawn — check retry limit
-    const rvSpawnEvents = await readEvents(opts.runDir)
-    const reviewAttempts = rvSpawnEvents.filter(e => e.kind === 'spawn' && e.stage === 'review').length
-    if (reviewAttempts >= MAX_SPAWN_ATTEMPTS) {
-      const msg = `review stage failed after ${reviewAttempts} spawn attempts. Missing: review_result.md`
+    if (rvSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+      const msg = `review stage failed after ${rvSpawnCount} spawn attempts. Missing: review_result.md`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
         'Subagent failed to write output file — check absolute path and directory permissions.'))
       throw new Error(msg)
     }
     await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `review output missing after spawn attempt ${reviewAttempts}. Missing: review_result.md`,
-      `Re-emitting spawn manifest (attempt ${reviewAttempts + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+      `review output missing after spawn attempt ${rvSpawnCount}. Missing: review_result.md`,
+      `Re-emitting spawn manifest (attempt ${rvSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
     ))
   }
 
@@ -518,10 +518,9 @@ async function runReview(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'review', { runDir: opts.runDir })
-  const rvEvents = await readEvents(opts.runDir)
   await appendSpawnEvent(opts.runDir, {
     stage: 'review', subagent: 'qa-test-reviewer',
-    attempt: rvEvents.filter(e => e.kind === 'spawn' && e.stage === 'review').length + 1,
+    attempt: rvSpawnCount + 1,
     manifest_path: manifestPath, timestamp: nowIso(),
   })
 
@@ -653,7 +652,8 @@ export async function runObjectCreation(state, opts) {
   // Per-unit rework: status enum is the source of truth. Treat the legacy
   // boolean `created: true` as equivalent to status='created' for backward compat
   // with fixtures and runs that pre-date the manifest status migration.
-  const isPending = (e) => !['created', 'in_progress'].includes(e.status) && e.created !== true
+  const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed'])
+  const isPending = (e) => !TERMINAL_STATUSES.has(e.status) && e.created !== true
   const standaloneFiles = (objectsToCreate.standalone_files || []).filter(isPending)
   const strategyObjects = (objectsToCreate.strategy_objects || []).filter(isPending)
 
@@ -1155,13 +1155,13 @@ async function runFinalReport(state, opts) {
     return { ...state, task: completedTask, run: completedRun }
   }
 
+  // Read spawn events once — used for retry guard and attempt numbering below.
+  const frSpawnCount = (await readEvents(opts.runDir))
+    .filter(e => e.kind === 'spawn' && e.stage === 'final_report').length
+
   // Retry guard
-  if (stage?.status === 'in_progress') {
-    const frSpawnEvents = await readEvents(opts.runDir)
-    const attempts = frSpawnEvents.filter(e => e.kind === 'spawn' && e.stage === 'final_report').length
-    if (attempts >= MAX_SPAWN_ATTEMPTS) {
-      throw new Error(`final_report stage failed after ${attempts} spawn attempts. Missing: final_report.md`)
-    }
+  if (stage?.status === 'in_progress' && frSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+    throw new Error(`final_report stage failed after ${frSpawnCount} spawn attempts. Missing: final_report.md`)
   }
 
   // Build prompt + manifest
@@ -1199,10 +1199,9 @@ async function runFinalReport(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
-  const frEvents = await readEvents(opts.runDir)
   await appendSpawnEvent(opts.runDir, {
     stage: 'final_report', subagent: 'qa-run-summarizer',
-    attempt: frEvents.filter(e => e.kind === 'spawn' && e.stage === 'final_report').length + 1,
+    attempt: frSpawnCount + 1,
     manifest_path: manifestPath, timestamp: nowIso(),
   })
   await saveState({ ...state, task: updatedTask, run: updatedRun })
@@ -1431,6 +1430,8 @@ if (import.meta.url === `file://${_realArgv1}`) {
  * Called by the orchestrator agent after each scenario dispatch (via SKILL.md instruction),
  * and exported for use in tests as a fixture helper.
  *
+ * @deprecated Writes the pre-2026-05 root-level layout (scenario_meta_<id>.json).
+ *   Retained only for backward-compatible test fixtures. New code must use commitUnit.
  * @param {string} runDir - Absolute path to the run directory
  * @param {string} scenarioId - e.g. 'scenario-03'
  * @param {object} fields - { wiki_articles, lessons_in, lessons_out, agent_name,
@@ -1455,6 +1456,8 @@ export async function writeScenarioMeta(runDir, scenarioId, fields = {}) {
 
 /**
  * I/O: write object_meta_<name>.json. Stage-5 analogue of writeScenarioMeta.
+ * @deprecated Writes the pre-2026-05 root-level layout (object_meta_<name>.json).
+ *   Retained only for backward-compatible test fixtures. New code must use commitUnit.
  */
 export async function writeObjectMeta(runDir, objectName, fields = {}) {
   assertSafeUnitName(objectName, 'objectName')

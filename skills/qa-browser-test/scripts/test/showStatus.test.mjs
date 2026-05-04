@@ -289,4 +289,24 @@ describe('showStatus (per-unit rework)', () => {
     expect(r.stdout).toMatch(/Tokens:\s*1234/)
     expect(r.stdout).toMatch(/Tool uses:\s*7/)
   })
+
+  it('re-aggregates usage from unit sidecars when run_usage.json is absent', () => {
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      run_id: 'R', status: 'in_progress',
+      stages: { object_creation: { status: 'in_progress' } },
+      scenarios: [],
+    }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00Z' }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'QA-Foo', status: 'in_progress' }],
+      standalone_files: [],
+    }))
+    mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-Foo/usage.json'), JSON.stringify({
+      input_tokens: 400, output_tokens: 200, tool_uses: 12, duration_ms: 3000,
+    }))
+    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/Tokens:\s*600/)
+  })
 })

@@ -103,6 +103,25 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     expect(result.task.stages.object_creation.status).toBe('skipped')
     expect(result.task.stages.object_creation.skipped_reason).toMatch(/no pending/i)
   })
+
+  it('re-dispatches in_progress objects so killed units are retried', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], status: 'in_progress', env_info: { role: 'library' } },
+        { name: 'Obj-B', object_type: 'dashboard', creation_steps: 'B', scenarios: ['s2'], status: 'pending',     env_info: { role: 'library' } },
+        { name: 'Obj-C', object_type: 'dashboard', creation_steps: 'C', scenarios: ['s3'], status: 'created',     env_info: { role: 'library' } },
+      ],
+    }))
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const labels = (manifest.requests || [])
+      .filter(r => r.openclaw?.agentName === 'qa-object-creator')
+      .map(r => r.openclaw.args.label)
+    expect(labels).toContain('create-object-1-Obj-A')
+    expect(labels).toContain('create-object-2-Obj-B')
+    expect(labels.join('|')).not.toContain('Obj-C')
+  })
 })
 
 describe('Stage 5 — D2 re-entry status', () => {

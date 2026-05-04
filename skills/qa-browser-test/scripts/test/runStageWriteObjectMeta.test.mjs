@@ -152,4 +152,11 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(r.status).toBe(3)
     expect(r.stderr).toMatch(/RESULT_INVALID/)
   })
+
+  it('exits 2 with deprecation message when --findings-count is passed', () => {
+    seed(runDir)
+    const r = run([runDir, 'QA-Foo', '--findings-count', '5'])
+    expect(r.status).toBe(2)
+    expect(r.stderr).toMatch(/--findings-count/)
+  })
 })
