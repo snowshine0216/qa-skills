@@ -19,9 +19,13 @@ import { fileURLToPath } from 'node:url'
 import {
   loadState, saveState, defaultTask, defaultRun,
   updateStageStatus, updateScenarioStatus, isRunCompleted,
-  beginStage, finishStage, appendSpawnHistory,
+  beginStage, finishStage,
   beginStageWithEvent, finishStageWithEvent, resetStage,
 } from './workflowState.mjs'
+// TODO(per-unit-rework Phase 4): appendSpawnHistory was removed from workflowState.mjs.
+// Call sites below will be deleted in Task 4.5 when runObjectCreation/runExecution are rewired.
+// Until then, shim it as an identity so module loading succeeds.
+const appendSpawnHistory = (run) => run
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from './parseTestProgress.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
@@ -77,6 +81,10 @@ function parseArgs(argv) {
     opts.metaId = rest[0]
     startIdx = 1
   }
+  if ((stage === 'mark-object-dispatched' || stage === 'mark-scenario-dispatched') && rest.length > 0 && !rest[0].startsWith('--')) {
+    opts.unitId = rest[0]
+    startIdx = 1
+  }
 
   for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
@@ -111,6 +119,9 @@ function parseArgs(argv) {
     else if (rest[i] === '--profiles-delete') { opts.profilesDeleteMode = rest[++i] }
     else if (rest[i] === '--profile-registry') { opts.profileRegistry = rest[++i] }
     else if (rest[i] === '--profile') { opts.profileCliDefault = rest[++i] }
+    else if (rest[i] === '--subagent') { opts.subagent = rest[++i] }
+    else if (rest[i] === '--manifest-path') { opts.manifestPath = rest[++i] }
+    else if (rest[i] === '--attempt') { opts.attempt = Number(rest[++i]) || 1 }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -1274,6 +1285,33 @@ async function main() {
     const next = { ...current, nothing_durable: opts.nothingDurable ?? true }
     await writeJson(metaFilePath, next)
     console.log(`[meta] Updated ${metaFilePath}`)
+    return
+  }
+
+  // mark-object-dispatched / mark-scenario-dispatched subcommands: orchestrator calls these
+  // immediately before spawning a subagent for an object or scenario unit.
+  // Usage: node runStage.mjs mark-object-dispatched <runDir> <unitId> --subagent <name> --manifest-path <path> [--attempt N]
+  // Usage: node runStage.mjs mark-scenario-dispatched <runDir> <unitId> --subagent <name> --manifest-path <path> [--attempt N]
+  if (opts.stage === 'mark-object-dispatched' || opts.stage === 'mark-scenario-dispatched') {
+    if (!opts.runDir || !opts.unitId) {
+      console.error(`Usage: runStage.mjs ${opts.stage} <runDir> <unitId> --subagent <name> --manifest-path <path> [--attempt N]`)
+      process.exit(1)
+    }
+    try {
+      assertSafeId(opts.unitId, opts.stage === 'mark-object-dispatched' ? 'objectName' : 'scenarioId')
+    } catch (err) {
+      console.error(err.message)
+      process.exit(2)
+    }
+    const { markUnitDispatched } = await import('./runStageMarkDispatched.mjs')
+    await markUnitDispatched({
+      runDir: opts.runDir,
+      kind: opts.stage === 'mark-object-dispatched' ? 'object' : 'scenario',
+      unitId: opts.unitId,
+      subagent: opts.subagent ?? '',
+      manifestPath: opts.manifestPath ?? '',
+      attempt: opts.attempt ?? 1,
+    })
     return
   }
 
