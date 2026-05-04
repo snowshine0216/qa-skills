@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,44 +8,70 @@ import { spawnSync } from 'node:child_process'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
 
-function run(args, runDir) {
-  return spawnSync(process.execPath, [RUNSTAGE, 'write-meta', runDir, ...args], {
-    encoding: 'utf8', timeout: 10000,
+function makeFakeSyncFindings(dir, payload = { ok: true, applied_files: [], already_promoted: [] }) {
+  const p = join(dir, 'bin', 'strategy-test-run')
+  mkdirSync(dirname(p), { recursive: true })
+  writeFileSync(p, `#!/bin/sh\necho '${JSON.stringify(payload)}'\nexit 0\n`)
+  chmodSync(p, 0o755)
+  return p
+}
+
+function run(args, env = {}) {
+  return spawnSync(process.execPath, [RUNSTAGE, 'write-meta', ...args], {
+    encoding: 'utf8', timeout: 15000, env: { ...process.env, RUN_ID: 'R', ...env },
   })
 }
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('runStage write-meta — Phase 1 --findings-count', () => {
+function seed(runDir) {
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+    run_id: 'R', status: 'in_progress',
+    stages: { execution: { status: 'in_progress' } },
+    scenarios: [{ id: 'scenario-01', status: 'in_progress' }],
+  }))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+    run_id: 'R', strategy_test_run_dir: join(runDir, 'st'), started_at: '2026-05-04T00:00:00Z',
+  }))
+  mkdirSync(join(runDir, 'st'), { recursive: true })
+  mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
+  writeFileSync(join(runDir, 'scenarios/scenario-01/result.json'),
+    JSON.stringify({ scenario_id: 'scenario-01', status: 'created', completed_at: '2026-05-04T00:01:00Z' }))
+  writeFileSync(join(runDir, 'scenarios/scenario-01/usage.json'),
+    JSON.stringify({ input_tokens: 10, output_tokens: 5, tool_uses: 1, duration_ms: 100 }))
+}
+
+describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'wm-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'wm-ac-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('writes findings_captured: null + emits FINDINGS_COUNT_MISSING when flag omitted', () => {
-    const r = run(['scenario-01', '--agent-name', 'qa-scenario-executor', '--fallback-used', 'false'], runDir)
+  it('writes scenarios/<id>/meta.json into the unit container, not at run-dir root', () => {
+    seed(runDir)
+    const cli = makeFakeSyncFindings(runDir)
+    const r = run([runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor', '--agent-runtime', 'claude', '--fallback-used', 'false'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
     expect(r.status).toBe(0)
-    expect(r.stderr).toMatch(/FINDINGS_COUNT_MISSING/)
-    const meta = JSON.parse(readFileSync(join(runDir, 'scenario_meta_scenario-01.json'), 'utf8'))
-    expect(meta.findings_captured).toBeNull()
+    expect(existsSync(join(runDir, 'scenarios/scenario-01/meta.json'))).toBe(true)
+    expect(existsSync(join(runDir, 'scenario_meta_scenario-01.json'))).toBe(false)
   })
 
-  it('writes findings_captured: 0 when --findings-count 0', () => {
-    const r = run(['scenario-01', '--findings-count', '0', '--agent-name', 'qa-scenario-executor', '--fallback-used', 'false'], runDir)
-    expect(r.status).toBe(0)
-    const meta = JSON.parse(readFileSync(join(runDir, 'scenario_meta_scenario-01.json'), 'utf8'))
+  it('meta.json contains required fields: scenario_id, agent_name, fallback_used, result_path, usage_path', () => {
+    seed(runDir)
+    const cli = makeFakeSyncFindings(runDir)
+    run([runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor', '--agent-runtime', 'claude', '--fallback-used', 'false'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios/scenario-01/meta.json'), 'utf8'))
+    expect(meta.scenario_id).toBe('scenario-01')
+    expect(meta.agent_name).toBe('qa-scenario-executor')
+    expect(meta.agent_runtime).toBe('claude')
+    expect(meta.fallback_used).toBe(false)
+    expect(meta.result_path).toBe('scenarios/scenario-01/result.json')
+    expect(meta.usage_path).toBe('scenarios/scenario-01/usage.json')
     expect(meta.findings_captured).toBe(0)
-    expect(r.stderr).not.toMatch(/FINDINGS_COUNT_MISSING/)
   })
 
-  it('writes findings_captured: <n> for positive integer', () => {
-    const r = run(['scenario-01', '--findings-count', '3', '--agent-name', 'qa-scenario-executor', '--fallback-used', 'false'], runDir)
-    expect(r.status).toBe(0)
-    const meta = JSON.parse(readFileSync(join(runDir, 'scenario_meta_scenario-01.json'), 'utf8'))
-    expect(meta.findings_captured).toBe(3)
-  })
-
-  it('rejects negative value with exit 2', () => {
-    const r = run(['scenario-01', '--findings-count', '-1', '--agent-name', 'qa-scenario-executor', '--fallback-used', 'false'], runDir)
-    expect(r.status).toBe(2)
-    expect(r.stderr).toMatch(/findings-count must be a non-negative integer/i)
+  it('appends scenario_end event with status from result.json', () => {
+    seed(runDir)
+    const cli = makeFakeSyncFindings(runDir)
+    run([runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')?.status).toBe('created')
   })
 })

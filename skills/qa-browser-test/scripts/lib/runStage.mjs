@@ -1336,51 +1336,36 @@ async function main() {
     return
   }
 
-  // write-object-meta subcommand: orchestrator calls this after Stage 5 dispatch.
-  // Usage: node runStage.mjs write-object-meta <runDir> <objectName> --created <true|false> --object-result-path <path> [--findings-count N] ...
-  if (opts.stage === 'write-object-meta') {
-    if (!opts.runDir || !opts.objectName) {
-      console.error('Usage: runStage.mjs write-object-meta <runDir> <objectName> --created <true|false> --object-result-path <path> [--findings-count N] [--agent-name X] [--fallback-used true|false]')
-      process.exit(1)
+  // write-object-meta / write-meta subcommands: atomic per-unit commit (Phase 4 rework).
+  // Reads <unit>/result.json + <unit>/usage.json, writes <unit>/meta.json, mirrors errors
+  // into objects_to_create.json (objects only), appends *_end event, runs sync-findings
+  // when findings count grew, reconciles task.json from disk, audits stray screenshots,
+  // and rebuilds run_usage.json. All writes are idempotency-safe.
+  if (opts.stage === 'write-object-meta' || opts.stage === 'write-meta') {
+    const idArg = opts.stage === 'write-object-meta' ? opts.objectName : opts.scenarioId
+    const usageMsg = opts.stage === 'write-object-meta'
+      ? 'Usage: runStage.mjs write-object-meta <runDir> <objectName> [--agent-name X] [--agent-runtime claude] [--fallback-used true|false] [--attempt N]'
+      : 'Usage: runStage.mjs write-meta <runDir> <scenarioId> [--agent-name X] [--agent-runtime claude] [--fallback-used true|false] [--attempt N]'
+    if (!opts.runDir || !idArg) { console.error(usageMsg); process.exit(1) }
+    try {
+      assertSafeId(idArg, opts.stage === 'write-object-meta' ? 'objectName' : 'scenarioId')
+    } catch (err) { console.error(err.message); process.exit(2) }
+    const { commitUnit } = await import('./atomicUnitCommit.mjs')
+    try {
+      await commitUnit({
+        runDir: opts.runDir,
+        kind: opts.stage === 'write-object-meta' ? 'object' : 'scenario',
+        unitId: idArg,
+        agentName: opts.agentName,
+        agentRuntime: opts.agentRuntime,
+        fallbackUsed: opts.fallbackUsed ?? false,
+        attempt: opts.attempt ?? 1,
+      })
+    } catch (err) {
+      if (err.code === 'RESULT_INVALID') { console.error(err.message); process.exit(3) }
+      throw err
     }
-    assertSafeId(opts.objectName, 'objectName')
-    if (opts.findingsCount === undefined) {
-      console.error(`FINDINGS_COUNT_MISSING\n  object_name: ${opts.objectName}\n  Recovery: orchestrator must compute findings.jsonl line delta and pass --findings-count`)
-    }
-    await writeObjectMeta(opts.runDir, opts.objectName, {
-      created: opts.created ?? false,
-      object_result_path: opts.objectResultPath,
-      agent_name: opts.agentName,
-      agent_runtime: opts.agentRuntime,
-      fallback_used: opts.fallbackUsed ?? false,
-      findings_captured: opts.findingsCount === undefined ? null : opts.findingsCount,
-    })
-    console.log(`[meta] Written object_meta_${opts.objectName}.json`)
-    return
-  }
-
-  // write-meta subcommand: orchestrator calls this post-dispatch to record scenario metadata.
-  // Usage: node runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--findings-count N] [--fallback-used true] ...
-  if (opts.stage === 'write-meta') {
-    if (!opts.runDir || !opts.scenarioId) {
-      console.error('Usage: runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--findings-count N] ...')
-      process.exit(1)
-    }
-    if (opts.findingsCount === undefined) {
-      console.error(`FINDINGS_COUNT_MISSING\n  scenario_id: ${opts.scenarioId}\n  Recovery: orchestrator must compute findings.jsonl line delta and pass --findings-count`)
-    }
-    await writeScenarioMeta(opts.runDir, opts.scenarioId, {
-      wiki_articles: opts.wikiArticles,
-      lessons_in: opts.lessonsIn,
-      lessons_out: opts.lessonsOut,
-      agent_name: opts.agentName,
-      agent_runtime: opts.agentRuntime,
-      fallback_used: opts.fallbackUsed ?? false,
-      started_at: opts.startedAt,
-      completed_at: opts.completedAt,
-      findings_captured: opts.findingsCount === undefined ? null : opts.findingsCount,
-    })
-    console.log(`[meta] Written scenario_meta_${opts.scenarioId}.json`)
+    console.log(`[meta] committed ${idArg} (${opts.stage === 'write-object-meta' ? 'object' : 'scenario'})`)
     return
   }
 
