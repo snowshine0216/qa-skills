@@ -7,6 +7,29 @@ import { writeFile, mkdir } from 'node:fs/promises'
 import { buildSuggestionManifest } from '../../../../lib/cost-tracker/suggestionManifest.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
+// Pure: build a concise improvement-suggestion prompt that references the per-unit layout.
+// Used when a full spawn manifest is not needed (e.g. inline agent calls or tests).
+export function buildSuggestionPrompt({ runDir, costReportPath }) {
+  return `You are the improvement-suggester for a qa-browser-test run.
+
+## Inputs (read before writing suggestions)
+
+- \`${costReportPath}\` — per-stage durations + token counts (JSON)
+- \`${runDir}/final_report.md\` — human-readable run report
+- \`${runDir}/objects_to_create.json\` — object manifest with status + errors[] per entry
+- \`${runDir}/objects/<name>/result.json\` — Stage 5 per-object outcome files
+- \`${runDir}/scenarios/<id>/result.json\` — per-scenario result files
+
+## Required output
+
+A numbered list of improvement suggestions (at most 10). Each entry is a level-2 heading
+with Finding, Evidence, and Suggestion sub-fields.
+
+- Prefer findings with a concrete metric.
+- Flag any stage whose tokens_source is not_reported (category: prompt-quality).
+`
+}
+
 export function buildSuggesterPrompt({ runId, costReportRelPath, finalReportRelPath, outputRelPath, skillName = 'qa-browser-test' }) {
   const manifest = buildSuggestionManifest({ skillName, runId, costReportRelPath, finalReportRelPath, outputRelPath })
   const baseTask = manifest.requests[0].openclaw.args.task
