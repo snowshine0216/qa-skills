@@ -38,4 +38,16 @@ describe('findingsSyncRunner', () => {
     chmodSync(cli, 0o755)
     await expect(runFindingsSync({ cli, strategyTestRunDir: '/st', repoRoot: '/repo' })).rejects.toThrow(/SYNC_FINDINGS_BAD_JSON/)
   })
+
+  it('throws SYNC_FINDINGS_SPAWN_ERROR when the CLI binary does not exist', async () => {
+    const cli = join(tmp, 'no-such-binary')
+    await expect(runFindingsSync({ cli, strategyTestRunDir: '/st', repoRoot: '/repo' })).rejects.toThrow(/SYNC_FINDINGS_SPAWN_ERROR/)
+  })
+
+  it('throws SYNC_FINDINGS_KILLED when terminated by a non-SIGTERM signal', async () => {
+    const cli = join(tmp, 'sigkill-cli')
+    writeFileSync(cli, `#!/bin/sh\nkill -9 $$\n`, 'utf8')
+    chmodSync(cli, 0o755)
+    await expect(runFindingsSync({ cli, strategyTestRunDir: '/st', repoRoot: '/repo' })).rejects.toThrow(/SYNC_FINDINGS_KILLED/)
+  })
 })

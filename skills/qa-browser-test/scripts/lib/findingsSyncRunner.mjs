@@ -13,8 +13,14 @@ function defaultCli() {
 export async function runFindingsSync({ cli = defaultCli(), strategyTestRunDir, repoRoot }) {
   const args = ['sync-findings', strategyTestRunDir, '--repo-root', repoRoot, '--json']
   const result = spawnSync(cli, args, { encoding: 'utf8', timeout: SYNC_FINDINGS_TIMEOUT_MS })
+  if (result.error) {
+    throw new Error(`SYNC_FINDINGS_SPAWN_ERROR: ${result.error.message} (${cli})`)
+  }
   if (result.signal === 'SIGTERM') {
     throw new Error(`SYNC_FINDINGS_TIMEOUT after ${SYNC_FINDINGS_TIMEOUT_MS} ms (${cli} ${args.join(' ')})`)
+  }
+  if (result.signal) {
+    throw new Error(`SYNC_FINDINGS_KILLED: signal ${result.signal} (${cli} ${args.join(' ')})`)
   }
   let payload
   try { payload = JSON.parse(result.stdout.trim()) } catch {

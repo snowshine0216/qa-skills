@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
 import { readEvents, appendEvent } from './eventsLogger.mjs'
-import { readObjectsManifest, writeObjectsManifest, summarizeStatus, isValidStatus } from './objectsManifest.mjs'
+import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from './objectsManifest.mjs'
 
 const LEGACY_LAYOUT = /^(object_result_|scenario_result_|scenario_meta_).+\.json$/
 
@@ -37,15 +37,6 @@ function eventExists(events, kind, id) {
   return events.some(e => e.kind === kind && e.id === id)
 }
 
-function updateManifestEntry(manifest, name, fields) {
-  const replace = (arr) => arr.map((e) => e.name === name ? { ...e, ...fields } : e)
-  return {
-    ...manifest,
-    strategy_objects: replace(manifest.strategy_objects || []),
-    standalone_files: replace(manifest.standalone_files || []),
-  }
-}
-
 export async function reconcileFromDisk(runDir) {
   const legacy = await listLegacyArtefacts(runDir)
   if (legacy.length > 0) {
@@ -63,7 +54,7 @@ export async function reconcileFromDisk(runDir) {
   if (manifest) {
     for (const { name, result } of objectResults) {
       const status = isValidStatus(result.status) ? result.status : 'created'
-      manifest = updateManifestEntry(manifest, name, {
+      manifest = updateEntryStatus(manifest, name, {
         status,
         // Mark as created (boolean flag used by runObjectCreation handler to
         // exclude already-completed items from re-dispatch).
@@ -76,7 +67,7 @@ export async function reconcileFromDisk(runDir) {
     for (const event of events) {
       if (event.kind !== 'object_start') continue
       if (objectResults.some(r => r.name === event.id)) continue
-      manifest = updateManifestEntry(manifest, event.id, { status: 'in_progress' })
+      manifest = updateEntryStatus(manifest, event.id, { status: 'in_progress' })
     }
     await writeObjectsManifest(runDir, manifest)
   }

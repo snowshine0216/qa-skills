@@ -133,19 +133,18 @@ If a scenario is marked `degraded` by `runStage.mjs` (stderr: `SCENARIO_DEGRADED
 
 ### Findings Capture (Stage 6 — per scenario)
 
-After each Stage 6 scenario subagent completes, optionally record how many findings were captured via the `--findings-count` flag:
+After each Stage 6 scenario subagent completes, call `write-meta` to commit the unit:
 
 ```bash
 node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta \
   <runDir> <scenarioId> \
   --agent-name <agentName> \
   --agent-runtime <copilot|claude|general-purpose> \
-  --fallback-used <true|false> \
-  --findings-count <N>
+  --fallback-used <true|false>
 ```
 
-- `--findings-count` accepts any non-negative integer. Omitting it emits `FINDINGS_COUNT_MISSING` to stderr (non-fatal warning).
-- A count of `0` means the scenario ran but captured no durable findings (bugs, observations, screenshots). When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 6 will pause and emit a `findings_prompt` manifest for the orchestrator to handle.
+- `write-meta` automatically computes the findings delta from disk — no `--findings-count` flag needed.
+- A delta of `0` means the scenario ran but captured no durable findings (bugs, observations, screenshots). When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 6 will pause and emit a `findings_prompt` manifest for the orchestrator to handle.
 - Set `--nothing-durable true` (via `update-meta`) when zero findings is intentional (e.g., scenario confirmed feature works as expected). This suppresses the prompt.
 
 ### Stage 5 Execution Loop
@@ -250,12 +249,12 @@ After each Stage 5 object subagent completes, record findings via `write-object-
 ```bash
 node skills/qa-browser-test/scripts/lib/runStage.mjs write-object-meta \
   <runDir> <objectName> \
-  --created <true|false> \
-  --object-result-path <path> \
-  --findings-count <N>   # delta of findings.jsonl lines captured by the subagent
+  --agent-name qa-object-creator \
+  --agent-runtime <copilot|claude|general-purpose> \
+  --fallback-used <true|false>
 ```
 
-`write-object-meta` automatically syncs findings into strategy-test skill files — no manual `sync-findings` call is needed. The sync promotes captured findings into their target skill files, marks each finding `synced_at` in `findings.jsonl`, and git-stages the changed skill files. Stage 7 `finalize` skips already-promoted findings via `gateNonObvious` deduplication.
+`write-object-meta` automatically computes findings delta from disk and syncs them into strategy-test skill files — no `--findings-count` flag or manual `sync-findings` call is needed. The sync promotes captured findings into their target skill files, marks each finding `synced_at` in `findings.jsonl`, and git-stages the changed skill files. Stage 7 `finalize` skips already-promoted findings via `gateNonObvious` deduplication.
 
 If zero findings were intentional (confirmed by user), mark the entry:
 

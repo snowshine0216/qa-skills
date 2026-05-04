@@ -159,10 +159,9 @@ describe('buildStatusJson', () => {
     expect(s2.wiki_articles === null || s2.wiki_articles === 0).toBe(true)
   })
 
-  it('last_active_stage comes from run', () => {
-    
+  it('last_active_stage is not present in the output (field was removed)', () => {
     const result = buildStatusJson(makeTask(), makeRun(), {})
-    expect(result.last_active_stage).toBe('execution')
+    expect(result).not.toHaveProperty('last_active_stage')
   })
 })
 

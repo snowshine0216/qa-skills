@@ -98,6 +98,17 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(task.stages.object_creation.items_pending).toEqual([])
   })
 
+  it('mirrors findings_synced_files into objects_to_create.json manifest entry', () => {
+    seed(runDir)
+    const cli = makeFakeSyncFindings(runDir, { ok: true, applied_files: ['skills/strategy-test/domain-skills/library/bar.md'], already_promoted: [] })
+    writeFileSync(join(runDir, 'objects/QA-Foo/.findings_before'), '0')
+    writeFileSync(join(runDir, 'st/findings.jsonl'), JSON.stringify({ captured_at: '1' }) + '\n')
+    run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const foo = manifest.strategy_objects[0]
+    expect(foo.findings_synced_files).toEqual(['skills/strategy-test/domain-skills/library/bar.md'])
+  })
+
   it('records findings_synced_files into meta.json from sync-findings output', () => {
     seed(runDir)
     const cli = makeFakeSyncFindings(runDir, { ok: true, applied_files: ['skills/strategy-test/domain-skills/library/foo.md'], already_promoted: [] })

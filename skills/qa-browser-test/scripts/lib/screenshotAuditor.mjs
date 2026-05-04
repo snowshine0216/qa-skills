@@ -57,6 +57,9 @@ export async function auditScreenshots(runDir, currentUnit) {
 
   const moves = new Map()
 
+  // Attribution is an approximation: all strays found at commit time are assigned to
+  // currentUnit. This is correct for the current sequential dispatch model but would
+  // misattribute screenshots if units ever ran in parallel.
   if (currentUnit) {
     const unitDir = unitDirFor(runDir, currentUnit)
     if (!unitDir) throw new Error(`auditScreenshots: invalid currentUnit kind "${currentUnit.kind}"`)

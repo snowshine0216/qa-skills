@@ -1,23 +1,14 @@
 import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, writeJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
 import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath } from './unitContainer.mjs'
-import { readObjectsManifest, writeObjectsManifest, isValidStatus } from './objectsManifest.mjs'
+import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from './objectsManifest.mjs'
 import { reconcileFromDisk } from './reconciler.mjs'
 import { auditScreenshots } from './screenshotAuditor.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
 import { runFindingsSync } from './findingsSyncRunner.mjs'
 import { countFindings, readFindingsBeforeCache } from './findingsTracker.mjs'
-
-function updateManifestEntry(manifest, name, fields) {
-  const replace = (arr) => arr.map((e) => e.name === name ? { ...e, ...fields } : e)
-  return {
-    ...manifest,
-    strategy_objects: replace(manifest.strategy_objects || []),
-    standalone_files: replace(manifest.standalone_files || []),
-  }
-}
 
 export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1 }) {
   const containerDir = kind === 'object'
@@ -35,7 +26,7 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
   if (kind === 'object') {
     let manifest = await readObjectsManifest(runDir)
     if (manifest) {
-      manifest = updateManifestEntry(manifest, unitId, {
+      manifest = updateEntryStatus(manifest, unitId, {
         status: result.status,
         errors: result.errors || [],
         result_path: `objects/${unitId}/result.json`,
@@ -63,6 +54,14 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     }
   }
 
+  if (kind === 'object' && findingsSynced.length > 0) {
+    let manifest = await readObjectsManifest(runDir)
+    if (manifest) {
+      manifest = updateEntryStatus(manifest, unitId, { findings_synced_files: findingsSynced })
+      await writeObjectsManifest(runDir, manifest)
+    }
+  }
+
   const meta = {
     [kind === 'object' ? 'object_name' : 'scenario_id']: unitId,
     agent_name: agentName ?? (kind === 'object' ? 'qa-object-creator' : 'qa-scenario-executor'),
@@ -80,7 +79,7 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     usage_path: kind === 'object' ? `objects/${unitId}/usage.json` : `scenarios/${unitId}/usage.json`,
     written_at: nowIso(),
   }
-  await writeJson(unitMetaPath(containerDir), meta)
+  await writeJsonAtomic(unitMetaPath(containerDir), meta)
 
   const ts = nowIso()
   if (kind === 'object') {

@@ -44,7 +44,7 @@ import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
 import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, readEvents } from './eventsLogger.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
-import { scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
+import { objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -1303,6 +1303,8 @@ async function main() {
     }
     assertSafeId(opts.metaId, 'metaId')
     const candidates = [
+      unitMetaPath(scenarioContainerDir(opts.runDir, opts.metaId)),
+      unitMetaPath(objectContainerDir(opts.runDir, opts.metaId)),
       join(opts.runDir, `scenario_meta_${opts.metaId}.json`),
       join(opts.runDir, `object_meta_${opts.metaId}.json`),
     ]
@@ -1311,7 +1313,7 @@ async function main() {
       if (existsSync(c)) { metaFilePath = c; break }
     }
     if (!metaFilePath) {
-      console.error(`update-meta: no matching meta file for ${opts.metaId} (looked for scenario_meta_*/object_meta_*)`)
+      console.error(`update-meta: no matching meta file for ${opts.metaId} (looked in scenarios/<id>/meta.json, objects/<id>/meta.json, and legacy root-level paths)`)
       process.exit(2)
     }
     const current = await readJson(metaFilePath, {})

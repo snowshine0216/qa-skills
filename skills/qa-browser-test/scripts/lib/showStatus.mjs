@@ -79,7 +79,6 @@ export function buildStatusJson(task, run, metas) {
   return {
     run_id: task.run_id,
     status: task.status,
-    last_active_stage: run?.last_active_stage ?? null,
     started_at: run?.started_at ?? null,
     updated_at: task.updated_at ?? null,
     stages,
