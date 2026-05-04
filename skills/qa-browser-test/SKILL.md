@@ -214,22 +214,30 @@ Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated item
    strategy objects?
 2. `env_info` is pre-filled from `profiles_snapshot.json` (Stage 2.5) — no per-object env
    prompts.
-3. For each entry in `requests[]`, the three-step per-unit commit pattern:
+3. For each entry in `requests[]`, check `entry.openclaw.agentName` to determine the commit pattern:
+
+   **Strategy objects** (`agentName: "qa-object-creator"`) — three-step pattern:
    - `mark-object-dispatched <runDir> <name> --subagent qa-object-creator --manifest-path <path>`
-   - Spawn the subagent (qa-standalone-file-creator or qa-object-creator).
+   - Spawn the subagent.
    - `write-object-meta <runDir> <name> --agent-name qa-object-creator --agent-runtime <copilot|claude|general-purpose> --fallback-used <true|false>`
-   Subagents write their result to `objects/<name>/result.json`; findings sync is automatic inside `write-object-meta`.
-4. After each `write-object-meta`, **verify** that `objects/<name>/result.json` exists and
+   The subagent writes its result to `objects/<name>/result.json`; findings sync is automatic inside `write-object-meta`.
+
+   **Standalone files** (`agentName: "qa-standalone-file-creator"`) — two-step pattern:
+   - `mark-object-dispatched <runDir> <name> --subagent qa-standalone-file-creator --manifest-path <path>`
+   - Spawn the subagent.
+   Do **not** call `write-object-meta` for standalone files — they write to `test-data/` with no `objects/<name>/result.json`. The reconciler marks them `created` automatically on the next `--resume` call.
+
+4. After each strategy object's `write-object-meta`, **verify** that `objects/<name>/result.json` exists and
    `objects_to_create.json` reflects the updated status. Retry up to 3 times before marking
-   the run degraded.
+   the run degraded. For standalone files, verify the file exists at its `target_path`.
 5. Call `--resume` once every item is resolved.
 
 **Resume semantics:** items already resolved (status `created`, `partial`, or `failed`) are skipped on re-run. Killing the
 orchestrator mid-stage and resuming only re-runs pending/in-progress items.
 
-### Findings Capture (Stage 5 — per object)
+### Findings Capture (Stage 5 — strategy objects only)
 
-After each Stage 5 object subagent completes, record findings via `write-object-meta`:
+After each Stage 5 `qa-object-creator` subagent completes, record findings via `write-object-meta`. This does **not** apply to standalone files (`qa-standalone-file-creator`).
 
 ```bash
 node skills/qa-browser-test/scripts/lib/runStage.mjs write-object-meta \

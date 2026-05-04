@@ -8,7 +8,8 @@
 // Exits 0 on success, 1 if task.json cannot be read.
 
 import { join } from 'node:path'
-import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
+import { readFileSync, existsSync, realpathSync } from 'node:fs'
+import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { STAGE_ORDER } from './workflowState.mjs'
 
 // ---------------------------------------------------------------------------
@@ -200,7 +201,7 @@ async function main() {
     const { aggregateRunUsage } = await import('./runUsageAggregator.mjs')
     const fresh = await aggregateRunUsage({ runDir })
     if (fresh.canonical.coverage_status !== 'not_reported') {
-      writeFileSync(join(runDir, 'run_usage.json'), JSON.stringify(fresh))
+      await writeJsonAtomic(join(runDir, 'run_usage.json'), fresh)
     }
   } catch (_) {}
   const usage = readJsonSync(join(runDir, 'run_usage.json'))
