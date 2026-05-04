@@ -296,8 +296,20 @@ describe('spawn retry guard', () => {
     })
   })
 
-  // TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-  describe.skip('subprocess: execution per-scenario retry cap', () => {
+  describe('subprocess: execution per-scenario retry cap', () => {
+    // Per-unit rework: retry attempts are now counted from events.jsonl scenario_start
+    // events (one per dispatch) rather than from run.spawn_history.
+    function appendStartEvents(runDir, scenarioId, count) {
+      const events = []
+      for (let i = 0; i < count; i++) {
+        events.push(JSON.stringify({
+          kind: 'scenario_start', stage: 'execution', attempt: i + 1,
+          id: scenarioId, scenario_id: scenarioId, timestamp: new Date().toISOString(),
+        }))
+      }
+      writeFileSync(join(runDir, 'events.jsonl'), events.join('\n') + '\n')
+    }
+
     it('completes execution without dispatch when scenario has 3 prior attempts and no result file', () => {
       const runDir = mkdtempSync(join(tmpdir(), 'retry-max-exec-'))
       try {
@@ -323,16 +335,12 @@ describe('spawn retry guard', () => {
         const run = {
           ...defaultRun('RETRY-EXEC-MAX'),
           strategy_test_run_dir: '/tmp/st-stub',
-          spawn_history: [
-            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
-            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
-            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
-          ],
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
         writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+        appendStartEvents(runDir, 'scenario-01', 3)
 
-        // DO NOT write scenario_result_scenario-01.json — simulating subagent failure
+        // DO NOT write scenarios/scenario-01/result.json — simulating subagent failure
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
           env: { ...process.env },
@@ -372,12 +380,10 @@ describe('spawn retry guard', () => {
         const run = {
           ...defaultRun('RETRY-EXEC-BELOW'),
           strategy_test_run_dir: '/tmp/fake-st-run',
-          spawn_history: [
-            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
-          ],
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
         writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+        appendStartEvents(runDir, 'scenario-01', 1)
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
           env: { ...process.env },
@@ -420,15 +426,11 @@ describe('spawn retry guard', () => {
         const run = {
           ...defaultRun('RETRY-EXEC-INDEP'),
           strategy_test_run_dir: '/tmp/fake-st-run',
-          // scenario-01 is capped at 3 attempts; scenario-02 has 0 attempts
-          spawn_history: [
-            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
-            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
-            { stage: 'execution', scenario_id: 'scenario-01', subagent: 'qa-scenario-executor', status: 'pending' },
-          ],
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
         writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+        // scenario-01 is capped at 3 attempts; scenario-02 has 0 attempts.
+        appendStartEvents(runDir, 'scenario-01', 3)
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
           env: { ...process.env },

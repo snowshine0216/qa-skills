@@ -23,14 +23,16 @@ function setupReadyForFinalReport(runDir, runId = 'FR-1') {
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
   writeFileSync(join(runDir, 'lessons_learned.md'), '# lessons')
-  writeFileSync(join(runDir, 'scenario_result_scenario-01.json'),
+  // Per-unit rework: results live under scenarios/<id>/result.json.
+  mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+  writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
     JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 2, steps_pass: 2 }))
-  writeFileSync(join(runDir, 'scenario_result_scenario-02.json'),
+  mkdirSync(join(runDir, 'scenarios', 'scenario-02'), { recursive: true })
+  writeFileSync(join(runDir, 'scenarios', 'scenario-02', 'result.json'),
     JSON.stringify({ scenario_id: 'scenario-02', status: 'fail', steps_total: 3, steps_pass: 1 }))
 }
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('runStage — final_report', () => {
+describe('runStage — final_report', () => {
   it('emits SPAWN_MANIFEST when stage pending', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-emit-'))
     try {
@@ -129,15 +131,16 @@ describe('runStage — final_report — D4-a aggregator', () => {
   })
 })
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('runStageFinalReport — 3A findings table', () => {
+describe('runStageFinalReport — 3A findings table', () => {
   it('includes Findings captured section in prompt when meta files have findings_captured', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-findings-'))
     try {
       setupReadyForFinalReport(runDir)
-      writeFileSync(join(runDir, 'scenario_meta_scenario-01.json'),
+      // Per-unit rework: meta lives under scenarios/<id>/meta.json and objects/<name>/meta.json.
+      writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'meta.json'),
         JSON.stringify({ scenario_id: 'scenario-01', findings_captured: 3 }))
-      writeFileSync(join(runDir, 'object_meta_MyDash.json'),
+      mkdirSync(join(runDir, 'objects', 'MyDash'), { recursive: true })
+      writeFileSync(join(runDir, 'objects', 'MyDash', 'meta.json'),
         JSON.stringify({ object_name: 'MyDash', findings_captured: 0 }))
       const r = spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,

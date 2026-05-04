@@ -42,8 +42,9 @@ import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } 
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
-import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent } from './eventsLogger.mjs'
+import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, readEvents } from './eventsLogger.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
+import { scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -773,17 +774,36 @@ export async function runObjectCreation(state, opts) {
 }
 
 async function buildFindingsSectionForReport(runDir, entries) {
+  const { readdir } = await import('node:fs/promises')
   const rows = []
-  for (const f of entries.sort()) {
-    if (/^scenario_meta_scenario-\d+\.json$/.test(f)) {
-      const m = await readJson(join(runDir, f), null)
-      if (m && typeof m.findings_captured === 'number') {
-        rows.push(`| ${m.scenario_id} | scenario | ${m.findings_captured} |`)
-      }
-    } else if (/^object_meta_.+\.json$/.test(f)) {
-      const m = await readJson(join(runDir, f), null)
-      if (m && typeof m.findings_captured === 'number') {
-        rows.push(`| ${m.object_name} | object | ${m.findings_captured} |`)
+  // Per-unit rework: prefer scenarios/<id>/meta.json + objects/<name>/meta.json.
+  const scenarioDirs = await readdir(join(runDir, 'scenarios')).catch(() => [])
+  for (const id of scenarioDirs.sort()) {
+    const m = await readJson(unitMetaPath(scenarioContainerDir(runDir, id)), null)
+    if (m && typeof m.findings_captured === 'number') {
+      rows.push(`| ${m.scenario_id ?? id} | scenario | ${m.findings_captured} |`)
+    }
+  }
+  const objectDirs = await readdir(join(runDir, 'objects')).catch(() => [])
+  for (const name of objectDirs.sort()) {
+    const m = await readJson(join(runDir, 'objects', name, 'meta.json'), null)
+    if (m && typeof m.findings_captured === 'number') {
+      rows.push(`| ${m.object_name ?? name} | object | ${m.findings_captured} |`)
+    }
+  }
+  // Backward-compat: legacy meta files at run-dir root (rare; resume from old runs).
+  if (rows.length === 0) {
+    for (const f of entries.sort()) {
+      if (/^scenario_meta_scenario-\d+\.json$/.test(f)) {
+        const m = await readJson(join(runDir, f), null)
+        if (m && typeof m.findings_captured === 'number') {
+          rows.push(`| ${m.scenario_id} | scenario | ${m.findings_captured} |`)
+        }
+      } else if (/^object_meta_.+\.json$/.test(f)) {
+        const m = await readJson(join(runDir, f), null)
+        if (m && typeof m.findings_captured === 'number') {
+          rows.push(`| ${m.object_name} | object | ${m.findings_captured} |`)
+        }
       }
     }
   }
@@ -794,25 +814,40 @@ async function buildFindingsSectionForReport(runDir, entries) {
 async function collectZeroFindingObjectEntries(runDir, allItems) {
   const out = []
   for (const item of allItems) {
-    const meta = await readJson(join(runDir, `object_meta_${item.name}.json`), null)
+    // Per-unit rework: meta lives at objects/<name>/meta.json. Fall back to legacy.
+    const newMeta = await readJson(join(runDir, 'objects', item.name, 'meta.json'), null)
+    const legacyMeta = newMeta ? null : await readJson(join(runDir, `object_meta_${item.name}.json`), null)
+    const meta = newMeta || legacyMeta
     if (!meta) continue
     if (meta.findings_captured === 0 && meta.nothing_durable !== true) {
-      out.push({ object_name: item.name, object_result_path: meta.object_result_path ?? null })
+      const resultPath = meta.result_path
+        ? join(runDir, meta.result_path)
+        : (meta.object_result_path ?? null)
+      out.push({ object_name: item.name, object_result_path: resultPath })
     }
   }
   return out
 }
 
 async function hasAnyScenarioResult(runDir) {
+  // Per-unit rework: results live at scenarios/<id>/result.json (not at run-dir root).
   const { readdir } = await import('node:fs/promises')
-  const entries = await readdir(runDir).catch(() => [])
-  return entries.some(f => /^scenario_result_scenario-\d+\.json$/.test(f))
+  const dirs = await readdir(join(runDir, 'scenarios')).catch(() => [])
+  for (const id of dirs) {
+    if (await fileExists(join(runDir, 'scenarios', id, 'result.json'))) return true
+  }
+  return false
 }
 
 async function findJustCompletedZeroFindingsScenario(task, runDir) {
   for (const s of task.scenarios) {
     if (s.status === 'pending' || s.status === 'error') continue
-    const meta = await readJson(join(runDir, `scenario_meta_${s.id}.json`), null)
+    // Per-unit rework: meta now lives under scenarios/<id>/meta.json. Fall back to legacy
+    // scenario_meta_<id>.json for resume compatibility (will be cleaned up when the legacy
+    // shim is removed).
+    const newMeta = await readJson(unitMetaPath(scenarioContainerDir(runDir, s.id)), null)
+    const legacyMeta = newMeta ? null : await readJson(join(runDir, `scenario_meta_${s.id}.json`), null)
+    const meta = newMeta || legacyMeta
     if (!meta) continue
     if (meta.findings_captured === 0 && meta.nothing_durable !== true) {
       // Skip if a prompt manifest already exists for this scenario from a prior resume.
@@ -874,25 +909,33 @@ async function runExecution(state, opts) {
 
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
-  // Consume any completed scenario results (from prior subagent runs)
+  // Consume any completed scenario results (from prior subagent runs).
+  // Per-unit rework: reconcileFromDisk now runs first and may have already promoted
+  // the scenario status from pending → pass/fail/blocked. We still need to walk the
+  // scenarios list to (a) emit the scenario_end event, (b) sync test_progress.md.
+  // Idempotency: appendEvent dedupes via key; updateProgressFile/updateScenarioStepBoxesInFile
+  // overwrite specific patterns deterministically.
   for (const scenario of updatedTask.scenarios) {
-    if (scenario.status !== 'pending' && scenario.status !== 'error') continue
-    const resultPath = join(opts.runDir, `scenario_result_${scenario.id}.json`)
+    const containerDir = scenarioContainerDir(opts.runDir, scenario.id)
+    const resultPath = unitResultPath(containerDir)
     const result = await readJson(resultPath, null)
     if (!result) continue
 
-    // Post-dispatch verification: check scenario_meta for silent-fallback usage.
-    // The orchestrator writes scenario_meta_<id>.json before calling --resume.
-    // If absent (pre-change run), skip gracefully — no false positive.
+    // Post-dispatch verification: read scenarios/<id>/meta.json for silent-fallback usage.
+    // The orchestrator writes meta.json via the write-meta subcommand (atomicUnitCommit).
+    // If absent (pre-commit run), skip gracefully — no false positive.
+    const metaPath = unitMetaPath(containerDir)
+    const meta = await readJson(metaPath, null)
+    const fallbackUsed = !!meta?.fallback_used
     const allowFallback = process.env.ALLOW_FALLBACK === '1'
-    const metaVerifyResult = await verifyScenarioMeta(opts.runDir, scenario.id, { allowFallback })
-    const resolvedStatus = metaVerifyResult?.degraded ? 'degraded' : (result.status || 'pass')
+    const degraded = fallbackUsed && !allowFallback
+    const resolvedStatus = degraded ? 'degraded' : (result.status || 'pass')
 
-    if (metaVerifyResult?.degraded) {
+    if (degraded) {
       console.error(
-        `SCENARIO_DEGRADED\n  scenario_id: ${scenario.id}\n  reason: ${metaVerifyResult.reason}` +
-        `\n  expected_agent: ${metaVerifyResult.expected_agent}` +
-        `\n  actual_runtime: ${metaVerifyResult.actual_runtime}` +
+        `SCENARIO_DEGRADED\n  scenario_id: ${scenario.id}\n  reason: named_agent_fallback` +
+        `\n  expected_agent: ${meta?.agent_name ?? 'qa-scenario-executor'}` +
+        `\n  actual_runtime: ${meta?.agent_runtime ?? 'general-purpose'}` +
         `\nRecovery: Check .claude/agents/qa-scenario-executor.agent.md model field.` +
         `\nSet ALLOW_FALLBACK=1 to run with the fallback anyway.`
       )
@@ -919,7 +962,7 @@ async function runExecution(state, opts) {
       scenarioId: scenario.id,
       status: resolvedStatus,
       lessonCount: (result.lessons || []).length,
-      fallback_used: metaVerifyResult?.fallback_used ?? false,
+      fallback_used: fallbackUsed,
     }))
 
     const progressPath = join(opts.runDir, 'test_progress.md')
@@ -966,7 +1009,11 @@ async function runExecution(state, opts) {
     s => s.status !== 'pending' && s.status !== 'error',
   ).length
   if (completedScenariosSoFar > 0) {
-    const resumeCount = (run.spawn_history || []).filter(e => e.stage === 'execution').length
+    // Count resumes by scenario_start events (one per dispatch). spawn events would
+    // be more accurate but only the orchestrator's mark-scenario-dispatched writes them,
+    // and tests do not always run that step.
+    const events = await readEvents(opts.runDir)
+    const resumeCount = events.filter(e => e.kind === 'scenario_start' && e.stage === 'execution').length
     await appendProgressEvent(opts.runDir, {
       stage: 'execution',
       attempt: 1,
@@ -984,7 +1031,7 @@ async function runExecution(state, opts) {
         scope: 'scenario',
         scenario_id: zeroFindingScenario.id,
         findings_count: 0,
-        result_path: join(opts.runDir, `scenario_result_${zeroFindingScenario.id}.json`),
+        result_path: unitResultPath(scenarioContainerDir(opts.runDir, zeroFindingScenario.id)),
       }
       const fpManifestPath = join(opts.runDir, `spawn_manifest_findings_prompt_${zeroFindingScenario.id}.json`)
       await writeJson(fpManifestPath, fpManifest)
@@ -995,7 +1042,10 @@ async function runExecution(state, opts) {
 
   const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
 
-  // Find next pending/error scenario (apply SCENARIO_FILTER if set)
+  // Find next pending/error scenario (apply SCENARIO_FILTER if set).
+  // Per-scenario attempt count comes from events.jsonl scenario_start events
+  // (one per dispatch, tagged with id=scenario_id).
+  const eventsForRetry = await readEvents(opts.runDir)
   const { testable: allTestable } = buildExecutionPlan(scenarios)
   const testable = opts.scenarioFilter
     ? filterByIds(allTestable, opts.scenarioFilter)
@@ -1003,8 +1053,8 @@ async function runExecution(state, opts) {
   const nextScenario = testable.find((s) => {
     const taskScenario = stagedTask.scenarios.find((ts) => ts.id === s.id)
     if (!taskScenario || (taskScenario.status !== 'pending' && taskScenario.status !== 'error')) return false
-    const execAttempts = (stagedRun.spawn_history || []).filter(
-      (e) => e.stage === 'execution' && e.scenario_id === s.id
+    const execAttempts = eventsForRetry.filter(
+      (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === s.id
     ).length
     return execAttempts < MAX_SPAWN_ATTEMPTS
   })
@@ -1028,13 +1078,6 @@ async function runExecution(state, opts) {
   const manifestPath = join(opts.runDir, `spawn_manifest_exec_${nextScenario.id}.json`)
   await writeJson(manifestPath, manifest)
 
-  const runWithHistory = appendSpawnHistory(stagedRun, {
-    stage: 'execution',
-    scenario_id: nextScenario.id,
-    subagent: 'qa-scenario-executor',
-    status: 'pending',
-  })
-
   // Init progress file if it does not exist
   const progressPath = join(opts.runDir, 'test_progress.md')
   if (!(await fileExists(progressPath))) {
@@ -1042,12 +1085,12 @@ async function runExecution(state, opts) {
     const standaloneFiles = (objectsToCreate?.standalone_files || []).map(f => ({
       object_name: f.name,
       file_extension: f.name.includes('.') ? '.' + f.name.split('.').pop() : '',
-      ready: f.created ?? false,
+      ready: f.status === 'created' || !!f.created,
     }))
     const platformObjects = (objectsToCreate?.strategy_objects || []).map(o => ({
       object_name: o.name,
       object_type: o.object_type,
-      ready: o.created ?? false,
+      ready: o.status === 'created' || !!o.created,
       save_location: o.target_location,
     }))
     const dependencyType = standaloneFiles.length > 0 && platformObjects.length > 0
@@ -1072,7 +1115,7 @@ async function runExecution(state, opts) {
     timestamp: nowIso(),
   })
 
-  await saveState({ ...state, task: stagedTask, run: runWithHistory })
+  await saveState({ ...state, task: stagedTask, run: stagedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -1154,9 +1197,10 @@ async function runFinalReport(state, opts) {
   const scenarioResults = []
   const { readdir } = await import('node:fs/promises')
   const entries = await readdir(opts.runDir).catch(() => [])
-  for (const f of entries.sort()) {
-    if (!/^scenario_result_scenario-\d+\.json$/.test(f)) continue
-    const r = await readJson(join(opts.runDir, f), null)
+  // Per-unit rework: results live under scenarios/<id>/result.json.
+  const scenarioDirs = await readdir(join(opts.runDir, 'scenarios')).catch(() => [])
+  for (const id of scenarioDirs.sort()) {
+    const r = await readJson(unitResultPath(scenarioContainerDir(opts.runDir, id)), null)
     if (r) scenarioResults.push(r)
   }
   const counts = scenarioResults.reduce((acc, r) => {

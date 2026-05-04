@@ -93,8 +93,7 @@ function makeReviewInProgressTask(runId, iteration = 0) {
   }
 }
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('runStage — review loop (FAIL → feedback → reset)', () => {
+describe('runStage — review loop (FAIL → feedback → reset)', () => {
   it('FAIL result with iteration 0 → writes review_feedback.md and resets test_plan + review to pending', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-review-loop-test-'))
     try {

@@ -54,8 +54,7 @@ function setup(runDir, runId = 'TP-1') {
     JSON.stringify({ standalone_files: [], strategy_objects: [] }))
 }
 
-// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
-describe.skip('runExecution — uses test_progress.md as the canonical source', () => {
+describe('runExecution — uses test_progress.md as the canonical source', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-tp-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
