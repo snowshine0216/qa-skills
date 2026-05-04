@@ -65,6 +65,9 @@ export async function reconcileFromDisk(runDir) {
       const status = isValidStatus(result.status) ? result.status : 'created'
       manifest = updateManifestEntry(manifest, name, {
         status,
+        // Mark as created (boolean flag used by runObjectCreation handler to
+        // exclude already-completed items from re-dispatch).
+        created: true,
         errors: result.errors || [],
         result_path: `objects/${name}/result.json`,
         last_attempt_at: result.completed_at ?? result.started_at ?? null,

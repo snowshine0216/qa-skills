@@ -1397,6 +1397,28 @@ async function main() {
     },
   })
 
+  // Disk is the source of truth (per-unit rework invariant 2). Reconcile
+  // before any stage handler reads task.json so handlers never see stale state.
+  // Skip for init (run dir does not yet exist) and reconcile (already runs it).
+  if (opts.stage !== 'init' && opts.stage !== 'reconcile') {
+    try {
+      const { reconcileFromDisk } = await import('./reconciler.mjs')
+      await reconcileFromDisk(opts.runDir)
+      state = await loadState(opts.runDir, {
+        runId: process.env.RUN_ID || 'unknown',
+        qaPlanPath: opts.qaPlan || process.env.QA_PLAN || '',
+        envs: envsFromEnv,
+        flags: state.task.flags,
+      })
+    } catch (err) {
+      if (/^LEGACY_LAYOUT/.test(err.message)) {
+        console.error(err.message)
+        process.exit(2)
+      }
+      throw err
+    }
+  }
+
   // --reconcile-progress / QA_BROWSER_RETRY_SKIPPED: lift any stage previously
   // marked 'skipped' back to 'pending' so it re-runs under the current orchestrator
   // policy. No-op when neither env var is set.

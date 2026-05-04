@@ -61,3 +61,19 @@ describe('runStage reconcile CLI', () => {
     expect(r.stderr).toMatch(/LEGACY_LAYOUT/)
   })
 })
+
+describe('reconcile-on-entry (every CLI invocation)', () => {
+  it('runs reconcileFromDisk implicitly before stage handlers when objects/<name>/result.json is on disk', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'rce-'))
+    seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-Foo/result.json'),
+      JSON.stringify({ object_name: 'QA-Foo', status: 'created' }))
+    // Simulate calling a noop stage that should reconcile first.
+    const r = run(['object_creation', runDir])
+    // Should not blow up — and after the call task.json should reflect the disk state.
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.stages.object_creation.items_completed).toBe(1)
+    rmSync(runDir, { recursive: true, force: true })
+  })
+})
