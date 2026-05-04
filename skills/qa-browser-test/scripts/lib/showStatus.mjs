@@ -102,7 +102,7 @@ function readJsonSync(path, fallback = null) {
 function loadMetas(runDir, scenarios) {
   const metas = {}
   for (const s of scenarios) {
-    const metaPath = join(runDir, `scenario_meta_${s.id}.json`)
+    const metaPath = join(runDir, 'scenarios', s.id, 'meta.json')
     if (existsSync(metaPath)) {
       const meta = readJsonSync(metaPath)
       if (meta) metas[s.id] = meta
@@ -111,11 +111,36 @@ function loadMetas(runDir, scenarios) {
   return metas
 }
 
+function loadObjectMetas(runDir, manifest) {
+  const out = {}
+  for (const o of [...(manifest?.strategy_objects || []), ...(manifest?.standalone_files || [])]) {
+    const metaPath = join(runDir, 'objects', o.name, 'meta.json')
+    if (existsSync(metaPath)) out[o.name] = readJsonSync(metaPath)
+  }
+  return out
+}
+
+export function formatObjectsTable(manifest, metas) {
+  const all = [...(manifest?.strategy_objects || []), ...(manifest?.standalone_files || [])]
+  if (all.length === 0) return '  (no objects)'
+  return all.map((o) => {
+    const errs = (o.errors || []).length
+    const fb = metas?.[o.name]?.fallback_used ? ' [fallback]' : ''
+    return `  ${icon(o.status)} ${String(o.name).padEnd(34)} ${String(o.status).padEnd(12)} errors:${errs}${fb}`
+  }).join('\n')
+}
+
+function printUsage(usage) {
+  if (!usage?.canonical) return
+  const t = usage.canonical.totals
+  console.log(`Usage: Tokens: ${t.total_tokens}  Tool uses: ${t.tool_uses}  Duration ms: ${t.duration_ms}  (${usage.canonical.coverage_status})`)
+}
+
 // ---------------------------------------------------------------------------
 // CLI entry point
 // ---------------------------------------------------------------------------
 
-function main() {
+async function main() {
   const args = process.argv.slice(2)
   const runDir = args.find((a) => !a.startsWith('--'))
   const jsonMode = args.includes('--json')
@@ -123,6 +148,17 @@ function main() {
   if (!runDir) {
     console.error('Usage: showStatus.mjs <runDir> [--json]')
     process.exit(1)
+  }
+
+  try {
+    const { reconcileFromDisk } = await import('./reconciler.mjs')
+    await reconcileFromDisk(runDir)
+  } catch (err) {
+    if (/^LEGACY_LAYOUT/.test(err.message)) {
+      console.error(err.message)
+      process.exit(2)
+    }
+    // non-fatal — continue with stale state
   }
 
   const taskPath = join(runDir, 'task.json')
@@ -146,7 +182,7 @@ function main() {
   const degradedCount = task.scenarios?.filter((s) => s.status === 'degraded').length ?? 0
 
   console.log(`\nRun: ${task.run_id}`)
-  console.log(`Status: ${task.status}  |  Last stage: ${run.last_active_stage ?? '-'}`)
+  console.log(`Status: ${task.status}`)
   console.log(`Scenarios: ${totalScenarios} total  ${passCount} pass  ${failCount} fail  ${degradedCount} degraded\n`)
   console.log('Stages:')
   console.log(formatStageTable(task))
@@ -154,6 +190,16 @@ function main() {
     console.log('\nScenarios:')
     console.log(formatScenarioTable(task, metas))
   }
+
+  const manifest = readJsonSync(join(runDir, 'objects_to_create.json'))
+  if (manifest) {
+    const objectMetas = loadObjectMetas(runDir, manifest)
+    console.log('\nObjects:')
+    console.log(formatObjectsTable(manifest, objectMetas))
+  }
+  const usage = readJsonSync(join(runDir, 'run_usage.json'))
+  printUsage(usage)
+
   console.log()
 }
 

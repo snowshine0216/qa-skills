@@ -8,8 +8,8 @@
  *   - CLI integration: subprocess smoke test for exit codes and --json flag
  */
 
-import { describe, it, expect } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -222,16 +222,17 @@ describe('showStatus CLI', () => {
     expect(Array.isArray(parsed.stages)).toBe(true)
   })
 
-  it('enriches scenario rows with meta when scenario_meta_<id>.json present', () => {
+  it('enriches scenario rows with meta when scenarios/<id>/meta.json present', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-meta-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
 
     const task = makeTask()
     const run = makeRun()
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
     writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
     writeFileSync(
-      join(runDir, 'scenario_meta_scenario-01.json'),
+      join(runDir, 'scenarios/scenario-01/meta.json'),
       JSON.stringify({ scenario_id: 'scenario-01', wiki_articles: 5, lessons_in: 2, fallback_used: false }),
     )
 
@@ -244,5 +245,49 @@ describe('showStatus CLI', () => {
     const parsed = JSON.parse(result.stdout.toString())
     const s1 = parsed.scenarios.find((s) => s.id === 'scenario-01')
     expect(s1.wiki_articles).toBe(5)
+  })
+})
+
+describe('showStatus (per-unit rework)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ss-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  function seed() {
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      run_id: 'R', status: 'in_progress',
+      stages: { object_creation: { status: 'in_progress' }, execution: { status: 'pending' } },
+      scenarios: [{ id: 'scenario-01', title: 'one', status: 'pass', steps_pass: 3 }],
+    }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00Z' }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [
+        { name: 'QA-Foo', status: 'created' },
+        { name: 'QA-Bar', status: 'partial', errors: [{ component: 'cg', code: 'X', message: 'm' }] },
+      ],
+      standalone_files: [],
+    }))
+    mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-Foo/meta.json'), JSON.stringify({ object_name: 'QA-Foo', agent_runtime: 'claude' }))
+    writeFileSync(join(runDir, 'run_usage.json'), JSON.stringify({
+      canonical: { totals: { total_tokens: 1234, tool_uses: 7, duration_ms: 9999 }, coverage_status: 'partial' },
+    }))
+  }
+
+  it('prints an Objects table with error counts', () => {
+    seed()
+    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/Objects:/)
+    expect(r.stdout).toMatch(/QA-Foo/)
+    expect(r.stdout).toMatch(/QA-Bar/)
+    expect(r.stdout).toMatch(/errors:1/)
+  })
+
+  it('prints run_usage totals', () => {
+    seed()
+    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
+    expect(r.stdout).toMatch(/Tokens:\s*1234/)
+    expect(r.stdout).toMatch(/Tool uses:\s*7/)
   })
 })
