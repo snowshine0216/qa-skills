@@ -22,7 +22,7 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
   const isResultValid = result && (
     kind === 'object'
       ? isValidStatus(result.status)
-      : (isValidStatus(result.status) || SCENARIO_STATUSES.includes(result.status))
+      : SCENARIO_STATUSES.includes(result.status)
   )
   if (!isResultValid) {
     const err = new Error(`RESULT_INVALID: ${unitResultPath(containerDir)} missing required status`)

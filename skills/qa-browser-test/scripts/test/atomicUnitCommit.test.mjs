@@ -81,6 +81,13 @@ describe('commitUnit — object', () => {
     expect(err.code).toBe('RESULT_INVALID')
   })
 
+  it('throws RESULT_INVALID when object result.json has scenario status (pass/fail/blocked)', async () => {
+    mkdirSync(join(runDir, 'objects/QA-CrossStatus'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-CrossStatus/result.json'), JSON.stringify({ object_name: 'QA-CrossStatus', status: 'pass' }))
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-CrossStatus', attempt: 1 }).catch(e => e)
+    expect(err.code).toBe('RESULT_INVALID')
+  })
+
   it('is idempotent — two commitUnit calls produce exactly one object_end event', async () => {
     seedObject(runDir, 'QA-Foo')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
