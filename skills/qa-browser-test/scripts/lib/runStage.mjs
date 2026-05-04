@@ -679,8 +679,12 @@ export async function runObjectCreation(state, opts) {
     }
   }
 
-  const standaloneFiles = (objectsToCreate.standalone_files || []).filter(f => !f.created)
-  const strategyObjects = (objectsToCreate.strategy_objects || []).filter(o => !o.created)
+  // Per-unit rework: status enum is the source of truth. Treat the legacy
+  // boolean `created: true` as equivalent to status='created' for backward compat
+  // with fixtures and runs that pre-date the manifest status migration.
+  const isPending = (e) => !['created', 'in_progress'].includes(e.status) && e.created !== true
+  const standaloneFiles = (objectsToCreate.standalone_files || []).filter(isPending)
+  const strategyObjects = (objectsToCreate.strategy_objects || []).filter(isPending)
 
   if (standaloneFiles.length === 0 && strategyObjects.length === 0) {
     // Distinguish "all items already done" (re-entry → completed) from
@@ -689,7 +693,7 @@ export async function runObjectCreation(state, opts) {
       ...(objectsToCreate.standalone_files || []),
       ...(objectsToCreate.strategy_objects || []),
     ]
-    const anyCreated = allItems.some(o => o.created === true)
+    const anyCreated = allItems.some(o => o.status === 'created' || o.status === 'partial' || o.status === 'failed' || o.created === true)
     if (anyCreated && process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS === '1') {
       const zeroEntries = await collectZeroFindingObjectEntries(opts.runDir, allItems)
       if (zeroEntries.length > 0) {
@@ -759,27 +763,12 @@ export async function runObjectCreation(state, opts) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')
   await writeJson(manifestPath, manifest)
 
-  // Set up per-item tracking in task.json
-  const allItemNames = [
-    ...standaloneFiles.map(f => f.name),
-    ...strategyObjects.map(o => o.name),
-  ]
-
+  // Per-item tracking is now handled by reconcileFromDisk (per-unit rework):
+  // it derives items_total/items_completed/items_pending from objects_to_create.json
+  // status fields whenever the orchestrator commits a unit via write-object-meta.
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'object_creation', { runDir: opts.runDir })
-  const taskWithItems = {
-    ...updatedTask,
-    stages: {
-      ...updatedTask.stages,
-      object_creation: {
-        ...updatedTask.stages.object_creation,
-        items_total: allItemNames.length,
-        items_completed: 0,
-        items_pending: allItemNames,
-      },
-    },
-  }
 
-  await saveState({ ...state, task: taskWithItems, run: updatedRun })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 

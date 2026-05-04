@@ -45,9 +45,9 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       standalone_files: [],
       strategy_objects: [
-        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], created: false, env_info: { role: 'library' } },
-        { name: 'Obj-B', object_type: 'report',    creation_steps: 'B', scenarios: ['s2'], created: false, env_info: { role: 'library' } },
-        { name: 'Obj-C', object_type: 'dashboard', creation_steps: 'C', scenarios: ['s3'], created: true,  env_info: { role: 'library' } },
+        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], status: 'pending', env_info: { role: 'library' } },
+        { name: 'Obj-B', object_type: 'report',    creation_steps: 'B', scenarios: ['s2'], status: 'pending', env_info: { role: 'library' } },
+        { name: 'Obj-C', object_type: 'dashboard', creation_steps: 'C', scenarios: ['s3'], status: 'created', env_info: { role: 'library' } },
       ],
     }))
     const manifestPath = await captureManifest(buildState(runDir), runDir)
@@ -70,20 +70,20 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       standalone_files: [],
       strategy_objects: [
-        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], created: false, env_info: {} },
+        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], status: 'pending', env_info: {} },
       ],
     }))
     const manifestPath = await captureManifest(buildState(runDir), runDir)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     const obj = (manifest.requests || []).find(r => r.openclaw?.agentName === 'qa-object-creator')
     expect(obj).toBeDefined()
-    expect(obj.openclaw.args.task).toContain('## Usage reporting')
+    expect(obj.openclaw.args.task).toContain('## Usage Sidecar')
   })
 
   it('also emits standalone_file entries WITHOUT the usage instruction', async () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       standalone_files: [
-        { name: 'fixture.csv', target_path: 'test-data/fixture.csv', format: 'csv', creation_spec: { columns: ['a'], rows: [['1']] }, scenarios: ['s1'], created: false },
+        { name: 'fixture.csv', target_path: 'test-data/fixture.csv', format: 'csv', creation_spec: { columns: ['a'], rows: [['1']] }, scenarios: ['s1'], status: 'pending' },
       ],
       strategy_objects: [],
     }))
@@ -119,10 +119,10 @@ describe('Stage 5 — D2 re-entry status', () => {
   it('finishes as completed when all items have created:true on re-entry', async () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       standalone_files: [
-        { name: 'fixture.csv', target_path: 't', format: 'csv', creation_spec: {}, scenarios: [], created: true },
+        { name: 'fixture.csv', target_path: 't', format: 'csv', creation_spec: {}, scenarios: [], status: 'created' },
       ],
       strategy_objects: [
-        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: [], created: true, env_info: {} },
+        { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: [], status: 'created', env_info: {} },
       ],
     }))
     const result = await runObjectCreation(buildState(runDir), { runDir })
