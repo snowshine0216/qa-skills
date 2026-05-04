@@ -121,3 +121,30 @@ describe('buildFinalReportPrompt — cost-tracking inputs', () => {
     expect(prompt).toContain('see strategy-test cost report above for consolidated totals')
   })
 })
+
+it('points the report agent at scenarios/<id>/result.json paths', () => {
+  const prompt = buildFinalReportPrompt({
+    runId: 'R', runDir: '/runs/R', summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+    scenarioResults: [{ scenario_id: 'scenario-01', status: 'pass', steps_pass: 3, steps_total: 3 }],
+    outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+  })
+  expect(prompt).toMatch(/scenarios\/<scenario-id>\/result\.json/)
+  expect(prompt).not.toMatch(/scenario_result_/)
+})
+
+it('points the report agent at objects/<name>/result.json paths', () => {
+  const prompt = buildFinalReportPrompt({
+    runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+    scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+  })
+  expect(prompt).toMatch(/objects\/<name>\/result\.json/)
+})
+
+it('asks the agent to emit a Per-Object Outcomes section listing partial/failed objects', () => {
+  const prompt = buildFinalReportPrompt({
+    runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+    scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+  })
+  expect(prompt).toMatch(/## Per-Object Outcomes/)
+  expect(prompt).toMatch(/partial|failed/)
+})
