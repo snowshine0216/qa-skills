@@ -164,4 +164,12 @@ describe('eventsLogger — object_start / object_end / spawn (per-unit rework)',
     const events = await readEvents(runDir)
     expect(events).toHaveLength(2)
   })
+
+  it('two spawn events for different unit_ids at same stage/subagent/attempt both append', async () => {
+    await appendSpawnEvent(runDir, { stage: 'object_creation', subagent: 'qa-object-creator', attempt: 1, unit_id: 'QA-Foo', manifest_path: '/p1', timestamp: '2026-05-04T08:00:00.000Z' })
+    await appendSpawnEvent(runDir, { stage: 'object_creation', subagent: 'qa-object-creator', attempt: 1, unit_id: 'QA-Bar', manifest_path: '/p2', timestamp: '2026-05-04T08:00:01.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map(e => e.unit_id)).toEqual(['QA-Foo', 'QA-Bar'])
+  })
 })

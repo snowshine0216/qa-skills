@@ -72,13 +72,15 @@ export async function appendObjectEndEvent(runDir, { stage, attempt = 1, object_
   })
 }
 
-export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, manifest_path, timestamp }) {
+export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, unit_id, manifest_path, timestamp }) {
+  const id = unit_id ? `${stage}::${subagent}::${unit_id}::${attempt}` : `${stage}::${subagent}::${attempt}`
   await appendEvent(runDir, {
     kind: 'spawn',
     stage,
     attempt,
-    id: `${stage}::${subagent}::${attempt}`,
+    id,
     subagent,
+    ...(unit_id !== undefined ? { unit_id } : {}),
     manifest_path,
     timestamp,
   })

@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, writeJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
 import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath } from './unitContainer.mjs'
@@ -65,6 +65,16 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     }
   }
 
+  const ts = nowIso()
+  if (kind === 'object') {
+    await appendObjectEndEvent(runDir, { stage: 'object_creation', attempt, object_name: unitId, status: result.status, timestamp: ts })
+  } else {
+    await appendScenarioEndEvent(runDir, { stage: 'execution', attempt, scenario_id: unitId, status: result.status, timestamp: ts })
+  }
+
+  await reconcileFromDisk(runDir)
+  const { moved: screenshots_count } = await auditScreenshots(runDir, { kind, name: unitId })
+
   const meta = {
     [kind === 'object' ? 'object_name' : 'scenario_id']: unitId,
     agent_name: agentName ?? (kind === 'object' ? 'qa-object-creator' : 'qa-scenario-executor'),
@@ -78,24 +88,15 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     findings_captured: Math.max(0, findingsAfter - findingsBefore),
     findings_synced_files: findingsSynced,
     nothing_durable: result.nothing_durable ?? false,
+    screenshots_count,
     result_path: kind === 'object' ? `objects/${unitId}/result.json` : `scenarios/${unitId}/result.json`,
     usage_path: kind === 'object' ? `objects/${unitId}/usage.json` : `scenarios/${unitId}/usage.json`,
     written_at: nowIso(),
   }
   await writeJsonAtomic(unitMetaPath(containerDir), meta)
 
-  const ts = nowIso()
-  if (kind === 'object') {
-    await appendObjectEndEvent(runDir, { stage: 'object_creation', attempt, object_name: unitId, status: result.status, timestamp: ts })
-  } else {
-    await appendScenarioEndEvent(runDir, { stage: 'execution', attempt, scenario_id: unitId, status: result.status, timestamp: ts })
-  }
-
-  await reconcileFromDisk(runDir)
-  await auditScreenshots(runDir, { kind, name: unitId })
-
   const usage = await aggregateRunUsage({ runDir })
-  await writeJson(join(runDir, 'run_usage.json'), usage)
+  await writeJsonAtomic(join(runDir, 'run_usage.json'), usage)
 
   return { meta, findingsSynced }
 }

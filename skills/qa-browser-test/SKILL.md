@@ -113,39 +113,24 @@ The orchestrator **must** forward `entry.openclaw.args.task` unchanged to the su
 
 ### Post-Dispatch Verification (Stage 6)
 
-After each Stage 6 scenario subagent completes, the orchestrator must write `scenario_meta_<id>.json` so `--status` and post-dispatch verification work correctly.
+After each Stage 6 scenario subagent completes, the orchestrator must commit the unit so `--status` and post-dispatch verification work correctly. The meta file lives at `scenarios/<id>/meta.json` and is written by `write-meta`.
 
-**How to write the meta file:**
+The three-step per-unit commit pattern for Stage 6:
 
-```bash
-node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta \
-  <runDir> <scenarioId> \
-  --agent-name <agentName> \
-  --agent-runtime <copilot|claude|general-purpose> \
-  --fallback-used <true|false>
-```
+1. `mark-scenario-dispatched <runDir> <scenarioId> --subagent qa-scenario-executor --manifest-path <path>`
+2. Spawn the subagent (qa-scenario-executor).
+3. `write-meta <runDir> <scenarioId> --agent-name qa-scenario-executor --agent-runtime <copilot|claude|general-purpose> --fallback-used <true|false>`
+
+Subagents write their result to `scenarios/<id>/result.json`; findings sync is automatic inside `write-meta`.
 
 - `--agent-name` is always the **expected** named agent from the manifest (e.g. `qa-scenario-executor`). Do not set it to `general-purpose` on fallback — it records what was intended, not what ran.
 - Set `--fallback-used true` if and only if you dispatched to a general-purpose Agent instead of the named agent. Set `--agent-runtime general-purpose` in that case.
-- Write the meta file **before** calling `--resume` so `runStage.mjs` can verify it on the next invocation.
+- `write-meta` automatically computes the findings delta from disk — no `--findings-count` flag needed.
+- A delta of `0` means the scenario ran but captured no durable findings. When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 6 will pause and emit a `findings_prompt` manifest for the orchestrator to handle.
+- Set `--nothing-durable true` (via `update-meta`) when zero findings is intentional (e.g., scenario confirmed feature works as expected). This suppresses the prompt.
+- Call `write-meta` **before** calling `--resume` so `runStage.mjs` can verify it on the next invocation.
 
 If a scenario is marked `degraded` by `runStage.mjs` (stderr: `SCENARIO_DEGRADED`), the run continues — degraded scenarios are visible in `--status` output. Set `ALLOW_FALLBACK=1` to suppress the degraded marking.
-
-### Findings Capture (Stage 6 — per scenario)
-
-After each Stage 6 scenario subagent completes, call `write-meta` to commit the unit:
-
-```bash
-node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta \
-  <runDir> <scenarioId> \
-  --agent-name <agentName> \
-  --agent-runtime <copilot|claude|general-purpose> \
-  --fallback-used <true|false>
-```
-
-- `write-meta` automatically computes the findings delta from disk — no `--findings-count` flag needed.
-- A delta of `0` means the scenario ran but captured no durable findings (bugs, observations, screenshots). When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 6 will pause and emit a `findings_prompt` manifest for the orchestrator to handle.
-- Set `--nothing-durable true` (via `update-meta`) when zero findings is intentional (e.g., scenario confirmed feature works as expected). This suppresses the prompt.
 
 ### Stage 5 Execution Loop
 

@@ -80,6 +80,29 @@ describe('commitUnit — object', () => {
     const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-Bad', attempt: 1 }).catch(e => e)
     expect(err.code).toBe('RESULT_INVALID')
   })
+
+  it('is idempotent — two commitUnit calls produce exactly one object_end event', async () => {
+    seedObject(runDir, 'QA-Foo')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+    const events = await readEvents(runDir)
+    const endEvents = events.filter(e => e.kind === 'object_end' && e.id === 'QA-Foo')
+    expect(endEvents).toHaveLength(1)
+  })
+
+  it('includes screenshots_count in meta.json', async () => {
+    seedObject(runDir, 'QA-Foo')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Foo/meta.json'), 'utf8'))
+    expect(typeof meta.screenshots_count).toBe('number')
+  })
+
+  it('writes run_usage.json containing valid JSON after commit', async () => {
+    seedObject(runDir, 'QA-Foo')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+    const raw = readFileSync(join(runDir, 'run_usage.json'), 'utf8')
+    expect(() => JSON.parse(raw)).not.toThrow()
+  })
 })
 
 describe('commitUnit — scenario', () => {

@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { writeJson } from '../../../../lib/json-io.mjs'
 import { defaultTask, defaultRun, updateStageStatus, saveState, loadState } from '../lib/workflowState.mjs'
 
 // We test the retry guard logic by directly invoking runStage via subprocess.
@@ -47,8 +46,7 @@ describe('spawn retry guard', () => {
       })
       const task = updateStageStatus(state.task, 'init', 'completed')
       const taskInProgress = updateStageStatus(task, 'test_plan', 'in_progress')
-      const run = { ...state.run, spawn_history: [{ stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' }] }
-      await saveState({ ...state, task: taskInProgress, run })
+      await saveState({ ...state, task: taskInProgress })
 
       // Write output file (simulating successful subagent)
       writeFileSync(join(runDir, 'test_progress.md'), '# Test Progress\n')
@@ -63,34 +61,7 @@ describe('spawn retry guard', () => {
       })
       expect(reloaded.task.stages.test_plan.status).toBe('in_progress')
     })
-
-    it('tracks spawn attempts in run.spawn_history', async () => {
-      const state = await loadState(runDir, {
-        runId: 'TEST-1',
-        qaPlanPath: '/plan.md',
-        envUrl: 'https://example.com',
-        user: 'test',
-        flags,
-      })
-      const run = {
-        ...state.run,
-        spawn_history: [
-          { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' },
-          { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' },
-        ],
-      }
-      await saveState({ ...state, run })
-
-      const reloaded = await loadState(runDir, {
-        runId: 'TEST-1',
-        qaPlanPath: '/plan.md',
-        envUrl: 'https://example.com',
-        user: 'test',
-        flags,
-      })
-      const attempts = reloaded.run.spawn_history.filter(s => s.stage === 'test_plan').length
-      expect(attempts).toBe(2)
-    })
+    // Retry counting is verified via subprocess in 'subprocess: test_plan throw on max attempts' below.
   })
 
   describe('runReview retry guard', () => {
@@ -105,8 +76,7 @@ describe('spawn retry guard', () => {
       const task = updateStageStatus(state.task, 'init', 'completed')
       const task2 = updateStageStatus(task, 'test_plan', 'completed')
       const taskInProgress = updateStageStatus(task2, 'review', 'in_progress')
-      const run = { ...state.run, spawn_history: [{ stage: 'review', subagent: 'qa-test-reviewer', status: 'pending' }] }
-      await saveState({ ...state, task: taskInProgress, run })
+      await saveState({ ...state, task: taskInProgress })
 
       // Write review output (simulating successful subagent)
       writeFileSync(join(runDir, 'review_result.md'), '# Review\n\nPASS')
@@ -121,84 +91,14 @@ describe('spawn retry guard', () => {
       })
       expect(reloaded.task.stages.review.status).toBe('in_progress')
     })
-
-    it('counts review spawn attempts separately from test_plan attempts', async () => {
-      const state = await loadState(runDir, {
-        runId: 'TEST-1',
-        qaPlanPath: '/plan.md',
-        envUrl: 'https://example.com',
-        user: 'test',
-        flags,
-      })
-      const run = {
-        ...state.run,
-        spawn_history: [
-          { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' },
-          { stage: 'review', subagent: 'qa-test-reviewer', status: 'pending' },
-          { stage: 'review', subagent: 'qa-test-reviewer', status: 'pending' },
-        ],
-      }
-      await saveState({ ...state, run })
-
-      const reloaded = await loadState(runDir, {
-        runId: 'TEST-1',
-        qaPlanPath: '/plan.md',
-        envUrl: 'https://example.com',
-        user: 'test',
-        flags,
-      })
-      const testPlanAttempts = reloaded.run.spawn_history.filter(s => s.stage === 'test_plan').length
-      const reviewAttempts = reloaded.run.spawn_history.filter(s => s.stage === 'review').length
-      expect(testPlanAttempts).toBe(1)
-      expect(reviewAttempts).toBe(2)
-    })
+    // Per-stage retry counting is verified via subprocess in 'subprocess: review throw on max attempts' below.
   })
 
   describe('debug logging on missing output', () => {
-    it('debug.md gets problem entry when output files are missing', async () => {
-      // Initialize debug log
-      writeFileSync(join(runDir, 'debug.md'), '# Debug Log\n\n---\n')
-
-      const state = await loadState(runDir, {
-        runId: 'TEST-1',
-        qaPlanPath: '/plan.md',
-        envUrl: 'https://example.com',
-        user: 'test',
-        flags,
-      })
-      const task = updateStageStatus(state.task, 'init', 'completed')
-      const taskInProgress = updateStageStatus(task, 'test_plan', 'in_progress')
-      // 1 prior attempt — not yet at max, so pipeline should retry and log
-      const run = { ...state.run, spawn_history: [{ stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' }] }
-      await saveState({ ...state, task: taskInProgress, run })
-
-      // DO NOT write test_progress.json — simulating subagent failure
-
-      // The pipeline will re-emit a spawn manifest.
-      // After the fix, it should also write a problem entry to debug.md.
-      // We verify the state is set up correctly for the retry guard to fire.
-      const reloaded = await loadState(runDir, {
-        runId: 'TEST-1',
-        qaPlanPath: '/plan.md',
-        envUrl: 'https://example.com',
-        user: 'test',
-        flags,
-      })
-      expect(reloaded.task.stages.test_plan.status).toBe('in_progress')
-      const attempts = reloaded.run.spawn_history.filter(s => s.stage === 'test_plan').length
-      expect(attempts).toBe(1)
-    })
-
     it('MAX_SPAWN_ATTEMPTS limit is 3', () => {
-      // This tests that the constant is defined correctly
-      // The actual guard is tested via subprocess in integration tests
+      // The actual guard is tested via subprocess in 'subprocess: test_plan throw on max attempts'
       const MAX_SPAWN_ATTEMPTS = 3
       expect(MAX_SPAWN_ATTEMPTS).toBe(3)
-      // 3 attempts means history has 3 entries → next resume throws
-      const history = Array.from({ length: MAX_SPAWN_ATTEMPTS }, () => ({
-        stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending',
-      }))
-      expect(history.filter(s => s.stage === 'test_plan').length).toBe(MAX_SPAWN_ATTEMPTS)
     })
   })
 

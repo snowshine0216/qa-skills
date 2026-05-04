@@ -25,5 +25,5 @@ export async function markUnitDispatched({ runDir, kind, unitId, subagent, manif
   } else {
     await appendScenarioStartEvent(runDir, { stage, attempt, scenario_id: unitId, timestamp: ts })
   }
-  await appendSpawnEvent(runDir, { stage, attempt, subagent, manifest_path: manifestPath, timestamp: ts })
+  await appendSpawnEvent(runDir, { stage, attempt, subagent, unit_id: unitId, manifest_path: manifestPath, timestamp: ts })
 }

@@ -8,7 +8,7 @@ function defaultCli() {
   return resolve(resolveRepoRoot(), 'bin', 'strategy-test-run')
 }
 
-export async function runFindingsSync({ cli = defaultCli(), strategyTestRunDir, repoRoot }) {
+export function runFindingsSync({ cli = defaultCli(), strategyTestRunDir, repoRoot }) {
   const args = ['sync-findings', strategyTestRunDir, '--repo-root', repoRoot, '--json']
   const result = spawnSync(cli, args, { encoding: 'utf8', timeout: SYNC_FINDINGS_TIMEOUT_MS })
   if (result.error) {
