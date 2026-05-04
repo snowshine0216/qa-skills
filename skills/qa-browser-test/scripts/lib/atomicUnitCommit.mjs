@@ -19,7 +19,11 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
 
   const result = await readJson(unitResultPath(containerDir), null)
   const SCENARIO_STATUSES = ['pass', 'fail', 'blocked']
-  const isResultValid = result && (isValidStatus(result.status) || SCENARIO_STATUSES.includes(result.status))
+  const isResultValid = result && (
+    kind === 'object'
+      ? isValidStatus(result.status)
+      : (isValidStatus(result.status) || SCENARIO_STATUSES.includes(result.status))
+  )
   if (!isResultValid) {
     const err = new Error(`RESULT_INVALID: ${unitResultPath(containerDir)} missing required status`)
     err.code = 'RESULT_INVALID'

@@ -5,7 +5,7 @@ import { readEvents, appendEvent } from './eventsLogger.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from './objectsManifest.mjs'
 import { assertSafeUnitName } from './unitContainer.mjs'
 
-const LEGACY_LAYOUT = /^(object_result_|scenario_result_|scenario_meta_).+\.json$/
+const LEGACY_LAYOUT = /^(object_result_|object_meta_|scenario_result_|scenario_meta_).+\.json$/
 
 async function listLegacyArtefacts(runDir) {
   const entries = await readdir(runDir).catch(() => [])

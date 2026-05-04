@@ -1,6 +1,7 @@
-import { readdir, rename, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readdir, rename, mkdir, readFile } from 'node:fs/promises'
 import { join, basename, relative } from 'node:path'
 import { objectContainerDir, scenarioContainerDir, unitScreenshotsDir } from './unitContainer.mjs'
+import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
 
 function nowSlug() {
   return new Date().toISOString().replace(/[:.]/g, '-')
@@ -48,7 +49,7 @@ async function rewriteErrorScreenshots(runDir, unitDir, moves) {
     const moved = moves.get(basename(err.screenshot)) || moves.get(err.screenshot)
     return moved ? { ...err, screenshot: moved } : err
   })
-  await writeFile(resultPath, JSON.stringify({ ...parsed, errors: updated }, null, 2) + '\n', 'utf8')
+  await writeJsonAtomic(resultPath, { ...parsed, errors: updated })
 }
 
 export async function auditScreenshots(runDir, currentUnit) {

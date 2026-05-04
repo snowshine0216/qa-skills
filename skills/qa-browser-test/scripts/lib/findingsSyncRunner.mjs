@@ -22,7 +22,8 @@ export function runFindingsSync({ cli = defaultCli(), strategyTestRunDir, repoRo
   }
   let payload
   try { payload = JSON.parse(result.stdout.trim()) } catch {
-    throw new Error(`SYNC_FINDINGS_BAD_JSON: ${result.stdout || result.stderr}`)
+    const exitInfo = result.status !== null ? ` (exit ${result.status})` : ''
+    throw new Error(`SYNC_FINDINGS_BAD_JSON${exitInfo}: ${result.stdout || result.stderr}`)
   }
   if (!payload.ok) {
     return { ok: false, syncedFiles: [], alreadyPromoted: [], error: payload, raw: payload }
