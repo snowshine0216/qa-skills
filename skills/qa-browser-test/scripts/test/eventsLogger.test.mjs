@@ -100,3 +100,68 @@ describe('eventsLogger — D3-pre id-keyed idempotency', () => {
     expect(events).toHaveLength(1)
   })
 })
+
+import {
+  appendObjectStartEvent, appendObjectEndEvent, appendSpawnEvent,
+} from '../lib/eventsLogger.mjs'
+
+describe('eventsLogger — object_start / object_end / spawn (per-unit rework)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-pu-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('appendObjectStartEvent writes kind:object_start with id keyed on object_name', async () => {
+    await appendObjectStartEvent(runDir, {
+      stage: 'object_creation', attempt: 1, object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'object_start', stage: 'object_creation', attempt: 1, id: 'QA-Foo',
+      object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:00.000Z',
+    })
+  })
+
+  it('appendObjectEndEvent records status', async () => {
+    await appendObjectEndEvent(runDir, {
+      stage: 'object_creation', attempt: 1, object_name: 'QA-Foo', status: 'created',
+      timestamp: '2026-05-04T08:00:05.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events[0].kind).toBe('object_end')
+    expect(events[0].status).toBe('created')
+    expect(events[0].id).toBe('QA-Foo')
+  })
+
+  it('object_start dedupes per (stage, attempt, object_name)', async () => {
+    await appendObjectStartEvent(runDir, { stage: 'object_creation', attempt: 1, object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:00.000Z' })
+    await appendObjectStartEvent(runDir, { stage: 'object_creation', attempt: 1, object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:30.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('2026-05-04T08:00:00.000Z')
+  })
+
+  it('appendSpawnEvent records subagent + manifest_path keyed on stage::subagent::attempt', async () => {
+    await appendSpawnEvent(runDir, {
+      stage: 'object_creation', subagent: 'qa-object-creator', attempt: 1,
+      manifest_path: '/abs/spawn_manifest.json', timestamp: '2026-05-04T08:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events[0]).toEqual({
+      kind: 'spawn',
+      stage: 'object_creation',
+      attempt: 1,
+      id: 'object_creation::qa-object-creator::1',
+      subagent: 'qa-object-creator',
+      manifest_path: '/abs/spawn_manifest.json',
+      timestamp: '2026-05-04T08:00:00.000Z',
+    })
+  })
+
+  it('two spawn events with different attempts both append', async () => {
+    await appendSpawnEvent(runDir, { stage: 'execution', subagent: 'qa-scenario-executor', attempt: 1, manifest_path: '/p1', timestamp: '2026-05-04T08:00:00.000Z' })
+    await appendSpawnEvent(runDir, { stage: 'execution', subagent: 'qa-scenario-executor', attempt: 2, manifest_path: '/p2', timestamp: '2026-05-04T08:01:00.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+  })
+})
