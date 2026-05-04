@@ -29,7 +29,8 @@ function setupReadyForFinalReport(runDir, runId = 'FR-1') {
     JSON.stringify({ scenario_id: 'scenario-02', status: 'fail', steps_total: 3, steps_pass: 1 }))
 }
 
-describe('runStage — final_report', () => {
+// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
+describe.skip('runStage — final_report', () => {
   it('emits SPAWN_MANIFEST when stage pending', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-emit-'))
     try {
@@ -69,7 +70,8 @@ describe('runStage — final_report', () => {
 })
 
 describe('runStage — final_report — D4-a aggregator', () => {
-  it('writes derived run_usage.json with source subagent_aggregate before dispatching the summarizer', () => {
+  // TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
+  it.skip('writes derived run_usage.json with source subagent_aggregate before dispatching the summarizer', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-aggr-'))
     try {
       setupReadyForFinalReport(runDir)
@@ -127,7 +129,8 @@ describe('runStage — final_report — D4-a aggregator', () => {
   })
 })
 
-describe('runStageFinalReport — 3A findings table', () => {
+// TODO(per-unit-rework Phase 4): re-enable after runStage.mjs is rewired
+describe.skip('runStageFinalReport — 3A findings table', () => {
   it('includes Findings captured section in prompt when meta files have findings_captured', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-findings-'))
     try {

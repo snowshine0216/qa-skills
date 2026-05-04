@@ -106,25 +106,10 @@ export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeF
 
 // Pure: create a default run
 export function defaultRun(runId) {
-  const timestamp = nowIso()
   return {
     run_id: runId,
     strategy_test_run_dir: null,
-    started_at: timestamp,
-    updated_at: timestamp,
-    last_active_stage: null,
-    init_completed_at: null,
-    dependency_classification_completed_at: null,
-    profile_collection_completed_at: null,
-    test_plan_completed_at: null,
-    review_completed_at: null,
-    user_plan_approval_completed_at: null,
-    object_creation_completed_at: null,
-    execution_completed_at: null,
-    knowledge_save_completed_at: null,
-    final_report_completed_at: null,
-    spawn_history: [],
-    summary: null,
+    started_at: nowIso(),
   }
 }
 
@@ -168,7 +153,7 @@ export function isRunCompleted(task) {
 }
 
 // Pure: mark a stage as in_progress — returns updated task
-// Sets started_at, updates last_active_stage in run.
+// Sets started_at. run is returned unchanged.
 export function beginStage(task, run, stageKey) {
   const timestamp = nowIso()
   const currentStage = task.stages[stageKey] || defaultStage()
@@ -184,13 +169,13 @@ export function beginStage(task, run, stageKey) {
     stages: { ...task.stages, [stageKey]: updatedStage },
     updated_at: timestamp,
   }
-  const updatedRun = { ...run, last_active_stage: stageKey, updated_at: timestamp }
-  return { task: updatedTask, run: updatedRun }
+  return { task: updatedTask, run }
 }
 
 // Pure: mark a stage as completed or skipped — returns updated task + run.
 // status: 'completed' | 'skipped'
 // extra: optional object merged into the stage entry (e.g., { skipped_reason: '...' })
+// run is returned unchanged.
 export function finishStage(task, run, stageKey, { status = 'completed', skipped_reason } = {}) {
   const timestamp = nowIso()
   const currentStage = task.stages[stageKey] || defaultStage()
@@ -209,13 +194,7 @@ export function finishStage(task, run, stageKey, { status = 'completed', skipped
     stages: { ...task.stages, [stageKey]: updatedStage },
     updated_at: timestamp,
   }
-  const completedKey = `${stageKey}_completed_at`
-  const updatedRun = {
-    ...run,
-    ...(status === 'completed' ? { [completedKey]: timestamp } : {}),
-    updated_at: timestamp,
-  }
-  return { task: updatedTask, run: updatedRun }
+  return { task: updatedTask, run }
 }
 
 // Pure: reset a stage to fresh pending state, clearing any stale timestamps.
@@ -229,32 +208,9 @@ export function resetStage(task, stageKey) {
   }
 }
 
-// Pure: record completion of one item in a multi-item stage (e.g., object_creation).
-// Bumps items_completed, removes itemKey from items_pending.
-export function recordItemCompletion(task, stageKey, itemKey) {
-  const timestamp = nowIso()
-  const stage = task.stages[stageKey] || {}
-  const pending = (stage.items_pending || []).filter((k) => k !== itemKey)
-  const updatedStage = {
-    ...stage,
-    items_completed: (stage.items_completed || 0) + 1,
-    items_pending: pending,
-  }
-  return {
-    ...task,
-    stages: { ...task.stages, [stageKey]: updatedStage },
-    updated_at: timestamp,
-  }
-}
-
 // Pure: return the pending work list for a stage (for resume).
 export function listPendingItems(task, stageKey) {
   return task.stages[stageKey]?.items_pending || []
-}
-
-// Pure: append one entry to run.spawn_history.
-export function appendSpawnHistory(run, entry) {
-  return { ...run, spawn_history: [...(run.spawn_history || []), entry] }
 }
 
 // I/O: load state from runDir, creating defaults if needed
@@ -289,11 +245,9 @@ export async function loadState(runDir, options = {}) {
 
 // I/O: save state to disk
 export async function saveState({ taskPath, runPath, task, run }) {
-  const timestamp = nowIso()
-  const updatedTask = { ...task, updated_at: timestamp }
-  const updatedRun = { ...run, updated_at: timestamp }
+  const updatedTask = { ...task, updated_at: nowIso() }
   await writeJson(taskPath, updatedTask)
-  await writeJson(runPath, updatedRun)
+  await writeJson(runPath, run)
 }
 
 // I/O: wrap beginStage with an idempotent start-event append to events.jsonl.
