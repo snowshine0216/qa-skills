@@ -1,31 +1,30 @@
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const AGENT_PATH = join(__dirname, '..', '..', '..', '..', '.claude', 'agents', 'qa-object-creator.agent.md')
+const AGENT_PATH = resolve(__dirname, '..', '..', '..', '..', '.claude', 'agents', 'qa-object-creator.agent.md')
 
 describe('qa-object-creator.agent.md', () => {
-  let body
-  beforeAll(() => { body = readFileSync(AGENT_PATH, 'utf8') })
+  const md = readFileSync(AGENT_PATH, 'utf8')
 
-  it('contains the canonical `## Usage` clause that aligns it with the other qa-* agents', () => {
-    expect(body).toMatch(/^## Usage\b/m)
-    expect(body).toMatch(/the cost tracker relies on it/)
+  it('does not instruct the subagent to write a markdown ## Usage block', () => {
+    expect(md).not.toMatch(/Usage reporting \(REQUIRED\)/)
+    expect(md).not.toMatch(/Always include the `## Usage` section/)
   })
 
-  it('documents the orchestrator-supplied objects_to_create_path', () => {
-    expect(body).toMatch(/objects_to_create_path/)
+  it('documents the QA_BROWSER_SCREENSHOT_DIR env var', () => {
+    expect(md).toMatch(/\$QA_BROWSER_SCREENSHOT_DIR/)
   })
 
-  it('requires writing object_result_<name>.json as the final action', () => {
-    expect(body).toMatch(/object_result_/)
-    expect(body).toMatch(/Final action/i)
+  it('documents the QA_BROWSER_USAGE_PATH env var and JSON sidecar shape', () => {
+    expect(md).toMatch(/\$QA_BROWSER_USAGE_PATH/)
+    expect(md).toMatch(/"input_tokens"/)
   })
 
-  it('includes started_at and completed_at in the sentinel-file schema', () => {
-    expect(body).toMatch(/started_at/)
-    expect(body).toMatch(/completed_at/)
+  it('documents the new errors[] shape with screenshot field', () => {
+    expect(md).toMatch(/"status": "created" \| "partial" \| "failed"/)
+    expect(md).toMatch(/"screenshot":/)
   })
 })

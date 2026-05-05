@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.14.0.0] - 2026-05-05
+
+### Added
+- **Per-unit container layout** (`scenarios/<id>/`, `objects/<name>/`): each subagent now writes results, meta, usage, and screenshots into its own isolated directory, enabling parallel dispatch without file conflicts and deterministic state recovery after kill/resume.
+- **`reconcileFromDisk`**: on every CLI entry, reconcile state from disk rather than trusting in-memory snapshots — kills and retries now pick up where the previous run left off.
+- **`atomicUnitCommit`**: a single "commit unit" operation writes meta.json, appends a unit-end event, syncs findings, and updates both the objects manifest and run_usage.json atomically per unit.
+- **`mark-object-dispatched` / `mark-scenario-dispatched`** CLI subcommands: orchestrators mark a unit dispatched before spawning, enabling resume logic to detect in-flight units.
+- **`reconcile`** CLI subcommand: explicit reconcile from disk on demand.
+- **`screenshotAuditor`**: sweeps stray root-level PNGs into the owning unit's `screenshots/` directory at commit time.
+- **`findingsSyncRunner`**: orchestrator-side wrapper for `sync-findings --json`, surfaces `applied_files` and `already_promoted` per unit.
+- **`objectsManifest`**: typed status enum + `summarize()` for `objects_to_create.json` — replaces raw JSON reads scattered across the codebase.
+- **`eventsLogger` extensions**: `object_start`, `object_end`, `spawn` events added alongside existing stage events.
+- **`unitContainer`**: pure path helpers (`objectContainerDir`, `scenarioContainerDir`, `unitResultPath`, `unitMetaPath`, `unitUsagePath`, `unitScreenshotsDir`) with `assertSafeUnitName` guard.
+- **Per-unit usage.json sidecars**: subagents write `usage.json` alongside results; `runUsageAggregator` sums them into `run_usage.json`.
+- **`sync-findings --json` mode**: exposes `applied_files` and `already_promoted` for per-unit findings promotion tracking.
+- **Agent files updated** (`qa-object-creator`, `qa-scenario-executor`, `qa-standalone-file-creator`): document new per-unit layout, errors[] shape, usage sidecar, and screenshot env vars. Mirrored to `.github/agents/`.
+- **AGENTS.md**: new Copilot agent configuration file.
+- **50+ new tests** across all new modules; all 21 deferred `it.skip` markers re-enabled after Phase 4 rewiring.
+
+### Changed
+- **`workflowState.mjs`**: run schema narrowed — removed `spawn_history`, `*_completed_at` fields from `defaultRun()`; `beginStage`/`finishStage` return run unchanged (no side-effects on run).
+- **`showStatus`**: reconciles state from disk before rendering; surfaces objects table with per-unit status, errors, and usage.
+- **`finalReportBuilder`**: points at per-unit container layout for Per-Object Outcomes section; reads `cost_report.json` from `strategyTestRunDir`.
+- **`suggestionAgent`**: cost report check uses `strategyTestRunDir` path; references per-unit layout in spawn prompt.
+- **SKILL.md**: Stage 5 protocol rewritten for per-unit dispatch; Cost Tracking section updated; pipeline table extended.
+- **Templates**: `objects_to_create.md` updated with status enum and errors[]; `test_progress.md` updated with per-unit scenario container.
+
+### Fixed
+- **Status cross-contamination**: `commitUnit` now rejects scenario statuses (`pass/fail/blocked`) for object commits and object/manifest statuses for scenario commits, preventing silent misclassification in final reports.
+- **Non-fatal findings sync**: `runFindingsSync` throw paths (spawn error, timeout, bad JSON) are caught and demoted to `console.warn`, so a sync failure no longer aborts the unit commit.
+- **Screenshot atomicity**: `rewriteErrorScreenshots` uses `writeJsonAtomic` to prevent stale `result.json` paths after a crash between rename and write.
+- **`assertSafeUnitName` in reconciler**: directory entries from `readdir` are now validated before path join to prevent traversal.
+- **LEGACY_LAYOUT regex**: added `object_meta_` prefix to detect pre-rework root-level meta files.
+
 ## [0.13.6.0] - 2026-04-27
 
 ### Added

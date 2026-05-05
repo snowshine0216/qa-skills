@@ -12,6 +12,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE = join(REPO_ROOT, 'skills/qa-browser-test/scripts/lib/runStage.mjs')
 
+
 describe('runStage init — strategy-test-run begin integration', () => {
   let repoRoot, runDir, runsRoot, qaPlanPath
   beforeEach(() => {

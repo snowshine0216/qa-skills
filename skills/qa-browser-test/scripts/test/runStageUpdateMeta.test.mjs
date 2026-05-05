@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,8 +19,10 @@ describe('runStage update-meta', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'um-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('sets nothing_durable: true on an existing scenario_meta file', () => {
-    const path = join(runDir, 'scenario_meta_scenario-01.json')
+  it('sets nothing_durable: true on a per-unit scenario container meta.json', () => {
+    const scenarioDir = join(runDir, 'scenarios', 'scenario-01')
+    mkdirSync(scenarioDir, { recursive: true })
+    const path = join(scenarioDir, 'meta.json')
     writeFileSync(path, JSON.stringify({ scenario_id: 'scenario-01', findings_captured: 0, nothing_durable: false }))
     const r = update(['scenario-01', '--nothing-durable', 'true'], runDir)
     expect(r.status).toBe(0)
@@ -28,8 +30,10 @@ describe('runStage update-meta', () => {
     expect(meta.nothing_durable).toBe(true)
   })
 
-  it('sets nothing_durable: true on an existing object_meta file', () => {
-    const path = join(runDir, 'object_meta_QA-Foo.json')
+  it('sets nothing_durable: true on a per-unit object container meta.json', () => {
+    const objectDir = join(runDir, 'objects', 'QA-Foo')
+    mkdirSync(objectDir, { recursive: true })
+    const path = join(objectDir, 'meta.json')
     writeFileSync(path, JSON.stringify({ object_name: 'QA-Foo', findings_captured: 0, nothing_durable: false }))
     const r = update(['QA-Foo', '--nothing-durable', 'true'], runDir)
     expect(r.status).toBe(0)

@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   countFindings,
   deltaFindings,
   buildFindingsAnnotation,
+  writeFindingsBeforeCache, readFindingsBeforeCache,
 } from '../lib/findingsTracker.mjs'
 
 describe('countFindings', () => {
@@ -67,5 +68,35 @@ describe('buildFindingsAnnotation', () => {
       before: 7, after: 7, label: 'object-foo',
     })
     expect(annotation.findings_captured).toBe(0)
+  })
+})
+
+describe('findings_before cache (per-unit rework)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ft-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('writeFindingsBeforeCache stores integer at <unitDir>/.findings_before', async () => {
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeFindingsBeforeCache(join(runDir, 'objects/A'), 7)
+    expect(existsSync(join(runDir, 'objects/A/.findings_before'))).toBe(true)
+  })
+
+  it('readFindingsBeforeCache returns the stored integer', async () => {
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeFindingsBeforeCache(join(runDir, 'objects/A'), 7)
+    expect(await readFindingsBeforeCache(join(runDir, 'objects/A'))).toBe(7)
+  })
+
+  it('readFindingsBeforeCache returns 0 when the file is missing', async () => {
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    expect(await readFindingsBeforeCache(join(runDir, 'objects/A'))).toBe(0)
+  })
+
+  it('readFindingsBeforeCache returns 0 when the file content is malformed', async () => {
+    const { writeFile } = await import('node:fs/promises')
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeFile(join(runDir, 'objects/A/.findings_before'), 'not-a-number', 'utf8')
+    expect(await readFindingsBeforeCache(join(runDir, 'objects/A'))).toBe(0)
   })
 })

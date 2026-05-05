@@ -21,7 +21,7 @@ describe('runStage resume guard — breaking change', () => {
       const result = spawnSync(process.execPath, [RUNSTAGE, 'dependency_classification', runDir], { encoding: 'utf8', timeout: 10000 })
       expect(result.status).not.toBe(0)
       expect(result.stderr || result.stdout).toMatch(/strategy_test_run_dir/)
-      expect(result.stderr || result.stdout).toMatch(/start a fresh run/i)
+      expect(result.stderr || result.stdout).toMatch(/Start a fresh run/i)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

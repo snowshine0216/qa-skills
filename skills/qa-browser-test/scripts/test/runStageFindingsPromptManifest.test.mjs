@@ -47,9 +47,11 @@ function setupStage6(runDir, runId = 'FP-1', { metaFindings = 0, nothing_durable
   writeFileSync(join(runDir, 'test_progress.md'), MINIMAL_TEST_PROGRESS)
   writeFileSync(join(runDir, 'objects_to_create.json'),
     JSON.stringify({ standalone_files: [], strategy_objects: [] }))
-  writeFileSync(join(runDir, 'scenario_result_scenario-01.json'),
+  // Per-unit rework layout: scenario results and meta live under scenarios/<id>/
+  mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+  writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
     JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
-  writeFileSync(join(runDir, 'scenario_meta_scenario-01.json'),
+  writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'meta.json'),
     JSON.stringify({ scenario_id: 'scenario-01', findings_captured: metaFindings, nothing_durable }))
 }
 
@@ -58,6 +60,7 @@ describe('Stage 6 findings prompt manifest', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'fpm-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
+  
   it('emits a findings_prompt manifest after consuming a zero-finding scenario when prompt env is on', () => {
     setupStage6(runDir, 'FP-1', { metaFindings: 0 })
     const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
@@ -72,7 +75,7 @@ describe('Stage 6 findings prompt manifest', () => {
     expect(manifest.scope).toBe('scenario')
     expect(manifest.scenario_id).toBe('scenario-01')
     expect(manifest.findings_count).toBe(0)
-    expect(manifest.result_path).toContain('scenario_result_scenario-01.json')
+    expect(manifest.result_path).toContain('scenarios/scenario-01/result.json')
   })
 
   it('does not emit a manifest when QA_BROWSER_PROMPT_ON_MISSING_FINDINGS is not set to 1', () => {

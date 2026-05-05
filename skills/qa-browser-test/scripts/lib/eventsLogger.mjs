@@ -59,3 +59,29 @@ export async function appendProgressEvent(runDir, { stage, attempt = 1, resume_c
     kind: 'progress', stage, attempt, id: String(resume_count), resume_count, timestamp,
   })
 }
+
+export async function appendObjectStartEvent(runDir, { stage, attempt = 1, object_name, timestamp }) {
+  await appendEvent(runDir, {
+    kind: 'object_start', stage, attempt, id: object_name, object_name, timestamp,
+  })
+}
+
+export async function appendObjectEndEvent(runDir, { stage, attempt = 1, object_name, status, timestamp }) {
+  await appendEvent(runDir, {
+    kind: 'object_end', stage, attempt, id: object_name, object_name, status, timestamp,
+  })
+}
+
+export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, unit_id, manifest_path, timestamp }) {
+  const id = unit_id ? `${stage}::${subagent}::${unit_id}::${attempt}` : `${stage}::${subagent}::${attempt}`
+  await appendEvent(runDir, {
+    kind: 'spawn',
+    stage,
+    attempt,
+    id,
+    subagent,
+    ...(unit_id !== undefined ? { unit_id } : {}),
+    manifest_path,
+    timestamp,
+  })
+}

@@ -12,6 +12,8 @@
 import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
+import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
+import { screenshotBlock, usageSidecarBlock } from './unitPromptBlocks.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -237,14 +239,28 @@ Output a JSON summary:
   "steps_total": <number>,
   "steps_pass": <number>,
   "knowledge_required": "what you needed to know",
-  "observations": ["observation 1"]
+  "observations": ["observation 1"],
+  "errors": [
+    {
+      "component": "step-3",
+      "code": "",
+      "message": "...",
+      "screenshot": "scenarios/${scenario.id}/screenshots/047-step3-fail.png",
+      "captured_at": "<ISO-8601>"
+    }
+  ]
 }
 \`\`\`
+
+${screenshotBlock()}
+
+${usageSidecarBlock('qa-scenario-executor')}
 `
 }
 
 // Pure: build spawn manifest for one scenario.
-export function buildScenarioManifest(outputDir, scenario, prompt) {
+export function buildScenarioManifest(runDir, scenario, prompt) {
+  const containerDir = scenarioContainerDir(runDir, scenario.id)
   return {
     requests: [
       {
@@ -253,8 +269,13 @@ export function buildScenarioManifest(outputDir, scenario, prompt) {
           args: {
             label: `execute-${scenario.id}`,
             task: prompt,
-            output_file: join(outputDir, `scenario_result_${scenario.id}.json`),
+            output_file: unitResultPath(containerDir),
             output_format: 'json',
+          },
+          env: {
+            QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
+            QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
+            QA_BROWSER_UNIT_ID: scenario.id,
           },
         },
       },

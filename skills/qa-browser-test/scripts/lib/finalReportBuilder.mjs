@@ -41,8 +41,10 @@ export function buildFinalReportPrompt({
 ## Inputs (already on disk)
 
 - \`task.json\` and \`run.json\` under ${runDir} — workflow state and run metadata
-- \`scenario_result_scenario-NN.json\` (one per scenario) under ${runDir} — authoritative per-scenario data
-- \`screenshots/<scenario-id>/\` under ${runDir} — referenceable screenshots
+- \`scenarios/<scenario-id>/result.json\` (one per scenario) under ${runDir} — authoritative per-scenario data
+- \`scenarios/<scenario-id>/screenshots/\` — referenceable screenshots
+- \`objects/<name>/result.json\` — Stage 5 object outcomes (status, location, errors[])
+- \`objects_to_create.json\` — entries carry status + errors[] mirrored from the result files
 ${costReportEntry}
 
 ## Cost-tracking inputs
@@ -76,6 +78,13 @@ To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stag
 
 ## Per-Scenario Detail
 (condensed per-scenario block: title, status, knowledge_required, key observations)
+
+## Per-Object Outcomes
+
+(For every object in objects_to_create.json with status partial or failed, list:
+ the object name, status, the count of errors[], and a one-line summary of the most
+ severe error. If all objects are status:created, emit "All Stage 5 objects created
+ cleanly." instead.)
 
 ## Cost Summary
 (total tokens used, total cost in USD broken down by phase if available; source from run_usage.json + events.jsonl + strategy-test cost_report.json)

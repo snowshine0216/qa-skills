@@ -10,6 +10,7 @@ import { createStrategyTestRepoFixture } from './testHelpers.mjs'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
 
+
 describe('runStage — RECONCILE_PROGRESS lifts skipped → pending', () => {
   it('re-runs knowledge_save when previously skipped', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'lift-skipped-'))

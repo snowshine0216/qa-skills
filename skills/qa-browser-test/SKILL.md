@@ -25,6 +25,8 @@ Takes a `qa_plan_final.md` (from qa-plan-orchestrator) and produces structured t
 with learning capture. Browser interaction is delegated to `Skill({skill:"strategy-test"})`;
 subagents load only the topic files they need (lazy retrieval).
 
+**Changelog:** 2026-05-04 — per-unit rework. Existing run dirs are not resumable; re-run from `--qa-plan`. See [docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md](../../docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md).
+
 ## Pipeline
 
 | Stage | Name | Description | Output |
@@ -35,12 +37,25 @@ subagents load only the topic files they need (lazy retrieval).
 | 3 | Test Plan Creation | `qa-test-planner` writes `test_progress.md` — see `templates/test_progress.md` | `test_progress.md` |
 | 4 | Review | `qa-test-reviewer` validates `test_progress.md` against rubrics | `review_result.md` |
 | 4.5 | User Plan Approval | Pauses for human review; supports `--skip-confirm` | `user_approval_result.json` |
-| 5 | Object Creation | Per-object subagents (`qa-object-creator`) dispatched sequentially; standalone files via `qa-standalone-file-creator`. See **Stage 5 Protocol** below. | `objects_to_create.json` updated, `object_result_<name>.json` per object |
-| 6 | Test Execution | Per-scenario subagents drive browser; capture findings via `bin/strategy-test-run capture-finding` | `scenario_result_*.json`, screenshots |
+| 5 | Object Creation | Per-object subagents (`qa-object-creator`) dispatched sequentially; standalone files via `qa-standalone-file-creator`. See **Stage 5 Protocol** below. | `objects_to_create.json` updated, `objects/<name>/{result,meta,usage}.json + screenshots/` per object |
+| 6 | Test Execution | Per-scenario subagents drive browser; capture findings via `bin/strategy-test-run capture-finding` | `scenarios/<id>/result.json`, screenshots |
 | 7 | Knowledge Save | `bin/strategy-test-run finalize` → `cost_report.{json,md}`, staged strategy-test edits | `cost_report.*` |
 | 8 | Final Report | `qa-run-summarizer` → `final_report.md` | `final_report.md` |
 | 8.5 | Suggestion Generation | `improvement-suggester` reads `cost_report.json` → `improvement_suggestions.md` | `improvement_suggestions.md` |
 | 9 | GitHub Issues | Files issues via `gh issue create` | `github_issues_filed.json` |
+
+## Filesystem Layout
+
+Each Stage 5 object is contained under `objects/<name>/`:
+- `result.json` — subagent output (status, location, errors[])
+- `meta.json` — orchestrator commit metadata (agent, findings, usage)
+- `usage.json` — token cost sidecar (written by subagent)
+- `screenshots/` — screenshot directory (pinned via `$QA_BROWSER_SCREENSHOT_DIR`)
+
+Each Stage 6 scenario is contained under `scenarios/<id>/`:
+- `result.json`, `meta.json`, `usage.json`, `screenshots/`
+
+Orphaned screenshots land in `_orphan_screenshots/<timestamp>/`.
 
 ## Usage
 
@@ -68,7 +83,8 @@ output/qa-browser-test/<RUN_ID>/
 ├── spawn_manifest_*.json        ← one per spawn point
 ├── context/                     ← qa_plan_input.md, environment.json
 ├── test-data/                   ← standalone files (Stage 5)
-└── screenshots/<scenario-id>/  ← Stage 6
+├── objects/<name>/              ← Stage 5: result.json, meta.json, usage.json, screenshots/
+└── scenarios/<id>/              ← Stage 6: result.json, meta.json, usage.json, screenshots/
 ```
 
 Strategy-test run dir: `output/strategy-test/runs/<run-id>/` — referenced via `run.json.strategy_test_run_dir`.
@@ -97,40 +113,24 @@ The orchestrator **must** forward `entry.openclaw.args.task` unchanged to the su
 
 ### Post-Dispatch Verification (Stage 6)
 
-After each Stage 6 scenario subagent completes, the orchestrator must write `scenario_meta_<id>.json` so `--status` and post-dispatch verification work correctly.
+After each Stage 6 scenario subagent completes, the orchestrator must commit the unit so `--status` and post-dispatch verification work correctly. The meta file lives at `scenarios/<id>/meta.json` and is written by `write-meta`.
 
-**How to write the meta file:**
+The three-step per-unit commit pattern for Stage 6:
 
-```bash
-node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta \
-  <runDir> <scenarioId> \
-  --agent-name <agentName> \
-  --agent-runtime <copilot|claude|general-purpose> \
-  --fallback-used <true|false>
-```
+1. `mark-scenario-dispatched <runDir> <scenarioId> --subagent qa-scenario-executor --manifest-path <path>`
+2. Spawn the subagent (qa-scenario-executor).
+3. `write-meta <runDir> <scenarioId> --agent-name qa-scenario-executor --agent-runtime <copilot|claude|general-purpose> --fallback-used <true|false>`
+
+Subagents write their result to `scenarios/<id>/result.json`; findings sync is automatic inside `write-meta`.
 
 - `--agent-name` is always the **expected** named agent from the manifest (e.g. `qa-scenario-executor`). Do not set it to `general-purpose` on fallback — it records what was intended, not what ran.
 - Set `--fallback-used true` if and only if you dispatched to a general-purpose Agent instead of the named agent. Set `--agent-runtime general-purpose` in that case.
-- Write the meta file **before** calling `--resume` so `runStage.mjs` can verify it on the next invocation.
+- `write-meta` automatically computes the findings delta from disk — no `--findings-count` flag needed.
+- A delta of `0` means the scenario ran but captured no durable findings. When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 6 will pause and emit a `findings_prompt` manifest for the orchestrator to handle.
+- Set `--nothing-durable true` (via `update-meta`) when zero findings is intentional (e.g., scenario confirmed feature works as expected). This suppresses the prompt.
+- Call `write-meta` **before** calling `--resume` so `runStage.mjs` can verify it on the next invocation.
 
 If a scenario is marked `degraded` by `runStage.mjs` (stderr: `SCENARIO_DEGRADED`), the run continues — degraded scenarios are visible in `--status` output. Set `ALLOW_FALLBACK=1` to suppress the degraded marking.
-
-### Findings Capture (Stage 6 — per scenario)
-
-After each Stage 6 scenario subagent completes, optionally record how many findings were captured via the `--findings-count` flag:
-
-```bash
-node skills/qa-browser-test/scripts/lib/runStage.mjs write-meta \
-  <runDir> <scenarioId> \
-  --agent-name <agentName> \
-  --agent-runtime <copilot|claude|general-purpose> \
-  --fallback-used <true|false> \
-  --findings-count <N>
-```
-
-- `--findings-count` accepts any non-negative integer. Omitting it emits `FINDINGS_COUNT_MISSING` to stderr (non-fatal warning).
-- A count of `0` means the scenario ran but captured no durable findings (bugs, observations, screenshots). When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, Stage 6 will pause and emit a `findings_prompt` manifest for the orchestrator to handle.
-- Set `--nothing-durable true` (via `update-meta`) when zero findings is intentional (e.g., scenario confirmed feature works as expected). This suppresses the prompt.
 
 ### Stage 5 Execution Loop
 
@@ -203,7 +203,7 @@ Stage 4.5 emits `spawn_manifest_user_approval.json` and exits. Read `type` from 
 prompt). Pipeline reruns Stages 3–4 then re-presents the approval gate.
 
 **`--skip-confirm`**: Stage 4.5 auto-completes with no user prompt. Each feedback cycle is
-recorded in `run.json.spawn_history` and `task.user_plan_approval_iteration`.
+recorded in `events.jsonl` and `task.user_plan_approval_iteration`.
 
 ## Stage 5 Protocol — Object Creation (Per-Object Subagents)
 
@@ -214,36 +214,40 @@ Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated item
    strategy objects?
 2. `env_info` is pre-filled from `profiles_snapshot.json` (Stage 2.5) — no per-object env
    prompts.
-3. For each entry in `requests[]`:
-   - `qa-standalone-file-creator` entries write a data file to `args.output_file`.
-   - `qa-object-creator` entries drive the browser via `playwright-cli` and write
-     `object_result_<name>.json` to `args.output_file` as their final action.
-4. After each subagent returns, **verify** that the matching item in
-   `objects_to_create.json` is now `created: true` with `env_info` populated. If not,
-   retry the entry up to 3 times before marking the run degraded.
-5. Call `--resume` once every item is `created: true`.
+3. For each entry in `requests[]`, check `entry.openclaw.agentName` to determine the commit pattern:
 
-**Resume semantics:** items already `created: true` are skipped on re-run. Killing the
-orchestrator mid-stage and resuming only re-runs uncreated items.
+   **Strategy objects** (`agentName: "qa-object-creator"`) — three-step pattern:
+   - `mark-object-dispatched <runDir> <name> --subagent qa-object-creator --manifest-path <path>`
+   - Spawn the subagent.
+   - `write-object-meta <runDir> <name> --agent-name qa-object-creator --agent-runtime <copilot|claude|general-purpose> --fallback-used <true|false>`
+   The subagent writes its result to `objects/<name>/result.json`; findings sync is automatic inside `write-object-meta`.
 
-### Findings Capture (Stage 5 — per object)
+   **Standalone files** (`agentName: "qa-standalone-file-creator"`) — two-step pattern:
+   - `mark-object-dispatched <runDir> <name> --subagent qa-standalone-file-creator --manifest-path <path>`
+   - Spawn the subagent.
+   Do **not** call `write-object-meta` for standalone files — they write to `test-data/` with no `objects/<name>/result.json`. The reconciler marks them `created` automatically on the next `--resume` call.
 
-After each Stage 5 object subagent completes, record findings via `write-object-meta`:
+4. After each strategy object's `write-object-meta`, **verify** that `objects/<name>/result.json` exists and
+   `objects_to_create.json` reflects the updated status. Retry up to 3 times before marking
+   the run degraded. For standalone files, verify the file exists at its `target_path`.
+5. Call `--resume` once every item is resolved.
+
+**Resume semantics:** items already resolved (status `created`, `partial`, or `failed`) are skipped on re-run. Killing the
+orchestrator mid-stage and resuming only re-runs pending/in-progress items.
+
+### Findings Capture (Stage 5 — strategy objects only)
+
+After each Stage 5 `qa-object-creator` subagent completes, record findings via `write-object-meta`. This does **not** apply to standalone files (`qa-standalone-file-creator`).
 
 ```bash
 node skills/qa-browser-test/scripts/lib/runStage.mjs write-object-meta \
   <runDir> <objectName> \
-  --created <true|false> \
-  --object-result-path <path> \
-  --findings-count <N>   # delta of findings.jsonl lines captured by the subagent
+  --agent-name qa-object-creator \
+  --agent-runtime <copilot|claude|general-purpose> \
+  --fallback-used <true|false>
 ```
 
-**Immediately after `write-object-meta`**, sync findings into strategy-test skill files (`strategyTestRunDir` = `run.json.strategy_test_run_dir`):
-
-```bash
-node bin/strategy-test-run sync-findings <strategyTestRunDir> --repo-root <repoRoot>
-```
-This promotes findings captured during object creation into their target skill files immediately, marks each finding `synced_at` in `findings.jsonl`, and git-stages the changed skill files. Stage 7 `finalize` will skip already-promoted findings via `gateNonObvious` deduplication. If the run is interrupted after this point, findings are preserved in skill files and not lost.
+`write-object-meta` automatically computes findings delta from disk and syncs them into strategy-test skill files — no `--findings-count` flag or manual `sync-findings` call is needed. The sync promotes captured findings into their target skill files, marks each finding `synced_at` in `findings.jsonl`, and git-stages the changed skill files. Stage 7 `finalize` skips already-promoted findings via `gateNonObvious` deduplication.
 
 If zero findings were intentional (confirmed by user), mark the entry:
 
@@ -281,17 +285,17 @@ participate:
 share the `(stage, attempt)` triplet but key uniquely on their `id` field
 (scenario id or resume_count).
 
-**Subagent usage (per-stage agent output files)** — every text-output subagent prompt has
-`USAGE_REPORTING_INSTRUCTION` appended; the agent writes a `## Usage` block in its primary
-output. Standalone file creators rely on their sidecar `standalone_result_<name>.json`.
+**Per-unit usage sidecars** — each Stage 5 object writes `objects/<name>/usage.json`; each
+Stage 6 scenario writes `scenarios/<id>/usage.json`. Usage aggregation happens at three
+trigger points: (1) after each unit commit (`write-object-meta` / `write-meta`), (2)
+`showStatus`, and (3) Stage 8 entry. Aggregation reads per-unit `usage.json` sidecars
+rather than parsing `## Usage` markdown blocks.
 
 **Derived run usage (`<runDir>/run_usage.json`)** — seeded at Stage 1 by
-`seedRunUsageFile`. At Stage 8 entry, `runUsageAggregator.aggregateRunUsage` reads each
-spawn manifest's referenced output file, parses the `## Usage` block via
-`lib/cost-tracker/usageParser.parseAgentUsageBlock`, and overwrites `run_usage.json`
-with `source: "subagent_aggregate"` and the summed totals. The orchestrator session's own
-Claude Code usage is not measured by this skill — the file is honest about that. Set
-`QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1` to skip aggregation and leave the seed in place.
+`seedRunUsageFile`. At Stage 8 entry, `runUsageAggregator.aggregateRunUsage` reads the
+per-unit sidecars and overwrites `run_usage.json` with `source: "subagent_aggregate"` and
+summed totals. The orchestrator session's own Claude Code usage is not measured — the file
+is honest about that. Set `QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1` to skip aggregation.
 
 Stage 8 (`qa-run-summarizer`) reads all three plus the strategy-test
 `<strategyTestRunDir>/cost_report.json`, calls `collectUsageReportsWithFallback` and

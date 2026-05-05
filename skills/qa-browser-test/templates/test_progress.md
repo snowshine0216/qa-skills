@@ -54,3 +54,9 @@ Filled by Stage 6 and `--reconcile-progress`:
 | `[x]` | Passed |
 | `[!]` | Failed (only the failing step; later steps stay `[ ]`) |
 | `[~]` | Blocking — prevented continuation (later steps stay `[ ]`) |
+
+> **Note (per-unit rework, 2026-05-04):** Each scenario's outputs land in
+> `scenarios/<scenario-id>/` — `result.json`, `meta.json`, `usage.json`, and a
+> `screenshots/` directory. The orchestrator pins the screenshot directory via
+> `$QA_BROWSER_SCREENSHOT_DIR` on the subagent process. Strays at the run-dir
+> root will be swept into the responsible scenario folder by `write-meta`.

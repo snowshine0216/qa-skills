@@ -1,0 +1,182 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { writeJson, readJson } from '../../../../lib/json-io.mjs'
+import { readEvents, appendObjectStartEvent } from '../lib/eventsLogger.mjs'
+import { reconcileFromDisk } from '../lib/reconciler.mjs'
+
+async function seedRun(runDir) {
+  await writeJson(join(runDir, 'task.json'), {
+    run_id: 'R',
+    status: 'in_progress',
+    stages: {
+      object_creation: { status: 'in_progress', items_completed: 0, items_pending: ['A', 'B'], items_total: 2 },
+      execution: { status: 'pending' },
+    },
+    scenarios: [
+      { id: 'scenario-01', title: 'one', status: 'pending', steps_pass: 0 },
+      { id: 'scenario-02', title: 'two', status: 'pending', steps_pass: 0 },
+    ],
+  })
+  await writeJson(join(runDir, 'run.json'), { run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00.000Z' })
+  await writeJson(join(runDir, 'objects_to_create.json'), {
+    strategy_objects: [
+      { name: 'A', status: 'pending' },
+      { name: 'B', status: 'pending' },
+    ],
+    standalone_files: [],
+  })
+}
+
+describe('reconcileFromDisk', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rec-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('cold run with no objects/ or scenarios/ is a no-op', async () => {
+    await seedRun(runDir)
+    await reconcileFromDisk(runDir)
+    const after = await readJson(join(runDir, 'task.json'))
+    expect(after.stages.object_creation.items_completed).toBe(0)
+    expect(after.stages.object_creation.items_pending).toEqual(['A', 'B'])
+    expect(after.scenarios.map(s => s.status)).toEqual(['pending', 'pending'])
+  })
+
+  it('synthesizes object_end events for objects/<name>/result.json without prior end event', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), {
+      object_name: 'A', status: 'created', completed_at: '2026-05-04T00:01:00.000Z',
+    })
+    await reconcileFromDisk(runDir)
+    const events = await readEvents(runDir)
+    const endA = events.find(e => e.kind === 'object_end' && e.id === 'A')
+    expect(endA).toBeDefined()
+    expect(endA.status).toBe('created')
+    expect(endA.reconciled).toBe(true)
+  })
+
+  it('synthesizes scenario_end events for scenarios/<id>/result.json without prior end event', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
+    await writeJson(join(runDir, 'scenarios/scenario-01/result.json'), {
+      scenario_id: 'scenario-01', status: 'pass', steps_pass: 3,
+    })
+    await reconcileFromDisk(runDir)
+    const events = await readEvents(runDir)
+    const endS = events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')
+    expect(endS).toBeDefined()
+    expect(endS.status).toBe('pass')
+    expect(endS.reconciled).toBe(true)
+  })
+
+  it('mirrors errors[] from result.json into objects_to_create.json[].errors', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), {
+      object_name: 'A',
+      status: 'partial',
+      errors: [{ component: 'cg_filter', code: '-2147217147', message: 'fail', screenshot: 'objects/A/screenshots/047.png', captured_at: '2026-05-04T00:00:30.000Z' }],
+    })
+    await reconcileFromDisk(runDir)
+    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const a = manifest.strategy_objects.find(o => o.name === 'A')
+    expect(a.status).toBe('partial')
+    expect(a.errors).toHaveLength(1)
+    expect(a.errors[0].screenshot).toBe('objects/A/screenshots/047.png')
+  })
+
+  it('updates objects_to_create.json[].status from result.json.status', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
+    await reconcileFromDisk(runDir)
+    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    expect(manifest.strategy_objects.find(o => o.name === 'A').status).toBe('created')
+    expect(manifest.strategy_objects.find(o => o.name === 'B').status).toBe('pending')
+  })
+
+  it('recomputes task.json.stages.object_creation.items_completed/items_pending', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
+    await reconcileFromDisk(runDir)
+    const task = await readJson(join(runDir, 'task.json'))
+    expect(task.stages.object_creation.items_completed).toBe(1)
+    expect(task.stages.object_creation.items_pending).toEqual(['B'])
+    expect(task.stages.object_creation.items_total).toBe(2)
+  })
+
+  it('recomputes task.json.scenarios[] from scenarios/<id>/result.json', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
+    await writeJson(join(runDir, 'scenarios/scenario-01/result.json'), {
+      scenario_id: 'scenario-01', status: 'pass', steps_pass: 4, steps_total: 4,
+    })
+    await reconcileFromDisk(runDir)
+    const task = await readJson(join(runDir, 'task.json'))
+    const s1 = task.scenarios.find(s => s.id === 'scenario-01')
+    expect(s1.status).toBe('pass')
+    expect(s1.steps_pass).toBe(4)
+  })
+
+  it('is idempotent: second call with same disk state changes nothing', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
+    await reconcileFromDisk(runDir)
+    const events1 = await readEvents(runDir)
+    const task1 = await readJson(join(runDir, 'task.json'))
+    await reconcileFromDisk(runDir)
+    const events2 = await readEvents(runDir)
+    const task2 = await readJson(join(runDir, 'task.json'))
+    expect(events2).toHaveLength(events1.length)
+    expect(task2.stages.object_creation).toEqual(task1.stages.object_creation)
+  })
+
+  it('leaves status:in_progress when result.json absent but object_start event present', async () => {
+    await seedRun(runDir)
+    await appendObjectStartEvent(runDir, {
+      stage: 'object_creation', attempt: 1, object_name: 'A', timestamp: '2026-05-04T00:00:01.000Z',
+    })
+    await reconcileFromDisk(runDir)
+    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    expect(manifest.strategy_objects.find(o => o.name === 'A').status).toBe('in_progress')
+  })
+
+  it('marks standalone files created when their test-data target exists', async () => {
+    await seedRun(runDir)
+    await writeJson(join(runDir, 'objects_to_create.json'), {
+      strategy_objects: [],
+      standalone_files: [
+        { name: 'fixture.csv', target_path: 'test-data/fixture.csv', status: 'pending' },
+      ],
+    })
+    await appendObjectStartEvent(runDir, {
+      stage: 'object_creation', attempt: 1, object_name: 'fixture.csv', timestamp: '2026-05-04T00:00:01.000Z',
+    })
+    mkdirSync(join(runDir, 'test-data'), { recursive: true })
+    writeFileSync(join(runDir, 'test-data/fixture.csv'), 'a,b\n1,2\n')
+    await writeJson(join(runDir, 'test-data/fixture.csv.usage.json'), {
+      input_tokens: 10, output_tokens: 5, tool_uses: 1, duration_ms: 100,
+    })
+
+    await reconcileFromDisk(runDir)
+
+    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const fixture = manifest.standalone_files[0]
+    expect(fixture.status).toBe('created')
+    expect(fixture.created).toBe(true)
+    expect(fixture.result_path).toBe('test-data/fixture.csv')
+    const task = await readJson(join(runDir, 'task.json'))
+    expect(task.stages.object_creation.items_completed).toBe(1)
+    expect(task.stages.object_creation.items_pending).toEqual([])
+  })
+
+  it('detects pre-2026-05 layout (object_result_*.json at root) and throws LEGACY_LAYOUT', async () => {
+    await seedRun(runDir)
+    await writeJson(join(runDir, 'object_result_A.json'), { object_name: 'A', status: 'created' })
+    await expect(reconcileFromDisk(runDir)).rejects.toThrow(/LEGACY_LAYOUT/)
+  })
+})

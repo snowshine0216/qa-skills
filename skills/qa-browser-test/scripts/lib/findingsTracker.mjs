@@ -1,6 +1,6 @@
 // Pure I/O helpers for counting strategy-test finding records and shaping
 // per-subagent annotations the orchestrator persists to meta files.
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 export async function countFindings(strategyTestRunDir) {
@@ -26,4 +26,17 @@ export function buildFindingsAnnotation({ before, after, label }) {
     findings_captured: deltaFindings(before, after),
     label,
   }
+}
+
+const CACHE_FILE = '.findings_before'
+
+export async function writeFindingsBeforeCache(unitDir, count) {
+  await writeFile(join(unitDir, CACHE_FILE), String(count), 'utf8')
+}
+
+export async function readFindingsBeforeCache(unitDir) {
+  let raw
+  try { raw = await readFile(join(unitDir, CACHE_FILE), 'utf8') } catch { return 0 }
+  const n = Number(raw.trim())
+  return Number.isFinite(n) && n >= 0 ? n : 0
 }

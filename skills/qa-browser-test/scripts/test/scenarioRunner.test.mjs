@@ -183,10 +183,10 @@ describe('scenarioRunner', () => {
       expect(req.openclaw.args.task).toBe('prompt text')
     })
 
-    it('sets output_file to .json extension and output_format to json', () => {
+    it('sets output_file to scenarios/<id>/result.json and output_format to json', () => {
       const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
       const args = manifest.requests[0].openclaw.args
-      expect(args.output_file).toMatch(/scenario_result_scenario-01\.json$/)
+      expect(args.output_file).toBe('/out/scenarios/scenario-01/result.json')
       expect(args.output_format).toBe('json')
     })
   })
@@ -345,5 +345,36 @@ describe('buildScenarioPrompt — fed by parseTestProgress', () => {
     const prompt = buildScenarioPrompt(target, { envs: {} }, '', true, '/tmp/x', { strategyTestRunDir: '/tmp/st' })
     const stepCount = (prompt.match(/^\d+\. Action:/gm) || []).length
     expect(stepCount).toBe(target.steps.length)
+  })
+})
+
+const sc = { id: 'scenario-01', title: 'login flow', priority: 'P1', steps: [{ action: 'Open URL', expected_result: 'home page' }] }
+
+describe('buildScenarioManifest (per-unit rework)', () => {
+  it('writes result.json into scenarios/<id>/', () => {
+    const m = buildScenarioManifest('/runs/R', sc, 'prompt')
+    expect(m.requests[0].openclaw.args.output_file).toBe('/runs/R/scenarios/scenario-01/result.json')
+  })
+  it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID', () => {
+    const m = buildScenarioManifest('/runs/R', sc, 'prompt')
+    expect(m.requests[0].openclaw.env).toMatchObject({
+      QA_BROWSER_SCREENSHOT_DIR: '/runs/R/scenarios/scenario-01/screenshots',
+      QA_BROWSER_USAGE_PATH: '/runs/R/scenarios/scenario-01/usage.json',
+      QA_BROWSER_UNIT_ID: 'scenario-01',
+    })
+  })
+})
+
+describe('buildScenarioPrompt (per-unit rework)', () => {
+  it('includes Screenshot Location and Usage Sidecar blocks', () => {
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/## Screenshot Location/)
+    expect(prompt).toMatch(/## Usage Sidecar/)
+    expect(prompt).toMatch(/\$QA_BROWSER_SCREENSHOT_DIR/)
+  })
+  it('result example uses errors[] shape with screenshot field', () => {
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/"errors":/)
+    expect(prompt).toMatch(/"screenshot":/)
   })
 })

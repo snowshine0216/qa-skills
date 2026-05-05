@@ -1,23 +1,18 @@
 import { readFile, readdir } from 'node:fs/promises'
-import { join, basename, extname } from 'node:path'
+import { join } from 'node:path'
 import { parseAgentUsageBlock } from '../../../../lib/cost-tracker/usageParser.mjs'
 
 const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
-
-// total_tokens_scope constants
 const SCOPE_SUBAGENT_AGGREGATE = 'subagent_aggregate'
 const SCOPE_NOT_REPORTED = 'not_reported'
+const PER_UNIT_AGENTS = new Set(['qa-object-creator', 'qa-scenario-executor', 'qa-standalone-file-creator'])
 
 function emptyTotals() {
-  // input/output/cache token breakdown is unavailable from agent usage blocks (total_only)
   return { total_tokens: 0, tool_uses: 0, duration_ms: 0, total_tokens_scope: SCOPE_SUBAGENT_AGGREGATE }
 }
 
 async function readJsonFile(path, fallback) {
-  try {
-    const raw = await readFile(path, 'utf8')
-    return JSON.parse(raw)
-  } catch { return fallback }
+  try { return JSON.parse(await readFile(path, 'utf8')) } catch { return fallback }
 }
 
 async function listSpawnManifestPaths(runDir) {
@@ -25,7 +20,7 @@ async function listSpawnManifestPaths(runDir) {
   return entries.filter(f => SPAWN_MANIFEST_GLOB.test(f)).map(f => join(runDir, f))
 }
 
-async function collectRequests(runDir) {
+async function collectMarkdownRequests(runDir) {
   const manifests = await listSpawnManifestPaths(runDir)
   const requests = []
   for (const path of manifests) {
@@ -39,38 +34,94 @@ async function collectRequests(runDir) {
   return requests
 }
 
-async function readUsageForRequest(req, runDir) {
-  if (req.agentName === 'qa-standalone-file-creator') {
-    // Key uses req.label (sanitised), matching what qa-standalone-file-creator writes as its
-    // sidecar filename. Previous versions keyed by basename(outputFile) which diverged when
-    // the producer switched to label-derived names — new runs use label exclusively.
-    const base = req.label.replace(/[^A-Za-z0-9._-]/g, '_')
-    const sidecar = await readJsonFile(join(runDir, `standalone_result_${base}.json`), null)
-    if (!sidecar) return null
-    return { total_tokens: Number(sidecar.total_tokens ?? 0), tool_uses: Number(sidecar.tool_uses ?? 0), duration_ms: Number(sidecar.duration_ms ?? 0) }
-  }
+async function readMarkdownUsage(req) {
+  if (PER_UNIT_AGENTS.has(req.agentName)) return null
   let raw
   try { raw = await readFile(req.outputFile, 'utf8') } catch { return null }
   return parseAgentUsageBlock(raw)
 }
 
+function totalsFromUsageJson(json) {
+  const input = Number(json.input_tokens ?? 0)
+  const output = Number(json.output_tokens ?? 0)
+  const cacheRead = Number(json.cache_read_tokens ?? 0)
+  const cacheCreate = Number(json.cache_creation_tokens ?? 0)
+  return {
+    total_tokens: input + output + cacheRead + cacheCreate,
+    tool_uses: Number(json.tool_uses ?? 0),
+    duration_ms: Number(json.duration_ms ?? 0),
+  }
+}
+
+async function collectJsonSidecars(runDir) {
+  const out = []
+  for (const [containerKind, container] of [['object', 'objects'], ['scenario', 'scenarios']]) {
+    const root = join(runDir, container)
+    const dirs = await readdir(root).catch(() => [])
+    for (const id of dirs) {
+      const usage = await readJsonFile(join(root, id, 'usage.json'), null)
+      if (usage) out.push({ key: `${containerKind}:${id}`, usage })
+    }
+  }
+  const testDataDir = join(runDir, 'test-data')
+  const testDataFiles = await readdir(testDataDir).catch(() => [])
+  for (const name of testDataFiles) {
+    if (!name.endsWith('.usage.json')) continue
+    const usage = await readJsonFile(join(testDataDir, name), null)
+    if (usage) out.push({ key: `standalone:${name.replace(/\.usage\.json$/, '')}`, usage })
+  }
+  return out
+}
+
+async function expectedUnitKeys(runDir) {
+  const manifest = await readJsonFile(join(runDir, 'objects_to_create.json'), null)
+  if (!manifest) return []
+  const objectKeys = (manifest.strategy_objects || []).map(o => `object:${o.name}`)
+  const standaloneKeys = (manifest.standalone_files || []).map(f => `standalone:${f.name}`)
+  return [...objectKeys, ...standaloneKeys]
+}
+
+async function expectedScenarioKeys(runDir) {
+  const task = await readJsonFile(join(runDir, 'task.json'), null)
+  return (task?.scenarios || []).map(s => `scenario:${s.id}`)
+}
+
 export async function aggregateRunUsage({ runDir }) {
-  const requests = await collectRequests(runDir)
   const totals = emptyTotals()
   const capturedKeys = []
   const missingKeys = []
+
+  const sidecars = await collectJsonSidecars(runDir)
+  for (const { key, usage } of sidecars) {
+    const t = totalsFromUsageJson(usage)
+    totals.total_tokens += t.total_tokens
+    totals.tool_uses += t.tool_uses
+    totals.duration_ms += t.duration_ms
+    capturedKeys.push(key)
+  }
+  const seen = new Set(capturedKeys)
+  for (const key of [...await expectedUnitKeys(runDir), ...await expectedScenarioKeys(runDir)]) {
+    if (!seen.has(key)) missingKeys.push(key)
+  }
+
+  const requests = await collectMarkdownRequests(runDir)
   for (const req of requests) {
-    const tokens = await readUsageForRequest(req, runDir)
-    if (!tokens) { missingKeys.push(req.label); continue }
+    const tokens = await readMarkdownUsage(req)
+    if (!tokens) {
+      if (!PER_UNIT_AGENTS.has(req.agentName)) missingKeys.push(req.label)
+      continue
+    }
     capturedKeys.push(req.label)
     totals.total_tokens += Number(tokens.total_tokens ?? 0)
     totals.tool_uses += Number(tokens.tool_uses ?? 0)
     totals.duration_ms += Number(tokens.duration_ms ?? 0)
   }
+
   let coverage_status
   if (capturedKeys.length === 0) coverage_status = SCOPE_NOT_REPORTED
   else if (missingKeys.length === 0) coverage_status = 'complete'
   else coverage_status = 'partial'
+
   return {
     canonical: {
       requested: true,

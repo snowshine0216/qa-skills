@@ -5,6 +5,7 @@
 
 import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
+import { usageSidecarBlock } from './unitPromptBlocks.mjs'
 
 export function buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts = {}) {
   const { strategyTestRunDir } = opts
@@ -41,20 +42,29 @@ ${fileEntry.when_to_use || 'Required for test execution.'}
 4. For text files: write the specified content as plain text.
 5. Write the file to the exact path: ${absolutePath}
 6. The directory already exists; do not create it.
-7. Write ONLY the file content — no markdown, no commentary.
+7. The file must contain raw content only — no markdown fences or commentary inside the data file.
+8. After writing the data file, complete the **Usage Sidecar** action below (a separate file write).
+
+${usageSidecarBlock('qa-standalone-file-creator')}
 `
 }
 
 export function buildStandaloneFileCreatorRequest(fileEntry, runDir, index, opts = {}) {
   const prompt = buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts)
+  const filePath = join(runDir, fileEntry.target_path)
+  const usagePath = `${filePath}.usage.json`
   return {
     openclaw: {
       agentName: 'qa-standalone-file-creator',
       args: {
         label: `create-file-${index + 1}-${fileEntry.name}`,
         task: prompt,
-        output_file: join(runDir, fileEntry.target_path),
+        output_file: filePath,
         output_format: 'text',
+      },
+      env: {
+        QA_BROWSER_USAGE_PATH: usagePath,
+        QA_BROWSER_UNIT_ID: fileEntry.name,
       },
     },
   }

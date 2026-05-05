@@ -19,7 +19,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync, appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -67,22 +67,19 @@ function setupRunDir(qaPlanContent = '# QA Plan\n- Core\n  - Basic\n    - Scenar
   const run = {
     run_id: 'TEST-001',
     started_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-    last_active_stage: 'init',
-    init_completed_at: '2026-01-01T00:00:01Z',
-    dependency_classification_completed_at: null,
-    test_plan_completed_at: null,
-    review_completed_at: null,
-    object_creation_completed_at: null,
-    execution_completed_at: null,
-    learning_completed_at: null,
-    spawn_history: [],
-    summary: null,
     strategy_test_run_dir: '/tmp/test-st-run-dir',
   }
   writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
 
   return runDir
+}
+
+// Helper: seed events.jsonl with N dep_classification spawn events (for retry tests)
+function seedSpawnEvents(runDir, count) {
+  for (let i = 1; i <= count; i++) {
+    const evt = { kind: 'spawn', stage: 'dependency_classification', attempt: i, subagent: 'qa-dep-classifier', id: `dependency_classification::qa-dep-classifier::${i}`, timestamp: '2026-01-01T00:00:00Z' }
+    appendFileSync(join(runDir, 'events.jsonl'), JSON.stringify(evt) + '\n')
+  }
 }
 
 describe('runStage — dependency_classification (LLM subagent spawn)', () => {
@@ -110,10 +107,11 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
       expect(task.stages.dependency_classification.status).toBe('in_progress')
 
-      // run.json should have spawn_history entry
-      const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
-      expect(run.spawn_history.length).toBeGreaterThan(0)
-      expect(run.spawn_history[0].stage).toBe('dependency_classification')
+      // events.jsonl should have a spawn event for dependency_classification
+      const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+      const spawnEvt = events.find(e => e.kind === 'spawn' && e.stage === 'dependency_classification')
+      expect(spawnEvt).toBeTruthy()
+      expect(spawnEvt.subagent).toBe('qa-dep-classifier')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
@@ -122,14 +120,11 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
   it('TC-int-2: resume with objects_to_create.json present marks stage completed', () => {
     const runDir = setupRunDir()
     try {
-      // Simulate first spawn having run: stage is in_progress, history has 1 entry
+      // Simulate first spawn having run: stage is in_progress, 1 spawn event in events.jsonl
       const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
       task.stages.dependency_classification = { status: 'in_progress', started_at: '2026-01-01T00:00:02Z', completed_at: null }
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-
-      const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
-      run.spawn_history = [{ stage: 'dependency_classification', subagent: 'qa-dep-classifier', status: 'pending' }]
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+      seedSpawnEvents(runDir, 1)
 
       // Write objects_to_create.json (simulating successful subagent)
       const objectsToCreate = {
@@ -160,14 +155,11 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
   it('TC-int-3: resume without objects_to_create.json (1 attempt) re-emits SPAWN_MANIFEST', () => {
     const runDir = setupRunDir()
     try {
-      // Simulate first spawn: stage in_progress, 1 spawn history entry
+      // Simulate first spawn: stage in_progress, 1 spawn event in events.jsonl
       const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
       task.stages.dependency_classification = { status: 'in_progress', started_at: '2026-01-01T00:00:02Z', completed_at: null }
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-
-      const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
-      run.spawn_history = [{ stage: 'dependency_classification', subagent: 'qa-dep-classifier', status: 'pending' }]
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+      seedSpawnEvents(runDir, 1)
 
       // DO NOT write objects_to_create.json
 
@@ -192,13 +184,8 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       task.stages.dependency_classification = { status: 'in_progress', started_at: '2026-01-01T00:00:02Z', completed_at: null }
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
 
-      const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
-      run.spawn_history = [
-        { stage: 'dependency_classification', subagent: 'qa-dep-classifier', status: 'pending' },
-        { stage: 'dependency_classification', subagent: 'qa-dep-classifier', status: 'pending' },
-        { stage: 'dependency_classification', subagent: 'qa-dep-classifier', status: 'pending' },
-      ]
-      writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+      // Simulate 3 prior spawn attempts via events.jsonl
+      seedSpawnEvents(runDir, 3)
 
       // DO NOT write objects_to_create.json
 
@@ -283,12 +270,12 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       const run = {
         run_id: 'TEST-002',
         started_at: '2026-01-01T00:00:00Z',
-        updated_at: '2026-01-01T00:00:00Z',
-        last_active_stage: 'test_plan',
-        spawn_history: [{ stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' }],
         strategy_test_run_dir: '/tmp/test-st-run-dir',
       }
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+      // Seed 1 spawn event to simulate prior test_plan spawn
+      const spawnEvt = { kind: 'spawn', stage: 'test_plan', attempt: 1, subagent: 'qa-test-planner', id: 'test_plan::qa-test-planner::1', timestamp: '2026-01-01T00:00:00Z' }
+      appendFileSync(join(runDir, 'events.jsonl'), JSON.stringify(spawnEvt) + '\n')
 
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-002' },

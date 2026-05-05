@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 import {
   loadState, saveState, defaultTask, defaultRun,
   updateStageStatus, updateScenarioStatus, isRunCompleted,
-  beginStage, finishStage, appendSpawnHistory,
+  beginStage, finishStage,
   beginStageWithEvent, finishStageWithEvent, resetStage,
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
@@ -38,25 +38,15 @@ import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } 
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
-import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent } from './eventsLogger.mjs'
+import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, readEvents } from './eventsLogger.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
+import { resolveRepoRoot } from './repoRoot.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
 // Max times a stage can emit SPAWN_MANIFEST before erroring out
 const MAX_SPAWN_ATTEMPTS = 3
-
-/**
- * Guard against path traversal: reject ids/names that contain path separators or '..'.
- * Throws with a descriptive error if the id is unsafe.
- * @param {string} id
- * @param {string} label — human-readable field name for the error message
- */
-function assertSafeId(id, label) {
-  if (!id || /[/\\]/.test(id) || id.split(/[/\\]/).includes('..')) {
-    throw new Error(`Invalid ${label} "${id}": must not contain path separators or '..'`)
-  }
-}
 
 // Parse CLI args
 function parseArgs(argv) {
@@ -75,6 +65,10 @@ function parseArgs(argv) {
   }
   if (stage === 'update-meta' && rest.length > 0 && !rest[0].startsWith('--')) {
     opts.metaId = rest[0]
+    startIdx = 1
+  }
+  if ((stage === 'mark-object-dispatched' || stage === 'mark-scenario-dispatched') && rest.length > 0 && !rest[0].startsWith('--')) {
+    opts.unitId = rest[0]
     startIdx = 1
   }
 
@@ -96,13 +90,9 @@ function parseArgs(argv) {
     else if (rest[i] === '--started-at') { opts.startedAt = rest[++i] }
     else if (rest[i] === '--completed-at') { opts.completedAt = rest[++i] }
     else if (rest[i] === '--findings-count') {
-      const v = rest[++i]
-      const n = Number(v)
-      if (!Number.isInteger(n) || n < 0) {
-        console.error(`findings-count must be a non-negative integer (got ${v})`)
-        process.exit(2)
-      }
-      opts.findingsCount = n
+      rest[++i] // consume value
+      console.error(`runStage.mjs: --findings-count was removed in the per-unit rework. Findings are computed automatically by write-object-meta.`)
+      process.exit(2)
     }
     else if (rest[i] === '--nothing-durable') { opts.nothingDurable = rest[++i] === 'true' }
     else if (rest[i] === '--created') { opts.created = rest[++i] === 'true' }
@@ -111,6 +101,9 @@ function parseArgs(argv) {
     else if (rest[i] === '--profiles-delete') { opts.profilesDeleteMode = rest[++i] }
     else if (rest[i] === '--profile-registry') { opts.profileRegistry = rest[++i] }
     else if (rest[i] === '--profile') { opts.profileCliDefault = rest[++i] }
+    else if (rest[i] === '--subagent') { opts.subagent = rest[++i] }
+    else if (rest[i] === '--manifest-path') { opts.manifestPath = rest[++i] }
+    else if (rest[i] === '--attempt') { opts.attempt = Number(rest[++i]) || 1 }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -174,9 +167,7 @@ async function runInit(state, opts) {
 
   // Begin the strategy-test run that owns knowledge for this qa-browser-test run.
   // Fails hard on error — no subagent prompt is buildable without strategy_test_run_dir.
-  const repoRoot = process.env.QA_STRATEGY_TEST_REPO_ROOT
-    ? resolve(process.env.QA_STRATEGY_TEST_REPO_ROOT)
-    : resolve(MODULE_DIR, '../../../..')
+  const repoRoot = resolveRepoRoot()
   const stCli = join(repoRoot, 'bin', 'strategy-test-run')
   const args = ['begin', task.run_id, '--repo-root', repoRoot, '--json']
   if (process.env.QA_STRATEGY_TEST_RUNS_ROOT) {
@@ -211,6 +202,10 @@ async function runDependencyClassification(state, opts) {
   const { task, run } = state
   if (task.stages.dependency_classification?.status === 'completed') return state
 
+  // Read spawn events once — used for retry guard and attempt numbering below.
+  const dcSpawnCount = (await readEvents(opts.runDir))
+    .filter(e => e.kind === 'spawn' && e.stage === 'dependency_classification').length
+
   // Resume check: if stage is in_progress and objects_to_create.json exists, mark completed
   if (task.stages.dependency_classification?.status === 'in_progress') {
     const outputExists = await fileExists(join(opts.runDir, 'objects_to_create.json'))
@@ -220,16 +215,15 @@ async function runDependencyClassification(state, opts) {
     }
 
     // Output missing after prior spawn — check retry limit
-    const attempts = (run.spawn_history || []).filter(s => s.stage === 'dependency_classification').length
-    if (attempts >= MAX_SPAWN_ATTEMPTS) {
-      const msg = `dependency_classification stage failed after ${attempts} spawn attempts. Missing: objects_to_create.json`
+    if (dcSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+      const msg = `dependency_classification stage failed after ${dcSpawnCount} spawn attempts. Missing: objects_to_create.json`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
         'Subagent failed to write output file — check absolute path and directory permissions.'))
       throw new Error(msg)
     }
     await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `dependency_classification output missing after spawn attempt ${attempts}. Missing: objects_to_create.json`,
-      `Re-emitting spawn manifest (attempt ${attempts + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+      `dependency_classification output missing after spawn attempt ${dcSpawnCount}. Missing: objects_to_create.json`,
+      `Re-emitting spawn manifest (attempt ${dcSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
     ))
   }
 
@@ -257,15 +251,13 @@ async function runDependencyClassification(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'dependency_classification',
-    subagent: 'qa-dep-classifier',
-    manifest: manifestPath,
-    status: 'pending',
-    attempt: (run.spawn_history || []).filter(s => s.stage === 'dependency_classification').length + 1,
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'dependency_classification', subagent: 'qa-dep-classifier',
+    attempt: dcSpawnCount + 1,
+    manifest_path: manifestPath, timestamp: nowIso(),
   })
 
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -337,19 +329,18 @@ export async function runProfileCollection(state, opts) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_profiles.json')
   await writeJson(manifestPath, manifest)
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'profile_collection',
-    subagent: 'orchestrator',
-    manifest: manifestPath,
-    status: 'pending',
-  })
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await appendSpawnEvent(opts.runDir, { stage: 'profile_collection', subagent: 'orchestrator', attempt: 1, manifest_path: manifestPath, timestamp: nowIso() })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
 async function runTestPlan(state, opts) {
   const { task, run } = state
   if (task.stages.test_plan.status === 'completed') return state
+
+  // Read spawn events once — used for retry guard and attempt numbering below.
+  const tpSpawnCount = (await readEvents(opts.runDir))
+    .filter(e => e.kind === 'spawn' && e.stage === 'test_plan').length
 
   // Resume check: if stage is in_progress and test_progress.md exists, mark completed
   if (task.stages.test_plan.status === 'in_progress') {
@@ -360,16 +351,15 @@ async function runTestPlan(state, opts) {
     }
 
     // Output files missing after prior spawn — check retry limit
-    const attempts = (run.spawn_history || []).filter(s => s.stage === 'test_plan').length
-    if (attempts >= MAX_SPAWN_ATTEMPTS) {
-      const msg = `test_plan stage failed after ${attempts} spawn attempts. Missing: test_progress.md`
+    if (tpSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+      const msg = `test_plan stage failed after ${tpSpawnCount} spawn attempts. Missing: test_progress.md`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
         'Subagent failed to write output file — check absolute path and directory permissions.'))
       throw new Error(msg)
     }
     await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `test_plan output missing after spawn attempt ${attempts}. Missing: test_progress.md`,
-      `Re-emitting spawn manifest (attempt ${attempts + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+      `test_plan output missing after spawn attempt ${tpSpawnCount}. Missing: test_progress.md`,
+      `Re-emitting spawn manifest (attempt ${tpSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
     ))
   }
 
@@ -411,15 +401,13 @@ async function runTestPlan(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'test_plan', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'test_plan',
-    subagent: 'qa-test-planner',
-    manifest: manifestPath,
-    status: 'pending',
-    attempt: (run.spawn_history || []).filter(s => s.stage === 'test_plan').length + 1,
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'test_plan', subagent: 'qa-test-planner',
+    attempt: tpSpawnCount + 1,
+    manifest_path: manifestPath, timestamp: nowIso(),
   })
 
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -428,6 +416,10 @@ async function runReview(state, opts) {
   if (task.stages.review.status === 'completed') return state
 
   const iteration = task.review_iteration ?? 0
+
+  // Read spawn events once — used for retry guard and attempt numbering below.
+  const rvSpawnCount = (await readEvents(opts.runDir))
+    .filter(e => e.kind === 'spawn' && e.stage === 'review').length
 
   // Resume check: if stage is in_progress and review output exists, parse and decide
   if (task.stages.review.status === 'in_progress') {
@@ -478,16 +470,15 @@ async function runReview(state, opts) {
     }
 
     // Review output missing after prior spawn — check retry limit
-    const reviewAttempts = (run.spawn_history || []).filter(s => s.stage === 'review').length
-    if (reviewAttempts >= MAX_SPAWN_ATTEMPTS) {
-      const msg = `review stage failed after ${reviewAttempts} spawn attempts. Missing: review_result.md`
+    if (rvSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+      const msg = `review stage failed after ${rvSpawnCount} spawn attempts. Missing: review_result.md`
       await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
         'Subagent failed to write output file — check absolute path and directory permissions.'))
       throw new Error(msg)
     }
     await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `review output missing after spawn attempt ${reviewAttempts}. Missing: review_result.md`,
-      `Re-emitting spawn manifest (attempt ${reviewAttempts + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+      `review output missing after spawn attempt ${rvSpawnCount}. Missing: review_result.md`,
+      `Re-emitting spawn manifest (attempt ${rvSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
     ))
   }
 
@@ -527,15 +518,13 @@ async function runReview(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'review', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'review',
-    subagent: 'qa-test-reviewer',
-    manifest: manifestPath,
-    status: 'pending',
-    attempt: (run.spawn_history || []).filter(s => s.stage === 'review').length + 1,
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'review', subagent: 'qa-test-reviewer',
+    attempt: rvSpawnCount + 1,
+    manifest_path: manifestPath, timestamp: nowIso(),
   })
 
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -583,11 +572,6 @@ async function runUserPlanApproval(state, opts) {
       let resetTask = resetStage(task, 'test_plan')
       resetTask = resetStage(resetTask, 'review')
       resetTask = { ...resetTask, user_plan_approval_iteration: iteration }
-      const runWithHistory = appendSpawnHistory(run, {
-        stage: 'user_plan_approval',
-        status: 'feedback_received',
-        iteration,
-      })
 
       // Write manifest signalling orchestrator to resume (test_plan will re-dispatch on next resume)
       const manifest = {
@@ -597,7 +581,8 @@ async function runUserPlanApproval(state, opts) {
       }
       const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
       await writeJson(manifestPath, manifest)
-      await saveState({ ...state, task: resetTask, run: runWithHistory })
+      await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: iteration, manifest_path: manifestPath, timestamp: nowIso() })
+      await saveState({ ...state, task: resetTask, run })
       throw spawnSignal(manifestPath)
     }
 
@@ -614,11 +599,6 @@ async function runUserPlanApproval(state, opts) {
 
   // First entry: begin stage and emit approval signal
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'user_plan_approval',
-    status: 'pending',
-    iteration: 0,
-  })
 
   const manifest = {
     type: 'user_plan_approval',
@@ -627,7 +607,8 @@ async function runUserPlanApproval(state, opts) {
   }
   const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
   await writeJson(manifestPath, manifest)
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: 1, manifest_path: manifestPath, timestamp: nowIso() })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -668,8 +649,13 @@ export async function runObjectCreation(state, opts) {
     }
   }
 
-  const standaloneFiles = (objectsToCreate.standalone_files || []).filter(f => !f.created)
-  const strategyObjects = (objectsToCreate.strategy_objects || []).filter(o => !o.created)
+  // Per-unit rework: status enum is the source of truth. Treat the legacy
+  // boolean `created: true` as equivalent to status='created' for backward compat
+  // with fixtures and runs that pre-date the manifest status migration.
+  const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed'])
+  const isPending = (e) => !TERMINAL_STATUSES.has(e.status) && e.created !== true
+  const standaloneFiles = (objectsToCreate.standalone_files || []).filter(isPending)
+  const strategyObjects = (objectsToCreate.strategy_objects || []).filter(isPending)
 
   if (standaloneFiles.length === 0 && strategyObjects.length === 0) {
     // Distinguish "all items already done" (re-entry → completed) from
@@ -678,7 +664,7 @@ export async function runObjectCreation(state, opts) {
       ...(objectsToCreate.standalone_files || []),
       ...(objectsToCreate.strategy_objects || []),
     ]
-    const anyCreated = allItems.some(o => o.created === true)
+    const anyCreated = allItems.some(o => o.status === 'created' || o.status === 'partial' || o.status === 'failed' || o.created === true)
     if (anyCreated && process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS === '1') {
       const zeroEntries = await collectZeroFindingObjectEntries(opts.runDir, allItems)
       if (zeroEntries.length > 0) {
@@ -748,42 +734,46 @@ export async function runObjectCreation(state, opts) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')
   await writeJson(manifestPath, manifest)
 
-  // Set up per-item tracking in task.json
-  const allItemNames = [
-    ...standaloneFiles.map(f => f.name),
-    ...strategyObjects.map(o => o.name),
-  ]
-
+  // Per-item tracking is now handled by reconcileFromDisk (per-unit rework):
+  // it derives items_total/items_completed/items_pending from objects_to_create.json
+  // status fields whenever the orchestrator commits a unit via write-object-meta.
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'object_creation', { runDir: opts.runDir })
-  const taskWithItems = {
-    ...updatedTask,
-    stages: {
-      ...updatedTask.stages,
-      object_creation: {
-        ...updatedTask.stages.object_creation,
-        items_total: allItemNames.length,
-        items_completed: 0,
-        items_pending: allItemNames,
-      },
-    },
-  }
 
-  await saveState({ ...state, task: taskWithItems, run: updatedRun })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
 async function buildFindingsSectionForReport(runDir, entries) {
+  const { readdir } = await import('node:fs/promises')
   const rows = []
-  for (const f of entries.sort()) {
-    if (/^scenario_meta_scenario-\d+\.json$/.test(f)) {
-      const m = await readJson(join(runDir, f), null)
-      if (m && typeof m.findings_captured === 'number') {
-        rows.push(`| ${m.scenario_id} | scenario | ${m.findings_captured} |`)
-      }
-    } else if (/^object_meta_.+\.json$/.test(f)) {
-      const m = await readJson(join(runDir, f), null)
-      if (m && typeof m.findings_captured === 'number') {
-        rows.push(`| ${m.object_name} | object | ${m.findings_captured} |`)
+  // Per-unit rework: prefer scenarios/<id>/meta.json + objects/<name>/meta.json.
+  const scenarioDirs = await readdir(join(runDir, 'scenarios')).catch(() => [])
+  for (const id of scenarioDirs.sort()) {
+    const m = await readJson(unitMetaPath(scenarioContainerDir(runDir, id)), null)
+    if (m && typeof m.findings_captured === 'number') {
+      rows.push(`| ${m.scenario_id ?? id} | scenario | ${m.findings_captured} |`)
+    }
+  }
+  const objectDirs = await readdir(join(runDir, 'objects')).catch(() => [])
+  for (const name of objectDirs.sort()) {
+    const m = await readJson(join(runDir, 'objects', name, 'meta.json'), null)
+    if (m && typeof m.findings_captured === 'number') {
+      rows.push(`| ${m.object_name ?? name} | object | ${m.findings_captured} |`)
+    }
+  }
+  // Backward-compat: legacy meta files at run-dir root (rare; resume from old runs).
+  if (rows.length === 0) {
+    for (const f of entries.sort()) {
+      if (/^scenario_meta_scenario-\d+\.json$/.test(f)) {
+        const m = await readJson(join(runDir, f), null)
+        if (m && typeof m.findings_captured === 'number') {
+          rows.push(`| ${m.scenario_id} | scenario | ${m.findings_captured} |`)
+        }
+      } else if (/^object_meta_.+\.json$/.test(f)) {
+        const m = await readJson(join(runDir, f), null)
+        if (m && typeof m.findings_captured === 'number') {
+          rows.push(`| ${m.object_name} | object | ${m.findings_captured} |`)
+        }
       }
     }
   }
@@ -794,25 +784,40 @@ async function buildFindingsSectionForReport(runDir, entries) {
 async function collectZeroFindingObjectEntries(runDir, allItems) {
   const out = []
   for (const item of allItems) {
-    const meta = await readJson(join(runDir, `object_meta_${item.name}.json`), null)
+    // Per-unit rework: meta lives at objects/<name>/meta.json. Fall back to legacy.
+    const newMeta = await readJson(join(runDir, 'objects', item.name, 'meta.json'), null)
+    const legacyMeta = newMeta ? null : await readJson(join(runDir, `object_meta_${item.name}.json`), null)
+    const meta = newMeta || legacyMeta
     if (!meta) continue
     if (meta.findings_captured === 0 && meta.nothing_durable !== true) {
-      out.push({ object_name: item.name, object_result_path: meta.object_result_path ?? null })
+      const resultPath = meta.result_path
+        ? join(runDir, meta.result_path)
+        : (meta.object_result_path ?? null)
+      out.push({ object_name: item.name, object_result_path: resultPath })
     }
   }
   return out
 }
 
 async function hasAnyScenarioResult(runDir) {
+  // Per-unit rework: results live at scenarios/<id>/result.json (not at run-dir root).
   const { readdir } = await import('node:fs/promises')
-  const entries = await readdir(runDir).catch(() => [])
-  return entries.some(f => /^scenario_result_scenario-\d+\.json$/.test(f))
+  const dirs = await readdir(join(runDir, 'scenarios')).catch(() => [])
+  for (const id of dirs) {
+    if (await fileExists(join(runDir, 'scenarios', id, 'result.json'))) return true
+  }
+  return false
 }
 
 async function findJustCompletedZeroFindingsScenario(task, runDir) {
   for (const s of task.scenarios) {
     if (s.status === 'pending' || s.status === 'error') continue
-    const meta = await readJson(join(runDir, `scenario_meta_${s.id}.json`), null)
+    // Per-unit rework: meta now lives under scenarios/<id>/meta.json. Fall back to legacy
+    // scenario_meta_<id>.json for resume compatibility (will be cleaned up when the legacy
+    // shim is removed).
+    const newMeta = await readJson(unitMetaPath(scenarioContainerDir(runDir, s.id)), null)
+    const legacyMeta = newMeta ? null : await readJson(join(runDir, `scenario_meta_${s.id}.json`), null)
+    const meta = newMeta || legacyMeta
     if (!meta) continue
     if (meta.findings_captured === 0 && meta.nothing_durable !== true) {
       // Skip if a prompt manifest already exists for this scenario from a prior resume.
@@ -874,25 +879,33 @@ async function runExecution(state, opts) {
 
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
-  // Consume any completed scenario results (from prior subagent runs)
+  // Consume any completed scenario results (from prior subagent runs).
+  // Per-unit rework: reconcileFromDisk now runs first and may have already promoted
+  // the scenario status from pending → pass/fail/blocked. We still need to walk the
+  // scenarios list to (a) emit the scenario_end event, (b) sync test_progress.md.
+  // Idempotency: appendEvent dedupes via key; updateProgressFile/updateScenarioStepBoxesInFile
+  // overwrite specific patterns deterministically.
   for (const scenario of updatedTask.scenarios) {
-    if (scenario.status !== 'pending' && scenario.status !== 'error') continue
-    const resultPath = join(opts.runDir, `scenario_result_${scenario.id}.json`)
+    const containerDir = scenarioContainerDir(opts.runDir, scenario.id)
+    const resultPath = unitResultPath(containerDir)
     const result = await readJson(resultPath, null)
     if (!result) continue
 
-    // Post-dispatch verification: check scenario_meta for silent-fallback usage.
-    // The orchestrator writes scenario_meta_<id>.json before calling --resume.
-    // If absent (pre-change run), skip gracefully — no false positive.
+    // Post-dispatch verification: read scenarios/<id>/meta.json for silent-fallback usage.
+    // The orchestrator writes meta.json via the write-meta subcommand (atomicUnitCommit).
+    // If absent (pre-commit run), skip gracefully — no false positive.
+    const metaPath = unitMetaPath(containerDir)
+    const meta = await readJson(metaPath, null)
+    const fallbackUsed = !!meta?.fallback_used
     const allowFallback = process.env.ALLOW_FALLBACK === '1'
-    const metaVerifyResult = await verifyScenarioMeta(opts.runDir, scenario.id, { allowFallback })
-    const resolvedStatus = metaVerifyResult?.degraded ? 'degraded' : (result.status || 'pass')
+    const degraded = fallbackUsed && !allowFallback
+    const resolvedStatus = degraded ? 'degraded' : (result.status || 'pass')
 
-    if (metaVerifyResult?.degraded) {
+    if (degraded) {
       console.error(
-        `SCENARIO_DEGRADED\n  scenario_id: ${scenario.id}\n  reason: ${metaVerifyResult.reason}` +
-        `\n  expected_agent: ${metaVerifyResult.expected_agent}` +
-        `\n  actual_runtime: ${metaVerifyResult.actual_runtime}` +
+        `SCENARIO_DEGRADED\n  scenario_id: ${scenario.id}\n  reason: named_agent_fallback` +
+        `\n  expected_agent: ${meta?.agent_name ?? 'qa-scenario-executor'}` +
+        `\n  actual_runtime: ${meta?.agent_runtime ?? 'general-purpose'}` +
         `\nRecovery: Check .claude/agents/qa-scenario-executor.agent.md model field.` +
         `\nSet ALLOW_FALLBACK=1 to run with the fallback anyway.`
       )
@@ -919,7 +932,7 @@ async function runExecution(state, opts) {
       scenarioId: scenario.id,
       status: resolvedStatus,
       lessonCount: (result.lessons || []).length,
-      fallback_used: metaVerifyResult?.fallback_used ?? false,
+      fallback_used: fallbackUsed,
     }))
 
     const progressPath = join(opts.runDir, 'test_progress.md')
@@ -966,7 +979,11 @@ async function runExecution(state, opts) {
     s => s.status !== 'pending' && s.status !== 'error',
   ).length
   if (completedScenariosSoFar > 0) {
-    const resumeCount = (run.spawn_history || []).filter(e => e.stage === 'execution').length
+    // Count resumes by scenario_start events (one per dispatch). spawn events would
+    // be more accurate but only the orchestrator's mark-scenario-dispatched writes them,
+    // and tests do not always run that step.
+    const events = await readEvents(opts.runDir)
+    const resumeCount = events.filter(e => e.kind === 'scenario_start' && e.stage === 'execution').length
     await appendProgressEvent(opts.runDir, {
       stage: 'execution',
       attempt: 1,
@@ -984,7 +1001,7 @@ async function runExecution(state, opts) {
         scope: 'scenario',
         scenario_id: zeroFindingScenario.id,
         findings_count: 0,
-        result_path: join(opts.runDir, `scenario_result_${zeroFindingScenario.id}.json`),
+        result_path: unitResultPath(scenarioContainerDir(opts.runDir, zeroFindingScenario.id)),
       }
       const fpManifestPath = join(opts.runDir, `spawn_manifest_findings_prompt_${zeroFindingScenario.id}.json`)
       await writeJson(fpManifestPath, fpManifest)
@@ -995,7 +1012,10 @@ async function runExecution(state, opts) {
 
   const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
 
-  // Find next pending/error scenario (apply SCENARIO_FILTER if set)
+  // Find next pending/error scenario (apply SCENARIO_FILTER if set).
+  // Per-scenario attempt count comes from events.jsonl scenario_start events
+  // (one per dispatch, tagged with id=scenario_id).
+  const eventsForRetry = await readEvents(opts.runDir)
   const { testable: allTestable } = buildExecutionPlan(scenarios)
   const testable = opts.scenarioFilter
     ? filterByIds(allTestable, opts.scenarioFilter)
@@ -1003,8 +1023,8 @@ async function runExecution(state, opts) {
   const nextScenario = testable.find((s) => {
     const taskScenario = stagedTask.scenarios.find((ts) => ts.id === s.id)
     if (!taskScenario || (taskScenario.status !== 'pending' && taskScenario.status !== 'error')) return false
-    const execAttempts = (stagedRun.spawn_history || []).filter(
-      (e) => e.stage === 'execution' && e.scenario_id === s.id
+    const execAttempts = eventsForRetry.filter(
+      (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === s.id
     ).length
     return execAttempts < MAX_SPAWN_ATTEMPTS
   })
@@ -1028,13 +1048,6 @@ async function runExecution(state, opts) {
   const manifestPath = join(opts.runDir, `spawn_manifest_exec_${nextScenario.id}.json`)
   await writeJson(manifestPath, manifest)
 
-  const runWithHistory = appendSpawnHistory(stagedRun, {
-    stage: 'execution',
-    scenario_id: nextScenario.id,
-    subagent: 'qa-scenario-executor',
-    status: 'pending',
-  })
-
   // Init progress file if it does not exist
   const progressPath = join(opts.runDir, 'test_progress.md')
   if (!(await fileExists(progressPath))) {
@@ -1042,12 +1055,12 @@ async function runExecution(state, opts) {
     const standaloneFiles = (objectsToCreate?.standalone_files || []).map(f => ({
       object_name: f.name,
       file_extension: f.name.includes('.') ? '.' + f.name.split('.').pop() : '',
-      ready: f.created ?? false,
+      ready: f.status === 'created' || !!f.created,
     }))
     const platformObjects = (objectsToCreate?.strategy_objects || []).map(o => ({
       object_name: o.name,
       object_type: o.object_type,
-      ready: o.created ?? false,
+      ready: o.status === 'created' || !!o.created,
       save_location: o.target_location,
     }))
     const dependencyType = standaloneFiles.length > 0 && platformObjects.length > 0
@@ -1065,14 +1078,17 @@ async function runExecution(state, opts) {
     })
   }
 
+  const nextScenarioAttempts = eventsForRetry.filter(
+    (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === nextScenario.id
+  ).length
   await appendScenarioStartEvent(opts.runDir, {
     stage: 'execution',
-    attempt: 1,
+    attempt: nextScenarioAttempts + 1,
     scenario_id: nextScenario.id,
     timestamp: nowIso(),
   })
 
-  await saveState({ ...state, task: stagedTask, run: runWithHistory })
+  await saveState({ ...state, task: stagedTask, run: stagedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -1088,9 +1104,7 @@ async function runKnowledgeSave(state, opts) {
     return { ...state, task: skippedTask, run: skippedRun }
   }
 
-  const repoRoot = process.env.QA_STRATEGY_TEST_REPO_ROOT
-    ? resolve(process.env.QA_STRATEGY_TEST_REPO_ROOT)
-    : resolve(MODULE_DIR, '../../../..')
+  const repoRoot = resolveRepoRoot()
   const stCli = join(repoRoot, 'bin', 'strategy-test-run')
   const costReportPath = join(strategyTestRunDir, 'cost_report.json')
 
@@ -1141,12 +1155,13 @@ async function runFinalReport(state, opts) {
     return { ...state, task: completedTask, run: completedRun }
   }
 
+  // Read spawn events once — used for retry guard and attempt numbering below.
+  const frSpawnCount = (await readEvents(opts.runDir))
+    .filter(e => e.kind === 'spawn' && e.stage === 'final_report').length
+
   // Retry guard
-  if (stage?.status === 'in_progress') {
-    const attempts = (run.spawn_history || []).filter(s => s.stage === 'final_report').length
-    if (attempts >= MAX_SPAWN_ATTEMPTS) {
-      throw new Error(`final_report stage failed after ${attempts} spawn attempts. Missing: final_report.md`)
-    }
+  if (stage?.status === 'in_progress' && frSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+    throw new Error(`final_report stage failed after ${frSpawnCount} spawn attempts. Missing: final_report.md`)
   }
 
   // Build prompt + manifest
@@ -1154,9 +1169,10 @@ async function runFinalReport(state, opts) {
   const scenarioResults = []
   const { readdir } = await import('node:fs/promises')
   const entries = await readdir(opts.runDir).catch(() => [])
-  for (const f of entries.sort()) {
-    if (!/^scenario_result_scenario-\d+\.json$/.test(f)) continue
-    const r = await readJson(join(opts.runDir, f), null)
+  // Per-unit rework: results live under scenarios/<id>/result.json.
+  const scenarioDirs = await readdir(join(opts.runDir, 'scenarios')).catch(() => [])
+  for (const id of scenarioDirs.sort()) {
+    const r = await readJson(unitResultPath(scenarioContainerDir(opts.runDir, id)), null)
     if (r) scenarioResults.push(r)
   }
   const counts = scenarioResults.reduce((acc, r) => {
@@ -1183,14 +1199,12 @@ async function runFinalReport(state, opts) {
   await writeJson(manifestPath, manifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
-  const runWithHistory = appendSpawnHistory(updatedRun, {
-    stage: 'final_report',
-    subagent: 'qa-run-summarizer',
-    manifest: manifestPath,
-    status: 'pending',
-    attempt: (run.spawn_history || []).filter(s => s.stage === 'final_report').length + 1,
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'final_report', subagent: 'qa-run-summarizer',
+    attempt: frSpawnCount + 1,
+    manifest_path: manifestPath, timestamp: nowIso(),
   })
-  await saveState({ ...state, task: updatedTask, run: runWithHistory })
+  await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -1198,7 +1212,8 @@ async function runSuggestionGeneration(state, opts) {
   const runId = state.run.run_id
   const strategyTestRunDir = state.run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runSuggestionGeneration: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  await (await import('./suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
+  const { manifestPath } = await (await import('./suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
+  console.log(`SPAWN_MANIFEST: ${manifestPath}`)
   return state
 }
 
@@ -1250,80 +1265,12 @@ async function main() {
     process.exit(1)
   }
 
-  // update-meta subcommand: orchestrator calls this to update nothing_durable flag on an existing meta file.
-  // Usage: node runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>
-  if (opts.stage === 'update-meta') {
-    if (!opts.runDir || !opts.metaId) {
-      console.error('Usage: runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>')
-      process.exit(1)
-    }
-    assertSafeId(opts.metaId, 'metaId')
-    const candidates = [
-      join(opts.runDir, `scenario_meta_${opts.metaId}.json`),
-      join(opts.runDir, `object_meta_${opts.metaId}.json`),
-    ]
-    let metaFilePath = null
-    for (const c of candidates) {
-      if (existsSync(c)) { metaFilePath = c; break }
-    }
-    if (!metaFilePath) {
-      console.error(`update-meta: no matching meta file for ${opts.metaId} (looked for scenario_meta_*/object_meta_*)`)
-      process.exit(2)
-    }
-    const current = await readJson(metaFilePath, {})
-    const next = { ...current, nothing_durable: opts.nothingDurable ?? true }
-    await writeJson(metaFilePath, next)
-    console.log(`[meta] Updated ${metaFilePath}`)
-    return
-  }
+  const { handleUpdateMeta, handleReconcile, handleMarkDispatched, handleCommitUnit } = await import('./runStageSubCommands.mjs')
 
-  // write-object-meta subcommand: orchestrator calls this after Stage 5 dispatch.
-  // Usage: node runStage.mjs write-object-meta <runDir> <objectName> --created <true|false> --object-result-path <path> [--findings-count N] ...
-  if (opts.stage === 'write-object-meta') {
-    if (!opts.runDir || !opts.objectName) {
-      console.error('Usage: runStage.mjs write-object-meta <runDir> <objectName> --created <true|false> --object-result-path <path> [--findings-count N] [--agent-name X] [--fallback-used true|false]')
-      process.exit(1)
-    }
-    assertSafeId(opts.objectName, 'objectName')
-    if (opts.findingsCount === undefined) {
-      console.error(`FINDINGS_COUNT_MISSING\n  object_name: ${opts.objectName}\n  Recovery: orchestrator must compute findings.jsonl line delta and pass --findings-count`)
-    }
-    await writeObjectMeta(opts.runDir, opts.objectName, {
-      created: opts.created ?? false,
-      object_result_path: opts.objectResultPath,
-      agent_name: opts.agentName,
-      agent_runtime: opts.agentRuntime,
-      fallback_used: opts.fallbackUsed ?? false,
-      findings_captured: opts.findingsCount === undefined ? null : opts.findingsCount,
-    })
-    console.log(`[meta] Written object_meta_${opts.objectName}.json`)
-    return
-  }
-
-  // write-meta subcommand: orchestrator calls this post-dispatch to record scenario metadata.
-  // Usage: node runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--findings-count N] [--fallback-used true] ...
-  if (opts.stage === 'write-meta') {
-    if (!opts.runDir || !opts.scenarioId) {
-      console.error('Usage: runStage.mjs write-meta <runDir> <scenarioId> [--wiki-articles N] [--findings-count N] ...')
-      process.exit(1)
-    }
-    if (opts.findingsCount === undefined) {
-      console.error(`FINDINGS_COUNT_MISSING\n  scenario_id: ${opts.scenarioId}\n  Recovery: orchestrator must compute findings.jsonl line delta and pass --findings-count`)
-    }
-    await writeScenarioMeta(opts.runDir, opts.scenarioId, {
-      wiki_articles: opts.wikiArticles,
-      lessons_in: opts.lessonsIn,
-      lessons_out: opts.lessonsOut,
-      agent_name: opts.agentName,
-      agent_runtime: opts.agentRuntime,
-      fallback_used: opts.fallbackUsed ?? false,
-      started_at: opts.startedAt,
-      completed_at: opts.completedAt,
-      findings_captured: opts.findingsCount === undefined ? null : opts.findingsCount,
-    })
-    console.log(`[meta] Written scenario_meta_${opts.scenarioId}.json`)
-    return
-  }
+  if (opts.stage === 'update-meta') { await handleUpdateMeta(opts); return }
+  if (opts.stage === 'reconcile') { await handleReconcile(opts); return }
+  if (opts.stage === 'mark-object-dispatched' || opts.stage === 'mark-scenario-dispatched') { await handleMarkDispatched(opts); return }
+  if (opts.stage === 'write-object-meta' || opts.stage === 'write-meta') { await handleCommitUnit(opts); return }
 
   const handler = STAGE_HANDLERS[opts.stage]
   if (!handler) {
@@ -1352,6 +1299,28 @@ async function main() {
       skip_confirm: process.env.QA_BROWSER_SKIP_CONFIRM === 'true',
     },
   })
+
+  // Disk is the source of truth (per-unit rework invariant 2). Reconcile
+  // before any stage handler reads task.json so handlers never see stale state.
+  // Skip for init (run dir does not yet exist) and reconcile (already runs it).
+  if (opts.stage !== 'init' && opts.stage !== 'reconcile') {
+    try {
+      const { reconcileFromDisk } = await import('./reconciler.mjs')
+      await reconcileFromDisk(opts.runDir)
+      state = await loadState(opts.runDir, {
+        runId: process.env.RUN_ID || 'unknown',
+        qaPlanPath: opts.qaPlan || process.env.QA_PLAN || '',
+        envs: envsFromEnv,
+        flags: state.task.flags,
+      })
+    } catch (err) {
+      if (/^LEGACY_LAYOUT/.test(err.message)) {
+        console.error(err.message)
+        process.exit(2)
+      }
+      throw err
+    }
+  }
 
   // --reconcile-progress / QA_BROWSER_RETRY_SKIPPED: lift any stage previously
   // marked 'skipped' back to 'pending' so it re-runs under the current orchestrator
@@ -1461,6 +1430,8 @@ if (import.meta.url === `file://${_realArgv1}`) {
  * Called by the orchestrator agent after each scenario dispatch (via SKILL.md instruction),
  * and exported for use in tests as a fixture helper.
  *
+ * @deprecated Writes the pre-2026-05 root-level layout (scenario_meta_<id>.json).
+ *   Retained only for backward-compatible test fixtures. New code must use commitUnit.
  * @param {string} runDir - Absolute path to the run directory
  * @param {string} scenarioId - e.g. 'scenario-03'
  * @param {object} fields - { wiki_articles, lessons_in, lessons_out, agent_name,
@@ -1485,9 +1456,11 @@ export async function writeScenarioMeta(runDir, scenarioId, fields = {}) {
 
 /**
  * I/O: write object_meta_<name>.json. Stage-5 analogue of writeScenarioMeta.
+ * @deprecated Writes the pre-2026-05 root-level layout (object_meta_<name>.json).
+ *   Retained only for backward-compatible test fixtures. New code must use commitUnit.
  */
 export async function writeObjectMeta(runDir, objectName, fields = {}) {
-  assertSafeId(objectName, 'objectName')
+  assertSafeUnitName(objectName, 'objectName')
   const meta = {
     object_name: objectName,
     object_result_path: fields.object_result_path ?? null,

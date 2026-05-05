@@ -32,6 +32,11 @@ describe('runExecution — D3 events', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-d3-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
+  function writeScenarioResult(runDir, scenarioId, body) {
+    mkdirSync(join(runDir, 'scenarios', scenarioId), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', scenarioId, 'result.json'), JSON.stringify(body))
+  }
+
   it('emits scenario_start when dispatching a scenario, scenario_end when consuming the result', () => {
     setupExecutionRun(runDir)
     // First call: dispatch scenario-01
@@ -47,9 +52,8 @@ describe('runExecution — D3 events', () => {
     expect(scenarioId).toBeTruthy()
     expect(startEv.id).toBe(scenarioId)
 
-    // Provide a scenario_result and re-resume — scenario_end should fire
-    writeFileSync(join(runDir, `scenario_result_${scenarioId}.json`),
-      JSON.stringify({ scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 }))
+    // Provide a scenario result (per-unit container) and re-resume — scenario_end should fire
+    writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 })
     spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
@@ -70,8 +74,7 @@ describe('runExecution — D3 events', () => {
     const startEv = firstEvents.find(e => e.kind === 'scenario_start')
     expect(startEv).toBeTruthy()
     const scenarioId = startEv.scenario_id
-    writeFileSync(join(runDir, `scenario_result_${scenarioId}.json`),
-      JSON.stringify({ scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 }))
+    writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 })
     spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })

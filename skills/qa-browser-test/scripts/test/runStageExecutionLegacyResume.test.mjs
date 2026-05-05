@@ -24,7 +24,9 @@ function setupLegacyRun(runDir, runId = 'LR-1') {
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'environment.json'),
     JSON.stringify({ envs: {}, project: runId, headless: true }))
-  writeFileSync(join(runDir, 'scenario_result_scenario-01.json'),
+  // Per-unit rework: result lives under scenarios/<id>/result.json.
+  mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+  writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
     JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 3, steps_pass: 3 }))
   // No test_progress.md, no qa_plan_input.md
 }

@@ -28,6 +28,7 @@ function setupRun({ objects, registryPath }) {
   return { task, run, state, opts: { runDir: tmpDir, registryPath, cliDefault: null, flagOverrides: {}, supportingOverrides: {}, runtimeProfiles: {} } }
 }
 
+
 describe('runProfileCollection — manifest emission', () => {
   it('emits spawn_manifest_profiles.json when registry is empty and prompts are needed', async () => {
     const { state, opts } = setupRun({
@@ -124,6 +125,7 @@ describe('runProfileCollection — empty objects', () => {
     expect(result.task.stages.profile_collection.status).toBe('skipped')
   })
 })
+
 
 describe('runStage subprocess — profile_collection', () => {
   it('emits SPAWN_MANIFEST on stdout and exits 0 when prompting is needed', () => {

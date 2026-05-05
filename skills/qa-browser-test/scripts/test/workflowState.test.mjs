@@ -13,9 +13,7 @@ import {
   isRunCompleted,
   beginStage,
   finishStage,
-  recordItemCompletion,
   listPendingItems,
-  appendSpawnHistory,
   beginStageWithEvent,
   finishStageWithEvent,
   resetStage,
@@ -78,10 +76,9 @@ describe('workflowState', () => {
   })
 
   describe('defaultRun', () => {
-    it('seeds strategy_test_run_dir as null and includes knowledge_save_completed_at', () => {
+    it('seeds strategy_test_run_dir as null', () => {
       const run = defaultRun('BCIN-2681')
       expect(run.strategy_test_run_dir).toBe(null)
-      expect(run).toHaveProperty('knowledge_save_completed_at', null)
     })
 
     it('does not include removed completion fields', () => {
@@ -111,13 +108,14 @@ describe('workflowState', () => {
   })
 
   describe('beginStage / finishStage', () => {
-    it('beginStage sets in_progress + started_at + last_active_stage', () => {
+    it('beginStage sets in_progress + started_at', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       const run = defaultRun('X')
       const { task: updatedTask, run: updatedRun } = beginStage(task, run, 'dependency_classification')
       expect(updatedTask.stages.dependency_classification.status).toBe('in_progress')
       expect(updatedTask.stages.dependency_classification.started_at).toBeTruthy()
-      expect(updatedRun.last_active_stage).toBe('dependency_classification')
+      // run is returned unchanged
+      expect(updatedRun).toBe(run)
       // Immutable
       expect(task.stages.dependency_classification.status).toBe('pending')
     })
@@ -129,7 +127,8 @@ describe('workflowState', () => {
       const { task: finished, run: finishedRun } = finishStage(started, run, 'init')
       expect(finished.stages.init.status).toBe('completed')
       expect(finished.stages.init.completed_at).toBeTruthy()
-      expect(finishedRun.init_completed_at).toBeTruthy()
+      // run is returned unchanged
+      expect(finishedRun).toBe(run)
     })
 
     it('finishStage with status=skipped sets skipped + skipped_reason', () => {
@@ -181,29 +180,6 @@ describe('workflowState', () => {
     })
   })
 
-  describe('recordItemCompletion', () => {
-    it('increments items_completed and removes itemKey from items_pending', () => {
-      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
-      const taskWithItems = {
-        ...task,
-        stages: {
-          ...task.stages,
-          object_creation: {
-            status: 'in_progress',
-            items_total: 3,
-            items_completed: 0,
-            items_pending: ['file_a.csv', 'file_b.csv', 'Dashboard-1'],
-          },
-        },
-      }
-      const updated = recordItemCompletion(taskWithItems, 'object_creation', 'file_a.csv')
-      expect(updated.stages.object_creation.items_completed).toBe(1)
-      expect(updated.stages.object_creation.items_pending).toEqual(['file_b.csv', 'Dashboard-1'])
-      // Immutable
-      expect(taskWithItems.stages.object_creation.items_completed).toBe(0)
-    })
-  })
-
   describe('listPendingItems', () => {
     it('returns items_pending array for a stage', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
@@ -223,26 +199,6 @@ describe('workflowState', () => {
     it('returns empty array when stage has no items_pending', () => {
       const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
       expect(listPendingItems(task, 'object_creation')).toEqual([])
-    })
-  })
-
-  describe('appendSpawnHistory', () => {
-    it('appends an entry to run.spawn_history immutably', () => {
-      const run = defaultRun('X')
-      const entry = { stage: 'test_plan', subagent: 'qa-test-planner', status: 'pending' }
-      const updated = appendSpawnHistory(run, entry)
-      expect(updated.spawn_history).toHaveLength(1)
-      expect(updated.spawn_history[0]).toEqual(entry)
-      // Immutable
-      expect(run.spawn_history).toHaveLength(0)
-    })
-
-    it('preserves existing history entries', () => {
-      const run = { ...defaultRun('X'), spawn_history: [{ stage: 'init', status: 'done' }] }
-      const updated = appendSpawnHistory(run, { stage: 'test_plan', status: 'pending' })
-      expect(updated.spawn_history).toHaveLength(2)
-      expect(updated.spawn_history[0].stage).toBe('init')
-      expect(updated.spawn_history[1].stage).toBe('test_plan')
     })
   })
 
@@ -305,10 +261,6 @@ describe('workflowState', () => {
       expect(t.stages.final_report).toEqual({ status: 'pending', started_at: null, completed_at: null })
     })
 
-    it('defaultRun has final_report_completed_at = null', () => {
-      expect(defaultRun('R1').final_report_completed_at).toBe(null)
-    })
-
     it('isRunCompleted requires final_report (not knowledge_save) to be done', () => {
       const t = defaultTask('R1', '/p', null, {})
       const withKs = updateStageStatus(t, 'knowledge_save', 'completed')
@@ -344,10 +296,6 @@ describe('workflowState', () => {
       })
     })
 
-    it('defaultRun exposes profile_collection_completed_at null by default', () => {
-      const run = defaultRun('R')
-      expect(run.profile_collection_completed_at).toBeNull()
-    })
   })
 
   describe('loadState / saveState round-trip (I/O)', () => {
@@ -534,15 +482,16 @@ describe('beginStageWithEvent / finishStageWithEvent', () => {
     expect(lines).toHaveLength(1)
   })
 
-  it('returns the same shape as the pure beginStage/finishStage', async () => {
+  it('beginStageWithEvent + finishStageWithEvent reflect pure stage transitions', async () => {
     const task = defaultTask('R1', '/p.md', null, {})
     const run = defaultRun('R1')
     const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'init', { runDir })
     expect(t1.stages.init.status).toBe('in_progress')
-    expect(r1.last_active_stage).toBe('init')
+    // run is returned unchanged
+    expect(r1).toBe(run)
     const { task: t2, run: r2 } = await finishStageWithEvent(t1, r1, 'init', { runDir })
     expect(t2.stages.init.status).toBe('completed')
-    expect(r2.init_completed_at).toBeTruthy()
+    expect(r2).toBe(r1)
   })
 
   it('finishStageWithEvent passes skipped status and skipped_reason through to finishStage', async () => {
@@ -670,5 +619,48 @@ describe('finishStageWithEvent — D1 end timestamp', () => {
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('defaultRun (narrowed by per-unit rework)', () => {
+  it('returns only immutable run metadata fields', () => {
+    const run = defaultRun('BCDA-8653')
+    expect(run).toEqual({
+      run_id: 'BCDA-8653',
+      strategy_test_run_dir: null,
+      started_at: expect.any(String),
+    })
+    expect(run).not.toHaveProperty('updated_at')
+    expect(run).not.toHaveProperty('last_active_stage')
+    expect(run).not.toHaveProperty('init_completed_at')
+    expect(run).not.toHaveProperty('object_creation_completed_at')
+    expect(run).not.toHaveProperty('spawn_history')
+    expect(run).not.toHaveProperty('summary')
+  })
+})
+
+describe('beginStage / finishStage no longer touch run', () => {
+  it('beginStage returns the run unchanged', () => {
+    const task = defaultTask('R', '/p', null, {})
+    const run = defaultRun('R')
+    const result = beginStage(task, run, 'init')
+    expect(result.run).toBe(run)
+  })
+  it('finishStage returns the run unchanged', () => {
+    const task = defaultTask('R', '/p', null, {})
+    const run = defaultRun('R')
+    const result = finishStage(task, run, 'init', { status: 'completed' })
+    expect(result.run).toBe(run)
+  })
+})
+
+describe('appendSpawnHistory and recordItemCompletion are removed', () => {
+  it('does not export appendSpawnHistory', async () => {
+    const mod = await import('../lib/workflowState.mjs')
+    expect(mod.appendSpawnHistory).toBeUndefined()
+  })
+  it('does not export recordItemCompletion', async () => {
+    const mod = await import('../lib/workflowState.mjs')
+    expect(mod.recordItemCompletion).toBeUndefined()
   })
 })

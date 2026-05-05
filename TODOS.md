@@ -381,6 +381,7 @@ These read clauses from `qa-object-creator.agent.md` that appear to have diverge
 **Context:** `skills/qa-browser-test/scripts/test/agentObjectCreatorUsageClause.test.mjs`
 
 **Priority:** P0
+**Completed:** v0.14.0.0 (2026-05-05) — agent files updated in Phase 5 of per-unit rework (PR #qa-browser-test-per-unit)
 
 ---
 

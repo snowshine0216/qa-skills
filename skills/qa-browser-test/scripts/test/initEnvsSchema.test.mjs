@@ -26,6 +26,7 @@ function cleanEnv(extra = {}) {
   return { ...cleaned, ...extra }
 }
 
+
 describe('Stage 1 init — multi-env environment.json', () => {
   it('writes envs structure (without passwords) when QA_BROWSER_ENVS_JSON is provided', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'init-envs-'))

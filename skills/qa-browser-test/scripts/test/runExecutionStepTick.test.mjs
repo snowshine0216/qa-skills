@@ -31,9 +31,11 @@ describe('runExecution — step tick + status summary', () => {
       writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
       writeFileSync(join(runDir, 'test_progress.md'),
         `# Test Progress — TICK-1\n\n## Status Summary\n- Total: 1\n- Completed: 0\n- Failed: 0\n- Pending: 1\n\n## Scenarios\n\n### scenario-01 — T (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] do x\n2. [ ] do y\n3. [ ] do z\n\n**Expected:** ok\n`)
-      writeFileSync(join(runDir, 'scenario_result_scenario-01.json'),
+      // Per-unit rework: result + meta live under scenarios/<id>/.
+      mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+      writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
         JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 3, steps_pass: 3, lessons: [], observations: [] }))
-      writeFileSync(join(runDir, 'scenario_meta_scenario-01.json'),
+      writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'meta.json'),
         JSON.stringify({ scenario_id: 'scenario-01', wiki_articles: 0, lessons_in: 0, lessons_out: 0, agent_name: 'qa-scenario-executor', agent_runtime: 'claude', fallback_used: false }))
 
       const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {

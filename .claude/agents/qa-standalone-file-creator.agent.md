@@ -18,22 +18,28 @@ Your task is to create exactly one file according to the specification provided 
 - Write ONLY the file content — no markdown wrapping, no explanations, no JSON
 - The directory already exists — do not run mkdir or create directories
 - Write to the exact absolute path specified in the prompt
-- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
 
-## Result-file timestamps
+## Env vars
 
-Alongside the data file you create, also write a sidecar
-`<runDir>/standalone_result_<file_name>.json` with:
+The orchestrator supplies the absolute path via one env var on your subagent process:
+- `$QA_BROWSER_USAGE_PATH` — write the JSON usage sidecar here as your final action.
+
+## Usage Sidecar (REQUIRED — final action)
+
+Write `$QA_BROWSER_USAGE_PATH` with:
 
 ```json
 {
-  "file_name": "test_prompt_3col.csv",
-  "status": "created" | "failed",
-  "started_at": "<ISO-8601>",
-  "completed_at": "<ISO-8601>"
+  "agent": "qa-standalone-file-creator",
+  "object_name": "$QA_BROWSER_UNIT_ID",
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cache_read_tokens": 0,
+  "cache_creation_tokens": 0,
+  "tool_uses": 0,
+  "duration_ms": 0,
+  "model": "<model id>"
 }
 ```
 
-The data file itself must remain free of any markdown — the timestamps and
-status live in this sidecar so the cost tracker can attribute wall-clock
-time to this stage.
+Use 0 for any field you cannot determine. The data file itself must remain free of any markdown — usage lives in the sidecar.

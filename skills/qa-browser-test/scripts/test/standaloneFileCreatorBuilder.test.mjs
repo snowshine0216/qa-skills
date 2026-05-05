@@ -165,3 +165,29 @@ describe('buildStandaloneFileCreatorRequest', () => {
       .toThrow(/strategyTestRunDir/)
   })
 })
+
+describe('buildStandaloneFileCreatorRequest (per-unit rework)', () => {
+  it('writes the file content to test-data/<target_path>', () => {
+    const req = buildStandaloneFileCreatorRequest(
+      { name: 'data.csv', target_path: 'test-data/data.csv', format: 'csv', creation_spec: {} },
+      '/runs/R', 0, { strategyTestRunDir: '/st' },
+    )
+    expect(req.openclaw.args.output_file).toBe('/runs/R/test-data/data.csv')
+  })
+  it('emits env with QA_BROWSER_USAGE_PATH = test-data/<name>.usage.json', () => {
+    const req = buildStandaloneFileCreatorRequest(
+      { name: 'data.csv', target_path: 'test-data/data.csv', format: 'csv', creation_spec: {} },
+      '/runs/R', 0, { strategyTestRunDir: '/st' },
+    )
+    expect(req.openclaw.env.QA_BROWSER_USAGE_PATH).toBe('/runs/R/test-data/data.csv.usage.json')
+    expect(req.openclaw.env.QA_BROWSER_UNIT_ID).toBe('data.csv')
+  })
+  it('prompt instructs subagent to write a JSON usage sidecar', () => {
+    const prompt = buildStandaloneFileCreatorPrompt(
+      { name: 'data.csv', target_path: 'test-data/data.csv', format: 'csv', creation_spec: {} },
+      '/runs/R', { strategyTestRunDir: '/st' },
+    )
+    expect(prompt).toMatch(/Usage Sidecar/)
+    expect(prompt).toMatch(/\$QA_BROWSER_USAGE_PATH/)
+  })
+})
