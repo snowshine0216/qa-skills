@@ -28,6 +28,7 @@ skills/jira-cli/             Jira CLI integration
 skills/confluence/           Confluence page publish/update
 skills/github/               GitHub PR and issue integration
 skills/daily-update/         Daily activity update — fetches Jira, Confluence, and GitHub data and generates a stats-driven Markdown report
+AGENTS.md                    AI tool configuration for Claude Code, Codex, and Copilot (rules, quality gates, library conventions)
 Jenkinsfile                  Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
 ```
 
@@ -224,7 +225,9 @@ Skills are stored in `skills/` but IDEs and AI assistants look for them in speci
 
 `.github/skills` is already symlinked to `skills/` in this repo. Skills appear as `/` slash commands in Copilot Chat and the Claude Code VS Code extension automatically.
 
-To recreate if missing:
+`.github/agents/` contains agent definition files for GitHub Copilot's native agent mode (`qa-object-creator`, `qa-scenario-executor`, `qa-standalone-file-creator`, `qa-plan-eval-case-runner`). These are kept in sync with `.claude/agents/` — both locations must be updated when an agent changes.
+
+To recreate the skills symlink if missing:
 
 ```bash
 ln -s ../skills .github/skills

@@ -104,6 +104,7 @@
 
 **Copilot (default, SUBAGENT_RUNTIME=copilot):**
 - Define the agent in `.github/agents/<name>.agent.md` with a `model:` field
+- Mirror the same file to `.claude/agents/<name>.agent.md` so Claude Code can also discover it
 - SKILL.md uses `runSubagent({ agentName: "<name>", prompt: "..." })`
 - Add `agentName: "<name>"` to `openclaw` entry in spawn manifests; omit `model`
 - The `model:` field in `.agent.md` is only respected when invoked by `agentName`
