@@ -6,11 +6,14 @@ import {
   applyEvalFixtureIssueFilter,
   isPhase3ResumeAfterDispatch,
   logBypassEntries,
+  OrchestratorMaxAttemptsError,
+  runSpawnPhase,
   runValidations,
   seedOutputDraftCopy,
   writeXmindmarkCompanion,
 } from '../lib/runPhase.mjs'
 import { defaultRun } from '../lib/workflowState.mjs'
+import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 
 describe('runValidations', () => {
   it('writes post_validation.json with every validator result and throws first failure', async () => {
@@ -257,6 +260,190 @@ describe('writeXmindmarkCompanion', () => {
       } finally {
         consoleSpy.mockRestore()
       }
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('OrchestratorMaxAttemptsError', () => {
+  it('exposes phaseId and ceiling and includes pointer to problems_log P5 in message', () => {
+    const err = new OrchestratorMaxAttemptsError('phase4a', 5)
+    expect(err.phaseId).toBe('phase4a')
+    expect(err.ceiling).toBe(5)
+    expect(err.message).toContain('phase4a')
+    expect(err.message).toContain('5')
+    expect(err.message).toContain('problems_log.md P5')
+    expect(err.message).toContain('improvement_suggestions.md #1')
+    expect(err).toBeInstanceOf(Error)
+  })
+})
+
+function buildSpawnPhaseFixture(phaseId, taskOverrides = {}) {
+  const runDir = mkdtempSync(join(tmpdir(), `runspawn-${phaseId}-`))
+  mkdirSync(join(runDir, 'drafts'), { recursive: true })
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+
+  const baseTask = {
+    feature_id: 'TEST-1',
+    primary_feature_id: 'TEST-1',
+    run_key: 'guard-1',
+    overall_status: 'in_progress',
+    current_phase: 'phase_3_coverage_mapping',
+    report_state: 'CONTEXT_ONLY',
+    selected_mode: 'auto',
+    requested_source_families: ['jira'],
+    completed_source_families: ['jira'],
+    has_supporting_artifacts: false,
+    spawn_plan: [],
+    artifacts: {},
+    latest_draft_version: null,
+    latest_draft_path: null,
+    latest_draft_phase: null,
+    latest_review_version: null,
+    latest_validation_version: null,
+    phase4a_round: 0,
+    phase4b_round: 0,
+    phase5a_round: 0,
+    phase5b_round: 0,
+    phase6_round: 0,
+    phase4a_disk_round: 0,
+    phase4b_disk_round: 0,
+    phase5a_disk_round: 0,
+    phase5b_disk_round: 0,
+    phase6_disk_round: 0,
+    phase4a_attempts: 0,
+    phase4b_attempts: 0,
+    phase5a_attempts: 0,
+    phase5b_attempts: 0,
+    phase6_attempts: 0,
+    return_to_phase: null,
+    rerun_active_for_phase: '',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    ...taskOverrides,
+  }
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(baseTask, null, 2))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+    run_key: 'guard-1',
+    blocking_issues: [],
+    advisories: [],
+    bypass_audit_log: [],
+    spawn_history: [],
+    updated_at: new Date().toISOString(),
+  }, null, 2))
+  return runDir
+}
+
+async function callSpawnPhase(runDir, phaseId) {
+  try {
+    await runSpawnPhase('TEST-1', runDir, phaseId)
+  } catch (err) {
+    if (err instanceof OrchestratorSpawnSignal) return
+    throw err
+  }
+}
+
+async function withEnvOverride(overrides, fn) {
+  const previous = {}
+  for (const [k, v] of Object.entries(overrides)) {
+    previous[k] = process.env[k]
+    if (v === undefined) delete process.env[k]
+    else process.env[k] = String(v)
+  }
+  try {
+    await fn()
+  } finally {
+    for (const [k, v] of Object.entries(previous)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  }
+}
+
+describe('runSpawnPhase — max-attempts guardrail', () => {
+  it('5 successive calls increment phase4a_attempts to 5 without throwing', async () => {
+    const runDir = buildSpawnPhaseFixture('phase4a')
+    try {
+      await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator', FQPO_PHASE_MAX_ATTEMPTS: undefined }, async () => {
+        for (let i = 0; i < 5; i++) {
+          await callSpawnPhase(runDir, 'phase4a')
+        }
+      })
+      const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(taskAfter.phase4a_attempts).toBe(5)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('6th call throws OrchestratorMaxAttemptsError with phase id and ceiling in message', async () => {
+    const runDir = buildSpawnPhaseFixture('phase4a', { phase4a_attempts: 5 })
+    try {
+      let caught = null
+      await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator', FQPO_PHASE_MAX_ATTEMPTS: undefined }, async () => {
+        try {
+          await runSpawnPhase('TEST-1', runDir, 'phase4a')
+        } catch (err) {
+          caught = err
+        }
+      })
+      expect(caught).toBeInstanceOf(OrchestratorMaxAttemptsError)
+      expect(caught.phaseId).toBe('phase4a')
+      expect(caught.ceiling).toBe(5)
+      expect(caught.message).toContain('phase4a')
+      expect(caught.message).toContain('5')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase advance resets phase4a_attempts to 0 (early-return branch)', async () => {
+    const runDir = buildSpawnPhaseFixture('phase4a', {
+      current_phase: 'phase_4b_top_category_draft',
+      phase4a_attempts: 3,
+    })
+    try {
+      await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator' }, async () => {
+        await runSpawnPhase('TEST-1', runDir, 'phase4a')
+      })
+      const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(taskAfter.phase4a_attempts).toBe(0)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('FQPO_PHASE_MAX_ATTEMPTS=2 lowers the ceiling so the 3rd call throws', async () => {
+    const runDir = buildSpawnPhaseFixture('phase4a')
+    try {
+      let caught = null
+      await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator', FQPO_PHASE_MAX_ATTEMPTS: '2' }, async () => {
+        await callSpawnPhase(runDir, 'phase4a')
+        await callSpawnPhase(runDir, 'phase4a')
+        try {
+          await runSpawnPhase('TEST-1', runDir, 'phase4a')
+        } catch (err) {
+          caught = err
+        }
+      })
+      expect(caught).toBeInstanceOf(OrchestratorMaxAttemptsError)
+      expect(caught.ceiling).toBe(2)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('FQPO_PHASE_MAX_ATTEMPTS=0 disables the guardrail (100 calls still do not throw)', async () => {
+    const runDir = buildSpawnPhaseFixture('phase4a')
+    try {
+      await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator', FQPO_PHASE_MAX_ATTEMPTS: '0' }, async () => {
+        for (let i = 0; i < 100; i++) {
+          await callSpawnPhase(runDir, 'phase4a')
+        }
+      })
+      const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(taskAfter.phase4a_attempts).toBe(100)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
