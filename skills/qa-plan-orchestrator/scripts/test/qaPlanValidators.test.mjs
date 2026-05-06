@@ -23,6 +23,7 @@ import {
   validateArtifactInventoryCoverage,
   parseJourneySynthesisTableRows,
   validateNoDraftUsageSection,
+  validatePhase4aSubcategoryDraft,
 } from '../lib/qaPlanValidators.mjs'
 
 // ---------------------------------------------------------------------------
@@ -1744,5 +1745,92 @@ describe('draft Usage prohibition', () => {
     const result = validateNoDraftUsageSection('# Plan\n\n- EndToEnd\n')
     expect(result.ok).toBe(true)
     expect(result.failures).toHaveLength(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Bug #3: validatePhase4aSubcategoryDraft — Explicit Exclusions exemption
+// ---------------------------------------------------------------------------
+
+describe('validatePhase4aSubcategoryDraft — Explicit Exclusions exemption (Bug #3)', () => {
+  const MINIMAL_VALID_PHASE4A = `
+## Subcategory A
+- <P1> Scenario one
+    - Open the dashboard from a Library card.
+        - The dashboard renders with all panels.
+`
+
+  it('passes a draft whose only extra top-level bullets are in the exclusions section', () => {
+    const draft = MINIMAL_VALID_PHASE4A + `
+## Explicit Exclusions
+
+- Authoring-mode bookmark creation is deferred to Phase 2.
+- Batch / multi-select convert is deferred.
+- Report-type Personal View open is out of scope.
+`
+    const result = validatePhase4aSubcategoryDraft(draft)
+    expect(result.ok).toBe(true)
+    expect(result.failures).toEqual([])
+  })
+
+  it('still fails when a NON-exclusion top-level bullet is missing a scenario layer', () => {
+    const draft = MINIMAL_VALID_PHASE4A + `
+
+- Missing scenario here
+
+## Explicit Exclusions
+
+- Authoring-mode is deferred.
+`
+    const result = validatePhase4aSubcategoryDraft(draft)
+    expect(result.ok).toBe(false)
+    expect(result.failures.some((f) => f.includes('missing a scenario layer'))).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Bug #4: validateExecutableSteps — camelCase product name allow-list
+// ---------------------------------------------------------------------------
+
+describe('validateExecutableSteps — camelCase product name allow-list (Bug #4)', () => {
+  // Minimal structure that satisfies validateExecutableSteps structural requirements:
+  // indent 8  → triggers hasCamelCaseImplementationToken check
+  // indent 12 → counted as atomic action step (>= 12 required)
+  // indent 16 → counted as observable expected outcome (>= 16 required)
+  const mkDraft = (actionLine) => `
+- Topic
+        ${actionLine}
+            - Perform the relevant interaction.
+                - The expected result renders correctly.
+`
+
+  it('does not flag iPhone in an action step', () => {
+    const result = validateExecutableSteps(mkDraft('- Sign in to Library Mobile on iPhone or iPad as the owner.'))
+    const camelFailures = (result.failures || []).filter(
+      (f) => f.includes('Implementation-heavy wording') && (f.includes('iPhone') || f.includes('iPad')),
+    )
+    expect(camelFailures).toEqual([])
+  })
+
+  it('does not flag iPad in an action step', () => {
+    const result = validateExecutableSteps(mkDraft('- Open the Library app on iPad and navigate to the subscription blade.'))
+    const camelFailures = (result.failures || []).filter(
+      (f) => f.includes('Implementation-heavy wording') && f.includes('iPad'),
+    )
+    expect(camelFailures).toEqual([])
+  })
+
+  it('does not flag MicroStrategy in an action step', () => {
+    const result = validateExecutableSteps(mkDraft('- Sign in to MicroStrategy Library with valid credentials.'))
+    const camelFailures = (result.failures || []).filter(
+      (f) => f.includes('Implementation-heavy wording') && f.includes('MicroStrategy'),
+    )
+    expect(camelFailures).toEqual([])
+  })
+
+  it('still flags genuine camelCase tokens like saveStateToLocalStorage', () => {
+    const result = validateExecutableSteps(mkDraft('- Call saveStateToLocalStorage before navigating away.'))
+    const camelFailures = (result.failures || []).filter((f) => f.includes('Implementation-heavy wording'))
+    expect(camelFailures.length).toBeGreaterThan(0)
   })
 })
