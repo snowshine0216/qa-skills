@@ -112,48 +112,32 @@ Proceed to **Phase 3**.
 
 ## Browser Tool Detection
 
-Before starting Phase 3, detect which browser tool is available. **gstack browse (`$B`) is preferred**; fall back to VS Code MCP browser tools only if `$B` is not available.
+For Phase 3 browser verification, always use **`playwright-cli` via CDP attachment** to the user's running Chrome session.
 
 ```bash
-# Detect gstack browse binary
-_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
-B=""
-[ -n "$_ROOT" ] && [ -x "$_ROOT/.claude/skills/gstack/browse/dist/browse" ] && B="$_ROOT/.claude/skills/gstack/browse/dist/browse"
-[ -z "$B" ] && [ -x "$HOME/.claude/skills/gstack/browse/dist/browse" ] && B="$HOME/.claude/skills/gstack/browse/dist/browse"
-if [ -x "$B" ]; then
-  echo "BROWSER_MODE=gstack"
-  echo "B=$B"
-else
-  echo "BROWSER_MODE=mcp"
-fi
+# Attach to the user's running Chrome via CDP (run this first)
+playwright-cli attach --cdp=chrome
+BROWSER_MODE=playwright
 ```
 
-Set `BROWSER_MODE` for the rest of the session:
+If attach fails, check that Chrome is running with `--remote-debugging-port=9222`. Escalate to the user if still failing.
 
-| `BROWSER_MODE` | Tools available | How to use |
-|----------------|-----------------|------------|
-| `gstack` | `$B goto`, `$B snapshot`, `$B click`, `$B fill`, `$B js`, `$B screenshot`, `$B text`, `$B hover`, `$B wait`, `$B handoff` | Bash tool — run `$B <command>` |
-| `mcp` | `open_browser_page`, `read_page`, `run_playwright_code`, `navigate_page`, `click_element`, `type_in_page`, `screenshot` | MCP tools (VS Code Copilot) |
+**playwright-cli command reference:**
 
-**Command mapping (gstack browse → MCP fallback):**
+| Action | Command |
+|--------|---------|
+| Navigate to URL | `playwright-cli goto <url>` |
+| Accessibility snapshot | `playwright-cli snapshot` |
+| Take screenshot | `playwright-cli screenshot <path>` |
+| Click element | `playwright-cli click '<selector>'` |
+| Fill input | `playwright-cli fill '<selector>' '<value>'` |
+| Run JavaScript | `playwright-cli eval '<js expression>'` |
+| Machine-readable JS output | `playwright-cli --raw eval '<js expression>'` |
+| Wait for selector | `playwright-cli eval 'async () => { const el = await page.waitForSelector("<sel>", {timeout:10000}); return !!el; }'` |
+| Read page text | `playwright-cli eval '() => document.body.innerText'` |
+| Check visibility | `playwright-cli --raw eval '() => !!document.querySelector("<sel>")'` |
 
-| Action | gstack browse (`$B`) | MCP fallback |
-|--------|----------------------|--------------|
-| Open / navigate to URL | `$B goto <url>` | `open_browser_page(url)` or `navigate_page(url)` |
-| Read page state (accessibility tree) | `$B snapshot -i` | `read_page()` |
-| Read page text | `$B text` | `read_page()` |
-| Click element | `$B click <sel\|@ref>` | `click_element(sel)` |
-| Fill input | `$B fill <sel\|@ref> <value>` | `type_in_page(sel, val)` |
-| Run JavaScript | `$B js <expr>` | `run_playwright_code(...)` |
-| Take screenshot | `$B screenshot <path>` | `screenshot(path)` |
-| Hover element | `$B hover <sel\|@ref>` | `run_playwright_code("await page.hover(...)")` |
-| Wait for element | `$B wait <sel>` | `run_playwright_code("await page.waitForSelector(...)")` |
-| Check element state | `$B is visible <sel>` | `run_playwright_code("await page.isVisible(...)")` |
-| View screenshot | Read tool on the PNG path | `view_image(path)` |
-| Diff before/after | `$B snapshot -D` | Two `read_page()` calls + manual diff |
-| Handle CAPTCHA/2FA | `$B handoff "reason"` then `$B resume` | Ask user to complete manually |
-
-> **All reference files below use gstack browse (`$B`) as the primary syntax.** Each section includes an "MCP fallback" note showing the equivalent MCP tool call. Use the mapping above when `BROWSER_MODE=mcp`.
+> **All reference files below use `playwright-cli` commands as the primary syntax.**
 
 ---
 
@@ -172,8 +156,11 @@ After `phase2.sh --post` completes and `context/fix_plan.json` is written:
    - Read `references/phase4-playwright-snippets.md` → for other UI manipulations
 
 3. Observe actual UI state at the point of failure:
-   - **gstack:** `$B screenshot /tmp/fix-evidence.png` + `$B snapshot -i` + `$B js <expr>`
-   - **MCP fallback:** `screenshot(path)` + `read_page()` + `run_playwright_code(...)`
+   ```bash
+   playwright-cli screenshot /tmp/fix-evidence.png
+   playwright-cli snapshot
+   playwright-cli --raw eval '<js expression to inspect specific element>'
+   ```
 
 4. Cross-check both signals (error output + browser observation) against plan's `oldValue`/`newValue` — update plan if actual value differs from either
 
