@@ -3,11 +3,11 @@
 ## [0.14.1.0] - 2026-05-06
 
 ### Fixed
-- **Orchestrator resume-loop fix** (`qa-plan-orchestrator`): split `task.phaseX_round` into two disjoint fields — `phaseX_round` (validated round, written only by post-validation) and `phaseX_disk_round` (highest draft on disk, written only by `syncTaskDraftState`). `getNextPhaseRound` now correctly targets the unvalidated on-disk draft for post-validation instead of skipping ahead to spawn a phantom next-round file. Fixes diverging `--resume` loops that repeatedly re-emitted spawn manifests.
-- **Cost-report round tracking** (`qa-plan-orchestrator`): `completedRounds` now includes `disk_round` so agent-generated drafts that haven't been post-validated yet are still included in cost reports.
+- **Orchestrator resume-loop fix** (`qa-plan-orchestrator`): `--resume` no longer diverges — runs now correctly pick up from the last unvalidated draft on disk instead of skipping ahead and re-spawning the same phase manifest on every resume. Root cause: `phaseX_round` (post-validation counter) and `phaseX_disk_round` (on-disk draft index) are now tracked as separate fields so `getNextPhaseRound` always targets the right file.
+- **Cost-report round tracking** (`qa-plan-orchestrator`): Cost reports now include drafts that are on disk but not yet post-validated, so usage is tracked for in-progress rounds. Previously, `completedRounds` only counted fully-validated rounds, silently missing agent work between spawn and post-validation.
 
 ### Added
-- **Per-phase max-attempts guardrail** (`qa-plan-orchestrator`): `runSpawnPhase` now tracks `task.phaseX_attempts` and throws `OrchestratorMaxAttemptsError` after a configurable ceiling (default 5, override with `FQPO_PHASE_MAX_ATTEMPTS`). Prevents diverging resume loops from running indefinitely; resets to 0 when the phase advances. See `output/qa-plan-orchestrator/<issue>/problems_log.md` for diagnostics.
+- **Per-phase max-attempts guardrail** (`qa-plan-orchestrator`): Each phase now stops after 5 spawn attempts if progress stalls, instead of running indefinitely. Override the ceiling with `FQPO_PHASE_MAX_ATTEMPTS`. When the limit is hit, diagnostics are written to `output/qa-plan-orchestrator/<issue>/problems_log.md`. The counter resets automatically when the phase advances.
 
 ## [0.14.0.0] - 2026-05-05
 
