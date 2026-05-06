@@ -88,6 +88,24 @@ output/qa-plan-orchestrator/BCIN-1234/
     └── qa_plan_phase6_r1.md
 ```
 
+## Pre-flight
+
+Before Phase 1 spawns UX/browser evidence agents, run a 4-step probe to avoid
+300-second timeouts from an unstarted Chrome extension or computer-use daemon.
+
+See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
+for the full decision matrix. Summary:
+
+| Step | Tool | Budget | On failure |
+|------|------|--------|------------|
+| 1 | `mcp__Claude_in_Chrome__list_connected_browsers` | 5 s | skip to Step 4 |
+| 2 | `mcp__computer-use__request_access` (Chrome) | 30 s | → Step 3 |
+| 3 | `playwright-cli attach --cdp=chrome` | 10 s | → Step 4 |
+| 4 | Figma sub-agent only (API, never blocks) | — | (canonical fallback) |
+
+**The run must never block on Steps 1–3.** If all browser probes fail, proceed
+with Figma API evidence only — Phase 1 continues without screenshot capture.
+
 ## Wiki Knowledge Integration (bidirectional)
 
 The orchestrator reads from and writes to the `strategy-knowledge` wiki. See
