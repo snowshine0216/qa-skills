@@ -28,6 +28,31 @@ const BANNED_VAGUE_PHRASES = [
   'check the feature',
 ];
 
+// Well-known camelCase product names that are NOT implementation tokens.
+// Extend when new false-positives are reported.
+const CAMEL_CASE_PRODUCT_NAME_ALLOWLIST = new Set([
+  'iPhone',
+  'iPad',
+  'iOS',
+  'macOS',
+  'iCloud',
+  'iMessage',
+  'iWatch',
+  'MicroStrategy',
+  'eBay',
+  'LinkedIn',
+  'GitHub',
+  'YouTube',
+  'PowerPoint',
+  'JavaScript',
+  'TypeScript',
+  'PostgreSQL',
+  'MySQL',
+  'MongoDB',
+  'OpenAI',
+  'ChatGPT',
+])
+
 const GENERIC_EXPECTED_RESULT_PHRASES = [
   'remains usable',
   'works correctly',
@@ -293,7 +318,13 @@ function scenarioBlocks(content) {
 }
 
 function hasCamelCaseImplementationToken(line) {
-  return /[a-z]+[A-Z][A-Za-z0-9]+/.test(line);
+  const camelPattern = /[a-z]+[A-Z][A-Za-z0-9]+/
+  // Split into whitespace-separated tokens; strip leading/trailing punctuation so
+  // "iPhone," and "iPad." resolve to "iPhone" / "iPad" before the allow-list check.
+  const words = (line.match(/\S+/g) || []).map((w) =>
+    w.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, ''),
+  )
+  return words.some((word) => camelPattern.test(word) && !CAMEL_CASE_PRODUCT_NAME_ALLOWLIST.has(word))
 }
 
 function hasAllCapsAcronymToken(line) {
