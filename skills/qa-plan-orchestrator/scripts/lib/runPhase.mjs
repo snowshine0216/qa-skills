@@ -2,6 +2,7 @@
 import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildPhase4aBreakdown } from './phase4aBreakdown.mjs'
 import {
   applyRequestModel,
   appendAdvisory,
@@ -1414,6 +1415,18 @@ function researchArtifactFilename(kind, topic, featureId) {
     return `deep_research_${kind}_library_vs_workstation_gap_${featureId}.md`
   }
   return `deep_research_${kind}_${topic}_${featureId}.md`
+}
+
+// Exported so tests and post-phase hooks can write the Phase 4a subcategory breakdown.
+// Reads the latest phase4a draft from runDir, computes per-subcategory metrics, and
+// writes phase4a_subcategory_breakdown.json. No-ops silently when the draft is missing.
+export async function writePhase4aBreakdown(_featureId, runDir, totalDurationMs) {
+  const draftPath = await findLatestPhaseDraftPath(runDir, 'phase4a')
+  if (!draftPath) return
+  const draft = await readFile(draftPath, 'utf8').catch(() => '')
+  if (!draft) return
+  const breakdown = buildPhase4aBreakdown(draft, totalDurationMs)
+  await writeFile(join(runDir, 'phase4a_subcategory_breakdown.json'), JSON.stringify(breakdown, null, 2), 'utf8')
 }
 
 if (fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
