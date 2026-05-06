@@ -171,6 +171,8 @@ export function defaultTask(featureId, runKey) {
     phase5a_disk_round: 0,
     phase5b_disk_round: 0,
     phase6_disk_round: 0,
+    phase1_attempts: 0,
+    phase3_attempts: 0,
     phase4a_attempts: 0,
     phase4b_attempts: 0,
     phase5a_attempts: 0,

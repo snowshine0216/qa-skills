@@ -76,17 +76,17 @@ import { notifyFeishu, notifyTeams } from './notify.mjs'
 import { toSnakeCase } from './validatorLabels.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
-  constructor(phaseId, ceiling) {
+  constructor(phaseId, ceiling, featureId) {
     super(
       `Phase ${phaseId} exceeded max attempts (${ceiling}). ` +
       'This usually means the resume loop has diverged. ' +
-      'See output/qa-plan-orchestrator/BCDA-9155/problems_log.md P5 and ' +
-      'improvement_suggestions.md #1. ' +
-      'Inspect drafts/ and task.json round counters before retrying.'
+      `See output/qa-plan-orchestrator/${featureId ?? '<featureId>'}/problems_log.md and ` +
+      'task.json round counters before retrying.'
     )
     this.name = 'OrchestratorMaxAttemptsError'
     this.phaseId = phaseId
     this.ceiling = ceiling
+    this.featureId = featureId
   }
 }
 
@@ -505,7 +505,7 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
   state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
   await saveState(state)
   if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
-    throw new OrchestratorMaxAttemptsError(phaseId, ceiling)
+    throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
   }
 
   if (phaseId === 'phase3' && !(await isPhase3ResumeAfterDispatch(runDir))) {

@@ -267,14 +267,15 @@ describe('writeXmindmarkCompanion', () => {
 })
 
 describe('OrchestratorMaxAttemptsError', () => {
-  it('exposes phaseId and ceiling and includes pointer to problems_log P5 in message', () => {
-    const err = new OrchestratorMaxAttemptsError('phase4a', 5)
+  it('exposes phaseId, ceiling, featureId and includes dynamic run-dir pointer in message', () => {
+    const err = new OrchestratorMaxAttemptsError('phase4a', 5, 'TEST-999')
     expect(err.phaseId).toBe('phase4a')
     expect(err.ceiling).toBe(5)
+    expect(err.featureId).toBe('TEST-999')
     expect(err.message).toContain('phase4a')
     expect(err.message).toContain('5')
-    expect(err.message).toContain('problems_log.md P5')
-    expect(err.message).toContain('improvement_suggestions.md #1')
+    expect(err.message).toContain('TEST-999')
+    expect(err.message).toContain('problems_log.md')
     expect(err).toBeInstanceOf(Error)
   })
 })
