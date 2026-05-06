@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, existsSync, rmSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -10,13 +10,17 @@ const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 describe('runPhase.mjs CLI smoke test', () => {
   it('exits non-zero and writes nothing when given an unsupported phase — not silent 0', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runphase-smoke-'))
-    const result = spawnSync(
-      process.execPath,
-      ['scripts/lib/runPhase.mjs', 'phaseXXX', 'TEST-1', runDir],
-      { cwd: SKILL_ROOT, timeout: 10_000, env: { ...process.env } }
-    )
-    expect(result.status).not.toBe(0)
-    expect(existsSync(join(runDir, 'task.json'))).toBe(false)
+    try {
+      const result = spawnSync(
+        process.execPath,
+        ['scripts/lib/runPhase.mjs', 'phaseXXX', 'TEST-1', runDir],
+        { cwd: SKILL_ROOT, timeout: 10_000, env: { ...process.env } }
+      )
+      expect(result.status).not.toBe(0)
+      expect(existsSync(join(runDir, 'task.json'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 
   it('exits non-zero when phase and feature args are omitted — main guard fires', () => {
@@ -30,6 +34,7 @@ describe('runPhase.mjs CLI smoke test', () => {
 
   it('post-validates an on-disk draft on resume — does not re-emit a manifest', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runphase-resume-smoke-'))
+    try {
 
     const draftDir = join(runDir, 'drafts')
     const contextDir = join(runDir, 'context')
@@ -107,5 +112,8 @@ describe('runPhase.mjs CLI smoke test', () => {
     // No phantom r2 should be created.
     const draftsAfter = readdirSync(draftDir)
     expect(draftsAfter).not.toContain('qa_plan_phase4a_r2.md')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 })

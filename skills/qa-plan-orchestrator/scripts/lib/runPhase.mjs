@@ -496,18 +496,6 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
     return
   }
 
-  // Per-phase max-attempts guardrail. Counts every entry into runSpawnPhase
-  // for this phaseId across --resume cycles. A diverging resume loop will
-  // increment without bound; this stops it after `ceiling` attempts.
-  // Reset to 0 on phase advance (above). Default ceiling 5; override via
-  // FQPO_PHASE_MAX_ATTEMPTS=N (use 0 to disable).
-  const ceiling = Number(process.env.FQPO_PHASE_MAX_ATTEMPTS ?? 5)
-  state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
-  await saveState(state)
-  if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
-    throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
-  }
-
   if (phaseId === 'phase3' && !(await isPhase3ResumeAfterDispatch(runDir))) {
     await preparePhase3Artifacts(featureId, runDir, state)
     await saveState(state)
@@ -516,10 +504,30 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
   if (phaseId === 'phase1') {
     if (process.env.EVAL_FIXTURES_DIR) {
       // Fixtures already copied by phase0 bypass; skip agent spawning entirely
-      // (before OrchestratorSpawnSignal can fire)
+      // (before OrchestratorSpawnSignal can fire). Does not count as an attempt
+      // so the guardrail is not triggered by intentional no-ops.
       console.log('PHASE_ALREADY_COMPLETE: phase1 (eval mode)')
       return
     }
+  }
+
+  // Per-phase max-attempts guardrail. Counts every real spawn entry into
+  // runSpawnPhase across --resume cycles. A diverging resume loop will
+  // increment without bound; this stops it after `ceiling` attempts.
+  // Reset to 0 on phase advance (above). Default ceiling 5; override via
+  // FQPO_PHASE_MAX_ATTEMPTS=N (use 0 to disable, empty/invalid → default).
+  const _rawMaxAttempts = process.env.FQPO_PHASE_MAX_ATTEMPTS
+  const _parsedMaxAttempts = _rawMaxAttempts !== undefined && _rawMaxAttempts.trim() !== ''
+    ? parseInt(_rawMaxAttempts.trim(), 10)
+    : NaN
+  const ceiling = Number.isFinite(_parsedMaxAttempts) ? _parsedMaxAttempts : 5
+  state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
+  await saveState(state)
+  if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
+    throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
+  }
+
+  if (phaseId === 'phase1') {
     await spawnPhase1Agents(featureId, runDir, state)
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
     requireOrchestratorBridge(phaseId)
