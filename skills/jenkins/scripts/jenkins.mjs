@@ -55,6 +55,8 @@ export function parseArgs(argv) {
     download: null,
     failOnFailures: false,
     threshold: null,
+    script: null,
+    scriptFile: null,
   }
 
   let i = 0
@@ -72,6 +74,8 @@ export function parseArgs(argv) {
     if (arg === '--download') { result.download = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--fail-on-failures') { result.failOnFailures = true; i += 1; continue }
     if (arg === '--threshold') { result.threshold = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--script') { result.script = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--script-file') { result.scriptFile = argv[i + 1] ?? null; i += 2; continue }
     if (!arg.startsWith('-') && result.command === null) { result.command = arg; i += 1; continue }
     i += 1
   }
@@ -111,7 +115,7 @@ export async function requestBinary(baseUrl, authHeader, path, destPath) {
   return destPath
 }
 
-const COMMANDS = ['jobs', 'build', 'status', 'console', 'stop', 'queue', 'nodes', 'artifacts']
+const COMMANDS = ['jobs', 'build', 'status', 'console', 'stop', 'queue', 'nodes', 'artifacts', 'groovy']
 
 function usage() {
   return `Usage:
@@ -128,7 +132,12 @@ function usage() {
                           Omit to use JENKINS_DEFAULT_CI env var.
   --fail-on-failures      Exit code 3 if any jobs are failing (jobs command).
   --download <dir>        Download matching artifacts to <dir> (artifacts command).
-  --threshold <value>     Threshold value for filtering.`
+  --threshold <value>     Threshold value for filtering.
+  jenkins.mjs --ci <label> groovy --script-file <path.groovy>
+  jenkins.mjs --ci <label> groovy --script '<groovy code>'
+
+  --script-file <path>    Path to a .groovy file to execute via Jenkins Script Console.
+  --script <code>         Inline Groovy code to execute via Jenkins Script Console.`
 }
 
 // Pure: simple glob matching (* = any chars)
@@ -292,6 +301,37 @@ async function main() {
     } else {
       console.log(JSON.stringify({ artifacts: filtered, total: filtered.length, matched: filtered.length }, null, 2))
     }
+    return
+  }
+
+  if (opts.command === 'groovy') {
+    let scriptContent
+    if (opts.scriptFile) {
+      const { readFileSync } = await import('node:fs')
+      scriptContent = readFileSync(opts.scriptFile, 'utf8')
+    } else if (opts.script) {
+      scriptContent = opts.script
+    } else {
+      console.error('groovy command requires --script <code> or --script-file <path>')
+      process.exit(1)
+    }
+    const crumb = await requestJson(url, auth, '/crumbIssuer/api/json')
+    const body = new URLSearchParams({ script: scriptContent }).toString()
+    const res = await fetch(`${url}/scriptText`, {
+      method: 'POST',
+      headers: {
+        Authorization: auth,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        [crumb.crumbRequestField]: crumb.crumb,
+      },
+      body,
+    })
+    const text = await res.text()
+    if (!res.ok) {
+      console.error(JSON.stringify({ ok: false, status: res.status, error: text }, null, 2))
+      process.exit(10)
+    }
+    console.log(text)
     return
   }
 }
