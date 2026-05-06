@@ -79,9 +79,13 @@ The EKS env-id is discovered at runtime — no entry needed.
 
 ## Known limits
 
-- Static asset trees (`images/`, `plugins/`) are skipped by default in full
-  mode because they exceed istio's ~67 MB stdout truncation. Enable via
-  `--include-images-plugins` if you really need them.
+- Static asset trees (`images/`) are skipped by default in full mode because they exceed
+  istio's ~67 MB stdout truncation. Enable via `--include-images-plugins` if you need them.
+- **Plugin directories** (`/usr/local/tomcat/webapps/0/plugins/`) **are now copied
+  automatically in full mode** (phase 5b) — one subdirectory at a time to stay under the
+  istio limit. Plugins land in the freshly-restarted library and biweb pods after the
+  rollout phases (5/5a). They live in the container FS so they will be lost on the next
+  pod replacement (upgrade, node recycling).
 - Host-specific files (`AdminServers.xml`, `i-server_nodes.properties`,
   `OidcConfig.json`) are pulled to `tanzu-source/` for human review but
   the EKS values are kept (decided per jlonq + pkb3f).

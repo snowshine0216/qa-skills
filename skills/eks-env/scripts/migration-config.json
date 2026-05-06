@@ -1,4 +1,11 @@
 {
+  "u6btx": {
+    "tanzu_context": "tkgs-cluster-automation",
+    "tanzu_namespace": "mstr-env-mci-u6btx-dev",
+    "eks_kubeconfig": "~/Documents/Repository/eks/env-ar1sr7v6ys5jhq96.kubeconfig",
+    "eks_namespace": "env-ar1sr7v6ys5jhq96",
+    "dns": "mci-u6btx-dev.hypernow.microstrategy.com"
+  },
   "jlonq": {
     "tanzu_context": "tkgs-cluster-b",
     "tanzu_namespace": "mstr-env-mci-jlonq-dev",

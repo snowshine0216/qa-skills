@@ -284,3 +284,119 @@ phase_5a_biweb_rollout() {
     $'- Trigger rollout restart on biweb deployment\n- Wait up to 5 minutes for rollout to reach Ready' \
     "✅ Biweb deployment \`${EKS_ENV_ID}-biweb\` rolled and Ready"
 }
+
+# ---------- Phase 5b — plugin copy (library + biweb) ----------
+# Copies /usr/local/tomcat/webapps/0/plugins/ from Tanzu library and biweb
+# pods to the corresponding EKS pods. Runs AFTER rollout restarts so plugins
+# land in freshly-started pods. One plugin subdirectory at a time to stay
+# within istio's ~67 MB stdout truncation limit.
+phase_5b_plugins() {
+  read iso ms <<< "$(begin_stage 5b plugins)"
+  log "=== Phase 5b — copy plugins from Tanzu to EKS (library + biweb) ==="
+
+  local plugin_path="/usr/local/tomcat/webapps/0/plugins"
+  local scratch_local="$RUN_DIR/scratch/plugins"
+  mkdir -p "$scratch_local"
+
+  local ok=0 fail_count=0 skip=0
+  local -a results=()
+
+  for role in library biweb; do
+    local t_grep e_grep
+    if [[ "$role" == "library" ]]; then
+      t_grep="library"; e_grep="^${EKS_ENV_ID}-library-"
+    else
+      t_grep="biweb"; e_grep="^${EKS_ENV_ID}-biweb-"
+    fi
+
+    # Discover Running pods on both sides
+    local t_pod e_pod
+    t_pod=$(kubectl --context "$TANZU_CTX" -n "$TANZU_NS" get pods --no-headers 2>>"$LOG" \
+      | awk '$3=="Running" {print $1}' | grep -E "$t_grep" | head -1)
+    e_pod=$(kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" get pods --no-headers 2>>"$LOG" \
+      | awk '$3=="Running" {print $1}' | grep -E "$e_grep" | head -1)
+
+    if [[ -z "$t_pod" || -z "$e_pod" ]]; then
+      log "  $role: pod not found — tanzu=${t_pod:-none} eks=${e_pod:-none} — skip"
+      results+=("$role: pod not found (tanzu=${t_pod:-none}, eks=${e_pod:-none}) — skipped")
+      skip=$((skip+1))
+      continue
+    fi
+
+    # Get container names from pod spec (first container)
+    local t_ctr e_ctr
+    t_ctr=$(kubectl --context "$TANZU_CTX" -n "$TANZU_NS" get pod "$t_pod" \
+      -o jsonpath='{.spec.containers[0].name}' 2>>"$LOG")
+    e_ctr=$(kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" get pod "$e_pod" \
+      -o jsonpath='{.spec.containers[0].name}' 2>>"$LOG")
+
+    log "  $role: tanzu=$t_pod/$t_ctr  eks=$e_pod/$e_ctr"
+
+    # List plugin subdirectories in Tanzu pod
+    local plugin_names
+    plugin_names=$(kubectl --context "$TANZU_CTX" -n "$TANZU_NS" exec "$t_pod" -c "$t_ctr" -- \
+      sh -c "ls '$plugin_path' 2>/dev/null" 2>>"$LOG" || true)
+
+    if [[ -z "$plugin_names" ]]; then
+      log "  $role: no plugins at $plugin_path — skip"
+      results+=("$role: no plugins found at $plugin_path — skipped")
+      skip=$((skip+1))
+      continue
+    fi
+
+    log "  $role: plugins: $(echo "$plugin_names" | tr '\n' ' ')"
+
+    # Ensure target directory exists on EKS pod
+    kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" exec "$e_pod" -c "$e_ctr" -- \
+      sh -c "mkdir -p '$plugin_path'" >>"$LOG" 2>&1 || true
+
+    local role_ok=0 role_fail=0
+    while IFS= read -r pname; do
+      [[ -z "$pname" ]] && continue
+      local local_tar="$scratch_local/${role}_${pname}.tgz"
+
+      # Pull one plugin dir as a tar from Tanzu
+      if ! kubectl --context "$TANZU_CTX" -n "$TANZU_NS" exec "$t_pod" -c "$t_ctr" -- \
+            tar -C "$plugin_path" -czf - "$pname" 2>/dev/null > "$local_tar"; then
+        log "  $role/$pname: FAIL pull"
+        role_fail=$((role_fail+1)); continue
+      fi
+      if ! tar -tzf "$local_tar" >/dev/null 2>&1; then
+        log "  $role/$pname: FAIL corrupt tar (istio truncation?)"
+        role_fail=$((role_fail+1)); continue
+      fi
+
+      # Push to EKS pod
+      if ! kubectl --kubeconfig "$EKS_KCFG" -n "$EKS_NS" exec -i "$e_pod" -c "$e_ctr" -- \
+            sh -c "mkdir -p '$plugin_path' && tar -xzf - -C '$plugin_path'" \
+            < "$local_tar" 2>>"$LOG"; then
+        log "  $role/$pname: FAIL push"
+        role_fail=$((role_fail+1)); continue
+      fi
+      log "  $role/$pname: OK"
+      role_ok=$((role_ok+1))
+    done <<< "$plugin_names"
+
+    ok=$((ok+role_ok))
+    fail_count=$((fail_count+role_fail))
+    results+=("$role: ${role_ok} OK / ${role_fail} FAIL (tanzu=$t_pod → eks=$e_pod)")
+  done
+
+  local results_str; results_str=$(printf '%s\n' "${results[@]}" | sed 's/^/- /')
+  if [[ $fail_count -gt 0 ]]; then
+    end_stage 5b plugins "$iso" "$ms" fail "$ok OK / $fail_count FAIL / $skip SKIP"
+    write_phase_fragment 5b "plugin copy (library + biweb)" \
+      $'- Copy /usr/local/tomcat/webapps/0/plugins/ from Tanzu library and biweb pods to EKS\n- One plugin subdirectory at a time to avoid istio 67 MB stdout truncation\n- Runs after rollout restarts so plugins land in freshly-started pods' \
+      "❌ ${ok} OK / ${fail_count} FAIL / ${skip} SKIP
+
+${results_str}"
+    fail_run "plugin copy had $fail_count failures"
+  else
+    end_stage 5b plugins "$iso" "$ms" pass "${ok} plugin(s) copied; ${skip} skipped"
+    write_phase_fragment 5b "plugin copy (library + biweb)" \
+      $'- Copy /usr/local/tomcat/webapps/0/plugins/ from Tanzu library and biweb pods to EKS\n- One plugin subdirectory at a time to avoid istio 67 MB stdout truncation\n- Runs after rollout restarts so plugins land in freshly-started pods' \
+      "✅ ${ok} plugin(s) copied / ${fail_count} FAIL / ${skip} SKIP
+
+${results_str}"
+  fi
+}

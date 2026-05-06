@@ -444,6 +444,7 @@ if [[ "$MODE" == "full" && $DRY_RUN -eq 0 ]]; then
 fi
 [[ $DRY_RUN -eq 0 ]] && phase_5_push_rollout
 [[ "$MODE" == "full" && $DRY_RUN -eq 0 ]] && phase_5a_biweb_rollout
+[[ "$MODE" == "full" && $DRY_RUN -eq 0 ]] && phase_5b_plugins
 [[ $DRY_RUN -eq 0 ]] && phase_6_smoke
 log "$MODE run complete"
 emit_progress
