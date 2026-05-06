@@ -28,6 +28,31 @@ const BANNED_VAGUE_PHRASES = [
   'check the feature',
 ];
 
+// Well-known camelCase product names that are NOT implementation tokens.
+// Extend when new false-positives are reported.
+const CAMEL_CASE_PRODUCT_NAME_ALLOWLIST = new Set([
+  'iPhone',
+  'iPad',
+  'iOS',
+  'macOS',
+  'iCloud',
+  'iMessage',
+  'iWatch',
+  'MicroStrategy',
+  'eBay',
+  'LinkedIn',
+  'GitHub',
+  'YouTube',
+  'PowerPoint',
+  'JavaScript',
+  'TypeScript',
+  'PostgreSQL',
+  'MySQL',
+  'MongoDB',
+  'OpenAI',
+  'ChatGPT',
+])
+
 const GENERIC_EXPECTED_RESULT_PHRASES = [
   'remains usable',
   'works correctly',
@@ -293,7 +318,13 @@ function scenarioBlocks(content) {
 }
 
 function hasCamelCaseImplementationToken(line) {
-  return /[a-z]+[A-Z][A-Za-z0-9]+/.test(line);
+  const camelPattern = /[a-z]+[A-Z][A-Za-z0-9]+/
+  // Split into whitespace-separated tokens; strip leading/trailing punctuation so
+  // "iPhone," and "iPad." resolve to "iPhone" / "iPad" before the allow-list check.
+  const words = (line.match(/\S+/g) || []).map((w) =>
+    w.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, ''),
+  )
+  return words.some((word) => camelPattern.test(word) && !CAMEL_CASE_PRODUCT_NAME_ALLOWLIST.has(word))
 }
 
 function hasAllCapsAcronymToken(line) {
@@ -346,6 +377,23 @@ function nestedBlocks(content) {
   }
 
   return blocks;
+}
+
+/**
+ * Remove a markdown heading section (from `## Heading` to the next same-or-higher
+ * level heading or end-of-string) from `content`. Returns the stripped string.
+ */
+function stripSection(content, heading) {
+  const normalized = normalizeContent(content)
+  const level = (heading.match(/^#+/) || [''])[0].length
+  const headingPattern = new RegExp(`^${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm')
+  const start = normalized.search(headingPattern)
+  if (start === -1) return normalized
+  const afterStart = normalized.slice(start + heading.length)
+  const nextHeadingPattern = new RegExp(`^#{1,${level}}\\s+`, 'm')
+  const nextMatch = afterStart.search(nextHeadingPattern)
+  if (nextMatch === -1) return normalized.slice(0, start).trimEnd()
+  return normalized.slice(0, start).trimEnd() + '\n' + normalized.slice(start + heading.length + nextMatch)
 }
 
 function extractRowsForSection(content, heading, minCells) {
@@ -1062,7 +1110,10 @@ export function validatePhase4aSubcategoryDraft(content) {
     failures.push('Phase 4a draft still contains compressed arrow-chain steps.');
   }
 
-  const blocks = nestedBlocks(content);
+  // Strip the Explicit Exclusions section before checking for scenario layers —
+  // exclusion bullets are prose items with no nested scenario content by design.
+  const contentWithoutExclusions = stripSection(content, '## Explicit Exclusions')
+  const blocks = nestedBlocks(contentWithoutExclusions);
   if (blocks.length === 0) {
     failures.push('Phase 4a draft must contain at least one subcategory block.');
   }
