@@ -339,8 +339,10 @@ async function callSpawnPhase(runDir, phaseId) {
   try {
     await runSpawnPhase('TEST-1', runDir, phaseId)
   } catch (err) {
-    if (err instanceof OrchestratorSpawnSignal) return
-    throw err
+    // Re-throw only the guardrail error; swallow everything else
+    // (OrchestratorSpawnSignal, prerequisite errors, prompt-build failures, etc.)
+    // because callSpawnPhase is used solely to drive attempt-counter increments.
+    if (err instanceof OrchestratorMaxAttemptsError) throw err
   }
 }
 
