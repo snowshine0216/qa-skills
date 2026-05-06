@@ -1,4 +1,5 @@
 import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
+import { findStaleChainTitles } from './journeySync.mjs';
 
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
@@ -594,6 +595,18 @@ export function validateCoverageLedger(content, requiredCandidateIds = []) {
   const missingCandidates = requiredCandidateIds.filter((id) => !foundIds.has(id));
   const failures = [];
   const explicitNone = /\bnone\b/i.test(mappingSection);
+
+  // Cluster C: detect column-count mismatch — pipe rows exist but extractScenarioRows returned 0
+  const rawPipeRows = mappingSection.split('\n')
+    .filter((l) => l.trim().startsWith('|') && !/^\|[\s\-:|]+\|$/.test(l.trim()))
+    .length;
+  if (rawPipeRows > 0 && rows.length === 0) {
+    failures.push(
+      '## Scenario Mapping Table rows found but no row has the required 5 cells. ' +
+      'Ensure the table uses the 5-column header: ' +
+      '`scenario id | mapped candidate | mapped capability | recommended section | priority`'
+    );
+  }
 
   if (rows.length === 0 && requiredCandidateIds.length > 0) {
     failures.push('## Scenario Mapping Table must contain at least one scenario row.');
@@ -1861,24 +1874,12 @@ export function validateJourneySynthesisTablePreservation(beforeContent, afterCo
     return { ok: false, failures, warnings };
   }
 
-  const afterScenarios = new Set(
-    parseDraftScenarioEntries(afterContent).map((e) => e.title || '')
-  );
-  for (const row of afterRows) {
-    const chains = [row.happy_path_chain, row.interruption_chain, row.recovery_chain]
-      .filter((c) => c && c !== 'N/A' && c !== '—');
-    for (const chain of chains) {
-      const scenarioTitles = chain.split('→').map((t) => t.trim());
-      for (const title of scenarioTitles) {
-        if (title && afterScenarios.size > 0 && !afterScenarios.has(title)) {
-          warnings.push(`Journey Synthesis Table chain references scenario "${title}" which no longer exists in the draft — table may have stale references.`);
-          break;
-        }
-      }
-    }
+  for (const { missingTitle, suggestion } of findStaleChainTitles(afterContent)) {
+    const hint = suggestion ? ` — did you mean "${suggestion}"?` : '';
+    failures.push(`Journey Synthesis Table chain references scenario "${missingTitle}" which no longer exists in the draft${hint}`);
   }
 
-  return { ok: true, failures, warnings };
+  return { ok: failures.length === 0, failures, warnings };
 }
 
 export function validateArtifactInventoryCoverage(reviewNotes) {

@@ -16,5 +16,7 @@ Negative few-shot (analog gate placement):
 
 Minimum canonical scenario rule: Phase 6 is validated with minScenariosPerCanonical = 2. Every canonical top layer must have at least two scenario lines. If a layer has one scenario, split it, add an evidence-backed second scenario, or merge it into the correct canonical layer before writing the final draft.
 
+JOURNEY SYNTHESIS TABLE SYNC: if the few-shot cleanup renames or retitles any scenario, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell for renamed titles before writing ${paths.outputDraftPath}.
+
 Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.`
 }

@@ -1608,13 +1608,24 @@ describe('validateJourneySynthesisTablePreservation', () => {
     expect(r.failures.some((f) => f.toLowerCase().includes('row'))).toBe(true)
   })
 
-  it('chain references scenario that no longer exists in after-draft → warning only', () => {
+  it('chain references scenario that no longer exists in after-draft → failure (escalated from warning)', () => {
     const beforeDraft = `Plan\n\n- EndToEnd\n    - Flow\n        * <P1> Open report → Edit cell → Save draft\n            - Open the panel\n                - The panel renders\n\n${table1}`
     const afterDraft = `Plan\n\n- EndToEnd\n    - Flow\n        * <P1> View report\n            - Open the panel\n                - The panel renders\n\n${table1}`
     const r = validateJourneySynthesisTablePreservation(beforeDraft, afterDraft)
-    // downgraded to warning, not failure
-    expect(r.ok).toBe(true)
-    expect(r.warnings.length).toBeGreaterThan(0)
+    // Cluster F: stale chain refs escalated to failures
+    expect(r.ok).toBe(false)
+    expect(r.failures.length).toBeGreaterThan(0)
+    expect(r.warnings.length).toBe(0)
+  })
+
+  it('reports stale chain refs as failures with fuzzy-match suggestion', () => {
+    const jstTable = `## Journey Synthesis Table\n| Subscription Flow | Open subscription blade → Close blade | N/A | N/A | jira.md | — |\n`
+    const beforeDraft = `Plan\n\n- EndToEnd\n    - Flow\n        * <P1> Open subscription blade\n            - Step\n                - Done\n\n        * <P1> Close blade\n            - Step\n                - Done\n\n${jstTable}`
+    const afterDraft = `Plan\n\n- EndToEnd\n    - Flow\n        * <P1> Open Personal View blade\n            - Step\n                - Done\n\n        * <P1> Close blade\n            - Step\n                - Done\n\n${jstTable}`
+    const r = validateJourneySynthesisTablePreservation(beforeDraft, afterDraft)
+    expect(r.ok).toBe(false)
+    expect(r.failures.some((f) => f.includes('Open subscription blade'))).toBe(true)
+    expect(r.failures.some((f) => f.includes('Open Personal View blade'))).toBe(true)
   })
 })
 
@@ -1832,5 +1843,42 @@ describe('validateExecutableSteps — camelCase product name allow-list (Bug #4)
     const result = validateExecutableSteps(mkDraft('- Call saveStateToLocalStorage before navigating away.'))
     const camelFailures = (result.failures || []).filter((f) => f.includes('Implementation-heavy wording'))
     expect(camelFailures.length).toBeGreaterThan(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Cluster C — validateCoverageLedger column-count mismatch diagnostic
+// ---------------------------------------------------------------------------
+
+describe('validateCoverageLedger — column-count mismatch diagnostic', () => {
+  const FOUR_COL_TABLE = [
+    '## Scenario Mapping Table',
+    '| scenario id | mapped candidate | recommended section | priority |',
+    '| --- | --- | --- | --- |',
+    '| S1 | C1 | Happy path | P1 |',
+    '| S2 | C1 | Error path | P2 |',
+    '| S3 | C2 | Happy path | P1 |',
+  ].join('\n')
+
+  const FIVE_COL_TABLE = [
+    '## Scenario Mapping Table',
+    '| scenario id | mapped candidate | mapped capability | recommended section | priority |',
+    '| --- | --- | --- | --- | --- |',
+    '| S1 | C1 | Dashboard load | Happy path | P1 |',
+  ].join('\n')
+
+  it('surfaces column-count mismatch when 4-cell rows present', () => {
+    const result = allValidators.validateCoverageLedger(FOUR_COL_TABLE)
+    expect(result.ok).toBe(false)
+    const errMsg = result.failures.join('\n')
+    expect(errMsg).toContain('5 cells')
+    expect(errMsg).toContain('scenario id | mapped candidate | mapped capability | recommended section | priority')
+  })
+
+  it('passes when the Scenario Mapping Table has the correct 5-column shape', () => {
+    const result = allValidators.validateCoverageLedger(FIVE_COL_TABLE)
+    // No column-count error — only possible missing-candidates error (none required here)
+    const colErrors = (result.failures || []).filter((f) => f.includes('5 cells'))
+    expect(colErrors).toHaveLength(0)
   })
 })

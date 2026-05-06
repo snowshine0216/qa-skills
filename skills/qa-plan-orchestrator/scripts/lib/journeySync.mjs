@@ -1,0 +1,111 @@
+// Pure helper: Journey Synthesis Table cross-phase sync utilities.
+// No I/O — all functions accept and return plain values.
+
+const JST_HEADING = '## Journey Synthesis Table';
+const STALE_THRESHOLD = 0.6;
+
+function extractJstSection(content) {
+  const text = String(content || '');
+  const start = text.indexOf(`${JST_HEADING}\n`);
+  if (start === -1) return '';
+  const bodyStart = start + JST_HEADING.length + 1;
+  const rest = text.slice(bodyStart);
+  const nextHeading = rest.search(/\n##\s+/);
+  return nextHeading === -1 ? rest : rest.slice(0, nextHeading);
+}
+
+function parseJstRows(sectionContent) {
+  const rows = [];
+  for (const line of String(sectionContent || '').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) continue;
+    const cells = trimmed.split('|').slice(1, -1).map((c) => c.trim());
+    if (cells.length === 0) continue;
+    if (cells.every((c) => /^[-:]+$/.test(c))) continue;
+    if (cells[0] === 'journey_name') continue;
+    const [journey_name = '', happy_path_chain = '', interruption_chain = '', recovery_chain = ''] = cells;
+    rows.push({ journey_name, happy_path_chain, interruption_chain, recovery_chain });
+  }
+  return rows;
+}
+
+function extractScenarioTitles(content) {
+  const titles = new Set();
+  for (const line of String(content || '').split('\n')) {
+    const m = line.match(/^\s+[*-]\s+<P\d+>\s+(.+)$/i);
+    if (m) titles.add(m[1].trim());
+  }
+  return titles;
+}
+
+function levenshtein(a, b) {
+  if (a === b) return 0;
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) {
+    const curr = [i];
+    for (let j = 1; j <= n; j++) {
+      curr[j] =
+        a[i - 1] === b[j - 1]
+          ? prev[j - 1]
+          : 1 + Math.min(prev[j], curr[j - 1], prev[j - 1]);
+    }
+    prev = curr;
+  }
+  return prev[n];
+}
+
+function bestMatch(title, candidates) {
+  let best = null;
+  let bestScore = Infinity;
+  const lowerTitle = title.toLowerCase();
+  for (const c of candidates) {
+    const dist = levenshtein(lowerTitle, c.toLowerCase());
+    const maxLen = Math.max(title.length, c.length);
+    const ratio = maxLen === 0 ? 0 : dist / maxLen;
+    if (ratio < bestScore) {
+      bestScore = ratio;
+      best = c;
+    }
+  }
+  return bestScore <= STALE_THRESHOLD ? best : null;
+}
+
+/**
+ * Find JST chain segments that reference scenario titles no longer present in the draft.
+ * Returns enriched descriptors with fuzzy-match suggestions for renamed titles.
+ *
+ * @param {string} draftContent - Full draft markdown content
+ * @returns {{ rowIndex: number, chainKind: string, missingTitle: string, suggestion: string|null }[]}
+ */
+export function findStaleChainTitles(draftContent) {
+  const jstSection = extractJstSection(draftContent);
+  if (!jstSection) return [];
+
+  const rows = parseJstRows(jstSection);
+  const scenarioTitles = extractScenarioTitles(draftContent);
+  if (scenarioTitles.size === 0) return [];
+
+  const candidates = [...scenarioTitles];
+  const stale = [];
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+    const row = rows[rowIndex];
+    const chains = [
+      ['happy_path_chain', row.happy_path_chain],
+      ['interruption_chain', row.interruption_chain],
+      ['recovery_chain', row.recovery_chain],
+    ];
+    for (const [chainKind, chain] of chains) {
+      if (!chain || chain === 'N/A' || chain === '—') continue;
+      for (const seg of chain.split('→').map((s) => s.trim()).filter(Boolean)) {
+        if (!scenarioTitles.has(seg)) {
+          stale.push({ rowIndex, chainKind, missingTitle: seg, suggestion: bestMatch(seg, candidates) });
+        }
+      }
+    }
+  }
+  return stale;
+}

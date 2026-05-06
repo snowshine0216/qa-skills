@@ -664,3 +664,50 @@ describe('round-tracked output paths', () => {
     }
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Cluster F — JOURNEY SYNTHESIS TABLE SYNC instruction in phase 4b / 5a / 6
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('phase 4b/5a/6 prompts include JOURNEY SYNTHESIS TABLE SYNC instruction', () => {
+  it('phase4b prompt contains JOURNEY SYNTHESIS TABLE SYNC', async () => {
+    const dir = await makeFullRunDir('FEAT-JST-4B')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-JST-4B', dir, {})
+      expect(agent.prompt).toContain('JOURNEY SYNTHESIS TABLE SYNC')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase5a prompt contains JOURNEY SYNTHESIS TABLE SYNC', async () => {
+    const dir = await makeFullRunDir('FEAT-JST-5A')
+    try {
+      const agent = await buildSinglePhaseAgent('phase5a', 'FEAT-JST-5A', dir, {})
+      expect(agent.prompt).toContain('JOURNEY SYNTHESIS TABLE SYNC')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase6 prompt contains JOURNEY SYNTHESIS TABLE SYNC', async () => {
+    const dir = await makeFullRunDir('FEAT-JST-6')
+    try {
+      await writeFile(join(dir, 'drafts', 'qa_plan_phase5b_r1.md'), '# phase5b draft\n')
+      const agent = await buildSinglePhaseAgent('phase6', 'FEAT-JST-6', dir, {})
+      expect(agent.prompt).toContain('JOURNEY SYNTHESIS TABLE SYNC')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4a prompt does NOT contain JOURNEY SYNTHESIS TABLE SYNC (only 4b/5a/6)', async () => {
+    const dir = await makeFullRunDir('FEAT-JST-4A')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-JST-4A', dir, {})
+      expect(agent.prompt).not.toContain('JOURNEY SYNTHESIS TABLE SYNC')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
