@@ -7,12 +7,13 @@ Enable SAP BW connectivity on an EKS iserver pod. Reference: [Confluence: How to
 | File | Location | Storage | Action after pod restart/upgrade |
 |---|---|---|---|
 | `sapjco3.jar` | `/opt/mstr/ContainerState/iServer/customized_drivers/` | PVC ✅ | **None** — persists |
+| `libsapjco3.so` | `/opt/mstr/ContainerState/iServer/customized_drivers/` | PVC ✅ | **None** — persists as source |
 | `MSIReg.reg` (JCO classpath) | `/opt/mstr/ContainerState/iServer/MSIReg.reg` | PVC ✅ | **None** — persists |
 | `services` backup | `/opt/mstr/ContainerState/iServer/services` | PVC ✅ | **None** — reference copy |
-| `libsapjco3.so` | `/opt/mstr/MicroStrategy/install/lib/` | Image FS ❌ | **Must re-copy** |
+| `libsapjco3.so` (active) | `/opt/mstr/MicroStrategy/install/lib/` | Image FS ❌ | **Must re-copy from PVC** |
 | `/etc/services` entries | `/etc/services` (runtime) | Image FS ❌ | **Must re-patch** |
 
-**TL;DR**: After every upgrade or pod restart, only `libsapjco3.so` and `/etc/services` need restoring. Use `restore-sap-bw.sh` or pass `--restore-sap` to `update-env.sh`.
+**TL;DR**: After every upgrade or pod restart, `restore-sap-bw.sh` copies `libsapjco3.so` from PVC to image FS and re-patches `/etc/services` — **no local driver files needed** after initial setup.
 
 ---
 
@@ -32,7 +33,10 @@ SAP_DIR="/Users/xuyin/Documents/Repository/sap-driver"
 # 1. Copy sapjco3.jar to PVC (persists across pod restarts)
 KUBECONFIG="$KC" kubectl cp "$SAP_DIR/sapjco3.jar" "$NS/$POD:/opt/mstr/ContainerState/iServer/customized_drivers/sapjco3.jar" -c "$CTR"
 
-# 2. Copy libsapjco3.so to image FS (must re-copy after each pod restart)
+# 2. Copy libsapjco3.so to PVC (persists — used as source for all future restores)
+KUBECONFIG="$KC" kubectl cp "$SAP_DIR/libsapjco3.so" "$NS/$POD:/opt/mstr/ContainerState/iServer/customized_drivers/libsapjco3.so" -c "$CTR"
+
+# 3. Copy libsapjco3.so to image FS (active for this pod session)
 KUBECONFIG="$KC" kubectl cp "$SAP_DIR/libsapjco3.so" "$NS/$POD:/opt/mstr/MicroStrategy/install/lib/libsapjco3.so" -c "$CTR"
 
 # 3. Update MSIReg.reg to point JCO Ver.3 classpath at PVC-backed jar

@@ -2,14 +2,16 @@
 # restore-sap-bw.sh <namespace> [--sap-driver-dir <path>]
 #
 # Re-patches the iserver container after a pod restart or upgrade:
-#   1. Copies libsapjco3.so to image FS (/opt/mstr/MicroStrategy/install/lib/)
+#   1. Copies libsapjco3.so from PVC (ContainerState) to image FS
+#      Falls back to local --sap-driver-dir if not yet in PVC.
 #   2. Appends sapms entries to /etc/services if missing
 #   3. Deletes the iserver pod so it restarts with the native library loaded
 #
 # What persists in PVC (ContainerState) — NO action needed after upgrade:
-#   - sapjco3.jar  → /opt/mstr/ContainerState/iServer/customized_drivers/sapjco3.jar
-#   - MSIReg.reg   → /opt/mstr/ContainerState/iServer/MSIReg.reg (JCO Ver.3 classpath)
-#   - services     → /opt/mstr/ContainerState/iServer/services (backup copy)
+#   - sapjco3.jar    → /opt/mstr/ContainerState/iServer/customized_drivers/sapjco3.jar
+#   - libsapjco3.so  → /opt/mstr/ContainerState/iServer/customized_drivers/libsapjco3.so
+#   - MSIReg.reg     → /opt/mstr/ContainerState/iServer/MSIReg.reg (JCO Ver.3 classpath)
+#   - services       → /opt/mstr/ContainerState/iServer/services (backup copy)
 #
 # What lives on image FS — MUST re-patch after every pod replacement:
 #   - libsapjco3.so → /opt/mstr/MicroStrategy/install/lib/
@@ -22,6 +24,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/resolve-ns.sh"
 EKS_DIR="/Users/xuyin/Documents/Repository/eks"
 DEFAULT_SAP_DRIVER_DIR="/Users/xuyin/Documents/Repository/sap-driver"
+
+PVC_LIB_SO="/opt/mstr/ContainerState/iServer/customized_drivers/libsapjco3.so"
+IMAGE_LIB_DIR="/opt/mstr/MicroStrategy/install/lib"
 
 restore_sap_bw() {
   local ns
@@ -39,13 +44,6 @@ restore_sap_bw() {
   local kubeconfig="$EKS_DIR/$ns.kubeconfig"
   if [[ ! -f "$kubeconfig" ]]; then echo "Error: kubeconfig not found: $kubeconfig" >&2; return 1; fi
 
-  local lib_so="$sap_driver_dir/libsapjco3.so"
-  if [[ ! -f "$lib_so" ]]; then
-    echo "Error: libsapjco3.so not found at $lib_so" >&2
-    echo "Provide the correct path with --sap-driver-dir <path>" >&2
-    return 1
-  fi
-
   echo "[$ns] Finding iserver pod ..."
   local pod
   pod=$(KUBECONFIG="$kubeconfig" kubectl get pods -n "$ns" -o name 2>/dev/null | grep 'iserver-0' | sed 's|pod/||')
@@ -55,8 +53,31 @@ restore_sap_bw() {
   ctr=$(KUBECONFIG="$kubeconfig" kubectl get pod "$pod" -n "$ns" -o jsonpath='{.spec.containers[0].name}')
   echo "[$ns] pod=$pod  container=$ctr"
 
-  echo "[$ns] Copying libsapjco3.so to image FS ..."
-  KUBECONFIG="$kubeconfig" kubectl cp "$lib_so" "$ns/$pod:/opt/mstr/MicroStrategy/install/lib/libsapjco3.so" -c "$ctr"
+  # Check if libsapjco3.so is already in PVC (preferred source — no local file needed)
+  local pvc_has_lib
+  pvc_has_lib=$(KUBECONFIG="$kubeconfig" kubectl exec -n "$ns" "$pod" -c "$ctr" -- \
+    test -f "$PVC_LIB_SO" && echo "yes" || echo "no" 2>/dev/null) || pvc_has_lib="no"
+
+  if [[ "$pvc_has_lib" == "yes" ]]; then
+    echo "[$ns] Copying libsapjco3.so from PVC → image FS ..."
+    KUBECONFIG="$kubeconfig" kubectl exec -n "$ns" "$pod" -c "$ctr" -- \
+      cp "$PVC_LIB_SO" "$IMAGE_LIB_DIR/libsapjco3.so"
+  else
+    echo "[$ns] libsapjco3.so not in PVC — copying from local $sap_driver_dir ..."
+    local lib_so="$sap_driver_dir/libsapjco3.so"
+    if [[ ! -f "$lib_so" ]]; then
+      echo "Error: libsapjco3.so not found at $lib_so" >&2
+      echo "Provide the correct path with --sap-driver-dir <path>" >&2
+      return 1
+    fi
+    # Copy to PVC first (so future restores are self-contained)
+    echo "[$ns] Persisting libsapjco3.so to PVC ..."
+    KUBECONFIG="$kubeconfig" kubectl cp "$lib_so" \
+      "$ns/$pod:/opt/mstr/ContainerState/iServer/customized_drivers/libsapjco3.so" -c "$ctr"
+    # Copy to image FS
+    KUBECONFIG="$kubeconfig" kubectl cp "$lib_so" \
+      "$ns/$pod:/opt/mstr/MicroStrategy/install/lib/libsapjco3.so" -c "$ctr"
+  fi
 
   echo "[$ns] Patching /etc/services with sapms entries ..."
   KUBECONFIG="$kubeconfig" kubectl exec -n "$ns" "$pod" -c "$ctr" -- bash -c '
