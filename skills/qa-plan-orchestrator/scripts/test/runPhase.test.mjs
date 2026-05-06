@@ -451,4 +451,40 @@ describe('runSpawnPhase — max-attempts guardrail', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  it('FQPO_PHASE_MAX_ATTEMPTS="" (empty string) falls back to default ceiling of 5', async () => {
+    const runDir = buildSpawnPhaseFixture('phase4a', { phase4a_attempts: 5 })
+    try {
+      let caught
+      await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator', FQPO_PHASE_MAX_ATTEMPTS: '' }, async () => {
+        try {
+          await callSpawnPhase(runDir, 'phase4a')
+        } catch (err) {
+          caught = err
+        }
+      })
+      expect(caught).toBeInstanceOf(OrchestratorMaxAttemptsError)
+      expect(caught.ceiling).toBe(5)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('FQPO_PHASE_MAX_ATTEMPTS=notanumber falls back to default ceiling of 5', async () => {
+    const runDir = buildSpawnPhaseFixture('phase4a', { phase4a_attempts: 5 })
+    try {
+      let caught
+      await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator', FQPO_PHASE_MAX_ATTEMPTS: 'notanumber' }, async () => {
+        try {
+          await callSpawnPhase(runDir, 'phase4a')
+        } catch (err) {
+          caught = err
+        }
+      })
+      expect(caught).toBeInstanceOf(OrchestratorMaxAttemptsError)
+      expect(caught.ceiling).toBe(5)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })
