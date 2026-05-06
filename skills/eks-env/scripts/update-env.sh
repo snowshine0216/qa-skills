@@ -5,6 +5,7 @@
 #   Cross-version upgrade:         --version 26.06
 #   Same-version upgrade:          --revision 2   (increments internalRevision)
 #   With MySQL ODBC auto-restore:  add --restore-mysql (waits for RUNNING then patches odbcinst.ini)
+#   With SAP BW auto-restore:      add --restore-sap   (waits for RUNNING then re-copies libsapjco3.so + restarts pod)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,17 +13,20 @@ source "$SCRIPT_DIR/resolve-ns.sh"
 EKS_DIR="/Users/xuyin/Documents/Repository/eks"
 
 usage() {
-  echo "Usage: update-env.sh <namespace> [--version <version>] [--revision <revision>] [--restore-mysql]"
+  echo "Usage: update-env.sh <namespace> [--version <version>] [--revision <revision>] [--restore-mysql] [--restore-sap]"
   echo ""
   echo "  --version        Set a new microstrategyVersion (cross-version upgrade)"
   echo "  --revision       Set internalRevision (same-version upgrade, e.g. new Operator build)"
   echo "  --restore-mysql  After upgrade, wait for RUNNING then re-patch odbcinst.ini"
   echo "                   (needed whenever the iserver pod is replaced)"
+  echo "  --restore-sap    After upgrade, wait for RUNNING then re-copy libsapjco3.so + restart iserver pod"
+  echo "                   (needed for envs using SAP BW, e.g. u6btx)"
   echo ""
   echo "Examples:"
   echo "  update-env.sh env-ar1sr7v6ys5jhq96 --version 26.06"
   echo "  update-env.sh env-ar1sr7v6ys5jhq96 --revision 2"
   echo "  update-env.sh pq2sm --revision 4 --restore-mysql"
+  echo "  update-env.sh u6btx --revision 2 --restore-sap"
   exit 1
 }
 
@@ -31,13 +35,14 @@ update_env() {
   ns=$(resolve_ns "${1:?$(usage)}") || return 1
   shift
 
-  local new_version="" new_revision="" restore_mysql=0
+  local new_version="" new_revision="" restore_mysql=0 restore_sap=0
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --version)       new_version="${2:?--version requires a value}";  shift 2 ;;
       --revision)      new_revision="${2:?--revision requires a value}"; shift 2 ;;
       --restore-mysql) restore_mysql=1; shift ;;
+      --restore-sap)   restore_sap=1;   shift ;;
       *) echo "Unknown option: $1" >&2; usage ;;
     esac
   done
@@ -73,7 +78,7 @@ update_env() {
   KUBECONFIG="$kubeconfig" kubectl apply -f "$yaml"
   echo ""
 
-  if [[ "$restore_mysql" -eq 1 ]]; then
+  if [[ "$restore_mysql" -eq 1 || "$restore_sap" -eq 1 ]]; then
     echo "Waiting for $ns to reach RUNNING (timeout 10 min) ..."
     local timeout=600 elapsed=0
     while [[ $elapsed -lt $timeout ]]; do
@@ -90,20 +95,29 @@ update_env() {
     done
 
     if [[ $elapsed -ge $timeout ]]; then
-      echo "Timed out waiting for RUNNING. Restore MySQL manually:" >&2
-      echo "  bash $SCRIPT_DIR/restore-mysql-odbc.sh $ns" >&2
+      echo "Timed out waiting for RUNNING. Restore manually:" >&2
+      [[ "$restore_mysql" -eq 1 ]] && echo "  bash $SCRIPT_DIR/restore-mysql-odbc.sh $ns" >&2
+      [[ "$restore_sap"   -eq 1 ]] && echo "  bash $SCRIPT_DIR/restore-sap-bw.sh $ns" >&2
       return 1
     fi
 
-    echo "Restoring MySQL ODBC config ..."
-    bash "$SCRIPT_DIR/restore-mysql-odbc.sh" "$ns"
+    if [[ "$restore_mysql" -eq 1 ]]; then
+      echo "Restoring MySQL ODBC config ..."
+      bash "$SCRIPT_DIR/restore-mysql-odbc.sh" "$ns"
+    fi
+
+    if [[ "$restore_sap" -eq 1 ]]; then
+      echo "Restoring SAP BW driver (libsapjco3.so + /etc/services) ..."
+      bash "$SCRIPT_DIR/restore-sap-bw.sh" "$ns"
+    fi
   else
     echo "Monitor status:"
     echo "  export KUBECONFIG=$kubeconfig"
     echo "  kubectl get mstrenvironment $ns -n $ns -w"
     echo ""
-    echo "Tip: re-run with --restore-mysql to auto-restore MySQL ODBC after upgrade:"
+    echo "Tip: re-run with --restore-mysql / --restore-sap to auto-restore drivers after upgrade:"
     echo "  bash $SCRIPT_DIR/update-env.sh $ns ${new_version:+--version $new_version }${new_revision:+--revision $new_revision }--restore-mysql"
+    echo "  bash $SCRIPT_DIR/update-env.sh $ns ${new_version:+--version $new_version }${new_revision:+--revision $new_revision }--restore-sap"
   fi
 }
 

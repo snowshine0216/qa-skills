@@ -42,6 +42,7 @@ eks-version()  { bash $EKS_SCRIPTS/get-version.sh $1; }
 eks-update()   { bash $EKS_SCRIPTS/update-env.sh "$@"; }
 eks-migrate()  { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
 eks-aiconfig() { bash $EKS_SCRIPTS/set-aiconfig.sh "$@"; }
+eks-sap()      { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
 
 alias u6btx='eks-use u6btx'
 alias pq2sm='eks-use pq2sm'
@@ -70,6 +71,8 @@ eks-version u6btx              # check version of u6btx env
 eks-update u6btx --revision 2  # same-version upgrade on u6btx
 eks-update pq2sm --version 26.06  # cross-version upgrade on pq2sm
 eks-update pq2sm --revision 4 --restore-mysql  # upgrade + auto-restore MySQL ODBC after RUNNING
+eks-update u6btx --revision 2 --restore-sap    # upgrade u6btx + auto-restore SAP BW after RUNNING
+eks-sap u6btx                                  # manually restore SAP BW driver after pod restart
 eks-aiconfig v85h4 /tmp/aiconfig.json  # update aiConfig.json in v85h4 AI-service secret
 
 eks-migrate jlonq                 # config-only migration of jlonq from tanzu
@@ -120,6 +123,8 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Expose iserver & repository via NodePort + save to .env | [references/nodeport.md](references/nodeport.md) |
 | Tanzu → EKS migration (`migrate-from-tanzu.sh`) | [references/migrate-from-tanzu.md](references/migrate-from-tanzu.md) |
 | Re-patch MySQL ODBC after pod restart/upgrade | `scripts/restore-mysql-odbc.sh` |
+| Enable SAP BW (sapjco3 driver + services entries) | [references/sap-bw.md](references/sap-bw.md) |
+| Re-patch SAP BW after pod restart/upgrade | `scripts/restore-sap-bw.sh` |
 | Set aiConfig.json for AI/Collaboration services | [references/aiconfig.md](references/aiconfig.md) |
 
 ---
@@ -149,6 +154,40 @@ script after `kubectl delete mstrenvironment`. See
 
 ---
 
+## SAP BW Connection
+
+SAP BW requires two files in the iserver container plus sapms protocol entries in `/etc/services`.
+
+**What persists (PVC — no action after upgrade):**
+- `sapjco3.jar` → `/opt/mstr/ContainerState/iServer/customized_drivers/sapjco3.jar`
+- `MSIReg.reg` JCO Ver.3 classpath → `/opt/mstr/ContainerState/iServer/MSIReg.reg`
+
+**What needs restoring after every pod restart/upgrade (image FS):**
+- `libsapjco3.so` → `/opt/mstr/MicroStrategy/install/lib/`
+- `/etc/services` sapms entries (ports 3625/3681)
+
+**Restore after pod restart (u6btx and any env with SAP BW):**
+
+```bash
+eks-sap u6btx
+# or
+bash skills/eks-env/scripts/restore-sap-bw.sh u6btx
+```
+
+**Auto-restore during upgrade:**
+
+```bash
+eks-update u6btx --revision 2 --restore-sap
+```
+
+SAP driver files live at `/Users/xuyin/Documents/Repository/sap-driver/` (`libsapjco3.so`, `sapjco3.jar`).
+
+See [references/sap-bw.md](references/sap-bw.md) for one-time setup steps and verification commands.
+
+**Envs with SAP BW enabled:** `u6btx` (configured 2026-05-06)
+
+---
+
 ## Notes
 - **iserver deploy requirements**: always include `replicas: 1` and `memory: 32Gi` limit in `serviceConfigOverrides` when creating or recreating an environment — the cluster cannot sustain more than one iserver replica and needs the full 32 Gi to avoid OOM kills.
 - `@` is not valid in Kubernetes label values — encode as `_at_` (e.g. `xuyin_at_strategy.com`).
@@ -157,4 +196,5 @@ script after `kubectl delete mstrenvironment`. See
 - The iserver container name is the pod name with the trailing `-0` removed (e.g., pod `mstr-env-0gcea-iserver-0` → container `mstr-env-0gcea-iserver`). Use `-c $(kubectl get pod <pod> -n <ns> -o jsonpath='{.spec.containers[0].name}')` to get it dynamically.
 - The `env-mdhjqg9uxfde763c.kubeconfig` contains **multiple contexts** (tkgs stress-test clusters + the real EKS cluster). The default context may point to a wrong cluster. Always verify with `kubectl cluster-info` — the control plane must be `https://10.16.34.50:6443`. If not, run `kubectl config use-context ` to switch to the correct one.
 - `odbcinst.ini` (`/opt/mstr/MicroStrategy/odbcinst.ini`) lives in the image FS and must be re-patched after every pod restart. `odbc.ini` (`/opt/mstr/ContainerState/odbc.ini`) is PVC-mounted and persists. Use `bash scripts/restore-mysql-odbc.sh <alias>` for the one-command restore, or pass `--restore-mysql` to `update-env.sh` to auto-restore after upgrade.
+- **SAP BW**: `libsapjco3.so` and `/etc/services` sapms entries live on the image FS and are wiped on every pod restart/upgrade. `sapjco3.jar` and `MSIReg.reg` (JCO classpath) are PVC-backed and persist. Use `bash scripts/restore-sap-bw.sh <alias>` after any restart, or pass `--restore-sap` to `update-env.sh` to auto-restore after upgrade. Envs with SAP BW enabled: **u6btx**. See [references/sap-bw.md](references/sap-bw.md).
 - Library `configOverride.properties` (`/usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties`) lives in the container FS — **always restart the deployment after editing**: `kubectl rollout restart deployment/mstr-env-rtbin-library -n <namespace>`. Changes are lost on pod replacement (upgrades, node recycling).
