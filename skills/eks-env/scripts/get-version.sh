@@ -17,17 +17,20 @@ get_version() {
     return 1
   fi
 
-  local desired installed internal_revision
+  local desired installed internal_revision build_number
   desired=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
     -o jsonpath='{.spec.microstrategyVersion}' 2>/dev/null)
   installed=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
     -o jsonpath='{.status.installedVersion}' 2>/dev/null)
   internal_revision=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
     -o jsonpath='{.spec.internalRevision}' 2>/dev/null)
+  build_number=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
+    -o jsonpath='{.status.installedBuildNumber}' 2>/dev/null)
 
   echo "Namespace:         $ns"
   echo "Desired version:   ${desired:-(not set)}"
   echo "Installed version: ${installed:-(unknown)}"
+  echo "Build number:      ${build_number:-(unknown)}"
   echo "internalRevision:  ${internal_revision:-(not set)}"
 }
 

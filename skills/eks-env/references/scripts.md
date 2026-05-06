@@ -27,6 +27,7 @@ Example output:
 Namespace:         env-ar1sr7v6ys5jhq96
 Desired version:   26.05
 Installed version: 26.05
+Build number:      11.6.0500.0153
 internalRevision:  1
 ```
 
@@ -43,7 +44,14 @@ bash skills/eks-env/scripts/update-env.sh <namespace> --revision 2
 
 # Both at once:
 bash skills/eks-env/scripts/update-env.sh <namespace> --version 26.06 --revision 1
+
+# With automatic MySQL ODBC restore after upgrade (for envs using MySQL ODBC 8.0):
+bash skills/eks-env/scripts/update-env.sh pq2sm --revision 4 --restore-mysql
 ```
+
+`--restore-mysql`: waits for the environment to reach `RUNNING` (up to 10 min),
+then automatically re-patches `odbcinst.ini` via `restore-mysql-odbc.sh`.
+Use this flag whenever upgrading an environment that relies on MySQL ODBC 8.0 (e.g., `pq2sm`).
 
 Edits the YAML file in-place and runs `kubectl apply`. After applying, monitor with:
 
@@ -51,6 +59,23 @@ Edits the YAML file in-place and runs `kubectl apply`. After applying, monitor w
 eval "$(bash skills/eks-env/scripts/use-ns.sh <namespace>)"
 kubectl get mstrenvironment <namespace> -n <namespace> -w
 ```
+
+---
+
+## restore-mysql-odbc.sh — re-patch MySQL ODBC driver after pod restart
+
+```bash
+bash skills/eks-env/scripts/restore-mysql-odbc.sh <namespace>
+```
+
+Re-patches `odbcinst.ini` in the iserver container to redirect `[MySQL ODBC 8.0 Unicode Driver]`
+to the PVC-backed driver at `/opt/mstr/ContainerState/mysql/mysqlODBC/lib/libmyodbc8w.so`.
+
+Must be run after every iserver pod restart or upgrade because `odbcinst.ini` lives on
+the image filesystem (not PVC) and reverts to the default path after each pod replacement.
+
+Idempotent — safe to run multiple times. Exits with error if the driver files are not yet
+installed (see Step 1 in [mysql-odbc.md](mysql-odbc.md)).
 
 ---
 
