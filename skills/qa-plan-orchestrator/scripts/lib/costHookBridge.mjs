@@ -8,9 +8,10 @@
 
 const ROUND_TRACKED = ['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6']
 
-function completedRounds(task, phaseId) {
+export function completedRounds(task, phaseId) {
   const round = Number(task?.[`${phaseId}_round`] || 0)
-  const max = round > 0 ? round : 1
+  const diskRound = Number(task?.[`${phaseId}_disk_round`] || 0)
+  const max = Math.max(round, diskRound, 1)
   return Array.from({ length: max }, (_, index) => index + 1)
 }
 

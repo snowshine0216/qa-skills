@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildStageFileMap } from '../lib/costHookBridge.mjs'
+import { buildStageFileMap, completedRounds } from '../lib/costHookBridge.mjs'
 
 const featureId = 'BCIN-7289'
 
@@ -96,5 +96,23 @@ describe('buildStageFileMap', () => {
     expect(map['phase5a::attempt::1'].candidates[0].path).toBe('phase5a_review_output_r1.md')
     expect(map['phase5b::attempt::1'].candidates[0].path).toBe('phase5b_review_output_r1.md')
     expect(map['phase6::attempt::1'].candidates[0].path).toBe('phase6_output_r1.md')
+  })
+})
+
+describe('completedRounds — disk_round inclusion', () => {
+  it('returns [1] when round=0 and disk_round=1', () => {
+    expect(completedRounds({ phase4a_round: 0, phase4a_disk_round: 1 }, 'phase4a')).toEqual([1])
+  })
+
+  it('returns [1,2,3] when round=2 and disk_round=3', () => {
+    expect(completedRounds({ phase4a_round: 2, phase4a_disk_round: 3 }, 'phase4a')).toEqual([1, 2, 3])
+  })
+
+  it('returns [1,2] when round=2 and disk_round=0 (legacy/edge)', () => {
+    expect(completedRounds({ phase4a_round: 2, phase4a_disk_round: 0 }, 'phase4a')).toEqual([1, 2])
+  })
+
+  it('returns [1] when both are 0 (preserve existing minimum-1 behavior)', () => {
+    expect(completedRounds({}, 'phase4a')).toEqual([1])
   })
 })

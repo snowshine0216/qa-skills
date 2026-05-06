@@ -75,6 +75,21 @@ import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 import { toSnakeCase } from './validatorLabels.mjs'
 
+export class OrchestratorMaxAttemptsError extends Error {
+  constructor(phaseId, ceiling, featureId) {
+    super(
+      `Phase ${phaseId} exceeded max attempts (${ceiling}). ` +
+      'This usually means the resume loop has diverged. ' +
+      `See output/qa-plan-orchestrator/${featureId ?? '<featureId>'}/problems_log.md and ` +
+      'task.json round counters before retrying.'
+    )
+    this.name = 'OrchestratorMaxAttemptsError'
+    this.phaseId = phaseId
+    this.ceiling = ceiling
+    this.featureId = featureId
+  }
+}
+
 /**
  * Write the XMindMark companion artifact alongside qa_plan_final.md.
  * Archives any prior .xmindmark file using archiveTimestamp, writes the new one,
@@ -466,14 +481,31 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 }
 
 // Replaces the spawn manifest protocol: builds prompts, calls agents inline, then validates
-async function runSpawnPhase(featureId, runDir, phaseId) {
+export async function runSpawnPhase(featureId, runDir, phaseId) {
   const state = await loadState(featureId, runDir)
   const gate = PHASE_TO_GATE[phaseId]
   const rerunRequested = String(state.task.return_to_phase || '').trim().toLowerCase() === phaseId
+  const attemptsKey = `${phaseId}_attempts`
 
   if (isPhasePast(state.task.current_phase, gate) && !rerunRequested) {
+    if (Number(state.task[attemptsKey] || 0) > 0) {
+      state.task[attemptsKey] = 0
+      await saveState(state)
+    }
     console.log(`PHASE_ALREADY_COMPLETE: ${phaseId}`)
     return
+  }
+
+  // Per-phase max-attempts guardrail. Counts every entry into runSpawnPhase
+  // for this phaseId across --resume cycles. A diverging resume loop will
+  // increment without bound; this stops it after `ceiling` attempts.
+  // Reset to 0 on phase advance (above). Default ceiling 5; override via
+  // FQPO_PHASE_MAX_ATTEMPTS=N (use 0 to disable).
+  const ceiling = Number(process.env.FQPO_PHASE_MAX_ATTEMPTS ?? 5)
+  state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
+  await saveState(state)
+  if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
+    throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
   }
 
   if (phaseId === 'phase3' && !(await isPhase3ResumeAfterDispatch(runDir))) {

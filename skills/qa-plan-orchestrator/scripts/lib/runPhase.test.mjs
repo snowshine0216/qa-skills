@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 
 // Test the OrchestratorSpawnSignal propagation through runPhaseCli's outer catch.
@@ -40,16 +43,24 @@ describe('runPhaseCli — OrchestratorSpawnSignal outer catch', () => {
       new OrchestratorSpawnSignal(testManifestPath)
     )
 
-    // runPhaseCli will call process.exit — we mock it to throw so the test can catch it
-    await expect(
-      runPhaseCli(['phase1', 'TEST-123', '/tmp/test-rundir'])
-    ).rejects.toThrow('process.exit called')
+    // Use a fresh temp dir so the max-attempts counter starts at 0 every run.
+    // A fixed path (/tmp/test-rundir) accumulates phase1_attempts across runs and
+    // triggers the guardrail after 5 invocations.
+    const runDir = mkdtempSync(join(tmpdir(), 'orch-spawn-test-'))
+    try {
+      // runPhaseCli will call process.exit — we mock it to throw so the test can catch it
+      await expect(
+        runPhaseCli(['phase1', 'TEST-123', runDir])
+      ).rejects.toThrow('process.exit called')
 
-    // Verify the signal was emitted to stdout
-    const writeCalls = stdoutSpy.mock.calls.map((c) => c[0])
-    expect(writeCalls.some((s) => s === `SPAWN_MANIFEST: ${testManifestPath}\n`)).toBe(true)
+      // Verify the signal was emitted to stdout
+      const writeCalls = stdoutSpy.mock.calls.map((c) => c[0])
+      expect(writeCalls.some((s) => s === `SPAWN_MANIFEST: ${testManifestPath}\n`)).toBe(true)
 
-    // Verify process.exit(0) was called — not exit(1)
-    expect(exitSpy).toHaveBeenCalledWith(0)
+      // Verify process.exit(0) was called — not exit(1)
+      expect(exitSpy).toHaveBeenCalledWith(0)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 })

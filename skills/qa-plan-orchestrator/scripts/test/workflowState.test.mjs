@@ -10,6 +10,7 @@ import {
   appendBypassAuditLog,
   classifyReportState,
   saveState,
+  getNextPhaseRound,
 } from '../lib/workflowState.mjs'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -60,10 +61,8 @@ describe('syncTaskDraftState — rerun guard (Gap #3)', () => {
   beforeEach(() => { runDir = makeTempRunDir() })
   afterEach(() => { try { rmSync(runDir, { recursive: true, force: true }) } catch { /* ignore */ } })
 
-  it('preserves task.phase5a_round when rerun_active_for_phase === "phase5a" (no inflation)', async () => {
-    // Filesystem has r5; task has round = 3 (orchestrator-set for active rerun)
-    // Without the guard, Math.max(3, 5) = 5 would inflate the counter.
-    // With the guard, it stays at 3.
+  it('preserves both phase5a_round and phase5a_disk_round when rerun_active_for_phase === "phase5a"', async () => {
+    // Rerun guard preserves the orchestrator-set state for the active rerun phase.
     writeDraftFile(runDir, 'phase5a', 5)
     const task = {
       ...defaultTask('FEAT-1', 'run-1'),
@@ -71,12 +70,14 @@ describe('syncTaskDraftState — rerun guard (Gap #3)', () => {
       rerun_active_for_phase: 'phase5a',
     }
     await syncTaskDraftState(task, runDir)
-    // Should NOT inflate to max(3, 5) = 5 — stays at 3 because it's the active rerun phase
+    // phase5a_round is never written by sync (always preserved); disk_round is preserved by the rerun guard.
     expect(task.phase5a_round).toBe(3)
+    expect(task.phase5a_disk_round).toBe(0) // default — guard skipped the write
   })
 
-  it('elevates task.phase5a_round when NOT rerun (REGRESSION — IRON RULE)', async () => {
-    // Filesystem has r5; task has round = 3 and no rerun active
+  it('elevates task.phase5a_disk_round when NOT rerun; leaves phase5a_round untouched', async () => {
+    // Filesystem has r5; task has round = 3 (validated count, set by updateLatestDraftMetadata).
+    // After the resume-loop fix, sync writes to disk_round, never touches phase5a_round.
     writeDraftFile(runDir, 'phase5a', 5)
     const task = {
       ...defaultTask('FEAT-1', 'run-1'),
@@ -84,8 +85,8 @@ describe('syncTaskDraftState — rerun guard (Gap #3)', () => {
       rerun_active_for_phase: '',
     }
     await syncTaskDraftState(task, runDir)
-    // Normal max-elevation should apply: max(3, 5) = 5
-    expect(task.phase5a_round).toBe(5)
+    expect(task.phase5a_disk_round).toBe(5)
+    expect(task.phase5a_round).toBe(3) // unchanged — validated count not touched by sync
   })
 
   it('does NOT update latest_draft_path during rerun for latestPhase', async () => {
@@ -118,17 +119,15 @@ describe('syncTaskDraftState — rerun guard (Gap #3)', () => {
     expect(task.latest_draft_path).toBe(join('drafts', 'qa_plan_phase5a_r5.md'))
   })
 
-  it('adopts filesystem value on initial run when task[key] is undefined', async () => {
+  it('adopts filesystem disk_round on initial run; phase5a_round stays at default 0', async () => {
     writeDraftFile(runDir, 'phase5a', 2)
     const task = { ...defaultTask('FEAT-1', 'run-1') }
-    // phase5a_round starts at 0 from defaultTask
     await syncTaskDraftState(task, runDir)
-    expect(task.phase5a_round).toBe(2)
+    expect(task.phase5a_disk_round).toBe(2)
+    expect(task.phase5a_round).toBe(0) // unchanged from default
   })
 
-  it('still elevates phase5a_round when rerun is active for a DIFFERENT phase (phase5b)', async () => {
-    // Guard is narrow: only the active rerun phase is protected.
-    // phase5a should still receive normal max-elevation when rerun_active_for_phase === 'phase5b'.
+  it('still elevates phase5a_disk_round when rerun is active for a DIFFERENT phase (phase5b)', async () => {
     writeDraftFile(runDir, 'phase5a', 5)
     const task = {
       ...defaultTask('FEAT-1', 'run-1'),
@@ -136,7 +135,8 @@ describe('syncTaskDraftState — rerun guard (Gap #3)', () => {
       rerun_active_for_phase: 'phase5b', // rerun is for 5b, NOT 5a
     }
     await syncTaskDraftState(task, runDir)
-    expect(task.phase5a_round).toBe(5)
+    expect(task.phase5a_disk_round).toBe(5)
+    expect(task.phase5a_round).toBe(3) // unchanged
   })
 })
 
@@ -381,5 +381,42 @@ describe('appendBypassAuditLog', () => {
     expect(run.bypass_audit_log).toHaveLength(50)
     appendBypassAuditLog(run, 'phase6', 'finding-51', 'reviewer-C', 'over cap')
     expect(run.bypass_audit_log).toHaveLength(50)
+  })
+})
+
+describe('getNextPhaseRound — round-counter invariant', () => {
+  it('returns 1 when both round and disk_round are 0', () => {
+    const task = { phase4a_round: 0, phase4a_disk_round: 0 }
+    expect(getNextPhaseRound(task, 'phase4a')).toBe(1)
+  })
+
+  it('returns disk_round when disk_round > round (unvalidated draft on disk)', () => {
+    const task = { phase4a_round: 0, phase4a_disk_round: 1 }
+    expect(getNextPhaseRound(task, 'phase4a')).toBe(1)
+  })
+
+  it('returns round + 1 when disk_round equals round (need to spawn next)', () => {
+    const task = { phase4a_round: 1, phase4a_disk_round: 1 }
+    expect(getNextPhaseRound(task, 'phase4a')).toBe(2)
+  })
+
+  it('returns round + 1 when disk_round < round (legacy/edge: trust validated)', () => {
+    const task = { phase4a_round: 1, phase4a_disk_round: 0 }
+    expect(getNextPhaseRound(task, 'phase4a')).toBe(2)
+  })
+
+  it('treats missing fields as 0 (returns 1 for empty task)', () => {
+    expect(getNextPhaseRound({}, 'phase4a')).toBe(1)
+  })
+})
+
+describe('defaultTask — disk_round fields', () => {
+  it('initializes phaseX_disk_round to 0 for every round-tracked phase', () => {
+    const task = defaultTask('FEAT-1', 'run-1')
+    expect(task.phase4a_disk_round).toBe(0)
+    expect(task.phase4b_disk_round).toBe(0)
+    expect(task.phase5a_disk_round).toBe(0)
+    expect(task.phase5b_disk_round).toBe(0)
+    expect(task.phase6_disk_round).toBe(0)
   })
 })

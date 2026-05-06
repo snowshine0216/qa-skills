@@ -166,6 +166,18 @@ export function defaultTask(featureId, runKey) {
     phase5a_round: 0,
     phase5b_round: 0,
     phase6_round: 0,
+    phase4a_disk_round: 0,
+    phase4b_disk_round: 0,
+    phase5a_disk_round: 0,
+    phase5b_disk_round: 0,
+    phase6_disk_round: 0,
+    phase1_attempts: 0,
+    phase3_attempts: 0,
+    phase4a_attempts: 0,
+    phase4b_attempts: 0,
+    phase5a_attempts: 0,
+    phase5b_attempts: 0,
+    phase6_attempts: 0,
     return_to_phase: null,
     rerun_active_for_phase: '',
     created_at: timestamp,
@@ -313,9 +325,12 @@ export function isPhasePast(currentPhase, targetPhase) {
 }
 
 export function getNextPhaseRound(task, phaseId) {
-  const key = `${phaseId}_round`;
-  const current = Number(task?.[key] || 0);
-  return current + 1;
+  const round = Number(task?.[`${phaseId}_round`] || 0);
+  const diskRound = Number(task?.[`${phaseId}_disk_round`] || 0);
+  // If an unvalidated draft is sitting on disk (disk_round ahead of validated
+  // round), target it for post-validation. Otherwise spawn the next round.
+  if (diskRound > round) return diskRound;
+  return round + 1;
 }
 
 export function updateLatestDraftMetadata(task, filename, phaseId = null) {
@@ -346,11 +361,11 @@ export async function syncTaskDraftState(task, runDir) {
   const rerunPhase = String(task?.rerun_active_for_phase || '').trim().toLowerCase();
 
   for (const phaseId of ROUND_TRACKED_PHASES) {
-    if (rerunPhase && rerunPhase === phaseId) continue; // preserve orchestrator-set round during active rerun
-    const key = `${phaseId}_round`;
-    const existingRound = Number(task?.[key] || 0);
+    if (rerunPhase && rerunPhase === phaseId) continue; // preserve orchestrator-set state during active rerun
+    const key = `${phaseId}_disk_round`;
+    const existingDiskRound = Number(task?.[key] || 0);
     const discoveredRound = draftsByPhase.get(phaseId)?.round || 0;
-    task[key] = Math.max(existingRound, discoveredRound);
+    task[key] = Math.max(existingDiskRound, discoveredRound);
   }
 
   const latestPhase = String(task?.latest_draft_phase || '').trim();
