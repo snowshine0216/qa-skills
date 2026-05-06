@@ -348,6 +348,23 @@ function nestedBlocks(content) {
   return blocks;
 }
 
+/**
+ * Remove a markdown heading section (from `## Heading` to the next same-or-higher
+ * level heading or end-of-string) from `content`. Returns the stripped string.
+ */
+function stripSection(content, heading) {
+  const normalized = normalizeContent(content)
+  const level = (heading.match(/^#+/) || [''])[0].length
+  const headingPattern = new RegExp(`^${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm')
+  const start = normalized.search(headingPattern)
+  if (start === -1) return normalized
+  const afterStart = normalized.slice(start + heading.length)
+  const nextHeadingPattern = new RegExp(`^#{1,${level}}\\s+`, 'm')
+  const nextMatch = afterStart.search(nextHeadingPattern)
+  if (nextMatch === -1) return normalized.slice(0, start).trimEnd()
+  return normalized.slice(0, start).trimEnd() + '\n' + normalized.slice(start + heading.length + nextMatch)
+}
+
 function extractRowsForSection(content, heading, minCells) {
   return extractTableRows(getSection(content, heading), minCells);
 }
@@ -1062,7 +1079,10 @@ export function validatePhase4aSubcategoryDraft(content) {
     failures.push('Phase 4a draft still contains compressed arrow-chain steps.');
   }
 
-  const blocks = nestedBlocks(content);
+  // Strip the Explicit Exclusions section before checking for scenario layers —
+  // exclusion bullets are prose items with no nested scenario content by design.
+  const contentWithoutExclusions = stripSection(content, '## Explicit Exclusions')
+  const blocks = nestedBlocks(contentWithoutExclusions);
   if (blocks.length === 0) {
     failures.push('Phase 4a draft must contain at least one subcategory block.');
   }
