@@ -1,0 +1,8 @@
+{
+  "TC86187": "non-determinism/value-swap-flip",
+  "TC85322": "non-determinism/dataset-flip-multi-cell",
+  "TC85824_1": "dnd/move-target-out-of-bounds",
+  "TC85824_2": "dnd/move-target-out-of-bounds",
+  "TC97485_22": "click-resolution/wrapper-vs-icon-react",
+  "TC97485_17": "click-resolution/format-panel-context"
+}
