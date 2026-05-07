@@ -8,6 +8,10 @@ PHASE1="$SCRIPTS_DIR/phase1.sh"
 pass=0
 fail=0
 
+_CLEANUP_DIRS=()
+_cleanup() { rm -rf "${_CLEANUP_DIRS[@]}" 2>/dev/null || true; }
+trap _cleanup EXIT INT TERM
+
 assert_equals() {
   local desc="$1" expected="$2" actual="$3"
   if [[ "$actual" == "$expected" ]]; then
@@ -41,7 +45,7 @@ assert_json_field() {
 
 # --- Single mode: init.json + iteration.json written ---
 echo "Test: single mode — init.json and iteration.json written"
-TMPDIR_1=$(mktemp -d)
+TMPDIR_1=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_1")
 RUN_DIR="$TMPDIR_1/run"
 mkdir -p "$RUN_DIR/context"
 
@@ -70,7 +74,7 @@ assert_json_field "iteration.history=[]" "$RUN_DIR/context/iteration.json" '.his
 
 # --- SAFE_TC sanitization ---
 echo "Test: SAFE_TC sanitization (spaces, slashes, unicode)"
-TMPDIR_2=$(mktemp -d)
+TMPDIR_2=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_2")
 RUN_DIR2="$TMPDIR_2/run"
 mkdir -p "$RUN_DIR2/context"
 
@@ -98,7 +102,7 @@ fi
 
 # --- Batch mode: TC_ID env vars ---
 echo "Test: batch mode — reads from env vars"
-TMPDIR_3=$(mktemp -d)
+TMPDIR_3=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_3")
 RUN_DIR3="$TMPDIR_3/run"
 mkdir -p "$RUN_DIR3/context"
 
@@ -124,7 +128,7 @@ assert_json_field "progress updated in_progress" "$PROGRESS_FILE3" \
 
 # --- iteration.json reset fresh on clean start (not --resume) ---
 echo "Test: iteration.json always reset fresh without --resume"
-TMPDIR_4=$(mktemp -d)
+TMPDIR_4=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_4")
 RUN_DIR4="$TMPDIR_4/run"
 mkdir -p "$RUN_DIR4/context"
 
@@ -148,7 +152,7 @@ assert_json_field "history cleared" "$RUN_DIR4/context/iteration.json" '.history
 
 # --- SPEC_REPO from ~/.qa-skills-config.json when env var unset ---
 echo "Test: SPEC_REPO falls back to ~/.qa-skills-config.json specRepo"
-TMPDIR_5=$(mktemp -d)
+TMPDIR_5=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_5")
 RUN_DIR5="$TMPDIR_5/run"
 mkdir -p "$RUN_DIR5/context"
 mkdir -p "$TMPDIR_5/home" "$TMPDIR_5/spec-repo-from-config"
@@ -174,7 +178,7 @@ assert_json_field "specRepo from config" "$RUN_DIR5/context/init.json" '.specRep
 
 # --- SPEC_REPO falls back to wdioRoot when specRepo absent in config ---
 echo "Test: SPEC_REPO falls back to wdioRoot when specRepo absent"
-TMPDIR_5b=$(mktemp -d)
+TMPDIR_5b=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_5b")
 RUN_DIR5b="$TMPDIR_5b/run"
 mkdir -p "$RUN_DIR5b/context" "$TMPDIR_5b/home" "$TMPDIR_5b/wdio-only"
 
@@ -199,7 +203,7 @@ assert_json_field "specRepo falls back to wdioRoot" "$RUN_DIR5b/context/init.jso
 
 # --- SPEC_REPO env var wins over config ---
 echo "Test: SPEC_REPO env wins over ~/.qa-skills-config.json"
-TMPDIR_6=$(mktemp -d)
+TMPDIR_6=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_6")
 RUN_DIR6="$TMPDIR_6/run"
 mkdir -p "$RUN_DIR6/context"
 mkdir -p "$TMPDIR_6/home" "$TMPDIR_6/from-config" "$TMPDIR_6/from-env"
@@ -226,7 +230,7 @@ assert_json_field "env wins over config" "$RUN_DIR6/context/init.json" '.specRep
 
 # --- baseBranch from config captured in init.json ---
 echo "Test: baseBranch from ~/.qa-skills-config.json captured in init.json"
-TMPDIR_7=$(mktemp -d)
+TMPDIR_7=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_7")
 RUN_DIR7="$TMPDIR_7/run"
 mkdir -p "$RUN_DIR7/context" "$TMPDIR_7/home"
 
@@ -250,7 +254,7 @@ assert_json_field "baseBranch from config" "$RUN_DIR7/context/init.json" '.baseB
 
 # --- BASE_BRANCH env var wins over config ---
 echo "Test: BASE_BRANCH env wins over config"
-TMPDIR_8=$(mktemp -d)
+TMPDIR_8=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_8")
 RUN_DIR8="$TMPDIR_8/run"
 mkdir -p "$RUN_DIR8/context" "$TMPDIR_8/home"
 
@@ -275,7 +279,7 @@ assert_json_field "BASE_BRANCH env wins" "$RUN_DIR8/context/init.json" '.baseBra
 
 # --- baseBranch defaults to m2021 when neither env nor config set ---
 echo "Test: baseBranch defaults to m2021"
-TMPDIR_9=$(mktemp -d)
+TMPDIR_9=$(mktemp -d); _CLEANUP_DIRS+=("$TMPDIR_9")
 RUN_DIR9="$TMPDIR_9/run"
 mkdir -p "$RUN_DIR9/context" "$TMPDIR_9/home"
 

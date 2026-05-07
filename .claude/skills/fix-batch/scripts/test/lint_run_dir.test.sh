@@ -12,6 +12,10 @@ LINT="$SCRIPTS_DIR/lint_run_dir.sh"
 pass=0
 fail=0
 
+_CLEANUP_DIRS=()
+_cleanup() { rm -rf "${_CLEANUP_DIRS[@]}" 2>/dev/null || true; }
+trap _cleanup EXIT INT TERM
+
 assert_exit_code() {
   local desc="$1" expected="$2" actual="$3"
   if [[ "$actual" == "$expected" ]]; then
@@ -45,7 +49,7 @@ make_run_dir() {
 
 # --- 1. completed outcome with full artifacts → exit 0 ---
 echo "Test: completed outcome with all required artifacts → exit 0"
-TMP1=$(mktemp -d)
+TMP1=$(mktemp -d); _CLEANUP_DIRS+=("$TMP1")
 RD1="$TMP1/run"
 make_run_dir "$RD1" "TC-1"
 jq -n '{errorType: "stale-locator", strategy: "update", targetFile: "p.js", locatorSnippet: "x", oldValue: "a", newValue: "b", rationale: "r", confidence: 0.8}' \
@@ -62,7 +66,7 @@ assert_exit_code "completed + full artifacts → exit 0" "0" "$rc"
 
 # --- 2. completed outcome but init.json missing → exit non-zero ---
 echo "Test: completed outcome with missing init.json → exit non-zero"
-TMP2=$(mktemp -d)
+TMP2=$(mktemp -d); _CLEANUP_DIRS+=("$TMP2")
 RD2="$TMP2/run"
 mkdir -p "$RD2/context"
 
@@ -75,7 +79,7 @@ assert_contains "error mentions init.json" "init.json" "$out"
 
 # --- 3. completed outcome but iteration history empty → exit non-zero ---
 echo "Test: completed outcome with empty iteration history → exit non-zero"
-TMP3=$(mktemp -d)
+TMP3=$(mktemp -d); _CLEANUP_DIRS+=("$TMP3")
 RD3="$TMP3/run"
 make_run_dir "$RD3" "TC-3"
 jq -n '{errorType: "x", strategy: "u", targetFile: "p", locatorSnippet: "s", oldValue: "a", newValue: "b", rationale: "r", confidence: 0.5}' \
@@ -91,7 +95,7 @@ assert_contains "error mentions iteration history" "history" "$out"
 
 # --- 4. completed but commitSha missing → exit non-zero ---
 echo "Test: completed but history[-1].commitSha missing → exit non-zero"
-TMP4=$(mktemp -d)
+TMP4=$(mktemp -d); _CLEANUP_DIRS+=("$TMP4")
 RD4="$TMP4/run"
 make_run_dir "$RD4" "TC-4"
 jq -n '{errorType: "x", strategy: "u", targetFile: "p", locatorSnippet: "s", oldValue: "a", newValue: "b", rationale: "r", confidence: 0.5}' \
@@ -109,7 +113,7 @@ assert_contains "error mentions commitSha" "commitSha" "$out"
 
 # --- 5. completed but wdio_raw.txt has Failed Summary → exit non-zero ---
 echo "Test: completed but wdio_raw.txt shows failures → exit non-zero"
-TMP5=$(mktemp -d)
+TMP5=$(mktemp -d); _CLEANUP_DIRS+=("$TMP5")
 RD5="$TMP5/run"
 make_run_dir "$RD5" "TC-5"
 jq -n '{errorType: "x", strategy: "u", targetFile: "p", locatorSnippet: "s", oldValue: "a", newValue: "b", rationale: "r", confidence: 0.5}' \
@@ -130,7 +134,7 @@ assert_contains "error mentions wdio" "wdio" "$out"
 
 # --- 6. failed outcome only requires init.json + at least one history attempt ---
 echo "Test: failed outcome with attempt → exit 0"
-TMP6=$(mktemp -d)
+TMP6=$(mktemp -d); _CLEANUP_DIRS+=("$TMP6")
 RD6="$TMP6/run"
 make_run_dir "$RD6" "TC-6"
 jq -n '{current: 1, max: 3, history: [{iteration: 0, plan: {strategy: "u"}, error: "still broken"}]}' \
@@ -144,7 +148,7 @@ assert_exit_code "failed + attempt logged → exit 0" "0" "$rc"
 
 # --- 7. failed outcome with no attempts at all → exit non-zero ---
 echo "Test: failed outcome with zero attempts → exit non-zero"
-TMP7=$(mktemp -d)
+TMP7=$(mktemp -d); _CLEANUP_DIRS+=("$TMP7")
 RD7="$TMP7/run"
 make_run_dir "$RD7" "TC-7"
 
@@ -156,7 +160,7 @@ assert_exit_code "failed + zero attempts → exit non-zero" "1" "$rc"
 
 # --- 8. prod_issue outcome only requires init.json (no commit needed) ---
 echo "Test: prod_issue outcome → exit 0 with just init.json"
-TMP8=$(mktemp -d)
+TMP8=$(mktemp -d); _CLEANUP_DIRS+=("$TMP8")
 RD8="$TMP8/run"
 make_run_dir "$RD8" "TC-8"
 
@@ -168,7 +172,7 @@ assert_exit_code "prod_issue + init.json → exit 0" "0" "$rc"
 
 # --- 9. unknown outcome → exit non-zero ---
 echo "Test: unknown outcome → exit non-zero"
-TMP9=$(mktemp -d)
+TMP9=$(mktemp -d); _CLEANUP_DIRS+=("$TMP9")
 RD9="$TMP9/run"
 make_run_dir "$RD9" "TC-9"
 
