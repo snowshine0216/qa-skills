@@ -52,6 +52,8 @@ downstream eval.
 The row id MUST match regex `^S\d+$`. Parent capability MUST match a row in
 `## Core Capability Families`. Do not abbreviate or re-label these columns.
 
+> **Validator note:** requires 5 cells per row (minimum). Rows with fewer cells will be rejected by `detectScenarioTableColumnMismatch` as a column-count mismatch.
+
 ## Mandatory Coverage Candidates Table Format
 
     ## Mandatory Coverage Candidates

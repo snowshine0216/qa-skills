@@ -31,5 +31,7 @@ Out of Scope / Assumptions must be a 3-level tree, not 2-level. Format example (
 
 Top-layer bullet, subcategory bullet, scenario bullet (with <P?> tag), then atomic action steps underneath the scenario. Never collapse subcategory and scenario into a single level.
 
-Journey Synthesis Table preservation: if ${paths.inputDraftPath} contains \`## Journey Synthesis Table\`, copy that section heading and table rows copied verbatim into ${paths.outputDraftPath}. Do not delete or reduce data rows — row-count preservation is validator-enforced. Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.${featureTokenBlock}`
+Journey Synthesis Table preservation: if ${paths.inputDraftPath} contains \`## Journey Synthesis Table\`, copy that section heading and table rows copied verbatim into ${paths.outputDraftPath}. Do not delete or reduce data rows — row-count preservation is validator-enforced. Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.
+
+JOURNEY SYNTHESIS TABLE SYNC: when you rename or retitle any scenario during canonical top-layer grouping, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell and replace any renamed title with its new title before writing ${paths.outputDraftPath}.${featureTokenBlock}`
 }

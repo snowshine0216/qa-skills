@@ -1,6 +1,19 @@
 # Changelog
 
-## [0.14.1.0] - 2026-05-06
+## [0.14.2.0] - 2026-05-07
+
+### Fixed
+- **Cluster C — Phase 3 5-column Scenario Mapping** (`qa-plan-orchestrator`): Phase 3 now explicitly pins the 5-column `## Scenario Mapping Table` header in the prompt. Rows with the wrong cell count are detected by `detectScenarioTableColumnMismatch` (exported from `journeySync.mjs`) and surfaced as validator failures with a clear diagnostic message. `extractScenarioTitles` now requires the `<P\d+>` priority tag so subcategory labels are not mistaken for scenario titles in stale-JST detection.
+- **Cluster D — Phase 0/2/7 token accounting** (`cost-tracker`): Phases 0, 2, and 7 (orchestration phases with no LLM calls) no longer inflate `totals.tokens_missing_stages`. Each phase now emits a `nonllm` sentinel event via `recordNonLlmUsage()`, which `aggregateEvents` translates to `tokens_source: 'n/a'`. Previously these phases showed as "missing" despite having no LLM usage to report.
+- **Cluster E — Worktree `.env` fallback** (`jira-cli`): The `jira_env_file` resolver now validates the resolved repo root is inside a git work tree before loading its `.env`, preventing credential leaks in nested-git or submodule layouts.
+- **Cluster E — Pre-flight simplification** (`qa-plan-orchestrator`): Pre-flight UX evidence check now uses `playwright-cli` CDP attach only; the Figma sub-agent fallback step has been removed from SKILL.md and `ux-evidence-preflight.md`. On `playwright-cli` failure, `BROWSER_CAPTURE_UNAVAILABLE` is logged and Phase 1 continues without browser screenshots.
+- **Cluster F — Journey synthesis stale chain escalation** (`qa-plan-orchestrator`): Stale JST chain titles (chain segments referencing a scenario title that no longer exists) are now validator **failures**, not warnings. Phase 4b/5a/6 prompts include explicit `JOURNEY SYNTHESIS TABLE SYNC` instructions requiring same-edit updates.
+
+### Added
+- **Cluster G — Phase 4a per-subcategory timing breakdown** (`qa-plan-orchestrator`): After Phase 4a completes, `writePhase4aBreakdown` post-processes the output draft to compute `{ subcategory, scenario_count, line_count, byte_count, estimated_duration_ms }` per subcategory and writes `phase4a_subcategory_breakdown.json`. The cost report now surfaces this breakdown under `stages[phase4a].subcategory_breakdown`, enabling identification of dominant subcategories before investing in parallel split work.
+- **`lib/cost-tracker/recordNonLlmUsage.mjs`**: new helper for emitting non-LLM phase sentinel events.
+
+
 
 ### Fixed
 - **Orchestrator resume-loop fix** (`qa-plan-orchestrator`): `--resume` no longer diverges — runs now correctly pick up from the last unvalidated draft on disk instead of skipping ahead and re-spawning the same phase manifest on every resume. Root cause: `phaseX_round` (post-validation counter) and `phaseX_disk_round` (on-disk draft index) are now tracked as separate fields so `getNextPhaseRound` always targets the right file.
