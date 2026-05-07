@@ -109,5 +109,16 @@ if [[ "$ITERATION" -eq 0 ]]; then
   run_phase "$SCRIPT_DIR/phase1.sh" "${RAW_INPUT:-}" "$RUN_DIR"
 fi
 
+# Learnings retrieval: surface relevant patterns for the planner
+_lr_error_msg=$(jq -r '.justification // ""' "$RUN_DIR/context/init.json" 2>/dev/null || echo "")
+_lr_spec_file=$(jq -r '.specFile // ""' "$RUN_DIR/context/init.json" 2>/dev/null || echo "")
+node "$SKILL_ROOT/bin/learnings-search" \
+  --mode=plan \
+  --error-msg "$_lr_error_msg" \
+  --spec-file "$_lr_spec_file" \
+  --root "$SKILL_ROOT/learnings" \
+  > "$RUN_DIR/context/relevant_patterns.json" 2>/dev/null \
+  || echo "[]" > "$RUN_DIR/context/relevant_patterns.json"
+
 # Phase 2: fix planning spawn
 run_phase "$SCRIPT_DIR/phase2.sh" "$RUN_DIR"
