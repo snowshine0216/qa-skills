@@ -21,6 +21,7 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `3mfe8` | `env-5lih6wl7pvpnrygl` | `env-5lih6wl7pvpnrygl.kubeconfig` | `mci-3mfe8-dev.hypernow.microstrategy.com` |
 | `9ahb2` | `env-xt7onwm5e9yt8dwa` | `env-xt7onwm5e9yt8dwa.kubeconfig` | `mci-9ahb2-dev.hypernow.microstrategy.com` |
 | `cainb` | `env-fa80od80v0elfksv` | `env-fa80od80v0elfksv.kubeconfig` | `mci-cainb-dev.hypernow.microstrategy.com` |
+| `lod74` | `env-kozcqnp2we5nr1uk` | `env-kozcqnp2we5nr1uk.kubeconfig` | `mci-lod74-dev.hypernow.microstrategy.com` |
 
 All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`) or the full namespace name.
 
@@ -52,6 +53,7 @@ alias pkb3f='eks-use pkb3f'
 alias 3mfe8='eks-use 3mfe8'
 alias 9ahb2='eks-use 9ahb2'
 alias cainb='eks-use cainb'
+alias lod74='eks-use lod74'
 EOF
 
 source ~/.zshrc
@@ -66,6 +68,7 @@ v85h4                          # switch KUBECONFIG to env-mdhjqg9uxfde763c
 3mfe8                          # switch KUBECONFIG to env-5lih6wl7pvpnrygl
 9ahb2                          # switch KUBECONFIG to env-xt7onwm5e9yt8dwa
 cainb                          # switch KUBECONFIG to env-fa80od80v0elfksv
+lod74                          # switch KUBECONFIG to env-kozcqnp2we5nr1uk
 
 eks-version u6btx              # check version of u6btx env
 eks-update u6btx --revision 2  # same-version upgrade on u6btx
@@ -139,6 +142,7 @@ Create or refresh both services and update `.env` in one command:
 ```bash
 bash skills/eks-env/scripts/expose-nodeport.sh u6btx
 bash skills/eks-env/scripts/expose-nodeport.sh pq2sm
+bash skills/eks-env/scripts/expose-nodeport.sh lod74
 ```
 
 Current NodePorts (written to `/Users/xuyin/Documents/Repository/eks/.env`):
@@ -147,6 +151,7 @@ Current NodePorts (written to `/Users/xuyin/Documents/Repository/eks/.env`):
 |---|---|---|---|---|
 | `u6btx` | 10.16.34.103 | 31461 | 31925 | 30485 |
 | `pq2sm` | 10.16.34.107 | 31122 | 30422 | 32159 |
+| `lod74` | 10.16.34.112 | 30197 | 30297 | 31075 |
 
 NodePorts survive upgrades but **not** environment recreation — re-run the
 script after `kubectl delete mstrenvironment`. See

@@ -17,7 +17,8 @@ resolve_ns() {
     3mfe8|env-5lih6wl7pvpnrygl) resolved="env-5lih6wl7pvpnrygl" ;;
     9ahb2|env-xt7onwm5e9yt8dwa) resolved="env-xt7onwm5e9yt8dwa" ;;
     cainb|env-fa80od80v0elfksv) resolved="env-fa80od80v0elfksv" ;;
-    *) echo "Error: unknown namespace or alias '$input'. Valid aliases: u6btx, pq2sm, v85h4, jlonq, pkb3f, 3mfe8, 9ahb2, cainb" >&2; return 1 ;;
+    lod74|env-kozcqnp2we5nr1uk) resolved="env-kozcqnp2we5nr1uk" ;;
+    *) echo "Error: unknown namespace or alias '$input'. Valid aliases: u6btx, pq2sm, v85h4, jlonq, pkb3f, 3mfe8, 9ahb2, cainb, lod74" >&2; return 1 ;;
   esac
   echo "$resolved"
 }
