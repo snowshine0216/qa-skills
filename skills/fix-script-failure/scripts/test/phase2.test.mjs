@@ -80,6 +80,56 @@ it('iter=0: reads init.json and outputs SPAWN_MANIFEST', async () => {
   await rm(runDir, { recursive: true, force: true })
 })
 
+// --- spec block resolution: bare SPEC_FILE finds spec under specs/<specKind>/ ---
+// Regression for: phase2 dropped specKind from SPEC_PATH and silently failed
+// to load the spec block, degrading planner context.
+it('iter=0: bare SPEC_FILE resolves to specs/<specKind>/ and loads spec block', async () => {
+  const runDir = await makeRunDir(0)
+  const specRepo = await mkdtemp(join(tmpdir(), 'fix-phase2-specrepo-'))
+  // Real on-disk layout: $SPEC_REPO/tests/wdio/specs/regression/reportEditor/properties.spec.js
+  const specPath = join(specRepo, 'tests', 'wdio', 'specs', 'regression', 'reportEditor', 'properties.spec.js')
+  await mkdir(join(specRepo, 'tests', 'wdio', 'specs', 'regression', 'reportEditor'), { recursive: true })
+  const specBody = [
+    "describe('reportEditor properties', () => {",
+    "  it('TC-303 should render properties panel', async () => {",
+    "    await $('//div[@id=\"props\"]').waitForDisplayed()",
+    "  })",
+    "})",
+    "",
+  ].join('\n')
+  await writeFile(specPath, specBody)
+
+  // Overwrite init.json: specFile is BARE (no `regression/` prefix), specRepo points to real repo
+  await writeFile(
+    join(runDir, 'context', 'init.json'),
+    JSON.stringify({
+      tcId: 'TC-303',
+      safeTc: 'TC-303',
+      specFile: 'reportEditor/properties.spec.js',
+      errorMsg: 'element not found',
+      baseUrl: 'https://example.com',
+      branch: 'fix/TC-303',
+      specRepo,
+    }),
+  )
+
+  const result = spawnSync('bash', [SCRIPT, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, SPEC_KIND: 'regression' },
+  })
+
+  expect(result.status).toBe(0)
+  const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const task = manifest.requests[0].openclaw.args.task
+  // Spec block loaded → planner sees the actual it() body
+  expect(task).toContain('TC-303 should render properties panel')
+  expect(task).toContain("await $('//div[@id=\"props\"]')")
+
+  await rm(runDir, { recursive: true, force: true })
+  await rm(specRepo, { recursive: true, force: true })
+})
+
 // --- iter>0: reads retry_error.json, iteration history visible to planner ---
 it('iter>0: reads retry_error.json and includes iteration history in task', async () => {
   const runDir = await makeRunDir(1)

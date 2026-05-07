@@ -111,13 +111,21 @@ fi
 
 # Read spec block (100 lines around the TC's it() block) if SPEC_REPO available
 SPEC_BLOCK=""
+SPEC_KIND="${SPEC_KIND:-$(jq -r '.specKind // "regression"' ~/.qa-skills-config.json 2>/dev/null || echo "regression")}"
 if [[ -n "$SPEC_REPO" && -d "$SPEC_REPO" ]]; then
+  # Resolve SPEC_PATH on disk. Layout: $SPEC_REPO/tests/wdio/specs/<specKind>/<feature>/<file>.spec.js
+  # - absolute → use verbatim
+  # - already contains /specs/ → caller-qualified, just join with SPEC_REPO
+  # - already prefixed with <specKind>/ → drop into specs/ as-is
+  # - bare (e.g. reportEditor/foo.spec.js) → inject specKind segment
   if [[ "$SPEC_FILE" = /* ]]; then
     SPEC_PATH="$SPEC_FILE"
   elif [[ "$SPEC_FILE" == *"/specs/"* ]]; then
     SPEC_PATH="$SPEC_REPO/$SPEC_FILE"
-  else
+  elif [[ "$SPEC_FILE" == "${SPEC_KIND}/"* ]]; then
     SPEC_PATH="$SPEC_REPO/tests/wdio/specs/$SPEC_FILE"
+  else
+    SPEC_PATH="$SPEC_REPO/tests/wdio/specs/${SPEC_KIND}/$SPEC_FILE"
   fi
   if [[ -f "$SPEC_PATH" ]]; then
     # Find line number of the it('[TC_ID]...') block and extract context

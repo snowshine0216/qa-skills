@@ -75,10 +75,15 @@ A single argument: absolute path to a `progress.json` produced by
 PROGRESS_JSON="<absolute path provided by user>"
 [[ -f "$PROGRESS_JSON" ]] || { echo "progress.json not found"; exit 1; }
 
-REPO_ROOT="$(git -C "$(dirname "$PROGRESS_JSON")" rev-parse --show-toplevel 2>/dev/null \
-              || git -C "$(pwd)" rev-parse --show-toplevel)"
-SKILL_ROOT="$REPO_ROOT/.claude/skills/fix-script-failure"
-FIX_BATCH_ROOT="$REPO_ROOT/.claude/skills/fix-batch"
+# Use the CURRENT WORKING DIRECTORY's git root (the worktree the user is in),
+# NOT the progress.json's location. progress.json typically lives under the
+# main repo's `output/` dir, but fix-batch's scripts (lint_run_dir.sh) and
+# fix-script-failure's scripts only exist inside the active worktree.
+WORKTREE_ROOT="$(git -C "$(pwd)" rev-parse --show-toplevel)"
+[[ -d "$WORKTREE_ROOT/.claude/skills/fix-batch" ]] \
+  || { echo "fix-batch skill not found at $WORKTREE_ROOT/.claude/skills/fix-batch — invoke from the worktree containing this skill"; exit 1; }
+SKILL_ROOT="$WORKTREE_ROOT/.claude/skills/fix-script-failure"
+FIX_BATCH_ROOT="$WORKTREE_ROOT/.claude/skills/fix-batch"
 
 WDIO_ROOT="${WDIO_ROOT:-$(jq -r '.wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null)}"
 SPEC_REPO="${SPEC_REPO:-$(jq -r '.specRepo // .wdioRoot // empty' ~/.qa-skills-config.json 2>/dev/null)}"
@@ -151,7 +156,7 @@ export SPEC_REPO
 export PROGRESS_JSON
 
 SAFE_TC=$(printf '%s' "$TC_ID" | tr -cs 'a-zA-Z0-9._-' '-' | sed 's/-\+/-/g;s/^-//;s/-$//')
-RUN_DIR="$REPO_ROOT/output/fix-script-failure/$SAFE_TC"
+RUN_DIR="$WORKTREE_ROOT/output/fix-script-failure/$SAFE_TC"
 mkdir -p "$RUN_DIR/context"
 ```
 
