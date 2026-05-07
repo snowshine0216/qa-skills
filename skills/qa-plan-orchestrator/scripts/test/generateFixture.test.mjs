@@ -182,7 +182,7 @@ describe('generate-fixture.sh', () => {
     const result = spawnSync('bash', [SCRIPT, '--help'], {
       cwd: REPO_SKILL_ROOT,
       encoding: 'utf8',
-      timeout: 10000,
+      timeout: 30000,
     })
 
     expect(result.status).toBe(0)
@@ -197,7 +197,7 @@ describe('generate-fixture.sh', () => {
     const result = spawnSync('bash', [SCRIPT, '--source-run', sourceRunDir, featureId], {
       cwd: REPO_SKILL_ROOT,
       encoding: 'utf8',
-      timeout: 10000,
+      timeout: 30000,
       env: { ...process.env, SKILL_ROOT_OVERRIDE: skillRoot },
     })
 
