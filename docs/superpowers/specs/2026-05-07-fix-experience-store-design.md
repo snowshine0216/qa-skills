@@ -121,6 +121,19 @@ Each `cases/<YYYY-MM-DD>__<TC>__<status>__<commit_sha7>.md` file is the raw reco
 }
 ```
 
+#### `index.json` rebuild policy
+
+The index is a derived file. It must be in sync with `patterns/` at every retrieval call but does not need to be in sync at every other moment.
+
+| Trigger | Action |
+|---|---|
+| `bin/learnings-search` invoked (any mode) | Stat the newest mtime under `patterns/**/*.md`. If `index.json` is older → rebuild before serving. (~200 stats, microseconds — acceptable on the planner hot path) |
+| `bin/learnings-save` finishes a write | Eager rebuild at end. Cheap, and means the next read skips the lazy check |
+| Operator runs `bin/learnings-reindex` | Force rebuild. Used for debugging or after a `git pull` brings in many entries |
+| Human edits a `patterns/*.md` directly | No action needed — the next `learnings-search` notices mtime drift and rebuilds lazily |
+
+The lazy-on-read mechanism makes the system tolerant of any code path that mutates `patterns/` without going through `learnings-save`, including direct human edits and merges from other branches.
+
 ### 4.2 Retrieval — three hooks
 
 | Hook | Where | Input | Output | Used for |
@@ -143,7 +156,7 @@ The orchestrator (`scripts/orchestrate.sh`) calls `bin/learnings-save` at well-d
 | PASS at iteration 0, confidence ≥ 0.85 | end of phase4 loop | New `cases/*.md` only. If a pattern was matched at retrieval time, `hits++` on it. **Never auto-draft a new pattern at iter-0** even when no match — this is the no-spam rule (a trivial first-shot fix is not new knowledge) |
 | FAIL with `manual_review_needed` | end of phase4 loop after short-circuit or max iterations | New `cases/*.md` flagged `outcome: structural-fail`. Set/update matched pattern's `severity: structural` |
 | Verify upgrades FAIL → known signal | within phase4 post-processor | Bump `hits++` on the pattern whose `verify_signal` matched. No new file. |
-| Human-authored seed | manual `git add` of new `patterns/*.md` | Operator writes pattern file directly. `bin/learnings-reindex` rebuilds `index.json`. This is the bootstrap mechanism for S2–S15. |
+| Human-authored seed | manual `git add` of new `patterns/*.md` | Operator writes pattern file directly. No reindex call required — the next `learnings-search` rebuilds `index.json` lazily on mtime drift (see §4.1 rebuild policy). This is the bootstrap mechanism for S2–S15. |
 
 **Auto-drafted pattern stubs** are intentionally rough: filled with placeholders for `category` (best-guess from error message keywords), an empty `Strategy` body, the diff that worked as `Example fix`. The next operator pass polishes them. The system never blocks on a polished pattern — a rough stub is still queryable.
 
@@ -251,7 +264,7 @@ This is the single number that answers "is the system actually working." Run it 
 
 | Concern | Mitigation |
 |---|---|
-| Pattern files drift from `index.json` | `bin/learnings-reindex` runs at end of every save; CI test asserts index matches disk |
+| Pattern files drift from `index.json` | Lazy mtime-based rebuild at every `learnings-search` call (see §4.1 rebuild policy); eager rebuild at end of every save; CI test asserts a fresh reindex matches the committed index |
 | Auto-drafted pattern stubs accumulate as low-quality entries | `bin/learnings-stats` surfaces dead patterns; operator polishes or prunes during periodic reviews |
 | Two operators race-write a pattern | Patterns are idempotent on `id`; cases use deterministic filenames; concurrent writes converge. No locking needed for the expected single-session-at-a-time use |
 | Retrieval returns wrong pattern, planner follows it | Planner is still LLM-driven and can override a low-confidence retrieval. Confidence is one input, not a gate |
