@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findStaleChainTitles } from '../lib/journeySync.mjs'
+import { findStaleChainTitles, detectScenarioTableColumnMismatch } from '../lib/journeySync.mjs'
 
 // Draft where "Open subscription blade" was renamed to "Open Personal View blade"
 // but the JST chain still references the old title.
@@ -97,5 +97,32 @@ describe('findStaleChainTitles', () => {
     const results = findStaleChainTitles(draft)
     expect(results.some((r) => r.chainKind === 'interruption_chain' && r.missingTitle === 'Missing interruption')).toBe(true)
     expect(results.some((r) => r.chainKind === 'recovery_chain' && r.missingTitle === 'Missing recovery')).toBe(true)
+  })
+})
+
+describe('detectScenarioTableColumnMismatch', () => {
+  it('returns false for empty section', () => {
+    expect(detectScenarioTableColumnMismatch('', [])).toBe(false)
+  })
+
+  it('returns false when section has no pipe rows', () => {
+    expect(detectScenarioTableColumnMismatch('some text\nno pipes here', [])).toBe(false)
+  })
+
+  it('returns false when pipe rows exist and rows parsed successfully', () => {
+    const section = '| S1 | C1 | Dashboard load | Happy path | P1 |\n| S2 | C2 | Auth | Flow | P2 |'
+    const rows = [['S1', 'C1', 'Dashboard load', 'Happy path', 'P1']]
+    expect(detectScenarioTableColumnMismatch(section, rows)).toBe(false)
+  })
+
+  it('returns true when pipe rows exist but none parse as 5-column (column mismatch)', () => {
+    const section = '| S1 | C1 | Dashboard load | Happy path |\n| S2 | C2 | Auth |'
+    expect(detectScenarioTableColumnMismatch(section, [])).toBe(true)
+  })
+
+  it('ignores markdown separator rows when counting pipe rows', () => {
+    // Only separator row — rawPipeRows should be 0
+    const section = '|---|---|---|---|---|'
+    expect(detectScenarioTableColumnMismatch(section, [])).toBe(false)
   })
 })
