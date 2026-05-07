@@ -1,10 +1,29 @@
-// Temporary stub — fully implemented in Task 5.
-export function matchesAnyGlob(_specFile, _globs) {
-  // Loose match: until Task 5, treat any non-empty glob array + non-empty file as a match
-  // when the glob's literal segment between '**/' markers appears in the path.
-  for (const g of _globs) {
-    const literal = g.replace(/^\*\*\//, '').replace(/\/\*\*$/, '');
-    if (literal && _specFile.includes(literal)) return true;
+export function globToRegex(glob) {
+  // Tokenize on **, *, and literal chunks. Order matters: ** before *.
+  let re = '^';
+  let i = 0;
+  while (i < glob.length) {
+    if (glob.slice(i, i + 3) === '**/') {
+      re += '(?:.*/)?';
+      i += 3;
+    } else if (glob.slice(i, i + 3) === '/**') {
+      re += '(?:/.*)?';
+      i += 3;
+    } else if (glob[i] === '*') {
+      re += '[^/]*';
+      i += 1;
+    } else {
+      // Escape regex metachars in the literal char
+      const c = glob[i];
+      re += /[.+?^${}()|[\]\\]/.test(c) ? `\\${c}` : c;
+      i += 1;
+    }
   }
-  return false;
+  re += '$';
+  return new RegExp(re);
+}
+
+export function matchesAnyGlob(specFile, globs) {
+  if (!specFile || !Array.isArray(globs) || globs.length === 0) return false;
+  return globs.some((g) => globToRegex(g).test(specFile));
 }
