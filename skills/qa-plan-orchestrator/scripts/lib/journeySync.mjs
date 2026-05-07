@@ -32,8 +32,9 @@ function parseJstRows(sectionContent) {
 function extractScenarioTitles(content) {
   const titles = new Set();
   for (const line of String(content || '').split('\n')) {
-    // <P\d+> tag is optional — some drafts omit priority tags during early phases
-    const m = line.match(/^\s+[*-]\s+(?:<P\d+>\s+)?(.+)$/i);
+    // Require the `<P\d+>` priority tag so subcategory labels (`* SubcategoryName`)
+    // and step bullets never produce false scenario-title matches in stale-JST checks.
+    const m = line.match(/^\s+\*\s+<P\d+>\s+(.+)$/i);
     if (m) titles.add(m[1].trim());
   }
   return titles;
@@ -75,13 +76,24 @@ function bestMatch(title, candidates) {
   return bestScore <= STALE_THRESHOLD ? best : null;
 }
 
-/**
- * Find JST chain segments that reference scenario titles no longer present in the draft.
- * Returns enriched descriptors with fuzzy-match suggestions for renamed titles.
- *
- * @param {string} draftContent - Full draft markdown content
- * @returns {{ rowIndex: number, chainKind: string, missingTitle: string, suggestion: string|null }[]}
- */
+function pipeCells(line) {
+  return String(line || '')
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim().toLowerCase());
+}
+
+function isScenarioMappingHeader(line) {
+  const cells = pipeCells(line);
+  return cells.length >= 5
+    && cells[0] === 'scenario id'
+    && cells[1] === 'mapped candidate'
+    && cells[2] === 'mapped capability'
+    && cells[3] === 'recommended section'
+    && cells[4] === 'priority';
+}
+
 /**
  * Detect when a Scenario Mapping Table section has pipe-delimited rows but
  * none parsed as valid 5-column rows. Used by validateCoverageLedger to
@@ -92,21 +104,39 @@ function bestMatch(title, candidates) {
  * @returns {boolean}
  */
 export function detectScenarioTableColumnMismatch(section, rows) {
-  const rawPipeRows = String(section || '').split('\n')
-    .filter((l) => l.trim().startsWith('|') && !/^\|[\s\-:|]+\|$/.test(l.trim()))
+  const lines = String(section || '').split('\n').map((line) => line.trim());
+  const skipIndices = new Set();
+  for (let index = 0; index < lines.length; index += 1) {
+    if (/^\|[\s\-:|]+\|$/.test(lines[index])) {
+      skipIndices.add(index);
+      if (index > 0) skipIndices.add(index - 1);
+    }
+  }
+  const rawPipeRows = lines
+    .filter((line, index) => line.startsWith('|') && !skipIndices.has(index) && !isScenarioMappingHeader(line))
     .length;
   return rawPipeRows > 0 && rows.length === 0;
 }
 
-export function findStaleChainTitles(draftContent) {
-  const jstSection = extractJstSection(draftContent);
+/**
+ * Find JST chain segments that referenced scenario titles in the previous
+ * draft but no longer resolve in the current draft. Journey-step labels that
+ * were never scenario titles are allowed.
+ *
+ * @param {string} beforeContent - Previous draft markdown content
+ * @param {string} afterContent - Current draft markdown content
+ * @returns {{ rowIndex: number, chainKind: string, missingTitle: string, suggestion: string|null }[]}
+ */
+export function findStaleChainTitles(beforeContent, afterContent = beforeContent) {
+  const jstSection = extractJstSection(afterContent);
   if (!jstSection) return [];
 
   const rows = parseJstRows(jstSection);
-  const scenarioTitles = extractScenarioTitles(draftContent);
-  if (scenarioTitles.size === 0) return [];
+  const beforeScenarioTitles = extractScenarioTitles(beforeContent);
+  const afterScenarioTitles = extractScenarioTitles(afterContent);
+  if (beforeScenarioTitles.size === 0 || afterScenarioTitles.size === 0) return [];
 
-  const candidates = [...scenarioTitles];
+  const candidates = [...afterScenarioTitles];
   const stale = [];
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
     const row = rows[rowIndex];
@@ -118,7 +148,7 @@ export function findStaleChainTitles(draftContent) {
     for (const [chainKind, chain] of chains) {
       if (!chain || chain === 'N/A' || chain === '—') continue;
       for (const seg of chain.split('→').map((s) => s.trim()).filter(Boolean)) {
-        if (!scenarioTitles.has(seg)) {
+        if (beforeScenarioTitles.has(seg) && !afterScenarioTitles.has(seg)) {
           stale.push({ rowIndex, chainKind, missingTitle: seg, suggestion: bestMatch(seg, candidates) });
         }
       }

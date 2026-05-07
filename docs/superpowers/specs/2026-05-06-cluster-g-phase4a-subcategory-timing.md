@@ -10,7 +10,7 @@
 **Fix in one line.** After Phase 4a completes, post-process the output draft to compute per-subcategory metrics (scenario count, line count, byte count, estimated proportional duration) and emit a `phase4a_subcategory_breakdown.json` artifact that the cost report surfaces.
 
 **Files touched.**
-- `skills/qa-plan-orchestrator/scripts/lib/phase4aBreakdown.mjs` (new) — pure function `buildPhase4aBreakdown(draft, totalDurationMs, totalTokens?)` returning `[{ subcategory, scenario_count, line_count, byte_count, estimated_duration_ms, estimated_total_tokens? }]`.
+- `skills/qa-plan-orchestrator/scripts/lib/phase4aBreakdown.mjs` (new) — pure function `buildPhase4aBreakdown(draft, totalDurationMs)` returning `[{ subcategory, scenario_count, line_count, byte_count, estimated_duration_ms }]`.
 - `skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs` — after `runSpawnPhase('phase4a')` succeeds, write `phase4a_subcategory_breakdown.json` to `runDir`.
 - `lib/cost-tracker/index.mjs` — when aggregating, attach the breakdown to the phase4a stage row under `subcategory_breakdown` (opportunistic file read, not a hard dependency).
 - New tests: `skills/qa-plan-orchestrator/scripts/test/phase4aBreakdown.test.mjs`.

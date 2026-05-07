@@ -7,8 +7,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 // test/ → scripts/ → qa-plan-orchestrator/
 const SKILL_MD_PATH = join(__dirname, '..', '..', 'SKILL.md')
 
-// Sanity-check the path resolution so a restructure doesn't silently test the wrong file
-if (!SKILL_MD_PATH.endsWith('/qa-plan-orchestrator/SKILL.md')) {
+// Sanity-check the path resolution so a restructure doesn't silently test the wrong file.
+// Normalize separators so this check works on Windows (backslash) too.
+const _normalizedSkillMdPath = SKILL_MD_PATH.replace(/\\/g, '/')
+if (!_normalizedSkillMdPath.endsWith('/qa-plan-orchestrator/SKILL.md')) {
   throw new Error(`SKILL_MD_PATH resolved to an unexpected location: ${SKILL_MD_PATH}`)
 }
 
