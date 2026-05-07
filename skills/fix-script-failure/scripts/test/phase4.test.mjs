@@ -281,11 +281,13 @@ async function makeRealRepo() {
 async function makeGhStub({ exitCode = 0, stdout = 'https://github.com/foo/bar/pull/42' } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'fix-phase4-gh-'))
   const ghPath = join(dir, 'gh')
-  // Use a here-doc-style script that prints stdout for "pr create" and exits with the given code
+  const stdoutFile = join(dir, 'stdout.txt')
+  await writeFile(stdoutFile, stdout)
+  // Use a separate file for stdout to avoid shell interpolation hazards
   const script = `#!/usr/bin/env bash
 case "$*" in
   *"pr create"*)
-    echo "${stdout}"
+    cat "${stdoutFile}"
     exit ${exitCode}
     ;;
   *)

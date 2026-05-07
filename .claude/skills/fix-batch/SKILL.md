@@ -308,13 +308,14 @@ Total failures:   {N}
   prod_issue:     {z}
   push_error:     {w}
 Branch:           fix/batch-{YYYYMMDD}  (in {SPEC_REPO})
-Open PR:          gh -R <owner>/<repo> pr create --base m2021 --head fix/batch-{date}
+Open PR:          auto-created by phase4 via `gh pr create --base <baseBranch> --head fix/batch-{date}` (base branch from config/init.json)
 ═══════════════════════════════════════════════════════
 ```
 
-> The skill **does not auto-create the PR** today (fix-script-failure
-> phase4.sh only pushes). After the loop ends, ask the user whether to run
-> `gh pr create` against the appropriate base branch.
+> fix-script-failure phase4 **auto-creates a PR** (best-effort) on PASS using
+> `gh pr create`. The base branch is derived from `init.json` (set by phase1
+> from env / `~/.qa-skills-config.json`). If PR creation fails, the batch
+> continues and the PR URL is left empty in `progress.json`.
 
 ---
 

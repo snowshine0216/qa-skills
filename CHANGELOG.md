@@ -5,7 +5,7 @@
 ### Added
 - **`fix-batch` skill — single-session loop**: New skill at `.claude/skills/fix-batch/` that processes every "pending" failure in a `ci-batch-report` `progress.json` sequentially within a single session. Invokes `fix-script-failure` per TC, runs `lint_run_dir.sh` after each iteration as an artifact guard, and pauses on `CONFIRM_*` / `POSSIBLE_PROD_ISSUE` / `ESCALATION_CHOICE` signals for user confirmation.
 - **`lint_run_dir.sh` artifact guard**: New script at `.claude/skills/fix-batch/scripts/lint_run_dir.sh` that validates a completed fix-batch TC run directory has all required artifacts (`init.json`, `fix_plan.json`, iteration history with `commitSha`, `wdio_raw.txt` without a Failed Summary). Exits non-zero on missing or malformed artifacts to block under-completed runs.
-- **Config-driven `SPEC_REPO` and `baseBranch`** (`fix-batch`): Both values are now read from `.env` / environment rather than hard-coded. `SPEC_REPO` defaults to the current repository root; `baseBranch` defaults to `main`.
+- **Config-driven `SPEC_REPO` and `baseBranch`** (`fix-batch`): Both values are now read from `.env` / environment rather than hard-coded. `SPEC_REPO` defaults to the current repository root; `baseBranch` defaults to `m2021`.
 - **Auto-PR creation** (`fix-batch`): On batch completion the skill automatically creates a pull request via `gh pr create` using the feature branch and committed fixes.
 
 ### Fixed

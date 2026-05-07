@@ -59,7 +59,7 @@ require_history_attempt() {
 }
 
 require_commit_sha() {
-  [[ -f "$ITER" ]] || { errors+=("missing iteration.json"); return; }
+  [[ -f "$ITER" ]] || { errors+=("missing iteration.json at $ITER"); return; }
   local sha
   sha=$(jq -r '.history[-1].commitSha // empty' "$ITER" 2>/dev/null || echo "")
   [[ -n "$sha" && "$sha" != "null" ]] || errors+=("history[-1].commitSha is missing — no commit recorded")
