@@ -97,14 +97,9 @@ as the **sole** browser capture method. Do **not** use MCP Chrome extension tool
 See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
 for the full decision matrix. Summary:
 
-| Step | Tool | Budget | On failure |
-|------|------|--------|------------|
-| 1 | `playwright-cli attach --cdp=chrome` | 10 s | log `BROWSER_CAPTURE_UNAVAILABLE` → Step 2 |
-| 2 | Figma sub-agent only (API) | — | log `FIGMA_SCREENSHOT_FAILED` + set `missing_phase1_artifacts` |
-
-**Figma failures must never be silent.** If the Figma sub-agent cannot retrieve
-screenshots or design data, log `FIGMA_SCREENSHOT_FAILED: <reason>` so the
-operator knows coverage is reduced.
+| Tool | Budget | On failure |
+|------|--------|------------|
+| `playwright-cli attach --cdp=chrome` | 10 s | log `BROWSER_CAPTURE_UNAVAILABLE` |
 
 ## Wiki Knowledge Integration (bidirectional)
 

@@ -26,7 +26,4 @@ describe('qa-plan-orchestrator SKILL.md – Pre-flight section', () => {
     expect(content).not.toContain('mcp__computer-use')
   })
 
-  it('documents Figma failure alerting requirement', () => {
-    expect(content).toContain('FIGMA_SCREENSHOT_FAILED')
-  })
 })
