@@ -81,6 +81,13 @@ async function cmdStartEnd(kind, runDir, stage, attemptArg) {
   await appendFile(path, JSON.stringify(builder({ stage, attempt, timestamp: ts })) + '\n', 'utf8')
 }
 
+async function readPhase4aBreakdown(runDir) {
+  try {
+    const raw = await readFile(join(runDir, 'phase4a_subcategory_breakdown.json'), 'utf8')
+    return JSON.parse(raw)
+  } catch { return null }
+}
+
 async function cmdAggregate(runDir, runId) {
   await mkdir(runDir, { recursive: true })
   const eventsPath = join(runDir, 'cost_events.jsonl')
@@ -97,7 +104,7 @@ async function cmdAggregate(runDir, runId) {
     stageFiles: stageFileMap,
     estimator: estimateTokensFromText,
   })
-  const report = aggregateEvents({ runId: runId || featureId, events, usageReports })
+  const report = aggregateEvents({ runId: runId || featureId, events, usageReports, phase4aBreakdown: await readPhase4aBreakdown(runDir) })
   await writeFile(join(runDir, 'cost_report.json'), JSON.stringify(report, null, 2) + '\n', 'utf8')
   await writeFile(join(runDir, 'cost_report.md'), renderReportMarkdown(report), 'utf8')
 }

@@ -3,6 +3,7 @@ import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile }
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPhase4aBreakdown } from './phase4aBreakdown.mjs'
+import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import {
   applyRequestModel,
   appendAdvisory,
@@ -316,6 +317,7 @@ async function runPhase0(featureId, runDir) {
     state.run.eval_mode = true
     state.run.eval_fixtures_dir = fixtureDir
     await saveState(state)
+    await recordNonLlmUsage('phase0', 1, runDir)
     console.log('PHASE_0_COMPLETE')
     return
   }
@@ -390,12 +392,14 @@ async function runPhase0(featureId, runDir) {
   if (!runtimeSetup.ok) {
     throw new Error(`PHASE_0_BLOCKED: ${runtimeSetup.failures.join('; ')}`)
   }
+  await recordNonLlmUsage('phase0', 1, runDir)
   console.log('PHASE_0_COMPLETE')
 }
 
 async function runPhase2(featureId, runDir) {
   if (process.env.EVAL_FIXTURES_DIR) {
     // artifact_lookup already copied by phase0 bypass
+    await recordNonLlmUsage('phase2', 1, runDir)
     console.log(`PHASE_2_COMPLETE: ${join(runDir, 'context', `artifact_lookup_${featureId}.md`)} (eval mode)`)
     return
   }
@@ -407,6 +411,7 @@ async function runPhase2(featureId, runDir) {
   state.run.artifact_index_generated_at = new Date().toISOString()
   await updateRequestFulfillmentForPhase(state, 'phase2', [])
   await saveState(state)
+  await recordNonLlmUsage('phase2', 1, runDir)
   console.log(`PHASE_2_COMPLETE: ${join(runDir, 'context', `artifact_lookup_${featureId}.md`)}`)
 }
 
@@ -472,6 +477,7 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   }
 
   await saveState(state)
+  await recordNonLlmUsage('phase7', 1, runDir)
   console.log(`PHASE_7_COMPLETE: ${finalPath}`)
   if (xmindmarkWritten) {
     console.log(`PHASE_7_COMPLETE_XMINDMARK: ${xmindmarkPath}`)
@@ -528,6 +534,7 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
     throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
   }
 
+  let phaseDurationMs = 0
   if (phaseId === 'phase1') {
     await spawnPhase1Agents(featureId, runDir, state)
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
@@ -544,11 +551,13 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
       inputDraftPath: agent.inputDraftPath,
       outputDraftPath: agent.outputDraftPath,
     })
+    const _spawnStart = Date.now()
     await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId })
+    phaseDurationMs = Date.now() - _spawnStart
   }
 
   // Post-validation (replaces --post callback in source)
-  await runPostValidation(featureId, runDir, phaseId)
+  await runPostValidation(featureId, runDir, phaseId, phaseDurationMs)
 }
 
 async function spawnPhase1Agents(featureId, runDir, state) {
@@ -598,14 +607,14 @@ async function spawnPhase1Agents(featureId, runDir, state) {
   await saveState(freshState)
 }
 
-async function runPostValidation(featureId, runDir, phaseId) {
+async function runPostValidation(featureId, runDir, phaseId, phaseDurationMs = 0) {
   const state = await loadState(featureId, runDir)
   if (phaseId === 'phase1') {
     await postValidatePhase1(state)
   } else if (phaseId === 'phase3') {
     await postValidatePhase3(featureId, runDir, state)
   } else if (phaseId === 'phase4a') {
-    await postValidatePhase4a(featureId, runDir, state)
+    await postValidatePhase4a(featureId, runDir, state, phaseDurationMs)
   } else if (phaseId === 'phase4b') {
     await postValidatePhase4b(runDir, state)
   } else if (phaseId === 'phase5a') {
@@ -685,7 +694,7 @@ async function postValidatePhase3(featureId, runDir, state) {
   console.log('PHASE_3_COMPLETE')
 }
 
-async function postValidatePhase4a(featureId, runDir, state) {
+async function postValidatePhase4a(featureId, runDir, state, phaseDurationMs = 0) {
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase4a')
   const content = await readRequiredText(draftPath)
   await runValidations('phase4a', runDir, [
@@ -700,6 +709,7 @@ async function postValidatePhase4a(featureId, runDir, state) {
   state.run.draft_generated_at = new Date().toISOString()
   await writeArtifactLookup(featureId, runDir)
   await saveState(state)
+  await writePhase4aBreakdown(featureId, runDir, phaseDurationMs)
   console.log('PHASE_4A_COMPLETE')
 }
 
