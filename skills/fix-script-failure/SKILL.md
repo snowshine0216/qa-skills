@@ -245,28 +245,7 @@ Write `spawn_results.json` to `<run_dir>/context/`.
 Then call `phase4.sh <run_dir> --post` to parse the result.
 
 Handle the output signal from `phase4.sh --post`:
-- `PASS` → enrich the fix-learning entry, then mark TC done:
-  1. Read `context/fix_plan.json` and `context/init.json`
-  2. Read the last line of `$SKILL_ROOT/references/fix-learnings.jsonl` (the tombstone just written)
-  3. Replace it with a rich entry containing ALL these fields:
-     - `ts` — from tombstone
-     - `tcId`, `specFile`, `errorMsg` — from init.json
-     - `errorType`, `strategy`, `targetFile`, `locatorSnippet`,
-       `oldValue`, `newValue`, `rationale`, `confidence` — from fix_plan.json
-     - `additionalEdits` — from fix_plan.json (omit key if absent)
-     - `rootCause` — your synthesis: 2–3 technical sentences explaining WHY this
-       class of error occurs (the mechanism, not a restatement of the error message)
-     - `recognitionTip` — 1–2 sentences on how to spot this pattern quickly in
-       future error messages
-     - `generalizability` — 1–2 sentences on how broadly the fix pattern applies
-     - `_enriched`: true
-  4. Use `jq -c` to compact to a single line, replace the last line:
-     ```bash
-     # Remove last line (tombstone) and append rich entry
-     head -n -1 "$SKILL_ROOT/references/fix-learnings.jsonl" > /tmp/fl_tmp && mv /tmp/fl_tmp "$SKILL_ROOT/references/fix-learnings.jsonl"
-     echo '<rich_json_line>' >> "$SKILL_ROOT/references/fix-learnings.jsonl"
-     ```
-  5. TC is done
+- `PASS` → the learnings store is updated automatically by `phase4.sh` via `bin/learnings-save`. Mark TC done.
 - `CONFIRM_REVERT:` → handle as described in Signal Handling
 - `ESCALATION_CHOICE:` → handle as described in Signal Handling
 - `SERVICE_UNAVAILABLE:` → handle as described in Signal Handling

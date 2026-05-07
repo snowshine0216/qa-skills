@@ -83,18 +83,9 @@ it('--post PASS: outputs PASS and triggers push', async () => {
   expect(result.status).toBe(0)
   expect(result.stdout).toContain('PASS')
 
-  // Verify tombstone entry was written if the file exists
-  const learnPath = join(SKILL_ROOT, 'references', 'fix-learnings.jsonl')
-  try {
-    const content = await readFile(learnPath, 'utf8')
-    const lastLine = content.trim().split('\n').pop()
-    const entry = JSON.parse(lastLine)
-    expect(entry.tcId).toBe('TC-101')
-    expect(entry.errorType).toBeTruthy()
-    expect(entry._enriched).toBe(false) // tombstone, not yet enriched by agent
-  } catch {
-    // learning file may not exist in test env — skip
-  }
+  // After task 15 integration: phase4.sh no longer writes fix-learnings.jsonl.
+  // learnings-save is called with 2>/dev/null || true so it's always fire-and-forget.
+  // Just verify PASS was reported (already asserted above) and exit code was 0 (already asserted).
 
   await rm(runDir, { recursive: true, force: true })
 })
