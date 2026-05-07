@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.14.3.0] - 2026-05-07
+
+### Added
+- **`fix-batch` skill — single-session loop**: New skill at `.claude/skills/fix-batch/` that processes every "pending" failure in a `ci-batch-report` `progress.json` sequentially within a single session. Invokes `fix-script-failure` per TC, runs `lint_run_dir.sh` after each iteration as an artifact guard, and pauses on `CONFIRM_*` / `POSSIBLE_PROD_ISSUE` / `ESCALATION_CHOICE` signals for user confirmation.
+- **`lint_run_dir.sh` artifact guard**: New script at `.claude/skills/fix-batch/scripts/lint_run_dir.sh` that validates a completed fix-batch TC run directory has all required artifacts (`init.json`, `fix_plan.json`, iteration history with `commitSha`, `wdio_raw.txt` without a Failed Summary). Exits non-zero on missing or malformed artifacts to block under-completed runs.
+- **Config-driven `SPEC_REPO` and `baseBranch`** (`fix-batch`): Both values are now read from `.env` / environment rather than hard-coded. `SPEC_REPO` defaults to the current repository root; `baseBranch` defaults to `main`.
+- **Auto-PR creation** (`fix-batch`): On batch completion the skill automatically creates a pull request via `gh pr create` using the feature branch and committed fixes.
+
+### Fixed
+- **`fix-script-failure` phase1 — context directory handling**: Phase 1 now correctly initializes `context/` under the run directory before writing `init.json`, preventing a race condition where downstream phases could not find the context directory.
+- **`fix-script-failure` phase4 — branch name propagation**: Phase 4 now reads `baseBranch` from `init.json` when pushing fix commits, eliminating hard-coded `main` references in multi-repo setups.
+- **Pre-existing: `journeySync.findStaleChainTitles`** (`qa-plan-orchestrator`): Fixed a logic error where `findStaleChainTitles(content)` called with a single argument (before === after) always produced no stale entries, making the stale-chain detector a no-op. Function now correctly detects chain segment titles absent in the after-content. `validateJourneySynthesisTablePreservation` updated to pass `(beforeContent, afterContent)`.
+- **Test cleanup traps** (`fix-batch`, `fix-script-failure`): All bash test files now register a `trap _cleanup EXIT INT TERM` handler to remove temp directories on completion.
+
 ## [0.14.2.0] - 2026-05-07
 
 ### Fixed
