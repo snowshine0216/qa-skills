@@ -90,21 +90,21 @@ output/qa-plan-orchestrator/BCIN-1234/
 
 ## Pre-flight
 
-Before Phase 1 spawns UX/browser evidence agents, run a 4-step probe to avoid
-300-second timeouts from an unstarted Chrome extension or computer-use daemon.
+Before Phase 1 spawns UX/browser evidence agents, use `playwright-cli` CDP attach
+as the **sole** browser capture method. Do **not** use MCP Chrome extension tools
+— they block for 300 s when the daemon is absent.
 
 See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
 for the full decision matrix. Summary:
 
 | Step | Tool | Budget | On failure |
 |------|------|--------|------------|
-| 1 | `mcp__Claude_in_Chrome__list_connected_browsers` | 5 s | skip to Step 4 |
-| 2 | `mcp__computer-use__request_access` (Chrome) | 30 s | → Step 3 |
-| 3 | `playwright-cli attach --cdp=chrome` | 10 s | → Step 4 |
-| 4 | Figma sub-agent only (API, never blocks) | — | (canonical fallback) |
+| 1 | `playwright-cli attach --cdp=chrome` | 10 s | log `BROWSER_CAPTURE_UNAVAILABLE` → Step 2 |
+| 2 | Figma sub-agent only (API) | — | log `FIGMA_SCREENSHOT_FAILED` + set `missing_phase1_artifacts` |
 
-**The run must never block on Steps 1–3.** If all browser probes fail, proceed
-with Figma API evidence only — Phase 1 continues without screenshot capture.
+**Figma failures must never be silent.** If the Figma sub-agent cannot retrieve
+screenshots or design data, log `FIGMA_SCREENSHOT_FAILED: <reason>` so the
+operator knows coverage is reduced.
 
 ## Wiki Knowledge Integration (bidirectional)
 

@@ -14,11 +14,19 @@ describe('qa-plan-orchestrator SKILL.md – Pre-flight section', () => {
     expect(content).toMatch(/^## Pre-flight/m)
   })
 
-  it('references mcp__Claude_in_Chrome tool', () => {
-    expect(content).toContain('mcp__Claude_in_Chrome')
+  it('references playwright-cli as the browser capture method', () => {
+    expect(content).toContain('playwright-cli')
   })
 
-  it('references mcp__computer-use tool', () => {
-    expect(content).toContain('mcp__computer-use')
+  it('does not reference deprecated mcp__Claude_in_Chrome tool', () => {
+    expect(content).not.toContain('mcp__Claude_in_Chrome')
+  })
+
+  it('does not reference deprecated mcp__computer-use tool', () => {
+    expect(content).not.toContain('mcp__computer-use')
+  })
+
+  it('documents Figma failure alerting requirement', () => {
+    expect(content).toContain('FIGMA_SCREENSHOT_FAILED')
   })
 })
