@@ -45,6 +45,15 @@ Use `timeout 300` prefix to enforce the 5-minute limit.
 
 Do not interpret results beyond these categories. Do not suggest fixes. Just run, observe, and report.
 
+## Post-Result: verify_signal
+
+After you report the result, check if `context/relevant_patterns.json` exists in the run directory. If the result is FAIL and any pattern in `relevant_patterns.json` has `verify_signal` set to a non-empty string:
+
+1. Scan the `--- Failed Detail ---` section for that signal string
+2. If found, note: `VERIFY_SIGNAL_FOUND: <pattern-id>` on a line after your FAIL report
+
+This allows the `phase4.sh` post-process to trigger a `verify-upgrade-hit` save.
+
 ## Few-Shot Examples
 
 ### Example 1 — All pass

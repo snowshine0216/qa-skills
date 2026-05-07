@@ -38,6 +38,14 @@ Use sentinel values when browser confirmation is required:
 - `<VERIFY_IN_BROWSER>` — exact value must be confirmed by observing the live UI
 - `<INSPECT_IN_BROWSER: <hint>>` — element structure/attribute needs inspection
 
+## Relevant Prior Experience
+
+When `context/relevant_patterns.json` is present in the run directory, the first item in the array is the highest-scored historical pattern for this error/spec combination. Read it and incorporate its `fix_notes` (if present) and `strategy` into your plan — especially if `confidence` is ≥ 0.7.
+
+If the top pattern's `strategy` matches the failure mode, prefer that approach. If prior iteration history shows that approach was already tried and failed, fall back to the next pattern or reason independently.
+
+Example: if `relevant_patterns.json` contains `[{ "id": "click-resolution/wrapper-vs-icon-react", "strategy": "target_icon_child", "fix_notes": "Use aria-label selector on SVG child, not wrapper div", "confidence": 0.82 }]`, then set `strategy: "target_icon_child"` and incorporate the fix note in your rationale.
+
 ## Few-Shot Examples
 
 ### Example 1 — XPath label changed
