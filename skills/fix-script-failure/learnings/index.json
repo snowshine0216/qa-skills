@@ -1,0 +1,147 @@
+{
+  "patterns": [
+    {
+      "file": "patterns/workflow/cross-spec-fix-separate-pr.md",
+      "id": "workflow/cross-spec-fix-separate-pr",
+      "category": "workflow",
+      "layer": "workflow",
+      "error_signatures": [
+        "page-object",
+        "BasePage",
+        "ReportToolbar"
+      ],
+      "spec_globs": [],
+      "severity": "spec-fixable",
+      "confidence": 0.7,
+      "hits": 0
+    },
+    {
+      "file": "patterns/workflow/group-related-tcs.md",
+      "id": "workflow/group-related-tcs",
+      "category": "workflow",
+      "layer": "workflow",
+      "error_signatures": [
+        "manual review",
+        "structural"
+      ],
+      "spec_globs": [],
+      "severity": "spec-fixable",
+      "confidence": 0.6,
+      "hits": 0
+    },
+    {
+      "file": "patterns/non-determinism/dataset-flip-multi-cell.md",
+      "id": "non-determinism/dataset-flip-multi-cell",
+      "category": "non-determinism",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        "instead we have",
+        "Expected",
+        "Received"
+      ],
+      "spec_globs": [
+        "**/reportEditor/**"
+      ],
+      "severity": "structural",
+      "confidence": 0.85,
+      "hits": 0,
+      "verify_signal": "NONDETERMINISTIC_DATASET_FLIP"
+    },
+    {
+      "file": "patterns/non-determinism/value-swap-flip.md",
+      "id": "non-determinism/value-swap-flip",
+      "category": "non-determinism",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        "getGridCellTextByPos",
+        "Expected '$",
+        "received '$"
+      ],
+      "spec_globs": [
+        "**/reportEditor/**"
+      ],
+      "severity": "spec-fixable",
+      "confidence": 0.9,
+      "hits": 0,
+      "verify_signal": "NONDETERMINISTIC_VALUE_FLIP"
+    },
+    {
+      "file": "patterns/dnd/move-target-out-of-bounds.md",
+      "id": "dnd/move-target-out-of-bounds",
+      "category": "dnd",
+      "layer": "verify-signal",
+      "error_signatures": [
+        "move target out of bounds",
+        "WebDriver actions",
+        "Request failed with status 500"
+      ],
+      "spec_globs": [],
+      "severity": "spec-fixable",
+      "confidence": 0.9,
+      "hits": 0,
+      "verify_signal": "INFRA_DND_BROKEN"
+    },
+    {
+      "file": "patterns/data-format/set-equality-vs-order.md",
+      "id": "data-format/set-equality-vs-order",
+      "category": "data-format",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        "but actual was",
+        "but received"
+      ],
+      "spec_globs": [],
+      "severity": "spec-fixable",
+      "confidence": 0.7,
+      "hits": 0
+    },
+    {
+      "file": "patterns/data-format/submenu-label-inconsistency.md",
+      "id": "data-format/submenu-label-inconsistency",
+      "category": "data-format",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        "clickContextMenuOption",
+        "context menu",
+        "not displayed after"
+      ],
+      "spec_globs": [],
+      "severity": "spec-fixable",
+      "confidence": 0.65,
+      "hits": 0
+    },
+    {
+      "file": "patterns/click-resolution/format-panel-context.md",
+      "id": "click-resolution/format-panel-context",
+      "category": "click-resolution",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        "still not clickable after",
+        "format panel",
+        "switchToFormatPanel"
+      ],
+      "spec_globs": [
+        "**/reportUndoRedo/**"
+      ],
+      "severity": "structural",
+      "confidence": 0.6,
+      "hits": 0
+    },
+    {
+      "file": "patterns/click-resolution/wrapper-vs-icon-react.md",
+      "id": "click-resolution/wrapper-vs-icon-react",
+      "category": "click-resolution",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        "still not clickable after",
+        "waitForElementClickable",
+        "single-icon"
+      ],
+      "spec_globs": [],
+      "severity": "spec-fixable",
+      "confidence": 0.75,
+      "hits": 0
+    }
+  ],
+  "generated_at": "2026-05-07T11:44:19.293Z"
+}
