@@ -25,7 +25,14 @@ jira_env_file() {
         common_dir="$script_dir/$common_dir"
       fi
       main_root=$(cd "$common_dir/.." && pwd 2>/dev/null) || main_root=""
-      [[ -n "$main_root" && -f "$main_root/.env" ]] && JIRA_ENV_FILE="$main_root/.env"
+      if [[ -n "$main_root" && -f "$main_root/.env" ]]; then
+        # Guard: verify the resolved root is actually inside a git work tree
+        # before accepting its .env. This prevents loading credentials from an
+        # unrelated repo in nested-git or submodule layouts.
+        if git -C "$main_root" rev-parse --is-inside-work-tree 2>/dev/null | grep -q '^true$'; then
+          JIRA_ENV_FILE="$main_root/.env"
+        fi
+      fi
     fi
   }
   [ -f "$JIRA_ENV_FILE" ] || JIRA_ENV_FILE="${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env"

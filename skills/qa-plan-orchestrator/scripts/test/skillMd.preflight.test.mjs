@@ -7,6 +7,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 // test/ → scripts/ → qa-plan-orchestrator/
 const SKILL_MD_PATH = join(__dirname, '..', '..', 'SKILL.md')
 
+// Sanity-check the path resolution so a restructure doesn't silently test the wrong file
+if (!SKILL_MD_PATH.endsWith('/qa-plan-orchestrator/SKILL.md')) {
+  throw new Error(`SKILL_MD_PATH resolved to an unexpected location: ${SKILL_MD_PATH}`)
+}
+
 describe('qa-plan-orchestrator SKILL.md – Pre-flight section', () => {
   const content = readFileSync(SKILL_MD_PATH, 'utf8')
 

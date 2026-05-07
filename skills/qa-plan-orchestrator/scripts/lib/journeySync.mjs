@@ -32,7 +32,8 @@ function parseJstRows(sectionContent) {
 function extractScenarioTitles(content) {
   const titles = new Set();
   for (const line of String(content || '').split('\n')) {
-    const m = line.match(/^\s+[*-]\s+<P\d+>\s+(.+)$/i);
+    // <P\d+> tag is optional — some drafts omit priority tags during early phases
+    const m = line.match(/^\s+[*-]\s+(?:<P\d+>\s+)?(.+)$/i);
     if (m) titles.add(m[1].trim());
   }
   return titles;
@@ -81,6 +82,22 @@ function bestMatch(title, candidates) {
  * @param {string} draftContent - Full draft markdown content
  * @returns {{ rowIndex: number, chainKind: string, missingTitle: string, suggestion: string|null }[]}
  */
+/**
+ * Detect when a Scenario Mapping Table section has pipe-delimited rows but
+ * none parsed as valid 5-column rows. Used by validateCoverageLedger to
+ * surface column-count mismatches without growing qaPlanValidators.mjs.
+ *
+ * @param {string} section - Raw section text of the Scenario Mapping Table
+ * @param {Array}  rows    - Parsed rows (empty when column count is wrong)
+ * @returns {boolean}
+ */
+export function detectScenarioTableColumnMismatch(section, rows) {
+  const rawPipeRows = String(section || '').split('\n')
+    .filter((l) => l.trim().startsWith('|') && !/^\|[\s\-:|]+\|$/.test(l.trim()))
+    .length;
+  return rawPipeRows > 0 && rows.length === 0;
+}
+
 export function findStaleChainTitles(draftContent) {
   const jstSection = extractJstSection(draftContent);
   if (!jstSection) return [];

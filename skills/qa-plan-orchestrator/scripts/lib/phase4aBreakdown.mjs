@@ -23,7 +23,9 @@ function bulletIndent(line) {
 /**
  * Distribute `totalMs` across `weights` using the largest-remainder method.
  * Guarantees sum(result) === totalMs exactly.
- * When all weights are zero, distributes evenly.
+ * When all weights are zero, distributes evenly (floor(totalMs/n) each, +1
+ * to the first `totalMs % n` buckets).
+ * When totalDurationMs === 0, returns all zeros regardless of weights.
  */
 function distributeMs(weights, totalMs) {
   const total = weights.reduce((s, w) => s + w, 0)
@@ -66,6 +68,8 @@ export function buildPhase4aBreakdown(draft, totalDurationMs) {
 
   // Scenario lines sit at indent 4 within the subcategory block.
   // Phase 4a uses a two-level structure: subcategory (indent 0) → scenario (indent 4).
+  // Convention: the LLM is instructed to use 4-space indentation for scenario bullets.
+  // If the draft uses a different indent unit (2-space, tab), scenario_count will be 0.
   const rows = blocks.map(({ title, lines: blockLines }) => {
     const scenarioCount = blockLines.filter(l => bulletIndent(l) === 4).length
     const blockText = blockLines.join('\n')

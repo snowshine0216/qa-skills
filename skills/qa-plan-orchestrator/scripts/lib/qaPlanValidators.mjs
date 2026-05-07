@@ -1,5 +1,5 @@
 import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
-import { findStaleChainTitles } from './journeySync.mjs';
+import { findStaleChainTitles, detectScenarioTableColumnMismatch } from './journeySync.mjs';
 
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
@@ -596,11 +596,8 @@ export function validateCoverageLedger(content, requiredCandidateIds = []) {
   const failures = [];
   const explicitNone = /\bnone\b/i.test(mappingSection);
 
-  // Cluster C: detect column-count mismatch — pipe rows exist but extractScenarioRows returned 0
-  const rawPipeRows = mappingSection.split('\n')
-    .filter((l) => l.trim().startsWith('|') && !/^\|[\s\-:|]+\|$/.test(l.trim()))
-    .length;
-  if (rawPipeRows > 0 && rows.length === 0) {
+  // Detect column-count mismatch — pipe rows exist but none parsed as valid 5-column rows.
+  if (detectScenarioTableColumnMismatch(mappingSection, rows)) {
     failures.push(
       '## Scenario Mapping Table rows found but no row has the required 5 cells. ' +
       'Ensure the table uses the 5-column header: ' +
