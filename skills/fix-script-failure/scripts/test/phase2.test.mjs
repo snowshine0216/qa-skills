@@ -120,6 +120,7 @@ it('iter=0: bare SPEC_FILE resolves to specs/<specKind>/ and loads spec block', 
 
   expect(result.status).toBe(0)
   const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  expect(manifestPath).toBeTruthy()
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   const task = manifest.requests[0].openclaw.args.task
   // Spec block loaded → planner sees the actual it() body

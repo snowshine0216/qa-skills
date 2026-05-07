@@ -122,6 +122,9 @@ if [[ -n "$SPEC_REPO" && -d "$SPEC_REPO" ]]; then
     SPEC_PATH="$SPEC_FILE"
   elif [[ "$SPEC_FILE" == *"/specs/"* ]]; then
     SPEC_PATH="$SPEC_REPO/$SPEC_FILE"
+  elif [[ "$SPEC_FILE" == specs/* ]]; then
+    # e.g. specs/regression/foo.spec.js → $SPEC_REPO/tests/wdio/specs/regression/foo.spec.js
+    SPEC_PATH="$SPEC_REPO/tests/wdio/$SPEC_FILE"
   elif [[ "$SPEC_FILE" == "${SPEC_KIND}/"* ]]; then
     SPEC_PATH="$SPEC_REPO/tests/wdio/specs/$SPEC_FILE"
   else

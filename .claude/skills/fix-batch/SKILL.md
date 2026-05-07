@@ -79,7 +79,10 @@ PROGRESS_JSON="<absolute path provided by user>"
 # NOT the progress.json's location. progress.json typically lives under the
 # main repo's `output/` dir, but fix-batch's scripts (lint_run_dir.sh) and
 # fix-script-failure's scripts only exist inside the active worktree.
-WORKTREE_ROOT="$(git -C "$(pwd)" rev-parse --show-toplevel)"
+WORKTREE_ROOT="$(git -C "$(pwd)" rev-parse --show-toplevel 2>/dev/null)" \
+  || { echo "fix-batch must be invoked from inside a git worktree — pwd is not a git repository"; exit 1; }
+[[ -n "$WORKTREE_ROOT" ]] \
+  || { echo "fix-batch: WORKTREE_ROOT is empty — invoke from inside the worktree"; exit 1; }
 [[ -d "$WORKTREE_ROOT/.claude/skills/fix-batch" ]] \
   || { echo "fix-batch skill not found at $WORKTREE_ROOT/.claude/skills/fix-batch — invoke from the worktree containing this skill"; exit 1; }
 SKILL_ROOT="$WORKTREE_ROOT/.claude/skills/fix-script-failure"

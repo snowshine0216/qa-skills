@@ -147,6 +147,7 @@ it('pre-spawn: bare SPEC_FILE gets specs/<specKind>/ prefix', async () => {
 
   expect(result.status).toBe(0)
   const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  expect(manifestPath).toBeTruthy()
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   const prompt = manifest.requests[0].openclaw.args.task
   expect(prompt).toContain('--spec "specs/regression/reportEditor/properties.spec.js"')
@@ -166,6 +167,7 @@ it('pre-spawn: SPEC_FILE with specKind prefix is not double-prefixed', async () 
 
   expect(result.status).toBe(0)
   const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  expect(manifestPath).toBeTruthy()
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   const prompt = manifest.requests[0].openclaw.args.task
   expect(prompt).toContain('--spec "specs/regression/login.spec.js"')
