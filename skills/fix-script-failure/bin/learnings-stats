@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { listPatternFiles, readPattern } from '../lib/learnings/pattern.mjs';
+
+const { values } = parseArgs({
+  options: { root: { type: 'string' }, json: { type: 'boolean', default: false } },
+});
+
+const root = values.root ?? new URL('../learnings/', import.meta.url).pathname;
+
+const patternFiles = listPatternFiles(root);
+const patterns = patternFiles.map((f) => readPattern(f).data);
+
+const casesDir = join(root, 'cases');
+const cases = existsSync(casesDir)
+  ? readdirSync(casesDir)
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => readPattern(join(casesDir, f)).data)
+  : [];
+
+const buckets = { '0': 0, '1': 0, '2-5': 0, '6+': 0 };
+for (const p of patterns) {
+  const h = p.hits ?? 0;
+  if (h === 0) buckets['0']++;
+  else if (h === 1) buckets['1']++;
+  else if (h <= 5) buckets['2-5']++;
+  else buckets['6+']++;
+}
+
+const today = new Date();
+const dead = patterns.filter((p) => {
+  if ((p.hits ?? 0) > 0) return false;
+  if (!p.updated_at) return false;
+  const ageMs = today - new Date(p.updated_at);
+  return ageMs > 30 * 24 * 3600 * 1000;
+});
+
+function hasMatch(c) {
+  const mp = c.matched_pattern;
+  if (!mp) return false;
+  if (Array.isArray(mp) && mp.length === 0) return false;
+  if (mp === '') return false;
+  return true;
+}
+const withMatch = cases.filter(hasMatch);
+const withoutMatch = cases.filter((c) => !hasMatch(c));
+function passRate(arr) {
+  if (arr.length === 0) return null;
+  return arr.filter((c) => c.status === 'PASS').length / arr.length;
+}
+
+const stats = {
+  total_patterns: patterns.length,
+  total_cases: cases.length,
+  hits_distribution: buckets,
+  dead_patterns: dead.map((p) => p.id),
+  hit_rate_with_match: { count: withMatch.length, pass_rate: passRate(withMatch) },
+  hit_rate_without_match: { count: withoutMatch.length, pass_rate: passRate(withoutMatch) },
+};
+
+if (values.json) {
+  console.log(JSON.stringify(stats, null, 2));
+} else {
+  console.log(`patterns: ${stats.total_patterns}   cases: ${stats.total_cases}`);
+  console.log(`hits distribution: 0=${buckets['0']}  1=${buckets['1']}  2-5=${buckets['2-5']}  6+=${buckets['6+']}`);
+  console.log(`dead patterns (0 hits, updated >30d ago): ${stats.dead_patterns.length}`);
+  for (const id of stats.dead_patterns) console.log(`  - ${id}`);
+  console.log(`pass rate when retrieval matched: ${stats.hit_rate_with_match.pass_rate ?? 'n/a'} (n=${stats.hit_rate_with_match.count})`);
+  console.log(`pass rate when retrieval missed:  ${stats.hit_rate_without_match.pass_rate ?? 'n/a'} (n=${stats.hit_rate_without_match.count})`);
+}
