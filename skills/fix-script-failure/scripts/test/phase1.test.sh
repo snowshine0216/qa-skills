@@ -146,6 +146,155 @@ TEST_NO_GIT=true \
 assert_json_field "iteration reset to 0" "$RUN_DIR4/context/iteration.json" '.current' "0"
 assert_json_field "history cleared" "$RUN_DIR4/context/iteration.json" '.history | length' "0"
 
+# --- SPEC_REPO from ~/.qa-skills-config.json when env var unset ---
+echo "Test: SPEC_REPO falls back to ~/.qa-skills-config.json specRepo"
+TMPDIR_5=$(mktemp -d)
+RUN_DIR5="$TMPDIR_5/run"
+mkdir -p "$RUN_DIR5/context"
+mkdir -p "$TMPDIR_5/home" "$TMPDIR_5/spec-repo-from-config"
+
+cat > "$TMPDIR_5/home/.qa-skills-config.json" <<EOF
+{"specRepo": "$TMPDIR_5/spec-repo-from-config", "wdioRoot": "$TMPDIR_5/wdio-from-config"}
+EOF
+
+cat > "$TMPDIR_5/report.md" <<'EOF'
+# Fix Report
+
+| TC ID | Spec File | Justification | Base URL |
+|-------|-----------|---------------|----------|
+| TC-401 | regression/x.spec.js | err | https://example.com |
+EOF
+
+env -u SPEC_REPO HOME="$TMPDIR_5/home" \
+  TEST_NO_GIT=true \
+  bash "$PHASE1" "$TMPDIR_5/report.md" "$RUN_DIR5"
+
+assert_json_field "specRepo from config" "$RUN_DIR5/context/init.json" '.specRepo' \
+  "$TMPDIR_5/spec-repo-from-config"
+
+# --- SPEC_REPO falls back to wdioRoot when specRepo absent in config ---
+echo "Test: SPEC_REPO falls back to wdioRoot when specRepo absent"
+TMPDIR_5b=$(mktemp -d)
+RUN_DIR5b="$TMPDIR_5b/run"
+mkdir -p "$RUN_DIR5b/context" "$TMPDIR_5b/home" "$TMPDIR_5b/wdio-only"
+
+cat > "$TMPDIR_5b/home/.qa-skills-config.json" <<EOF
+{"wdioRoot": "$TMPDIR_5b/wdio-only"}
+EOF
+
+cat > "$TMPDIR_5b/report.md" <<'EOF'
+# Fix Report
+
+| TC ID | Spec File | Justification | Base URL |
+|-------|-----------|---------------|----------|
+| TC-401b | regression/x.spec.js | err | https://example.com |
+EOF
+
+env -u SPEC_REPO HOME="$TMPDIR_5b/home" \
+  TEST_NO_GIT=true \
+  bash "$PHASE1" "$TMPDIR_5b/report.md" "$RUN_DIR5b"
+
+assert_json_field "specRepo falls back to wdioRoot" "$RUN_DIR5b/context/init.json" '.specRepo' \
+  "$TMPDIR_5b/wdio-only"
+
+# --- SPEC_REPO env var wins over config ---
+echo "Test: SPEC_REPO env wins over ~/.qa-skills-config.json"
+TMPDIR_6=$(mktemp -d)
+RUN_DIR6="$TMPDIR_6/run"
+mkdir -p "$RUN_DIR6/context"
+mkdir -p "$TMPDIR_6/home" "$TMPDIR_6/from-config" "$TMPDIR_6/from-env"
+
+cat > "$TMPDIR_6/home/.qa-skills-config.json" <<EOF
+{"specRepo": "$TMPDIR_6/from-config"}
+EOF
+
+cat > "$TMPDIR_6/report.md" <<'EOF'
+# Fix Report
+
+| TC ID | Spec File | Justification | Base URL |
+|-------|-----------|---------------|----------|
+| TC-501 | regression/x.spec.js | err | https://example.com |
+EOF
+
+HOME="$TMPDIR_6/home" \
+SPEC_REPO="$TMPDIR_6/from-env" \
+TEST_NO_GIT=true \
+  bash "$PHASE1" "$TMPDIR_6/report.md" "$RUN_DIR6"
+
+assert_json_field "env wins over config" "$RUN_DIR6/context/init.json" '.specRepo' \
+  "$TMPDIR_6/from-env"
+
+# --- baseBranch from config captured in init.json ---
+echo "Test: baseBranch from ~/.qa-skills-config.json captured in init.json"
+TMPDIR_7=$(mktemp -d)
+RUN_DIR7="$TMPDIR_7/run"
+mkdir -p "$RUN_DIR7/context" "$TMPDIR_7/home"
+
+cat > "$TMPDIR_7/home/.qa-skills-config.json" <<EOF
+{"specRepo": "$TMPDIR_7", "baseBranch": "develop"}
+EOF
+
+cat > "$TMPDIR_7/report.md" <<'EOF'
+# Fix Report
+
+| TC ID | Spec File | Justification | Base URL |
+|-------|-----------|---------------|----------|
+| TC-601 | regression/x.spec.js | err | https://example.com |
+EOF
+
+env -u SPEC_REPO -u BASE_BRANCH HOME="$TMPDIR_7/home" \
+  TEST_NO_GIT=true \
+  bash "$PHASE1" "$TMPDIR_7/report.md" "$RUN_DIR7"
+
+assert_json_field "baseBranch from config" "$RUN_DIR7/context/init.json" '.baseBranch' "develop"
+
+# --- BASE_BRANCH env var wins over config ---
+echo "Test: BASE_BRANCH env wins over config"
+TMPDIR_8=$(mktemp -d)
+RUN_DIR8="$TMPDIR_8/run"
+mkdir -p "$RUN_DIR8/context" "$TMPDIR_8/home"
+
+cat > "$TMPDIR_8/home/.qa-skills-config.json" <<EOF
+{"specRepo": "$TMPDIR_8", "baseBranch": "develop"}
+EOF
+
+cat > "$TMPDIR_8/report.md" <<'EOF'
+# Fix Report
+
+| TC ID | Spec File | Justification | Base URL |
+|-------|-----------|---------------|----------|
+| TC-701 | regression/x.spec.js | err | https://example.com |
+EOF
+
+HOME="$TMPDIR_8/home" \
+BASE_BRANCH="hotfix" \
+TEST_NO_GIT=true \
+  bash "$PHASE1" "$TMPDIR_8/report.md" "$RUN_DIR8"
+
+assert_json_field "BASE_BRANCH env wins" "$RUN_DIR8/context/init.json" '.baseBranch' "hotfix"
+
+# --- baseBranch defaults to m2021 when neither env nor config set ---
+echo "Test: baseBranch defaults to m2021"
+TMPDIR_9=$(mktemp -d)
+RUN_DIR9="$TMPDIR_9/run"
+mkdir -p "$RUN_DIR9/context" "$TMPDIR_9/home"
+
+# No config file at all
+cat > "$TMPDIR_9/report.md" <<'EOF'
+# Fix Report
+
+| TC ID | Spec File | Justification | Base URL |
+|-------|-----------|---------------|----------|
+| TC-801 | regression/x.spec.js | err | https://example.com |
+EOF
+
+env -u BASE_BRANCH HOME="$TMPDIR_9/home" \
+  SPEC_REPO="$TMPDIR_9" \
+  TEST_NO_GIT=true \
+  bash "$PHASE1" "$TMPDIR_9/report.md" "$RUN_DIR9"
+
+assert_json_field "baseBranch defaults to m2021" "$RUN_DIR9/context/init.json" '.baseBranch' "m2021"
+
 # --- Summary ---
 echo ""
 echo "Results: $pass passed, $fail failed"
