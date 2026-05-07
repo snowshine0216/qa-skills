@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { readIndexLazy, writeIndex, buildIndex } from '../lib/learnings/index.mjs';
+import { scorePattern } from '../lib/learnings/score.mjs';
+import { findDuplicatePattern } from '../lib/learnings/dedup.mjs';
+import { readPattern, writePattern } from '../lib/learnings/pattern.mjs';
+import { writeCase } from '../lib/learnings/case.mjs';
+
+function deriveCandidateSignatures(payload) {
+  const sigs = [];
+  if (payload.plannerErrorType) sigs.push(payload.plannerErrorType);
+  if (payload.errorMsg) {
+    const firstLine = String(payload.errorMsg).split('\n').find((l) => l.trim() !== '') || '';
+    if (firstLine) sigs.push(firstLine.slice(0, 80));
+  }
+  return sigs;
+}
+
+const { values } = parseArgs({
+  options: { root: { type: 'string' } },
+});
+
+const root = values.root ?? new URL('../learnings/', import.meta.url).pathname;
+const payload = JSON.parse(readFileSync(0, 'utf8'));
+const config = JSON.parse(readFileSync(join(root, 'config.json'), 'utf8'));
+
+function bumpHits(patternFileRel, mutator) {
+  const file = join(root, patternFileRel);
+  const { data, body } = readPattern(file);
+  const next = mutator({ ...data });
+  next.updated_at = new Date().toISOString().slice(0, 10);
+  writePattern(file, next, body);
+}
+
+function findMatchedPattern(idx) {
+  const errorMsg = payload.errorMsg ?? '';
+  const specFile = payload.specFile ?? '';
+  const { spec_glob_bonus, min_score } = config.retrieval;
+  const scored = idx.patterns
+    .map((p) => ({ pattern: p, score: scorePattern(p, { errorMsg, specFile }, { spec_glob_bonus }) }))
+    .filter((x) => x.score >= min_score)
+    .sort((a, b) => b.score - a.score);
+  return scored[0]?.pattern ?? null;
+}
+
+function findPatternByVerifySignal(idx, signal) {
+  return idx.patterns.find((p) => p.verify_signal === signal) ?? null;
+}
+
+function autoDraft(payload) {
+  const slug = payload.plannerErrorType
+    ? payload.plannerErrorType.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)
+    : `auto-${Date.now()}`;
+  const id = `unsorted/${slug}`;
+  const file = join(root, 'patterns', 'unsorted', `${slug}.md`);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const data = {
+    id,
+    category: 'unsorted',
+    layer: 'planner-heuristic',
+    error_signatures: [(payload.plannerErrorType || payload.errorMsg || '').slice(0, 80)],
+    spec_globs: [],
+    severity: 'spec-fixable',
+    confidence: 0.5,
+    hits: 1,
+    linked_cases: [],
+    created_at: today,
+    updated_at: today,
+  };
+  const body =
+    `# Symptom\n_Auto-drafted from a successful fix on ${payload.tcId}._\n\n` +
+    `# Strategy\n_Operator: please polish._\n\n` +
+    `# Example fix\nCommit \`${payload.commitSha}\`. Diff: ${payload.diffSummary}\n`;
+
+  writePattern(file, data, body);
+  return id;
+}
+
+const idx = readIndexLazy(root);
+const today = new Date().toISOString().slice(0, 10);
+const out = { trigger: payload.trigger, pattern_action: 'none', matched_pattern: null, case_written: null };
+
+if (payload.trigger === 'verify-upgrade-hit') {
+  const p = findPatternByVerifySignal(idx, payload.verifySignal);
+  if (p) {
+    bumpHits(p.file, (d) => ({ ...d, hits: (d.hits ?? 0) + 1 }));
+    out.pattern_action = 'hits++';
+    out.matched_pattern = p.id;
+  }
+} else {
+  const matched = findMatchedPattern(idx);
+  const status = payload.trigger === 'fail-manual-review' ? 'FAIL' : 'PASS';
+  const caseFile = writeCase(root, {
+    date: today,
+    tcId: payload.tcId,
+    status,
+    commitSha: payload.commitSha,
+    specFile: payload.specFile,
+    iterations: payload.iterations,
+    matchedPattern: matched?.id || '',
+    verifySignal: payload.verifySignal || '',
+    errorMsg: payload.errorMsg,
+    diffSummary: payload.diffSummary,
+  });
+  out.case_written = caseFile;
+
+  if (matched) {
+    bumpHits(matched.file, (d) => {
+      const next = { ...d, hits: (d.hits ?? 0) + 1 };
+      if (payload.trigger === 'fail-manual-review') next.severity = 'structural';
+      return next;
+    });
+    out.pattern_action = 'hits++';
+    out.matched_pattern = matched.id;
+  } else if (payload.trigger === 'pass-iter-gt-0') {
+    const candidateSigs = deriveCandidateSignatures(payload);
+    const dup = findDuplicatePattern(
+      candidateSigs,
+      idx.patterns,
+      config.dedup.pattern_match_threshold
+    );
+    if (dup) {
+      bumpHits(dup.file, (d) => ({ ...d, hits: (d.hits ?? 0) + 1 }));
+      out.pattern_action = 'hits++';
+      out.matched_pattern = dup.id;
+    } else {
+      const draftId = autoDraft(payload);
+      out.pattern_action = 'auto-drafted';
+      out.matched_pattern = draftId;
+    }
+  }
+}
+
+// Eager rebuild of index after any pattern mutation
+writeIndex(root, buildIndex(root));
+
+console.log(JSON.stringify(out));
