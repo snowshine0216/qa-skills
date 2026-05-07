@@ -62,6 +62,14 @@ Worked example (copy the column shape verbatim):
 
 PRESERVE PRE-SEEDED SECTIONS — a preparation step wrote a starter ledger at the same path with three legacy sections that downstream production validators still consume: \`## Scenario Mapping Table\`, \`## Coverage Distribution Summary\`, and \`## Explicit Exclusions\`. Read that existing file FIRST, then when you rewrite it, keep those three legacy sections verbatim in addition to emitting the 13 \`## \` headings above. The final ledger must contain the 13 new-format headings AND the 3 legacy sections — 16 \`## \` headings in total. If \`## Scenario Mapping Table\` is absent after your write, \`validateCoverageLedger\` in qaPlanValidators.mjs:542 fails the run.
 
+\`## Scenario Mapping Table\` requires exactly 5 columns — the validator calls \`extractTableRows(section, 5)\` and silently drops every row with fewer than 5 cells. Preserve the pre-seeded header verbatim:
+
+    | scenario id | mapped candidate | mapped capability | recommended section | priority |
+    | ----------- | ---------------- | ----------------- | ------------------- | -------- |
+    | S1          | C1               | Dashboard load    | Happy path          | P1       |
+
+(All five cells are required. A 4-column table causes validateCoverageLedger to report a column-count-mismatch failure.)
+
 MANDATORY FINAL CHECK before you finish — re-read the ledger file you just wrote and confirm:
 - [ ] Every one of the 13 \`## \` headings above appears verbatim in the file (no renaming, no dropping).
 - [ ] The 3 legacy headings (\`## Scenario Mapping Table\`, \`## Coverage Distribution Summary\`, \`## Explicit Exclusions\`) also appear verbatim with their pre-seeded content preserved.
@@ -241,6 +249,8 @@ Top-layer bullet, subcategory bullet, scenario bullet (with <P?> tag), then atom
 
 Journey Synthesis Table preservation: if <RUN_DIR>/drafts/qa_plan_phase4a_r1.md contains \`## Journey Synthesis Table\`, copy that section heading and table rows copied verbatim into <RUN_DIR>/drafts/qa_plan_phase4b_r1.md. Do not delete or reduce data rows — row-count preservation is validator-enforced. Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.
 
+JOURNEY SYNTHESIS TABLE SYNC: when you rename or retitle any scenario during canonical top-layer grouping, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell and replace any renamed title with its new title before writing <RUN_DIR>/drafts/qa_plan_phase4b_r1.md.
+
 ## Usage reporting (REQUIRED)
 
 At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
@@ -297,6 +307,8 @@ Begin review_notes_FEAT1.md with a ## Artifact Inventory block formatted as:
 One top-level bullet per artifact file, one sub-bullet per ## heading found in that file. This forces enumeration before auditing. Example: artifact_lookup has 13 sections → inventory lists 13 sub-bullets → review_notes must contain 13 coverage rows.
 
 Then: read every intermediate context artifact already present under <RUN_DIR>/context, audit <RUN_DIR>/context/artifact_lookup_FEAT1.md with a section-by-section review, refactor <RUN_DIR>/drafts/qa_plan_phase4b_r1.md, and write <RUN_DIR>/context/review_notes_FEAT1.md, <RUN_DIR>/context/review_delta_FEAT1.md, and <RUN_DIR>/drafts/qa_plan_phase5a_r1.md. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. The pass must preserve or enrich evidence-backed coverage, self-review against the Phase 5a rubric, may do one bounded supplemental research pass when evidence is insufficient, and must end with an explicit review_delta disposition of either accept or return phase5a.
+
+JOURNEY SYNTHESIS TABLE SYNC: if you rename or retitle any scenario while refactoring <RUN_DIR>/drafts/qa_plan_phase4b_r1.md, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell for renamed titles before writing <RUN_DIR>/drafts/qa_plan_phase5a_r1.md.
 
 ## Usage reporting (REQUIRED)
 
@@ -388,6 +400,8 @@ Negative few-shot (analog gate placement):
 - CORRECT: analog gate ID appears on the \`* <P1> Scenario title (BCIN-7799)\` line at indent-8
 
 Minimum canonical scenario rule: Phase 6 is validated with minScenariosPerCanonical = 2. Every canonical top layer must have at least two scenario lines. If a layer has one scenario, split it, add an evidence-backed second scenario, or merge it into the correct canonical layer before writing the final draft.
+
+JOURNEY SYNTHESIS TABLE SYNC: if the few-shot cleanup renames or retitles any scenario, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell for renamed titles before writing <RUN_DIR>/drafts/qa_plan_phase6_r1.md.
 
 Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.
 

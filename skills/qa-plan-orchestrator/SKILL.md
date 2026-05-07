@@ -88,6 +88,19 @@ output/qa-plan-orchestrator/BCIN-1234/
     └── qa_plan_phase6_r1.md
 ```
 
+## Pre-flight
+
+Before Phase 1 spawns UX/browser evidence agents, use `playwright-cli` CDP attach
+as the **sole** browser capture method. Do **not** use MCP Chrome extension tools
+— they block for 300 s when the daemon is absent.
+
+See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
+for the full decision matrix. Summary:
+
+| Tool | Budget | On failure |
+|------|--------|------------|
+| `playwright-cli attach --cdp=chrome` | 10 s | log `BROWSER_CAPTURE_UNAVAILABLE` |
+
 ## Wiki Knowledge Integration (bidirectional)
 
 The orchestrator reads from and writes to the `strategy-knowledge` wiki. See

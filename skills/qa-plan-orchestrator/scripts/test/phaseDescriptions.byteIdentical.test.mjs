@@ -49,3 +49,12 @@ describe('phase description refactor: byte-identical prompt parity', () => {
     })
   }
 })
+
+// Cluster C: phase3 prompt must pin the 5-column Scenario Mapping Table header
+describe('phase3 prompt pins Scenario Mapping Table column shape', () => {
+  it('buildPhase3Description output contains the literal 5-column header', async () => {
+    const runDir = makeRunDir('FEAT-C')
+    const agent = await buildSinglePhaseAgent('phase3', 'FEAT-C', runDir, { feature_id: 'FEAT-C' })
+    expect(agent.prompt).toContain('scenario id | mapped candidate | mapped capability | recommended section | priority')
+  })
+})

@@ -10,6 +10,7 @@ import {
   runSpawnPhase,
   runValidations,
   seedOutputDraftCopy,
+  writePhase4aBreakdown,
   writeXmindmarkCompanion,
 } from '../lib/runPhase.mjs'
 import { defaultRun } from '../lib/workflowState.mjs'
@@ -483,6 +484,74 @@ describe('runSpawnPhase — max-attempts guardrail', () => {
       })
       expect(caught).toBeInstanceOf(OrchestratorMaxAttemptsError)
       expect(caught.ceiling).toBe(5)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('writePhase4aBreakdown', () => {
+  const FIXTURE_DRAFT = `Feature QA Plan (FEAT-TEST)
+
+- Login
+    * <P1> Valid credentials allow sign-in
+        - Open login page
+            - Enter valid credentials
+                - Dashboard loads
+    * <P2> Invalid password shows error
+        - Open login page
+            - Enter invalid password
+                - Error message appears
+- Settings
+    * <P1> User can update profile
+        - Open settings page
+            - Edit display name
+                - Save changes
+`
+
+  it('phase4a writes phase4a_subcategory_breakdown.json to runDir with correct structure', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'write-breakdown-test-'))
+    try {
+      // Set up minimal state (task.json) so loadState succeeds
+      writeFileSync(
+        join(runDir, 'task.json'),
+        JSON.stringify({ feature_id: 'FEAT-TEST', run_key: 'rk-1' }),
+        'utf8'
+      )
+      // Write the phase4a draft
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_r1.md'), FIXTURE_DRAFT, 'utf8')
+
+      await writePhase4aBreakdown('FEAT-TEST', runDir, 60000)
+
+      const outPath = join(runDir, 'phase4a_subcategory_breakdown.json')
+      expect(existsSync(outPath)).toBe(true)
+
+      const rows = JSON.parse(readFileSync(outPath, 'utf8'))
+      expect(rows).toHaveLength(2)
+      expect(rows[0].subcategory).toBe('Login')
+      expect(rows[0].scenario_count).toBe(2)
+      expect(rows[1].subcategory).toBe('Settings')
+      expect(rows[1].scenario_count).toBe(1)
+
+      const sum = rows.reduce((acc, r) => acc + r.estimated_duration_ms, 0)
+      expect(sum).toBe(60000)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does not write the file when the draft is missing', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'write-breakdown-no-draft-'))
+    try {
+      writeFileSync(
+        join(runDir, 'task.json'),
+        JSON.stringify({ feature_id: 'FEAT-TEST', run_key: 'rk-1' }),
+        'utf8'
+      )
+      // No drafts directory — no draft file
+      await writePhase4aBreakdown('FEAT-TEST', runDir, 60000)
+      expect(existsSync(join(runDir, 'phase4a_subcategory_breakdown.json'))).toBe(false)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
