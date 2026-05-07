@@ -120,6 +120,62 @@ it('pre-spawn SPAWN_MANIFEST prompt contains nvm, direct binary, and --tcList', 
   await rm(runDir, { recursive: true, force: true })
 })
 
+// --- spec path: SPEC_FILE without specKind prefix gets specKind injected ---
+// Regression for: phase4 was emitting `--spec "specs/<feature>/..."` and dropping
+// the specKind folder, so wdio could not locate the spec. The fix injects
+// `specs/<specKind>/<feature>/...` when SPEC_FILE is bare.
+it('pre-spawn: bare SPEC_FILE gets specs/<specKind>/ prefix', async () => {
+  const runDir = await makeRunDir()
+  // Overwrite init.json so specFile is bare (no `regression/` prefix)
+  await writeFile(
+    join(runDir, 'context', 'init.json'),
+    JSON.stringify({
+      tcId: 'TC-202',
+      safeTc: 'TC-202',
+      specFile: 'reportEditor/properties.spec.js',
+      errorMsg: 'element not found',
+      baseUrl: 'https://example.com',
+      branch: 'fix/TC-202',
+      specRepo: '/tmp/spec-repo',
+    }),
+  )
+
+  const result = spawnSync('bash', [SCRIPT, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub', SPEC_KIND: 'regression' },
+  })
+
+  expect(result.status).toBe(0)
+  const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  expect(manifestPath).toBeTruthy()
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const prompt = manifest.requests[0].openclaw.args.task
+  expect(prompt).toContain('--spec "specs/regression/reportEditor/properties.spec.js"')
+  expect(prompt).not.toContain('--spec "specs/reportEditor/')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- spec path: SPEC_FILE already prefixed with specKind keeps single prefix ---
+it('pre-spawn: SPEC_FILE with specKind prefix is not double-prefixed', async () => {
+  const runDir = await makeRunDir()
+  // makeRunDir defaults to specFile: 'regression/login.spec.js'
+  const result = spawnSync('bash', [SCRIPT, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub', SPEC_KIND: 'regression' },
+  })
+
+  expect(result.status).toBe(0)
+  const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
+  expect(manifestPath).toBeTruthy()
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const prompt = manifest.requests[0].openclaw.args.task
+  expect(prompt).toContain('--spec "specs/regression/login.spec.js"')
+  expect(prompt).not.toContain('specs/regression/regression/')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
 // --- --post FAIL + iter<3: retry_error.json + CONFIRM_REVERT ---
 it('--post FAIL + iter<3: writes retry_error.json and emits CONFIRM_REVERT', async () => {
   const runDir = await makeRunDir({ iteration: 0 })

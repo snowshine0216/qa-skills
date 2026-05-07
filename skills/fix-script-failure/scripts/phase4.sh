@@ -186,11 +186,16 @@ NODE_VERSION="${NODE_VERSION:-$(jq -r '.nodeVersion // "20.20.2"' ~/.qa-skills-c
 SPEC_KIND="${SPEC_KIND:-$(jq -r '.specKind // "regression"' ~/.qa-skills-config.json 2>/dev/null || echo "regression")}"
 SAFE_TC=$(jq -r '.safeTc // .tcId' "$CONTEXT_DIR/init.json")
 
-# Normalize spec path: prepend specs/ if not already absolute or prefixed
+# Normalize spec path: WDIO needs specs/<specKind>/<feature>/<file>.spec.js.
+# - absolute / specs/* / tests/wdio/* → already fully-qualified, leave alone
+# - already prefixed with <specKind>/  → just prepend specs/
+# - bare path (e.g. reportEditor/foo.spec.js) → prepend specs/<specKind>/
 if [[ "$SPEC_FILE" == /* || "$SPEC_FILE" == specs/* || "$SPEC_FILE" == tests/wdio/* ]]; then
   SPEC_ARG="$SPEC_FILE"
-else
+elif [[ "$SPEC_FILE" == "${SPEC_KIND}/"* ]]; then
   SPEC_ARG="specs/$SPEC_FILE"
+else
+  SPEC_ARG="specs/${SPEC_KIND}/$SPEC_FILE"
 fi
 
 WDIO_BASEURL_FLAG=""
