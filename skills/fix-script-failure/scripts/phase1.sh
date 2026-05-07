@@ -26,10 +26,20 @@ done
 CONTEXT_DIR="$RUN_DIR/context"
 mkdir -p "$CONTEXT_DIR"
 
-# --- SPEC_REPO validation ---
+# --- SPEC_REPO + BASE_BRANCH resolution (env > ~/.qa-skills-config.json > default) ---
+QA_CONFIG="$HOME/.qa-skills-config.json"
+if [[ -z "${SPEC_REPO:-}" && -f "$QA_CONFIG" ]]; then
+  SPEC_REPO="$(jq -r '.specRepo // .wdioRoot // empty' "$QA_CONFIG" 2>/dev/null || echo "")"
+fi
 SPEC_REPO="${SPEC_REPO:-}"
+
+if [[ -z "${BASE_BRANCH:-}" && -f "$QA_CONFIG" ]]; then
+  BASE_BRANCH="$(jq -r '.baseBranch // empty' "$QA_CONFIG" 2>/dev/null || echo "")"
+fi
+BASE_BRANCH="${BASE_BRANCH:-m2021}"
+
 if [[ -z "${TEST_NO_GIT:-}" ]]; then
-  [[ -n "$SPEC_REPO" ]] || { echo "SPEC_REPO env var is required" >&2; exit 1; }
+  [[ -n "$SPEC_REPO" ]] || { echo "SPEC_REPO env var or specRepo in $QA_CONFIG is required" >&2; exit 1; }
   [[ -d "$SPEC_REPO/.git" ]] || { echo "SPEC_REPO is not a git repo: $SPEC_REPO" >&2; exit 1; }
 fi
 
@@ -86,15 +96,15 @@ if [[ -z "${TEST_NO_GIT:-}" ]]; then
     BRANCH=$(jq -r --arg tc "$TC_ID" '.failures[] | select(.tc_id==$tc) | .branch // empty' "$PROGRESS_JSON" | head -n1)
     if [[ -z "$BRANCH" ]]; then
       BRANCH="fix/batch-$(date +%Y%m%d)"
-      git -C "$SPEC_REPO" fetch origin m2021
-      git -C "$SPEC_REPO" checkout -b "$BRANCH" "origin/m2021" 2>/dev/null \
+      git -C "$SPEC_REPO" fetch origin "$BASE_BRANCH"
+      git -C "$SPEC_REPO" checkout -b "$BRANCH" "origin/$BASE_BRANCH" 2>/dev/null \
         || git -C "$SPEC_REPO" checkout "$BRANCH"
     fi
   else
     # Single mode: per-TC branch
     BRANCH="fix/$SAFE_TC"
-    git -C "$SPEC_REPO" fetch origin m2021
-    git -C "$SPEC_REPO" checkout -b "$BRANCH" "origin/m2021" 2>/dev/null \
+    git -C "$SPEC_REPO" fetch origin "$BASE_BRANCH"
+    git -C "$SPEC_REPO" checkout -b "$BRANCH" "origin/$BASE_BRANCH" 2>/dev/null \
       || git -C "$SPEC_REPO" checkout "$BRANCH"
   fi
 else
@@ -111,6 +121,7 @@ jq -n \
   --arg baseUrl "${BASE_URL:-}" \
   --arg branch "$BRANCH" \
   --arg specRepo "${SPEC_REPO:-}" \
+  --arg baseBranch "$BASE_BRANCH" \
   '{
     tcId: $tcId,
     safeTc: $safeTc,
@@ -118,7 +129,8 @@ jq -n \
     errorMsg: $errorMsg,
     baseUrl: $baseUrl,
     branch: $branch,
-    specRepo: $specRepo
+    specRepo: $specRepo,
+    baseBranch: $baseBranch
   }' > "$CONTEXT_DIR/init.json"
 
 # --- Write iteration.json (fresh unless --resume) ---

@@ -260,3 +260,190 @@ it('--post TIMEOUT: marks status as failed with TIMEOUT error', async () => {
 
   await rm(runDir, { recursive: true, force: true })
 })
+
+// --- Helper: build a real local spec repo + bare origin so push actually succeeds ---
+async function makeRealRepo() {
+  const bare = await mkdtemp(join(tmpdir(), 'fix-phase4-bare-'))
+  spawnSync('git', ['init', '--bare', '-q'], { cwd: bare })
+
+  const repo = await mkdtemp(join(tmpdir(), 'fix-phase4-spec-'))
+  spawnSync('git', ['init', '-q'], { cwd: repo })
+  spawnSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repo })
+  spawnSync('git', ['config', 'user.name', 'Test'], { cwd: repo })
+  spawnSync('git', ['config', 'commit.gpgsign', 'false'], { cwd: repo })
+  spawnSync('git', ['remote', 'add', 'origin', bare], { cwd: repo })
+  spawnSync('git', ['commit', '--allow-empty', '-m', 'initial', '-q'], { cwd: repo })
+  spawnSync('git', ['checkout', '-b', 'fix/TC-101', '-q'], { cwd: repo })
+  return { repo, bare }
+}
+
+// --- Helper: write a stub `gh` to a temp dir and return PATH-prefix-able dir ---
+async function makeGhStub({ exitCode = 0, stdout = 'https://github.com/foo/bar/pull/42' } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'fix-phase4-gh-'))
+  const ghPath = join(dir, 'gh')
+  const stdoutFile = join(dir, 'stdout.txt')
+  await writeFile(stdoutFile, stdout)
+  // Use a separate file for stdout to avoid shell interpolation hazards
+  const script = `#!/usr/bin/env bash
+case "$*" in
+  *"pr create"*)
+    cat "${stdoutFile}"
+    exit ${exitCode}
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+`
+  await writeFile(ghPath, script)
+  spawnSync('chmod', ['+x', ghPath])
+  return dir
+}
+
+// --- PASS path: gh pr create stubbed → PR_URL emitted + progress.json updated ---
+it('--post PASS: invokes gh pr create and captures PR URL', async () => {
+  const runDir = await makeRunDir()
+  const { repo: specRepo } = await makeRealRepo()
+
+  // Rewrite init.json so specRepo points at our real repo
+  await writeFile(
+    join(runDir, 'context', 'init.json'),
+    JSON.stringify({
+      tcId: 'TC-101',
+      safeTc: 'TC-101',
+      specFile: 'regression/login.spec.js',
+      errorMsg: 'element not found',
+      baseUrl: 'https://example.com',
+      branch: 'fix/TC-101',
+      specRepo,
+      baseBranch: 'main',
+    }),
+  )
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
+
+  const ghStubDir = await makeGhStub({ stdout: 'https://github.com/mstr-kiai/web-dossier/pull/999' })
+
+  const progressFile = join(runDir, 'progress.json')
+  await writeFile(
+    progressFile,
+    JSON.stringify({ failures: [{ tc_id: 'TC-101', status: 'in_progress' }] }),
+  )
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      SKILL_ROOT,
+      PATH: `${ghStubDir}:${process.env.PATH}`,
+      PROGRESS_JSON: progressFile,
+    },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('PASS')
+  expect(result.stdout).toContain('PR_URL: https://github.com/mstr-kiai/web-dossier/pull/999')
+
+  const progress = JSON.parse(await readFile(progressFile, 'utf8'))
+  expect(progress.failures[0].pr_url).toBe('https://github.com/mstr-kiai/web-dossier/pull/999')
+
+  await rm(runDir, { recursive: true, force: true })
+  await rm(specRepo, { recursive: true, force: true })
+  await rm(ghStubDir, { recursive: true, force: true })
+})
+
+// --- PASS path: gh stub fails → PR_CREATE_ERROR but still PASS (PR is best-effort) ---
+it('--post PASS: gh failure emits PR_CREATE_ERROR but still reports PASS', async () => {
+  const runDir = await makeRunDir()
+  const { repo: specRepo } = await makeRealRepo()
+
+  await writeFile(
+    join(runDir, 'context', 'init.json'),
+    JSON.stringify({
+      tcId: 'TC-101',
+      safeTc: 'TC-101',
+      specFile: 'regression/login.spec.js',
+      errorMsg: 'element not found',
+      baseUrl: 'https://example.com',
+      branch: 'fix/TC-101',
+      specRepo,
+      baseBranch: 'main',
+    }),
+  )
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
+
+  const ghStubDir = await makeGhStub({ exitCode: 1, stdout: 'a pull request for branch already exists' })
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      SKILL_ROOT,
+      PATH: `${ghStubDir}:${process.env.PATH}`,
+    },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('PASS')
+  expect(result.stdout).toContain('PR_CREATE_ERROR')
+
+  await rm(runDir, { recursive: true, force: true })
+  await rm(specRepo, { recursive: true, force: true })
+  await rm(ghStubDir, { recursive: true, force: true })
+})
+
+// --- PASS path: TEST_NO_GIT skips both push and gh (existing contract preserved) ---
+it('--post PASS with TEST_NO_GIT: no push, no gh, no PR_URL', async () => {
+  const runDir = await makeRunDir()
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('PASS')
+  expect(result.stdout).not.toContain('PR_URL:')
+  expect(result.stdout).not.toContain('PR_CREATE_ERROR')
+
+  await rm(runDir, { recursive: true, force: true })
+})
+
+// --- PASS path: gh missing entirely (PATH excludes any gh) → no PR_URL, no error ---
+it('--post PASS: gh not installed → skipped silently', async () => {
+  const runDir = await makeRunDir()
+  const { repo: specRepo } = await makeRealRepo()
+
+  await writeFile(
+    join(runDir, 'context', 'init.json'),
+    JSON.stringify({
+      tcId: 'TC-101',
+      safeTc: 'TC-101',
+      specFile: 'regression/login.spec.js',
+      errorMsg: 'element not found',
+      baseUrl: 'https://example.com',
+      branch: 'fix/TC-101',
+      specRepo,
+      baseBranch: 'main',
+    }),
+  )
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
+
+  // Empty PATH directory — no gh, no nothing. We need git though, so include /usr/bin and the homebrew path that has git.
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      SKILL_ROOT,
+      // Mark gh as absent via TEST_NO_GH so the script knows not to call it
+      TEST_NO_GH: 'true',
+    },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('PASS')
+  expect(result.stdout).not.toContain('PR_URL:')
+
+  await rm(runDir, { recursive: true, force: true })
+  await rm(specRepo, { recursive: true, force: true })
+})

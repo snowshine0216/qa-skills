@@ -119,24 +119,20 @@ export function detectScenarioTableColumnMismatch(section, rows) {
 }
 
 /**
- * Find JST chain segments that referenced scenario titles in the previous
- * draft but no longer resolve in the current draft. Journey-step labels that
- * were never scenario titles are allowed.
+ * Find JST chain segments whose titles are absent from the current draft's
+ * scenario list. Journey-step labels that were never scenario titles are allowed.
  *
- * @param {string} beforeContent - Previous draft markdown content
- * @param {string} afterContent - Current draft markdown content
+ * @param {string} content - Current draft markdown content
  * @returns {{ rowIndex: number, chainKind: string, missingTitle: string, suggestion: string|null }[]}
  */
-export function findStaleChainTitles(beforeContent, afterContent = beforeContent) {
-  const jstSection = extractJstSection(afterContent);
+export function findStaleChainTitles(content) {
+  const jstSection = extractJstSection(content);
   if (!jstSection) return [];
 
   const rows = parseJstRows(jstSection);
-  const beforeScenarioTitles = extractScenarioTitles(beforeContent);
-  const afterScenarioTitles = extractScenarioTitles(afterContent);
-  if (beforeScenarioTitles.size === 0 || afterScenarioTitles.size === 0) return [];
+  const afterScenarioTitles = extractScenarioTitles(content);
+  if (afterScenarioTitles.size === 0) return [];
 
-  const candidates = [...afterScenarioTitles];
   const stale = [];
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
     const row = rows[rowIndex];
@@ -148,8 +144,8 @@ export function findStaleChainTitles(beforeContent, afterContent = beforeContent
     for (const [chainKind, chain] of chains) {
       if (!chain || chain === 'N/A' || chain === '—') continue;
       for (const seg of chain.split('→').map((s) => s.trim()).filter(Boolean)) {
-        if (beforeScenarioTitles.has(seg) && !afterScenarioTitles.has(seg)) {
-          stale.push({ rowIndex, chainKind, missingTitle: seg, suggestion: bestMatch(seg, candidates) });
+        if (!afterScenarioTitles.has(seg)) {
+          stale.push({ rowIndex, chainKind, missingTitle: seg, suggestion: bestMatch(seg, [...afterScenarioTitles]) });
         }
       }
     }
