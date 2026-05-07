@@ -132,9 +132,8 @@ export function findStaleChainTitles(beforeContent, afterContent = beforeContent
   if (!jstSection) return [];
 
   const rows = parseJstRows(jstSection);
-  const beforeScenarioTitles = extractScenarioTitles(beforeContent);
   const afterScenarioTitles = extractScenarioTitles(afterContent);
-  if (beforeScenarioTitles.size === 0 || afterScenarioTitles.size === 0) return [];
+  if (afterScenarioTitles.size === 0) return [];
 
   const candidates = [...afterScenarioTitles];
   const stale = [];
@@ -148,7 +147,7 @@ export function findStaleChainTitles(beforeContent, afterContent = beforeContent
     for (const [chainKind, chain] of chains) {
       if (!chain || chain === 'N/A' || chain === '—') continue;
       for (const seg of chain.split('→').map((s) => s.trim()).filter(Boolean)) {
-        if (beforeScenarioTitles.has(seg) && !afterScenarioTitles.has(seg)) {
+        if (!afterScenarioTitles.has(seg)) {
           stale.push({ rowIndex, chainKind, missingTitle: seg, suggestion: bestMatch(seg, candidates) });
         }
       }

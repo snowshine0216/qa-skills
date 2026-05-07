@@ -1871,7 +1871,7 @@ export function validateJourneySynthesisTablePreservation(beforeContent, afterCo
     return { ok: false, failures, warnings };
   }
 
-  for (const { missingTitle, suggestion } of findStaleChainTitles(afterContent)) {
+  for (const { missingTitle, suggestion } of findStaleChainTitles(beforeContent, afterContent)) {
     const hint = suggestion ? ` — did you mean "${suggestion}"?` : '';
     failures.push(`Journey Synthesis Table chain references scenario "${missingTitle}" which no longer exists in the draft${hint}`);
   }
