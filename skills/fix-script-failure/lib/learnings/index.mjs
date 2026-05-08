@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, statSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, statSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { listPatternFiles, readPattern } from './pattern.mjs';
 
@@ -24,7 +24,9 @@ export function buildIndex(rootDir) {
 export function writeIndex(rootDir, indexObj) {
   const file = join(rootDir, 'index.json');
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(indexObj, null, 2) + '\n', 'utf8');
+  const tmp = `${file}.tmp`;
+  writeFileSync(tmp, JSON.stringify(indexObj, null, 2) + '\n', 'utf8');
+  renameSync(tmp, file);
 }
 
 function newestPatternMtime(rootDir) {

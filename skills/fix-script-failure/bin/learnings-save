@@ -135,6 +135,10 @@ if (payload.trigger === 'verify-upgrade-hit') {
 }
 
 // Eager rebuild of index after any pattern mutation
-writeIndex(root, buildIndex(root));
+try {
+  writeIndex(root, buildIndex(root));
+} catch (err) {
+  out.index_rebuild_error = err.message;
+}
 
 console.log(JSON.stringify(out));

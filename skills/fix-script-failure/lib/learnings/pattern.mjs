@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, readdirSync, statSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { parseFrontmatter, serializeFrontmatter } from './yaml-frontmatter.mjs';
 
@@ -10,7 +10,9 @@ export function readPattern(filePath) {
 export function writePattern(filePath, data, body) {
   const out = serializeFrontmatter(data, body);
   mkdirSync(dirname(filePath), { recursive: true });
-  writeFileSync(filePath, out, 'utf8');
+  const tmp = `${filePath}.tmp`;
+  writeFileSync(tmp, out, 'utf8');
+  renameSync(tmp, filePath);
 }
 
 export function listPatternFiles(rootDir) {
