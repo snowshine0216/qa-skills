@@ -88,8 +88,17 @@ case "$ALIAS" in
     REPO_SVC_NP="${PREFIX}-repository-nodeport"
     ENV_KEY_PREFIX="ENV_FA8"
     ;;
+  lod74|env-kozcqnp2we5nr1uk)
+    NS="env-kozcqnp2we5nr1uk"
+    KUBECONFIG="${EKS_DIR}/env-kozcqnp2we5nr1uk.kubeconfig"
+    PREFIX="mstr-env-ej2a5"
+    ISERVER_POD="mstr-env-ej2a5-iserver-0"
+    ISERVER_SVC_NP="${PREFIX}-iserver-nodeport"
+    REPO_SVC_NP="${PREFIX}-repository-nodeport"
+    ENV_KEY_PREFIX="ENV_KOZ"
+    ;;
   *)
-    echo "Usage: $0 <u6btx|pq2sm|v85h4|jlonq|pkb3f|3mfe8|9ahb2|cainb>"
+    echo "Usage: $0 <u6btx|pq2sm|v85h4|jlonq|pkb3f|3mfe8|9ahb2|cainb|lod74>"
     echo "       $0 u6btx    # env-ar1sr7v6ys5jhq96"
     echo "       $0 pq2sm    # env-h3j8i7mvvjo85j7g"
     echo "       $0 v85h4    # env-mdhjqg9uxfde763c"
@@ -98,6 +107,7 @@ case "$ALIAS" in
     echo "       $0 3mfe8    # env-5lih6wl7pvpnrygl"
     echo "       $0 9ahb2    # env-xt7onwm5e9yt8dwa"
     echo "       $0 cainb    # env-fa80od80v0elfksv"
+    echo "       $0 lod74    # env-kozcqnp2we5nr1uk"
     exit 1
     ;;
 esac

@@ -16,13 +16,16 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `u6btx` | `env-ar1sr7v6ys5jhq96` | `env-ar1sr7v6ys5jhq96.kubeconfig` | `mci-u6btx-dev.hypernow.microstrategy.com` |
 | `pq2sm` | `env-h3j8i7mvvjo85j7g` | `env-h3j8i7mvvjo85j7g.kubeconfig` | `mci-pq2sm-dev.hypernow.microstrategy.com` |
 | `v85h4` | `env-mdhjqg9uxfde763c` | `env-mdhjqg9uxfde763c.kubeconfig` | `mci-v85h4-dev.hypernow.microstrategy.com` |
+| `wix8a` | `env-6gkvdnj2qdswsvp4` | `env-6gkvdnj2qdswsvp4.kubeconfig` | `mci-wix8a-dev.hypernow.microstrategy.com` |
+| `o2fz9` | `env-bbgp86oxt9myb7h9` | `env-bbgp86oxt9myb7h9.kubeconfig` | `mci-o2fz9-dev.hypernow.microstrategy.com` |
 | `jlonq` | `env-o0glv9rywnajqv7i` | `env-o0glv9rywnajqv7i.kubeconfig` | `mci-jlonq-dev.hypernow.microstrategy.com` |
 | `pkb3f` | `env-8s08da361qq2jqje` | `env-8s08da361qq2jqje.kubeconfig` | `mci-pkb3f-dev.hypernow.microstrategy.com` |
 | `3mfe8` | `env-5lih6wl7pvpnrygl` | `env-5lih6wl7pvpnrygl.kubeconfig` | `mci-3mfe8-dev.hypernow.microstrategy.com` |
 | `9ahb2` | `env-xt7onwm5e9yt8dwa` | `env-xt7onwm5e9yt8dwa.kubeconfig` | `mci-9ahb2-dev.hypernow.microstrategy.com` |
 | `cainb` | `env-fa80od80v0elfksv` | `env-fa80od80v0elfksv.kubeconfig` | `mci-cainb-dev.hypernow.microstrategy.com` |
+| `lod74` | `env-kozcqnp2we5nr1uk` | `env-kozcqnp2we5nr1uk.kubeconfig` | `mci-lod74-dev.hypernow.microstrategy.com` |
 
-All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`) or the full namespace name.
+All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`, `wix8a`, `o2fz9`, etc.) or the full namespace name.
 
 ---
 
@@ -43,15 +46,20 @@ eks-update()   { bash $EKS_SCRIPTS/update-env.sh "$@"; }
 eks-migrate()  { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
 eks-aiconfig() { bash $EKS_SCRIPTS/set-aiconfig.sh "$@"; }
 eks-sap()      { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
+eks-msireg()   { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
+eks-backup()   { bash $EKS_SCRIPTS/backup-to-s3.sh "$@"; }
 
 alias u6btx='eks-use u6btx'
 alias pq2sm='eks-use pq2sm'
 alias v85h4='eks-use v85h4'
+alias wix8a='eks-use wix8a'
+alias o2fz9='eks-use o2fz9'
 alias jlonq='eks-use jlonq'
 alias pkb3f='eks-use pkb3f'
 alias 3mfe8='eks-use 3mfe8'
 alias 9ahb2='eks-use 9ahb2'
 alias cainb='eks-use cainb'
+alias lod74='eks-use lod74'
 EOF
 
 source ~/.zshrc
@@ -63,9 +71,12 @@ Daily usage:
 u6btx                          # switch KUBECONFIG to env-ar1sr7v6ys5jhq96
 pq2sm                          # switch KUBECONFIG to env-h3j8i7mvvjo85j7g
 v85h4                          # switch KUBECONFIG to env-mdhjqg9uxfde763c
+wix8a                          # switch KUBECONFIG to env-6gkvdnj2qdswsvp4
+o2fz9                          # switch KUBECONFIG to env-bbgp86oxt9myb7h9
 3mfe8                          # switch KUBECONFIG to env-5lih6wl7pvpnrygl
 9ahb2                          # switch KUBECONFIG to env-xt7onwm5e9yt8dwa
 cainb                          # switch KUBECONFIG to env-fa80od80v0elfksv
+lod74                          # switch KUBECONFIG to env-kozcqnp2we5nr1uk
 
 eks-version u6btx              # check version of u6btx env
 eks-update u6btx --revision 2  # same-version upgrade on u6btx
@@ -73,7 +84,16 @@ eks-update pq2sm --version 26.06  # cross-version upgrade on pq2sm
 eks-update pq2sm --revision 4 --restore-mysql  # upgrade + auto-restore MySQL ODBC after RUNNING
 eks-update u6btx --revision 2 --restore-sap    # upgrade u6btx + auto-restore SAP BW after RUNNING
 eks-sap u6btx                                  # manually restore SAP BW driver after pod restart
+eks-msireg u6btx                               # diagnose corrupt MSIReg.reg (iserver "Load registry key failed")
+eks-msireg u6btx --fix                         # repair: drop truncated [HKEY_ headers from PV + workdir copies
 eks-aiconfig v85h4 /tmp/aiconfig.json  # update aiConfig.json in v85h4 AI-service secret
+
+# Backup to S3 (see references/backup.md for full documentation)
+export BACKUP_ACCESS_KEY="YOUR_ACCESS_KEY"
+export BACKUP_SECRET_KEY="YOUR_SECRET_KEY"
+export BACKUP_S3_ENDPOINT="https://s3.us-east-1.amazonaws.com"
+export BACKUP_S3_BUCKET="mci-dev-backups"
+eks-backup o2fz9              # backup o2fz9 to S3 (requires kubeconfig + network access)
 
 eks-migrate jlonq                 # config-only migration of jlonq from tanzu
 eks-migrate jlonq --mode full     # full migration including biweb
@@ -117,6 +137,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Apply config overrides (replicas, memory) | [references/config.md](references/config.md) |
 | Get passwords | [references/passwords.md](references/passwords.md) |
 | Debug OUTAGE / common failures | [references/debug.md](references/debug.md) |
+| Backup environment to S3 (web UI, API, kubectl) | [references/backup.md](references/backup.md) |
 | Script reference (get-version, use-ns, update-env) | [references/scripts.md](references/scripts.md) |
 | Enable MySQL ODBC 8.0 driver (install + odbc.ini + odbcinst.ini) | [references/mysql-odbc.md](references/mysql-odbc.md) |
 | Edit Library configOverride.properties (feature flags, service URLs) | [references/library-config-override.md](references/library-config-override.md) |
@@ -126,6 +147,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Enable SAP BW (sapjco3 driver + services entries) | [references/sap-bw.md](references/sap-bw.md) |
 | Re-patch SAP BW after pod restart/upgrade | `scripts/restore-sap-bw.sh` |
 | Set aiConfig.json for AI/Collaboration services | [references/aiconfig.md](references/aiconfig.md) |
+| Repair corrupt MSIReg.reg (iserver "Load registry key failed") | `scripts/repair-msireg.sh` ([debug.md](references/debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed)) |
 
 ---
 
@@ -139,6 +161,7 @@ Create or refresh both services and update `.env` in one command:
 ```bash
 bash skills/eks-env/scripts/expose-nodeport.sh u6btx
 bash skills/eks-env/scripts/expose-nodeport.sh pq2sm
+bash skills/eks-env/scripts/expose-nodeport.sh lod74
 ```
 
 Current NodePorts (written to `/Users/xuyin/Documents/Repository/eks/.env`):
@@ -147,6 +170,7 @@ Current NodePorts (written to `/Users/xuyin/Documents/Repository/eks/.env`):
 |---|---|---|---|---|
 | `u6btx` | 10.16.34.103 | 31461 | 31925 | 30485 |
 | `pq2sm` | 10.16.34.107 | 31122 | 30422 | 32159 |
+| `lod74` | 10.16.34.112 | 30197 | 30297 | 31075 |
 
 NodePorts survive upgrades but **not** environment recreation — re-run the
 script after `kubectl delete mstrenvironment`. See
@@ -188,6 +212,37 @@ See [references/sap-bw.md](references/sap-bw.md) for one-time setup steps and ve
 
 ---
 
+## Repair iserver MSIReg.reg corruption
+
+If the env is `OUTAGE` with `iserver:ERROR` and the iserver container logs
+loop on `MSTRCtl Error : main() caught MBase::BaseException. Load registry
+key failed.`, the per-pod `MSIReg.reg` has truncated section headers (lines
+starting with `[HKEY_…` but missing the closing `]`). The bootstrap merge
+occasionally produces this after a build upgrade and the corruption then
+sticks across pod restarts because the file is on the PVC.
+
+```bash
+eks-msireg u6btx                # diagnose only — prints truncated-line counts
+eks-msireg u6btx --fix          # back up & drop truncated lines from both copies
+
+# Env not in the alias map? Use the kubeconfig path directly:
+bash skills/eks-env/scripts/repair-msireg.sh <namespace> --fix \
+  --kubeconfig /Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
+```
+
+The script repairs both copies that matter:
+- `/opt/mstr/ContainerState/iServer/<pod>/MSIReg.reg` — PVC source of truth
+- `/opt/mstr/MicroStrategy/MSIReg.reg` — workdir file MSTRCtl reads
+
+It backs each up as `<name>.corrupt-<UTC-ts>` before mutating, and the iserver
+bootstrap retry loop picks up the fix on its next iteration (~5s) — no pod
+delete required.
+
+See [references/debug.md](references/debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed)
+for symptoms, root cause, and verification steps.
+
+---
+
 ## Notes
 - **iserver deploy requirements**: always include `replicas: 1` and `memory: 32Gi` limit in `serviceConfigOverrides` when creating or recreating an environment — the cluster cannot sustain more than one iserver replica and needs the full 32 Gi to avoid OOM kills.
 - `@` is not valid in Kubernetes label values — encode as `_at_` (e.g. `xuyin_at_strategy.com`).
@@ -198,3 +253,4 @@ See [references/sap-bw.md](references/sap-bw.md) for one-time setup steps and ve
 - `odbcinst.ini` (`/opt/mstr/MicroStrategy/odbcinst.ini`) lives in the image FS and must be re-patched after every pod restart. `odbc.ini` (`/opt/mstr/ContainerState/odbc.ini`) is PVC-mounted and persists. Use `bash scripts/restore-mysql-odbc.sh <alias>` for the one-command restore, or pass `--restore-mysql` to `update-env.sh` to auto-restore after upgrade.
 - **SAP BW**: `libsapjco3.so` and `/etc/services` sapms entries live on the image FS and are wiped on every pod restart/upgrade. Both `sapjco3.jar` and `libsapjco3.so` are stored in PVC (`ContainerState/customized_drivers`) and persist — `restore-sap-bw.sh` copies `libsapjco3.so` from PVC to image FS (no local driver files needed after initial setup). Use `bash scripts/restore-sap-bw.sh <alias>` after any restart, or pass `--restore-sap` to `update-env.sh` to auto-restore after upgrade. Envs with SAP BW enabled: **u6btx**. See [references/sap-bw.md](references/sap-bw.md).
 - Library `configOverride.properties` (`/usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties`) lives in the container FS — **always restart the deployment after editing**: `kubectl rollout restart deployment/mstr-env-rtbin-library -n <namespace>`. Changes are lost on pod replacement (upgrades, node recycling).
+- **MSIReg.reg can become corrupt during bootstrap merge** (typically after an upgrade), producing truncated section headers like `[HKEY_LOCAL_MACHINE\SOFTWARE\MicroStr` with no closing `]`. iserver fails with `MSTRCtl Error: Load registry key failed`, env enters `OUTAGE`, pod loops at `1/2 Running` with kubelet startup-probe restarts. The bug is in the bootstrap's `validateMsiRegFiles()` — it logs the error but doesn't block startup or auto-recover. Fix with `eks-msireg <alias> --fix` (or `bash scripts/repair-msireg.sh <ns> --fix --kubeconfig <path>` for ad-hoc envs). See [references/debug.md](references/debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed).

@@ -49,21 +49,21 @@ describe('convertMarkdownToXmindmark', () => {
   })
 
   describe('rule 4 — bare "---" is dropped', () => {
-    it('drops a standalone separator line', () => {
-      const result = convertMarkdownToXmindmark('a\n---\nb')
-      expect(result).toBe('a\nb')
+    it('drops a standalone separator line between bullets', () => {
+      const result = convertMarkdownToXmindmark('- a\n---\n- b')
+      expect(result).toBe('- a\n- b')
     })
 
-    it('drops a separator surrounded by blank lines', () => {
-      const result = convertMarkdownToXmindmark('a\n\n---\n\nb')
-      expect(result).toBe('a\n\n\nb')
+    it('drops a separator surrounded by blank lines between bullets', () => {
+      const result = convertMarkdownToXmindmark('- a\n\n---\n\n- b')
+      expect(result).toBe('- a\n\n\n- b')
     })
   })
 
   describe('rule 5 — markdown table rows are dropped', () => {
-    it('drops data rows', () => {
-      const result = convertMarkdownToXmindmark('before\n| col1 | col2 |\nafter')
-      expect(result).toBe('before\nafter')
+    it('drops data rows between bullets', () => {
+      const result = convertMarkdownToXmindmark('- before\n| col1 | col2 |\n- after')
+      expect(result).toBe('- before\n- after')
     })
 
     it('drops alignment rows', () => {
@@ -116,10 +116,101 @@ describe('convertMarkdownToXmindmark', () => {
       const result = convertMarkdownToXmindmark('    - already')
       expect(result).toBe('    - already')
     })
+  })
 
-    it('passes through plain text lines untouched', () => {
-      const result = convertMarkdownToXmindmark('plain prose line')
-      expect(result).toBe('plain prose line')
+  describe('rule 9 — numbered list items become "- " bullets at the same indent', () => {
+    it('rewrites a top-level numbered item that follows a central topic', () => {
+      const result = convertMarkdownToXmindmark('# Title\n1. first item')
+      expect(result).toBe('Title\n- first item')
+    })
+
+    it('rewrites a multi-digit numbered item', () => {
+      const result = convertMarkdownToXmindmark('# Title\n10. tenth item')
+      expect(result).toBe('Title\n- tenth item')
+    })
+
+    it('rewrites an indented numbered item and preserves the indent', () => {
+      const result = convertMarkdownToXmindmark('# Title\n    2. nested item')
+      expect(result).toBe('Title\n    - nested item')
+    })
+
+    it('does not rewrite a digit followed by a non-dot character (drops as orphan after central)', () => {
+      const result = convertMarkdownToXmindmark('# Title\n100 search boxes are displayed\n- bullet')
+      expect(result).toBe('Title\n- bullet')
+    })
+
+    it('does not rewrite a digit-dot without a trailing space (drops as orphan)', () => {
+      const result = convertMarkdownToXmindmark('# Title\n1.5x speed\n- bullet')
+      expect(result).toBe('Title\n- bullet')
+    })
+  })
+
+  describe('rule 10 — orphan free-text paragraph lines are dropped after the central topic', () => {
+    it('drops a free-text paragraph between the central topic and the first bullet', () => {
+      const md = '# Title\n\nA preamble paragraph with details.\n\n- root bullet'
+      const result = convertMarkdownToXmindmark(md)
+      // Central + blank + (orphan dropped) + blank + bullet
+      expect(result).toBe('Title\n\n\n- root bullet')
+    })
+
+    it('drops a section intro paragraph that sits between an H2 and a bullet', () => {
+      const md = '## Section\n\nIntro text describing the section.\n\n- item'
+      const result = convertMarkdownToXmindmark(md)
+      // H2 emits blank + "- Section"; then blank, dropped orphan, blank, bullet
+      expect(result).toBe('\n- Section\n\n\n- item')
+    })
+
+    it('keeps blank lines (xmindmark ignores them between same-level topics)', () => {
+      const result = convertMarkdownToXmindmark('- one\n\n- two')
+      expect(result).toBe('- one\n\n- two')
+    })
+
+    it('drops free text but keeps the central topic intact', () => {
+      const md = '# Central\n\nOrphan text.\n- bullet'
+      const result = convertMarkdownToXmindmark(md)
+      // Central + blank + (orphan dropped) + bullet
+      expect(result).toBe('Central\n\n- bullet')
+    })
+
+    it('drops a numbered list intro paragraph and auto-promotes the numbered items to children of the section', () => {
+      const md = '## Exclusions\n\nThe following are out of scope:\n\n1. Item one\n2. Item two'
+      const result = convertMarkdownToXmindmark(md)
+      // "## Exclusions" sets lastTopicIndent=0; numbered items render at indent 4 as children.
+      expect(result).toBe('\n- Exclusions\n\n\n    - Item one\n    - Item two')
+    })
+
+    it('numbered items after the central topic with no section land at indent 0', () => {
+      const md = '# Title\n1. Item one\n2. Item two'
+      const result = convertMarkdownToXmindmark(md)
+      // Central topic sets lastTopicIndent=-4; max(0, 0)=0 → root-level bullets.
+      expect(result).toBe('Title\n- Item one\n- Item two')
+    })
+
+    it('numbered items become children of the most recent root bullet', () => {
+      const md = '- Parent\n1. Child A\n2. Child B'
+      const result = convertMarkdownToXmindmark(md)
+      // "- Parent" sets lastTopicIndent=0; children render at indent 4.
+      expect(result).toBe('- Parent\n    - Child A\n    - Child B')
+    })
+
+    it('preserves explicit deeper indent on numbered items', () => {
+      const md = '## Section\n        1. Deep item'
+      const result = convertMarkdownToXmindmark(md)
+      // Source indent 8 is deeper than lastTopicIndent+4=4; preserve source indent.
+      expect(result).toBe('\n- Section\n        - Deep item')
+    })
+  })
+
+  describe('rule 11 — first non-blank line is the implicit central topic when no rule matched', () => {
+    it('keeps a plain-text first line as the central topic', () => {
+      const result = convertMarkdownToXmindmark('Already-converted Title\n- bullet')
+      expect(result).toBe('Already-converted Title\n- bullet')
+    })
+
+    it('keeps a plain-text first line even when followed by orphan free text', () => {
+      const result = convertMarkdownToXmindmark('Already Central\nOrphan after central\n- bullet')
+      // First non-blank is central (preserved); subsequent orphan dropped; bullet kept.
+      expect(result).toBe('Already Central\n- bullet')
     })
   })
 
