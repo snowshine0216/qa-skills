@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -49,7 +49,10 @@ verify_signal: INFRA_DND_BROKEN
 ---
 # body
 `);
-  return () => rmSync(root, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
 });
 
 function runSearch(args) {

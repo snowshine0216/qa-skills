@@ -132,7 +132,7 @@ if [[ "$POST_MODE" == "true" ]]; then
         --arg errorMsg "$_error_msg_val" \
         --arg plannerErrorType "$_planner_error_type" \
         --arg diffSummary "$_diff_summary" \
-        '{trigger:$trigger,tcId:$tcId,specFile:$specFile,errorMsg:$errorMsg,iterations:0,commitSha:"",plannerErrorType:$plannerErrorType,diffSummary:$diffSummary}' \
+        '{trigger:$trigger,tcId:$tcId,specFile:$specFile,errorMsg:$errorMsg,iterations:0,commitSha:"unknown",plannerErrorType:$plannerErrorType,diffSummary:$diffSummary}' \
       | node "$SKILL_ROOT/bin/learnings-save" --root "$SKILL_ROOT/learnings" 2>/dev/null || true
     fi
     exit 0

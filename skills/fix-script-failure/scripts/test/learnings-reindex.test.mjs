@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,7 +17,10 @@ describe('bin/learnings-reindex', () => {
       join(root, 'patterns', 'cat-a', 'one.md'),
       '---\nid: cat-a/one\ncategory: cat-a\nlayer: planner-heuristic\nseverity: spec-fixable\nconfidence: 0.9\nhits: 0\nerror_signatures:\n  - sigX\nspec_globs: []\n---\n# body\n'
     );
-    return () => rmSync(root, { recursive: true, force: true });
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
   });
 
   it('rebuilds index.json when invoked with --root', () => {

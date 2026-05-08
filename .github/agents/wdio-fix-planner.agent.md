@@ -40,11 +40,11 @@ Use sentinel values when browser confirmation is required:
 
 ## Relevant Prior Experience
 
-When `context/relevant_patterns.json` is present in the run directory, the first item in the array is the highest-scored historical pattern for this error/spec combination. Read it and incorporate its `fix_notes` (if present) and `strategy` into your plan — especially if `confidence` is ≥ 0.7.
+When `context/relevant_patterns.json` is present in the run directory, the first item in the array is the highest-scored historical pattern for this error/spec combination. The object contains index fields: `id`, `category`, `layer`, `severity`, `confidence`, `hits`, `error_signatures`, `spec_globs`, and optionally `verify_signal`.
 
-If the top pattern's `strategy` matches the failure mode, prefer that approach. If prior iteration history shows that approach was already tried and failed, fall back to the next pattern or reason independently.
+Use the `id` and `error_signatures` to understand what failure class was seen before. If `confidence` is ≥ 0.7 and the `category` matches the current failure mode, prefer an approach consistent with that pattern category. If prior iteration history shows that approach was already tried and failed, reason independently.
 
-Example: if `relevant_patterns.json` contains `[{ "id": "click-resolution/wrapper-vs-icon-react", "strategy": "target_icon_child", "fix_notes": "Use aria-label selector on SVG child, not wrapper div", "confidence": 0.82 }]`, then set `strategy: "target_icon_child"` and incorporate the fix note in your rationale.
+Example: if `relevant_patterns.json` contains `[{ "id": "click-resolution/wrapper-vs-icon-react", "category": "click-resolution", "severity": "spec-fixable", "confidence": 0.82, "error_signatures": ["still not clickable after", "waitForElementClickable"] }]`, then treat this as a clickable-wrapper failure and target the parent wrapper element rather than the icon.
 
 ## Few-Shot Examples
 

@@ -3,15 +3,15 @@
 ## [0.15.0.0] - 2026-05-08
 
 ### Added
-- **Learnings store** (`fix-script-failure`): New `lib/learnings/` module system provides pattern-based experience retrieval for fix decisions. Includes `scorePattern` (signature overlap + spec-glob bonus), `findDuplicatePattern`, YAML-subset frontmatter parser/serializer, glob-to-regex compiler (`** / *`), pattern read/write/list helpers, case writer with deterministic ID, and a lazy-rebuild index.
-- **`bin/learnings-save`**: CLI to persist fix outcomes as reusable patterns with five triggers: `pass-iter>0`, `pass-iter-0`, `fail-manual-review`, `verify-upgrade-hit`. Auto-drafts new patterns from fix context; deduplicates against existing patterns.
+- **Learnings store** (`fix-script-failure`): New `skills/fix-script-failure/lib/learnings/` module system provides pattern-based experience retrieval for fix decisions. Includes `scorePattern` (signature overlap + spec-glob bonus), `findDuplicatePattern`, YAML-subset frontmatter parser/serializer, glob-to-regex compiler (`** / *`), pattern read/write/list helpers, case writer with deterministic ID, and a lazy-rebuild index.
+- **`bin/learnings-save`**: CLI to persist fix outcomes as reusable patterns with four triggers: `pass-iter-gt-0`, `pass-iter-0-trivial`, `fail-manual-review`, `verify-upgrade-hit`. Auto-drafts new patterns from fix context; deduplicates against existing patterns.
 - **`bin/learnings-search`**: CLI to search patterns by error signature and spec glob; outputs three modes: `plan`, `verify`, `short-circuit`.
 - **`bin/learnings-stats`**: Aggregates hit-rate-vs-success metric across the pattern corpus.
 - **`bin/learnings-compact`**: Generates merge-suggestion report for near-duplicate patterns.
 - **`bin/learnings-replay`**: Regression eval — replays saved cases against current scoring to detect drift.
 - **`bin/learnings-reindex`**: Rebuilds the pattern index on demand.
-- **Seed corpus**: 9 patterns from real fix-batch sessions added to `lib/learnings/patterns/`.
-- **Learnings wired into orchestrate/phase4** (`fix-script-failure`): `phase4.sh` now calls `learnings-search` pre-fix and `learnings-save` post-verify to accumulate experience across fix-batch runs.
+- **Seed corpus**: 9 patterns from real fix-batch sessions added to `skills/fix-script-failure/learnings/patterns/`.
+- **Learnings wired into orchestrate/phase4** (`fix-script-failure`): `orchestrate.sh` now calls `learnings-search` pre-planning to inject relevant patterns into `context/relevant_patterns.json`; `phase4.sh` calls `learnings-save` post-verify to accumulate experience across fix-batch runs.
 - **`scripts/lib/validate-plan.mjs`** (`fix-script-failure`): Defensive JSON control-character sanitizer. State-machine cleans raw 0x00–0x1F control chars inside JSON string literals (preserving `\t` and standard escape sequences), validates required contract fields, then atomically rewrites the file with `renameSync`.
 
 ### Fixed

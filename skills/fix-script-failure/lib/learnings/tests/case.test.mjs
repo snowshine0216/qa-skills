@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,10 @@ let root;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'cases-test-'));
-  return () => rmSync(root, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
 });
 
 describe('buildCaseId', () => {

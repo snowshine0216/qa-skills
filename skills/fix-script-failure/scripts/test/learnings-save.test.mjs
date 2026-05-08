@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,7 +42,10 @@ beforeEach(() => {
   mkdirSync(join(root, 'patterns'), { recursive: true });
   mkdirSync(join(root, 'cases'), { recursive: true });
   seedConfig();
-  return () => rmSync(root, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
 });
 
 describe('bin/learnings-save', () => {
@@ -64,7 +67,7 @@ describe('bin/learnings-save', () => {
       plannerErrorType: 'assertion_value_mismatch',
     });
 
-    expect(out.case_written).toMatch(/2026-\d\d-\d\d__TC86187__PASS__e06b39e\.md$/);
+    expect(out.case_written).toMatch(/\d{4}-\d{2}-\d{2}__TC86187__PASS__e06b39e\.md$/);
     expect(out.pattern_action).toBe('hits++');
     expect(out.matched_pattern).toBe('non-determinism/value-swap-flip');
 

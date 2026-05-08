@@ -69,7 +69,7 @@ export function parseFrontmatter(markdown) {
 function serializeScalar(v) {
   if (typeof v === 'string') {
     if (v.includes(':') || v.includes('#') || v.includes("'") || v.includes('"') || v.startsWith(' ')) {
-      return `"${v.replace(/"/g, '\\"')}"`;
+      return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
     }
     return v;
   }

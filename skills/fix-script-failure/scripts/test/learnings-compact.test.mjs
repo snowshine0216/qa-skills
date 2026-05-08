@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +35,10 @@ beforeEach(() => {
     retrieval: { top_k: 5, min_score: 0.2, spec_glob_bonus: 0.15 },
     dedup: { pattern_match_threshold: 0.6, compaction_merge_threshold: 0.8 },
   }));
-  return () => rmSync(root, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
 });
 
 describe('bin/learnings-compact', () => {
