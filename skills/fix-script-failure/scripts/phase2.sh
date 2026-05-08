@@ -23,13 +23,19 @@ if [[ "$POST_MODE" == "true" ]]; then
   RAW_PLAN="$CONTEXT_DIR/fix_plan_raw.json"
   [[ -f "$RAW_PLAN" ]] || { echo "Missing fix_plan_raw.json" >&2; exit 1; }
 
+  # Defensively re-encode raw control chars inside JSON string literals,
+  # then strict-parse and re-emit the file (atomic write via .tmp).
+  # See scripts/lib/validate-plan.mjs and docs/superpowers/specs/2026-05-07-fix-plan-json-encoding-design.md
+  node "$SCRIPT_DIR/lib/validate-plan.mjs" "$RAW_PLAN"
+
   # Validate JSON
   if ! jq empty "$RAW_PLAN" 2>/dev/null; then
     echo "ERROR: Invalid JSON from planner — cannot parse fix_plan_raw.json" >&2
     exit 1
   fi
 
-  # Validate required fields
+  # NOTE: keep this list in sync with STRING_FIELDS in scripts/lib/validate-plan.mjs.
+  # Required-field presence is checked by both layers; types are checked only by the validator.
   required_fields=(errorType strategy targetFile locatorSnippet oldValue newValue rationale confidence)
   for field in "${required_fields[@]}"; do
     val=$(jq -r --arg f "$field" '.[$f] // empty' "$RAW_PLAN")
