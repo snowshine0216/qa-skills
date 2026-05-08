@@ -3,16 +3,16 @@ id: data-format/submenu-label-inconsistency
 category: data-format
 layer: planner-heuristic
 error_signatures:
-  - "clickContextMenuOption"
-  - "context menu"
-  - "not displayed after"
+  - clickContextMenuOption
+  - context menu
+  - not displayed after
 spec_globs: []
 severity: spec-fixable
 confidence: 0.65
-hits: 0
+hits: 2
 linked_cases: []
 created_at: 2026-05-07
-updated_at: 2026-05-07
+updated_at: 2026-05-08
 ---
 
 # Symptom
