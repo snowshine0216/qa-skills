@@ -57,7 +57,7 @@
       ],
       "severity": "structural",
       "confidence": 0.85,
-      "hits": 0,
+      "hits": 2,
       "verify_signal": "NONDETERMINISTIC_DATASET_FLIP"
     },
     {
@@ -156,5 +156,5 @@
       "hits": 0
     }
   ],
-  "generated_at": "2026-05-08T02:47:34.768Z"
+  "generated_at": "2026-05-08T03:30:24.756Z"
 }

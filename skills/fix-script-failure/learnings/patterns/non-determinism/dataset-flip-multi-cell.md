@@ -3,18 +3,18 @@ id: non-determinism/dataset-flip-multi-cell
 category: non-determinism
 layer: planner-heuristic
 error_signatures:
-  - "instead we have"
-  - "Expected"
-  - "Received"
+  - instead we have
+  - Expected
+  - Received
 spec_globs:
-  - "**/reportEditor/**"
+  - **/reportEditor/**
 verify_signal: NONDETERMINISTIC_DATASET_FLIP
 severity: structural
 confidence: 0.85
-hits: 0
+hits: 2
 linked_cases: []
 created_at: 2026-05-07
-updated_at: 2026-05-07
+updated_at: 2026-05-08
 ---
 
 # Symptom
