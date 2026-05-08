@@ -79,6 +79,40 @@ installed (see Step 1 in [mysql-odbc.md](mysql-odbc.md)).
 
 ---
 
+## repair-msireg.sh — diagnose & repair corrupt MSIReg.reg
+
+```bash
+# Diagnose only — prints the truncated-line counts in both copies:
+bash skills/eks-env/scripts/repair-msireg.sh <namespace>
+
+# Apply the repair (backup + drop truncated lines):
+bash skills/eks-env/scripts/repair-msireg.sh <namespace> --fix
+
+# For envs not in the resolve-ns alias map:
+bash skills/eks-env/scripts/repair-msireg.sh <namespace> --fix \
+  --kubeconfig /Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
+```
+
+Use this when iserver loops with `MSTRCtl Error: Load registry key failed`
+and the env is `OUTAGE`. The script:
+
+1. Locates `iserver-0` and its container.
+2. Counts lines starting with `[HKEY_` that don't end with `]` in:
+   - `/opt/mstr/ContainerState/iServer/<pod>/MSIReg.reg` (PVC source of truth)
+   - `/opt/mstr/MicroStrategy/MSIReg.reg`               (workdir, what MSTRCtl reads)
+3. With `--fix`: backs up each corrupt file as `<name>.corrupt-<UTC-ts>`
+   and drops the truncated lines via `awk`.
+
+Idempotent. The bootstrap retry loop picks up the fix on its next iteration
+(~5s) — no `kubectl delete pod` required.
+
+Exit codes: `0` healthy, `1` error, `2` corruption found in diagnose-only mode.
+
+See [debug.md](debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed)
+for the full failure analysis.
+
+---
+
 ## resolve-ns.sh — resolve alias to full namespace
 
 ```bash

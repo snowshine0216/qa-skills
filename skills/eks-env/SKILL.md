@@ -44,6 +44,7 @@ eks-update()   { bash $EKS_SCRIPTS/update-env.sh "$@"; }
 eks-migrate()  { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
 eks-aiconfig() { bash $EKS_SCRIPTS/set-aiconfig.sh "$@"; }
 eks-sap()      { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
+eks-msireg()   { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
 
 alias u6btx='eks-use u6btx'
 alias pq2sm='eks-use pq2sm'
@@ -76,6 +77,8 @@ eks-update pq2sm --version 26.06  # cross-version upgrade on pq2sm
 eks-update pq2sm --revision 4 --restore-mysql  # upgrade + auto-restore MySQL ODBC after RUNNING
 eks-update u6btx --revision 2 --restore-sap    # upgrade u6btx + auto-restore SAP BW after RUNNING
 eks-sap u6btx                                  # manually restore SAP BW driver after pod restart
+eks-msireg u6btx                               # diagnose corrupt MSIReg.reg (iserver "Load registry key failed")
+eks-msireg u6btx --fix                         # repair: drop truncated [HKEY_ headers from PV + workdir copies
 eks-aiconfig v85h4 /tmp/aiconfig.json  # update aiConfig.json in v85h4 AI-service secret
 
 eks-migrate jlonq                 # config-only migration of jlonq from tanzu
@@ -129,6 +132,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Enable SAP BW (sapjco3 driver + services entries) | [references/sap-bw.md](references/sap-bw.md) |
 | Re-patch SAP BW after pod restart/upgrade | `scripts/restore-sap-bw.sh` |
 | Set aiConfig.json for AI/Collaboration services | [references/aiconfig.md](references/aiconfig.md) |
+| Repair corrupt MSIReg.reg (iserver "Load registry key failed") | `scripts/repair-msireg.sh` ([debug.md](references/debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed)) |
 
 ---
 
@@ -193,6 +197,37 @@ See [references/sap-bw.md](references/sap-bw.md) for one-time setup steps and ve
 
 ---
 
+## Repair iserver MSIReg.reg corruption
+
+If the env is `OUTAGE` with `iserver:ERROR` and the iserver container logs
+loop on `MSTRCtl Error : main() caught MBase::BaseException. Load registry
+key failed.`, the per-pod `MSIReg.reg` has truncated section headers (lines
+starting with `[HKEY_…` but missing the closing `]`). The bootstrap merge
+occasionally produces this after a build upgrade and the corruption then
+sticks across pod restarts because the file is on the PVC.
+
+```bash
+eks-msireg u6btx                # diagnose only — prints truncated-line counts
+eks-msireg u6btx --fix          # back up & drop truncated lines from both copies
+
+# Env not in the alias map? Use the kubeconfig path directly:
+bash skills/eks-env/scripts/repair-msireg.sh <namespace> --fix \
+  --kubeconfig /Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
+```
+
+The script repairs both copies that matter:
+- `/opt/mstr/ContainerState/iServer/<pod>/MSIReg.reg` — PVC source of truth
+- `/opt/mstr/MicroStrategy/MSIReg.reg` — workdir file MSTRCtl reads
+
+It backs each up as `<name>.corrupt-<UTC-ts>` before mutating, and the iserver
+bootstrap retry loop picks up the fix on its next iteration (~5s) — no pod
+delete required.
+
+See [references/debug.md](references/debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed)
+for symptoms, root cause, and verification steps.
+
+---
+
 ## Notes
 - **iserver deploy requirements**: always include `replicas: 1` and `memory: 32Gi` limit in `serviceConfigOverrides` when creating or recreating an environment — the cluster cannot sustain more than one iserver replica and needs the full 32 Gi to avoid OOM kills.
 - `@` is not valid in Kubernetes label values — encode as `_at_` (e.g. `xuyin_at_strategy.com`).
@@ -203,3 +238,4 @@ See [references/sap-bw.md](references/sap-bw.md) for one-time setup steps and ve
 - `odbcinst.ini` (`/opt/mstr/MicroStrategy/odbcinst.ini`) lives in the image FS and must be re-patched after every pod restart. `odbc.ini` (`/opt/mstr/ContainerState/odbc.ini`) is PVC-mounted and persists. Use `bash scripts/restore-mysql-odbc.sh <alias>` for the one-command restore, or pass `--restore-mysql` to `update-env.sh` to auto-restore after upgrade.
 - **SAP BW**: `libsapjco3.so` and `/etc/services` sapms entries live on the image FS and are wiped on every pod restart/upgrade. Both `sapjco3.jar` and `libsapjco3.so` are stored in PVC (`ContainerState/customized_drivers`) and persist — `restore-sap-bw.sh` copies `libsapjco3.so` from PVC to image FS (no local driver files needed after initial setup). Use `bash scripts/restore-sap-bw.sh <alias>` after any restart, or pass `--restore-sap` to `update-env.sh` to auto-restore after upgrade. Envs with SAP BW enabled: **u6btx**. See [references/sap-bw.md](references/sap-bw.md).
 - Library `configOverride.properties` (`/usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties`) lives in the container FS — **always restart the deployment after editing**: `kubectl rollout restart deployment/mstr-env-rtbin-library -n <namespace>`. Changes are lost on pod replacement (upgrades, node recycling).
+- **MSIReg.reg can become corrupt during bootstrap merge** (typically after an upgrade), producing truncated section headers like `[HKEY_LOCAL_MACHINE\SOFTWARE\MicroStr` with no closing `]`. iserver fails with `MSTRCtl Error: Load registry key failed`, env enters `OUTAGE`, pod loops at `1/2 Running` with kubelet startup-probe restarts. The bug is in the bootstrap's `validateMsiRegFiles()` — it logs the error but doesn't block startup or auto-recover. Fix with `eks-msireg <alias> --fix` (or `bash scripts/repair-msireg.sh <ns> --fix --kubeconfig <path>` for ad-hoc envs). See [references/debug.md](references/debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed).
