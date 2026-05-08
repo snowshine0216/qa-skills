@@ -107,7 +107,7 @@ if [[ "$POST_MODE" == "true" ]]; then
     fi
     # Save learnings on PASS
     _spec_file_val="$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")"
-    _error_msg_val="$(jq -r '.justification // ""' "$CONTEXT_DIR/init.json")"
+    _error_msg_val="$(jq -r '.errorMsg // ""' "$CONTEXT_DIR/init.json")"
     _planner_error_type="$(jq -r '.errorType // ""' "$CONTEXT_DIR/fix_plan.json" 2>/dev/null || echo "")"
     _diff_summary="$(jq -r '(.strategy // "") + " — " + (.rationale // "")' "$CONTEXT_DIR/fix_plan.json" 2>/dev/null || echo "")"
     if [[ "$CURRENT_ITER" -gt 0 ]]; then
@@ -141,13 +141,13 @@ if [[ "$POST_MODE" == "true" ]]; then
   # FAIL: derive current iteration from history length
 
   # Point 3: Verify-side pattern upgrade
-  _vs=$(node "$SKILL_ROOT/bin/learnings-search" \
+  _verify_signal=$(node "$SKILL_ROOT/bin/learnings-search" \
     --mode=verify \
     --error-msg "$FAILED_SUMMARY" \
     --spec-file "$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")" \
     --root "$SKILL_ROOT/learnings" 2>/dev/null \
-    | jq -r '.verify_signal // empty' 2>/dev/null || true)
-  if [[ -n "$_vs" ]]; then
+    | jq -r '.verify_signal // empty' 2>/dev/null || echo "")
+  if [[ -n "$_verify_signal" ]]; then
     jq -cn \
       --arg trigger "verify-upgrade-hit" \
       --arg tcId "$TC_ID" \
@@ -155,7 +155,7 @@ if [[ "$POST_MODE" == "true" ]]; then
       --arg errorMsg "$FAILED_SUMMARY" \
       --argjson iterations "$CURRENT_ITER" \
       --arg commitSha "$(jq -r '.history[-1].commitSha // ""' "$CONTEXT_DIR/iteration.json")" \
-      --arg verifySignal "$_vs" \
+      --arg verifySignal "$_verify_signal" \
       '{trigger:$trigger,tcId:$tcId,specFile:$specFile,errorMsg:$errorMsg,iterations:$iterations,commitSha:$commitSha,verifySignal:$verifySignal,plannerErrorType:"",diffSummary:""}' \
     | node "$SKILL_ROOT/bin/learnings-save" --root "$SKILL_ROOT/learnings" 2>/dev/null || true
   fi
@@ -218,6 +218,8 @@ if [[ "$POST_MODE" == "true" ]]; then
     done
     echo ""
     echo "Options: continue-manual | mark-failed | assign-to-author"
+    _fmr_planner_error_type="$(jq -r '.errorType // ""' "$CONTEXT_DIR/fix_plan.json" 2>/dev/null || echo "")"
+    _fmr_diff_summary="$(jq -r '(.strategy // "") + " — " + (.rationale // "")' "$CONTEXT_DIR/fix_plan.json" 2>/dev/null || echo "")"
     jq -cn \
       --arg trigger "fail-manual-review" \
       --arg tcId "$TC_ID" \
@@ -225,7 +227,9 @@ if [[ "$POST_MODE" == "true" ]]; then
       --arg errorMsg "$FAILED_SUMMARY" \
       --argjson iterations "$CURRENT_ITER" \
       --arg commitSha "$(jq -r '.history[-1].commitSha // ""' "$CONTEXT_DIR/iteration.json")" \
-      '{trigger:$trigger,tcId:$tcId,specFile:$specFile,errorMsg:$errorMsg,iterations:$iterations,commitSha:$commitSha,plannerErrorType:"",diffSummary:""}' \
+      --arg plannerErrorType "$_fmr_planner_error_type" \
+      --arg diffSummary "$_fmr_diff_summary" \
+      '{trigger:$trigger,tcId:$tcId,specFile:$specFile,errorMsg:$errorMsg,iterations:$iterations,commitSha:$commitSha,plannerErrorType:$plannerErrorType,diffSummary:$diffSummary}' \
     | node "$SKILL_ROOT/bin/learnings-save" --root "$SKILL_ROOT/learnings" 2>/dev/null || true
     # Do not update progress here — caller applies final status based on user's chosen option
   else

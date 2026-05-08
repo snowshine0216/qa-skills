@@ -498,7 +498,7 @@ it('--post PASS: gh not installed → skipped silently', async () => {
 
 // --- PASS iter>0: learnings-save writes a case file to learnings/cases/ ---
 // Regression for: learnings-save was called with CLI flags instead of stdin JSON,
-// causing parseArgs strict mode to throw immediately. All five save triggers were
+// causing parseArgs strict mode to throw immediately. All four save triggers were
 // silently dead code. This test verifies a case file is actually written on PASS.
 it('--post PASS iter>0: writes a case file to learnings/cases/', async () => {
   // Build a minimal temp SKILL_ROOT with real bin/lib (symlinked) and temp learnings/
@@ -528,12 +528,14 @@ it('--post PASS iter>0: writes a case file to learnings/cases/', async () => {
     env: { ...process.env, SKILL_ROOT: tmpSkillRoot, TEST_NO_GIT: 'true' },
   })
 
-  expect(result.status).toBe(0)
-  expect(result.stdout).toContain('PASS')
+  try {
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('PASS')
 
-  const caseFiles = readdirSync(join(learningsDir, 'cases')).filter((f) => f.endsWith('.md'))
-  expect(caseFiles).toHaveLength(1)
-
-  await rm(runDir, { recursive: true, force: true })
-  await rm(tmpSkillRoot, { recursive: true, force: true })
+    const caseFiles = readdirSync(join(learningsDir, 'cases')).filter((f) => f.endsWith('.md'))
+    expect(caseFiles).toHaveLength(1)
+  } finally {
+    await rm(runDir, { recursive: true, force: true })
+    await rm(tmpSkillRoot, { recursive: true, force: true })
+  }
 })
