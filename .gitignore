@@ -84,3 +84,5 @@ coverage/
 # strategy-test session scratch — never committed, except the .gitkeep placeholder
 skills/strategy-test/drafts/*
 !skills/strategy-test/drafts/.gitkeep
+# fix-script-failure learnings: runtime case files accumulate per fix run
+skills/fix-script-failure/learnings/cases/*.md

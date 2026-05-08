@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync, renameSync, statSync, existsSync, mkdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, relative } from 'node:path';
 import { listPatternFiles, readPattern } from './pattern.mjs';
 
 const INDEX_KEYS = [
@@ -11,7 +11,7 @@ export function buildIndex(rootDir) {
   const files = listPatternFiles(rootDir);
   const patterns = files.map((file) => {
     const { data } = readPattern(file);
-    const summary = { file: file.replace(rootDir + '/', '') };
+    const summary = { file: relative(rootDir, file) };
     for (const k of INDEX_KEYS) {
       if (k === 'file') continue;
       if (k in data) summary[k] = data[k];

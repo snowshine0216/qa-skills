@@ -106,26 +106,34 @@ if [[ "$POST_MODE" == "true" ]]; then
           '{"status":"completed","pushed_at":$t} + (if $u != "" then {"pr_url":$u} else {} end)')"
     fi
     # Save learnings on PASS
+    _spec_file_val="$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")"
+    _error_msg_val="$(jq -r '.justification // ""' "$CONTEXT_DIR/init.json")"
+    _planner_error_type="$(jq -r '.errorType // ""' "$CONTEXT_DIR/fix_plan.json" 2>/dev/null || echo "")"
+    _diff_summary="$(jq -r '(.strategy // "") + " — " + (.rationale // "")' "$CONTEXT_DIR/fix_plan.json" 2>/dev/null || echo "")"
     if [[ "$CURRENT_ITER" -gt 0 ]]; then
-      node "$SKILL_ROOT/bin/learnings-save" \
-        --root "$SKILL_ROOT/learnings" \
-        --trigger pass-iter-gt-0 \
-        --tc-id "$TC_ID" \
-        --spec-file "$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")" \
-        --error-msg "$(jq -r '.justification // ""' "$CONTEXT_DIR/init.json")" \
-        --iterations "$(jq -r '.history | length' "$CONTEXT_DIR/iteration.json")" \
-        --commit-sha "$(jq -r '.history[-1].commitSha // ""' "$CONTEXT_DIR/iteration.json")" \
-        2>/dev/null || true
+      _commit_sha="$(jq -r '.history[-1].commitSha // ""' "$CONTEXT_DIR/iteration.json")"
+      _iter_count="$(jq -r '.history | length' "$CONTEXT_DIR/iteration.json")"
+      jq -cn \
+        --arg trigger "pass-iter-gt-0" \
+        --arg tcId "$TC_ID" \
+        --arg specFile "$_spec_file_val" \
+        --arg errorMsg "$_error_msg_val" \
+        --argjson iterations "$_iter_count" \
+        --arg commitSha "$_commit_sha" \
+        --arg plannerErrorType "$_planner_error_type" \
+        --arg diffSummary "$_diff_summary" \
+        '{trigger:$trigger,tcId:$tcId,specFile:$specFile,errorMsg:$errorMsg,iterations:$iterations,commitSha:$commitSha,plannerErrorType:$plannerErrorType,diffSummary:$diffSummary}' \
+      | node "$SKILL_ROOT/bin/learnings-save" --root "$SKILL_ROOT/learnings" 2>/dev/null || true
     else
-      node "$SKILL_ROOT/bin/learnings-save" \
-        --root "$SKILL_ROOT/learnings" \
-        --trigger pass-iter-0-trivial \
-        --tc-id "$TC_ID" \
-        --spec-file "$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")" \
-        --error-msg "$(jq -r '.justification // ""' "$CONTEXT_DIR/init.json")" \
-        --iterations "0" \
-        --commit-sha "" \
-        2>/dev/null || true
+      jq -cn \
+        --arg trigger "pass-iter-0-trivial" \
+        --arg tcId "$TC_ID" \
+        --arg specFile "$_spec_file_val" \
+        --arg errorMsg "$_error_msg_val" \
+        --arg plannerErrorType "$_planner_error_type" \
+        --arg diffSummary "$_diff_summary" \
+        '{trigger:$trigger,tcId:$tcId,specFile:$specFile,errorMsg:$errorMsg,iterations:0,commitSha:"",plannerErrorType:$plannerErrorType,diffSummary:$diffSummary}' \
+      | node "$SKILL_ROOT/bin/learnings-save" --root "$SKILL_ROOT/learnings" 2>/dev/null || true
     fi
     exit 0
   fi
@@ -133,21 +141,23 @@ if [[ "$POST_MODE" == "true" ]]; then
   # FAIL: derive current iteration from history length
 
   # Point 3: Verify-side pattern upgrade
-  _verify_patterns=$(node "$SKILL_ROOT/bin/learnings-search" \
+  _vs=$(node "$SKILL_ROOT/bin/learnings-search" \
     --mode=verify \
     --error-msg "$FAILED_SUMMARY" \
     --spec-file "$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")" \
-    --root "$SKILL_ROOT/learnings" 2>/dev/null || echo "")
-  if [[ -n "$_verify_patterns" && "$_verify_patterns" != "[]" ]]; then
-    node "$SKILL_ROOT/bin/learnings-save" \
-      --root "$SKILL_ROOT/learnings" \
-      --trigger verify-upgrade-hit \
-      --tc-id "$TC_ID" \
-      --spec-file "$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")" \
-      --error-msg "$FAILED_SUMMARY" \
-      --iterations "$CURRENT_ITER" \
-      --commit-sha "$(jq -r '.history[-1].commitSha // ""' "$CONTEXT_DIR/iteration.json")" \
-      2>/dev/null || true
+    --root "$SKILL_ROOT/learnings" 2>/dev/null \
+    | jq -r '.verify_signal // empty' 2>/dev/null || true)
+  if [[ -n "$_vs" ]]; then
+    jq -cn \
+      --arg trigger "verify-upgrade-hit" \
+      --arg tcId "$TC_ID" \
+      --arg specFile "$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")" \
+      --arg errorMsg "$FAILED_SUMMARY" \
+      --argjson iterations "$CURRENT_ITER" \
+      --arg commitSha "$(jq -r '.history[-1].commitSha // ""' "$CONTEXT_DIR/iteration.json")" \
+      --arg verifySignal "$_vs" \
+      '{trigger:$trigger,tcId:$tcId,specFile:$specFile,errorMsg:$errorMsg,iterations:$iterations,commitSha:$commitSha,verifySignal:$verifySignal,plannerErrorType:"",diffSummary:""}' \
+    | node "$SKILL_ROOT/bin/learnings-save" --root "$SKILL_ROOT/learnings" 2>/dev/null || true
   fi
 
   # Point 4: Short-circuit on repeated failure
@@ -156,7 +166,8 @@ if [[ "$POST_MODE" == "true" ]]; then
       --mode=short-circuit \
       --error-msg "$FAILED_SUMMARY" \
       --spec-file "$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")" \
-      --root "$SKILL_ROOT/learnings" 2>/dev/null || echo "false")
+      --root "$SKILL_ROOT/learnings" 2>/dev/null \
+      | jq -r '.should_short_circuit' 2>/dev/null || echo "false")
     if [[ "$_sc" == "true" ]]; then
       jq -n \
         --arg iter "$CURRENT_ITER" \
@@ -207,15 +218,15 @@ if [[ "$POST_MODE" == "true" ]]; then
     done
     echo ""
     echo "Options: continue-manual | mark-failed | assign-to-author"
-    node "$SKILL_ROOT/bin/learnings-save" \
-      --root "$SKILL_ROOT/learnings" \
-      --trigger fail-manual-review \
-      --tc-id "$TC_ID" \
-      --spec-file "$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")" \
-      --error-msg "$FAILED_SUMMARY" \
-      --iterations "$CURRENT_ITER" \
-      --commit-sha "$(jq -r '.history[-1].commitSha // ""' "$CONTEXT_DIR/iteration.json")" \
-      2>/dev/null || true
+    jq -cn \
+      --arg trigger "fail-manual-review" \
+      --arg tcId "$TC_ID" \
+      --arg specFile "$(jq -r '.specFile // ""' "$CONTEXT_DIR/init.json")" \
+      --arg errorMsg "$FAILED_SUMMARY" \
+      --argjson iterations "$CURRENT_ITER" \
+      --arg commitSha "$(jq -r '.history[-1].commitSha // ""' "$CONTEXT_DIR/iteration.json")" \
+      '{trigger:$trigger,tcId:$tcId,specFile:$specFile,errorMsg:$errorMsg,iterations:$iterations,commitSha:$commitSha,plannerErrorType:"",diffSummary:""}' \
+    | node "$SKILL_ROOT/bin/learnings-save" --root "$SKILL_ROOT/learnings" 2>/dev/null || true
     # Do not update progress here — caller applies final status based on user's chosen option
   else
     # CONFIRM_REVERT: get commit SHA from latest history entry

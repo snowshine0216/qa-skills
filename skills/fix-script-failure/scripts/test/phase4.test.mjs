@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
+import { symlinkSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
@@ -493,4 +494,46 @@ it('--post PASS: gh not installed → skipped silently', async () => {
 
   await rm(runDir, { recursive: true, force: true })
   await rm(specRepo, { recursive: true, force: true })
+})
+
+// --- PASS iter>0: learnings-save writes a case file to learnings/cases/ ---
+// Regression for: learnings-save was called with CLI flags instead of stdin JSON,
+// causing parseArgs strict mode to throw immediately. All five save triggers were
+// silently dead code. This test verifies a case file is actually written on PASS.
+it('--post PASS iter>0: writes a case file to learnings/cases/', async () => {
+  // Build a minimal temp SKILL_ROOT with real bin/lib (symlinked) and temp learnings/
+  const REAL_SKILL_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+  const tmpSkillRoot = await mkdtemp(join(tmpdir(), 'fix-phase4-sroot-'))
+  const learningsDir = join(tmpSkillRoot, 'learnings')
+  await mkdir(join(learningsDir, 'patterns', 'unsorted'), { recursive: true })
+  await mkdir(join(learningsDir, 'cases'), { recursive: true })
+  await writeFile(
+    join(learningsDir, 'config.json'),
+    JSON.stringify({
+      retrieval: { top_k: 5, min_score: 0.2, spec_glob_bonus: 0.15 },
+      dedup: { pattern_match_threshold: 0.6, compaction_merge_threshold: 0.8 },
+    }),
+  )
+  symlinkSync(join(REAL_SKILL_ROOT, 'bin'), join(tmpSkillRoot, 'bin'))
+  symlinkSync(join(REAL_SKILL_ROOT, 'lib'), join(tmpSkillRoot, 'lib'))
+
+  const runDir = await makeRunDir({
+    iteration: 1,
+    history: [{ iteration: 0, plan: { strategy: 'update_label', rationale: 'label changed' }, commitSha: 'abc1234' }],
+  })
+  await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT: tmpSkillRoot, TEST_NO_GIT: 'true' },
+  })
+
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('PASS')
+
+  const caseFiles = readdirSync(join(learningsDir, 'cases')).filter((f) => f.endsWith('.md'))
+  expect(caseFiles).toHaveLength(1)
+
+  await rm(runDir, { recursive: true, force: true })
+  await rm(tmpSkillRoot, { recursive: true, force: true })
 })
