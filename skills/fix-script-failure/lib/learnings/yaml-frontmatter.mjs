@@ -3,7 +3,7 @@ const DELIMITER = '---';
 function parseScalar(raw) {
   const s = raw.trim();
   if (s === '') return '';
-  if (s.startsWith('"') && s.endsWith('"')) return s.slice(1, -1);
+  if (s.startsWith('"') && s.endsWith('"')) return s.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\');
   if (s === 'true') return true;
   if (s === 'false') return false;
   if (s === 'null') return null;
