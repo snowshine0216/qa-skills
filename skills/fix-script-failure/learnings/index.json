@@ -57,7 +57,7 @@
       ],
       "severity": "structural",
       "confidence": 0.85,
-      "hits": 2,
+      "hits": 3,
       "verify_signal": "NONDETERMINISTIC_DATASET_FLIP"
     },
     {
@@ -121,7 +121,7 @@
       "spec_globs": [],
       "severity": "spec-fixable",
       "confidence": 0.65,
-      "hits": 0
+      "hits": 2
     },
     {
       "file": "patterns/click-resolution/format-panel-context.md",
@@ -156,5 +156,5 @@
       "hits": 0
     }
   ],
-  "generated_at": "2026-05-08T03:30:24.756Z"
+  "generated_at": "2026-05-08T07:39:43.544Z"
 }
