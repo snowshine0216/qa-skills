@@ -6,6 +6,9 @@ type: reference
 
 # Phase 3b — Navigation Patterns
 
+> **FALLBACK ONLY.** Default Phase 3 uses WDIO replay (see `phase3-wdio-replay.md`).
+> Use this only when manual navigation is required (WDIO replay setup failed).
+
 Uses `playwright-cli` attached to the user's running Chrome via CDP.
 
 ## Standard dossier URL
