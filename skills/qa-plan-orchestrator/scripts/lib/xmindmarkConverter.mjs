@@ -1,17 +1,31 @@
 /**
  * Pure converter: standard Markdown qa_plan_final.md → XMindMark text.
  *
- * Mirrors skills/qa-plan-orchestrator/scripts/convert_to_xmindmark.py rule-for-rule
- * so the output is byte-identical for any input the operator has already validated.
+ * Rules are tried in order; the first match wins. The output must be valid
+ * XMindMark per the markxmind spec at https://github.com/jinzcdev/markxmind:
+ * the first non-blank line is the central topic, every other content line
+ * must be a bullet (- or *) at some indent level. Free-text paragraphs and
+ * unrecognized line shapes after the central topic are dropped so the
+ * resulting file parses cleanly on https://markxmind.js.org/.
  *
- * The rules below are tried in order; the first match wins. See
- * docs/superpowers/specs/2026-04-27-qa-plan-orchestrator-xmindmark-design.md
- * for the full rule table and rationale.
+ * See docs/superpowers/specs/2026-04-27-qa-plan-orchestrator-xmindmark-design.md
+ * for the original Python rule table; rules 8-11 were added later to drop
+ * free-text orphan lines, fold numbered lists into bullets (auto-promoted
+ * as children of the most recent topic), and recognize an implicit central
+ * topic for already-converted input.
  */
 
 const BOLD_META_RE = /^\*\*([^*]+):\*\*\s*(.*)$/
 const URL_RE = /(https?:\/\/\S+)/g
 const LEADING_STAR_RE = /^(\s*)\* /
+const LEADING_DASH_RE = /^(\s*)- /
+const NUMBERED_LIST_RE = /^(\s*)\d+\. (.*)$/
+const LEADING_WS_RE = /^(\s*)/
+
+const indentOf = (line) => {
+  const m = line.match(LEADING_WS_RE)
+  return m ? m[1].length : 0
+}
 
 /**
  * @param {string} markdown
@@ -26,6 +40,11 @@ export function convertMarkdownToXmindmark(markdown) {
   const raw = markdown.split(/\r\n|\r|\n/)
   const lines = raw[raw.length - 1] === '' ? raw.slice(0, -1) : raw
   const out = []
+  let centralEmitted = false
+  // Indent of the most recently emitted topic. Sentinel -4 means "central
+  // topic level" so a numbered-list child computed as lastTopicIndent + 4
+  // lands at indent 0 (root) when no other parent is present.
+  let lastTopicIndent = -4
 
   for (const line of lines) {
     const stripped = line.trim()
@@ -33,6 +52,8 @@ export function convertMarkdownToXmindmark(markdown) {
     // Rule 1: H1 → central topic (strip leading "# ")
     if (line.startsWith('# ')) {
       out.push(line.slice(2))
+      centralEmitted = true
+      lastTopicIndent = -4
       continue
     }
 
@@ -40,12 +61,16 @@ export function convertMarkdownToXmindmark(markdown) {
     if (line.startsWith('## ')) {
       out.push('')
       out.push('- ' + line.slice(3).trim())
+      centralEmitted = true
+      lastTopicIndent = 0
       continue
     }
 
     // Rule 3: H3 → 4-space-indented subtopic
     if (line.startsWith('### ')) {
       out.push('    - ' + line.slice(4).trim())
+      centralEmitted = true
+      lastTopicIndent = 4
       continue
     }
 
@@ -69,11 +94,63 @@ export function convertMarkdownToXmindmark(markdown) {
       const val = boldMeta[2].trim().replace(URL_RE, '[L:$1]')
       const node = `- ${key}: ${val}`.replace(/[: ]+$/, '')
       out.push(node)
+      centralEmitted = true
+      lastTopicIndent = 0
       continue
     }
 
-    // Rule 7: rewrite any leading "* " bullet (at any indent) to "- "
-    out.push(line.replace(LEADING_STAR_RE, '$1- '))
+    // Rule 7: leading "* " bullet at any indent → rewrite to "- "
+    if (LEADING_STAR_RE.test(line)) {
+      const converted = line.replace(LEADING_STAR_RE, '$1- ')
+      out.push(converted)
+      centralEmitted = true
+      lastTopicIndent = indentOf(converted)
+      continue
+    }
+
+    // Rule 8: existing "- " bullet at any indent → keep as-is
+    if (LEADING_DASH_RE.test(line)) {
+      out.push(line)
+      centralEmitted = true
+      lastTopicIndent = indentOf(line)
+      continue
+    }
+
+    // Rule 9: numbered list item ("1. text") → "- text" auto-promoted to a
+    // child of the most recent topic. The target indent is the maximum of
+    // the source indent (preserve user's explicit nesting) and one level
+    // deeper than the last topic (so flat numbered lists under an H2 become
+    // visual children, not siblings). Numbered-list emissions do not update
+    // lastTopicIndent — successive items remain siblings of one another.
+    const numMatch = line.match(NUMBERED_LIST_RE)
+    if (numMatch) {
+      const sourceIndent = numMatch[1].length
+      const targetIndent = Math.max(sourceIndent, lastTopicIndent + 4)
+      out.push(' '.repeat(targetIndent) + '- ' + numMatch[2])
+      centralEmitted = true
+      continue
+    }
+
+    // Rule 10: blank line → preserve. Blank lines are ignored by the parser
+    // between same-level topics but help readability of the source.
+    if (stripped === '') {
+      out.push(line)
+      continue
+    }
+
+    // Rule 11: first non-blank line that did not match any rule above is the
+    // implicit central topic (supports idempotent round-tripping of an
+    // already-converted file where "# " has been stripped).
+    if (!centralEmitted) {
+      out.push(line)
+      centralEmitted = true
+      lastTopicIndent = -4
+      continue
+    }
+
+    // Default: drop orphan free-text. Free-text paragraphs after the central
+    // topic are not valid XMindMark content and would prevent the file from
+    // converting on https://markxmind.js.org/.
   }
 
   return out.join('\n')
