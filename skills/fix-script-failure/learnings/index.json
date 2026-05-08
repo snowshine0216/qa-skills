@@ -30,6 +30,19 @@
       "hits": 0
     },
     {
+      "file": "patterns/unsorted/xpath-text-mismatch.md",
+      "id": "unsorted/xpath-text-mismatch",
+      "category": "unsorted",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        "xpath_text_mismatch"
+      ],
+      "spec_globs": [],
+      "severity": "spec-fixable",
+      "confidence": 0.5,
+      "hits": 6
+    },
+    {
       "file": "patterns/non-determinism/dataset-flip-multi-cell.md",
       "id": "non-determinism/dataset-flip-multi-cell",
       "category": "non-determinism",
@@ -143,5 +156,5 @@
       "hits": 0
     }
   ],
-  "generated_at": "2026-05-07T11:44:19.293Z"
+  "generated_at": "2026-05-08T02:47:34.768Z"
 }
