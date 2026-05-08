@@ -251,3 +251,31 @@ it('--post: invalid JSON from planner gives clear error', async () => {
 
   await rm(runDir, { recursive: true, force: true })
 })
+
+// --- --post: raw 0x0A in fix_plan_raw.json is re-encoded by validate-plan ---
+it('--post: raw 0x0A in locatorSnippet is cleaned, fix_plan.json round-trips', async () => {
+  const runDir = await makeRunDir(0)
+  // Hand-build invalid JSON: raw 0x0A inside locatorSnippet
+  const bad = '{"errorType":"xpath_text_mismatch","strategy":"update_label",' +
+              '"targetFile":"regression/login.spec.js",' +
+              '"locatorSnippet":"await $(\'//div\').click()\nawait $(\'//btn\').click()",' +
+              '"oldValue":"Login","newValue":"Sign In",' +
+              '"rationale":"renamed","confidence":0.9}'
+  await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), bad)
+
+  const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT },
+  })
+
+  expect(result.status).toBe(0)
+
+  // fix_plan.json must round-trip through strict JSON parsing
+  const fixPlanRaw = await readFile(join(runDir, 'context', 'fix_plan.json'), 'utf8')
+  const parsed = JSON.parse(fixPlanRaw)
+  expect(parsed.locatorSnippet).toContain('\n')        // post-parse JS string has 0x0A
+  expect(parsed.locatorSnippet).toContain('//div')
+  expect(parsed.locatorSnippet).toContain('//btn')
+
+  await rm(runDir, { recursive: true, force: true })
+})

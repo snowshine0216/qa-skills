@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { listPatternFiles, readPattern } from '../lib/learnings/pattern.mjs';
+
+const { values } = parseArgs({
+  options: { root: { type: 'string' }, json: { type: 'boolean', default: false } },
+});
+
+const root = values.root ?? new URL('../learnings/', import.meta.url).pathname;
+const config = JSON.parse(readFileSync(join(root, 'config.json'), 'utf8'));
+const threshold = config.dedup.compaction_merge_threshold;
+
+const files = listPatternFiles(root);
+const patterns = files.map((f) => readPattern(f).data);
+
+function overlap(a, b) {
+  const setA = new Set(a);
+  const setB = new Set(b);
+  const interSize = [...setA].filter((x) => setB.has(x)).length;
+  if (a.length === 0 || b.length === 0) return 0;
+  return Math.max(interSize / a.length, interSize / b.length);
+}
+
+const suggestions = [];
+for (let i = 0; i < patterns.length; i++) {
+  for (let j = i + 1; j < patterns.length; j++) {
+    const score = overlap(patterns[i].error_signatures ?? [], patterns[j].error_signatures ?? []);
+    if (score >= threshold) {
+      suggestions.push({ a: patterns[i].id, b: patterns[j].id, overlap: score });
+    }
+  }
+}
+
+const out = { threshold, suggestions };
+
+if (values.json) {
+  console.log(JSON.stringify(out, null, 2));
+} else if (suggestions.length === 0) {
+  console.log(`no pairs with overlap ≥ ${threshold}`);
+} else {
+  console.log(`merge candidates (overlap ≥ ${threshold}):`);
+  for (const s of suggestions) console.log(`  ${s.a}  <->  ${s.b}   overlap=${s.overlap.toFixed(2)}`);
+  console.log('\nThis is a SUGGESTION report. Review by hand before merging.');
+}

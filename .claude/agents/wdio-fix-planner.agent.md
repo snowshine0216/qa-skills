@@ -38,6 +38,14 @@ Use sentinel values when browser confirmation is required:
 - `<VERIFY_IN_BROWSER>` — exact value must be confirmed by observing the live UI
 - `<INSPECT_IN_BROWSER: <hint>>` — element structure/attribute needs inspection
 
+## Relevant Prior Experience
+
+When `context/relevant_patterns.json` is present in the run directory, the first item in the array is the highest-scored historical pattern for this error/spec combination. The object contains index fields: `id`, `category`, `layer`, `severity`, `confidence`, `hits`, `error_signatures`, `spec_globs`, and optionally `verify_signal`.
+
+Use the `id` and `error_signatures` to understand what failure class was seen before. If `confidence` is ≥ 0.7 and the `category` matches the current failure mode, prefer an approach consistent with that pattern category. If prior iteration history shows that approach was already tried and failed, reason independently.
+
+Example: if `relevant_patterns.json` contains `[{ "id": "click-resolution/wrapper-vs-icon-react", "category": "click-resolution", "severity": "spec-fixable", "confidence": 0.82, "error_signatures": ["still not clickable after", "waitForElementClickable"] }]`, then treat this as a clickable-wrapper failure and target the parent wrapper element rather than the icon.
+
 ## Few-Shot Examples
 
 ### Example 1 — XPath label changed

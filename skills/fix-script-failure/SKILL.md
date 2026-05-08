@@ -245,28 +245,7 @@ Write `spawn_results.json` to `<run_dir>/context/`.
 Then call `phase4.sh <run_dir> --post` to parse the result.
 
 Handle the output signal from `phase4.sh --post`:
-- `PASS` → enrich the fix-learning entry, then mark TC done:
-  1. Read `context/fix_plan.json` and `context/init.json`
-  2. Read the last line of `$SKILL_ROOT/references/fix-learnings.jsonl` (the tombstone just written)
-  3. Replace it with a rich entry containing ALL these fields:
-     - `ts` — from tombstone
-     - `tcId`, `specFile`, `errorMsg` — from init.json
-     - `errorType`, `strategy`, `targetFile`, `locatorSnippet`,
-       `oldValue`, `newValue`, `rationale`, `confidence` — from fix_plan.json
-     - `additionalEdits` — from fix_plan.json (omit key if absent)
-     - `rootCause` — your synthesis: 2–3 technical sentences explaining WHY this
-       class of error occurs (the mechanism, not a restatement of the error message)
-     - `recognitionTip` — 1–2 sentences on how to spot this pattern quickly in
-       future error messages
-     - `generalizability` — 1–2 sentences on how broadly the fix pattern applies
-     - `_enriched`: true
-  4. Use `jq -c` to compact to a single line, replace the last line:
-     ```bash
-     # Remove last line (tombstone) and append rich entry
-     head -n -1 "$SKILL_ROOT/references/fix-learnings.jsonl" > /tmp/fl_tmp && mv /tmp/fl_tmp "$SKILL_ROOT/references/fix-learnings.jsonl"
-     echo '<rich_json_line>' >> "$SKILL_ROOT/references/fix-learnings.jsonl"
-     ```
-  5. TC is done
+- `PASS` → the learnings store is updated automatically by `phase4.sh` via `bin/learnings-save`. Mark TC done.
 - `CONFIRM_REVERT:` → handle as described in Signal Handling
 - `ESCALATION_CHOICE:` → handle as described in Signal Handling
 - `SERVICE_UNAVAILABLE:` → handle as described in Signal Handling
@@ -395,6 +374,39 @@ Confirm: mark TC as prod_issue and record in progress.json? (yes / no / investig
   Phase 3 step 6 (apply the fix from fix_plan.json) → Phase 4 verification.
   Do NOT update progress.json with prod_issue status.
 - **investigate-more**: continue Phase 3 browser investigation before deciding
+
+---
+
+## Learnings Store
+
+The fix-script-failure skill maintains a persistent experience store in `skills/fix-script-failure/learnings/` to improve fix quality over time.
+
+### How it works
+
+- **Retrieval (pre-planner)**: Before Phase 2, `orchestrate.sh` calls `bin/learnings-search --mode=plan` and writes `context/relevant_patterns.json`. The wdio-fix-planner agent reads this to inform its strategy.
+- **Save on PASS**: `phase4.sh` calls `bin/learnings-save` with `pass-iter-gt-0` or `pass-iter-0-trivial` trigger after a successful WDIO run.
+- **Save on FAIL escalation**: `phase4.sh` calls `bin/learnings-save --trigger fail-manual-review` before emitting `ESCALATION_CHOICE`.
+- **Verify-side upgrade**: On FAIL, `phase4.sh` checks `--mode=verify` to surface patterns with a `verify_signal`; if found, saves with `verify-upgrade-hit`.
+- **Short-circuit**: On iter > 0 FAIL, `--mode=short-circuit` may escalate immediately if patterns indicate a non-script issue.
+
+### CLI tools
+
+| Tool | Purpose |
+|------|---------|
+| `bin/learnings-search` | Retrieve relevant patterns (plan/verify/short-circuit modes) |
+| `bin/learnings-save` | Save a fix outcome and optionally auto-draft a pattern |
+| `bin/learnings-stats` | View store health metrics |
+| `bin/learnings-reindex` | Rebuild `index.json` after pattern edits |
+| `bin/learnings-replay` | Regression eval against a progress.json |
+| `bin/learnings-compact` | Find candidate merge pairs by signature overlap |
+
+### Adding patterns
+
+Drop a new `.md` file into `skills/fix-script-failure/learnings/patterns/<category>/` with valid YAML frontmatter (see `_template.md`), then run:
+
+```bash
+node skills/fix-script-failure/bin/learnings-reindex --root skills/fix-script-failure/learnings
+```
 
 ---
 

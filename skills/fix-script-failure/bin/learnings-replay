@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const { values } = parseArgs({
+  options: {
+    progress: { type: 'string' },
+    root: { type: 'string' },
+    json: { type: 'boolean', default: false },
+  },
+});
+
+if (!values.progress) {
+  console.error('Usage: learnings-replay --progress <path> [--root <learnings-dir>] [--json]');
+  process.exit(2);
+}
+
+const root = values.root ?? new URL('../learnings/', import.meta.url).pathname;
+const SEARCH_CLI = new URL('./learnings-search', import.meta.url).pathname;
+const expectations = JSON.parse(readFileSync(join(root, 'replay-expectations.json'), 'utf8'));
+const progress = JSON.parse(readFileSync(values.progress, 'utf8'));
+
+const misses = [];
+let matched = 0;
+
+for (const f of progress.failures) {
+  const expectedId = expectations[f.tc_id];
+  if (!expectedId) continue;
+
+  const r = spawnSync('node', [
+    SEARCH_CLI,
+    '--root', root,
+    '--mode=plan',
+    '--error-msg', f.justification ?? '',
+    '--spec-file', f.spec_file ?? '',
+  ], { encoding: 'utf8' });
+
+  if (r.status !== 0) {
+    misses.push({ tcId: f.tc_id, expected: expectedId, error: r.stderr.trim() });
+    continue;
+  }
+
+  const top = JSON.parse(r.stdout);
+  const ids = top.map((p) => p.id);
+  if (ids[0] === expectedId) {
+    matched++;
+  } else {
+    misses.push({ tcId: f.tc_id, expected: expectedId, got_top: ids });
+  }
+}
+
+const out = { matched, misses };
+
+if (values.json) {
+  console.log(JSON.stringify(out, null, 2));
+} else {
+  console.log(`matched: ${matched}`);
+  if (misses.length) {
+    console.log(`misses: ${misses.length}`);
+    for (const m of misses) console.log(`  - ${m.tcId}: expected ${m.expected}, got ${JSON.stringify(m.got_top || m.error)}`);
+  }
+}
+
+process.exit(misses.length === 0 ? 0 : 1);
