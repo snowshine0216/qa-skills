@@ -16,6 +16,8 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `u6btx` | `env-ar1sr7v6ys5jhq96` | `env-ar1sr7v6ys5jhq96.kubeconfig` | `mci-u6btx-dev.hypernow.microstrategy.com` |
 | `pq2sm` | `env-h3j8i7mvvjo85j7g` | `env-h3j8i7mvvjo85j7g.kubeconfig` | `mci-pq2sm-dev.hypernow.microstrategy.com` |
 | `v85h4` | `env-mdhjqg9uxfde763c` | `env-mdhjqg9uxfde763c.kubeconfig` | `mci-v85h4-dev.hypernow.microstrategy.com` |
+| `wix8a` | `env-6gkvdnj2qdswsvp4` | `env-6gkvdnj2qdswsvp4.kubeconfig` | `mci-wix8a-dev.hypernow.microstrategy.com` |
+| `o2fz9` | `env-bbgp86oxt9myb7h9` | `env-bbgp86oxt9myb7h9.kubeconfig` | `mci-o2fz9-dev.hypernow.microstrategy.com` |
 | `jlonq` | `env-o0glv9rywnajqv7i` | `env-o0glv9rywnajqv7i.kubeconfig` | `mci-jlonq-dev.hypernow.microstrategy.com` |
 | `pkb3f` | `env-8s08da361qq2jqje` | `env-8s08da361qq2jqje.kubeconfig` | `mci-pkb3f-dev.hypernow.microstrategy.com` |
 | `3mfe8` | `env-5lih6wl7pvpnrygl` | `env-5lih6wl7pvpnrygl.kubeconfig` | `mci-3mfe8-dev.hypernow.microstrategy.com` |
@@ -23,7 +25,7 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `cainb` | `env-fa80od80v0elfksv` | `env-fa80od80v0elfksv.kubeconfig` | `mci-cainb-dev.hypernow.microstrategy.com` |
 | `lod74` | `env-kozcqnp2we5nr1uk` | `env-kozcqnp2we5nr1uk.kubeconfig` | `mci-lod74-dev.hypernow.microstrategy.com` |
 
-All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`) or the full namespace name.
+All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`, `wix8a`, `o2fz9`, etc.) or the full namespace name.
 
 ---
 
@@ -45,10 +47,13 @@ eks-migrate()  { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
 eks-aiconfig() { bash $EKS_SCRIPTS/set-aiconfig.sh "$@"; }
 eks-sap()      { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
 eks-msireg()   { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
+eks-backup()   { bash $EKS_SCRIPTS/backup-to-s3.sh "$@"; }
 
 alias u6btx='eks-use u6btx'
 alias pq2sm='eks-use pq2sm'
 alias v85h4='eks-use v85h4'
+alias wix8a='eks-use wix8a'
+alias o2fz9='eks-use o2fz9'
 alias jlonq='eks-use jlonq'
 alias pkb3f='eks-use pkb3f'
 alias 3mfe8='eks-use 3mfe8'
@@ -66,6 +71,8 @@ Daily usage:
 u6btx                          # switch KUBECONFIG to env-ar1sr7v6ys5jhq96
 pq2sm                          # switch KUBECONFIG to env-h3j8i7mvvjo85j7g
 v85h4                          # switch KUBECONFIG to env-mdhjqg9uxfde763c
+wix8a                          # switch KUBECONFIG to env-6gkvdnj2qdswsvp4
+o2fz9                          # switch KUBECONFIG to env-bbgp86oxt9myb7h9
 3mfe8                          # switch KUBECONFIG to env-5lih6wl7pvpnrygl
 9ahb2                          # switch KUBECONFIG to env-xt7onwm5e9yt8dwa
 cainb                          # switch KUBECONFIG to env-fa80od80v0elfksv
@@ -80,6 +87,13 @@ eks-sap u6btx                                  # manually restore SAP BW driver 
 eks-msireg u6btx                               # diagnose corrupt MSIReg.reg (iserver "Load registry key failed")
 eks-msireg u6btx --fix                         # repair: drop truncated [HKEY_ headers from PV + workdir copies
 eks-aiconfig v85h4 /tmp/aiconfig.json  # update aiConfig.json in v85h4 AI-service secret
+
+# Backup to S3 (see references/backup.md for full documentation)
+export BACKUP_ACCESS_KEY="YOUR_ACCESS_KEY"
+export BACKUP_SECRET_KEY="YOUR_SECRET_KEY"
+export BACKUP_S3_ENDPOINT="https://s3.us-east-1.amazonaws.com"
+export BACKUP_S3_BUCKET="mci-dev-backups"
+eks-backup o2fz9              # backup o2fz9 to S3 (requires kubeconfig + network access)
 
 eks-migrate jlonq                 # config-only migration of jlonq from tanzu
 eks-migrate jlonq --mode full     # full migration including biweb
@@ -123,6 +137,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Apply config overrides (replicas, memory) | [references/config.md](references/config.md) |
 | Get passwords | [references/passwords.md](references/passwords.md) |
 | Debug OUTAGE / common failures | [references/debug.md](references/debug.md) |
+| Backup environment to S3 (web UI, API, kubectl) | [references/backup.md](references/backup.md) |
 | Script reference (get-version, use-ns, update-env) | [references/scripts.md](references/scripts.md) |
 | Enable MySQL ODBC 8.0 driver (install + odbc.ini + odbcinst.ini) | [references/mysql-odbc.md](references/mysql-odbc.md) |
 | Edit Library configOverride.properties (feature flags, service URLs) | [references/library-config-override.md](references/library-config-override.md) |
