@@ -341,9 +341,42 @@ async function runPhase0(featureId, runDir) {
 
   // Wiki knowledge retrieval (non-fatal)
   try {
+    // Enrich query texts with human-readable topic strings (non-fatal)
+    if (!task.feature_summary) {
+      try {
+        const { fetchIssueSummary } = await import('../../../../lib/jira/issueSummaryFetcher.mjs')
+        const jiraEnv = {
+          baseUrl: process.env.JIRA_BASE_URL,
+          email: process.env.JIRA_EMAIL || process.env.JIRA_API_EMAIL,
+          apiToken: process.env.JIRA_API_TOKEN,
+        }
+        const summary = await fetchIssueSummary(featureId, jiraEnv)
+        if (summary) {
+          task.feature_summary = summary
+          console.log(`[wiki] Enriched query: jira summary loaded (${summary.length} chars)`)
+        }
+      } catch { /* non-fatal */ }
+    }
+    if (!task.confluence_page_title && task.seed_confluence_url) {
+      try {
+        const { fetchConfluencePageTitle } = await import('./confluenceTitleFetcher.mjs')
+        const confEnv = {
+          baseUrl: process.env.CONFLUENCE_BASE_URL,
+          email: process.env.CONFLUENCE_EMAIL || process.env.CONFLUENCE_API_EMAIL,
+          apiToken: process.env.CONFLUENCE_API_TOKEN,
+        }
+        const title = await fetchConfluencePageTitle(task.seed_confluence_url, confEnv)
+        if (title) {
+          task.confluence_page_title = title
+          console.log(`[wiki] Enriched query: confluence title loaded ("${title}")`)
+        }
+      } catch { /* non-fatal */ }
+    }
     const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
+    const wikiQueryTexts = buildWikiQueryTexts(task, featureId)
+    run.wiki_query_texts = wikiQueryTexts
     const wikiKnowledge = await loadRelevantKnowledge({
-      queryTexts: buildWikiQueryTexts(task, featureId),
+      queryTexts: wikiQueryTexts,
       limit: 5,
     })
     if (wikiKnowledge.articles.length > 0) {
