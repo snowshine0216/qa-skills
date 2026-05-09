@@ -110,34 +110,31 @@ Proceed to **Phase 3**.
 
 ---
 
-## Browser Tool Detection
+## Browser Verification Strategy
 
-For Phase 3 browser verification, always use **`playwright-cli` via CDP attachment** to the user's running Chrome session.
+For Phase 3, the **default flow is WDIO replay with a debug pause** — see
+`references/phase3-wdio-replay.md`. WDIO drives the spec to its failing step
+using the real page-objects; the agent attaches `playwright-cli` to WDIO's
+Chrome via CDP for inspection.
 
-```bash
-# Attach to the user's running Chrome via CDP (run this first)
-playwright-cli attach --cdp=chrome
-BROWSER_MODE=playwright
-```
+**Fallback: manual playwright-cli stepping** — only when WDIO replay can't
+reach the failing step (broken login, service down, env-cred missing). See
+`references/phase3a-login.md`, `phase3b-navigation.md`,
+`phase3c-report-step-actions.md`.
 
-If attach fails, check that Chrome is running with `--remote-debugging-port=9222`. Escalate to the user if still failing.
-
-**playwright-cli command reference:**
+**playwright-cli inspection-command reference (used in both default and fallback):**
 
 | Action | Command |
 |--------|---------|
-| Navigate to URL | `playwright-cli goto <url>` |
+| Attach to WDIO Chrome | `playwright-cli attach --cdp=$(bash $SKILL_ROOT/scripts/lib/find_chrome_cdp.sh)` |
 | Accessibility snapshot | `playwright-cli snapshot` |
 | Take screenshot | `playwright-cli screenshot <path>` |
-| Click element | `playwright-cli click '<selector>'` |
-| Fill input | `playwright-cli fill '<selector>' '<value>'` |
 | Run JavaScript | `playwright-cli eval '<js expression>'` |
 | Machine-readable JS output | `playwright-cli --raw eval '<js expression>'` |
-| Wait for selector | `playwright-cli eval 'async () => { const el = await page.waitForSelector("<sel>", {timeout:10000}); return !!el; }'` |
 | Read page text | `playwright-cli eval '() => document.body.innerText'` |
 | Check visibility | `playwright-cli --raw eval '() => !!document.querySelector("<sel>")'` |
 
-> **All reference files below use `playwright-cli` commands as the primary syntax.**
+For commands that need to mutate the page (click/fill/goto), see `references/phase4-playwright-snippets.md`. Mutation is rarely needed in Phase 3 — WDIO has already driven the page to the failing state.
 
 ---
 
@@ -147,20 +144,51 @@ After `phase2.sh --post` completes and `context/fix_plan.json` is written:
 
 1. Read `context/fix_plan.json` and `context/init.json`
 
-2. **Open browser and navigate to the failing UI state by following the steps defined in failed spec file:**
-   - Read `references/credentials-lookup.md` → look up login credentials
-   - Read `references/phase3a-login.md` → log in
-   - Read `references/phase3b-navigation.md` → navigate to dashboard/dossier/report
-   - Read `references/phase3c-report-step-actions.md` → execute prerequisite steps up to the failing one
-   - Read `references/phase3-alt-api-setup.md` → call API if needed
-   - Read `references/phase4-playwright-snippets.md` → for other UI manipulations
+2. **Drive the failing UI state via WDIO replay (default):**
 
-3. Observe actual UI state at the point of failure:
+   Read `references/phase3-wdio-replay.md` for the full procedure. The agent runs:
+
    ```bash
-   playwright-cli screenshot /tmp/fix-evidence.png
+   # 2a. Inject pause above the failing line (locator-snippet from fix_plan.json)
+   node "$SKILL_ROOT/scripts/lib/inject_pause.mjs" \
+     --spec "$SPEC_REPO/tests/wdio/specs/$SPEC_FILE" \
+     --locator-snippet "$LOCATOR_SNIPPET"
+
+   # 2b. Run WDIO in background
+   LOG="$RUN_DIR/context/wdio_pause.log"
+   ( cd "$SPEC_REPO/tests/wdio" && \
+     RETRY=0 npx wdio run ./wdio.conf.ts \
+       --specKind regression --tcList="$TC_ID" --baseUrl="$BASE_URL" \
+       > "$LOG" 2>&1 & )
+
+   # 2c. Poll for pause marker (~5 min budget)
+   for i in $(seq 1 30); do
+     sleep 10
+     grep -q "\[fsf-pause\] reached" "$LOG" && break
+   done
+   grep -q "\[fsf-pause\] reached" "$LOG" || \
+     { echo "WDIO failed to reach pause"; exit 1; }
+
+   # 2d. Discover Chrome CDP and attach
+   playwright-cli attach --cdp="$(bash "$SKILL_ROOT/scripts/lib/find_chrome_cdp.sh")"
+   ```
+
+   **Fallback path (rare):** if WDIO replay cannot reach the failing step
+   (login broken / service down / env-cred missing), follow the legacy manual
+   stepping references — `phase3a-login.md`, `phase3b-navigation.md`,
+   `phase3c-report-step-actions.md`, `phase3-alt-api-setup.md`. Do not attempt
+   to extend `phase3c-report-step-actions.md` with new mappings; it is
+   deprecated in favor of WDIO replay.
+
+3. Observe actual UI state at the pause:
+   ```bash
+   playwright-cli screenshot "$RUN_DIR/context/at_pause.png"
    playwright-cli snapshot
    playwright-cli --raw eval '<js expression to inspect specific element>'
    ```
+
+   For multi-step diagnosis (TRACE pattern, release-flag checkpoints), see
+   `references/phase3-wdio-replay.md` § "Two other diagnostic patterns".
 
 4. Cross-check both signals (error output + browser observation) against plan's `oldValue`/`newValue` — update plan if actual value differs from either
 
@@ -215,7 +243,20 @@ After `phase2.sh --post` completes and `context/fix_plan.json` is written:
     update_progress.sh "$TC_ID" "{\"fix_summary\":\"$fix_summary\",\"commit\":\"$sha\",\"fix_attempts\":$iter}"
     ```
 
-11. Call `phase4.sh`:
+11. **Cleanup before Phase 4:**
+
+    ```bash
+    # Remove the pause markers (idempotent; required before commit).
+    node "$SKILL_ROOT/scripts/lib/remove_pause.mjs" \
+      --spec "$SPEC_REPO/tests/wdio/specs/$SPEC_FILE"
+    # Stop the paused WDIO process and chromedriver.
+    bash "$SKILL_ROOT/scripts/lib/kill_wdio.sh" "$TC_ID"
+    ```
+
+    The `lint_run_dir.sh` guard rejects `outcome=completed` if the pause marker
+    leaked through — treat that as a real bug, not a thing to wave away.
+
+12. Call `phase4.sh`:
     ```bash
     bash scripts/phase4.sh "$RUN_DIR"
     ```
@@ -414,10 +455,11 @@ node skills/fix-script-failure/bin/learnings-reindex --root skills/fix-script-fa
 
 | Phase | Read |
 |-------|------|
-| Browser detection | `SKILL.md` → Browser Tool Detection section above |
-| Phase 3 login | `references/phase3a-login.md` |
-| Phase 3 navigation | `references/phase3b-navigation.md` |
-| Phase 3 steps | `references/phase3c-report-step-actions.md` |
+| Browser strategy | `SKILL.md` → Browser Verification Strategy section above |
+| Phase 3 default | `references/phase3-wdio-replay.md` |
+| Phase 3 login (fallback) | `references/phase3a-login.md` |
+| Phase 3 navigation (fallback) | `references/phase3b-navigation.md` |
+| Phase 3 steps (deprecated) | `references/phase3c-report-step-actions.md` |
 | Phase 3 API | `references/phase3-alt-api-setup.md` |
 | Phase 3/4 browser | `references/phase4-playwright-snippets.md` |
 | Credentials | `references/credentials-lookup.md` |

@@ -76,6 +76,24 @@ require_wdio_pass() {
   fi
 }
 
+check_no_pause_marker() {
+  [[ -f "$INIT" ]] || return 0  # init check already reported
+  local spec_repo spec_file candidate
+  spec_repo="$(jq -r '.specRepo // empty' "$INIT" 2>/dev/null || echo "")"
+  spec_file="$(jq -r '.specFile // empty' "$INIT" 2>/dev/null || echo "")"
+  [[ -n "$spec_repo" && -n "$spec_file" ]] || return 0
+  for candidate in \
+      "$spec_repo/tests/wdio/specs/$spec_file" \
+      "$spec_repo/tests/wdio/specs/regression/$spec_file"; do
+    if [[ -f "$candidate" ]]; then
+      if grep -q "\[fsf-pause-begin\]" "$candidate"; then
+        errors+=("spec file still contains [fsf-pause-begin] marker: $candidate — run remove_pause.mjs first")
+      fi
+      return
+    fi
+  done
+}
+
 case "$OUTCOME" in
   completed)
     require_init
@@ -83,6 +101,7 @@ case "$OUTCOME" in
     require_history_attempt
     require_commit_sha
     require_wdio_pass
+    check_no_pause_marker
     ;;
   failed|timeout)
     require_init
@@ -94,6 +113,7 @@ case "$OUTCOME" in
   push_error)
     require_init
     require_commit_sha
+    check_no_pause_marker
     ;;
   *)
     echo "ERROR: unknown outcome: $OUTCOME (expected completed|failed|prod_issue|push_error|timeout)" >&2

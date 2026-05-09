@@ -6,6 +6,9 @@ type: reference
 
 # Phase 3a — Login Interaction Patterns
 
+> **FALLBACK ONLY.** Default Phase 3 uses WDIO replay (see `phase3-wdio-replay.md`).
+> Use this only when WDIO replay can't even reach login (LOGIN_ERROR or env-cred missing).
+
 Uses `playwright-cli` attached to the user's running Chrome via CDP. Attach first:
 
 ```bash

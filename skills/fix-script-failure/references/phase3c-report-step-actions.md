@@ -6,6 +6,11 @@ type: reference
 
 # Phase 3c — Report Step → Browser Action Mapping
 
+> **DEPRECATED.** Default Phase 3 uses WDIO replay (see `phase3-wdio-replay.md`),
+> which uses the actual page-objects from the spec — no mapping table needed.
+> This file is kept for the fallback path only. **Do not add new mapping rows** —
+> they rot every time a page-object is refactored.
+
 Execute steps **in order from the spec**, stopping just before the failing step.
 
 Uses `playwright-cli` attached to the user's running Chrome via CDP.
