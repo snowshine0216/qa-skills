@@ -239,6 +239,8 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       await runSpawnPhase(featureId, runDir, 'phase6')
     } else if (phaseId === 'phase7') {
       await runPhase7(featureId, runDir, dryRun)
+      // Reload state so wiki injection can read fields written by runPhase7
+      const state = await loadState(featureId, runDir)
       // Inject knowledge into wiki (non-fatal; skipped in eval mode)
       if (process.env.EVAL_FIXTURES_DIR) {
         console.log('[wiki] Skipping knowledge injection in eval mode')
@@ -505,6 +507,9 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 
   await copyFile(sourcePath, finalPath)
 
+  // Set finalized_at before building the header so it renders correctly
+  state.run.finalized_at = new Date().toISOString()
+
   // Prepend deterministic metadata header
   const { buildFinalPlanHeader } = await import('./finalPlanHeader.mjs')
   const jiraIssueArtifactPath = join(runDir, 'context', `jira_issue_${featureId}.md`)
@@ -556,7 +561,6 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 
   state.task.current_phase = 'phase_7_finalization'
   state.task.overall_status = 'completed'
-  state.run.finalized_at = new Date().toISOString()
 
   let notifyWarning = ''
   try {
