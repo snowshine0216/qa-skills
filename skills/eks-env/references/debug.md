@@ -152,3 +152,141 @@ kubectl logs <pod> -n <ns> -c <iserver-container> -f --tail=20
 kubectl get mstrenvironment -n <ns> -w
 # Status should transition OUTAGE -> RUNNING.
 ```
+
+---
+
+## Common failure: `OPERATOR_ERROR` from FieldManagerConflict
+
+Symptoms
+
+- `MstrEnvironment` status shows `controllerState: OPERATOR_ERROR`.
+- `.status.errorMessage` includes `Apply failed with 1 conflict` and names a
+  manager such as `kubectl-patch` or `kubectl-edit`.
+- Follow-up spec changes fail through the admission webhook with a message like
+  `Illegal state, environment is not in real time monitoring`.
+- The triggering edit often touched an operator-owned Secret such as
+  `mstr-env-<id>-ai-service-config`, especially `data.aiConfig.json`.
+
+Root cause
+
+The operator reconciles generated objects with Server-Side Apply. Its normal
+field manager is `fabric8`. A direct command such as `kubectl patch secret ...`
+or `kubectl edit secret ...` writes the same field with a non-Apply manager
+(`kubectl-patch` / `kubectl-edit`) in `metadata.managedFields`. On the next
+operator SSA reconcile, Kubernetes refuses to let `fabric8` take the field and
+returns `FieldManagerConflict`. The operator records that failure into the
+environment status, and the admission webhook then blocks later spec applies
+because the env is no longer in real-time monitoring.
+
+Diagnose
+
+```bash
+bash skills/eks-env/scripts/eks-doctor.sh <alias>
+
+# Optional low-level check for the ai-service config Secret:
+kubectl get secret mstr-env-<id>-ai-service-config -n <namespace> \
+  --show-managed-fields -o json \
+  | jq -r '.metadata.managedFields[]?.manager' \
+  | grep -E '^kubectl-(patch|edit)$'
+```
+
+`eks-doctor` has an `Operator-owned secret ownership` section. If it reports
+stale `kubectl-patch` / `kubectl-edit` ownership on the ai-service config
+Secret, recover before running another wrapper.
+
+Fix
+
+```bash
+bash skills/eks-env/scripts/clear-operator-error.sh <alias>
+
+# Then re-run the safe wrapper that performs the intended change:
+bash skills/eks-env/scripts/set-aiconfig.sh <alias> /path/to/aiConfig.json
+```
+
+Prevention
+
+- Do not use raw `kubectl patch` / `kubectl edit` on operator-owned Secrets.
+- Use `eks-aiconfig` / `set-aiconfig.sh` for `aiConfig.json`; it preflights
+  `managedFields`, refuses to proceed when stale `kubectl-patch` or
+  `kubectl-edit` ownership is already present, and re-applies the Secret with
+  `kubectl apply --server-side --field-manager=fabric8`.
+
+---
+
+## Operator stuck in unrecoverable cache
+
+Symptoms
+
+- Events from `cloud.microstrategy.com/mstr-operator` repeat:
+
+```text
+NoUpdate ... The CR was failed last time and can not be recovered.
+```
+
+- `metadata.generation` keeps increasing, but `.status.installedGeneration` or
+  `.status.preCheckedGeneration` does not catch up.
+- Pod images or other generated resources do not change even after successful
+  `kubectl apply` calls.
+
+Root cause
+
+The mstr-operator pod keeps an unrecoverable verdict for the CR in memory,
+keyed by the CR uid. CR-side patches, spec re-applies, and repeated
+`eks-clear-err` runs do not clear that in-memory guard.
+
+Diagnose
+
+```bash
+bash skills/eks-env/scripts/eks-doctor.sh <alias>
+```
+
+If the `Unrecoverable-cache check` section is red, stop patching the CR and
+restart the operator instead.
+
+Fix
+
+This requires a cluster-admin kubeconfig and affects every environment managed
+by that operator deployment.
+
+```bash
+kubectl get deploy -A | grep -i mstr-operator
+kubectl rollout restart deploy/<mstr-operator-deploy> -n <operator-ns>
+```
+
+After the new operator pod is Ready, run `eks-doctor <alias>` again, then rerun
+the wrapper that should reconcile the environment.
+
+---
+
+## Admission webhook blocks spec changes
+
+Symptoms
+
+- `kubectl apply -f <env>.yaml` is rejected with `Illegal state, environment is
+  not in real time monitoring`.
+- The operator may otherwise be healthy; the env can simply be in
+  `SERVICE_DISRUPTION` because pods are CrashLooping.
+
+Root cause
+
+The `mstr-env-validate.v1beta1.k8s` admission webhook rejects spec mutations
+unless both `controllerState` and `environmentStatus` are `RUNNING`.
+
+Temporary unblock
+
+Only use this when `eks-doctor` shows the operator itself is healthy and you
+need one immediate spec apply. The operator will overwrite the status back to
+the real service state on its next reconcile, so run your spec apply right after
+the override.
+
+```bash
+kubectl patch mstrenvironment <namespace> -n <namespace> \
+  --field-manager=fabric8-kubernetes-client \
+  --type=merge --subresource status \
+  --patch '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","serviceStatuses":null}}'
+```
+
+This status-subresource patch is intentionally different from patching an
+operator-owned Secret. The explicit `--field-manager=fabric8-kubernetes-client`
+matches the operator's manager and avoids leaving stale `kubectl-patch`
+ownership behind.

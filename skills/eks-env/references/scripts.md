@@ -60,6 +60,20 @@ eval "$(bash skills/eks-env/scripts/use-ns.sh <namespace>)"
 kubectl get mstrenvironment <namespace> -n <namespace> -w
 ```
 
+For build-level image pinning, use `apply-jfrog-images.sh` instead of
+`update-env.sh`:
+
+```bash
+# Latest container build from a creation branch:
+bash skills/eks-env/scripts/apply-jfrog-images.sh <namespace> --branch m2605
+
+# Exact container build version:
+bash skills/eks-env/scripts/apply-jfrog-images.sh <namespace> --build 11.6.0600.0420
+```
+
+`--branch` resolves `latest_container_version` from the devops API. `--build`
+skips that lookup and fetches docker tags directly for the supplied build.
+
 ---
 
 ## restore-mysql-odbc.sh — re-patch MySQL ODBC driver after pod restart
@@ -110,6 +124,65 @@ Exit codes: `0` healthy, `1` error, `2` corruption found in diagnose-only mode.
 
 See [debug.md](debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed)
 for the full failure analysis.
+
+---
+
+## eks-doctor.sh — read-only environment health probe
+
+```bash
+bash skills/eks-env/scripts/eks-doctor.sh <namespace>
+```
+
+Use this before retrying upgrades, JFrog pivots, or aiConfig changes on a stuck
+environment. It reports:
+
+- generation alignment between spec and installed status
+- stale operator status writes
+- admission webhook readiness (`controllerState` / `environmentStatus`)
+- unrecoverable operator cache events
+- pod image drift from `spec.imageRegistry`
+- pod health summary
+- stale `kubectl-patch` / `kubectl-edit` ownership on the ai-service config
+   Secret
+
+If the `Operator-owned secret ownership` section is red, recover with
+`clear-operator-error.sh` before running `set-aiconfig.sh` again. See
+[debug.md](debug.md#common-failure-operator_error-from-fieldmanagerconflict).
+
+---
+
+## clear-operator-error.sh — recover FieldManagerConflict OPERATOR_ERROR
+
+```bash
+bash skills/eks-env/scripts/clear-operator-error.sh <namespace>
+```
+
+Use this when an env is stuck in `OPERATOR_ERROR` after someone directly patched
+or edited an operator-owned Secret. It removes stale `kubectl-patch` /
+`kubectl-edit` managedFields ownership and resets the env status so the next
+operator reconcile or wrapper apply can proceed. The status reset uses
+`--field-manager=fabric8-kubernetes-client` so it does not leave a new
+`kubectl-patch` manager on the status subresource.
+
+After recovery, re-run the safe wrapper for the intended change. For aiConfig,
+that wrapper is `set-aiconfig.sh`; do not retry a raw `kubectl patch secret`.
+
+---
+
+## set-aiconfig.sh — safely update aiConfig.json
+
+```bash
+bash skills/eks-env/scripts/set-aiconfig.sh <namespace> /path/to/aiConfig.json
+```
+
+Updates `data.aiConfig.json` in the operator-owned ai-service config Secret and
+restarts the collaboration pod. The script avoids raw `kubectl patch secret`:
+it reads the existing Secret, replaces only `aiConfig.json`, strips generated
+metadata, then applies with Server-Side Apply as `fabric8`.
+
+The script preflights `metadata.managedFields`. If stale `kubectl-patch` or
+`kubectl-edit` ownership already exists, it stops and tells you to run
+`clear-operator-error.sh` first. See [aiconfig.md](aiconfig.md).
 
 ---
 
