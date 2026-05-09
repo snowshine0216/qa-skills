@@ -9,8 +9,9 @@ const spec = mustGet(args, 'spec');
 let content;
 try {
   content = readFileSync(spec, 'utf8');
-} catch {
-  console.error(`remove_pause: file not found: ${spec}`);
+} catch (err) {
+  const msg = err.code === 'ENOENT' ? `file not found: ${spec}` : err.message;
+  console.error(`remove_pause: ${msg}`);
   process.exit(1);
 }
 const lines = content.split('\n');

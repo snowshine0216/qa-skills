@@ -10,8 +10,9 @@ const locatorSnippet = mustGet(args, 'locator-snippet');
 let content;
 try {
   content = readFileSync(spec, 'utf8');
-} catch {
-  console.error(`inject_pause: file not found: ${spec}`);
+} catch (err) {
+  const msg = err.code === 'ENOENT' ? `file not found: ${spec}` : err.message;
+  console.error(`inject_pause: ${msg}`);
   process.exit(1);
 }
 

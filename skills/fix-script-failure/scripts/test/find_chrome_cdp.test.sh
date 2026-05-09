@@ -30,6 +30,8 @@ PY
     curl -sf --max-time 1 "http://localhost:${PORT_REAL}/json/version" >/dev/null 2>&1 && break
     sleep 0.1
   done
+  curl -sf --max-time 1 "http://localhost:${PORT_REAL}/json/version" >/dev/null 2>&1 \
+    || { echo "FAIL: fake CDP server did not start on port ${PORT_REAL}"; return 1; }
 
   # Build a fake lsof output: 9224 first (must be skipped), then the real fake CDP port.
   export LSOF_OVERRIDE
