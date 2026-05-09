@@ -493,6 +493,16 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 
   await generateFinalPlanSummaryFromRunDir(featureId, runDir)
 
+  // Emit objects_to_create.json companion manifest
+  const { emitObjectsManifest } = await import('./objectsManifestEmitter.mjs')
+  const objectsPath = join(runDir, 'objects_to_create.json')
+  const objResult = await emitObjectsManifest({ planPath: finalPath, outputPath: objectsPath, featureId })
+  if (objResult.written) {
+    console.log(`PHASE_7_COMPLETE_OBJECTS: ${objectsPath}`)
+  } else {
+    console.log(`[objects] skipped: ${objResult.reason}`)
+  }
+
   // XMindMark companion artifact — see
   // docs/superpowers/specs/2026-04-27-qa-plan-orchestrator-xmindmark-design.md.
   const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
