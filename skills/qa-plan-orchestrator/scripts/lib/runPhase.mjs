@@ -63,6 +63,7 @@ import {
   validateJourneySynthesisTablePreservation,
   validateArtifactInventoryCoverage,
   validateNoDraftUsageSection,
+  validatePreRequisitesPlan,
 } from './qaPlanValidators.mjs'
 import {
   buildPhase1Agents,
@@ -786,6 +787,7 @@ async function postValidatePhase4b(runDir, state) {
     { label: 'phase4b executable steps', result: validateExecutableSteps(content) },
     { label: 'phase4b e2e minimum', result: validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }) },
     { label: 'phase4b draft usage section', result: validateNoDraftUsageSection(content) },
+    { label: 'phase4b pre-requisites', result: validatePreRequisitesPlan(content) },
   ])
   state.task.current_phase = 'phase_4b_top_category_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4b')
@@ -925,6 +927,7 @@ async function postValidatePhase6(runDir, state) {
       afterContent: draftContent,
     }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 draft usage section', result: validateNoDraftUsageSection(draftContent), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 pre-requisites', result: validatePreRequisitesPlan(draftContent), advisoryContext: advisoryCtx6 },
   ])
 
   state.task.current_phase = 'phase_6_quality_refactor'
