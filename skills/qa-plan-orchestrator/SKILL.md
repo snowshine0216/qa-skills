@@ -47,6 +47,7 @@ bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resum
 - `--dry-run` — Run phases but skip Teams notification
 - `--resume` — Resume from last completed phase (skips phases already in `task.json`)
 - `--confluence-url <url>` — Seed Confluence page URL for Phase 0. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run.
+- `--figma-url <url>` — Seed Figma URL captured into `task.json` as `seed_figma_url`. Surfaces in the metadata header of `qa_plan_final.md` as the UX/Figma row. Ignored if `task.json` already has `seed_figma_url` from a prior run.
 
 ### Examples
 
@@ -80,6 +81,7 @@ output/qa-plan-orchestrator/BCIN-1234/
 │   ├── artifact_lookup_BCIN-1234.md
 │   ├── review_notes_BCIN-1234.md
 │   └── final_plan_summary_BCIN-1234.md
+├── objects_to_create.json            ← machine-readable fixture manifest emitted from Pre-Requisites section (only when fixtures are required)
 └── drafts/                           ← versioned draft files
     ├── qa_plan_phase4a_r1.md
     ├── qa_plan_phase4b_r1.md
@@ -87,6 +89,31 @@ output/qa-plan-orchestrator/BCIN-1234/
     ├── qa_plan_phase5b_r1.md
     └── qa_plan_phase6_r1.md
 ```
+
+## Metadata Header
+
+`qa_plan_final.md` always begins with a deterministic markdown table of:
+- Feature ID
+- Jira URL (derived from `JIRA_BASE_URL`)
+- Target Release (parsed from `context/jira_issue_<key>.md`)
+- Feature Summary
+- Design Document (rendered from `seed_confluence_url` + Confluence page title)
+- UX / Figma (rendered from `seed_figma_url`)
+- Plan Generated timestamp
+- Source Draft path
+
+Empty fields are omitted entirely (no "N/A" rows).
+
+## Pre-Requisites Contract
+
+Every `qa_plan_final.md` carries a `## Pre-Requisites` section as the first section after the metadata header. Two acceptable forms:
+
+- **Form A — fixtures required.** Per-object-type subsections (`### Test Dashboards`, `### Test Personal Views`, `### Test Users`, etc.) with stable fixture names that scenarios reference verbatim. No real MicroStrategy object IDs are embedded; IDs are assigned at fixture creation time.
+- **Form B — no fixtures required.** A single line: `> No additional fixtures required — the feature exercises existing project objects.`
+
+When Form A is used, Phase 7 invokes `qa-dep-classifier` to emit `objects_to_create.json` next to `qa_plan_final.md`. Form B suppresses the JSON emission.
+
+A warn-only validator (`preRequisitesValidator.mjs`) checks for missing section, fixture refs without declarations, and dead fixtures.
 
 ## Pre-flight
 
@@ -118,6 +145,16 @@ Logs:
 - `[wiki] No relevant knowledge found for <FEATURE_ID>` — empty search
 - `[wiki] Retrieval skipped: <reason>` — non-fatal failure (wiki never blocks a run)
 
+### Read path enrichment (automatic, every run)
+
+In Phase 0, before calling `loadRelevantKnowledge`, the orchestrator does two non-fatal lookups to enrich the retrieval query:
+- `lib/jira/issueSummaryFetcher.mjs` fetches the Jira issue summary
+- `confluenceTitleFetcher.mjs` fetches the seed Confluence page title (when `seed_confluence_url` is set)
+
+Both populate fields on `task` (`feature_summary`, `confluence_page_title`) which `buildWikiQueryTexts` includes alongside `feature_id` and `deep_research_topics`. This makes retrieval match by topic, not by Jira key alone. Failures are silently swallowed and retrieval falls back to the narrow query.
+
+Enriched query texts are recorded in `run.json` as `wiki_query_texts` for debugging.
+
 ### Write path (advisory, post-run)
 
 After `qa_plan_final.md` is promoted in Phase 7, the orchestrator prints a wiki ingest
@@ -132,6 +169,10 @@ advisory naming the commands to feed lessons learned back into the wiki:
 Collect + compile stay operator-driven (not automatic) so humans review what lands in the
 wiki. Compiled articles start as `status: draft` and must be reviewed before retrieval
 surfaces them by default.
+
+### Write path (automatic, Phase 7)
+
+After finalizing `qa_plan_final.md`, Phase 7 calls `injectKnowledge`. When the orchestrator-bridge returns `{ pending: true, manifestPath }` (meaning a qa-wiki-compiler subagent is needed to compile the article), Phase 7 emits `SPAWN_MANIFEST: <path>` and exits cleanly so the outer loop can dispatch qa-wiki-compiler. On `--resume`, the compile result is passed back via `opts.llmOutputFile` to complete ingestion.
 
 ### Disabling retrieval
 

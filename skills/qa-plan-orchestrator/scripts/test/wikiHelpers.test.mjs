@@ -2,7 +2,18 @@
 import { describe, it, expect } from 'vitest'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from '../lib/wikiHelpers.mjs'
 
-describe('buildWikiQueryTexts', () => {
+describe('buildWikiQueryTexts — baseline', () => {
+  it('returns featureId when no other inputs are present', () => {
+    const result = buildWikiQueryTexts({}, 'BCDA-9155')
+    expect(result).toEqual(['BCDA-9155'])
+  })
+
+  it('appends deep_research_topics when present', () => {
+    const task = { deep_research_topics: ['personal view', 'library subscription'] }
+    const result = buildWikiQueryTexts(task, 'BCDA-9155')
+    expect(result).toEqual(['BCDA-9155', 'personal view', 'library subscription'])
+  })
+
   it('includes featureId', () => {
     const result = buildWikiQueryTexts({}, 'FEAT-1')
     expect(result).toContain('FEAT-1')
@@ -22,6 +33,51 @@ describe('buildWikiQueryTexts', () => {
   it('handles missing deep_research_topics gracefully', () => {
     const result = buildWikiQueryTexts({}, 'KEY-99')
     expect(result).toEqual(['KEY-99'])
+  })
+})
+
+describe('buildWikiQueryTexts — enriched', () => {
+  it('includes feature_summary when populated', () => {
+    const task = { feature_summary: 'Open Personal View dashboard subscriptions in Library' }
+    const result = buildWikiQueryTexts(task, 'BCDA-9155')
+    expect(result).toEqual([
+      'BCDA-9155',
+      'Open Personal View dashboard subscriptions in Library',
+    ])
+  })
+
+  it('includes confluence_page_title when populated', () => {
+    const task = { confluence_page_title: 'Personal View Subscription — Final Solution' }
+    const result = buildWikiQueryTexts(task, 'BCDA-9155')
+    expect(result).toEqual([
+      'BCDA-9155',
+      'Personal View Subscription — Final Solution',
+    ])
+  })
+
+  it('combines featureId, summary, page title, and deep_research_topics in stable order', () => {
+    const task = {
+      feature_summary: 'Open Personal View',
+      confluence_page_title: 'PV Final Solution',
+      deep_research_topics: ['locale cache'],
+    }
+    const result = buildWikiQueryTexts(task, 'BCDA-9155')
+    expect(result).toEqual([
+      'BCDA-9155',
+      'Open Personal View',
+      'PV Final Solution',
+      'locale cache',
+    ])
+  })
+
+  it('drops null and empty-string entries', () => {
+    const task = {
+      feature_summary: null,
+      confluence_page_title: '',
+      deep_research_topics: ['', null, 'real topic'],
+    }
+    const result = buildWikiQueryTexts(task, 'BCDA-9155')
+    expect(result).toEqual(['BCDA-9155', 'real topic'])
   })
 })
 

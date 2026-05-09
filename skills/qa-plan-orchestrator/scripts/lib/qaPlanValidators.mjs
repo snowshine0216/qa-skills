@@ -1,5 +1,6 @@
 import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
 import { findStaleChainTitles, detectScenarioTableColumnMismatch } from './journeySync.mjs';
+import { validatePreRequisites } from './preRequisitesValidator.mjs';
 
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
@@ -1911,6 +1912,15 @@ export function validateNoDraftUsageSection(content) {
   return /^##\s+Usage\s*$/m.test(String(content || ''))
     ? { ok: false, failures: ['Draft markdown must not contain ## Usage; usage belongs in the phase output summary.'], warnings: [] }
     : { ok: true, failures: [], warnings: [] }
+}
+
+/**
+ * Warn-only pipeline adapter for validatePreRequisites.
+ * Always returns ok:true so it never blocks plan promotion.
+ */
+export function validatePreRequisitesPlan(markdown) {
+  const { warnings } = validatePreRequisites(markdown)
+  return { ok: true, failures: [], warnings }
 }
 
 /**

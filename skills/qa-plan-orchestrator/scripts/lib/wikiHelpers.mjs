@@ -11,8 +11,12 @@
 export function buildWikiQueryTexts(task, featureId) {
   return [
     featureId,
-    ...(Array.isArray(task.deep_research_topics) ? task.deep_research_topics : []),
-  ].filter(Boolean)
+    task?.feature_summary,
+    task?.confluence_page_title,
+    ...(Array.isArray(task?.deep_research_topics) ? task.deep_research_topics : []),
+  ]
+    .map(v => (typeof v === 'string' ? v.trim() : v))
+    .filter(v => typeof v === 'string' && v.length > 0)
 }
 
 /**

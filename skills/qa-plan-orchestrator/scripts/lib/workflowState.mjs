@@ -137,6 +137,9 @@ export function defaultTask(featureId, runKey) {
     feature_id: featureId,
     primary_feature_id: featureId,
     seed_confluence_url: null,
+    seed_figma_url: null,
+    feature_summary: null,
+    confluence_page_title: null,
     supporting_issue_keys: [],
     supporting_issue_policy: DEFAULT_SUPPORTING_ISSUE_POLICY,
     deep_research_policy: DEFAULT_DEEP_RESEARCH_POLICY,
@@ -846,4 +849,15 @@ function findLatestDiscoveredDraft(draftsByPhase) {
     latest = draft;
   }
   return latest;
+}
+
+export function createInitialTaskState(featureId) {
+  return defaultTask(featureId, 'run-0')
+}
+
+export function applyFigmaUrlSeed(task, figmaUrl) {
+  const trimmed = String(figmaUrl ?? '').trim()
+  if (!trimmed) return task
+  if (task.seed_figma_url) return task
+  return { ...task, seed_figma_url: trimmed }
 }
