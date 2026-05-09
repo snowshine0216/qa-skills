@@ -420,3 +420,16 @@ describe('defaultTask — disk_round fields', () => {
     expect(task.phase6_disk_round).toBe(0)
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// defaultTask — new metadata fields (Task 1)
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('defaultTask — new metadata fields', () => {
+  it('initialises seed_figma_url, feature_summary, confluence_page_title to null', () => {
+    const task = defaultTask('BCDA-9155', 'run-1')
+    expect(task.seed_figma_url).toBeNull()
+    expect(task.feature_summary).toBeNull()
+    expect(task.confluence_page_title).toBeNull()
+  })
+})
