@@ -25,7 +25,11 @@ http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
 PY
   FAKE_PID=$!
   trap "kill $FAKE_PID 2>/dev/null || true" RETURN
-  sleep 0.5
+  # Wait for the fake server to be ready (bounded retry instead of fixed sleep)
+  for i in $(seq 1 20); do
+    curl -sf --max-time 1 "http://localhost:${PORT_REAL}/json/version" >/dev/null 2>&1 && break
+    sleep 0.1
+  done
 
   # Build a fake lsof output: 9224 first (must be skipped), then the real fake CDP port.
   export LSOF_OVERRIDE

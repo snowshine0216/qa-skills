@@ -85,4 +85,10 @@ describe('remove_pause.mjs', () => {
     expect(out).toMatch(/const a = 1;/);
     expect(out).toMatch(/const b = 2;/);
   });
+
+  it('fails with a clean error when spec file does not exist', () => {
+    const r = run(['--spec', '/nonexistent/path/spec.js']);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/file not found/i);
+  });
 });

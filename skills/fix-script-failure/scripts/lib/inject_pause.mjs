@@ -1,11 +1,19 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
+import { parseArgs, makeMustGet } from './parse-args.mjs';
 
+const mustGet = makeMustGet('inject_pause');
 const args = parseArgs(process.argv.slice(2));
 const spec = mustGet(args, 'spec');
 const locatorSnippet = mustGet(args, 'locator-snippet');
 
-const content = readFileSync(spec, 'utf8');
+let content;
+try {
+  content = readFileSync(spec, 'utf8');
+} catch {
+  console.error(`inject_pause: file not found: ${spec}`);
+  process.exit(1);
+}
 
 if (content.includes('[fsf-pause-begin]')) {
   // Idempotent — already has a pause.
@@ -43,22 +51,3 @@ const pauseBlock = [
 const newLines = [...lines.slice(0, targetIdx), ...pauseBlock, ...lines.slice(targetIdx)];
 writeFileSync(spec, newLines.join('\n'));
 process.exit(0);
-
-function parseArgs(argv) {
-  const out = {};
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith('--')) {
-      out[argv[i].slice(2)] = argv[i + 1];
-      i++;
-    }
-  }
-  return out;
-}
-
-function mustGet(obj, key) {
-  if (!obj[key]) {
-    console.error(`inject_pause: missing required --${key}`);
-    process.exit(1);
-  }
-  return obj[key];
-}

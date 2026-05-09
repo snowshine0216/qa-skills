@@ -97,4 +97,10 @@ describe('inject_pause.mjs', () => {
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/multiple matches/i);
   });
+
+  it('fails with a clean error when spec file does not exist', () => {
+    const r = run(['--spec', '/nonexistent/path/spec.js', '--locator-snippet', 'anything']);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/file not found/i);
+  });
 });
