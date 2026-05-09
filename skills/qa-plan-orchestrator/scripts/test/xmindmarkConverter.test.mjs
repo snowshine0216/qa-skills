@@ -70,6 +70,38 @@ describe('convertMarkdownToXmindmark', () => {
       const result = convertMarkdownToXmindmark('|---|---|\n')
       expect(result).toBe('')
     })
+
+    it('preserves fixture table cells under Test Dashboards and Test Personal Views as nested topic chains', () => {
+      const md = [
+        '### Test Dashboards',
+        '',
+        '| Name | Shape | Purpose |',
+        '| --- | --- | --- |',
+        '| `DSH_BasicGrid` | 1 page | RemoveControl tests |',
+        '',
+        '### Test Personal Views',
+        '',
+        '| Name | Source dashboard | Captured manipulations |',
+        '| --- | --- | --- |',
+        '| `PV_NoOp_Baseline` | `DSH_BasicGrid` | none |',
+      ].join('\n')
+
+      const result = convertMarkdownToXmindmark(md)
+
+      expect(result).toBe([
+        '    - Test Dashboards',
+        '',
+        '        - `DSH_BasicGrid`',
+        '            - 1 page',
+        '                - RemoveControl tests',
+        '',
+        '    - Test Personal Views',
+        '',
+        '        - `PV_NoOp_Baseline`',
+        '            - `DSH_BasicGrid`',
+        '                - none',
+      ].join('\n'))
+    })
   })
 
   describe('rule 6 — top-level **Key:** value rewrite', () => {
