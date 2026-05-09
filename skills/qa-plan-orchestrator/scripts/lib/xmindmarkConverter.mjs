@@ -21,11 +21,32 @@ const LEADING_STAR_RE = /^(\s*)\* /
 const LEADING_DASH_RE = /^(\s*)- /
 const NUMBERED_LIST_RE = /^(\s*)\d+\. (.*)$/
 const LEADING_WS_RE = /^(\s*)/
+const TABLE_SEPARATOR_RE = /^:?-{3,}:?$/
+const PRESERVED_TABLE_SECTIONS = new Set(['test dashboards', 'test personal views'])
 
 const indentOf = (line) => {
   const m = line.match(LEADING_WS_RE)
   return m ? m[1].length : 0
 }
+
+const tableCellsOf = (line) => line
+  .trim()
+  .replace(/^\|/, '')
+  .replace(/\|$/, '')
+  .split('|')
+  .map((cell) => cell.trim())
+
+const isTableSeparator = (cells) => cells.length > 0 && cells.every((cell) => TABLE_SEPARATOR_RE.test(cell))
+
+const formatTableCell = (cell) => cell.trim().replace(URL_RE, '[L:$1]')
+
+const formatPreservedTableRow = (cells) => cells
+  .map((cell, index) => {
+    const value = formatTableCell(cell)
+    if (!value && index > 0) return ''
+    return `${' '.repeat(8 + (index * 4))}- ${value || 'Row'}`
+  })
+  .filter(Boolean)
 
 /**
  * @param {string} markdown
@@ -41,6 +62,8 @@ export function convertMarkdownToXmindmark(markdown) {
   const lines = raw[raw.length - 1] === '' ? raw.slice(0, -1) : raw
   const out = []
   let centralEmitted = false
+  let preservedTableSection = false
+  let preservedTableHeaders = null
   // Indent of the most recently emitted topic. Sentinel -4 means "central
   // topic level" so a numbered-list child computed as lastTopicIndent + 4
   // lands at indent 0 (root) when no other parent is present.
@@ -53,6 +76,8 @@ export function convertMarkdownToXmindmark(markdown) {
     if (line.startsWith('# ')) {
       out.push(line.slice(2))
       centralEmitted = true
+      preservedTableSection = false
+      preservedTableHeaders = null
       lastTopicIndent = -4
       continue
     }
@@ -62,14 +87,19 @@ export function convertMarkdownToXmindmark(markdown) {
       out.push('')
       out.push('- ' + line.slice(3).trim())
       centralEmitted = true
+      preservedTableSection = false
+      preservedTableHeaders = null
       lastTopicIndent = 0
       continue
     }
 
     // Rule 3: H3 → 4-space-indented subtopic
     if (line.startsWith('### ')) {
-      out.push('    - ' + line.slice(4).trim())
+      const heading = line.slice(4).trim()
+      out.push('    - ' + heading)
       centralEmitted = true
+      preservedTableSection = PRESERVED_TABLE_SECTIONS.has(heading.toLowerCase())
+      preservedTableHeaders = null
       lastTopicIndent = 4
       continue
     }
@@ -79,8 +109,24 @@ export function convertMarkdownToXmindmark(markdown) {
       continue
     }
 
-    // Rule 5: Markdown table rows → drop
+    // Rule 5: Markdown table rows → drop, except fixture inventory tables that
+    // need to remain readable in the generated mind map.
     if (stripped.startsWith('|')) {
+      if (preservedTableSection) {
+        const cells = tableCellsOf(line)
+        if (isTableSeparator(cells)) {
+          continue
+        }
+        if (!preservedTableHeaders) {
+          preservedTableHeaders = cells
+          continue
+        }
+        const tableTopics = formatPreservedTableRow(cells)
+        out.push(...tableTopics)
+        centralEmitted = true
+        lastTopicIndent = 8 + ((tableTopics.length - 1) * 4)
+        continue
+      }
       continue
     }
 
@@ -135,6 +181,7 @@ export function convertMarkdownToXmindmark(markdown) {
     // between same-level topics but help readability of the source.
     if (stripped === '') {
       out.push(line)
+      preservedTableHeaders = null
       continue
     }
 

@@ -1,7 +1,20 @@
 # Set aiConfig.json for Collaboration / AI Services
 
 The `aiConfig.json` is stored in the `<env-id>-ai-service-config` Kubernetes secret
-(key: `aiConfig.json`). Updating it requires: encode → patch secret → restart collab pod.
+(key: `aiConfig.json`). Updating it safely requires: encode → re-apply the secret
+with the operator's Server-Side Apply manager (`fabric8`) → restart the collab pod.
+
+Do **not** use raw `kubectl patch` / `kubectl edit` on this secret. Those commands
+stamp a non-Apply manager such as `kubectl-patch`, and the operator's next SSA can
+then fail with `FieldManagerConflict`, which can wedge the env in `OPERATOR_ERROR`.
+
+If the env is already stuck in `OPERATOR_ERROR`, run `eks-clear-err <alias>` first,
+then re-run `eks-aiconfig`.
+
+`eks-aiconfig` now does a preflight check on `metadata.managedFields` before it
+applies anything. If it detects stale `kubectl-patch` / `kubectl-edit` ownership,
+it stops immediately and tells you to run `eks-clear-err` instead of risking a
+second failure.
 
 ---
 
@@ -35,7 +48,7 @@ printf '{
 
 > Replace `<mstrAiApiKey>`, `<mstrAISearch-apiKey>`, `<dsi>`, and `<tenant-id>` with real values.
 
-### Step 2: Patch the secret
+### Step 2: Re-apply the secret with the operator's field manager
 
 The secret name follows the pattern `<env-id>-ai-service-config` where `<env-id>` is
 the short prefix inside the namespace (e.g. `mstr-env-nt3pv` for namespace
@@ -51,9 +64,23 @@ SECRET_NAME="${ENV_ID}-ai-service-config"
 
 NEW_AICONFIG=$(printf '<json-content>' | base64)
 
-KUBECONFIG=$KC kubectl patch secret $SECRET_NAME -n $NS \
-  --type='json' \
-  -p="[{\"op\":\"replace\",\"path\":\"/data/aiConfig.json\",\"value\":\"${NEW_AICONFIG}\"}]"
+KUBECONFIG=$KC kubectl get secret $SECRET_NAME -n $NS -o json \
+  | python3 -c '
+import json
+import sys
+
+payload = json.load(sys.stdin)
+payload.setdefault("data", {})["aiConfig.json"] = sys.argv[1]
+
+for key in ("creationTimestamp", "managedFields", "resourceVersion", "selfLink", "uid"):
+    payload.get("metadata", {}).pop(key, None)
+
+payload.pop("stringData", None)
+payload.pop("status", None)
+
+json.dump(payload, sys.stdout)
+' "$NEW_AICONFIG" \
+  | KUBECONFIG=$KC kubectl apply --server-side --field-manager=fabric8 -f -
 ```
 
 Verify the patch:
@@ -100,5 +127,7 @@ See [scripts/set-aiconfig.sh](../scripts/set-aiconfig.sh) for the script.
 
 - The secret key is literally `aiConfig.json` (not `aiconfig.json` — case matters).
 - The base64 value must be a single line (no line breaks) — `printf ... | base64` does this on macOS. On Linux, add `| tr -d '\n'` if needed.
+- `eks-aiconfig <alias> /path/to/aiconfig.json` is the preferred path because it first checks `managedFields` for stale `kubectl-patch` / `kubectl-edit` ownership, then re-applies the full secret with `--server-side --field-manager=fabric8`, and finally restarts the collaboration pod.
+- If someone already touched the secret with `kubectl patch` / `kubectl edit`, `eks-aiconfig` alone may still hit the existing conflict. Recover first with `eks-clear-err <alias>`.
 - Changes are **not** persisted across environment recreation — re-run this procedure after `kubectl delete mstrenvironment`.
 - Source: [Confluence: QA How-to Notes | How to set aiConfig.json in tanzu env](https://microstrategy.atlassian.net/wiki/spaces/AE/pages/3851100893)

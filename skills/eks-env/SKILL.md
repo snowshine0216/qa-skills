@@ -48,6 +48,9 @@ eks-aiconfig() { bash $EKS_SCRIPTS/set-aiconfig.sh "$@"; }
 eks-sap()      { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
 eks-msireg()   { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
 eks-backup()   { bash $EKS_SCRIPTS/backup-to-s3.sh "$@"; }
+eks-jfrog()    { bash $EKS_SCRIPTS/apply-jfrog-images.sh "$@"; }
+eks-clear-err(){ bash $EKS_SCRIPTS/clear-operator-error.sh "$@"; }
+eks-doctor()   { bash $EKS_SCRIPTS/eks-doctor.sh "$@"; }
 
 alias u6btx='eks-use u6btx'
 alias pq2sm='eks-use pq2sm'
@@ -87,6 +90,11 @@ eks-sap u6btx                                  # manually restore SAP BW driver 
 eks-msireg u6btx                               # diagnose corrupt MSIReg.reg (iserver "Load registry key failed")
 eks-msireg u6btx --fix                         # repair: drop truncated [HKEY_ headers from PV + workdir copies
 eks-aiconfig v85h4 /tmp/aiconfig.json  # update aiConfig.json in v85h4 AI-service secret
+eks-jfrog u6btx --branch m2605                 # pin to the latest container build from creation branch m2605
+eks-jfrog u6btx --build 11.6.0600.0420         # pin to an exact container build version
+eks-jfrog u6btx --branch m2605 --no-apply      # patch YAML only (no kubectl apply)
+eks-clear-err u6btx                            # recover env from OPERATOR_ERROR (FieldManagerConflict)
+eks-doctor u6btx                               # at-a-glance health probe (operator-stuck / image drift / pod health)
 
 # Backup to S3 (see references/backup.md for full documentation)
 export BACKUP_ACCESS_KEY="YOUR_ACCESS_KEY"
@@ -98,6 +106,21 @@ eks-backup o2fz9              # backup o2fz9 to S3 (requires kubeconfig + networ
 eks-migrate jlonq                 # config-only migration of jlonq from tanzu
 eks-migrate jlonq --mode full     # full migration including biweb
 ```
+
+---
+
+## Upgrade decision guide
+
+Use `eks-version <alias>` before and after any upgrade to see `spec.microstrategyVersion`, `status.installedVersion`, `status.installedBuildNumber`, and `spec.internalRevision`.
+
+| Goal | Command | What it changes |
+|---|---|---|
+| Upgrade to a product release version | `eks-update <alias> --version 26.06` | `spec.microstrategyVersion`; lets the operator choose the matching default images |
+| Same-version operator/chart rebuild | `eks-update <alias> --revision 2` | `spec.internalRevision`; useful when the product version stays the same |
+| Upgrade to latest container build from a creation branch | `eks-jfrog <alias> --branch m2605` | Resolves `latest_container_version` for the branch, then writes `spec.buildNumber` and full `spec.imageTags` |
+| Upgrade to an exact container build version | `eks-jfrog <alias> --build 11.6.0600.0420` | Skips branch latest lookup and writes `spec.buildNumber=11.6.0600.0420` plus matching `spec.imageTags` |
+
+`eks-update` and `eks-jfrog` are different upgrade paths. Use `eks-update` for product version/internal revision upgrades. Use `eks-jfrog` when the requested target is a creation branch such as `m2605` / `m2606` or a concrete container build number. Add `--restore-mysql` or `--restore-sap` to `eks-update` when the env depends on drivers that live on the image filesystem; after an `eks-jfrog` rollout, run `eks-sap` / `eks-msireg` / `eks-doctor` as needed based on the env state.
 
 ---
 
@@ -148,6 +171,11 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Re-patch SAP BW after pod restart/upgrade | `scripts/restore-sap-bw.sh` |
 | Set aiConfig.json for AI/Collaboration services | [references/aiconfig.md](references/aiconfig.md) |
 | Repair corrupt MSIReg.reg (iserver "Load registry key failed") | `scripts/repair-msireg.sh` ([debug.md](references/debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed)) |
+| Pivot env to JFrog registry with per-image build pins | [references/jfrog-images.md](references/jfrog-images.md) |
+| Recover env from OPERATOR_ERROR (FieldManagerConflict on sub-secret) | `scripts/clear-operator-error.sh` ([debug.md](references/debug.md#common-failure-operator_error-from-fieldmanagerconflict)) |
+| At-a-glance env health probe (operator-stuck cache / image drift / stale ai-service Secret ownership) | `scripts/eks-doctor.sh` ([debug.md](references/debug.md#operator-stuck-in-unrecoverable-cache)) |
+| Operator stuck in unrecoverable cache (NoUpdate / can not be recovered) | [debug.md](references/debug.md#operator-stuck-in-unrecoverable-cache) |
+| Admission webhook blocks spec applies (controllerState != RUNNING) | [debug.md](references/debug.md#admission-webhook-blocks-spec-changes) |
 
 ---
 
@@ -254,3 +282,7 @@ for symptoms, root cause, and verification steps.
 - **SAP BW**: `libsapjco3.so` and `/etc/services` sapms entries live on the image FS and are wiped on every pod restart/upgrade. Both `sapjco3.jar` and `libsapjco3.so` are stored in PVC (`ContainerState/customized_drivers`) and persist — `restore-sap-bw.sh` copies `libsapjco3.so` from PVC to image FS (no local driver files needed after initial setup). Use `bash scripts/restore-sap-bw.sh <alias>` after any restart, or pass `--restore-sap` to `update-env.sh` to auto-restore after upgrade. Envs with SAP BW enabled: **u6btx**. See [references/sap-bw.md](references/sap-bw.md).
 - Library `configOverride.properties` (`/usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties`) lives in the container FS — **always restart the deployment after editing**: `kubectl rollout restart deployment/mstr-env-rtbin-library -n <namespace>`. Changes are lost on pod replacement (upgrades, node recycling).
 - **MSIReg.reg can become corrupt during bootstrap merge** (typically after an upgrade), producing truncated section headers like `[HKEY_LOCAL_MACHINE\SOFTWARE\MicroStr` with no closing `]`. iserver fails with `MSTRCtl Error: Load registry key failed`, env enters `OUTAGE`, pod loops at `1/2 Running` with kubelet startup-probe restarts. The bug is in the bootstrap's `validateMsiRegFiles()` — it logs the error but doesn't block startup or auto-recover. Fix with `eks-msireg <alias> --fix` (or `bash scripts/repair-msireg.sh <ns> --fix --kubeconfig <path>` for ad-hoc envs). See [references/debug.md](references/debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed).
+- **`OPERATOR_ERROR` from FieldManagerConflict**: ad-hoc `kubectl patch`/`kubectl edit` of an operator-owned secret (e.g. `mstr-env-rtbin-ai-service-config`) creates a non-Apply field manager that conflicts with the operator's next Server-Side Apply. The env's `.status.errorMessage` shows `Apply failed with 1 conflict: conflict with "kubectl-patch" using v1: .data.<field>`, the admission webhook then blocks every spec change with "Illegal state, environment is not in real time monitoring", and the env is wedged. Fix with `eks-clear-err <alias>` — strips the stale field manager and resets `.status` so the next reconcile (or your next `apply`) succeeds. Use `eks-aiconfig` for aiConfig.json edits going forward: it preflights `managedFields`, refuses to proceed when stale `kubectl-patch` / `kubectl-edit` ownership is still present, then re-applies the secret with `kubectl apply --server-side --field-manager=fabric8` so the operator keeps the same SSA manager. If the env is already stuck, run `eks-clear-err` first. See [references/debug.md](references/debug.md#common-failure-operator_error-from-fieldmanagerconflict).
+- **JFrog image override** (`eks-jfrog <alias> --branch <m2605>` or `eks-jfrog <alias> --build <container-version>`): pivots `spec.imageRegistry` to `jfrog.internal.microstrategy.com/mstr-docker-ci-virtual`, creates `jfrog-secret` from the qanalyst `.env` (`JFROG_USER`/`JFROG_TOKEN`), resolves all 38+ image tags from the official `devops-api` `version`/`docker/tags` endpoints, and writes a fully-pinned `spec.imageTags` block plus `spec.buildNumber`. `--branch` asks `devops-api` for that branch's `latest_container_version`; `--build` skips the branch lookup and pins the exact container build. Special-cased: `mstr-mobile` mirrors `biweb`; `aws-cli`/`fluent-bit`/`pause` are static third-party tags. See [references/jfrog-images.md](references/jfrog-images.md). **Envs pivoted to JFrog:** `u6btx` (configured 2026-05-09).
+- **Operator stuck in unrecoverable in-memory cache**: signature is recurring `NoUpdate ... can not be recovered` events from `cloud.microstrategy.com/mstr-operator`, growing gap between `metadata.generation` and `.status.installedGeneration`, and pod images that don't match `spec.imageRegistry` despite successful applies. The verdict lives in the mstr-operator pod's memory keyed by CR uid — **no CR-side patch will clear it**, including repeated runs of `eks-clear-err`. Fix requires a cluster-admin kubeconfig and a global `kubectl rollout restart deploy/<mstr-operator>` (affects all envs). Probe with `eks-doctor <alias>` for an at-a-glance verdict. **Prevention:** never `kubectl patch` / `kubectl edit` an operator-owned secret directly; always use the wrappers (`eks-aiconfig`, `eks-jfrog`, `eks-update`) — those are the entry points that don't trip the cascade. See [references/debug.md](references/debug.md#operator-stuck-in-unrecoverable-cache).
+- **Admission webhook blocks spec applies when `controllerState != RUNNING`**: the `mstr-env-validate.v1beta1.k8s` webhook gates every spec mutation on the env being in real-time monitoring (`controllerState=RUNNING` and `environmentStatus=RUNNING`). When pods are in CrashLoopBackOff and the operator legitimately writes `SERVICE_DISRUPTION`, your `kubectl apply` is rejected with "Illegal state, environment is not in real time monitoring". This is independent of the operator's reconcile health — the operator can be working perfectly while the env is in disruption. Override with a status patch that **must** carry `--field-manager=fabric8-kubernetes-client` so it reuses the operator's manager and doesn't litter `managedFields` with stale `kubectl-patch` entries: `kubectl patch mstrenvironment <ns> -n <ns> --field-manager=fabric8-kubernetes-client --type=merge --subresource status --patch '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","serviceStatuses":null}}'`. The operator overwrites the override on its next reconcile (~1 min), so apply your spec change immediately after. **This is safe** for the CR's own status subresource — unlike `kubectl patch` on operator-owned secrets, which triggers the FieldManagerConflict cascade. `eks-doctor <alias>` prints the exact override command for the env when it detects this state. See [references/debug.md](references/debug.md#admission-webhook-blocks-spec-changes).
