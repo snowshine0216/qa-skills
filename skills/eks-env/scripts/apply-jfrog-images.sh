@@ -38,9 +38,15 @@ EKS_DIR="${EKS_DIR:-/Users/xuyin/Documents/Repository/eks}"
 
 DEFAULT_ENV_FILE="/Users/xuyin/Documents/Repository/quality-tool-suite/production/qanalyst/.env"
 DEFAULT_REGISTRY="jfrog.internal.microstrategy.com/mstr-docker-ci-virtual"
-DEFAULT_REGISTRY_HOST="jfrog.internal.microstrategy.com"
 VERSION_API="https://devops-api.internal.microstrategy.com/api/version/official/latest"
 TAGS_API="https://devops-api.internal.microstrategy.com/api/docker/tags"
+
+registry_server_from_registry() {
+  local registry_value="$1"
+  registry_value="${registry_value#http://}"
+  registry_value="${registry_value#https://}"
+  printf '%s\n' "${registry_value%%/*}"
+}
 
 usage() {
   cat <<EOF
@@ -111,9 +117,13 @@ main() {
     jfrog_token=$(grep -E '^JFROG_TOKEN=' "$env_file" | head -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
     [[ -n "$jfrog_user" && -n "$jfrog_token" ]] || { echo "Error: JFROG_USER/JFROG_TOKEN missing in $env_file" >&2; return 1; }
 
-    echo "Creating/refreshing jfrog-secret (user=$jfrog_user) ..."
+    local registry_server
+    registry_server=$(registry_server_from_registry "$registry")
+    [[ -n "$registry_server" ]] || { echo "Error: cannot derive registry host from: $registry" >&2; return 1; }
+
+    echo "Creating/refreshing jfrog-secret (server=$registry_server, user=$jfrog_user) ..."
     KUBECONFIG="$kubeconfig" kubectl create secret docker-registry jfrog-secret \
-      --docker-server="$DEFAULT_REGISTRY_HOST" \
+      --docker-server="$registry_server" \
       --docker-username="$jfrog_user" \
       --docker-password="$jfrog_token" \
       -n "$ns" \
