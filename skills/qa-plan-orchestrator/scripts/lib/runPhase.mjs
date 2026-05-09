@@ -430,6 +430,25 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   }
 
   await copyFile(sourcePath, finalPath)
+
+  // Prepend deterministic metadata header
+  const { buildFinalPlanHeader } = await import('./finalPlanHeader.mjs')
+  const jiraIssueArtifactPath = join(runDir, 'context', `jira_issue_${featureId}.md`)
+  const jiraIssueArtifactBody = (await fileExists(jiraIssueArtifactPath))
+    ? await readFile(jiraIssueArtifactPath, 'utf8')
+    : ''
+  const header = buildFinalPlanHeader({
+    featureId,
+    task: state.task,
+    run: state.run,
+    jiraBaseUrl: process.env.JIRA_BASE_URL,
+    jiraIssueArtifactBody,
+  })
+  const existingBody = await readFile(finalPath, 'utf8')
+  // Strip the LLM-generated leading H1 if present so the deterministic header is canonical.
+  const bodyWithoutLeadingH1 = existingBody.replace(/^#\s+[^\n]*\n+/, '')
+  await writeFile(finalPath, header + bodyWithoutLeadingH1, 'utf8')
+
   const lineage = await buildFinalizationLineage(featureId, runDir)
   const finalizationRecordPath = join(runDir, 'context', `finalization_record_${featureId}.md`)
   await writeFile(
