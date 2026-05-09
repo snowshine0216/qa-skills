@@ -91,6 +91,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes, add prompt to filter, save
 - [domain-skills/bi-web/prompt-authoring.md](domain-skills/bi-web/prompt-authoring.md) — create value/element-list/qualification/object prompts via UI; `promptType` URL mapping
 - [domain-skills/bi-web/document-authoring.md](domain-skills/bi-web/document-authoring.md) — create BI Web Report Services Document, add dataset section, save
+- [domain-skills/bi-web/personal-views.md](domain-skills/bi-web/personal-views.md) — create, run, edit, and delete Personal Views (saved selector/prompt/filter/sort state); entry points differ by object type and view mode
 
 ### Benchmarks (read when wiring to the eval harness)
 - [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring strategy-browser-test to the eval harness)

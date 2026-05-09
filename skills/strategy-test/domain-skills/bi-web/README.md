@@ -23,6 +23,7 @@ QA_BI_<SLOT>_PASS
 - [report-authoring.md](report-authoring.md) — create report in Design Mode, add metrics/attributes, add prompt to filter, save to folder
 - [prompt-authoring.md](prompt-authoring.md) — create value/element-list/qualification/object prompts; `promptType` URL mapping
 - [document-authoring.md](document-authoring.md) — create Report Services Document, add dataset section, handle two-OK-button quirk, save
+- [personal-views.md](personal-views.md) — create, run, edit, and delete Personal Views (saved selector/prompt/filter state) for dashboards, documents, and reports
 
 ## TODO
 
