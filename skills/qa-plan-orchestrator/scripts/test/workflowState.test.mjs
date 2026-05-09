@@ -11,6 +11,8 @@ import {
   classifyReportState,
   saveState,
   getNextPhaseRound,
+  applyFigmaUrlSeed,
+  createInitialTaskState,
 } from '../lib/workflowState.mjs'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -431,5 +433,30 @@ describe('defaultTask — new metadata fields', () => {
     expect(task.seed_figma_url).toBeNull()
     expect(task.feature_summary).toBeNull()
     expect(task.confluence_page_title).toBeNull()
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// applyFigmaUrlSeed
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('applyFigmaUrlSeed', () => {
+  it('returns a new task object with seed_figma_url set when url is non-empty', () => {
+    const task = createInitialTaskState('BCDA-9155')
+    const result = applyFigmaUrlSeed(task, 'https://www.figma.com/design/QHYjo6l6ReA7HqAgkJYTyx')
+    expect(result.seed_figma_url).toBe('https://www.figma.com/design/QHYjo6l6ReA7HqAgkJYTyx')
+    expect(task.seed_figma_url).toBeNull() // immutability
+  })
+
+  it('returns input unchanged when url is empty or whitespace', () => {
+    const task = createInitialTaskState('BCDA-9155')
+    expect(applyFigmaUrlSeed(task, '').seed_figma_url).toBeNull()
+    expect(applyFigmaUrlSeed(task, '   ').seed_figma_url).toBeNull()
+  })
+
+  it('does not overwrite an already-set seed_figma_url (idempotent on resume)', () => {
+    const seeded = applyFigmaUrlSeed(createInitialTaskState('BCDA-9155'), 'https://www.figma.com/design/abc')
+    const result = applyFigmaUrlSeed(seeded, 'https://www.figma.com/design/different')
+    expect(result.seed_figma_url).toBe('https://www.figma.com/design/abc')
   })
 })

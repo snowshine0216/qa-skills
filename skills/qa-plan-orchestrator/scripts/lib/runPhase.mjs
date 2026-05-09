@@ -25,6 +25,7 @@ import {
   saveState,
   updateLatestDraftMetadata,
   writeJson,
+  applyFigmaUrlSeed,
 } from './workflowState.mjs'
 import { buildRuntimeSetup } from './runtimeEnv.mjs'
 import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coverageLedger.mjs'
@@ -325,6 +326,8 @@ async function runPhase0(featureId, runDir) {
   const state = await loadState(featureId, runDir)
   const { task, run } = state
   applySeedConfluenceUrl(task, process.env.FQPO_SEED_CONFLUENCE_URL)
+  const seededTask = applyFigmaUrlSeed(task, process.env.FQPO_SEED_FIGMA_URL)
+  if (seededTask !== task) task.seed_figma_url = seededTask.seed_figma_url
   applyRequestModel(task, featureId)
   assertSupportOnlyMode(task)
   const nextRunKey = String(process.env.FQPO_RUN_KEY || task.run_key || '').trim()

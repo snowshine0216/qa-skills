@@ -850,3 +850,14 @@ function findLatestDiscoveredDraft(draftsByPhase) {
   }
   return latest;
 }
+
+export function createInitialTaskState(featureId) {
+  return defaultTask(featureId, 'run-0')
+}
+
+export function applyFigmaUrlSeed(task, figmaUrl) {
+  const trimmed = String(figmaUrl ?? '').trim()
+  if (!trimmed) return task
+  if (task.seed_figma_url) return task
+  return { ...task, seed_figma_url: trimmed }
+}
