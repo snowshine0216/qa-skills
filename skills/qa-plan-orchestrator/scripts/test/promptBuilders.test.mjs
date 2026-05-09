@@ -137,6 +137,17 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     }
   })
 
+  it('phase4a prompt instructs the agent to emit a ## Pre-Requisites section', async () => {
+    const dir = await makeFullRunDir('FEAT-PREREQ')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-PREREQ', dir, {})
+      expect(agent.prompt).toMatch(/##\s*Pre-Requisites/)
+      expect(agent.prompt).toMatch(/no additional fixtures required/i)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('phase3 prompt includes the mandatory final check for coverage-ledger headings and orphan candidates', async () => {
     const dir = await makeFullRunDir('FEAT-LEDGER')
     try {

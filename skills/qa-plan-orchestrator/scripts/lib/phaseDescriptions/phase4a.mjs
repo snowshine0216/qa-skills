@@ -15,6 +15,33 @@ export function buildPhase4aDescription({ featureId, runDir, paths, task, featur
 
 Then write a COMPREHENSIVE subcategory-only QA draft at ${paths.outputDraftPath}.
 
+## Required: Pre-Requisites section
+
+You MUST emit a \`## Pre-Requisites\` section as the first section AFTER the H1 metadata header
+and BEFORE the first canonical top-category bullet. Two acceptable forms:
+
+**Form A — fixtures required.** When the evidence indicates the feature needs pre-created test
+data (specific dashboards, dossiers, datasets, prompts, users, permission profiles,
+saved Personal Views or other reusable objects), enumerate them in subsections like
+\`### Test Dashboards\`, \`### Test Personal Views\`, \`### Test Users\`, etc. Use stable
+descriptive fixture names that scenarios will reference verbatim (e.g., \`DSH_BasicGrid\`,
+\`PV_RemoveControl_Single\`, \`USR_Owner\`). Do NOT include real MicroStrategy object IDs
+unless explicitly provided in the evidence — fixture creation is downstream and IDs are
+assigned at creation time.
+
+For each fixture, include in the table the fixture name, a minimal shape description,
+and (for Personal Views or other captured-state objects) the captured manipulations.
+For object types where creation is non-trivial (e.g., saving a Personal View on Strategy Web),
+state the creation invariant inline (e.g., "enter authoring mode → make changes →
+File menu → Save as Personal View → close without saving the dashboard").
+
+**Form B — no fixtures required.** When the feature exercises only existing project objects
+(a UI tweak, a backend regression with no test-data dependency), emit a single line:
+
+> No additional fixtures required — the feature exercises existing project objects.
+
+Pick exactly one form. Do not omit the section.
+
 Coverage mandate:
 - Extract EVERY distinct user-facing behavior from every source artifact, no matter how minor.
 - For each behavior: cover all entry points, all user types, all data variants, all error/recovery paths.

@@ -11,13 +11,14 @@ export NVM_DIR="$HOME/.nvm"
 
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--confluence-url <url>]
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--confluence-url <url>] [--figma-url <url>]
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip Teams notification in Phase 7
   --resume               Continue from last completed phase (phases handle their own idempotency)
   --confluence-url <url> Seed Confluence page URL for Phase 0. Sets seed_confluence_url in
                          task.json, which triggers the confluence source-family agent in Phase 1.
+  --figma-url <url>      Seed Figma design URL. Sets seed_figma_url in task.json.
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN, TEAMS_WEBHOOK_URL
 Optional env vars: SPAWN_BRIDGE (auto|claude|codex|api|copilot|stub)
@@ -33,6 +34,7 @@ fi
 ISSUE_KEY=""
 DRY_RUN=""
 CONFLUENCE_URL=""
+FIGMA_URL=""
 
 while [[ $# -gt 0 ]]; do
   case "${1}" in
@@ -43,6 +45,15 @@ while [[ $# -gt 0 ]]; do
       CONFLUENCE_URL="${1:-}"
       if [[ -z "${CONFLUENCE_URL}" ]]; then
         printf 'Error: --confluence-url requires a value\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --figma-url)
+      shift
+      FIGMA_URL="${1:-}"
+      if [[ -z "${FIGMA_URL}" ]]; then
+        printf 'Error: --figma-url requires a value\n\n' >&2
         usage >&2
         exit 1
       fi
@@ -72,6 +83,7 @@ export RUN_MODE="${DRY_RUN:+dry_run}"
 export DRY_RUN_FLAG="${DRY_RUN:+--dry-run}"
 export ISSUE_KEY
 export FQPO_SEED_CONFLUENCE_URL="${CONFLUENCE_URL:-}"
+export FQPO_SEED_FIGMA_URL="${FIGMA_URL:-}"
 
 RUN_DIR="${FQPO_RUN_DIR:-$(run_dir "${ISSUE_KEY}")}"
 mkdir -p "${RUN_DIR}"

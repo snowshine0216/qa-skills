@@ -25,6 +25,7 @@ import {
   saveState,
   updateLatestDraftMetadata,
   writeJson,
+  applyFigmaUrlSeed,
 } from './workflowState.mjs'
 import { buildRuntimeSetup } from './runtimeEnv.mjs'
 import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coverageLedger.mjs'
@@ -62,6 +63,7 @@ import {
   validateJourneySynthesisTablePreservation,
   validateArtifactInventoryCoverage,
   validateNoDraftUsageSection,
+  validatePreRequisitesPlan,
 } from './qaPlanValidators.mjs'
 import {
   buildPhase1Agents,
@@ -152,6 +154,54 @@ const PHASE_TO_GATE = {
 const DEFECT_SECTION_RE = /\bopen defects?\b|\bdefects?\b|\bbugs?\b/i
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]+-\d+$/
 
+/**
+ * Handle the result of injectKnowledge. Encapsulates all four branches:
+ * compiled, no-files-collected, pending (orchestrator-bridge), and error.
+ *
+ * When result.pending is true: emits SPAWN_MANIFEST: <path> to stdout and exits 0.
+ * The outer orchestrator loop detects SPAWN_MANIFEST, dispatches qa-wiki-compiler,
+ * then re-runs with --resume so injectKnowledge is called again with opts.llmOutputFile.
+ */
+export async function handleWikiInjectionResult(result, { state, featureId, runDir } = {}) {
+  if (result?.compiled) {
+    console.log(`[wiki] Knowledge compiled for ${featureId ?? ''}`)
+    if (state) {
+      state.run.wiki_pending_llm_output_file = null
+      state.run.wiki_compiled_article_path = result.articlePath || null
+      await saveState(state)
+    }
+    return
+  }
+
+  if (result?.pending && result.manifestPath) {
+    if (state) {
+      state.run.wiki_pending_llm_output_file = result.llmOutputFile || null
+      state.run.wiki_pending_manifest_path = result.manifestPath
+      await saveState(state)
+    }
+    process.stdout.write(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
+    process.exit(0)
+    return
+  }
+
+  if (result?.reason === 'no-files-collected') {
+    console.log(`[wiki] No output files to ingest for ${featureId ?? ''}`)
+    return
+  }
+
+  if (result?.error) {
+    console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
+    if (result.retryCommand) console.log(`[wiki] Retry: ${result.retryCommand}`)
+    try {
+      const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
+      console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId ?? ''))
+    } catch { /* advisory module unavailable */ }
+    return
+  }
+
+  console.log(`[wiki] Unrecognized injection result for ${featureId ?? ''}: ${JSON.stringify(result)}`)
+}
+
 export async function runPhaseCli(argv = process.argv.slice(2)) {
   const [phaseId, featureId, maybeRunDir, maybeFlag] = argv
   const dryRun = maybeFlag === '--dry-run' || maybeRunDir === '--dry-run'
@@ -189,24 +239,18 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       await runSpawnPhase(featureId, runDir, 'phase6')
     } else if (phaseId === 'phase7') {
       await runPhase7(featureId, runDir, dryRun)
+      // Reload state so wiki injection can read fields written by runPhase7
+      const state = await loadState(featureId, runDir)
       // Inject knowledge into wiki (non-fatal; skipped in eval mode)
       if (process.env.EVAL_FIXTURES_DIR) {
         console.log('[wiki] Skipping knowledge injection in eval mode')
       } else try {
         const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
-        const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir)
-        if (result.compiled) {
-          console.log(`[wiki] Knowledge compiled for ${featureId}`)
-        } else if (result.reason === 'no-files-collected') {
-          console.log(`[wiki] No output files to ingest for ${featureId}`)
-        } else if (result.error) {
-          console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
-          // Fall back to advisory
-          try {
-            const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
-            console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
-          } catch { /* advisory module unavailable — skip silently */ }
-        }
+        const opts = state?.run?.wiki_pending_llm_output_file
+          ? { llmOutputFile: state.run.wiki_pending_llm_output_file }
+          : {}
+        const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir, opts)
+        await handleWikiInjectionResult(result, { state, featureId, runDir })
       } catch (importErr) {
         // Module import failure → fall back to advisory
         try {
@@ -325,6 +369,8 @@ async function runPhase0(featureId, runDir) {
   const state = await loadState(featureId, runDir)
   const { task, run } = state
   applySeedConfluenceUrl(task, process.env.FQPO_SEED_CONFLUENCE_URL)
+  const seededTask = applyFigmaUrlSeed(task, process.env.FQPO_SEED_FIGMA_URL)
+  if (seededTask !== task) task.seed_figma_url = seededTask.seed_figma_url
   applyRequestModel(task, featureId)
   assertSupportOnlyMode(task)
   const nextRunKey = String(process.env.FQPO_RUN_KEY || task.run_key || '').trim()
@@ -338,9 +384,42 @@ async function runPhase0(featureId, runDir) {
 
   // Wiki knowledge retrieval (non-fatal)
   try {
+    // Enrich query texts with human-readable topic strings (non-fatal)
+    if (!task.feature_summary) {
+      try {
+        const { fetchIssueSummary } = await import('../../../../lib/jira/issueSummaryFetcher.mjs')
+        const jiraEnv = {
+          baseUrl: process.env.JIRA_BASE_URL,
+          email: process.env.JIRA_EMAIL || process.env.JIRA_API_EMAIL,
+          apiToken: process.env.JIRA_API_TOKEN,
+        }
+        const summary = await fetchIssueSummary(featureId, jiraEnv)
+        if (summary) {
+          task.feature_summary = summary
+          console.log(`[wiki] Enriched query: jira summary loaded (${summary.length} chars)`)
+        }
+      } catch { /* non-fatal */ }
+    }
+    if (!task.confluence_page_title && task.seed_confluence_url) {
+      try {
+        const { fetchConfluencePageTitle } = await import('./confluenceTitleFetcher.mjs')
+        const confEnv = {
+          baseUrl: process.env.CONFLUENCE_BASE_URL,
+          email: process.env.CONFLUENCE_EMAIL || process.env.CONFLUENCE_API_EMAIL,
+          apiToken: process.env.CONFLUENCE_API_TOKEN,
+        }
+        const title = await fetchConfluencePageTitle(task.seed_confluence_url, confEnv)
+        if (title) {
+          task.confluence_page_title = title
+          console.log(`[wiki] Enriched query: confluence title loaded ("${title}")`)
+        }
+      } catch { /* non-fatal */ }
+    }
     const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
+    const wikiQueryTexts = buildWikiQueryTexts(task, featureId)
+    run.wiki_query_texts = wikiQueryTexts
     const wikiKnowledge = await loadRelevantKnowledge({
-      queryTexts: buildWikiQueryTexts(task, featureId),
+      queryTexts: wikiQueryTexts,
       limit: 5,
     })
     if (wikiKnowledge.articles.length > 0) {
@@ -427,6 +506,28 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   }
 
   await copyFile(sourcePath, finalPath)
+
+  // Set finalized_at before building the header so it renders correctly
+  state.run.finalized_at = new Date().toISOString()
+
+  // Prepend deterministic metadata header
+  const { buildFinalPlanHeader } = await import('./finalPlanHeader.mjs')
+  const jiraIssueArtifactPath = join(runDir, 'context', `jira_issue_${featureId}.md`)
+  const jiraIssueArtifactBody = (await fileExists(jiraIssueArtifactPath))
+    ? await readFile(jiraIssueArtifactPath, 'utf8')
+    : ''
+  const header = buildFinalPlanHeader({
+    featureId,
+    task: state.task,
+    run: state.run,
+    jiraBaseUrl: process.env.JIRA_BASE_URL,
+    jiraIssueArtifactBody,
+  })
+  const existingBody = await readFile(finalPath, 'utf8')
+  // Strip the LLM-generated leading H1 if present so the deterministic header is canonical.
+  const bodyWithoutLeadingH1 = existingBody.replace(/^#\s+[^\n]*\n+/, '')
+  await writeFile(finalPath, header + bodyWithoutLeadingH1, 'utf8')
+
   const lineage = await buildFinalizationLineage(featureId, runDir)
   const finalizationRecordPath = join(runDir, 'context', `finalization_record_${featureId}.md`)
   await writeFile(
@@ -436,6 +537,16 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   )
 
   await generateFinalPlanSummaryFromRunDir(featureId, runDir)
+
+  // Emit objects_to_create.json companion manifest
+  const { emitObjectsManifest } = await import('./objectsManifestEmitter.mjs')
+  const objectsPath = join(runDir, 'objects_to_create.json')
+  const objResult = await emitObjectsManifest({ planPath: finalPath, outputPath: objectsPath, featureId })
+  if (objResult.written) {
+    console.log(`PHASE_7_COMPLETE_OBJECTS: ${objectsPath}`)
+  } else {
+    console.log(`[objects] skipped: ${objResult.reason}`)
+  }
 
   // XMindMark companion artifact — see
   // docs/superpowers/specs/2026-04-27-qa-plan-orchestrator-xmindmark-design.md.
@@ -450,7 +561,6 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 
   state.task.current_phase = 'phase_7_finalization'
   state.task.overall_status = 'completed'
-  state.run.finalized_at = new Date().toISOString()
 
   let notifyWarning = ''
   try {
@@ -731,6 +841,7 @@ async function postValidatePhase4b(runDir, state) {
     { label: 'phase4b executable steps', result: validateExecutableSteps(content) },
     { label: 'phase4b e2e minimum', result: validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }) },
     { label: 'phase4b draft usage section', result: validateNoDraftUsageSection(content) },
+    { label: 'phase4b pre-requisites', result: validatePreRequisitesPlan(content) },
   ])
   state.task.current_phase = 'phase_4b_top_category_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4b')
@@ -870,6 +981,7 @@ async function postValidatePhase6(runDir, state) {
       afterContent: draftContent,
     }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 draft usage section', result: validateNoDraftUsageSection(draftContent), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 pre-requisites', result: validatePreRequisitesPlan(draftContent), advisoryContext: advisoryCtx6 },
   ])
 
   state.task.current_phase = 'phase_6_quality_refactor'
