@@ -154,6 +154,54 @@ const PHASE_TO_GATE = {
 const DEFECT_SECTION_RE = /\bopen defects?\b|\bdefects?\b|\bbugs?\b/i
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]+-\d+$/
 
+/**
+ * Handle the result of injectKnowledge. Encapsulates all four branches:
+ * compiled, no-files-collected, pending (orchestrator-bridge), and error.
+ *
+ * When result.pending is true: emits SPAWN_MANIFEST: <path> to stdout and exits 0.
+ * The outer orchestrator loop detects SPAWN_MANIFEST, dispatches qa-wiki-compiler,
+ * then re-runs with --resume so injectKnowledge is called again with opts.llmOutputFile.
+ */
+export async function handleWikiInjectionResult(result, { state, featureId, runDir } = {}) {
+  if (result?.compiled) {
+    console.log(`[wiki] Knowledge compiled for ${featureId ?? ''}`)
+    if (state) {
+      state.run.wiki_pending_llm_output_file = null
+      state.run.wiki_compiled_article_path = result.articlePath || null
+      await saveState(state)
+    }
+    return
+  }
+
+  if (result?.pending && result.manifestPath) {
+    if (state) {
+      state.run.wiki_pending_llm_output_file = result.llmOutputFile || null
+      state.run.wiki_pending_manifest_path = result.manifestPath
+      await saveState(state)
+    }
+    process.stdout.write(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
+    process.exit(0)
+    return
+  }
+
+  if (result?.reason === 'no-files-collected') {
+    console.log(`[wiki] No output files to ingest for ${featureId ?? ''}`)
+    return
+  }
+
+  if (result?.error) {
+    console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
+    if (result.retryCommand) console.log(`[wiki] Retry: ${result.retryCommand}`)
+    try {
+      const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
+      console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId ?? ''))
+    } catch { /* advisory module unavailable */ }
+    return
+  }
+
+  console.log(`[wiki] Unrecognized injection result for ${featureId ?? ''}: ${JSON.stringify(result)}`)
+}
+
 export async function runPhaseCli(argv = process.argv.slice(2)) {
   const [phaseId, featureId, maybeRunDir, maybeFlag] = argv
   const dryRun = maybeFlag === '--dry-run' || maybeRunDir === '--dry-run'
@@ -196,19 +244,11 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
         console.log('[wiki] Skipping knowledge injection in eval mode')
       } else try {
         const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
-        const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir)
-        if (result.compiled) {
-          console.log(`[wiki] Knowledge compiled for ${featureId}`)
-        } else if (result.reason === 'no-files-collected') {
-          console.log(`[wiki] No output files to ingest for ${featureId}`)
-        } else if (result.error) {
-          console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
-          // Fall back to advisory
-          try {
-            const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
-            console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
-          } catch { /* advisory module unavailable — skip silently */ }
-        }
+        const opts = state?.run?.wiki_pending_llm_output_file
+          ? { llmOutputFile: state.run.wiki_pending_llm_output_file }
+          : {}
+        const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir, opts)
+        await handleWikiInjectionResult(result, { state, featureId, runDir })
       } catch (importErr) {
         // Module import failure → fall back to advisory
         try {

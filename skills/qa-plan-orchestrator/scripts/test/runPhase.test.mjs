@@ -1,9 +1,10 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   applyEvalFixtureIssueFilter,
+  handleWikiInjectionResult,
   isPhase3ResumeAfterDispatch,
   logBypassEntries,
   OrchestratorMaxAttemptsError,
@@ -15,6 +16,27 @@ import {
 } from '../lib/runPhase.mjs'
 import { defaultRun } from '../lib/workflowState.mjs'
 import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
+
+describe('handleWikiInjectionResult — pending state', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('emits SPAWN_MANIFEST and exits 0 when result.pending is true', async () => {
+    const writes = []
+    vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      writes.push(String(chunk))
+      return true
+    })
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {})
+
+    await handleWikiInjectionResult(
+      { pending: true, manifestPath: '/fake/spawn_manifest_compile.json', llmOutputFile: '/fake/llm_output.md' },
+      { featureId: 'BCDA-9155' }
+    )
+
+    expect(writes.some(w => w.includes('SPAWN_MANIFEST: /fake/spawn_manifest_compile.json'))).toBe(true)
+    expect(exitSpy).toHaveBeenCalledWith(0)
+  })
+})
 
 describe('runValidations', () => {
   it('writes post_validation.json with every validator result and throws first failure', async () => {
