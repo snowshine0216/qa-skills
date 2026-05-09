@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1.0] - 2026-05-09
+
+### Added
+- **Phase 3 WDIO live-replay** (`fix-script-failure`): New default debugging path lets agents pause a failing spec mid-run in a live browser, diagnose the exact state, and resume — replacing the previous screenshot-only analysis. Four new scripts: `inject_pause.mjs` (inserts a `[fsf-pause]` marker + 1-hour await into a spec), `remove_pause.mjs` (removes it), `find_chrome_cdp.sh` (discovers the Chrome CDP port opened by the paused WDIO session), `kill_wdio.sh` (cleans up the paused runner and browser after diagnosis).
+- **`lint_run_dir.sh` pause guard**: Blocks a `completed` outcome when a `[fsf-pause]` marker is still present in the spec file, preventing `fix-batch` from treating an unfinished replay session as done.
+- **Phase 3 reference doc** (`phase3-wdio-replay.md`): Step-by-step replay protocol; previous phase3a/b/c references marked as fallback/deprecated.
+
 ## [0.15.0.0] - 2026-05-08
 
 ### Added
