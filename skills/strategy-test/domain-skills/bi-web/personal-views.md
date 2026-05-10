@@ -85,12 +85,53 @@ w.captureDomEvent('click', okEl, { type: 'click', target: okEl, button: 0, clien
 
 Personal Views are accessed via My Subscriptions — not from the folder tree.
 
+### Direct URL (BI Web — fastest)
+
 ```bash
-# Navigate to My Subscriptions from any page
+# Once logged into a project, jump straight to the Subscriptions page.
+playwright-cli goto "$QA_BI_DEFAULT_URL/servlet/mstrWeb?evt=3031&src=mstrWeb.3031"
+# Page title: "My Subscriptions. Strategy"
+```
+
+### Section layout
+
+The page lists four sections in fixed order, each in its own `<table>`:
+
+1. **Shared links**
+2. **Personal view subscriptions**  ← PVs live here
+3. **History List Subscriptions**
+4. **E-mail Subscriptions**
+
+Same-named subscriptions can appear in multiple sections (e.g. a History List subscription named like a PV); only the second-section row opens as a PV.
+
+### Click the PV name (not the dataset cell)
+
+The "Subscription Name" cell is a `<td>` with `cursor: pointer` and an `onclick` handler — **not** an `<a>` tag. Selectors looking for a link will silently miss.
+
+```bash
+# By visible text (preferred when names are unique)
+playwright-cli click "text=My Personal View Name"
+
+# By row + column when names collide across sections
+playwright-cli click "tr:has-text('My Dashboard Name') td:nth-child(2)"
+
+# Library-style fallback (post-login menu, also works in BI Web header)
 playwright-cli click "[aria-label='MicroStrategy icon'], img[alt='MicroStrategy icon']"
 playwright-cli click "text=My Subscriptions"
-# In the "Personal View Subscriptions" section, click the view name
 playwright-cli click "text=My Personal View Name"
+```
+
+### Readiness signal after click
+
+Clicking the PV name navigates to `/MicroStrategy/servlet/mstrWeb` with **no query string**, and the page title becomes the underlying object's name (e.g. `DSH_MultiDataset. Strategy`) — **not** the PV name. Do not wait on URL params or a title that includes the PV name; both conditions never trigger.
+
+```bash
+# Wait for the dashboard runtime to initialize, then verify by underlying-object title.
+playwright-cli --raw eval '() => ({
+  url: location.href,                       // ends with /servlet/mstrWeb (no query)
+  title: document.title,                    // "<DashboardName>. Strategy"
+  hasMstrmojo: !!window.mstrmojo            // true once mstrmojo widgets are live
+})'
 ```
 
 ## Edit or Delete a Personal View

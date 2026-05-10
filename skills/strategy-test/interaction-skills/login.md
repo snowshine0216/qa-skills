@@ -35,6 +35,17 @@ playwright-cli fill e6 "$QA_LIBRARY_DEFAULT_PASS" --submit
 
 On success, the target surface home renders and the `JSESSIONID` cookie is set. For Library, the redirect may pass through `/auth/ui/loginPage?applicationId=<id>` when reaching a custom application URL.
 
+## BI Web — license-warning interstitial
+
+In lab and dev environments, BI Web may interpose a license-compliance warning between the login submit and Home (page title still `Login. Strategy`, single visible **Continue** button). Production envs typically skip it. Always dismiss with a tolerant click — skipping leaves the session pinned to the warning page.
+
+```bash
+playwright-cli click "button=Login"
+# Dismiss the warning if it appears (no-op when production-licensed).
+playwright-cli click "button=Continue" 2>/dev/null || true
+playwright-cli --raw eval '() => document.title'   # expect "Home. Strategy"
+```
+
 ## After language change — full re-login required
 
 Changing a user's language preference does NOT take effect until the user signs out and signs back in. See [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md).
