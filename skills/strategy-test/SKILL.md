@@ -95,7 +95,9 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/bi-web/document-authoring.md](domain-skills/bi-web/document-authoring.md) — create BI Web Report Services Document, add dataset section, save
 - [domain-skills/bi-web/personal-views.md](domain-skills/bi-web/personal-views.md) — create, run, edit, and delete Personal Views (saved selector/prompt/filter/sort state); entry points differ by object type and view mode
 
-### By cross-surface rule (apply to multiple surfaces — read FIRST for any authoring scenario)
+### By cross-surface rule
+
+> Apply to multiple surfaces — read FIRST for any authoring scenario.
 
 - [domain-skills/_shared/README.md](domain-skills/_shared/README.md)         — index of cross-surface domain rules
 - [domain-skills/_shared/dashboard-preflight.md](domain-skills/_shared/dashboard-preflight.md) — required dataset decision before any "Create Dashboard" click

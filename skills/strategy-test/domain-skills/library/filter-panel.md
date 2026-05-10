@@ -61,7 +61,7 @@ time.sleep(2)
 
 **Step 2 — Drag attribute to filter widget**:
 
-The filter widget's drag zone has `aria-label="Drag objects here."`. Find the attribute row in the left Datasets panel and drag it onto the filter widget. Use `playwright-cli drag` or DataTransfer injection if plain drag fails (see `interaction-skills/dropdowns.md`).
+The filter widget's drag zone has `aria-label="Drag objects here."`. Find the attribute row in the left Datasets panel and drag it onto the filter widget. Use `playwright-cli drag`; if that fails, use the pixel-coordinate mouse sequence. If both fail, follow [`../_shared/drag-drop-failure.md`](../_shared/drag-drop-failure.md) — ask the user to drag manually. Do not attempt DataTransfer injection.
 
 ```python
 # Locate attribute in Datasets panel (left side, tree-list rows)

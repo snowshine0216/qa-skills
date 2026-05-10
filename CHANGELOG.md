@@ -3,13 +3,13 @@
 ## [0.15.2.0] - 2026-05-10
 
 ### Added
-- **Cross-surface rule system** (`strategy-test`): New `domain-skills/_shared/` directory holds rules that apply across Library, BI Web, and Webstation surfaces. Agents now read `_shared/` entries first for any authoring scenario, avoiding duplicated guidance across per-surface files.
-- **`bi-web/object-browser.md`**: Dedicated knowledge file for the BI Web Object Browser panel — covers panel opening, search, drag-drop into grid, and selection flows. Carved out from the monolithic `dashboard-authoring.md`.
-- **`bi-web/filter-panel.md`**: Dedicated knowledge file for the BI Web Filter Panel — covers panel interactions, applying and removing filters, and dynamic filtering behavior. Carved out from `dashboard-authoring.md`.
+- **Cross-surface rule system** (`strategy-test`): New `domain-skills/_shared/` directory holds rules that apply across BI Web and Library surfaces. Agents now read `_shared/` entries first for any authoring scenario, avoiding duplicated guidance across per-surface files.
+- **`bi-web/object-browser.md`**: Dedicated knowledge file for the BI Web ObjectBrowser dialog — covers widget map, search vs browse mode, and 50-item pagination. Carved out from the monolithic `dashboard-authoring.md`.
+- **`bi-web/filter-panel.md`**: Dedicated knowledge file for BI Web canvas Insert-toolbar selector widgets — covers the 4-step Insert/Bind/Link-Target/Verify flow for Element/Value Filter, Attribute/Metric Selector, and Panel Selector widgets. Carved out from `dashboard-authoring.md`.
 - **`By cross-surface rule` topic map section**: `topicMap.mjs` now classifies `domain-skills/_shared/*` fragments into a new section so the strategy-test SKILL.md topic map stays organized as the `_shared/` library grows.
 
 ### Changed
-- **`bi-web/dashboard-authoring.md`**: Slimmed to lifecycle-only content (launch, configure, rename, delete, permissions). Object browser and filter panel sections moved to their own dedicated files.
+- **`bi-web/dashboard-authoring.md`**: Slimmed to dashboard lifecycle — dataset add/remove, visualization insertion/binding, and Save/Save As flows. Object browser and filter panel sections moved to their own dedicated files.
 - **`library/dashboard-authoring.md`**: Widget authoring and drag-drop rules now reference `_shared/drag-drop-failure.md` and other shared entries instead of duplicating guidance.
 - **`library/search-box-selector.md`**: Links to `_shared/drag-drop-failure.md` for drag failure handling.
 - **Topic maps and READMEs**: Updated across strategy-test docs to reflect the new file layout and cross-surface section.
