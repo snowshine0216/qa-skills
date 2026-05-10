@@ -37,3 +37,10 @@ QA_LIBRARY_<SLOT>_PASS
 - [filter-panel.md](./filter-panel.md) — insert in-canvas filters (Element/Value, Attribute/Metric, Parameter Selector), enable Filter Panel sidebar, bind attributes, configure Search Box style, set Allow Multiple Selections / Allow Instant Search. Source: BCDA-8653 session 2026-05-03.
 - [preferences.md](./preferences.md) — Language preference requires re-login; inspect API for save confirmation.
 - [element-selector-error.md](./element-selector-error.md) — Race condition in on-canvas checkbox selectors: unchecking (All) + immediately selecting an element triggers "Cannot retrieve elements of a locked attribute" error; workaround and amplifying factors. Source: BCDA-9359.
+
+## Cross-surface rules (read FIRST for any authoring scenario)
+
+- [../_shared/dashboard-preflight.md](../_shared/dashboard-preflight.md) — required dataset decision before "Create New" → "Dashboard"
+- [../_shared/selector-recipe.md](../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
+- [../_shared/drag-drop-failure.md](../_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
+- [../_shared/prompt-on-first-run.md](../_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
