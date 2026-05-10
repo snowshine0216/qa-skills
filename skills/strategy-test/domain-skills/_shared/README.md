@@ -1,0 +1,14 @@
+**Purpose:** Cross-surface domain rules for authoring (dashboards, documents, reports). These rules apply to BOTH BI Web (`/MicroStrategy`) and Library (`/MicroStrategyLibrary/app`) — surface-specific mechanics live in `../bi-web/*` and `../library/*`.
+**Related:** [../bi-web/README.md](../bi-web/README.md), [../library/README.md](../library/README.md)
+
+## Files
+
+- [dashboard-preflight.md](./dashboard-preflight.md) — required dataset decision before any "Create Dashboard" click (3-branch decision tree)
+- [selector-recipe.md](./selector-recipe.md) — selector creation is a 4-step recipe (insert → bind → link → verify); verify via API never button visibility
+- [drag-drop-failure.md](./drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
+- [prompt-on-first-run.md](./prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
+
+## When to read
+
+- Always read all four when starting any dashboard / document / report creation scenario.
+- The per-surface authoring files link back here at decision points.

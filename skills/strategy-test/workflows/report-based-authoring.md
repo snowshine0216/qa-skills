@@ -65,7 +65,7 @@ mstrmojo.all["mstr418"].close();  // widget ID may vary — capture on live run
 
 - In the Datasets panel, click **Add Dataset** → **Existing Dataset**.
 - The ObjectBrowser dialog opens. Navigate to `Shared Reports > _strategy-test > report`.
-- See [../domain-skills/bi-web/dashboard-authoring.md](../domain-skills/bi-web/dashboard-authoring.md) for pagination and widget map.
+- See [../domain-skills/bi-web/object-browser.md](../domain-skills/bi-web/object-browser.md) for pagination and widget map.
 - Single-click the saved report → **Select**.
 
 ### Step 5 — Save dashboard
@@ -117,7 +117,7 @@ Step 6  Save dashboard
 
 ### Step 1 — Create or re-use the prompt
 
-**Re-use:** If a suitable prompt already exists in `Shared Reports > _strategy-test > prompt`, note its name and ID. Navigate there via the ObjectBrowser (browse mode, page through if needed — see [../domain-skills/bi-web/dashboard-authoring.md](../domain-skills/bi-web/dashboard-authoring.md) § 50-item pagination).
+**Re-use:** If a suitable prompt already exists in `Shared Reports > _strategy-test > prompt`, note its name and ID. Navigate there via the ObjectBrowser (browse mode, page through if needed — see [../domain-skills/bi-web/object-browser.md](../domain-skills/bi-web/object-browser.md) § 50-item pagination).
 
 Existing: `strategy-test numeric value prompt` (ID: `E200DEA1D54D5C25480EF49302D8014F`).
 

@@ -7,10 +7,10 @@ error_signatures:
 spec_globs: []
 severity: spec-fixable
 confidence: 0.5
-hits: 12
+hits: 17
 linked_cases: []
 created_at: 2026-05-08
-updated_at: 2026-05-09
+updated_at: 2026-05-10
 ---
 # Symptom
 _Auto-drafted from a successful fix on TC-101._

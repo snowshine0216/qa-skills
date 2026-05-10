@@ -36,11 +36,11 @@ playwright-cli goto "https://<host>/MicroStrategy/servlet/mstrWeb?evt=3001&src=m
 | TBD | Dialog container | Capture via `Object.keys(mstrmojo.all)` on live run |
 | TBD | Pagination | Same `captureDomEvent` pattern as dashboard-authoring.md |
 
-Refer to [./dashboard-authoring.md](./dashboard-authoring.md) § ObjectBrowser widget map for the pattern — IDs differ per session.
+Refer to [./object-browser.md](./object-browser.md) § ObjectBrowser widget map for the pattern — IDs differ per session.
 
 ## Navigate to report folder in ObjectBrowser
 
-Same pagination pattern as [./dashboard-authoring.md](./dashboard-authoring.md) § 50-item pagination. The report folder `_strategy-test` starts with an underscore and sorts early (page 1).
+Same pagination pattern as [./object-browser.md](./object-browser.md) § 50-item pagination. The report folder `_strategy-test` starts with an underscore and sorts early (page 1).
 
 ```javascript
 // Enumerate items in the dialog (substitute real widget ID for TBD):

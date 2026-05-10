@@ -1,5 +1,8 @@
 **Purpose:** Working with filters and the Filter Panel in the Library dossier editor — inserting in-canvas filters, enabling the Filter Panel sidebar, binding attributes, and configuring the Search Box selector style with Allow Multiple Selections / Allow Instant Search.
-**Related:** [./dashboard-authoring.md](./dashboard-authoring.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md), [../../interaction-skills/dropdowns.md](../../interaction-skills/dropdowns.md)
+**Related:** [./dashboard-authoring.md](./dashboard-authoring.md), [./search-box-selector.md](./search-box-selector.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md), [../../interaction-skills/dropdowns.md](../../interaction-skills/dropdowns.md)
+**Cross-surface rules (read FIRST):**
+- [../_shared/selector-recipe.md](../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
+- [../_shared/drag-drop-failure.md](../_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
 
 ## Insert an in-canvas filter
 
@@ -30,6 +33,8 @@ time.sleep(1.5)
 
 ## Bind an attribute to the filter widget
 
+> This is **Step 2 (Bind)** of the [4-step selector recipe](../_shared/selector-recipe.md). If both `playwright-cli drag` AND the pixel-coord mouse sequence fail, follow [`../_shared/drag-drop-failure.md`](../_shared/drag-drop-failure.md) — do not loop.
+
 After inserting, the filter widget shows "Drag objects here." and the Style combobox stays disabled until an attribute is bound.
 
 **Step 1 — Add a dataset** (if none exists):
@@ -56,7 +61,7 @@ time.sleep(2)
 
 **Step 2 — Drag attribute to filter widget**:
 
-The filter widget's drag zone has `aria-label="Drag objects here."`. Find the attribute row in the left Datasets panel and drag it onto the filter widget. Use `playwright-cli drag` or DataTransfer injection if plain drag fails (see `interaction-skills/dropdowns.md`).
+The filter widget's drag zone has `aria-label="Drag objects here."`. Find the attribute row in the left Datasets panel and drag it onto the filter widget. Use `playwright-cli drag`; if that fails, use the pixel-coordinate mouse sequence. If both fail, follow [`../_shared/drag-drop-failure.md`](../_shared/drag-drop-failure.md) — ask the user to drag manually. Do not attempt DataTransfer injection.
 
 ```python
 # Locate attribute in Datasets panel (left side, tree-list rows)

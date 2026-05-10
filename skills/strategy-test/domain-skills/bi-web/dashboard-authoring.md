@@ -1,117 +1,218 @@
-**Purpose:** BI Web dashboard authoring — create a new dashboard, add an existing report as a dataset via the ObjectBrowser dialog, handle the auto-opened modal, navigate folders with pagination.
-**Related:** [./README.md](./README.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
+**Purpose:** BI Web dashboard *lifecycle* — create a dashboard, add / remove datasets, add visualizations, bind data, save (incl. 26.06 HTML Save As page).
+**Related:** [./README.md](./README.md), [./filter-panel.md](./filter-panel.md), [./object-browser.md](./object-browser.md), [./report-authoring.md](./report-authoring.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
+**Cross-surface rules (read FIRST):**
+- [../_shared/dashboard-preflight.md](../_shared/dashboard-preflight.md) — required dataset decision before any "Create Dashboard" click
+- [../_shared/selector-recipe.md](../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
+- [../_shared/drag-drop-failure.md](../_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
+- [../_shared/prompt-on-first-run.md](../_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
+
+> **Pre-flight required:** see [`../_shared/dashboard-preflight.md`](../_shared/dashboard-preflight.md) before any "Create Dashboard" / "New Dashboard" click. Wrong-dataset rebuilds are expensive.
 
 ## Create dashboard and add dataset — full workflow
 
+```bash
+# 1. Open the New Dashboard editor (logged in already; evt=3187 launches the editor directly):
+playwright-cli goto "$QA_BI_DEFAULT_URL/servlet/mstrWeb?evt=3187&src=mstrWeb.3187"
+# Page title becomes "New Dashboard. Strategy".
+```
+
 ```javascript
-// 1. Navigate to BI Web home (already logged in)
+// 2. The DATASETS panel sometimes auto-launches an "Add Existing Objects" modal
+//    (widget id varies — historically mstr418, but on 26.06 it does NOT auto-launch).
+//    If present, close it before clicking anything else:
+const m = Object.values(window.mstrmojo.all).find(w => w?.cssClass?.includes('Dialog') && w.domNode?.offsetHeight > 0);
+if (m) m.close();
 
-// 2. Open New Dashboard: File > New > Dashboard (or click the "New Dashboard" button)
-//    Page title becomes "New Dashboard. <name>" once the editor is open
-
-// 3. The DATASETS panel auto-launches an "Add Existing Objects" modal (widget: mstr418)
-//    Close it before proceeding — it blocks further interaction:
-mstrmojo.all["mstr418"].close();
-
-// 4. In the DATASETS panel, click "Existing Dataset" (or "Add Dataset" > "Existing Dataset")
-//    The ObjectBrowser dialog opens (widget: mstr583)
+// 3. Click the "Existing Dataset" button in the Datasets panel via captureDomEvent —
+//    a plain `playwright-cli click "text=Existing Dataset"` matches multiple buttons.
+const el = Array.from(document.querySelectorAll('*')).find(e =>
+  e.textContent.trim() === 'Existing Dataset' && e.offsetHeight > 0 && e.children.length === 0);
+let p = el; while (p && !p.id) p = p.parentElement;
+const w = window.mstrmojo.all[p.id];
+const r = el.getBoundingClientRect();
+w.captureDomEvent('click', el, { type: 'click', target: el, button: 0, clientX: r.left+5, clientY: r.top+5 });
+// The "Select Existing Dataset" picker (parent id e.g. mstr441) opens at "My Reports" by default.
 ```
 
 ```bash
-# 5. (Optional) Switch location via the header dropdown
-playwright-cli click "text=Shared Reports"   # opens location picker
-playwright-cli click "text=My Reports"       # switches to personal folder
+# 4. Switch the picker location to Shared Reports via the header combobox.
+#    Take a snapshot to find the combobox ref (e.g. e68), then:
+playwright-cli select "<comboboxRef>" "Shared Reports"
 
-# 6. Paginate to find the target folder (see Pagination section below)
+# 5. Double-click the target folder to navigate (folder name search does NOT work — paginate or scroll).
+playwright-cli dblclick "text=BCDA-9155"
 
-# 7. Navigate into the folder — double-click
-playwright-cli dblclick "text=strategy-test"
-
-# 8. Single-click the report to highlight, then click Select
-playwright-cli click "text=My Prompted Report"
-playwright-cli click "text=Select"
+# 6. Single-click the report to highlight, then click Select.
+#    "Select" matches BOTH the dialog button AND a global toolbar item — use captureDomEvent
+#    on the dialog Button widget, or pick the LAST 'div.mstrmojo-Button-text' with text 'Select'.
+playwright-cli click "text=BaseReport"
+playwright-cli --raw eval "() => {
+  const btns = Array.from(document.querySelectorAll('div.mstrmojo-Button-text')).filter(b => b.textContent.trim() === 'Select' && b.offsetHeight > 0);
+  const btn = btns[btns.length - 1];
+  let p = btn; while (p && !p.id) p = p.parentElement;
+  const w = window.mstrmojo.all[p.id];
+  const r = btn.getBoundingClientRect();
+  w.captureDomEvent('click', btn, { type: 'click', target: btn, button: 0, clientX: r.left+5, clientY: r.top+5 });
+}"
 ```
 
-## ObjectBrowser widget map (mstr583)
-
-| Widget ID | Type | Role |
-|-----------|------|------|
-| `mstr583` | mstrmojo-ObjectBrowser | Dialog container |
-| `mstr590` | mstrmojo-OBListItemIcon | Up/back button (disabled at root) |
-| `mstr604` | mstrmojo-SearchBox | Search input (`input.mstrmojo-SearchBox-input`) |
-| `mstr604sbSearch` | button | Search/clear icon |
-| `mstr607` | Booklet | List container — `turnFwd()`, `turnBack()`, `turn()` |
-| `mstr613` | button | First-page arrow |
-| `mstr614` | button | Previous-page arrow |
-| `mstr615` | button | Next-page arrow |
-| `mstr616` | button | Last-page arrow |
-| `mstr617` | label | Page indicator ("of N pages") |
-
-**Gotcha:** IDs are stable per session; re-read on full reload or after server upgrade.
-
-## Search mode vs browse mode
-
-ObjectBrowser has two distinct states. **Always stay in browse mode to navigate folders.**
-
-- **Browse mode** (default): folder tree visible, all pagination buttons active.
-- **Search mode**: entered after triggering a keyup on the search input. Searches **object names** (reports/datasets) — NOT folder names. Pagination buttons (`mstr615`, `mstr616`) are disabled in search mode.
+After Step 6 the dataset binds and `mstrmojo-VIDocDatasetObjects` (e.g. `mstr89`) lists its attributes (`.item.unit.ic12`) and metrics (`.item.unit.ic4`). Confirm via:
 
 ```javascript
-// Check current mode:
-document.getElementById("mstr617").textContent;
-// "of 3 pages" → browse mode
-// "of 0 pages" → search mode, no folder results
-
-// Clear search and return to browse mode (captureDomEvent required):
-mstrmojo.all["mstr604"].captureDomEvent(
-  "click",
-  document.getElementById("mstr604sbSearch"),
-  { type: "click", target: document.getElementById("mstr604sbSearch") }
-);
+const d = Object.values(window.mstrmojo.all).find(w => w?.cssClass === 'mstrmojo-VIDocDatasetObjects' && w.domNode?.offsetHeight > 0);
+Array.from(d.domNode.querySelectorAll('.item.unit')).map(e => e.textContent.trim());
+// → ['Create Objects', 'Call Center', 'Customer', 'Region', 'Year', 'Cost', 'Profit1', 'Revenue', 'Row Count']
 ```
 
-**Gotcha:** Searching "strategy-test" returns 0 results — search does not scan folder names. Use pagination in browse mode to reach folders starting with "s".
+> **OBList selection gotcha:** Single-clicking a row via `captureDomEvent('click', listItemEl, ...)` looks like it highlights the row but leaves `selectedIndex === -1`, so the **Select** button stays disabled. Always programmatically select via `list.singleSelect(idx)` on the OBList widget, then verify `list.selectedItem?.n === '<itemName>'` BEFORE clicking the Select WebButton (the one with `mstrmojo-WebButton hot`). Confirmed across both the initial-bind picker and the Add-Data-submenu re-bind picker on 26.06.
 
-## 50-item pagination
+## Add a SECOND or subsequent dataset
 
-Shared Reports renders alphabetically, 50 items per page. On a populated server:
-- Page 1 covers roughly A–N (e.g. `_Report MDX` → `New Folder (2)`)
-- Folders starting with "s" (e.g. `strategy-test`) are on page 2+
+The `Existing Dataset` button shown in the empty Datasets panel is gone once a dataset is bound. To add another dataset, use the Datasets-panel **titlebar** menu (NOT the top-level `File > Insert > Add Data` — that path no-ops on 26.06):
 
 ```javascript
-// Enumerate visible items on current page:
-const dlg = document.getElementById("mstr583");
-const texts = [...new Set(
-  Array.from(dlg.querySelectorAll("[class*=item],[class*=Item]"))
-    .filter(n => n.offsetHeight > 0 && n.textContent.trim().length < 60)
-    .map(n => n.textContent.trim())
-)];
+// 1. Open the Datasets-panel titlebar menu (mstrmojo-VITitleToolbar inside mstrmojo-VIDocDatasetObjects)
+let tb = null;
+for (const id in window.mstrmojo.all) {
+  const w = window.mstrmojo.all[id];
+  if (w?.cssClass === 'mstrmojo-VIToolbar mstrmojo-VITitleToolbar' &&
+      w.domNode?.offsetHeight > 0 &&
+      w.domNode.closest('.mstrmojo-VIDocDatasetObjects')) { tb = w; break; }
+}
+const item = tb.domNode.querySelector('.item.mnu');
+const r = item.getBoundingClientRect();
+tb.captureDomEvent('click', item, { type: 'click', target: item, button: 0, clientX: r.left+5, clientY: r.top+5 });
+// Menu opens with: Add Data / Replace All Datasets / Flat View / Custom View / Help
 
-// Advance to next page (must be in browse mode):
-mstrmojo.all["mstr615"].captureDomEvent(
-  "click",
-  document.getElementById("mstr615"),
-  { type: "click", target: document.getElementById("mstr615") }
-);
-// Wait ~500ms, then re-enumerate
+// 2. Click "Add Data" → submenu shows New Data… / Existing Dataset… / Existing Objects…
+// 3. Click "Existing Dataset..." → re-uses the same picker as the initial bind
+//    (location may default to "Shared Reports", not the previously-used folder).
 ```
 
+**Gotcha — unpublished dataset alert.** If the chosen report has never been published as a cube, Select fires an alert: `"The following datasets will not be added. You need to publish them first."` Either publish the report manually first (run it once in BI Web) or pick a different report. The dashboard-bind path will not auto-publish.
 
-## Attribute prompt panel when running a saved dashboard
+## Remove a bound dataset
 
-When a newly-saved dashboard was built from a prompted report, BI Web re-presents the prompt panel on first run. This is expected — the server requires a prompt answer before rendering the grid.
+Each dataset section in the panel has a per-section menu icon (`.item.mnu` inside the section header — distinct from the panel titlebar `.item.mnu`). Clicking it opens: `Sort Ascending / Sort Descending / Edit Dataset… / Show Data… / Join Behavior / Republish Cube… / Replace Dataset With / Save Dataset… / Delete`. The "Delete" item removes the dataset.
+
+```javascript
+const ds = Object.values(window.mstrmojo.all).find(
+  w => w?.cssClass === 'mstrmojo-VIDocDatasetObjects' && w.domNode?.offsetHeight > 0);
+const hdr = Array.from(ds.domNode.querySelectorAll('*'))
+  .find(e => e.offsetHeight > 0 && e.textContent.trim() === '<datasetName>' && e.children.length === 0);
+let parent = hdr.parentElement;
+while (parent && !parent.querySelector('.item.mnu')) parent = parent.parentElement;
+const menuBtn = parent.querySelector('.item.mnu');
+let p = menuBtn; while (p && !p.id) p = p.parentElement;
+const w = window.mstrmojo.all[p.id];
+const r = menuBtn.getBoundingClientRect();
+w.captureDomEvent('click', menuBtn, { type: 'click', target: menuBtn, button: 0, clientX: r.left+5, clientY: r.top+5 });
+// Then click 'Delete' from the resulting menu (no confirm dialog on 26.06).
+```
+
+**What happens to dependent vizes:** the visualization that was bound to the deleted dataset is NOT auto-removed. It becomes an empty grid showing the `Add 1 or more attributes…` placeholder. Treat this as expected when capturing PV_RemoveDataset-style fixtures.
+
+## Add visualizations to the canvas
+
+The top File / Insert / Format / Share / View / Help bar's **"Insert"** entry only exposes `Browse Objects… / Add Data` — it does NOT add a visualization. The canvas Insert toolbar (id e.g. `mstr37`) holds the real `insertVI` (Visualization), `insertFlt` (Filter), `insertText`, `insertShapes`, `insertPanelStack`, `insertInfoWindow` items.
+
+The first visualization is auto-created (empty Grid). Add additional vizes via the canvas toolbar's Visualization entry — but the item's own `fn` errors with "Cannot read properties of undefined (reading 'openVizGallery')" because `this` is wrong. Call the method on the toolbar widget directly:
+
+```javascript
+// 1) Open the Viz Gallery popup (id e.g. mstr123 — reused per session)
+const toolbar = window.mstrmojo.all['mstr37'];        // canvas insert toolbar
+toolbar.openVizGallery(toolbar.items[9]);             // items[9] = "Visualization"
+// Gallery shows categories: Grid / KPI / Bar / Line / Pie / Map / More / Custom
+```
 
 ```bash
-# After clicking "Run newly saved dashboard", the prompt panel appears automatically.
-# Inspect the snapshot file to find the current "Run Dashboard" button ref:
-ls -t .playwright-cli/*.yml | head -1 | xargs grep -E 'Run Dashboard.*ref=|button.*Run Dashboard' | head -3
+# 2) Click a category (e.g. Bar) via real mouse coords — captureDomEvent on .category.<Name> no-ops
+playwright-cli --raw eval "() => {
+  const c = document.querySelector('.category.Bar');
+  const r = c.getBoundingClientRect();
+  return { x: Math.round(r.x + r.width/2), y: Math.round(r.y + r.height/2) };
+}"
+playwright-cli mousemove <x> <y> && playwright-cli mousedown && playwright-cli mouseup
 
-# Answer the prompt (list-box: Available | Selected columns)
-# Attributes are pre-selected from the original run — verify via snapshot before proceeding
-# Click the Run Dashboard button (ref is session-dependent, e.g. e131):
-playwright-cli click "e131"
-# Dashboard grid renders with the prompt answer applied
+# 3) Click the variant tile (real mouse) — known data-vizname classes:
+#    Bar      → .item.ic-VerticalBarChart, .item.ic-HorizontalBarChart, .item.ic-VerticalClusteredBarChart
+#    KPI      → .item.ic-KPICardVisualizationStyle, .item.ic-MultiMetricKPI, .item.ic-ComparisonKPI, .item.ic-Gauge
+#    Grid/Line/Pie/Map — capture on first encounter
+playwright-cli --raw eval "() => {
+  const v = document.querySelector('.item.ic-VerticalBarChart');
+  const r = v.getBoundingClientRect();
+  return { x: Math.round(r.x + r.width/2), y: Math.round(r.y + r.height/2) };
+}"
+playwright-cli mousemove <x> <y> && playwright-cli mousedown && playwright-cli mouseup
 ```
 
-**Why:** File > Save As preserves the original prompt configuration. The "Run Dashboard" button at the bottom of the prompt row is distinct from the Save As dialog's "OK" — do not confuse the two. Refs are dynamic; always read them from the latest snapshot file rather than hardcoding.
+A new VIBox appears next to the existing one. Repeat the gallery flow for each additional viz. The VIBox `selected` class indicates the currently-active viz — verify via:
+
+```javascript
+Array.from(document.querySelectorAll('.mstrmojo-VIBox')).map(b => ({ id: b.id, selected: b.className.toString().includes('selected') }));
+```
+
+## Bind data to the active viz (double-click attributes / metrics)
+
+Double-click an item in the Datasets panel to add it to the **active** viz (the one with `selected` class). For non-active vizes, click the viz first (real mouse) so it gets selected — then dblclick.
+
+```bash
+# Activate Viz N
+playwright-cli --raw eval "() => {
+  const w = window.mstrmojo.all['<vizBoxId>']; const r = w.domNode.getBoundingClientRect();
+  return { x: Math.round(r.x + r.width/2), y: Math.round(r.y + 50) };
+}"
+playwright-cli mousemove <x> <y> && playwright-cli mousedown && playwright-cli mouseup
+
+# Verify the right Editor panel header now reads 'Visualization N'.
+# Then dblclick a unique-text item:
+playwright-cli dblclick "text=Profit1"
+```
+
+> **dblclick failure note:** `playwright-cli dblclick "text=Revenue"` errored on this run because "Revenue" matched multiple visible elements (column header + dataset panel + grid cell). Use a unique-text item (e.g. `Profit1`, `Cost`) or fall back to `captureDomEvent('dblclick', ...)` on the dataset widget. Two consecutive `mousedown / mouseup` pairs at the dataset coords do NOT count as a dblclick — the framework requires a real `dblclick` event.
+
+## Save dialog — clear the VIDND mask first
+
+After completing Step 4 of selector creation (Select Target → commit), `.mstrmojo-VIDND-mask` overlays linger with `display: block` and intercept pointer events on the menubar. `playwright-cli click "text=File"` then retries with `<div class="mstrmojo-VIDND-mask masked"></div> intercepts pointer events`. Pressing Escape does NOT clear them.
+
+```bash
+playwright-cli --raw eval "() => {
+  Array.from(document.querySelectorAll('.mstrmojo-VIDND-mask')).filter(m => m.offsetHeight > 0).forEach(m => m.style.display = 'none');
+  return 'masks cleared';
+}"
+playwright-cli click "text=File" && playwright-cli click "text=Save As..."
+```
+
+The Save As dialog defaults to `My Reports`. Switch to `Shared Reports` via the location combobox, then double-click into the target folder. The OK button has no stable ref — read it from `playwright-cli snapshot` (e.g. `e91`) right before clicking; bare `text=OK` finds nothing because the button uses a `<button>` element wrapping a `<generic>` text node.
+
+### Save As page on 26.06 — full HTML form, NOT a mstrmojo dialog
+
+On 26.06 (tec-l-1183620), `File > Save As…` does NOT open an in-canvas mstrmojo dialog. The dashboard editor navigates to a separate page (title: `Save Dashboard. Strategy`, URL drops the `evt=` query). It is a classic HTML form. Drive it with native selectors:
+
+```bash
+# 1. Set destination folder via the native <select name="oeFolderID">.
+#    The option text matches the folder name; visible options come from the
+#    existing breadcrumb chain — pick the deepest one available rather than
+#    walking step-by-step. Trailing whitespace may pad displayed names.
+playwright-cli select "select[name=oeFolderID]" "BCDA-9155"
+
+# 2. Set the object name (input is `saveAsReportName`, prefilled "New Dashboard").
+playwright-cli fill "input[name=saveAsReportName]" "DSH_MultiDataset"
+
+# 3. Click the OK submit button. Its `name` attribute is dynamically generated
+#    per-page-load (e.g. name="26005"); read it from the SaveReport form first:
+#      document.forms.SaveReport.querySelector('input[type=submit][value=OK]').name
+playwright-cli click "input[name='<dynamicName>']"
+
+# 4. Post-save: page renders 'Run newly saved dashboard' / 'Return to original dashboard'.
+playwright-cli click "input[value='Run newly saved dashboard']"
+```
+
+**Why:** The earlier "Switch to Shared Reports via the location combobox, then double-click into the target folder" path describes Library, not BI Web 26.06. On 26.06, the breadcrumb-aware native `<select>` is faster and avoids the dblclick / pagination dance entirely. If the target folder is NOT in the prefilled options, the agent must navigate via a different entry (e.g. open the folder before invoking Save As) — the picker only lists the breadcrumb chain.
+
+> **ObjectBrowser dialog reference:** widget map, search vs browse, pagination → see [`./object-browser.md`](./object-browser.md).
+
+> **Selector / Filter widget creation:** see [`./filter-panel.md`](./filter-panel.md) for the full Insert / Bind / Link / Verify recipe (BI Web specifics) and [`../_shared/selector-recipe.md`](../_shared/selector-recipe.md) for the cross-surface 4-step rule.
+
+> **Prompt panel re-presents on first run after Save As:** see [`../_shared/prompt-on-first-run.md`](../_shared/prompt-on-first-run.md). Includes the BI Web example.
 

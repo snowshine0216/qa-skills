@@ -87,11 +87,23 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
 - [domain-skills/webstation/user-authoring.md](domain-skills/webstation/user-authoring.md) — create users: iframe selectors, React input filling, ag-grid groups, Save modal
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
-- [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — create BI Web dashboard, ObjectBrowser widget map, search vs browse, 50-item pagination
+- [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — BI Web dashboard *lifecycle*: create, add/remove datasets, add visualizations, bind data, save (incl. 26.06 HTML Save As page)
+- [domain-skills/bi-web/filter-panel.md](domain-skills/bi-web/filter-panel.md) — BI Web canvas Insert-toolbar filter widgets; full 4-step Insert / Bind / Link Target / Verify flow
+- [domain-skills/bi-web/object-browser.md](domain-skills/bi-web/object-browser.md) — BI Web ObjectBrowser dialog (`mstr583`): widget map, search vs browse, 50-item pagination
 - [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes, add prompt to filter, save
 - [domain-skills/bi-web/prompt-authoring.md](domain-skills/bi-web/prompt-authoring.md) — create value/element-list/qualification/object prompts via UI; `promptType` URL mapping
 - [domain-skills/bi-web/document-authoring.md](domain-skills/bi-web/document-authoring.md) — create BI Web Report Services Document, add dataset section, save
 - [domain-skills/bi-web/personal-views.md](domain-skills/bi-web/personal-views.md) — create, run, edit, and delete Personal Views (saved selector/prompt/filter/sort state); entry points differ by object type and view mode
+
+### By cross-surface rule
+
+> Apply to multiple surfaces — read FIRST for any authoring scenario.
+
+- [domain-skills/_shared/README.md](domain-skills/_shared/README.md)         — index of cross-surface domain rules
+- [domain-skills/_shared/dashboard-preflight.md](domain-skills/_shared/dashboard-preflight.md) — required dataset decision before any "Create Dashboard" click
+- [domain-skills/_shared/selector-recipe.md](domain-skills/_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
+- [domain-skills/_shared/drag-drop-failure.md](domain-skills/_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
+- [domain-skills/_shared/prompt-on-first-run.md](domain-skills/_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
 
 ### Benchmarks (read when wiring to the eval harness)
 - [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring strategy-browser-test to the eval harness)
@@ -157,6 +169,7 @@ evidence: <ticket id / run id / 1-line context>
 | Webstation domain knowledge | `domain-skills/webstation/<feature>.md` | `domain-skills/webstation/custom-application-banner.md` |
 | Browser interaction mechanic | `interaction-skills/<mechanic>.md` | `interaction-skills/mstrmojo-events.md` |
 | Cross-surface workflow | `workflows/<workflow>.md` | `workflows/custom-application-banner.md` |
+| Cross-surface domain rules | `domain-skills/_shared/<rule>.md` | `domain-skills/_shared/dashboard-preflight.md` |
 
 > ⚠️ **Never use `knowledge/` as a destination.** `knowledge/` is the repo-level cross-skill wiki owned by `strategy-knowledge`. Findings from `strategy-test` sessions always go under `skills/strategy-test/`.
 
