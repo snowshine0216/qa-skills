@@ -52,6 +52,35 @@ playwright-cli click "button:has-text('OK')"
 
 After saving, a confirmation message appears with a link to My Subscriptions.
 
+### 26.06 build — captureDomEvent path (when fill/button selectors don't match)
+
+On 26.06 BI Web, the File menu item is `Create Personal View...` (with ellipsis). The dialog's name input has no `name` attribute, and the OK control is a `mstrmojo-WebButton` div (not a `<button>`), so the generic selectors above silently no-op. After OK an Alert toast appears: `Your personal view was created successfully.` — dismiss it via the LAST visible OK Button widget.
+
+```javascript
+// 1. After clicking "Create Personal View..." from the File menu:
+//    The dialog auto-fills the input with `<DashboardName> M/D/YYYY h:mm:ss AM/PM`.
+const inp = Array.from(document.querySelectorAll('input[type=text]'))
+  .find(e => e.offsetHeight > 0 && e.value && e.value.startsWith('<DashboardName>'));
+const widget = window.mstrmojo.all[inp.id];
+inp.value = 'PV_<MyName>';
+widget?.set?.('value', 'PV_<MyName>');
+inp.dispatchEvent(new Event('input',  { bubbles: true }));
+inp.dispatchEvent(new Event('change', { bubbles: true }));
+
+// 2. Click OK on the Personal View dialog (last visible OK = the dialog's OK).
+const okBtns = Array.from(document.querySelectorAll('.mstrmojo-Button-text, .mstrmojo-WebButton'))
+  .filter(e => e.offsetHeight > 0 && e.textContent.trim() === 'OK');
+const okEl = okBtns[okBtns.length - 1];
+let p = okEl; while (p && !p.id) p = p.parentElement;
+const w = window.mstrmojo.all[p.id];
+const r = okEl.getBoundingClientRect();
+w.captureDomEvent('click', okEl, { type: 'click', target: okEl, button: 0, clientX: r.left+5, clientY: r.top+5 });
+
+// 3. Dismiss the success Alert (same `last-visible-OK` pattern fires again on the alert).
+```
+
+**Why:** Without `widget.set('value', …)` the model keeps the stale default name and the server saves the wrong PV name. Without the captureDomEvent on the LAST OK Button widget, the click bubbles into the dashboard canvas instead of the dialog. The same `last-visible-OK` re-find works for the success toast.
+
 ## Run a Personal View
 
 Personal Views are accessed via My Subscriptions — not from the folder tree.
