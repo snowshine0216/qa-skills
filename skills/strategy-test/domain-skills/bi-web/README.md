@@ -9,6 +9,29 @@ https://<host>/MicroStrategy
 
 BI Web is the legacy task-oriented UI (reports, documents, folders). Shares the same MicroStrategy Intelligence Server session as Library, so credentials and `JSESSIONID` carry over.
 
+### Welcome page → project login
+
+A bare `/MicroStrategy` (or `/MicroStrategy/servlet/mstrWeb`) lands on a project-tile grid (page title `WELCOME. Strategy`). Clicking a tile is unreliable — an absolutely-positioned `<a class="mstrLargeIconViewItemLink">` overlays the visible cell and intercepts pointer events, so `playwright-cli click` against the tile or its inner link can stall on `intercepts pointer events`.
+
+Skip the tile click by going directly to the project-login URL. Encode spaces in the project name as `+`:
+
+```bash
+playwright-cli goto "$QA_BI_DEFAULT_URL/servlet/mstrWeb?evt=3010&src=mstrWeb.3010&loginReq=true&Server=<iserver-alias>&ServerAlias=<iserver-alias>&Project=MicroStrategy+Tutorial&Port=<port>"
+```
+
+The `Server` / `ServerAlias` / `Project` / `Port` quadruple is the canonical project handle and recurs in every BI Web event URL once authenticated.
+
+### Common event IDs
+
+| `evt=` | Page |
+|--------|------|
+| `3010` | Project home (after login) |
+| `3031` | My Subscriptions (incl. Personal View Subscriptions — see [personal-views.md](personal-views.md)) |
+| `3002` | Shared Reports |
+| `3003` | My Reports |
+| `3018` | History List |
+| `3187` | Create Dashboard |
+
 ## Credential slot
 
 ```
