@@ -87,7 +87,7 @@ In the Save As dialog:
 2. Type the report name.
 3. Click Save.
 
-The ObjectBrowser dialog used for Save As follows the same pagination pattern as the dataset picker — see [./dashboard-authoring.md](./dashboard-authoring.md) § 50-item pagination.
+The ObjectBrowser dialog used for Save As follows the same pagination pattern as the dataset picker — see [./object-browser.md](./object-browser.md) § 50-item pagination.
 
 ## Known folder IDs (from env.json)
 
