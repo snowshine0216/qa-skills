@@ -56,13 +56,7 @@ Verify success: snapshot should show the attribute name instead of "Drag objects
 
 ### Drag-and-drop failure protocol
 
-If both `playwright-cli drag` and the pixel-coordinate sequence fail (widget still shows "Drag objects here." after 1–2 attempts each), **stop and ask the user to perform the drag manually**. Do not loop or attempt DataTransfer injection — the dossier editor requires a trusted browser drag event that the automation layer cannot reliably synthesise in all builds.
-
-Prompt the user:
-
-> "Drag-and-drop failed to bind the attribute to the Search Box selector widget. Please drag `<attribute name>` from the Datasets panel on the left onto the 'Drag objects here.' zone in the selector widget on the canvas, then confirm when done."
-
-After the user confirms, take a new snapshot and verify the widget shows the attribute name (not "Drag objects here.") before continuing.
+> See [`../_shared/drag-drop-failure.md`](../_shared/drag-drop-failure.md) — the canonical cross-surface protocol (drag → pixel-mouse → ask user; do not loop).
 
 ## Click "Select Target" to link the selector to a visualization
 
