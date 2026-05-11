@@ -171,6 +171,29 @@ playwright-cli dblclick "text=Profit1"
 
 > **dblclick failure note:** `playwright-cli dblclick "text=Revenue"` errored on this run because "Revenue" matched multiple visible elements (column header + dataset panel + grid cell). Use a unique-text item (e.g. `Profit1`, `Cost`) or fall back to `captureDomEvent('dblclick', ...)` on the dataset widget. Two consecutive `mousedown / mouseup` pairs at the dataset coords do NOT count as a dblclick — the framework requires a real `dblclick` event.
 
+> **Dataset item names contain non-breaking space (`\xA0`), not regular space.** Items like `Call Center` render identically but `e.textContent.trim() === 'Call Center'` returns `false` because the literal in source uses `\x20` while the DOM holds `\xA0`. The `.find(...)` returns `undefined`, even though `console.log` of the array looks correct. Always normalize before comparing item-name text:
+>
+> ```javascript
+> const norm = (s) => s.replace(/\xA0/g, ' ').trim();
+> const el = items.find(e => norm(e.textContent) === 'Call Center');
+> ```
+>
+> Same gotcha affects the Save Dashboard `<select>` option text (deeper breadcrumb entries get leading NBSP padding instead of spaces) — trim and replace NBSP before any equality check.
+
+> **Re-find the VIUnitList widget between binds.** The dataset-panel `mstrmojo-VIUnitList` widget is destroyed and recreated after each successful `doubleClickItem`. The original widget id (e.g. `mstr108`) becomes invalid and `window.mstrmojo.all['<oldId>']` returns undefined; reusing the stale id on the next bind throws inside `submitUndoRedoUpdates → handleError`. Always re-locate by `cssClass.includes('VIUnitList')` + item-name check between binds:
+>
+> ```javascript
+> () => {
+>   const lists = Object.values(window.mstrmojo.all)
+>     .filter(w => w?.cssClass?.includes('VIUnitList') && w.domNode?.offsetHeight > 0);
+>   // Pick the list that still contains the next item to bind:
+>   return lists.find(l =>
+>     Array.from(l.domNode.querySelectorAll('.item.unit'))
+>       .map(e => e.textContent.trim())
+>       .includes('<nextItemName>'));
+> }
+> ```
+
 ## Save dialog — clear the VIDND mask first
 
 After completing Step 4 of selector creation (Select Target → commit), `.mstrmojo-VIDND-mask` overlays linger with `display: block` and intercept pointer events on the menubar. `playwright-cli click "text=File"` then retries with `<div class="mstrmojo-VIDND-mask masked"></div> intercepts pointer events`. Pressing Escape does NOT clear them.
@@ -209,6 +232,19 @@ playwright-cli click "input[value='Run newly saved dashboard']"
 ```
 
 **Why:** The earlier "Switch to Shared Reports via the location combobox, then double-click into the target folder" path describes Library, not BI Web 26.06. On 26.06, the breadcrumb-aware native `<select>` is faster and avoids the dblclick / pagination dance entirely. If the target folder is NOT in the prefilled options, the agent must navigate via a different entry (e.g. open the folder before invoking Save As) — the picker only lists the breadcrumb chain.
+
+> **Folder `<select>` duplicate-option hang.** The `oeFolderID` options can contain duplicates (e.g. `Shared Reports` appears twice with the same GUID when the breadcrumb chain re-enters Shared Reports). `playwright-cli select "select[name=oeFolderID]" "<label>"` then enters a retry loop (`retrying select option action — waiting 500ms`) because Playwright cannot uniquely resolve the option by visible label. Set the value directly via JS using the folder GUID:
+>
+> ```javascript
+> () => {
+>   const sel = document.querySelector('select[name=oeFolderID]');
+>   sel.value = '<destinationFolderGUID>';
+>   sel.dispatchEvent(new Event('change', { bubbles: true }));
+>   return { selectedFolder: sel.value, selectedText: sel.options[sel.selectedIndex]?.text };
+> }
+> ```
+>
+> Discover GUIDs by `Array.from(sel.options).map(o => ({ value: o.value, text: o.text.trim() }))` — leading whitespace encodes breadcrumb depth, so always trim before matching.
 
 > **ObjectBrowser dialog reference:** widget map, search vs browse, pagination → see [`./object-browser.md`](./object-browser.md).
 

@@ -88,6 +88,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/webstation/user-authoring.md](domain-skills/webstation/user-authoring.md) — create users: iframe selectors, React input filling, ag-grid groups, Save modal
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
 - [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — BI Web dashboard *lifecycle*: create, add/remove datasets, add visualizations, bind data, save (incl. 26.06 HTML Save As page)
+- [domain-skills/bi-web/structural-authoring.md](domain-skills/bi-web/structural-authoring.md) — BI Web chapters / pages / freeform overlays: Insert Page, Insert Chapter, rename via EditableLabel, insert TextBox/Shape overlay
 - [domain-skills/bi-web/filter-panel.md](domain-skills/bi-web/filter-panel.md) — BI Web canvas Insert-toolbar filter widgets; full 4-step Insert / Bind / Link Target / Verify flow
 - [domain-skills/bi-web/object-browser.md](domain-skills/bi-web/object-browser.md) — BI Web ObjectBrowser dialog (`mstr583`): widget map, search vs browse, 50-item pagination
 - [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes, add prompt to filter, save
