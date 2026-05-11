@@ -39,6 +39,156 @@ kubectl apply -f /Users/xuyin/Documents/Repository/eks/<namespace>.yaml
 
 ---
 
+## Common failure: Elasticsearch `CrashLoopBackOff` (corrupt or incompatible data)
+
+Symptoms
+
+- `mstr-env-<id>-elasticsearch-service-0` stuck at `1/2 CrashLoopBackOff` with
+  many restarts (the `1/2` indicates istio-proxy is alive but the ES container
+  keeps dying).
+- Direct `kubectl exec` into the ES container fails with `container not found`
+  because the container crashes before exec can attach.
+- ES logs (via `kubectl logs <pod> -n <ns> --previous`) may show errors like
+  `exception during geoip databases update`, `IllegalStateException`, or
+  version-incompatible index metadata after an upgrade.
+
+Root cause
+
+Elasticsearch stores per-node data under the PVC at a subpath keyed by the
+**pod name** (e.g. `mstr-env-<id>/elasticsearch/mstr-env-<id>-elasticsearch-service-0/data`).
+After a version upgrade the on-disk index format can be incompatible with the
+new ES version, causing a boot-time crash loop. Clearing the data directory
+lets ES initialize a fresh index on startup (search content will be re-indexed
+by the application).
+
+Important: the `$(node.name)` variable in the pod's `subPathExpr` resolves to
+the **StatefulSet pod name** (`mstr-env-<id>-elasticsearch-service-0`), not the
+Kubernetes node hostname.
+
+Find the actual data path
+
+```bash
+export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
+NS=<namespace>
+POD=mstr-env-<id>-elasticsearch-service-0
+PVC=$(kubectl get pod $POD -n $NS -o jsonpath='{.spec.volumes[?(@.name=="localstoragevolume")].persistentVolumeClaim.claimName}')
+echo "PVC: $PVC"
+
+# Spin up a one-off pod to explore the directory tree
+kubectl run es-explorer -n $NS --restart=Never --image=busybox \
+  --overrides="{\"spec\":{\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"$PVC\"}}],\"containers\":[{\"name\":\"e\",\"image\":\"busybox\",\"command\":[\"/bin/sh\",\"-c\",\"find /data/mstr-env-<id>/elasticsearch -maxdepth 3 -type d && du -sh /data/mstr-env-<id>/elasticsearch/\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/data\"}]}]}}" \
+  && kubectl wait pod/es-explorer -n $NS --for=jsonpath='{.status.phase}'=Succeeded --timeout=60s \
+  && kubectl logs -n $NS es-explorer \
+  && kubectl delete pod es-explorer -n $NS
+```
+
+Fix — clear the data directory via a one-off busybox pod
+
+```bash
+export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
+NS=<namespace>
+ID=<env-id>          # e.g. 0gcea for pq2sm, rtbin for u6btx
+PVC=mstr-env-${ID}-persistent-storage
+
+kubectl run es-cleaner -n $NS --restart=Never --image=busybox \
+  --overrides="{\"spec\":{\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"$PVC\"}}],\"containers\":[{\"name\":\"c\",\"image\":\"busybox\",\"command\":[\"/bin/sh\",\"-c\",\"echo before: && du -sh /data/mstr-env-${ID}/elasticsearch/mstr-env-${ID}-elasticsearch-service-0/data && rm -rf /data/mstr-env-${ID}/elasticsearch/mstr-env-${ID}-elasticsearch-service-0/data/* && echo done && ls /data/mstr-env-${ID}/elasticsearch/mstr-env-${ID}-elasticsearch-service-0/data\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/data\"}]}]}}" \
+  && kubectl wait pod/es-cleaner -n $NS --for=jsonpath='{.status.phase}'=Succeeded --timeout=120s \
+  && kubectl logs -n $NS es-cleaner \
+  && kubectl delete pod es-cleaner -n $NS
+```
+
+Then delete the ES pod so the StatefulSet recreates it with a clean data dir:
+
+```bash
+kubectl delete pod mstr-env-${ID}-elasticsearch-service-0 -n $NS
+kubectl get pod mstr-env-${ID}-elasticsearch-service-0 -n $NS -w
+# Expected: ContainerCreating -> Running 2/2, RESTARTS=0
+```
+
+Known env IDs
+
+| Alias | Env ID |
+|---|---|
+| `pq2sm` | `0gcea` |
+| `u6btx` | `rtbin` |
+
+---
+
+## Common failure: Elasticsearch `CrashLoopBackOff` (corrupt or incompatible data)
+
+Symptoms
+
+- `mstr-env-<id>-elasticsearch-service-0` stuck at `1/2 CrashLoopBackOff` with
+  many restarts (the `1/2` indicates istio-proxy is alive but the ES container
+  keeps dying).
+- Direct `kubectl exec` into the ES container fails with `container not found`
+  because the container crashes before exec can attach.
+- ES logs (via `kubectl logs <pod> -n <ns> --previous`) may show errors like
+  `exception during geoip databases update`, `IllegalStateException`, or
+  version-incompatible index metadata after an upgrade.
+
+Root cause
+
+Elasticsearch stores per-node data under the PVC at a subpath keyed by the
+**pod name** (e.g. `mstr-env-<id>/elasticsearch/mstr-env-<id>-elasticsearch-service-0/data`).
+After a version upgrade the on-disk index format can be incompatible with the
+new ES version, causing a boot-time crash loop. Clearing the data directory
+lets ES initialize a fresh index on startup (search content will be re-indexed
+by the application).
+
+Important: the `$(node.name)` variable in the pod's `subPathExpr` resolves to
+the **StatefulSet pod name** (`mstr-env-<id>-elasticsearch-service-0`), not the
+Kubernetes node hostname.
+
+Find the actual data path
+
+```bash
+export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
+NS=<namespace>
+POD=mstr-env-<id>-elasticsearch-service-0
+PVC=$(kubectl get pod $POD -n $NS -o jsonpath='{.spec.volumes[?(@.name=="localstoragevolume")].persistentVolumeClaim.claimName}')
+echo "PVC: $PVC"
+
+# Spin up a one-off pod to explore the directory tree
+kubectl run es-explorer -n $NS --restart=Never --image=busybox \
+  --overrides="{\"spec\":{\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"$PVC\"}}],\"containers\":[{\"name\":\"e\",\"image\":\"busybox\",\"command\":[\"/bin/sh\",\"-c\",\"find /data/mstr-env-<id>/elasticsearch -maxdepth 3 -type d && du -sh /data/mstr-env-<id>/elasticsearch/\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/data\"}]}]}}" \
+  && kubectl wait pod/es-explorer -n $NS --for=jsonpath='{.status.phase}'=Succeeded --timeout=60s \
+  && kubectl logs -n $NS es-explorer \
+  && kubectl delete pod es-explorer -n $NS
+```
+
+Fix — clear the data directory via a one-off busybox pod
+
+```bash
+export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
+NS=<namespace>
+ID=<env-id>          # e.g. 0gcea for pq2sm, rtbin for u6btx
+PVC=mstr-env-${ID}-persistent-storage
+
+kubectl run es-cleaner -n $NS --restart=Never --image=busybox \
+  --overrides="{\"spec\":{\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"$PVC\"}}],\"containers\":[{\"name\":\"c\",\"image\":\"busybox\",\"command\":[\"/bin/sh\",\"-c\",\"echo before: && du -sh /data/mstr-env-${ID}/elasticsearch/mstr-env-${ID}-elasticsearch-service-0/data && rm -rf /data/mstr-env-${ID}/elasticsearch/mstr-env-${ID}-elasticsearch-service-0/data/* && echo done && ls /data/mstr-env-${ID}/elasticsearch/mstr-env-${ID}-elasticsearch-service-0/data\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/data\"}]}]}}" \
+  && kubectl wait pod/es-cleaner -n $NS --for=jsonpath='{.status.phase}'=Succeeded --timeout=120s \
+  && kubectl logs -n $NS es-cleaner \
+  && kubectl delete pod es-cleaner -n $NS
+```
+
+Then delete the ES pod so the StatefulSet recreates it with a clean data dir:
+
+```bash
+kubectl delete pod mstr-env-${ID}-elasticsearch-service-0 -n $NS
+kubectl get pod mstr-env-${ID}-elasticsearch-service-0 -n $NS -w
+# Expected: ContainerCreating -> Running 2/2, RESTARTS=0
+```
+
+Known env IDs
+
+| Alias | Env ID |
+|---|---|
+| `pq2sm` | `0gcea` |
+| `u6btx` | `rtbin` |
+
+---
+
 ## Common failure: CrashLoopBackOff on podmanager / coordinator / packagemanager
 
 These all depend on Redis. Fix Redis first (see `secret "passwords" not found` above), then re-apply the YAML — the operator will reconcile.

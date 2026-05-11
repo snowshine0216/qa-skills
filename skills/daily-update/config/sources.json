@@ -2,9 +2,11 @@
   "_comment": "Default sources for daily-update skill. Add repos to monitor under github.repos. Use --repo flag for ad-hoc additions.",
   "github": {
     "default_user": "xuyin_mstr",
+    "pr_limit": 10,
     "repos": [
       "xuyin_mstr/qa-skills",
-      "mstr-kiai/web-dossier"
+      "mstr-kiai/web-dossier",
+      "xuyin_mstr/mstr-eks-api"
     ]
   },
   "jira": {
