@@ -108,6 +108,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/_shared/drag-drop-failure.md](domain-skills/_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
 - [domain-skills/_shared/prompt-on-first-run.md](domain-skills/_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
 - [domain-skills/_shared/control-operations.md](domain-skills/_shared/control-operations.md) — operate on existing canvas controls (selectors, vizes) via the framework's own kebab-menu handler closure (Delete, Sort, Include/Exclude, Change Viz, etc.) without relying on hover-to-show; BI Web mechanic verified, Library is a stub
+- [domain-skills/_shared/dashboard-formatting.md](domain-skills/_shared/dashboard-formatting.md) — dashboard-level formatting (Theme, Palette, Dashboard Formatting Properties dialog) via the FORMAT menubar; routes through the update bus and IS captured by Personal Views; BI Web verified, Library stub
 
 ### Benchmarks (read when wiring to the eval harness)
 - [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring strategy-browser-test to the eval harness)

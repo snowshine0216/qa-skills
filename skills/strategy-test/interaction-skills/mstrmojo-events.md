@@ -1,5 +1,5 @@
 **Purpose:** Bypass the `isTrusted` check in mstrmojo BI Web widgets — use `widget.captureDomEvent()` instead of `element.dispatchEvent()` for all programmatic DOM events.
-**Related:** [../domain-skills/bi-web/dashboard-authoring.md](../domain-skills/bi-web/dashboard-authoring.md), [./waits.md](./waits.md)
+**Related:** [../domain-skills/bi-web/dashboard-authoring.md](../domain-skills/bi-web/dashboard-authoring.md), [../domain-skills/bi-web/personal-views.md](../domain-skills/bi-web/personal-views.md), [./waits.md](./waits.md)
 
 ## Why `dispatchEvent` is silently rejected
 
@@ -63,3 +63,39 @@ function Ai(BQ, BO, BM, BP, BN) {
 **Gotcha:** Widget IDs (e.g. `mstr604`) are stable within a session but may change after a full page reload or a server upgrade. Always re-read the `on*` attribute to confirm the ID before relying on it.
 
 **Gotcha — BI Web menubar degrades.** `playwright-cli click "text=File"` (and other top-bar items like the dashboard `File` / `Insert` menus) is reliable on a fresh page but starts silently no-op'ing after the canvas has handled a few in-canvas widget operations in the same session. Symptom: the click returns success, no menu opens, and the follow-up `click "text=Create Personal View..."` fails with `does not match any elements`. Recovery: walk up from the `<span class="text">File</span>` to the nearest mstrmojo widget id and click via `captureDomEvent` — the menu opens again. Same pattern then for the menu item (`a.mstrmojo-ui-Menu-item`).
+
+## React rc_base dialogs — different pattern entirely
+
+Not every dialog in BI Web is mstrmojo. An increasing share of 26.06 dialogs (e.g. the **Dashboard Formatting Properties** dialog opened from `FORMAT menubar → Dashboard Formatting...`) are React-based and use the `rc_base_…` and `ant-select` widget families. On these, `captureDomEvent` is the wrong tool — there is no owning mstrmojo widget for the input or button.
+
+**How to recognize one:**
+- The dialog root has a class like `mstr-dashboard-styles`, `mstr-rc-base-input…`, or contains `ant-select-selection-search-input`.
+- The OK / Cancel controls are real `<button class="rc_base_button…">` elements (not `<div class="mstrmojo-WebButton">`).
+- `<input>` parents carry `mstr-rc-base-input` classes.
+
+**Set input value via the native setter:**
+```javascript
+// WRONG on a React rc_base input — React's controlled-input layer ignores the property write
+input.value = '16';
+input.dispatchEvent(new Event('change', { bubbles: true }));   // dialog still shows old value on OK
+
+// RIGHT — use the native HTMLInputElement value setter so React's onChange fires
+const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+input.focus();
+nativeSetter.call(input, '16');
+input.dispatchEvent(new Event('input',  { bubbles: true }));
+input.dispatchEvent(new Event('change', { bubbles: true }));
+```
+
+**Click OK / Cancel via plain MouseEvent dispatch:**
+```javascript
+const okBtn = Array.from(document.querySelectorAll('button'))
+  .find(e => e.offsetHeight > 0 && e.textContent.trim() === 'OK' && e.className.includes('rc_base_button'));
+const r = okBtn.getBoundingClientRect();
+['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t =>
+  okBtn.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0, clientX: r.left+r.width/2, clientY: r.top+r.height/2 })));
+```
+
+**Why:** React reads the value from the native setter trap, not from direct property assignment. mstrmojo's `captureDomEvent` requires a registered widget — these `<button>`s don't have one. Mixing the patterns produces dialogs where the input visually accepts the change but OK saves the original value (or vice-versa: OK fires but the field hasn't updated).
+
+Verified on the Dashboard Formatting Properties → Titles font size input + OK button (BCDA-9155 PV_StructuralRich). Same pattern is expected on other rc_base dialogs as they roll out — recognize by the class prefixes above.
