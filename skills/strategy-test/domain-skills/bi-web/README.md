@@ -43,6 +43,7 @@ QA_BI_<SLOT>_PASS
 ## Topic files
 
 - [dashboard-authoring.md](dashboard-authoring.md) — dashboard *lifecycle*: create, add/remove datasets, add visualizations, bind data, save (incl. 26.06 HTML Save As page)
+- [structural-authoring.md](structural-authoring.md) — chapters / pages / freeform overlays: Insert Page, Insert Chapter, rename via EditableLabel, insert TextBox / Shape overlay
 - [filter-panel.md](filter-panel.md) — canvas Insert-toolbar filter widgets; full 4-step (Insert / Bind / Link Target / Verify) flow for Element/Value Filter, Attribute/Metric Selector, Panel Selector
 - [object-browser.md](object-browser.md) — `mstr583` ObjectBrowser dialog widget map, search vs browse mode, 50-item alphabetical pagination
 - [report-authoring.md](report-authoring.md) — create report in Design Mode, add metrics/attributes, add prompt to filter, save to folder

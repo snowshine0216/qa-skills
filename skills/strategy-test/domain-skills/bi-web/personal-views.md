@@ -153,7 +153,10 @@ playwright-cli click "button:has-text('OK')"
 
 ## Gotchas
 
-- **Design-mode changes are not saved.** Only data-state changes (selectors, prompts, filters) are captured. Moving or adding controls requires a real save (Save As).
+- **Design-mode changes are not saved (pre-26.06 only).** On pre-26.06 builds, only data-state changes (selectors, prompts, filters) are captured. Moving or adding controls requires a real save (Save As). On 26.06+, structural changes (AddViz, RemoveControl, ChangeViz, CopyLayout, etc.) **are** captured when made through the standard authoring UI — this is the core of BCDA-9155.
+- **Manipulations must come through the user-event path to be captured.** Programmatic mutations via JS (`list.singleSelect(idx)`, `widget.set('selectedIndex', ...)`, directly setting `value`) update the widget model but do NOT fire the manipulation event the dashboard records into the PV. The saved PV will replay as the BASELINE state, not as your intended captured state.
+  - **Verifiable manipulations from automation:** Undo / Redo via the toolbar `.item.btn.undo` / `.item.btn.redo` buttons (clicked through `captureDomEvent`), Insert Viz Gallery + variant tile (real mouse coords), File-menu Create Personal View dialog. These hook into the framework's update bus.
+  - **Manipulations that need a real human click:** Selector value selection (LinkList `.item-wrapper` click), selector deletion, viz deletion, viz type change (context menu → Change Visualization). After the click the framework dispatches a manipulation event; without that path the PV captures the baseline.
 - **Entry point differs by mode.** A document opened in Design Mode uses "Document Home" → toolbar icon; Presentation Mode uses the hamburger menu. Confirm the current mode before scripting.
 - **My Subscriptions is the only run surface.** Personal Views do not appear in shared folder trees — only in the user's My Subscriptions page under "Personal View Subscriptions".
 - **Per-user scope.** Personal Views belong to the authenticated user. Admin-level browser automation needs a user account that can receive subscriptions.
