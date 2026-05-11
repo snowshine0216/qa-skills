@@ -54,7 +54,7 @@ KUBECONFIG_PATH="${EKS_DIR}/${NS}.kubeconfig"
 [[ -f "$KUBECONFIG_PATH" ]] || { echo "kubeconfig not found: $KUBECONFIG_PATH"; exit 1; }
 export KUBECONFIG="$KUBECONFIG_PATH"
 
-SECRET_NAME="mstr-backup-s3-credentials"
+SECRET_NAME="s3-credentials"
 BACKUP_NAME="backup-${NS}-$(date +%Y%m%d%H%M%S)"
 YAML_PATH="${EKS_DIR}/${BACKUP_NAME}.yaml"
 S3_URL="s3://${BACKUP_S3_BUCKET}/${NS}/"
@@ -63,32 +63,14 @@ echo "Namespace: $NS"
 echo "Kubeconfig: $KUBECONFIG"
 echo "S3 URL: $S3_URL"
 
-# Guardrail: backup admission webhook requires MstrEnvironment to be RUNNING.
-get_environment_status() {
-  kubectl get mstrenvironment "$NS" -n "$NS" -o jsonpath='{.status.environmentStatus}' 2>/dev/null
-}
-
-ENV_STATUS="$(get_environment_status)"
-if [[ -z "$ENV_STATUS" ]]; then
-  echo "Unable to read MstrEnvironment status for '$NS'."
-  echo "Make sure the namespace exists and kubeconfig points to the EKS cluster, then retry."
-  exit 1
-fi
-
-if [[ "$ENV_STATUS" != "RUNNING" ]]; then
-  echo "Backup skipped: environment '$NS' is not RUNNING (current: $ENV_STATUS)."
-  echo "Wait until it reaches RUNNING, then rerun: bash skills/eks-env/scripts/backup-to-s3.sh $TARGET"
-  exit 1
-fi
-
 # 1) Check if secret exists; create only if missing or credentials differ
 secret_exists() {
   kubectl get secret "$SECRET_NAME" -n "$NS" &>/dev/null
 }
 
 secret_matches_credentials() {
-  local ak=$(kubectl get secret "$SECRET_NAME" -n "$NS" -o jsonpath='{.data.accessKeyId}' | base64 -d)
-  local sk=$(kubectl get secret "$SECRET_NAME" -n "$NS" -o jsonpath='{.data.secretAccessKey}' | base64 -d)
+  local ak=$(kubectl get secret "$SECRET_NAME" -n "$NS" -o jsonpath='{.data.ACCESS_KEY}' | base64 -d)
+  local sk=$(kubectl get secret "$SECRET_NAME" -n "$NS" -o jsonpath='{.data.SECRET_KEY}' | base64 -d)
   [[ "$ak" == "$BACKUP_ACCESS_KEY" ]] && [[ "$sk" == "$BACKUP_SECRET_KEY" ]]
 }
 
@@ -101,8 +83,9 @@ if secret_exists; then
       echo "Secret '$SECRET_NAME' exists but credentials differ. Updating..."
       kubectl create secret generic "$SECRET_NAME" \
         -n "$NS" \
-        --from-literal=accessKeyId="$BACKUP_ACCESS_KEY" \
-        --from-literal=secretAccessKey="$BACKUP_SECRET_KEY"
+        --from-literal=ACCESS_KEY="$BACKUP_ACCESS_KEY" \
+        --from-literal=SECRET_KEY="$BACKUP_SECRET_KEY" \
+        --dry-run=client -o yaml | kubectl apply -f -
     fi
   else
     # No credentials provided - use existing secret
@@ -115,8 +98,9 @@ else
   echo "Creating new secret '$SECRET_NAME'..."
   kubectl create secret generic "$SECRET_NAME" \
     -n "$NS" \
-    --from-literal=accessKeyId="$BACKUP_ACCESS_KEY" \
-    --from-literal=secretAccessKey="$BACKUP_SECRET_KEY"
+    --from-literal=ACCESS_KEY="$BACKUP_ACCESS_KEY" \
+    --from-literal=SECRET_KEY="$BACKUP_SECRET_KEY" \
+    --dry-run=client -o yaml | kubectl apply -f -
 fi
 
 # 2) Generate backup yaml
