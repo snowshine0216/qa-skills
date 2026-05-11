@@ -3,10 +3,39 @@
 
 ## Open a new blank document
 
+> **26.06 build (tec-l-1183620):** the legacy `evt=3001&src=mstrWeb.3001` URL redirects to the **WELCOME** page (project picker), NOT the new-document editor. The working entry on 26.06 is the **folder Create menu**:
+
 ```bash
-# Navigate to BI Web — new blank Report Services Document
-playwright-cli goto "https://<host>/MicroStrategy/servlet/mstrWeb?evt=3001&src=mstrWeb.3001"
-# Page title becomes "New Document. Strategy" (or similar) when the editor loads
+# 1. Land in the destination folder so Save defaults to it
+playwright-cli goto "$QA_BI_DEFAULT_URL/servlet/mstrWeb?evt=2001&src=mstrWeb.2001&folderID=<destinationFolderGUID>"
+
+# 2. Hover the Create link in the toolbar (snapshot first to grab the ref each session)
+playwright-cli hover <createRef>
+
+# 3. captureDomEvent-click the "New Document" anchor (which is an `<a class="item.templateDoc">` —
+#    plain `playwright-cli click` on it no-ops because the click handler is on the mstrmojo menu widget).
+playwright-cli --raw eval "() => {
+  const el = document.querySelector('a.item.templateDoc');
+  let p = el; while (p && !p.id) p = p.parentElement;
+  const w = window.mstrmojo.all[p.id];
+  const r = el.getBoundingClientRect();
+  w.captureDomEvent('click', el, { type: 'click', target: el, button: 0, clientX: r.left+5, clientY: r.top+5 });
+}"
+
+# 4. A template picker appears. Click '01 Blank Interactive Document' for an empty doc
+#    (grab its ref from a fresh snapshot first).
+playwright-cli click <blankTemplateRef>
+# Page title becomes "01 Blank Interactive Document. Strategy" once the editor loads.
+```
+
+Opening an **existing** document still works via direct URL:
+
+```bash
+# Run / Presentation Mode
+playwright-cli goto "$QA_BI_DEFAULT_URL/servlet/mstrWeb?evt=2048001&src=mstrWeb.2048001&documentID=<docGUID>"
+
+# Design / Edit Mode (toggle to Editable Mode in toolbar once loaded)
+playwright-cli goto "$QA_BI_DEFAULT_URL/servlet/mstrWeb?evt=3104&src=mstrWeb.3104&objectID=<docGUID>&rwDesignMode=1&executionMode=2"
 ```
 
 ## Document vs Dashboard — key differences
