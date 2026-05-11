@@ -1,5 +1,9 @@
 **Purpose:** Create, run, edit, and delete Personal Views of BI Web dashboards, documents, and reports — lightweight saved-state snapshots (filters, selectors, prompt answers, pivots, sorts).
+<<<<<<< Updated upstream
 **Related:** [./README.md](./README.md), [./dashboard-authoring.md](./dashboard-authoring.md), [./document-authoring.md](./document-authoring.md), [./report-authoring.md](./report-authoring.md), [../_shared/control-operations.md](../_shared/control-operations.md), [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md)
+=======
+**Related:** [./README.md](./README.md), [./dashboard-authoring.md](./dashboard-authoring.md), [./document-authoring.md](./document-authoring.md), [./report-authoring.md](./report-authoring.md), [../library/personal-views.md](../library/personal-views.md), [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md)
+>>>>>>> Stashed changes
 
 ## What a Personal View captures
 

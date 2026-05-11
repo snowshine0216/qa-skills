@@ -1,5 +1,5 @@
 **Purpose:** Map of the MicroStrategy Library surface (`/MicroStrategyLibrary/app/...`) — URL shapes, entry page, credential slot, and links to the Library-specific topic files.
-**Related:** [./system-status-banner.md](./system-status-banner.md), [./api-patterns.md](./api-patterns.md), [./report-editor.md](./report-editor.md), [./filter-panel.md](./filter-panel.md), [./preferences.md](./preferences.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
+**Related:** [./system-status-banner.md](./system-status-banner.md), [./api-patterns.md](./api-patterns.md), [./report-editor.md](./report-editor.md), [./filter-panel.md](./filter-panel.md), [./preferences.md](./preferences.md), [./subscriptions.md](./subscriptions.md), [./personal-views.md](./personal-views.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
 
 ## URL shapes
 
@@ -37,6 +37,8 @@ QA_LIBRARY_<SLOT>_PASS
 - [filter-panel.md](./filter-panel.md) — insert in-canvas filters (Element/Value, Attribute/Metric, Parameter Selector), enable Filter Panel sidebar, bind attributes, configure Search Box style, set Allow Multiple Selections / Allow Instant Search. Source: BCDA-8653 session 2026-05-03.
 - [preferences.md](./preferences.md) — Language preference requires re-login; inspect API for save confirmation.
 - [element-selector-error.md](./element-selector-error.md) — Race condition in on-canvas checkbox selectors: unchecking (All) + immediately selecting an element triggers "Cannot retrieve elements of a locked attribute" error; workaround and amplifying factors. Source: BCDA-9359.
+- [subscriptions.md](./subscriptions.md) — My Subscriptions grid layout, Subscription Type filter (9 types), Edit dialog fields by subscription kind (Bookmark vs Personal View), URL-doesn't-change SPA gotcha. Source: strategy-test session 2026-05-10.
+- [personal-views.md](./personal-views.md) — Personal View rows on the Subscriptions grid: pre-26.06 are read-only (Unsubscribe only, no click handlers — browse via `../bi-web/personal-views.md`); 26.06+ name cell becomes clickable and opens the source object with PV state applied. Source: strategy-test session 2026-05-10 + user 26.06 update.
 
 ## Cross-surface rules (read FIRST for any authoring scenario)
 

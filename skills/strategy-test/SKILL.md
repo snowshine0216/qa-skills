@@ -84,6 +84,8 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/dashboard-authoring.md](domain-skills/library/dashboard-authoring.md) — create dashboard, dataset, pages, change visualization type (full sub-type inventory), Save As
 - [domain-skills/library/filter-panel.md](domain-skills/library/filter-panel.md) — insert in-canvas filters, enable Filter Panel sidebar, add widgets into the Filter Panel sidebar
 - [domain-skills/library/search-box-selector.md](domain-skills/library/search-box-selector.md) — create a Search Box selector widget (Element/Value Filter, Style=Search Box), bind attribute via drag-and-drop (incl. failure protocol: pause and ask user), configure Allow Multiple Selections / Allow Instant Search
+- [domain-skills/library/subscriptions.md](domain-skills/library/subscriptions.md) — My Subscriptions grid columns, 9-type filter (`Personal View · History List · Cache · Alert · Mobile · Email · File · FTP · Print`), Edit dialog field map, Bookmark vs Personal View
+- [domain-skills/library/personal-views.md](domain-skills/library/personal-views.md) — Library PV rows: pre-26.06 read-only (Unsubscribe only, cells non-clickable, browse via BI Web); 26.06+ name cell becomes navigable to the source object with PV state applied
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
 - [domain-skills/webstation/user-authoring.md](domain-skills/webstation/user-authoring.md) — create users: iframe selectors, React input filling, ag-grid groups, Save modal
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
