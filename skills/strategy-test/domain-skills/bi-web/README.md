@@ -51,6 +51,8 @@ QA_BI_<SLOT>_PASS
 - [document-authoring.md](document-authoring.md) — create Report Services Document, add dataset section, handle two-OK-button quirk, save
 - [personal-views.md](personal-views.md) — create, run, edit, and delete Personal Views (saved selector/prompt/filter state) for dashboards, documents, and reports
 
+> For operating on existing canvas controls (Delete a selector / viz, Change Visualization, Sort, etc.) see the cross-surface [`_shared/control-operations.md`](../_shared/control-operations.md) — BI Web mechanic is verified there.
+
 ## TODO
 
 - [ ] Login flow specific to BI Web (if it differs from Library).

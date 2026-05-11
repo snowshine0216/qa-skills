@@ -61,3 +61,5 @@ function Ai(BQ, BO, BM, BP, BN) {
 ```
 
 **Gotcha:** Widget IDs (e.g. `mstr604`) are stable within a session but may change after a full page reload or a server upgrade. Always re-read the `on*` attribute to confirm the ID before relying on it.
+
+**Gotcha — BI Web menubar degrades.** `playwright-cli click "text=File"` (and other top-bar items like the dashboard `File` / `Insert` menus) is reliable on a fresh page but starts silently no-op'ing after the canvas has handled a few in-canvas widget operations in the same session. Symptom: the click returns success, no menu opens, and the follow-up `click "text=Create Personal View..."` fails with `does not match any elements`. Recovery: walk up from the `<span class="text">File</span>` to the nearest mstrmojo widget id and click via `captureDomEvent` — the menu opens again. Same pattern then for the menu item (`a.mstrmojo-ui-Menu-item`).

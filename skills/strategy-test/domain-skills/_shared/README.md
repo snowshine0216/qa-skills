@@ -7,6 +7,7 @@
 - [selector-recipe.md](./selector-recipe.md) — selector creation is a 4-step recipe (insert → bind → link → verify); verify via API never button visibility
 - [drag-drop-failure.md](./drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
 - [prompt-on-first-run.md](./prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
+- [control-operations.md](./control-operations.md) — operate on existing canvas controls (selectors, vizes) via the framework's kebab-menu handler closure; BI Web mechanic verified (FilterBox + VIBox: Delete, Change Visualization), Library section is a stub
 
 ## When to read
 
