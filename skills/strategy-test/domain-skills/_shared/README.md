@@ -8,6 +8,7 @@
 - [drag-drop-failure.md](./drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
 - [prompt-on-first-run.md](./prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
 - [control-operations.md](./control-operations.md) — operate on existing canvas controls (selectors, vizes) via the framework's kebab-menu handler closure; BI Web mechanic verified (FilterBox + VIBox: Delete, Change Visualization), Library section is a stub
+- [dashboard-formatting.md](./dashboard-formatting.md) — dashboard-level formatting (Theme, Palette, Dashboard Formatting Properties dialog); captured by Personal Views; BI Web verified, Library stub
 
 ## When to read
 
