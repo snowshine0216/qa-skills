@@ -41,6 +41,8 @@ playwright-cli click "text=Document Home"
 playwright-cli click "[title='Create Personal View']"
 ```
 
+> **26.06 documents:** the **Document Home** submenu exposes `Create Personal View` **only when the document is in Editable Mode** (the third toggle in the toolbar after Presentation Mode / Design / Editable Mode). From Design, click `Editable Mode` first → click `Document Home` → submenu now includes `Add to History List / Create Personal View / Share... / Print / Send Now... / Schedule Delivery / Excel / Export / Full Screen Mode`. The PV dialog is a native HTML form (textbox `Name:` + native `<button>OK`), unlike the dashboard PV dialog's `mstrmojo-WebButton` OK — `playwright-cli fill <textboxRef>` / `playwright-cli click <okBtnRef>` work directly without `captureDomEvent`. Used to build PV_Document against DOC_BaseReport (BCDA-9155).
+
 ### Report (toolbar icon)
 ```bash
 # The toolbar icon is available after the report runs
@@ -161,7 +163,27 @@ playwright-cli click "button:has-text('OK')"
 - **Manipulations must come through the framework update bus to be captured.** Programmatic mutations via JS that bypass the widget's own command path (e.g. `list.singleSelect(idx)`, `widget.set('selectedIndex', ...)`, directly setting `value`) update the model but do NOT fire the manipulation event the dashboard records into the PV. The saved PV will replay as the BASELINE state, not as your intended captured state.
   - **Path that DOES capture (preferred):** invoke the widget's own kebab-menu item closure — `widget.menuBtnInfo.menuCfg.menus.find(m => m.n === "Delete").fn()` (and analogues for Sort, Include/Exclude, etc.). This runs the exact code a real menu click would, going through `createDeleteUpdate` and the update bus. Used to build PV_RemoveControl_Single/Double/Triple, PV_RemoveViz, and PV_ChangeViz — see [../_shared/control-operations.md](../_shared/control-operations.md) for the full recipe and BI Web ↔ Library framing.
   - **Other paths that DO capture:** Undo / Redo via the toolbar `.item.btn.undo` / `.item.btn.redo` buttons (clicked through `captureDomEvent`), Insert Viz Gallery + variant tile (real mouse coords), File-menu Create Personal View dialog.
-  - **Paths that still need a real human click (so far):** Selector value selection (LinkList `.item-wrapper` click) — the LinkList's `singleSelect` is a model mutation with no equivalent menu-handler closure to invoke. If you find a programmatic path, capture it in `drafts/inbox.md`.
+  - **Filter / selector value selection via `captureDomEvent` on the LinkList widget DOES capture** when the FilterBox is a freshly-inserted Element/Value Filter (see [./filter-panel.md](./filter-panel.md) Step 1–4 to build the dashboard). The LinkList's `onclick` reads the target element's `idx` attribute via `getItemFromTarget`, then routes through `doItemSelect → singleSelect` AND fires the FilterBox's manipulation-tracking listener. Used to build PV_ChangeFilter on DSH_BasicFilter (Region multi-select):
+
+    ```javascript
+    const fb = Object.values(window.mstrmojo.all).find(
+      w => w?.cssClass === 'mstrmojo-FilterBox' && w.domNode?.offsetHeight > 0 && w.title === 'Region');
+    const ll = fb.domNode.querySelector('.mstrmojo-vi-sel-LinkList');
+    let llp = ll; while (llp && !llp.id) llp = llp.parentElement;
+    const llW = window.mstrmojo.all[llp.id];
+
+    const norm = s => s.replace(/\xA0/g, ' ').trim();
+    const wrapper = Array.from(ll.querySelectorAll('.item-wrapper'))
+      .filter(e => e.offsetHeight > 0)
+      .find(e => norm(e.textContent) === 'Central');
+    const r = wrapper.getBoundingClientRect();
+    llW.captureDomEvent('click', wrapper, { type: 'click', target: wrapper, button: 0, clientX: r.left+r.width/2, clientY: r.top+r.height/2 });
+    ```
+
+    Verify by reading `llW.getSelectedItems().map(i => i.n)` and the grid's text content — the bound viz re-renders with the filter applied. **Notes:** (1) `singleSelect(idx)` and real-mouse pixel clicks at the wrapper rect both still fail to capture — `captureDomEvent` on the LinkList widget itself is the working path. (2) On a multi-select FilterBox, the first click off baseline TOGGLES rather than single-selects, so the captured PV may represent a "all-except-X" state rather than "only X". Plan the click sequence accordingly.
+  - **Paths that still need a real human click (so far):**
+    - **FormattingSize on freeform overlay** (VITextBox font-size or width/height) — driving the Format → Textbox Options Increase/Decrease Value spinbutton increments `aria-valuenow` (e.g. 10pt → 15pt) but never fires the FormattingSize update; the resulting PV replays at the baseline font size. The Title and Container panel has no explicit width/height fields; size is canvas-resizer territory. Likely path that DOES capture: a real-cursor drag on the on-canvas resizer handles after selecting the textbox — not yet verified. If you find a programmatic path, capture it in `drafts/inbox.md`.
 - **Entry point differs by mode.** A document opened in Design Mode uses "Document Home" → toolbar icon; Presentation Mode uses the hamburger menu. Confirm the current mode before scripting.
 - **My Subscriptions is the only run surface.** Personal Views do not appear in shared folder trees — only in the user's My Subscriptions page under "Personal View Subscriptions".
 - **Per-user scope.** Personal Views belong to the authenticated user. Admin-level browser automation needs a user account that can receive subscriptions.
+- **Sibling PVs from the same dashboard are independent reads.** Building a second PV from a dashboard (e.g. PV_Sibling_Same_Dashboard from DSH_BasicGrid, after PV_RemoveControl_Single is already saved) does NOT require deleting or accounting for the prior PV. Each `evt=3140&documentID=...` open starts from the dashboard's persisted baseline — prior PVs have zero effect on the editor state. Useful for "cross-PV isolation" or cache-isolation fixture sets that need multiple PVs off one dashboard.
