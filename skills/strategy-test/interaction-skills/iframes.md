@@ -1,9 +1,18 @@
 **Purpose:** Cross-origin/iframe isolation in MicroStrategy SPAs — the admin-modeling editor runs inside its own iframe, which breaks naive assumptions about locale inheritance, modal parentage, and `contentDocument` access.
-**Related:** [../domain-skills/webstation/custom-application-banner.md](../domain-skills/webstation/custom-application-banner.md), [./dialogs.md](./dialogs.md), [../domain-skills/library/system-status-banner.md](../domain-skills/library/system-status-banner.md)
+**Related:** [../domain-skills/webstation/custom-application-banner.md](../domain-skills/webstation/custom-application-banner.md), [../domain-skills/webstation/attribute-editor.md](../domain-skills/webstation/attribute-editor.md), [../domain-skills/webstation/schema-lock.md](../domain-skills/webstation/schema-lock.md), [./dialogs.md](./dialogs.md), [../domain-skills/library/system-status-banner.md](../domain-skills/library/system-status-banner.md)
 
 ## The boundary
 
-The admin-modeling SPA at `/MicroStrategyLibrary/apps/admin-modeling` renders its editor UI **inside its own iframe**. The Library shell wraps it but does not share JS execution context, locale state, or event listeners with it.
+The admin-modeling SPA at `/MicroStrategyLibrary/apps/admin-modeling` renders each editor UI **inside its own iframe**. The Library shell wraps them but does not share JS execution context, locale state, or event listeners. Iframe ids are stable and route-dependent:
+
+| Route | Iframe ids present |
+|---|---|
+| `#/objects` | `globalSearch`, `objectsBlade` (+ `attributeEditor` after right-click → Edit on an attribute) |
+| `#/schemas` | `globalSearch`, `sfModelingView` |
+| `#/application/<id>?windowId=...` | application editor iframe |
+| `#/create-user` / `#/users` | `userEditorWindow` |
+
+Reach into a specific editor by id: `document.getElementById("<id>").contentDocument`. Direct deep-link navigation to an editor route does NOT mount its iframe — the SPA only constructs editor iframes when the route is triggered by a UI action (right-click → Edit, click + New, etc.). See [../domain-skills/webstation/attribute-editor.md](../domain-skills/webstation/attribute-editor.md) for the attribute-editor case.
 
 ## Locale does NOT inherit
 
@@ -47,4 +56,4 @@ idoc.querySelector('<your-selector>');
 
 ## Evidence
 
-BCIN-2681 sc-21 (locale iframe isolation), sc-01 (User Comments modal in parent doc).
+BCIN-2681 sc-21 (locale iframe isolation), sc-01 (User Comments modal in parent doc). BCIN-7624 (admin-modeling iframe map across `#/objects`, `#/schemas` routes; direct-URL navigation does not mount the attribute editor iframe).

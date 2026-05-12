@@ -1,9 +1,9 @@
 **Purpose:** Modal dialogs in MicroStrategy SPAs — the User Comments save modal renders in the PARENT document (outside the admin-modeling iframe), and live-validation dialogs exist only as CSS class changes on inputs (no toast/inline text).
-**Related:** [../domain-skills/webstation/custom-application-banner.md](../domain-skills/webstation/custom-application-banner.md), [./iframes.md](./iframes.md)
+**Related:** [../domain-skills/webstation/custom-application-banner.md](../domain-skills/webstation/custom-application-banner.md), [../domain-skills/webstation/user-authoring.md](../domain-skills/webstation/user-authoring.md), [../domain-skills/webstation/attribute-editor.md](../domain-skills/webstation/attribute-editor.md), [./iframes.md](./iframes.md)
 
 ## User Comments save modal — renders in PARENT document
 
-Clicking Save in the application editor opens a `User Comments` modal rendered in the **PARENT document** (outside the admin-modeling iframe). Query its OK button via `document.querySelectorAll` — NOT via the iframe's `contentDocument`.
+Clicking Save in any admin-modeling editor (application editor, user editor, attribute editor, etc.) opens a `User Comments` modal rendered in the **PARENT document** (outside the editor iframe). Query its OK button via `document.querySelectorAll` — NOT via the iframe's `contentDocument`.
 
 ```javascript
 // Correct — from the parent frame
@@ -47,4 +47,4 @@ If the dialog does not match any of the above patterns, capture to `drafts/inbox
 
 ## Evidence
 
-BCIN-2681 sc-01 (User Comments modal in parent doc), sc-14 (live-validation error class, no inline text).
+BCIN-2681 sc-01 (User Comments modal in parent doc — application editor), sc-14 (live-validation error class, no inline text). BCFR-3695 (User Comments modal — user editor). BCIN-7624 (User Comments modal — attribute editor) — three independent editors confirm the parent-document rule is universal across admin-modeling.

@@ -88,6 +88,8 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/personal-views.md](domain-skills/library/personal-views.md) — Library PV rows: pre-26.06 read-only (Unsubscribe only, cells non-clickable, browse via BI Web); 26.06+ name cell becomes navigable to the source object with PV state applied
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
 - [domain-skills/webstation/user-authoring.md](domain-skills/webstation/user-authoring.md) — create users: iframe selectors, React input filling, ag-grid groups, Save modal
+- [domain-skills/webstation/attribute-editor.md](domain-skills/webstation/attribute-editor.md) — duplicate / rename attributes; set Element display (Unlocked, Locked, Limit); iframe map (`objectsBlade` + `attributeEditor`); the only browser surface that can edit Element display
+- [domain-skills/webstation/schema-lock.md](domain-skills/webstation/schema-lock.md) — diagnose `Schema ... cannot be modified` 500s + in-editor lock banner; release via Schemas page Unlock (in-editor `Enable Editing` returns 400 and does not work)
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
 - [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — BI Web dashboard *lifecycle*: create, add/remove datasets, add visualizations, bind data, save (incl. 26.06 HTML Save As page)
 - [domain-skills/bi-web/structural-authoring.md](domain-skills/bi-web/structural-authoring.md) — BI Web chapters / pages / freeform overlays: Insert Page, Insert Chapter, rename via EditableLabel, insert TextBox/Shape overlay
