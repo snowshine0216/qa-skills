@@ -1,5 +1,5 @@
 **Purpose:** Map of the Webstation surface (admin-modeling SPA at `/MicroStrategyLibrary/apps/admin-modeling`) — iframe structure, entry page, credential slot, and cross-links to editor-UI topics.
-**Related:** [./custom-application-banner.md](./custom-application-banner.md), [./application-url-pattern.md](./application-url-pattern.md), [../library/README.md](../library/README.md), [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md)
+**Related:** [./custom-application-banner.md](./custom-application-banner.md), [./application-url-pattern.md](./application-url-pattern.md), [./user-authoring.md](./user-authoring.md), [./attribute-editor.md](./attribute-editor.md), [./schema-lock.md](./schema-lock.md), [../library/README.md](../library/README.md), [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md)
 
 ## URL shape
 
@@ -35,3 +35,5 @@ In most labs, Library and Webstation share the same admin user — caller can re
 - [custom-application-banner.md](./custom-application-banner.md) — editor UI for the System Status banner: STATUS MESSAGE section on General tab, TZ dropdown, schedule time inputs, required-field UI gaps. Source: BCIN-2681.
 - [application-url-pattern.md](./application-url-pattern.md) — constructing `/app/config/<id>` after Save; where to find the application ID; why editor URLs don't render the published app. Source: admin-modeling-application-url.
 - [user-authoring.md](./user-authoring.md) — create/edit MicroStrategy users: iframe access, React input filling, required-field order, User Groups ag-grid, Save → User Comments modal. Source: BCFR-3695.
+- [attribute-editor.md](./attribute-editor.md) — duplicate / rename / set Element display (Unlocked, Locked, Limit) for attributes; iframe map (`objectsBlade` + `attributeEditor`); full save → User Comments flow; the only browser surface that can change Element display (BI Web cannot). Source: BCIN-7624.
+- [schema-lock.md](./schema-lock.md) — diagnose `Schema ... cannot be modified` 500s and the in-editor lock banner; release via Schemas page Unlock (NOT the in-editor `Enable Editing` button — that returns 400). Source: BCIN-7624.
