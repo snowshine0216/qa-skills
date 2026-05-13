@@ -9,6 +9,7 @@
 - [prompt-on-first-run.md](./prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
 - [control-operations.md](./control-operations.md) — operate on existing canvas controls (selectors, vizes) via the framework's kebab-menu handler closure; BI Web mechanic verified (FilterBox + VIBox: Delete, Change Visualization), Library section is a stub
 - [dashboard-formatting.md](./dashboard-formatting.md) — dashboard-level formatting (Theme, Palette, Dashboard Formatting Properties dialog); captured by Personal Views; BI Web verified, Library stub
+- [visualization-catalog.md](./visualization-catalog.md) — viz-type taxonomy, per-type data slots, and the "double-click + re-find between binds" binding rule (BI Web + Library)
 
 ## When to read
 
