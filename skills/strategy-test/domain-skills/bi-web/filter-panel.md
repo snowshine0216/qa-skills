@@ -193,7 +193,7 @@ Each `insertFlt` click adds a new widget — the dropdown closes after each pick
 
 ### Evidence
 
-BCDA-9155 fixture creation, 2026-05-10 (tec-l-1183620). Confirmed:
+<run-id> fixture creation, 2026-05-10 (tec-l-1183620). Confirmed:
 - `.item.mb.insertFlt` opens a 3-item dropdown (Element/Value Filter, Attribute/Metric Selector, Panel Selector).
 - Pixel-coord `mousemove → mousedown → nudge → via-point → drop → mouseup` reliably binds attributes; `playwright-cli drag` does not.
 - Right-click attribute → "Add to Filter" produces the wrong widget family (filter shelf search box, not a canvas selector).
