@@ -101,4 +101,4 @@ playwright-cli --raw eval "() => ({
 ## Common across all three flows
 
 - Mid-flow `OK` error dialogs appear when a structural action collides with a pending undo/redo step (e.g. inserting a chapter immediately after a failed bind). Dismiss via the OK button (`button "OK"` in a `mstrmojo-Dialog`) and re-attempt. State BEFORE the failed step is preserved.
-- After every structural change, the toolbar masks (`.mstrmojo-VIDND-mask`) sometimes linger and block menu clicks — see [./dashboard-authoring.md](./dashboard-authoring.md) § "Save dialog — clear the VIDND mask first" for the clear snippet (works for any post-structural-action menu, not just Save).
+- After every structural change, the toolbar masks (`.mstrmojo-VIDND-mask`) sometimes linger and block menu clicks — see [./dashboard-save.md](./dashboard-save.md) § "Clear the VIDND mask first" for the clear snippet (works for any post-structural-action menu, not just Save).
