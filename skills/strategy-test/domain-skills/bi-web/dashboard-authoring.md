@@ -1,10 +1,11 @@
-**Purpose:** BI Web dashboard *lifecycle* — create a dashboard, add / remove datasets, add visualizations, bind data, save (incl. 26.06 HTML Save As page), plus durable findings about toolbar accessibility, derived-attribute baking, and selector renaming.
-**Related:** [./README.md](./README.md), [./filter-panel.md](./filter-panel.md), [./object-browser.md](./object-browser.md), [./report-authoring.md](./report-authoring.md), [./personal-views.md](./personal-views.md), [../library/dashboard-authoring.md](../library/dashboard-authoring.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
+**Purpose:** BI Web dashboard *lifecycle* — create a dashboard, add / remove datasets, add visualizations, bind data, and capture durable findings about toolbar accessibility, derived-attribute baking, and selector renaming. For save mechanics and Save As flows (including the 26.06 HTML Save As page), see [./dashboard-save.md](./dashboard-save.md).
+**Related:** [./README.md](./README.md), [./filter-panel.md](./filter-panel.md), [./object-browser.md](./object-browser.md), [./report-authoring.md](./report-authoring.md), [./personal-views.md](./personal-views.md), [../library/dashboard-authoring.md](../library/dashboard-authoring.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [./dashboard-save.md](./dashboard-save.md), [../_shared/visualization-catalog.md](../_shared/visualization-catalog.md)
 **Cross-surface rules (read FIRST):**
 - [../_shared/dashboard-preflight.md](../_shared/dashboard-preflight.md) — required dataset decision before any "Create Dashboard" click
 - [../_shared/selector-recipe.md](../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
 - [../_shared/drag-drop-failure.md](../_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
 - [../_shared/prompt-on-first-run.md](../_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
+- [../_shared/visualization-catalog.md](../_shared/visualization-catalog.md) — viz-type taxonomy, per-type data slots, and the double-click + re-find binding rule
 
 > **Pre-flight required:** see [`../_shared/dashboard-preflight.md`](../_shared/dashboard-preflight.md) before any "Create Dashboard" / "New Dashboard" click. Wrong-dataset rebuilds are expensive.
 
@@ -222,16 +223,9 @@ playwright-cli dblclick "text=Profit1"
 
 > **dblclick failure note:** `playwright-cli dblclick "text=Revenue"` errored on this run because "Revenue" matched multiple visible elements (column header + dataset panel + grid cell). Use a unique-text item (e.g. `Profit1`, `Cost`) or fall back to `captureDomEvent('dblclick', ...)` on the dataset widget. Two consecutive `mousedown / mouseup` pairs at the dataset coords do NOT count as a dblclick — the framework requires a real `dblclick` event.
 
-> **Dataset item names contain non-breaking space (`\xA0`), not regular space.** Items like `Call Center` render identically but `e.textContent.trim() === 'Call Center'` returns `false` because the literal in source uses `\x20` while the DOM holds `\xA0`. The `.find(...)` returns `undefined`, even though `console.log` of the array looks correct. Always normalize before comparing item-name text:
->
-> ```javascript
-> const norm = (s) => s.replace(/\xA0/g, ' ').trim();
-> const el = items.find(e => norm(e.textContent) === 'Call Center');
-> ```
->
-> Same gotcha affects the Save Dashboard `<select>` option text (deeper breadcrumb entries get leading NBSP padding instead of spaces) — trim and replace NBSP before any equality check.
+> **Dataset item names use non-breaking space (`\xA0`), not regular space.** `e.textContent.trim() === 'Call Center'` returns `false` — normalize before comparing: `const norm = (s) => s.replace(/\xA0/g, ' ').trim()`. Also affects Save As `<select>` option breadcrumb text.
 
-> **Re-find the VIUnitList widget between binds.** The dataset-panel `mstrmojo-VIUnitList` widget is destroyed and recreated after each successful `doubleClickItem`. The original widget id (e.g. `mstr108`) becomes invalid and `window.mstrmojo.all['<oldId>']` returns undefined; reusing the stale id on the next bind throws inside `submitUndoRedoUpdates → handleError`. Always re-locate by `cssClass.includes('VIUnitList')` + item-name check between binds:
+> **Re-find the VIUnitList widget between binds** — the dataset-panel `mstrmojo-VIUnitList` widget is destroyed and recreated after each successful `doubleClickItem`; reusing the stale id throws inside `submitUndoRedoUpdates → handleError`. Cross-surface rule: [`../_shared/visualization-catalog.md`](../_shared/visualization-catalog.md) § "Binding rule". Re-locate by `cssClass.includes('VIUnitList')` + item-name check between binds:
 >
 > ```javascript
 > () => {
@@ -245,60 +239,10 @@ playwright-cli dblclick "text=Profit1"
 > }
 > ```
 
-## Save dialog — clear the VIDND mask first
+## Save flow
 
-After completing Step 4 of selector creation (Select Target → commit), `.mstrmojo-VIDND-mask` overlays linger with `display: block` and intercept pointer events on the menubar. `playwright-cli click "text=File"` then retries with `<div class="mstrmojo-VIDND-mask masked"></div> intercepts pointer events`. Pressing Escape does NOT clear them.
+The Save flow lives in a dedicated file because the 26.06 surface uses a full HTML form rather than an in-canvas mstrmojo dialog:
 
-```bash
-playwright-cli --raw eval "() => {
-  Array.from(document.querySelectorAll('.mstrmojo-VIDND-mask')).filter(m => m.offsetHeight > 0).forEach(m => m.style.display = 'none');
-  return 'masks cleared';
-}"
-playwright-cli click "text=File" && playwright-cli click "text=Save As..."
-```
-
-The Save As dialog defaults to `My Reports`. Switch to `Shared Reports` via the location combobox, then double-click into the target folder. The OK button has no stable ref — read it from `playwright-cli snapshot` (e.g. `e91`) right before clicking; bare `text=OK` finds nothing because the button uses a `<button>` element wrapping a `<generic>` text node.
-
-### Save As page on 26.06 — full HTML form, NOT a mstrmojo dialog
-
-On 26.06 (tec-l-1183620), `File > Save As…` does NOT open an in-canvas mstrmojo dialog. The dashboard editor navigates to a separate page (title: `Save Dashboard. Strategy`, URL drops the `evt=` query). It is a classic HTML form. Drive it with native selectors:
-
-```bash
-# 1. Set destination folder via the native <select name="oeFolderID">.
-#    The option text matches the folder name; visible options come from the
-#    existing breadcrumb chain — pick the deepest one available rather than
-#    walking step-by-step. Trailing whitespace may pad displayed names.
-playwright-cli select "select[name=oeFolderID]" "<project>"
-
-# 2. Set the object name (input is `saveAsReportName`, prefilled "New Dashboard").
-playwright-cli fill "input[name=saveAsReportName]" "DSH_MultiDataset"
-
-# 3. Click the OK submit button. Its `name` attribute is dynamically generated
-#    per-page-load (e.g. name="26005"); read it from the SaveReport form first:
-#      document.forms.SaveReport.querySelector('input[type=submit][value=OK]').name
-playwright-cli click "input[name='<dynamicName>']"
-
-# 4. Post-save: page renders 'Run newly saved dashboard' / 'Return to original dashboard'.
-playwright-cli click "input[value='Run newly saved dashboard']"
-```
-
-**Why:** The earlier "Switch to Shared Reports via the location combobox, then double-click into the target folder" path describes Library, not BI Web 26.06. On 26.06, the breadcrumb-aware native `<select>` is faster and avoids the dblclick / pagination dance entirely. If the target folder is NOT in the prefilled options, the agent must navigate via a different entry (e.g. open the folder before invoking Save As) — the picker only lists the breadcrumb chain.
-
-> **Folder `<select>` duplicate-option hang.** The `oeFolderID` options can contain duplicates (e.g. `Shared Reports` appears twice with the same GUID when the breadcrumb chain re-enters Shared Reports). `playwright-cli select "select[name=oeFolderID]" "<label>"` then enters a retry loop (`retrying select option action — waiting 500ms`) because Playwright cannot uniquely resolve the option by visible label. Set the value directly via JS using the folder GUID:
->
-> ```javascript
-> () => {
->   const sel = document.querySelector('select[name=oeFolderID]');
->   sel.value = '<destinationFolderGUID>';
->   sel.dispatchEvent(new Event('change', { bubbles: true }));
->   return { selectedFolder: sel.value, selectedText: sel.options[sel.selectedIndex]?.text };
-> }
-> ```
->
-> Discover GUIDs by `Array.from(sel.options).map(o => ({ value: o.value, text: o.text.trim() }))` — leading whitespace encodes breadcrumb depth, so always trim before matching.
-
-> **ObjectBrowser dialog reference:** widget map, search vs browse, pagination → see [`./object-browser.md`](./object-browser.md).
-
-> **Selector / Filter widget creation:** see [`./filter-panel.md`](./filter-panel.md) for the full Insert / Bind / Link / Verify recipe (BI Web specifics) and [`../_shared/selector-recipe.md`](../_shared/selector-recipe.md) for the cross-surface 4-step rule.
+> **See [`./dashboard-save.md`](./dashboard-save.md)** — clear the VIDND mask, drive the 26.06 HTML Save As form (folder `<select>`, `saveAsReportName`, dynamic submit-button name), and handle the folder duplicate-option hang.
 
 > **Prompt panel re-presents on first run after Save As:** see [`../_shared/prompt-on-first-run.md`](../_shared/prompt-on-first-run.md). Includes the BI Web example.

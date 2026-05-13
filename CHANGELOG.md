@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.3.0] - 2026-05-13
+
+### Added
+- **`_shared/visualization-catalog.md`** (`strategy-test`): Cross-surface viz-type taxonomy — all gallery types, per-type data slots (Grid/Bar/KPI/Time Series/Map), and the "double-click + re-find between binds" rule. Agents can now look up what data to supply before touching the viz picker.
+- **`bi-web/dashboard-save.md`** (`strategy-test`): Dedicated file for BI Web Save mechanics — clearing the VIDND mask after selector commits, and driving the 26.06 HTML Save As form (`oeFolderID` select, `saveAsReportName`, dynamic submit-button name, duplicate-option hang fix).
+- **`eks-env` v2 AI config flow**: `set-aiconfig-v2.sh` and updated `references/aiconfig.md` support the 26.05+ `spec.aiConfigSecret` operator pattern. Agents can now configure the user-owned secret (`ai-config-<alias>`) with both `aiConfig` and `llm_cloud_config` keys without risking `FieldManagerConflict` on operator-owned secrets.
+
+### Changed
+- **`bi-web/dashboard-authoring.md`** slimmed: save section replaced by a cross-link to `dashboard-save.md`; viz inventory replaced by a cross-link to `_shared/visualization-catalog.md`. File is now lifecycle-only (create, add/remove datasets, add viz, bind data).
+- **`library/dashboard-authoring.md`** slimmed: viz type inventory and data-slot tables moved to the shared catalog; file retains Library-specific bind mechanics and Save As flow.
+- **Topic auto-promotion disabled** (`strategy-test`): `shouldPromoteToFolder` now unconditionally returns `false`. Files remain authoritative at `<topic>.md` regardless of size; folder splits are editorial decisions, not automatic.
+- **`relatedLinks.mjs`** supports both `Related:` (plain) and `**Related:**` (bold-markdown) header formats. Format is detected per-file and preserved on update; new files default to bold-markdown.
+
 ## [0.15.2.0] - 2026-05-10
 
 ### Added
