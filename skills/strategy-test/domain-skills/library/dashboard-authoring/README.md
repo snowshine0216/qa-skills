@@ -1,12 +1,12 @@
 **Purpose:** End-to-end workflows for creating and configuring Dashboards (Dossiers) in Library — dataset selection, page management, visualization type changes, and Save As to a specific folder.
-**Related:** [./document-authoring.md](./document-authoring.md), [./report-authoring.md](./report-authoring.md), [./filter-panel.md](./filter-panel.md), [./search-box-selector.md](./search-box-selector.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md)
+**Related:** [../document-authoring.md](../document-authoring.md), [../report-authoring.md](../report-authoring.md), [../filter-panel.md](../filter-panel.md), [../search-box-selector.md](../search-box-selector.md), [../../../workflows/report-based-authoring.md](../../../workflows/report-based-authoring.md), [../../../interaction-skills/waits.md](../../../interaction-skills/waits.md)
 **Cross-surface rules (read FIRST):**
-- [../_shared/dashboard-preflight.md](../_shared/dashboard-preflight.md) — required dataset decision before any "Create New" → "Dashboard" click
-- [../_shared/selector-recipe.md](../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
-- [../_shared/drag-drop-failure.md](../_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
-- [../_shared/prompt-on-first-run.md](../_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
+- [../../_shared/dashboard-preflight.md](../../_shared/dashboard-preflight.md) — required dataset decision before any "Create New" → "Dashboard" click
+- [../../_shared/selector-recipe.md](../../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
+- [../../_shared/drag-drop-failure.md](../../_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
+- [../../_shared/prompt-on-first-run.md](../../_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
 
-> **Pre-flight required:** see [`../_shared/dashboard-preflight.md`](../_shared/dashboard-preflight.md) before any "Create New" → "Dashboard" click. The "Blank Dashboard" path also forces a dataset choice on first save.
+> **Pre-flight required:** see [`../../_shared/dashboard-preflight.md`](../../_shared/dashboard-preflight.md) before any "Create New" → "Dashboard" click. The "Blank Dashboard" path also forces a dataset choice on first save.
 ## Library dashboard toolbar uses tabindex=0 for enabled controls and tabindex=-1 for disabled controls — Tab traversal correctly skips disabled buttons, but disabled controls REMAIN programmatically focusable via .focus() and remain inert (Enter/Space no-op) when force-focused.
 
 ```text
@@ -137,12 +137,12 @@ playwright-cli dblclick e<metric-ref>  # e.g. "Number of Flights"
 
 ## Selector creation is a 4-step recipe
 
-> See [`../_shared/selector-recipe.md`](../_shared/selector-recipe.md) for the cross-surface recipe and the verify-via-API rule.
+> See [`../../_shared/selector-recipe.md`](../../_shared/selector-recipe.md) for the cross-surface recipe and the verify-via-API rule.
 
 **Library mapping:**
-- Step 1 (Insert) and Step 2 (Bind) → see [`./filter-panel.md`](./filter-panel.md) (canvas Insert toolbar `data-feature-id` flow + drag-and-drop binding).
+- Step 1 (Insert) and Step 2 (Bind) → see [`../filter-panel.md`](../filter-panel.md) (canvas Insert toolbar `data-feature-id` flow + drag-and-drop binding).
 - Step 3 (Link) on Library is implicit: filter widgets auto-target all on-page visualizations by default. Use the per-viz target editor only when targeting a subset.
-- Step 4 (Verify) → see [`./search-box-selector.md`](./search-box-selector.md) § "Verify the widget is configured correctly" + [`./filter-panel.md`](./filter-panel.md) § "Confirm search box filter is ready".
+- Step 4 (Verify) → see [`../search-box-selector.md`](../search-box-selector.md) § "Verify the widget is configured correctly" + [`../filter-panel.md`](../filter-panel.md) § "Confirm search box filter is ready".
 
 ## Visualization-specific data slots
 

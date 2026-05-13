@@ -1,5 +1,5 @@
 **Purpose:** How Personal Views (PVs) appear on the Library Subscriptions grid — what's clickable, what isn't, and why they're effectively read-only here.
-**Related:** [./README.md](./README.md), [./subscriptions.md](./subscriptions.md), [../bi-web/personal-views.md](../bi-web/personal-views.md)
+**Related:** [../personal-views.md](../personal-views.md), [../subscriptions.md](../subscriptions.md), [../../bi-web/personal-views.md](../../bi-web/personal-views.md)
 ## PV_RemoveDataset replay: graceful degrade is consistent across both surfaces (single dataset bound, no JS crash, no infinite spinner) BUT the dependent visualization renders DIFFERENT empty-state UIs per surface. Library Viz 2 (mstr138) renders an empty <table> with one empty <cell> (no placeholder text, no error mask visible) — 106 descendants but zero data cells. BI Web Viz 2 (mstr209) renders an explicit placeholder: 'Grid — Add 1 or more attributes and/or 1 or more metrics' (also 106 descendants, 0 data cells). Both Viz 1 instances render data normally (Library 403 cells, BI Web 403 cells). PASS overall — both surfaces drop the removed dataset cleanly and dependent vizes degrade without crashing — but the surface-specific empty-state UI is a real divergence worth documenting (Library is silent / blank-cell, BI Web is explicit placeholder).
 
 ```text

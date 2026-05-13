@@ -1,12 +1,12 @@
 **Purpose:** BI Web dashboard *lifecycle* — create a dashboard, add / remove datasets, add visualizations, bind data, save (incl. 26.06 HTML Save As page).
-**Related:** [./README.md](./README.md), [./filter-panel.md](./filter-panel.md), [./object-browser.md](./object-browser.md), [./report-authoring.md](./report-authoring.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
+**Related:** [../README.md](../README.md), [../filter-panel.md](../filter-panel.md), [../object-browser.md](../object-browser.md), [../report-authoring.md](../report-authoring.md), [../../../workflows/report-based-authoring.md](../../../workflows/report-based-authoring.md), [../../../interaction-skills/mstrmojo-events.md](../../../interaction-skills/mstrmojo-events.md), [../../../interaction-skills/session-handling.md](../../../interaction-skills/session-handling.md)
 **Cross-surface rules (read FIRST):**
-- [../_shared/dashboard-preflight.md](../_shared/dashboard-preflight.md) — required dataset decision before any "Create Dashboard" click
-- [../_shared/selector-recipe.md](../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
-- [../_shared/drag-drop-failure.md](../_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
-- [../_shared/prompt-on-first-run.md](../_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
+- [../../_shared/dashboard-preflight.md](../../_shared/dashboard-preflight.md) — required dataset decision before any "Create Dashboard" click
+- [../../_shared/selector-recipe.md](../../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
+- [../../_shared/drag-drop-failure.md](../../_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop
+- [../../_shared/prompt-on-first-run.md](../../_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
 
-> **Pre-flight required:** see [`../_shared/dashboard-preflight.md`](../_shared/dashboard-preflight.md) before any "Create Dashboard" / "New Dashboard" click. Wrong-dataset rebuilds are expensive.
+> **Pre-flight required:** see [`../../_shared/dashboard-preflight.md`](../../_shared/dashboard-preflight.md) before any "Create Dashboard" / "New Dashboard" click. Wrong-dataset rebuilds are expensive.
 ## BI Web toolbar .item.btn elements have NO tabindex, NO role=button, NO aria-label — they are plain divs with click handlers and are not keyboard-focusable AT ALL (neither enabled nor disabled). Force-focus via .focus() also fails to land on them (focused element stays unchanged). Disabled controls are thus inert by design, but so are enabled ones — a broader accessibility gap relative to Library.
 
 ```text
@@ -57,7 +57,7 @@ w.captureDomEvent('click', el, { type: 'click', target: el, button: 0, clientX: 
 playwright-cli select "<comboboxRef>" "Shared Reports"
 
 # 5. Double-click the target folder to navigate (folder name search does NOT work — paginate or scroll).
-playwright-cli dblclick "text=BCDA-9155"
+playwright-cli dblclick "text=<project>"
 
 # 6. Single-click the report to highlight, then click Select.
 #    "Select" matches BOTH the dialog button AND a global toolbar item — use captureDomEvent
@@ -234,7 +234,7 @@ On 26.06 (tec-l-1183620), `File > Save As…` does NOT open an in-canvas mstrmoj
 #    The option text matches the folder name; visible options come from the
 #    existing breadcrumb chain — pick the deepest one available rather than
 #    walking step-by-step. Trailing whitespace may pad displayed names.
-playwright-cli select "select[name=oeFolderID]" "BCDA-9155"
+playwright-cli select "select[name=oeFolderID]" "<project>"
 
 # 2. Set the object name (input is `saveAsReportName`, prefilled "New Dashboard").
 playwright-cli fill "input[name=saveAsReportName]" "DSH_MultiDataset"
@@ -263,9 +263,9 @@ playwright-cli click "input[value='Run newly saved dashboard']"
 >
 > Discover GUIDs by `Array.from(sel.options).map(o => ({ value: o.value, text: o.text.trim() }))` — leading whitespace encodes breadcrumb depth, so always trim before matching.
 
-> **ObjectBrowser dialog reference:** widget map, search vs browse, pagination → see [`./object-browser.md`](./object-browser.md).
+> **ObjectBrowser dialog reference:** widget map, search vs browse, pagination → see [`../object-browser.md`](../object-browser.md).
 
-> **Selector / Filter widget creation:** see [`./filter-panel.md`](./filter-panel.md) for the full Insert / Bind / Link / Verify recipe (BI Web specifics) and [`../_shared/selector-recipe.md`](../_shared/selector-recipe.md) for the cross-surface 4-step rule.
+> **Selector / Filter widget creation:** see [`../filter-panel.md`](../filter-panel.md) for the full Insert / Bind / Link / Verify recipe (BI Web specifics) and [`../../_shared/selector-recipe.md`](../../_shared/selector-recipe.md) for the cross-surface 4-step rule.
 
-> **Prompt panel re-presents on first run after Save As:** see [`../_shared/prompt-on-first-run.md`](../_shared/prompt-on-first-run.md). Includes the BI Web example.
+> **Prompt panel re-presents on first run after Save As:** see [`../../_shared/prompt-on-first-run.md`](../../_shared/prompt-on-first-run.md). Includes the BI Web example.
 
