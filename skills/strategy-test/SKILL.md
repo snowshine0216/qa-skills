@@ -81,7 +81,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/README.md](domain-skills/library/README.md)     — `/MicroStrategyLibrary/app/...`
 - [domain-skills/library/report-authoring.md](domain-skills/library/report-authoring.md) — create blank report, add objects to rows/columns, view filter, save dialog, sort metric column
 - [domain-skills/library/document-authoring.md](domain-skills/library/document-authoring.md) — create document from template, add dataset (with prompt handling), Save As to folder
-- [domain-skills/library/dashboard-authoring.md](domain-skills/library/dashboard-authoring.md) — create dashboard, dataset, pages, change visualization type (full sub-type inventory), Save As
+- [domain-skills/library/dashboard-authoring.md](domain-skills/library/dashboard-authoring.md) — create dashboard, dataset, pages, change visualization type, add data, Save As (viz catalog → `_shared/visualization-catalog.md`)
 - [domain-skills/library/filter-panel.md](domain-skills/library/filter-panel.md) — insert in-canvas filters, enable Filter Panel sidebar, add widgets into the Filter Panel sidebar
 - [domain-skills/library/search-box-selector.md](domain-skills/library/search-box-selector.md) — create a Search Box selector widget (Element/Value Filter, Style=Search Box), bind attribute via drag-and-drop (incl. failure protocol: pause and ask user), configure Allow Multiple Selections / Allow Instant Search
 - [domain-skills/library/subscriptions.md](domain-skills/library/subscriptions.md) — My Subscriptions grid columns, 9-type filter (`Personal View · History List · Cache · Alert · Mobile · Email · File · FTP · Print`), Edit dialog field map, Bookmark vs Personal View
@@ -91,7 +91,8 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/webstation/attribute-editor.md](domain-skills/webstation/attribute-editor.md) — duplicate / rename attributes; set Element display (Unlocked, Locked, Limit); iframe map (`objectsBlade` + `attributeEditor`); the only browser surface that can edit Element display
 - [domain-skills/webstation/schema-lock.md](domain-skills/webstation/schema-lock.md) — diagnose `Schema ... cannot be modified` 500s + in-editor lock banner; release via Schemas page Unlock (in-editor `Enable Editing` returns 400 and does not work)
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
-- [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — BI Web dashboard *lifecycle*: create, add/remove datasets, add visualizations, bind data, save (incl. 26.06 HTML Save As page)
+- [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — BI Web dashboard *lifecycle*: create, add/remove datasets, add visualizations, bind data (save → `bi-web/dashboard-save.md`)
+- [domain-skills/bi-web/dashboard-save.md](domain-skills/bi-web/dashboard-save.md) — BI Web Save mechanics: VIDND-mask clearing and the 26.06 HTML Save As form
 - [domain-skills/bi-web/structural-authoring.md](domain-skills/bi-web/structural-authoring.md) — BI Web chapters / pages / freeform overlays: Insert Page, Insert Chapter, rename via EditableLabel, insert TextBox/Shape overlay
 - [domain-skills/bi-web/filter-panel.md](domain-skills/bi-web/filter-panel.md) — BI Web canvas Insert-toolbar filter widgets; full 4-step Insert / Bind / Link Target / Verify flow
 - [domain-skills/bi-web/object-browser.md](domain-skills/bi-web/object-browser.md) — BI Web ObjectBrowser dialog (`mstr583`): widget map, search vs browse, 50-item pagination
@@ -111,6 +112,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/_shared/prompt-on-first-run.md](domain-skills/_shared/prompt-on-first-run.md) — prompted dataset re-presents on first run after Save As
 - [domain-skills/_shared/control-operations.md](domain-skills/_shared/control-operations.md) — operate on existing canvas controls (selectors, vizes) via the framework's own kebab-menu handler closure (Delete, Sort, Include/Exclude, Change Viz, etc.) without relying on hover-to-show; BI Web mechanic verified, Library is a stub
 - [domain-skills/_shared/dashboard-formatting.md](domain-skills/_shared/dashboard-formatting.md) — dashboard-level formatting (Theme, Palette, Dashboard Formatting Properties dialog) via the FORMAT menubar; routes through the update bus and IS captured by Personal Views; BI Web verified, Library stub
+- [domain-skills/_shared/visualization-catalog.md](domain-skills/_shared/visualization-catalog.md) — viz-type taxonomy, per-type data slots, and the double-click + re-find binding rule (BI Web + Library)
 
 ### Benchmarks (read when wiring to the eval harness)
 - [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring strategy-browser-test to the eval harness)
