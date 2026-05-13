@@ -4,7 +4,14 @@
 =======
 **Related:** [./README.md](./README.md), [./dashboard-authoring.md](./dashboard-authoring.md), [./document-authoring.md](./document-authoring.md), [./report-authoring.md](./report-authoring.md), [../library/personal-views.md](../library/personal-views.md), [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md)
 >>>>>>> Stashed changes
+## BI Web dashboard toolbar uses `.item.btn.undo` and `.item.btn.redo` div selectors; disabled state is conveyed by appending a 'disabled' class token (NO aria-disabled attribute). BI Web does NOT expose a separate Reset toolbar button — Reset is Library-only. Convert/Create-Personal-View lives in the File menu (`.mstrmojo-ui-Menu-item.item.createPersonalView`) and is always enabled.
 
+```text
+() => Array.from(document.querySelectorAll('.item.btn')).filter(e => e.offsetHeight > 0).map(b => ({ cls: b.className, text: b.textContent.trim().slice(0,40) }))
+```
+
+Why: Cross-surface divergence: Library and BI Web use entirely different toolbar grammars (mstr-nav-icon role=button + aria-disabled vs item btn div + disabled class token; Library exposes Reset as a top-level toolbar button while BI Web does not). Scenarios asserting toolbar gating must branch by surface. The absence of a BI Web Reset button is a real cross-surface UI gap, not a bug.
+Evidence: scenario-60 toolbar-gating verification on BI Web PV_RemoveControl_Single (DSH_BasicGrid PV)
 ## What a Personal View captures
 
 A Personal View is a copy of an object bound to a specific user. It persists:
