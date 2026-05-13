@@ -40,7 +40,11 @@
       "spec_globs": [],
       "severity": "spec-fixable",
       "confidence": 0.5,
+<<<<<<< Updated upstream
       "hits": 18
+=======
+      "hits": 20
+>>>>>>> Stashed changes
     },
     {
       "file": "patterns/non-determinism/dataset-flip-multi-cell.md",
@@ -156,5 +160,9 @@
       "hits": 0
     }
   ],
+<<<<<<< Updated upstream
   "generated_at": "2026-05-13T10:24:45.348Z"
+=======
+  "generated_at": "2026-05-13T08:25:19.233Z"
+>>>>>>> Stashed changes
 }
