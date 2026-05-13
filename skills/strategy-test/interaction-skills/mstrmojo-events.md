@@ -1,6 +1,13 @@
 **Purpose:** Bypass the `isTrusted` check in mstrmojo BI Web widgets — use `widget.captureDomEvent()` instead of `element.dispatchEvent()` for all programmatic DOM events.
 **Related:** [../domain-skills/bi-web/dashboard-authoring.md](../domain-skills/bi-web/dashboard-authoring.md), [../domain-skills/bi-web/personal-views.md](../domain-skills/bi-web/personal-views.md), [./waits.md](./waits.md)
+## Cleanest viz-type probe on 26.06 dashboards is widget.roleDesc on each mstrmojo-VIBox. Filter window.mstrmojo.all for cssClass==='mstrmojo-VIBox' && offsetHeight>0; map v.roleDesc — returns human-readable type ('Grid','Vertical Bar Chart','KPI','Pie Chart',etc). Works identically on Library and BI Web. Class-based DOM probing fails for Grid (no distinctive child class) and cannot distinguish Bar Chart from Pie Chart (both render through the gm-* SVG framework with the same .gm-axis-line / .gm-grid-line-major classes).
 
+```text
+playwright-cli --raw eval "() => Object.values(window.mstrmojo.all).filter(w => w?.cssClass==='mstrmojo-VIBox' && w.domNode?.offsetHeight>0).map(v => ({ aria: v.domNode.getAttribute('aria-label'), key: v.key, roleDesc: v.roleDesc }))"
+```
+
+Why: Existing scenario-44 (PV_RemoveViz) inferred viz type by SVG presence + width — that disambiguates Grid vs Chart but cannot tell Bar from Pie or Line. roleDesc is the framework-canonical name and avoids brittle class probes.
+Evidence: <run-id> scenario-45 PV_ChangeViz
 ## Why `dispatchEvent` is silently rejected
 
 Every inline event handler in BI Web uses `mstrmojo.dom.captureDomEvent('widgetId','eventType',self,event)`. mstrmojo checks `event.isTrusted` and silently drops events where it is `false`. Synthetic events from `new KeyboardEvent(...)` or `new MouseEvent(...)` always have `isTrusted=false`.
@@ -98,4 +105,4 @@ const r = okBtn.getBoundingClientRect();
 
 **Why:** React reads the value from the native setter trap, not from direct property assignment. mstrmojo's `captureDomEvent` requires a registered widget — these `<button>`s don't have one. Mixing the patterns produces dialogs where the input visually accepts the change but OK saves the original value (or vice-versa: OK fires but the field hasn't updated).
 
-Verified on the Dashboard Formatting Properties → Titles font size input + OK button (BCDA-9155 PV_StructuralRich). Same pattern is expected on other rc_base dialogs as they roll out — recognize by the class prefixes above.
+Verified on the Dashboard Formatting Properties → Titles font size input + OK button (<run-id> PV_StructuralRich). Same pattern is expected on other rc_base dialogs as they roll out — recognize by the class prefixes above.

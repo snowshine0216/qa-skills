@@ -1,6 +1,16 @@
 **Purpose:** Operate on existing canvas controls (selectors, viz frames) on a running dashboard — Delete, Sort, Include/Exclude, Change Visualization, Format. Cross-surface concept; the mechanic differs per surface.
 **Related:** [./README.md](./README.md), [../bi-web/personal-views.md](../bi-web/personal-views.md), [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md), [../bi-web/filter-panel.md](../bi-web/filter-panel.md), [./selector-recipe.md](./selector-recipe.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
+## Programmatic `widget.doItemSelect(item, { hWin: window, e: { metaKey: true, ctrlKey: true } })` is sufficient to flip Undo from disabled to enabled on both Library (mstr-nav-icon) and BI Web (.item.btn) toolbars — even though this code path is documented as NOT capturing into a saved PV. The undo-stack registration is independent of PV-capture registration.
 
+```text
+const w = mstrmojo.all['<linkListId>'];
+const item = w.items[<idx>];
+w.doItemSelect(item, { hWin: window, e: { metaKey: true, ctrlKey: true, shiftKey: false } });
+// → toolbar Undo enables on both Library and BI Web; Redo stays disabled until Undo is clicked
+```
+
+Why: Two distinct event buses: (a) undo-stack tracker that fires on any model mutation — enables the toolbar Undo button; (b) PV-capture tracker that only fires for actions routed through the framework's own widget command path (kebab-menu fn(), captureDomEvent on Insert/File/Format, etc.). doItemSelect with metaKey hits (a) but bypasses (b). Useful for fast toolbar-gating tests that don't need the manipulation to persist as a real PV change.
+Evidence: scenario-62 <run-id>: manipulated selector via LinkList.doItemSelect on both Library (mstr136) and BI Web (mstr207) PVs, both surfaces flipped Undo from disabled to enabled and kept Redo disabled
 ## The shared concept
 
 Every selector and viz on the canvas has the same top-right 3-dot **kebab menu**: Delete, Sort, Include/Exclude, Format, Change Visualization, etc. Visually the menu is identical between BI Web and Library, but the **container is hidden until a real cursor hovers** over the parent — Playwright `mousemove` at coordinates does not flip it visible.
