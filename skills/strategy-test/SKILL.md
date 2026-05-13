@@ -133,6 +133,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 ## Capture & consolidate (self-owned evolution)
 
 strategy-test owns its own evolution loop. Findings are captured here — not in any external consumer file.
+- `domain-skills/bi-web/dashboard-authoring.md` — dashboard authoring
 
 ### Entry check (every session)
 
