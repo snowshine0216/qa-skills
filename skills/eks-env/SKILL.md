@@ -45,6 +45,7 @@ eks-version()  { bash $EKS_SCRIPTS/get-version.sh $1; }
 eks-update()   { bash $EKS_SCRIPTS/update-env.sh "$@"; }
 eks-migrate()  { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
 eks-aiconfig() { bash $EKS_SCRIPTS/set-aiconfig.sh "$@"; }
+eks-aiconfig-v2() { bash $EKS_SCRIPTS/set-aiconfig-v2.sh "$@"; }
 eks-sap()      { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
 eks-msireg()   { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
 eks-backup()   { bash $EKS_SCRIPTS/backup-to-s3.sh "$@"; }
@@ -89,7 +90,8 @@ eks-update u6btx --revision 2 --restore-sap    # upgrade u6btx + auto-restore SA
 eks-sap u6btx                                  # manually restore SAP BW driver after pod restart
 eks-msireg u6btx                               # diagnose corrupt MSIReg.reg (iserver "Load registry key failed")
 eks-msireg u6btx --fix                         # repair: drop truncated [HKEY_ headers from PV + workdir copies
-eks-aiconfig v85h4 /tmp/aiconfig.json  # update aiConfig.json in v85h4 AI-service secret
+eks-aiconfig v85h4 /tmp/aiconfig.json  # legacy: update aiConfig.json in operator-owned AI secret (pre-26.05)
+eks-aiconfig-v2 v85h4 /tmp/aiConfig.json /tmp/llm_cloud_config.json  # 26.05+: user-owned secret + spec.aiConfigSecret
 eks-jfrog u6btx --branch m2605                 # pin to the latest container build from creation branch m2605
 eks-jfrog u6btx --build 11.6.0600.0420         # pin to an exact container build version
 eks-jfrog u6btx --branch m2605 --no-apply      # patch YAML only (no kubectl apply)
@@ -169,7 +171,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Re-patch MySQL ODBC after pod restart/upgrade | `scripts/restore-mysql-odbc.sh` |
 | Enable SAP BW (sapjco3 driver + services entries) | [references/sap-bw.md](references/sap-bw.md) |
 | Re-patch SAP BW after pod restart/upgrade | `scripts/restore-sap-bw.sh` |
-| Set aiConfig.json for AI/Collaboration services | [references/aiconfig.md](references/aiconfig.md) |
+| Set AI config — legacy direct-edit and 26.05+ `spec.aiConfigSecret` flow | [references/aiconfig.md](references/aiconfig.md) |
 | Repair corrupt MSIReg.reg (iserver "Load registry key failed") | `scripts/repair-msireg.sh` ([debug.md](references/debug.md#common-failure-iserver-outage-mstrctl-load-registry-key-failed)) |
 | Pivot env to JFrog registry with per-image build pins | [references/jfrog-images.md](references/jfrog-images.md) |
 | Recover env from OPERATOR_ERROR (FieldManagerConflict on sub-secret) | `scripts/clear-operator-error.sh` ([debug.md](references/debug.md#common-failure-operator_error-from-fieldmanagerconflict)) |
