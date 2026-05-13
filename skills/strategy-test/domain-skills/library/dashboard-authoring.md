@@ -122,7 +122,6 @@ playwright-cli dblclick e<metric-ref>  # e.g. "Number of Flights"
 - Step 3 (Link) on Library is implicit: filter widgets auto-target all on-page visualizations by default. Use the per-viz target editor only when targeting a subset.
 - Step 4 (Verify) → see [`./search-box-selector.md`](./search-box-selector.md) § "Verify the widget is configured correctly" + [`./filter-panel.md`](./filter-panel.md) § "Confirm search box filter is ready".
 
-
 ## Save As to a specific folder
 
 Uses Ctrl+S for in-place save after the first Save As. First save requires the dialog:
