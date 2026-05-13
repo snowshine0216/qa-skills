@@ -103,14 +103,18 @@ set_aiconfig_v2() {
     echo "[$ns] spec.aiConfigSecret already set to '$secret_name' — operator will pick up new content"
   else
     echo "[$ns] Patching spec.aiConfigSecret: '$current' -> '$secret_name' (fieldManager=$CR_FIELD_MANAGER) ..."
+    local err_file
+    err_file=$(mktemp -t eks-aiconfig-v2.err.XXXXXX)
+    # shellcheck disable=SC2064  # expand err_file at trap-install time
+    trap "rm -f '$err_file'" RETURN
     if ! kubectl --kubeconfig "$kubeconfig" patch mstrenvironment "$ns" -n "$ns" \
         --field-manager="$CR_FIELD_MANAGER" \
         --type=merge \
-        --patch "{\"spec\":{\"aiConfigSecret\":\"$secret_name\"}}" 2>/tmp/eks-aiconfig-v2.err; then
+        --patch "{\"spec\":{\"aiConfigSecret\":\"$secret_name\"}}" 2>"$err_file"; then
       local err
-      err=$(cat /tmp/eks-aiconfig-v2.err 2>/dev/null || true)
+      err=$(cat "$err_file" 2>/dev/null || true)
       echo "$err" >&2
-      if grep -q 'Illegal state, environment is not in real time monitoring' /tmp/eks-aiconfig-v2.err 2>/dev/null; then
+      if grep -q 'Illegal state, environment is not in real time monitoring' "$err_file" 2>/dev/null; then
         cat >&2 <<HINT
 
 Hint: admission webhook blocked the spec patch because controllerState/environmentStatus

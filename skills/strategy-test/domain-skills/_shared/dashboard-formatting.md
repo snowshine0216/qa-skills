@@ -14,7 +14,7 @@ Three entry points cover the dashboard-level surface:
 2. **Palettes** — preset color sequences for series and accents (Vivid, Strategy, Business, etc.).
 3. **Dashboard Formatting Properties** dialog — granular per-property: All Fonts, Title Bar fill, Titles font / size / color / weight, Title buttons, page size, padding.
 
-All three route through the framework's update bus, so a Personal View saved afterwards **captures** the formatting state and replays it. Verified on 26.06 BI Web with PV_StructuralRich (BCDA-9155) — see [../bi-web/personal-views.md](../bi-web/personal-views.md) for the PV capture contract.
+All three route through the framework's update bus, so a Personal View saved afterwards **captures** the formatting state and replays it. Verified on 26.06 BI Web with PV_StructuralRich (<run-id>) — see [../bi-web/personal-views.md](../bi-web/personal-views.md) for the PV capture contract.
 
 ## BI Web (mstrmojo) — verified
 

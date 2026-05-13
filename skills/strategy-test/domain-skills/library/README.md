@@ -1,4 +1,3 @@
-Related: ./dashboard-authoring.md ./personal-views.md
 **Purpose:** Map of the MicroStrategy Library surface (`/MicroStrategyLibrary/app/...`) — URL shapes, entry page, credential slot, and links to the Library-specific topic files.
 **Related:** [./system-status-banner.md](./system-status-banner.md), [./api-patterns.md](./api-patterns.md), [./report-editor.md](./report-editor.md), [./filter-panel.md](./filter-panel.md), [./preferences.md](./preferences.md), [./subscriptions.md](./subscriptions.md), [./personal-views.md](./personal-views.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
 
