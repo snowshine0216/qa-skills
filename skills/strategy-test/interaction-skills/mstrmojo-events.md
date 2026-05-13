@@ -105,4 +105,4 @@ const r = okBtn.getBoundingClientRect();
 
 **Why:** React reads the value from the native setter trap, not from direct property assignment. mstrmojo's `captureDomEvent` requires a registered widget — these `<button>`s don't have one. Mixing the patterns produces dialogs where the input visually accepts the change but OK saves the original value (or vice-versa: OK fires but the field hasn't updated).
 
-Verified on the Dashboard Formatting Properties → Titles font size input + OK button (BCDA-9155 PV_StructuralRich). Same pattern is expected on other rc_base dialogs as they roll out — recognize by the class prefixes above.
+Verified on the Dashboard Formatting Properties → Titles font size input + OK button (<run-id> PV_StructuralRich). Same pattern is expected on other rc_base dialogs as they roll out — recognize by the class prefixes above.

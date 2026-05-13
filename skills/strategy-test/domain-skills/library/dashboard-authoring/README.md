@@ -212,7 +212,7 @@ time.sleep(3)
 
 ## Prompt panel on first run after Save As
 
-> See [`../_shared/prompt-on-first-run.md`](../_shared/prompt-on-first-run.md) for the cross-surface rule (Save As preserves prompt configuration; the dashboard re-presents the prompt panel on first run).
+> See [`../../_shared/prompt-on-first-run.md`](../../_shared/prompt-on-first-run.md) for the cross-surface rule (Save As preserves prompt configuration; the dashboard re-presents the prompt panel on first run).
 
 <!-- TODO: re-verify Library 26.06 mechanics — selector ref naming and "Run Dashboard" button surface for Library-saved dashboards have not been captured in a session yet. Behavior is server-side, so the rule is expected to apply, but per-build evidence is missing. -->
 

@@ -1,5 +1,5 @@
 **Purpose:** Create, run, edit, and delete Personal Views of BI Web dashboards, documents, and reports — lightweight saved-state snapshots (filters, selectors, prompt answers, pivots, sorts).
-**Related:** [../dashboard-authoring.md](../dashboard-authoring.md), [../document-authoring.md](../document-authoring.md), [../report-authoring.md](../report-authoring.md), [../../_shared/control-operations.md](../../_shared/control-operations.md), [../../library/personal-views.md](../../library/personal-views.md), [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md)
+**Related:** [../dashboard-authoring.md](../dashboard-authoring.md), [../document-authoring.md](../document-authoring.md), [../report-authoring.md](../report-authoring.md), [../../_shared/control-operations.md](../../_shared/control-operations.md), [../../library/personal-views.md](../../library/personal-views.md), [../../../interaction-skills/dialogs.md](../../../interaction-skills/dialogs.md)
 ## BI Web dashboard toolbar uses `.item.btn.undo` and `.item.btn.redo` div selectors; disabled state is conveyed by appending a 'disabled' class token (NO aria-disabled attribute). BI Web does NOT expose a separate Reset toolbar button — Reset is Library-only. Convert/Create-Personal-View lives in the File menu (`.mstrmojo-ui-Menu-item.item.createPersonalView`) and is always enabled.
 
 ```text

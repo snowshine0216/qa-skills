@@ -265,7 +265,7 @@ Why: Confirms Undo CLICK action functionality (vs scenario-62 which only verifie
 Evidence: scenario-63 PV_RemoveControl_Single on DSH_BasicGrid (<run-id>). After 3 in-session deselects (Atlanta, Boston, San Diego), clicking the Library toolbar Undo (.mstr-nav-icon.icon-tb_undo) reverts state one step per click in LIFO order. Redo (.mstr-nav-icon.icon-tb_redo) transitions from aria-disabled=true to aria-disabled=false after the first Undo click. Walking Undo until disabled returns the LinkList to exactly the PV's captured baseline state (only 'New Orleans' deselected). That baseline matches BI Web's PV-open rendering byte-for-byte (same 14/15 selected, same grid cells: 2020 $2,239 / 2021 $4,648 / 2022 $8,796).
 ## Where they live
 
-Personal Views are listed in the same `grid "Subscriptions"` as scheduled subscriptions on `/MicroStrategyLibrary/app` (see [./subscriptions.md](./subscriptions.md)). They are **not** in the Bookmarks sidebar tab and have **no folder-tree entry**.
+Personal Views are listed in the same `grid "Subscriptions"` as scheduled subscriptions on `/MicroStrategyLibrary/app` (see [../subscriptions.md](../subscriptions.md)). They are **not** in the Bookmarks sidebar tab and have **no folder-tree entry**.
 
 ## Row shape
 
@@ -317,11 +317,11 @@ playwright-cli click "[role=row]:has-text('PV_AddDataset') [role=gridcell]:nth-c
 playwright-cli --raw eval "() => location.pathname"
 ```
 
-When scripting cross-version, branch on a feature probe rather than the version string — try a click on the name cell once and fall back to the BI Web flow ([../bi-web/personal-views.md](../bi-web/personal-views.md)) if the URL didn't change.
+When scripting cross-version, branch on a feature probe rather than the version string — try a click on the name cell once and fall back to the BI Web flow ([../../bi-web/personal-views.md](../../bi-web/personal-views.md)) if the URL didn't change.
 
 ## Library-native saved view-state
 
-Library's modern equivalent for "save the current view-state and reuse it" is **Bookmarks** — see the Bookmark combobox in [./subscriptions.md](./subscriptions.md) § Edit Subscription dialog. Personal Views remain a parallel concept (the Subscriptions grid lists both); 26.06 just makes PV rows navigable from this surface.
+Library's modern equivalent for "save the current view-state and reuse it" is **Bookmarks** — see the Bookmark combobox in [../subscriptions.md](../subscriptions.md) § Edit Subscription dialog. Personal Views remain a parallel concept (the Subscriptions grid lists both); 26.06 just makes PV rows navigable from this surface.
 
 ## Gotchas
 
