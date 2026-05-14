@@ -169,6 +169,49 @@ export function assertSeedEntriesPreserved(seed, output) {
   }
 }
 
+// Pure: build the audit_summary block embedded in Stage 4.5 spawn manifests.
+// Returns null when no seed was used.
+export function buildUserApprovalAuditSummary(seed, final) {
+  if (!seed) return null
+  const PLANNER_FIELDS_SUMMARY = ['scenarios', 'target_location', 'creation_profile', 'when_to_use']
+  const findOriginal = (name) =>
+    (seed.strategy_objects || []).find(e => e.name === name)
+      || (seed.standalone_files || []).find(e => e.name === name)
+  const all = [...(final.strategy_objects || []), ...(final.standalone_files || [])]
+  const seedKept = all.filter(e => e.source === 'seed').length
+  const auditInferred = all.filter(e => e.source === 'audit_inferred')
+
+  const fills = { scenarios: 0, target_location: 0, creation_profile: 0, when_to_use: 0 }
+  for (const e of all.filter(x => x.source === 'seed')) {
+    const orig = findOriginal(e.name)
+    if (!orig) continue
+    for (const f of PLANNER_FIELDS_SUMMARY) {
+      const hadBefore = orig[f] !== undefined && orig[f] !== null
+        && !(Array.isArray(orig[f]) && orig[f].length === 0)
+      const hasAfter = e[f] !== undefined && e[f] !== null
+        && !(Array.isArray(e[f]) && e[f].length === 0)
+      if (!hadBefore && hasAfter) fills[f] += 1
+    }
+  }
+
+  return {
+    seed_kept: seedKept,
+    seed_enriched_fields: fills,
+    audit_inferred_added: auditInferred.length,
+    audit_inferred_names: auditInferred.map(e => e.name),
+  }
+}
+
+async function enrichApprovalManifest(manifest, runDir) {
+  const seedPath = join(runDir, 'objects_to_create.seed.normalized.json')
+  if (!existsSync(seedPath)) return manifest
+  const seed = await readJson(seedPath, null)
+  const finalObj = await readJson(join(runDir, 'objects_to_create.json'), null)
+  if (!finalObj) return manifest
+  const summary = buildUserApprovalAuditSummary(seed, finalObj)
+  return { ...manifest, audit_summary: summary }
+}
+
 async function runInit(state, opts) {
   const { task, run } = state
 
@@ -709,7 +752,7 @@ async function runUserPlanApproval(state, opts) {
         iteration,
       }
       const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-      await writeJson(manifestPath, manifest)
+      await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
       await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: iteration, manifest_path: manifestPath, timestamp: nowIso() })
       await saveState({ ...state, task: resetTask, run })
       throw spawnSignal(manifestPath)
@@ -722,7 +765,7 @@ async function runUserPlanApproval(state, opts) {
       test_plan_path: join(opts.runDir, 'test_progress.md'),
       iteration: task.user_plan_approval_iteration ?? 0,
     }
-    await writeJson(manifestPath, manifest)
+    await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
     throw spawnSignal(manifestPath)
   }
 
@@ -735,7 +778,7 @@ async function runUserPlanApproval(state, opts) {
     iteration: 0,
   }
   const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-  await writeJson(manifestPath, manifest)
+  await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
   await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: 1, manifest_path: manifestPath, timestamp: nowIso() })
   await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
