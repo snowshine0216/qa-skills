@@ -8,7 +8,7 @@
  *   3. --post after step 2: validate output, finalize task state
  */
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { resolveQaSummaryRepoRoot } from './resolveQaSummaryRepoRoot.mjs';
@@ -137,6 +137,23 @@ async function emitDefectSummarySpawn({ featureKey, runDir, task, taskPath, defe
   return 0;
 }
 
+const OPEN_STATUSES = new Set(['Open', 'In Progress', 'To Do', 'In Review']);
+const RESOLVED_STATUSES = new Set(['Resolved', 'Closed', 'Done']);
+
+export function filterFeatureKeyFromSummary(summary, featureKey) {
+  const defects = (summary?.defects ?? []).filter((d) => d.key !== featureKey);
+  const openDefects = defects.filter((d) => OPEN_STATUSES.has(d.status)).length;
+  const resolvedDefects = defects.filter((d) => RESOLVED_STATUSES.has(d.status)).length;
+  return {
+    ...summary,
+    totalDefects: defects.length,
+    openDefects,
+    resolvedDefects,
+    noDefectsFound: defects.length === 0,
+    defects,
+  };
+}
+
 export async function runPhase2(featureKey, runDir, mode = 'main') {
   const taskPath = join(runDir, 'task.json');
   let task = {};
@@ -162,6 +179,35 @@ export async function runPhase2(featureKey, runDir, mode = 'main') {
     const { existsSync } = await import('node:fs');
     const defectSummaryPath = join(runDir, 'context', 'defect_summary.json');
     const noDefectsPath = join(runDir, 'context', 'no_defects.json');
+
+    // Filter the feature key from defect_summary.json BEFORE signalling done
+    if (existsSync(defectSummaryPath)) {
+      try {
+        const raw = await readFile(defectSummaryPath, 'utf8');
+        const summary = JSON.parse(raw);
+        if (Array.isArray(summary.defects)) {
+          const filtered = filterFeatureKeyFromSummary(summary, featureKey);
+          if (filtered.defects.length === 0) {
+            await writeFile(
+              noDefectsPath,
+              `${JSON.stringify({ noDefectsFound: true, totalDefects: 0, prs: filtered.prs ?? [] }, null, 2)}\n`,
+              'utf8'
+            );
+            await unlink(defectSummaryPath);
+          } else if (
+            filtered.totalDefects !== summary.totalDefects ||
+            filtered.openDefects !== summary.openDefects ||
+            filtered.resolvedDefects !== summary.resolvedDefects ||
+            filtered.defects.length !== summary.defects.length
+          ) {
+            await writeFile(defectSummaryPath, `${JSON.stringify(filtered, null, 2)}\n`, 'utf8');
+          }
+        }
+      } catch {
+        /* if defect_summary.json is unparseable, fall through to the existsSync check below to BLOCK */
+      }
+    }
+
     if (!existsSync(defectSummaryPath) && !existsSync(noDefectsPath)) {
       console.error(
         'BLOCKED: Defect summary subagent did not produce defect_summary.json or no_defects.json.'
