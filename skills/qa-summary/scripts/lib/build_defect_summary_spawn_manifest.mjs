@@ -93,17 +93,17 @@ export function buildManifest(prompt) {
 }
 
 async function main() {
-  const [runDir, defectsRunDir] = process.argv.slice(2);
-  if (!runDir || !defectsRunDir) {
+  const [runDir, defectsRunDir, featureKey] = process.argv.slice(2);
+  if (!runDir || !defectsRunDir || !featureKey) {
     process.stderr.write(
-      'Usage: build_defect_summary_spawn_manifest.mjs <run-dir> <defects-run-dir>\n'
+      'Usage: build_defect_summary_spawn_manifest.mjs <run-dir> <defects-run-dir> <feature-key>\n'
     );
     process.exit(1);
   }
 
   const schemaRefPath = join(SKILL_ROOT, 'references', 'planner-and-defects.md');
 
-  const prompt = buildSubagentPrompt({ runDir, defectsRunDir, schemaRefPath });
+  const prompt = buildSubagentPrompt({ featureKey, runDir, defectsRunDir, schemaRefPath });
   const manifest = buildManifest(prompt);
 
   const manifestPath = join(runDir, 'phase2_defect_summary_manifest.json');

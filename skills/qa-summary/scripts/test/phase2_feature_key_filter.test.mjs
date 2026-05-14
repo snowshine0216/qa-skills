@@ -113,6 +113,42 @@ describe('phase2 --post — feature key filter', () => {
       const { existsSync } = await import('node:fs');
       expect(existsSync(join(runDir, 'context', 'no_defects.json'))).toBe(true);
       expect(existsSync(join(runDir, 'context', 'defect_summary.json'))).toBe(false);
+
+      const noDefects = JSON.parse(
+        await readFile(join(runDir, 'context', 'no_defects.json'), 'utf8')
+      );
+      expect(noDefects.noDefectsFound).toBe(true);
+      expect(noDefects.openDefects).toBe(0);
+      expect(noDefects.resolvedDefects).toBe(0);
+      expect(noDefects.defects).toEqual([]);
+    } finally {
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('returns BLOCKED (exit 2) when defect_summary.json is invalid JSON', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'phase2-filter-'));
+    const featureKey = 'FEAT-1';
+    const runDir = await makeRunDir(root, featureKey);
+
+    await writeFile(
+      join(runDir, 'context', 'defect_summary.json'),
+      'this is not valid json {{{',
+      'utf8'
+    );
+    await writeFile(
+      join(runDir, 'task.json'),
+      JSON.stringify({ phase2_step: 'defect_summary_spawned', defects_run_root: '/tmp/x' }),
+      'utf8'
+    );
+    await writeFile(join(runDir, 'run.json'), JSON.stringify({}), 'utf8');
+
+    const cap = captureConsole();
+    try {
+      const code = await runPhase2(featureKey, runDir, '--post');
+      expect(code).toBe(2);
+      expect(cap.errors.some((e) => e.includes('valid JSON'))).toBe(true);
     } finally {
       cap.restore();
       await rm(root, { recursive: true, force: true });

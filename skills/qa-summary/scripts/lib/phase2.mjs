@@ -182,29 +182,31 @@ export async function runPhase2(featureKey, runDir, mode = 'main') {
 
     // Filter the feature key from defect_summary.json BEFORE signalling done
     if (existsSync(defectSummaryPath)) {
+      let parsedSummary = null;
       try {
         const raw = await readFile(defectSummaryPath, 'utf8');
-        const summary = JSON.parse(raw);
-        if (Array.isArray(summary.defects)) {
-          const filtered = filterFeatureKeyFromSummary(summary, featureKey);
-          if (filtered.defects.length === 0) {
-            await writeFile(
-              noDefectsPath,
-              `${JSON.stringify({ noDefectsFound: true, totalDefects: 0, prs: filtered.prs ?? [] }, null, 2)}\n`,
-              'utf8'
-            );
-            await unlink(defectSummaryPath);
-          } else if (
-            filtered.totalDefects !== summary.totalDefects ||
-            filtered.openDefects !== summary.openDefects ||
-            filtered.resolvedDefects !== summary.resolvedDefects ||
-            filtered.defects.length !== summary.defects.length
-          ) {
-            await writeFile(defectSummaryPath, `${JSON.stringify(filtered, null, 2)}\n`, 'utf8');
-          }
-        }
+        parsedSummary = JSON.parse(raw);
       } catch {
-        /* if defect_summary.json is unparseable, fall through to the existsSync check below to BLOCK */
+        console.error('BLOCKED: defect_summary.json exists but is not valid JSON. Remove or repair it before retrying.');
+        return 2;
+      }
+      if (Array.isArray(parsedSummary.defects)) {
+        const filtered = filterFeatureKeyFromSummary(parsedSummary, featureKey);
+        if (filtered.defects.length === 0) {
+          await writeFile(
+            noDefectsPath,
+            `${JSON.stringify({ noDefectsFound: true, totalDefects: 0, openDefects: 0, resolvedDefects: 0, defects: [], prs: filtered.prs ?? [] }, null, 2)}\n`,
+            'utf8'
+          );
+          await unlink(defectSummaryPath);
+        } else if (
+          filtered.totalDefects !== parsedSummary.totalDefects ||
+          filtered.openDefects !== parsedSummary.openDefects ||
+          filtered.resolvedDefects !== parsedSummary.resolvedDefects ||
+          filtered.defects.length !== parsedSummary.defects.length
+        ) {
+          await writeFile(defectSummaryPath, `${JSON.stringify(filtered, null, 2)}\n`, 'utf8');
+        }
       }
     }
 

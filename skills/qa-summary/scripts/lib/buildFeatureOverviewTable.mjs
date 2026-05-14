@@ -18,13 +18,16 @@ const SUMMARY_KEY_ALIASES = {
   feature_id: 'feature',
   release: 'release',
   release_version: 'release',
+  target_release: 'release',
   qa_owner: 'qa_owner',
   se_design: 'se_design',
   ux_design: 'ux_design',
+  ux_figma: 'ux_design',
   confluence_link: 'se_design',
   conflunce_link: 'se_design',
   design_link: 'se_design',
   design: 'se_design',
+  design_document: 'se_design',
 };
 
 function extractFeatureName(planHeaderMarkdown, featureKey) {
@@ -159,8 +162,8 @@ function normalizeFeatureOverviewRows({ featureKey, featureName, parsedRows, sum
       result.push({ label, value: String(jiraValue), usedPending: false });
     } else {
       const pendingMsg = key === 'se_design' || key === 'ux_design'
-        ? '[PENDING - No SE Design or UX Design available.]'
-        : `[PENDING - ${label} not provided in planner artifact.]`;
+        ? '[PENDING — No SE Design or UX Design available.]'
+        : `[PENDING — ${label} not provided in planner artifact.]`;
       result.push({ label, value: pendingMsg, usedPending: true });
     }
   }

@@ -69,12 +69,28 @@ function buildSeedFromJiraDescription(descriptionText) {
 function parseFeatureNameFromPlanH1(planMarkdown, featureKey) {
   if (!planMarkdown) return null;
   const lines = String(planMarkdown).split('\n');
+
+  // Strategy 1: H1 with colon-separated summary, e.g. "# KEY: Summary" or "# Feature QA Plan — KEY: Summary"
   for (const line of lines) {
     const match = line.match(/^#\s+(?:Feature QA Plan\s*(?:—|-)\s*)?([A-Z]+-\d+)\s*:\s*(.+?)\s*$/);
     if (match && match[1] === featureKey) {
       return match[2];
     }
   }
+
+  // Strategy 2: qa-plan-orchestrator header format — "# Feature QA Plan — KEY" with Feature Summary in table
+  const h1Match = lines.find((l) =>
+    /^#\s+(?:Feature QA Plan\s*(?:—|-)\s*)?[A-Z]+-\d+\s*$/.test(l.trim())
+  );
+  if (h1Match) {
+    for (const line of lines) {
+      const tableMatch = line.match(/^\|\s*Feature Summary\s*\|\s*(.+?)\s*\|\s*$/i);
+      if (tableMatch && tableMatch[1] && tableMatch[1].trim() !== '---') {
+        return tableMatch[1].trim();
+      }
+    }
+  }
+
   return null;
 }
 

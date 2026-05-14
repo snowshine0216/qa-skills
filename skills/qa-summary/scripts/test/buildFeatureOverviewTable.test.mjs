@@ -68,7 +68,7 @@ describe('buildFeatureOverviewTable — feature key hyperlink', () => {
       summaryPath: null,
       jiraMetadata: { release: 'v1', qa_owner: 'Alice' },
     });
-    expect(result.markdown).toContain('[PENDING - No SE Design or UX Design available.]');
+    expect(result.markdown).toContain('[PENDING \u2014 No SE Design or UX Design available.]');
   });
 });
 
@@ -221,7 +221,7 @@ describe('buildFeatureOverviewTable — feature_name extraction', () => {
       jiraBaseUrl: 'https://example.atlassian.net',
     });
     expect(result.markdown).toContain('| Feature | [FEAT-1](https://example.atlassian.net/browse/FEAT-1) |');
-    expect(result.markdown).not.toContain(' — ');
+    expect(result.markdown).not.toContain('[FEAT-1](https://example.atlassian.net/browse/FEAT-1) —');
     expect(result.featureName).toBe(null);
   });
 
@@ -243,8 +243,43 @@ describe('buildFeatureOverviewTable — feature_name extraction', () => {
         jiraBaseUrl: 'https://example.atlassian.net',
       });
       expect(result.markdown).toContain('| Feature | [FEAT-2](https://example.atlassian.net/browse/FEAT-2) |');
-      expect(result.markdown).not.toContain(' — ');
+      expect(result.markdown).not.toContain('[FEAT-2](https://example.atlassian.net/browse/FEAT-2) —');
       expect(result.featureName).toBe(null);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('buildFeatureOverviewTable — qa-plan-orchestrator header table aliases', () => {
+  it('maps Target Release → Release and Design Document → SE Design from header table', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-overview-'));
+    try {
+      const planPath = join(root, 'qa_plan_final.md');
+      await writeFile(planPath, [
+        '# Feature QA Plan — FEAT-99',
+        '',
+        '| Field | Value |',
+        '| --- | --- |',
+        '| Feature ID | FEAT-99 |',
+        '| Target Release | 26.06 |',
+        '| Feature Summary | Some Feature Description |',
+        '| Design Document | [Design Doc](https://example.com/doc) |',
+        '| UX / Figma | https://figma.com/abc |',
+        '',
+        '## Scenarios',
+        '- scenario one',
+      ].join('\n'), 'utf8');
+
+      const result = await buildFeatureOverviewTable({
+        featureKey: 'FEAT-99',
+        planPath,
+        summaryPath: null,
+        jiraMetadata: null,
+      });
+      expect(result.markdown).toContain('| Release | 26.06 |');
+      expect(result.markdown).toContain('| SE Design | [Design Doc](https://example.com/doc) |');
+      expect(result.markdown).toContain('| UX Design | https://figma.com/abc |');
     } finally {
       await rm(root, { recursive: true, force: true });
     }
