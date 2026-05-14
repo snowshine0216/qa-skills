@@ -21,6 +21,10 @@ const SUMMARY_KEY_ALIASES = {
   qa_owner: 'qa_owner',
   se_design: 'se_design',
   ux_design: 'ux_design',
+  confluence_link: 'se_design',
+  conflunce_link: 'se_design',
+  design_link: 'se_design',
+  design: 'se_design',
 };
 
 function normalizeRowKey(label) {
@@ -101,7 +105,7 @@ function parseSummaryMetadataRows(summaryMarkdown) {
       continue;
     }
 
-    const keyValueMatch = trimmed.match(/^(?:\*\*)?([^:*]+?)(?:\*\*)?\s*:\s*(.+)$/);
+    const keyValueMatch = trimmed.match(/^(?:\*\*)?([^:*]+?)(?:\*\*)?\s*:(?:\*\*)?\s*(.+)$/);
     if (keyValueMatch) {
       addRow(keyValueMatch[1].trim(), keyValueMatch[2].trim());
     }
@@ -120,9 +124,10 @@ function buildRowLookup(rows) {
   return byLabel;
 }
 
-function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown, jiraMetadata, jiraBaseUrl }) {
+function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown, planHeaderMarkdown, jiraMetadata, jiraBaseUrl }) {
   const baseUrl = jiraBaseUrl ? jiraBaseUrl.replace(/\/+$/, '') : null;
   const planRowsByKey = buildRowLookup(parsedRows);
+  const planHeaderRowsByKey = buildRowLookup(parseSummaryMetadataRows(planHeaderMarkdown));
   const summaryRowsByKey = buildRowLookup(parseSummaryMetadataRows(summaryMarkdown));
   const result = [];
   for (const { label, key } of REQUIRED_ROWS) {
@@ -133,7 +138,7 @@ function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown,
       result.push({ label, value: featureValue, usedPending: false });
       continue;
     }
-    const existing = planRowsByKey[key] ?? summaryRowsByKey[key];
+    const existing = planRowsByKey[key] ?? planHeaderRowsByKey[key] ?? summaryRowsByKey[key];
     const jiraValue = jiraMetadata?.[key] ?? null;
     if (existing && existing.value && !existing.value.includes('[PENDING]')) {
       result.push({ ...existing, usedPending: false });
@@ -189,28 +194,32 @@ export async function buildFeatureOverviewTable({ featureKey, planPath, summaryP
 
   const section = extractHeadingSection(planMarkdown, '### 1. Feature Overview');
   const parsedRows = section ? parseFeatureOverviewTable(section) : null;
+  const planHeaderMarkdown = extractPlanHeader(planMarkdown);
+  const planHeaderRows = parseSummaryMetadataRows(planHeaderMarkdown);
   const metadataRows = parseSummaryMetadataRows(summaryMarkdown);
   const normalizedRows = normalizeFeatureOverviewRows({
     featureKey,
     parsedRows,
     summaryMarkdown,
+    planHeaderMarkdown,
     jiraMetadata,
     jiraBaseUrl,
   });
 
-  const usedSection = !!section;
   const source = section
     ? 'planner_section'
-    : metadataRows.length > 0
-      ? 'planner_metadata'
-      : 'fallback_default';
+    : planHeaderRows.length > 0
+      ? 'planner_header'
+      : metadataRows.length > 0
+        ? 'planner_metadata'
+        : 'fallback_default';
 
   return {
     markdown: renderFeatureOverviewSection(normalizedRows),
     metadata: {
       source,
       table_path: `runs/${featureKey}/context/feature_overview_table.md`,
-      fallback_used: !section,
+      fallback_used: source === 'fallback_default',
       missing_fields: normalizedRows.filter((r) => r.usedPending).map((r) => r.label),
       updated_at: new Date().toISOString(),
     },

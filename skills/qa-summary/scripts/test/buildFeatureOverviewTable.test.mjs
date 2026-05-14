@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { buildFeatureOverviewTable, extractPlanHeader } from '../lib/buildFeatureOverviewTable.mjs';
 
 describe('buildFeatureOverviewTable — feature key hyperlink', () => {
@@ -120,5 +123,59 @@ describe('extractPlanHeader', () => {
       '**Feature:** Only',
     ].join('\n');
     expect(extractPlanHeader(plan)).toBe(plan);
+  });
+});
+
+describe('buildFeatureOverviewTable — design-link aliases', () => {
+  it('maps **Conflunce Link:** to SE Design row when plan header has it', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-overview-'));
+    try {
+      const planPath = join(root, 'qa_plan_final.md');
+      await writeFile(planPath, [
+        '# Feature QA Plan — BCIN-7624: Browse',
+        '**Feature:** Browse Attributes/Elements inside a User Hierarchy',
+        '**Release:** 26.06',
+        '**Conflunce Link:** https://example.atlassian.net/wiki/spaces/X/pages/1',
+        '',
+        '---',
+        '',
+        '## Scenarios',
+        '- something',
+      ].join('\n'), 'utf8');
+
+      const result = await buildFeatureOverviewTable({
+        featureKey: 'BCIN-7624',
+        planPath,
+        summaryPath: null,
+        jiraMetadata: null,
+        jiraBaseUrl: null,
+      });
+      expect(result.markdown).toContain('| SE Design | https://example.atlassian.net/wiki/spaces/X/pages/1 |');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('maps correctly-spelled **Confluence Link:** to SE Design row', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-overview-'));
+    try {
+      const planPath = join(root, 'qa_plan_final.md');
+      await writeFile(planPath, [
+        '# Feature QA Plan — FEAT-1: Foo',
+        '**Confluence Link:** https://example.atlassian.net/wiki/x',
+        '',
+        '---',
+      ].join('\n'), 'utf8');
+
+      const result = await buildFeatureOverviewTable({
+        featureKey: 'FEAT-1',
+        planPath,
+        summaryPath: null,
+        jiraMetadata: null,
+      });
+      expect(result.markdown).toContain('| SE Design | https://example.atlassian.net/wiki/x |');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });
