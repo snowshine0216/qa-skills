@@ -1,5 +1,5 @@
 **Purpose:** Bypass the `isTrusted` check in mstrmojo BI Web widgets — use `widget.captureDomEvent()` instead of `element.dispatchEvent()` for all programmatic DOM events.
-**Related:** [../domain-skills/bi-web/dashboard-authoring.md](../domain-skills/bi-web/dashboard-authoring.md), [../domain-skills/bi-web/personal-views.md](../domain-skills/bi-web/personal-views.md), [./waits.md](./waits.md)
+**Related:** [../domain-skills/bi-web/dashboard-authoring.md](../domain-skills/bi-web/dashboard-authoring.md), [../domain-skills/bi-web/personal-views.md](../domain-skills/bi-web/personal-views.md), [../domain-skills/bi-web/report-authoring.md](../domain-skills/bi-web/report-authoring.md), [./waits.md](./waits.md)
 ## Cleanest viz-type probe on 26.06 dashboards is widget.roleDesc on each mstrmojo-VIBox. Filter window.mstrmojo.all for cssClass==='mstrmojo-VIBox' && offsetHeight>0; map v.roleDesc — returns human-readable type ('Grid','Vertical Bar Chart','KPI','Pie Chart',etc). Works identically on Library and BI Web. Class-based DOM probing fails for Grid (no distinctive child class) and cannot distinguish Bar Chart from Pie Chart (both render through the gm-* SVG framework with the same .gm-axis-line / .gm-grid-line-major classes).
 
 ```text
