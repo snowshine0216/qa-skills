@@ -123,6 +123,7 @@ async function emitDefectSummarySpawn({ featureKey, runDir, task, taskPath, defe
   const featurePrsPath = existsSync(candidateFeaturePrsPath) ? candidateFeaturePrsPath : null;
 
   const prompt = buildSubagentPrompt({
+    featureKey,
     runDir,
     defectsRunDir: defectSummaryRunDir,
     schemaRefPath,
