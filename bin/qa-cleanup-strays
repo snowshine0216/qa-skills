@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# bin/qa-cleanup-strays — Remove allow-listed screenshot strays from repo root
+#
+# Usage:
+#   qa-cleanup-strays [--dir <path>] [--dry-run]
+#
+# Sweeps:
+#   Files : /^\d{3}-.+\.png$/, /^s\d+-.+\.png$/, /^scenario\d+-.+\.png$/, /^scenario-\d+-.+\.png$/
+#   Dirs  : /^\.shots-.+/, /^\.tmp-screenshots(?:-.+)?$/, /^\.screenshots$/
+#
+# By default operates on the current working directory (repo root).
+# Set --dry-run to preview without deleting.
+set -euo pipefail
+
+TARGET_DIR="$PWD"
+DRY_RUN=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dir) TARGET_DIR="$2"; shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    -h|--help)
+      grep '^#' "$0" | sed 's/^# \?//'
+      exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 1 ;;
+  esac
+done
+
+TARGET_DIR="$(cd "$TARGET_DIR" && pwd)"
+
+REMOVED_FILES=0
+REMOVED_DIRS=0
+
+# Sweep allow-listed PNG files
+while IFS= read -r -d '' f; do
+  name="$(basename "$f")"
+  if [[ "$name" =~ ^[0-9]{3}-.+\.png$ ]] \
+     || [[ "$name" =~ ^s[0-9]+-.+\.png$ ]] \
+     || [[ "$name" =~ ^scenario[0-9]+-.+\.png$ ]] \
+     || [[ "$name" =~ ^scenario-[0-9]+-.*\.png$ ]]; then
+    if [[ $DRY_RUN -eq 1 ]]; then
+      echo "[dry-run] would remove file: $f"
+    else
+      rm -f "$f"
+      echo "removed file: $f"
+    fi
+    (( REMOVED_FILES++ )) || true
+  fi
+done < <(find "$TARGET_DIR" -maxdepth 1 -type f -name '*.png' -print0 2>/dev/null)
+
+# Sweep allow-listed screenshot directories
+while IFS= read -r -d '' d; do
+  name="$(basename "$d")"
+  if [[ "$name" =~ ^\.shots-.+ ]] \
+     || [[ "$name" =~ ^\.tmp-screenshots(-.*)?$ ]] \
+     || [[ "$name" == ".screenshots" ]]; then
+    if [[ $DRY_RUN -eq 1 ]]; then
+      echo "[dry-run] would remove dir: $d"
+    else
+      rm -rf "$d"
+      echo "removed dir: $d"
+    fi
+    (( REMOVED_DIRS++ )) || true
+  fi
+done < <(find "$TARGET_DIR" -maxdepth 1 -type d -print0 2>/dev/null | grep -vzZ "$TARGET_DIR$" || true)
+
+echo ""
+echo "qa-cleanup-strays: removed $REMOVED_FILES file(s), $REMOVED_DIRS dir(s) from $TARGET_DIR"
