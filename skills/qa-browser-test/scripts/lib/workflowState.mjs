@@ -84,6 +84,9 @@ export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeF
       headless: flags.headless ?? true,
       skip_confirm: flags.skip_confirm ?? false,
     },
+    inputs: {
+      ...(flags.objects_to_create_seed ? { objects_to_create_seed: flags.objects_to_create_seed } : {}),
+    },
     stages: {
       init: defaultStage(),
       dependency_classification: defaultStage(),

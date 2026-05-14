@@ -15,6 +15,9 @@ Usage: bash skills/qa-browser-test/scripts/run.sh [options]
 
 Required:
   --qa-plan <path>                 Path to qa_plan_final.md
+  --objects-to-create <path>       Pre-existing objects_to_create.json (rich or flat schema).
+                                   Stage 2 audits and enriches it against the QA plan
+                                   instead of regenerating from scratch.
 
 Environment (at least one --library-url and one --library-user required):
   --library-url <[slot=]url>       Library URL. Repeatable. Shorthand (no `slot=`) uses `default`.
@@ -97,6 +100,7 @@ fi
 
 # Parse args — env flag arrays are populated in parse order for envParserCli.
 QA_PLAN=""
+OBJECTS_TO_CREATE=""
 RUN_ID=""
 NO_HEADLESS=""
 SCENARIO_TIMEOUT="10"
@@ -128,6 +132,15 @@ while [[ $# -gt 0 ]]; do
       QA_PLAN="${1:-}"
       if [[ -z "${QA_PLAN}" ]]; then
         printf 'Error: --qa-plan requires a path\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --objects-to-create)
+      shift
+      OBJECTS_TO_CREATE="${1:-}"
+      if [[ -z "${OBJECTS_TO_CREATE}" ]]; then
+        printf 'Error: --objects-to-create requires a path\n\n' >&2
         usage >&2
         exit 1
       fi
@@ -282,6 +295,17 @@ trap - EXIT
 
 log_info "Envs parsed: $(printf '%s' "${QA_BROWSER_ENVS_JSON}" | head -c 400)"
 
+# Env-var fallback for the seed file (flag always wins)
+if [[ -z "${OBJECTS_TO_CREATE}" && -n "${QA_BROWSER_OBJECTS_TO_CREATE:-}" ]]; then
+  OBJECTS_TO_CREATE="${QA_BROWSER_OBJECTS_TO_CREATE}"
+fi
+
+# Validate seed file early so failures surface before run-dir is created
+if [[ -n "${OBJECTS_TO_CREATE}" && ! -f "${OBJECTS_TO_CREATE}" ]]; then
+  log_error "--objects-to-create path not found: ${OBJECTS_TO_CREATE}"
+  exit 1
+fi
+
 # Set headless mode
 if [[ -n "${NO_HEADLESS}" ]]; then
   export QA_BROWSER_HEADLESS=false
@@ -332,7 +356,7 @@ if [[ -n "${PROFILES_DELETE}" ]]; then
 fi
 
 log_info "--- Stage 1: Init ---"
-run_stage init --qa-plan "${QA_PLAN:-}"
+run_stage init --qa-plan "${QA_PLAN:-}" ${OBJECTS_TO_CREATE:+--objects-to-create "${OBJECTS_TO_CREATE}"}
 
 log_info "--- Stage 2: Dependency Classification ---"
 run_stage dependency_classification

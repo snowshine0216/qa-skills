@@ -1,5 +1,5 @@
 // CLI entry point: dispatches to individual stage functions.
-// Usage: node scripts/lib/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--scenario-timeout <min>] [--scenario-filter <ids>]
+// Usage: node scripts/lib/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--objects-to-create <path>] [--scenario-timeout <min>] [--scenario-filter <ids>]
 //
 // Envs flow via `QA_BROWSER_ENVS_JSON` (written by envParserCli.mjs); this script does
 // not accept `--env-url` or `--user` directly (removed in the multi-env refactor).
@@ -74,6 +74,7 @@ function parseArgs(argv) {
 
   for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
+    else if (rest[i] === '--objects-to-create') { opts.objectsToCreate = rest[++i] }
     else if (rest[i] === '--env-url' || rest[i] === '--user' || rest[i] === '--credentials') {
       console.error(`runStage.mjs: ${rest[i]} was removed in the multi-env refactor. Callers must pass env config via QA_BROWSER_ENVS_JSON (set by run.sh via envParserCli.mjs).`)
       process.exit(2)
