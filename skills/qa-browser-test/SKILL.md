@@ -162,27 +162,17 @@ At least one library URL + user required (flag or env).
 ## Stage 2 Seed Mode (`--objects-to-create`)
 
 When `--objects-to-create <path>` is supplied (or `QA_BROWSER_OBJECTS_TO_CREATE` is set),
-Stage 1 validates and copies the file to `<runDir>/objects_to_create.seed.json`, then runs
-a deterministic normalizer that flattens qa-plan-orchestrator's rich schema
-(`dashboards[]`, `personal_views[]`, `documents[]`, `users[]`) into the canonical
-`strategy_objects[]` shape. The flattened result is written to
-`<runDir>/objects_to_create.seed.normalized.json`.
+Stage 1 copies the file to `<runDir>/objects_to_create.seed.json` and normalizes it
+(flattening `dashboards[]`, `personal_views[]`, `documents[]`, `users[]` into the canonical
+`strategy_objects[]` shape → `objects_to_create.seed.normalized.json`).
 
-Stage 2 detects the normalized seed and switches `qa-dep-classifier` to **audit-and-enrich**
-mode:
+Stage 2 detects the seed and runs `qa-dep-classifier` in **audit-and-enrich** mode:
+keeps every seed entry (drop = retry, capped), fills planner-required fields, and appends
+plan-required objects missing from the seed as `source: "audit_inferred"` entries.
 
-1. Every seed entry is kept by name (drop = stage retries, capped at MAX_SPAWN_ATTEMPTS).
-2. Each seed entry has its planner-required fields (`scenarios[]`, `target_location`,
-   `creation_profile`, `when_to_use`) filled in from the QA plan.
-3. Objects required by the plan but absent from the seed are appended as new
-   `strategy_objects[]` entries with `source: "audit_inferred"`.
-
-After Stage 2 completes, `<runDir>/objects_audit_report.md` is written with kept/enriched/
-audit_inferred tallies and a scenario → objects cross-reference. The Stage 4.5 approval
-manifest also carries an `audit_summary` block. Audit-inferred items appear in
-`test_progress.md` with a 🆕 prefix.
-
-Re-passing `--objects-to-create` on `--resume` with a different file is an error
+Outputs: `objects_audit_report.md` (kept/enriched/inferred tallies + scenario cross-ref),
+`audit_summary` block in the Stage 4.5 manifest, and 🆕 prefix on inferred rows in
+`test_progress.md`. Re-running `--resume` with a different seed file is rejected
 (`seed already locked for this run`).
 
 ## Stage 2.5 Protocol — Profile Collection (Orchestrator-Driven)
@@ -343,32 +333,16 @@ re-implement the parser or aggregator — both live in `lib/cost-tracker/`.
 
 ## Screenshot Hygiene
 
-playwright-cli writes screenshots relative to the current working directory. When a subagent
-forgets to `cd "$QA_BROWSER_SCREENSHOT_DIR"` or omits the full absolute path, screenshots
-land at the **repo root** instead of inside the run directory.
+Screenshots land at the **repo root** when a subagent forgets to `cd "$QA_BROWSER_SCREENSHOT_DIR"`.
 
-**Prevention** — `screenshotBlock()` (in `unitPromptBlocks.mjs`) instructs subagents to
-`cd "$QA_BROWSER_SCREENSHOT_DIR"` before taking any screenshot and to pass the full absolute
-path to every `playwright-cli screenshot --filename=...` call.
+**Prevention** — `screenshotBlock()` instructs subagents to `cd "$QA_BROWSER_SCREENSHOT_DIR"` before any screenshot and pass the full absolute path to `playwright-cli screenshot --filename=...`.
 
-**Automatic sweep** — after each unit commit, `auditScreenshots` (called by `commitUnit`)
-sweeps the run directory for stray `*.png` files and moves them into the current unit's
-`screenshots/` folder. It also sweeps the repo root for allow-listed strays:
+**Automatic sweep** — after each unit commit, `auditScreenshots` (called by `commitUnit`) sweeps the run dir for strays and also sweeps the repo root for allow-listed patterns:
+- Files: `001-*.png`, `/s\d+-/`, `/^scenario\d+-/`, `/^scenario-\d+-/`
+- Directories: `.shots-*`, `.tmp-screenshots*`, `.screenshots`
 
-| Category | Allow-listed pattern |
-|----------|---------------------|
-| Files | `001-*.png`, `s25-001-*.png`, `scenario15-*.png`, `scenario-44-*.png` (i.e. `/^\d{3}-/`, `/^s\d+-/`, `/^scenario\d+-/`, `/^scenario-\d+-/`) |
-| Directories | `.shots-*`, `.tmp-screenshots*`, `.screenshots` |
+Repo root is resolved via `resolveRepoRoot()` (`QA_STRATEGY_TEST_REPO_ROOT` env or four levels up). Skipped when repo root equals run dir.
 
-Repo root is resolved via `resolveRepoRoot()` (reads `QA_STRATEGY_TEST_REPO_ROOT` env or
-falls back four levels up from the script). The sweep is skipped when the repo root equals
-the run directory (safety guard).
+**Manual cleanup** — `bin/qa-cleanup-strays [--dir <path>] [--dry-run]`.
 
-**Manual cleanup** — run `bin/qa-cleanup-strays [--dir <path>] [--dry-run]` to delete
-allow-listed strays from the repo root without launching a full QA run. Use `--dry-run` to
-preview what would be removed.
-
-**`.gitignore`** — the repo root patterns (`/.shots-*/`, `/.tmp-screenshots*/`,
-`/.screenshots/`, `/[0-9][0-9][0-9]-*.png`, `/s[0-9]*-*.png`, `/scenario-[0-9]*-*.png`,
-`/scenario[0-9]*-*.png`) are listed in `.gitignore` so stray screenshots are never
-accidentally committed.
+**`.gitignore`** — root-anchored patterns (`/.shots-*/`, `/.tmp-screenshots*/`, `/.screenshots/`, `/[0-9][0-9][0-9]-*.png`, `/s[0-9]*-*.png`, `/scenario*.png`) prevent accidental commits.
