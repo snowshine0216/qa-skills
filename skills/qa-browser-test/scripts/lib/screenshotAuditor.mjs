@@ -1,7 +1,8 @@
-import { readdir, rename, mkdir, readFile } from 'node:fs/promises'
+import { readdir, rename, mkdir, readFile, rmdir } from 'node:fs/promises'
 import { join, basename, relative } from 'node:path'
 import { objectContainerDir, scenarioContainerDir, unitScreenshotsDir } from './unitContainer.mjs'
 import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
+import { resolveRepoRoot } from './repoRoot.mjs'
 
 function nowSlug() {
   return new Date().toISOString().replace(/[:.]/g, '-')
@@ -36,6 +37,61 @@ function unitDirFor(runDir, currentUnit) {
   return null
 }
 
+// Allow-list patterns for repo-root file strays
+const ALLOWED_FILE_RE = /^(?:\d{3}-.+|s\d+-.+|scenario\d+-.+|scenario-\d+-.+)\.png$/i
+
+// Allow-list patterns for repo-root directory strays
+const ALLOWED_DIR_RE = /^(?:\.shots-.+|\.tmp-screenshots(?:-.+)?|\.screenshots)$/
+
+async function collectAllowedFileStrays(repoRoot) {
+  const entries = await readdir(repoRoot, { withFileTypes: true }).catch(() => [])
+  return entries
+    .filter(e => e.isFile() && ALLOWED_FILE_RE.test(e.name))
+    .map(e => e.name)
+}
+
+async function collectAllowedDirectoryStrays(repoRoot) {
+  const entries = await readdir(repoRoot, { withFileTypes: true }).catch(() => [])
+  return entries
+    .filter(e => e.isDirectory() && ALLOWED_DIR_RE.test(e.name))
+    .map(e => e.name)
+}
+
+async function sweepRepoRootStrays(repoRoot, runDir, screenshotsDir) {
+  // Safety: skip if repoRoot === runDir to avoid moving run artifacts
+  if (repoRoot === runDir) return
+
+  const [fileStrays, dirStrays] = await Promise.all([
+    collectAllowedFileStrays(repoRoot),
+    collectAllowedDirectoryStrays(repoRoot),
+  ])
+
+  let seq = await nextSequence(screenshotsDir)
+
+  // Move individual stray PNG files
+  for (const name of fileStrays) {
+    const slug = slugFromFilename(name)
+    const newName = `${String(seq).padStart(3, '0')}-${slug}.png`
+    seq += 1
+    await rename(join(repoRoot, name), join(screenshotsDir, newName)).catch(() => {})
+  }
+
+  // Move stray screenshot directories
+  for (const dirName of dirStrays) {
+    const srcDir = join(repoRoot, dirName)
+    // Get files inside
+    const files = await readdir(srcDir).catch(() => [])
+    for (const f of files) {
+      const slug = slugFromFilename(f)
+      const newName = `${String(seq).padStart(3, '0')}-${slug}.png`
+      seq += 1
+      await rename(join(srcDir, f), join(screenshotsDir, newName)).catch(() => {})
+    }
+    // Remove dir if now empty
+    await rmdir(srcDir).catch(() => {})
+  }
+}
+
 async function rewriteErrorScreenshots(runDir, unitDir, moves) {
   if (moves.size === 0 || !unitDir) return
   const resultPath = join(unitDir, 'result.json')
@@ -54,35 +110,37 @@ async function rewriteErrorScreenshots(runDir, unitDir, moves) {
 
 export async function auditScreenshots(runDir, currentUnit) {
   const strays = await listStrayPngs(runDir)
-  if (strays.length === 0) return { moved: 0, orphaned: 0 }
 
-  const moves = new Map()
+  if (!currentUnit) {
+    if (strays.length === 0) return { moved: 0, orphaned: 0 }
+    const orphanDir = join(runDir, '_orphan_screenshots', nowSlug())
+    await mkdir(orphanDir, { recursive: true })
+    for (const name of strays) {
+      await rename(join(runDir, name), join(orphanDir, name))
+    }
+    return { moved: 0, orphaned: strays.length }
+  }
 
   // Attribution is an approximation: all strays found at commit time are assigned to
   // currentUnit. This is correct for the current sequential dispatch model but would
   // misattribute screenshots if units ever ran in parallel.
-  if (currentUnit) {
-    const unitDir = unitDirFor(runDir, currentUnit)
-    if (!unitDir) throw new Error(`auditScreenshots: invalid currentUnit kind "${currentUnit.kind}"`)
-    const screenshotsDir = unitScreenshotsDir(unitDir)
-    await mkdir(screenshotsDir, { recursive: true })
-    let seq = await nextSequence(screenshotsDir)
-    for (const name of strays) {
-      const slug = slugFromFilename(name)
-      const newName = `${String(seq).padStart(3, '0')}-${slug}.png`
-      seq += 1
-      const dest = join(screenshotsDir, newName)
-      await rename(join(runDir, name), dest)
-      moves.set(name, relative(runDir, dest))
-    }
-    await rewriteErrorScreenshots(runDir, unitDir, moves)
-    return { moved: strays.length, orphaned: 0 }
-  }
-
-  const orphanDir = join(runDir, '_orphan_screenshots', nowSlug())
-  await mkdir(orphanDir, { recursive: true })
+  const moves = new Map()
+  const unitDir = unitDirFor(runDir, currentUnit)
+  if (!unitDir) throw new Error(`auditScreenshots: invalid currentUnit kind "${currentUnit.kind}"`)
+  const screenshotsDir = unitScreenshotsDir(unitDir)
+  await mkdir(screenshotsDir, { recursive: true })
+  let seq = await nextSequence(screenshotsDir)
   for (const name of strays) {
-    await rename(join(runDir, name), join(orphanDir, name))
+    const slug = slugFromFilename(name)
+    const newName = `${String(seq).padStart(3, '0')}-${slug}.png`
+    seq += 1
+    const dest = join(screenshotsDir, newName)
+    await rename(join(runDir, name), dest)
+    moves.set(name, relative(runDir, dest))
   }
-  return { moved: 0, orphaned: strays.length }
+  // Sweep allow-listed strays from repo root
+  const repoRoot = resolveRepoRoot()
+  await sweepRepoRootStrays(repoRoot, runDir, screenshotsDir)
+  await rewriteErrorScreenshots(runDir, unitDir, moves)
+  return { moved: strays.length, orphaned: 0 }
 }
