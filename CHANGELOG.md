@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.15.4.0] - 2026-05-14
+
+### Added
+- **`qa-browser-test` seed mode** (`--objects-to-create <path>`): Accept a hand-authored
+  `objects_to_create.json` from `qa-plan-orchestrator` output (rich schema with `dashboards[]`,
+  `personal_views[]`, `documents[]`, `users[]`) and normalize it to the canonical flat schema.
+  Stage 2's `qa-dep-classifier` switches to audit-and-enrich mode when a seed is present —
+  keeping every seed entry and appending any plan-required objects as `audit_inferred`.
+  Writes `objects_to_create.seed.json`, `objects_to_create.seed.normalized.json`, and
+  `objects_audit_report.md` sidecar. Stage 4.5 manifest gains `audit_summary` block.
+  Audit-inferred rows in `test_progress.md` are prefixed with 🆕. `--resume` with a
+  different seed file is rejected as `seed already locked`.
+- **`seedNormalizer.mjs`**: Pure normalizer (`normalizeSeed(raw, issueKey)`) for
+  rich→flat schema conversion; deduplication, cross-category collision checks, full
+  `typed_index` and `seed_metadata` pass-through.
+- **`auditReportBuilder.mjs`**: Pure markdown builder (`buildAuditReport(seed, final, issueKey)`)
+  generating kept/enriched/audit_inferred tallies with scenario → objects cross-reference.
+
 ## [0.15.3.0] - 2026-05-13
 
 ### Added
