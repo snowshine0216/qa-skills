@@ -16,24 +16,49 @@ function makeRunDir() {
 function seedObject(runDir, name, status = 'created') {
   mkdirSync(join(runDir, 'objects', name), { recursive: true })
   writeFileSync(join(runDir, 'objects', name, 'result.json'), JSON.stringify({
-    object_name: name, status, completed_at: '2026-05-04T00:01:00Z',
-  }))
-  writeFileSync(join(runDir, 'objects', name, 'usage.json'), JSON.stringify({
-    input_tokens: 10, output_tokens: 5, tool_uses: 1, duration_ms: 100,
+    object_name: name, status,
+    started_at: '2026-05-04T00:00:00Z',
+    completed_at: '2026-05-04T00:01:00Z',
   }))
   writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
     strategy_objects: [{ name, status: 'in_progress' }],
     standalone_files: [],
+  }))
+  writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+    requests: [{
+      openclaw: {
+        agentName: 'qa-object-creator',
+        args: {
+          label: `create-object-1-${name}`,
+          task: 'x'.repeat(40),
+          output_file: join(runDir, 'objects', name, 'result.json'),
+        },
+        env: { QA_BROWSER_UNIT_ID: name },
+      },
+    }],
   }))
 }
 
 function seedScenario(runDir, id, status = 'pass') {
   mkdirSync(join(runDir, 'scenarios', id), { recursive: true })
   writeFileSync(join(runDir, 'scenarios', id, 'result.json'), JSON.stringify({
-    scenario_id: id, status, completed_at: '2026-05-04T00:01:00Z',
+    scenario_id: id, status,
+    started_at: '2026-05-04T00:00:00Z',
+    completed_at: '2026-05-04T00:01:00Z',
+    steps_total: 4, steps_pass: 4,
   }))
-  writeFileSync(join(runDir, 'scenarios', id, 'usage.json'), JSON.stringify({
-    input_tokens: 10, output_tokens: 5, tool_uses: 1, duration_ms: 100,
+  writeFileSync(join(runDir, `spawn_manifest_exec_${id}.json`), JSON.stringify({
+    requests: [{
+      openclaw: {
+        agentName: 'qa-scenario-executor',
+        args: {
+          label: `execute-${id}`,
+          task: 'y'.repeat(40),
+          output_file: join(runDir, 'scenarios', id, 'result.json'),
+        },
+        env: { QA_BROWSER_UNIT_ID: id },
+      },
+    }],
   }))
 }
 
@@ -111,12 +136,41 @@ describe('commitUnit — object', () => {
     expect(() => JSON.parse(raw)).not.toThrow()
   })
 
-  it('writes run_usage.json with canonical totals at the top level', async () => {
+  it('writes run_usage.json with estimator-derived totals at the top level', async () => {
     seedObject(runDir, 'QA-Foo')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
     const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
-    expect(usage.totals.total_tokens).toBe(15)
+    // Prompt is 40 chars → 10 input tokens; result.json is small → small output tokens
+    expect(usage.totals.total_tokens).toBeGreaterThanOrEqual(10)
+    expect(usage.totals.tokens_source).toBe('estimated')
     expect(usage.canonical).toBeUndefined()
+  })
+
+  it('writes objects/<unit>/usage.json with estimator-derived shape', async () => {
+    seedObject(runDir, 'QA-Foo')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
+    const sidecar = JSON.parse(readFileSync(join(runDir, 'objects/QA-Foo/usage.json'), 'utf8'))
+    expect(sidecar.tokens_source).toBe('estimated_chars_div_4')
+    expect(sidecar.rate_source).toBeDefined()
+    expect(sidecar.input_tokens).toBe(10) // 40 chars / 4
+    expect(sidecar.usd_estimate).toBeGreaterThan(0)
+    expect(sidecar.duration_ms).toBe(60_000) // started_at → completed_at = 1 minute
+  })
+
+  it('writes a degraded sidecar with skip_reason when the spawn manifest is missing', async () => {
+    mkdirSync(join(runDir, 'objects/QA-NoManifest'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-NoManifest/result.json'), JSON.stringify({
+      object_name: 'QA-NoManifest', status: 'created',
+      started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:00:01Z',
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'QA-NoManifest', status: 'in_progress' }],
+      standalone_files: [],
+    }))
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-NoManifest', attempt: 1 })
+    const sidecar = JSON.parse(readFileSync(join(runDir, 'objects/QA-NoManifest/usage.json'), 'utf8'))
+    expect(sidecar.tokens_source).toBe('estimator_skipped')
+    expect(sidecar.skip_reason).toBe('prompt_not_found')
   })
 
   it('updates manifest error screenshots after auditing stray root screenshots', async () => {

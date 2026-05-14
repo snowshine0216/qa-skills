@@ -8,7 +8,15 @@ const SCOPE_NOT_REPORTED = 'not_reported'
 const PER_UNIT_AGENTS = new Set(['qa-object-creator', 'qa-scenario-executor', 'qa-standalone-file-creator'])
 
 function emptyTotals() {
-  return { total_tokens: 0, tool_uses: 0, duration_ms: 0, total_tokens_scope: SCOPE_SUBAGENT_AGGREGATE }
+  return {
+    total_tokens: 0,
+    input_tokens: 0,
+    output_tokens: 0,
+    tool_uses: 0,
+    duration_ms: 0,
+    usd_estimate: 0,
+    tokens_source: 'not_reported',
+  }
 }
 
 async function readJsonFile(path, fallback) {
@@ -48,8 +56,12 @@ function totalsFromUsageJson(json) {
   const cacheCreate = Number(json.cache_creation_tokens ?? 0)
   return {
     total_tokens: input + output + cacheRead + cacheCreate,
+    input_tokens: input,
+    output_tokens: output,
     tool_uses: Number(json.tool_uses ?? 0),
     duration_ms: Number(json.duration_ms ?? 0),
+    usd_estimate: Number(json.usd_estimate ?? 0),
+    tokens_source: typeof json.tokens_source === 'string' ? json.tokens_source : 'not_reported',
   }
 }
 
@@ -91,20 +103,34 @@ export async function aggregateRunUsage({ runDir }) {
   const capturedKeys = []
   const missingKeys = []
 
+  const sidecarSources = new Set()
   const sidecars = await collectJsonSidecars(runDir)
   for (const { key, usage } of sidecars) {
     const t = totalsFromUsageJson(usage)
     totals.total_tokens += t.total_tokens
+    totals.input_tokens += t.input_tokens
+    totals.output_tokens += t.output_tokens
     totals.tool_uses += t.tool_uses
     totals.duration_ms += t.duration_ms
+    totals.usd_estimate += t.usd_estimate
+    sidecarSources.add(t.tokens_source)
     capturedKeys.push(key)
   }
+
+  function runLevelTokensSource(sources) {
+    if (sources.size === 0) return 'not_reported'
+    if (sources.size === 1 && sources.has('estimated_chars_div_4')) return 'estimated'
+    if ([...sources].every(s => s === 'estimator_skipped' || s === 'not_reported')) return 'not_reported'
+    return 'mixed'
+  }
+  totals.tokens_source = runLevelTokensSource(sidecarSources)
   const seen = new Set(capturedKeys)
   for (const key of [...await expectedUnitKeys(runDir), ...await expectedScenarioKeys(runDir)]) {
     if (!seen.has(key)) missingKeys.push(key)
   }
 
   const requests = await collectMarkdownRequests(runDir)
+  let markdownTokensAdded = false
   for (const req of requests) {
     const tokens = await readMarkdownUsage(req)
     if (!tokens) {
@@ -115,6 +141,13 @@ export async function aggregateRunUsage({ runDir }) {
     totals.total_tokens += Number(tokens.total_tokens ?? 0)
     totals.tool_uses += Number(tokens.tool_uses ?? 0)
     totals.duration_ms += Number(tokens.duration_ms ?? 0)
+    markdownTokensAdded = true
+  }
+
+  // If markdown captures added tokens but are not reflected in input/output/usd,
+  // the run-level source is no longer purely 'estimated' — mark it 'mixed'.
+  if (markdownTokensAdded && totals.tokens_source === 'estimated') {
+    totals.tokens_source = 'mixed'
   }
 
   let coverage_status
@@ -122,13 +155,17 @@ export async function aggregateRunUsage({ runDir }) {
   else if (missingKeys.length === 0) coverage_status = 'complete'
   else coverage_status = 'partial'
 
+  const breakdown_status = totals.tokens_source === 'estimated'
+    ? 'estimated_total_and_io'
+    : capturedKeys.length === 0 ? SCOPE_NOT_REPORTED : 'total_only'
+
   return {
     canonical: {
       requested: true,
       captured_keys: capturedKeys.sort(),
       missing_keys: missingKeys.sort(),
       coverage_status,
-      breakdown_status: capturedKeys.length === 0 ? SCOPE_NOT_REPORTED : 'total_only',
+      breakdown_status,
       totals,
       source: SCOPE_SUBAGENT_AGGREGATE,
     },

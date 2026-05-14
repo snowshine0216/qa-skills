@@ -182,12 +182,12 @@ describe('buildStandaloneFileCreatorRequest (per-unit rework)', () => {
     expect(req.openclaw.env.QA_BROWSER_USAGE_PATH).toBe('/runs/R/test-data/data.csv.usage.json')
     expect(req.openclaw.env.QA_BROWSER_UNIT_ID).toBe('data.csv')
   })
-  it('prompt instructs subagent to write a JSON usage sidecar', () => {
+  it('prompt does NOT instruct subagent to write a JSON usage sidecar (orchestrator does it)', () => {
     const prompt = buildStandaloneFileCreatorPrompt(
       { name: 'data.csv', target_path: 'test-data/data.csv', format: 'csv', creation_spec: {} },
       '/runs/R', { strategyTestRunDir: '/st' },
     )
-    expect(prompt).toMatch(/Usage Sidecar/)
-    expect(prompt).toMatch(/\$QA_BROWSER_USAGE_PATH/)
+    expect(prompt).not.toMatch(/Usage Sidecar/)
+    expect(prompt).not.toMatch(/\$QA_BROWSER_USAGE_PATH/)
   })
 })

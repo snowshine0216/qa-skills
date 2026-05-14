@@ -318,19 +318,57 @@ participate:
 share the `(stage, attempt)` triplet but key uniquely on their `id` field
 (scenario id or resume_count).
 
-**Per-unit usage sidecars** — each Stage 5 object writes `objects/<name>/usage.json`; each
-Stage 6 scenario writes `scenarios/<id>/usage.json`. Usage aggregation happens at three
-trigger points: (1) after each unit commit (`write-object-meta` / `write-meta`), (2)
-`showStatus`, and (3) Stage 8 entry. Aggregation reads per-unit `usage.json` sidecars
-rather than parsing `## Usage` markdown blocks.
+**Per-unit usage sidecars** — after each Stage 5 object commit and each Stage 6 scenario
+commit, the orchestrator (via `commitUnit`) writes `objects/<name>/usage.json` or
+`scenarios/<id>/usage.json` using the **`usageEstimator`** module. Token counts are
+estimated from prompt + response character length (≈4 chars/token, Anthropic's published
+rule-of-thumb). USD is a back-of-envelope estimate using a per-model rate table; cache
+columns are 0 because they cannot be derived from text. Sidecars carry `tokens_source:
+"estimated_chars_div_4"` (happy path) or `"estimator_skipped"` + a `skip_reason` enum
+(`prompt_not_found` / `response_not_found` / `manifest_parse_error`) when the inputs are
+missing. The subagent is NOT asked to write `usage.json` any more.
 
 **Derived run usage (`<runDir>/run_usage.json`)** — seeded at Stage 1 by
-`seedRunUsageFile`. At Stage 8 entry, `runUsageAggregator.aggregateRunUsage` reads the
-per-unit sidecars and overwrites `run_usage.json` with `source: "subagent_aggregate"` and
-summed totals. The orchestrator session's own Claude Code usage is not measured — the file
-is honest about that. Set `QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1` to skip aggregation.
+`seedRunUsageFile`. After each unit commit and at Stage 8 entry,
+`runUsageAggregator.aggregateRunUsage` reads the per-unit sidecars, sums
+`input_tokens` + `output_tokens` + `usd_estimate`, and overwrites `run_usage.json` with
+`source: "subagent_aggregate"` and `totals.tokens_source` of `"estimated"` (all sidecars
+carry `estimated_chars_div_4`), `"mixed"`, or `"not_reported"`. Set
+`QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1` to skip aggregation.
 
 Stage 8 (`qa-run-summarizer`) reads all three plus the strategy-test
 `<strategyTestRunDir>/cost_report.json`, calls `collectUsageReportsWithFallback` and
 `aggregateEvents`, and writes the `## Cost Summary` section of `final_report.md`. Do NOT
 re-implement the parser or aggregator — both live in `lib/cost-tracker/`.
+
+## Screenshot Hygiene
+
+playwright-cli writes screenshots relative to the current working directory. When a subagent
+forgets to `cd "$QA_BROWSER_SCREENSHOT_DIR"` or omits the full absolute path, screenshots
+land at the **repo root** instead of inside the run directory.
+
+**Prevention** — `screenshotBlock()` (in `unitPromptBlocks.mjs`) instructs subagents to
+`cd "$QA_BROWSER_SCREENSHOT_DIR"` before taking any screenshot and to pass the full absolute
+path to every `playwright-cli screenshot --filename=...` call.
+
+**Automatic sweep** — after each unit commit, `auditScreenshots` (called by `commitUnit`)
+sweeps the run directory for stray `*.png` files and moves them into the current unit's
+`screenshots/` folder. It also sweeps the repo root for allow-listed strays:
+
+| Category | Allow-listed pattern |
+|----------|---------------------|
+| Files | `001-*.png`, `s25-001-*.png`, `scenario15-*.png`, `scenario-44-*.png` (i.e. `/^\d{3}-/`, `/^s\d+-/`, `/^scenario\d+-/`, `/^scenario-\d+-/`) |
+| Directories | `.shots-*`, `.tmp-screenshots*`, `.screenshots` |
+
+Repo root is resolved via `resolveRepoRoot()` (reads `QA_STRATEGY_TEST_REPO_ROOT` env or
+falls back four levels up from the script). The sweep is skipped when the repo root equals
+the run directory (safety guard).
+
+**Manual cleanup** — run `bin/qa-cleanup-strays [--dir <path>] [--dry-run]` to delete
+allow-listed strays from the repo root without launching a full QA run. Use `--dry-run` to
+preview what would be removed.
+
+**`.gitignore`** — the repo root patterns (`/.shots-*/`, `/.tmp-screenshots*/`,
+`/.screenshots/`, `/[0-9][0-9][0-9]-*.png`, `/s[0-9]*-*.png`, `/scenario-[0-9]*-*.png`,
+`/scenario[0-9]*-*.png`) are listed in `.gitignore` so stray screenshots are never
+accidentally committed.

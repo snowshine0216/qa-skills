@@ -65,3 +65,88 @@ describe('auditScreenshots', () => {
     expect(existsSync(join(runDir, '_orphan_screenshots'))).toBe(false)
   })
 })
+
+describe('auditScreenshots — repo-root stray sweep', () => {
+  let runDir, repoRoot
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'sa-rr-'))
+    repoRoot = mkdtempSync(join(tmpdir(), 'repo-'))
+    process.env.QA_STRATEGY_TEST_REPO_ROOT = repoRoot
+  })
+  afterEach(() => {
+    delete process.env.QA_STRATEGY_TEST_REPO_ROOT
+    rmSync(runDir, { recursive: true, force: true })
+    rmSync(repoRoot, { recursive: true, force: true })
+  })
+
+  it('moves allow-listed PNG files from repo root into unit screenshots folder', async () => {
+    mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
+    // allowed file patterns: 001-*.png, s25-001-*.png, scenario15-*.png, scenario-44-*.png
+    writeFileSync(join(repoRoot, '001-login.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    writeFileSync(join(repoRoot, 's25-001-leafnode.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    await auditScreenshots(runDir, { kind: 'object', name: 'A' })
+    expect(existsSync(join(repoRoot, '001-login.png'))).toBe(false)
+    expect(existsSync(join(repoRoot, 's25-001-leafnode.png'))).toBe(false)
+    const moved = readdirSync(join(runDir, 'objects/A/screenshots'))
+    expect(moved.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('moves allow-listed directories from repo root into unit screenshots folder', async () => {
+    mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
+    // allowed dir patterns: .shots-*, .tmp-screenshots*, .screenshots
+    const shotsDir = join(repoRoot, '.shots-s102')
+    mkdirSync(shotsDir, { recursive: true })
+    writeFileSync(join(shotsDir, 'pic.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    const tmpDir = join(repoRoot, '.tmp-screenshots-23')
+    mkdirSync(tmpDir, { recursive: true })
+    writeFileSync(join(tmpDir, 'pic2.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    await auditScreenshots(runDir, { kind: 'object', name: 'A' })
+    expect(existsSync(shotsDir)).toBe(false)
+    expect(existsSync(tmpDir)).toBe(false)
+  })
+
+  it('does not move non-allow-listed items from repo root', async () => {
+    mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
+    writeFileSync(join(repoRoot, 'README.md'), '# readme')
+    mkdirSync(join(repoRoot, 'src'), { recursive: true })
+    await auditScreenshots(runDir, { kind: 'object', name: 'A' })
+    expect(existsSync(join(repoRoot, 'README.md'))).toBe(true)
+    expect(existsSync(join(repoRoot, 'src'))).toBe(true)
+  })
+
+  it('skips non-PNG files inside allow-listed directories', async () => {
+    mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
+    const shotsDir = join(repoRoot, '.shots-mixed')
+    mkdirSync(shotsDir, { recursive: true })
+    writeFileSync(join(shotsDir, 'real.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    writeFileSync(join(shotsDir, 'metadata.json'), '{}')
+    writeFileSync(join(shotsDir, 'log.txt'), 'log')
+    mkdirSync(join(shotsDir, 'nested'), { recursive: true })
+    await auditScreenshots(runDir, { kind: 'object', name: 'A' })
+    // non-PNG files must stay untouched (dir may be removed but files should not have moved)
+    const screenshotsMoved = readdirSync(join(runDir, 'objects/A/screenshots'))
+    expect(screenshotsMoved).toHaveLength(1)
+    expect(screenshotsMoved[0]).toMatch(/\.png$/i)
+  })
+
+  it('includes repo-root swept files in the moved count', async () => {
+    mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
+    writeFileSync(join(repoRoot, '001-login.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    writeFileSync(join(repoRoot, 's25-step.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    const result = await auditScreenshots(runDir, { kind: 'object', name: 'A' })
+    expect(result.moved).toBeGreaterThanOrEqual(2)
+  })
+
+  it('skips repo-root sweep when repo root equals runDir', async () => {
+    process.env.QA_STRATEGY_TEST_REPO_ROOT = runDir
+    mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
+    // should not error or recurse
+    await auditScreenshots(runDir, { kind: 'object', name: 'A' })
+  })
+
+  it('is a no-op when repo root does not exist', async () => {
+    process.env.QA_STRATEGY_TEST_REPO_ROOT = '/nonexistent-tmp-dir-9999'
+    mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
+    await expect(auditScreenshots(runDir, { kind: 'object', name: 'A' })).resolves.toBeDefined()
+  })
+})

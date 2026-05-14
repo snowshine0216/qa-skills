@@ -87,7 +87,10 @@ To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stag
  cleanly." instead.)
 
 ## Cost Summary
-(total tokens used, total cost in USD broken down by phase if available; source from run_usage.json + events.jsonl + strategy-test cost_report.json)
+
+> Token counts are estimated from prompt + response character length (≈4 chars/token, Anthropic's published rule-of-thumb). USD cost is a back-of-envelope estimate using public per-model rates; treat all numbers as ±30%. Cache columns (cache_read, cache_creation) read 0 because they are not estimable from text — leave them blank or 0 in the table.
+
+(total tokens used, total cost in USD broken down by phase. Render the per-phase table with columns: Stage | Attempt | Duration | Input tok | Output tok | Cache read | Cache creation | Total | **USD est.** | Source. Sources from run_usage.json + events.jsonl + strategy-test cost_report.json.)
 
 ## Per-scenario raw input (use as ground truth)
 

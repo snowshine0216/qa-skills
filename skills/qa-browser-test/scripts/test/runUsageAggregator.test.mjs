@@ -120,3 +120,39 @@ describe('runUsageAggregator — JSON sidecar source (per-unit rework)', () => {
     expect(result.canonical.captured_keys).toContain('standalone:data.csv')
   })
 })
+
+describe('runUsageAggregator — estimator-aware totals', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rua-est-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('sums input_tokens + output_tokens + usd_estimate across estimated sidecars', async () => {
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    mkdirSync(join(runDir, 'objects/B'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/A/usage.json'), JSON.stringify({
+      input_tokens: 100, output_tokens: 50, cache_read_tokens: 0, cache_creation_tokens: 0,
+      tool_uses: 4, duration_ms: 1000, usd_estimate: 0.0025, tokens_source: 'estimated_chars_div_4',
+    }))
+    writeFileSync(join(runDir, 'objects/B/usage.json'), JSON.stringify({
+      input_tokens: 200, output_tokens: 100, cache_read_tokens: 0, cache_creation_tokens: 0,
+      tool_uses: 6, duration_ms: 2000, usd_estimate: 0.005, tokens_source: 'estimated_chars_div_4',
+    }))
+    const result = await aggregateRunUsage({ runDir })
+    expect(result.canonical.totals.input_tokens).toBe(300)
+    expect(result.canonical.totals.output_tokens).toBe(150)
+    expect(result.canonical.totals.usd_estimate).toBeCloseTo(0.0075, 6)
+    expect(result.canonical.totals.tokens_source).toBe('estimated')
+    expect(result.canonical.breakdown_status).toBe('estimated_total_and_io')
+  })
+
+  it('labels tokens_source: "not_reported" when every sidecar is estimator_skipped', async () => {
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/A/usage.json'), JSON.stringify({
+      input_tokens: 0, output_tokens: 0, tool_uses: 0, duration_ms: 0,
+      tokens_source: 'estimator_skipped', skip_reason: 'prompt_not_found',
+    }))
+    const result = await aggregateRunUsage({ runDir })
+    expect(result.canonical.totals.tokens_source).toBe('not_reported')
+    expect(result.canonical.breakdown_status).toBe('total_only')
+  })
+})
