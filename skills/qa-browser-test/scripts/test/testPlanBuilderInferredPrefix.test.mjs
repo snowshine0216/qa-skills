@@ -30,7 +30,14 @@ describe('buildTestPlanPrompt — 🆕 marker for audit_inferred', () => {
       strategy_objects: [{ name: 'DSH_Inferred', object_type: 'dashboard', when_to_use: 'inferred dash', source: 'audit_inferred' }],
     }
     const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV, { strategyTestRunDir: '/runs/x' }, objs, '/run')
-    expect(prompt).toMatch(/\|\s*🆕\s*inf\.csv\s*\|/)
-    expect(prompt).toMatch(/\|\s*🆕\s*DSH_Inferred\s*\|/)
+    // The 🆕 marker should appear in the Origin column, NOT prefixed on the name
+    expect(prompt).toMatch(/\|\s*inf\.csv\s*\|/)
+    expect(prompt).toMatch(/\|\s*DSH_Inferred\s*\|/)
+    // 🆕 appears in the Origin column (last pipe-delimited cell)
+    expect(prompt).toMatch(/inf\.csv.*🆕/)
+    expect(prompt).toMatch(/DSH_Inferred.*🆕/)
+    // Name cells must NOT start with 🆕
+    expect(prompt).not.toMatch(/\|\s*🆕\s*inf\.csv\s*\|/)
+    expect(prompt).not.toMatch(/\|\s*🆕\s*DSH_Inferred\s*\|/)
   })
 })

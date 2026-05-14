@@ -86,7 +86,8 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
       "creation_spec": { "columns": ["year", "month", "day"], "rows": [["2024","01","01"]] },
       "when_to_use": "Scenarios 12 and 14 import this to test 3-column prompt values.",
       "scenarios": ["scenario-12", "scenario-14"],
-      "created": false
+      "created": false,
+      "source": "derived_from_plan"
     }
   ],
   "strategy_objects": [
@@ -99,11 +100,14 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
       "scenarios": ["scenario-08", "scenario-10"],
       "creation_profile": "admin-shared",
       "env_info": {},
-      "created": false
+      "created": false,
+      "source": "derived_from_plan"
     }
   ]
 }
 \`\`\`
+
+Every entry must include \`"source": "derived_from_plan"\`.
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
 `

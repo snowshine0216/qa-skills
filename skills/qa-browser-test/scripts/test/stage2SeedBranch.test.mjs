@@ -37,10 +37,38 @@ describe('Stage 2 seed-aware helpers', () => {
   })
 
   describe('assertSeedEntriesPreserved', () => {
-    it('passes when every seed name appears in the output', () => {
-      const seed = { strategy_objects: [{ name: 'A' }, { name: 'B' }], standalone_files: [{ name: 'f.csv' }] }
-      const out = { strategy_objects: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], standalone_files: [{ name: 'f.csv' }] }
+    it('passes when every seed name appears in the output with source and type preserved', () => {
+      const seed = {
+        strategy_objects: [{ name: 'A', object_type: 'dashboard', source: 'seed' }, { name: 'B', object_type: 'report', source: 'seed' }],
+        standalone_files: [{ name: 'f.csv', source: 'seed' }],
+      }
+      const out = {
+        strategy_objects: [
+          { name: 'A', object_type: 'dashboard', source: 'seed' },
+          { name: 'B', object_type: 'report', source: 'seed' },
+          { name: 'C', object_type: 'dashboard', source: 'audit_inferred' },
+        ],
+        standalone_files: [{ name: 'f.csv', source: 'seed' }],
+      }
       expect(() => assertSeedEntriesPreserved(seed, out)).not.toThrow()
+    })
+
+    it('throws when a seed entry source is changed from seed', () => {
+      const seed = { strategy_objects: [{ name: 'A', source: 'seed' }], standalone_files: [] }
+      const out = { strategy_objects: [{ name: 'A', source: 'audit_inferred' }], standalone_files: [] }
+      expect(() => assertSeedEntriesPreserved(seed, out)).toThrow(/seed_entry_dropped.*source changed/)
+    })
+
+    it('throws when a seed entry is reclassified from strategy_objects to standalone_files', () => {
+      const seed = { strategy_objects: [{ name: 'A', source: 'seed' }], standalone_files: [] }
+      const out = { strategy_objects: [], standalone_files: [{ name: 'A', source: 'seed' }] }
+      expect(() => assertSeedEntriesPreserved(seed, out)).toThrow(/seed_entry_dropped.*reclassified/)
+    })
+
+    it('throws when a seed entry object_type is changed', () => {
+      const seed = { strategy_objects: [{ name: 'A', object_type: 'dashboard', source: 'seed' }], standalone_files: [] }
+      const out = { strategy_objects: [{ name: 'A', object_type: 'report', source: 'seed' }], standalone_files: [] }
+      expect(() => assertSeedEntriesPreserved(seed, out)).toThrow(/seed_entry_dropped.*object_type changed/)
     })
 
     it('throws with seed_entry_dropped when a seed entry is missing', () => {

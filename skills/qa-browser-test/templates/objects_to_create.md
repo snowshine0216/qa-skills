@@ -66,6 +66,7 @@ Each entry: `{ component, code, message, screenshot, captured_at }`. The `screen
 - `audit_inferred` — entry was added by Stage 2's audit because the QA plan required it but
   the seed did not list it.
 - `derived_from_plan` — entry was synthesized from scratch by Stage 2 (no seed supplied).
+  Stage 2 always emits this value; it is present in every from-scratch run.
 
 ## typed_payload (optional)
 

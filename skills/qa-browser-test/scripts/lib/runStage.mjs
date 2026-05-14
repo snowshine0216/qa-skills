@@ -157,19 +157,54 @@ export async function buildStage2SeedAwarePrompt({ qaPlanText, issueKey, runDir,
   return buildDepClassifierPrompt(qaPlanText, issueKey, runDir, { strategyTestRunDir }, envInfo, seed)
 }
 
-// Pure: throw when any seed entry name is missing from the final output. Caller handles retry.
+// Pure: throw when any seed entry is missing from the final output or was reclassified.
+// Checks: (1) name still present, (2) source is still 'seed', (3) object_type unchanged,
+// (4) entry remains in the same array (strategy_objects vs standalone_files).
+// Caller handles retry.
 export function assertSeedEntriesPreserved(seed, output) {
-  const seedNames = new Set([
-    ...((seed?.strategy_objects || []).map(e => e.name)),
-    ...((seed?.standalone_files || []).map(e => e.name)),
-  ])
-  const outNames = new Set([
-    ...((output?.strategy_objects || []).map(e => e.name)),
-    ...((output?.standalone_files || []).map(e => e.name)),
-  ])
-  const missing = [...seedNames].filter(n => n && !outNames.has(n))
-  if (missing.length > 0) {
-    throw new Error(`seed_entry_dropped: ${missing.join(', ')}`)
+  const errors = []
+
+  // Build lookup maps for output entries
+  const outStrategyByName = new Map((output?.strategy_objects || []).map(e => [e.name, e]))
+  const outStandaloneByName = new Map((output?.standalone_files || []).map(e => [e.name, e]))
+
+  for (const e of (seed?.strategy_objects || [])) {
+    if (!e.name) continue
+    const out = outStrategyByName.get(e.name)
+    if (!out) {
+      if (outStandaloneByName.has(e.name)) {
+        errors.push(`'${e.name}' was reclassified from strategy_objects to standalone_files`)
+      } else {
+        errors.push(`'${e.name}' dropped from strategy_objects`)
+      }
+      continue
+    }
+    if (out.source !== 'seed') {
+      errors.push(`'${e.name}' source changed from 'seed' to '${out.source}'`)
+    }
+    if (e.object_type && out.object_type !== e.object_type) {
+      errors.push(`'${e.name}' object_type changed from '${e.object_type}' to '${out.object_type}'`)
+    }
+  }
+
+  for (const e of (seed?.standalone_files || [])) {
+    if (!e.name) continue
+    const out = outStandaloneByName.get(e.name)
+    if (!out) {
+      if (outStrategyByName.has(e.name)) {
+        errors.push(`'${e.name}' was reclassified from standalone_files to strategy_objects`)
+      } else {
+        errors.push(`'${e.name}' dropped from standalone_files`)
+      }
+      continue
+    }
+    if (out.source !== 'seed') {
+      errors.push(`'${e.name}' source changed from 'seed' to '${out.source}'`)
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`seed_entry_dropped: ${errors.join('; ')}`)
   }
 }
 
@@ -266,6 +301,13 @@ async function runInit(state, opts) {
       } catch (err) {
         throw new Error(`Stage 1: seed file failed to parse as JSON (${opts.objectsToCreate}): ${err.message}`)
       }
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+        throw new Error(
+          `Stage 1: --objects-to-create must be a JSON object, got: ${
+            raw === null ? 'null' : Array.isArray(raw) ? 'array' : typeof raw
+          }`
+        )
+      }
       const RECOGNIZED = ['dashboards', 'personal_views', 'documents', 'users', 'standalone_files', 'strategy_objects']
       const hasAny = RECOGNIZED.some(k => Array.isArray(raw[k]) && raw[k].length > 0)
       if (!hasAny) {
@@ -274,8 +316,10 @@ async function runInit(state, opts) {
           `Found keys: ${Object.keys(raw).join(', ') || '(none)'}`
         )
       }
-      await cp(opts.objectsToCreate, seedTargetPath)
+      // Normalize first — if normalization throws, we haven't written the lock
+      // file yet, so a retry will re-validate and re-normalize cleanly.
       const normalized = normalizeSeed(raw, updatedTask.run_id || 'UNKNOWN')
+      await cp(opts.objectsToCreate, seedTargetPath)
       await writeJson(seedNormalizedPath, normalized)
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:seed', {
         seed_source: opts.objectsToCreate,

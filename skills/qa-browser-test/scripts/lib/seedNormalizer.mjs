@@ -60,14 +60,19 @@ function passThroughStrategyObject(entry, source) {
   if (!entry?.name) {
     throw new Error(`normalizeSeed: strategy_objects entry is missing required 'name' field`)
   }
-  return { ...entry, source }
+  // Strip runtime-only fields that may contain credentials (env_info) or stale state
+  // so a previously-run objects_to_create.json cannot leak secrets into the audit prompt.
+  const { env_info, status, created_at, updated_at, ...rest } = entry
+  return { ...rest, env_info: {}, source }
 }
 
 function passThroughStandaloneFile(entry, source) {
   if (!entry?.name) {
     throw new Error(`normalizeSeed: standalone_files entry is missing required 'name' field`)
   }
-  return { ...entry, source }
+  // Strip runtime-only fields to prevent credential leakage (same rationale as strategy objects).
+  const { env_info, status, created_at, updated_at, ...rest } = entry
+  return { ...rest, source }
 }
 
 export function normalizeSeed(raw, issueKey) { // issueKey reserved for future use

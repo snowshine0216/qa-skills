@@ -15,9 +15,6 @@ Usage: bash skills/qa-browser-test/scripts/run.sh [options]
 
 Required:
   --qa-plan <path>                 Path to qa_plan_final.md
-  --objects-to-create <path>       Pre-existing objects_to_create.json (rich or flat schema).
-                                   Stage 2 audits and enriches it against the QA plan
-                                   instead of regenerating from scratch.
 
 Environment (at least one --library-url and one --library-user required):
   --library-url <[slot=]url>       Library URL. Repeatable. Shorthand (no `slot=`) uses `default`.
@@ -39,6 +36,9 @@ Env-var equivalents (flag always wins):
   where <ROLE> is LIBRARY, WEBSTATION, or BI.
 
 Optional:
+  --objects-to-create <path>       Pre-existing objects_to_create.json (rich or flat schema).
+                                   Stage 2 audits and enriches it against the QA plan
+                                   instead of regenerating from scratch.
   --run-id <id>                    Run identifier (defaults to Jira key in filename, or parent dir name)
   --no-headless                    Show browser (disable headless mode)
   --scenario-timeout <min>         Per-scenario timeout in minutes (default: 10)

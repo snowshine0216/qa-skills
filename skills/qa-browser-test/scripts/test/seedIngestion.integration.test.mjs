@@ -84,6 +84,24 @@ describe('Stage 1 seed ingestion', () => {
     expect(r.stderr + r.stdout).toMatch(/seed.*parse|invalid.*json/i)
   })
 
+  it('fails when seed JSON is null (non-object top level)', () => {
+    const planPath = writeQaPlan(runDir)
+    const seedPath = join(runDir, 'null.json')
+    writeFileSync(seedPath, 'null')
+    const r = runInitStage(runDir, ['--qa-plan', planPath, '--objects-to-create', seedPath])
+    expect(r.status).not.toBe(0)
+    expect(r.stderr + r.stdout).toMatch(/must be a JSON object/i)
+  })
+
+  it('fails when seed JSON is an array (non-object top level)', () => {
+    const planPath = writeQaPlan(runDir)
+    const seedPath = join(runDir, 'array.json')
+    writeFileSync(seedPath, '[]')
+    const r = runInitStage(runDir, ['--qa-plan', planPath, '--objects-to-create', seedPath])
+    expect(r.status).not.toBe(0)
+    expect(r.stderr + r.stdout).toMatch(/must be a JSON object/i)
+  })
+
   it('fails when no recognized top-level array is non-empty', () => {
     const planPath = writeQaPlan(runDir)
     const seedPath = writeSeed(runDir, { foo: 'bar' })
