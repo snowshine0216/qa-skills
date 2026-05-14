@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.15.4.0] - 2026-05-15
+
+### Added
+- **`bi-web/dashboard-viz.md`** (`strategy-test`): Dedicated file for BI Web viz gallery operations — widget types, insertion flow, data-binding mechanics, and the double-click-then-re-find pattern between binds.
+- **`bi-web/derived-attribute-editor.md`** (`strategy-test`): Dedicated file for the 26.06 inline Attribute Editor — type-into-formula mechanic, `@` form-picker, Save flow, and AddDerivedElement framework event capture.
+- **`bi-web/personal-views.md`** (`strategy-test`): Cross-link to `derived-attribute-editor.md` added; deprecation callout added to the discredited "dblclick Objects panel" recipe (superseded by type-into-formula on 26.06).
+- **`bi-web/report-authoring.md`** (`strategy-test`): Cross-links to `report-save.md`, `report-fixture-limits.md`, and `tutorial-i18n-fixtures.md` added in Purpose line.
+- **`bi-web/report-fixture-limits.md`** (`strategy-test`): Dedicated file for report fixture row-count limits and workarounds.
+- **`bi-web/report-save.md`** (`strategy-test`): Dedicated file for BI Web report Save / Save As mechanics.
+- **`bi-web/tutorial-i18n-fixtures.md`** (`strategy-test`): Dedicated file for i18n tutorial fixture quirks and locale-aware patterns.
+
+### Changed
+- **`bi-web/dashboard-authoring.md`** Purpose line updated to cross-link `dashboard-viz.md` and `derived-attribute-editor.md`.
+- **`bi-web/README.md`** and SKILL.md topic map updated with 5 new bi-web entries.
+
 ## [0.15.3.0] - 2026-05-13
 
 ### Added
