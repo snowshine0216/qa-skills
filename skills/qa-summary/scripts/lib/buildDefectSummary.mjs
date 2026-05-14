@@ -64,9 +64,11 @@ function createPrEntry({
   };
 }
 
-function extractDefectsFromJira(jiraRaw) {
+function extractDefectsFromJira(jiraRaw, featureKey) {
   if (!jiraRaw?.issues) return [];
-  return jiraRaw.issues.map((issue) => ({
+  return jiraRaw.issues
+    .filter((issue) => issue.key !== featureKey)
+    .map((issue) => ({
     key: issue.key,
     summary: issue.fields?.summary ?? '',
     priority: issue.fields?.priority?.name ?? 'P2',
@@ -108,9 +110,11 @@ function buildIssueBrowseUrl(issue, jiraRaw) {
   return baseUrl ? `${baseUrl}/browse/${issue.key}` : '';
 }
 
-function extractPrsFromDefectSources(jiraRaw) {
+function extractPrsFromDefectSources(jiraRaw, featureKey) {
   if (!jiraRaw?.issues) return [];
-  return jiraRaw.issues.flatMap((issue) => {
+  return jiraRaw.issues
+    .filter((issue) => issue.key !== featureKey)
+    .flatMap((issue) => {
     const fields = issue.fields ?? {};
     const texts = [
       textFromField(fields.description),
@@ -304,8 +308,8 @@ export async function buildDefectSummary({
     }
   }
 
-  const defects = extractDefectsFromJira(jiraRaw);
-  const defectCommentPrs = extractPrsFromDefectSources(jiraRaw);
+  const defects = extractDefectsFromJira(jiraRaw, featureKey);
+  const defectCommentPrs = extractPrsFromDefectSources(jiraRaw, featureKey);
   const defectArtifactPrs = prLinks
     .map((url) =>
       createPrEntry({
