@@ -138,6 +138,7 @@ describe('normalizeSeed — validation', () => {
     expect(out.strategy_objects).toHaveLength(1)
     expect(out.strategy_objects[0].when_to_use).toBe('second')
     expect(out.warnings).toContainEqual(expect.stringMatching(/duplicate.*D/i))
+    expect(out.typed_index.dashboard).toHaveLength(1)
   })
 
   it('throws when the same name appears in two categories', () => {

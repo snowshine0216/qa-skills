@@ -70,10 +70,10 @@ function passThroughStandaloneFile(entry, source) {
   return { ...entry, source }
 }
 
-export function normalizeSeed(raw, issueKey) {
+export function normalizeSeed(raw, issueKey) { // issueKey reserved for future use
   const warnings = []
   const seenAcrossCategories = new Map() // name → category
-  const strategy_objects = []
+  let strategy_objects = []
   const typed_index = { dashboard: [], personal_view: [], document: [], user: [] }
 
   function recordCategory(name, category) {
@@ -88,11 +88,10 @@ export function normalizeSeed(raw, issueKey) {
     const existingIdx = list.findIndex(e => e.name === entry.name && e.object_type === entry.object_type)
     if (existingIdx >= 0) {
       warnings.push(`normalizeSeed: duplicate name '${entry.name}' in ${category} — later entry wins`)
-      list[existingIdx] = entry
-    } else {
-      list.push(entry)
-      if (typed_index[category]) typed_index[category].push(entry.name)
+      return list.map((e, i) => (i === existingIdx ? entry : e))
     }
+    if (typed_index[category]) typed_index[category] = [...typed_index[category], entry.name]
+    return [...list, entry]
   }
 
   for (const [sourceKey, objectType, payloadKeys] of TYPED_CATEGORIES) {
@@ -100,18 +99,18 @@ export function normalizeSeed(raw, issueKey) {
     for (const entry of arr) {
       recordCategory(entry?.name, objectType)
       const flat = buildTypedEntry(entry, objectType, payloadKeys, 'seed')
-      dedupeAndPush(strategy_objects, flat, objectType)
+      strategy_objects = dedupeAndPush(strategy_objects, flat, objectType)
     }
   }
 
   for (const entry of Array.isArray(raw?.strategy_objects) ? raw.strategy_objects : []) {
     recordCategory(entry?.name, entry?.object_type || 'strategy_object')
-    strategy_objects.push(passThroughStrategyObject(entry, 'seed'))
+    strategy_objects = [...strategy_objects, passThroughStrategyObject(entry, 'seed')]
   }
 
-  const standalone_files = []
+  let standalone_files = []
   for (const entry of Array.isArray(raw?.standalone_files) ? raw.standalone_files : []) {
-    standalone_files.push(passThroughStandaloneFile(entry, 'seed'))
+    standalone_files = [...standalone_files, passThroughStandaloneFile(entry, 'seed')]
   }
 
   const seed_metadata = {}
