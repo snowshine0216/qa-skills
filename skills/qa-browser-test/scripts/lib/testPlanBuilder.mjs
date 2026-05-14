@@ -27,6 +27,7 @@ ${stepsText}`
 function formatObjectsContext(objectsToCreate) {
   if (!objectsToCreate) return ''
 
+  const prefix = (e) => (e.source === 'audit_inferred' ? '🆕 ' : '')
   const lines = ['## Dependencies (from objects_to_create.json)', '']
   const files = objectsToCreate.standalone_files || []
   const objects = objectsToCreate.strategy_objects || []
@@ -41,7 +42,7 @@ function formatObjectsContext(objectsToCreate) {
     lines.push('| Name | Path | When to Use |')
     lines.push('| --- | --- | --- |')
     for (const f of files) {
-      lines.push(`| ${f.name} | ${f.target_path} | ${f.when_to_use} |`)
+      lines.push(`| ${prefix(f)}${f.name} | ${f.target_path} | ${f.when_to_use} |`)
     }
     lines.push('')
   }
@@ -51,7 +52,7 @@ function formatObjectsContext(objectsToCreate) {
     lines.push('| Name | Type | When to Use |')
     lines.push('| --- | --- | --- |')
     for (const o of objects) {
-      lines.push(`| ${o.name} | ${o.object_type} | ${o.when_to_use} |`)
+      lines.push(`| ${prefix(o)}${o.name} | ${o.object_type} | ${o.when_to_use} |`)
     }
     lines.push('')
   }
