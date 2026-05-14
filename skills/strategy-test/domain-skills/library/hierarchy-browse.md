@@ -64,20 +64,26 @@ document.querySelector('.report-filter-container');   // accepts hierarchy-eleme
 
 ## Resume Data Retrieval
 
-When the editor is paused (auto-prompt-on-create, deferred data state, etc.), the Resume button surfaces inside a `.btn-wrapper`:
+When the editor is paused (auto-prompt-on-create, deferred data state, etc.), the Resume button surfaces inside a `.btn-wrapper`. Locate the inner icon and walk up to the clickable wrapper — `:has()` is not safe to rely on for `document.querySelector` across all Chromium builds:
 
 ```javascript
-document.querySelector('.btn-wrapper:has(.single-icon-library-resume)').click();
+const icon = document.querySelector('.single-icon-library-resume');
+const btn = icon && icon.closest('.btn-wrapper');
+if (!btn) throw new Error('Resume button not present — confirm the editor is in a paused state');
+btn.click();
 ```
 
 ## Clearing a filter row — chip X is insufficient
 
-A qualification card on the Report Filter has a visible `X` chip. **Clicking the chip does NOT fully clear the row.** The reliable clear is the card's right-click context menu → `Delete`:
+A qualification card on the Report Filter has a visible `X` chip. **Clicking the chip does NOT fully clear the row.** The reliable clear is the card's right-click context menu → `Delete`. Dispatch `contextmenu` over the card's centre so the menu anchors over the row (many handlers position from event coordinates):
 
 ```javascript
-// right-click the qualification card, then activate Delete from the resulting menu
 const card = document.querySelector('.report-filter-container .qualification-card');
-card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 0, clientY: 0 }));
+if (!card) throw new Error('No qualification card on the Report Filter — nothing to clear');
+const r = card.getBoundingClientRect();
+const cx = Math.round(r.left + r.width / 2);
+const cy = Math.round(r.top + r.height / 2);
+card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: cx, clientY: cy }));
 // then click the "Delete" item by visible text in the resulting context menu
 ```
 

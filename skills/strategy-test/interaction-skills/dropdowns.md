@@ -54,15 +54,22 @@ ant-design's tree-select (the schema / folder picker that opens above ALL OBJECT
 **Fix — real-mouse the option:**
 
 ```bash
-# Resolve the option's centre rect, then real-mouse it
+# Resolve the option's centre rect, then real-mouse it.
+# Guard for null so a typo / unrendered dropdown fails diagnosably instead of crashing.
 playwright-cli --raw eval '() => {
-  const el = Array.from(document.querySelectorAll(".ant-select-tree-node-content-wrapper"))
-    .find(e => e.textContent.trim() === "MicroStrategy Tutorial");
-  el.scrollIntoView({block:"center"});
+  const target = "MicroStrategy Tutorial";
+  const options = Array.from(document.querySelectorAll(".ant-select-tree-node-content-wrapper"));
+  const el = options.find(e => e.textContent.trim() === target);
+  if (!el) {
+    return { error: "option not found", target, available: options.map(o => o.textContent.trim()) };
+  }
+  el.scrollIntoView({ block: "center" });
   const r = el.getBoundingClientRect();
   return { x: Math.round(r.left + r.width/2), y: Math.round(r.top + r.height/2) };
 }'
-# then: playwright-cli mousemove <x> <y> && playwright-cli mousedown && playwright-cli mouseup
+# If the result has `error`, snapshot the dropdown and confirm it has actually rendered
+# (the panel mounts lazily). Otherwise:
+# playwright-cli mousemove <x> <y> && playwright-cli mousedown && playwright-cli mouseup
 ```
 
 The same rule applies to other ant-select-tree dropdowns on the editor surface. If the destination is the **Data Explorer** at MicroStrategy Tutorial root, the in-panel shortcut tile (`[data-feature-id='dataExplorer-shortcut']`) bypasses this requirement entirely — see [`../domain-skills/library/hierarchy-browse.md`](../domain-skills/library/hierarchy-browse.md).
