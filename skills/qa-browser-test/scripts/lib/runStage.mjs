@@ -141,6 +141,33 @@ function liftSkippedToPending(task) {
 
 // --- Stage implementations ---
 
+// Async: build the Stage 2 prompt, switching to audit-and-enrich mode when a normalized seed exists.
+// Returns the prompt string. Exported for testing.
+export async function buildStage2SeedAwarePrompt({ qaPlanText, issueKey, runDir, strategyTestRunDir, envInfo }) {
+  const seedPath = join(runDir, 'objects_to_create.seed.normalized.json')
+  let seed = null
+  if (existsSync(seedPath)) {
+    seed = await readJson(seedPath, null)
+  }
+  return buildDepClassifierPrompt(qaPlanText, issueKey, runDir, { strategyTestRunDir }, envInfo, seed)
+}
+
+// Pure: throw when any seed entry name is missing from the final output. Caller handles retry.
+export function assertSeedEntriesPreserved(seed, output) {
+  const seedNames = new Set([
+    ...((seed?.strategy_objects || []).map(e => e.name)),
+    ...((seed?.standalone_files || []).map(e => e.name)),
+  ])
+  const outNames = new Set([
+    ...((output?.strategy_objects || []).map(e => e.name)),
+    ...((output?.standalone_files || []).map(e => e.name)),
+  ])
+  const missing = [...seedNames].filter(n => n && !outNames.has(n))
+  if (missing.length > 0) {
+    throw new Error(`seed_entry_dropped: ${missing.join(', ')}`)
+  }
+}
+
 async function runInit(state, opts) {
   const { task, run } = state
 
@@ -274,8 +301,33 @@ async function runDependencyClassification(state, opts) {
   if (task.stages.dependency_classification?.status === 'in_progress') {
     const outputExists = await fileExists(join(opts.runDir, 'objects_to_create.json'))
     if (outputExists) {
-      const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
-      return { ...state, task: completedTask, run: completedRun }
+      // When a seed was used, verify the subagent kept every seed entry.
+      const seedNormalizedPath = join(opts.runDir, 'objects_to_create.seed.normalized.json')
+      let seedPreserved = true
+      if (existsSync(seedNormalizedPath)) {
+        const seed = await readJson(seedNormalizedPath, null)
+        const output = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+        try {
+          assertSeedEntriesPreserved(seed, output)
+        } catch (err) {
+          seedPreserved = false
+          if (dcSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+            const msg = `dependency_classification: ${err.message} after ${dcSpawnCount} spawn attempts`
+            await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg, 'Subagent dropped seed entries.'))
+            throw new Error(msg)
+          }
+          await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+            `dependency_classification: ${err.message} on attempt ${dcSpawnCount}`,
+            `Re-emitting spawn manifest (attempt ${dcSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+          ))
+        }
+      }
+      if (seedPreserved) {
+        const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
+        return { ...state, task: completedTask, run: completedRun }
+      }
+      // Seed entries were dropped — delete the bad output and fall through to re-emit
+      await unlink(join(opts.runDir, 'objects_to_create.json')).catch(() => {})
     }
 
     // Output missing after prior spawn — check retry limit
@@ -303,7 +355,10 @@ async function runDependencyClassification(state, opts) {
   if (!strategyTestRunDir) throw new Error('runDependencyClassification: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
   // Build and write spawn manifest
-  const prompt = buildDepClassifierPrompt(qaPlanText, task.run_id, opts.runDir, { strategyTestRunDir }, envInfoForDep)
+  const prompt = await buildStage2SeedAwarePrompt({
+    qaPlanText, issueKey: task.run_id, runDir: opts.runDir,
+    strategyTestRunDir, envInfo: envInfoForDep,
+  })
   const manifest = buildDepClassifierManifest(opts.runDir, prompt)
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'dependency_classification:build', {
