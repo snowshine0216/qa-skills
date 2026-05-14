@@ -301,3 +301,35 @@ Stage 8 (`qa-run-summarizer`) reads all three plus the strategy-test
 `<strategyTestRunDir>/cost_report.json`, calls `collectUsageReportsWithFallback` and
 `aggregateEvents`, and writes the `## Cost Summary` section of `final_report.md`. Do NOT
 re-implement the parser or aggregator — both live in `lib/cost-tracker/`.
+
+## Screenshot Hygiene
+
+playwright-cli writes screenshots relative to the current working directory. When a subagent
+forgets to `cd "$QA_BROWSER_SCREENSHOT_DIR"` or omits the full absolute path, screenshots
+land at the **repo root** instead of inside the run directory.
+
+**Prevention** — `screenshotBlock()` (in `unitPromptBlocks.mjs`) instructs subagents to
+`cd "$QA_BROWSER_SCREENSHOT_DIR"` before taking any screenshot and to pass the full absolute
+path to every `playwright-cli screenshot --filename=...` call.
+
+**Automatic sweep** — after each unit commit, `auditScreenshots` (called by `commitUnit`)
+sweeps the run directory for stray `*.png` files and moves them into the current unit's
+`screenshots/` folder. It also sweeps the repo root for allow-listed strays:
+
+| Category | Allow-listed pattern |
+|----------|---------------------|
+| Files | `001-*.png`, `s25-001-*.png`, `scenario15-*.png`, `scenario-44-*.png` (i.e. `/^\d{3}-/`, `/^s\d+-/`, `/^scenario\d+-/`, `/^scenario-\d+-/`) |
+| Directories | `.shots-*`, `.tmp-screenshots*`, `.screenshots` |
+
+Repo root is resolved via `resolveRepoRoot()` (reads `QA_STRATEGY_TEST_REPO_ROOT` env or
+falls back four levels up from the script). The sweep is skipped when the repo root equals
+the run directory (safety guard).
+
+**Manual cleanup** — run `bin/qa-cleanup-strays [--dir <path>] [--dry-run]` to delete
+allow-listed strays from the repo root without launching a full QA run. Use `--dry-run` to
+preview what would be removed.
+
+**`.gitignore`** — the repo root patterns (`/.shots-*/`, `/.tmp-screenshots*/`,
+`/.screenshots/`, `/[0-9][0-9][0-9]-*.png`, `/s[0-9]*-*.png`, `/scenario-[0-9]*-*.png`,
+`/scenario[0-9]*-*.png`) are listed in `.gitignore` so stray screenshots are never
+accidentally committed.

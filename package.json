@@ -1,16 +1,17 @@
 {
   "name": "qa-skills",
-  "version": "0.15.3.0",
+  "version": "0.15.5.0",
   "description": "Consolidated QA skills monorepo — dual-channel notifications (Feishu + Teams), CLI utilities, Jenkins cron",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "npm run test:vitest && npm run test:bash",
+    "test": "npm run test:vitest && npm run test:bash && npm run test:bash:cleanup",
     "test:watch": "vitest",
     "test:vitest": "vitest run",
     "test:bash": "bats tests/bash/*.bats",
+    "test:bash:cleanup": "bash tests/qa-cleanup-strays.sh",
     "test:all": "./test-all.sh",
     "eval": "SPAWN_BRIDGE=orchestrator node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
     "check:fixtures": "node skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs",

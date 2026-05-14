@@ -86,3 +86,12 @@ skills/strategy-test/drafts/*
 !skills/strategy-test/drafts/.gitkeep
 # fix-script-failure learnings: runtime case files accumulate per fix run
 skills/fix-script-failure/learnings/cases/*.md
+
+# Screenshot strays written to repo root by playwright-cli (swept by qa-cleanup-strays)
+/.shots-*/
+/.tmp-screenshots*/
+/.screenshots/
+/[0-9][0-9][0-9]-*.png
+/s[0-9]*-*.png
+/scenario-[0-9]*-*.png
+/scenario[0-9]*-*.png
