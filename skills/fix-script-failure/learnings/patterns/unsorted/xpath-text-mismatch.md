@@ -7,11 +7,7 @@ error_signatures:
 spec_globs: []
 severity: spec-fixable
 confidence: 0.5
-<<<<<<< Updated upstream
-hits: 18
-=======
 hits: 20
->>>>>>> Stashed changes
 linked_cases: []
 created_at: 2026-05-08
 updated_at: 2026-05-13
