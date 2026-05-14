@@ -71,6 +71,10 @@ function parseArgs(argv) {
     opts.unitId = rest[0]
     startIdx = 1
   }
+  if (stage === 'write-standalone-usage' && rest.length > 0 && !rest[0].startsWith('--')) {
+    opts.fileId = rest[0]
+    startIdx = 1
+  }
 
   for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
@@ -734,6 +738,13 @@ export async function runObjectCreation(state, opts) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')
   await writeJson(manifestPath, manifest)
 
+  // Write a standalone-only manifest so usageEstimator can locate standalone prompts
+  // by searching the 'spawn_manifest_standalone' prefix (see usageEstimator.mjs).
+  if (standaloneRequests.length > 0) {
+    const standaloneManifestPath = join(opts.runDir, 'spawn_manifest_standalone_files.json')
+    await writeJson(standaloneManifestPath, { requests: standaloneRequests })
+  }
+
   // Per-item tracking is now handled by reconcileFromDisk (per-unit rework):
   // it derives items_total/items_completed/items_pending from objects_to_create.json
   // status fields whenever the orchestrator commits a unit via write-object-meta.
@@ -1265,12 +1276,13 @@ async function main() {
     process.exit(1)
   }
 
-  const { handleUpdateMeta, handleReconcile, handleMarkDispatched, handleCommitUnit } = await import('./runStageSubCommands.mjs')
+  const { handleUpdateMeta, handleReconcile, handleMarkDispatched, handleCommitUnit, handleWriteStandaloneUsage } = await import('./runStageSubCommands.mjs')
 
   if (opts.stage === 'update-meta') { await handleUpdateMeta(opts); return }
   if (opts.stage === 'reconcile') { await handleReconcile(opts); return }
   if (opts.stage === 'mark-object-dispatched' || opts.stage === 'mark-scenario-dispatched') { await handleMarkDispatched(opts); return }
   if (opts.stage === 'write-object-meta' || opts.stage === 'write-meta') { await handleCommitUnit(opts); return }
+  if (opts.stage === 'write-standalone-usage') { await handleWriteStandaloneUsage(opts); return }
 
   const handler = STAGE_HANDLERS[opts.stage]
   if (!handler) {

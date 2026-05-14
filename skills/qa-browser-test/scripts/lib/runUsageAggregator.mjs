@@ -130,6 +130,7 @@ export async function aggregateRunUsage({ runDir }) {
   }
 
   const requests = await collectMarkdownRequests(runDir)
+  let markdownTokensAdded = false
   for (const req of requests) {
     const tokens = await readMarkdownUsage(req)
     if (!tokens) {
@@ -140,6 +141,13 @@ export async function aggregateRunUsage({ runDir }) {
     totals.total_tokens += Number(tokens.total_tokens ?? 0)
     totals.tool_uses += Number(tokens.tool_uses ?? 0)
     totals.duration_ms += Number(tokens.duration_ms ?? 0)
+    markdownTokensAdded = true
+  }
+
+  // If markdown captures added tokens but are not reflected in input/output/usd,
+  // the run-level source is no longer purely 'estimated' — mark it 'mixed'.
+  if (markdownTokensAdded && totals.tokens_source === 'estimated') {
+    totals.tokens_source = 'mixed'
   }
 
   let coverage_status
