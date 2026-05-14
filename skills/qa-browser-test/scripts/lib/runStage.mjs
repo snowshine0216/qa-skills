@@ -43,6 +43,7 @@ import { aggregateRunUsage } from './runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
 import { normalizeSeed } from './seedNormalizer.mjs'
+import { buildAuditReport } from './auditReportBuilder.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -323,6 +324,15 @@ async function runDependencyClassification(state, opts) {
         }
       }
       if (seedPreserved) {
+        // Write deterministic audit report sidecar when a seed was used
+        if (existsSync(seedNormalizedPath)) {
+          const seedForReport = await readJson(seedNormalizedPath, null)
+          const finalObj = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+          const report = buildAuditReport(seedForReport, finalObj, task.run_id || 'UNKNOWN')
+          if (report) {
+            await writeFile(join(opts.runDir, 'objects_audit_report.md'), report, 'utf8')
+          }
+        }
         const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
         return { ...state, task: completedTask, run: completedRun }
       }
