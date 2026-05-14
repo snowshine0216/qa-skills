@@ -59,7 +59,7 @@ async function collectAllowedDirectoryStrays(repoRoot) {
 
 async function sweepRepoRootStrays(repoRoot, runDir, screenshotsDir) {
   // Safety: skip if repoRoot === runDir to avoid moving run artifacts
-  if (repoRoot === runDir) return
+  if (repoRoot === runDir) return 0
 
   const [fileStrays, dirStrays] = await Promise.all([
     collectAllowedFileStrays(repoRoot),
@@ -67,29 +67,35 @@ async function sweepRepoRootStrays(repoRoot, runDir, screenshotsDir) {
   ])
 
   let seq = await nextSequence(screenshotsDir)
+  let swept = 0
 
   // Move individual stray PNG files
   for (const name of fileStrays) {
     const slug = slugFromFilename(name)
     const newName = `${String(seq).padStart(3, '0')}-${slug}.png`
     seq += 1
+    swept += 1
     await rename(join(repoRoot, name), join(screenshotsDir, newName)).catch(() => {})
   }
 
-  // Move stray screenshot directories
+  // Move stray screenshot directories — filter to regular PNG files only
   for (const dirName of dirStrays) {
     const srcDir = join(repoRoot, dirName)
-    // Get files inside
-    const files = await readdir(srcDir).catch(() => [])
-    for (const f of files) {
-      const slug = slugFromFilename(f)
+    // Get entries inside — skip non-regular files and non-PNG files
+    const entries = await readdir(srcDir, { withFileTypes: true }).catch(() => [])
+    for (const entry of entries) {
+      if (!entry.isFile() || !/\.png$/i.test(entry.name)) continue
+      const slug = slugFromFilename(entry.name)
       const newName = `${String(seq).padStart(3, '0')}-${slug}.png`
       seq += 1
-      await rename(join(srcDir, f), join(screenshotsDir, newName)).catch(() => {})
+      swept += 1
+      await rename(join(srcDir, entry.name), join(screenshotsDir, newName)).catch(() => {})
     }
     // Remove dir if now empty
     await rmdir(srcDir).catch(() => {})
   }
+
+  return swept
 }
 
 async function rewriteErrorScreenshots(runDir, unitDir, moves) {
@@ -140,7 +146,7 @@ export async function auditScreenshots(runDir, currentUnit) {
   }
   // Sweep allow-listed strays from repo root
   const repoRoot = resolveRepoRoot()
-  await sweepRepoRootStrays(repoRoot, runDir, screenshotsDir)
+  const swept = await sweepRepoRootStrays(repoRoot, runDir, screenshotsDir)
   await rewriteErrorScreenshots(runDir, unitDir, moves)
-  return { moved: strays.length, orphaned: 0 }
+  return { moved: strays.length + swept, orphaned: 0 }
 }

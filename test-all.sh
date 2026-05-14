@@ -36,6 +36,11 @@ if ! run_test_suite "Bash (bats)" "npm run test:bash"; then
     OVERALL_RESULT=1
 fi
 
+# Run standalone bash test scripts
+if ! run_test_suite "Bash (cleanup-strays)" "bash tests/qa-cleanup-strays.sh"; then
+    OVERALL_RESULT=1
+fi
+
 # Summary
 if [ $OVERALL_RESULT -eq 0 ]; then
     echo "🎉 All tests passed!"
