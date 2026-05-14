@@ -353,7 +353,7 @@ export async function runPhase5(featureKey, runDir, input = {}, deps = {}) {
   }
 
   const featureSummary = await resolveFeatureSummary(featureKey, runDir, deps.fetchFeatureSummary);
-  const resolvedTitle = featureSummary ? `${featureKey} ${featureSummary}` : `QA Summary — ${featureKey}`;
+  const resolvedTitle = featureSummary ? `${featureKey}: ${featureSummary}` : `QA Summary — ${featureKey}`;
 
   const target = {
     pageId,
