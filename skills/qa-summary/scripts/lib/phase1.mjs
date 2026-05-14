@@ -79,9 +79,11 @@ function parseFeatureNameFromPlanH1(planMarkdown, featureKey) {
   }
 
   // Strategy 2: qa-plan-orchestrator header format — "# Feature QA Plan — KEY" with Feature Summary in table
-  const h1Match = lines.find((l) =>
-    /^#\s+(?:Feature QA Plan\s*(?:—|-)\s*)?[A-Z]+-\d+\s*$/.test(l.trim())
-  );
+  const h1Match = lines.find((l) => {
+    const trimmed = l.trim();
+    return /^#\s+(?:Feature QA Plan\s*(?:—|-)\s*)?[A-Z]+-\d+\s*$/.test(trimmed) &&
+      trimmed.includes(featureKey);
+  });
   if (h1Match) {
     for (const line of lines) {
       const tableMatch = line.match(/^\|\s*Feature Summary\s*\|\s*(.+?)\s*\|\s*$/i);
