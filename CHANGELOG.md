@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.15.5.0] - 2026-05-14
+
+### Added
+- **`bin/qa-cleanup-strays`** (`qa-browser-test`): New bash script to manually sweep allow-listed screenshot strays from the repo root. Supports `--dir <path>` and `--dry-run` flags. Removes `001-*.png`, `s<n>-*.png`, `scenario*.png` loose files and `.shots-*`, `.tmp-screenshots*`, `.screenshots` directories.
+- **Screenshot Hygiene section** in `qa-browser-test` SKILL.md: Documents the three-layer system — prevention (cd instruction), automatic post-unit sweep (auditor), and manual cleanup script.
+
+### Changed
+- **`screenshotAuditor`** (`qa-browser-test`): After sweeping run-dir strays, now also sweeps allow-listed files and directories from the repo root. Matched files are moved into the current unit's screenshot folder; matched directories are flattened and removed.
+- **`screenshotBlock()` instruction** (`qa-browser-test`): Subagents are now instructed to `cd "$QA_BROWSER_SCREENSHOT_DIR"` as the first bash step before taking screenshots, so relative filenames resolve inside the screenshot dir rather than the worktree root.
+- **`.gitignore`**: Root-anchored patterns added for all allow-listed stray shapes (`/.shots-*/`, `/.tmp-screenshots*/`, `/.screenshots/`, `/[0-9][0-9][0-9]-*.png`, `/s[0-9]*-*.png`, `/scenario*.png`).
+
 ## [0.15.4.0] - 2026-05-15
 
 ### Added
