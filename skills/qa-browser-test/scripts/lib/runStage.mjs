@@ -42,6 +42,7 @@ import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, 
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
+import { normalizeSeed } from './seedNormalizer.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -142,6 +143,24 @@ function liftSkippedToPending(task) {
 
 async function runInit(state, opts) {
   const { task, run } = state
+
+  // Seed lock guard: must run even when init is already completed (resume scenario).
+  // If --objects-to-create is supplied and the seed was locked on a previous run with
+  // different content, reject immediately — before any other work.
+  if (opts.objectsToCreate) {
+    const seedTargetPath = join(opts.runDir, 'objects_to_create.seed.json')
+    if (existsSync(seedTargetPath)) {
+      const incoming = await readFile(opts.objectsToCreate, 'utf8')
+      const existing = await readFile(seedTargetPath, 'utf8')
+      if (incoming !== existing) {
+        throw new Error(
+          `Stage 1: seed already locked for this run (${seedTargetPath}). ` +
+          `Re-passing --objects-to-create with a different file is not supported. Start a fresh run instead.`
+        )
+      }
+    }
+  }
+
   if (task.stages.init.status === 'completed') return state
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'init', { runDir: opts.runDir })
@@ -154,10 +173,54 @@ async function runInit(state, opts) {
     await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
   }
 
+  // --- Seed ingestion (Stage 1) ---
+  // When --objects-to-create is supplied, validate + copy + normalize the seed file.
+  // The normalized result is written as a deterministic sidecar for Stage 2 to read.
+  const seedTargetPath = join(opts.runDir, 'objects_to_create.seed.json')
+  const seedNormalizedPath = join(opts.runDir, 'objects_to_create.seed.normalized.json')
+
+  let taskWithSeedInputs = updatedTask
+  if (opts.objectsToCreate) {
+    if (existsSync(seedTargetPath)) {
+      // Same seed on resume — no-op (already normalized on first run).
+      // Mismatch case is caught by the pre-check above.
+    } else {
+      let raw
+      try {
+        raw = JSON.parse(await readFile(opts.objectsToCreate, 'utf8'))
+      } catch (err) {
+        throw new Error(`Stage 1: seed file failed to parse as JSON (${opts.objectsToCreate}): ${err.message}`)
+      }
+      const RECOGNIZED = ['dashboards', 'personal_views', 'documents', 'users', 'standalone_files', 'strategy_objects']
+      const hasAny = RECOGNIZED.some(k => Array.isArray(raw[k]) && raw[k].length > 0)
+      if (!hasAny) {
+        throw new Error(
+          `Stage 1: --objects-to-create has no recognized top-level array (expected one of: ${RECOGNIZED.join(', ')}). ` +
+          `Found keys: ${Object.keys(raw).join(', ') || '(none)'}`
+        )
+      }
+      await cp(opts.objectsToCreate, seedTargetPath)
+      const normalized = normalizeSeed(raw, updatedTask.run_id || 'UNKNOWN')
+      await writeJson(seedNormalizedPath, normalized)
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:seed', {
+        seed_source: opts.objectsToCreate,
+        strategy_objects_count: normalized.strategy_objects.length,
+        standalone_files_count: normalized.standalone_files.length,
+        typed_index: normalized.typed_index,
+        warnings: normalized.warnings,
+      }))
+      taskWithSeedInputs = {
+        ...updatedTask,
+        inputs: { ...(updatedTask.inputs || {}), objects_to_create_seed: 'objects_to_create.seed.json' },
+      }
+    }
+  }
+  // --- end seed ingestion ---
+
   const envData = {
-    envs: task.envs || {},
-    project: task.run_id,
-    headless: task.flags?.headless ?? true,
+    envs: taskWithSeedInputs.envs || {},
+    project: taskWithSeedInputs.run_id,
+    headless: taskWithSeedInputs.flags?.headless ?? true,
   }
   await writeJson(join(contextDir, 'environment.json'), envData)
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
@@ -195,7 +258,7 @@ async function runInit(state, opts) {
 
   const runWithPath = { ...updatedRun, strategy_test_run_dir: payload.run_dir }
 
-  const { task: completedTask, run: completedRun } = await finishStageWithEvent(updatedTask, runWithPath, 'init', { runDir: opts.runDir })
+  const { task: completedTask, run: completedRun } = await finishStageWithEvent(taskWithSeedInputs, runWithPath, 'init', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }
 }
 
