@@ -66,6 +66,18 @@ function buildSeedFromJiraDescription(descriptionText) {
   };
 }
 
+function parseFeatureNameFromPlanH1(planMarkdown, featureKey) {
+  if (!planMarkdown) return null;
+  const lines = String(planMarkdown).split('\n');
+  for (const line of lines) {
+    const match = line.match(/^#\s+(?:Feature QA Plan\s*(?:—|-)\s*)?([A-Z]+-\d+)\s*:\s*(.+?)\s*$/);
+    if (match && match[1] === featureKey) {
+      return match[2];
+    }
+  }
+  return null;
+}
+
 async function fetchJiraFeatureMeta(featureKey, deps = {}) {
   try {
     if (deps.spawnJira) return deps.spawnJira(featureKey);
@@ -244,12 +256,21 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
 
   const jiraMeta = await fetchJiraFeatureMeta(featureKey);
 
-  // Always write jira_feature_meta.json — even partial data keeps phase 5 on the happy path
-  await writeFile(
-    join(runDir, 'context', 'jira_feature_meta.json'),
-    `${JSON.stringify(jiraMeta ?? { summary: null, release: null, qa_owner: null, se_design: null, ux_design: null, subtasks: [] }, null, 2)}\n`,
-    'utf8'
-  );
+  const planMarkdownForFallback = resolved.planPath
+    ? await readFile(resolved.planPath, 'utf8').catch(() => '')
+    : '';
+  let resolvedSummary = jiraMeta?.summary ?? null;
+  if (!resolvedSummary) {
+    resolvedSummary = parseFeatureNameFromPlanH1(planMarkdownForFallback, featureKey);
+  }
+  const metaToWrite = {
+    summary: resolvedSummary,
+    release: jiraMeta?.release ?? null,
+    qa_owner: jiraMeta?.qa_owner ?? null,
+    se_design: jiraMeta?.se_design ?? null,
+    ux_design: jiraMeta?.ux_design ?? null,
+    subtasks: jiraMeta?.subtasks ?? [],
+  };
 
   const featureOverview = await buildFeatureOverviewTable({
     featureKey,
@@ -260,6 +281,16 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
   });
 
   resolved.featureOverviewSource = featureOverview.metadata.source;
+
+  if (!metaToWrite.summary && featureOverview.featureName) {
+    metaToWrite.summary = featureOverview.featureName;
+  }
+  // Always write jira_feature_meta.json — even partial data keeps phase 5 on the happy path
+  await writeFile(
+    join(runDir, 'context', 'jira_feature_meta.json'),
+    `${JSON.stringify(metaToWrite, null, 2)}\n`,
+    'utf8'
+  );
 
   await writeFile(
     join(runDir, 'context', 'feature_overview_table.md'),
@@ -321,12 +352,7 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
     'utf8'
   );
 
-  let planMarkdownRaw = '';
-  if (resolved.planPath) {
-    try {
-      planMarkdownRaw = await readFile(resolved.planPath, 'utf8');
-    } catch { /* ignore */ }
-  }
+  const planMarkdownRaw = planMarkdownForFallback;
   const klSeed = extractKnownLimitationsSeed(
     planMarkdownRaw || combinedForSeed || resolved.seedMarkdown || '',
     []
