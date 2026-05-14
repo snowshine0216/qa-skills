@@ -92,12 +92,17 @@ export async function aggregateRunUsage({ runDir }) {
   const missingKeys = []
 
   const sidecars = await collectJsonSidecars(runDir)
+  const sidecarSources = []
   for (const { key, usage } of sidecars) {
     const t = totalsFromUsageJson(usage)
     totals.total_tokens += t.total_tokens
     totals.tool_uses += t.tool_uses
     totals.duration_ms += t.duration_ms
     capturedKeys.push(key)
+    if (typeof usage.tokens_source === 'string') sidecarSources.push(usage.tokens_source)
+  }
+  if (sidecarSources.length > 0 && sidecarSources.every(s => s.startsWith('estimated'))) {
+    totals.tokens_source = 'estimated'
   }
   const seen = new Set(capturedKeys)
   for (const key of [...await expectedUnitKeys(runDir), ...await expectedScenarioKeys(runDir)]) {
