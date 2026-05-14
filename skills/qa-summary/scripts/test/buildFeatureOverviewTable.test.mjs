@@ -68,7 +68,7 @@ describe('buildFeatureOverviewTable — feature key hyperlink', () => {
       summaryPath: null,
       jiraMetadata: { release: 'v1', qa_owner: 'Alice' },
     });
-    expect(result.markdown).toContain('[PENDING — No SE Design or UX Design available.]');
+    expect(result.markdown).toContain('[PENDING - No SE Design or UX Design available.]');
   });
 });
 
@@ -174,6 +174,77 @@ describe('buildFeatureOverviewTable — design-link aliases', () => {
         jiraMetadata: null,
       });
       expect(result.markdown).toContain('| SE Design | https://example.atlassian.net/wiki/x |');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('buildFeatureOverviewTable — feature_name extraction', () => {
+  it('renders Feature row with em-dash suffix from the first **Feature:** line', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-overview-'));
+    try {
+      const planPath = join(root, 'qa_plan_final.md');
+      await writeFile(planPath, [
+        '# Feature QA Plan — BCIN-7624: Browse Attributes',
+        '**Feature:** Browse Attributes/Elements inside a User Hierarchy (Library Report Editor)',
+        '**Release:** 26.06',
+        '**Feature:** BCIN-7624',
+        '',
+        '---',
+      ].join('\n'), 'utf8');
+
+      const result = await buildFeatureOverviewTable({
+        featureKey: 'BCIN-7624',
+        planPath,
+        summaryPath: null,
+        jiraMetadata: null,
+        jiraBaseUrl: 'https://example.atlassian.net',
+      });
+      expect(result.markdown).toContain(
+        '| Feature | [BCIN-7624](https://example.atlassian.net/browse/BCIN-7624) — Browse Attributes/Elements inside a User Hierarchy (Library Report Editor) |'
+      );
+      expect(result.featureName).toBe(
+        'Browse Attributes/Elements inside a User Hierarchy (Library Report Editor)'
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('renders Feature row as bare hyperlink when no descriptive **Feature:** line exists', async () => {
+    const result = await buildFeatureOverviewTable({
+      featureKey: 'FEAT-1',
+      planPath: null,
+      summaryPath: null,
+      jiraMetadata: null,
+      jiraBaseUrl: 'https://example.atlassian.net',
+    });
+    expect(result.markdown).toContain('| Feature | [FEAT-1](https://example.atlassian.net/browse/FEAT-1) |');
+    expect(result.markdown).not.toContain(' — ');
+    expect(result.featureName).toBe(null);
+  });
+
+  it('ignores **Feature:** value when it equals the feature key', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-overview-'));
+    try {
+      const planPath = join(root, 'qa_plan_final.md');
+      await writeFile(planPath, [
+        '# Feature QA Plan — FEAT-2: Foo',
+        '**Feature:** FEAT-2',
+        '',
+        '---',
+      ].join('\n'), 'utf8');
+      const result = await buildFeatureOverviewTable({
+        featureKey: 'FEAT-2',
+        planPath,
+        summaryPath: null,
+        jiraMetadata: null,
+        jiraBaseUrl: 'https://example.atlassian.net',
+      });
+      expect(result.markdown).toContain('| Feature | [FEAT-2](https://example.atlassian.net/browse/FEAT-2) |');
+      expect(result.markdown).not.toContain(' — ');
+      expect(result.featureName).toBe(null);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

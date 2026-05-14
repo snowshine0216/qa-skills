@@ -27,6 +27,18 @@ const SUMMARY_KEY_ALIASES = {
   design: 'se_design',
 };
 
+function extractFeatureName(planHeaderMarkdown, featureKey) {
+  if (!planHeaderMarkdown) return null;
+  for (const line of planHeaderMarkdown.split('\n')) {
+    const match = line.trim().match(/^\*\*Feature:\*\*\s*(.+?)\s*$/);
+    if (!match) continue;
+    const value = match[1].trim();
+    if (!value || value === featureKey) continue;
+    return value;
+  }
+  return null;
+}
+
 function normalizeRowKey(label) {
   return String(label || '')
     .toLowerCase()
@@ -124,7 +136,7 @@ function buildRowLookup(rows) {
   return byLabel;
 }
 
-function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown, planHeaderMarkdown, jiraMetadata, jiraBaseUrl }) {
+function normalizeFeatureOverviewRows({ featureKey, featureName, parsedRows, summaryMarkdown, planHeaderMarkdown, jiraMetadata, jiraBaseUrl }) {
   const baseUrl = jiraBaseUrl ? jiraBaseUrl.replace(/\/+$/, '') : null;
   const planRowsByKey = buildRowLookup(parsedRows);
   const planHeaderRowsByKey = buildRowLookup(parseSummaryMetadataRows(planHeaderMarkdown));
@@ -132,10 +144,11 @@ function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown,
   const result = [];
   for (const { label, key } of REQUIRED_ROWS) {
     if (key === 'feature') {
-      const featureValue = baseUrl
+      const linked = baseUrl
         ? `[${featureKey}](${baseUrl}/browse/${featureKey})`
         : featureKey;
-      result.push({ label, value: featureValue, usedPending: false });
+      const value = featureName ? `${linked} — ${featureName}` : linked;
+      result.push({ label, value, usedPending: false });
       continue;
     }
     const existing = planRowsByKey[key] ?? planHeaderRowsByKey[key] ?? summaryRowsByKey[key];
@@ -146,14 +159,15 @@ function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown,
       result.push({ label, value: String(jiraValue), usedPending: false });
     } else {
       const pendingMsg = key === 'se_design' || key === 'ux_design'
-        ? '[PENDING — No SE Design or UX Design available.]'
-        : `[PENDING — ${label} not provided in planner artifact.]`;
+        ? '[PENDING - No SE Design or UX Design available.]'
+        : `[PENDING - ${label} not provided in planner artifact.]`;
       result.push({ label, value: pendingMsg, usedPending: true });
     }
   }
-  const featureFallbackValue = baseUrl
+  const linkedFallback = baseUrl
     ? `[${featureKey}](${baseUrl}/browse/${featureKey})`
     : featureKey;
+  const featureFallbackValue = featureName ? `${linkedFallback} — ${featureName}` : linkedFallback;
   if (result.length === 0) {
     result.push({ label: 'Feature', value: featureFallbackValue, usedPending: false });
   }
@@ -195,10 +209,12 @@ export async function buildFeatureOverviewTable({ featureKey, planPath, summaryP
   const section = extractHeadingSection(planMarkdown, '### 1. Feature Overview');
   const parsedRows = section ? parseFeatureOverviewTable(section) : null;
   const planHeaderMarkdown = extractPlanHeader(planMarkdown);
+  const featureName = extractFeatureName(planHeaderMarkdown, featureKey);
   const planHeaderRows = parseSummaryMetadataRows(planHeaderMarkdown);
   const metadataRows = parseSummaryMetadataRows(summaryMarkdown);
   const normalizedRows = normalizeFeatureOverviewRows({
     featureKey,
+    featureName,
     parsedRows,
     summaryMarkdown,
     planHeaderMarkdown,
@@ -216,6 +232,7 @@ export async function buildFeatureOverviewTable({ featureKey, planPath, summaryP
 
   return {
     markdown: renderFeatureOverviewSection(normalizedRows),
+    featureName,
     metadata: {
       source,
       table_path: `runs/${featureKey}/context/feature_overview_table.md`,
