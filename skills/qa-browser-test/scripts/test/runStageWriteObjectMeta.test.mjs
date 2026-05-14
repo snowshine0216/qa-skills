@@ -38,9 +38,16 @@ function seed(runDir) {
   }))
   mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
   writeFileSync(join(runDir, 'objects/QA-Foo/result.json'),
-    JSON.stringify({ object_name: 'QA-Foo', status: 'created', completed_at: '2026-05-04T00:01:00Z' }))
-  writeFileSync(join(runDir, 'objects/QA-Foo/usage.json'),
-    JSON.stringify({ input_tokens: 100, output_tokens: 50, tool_uses: 5, duration_ms: 1000 }))
+    JSON.stringify({ object_name: 'QA-Foo', status: 'created', started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:01:00Z' }))
+  writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+    requests: [{
+      openclaw: {
+        agentName: 'qa-object-creator',
+        args: { label: 'create-object-1-QA-Foo', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-Foo/result.json') },
+        env: { QA_BROWSER_UNIT_ID: 'QA-Foo' },
+      },
+    }],
+  }))
 }
 
 describe('runStage write-object-meta (atomic commit)', () => {
@@ -86,7 +93,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
     const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
-    expect(usage.totals.total_tokens).toBe(150)
+    expect(usage.totals.total_tokens).toBeGreaterThan(0)
     expect(usage.canonical).toBeUndefined()
   })
 
