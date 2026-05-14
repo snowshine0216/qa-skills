@@ -1,5 +1,45 @@
 # TODOS
 
+## qa-browser-test seed mode — adversarial review follow-ups (v0.15.6.0)
+
+### Validate seed metadata before embedding in LLM prompts
+
+**What:** `depClassifierBuilder.mjs` embeds `seed_metadata` (user-provided, from `--objects-to-create` file) directly into auditor prompts without sanitization. Fields like `creation_invariants` and `best_effort_setup_notes` could contain prompt injection strings.
+
+**Why:** Adversarial review #16 — seed metadata trust boundary violation. While the CLI is run by trusted engineers, embedding unvalidated user-provided text in LLM prompts is a prompt injection surface. Low immediate risk but violates trust boundary hygiene.
+
+**Fix:** Add a `sanitizeSeedMetadata()` helper that validates types (strings only), truncates to reasonable lengths, and strips control characters before embedding in prompts.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** v0.15.6.0 seed mode shipped
+
+### Validate `object_type` against allowed whitelist in seedNormalizer
+
+**What:** `seedNormalizer.mjs` stores whatever `object_type` caller provides without validation. Downstream code branches on this field (e.g. `if (e.object_type === 'dashboard')`). Invalid types silently pass through and cause unexpected behavior later.
+
+**Why:** Adversarial review #4 — unvalidated enum field. A typo or unexpected value would produce confusing errors many stages later rather than a clear validation failure at seed load time.
+
+**Fix:** Define `ALLOWED_OBJECT_TYPES = ['dashboard', 'document', 'personal_view', 'user']` and throw with a clear message if an unknown type is encountered.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** v0.15.6.0 seed mode shipped
+
+### Guard normalized seed file on resume (missing or corrupted)
+
+**What:** On `--resume`, if `objects_to_create.seed.normalized.json` is missing or corrupted, Stage 2 fails with a confusing error instead of re-generating the normalized file.
+
+**Why:** Adversarial review #19 — resume with missing normalized file. The `seed.json` check is guarded but the normalized companion file is not.
+
+**Fix:** On resume, if `seed.json` exists but `seed.normalized.json` is missing or fails JSON parse, re-run normalization and re-write the normalized file before proceeding.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** v0.15.6.0 seed mode shipped
+
+---
+
 ## strategy-test
 
 ### Revisit per-stage token capture after v1 adoption
