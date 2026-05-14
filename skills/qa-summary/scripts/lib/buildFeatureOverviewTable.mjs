@@ -50,6 +50,18 @@ function extractHeadingSection(markdown, heading) {
   return collected.length ? collected.join('\n') : null;
 }
 
+export function extractPlanHeader(markdown) {
+  if (!markdown) return '';
+  const lines = String(markdown).split('\n');
+  const collected = [];
+  for (const line of lines) {
+    if (line.trim() === '---') break;
+    if (/^##\s/.test(line)) break;
+    collected.push(line);
+  }
+  return collected.join('\n');
+}
+
 function parseFeatureOverviewTable(section) {
   const rows = [];
   const lines = section.split('\n').filter((l) => l.includes('|'));

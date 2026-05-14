@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildFeatureOverviewTable } from '../lib/buildFeatureOverviewTable.mjs';
+import { buildFeatureOverviewTable, extractPlanHeader } from '../lib/buildFeatureOverviewTable.mjs';
 
 describe('buildFeatureOverviewTable — feature key hyperlink', () => {
   it('renders Feature row as hyperlink when jiraBaseUrl is provided', async () => {
@@ -66,5 +66,59 @@ describe('buildFeatureOverviewTable — feature key hyperlink', () => {
       jiraMetadata: { release: 'v1', qa_owner: 'Alice' },
     });
     expect(result.markdown).toContain('[PENDING — No SE Design or UX Design available.]');
+  });
+});
+
+describe('extractPlanHeader', () => {
+  it('returns text from H1 up to the first --- separator', () => {
+    const plan = [
+      '# Feature QA Plan — BCIN-7624: Browse Attributes',
+      '',
+      '**Feature:** Browse Attributes/Elements inside a User Hierarchy',
+      '**Release:** 26.06 (2026-06-18)',
+      '**Conflunce Link:** https://example.atlassian.net/wiki/spaces/X/pages/1',
+      '',
+      '---',
+      '',
+      '- EndToEnd',
+      '    - some scenario',
+    ].join('\n');
+    const header = extractPlanHeader(plan);
+    expect(header).toContain('# Feature QA Plan — BCIN-7624');
+    expect(header).toContain('**Feature:** Browse Attributes/Elements inside a User Hierarchy');
+    expect(header).toContain('**Release:** 26.06 (2026-06-18)');
+    expect(header).toContain('**Conflunce Link:**');
+    expect(header).not.toContain('- EndToEnd');
+  });
+
+  it('returns text from H1 up to the first ## section when no --- separator exists', () => {
+    const plan = [
+      '# Feature QA Plan — FEAT-1: Some feature',
+      '**Feature:** Some feature',
+      '**Release:** v1',
+      '',
+      '## Scenarios',
+      '',
+      '- scenario one',
+    ].join('\n');
+    const header = extractPlanHeader(plan);
+    expect(header).toContain('**Feature:** Some feature');
+    expect(header).toContain('**Release:** v1');
+    expect(header).not.toContain('## Scenarios');
+    expect(header).not.toContain('scenario one');
+  });
+
+  it('returns empty string for empty or null input', () => {
+    expect(extractPlanHeader('')).toBe('');
+    expect(extractPlanHeader(null)).toBe('');
+    expect(extractPlanHeader(undefined)).toBe('');
+  });
+
+  it('returns the whole document if there is no separator and no ## heading', () => {
+    const plan = [
+      '# Title',
+      '**Feature:** Only',
+    ].join('\n');
+    expect(extractPlanHeader(plan)).toBe(plan);
   });
 });
