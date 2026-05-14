@@ -96,7 +96,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/bi-web/structural-authoring.md](domain-skills/bi-web/structural-authoring.md) — BI Web chapters / pages / freeform overlays: Insert Page, Insert Chapter, rename via EditableLabel, insert TextBox/Shape overlay
 - [domain-skills/bi-web/filter-panel.md](domain-skills/bi-web/filter-panel.md) — BI Web canvas Insert-toolbar filter widgets; full 4-step Insert / Bind / Link Target / Verify flow
 - [domain-skills/bi-web/object-browser.md](domain-skills/bi-web/object-browser.md) — BI Web ObjectBrowser dialog (`mstr583`): widget map, search vs browse, 50-item pagination
-- [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes, add prompt to filter, save
+- [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes/user-hierarchies (single, multi-hierarchy, same-hierarchy duplicate), add prompt to filter, force-save-as flow, plus fixture limits (no User Hierarchy / locked-attribute / per-user ACL authoring from BI Web — Workstation-only)
 - [domain-skills/bi-web/prompt-authoring.md](domain-skills/bi-web/prompt-authoring.md) — create value/element-list/qualification/object prompts via UI; `promptType` URL mapping
 - [domain-skills/bi-web/document-authoring.md](domain-skills/bi-web/document-authoring.md) — create BI Web Report Services Document, add dataset section, save
 - [domain-skills/bi-web/personal-views.md](domain-skills/bi-web/personal-views.md) — create, run, edit, and delete Personal Views (saved selector/prompt/filter/sort state); entry points differ by object type and view mode
