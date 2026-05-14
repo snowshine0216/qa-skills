@@ -47,10 +47,37 @@ Timezone list count and ordering deviated from the canonical IANA list during BC
 
 Switching the TZ dropdown preserves displayed local start/end date-times; the stored UTC instant recomputes implicitly (verified EST -5 → CTT +8, local values stayed `06/15/2026 12:00 AM` / `06/16/2026 12:00 AM`).
 
+## ant-select-tree — options need real-mouse coordinates
+
+ant-design's tree-select (the schema / folder picker that opens above ALL OBJECTS in the Library Report Editor) does NOT respond to `playwright-cli click <ref>` on the option rows — the listeners are bound at a layer the synthetic click does not reach.
+
+**Fix — real-mouse the option:**
+
+```bash
+# Resolve the option's centre rect, then real-mouse it.
+# Guard for null so a typo / unrendered dropdown fails diagnosably instead of crashing.
+playwright-cli --raw eval '() => {
+  const target = "MicroStrategy Tutorial";
+  const options = Array.from(document.querySelectorAll(".ant-select-tree-node-content-wrapper"));
+  const el = options.find(e => e.textContent.trim() === target);
+  if (!el) {
+    return { error: "option not found", target, available: options.map(o => o.textContent.trim()) };
+  }
+  el.scrollIntoView({ block: "center" });
+  const r = el.getBoundingClientRect();
+  return { x: Math.round(r.left + r.width/2), y: Math.round(r.top + r.height/2) };
+}'
+# If the result has `error`, snapshot the dropdown and confirm it has actually rendered
+# (the panel mounts lazily). Otherwise:
+# playwright-cli mousemove <x> <y> && playwright-cli mousedown && playwright-cli mouseup
+```
+
+The same rule applies to other ant-select-tree dropdowns on the editor surface. If the destination is the **Data Explorer** at MicroStrategy Tutorial root, the in-panel shortcut tile (`[data-feature-id='dataExplorer-shortcut']`) bypasses this requirement entirely — see [`../domain-skills/library/hierarchy-browse.md`](../domain-skills/library/hierarchy-browse.md).
+
 ## TODO
 
 - [ ] Non-MicroStrategy dropdown patterns (once we hit one).
 
 ## Evidence
 
-BCIN-2681 sc-07, sc-20, sc-22.
+BCIN-2681 sc-07, sc-20, sc-22. BCIN-7624 scenario-56 (ant-select-tree real-mouse requirement on the schema picker).
