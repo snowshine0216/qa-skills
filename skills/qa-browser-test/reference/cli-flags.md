@@ -59,6 +59,7 @@ bash skills/qa-browser-test/scripts/run.sh \
 | Flag | Description | Required |
 |------|-------------|----------|
 | `--qa-plan <path>` | Path to `qa_plan_final.md` | Yes (unless `--resume`) |
+| `--objects-to-create <path>` | Pre-existing `objects_to_create.json` to seed Stage 2 (accepts the rich qa-plan-orchestrator schema). Env-var equivalent: `QA_BROWSER_OBJECTS_TO_CREATE`. Flag wins on conflict. | No |
 | `--run-id <id>` | Run identifier (default: Jira key in filename, or parent dir name) | No |
 | `--no-headless` | Show browser window | No |
 | `--scenario-timeout <min>` | Per-scenario timeout in minutes (default: 10) | No |

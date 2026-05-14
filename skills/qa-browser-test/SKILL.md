@@ -32,7 +32,7 @@ subagents load only the topic files they need (lazy retrieval).
 | Stage | Name | Description | Output |
 |-------|------|-------------|--------|
 | 1 | Init | Validate inputs, create output dir, run `strategy-test-run begin` | `task.json`, `run.json`, `context/` |
-| 2 | Dependency Classification | `qa-dep-classifier` writes `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` |
+| 2 | Dependency Classification | `qa-dep-classifier` writes (or audits + enriches) `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` + optional `objects_audit_report.md` |
 | 2.5 | Profile Collection | Orchestrator collects missing/conflicting profile fields | `profiles_snapshot.json` |
 | 3 | Test Plan Creation | `qa-test-planner` writes `test_progress.md` — see `templates/test_progress.md` | `test_progress.md` |
 | 4 | Review | `qa-test-reviewer` validates `test_progress.md` against rubrics | `review_result.md` |
@@ -68,6 +68,13 @@ bash skills/qa-browser-test/scripts/run.sh \
 
 # Resume interrupted run
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
+
+# Seeded with a hand-authored objects_to_create.json (rich qa-plan-orchestrator schema)
+bash skills/qa-browser-test/scripts/run.sh \
+  --qa-plan output/qa-plan-orchestrator/BCDA-9155/qa_plan_final.md \
+  --objects-to-create output/qa-plan-orchestrator/BCDA-9155/objects_to_create.json \
+  --library-url https://tec.labs/MicroStrategyLibrary \
+  --library-user mstr1:123456
 ```
 
 See `reference/cli-flags.md` for full flag tables, multi-user/slot examples, and URL conventions.
@@ -151,6 +158,32 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 
 `<ROLE>`: `LIBRARY`, `WEBSTATION`, or `BI`. `<SLOT>`: uppercased slot name (`DEFAULT` for shorthand).
 At least one library URL + user required (flag or env).
+
+## Stage 2 Seed Mode (`--objects-to-create`)
+
+When `--objects-to-create <path>` is supplied (or `QA_BROWSER_OBJECTS_TO_CREATE` is set),
+Stage 1 validates and copies the file to `<runDir>/objects_to_create.seed.json`, then runs
+a deterministic normalizer that flattens qa-plan-orchestrator's rich schema
+(`dashboards[]`, `personal_views[]`, `documents[]`, `users[]`) into the canonical
+`strategy_objects[]` shape. The flattened result is written to
+`<runDir>/objects_to_create.seed.normalized.json`.
+
+Stage 2 detects the normalized seed and switches `qa-dep-classifier` to **audit-and-enrich**
+mode:
+
+1. Every seed entry is kept by name (drop = stage retries, capped at MAX_SPAWN_ATTEMPTS).
+2. Each seed entry has its planner-required fields (`scenarios[]`, `target_location`,
+   `creation_profile`, `when_to_use`) filled in from the QA plan.
+3. Objects required by the plan but absent from the seed are appended as new
+   `strategy_objects[]` entries with `source: "audit_inferred"`.
+
+After Stage 2 completes, `<runDir>/objects_audit_report.md` is written with kept/enriched/
+audit_inferred tallies and a scenario → objects cross-reference. The Stage 4.5 approval
+manifest also carries an `audit_summary` block. Audit-inferred items appear in
+`test_progress.md` with a 🆕 prefix.
+
+Re-passing `--objects-to-create` on `--resume` with a different file is an error
+(`seed already locked for this run`).
 
 ## Stage 2.5 Protocol — Profile Collection (Orchestrator-Driven)
 
