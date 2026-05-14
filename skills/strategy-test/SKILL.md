@@ -83,6 +83,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/document-authoring.md](domain-skills/library/document-authoring.md) — create document from template, add dataset (with prompt handling), Save As to folder
 - [domain-skills/library/dashboard-authoring.md](domain-skills/library/dashboard-authoring.md) — create dashboard, dataset, pages, change visualization type, add data, Save As (viz catalog → `_shared/visualization-catalog.md`)
 - [domain-skills/library/filter-panel.md](domain-skills/library/filter-panel.md) — insert in-canvas filters, enable Filter Panel sidebar, add widgets into the Filter Panel sidebar
+- [domain-skills/library/hierarchy-browse.md](domain-skills/library/hierarchy-browse.md) — Library Report Editor Data Explorer panel: single-click drill contract, search input, report-filter drop zone, Resume Data Retrieval, qualification-card Delete (chip X is insufficient), dataExplorer endpoint + client-side cache contract
 - [domain-skills/library/search-box-selector.md](domain-skills/library/search-box-selector.md) — create a Search Box selector widget (Element/Value Filter, Style=Search Box), bind attribute via drag-and-drop (incl. failure protocol: pause and ask user), configure Allow Multiple Selections / Allow Instant Search
 - [domain-skills/library/subscriptions.md](domain-skills/library/subscriptions.md) — My Subscriptions grid columns, 9-type filter (`Personal View · History List · Cache · Alert · Mobile · Email · File · FTP · Print`), Edit dialog field map, Bookmark vs Personal View
 - [domain-skills/library/personal-views.md](domain-skills/library/personal-views.md) — Library PV rows: pre-26.06 read-only (Unsubscribe only, cells non-clickable, browse via BI Web); 26.06+ name cell becomes navigable to the source object with PV state applied
@@ -131,6 +132,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [interaction-skills/downloads.md](interaction-skills/downloads.md) — download handling
 - [interaction-skills/session-handling.md](interaction-skills/session-handling.md) — 30-min timeout, JSESSIONID, re-auth
 - [interaction-skills/mstrmojo-events.md](interaction-skills/mstrmojo-events.md) — bypass isTrusted check in mstrmojo widgets via captureDomEvent
+- [interaction-skills/network-injection.md](interaction-skills/network-injection.md) — inject server-side failures via `Response.prototype.json/.text` monkey-patch (`window.fetch` / XHR overrides do NOT work); pristine-prototype restore via same-origin iframe; permitted exception only — explicit user confirmation required
 
 ## Capture & consolidate (self-owned evolution)
 
