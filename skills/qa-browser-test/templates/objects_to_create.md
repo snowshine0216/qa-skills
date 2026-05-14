@@ -59,3 +59,23 @@ Each entry: `{ component, code, message, screenshot, captured_at }`. The `screen
 - Names are meaningful identifiers — not generic placeholders like `file1` or `dashboard_1`
 - `env_info: {}` always empty from Stage 2 — orchestrator fills values in Stage 5 via `AskUserQuestion`
 - `status: "pending"` everywhere from Stage 2 — Stage 5 updates as subagents complete
+
+## Source enum
+
+- `seed` — entry came from a user-supplied `--objects-to-create` file (Stage 1 normalized).
+- `audit_inferred` — entry was added by Stage 2's audit because the QA plan required it but
+  the seed did not list it.
+- `derived_from_plan` — entry was synthesized from scratch by Stage 2 (no seed supplied).
+  Stage 2 always emits this value; it is present in every from-scratch run.
+
+## typed_payload (optional)
+
+Present when the seed entry came from a rich-schema category. Holds extras like
+`shape`, `purpose`, `owner`, `source_dashboard`, `captured_manipulations`, `documentID`, or
+`profile`. Stages downstream of Stage 2 may read these fields for richer context but are not
+required to.
+
+## seed_metadata (top-level, optional)
+
+Present when a seed was supplied. Carries `creation_invariants`, `best_effort_setup_notes`,
+and `backward_compatibility_notes` from the original seed file unchanged.

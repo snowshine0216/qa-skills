@@ -32,7 +32,7 @@ subagents load only the topic files they need (lazy retrieval).
 | Stage | Name | Description | Output |
 |-------|------|-------------|--------|
 | 1 | Init | Validate inputs, create output dir, run `strategy-test-run begin` | `task.json`, `run.json`, `context/` |
-| 2 | Dependency Classification | `qa-dep-classifier` writes `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` |
+| 2 | Dependency Classification | `qa-dep-classifier` writes (or audits + enriches) `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` + optional `objects_audit_report.md` |
 | 2.5 | Profile Collection | Orchestrator collects missing/conflicting profile fields | `profiles_snapshot.json` |
 | 3 | Test Plan Creation | `qa-test-planner` writes `test_progress.md` — see `templates/test_progress.md` | `test_progress.md` |
 | 4 | Review | `qa-test-reviewer` validates `test_progress.md` against rubrics | `review_result.md` |
@@ -68,6 +68,13 @@ bash skills/qa-browser-test/scripts/run.sh \
 
 # Resume interrupted run
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
+
+# Seeded with a hand-authored objects_to_create.json (rich qa-plan-orchestrator schema)
+bash skills/qa-browser-test/scripts/run.sh \
+  --qa-plan output/qa-plan-orchestrator/BCDA-9155/qa_plan_final.md \
+  --objects-to-create output/qa-plan-orchestrator/BCDA-9155/objects_to_create.json \
+  --library-url https://tec.labs/MicroStrategyLibrary \
+  --library-user mstr1:123456
 ```
 
 See `reference/cli-flags.md` for full flag tables, multi-user/slot examples, and URL conventions.
@@ -151,6 +158,22 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 
 `<ROLE>`: `LIBRARY`, `WEBSTATION`, or `BI`. `<SLOT>`: uppercased slot name (`DEFAULT` for shorthand).
 At least one library URL + user required (flag or env).
+
+## Stage 2 Seed Mode (`--objects-to-create`)
+
+When `--objects-to-create <path>` is supplied (or `QA_BROWSER_OBJECTS_TO_CREATE` is set),
+Stage 1 copies the file to `<runDir>/objects_to_create.seed.json` and normalizes it
+(flattening `dashboards[]`, `personal_views[]`, `documents[]`, `users[]` into the canonical
+`strategy_objects[]` shape → `objects_to_create.seed.normalized.json`).
+
+Stage 2 detects the seed and runs `qa-dep-classifier` in **audit-and-enrich** mode:
+keeps every seed entry (drop = retry, capped), fills planner-required fields, and appends
+plan-required objects missing from the seed as `source: "audit_inferred"` entries.
+
+Outputs: `objects_audit_report.md` (kept/enriched/inferred tallies + scenario cross-ref),
+`audit_summary` block in the Stage 4.5 manifest, and 🆕 prefix on inferred rows in
+`test_progress.md`. Re-running `--resume` with a different seed file is rejected
+(`seed already locked for this run`).
 
 ## Stage 2.5 Protocol — Profile Collection (Orchestrator-Driven)
 
@@ -310,32 +333,16 @@ re-implement the parser or aggregator — both live in `lib/cost-tracker/`.
 
 ## Screenshot Hygiene
 
-playwright-cli writes screenshots relative to the current working directory. When a subagent
-forgets to `cd "$QA_BROWSER_SCREENSHOT_DIR"` or omits the full absolute path, screenshots
-land at the **repo root** instead of inside the run directory.
+Screenshots land at the **repo root** when a subagent forgets to `cd "$QA_BROWSER_SCREENSHOT_DIR"`.
 
-**Prevention** — `screenshotBlock()` (in `unitPromptBlocks.mjs`) instructs subagents to
-`cd "$QA_BROWSER_SCREENSHOT_DIR"` before taking any screenshot and to pass the full absolute
-path to every `playwright-cli screenshot --filename=...` call.
+**Prevention** — `screenshotBlock()` instructs subagents to `cd "$QA_BROWSER_SCREENSHOT_DIR"` before any screenshot and pass the full absolute path to `playwright-cli screenshot --filename=...`.
 
-**Automatic sweep** — after each unit commit, `auditScreenshots` (called by `commitUnit`)
-sweeps the run directory for stray `*.png` files and moves them into the current unit's
-`screenshots/` folder. It also sweeps the repo root for allow-listed strays:
+**Automatic sweep** — after each unit commit, `auditScreenshots` (called by `commitUnit`) sweeps the run dir for strays and also sweeps the repo root for allow-listed patterns:
+- Files: `001-*.png`, `/s\d+-/`, `/^scenario\d+-/`, `/^scenario-\d+-/`
+- Directories: `.shots-*`, `.tmp-screenshots*`, `.screenshots`
 
-| Category | Allow-listed pattern |
-|----------|---------------------|
-| Files | `001-*.png`, `s25-001-*.png`, `scenario15-*.png`, `scenario-44-*.png` (i.e. `/^\d{3}-/`, `/^s\d+-/`, `/^scenario\d+-/`, `/^scenario-\d+-/`) |
-| Directories | `.shots-*`, `.tmp-screenshots*`, `.screenshots` |
+Repo root is resolved via `resolveRepoRoot()` (`QA_STRATEGY_TEST_REPO_ROOT` env or four levels up). Skipped when repo root equals run dir.
 
-Repo root is resolved via `resolveRepoRoot()` (reads `QA_STRATEGY_TEST_REPO_ROOT` env or
-falls back four levels up from the script). The sweep is skipped when the repo root equals
-the run directory (safety guard).
+**Manual cleanup** — `bin/qa-cleanup-strays [--dir <path>] [--dry-run]`.
 
-**Manual cleanup** — run `bin/qa-cleanup-strays [--dir <path>] [--dry-run]` to delete
-allow-listed strays from the repo root without launching a full QA run. Use `--dry-run` to
-preview what would be removed.
-
-**`.gitignore`** — the repo root patterns (`/.shots-*/`, `/.tmp-screenshots*/`,
-`/.screenshots/`, `/[0-9][0-9][0-9]-*.png`, `/s[0-9]*-*.png`, `/scenario-[0-9]*-*.png`,
-`/scenario[0-9]*-*.png`) are listed in `.gitignore` so stray screenshots are never
-accidentally committed.
+**`.gitignore`** — root-anchored patterns (`/.shots-*/`, `/.tmp-screenshots*/`, `/.screenshots/`, `/[0-9][0-9][0-9]-*.png`, `/s[0-9]*-*.png`, `/scenario*.png`) prevent accidental commits.

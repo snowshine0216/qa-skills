@@ -69,3 +69,23 @@ Write a single JSON file (`objects_to_create.json`) with two arrays:
 - Empty arrays are valid when there are no dependencies of that type
 - Write ONLY valid JSON to the output file — no markdown wrapping, no explanations
 - Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
+
+## Audit-and-enrich mode
+
+If your task prompt contains a `## Seed` section with inline JSON, you are in
+**audit-and-enrich mode**. In this mode:
+
+1. Keep every seed entry by `name`. Never drop, rename, merge, or reclassify a seed entry.
+2. For each seed entry whose `source` is `"seed"`, fill in missing planner-required fields:
+   - `scenarios`: only IDs whose plan steps **explicitly** reference the entry's name or
+     unambiguous purpose. Empty array is acceptable.
+   - `target_location`: default `/Shared Reports/<ISSUE_KEY>/` for `dashboard`/`document`,
+     `/Personal/<owner>/` for `personal_view`, omitted for `user`.
+   - `creation_profile`: kebab-case. `admin` for shared content, `<owner>` for personal
+     views, `default` otherwise.
+   - `when_to_use`: one sentence.
+   - `env_info`: must remain `{}`.
+3. Append objects the QA plan requires but the seed lacks as new entries with
+   `source: "audit_inferred"`.
+4. Re-emit `seed_metadata` unchanged at the top level of your output.
+5. Output only valid JSON.

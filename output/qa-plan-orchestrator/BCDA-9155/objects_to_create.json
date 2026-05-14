@@ -1,0 +1,51 @@
+{
+  "dashboards": [
+    { "name": "DSH_BasicFilter", "purpose": "Tests attribute filter interactions", "created": false, "creation_spec": { "steps": ["Create new dashboard", "Add filter panel with category attribute", "Add grid visualization"] } },
+    { "name": "DSH_MetricSort", "purpose": "Tests metric sorting behavior", "created": false, "creation_spec": { "steps": ["Create dashboard", "Add grid with metric column", "Apply sort on metric"] } },
+    { "name": "DSH_DrillDown", "purpose": "Tests drill-down from summary to detail", "created": false, "creation_spec": { "steps": ["Create dashboard", "Add summary grid", "Configure drill path"] } },
+    { "name": "DSH_ExportReport", "purpose": "Tests export to PDF and Excel", "created": false, "creation_spec": { "steps": ["Create dashboard with grid", "Add export button"] } },
+    { "name": "DSH_Threshold", "purpose": "Tests threshold-based conditional formatting", "created": false, "creation_spec": { "steps": ["Create dashboard", "Add metric grid", "Apply threshold formatting"] } },
+    { "name": "DSH_MultiPage", "purpose": "Tests multi-page navigation", "created": false, "creation_spec": { "steps": ["Create dashboard", "Add 3 pages", "Add page navigation"] } },
+    { "name": "DSH_Responsive", "purpose": "Tests responsive layout switching", "created": false, "creation_spec": { "steps": ["Create dashboard", "Configure responsive breakpoints"] } },
+    { "name": "DSH_PromptBasic", "purpose": "Tests basic prompt answering flow", "created": false, "creation_spec": { "steps": ["Create dashboard with prompted metric", "Save and publish"] } },
+    { "name": "DSH_DerivedElement", "purpose": "Tests derived element creation and usage", "created": false, "creation_spec": { "steps": ["Create dashboard", "Add derived element metric", "Verify computation"] } }
+  ],
+  "personal_views": [
+    { "name": "PV_ChangeFilter", "owner": "mstr1", "source_dashboard": "DSH_BasicFilter", "captured_manipulations": ["Filter value change from All to Category A", "Apply filter"], "verified": "replays cleanly", "created": false, "creation_spec": { "steps": ["Open DSH_BasicFilter", "Change filter to Category A", "Save as personal view PV_ChangeFilter"] } },
+    { "name": "PV_SortMetric", "owner": "mstr1", "source_dashboard": "DSH_MetricSort", "captured_manipulations": ["Click metric column header to sort ascending"], "created": false, "creation_spec": { "steps": ["Open DSH_MetricSort", "Sort by metric ascending", "Save as personal view"] } },
+    { "name": "PV_DrillToDetail", "owner": "mstr1", "source_dashboard": "DSH_DrillDown", "captured_manipulations": ["Double-click row to drill to detail"], "created": false, "creation_spec": { "steps": ["Open DSH_DrillDown", "Drill to detail on first row", "Save as personal view"] } },
+    { "name": "PV_CollapseAll", "owner": "mstr1", "source_dashboard": "DSH_BasicFilter", "captured_manipulations": ["Collapse all attribute elements"], "created": false, "creation_spec": { "steps": ["Open DSH_BasicFilter", "Collapse filter", "Save as personal view"] } },
+    { "name": "PV_PageTwo", "owner": "mstr1", "source_dashboard": "DSH_MultiPage", "captured_manipulations": ["Navigate to page 2"], "created": false, "creation_spec": { "steps": ["Open DSH_MultiPage", "Go to page 2", "Save as personal view"] } },
+    { "name": "PV_PageThree", "owner": "mstr1", "source_dashboard": "DSH_MultiPage", "captured_manipulations": ["Navigate to page 3"], "created": false, "creation_spec": { "steps": ["Open DSH_MultiPage", "Go to page 3", "Save as personal view"] } },
+    { "name": "PV_FilterA_User2", "owner": "mstr2", "source_dashboard": "DSH_BasicFilter", "captured_manipulations": ["Filter value change to Category B"], "created": false, "creation_spec": { "steps": ["Login as mstr2", "Open DSH_BasicFilter", "Filter to Category B", "Save as personal view"] } },
+    { "name": "PV_SortDesc", "owner": "mstr2", "source_dashboard": "DSH_MetricSort", "captured_manipulations": ["Sort descending on metric"], "created": false, "creation_spec": { "steps": ["Login as mstr2", "Open DSH_MetricSort", "Sort descending", "Save as personal view"] } },
+    { "name": "PV_ThresholdHigh", "owner": "mstr1", "source_dashboard": "DSH_Threshold", "captured_manipulations": ["Set threshold to high value 1000"], "created": false, "creation_spec": { "steps": ["Open DSH_Threshold", "Set high threshold", "Save as personal view"] } },
+    { "name": "PV_ThresholdLow", "owner": "mstr1", "source_dashboard": "DSH_Threshold", "captured_manipulations": ["Set threshold to low value 100"], "created": false, "creation_spec": { "steps": ["Open DSH_Threshold", "Set low threshold", "Save as personal view"] } },
+    { "name": "PV_ExportPDF", "owner": "mstr1", "source_dashboard": "DSH_ExportReport", "captured_manipulations": ["Click export PDF button"], "created": false, "creation_spec": { "steps": ["Open DSH_ExportReport", "Export to PDF", "Save personal view"] } },
+    { "name": "PV_ExportExcel", "owner": "mstr1", "source_dashboard": "DSH_ExportReport", "captured_manipulations": ["Click export Excel button"], "created": false, "creation_spec": { "steps": ["Open DSH_ExportReport", "Export to Excel", "Save personal view"] } },
+    { "name": "PV_ResponsiveMobile", "owner": "mstr1", "source_dashboard": "DSH_Responsive", "captured_manipulations": ["Switch to mobile layout"], "created": false, "creation_spec": { "steps": ["Open DSH_Responsive", "Switch to mobile", "Save personal view"] } },
+    { "name": "PV_ResponsiveTablet", "owner": "mstr1", "source_dashboard": "DSH_Responsive", "captured_manipulations": ["Switch to tablet layout"], "created": false, "creation_spec": { "steps": ["Open DSH_Responsive", "Switch to tablet", "Save personal view"] } },
+    { "name": "PV_PromptAnswered", "owner": "mstr1", "source_dashboard": "DSH_PromptBasic", "captured_manipulations": ["Answer prompt with value 2024"], "created": false, "creation_spec": { "steps": ["Open DSH_PromptBasic", "Answer prompt 2024", "Save personal view"] } },
+    { "name": "PV_DerivedCalc", "owner": "mstr1", "source_dashboard": "DSH_DerivedElement", "captured_manipulations": ["Verify derived element computation"], "created": false, "creation_spec": { "steps": ["Open DSH_DerivedElement", "Verify derived metric", "Save personal view"] } },
+    { "name": "PV_FilterReset", "owner": "mstr1", "source_dashboard": "DSH_BasicFilter", "captured_manipulations": ["Reset all filters to default"], "created": false, "creation_spec": { "steps": ["Open DSH_BasicFilter", "Apply filter then reset", "Save personal view"] } },
+    { "name": "PV_DrillUser2", "owner": "mstr2", "source_dashboard": "DSH_DrillDown", "captured_manipulations": ["Drill to detail on second row"], "created": false, "creation_spec": { "steps": ["Login as mstr2", "Open DSH_DrillDown", "Drill on row 2", "Save personal view"] } },
+    { "name": "PV_MetricSortUser2", "owner": "mstr2", "source_dashboard": "DSH_MetricSort", "captured_manipulations": ["Sort metric column ascending"], "created": false, "creation_spec": { "steps": ["Login as mstr2", "Open DSH_MetricSort", "Sort ascending", "Save personal view"] } },
+    { "name": "PV_MultiFilterAB", "owner": "mstr1", "source_dashboard": "DSH_BasicFilter", "captured_manipulations": ["Multi-select filters A and B"], "created": false, "creation_spec": { "steps": ["Open DSH_BasicFilter", "Select A and B", "Save personal view"] } },
+    { "name": "PV_PageTwoUser2", "owner": "mstr2", "source_dashboard": "DSH_MultiPage", "captured_manipulations": ["Navigate to page 2"], "created": false, "creation_spec": { "steps": ["Login as mstr2", "Navigate to page 2", "Save personal view"] } },
+    { "name": "PV_PromptUser2", "owner": "mstr2", "source_dashboard": "DSH_PromptBasic", "captured_manipulations": ["Answer prompt with 2023"], "created": false, "creation_spec": { "steps": ["Login as mstr2", "Answer prompt 2023", "Save personal view"] } },
+    { "name": "PV_ThresholdUser2", "owner": "mstr2", "source_dashboard": "DSH_Threshold", "captured_manipulations": ["Set threshold to 500"], "created": false, "creation_spec": { "steps": ["Login as mstr2", "Set threshold 500", "Save personal view"] } }
+  ],
+  "documents": [
+    { "name": "DOC_BaseReport", "documentID": "FF5DF31F1B4A2AFA398563B296C22937", "shape": { "type": "rsd", "pages": 2 }, "created": false, "creation_spec": { "steps": ["Locate existing document by ID FF5DF31F1B4A2AFA398563B296C22937", "Verify it exists in the environment"] } }
+  ],
+  "users": [
+    { "name": "USR_Admin", "profile": "MicroStrategy Administrator", "created": false },
+    { "name": "USR_mstr1", "profile": "Standard user with Library access", "created": false },
+    { "name": "USR_mstr2", "profile": "Standard user with Library access", "created": false },
+    { "name": "USR_ReadOnly", "profile": "Read-only user, no edit permissions", "created": false },
+    { "name": "USR_NoAccess", "profile": "No-access user for permission boundary testing", "created": false }
+  ],
+  "creation_invariants": { "object_ids": "not pinned — IDs change per environment", "folder_paths": "must be recreated in each environment" },
+  "best_effort_setup_notes": ["Some personal views require the source dashboard to exist first", "Users must be created before personal views with owner fields"],
+  "backward_compatibility_notes": ["DOC_BaseReport references a fixed documentID that must exist in the environment"]
+}

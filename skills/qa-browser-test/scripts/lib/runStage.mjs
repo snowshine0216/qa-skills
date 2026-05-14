@@ -1,5 +1,5 @@
 // CLI entry point: dispatches to individual stage functions.
-// Usage: node scripts/lib/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--scenario-timeout <min>] [--scenario-filter <ids>]
+// Usage: node scripts/lib/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--objects-to-create <path>] [--scenario-timeout <min>] [--scenario-filter <ids>]
 //
 // Envs flow via `QA_BROWSER_ENVS_JSON` (written by envParserCli.mjs); this script does
 // not accept `--env-url` or `--user` directly (removed in the multi-env refactor).
@@ -42,6 +42,8 @@ import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, 
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
+import { normalizeSeed } from './seedNormalizer.mjs'
+import { buildAuditReport } from './auditReportBuilder.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -78,6 +80,7 @@ function parseArgs(argv) {
 
   for (let i = startIdx; i < rest.length; i += 1) {
     if (rest[i] === '--qa-plan') { opts.qaPlan = rest[++i] }
+    else if (rest[i] === '--objects-to-create') { opts.objectsToCreate = rest[++i] }
     else if (rest[i] === '--env-url' || rest[i] === '--user' || rest[i] === '--credentials') {
       console.error(`runStage.mjs: ${rest[i]} was removed in the multi-env refactor. Callers must pass env config via QA_BROWSER_ENVS_JSON (set by run.sh via envParserCli.mjs).`)
       process.exit(2)
@@ -143,8 +146,131 @@ function liftSkippedToPending(task) {
 
 // --- Stage implementations ---
 
+// Async: build the Stage 2 prompt, switching to audit-and-enrich mode when a normalized seed exists.
+// Returns the prompt string. Exported for testing.
+export async function buildStage2SeedAwarePrompt({ qaPlanText, issueKey, runDir, strategyTestRunDir, envInfo }) {
+  const seedPath = join(runDir, 'objects_to_create.seed.normalized.json')
+  let seed = null
+  if (existsSync(seedPath)) {
+    seed = await readJson(seedPath, null)
+  }
+  return buildDepClassifierPrompt(qaPlanText, issueKey, runDir, { strategyTestRunDir }, envInfo, seed)
+}
+
+// Pure: throw when any seed entry is missing from the final output or was reclassified.
+// Checks: (1) name still present, (2) source is still 'seed', (3) object_type unchanged,
+// (4) entry remains in the same array (strategy_objects vs standalone_files).
+// Caller handles retry.
+export function assertSeedEntriesPreserved(seed, output) {
+  const errors = []
+
+  // Build lookup maps for output entries
+  const outStrategyByName = new Map((output?.strategy_objects || []).map(e => [e.name, e]))
+  const outStandaloneByName = new Map((output?.standalone_files || []).map(e => [e.name, e]))
+
+  for (const e of (seed?.strategy_objects || [])) {
+    if (!e.name) continue
+    const out = outStrategyByName.get(e.name)
+    if (!out) {
+      if (outStandaloneByName.has(e.name)) {
+        errors.push(`'${e.name}' was reclassified from strategy_objects to standalone_files`)
+      } else {
+        errors.push(`'${e.name}' dropped from strategy_objects`)
+      }
+      continue
+    }
+    if (out.source !== 'seed') {
+      errors.push(`'${e.name}' source changed from 'seed' to '${out.source}'`)
+    }
+    if (e.object_type && out.object_type !== e.object_type) {
+      errors.push(`'${e.name}' object_type changed from '${e.object_type}' to '${out.object_type}'`)
+    }
+  }
+
+  for (const e of (seed?.standalone_files || [])) {
+    if (!e.name) continue
+    const out = outStandaloneByName.get(e.name)
+    if (!out) {
+      if (outStrategyByName.has(e.name)) {
+        errors.push(`'${e.name}' was reclassified from standalone_files to strategy_objects`)
+      } else {
+        errors.push(`'${e.name}' dropped from standalone_files`)
+      }
+      continue
+    }
+    if (out.source !== 'seed') {
+      errors.push(`'${e.name}' source changed from 'seed' to '${out.source}'`)
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`seed_entry_dropped: ${errors.join('; ')}`)
+  }
+}
+
+// Pure: build the audit_summary block embedded in Stage 4.5 spawn manifests.
+// Returns null when no seed was used.
+export function buildUserApprovalAuditSummary(seed, final) {
+  if (!seed) return null
+  const PLANNER_FIELDS_SUMMARY = ['scenarios', 'target_location', 'creation_profile', 'when_to_use']
+  const findOriginal = (name) =>
+    (seed.strategy_objects || []).find(e => e.name === name)
+      || (seed.standalone_files || []).find(e => e.name === name)
+  const all = [...(final.strategy_objects || []), ...(final.standalone_files || [])]
+  const seedKept = all.filter(e => e.source === 'seed').length
+  const auditInferred = all.filter(e => e.source === 'audit_inferred')
+
+  const fills = { scenarios: 0, target_location: 0, creation_profile: 0, when_to_use: 0 }
+  for (const e of all.filter(x => x.source === 'seed')) {
+    const orig = findOriginal(e.name)
+    if (!orig) continue
+    for (const f of PLANNER_FIELDS_SUMMARY) {
+      const hadBefore = orig[f] !== undefined && orig[f] !== null
+        && !(Array.isArray(orig[f]) && orig[f].length === 0)
+      const hasAfter = e[f] !== undefined && e[f] !== null
+        && !(Array.isArray(e[f]) && e[f].length === 0)
+      if (!hadBefore && hasAfter) fills[f] += 1
+    }
+  }
+
+  return {
+    seed_kept: seedKept,
+    seed_enriched_fields: fills,
+    audit_inferred_added: auditInferred.length,
+    audit_inferred_names: auditInferred.map(e => e.name),
+  }
+}
+
+async function enrichApprovalManifest(manifest, runDir) {
+  const seedPath = join(runDir, 'objects_to_create.seed.normalized.json')
+  if (!existsSync(seedPath)) return manifest
+  const seed = await readJson(seedPath, null)
+  const finalObj = await readJson(join(runDir, 'objects_to_create.json'), null)
+  if (!finalObj) return manifest
+  const summary = buildUserApprovalAuditSummary(seed, finalObj)
+  return { ...manifest, audit_summary: summary }
+}
+
 async function runInit(state, opts) {
   const { task, run } = state
+
+  // Seed lock guard: must run even when init is already completed (resume scenario).
+  // If --objects-to-create is supplied and the seed was locked on a previous run with
+  // different content, reject immediately — before any other work.
+  if (opts.objectsToCreate) {
+    const seedTargetPath = join(opts.runDir, 'objects_to_create.seed.json')
+    if (existsSync(seedTargetPath)) {
+      const incoming = await readFile(opts.objectsToCreate, 'utf8')
+      const existing = await readFile(seedTargetPath, 'utf8')
+      if (incoming !== existing) {
+        throw new Error(
+          `Stage 1: seed already locked for this run (${seedTargetPath}). ` +
+          `Re-passing --objects-to-create with a different file is not supported. Start a fresh run instead.`
+        )
+      }
+    }
+  }
+
   if (task.stages.init.status === 'completed') return state
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'init', { runDir: opts.runDir })
@@ -157,10 +283,63 @@ async function runInit(state, opts) {
     await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
   }
 
+  // --- Seed ingestion (Stage 1) ---
+  // When --objects-to-create is supplied, validate + copy + normalize the seed file.
+  // The normalized result is written as a deterministic sidecar for Stage 2 to read.
+  const seedTargetPath = join(opts.runDir, 'objects_to_create.seed.json')
+  const seedNormalizedPath = join(opts.runDir, 'objects_to_create.seed.normalized.json')
+
+  let taskWithSeedInputs = updatedTask
+  if (opts.objectsToCreate) {
+    if (existsSync(seedTargetPath)) {
+      // Same seed on resume — no-op (already normalized on first run).
+      // Mismatch case is caught by the pre-check above.
+    } else {
+      let raw
+      try {
+        raw = JSON.parse(await readFile(opts.objectsToCreate, 'utf8'))
+      } catch (err) {
+        throw new Error(`Stage 1: seed file failed to parse as JSON (${opts.objectsToCreate}): ${err.message}`)
+      }
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+        throw new Error(
+          `Stage 1: --objects-to-create must be a JSON object, got: ${
+            raw === null ? 'null' : Array.isArray(raw) ? 'array' : typeof raw
+          }`
+        )
+      }
+      const RECOGNIZED = ['dashboards', 'personal_views', 'documents', 'users', 'standalone_files', 'strategy_objects']
+      const hasAny = RECOGNIZED.some(k => Array.isArray(raw[k]) && raw[k].length > 0)
+      if (!hasAny) {
+        throw new Error(
+          `Stage 1: --objects-to-create has no recognized top-level array (expected one of: ${RECOGNIZED.join(', ')}). ` +
+          `Found keys: ${Object.keys(raw).join(', ') || '(none)'}`
+        )
+      }
+      // Normalize first — if normalization throws, we haven't written the lock
+      // file yet, so a retry will re-validate and re-normalize cleanly.
+      const normalized = normalizeSeed(raw, updatedTask.run_id || 'UNKNOWN')
+      await cp(opts.objectsToCreate, seedTargetPath)
+      await writeJson(seedNormalizedPath, normalized)
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:seed', {
+        seed_source: opts.objectsToCreate,
+        strategy_objects_count: normalized.strategy_objects.length,
+        standalone_files_count: normalized.standalone_files.length,
+        typed_index: normalized.typed_index,
+        warnings: normalized.warnings,
+      }))
+      taskWithSeedInputs = {
+        ...updatedTask,
+        inputs: { ...(updatedTask.inputs || {}), objects_to_create_seed: 'objects_to_create.seed.json' },
+      }
+    }
+  }
+  // --- end seed ingestion ---
+
   const envData = {
-    envs: task.envs || {},
-    project: task.run_id,
-    headless: task.flags?.headless ?? true,
+    envs: taskWithSeedInputs.envs || {},
+    project: taskWithSeedInputs.run_id,
+    headless: taskWithSeedInputs.flags?.headless ?? true,
   }
   await writeJson(join(contextDir, 'environment.json'), envData)
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
@@ -198,7 +377,7 @@ async function runInit(state, opts) {
 
   const runWithPath = { ...updatedRun, strategy_test_run_dir: payload.run_dir }
 
-  const { task: completedTask, run: completedRun } = await finishStageWithEvent(updatedTask, runWithPath, 'init', { runDir: opts.runDir })
+  const { task: completedTask, run: completedRun } = await finishStageWithEvent(taskWithSeedInputs, runWithPath, 'init', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }
 }
 
@@ -214,8 +393,42 @@ async function runDependencyClassification(state, opts) {
   if (task.stages.dependency_classification?.status === 'in_progress') {
     const outputExists = await fileExists(join(opts.runDir, 'objects_to_create.json'))
     if (outputExists) {
-      const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
-      return { ...state, task: completedTask, run: completedRun }
+      // When a seed was used, verify the subagent kept every seed entry.
+      const seedNormalizedPath = join(opts.runDir, 'objects_to_create.seed.normalized.json')
+      let seedPreserved = true
+      if (existsSync(seedNormalizedPath)) {
+        const seed = await readJson(seedNormalizedPath, null)
+        const output = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+        try {
+          assertSeedEntriesPreserved(seed, output)
+        } catch (err) {
+          seedPreserved = false
+          if (dcSpawnCount >= MAX_SPAWN_ATTEMPTS) {
+            const msg = `dependency_classification: ${err.message} after ${dcSpawnCount} spawn attempts`
+            await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg, 'Subagent dropped seed entries.'))
+            throw new Error(msg)
+          }
+          await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+            `dependency_classification: ${err.message} on attempt ${dcSpawnCount}`,
+            `Re-emitting spawn manifest (attempt ${dcSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
+          ))
+        }
+      }
+      if (seedPreserved) {
+        // Write deterministic audit report sidecar when a seed was used
+        if (existsSync(seedNormalizedPath)) {
+          const seedForReport = await readJson(seedNormalizedPath, null)
+          const finalObj = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+          const report = buildAuditReport(seedForReport, finalObj, task.run_id || 'UNKNOWN')
+          if (report) {
+            await writeFile(join(opts.runDir, 'objects_audit_report.md'), report, 'utf8')
+          }
+        }
+        const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
+        return { ...state, task: completedTask, run: completedRun }
+      }
+      // Seed entries were dropped — delete the bad output and fall through to re-emit
+      await unlink(join(opts.runDir, 'objects_to_create.json')).catch(() => {})
     }
 
     // Output missing after prior spawn — check retry limit
@@ -243,7 +456,10 @@ async function runDependencyClassification(state, opts) {
   if (!strategyTestRunDir) throw new Error('runDependencyClassification: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
   // Build and write spawn manifest
-  const prompt = buildDepClassifierPrompt(qaPlanText, task.run_id, opts.runDir, { strategyTestRunDir }, envInfoForDep)
+  const prompt = await buildStage2SeedAwarePrompt({
+    qaPlanText, issueKey: task.run_id, runDir: opts.runDir,
+    strategyTestRunDir, envInfo: envInfoForDep,
+  })
   const manifest = buildDepClassifierManifest(opts.runDir, prompt)
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'dependency_classification:build', {
@@ -584,7 +800,7 @@ async function runUserPlanApproval(state, opts) {
         iteration,
       }
       const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-      await writeJson(manifestPath, manifest)
+      await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
       await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: iteration, manifest_path: manifestPath, timestamp: nowIso() })
       await saveState({ ...state, task: resetTask, run })
       throw spawnSignal(manifestPath)
@@ -597,7 +813,7 @@ async function runUserPlanApproval(state, opts) {
       test_plan_path: join(opts.runDir, 'test_progress.md'),
       iteration: task.user_plan_approval_iteration ?? 0,
     }
-    await writeJson(manifestPath, manifest)
+    await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
     throw spawnSignal(manifestPath)
   }
 
@@ -610,7 +826,7 @@ async function runUserPlanApproval(state, opts) {
     iteration: 0,
   }
   const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-  await writeJson(manifestPath, manifest)
+  await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
   await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: 1, manifest_path: manifestPath, timestamp: nowIso() })
   await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
@@ -1309,6 +1525,7 @@ async function main() {
     flags: {
       headless: process.env.QA_BROWSER_HEADLESS !== 'false',
       skip_confirm: process.env.QA_BROWSER_SKIP_CONFIRM === 'true',
+      ...(opts.objectsToCreate ? { objects_to_create_seed: opts.objectsToCreate } : {}),
     },
   })
 

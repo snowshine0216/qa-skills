@@ -28,7 +28,7 @@ function formatEnvPoolHint(envInfo) {
   return lines.join('\n')
 }
 
-export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir, opts = {}, envInfo = null) {
+export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir, opts = {}, envInfo = null, seed = null) {
   const { strategyTestRunDir } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildDepClassifierPrompt: opts.strategyTestRunDir is required')
@@ -36,6 +36,10 @@ export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir, opts = {}
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
   const outputFile = join(runDir, 'objects_to_create.json')
   const envSection = formatEnvPoolHint(envInfo)
+
+  if (seed) {
+    return buildAuditPrompt({ qaPlanText, issueKey, runDir, outputFile, preamble, envSection, seed })
+  }
 
   return `You are a QA dependency classifier. Read the QA plan below and identify every file or object that must exist before test execution can begin.
 
@@ -82,7 +86,8 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
       "creation_spec": { "columns": ["year", "month", "day"], "rows": [["2024","01","01"]] },
       "when_to_use": "Scenarios 12 and 14 import this to test 3-column prompt values.",
       "scenarios": ["scenario-12", "scenario-14"],
-      "created": false
+      "created": false,
+      "source": "derived_from_plan"
     }
   ],
   "strategy_objects": [
@@ -95,13 +100,80 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
       "scenarios": ["scenario-08", "scenario-10"],
       "creation_profile": "admin-shared",
       "env_info": {},
-      "created": false
+      "created": false,
+      "source": "derived_from_plan"
     }
   ]
 }
 \`\`\`
 
+Every entry must include \`"source": "derived_from_plan"\`.
+
 Write your output to ${outputFile}. The directory already exists; do not create it.
+`
+}
+
+function buildAuditPrompt({ qaPlanText, issueKey, runDir, outputFile, preamble, envSection, seed }) {
+  const seedJson = JSON.stringify({
+    strategy_objects: seed.strategy_objects,
+    standalone_files: seed.standalone_files,
+    typed_index: seed.typed_index,
+    seed_metadata: seed.seed_metadata,
+  }, null, 2)
+
+  return `You are a QA dependency classifier in **audit-and-enrich** mode. A hand-authored seed file has already been provided. Your job is to (1) keep every seed entry, (2) enrich each entry with planner-required fields when missing, and (3) append objects the QA plan requires but the seed lacks.
+
+${preamble}
+
+## QA Plan
+
+${qaPlanText}
+
+${envSection}## Seed
+
+The following normalized seed was produced from the user's input. Every entry MUST appear in your output by exact \`name\`.
+
+\`\`\`json
+${seedJson}
+\`\`\`
+
+## Task
+
+For each seed entry whose \`source\` is \`"seed"\`:
+
+1. Keep \`name\`, \`object_type\`, \`created\`, \`creation_steps\`, \`typed_payload\`, \`source\` unchanged.
+2. Fill in any of these planner-required fields that are missing on the seed entry:
+   - \`scenarios[]\`: array of scenario IDs from the QA plan whose steps **explicitly** reference this object's name (or unambiguous purpose). Conservative — empty array is acceptable.
+   - \`target_location\`: default \`/Shared Reports/${issueKey}/\` for \`dashboard\`/\`document\`. \`/Personal/<owner>/\` for \`personal_view\` (read \`typed_payload.owner\`). Omit for \`user\`.
+   - \`creation_profile\`: default \`"admin"\` for shared content; \`"<owner>"\` for personal views; \`"default"\` if uncertain. Use kebab-case.
+   - \`when_to_use\`: one sentence derived from \`typed_payload.purpose\` (if any) combined with the consuming scenarios.
+   - \`env_info\`: must remain \`{}\`.
+
+For each object the QA plan requires that is NOT present in the seed by name:
+
+3. Append a new \`strategy_objects[]\` (or \`standalone_files[]\`) entry with \`source: "audit_inferred"\`. These are objects required by the QA plan but absent from the seed. Fill the same fields as above.
+
+## Constraints (HARD RULES)
+
+- **Never drop a seed entry.** Every name in the seed must appear in your output.
+- Do not rename, do not merge two seed entries.
+- Do not reclassify a seed entry's \`object_type\`.
+- Re-emit the seed's \`seed_metadata\` block unchanged at the top level of your output.
+- Audit-inferred entries get \`source: "audit_inferred"\` — no other entries do.
+- Write ONLY valid JSON to the output file. No markdown wrapping, no commentary.
+- The directory already exists; do not create it.
+
+## Output Schema (top-level)
+
+\`\`\`json
+{
+  "standalone_files": [ ... ],
+  "strategy_objects": [ ... ],
+  "seed_metadata": { ... unchanged from seed ... }
+}
+\`\`\`
+
+Write your output to ${outputFile}.
 `
 }
 
