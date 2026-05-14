@@ -83,6 +83,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/document-authoring.md](domain-skills/library/document-authoring.md) — create document from template, add dataset (with prompt handling), Save As to folder
 - [domain-skills/library/dashboard-authoring.md](domain-skills/library/dashboard-authoring.md) — create dashboard, dataset, pages, change visualization type, add data, Save As (viz catalog → `_shared/visualization-catalog.md`)
 - [domain-skills/library/filter-panel.md](domain-skills/library/filter-panel.md) — insert in-canvas filters, enable Filter Panel sidebar, add widgets into the Filter Panel sidebar
+- [domain-skills/library/hierarchy-browse.md](domain-skills/library/hierarchy-browse.md) — Library Report Editor Data Explorer panel: single-click drill contract, search input, report-filter drop zone, Resume Data Retrieval, qualification-card Delete (chip X is insufficient), dataExplorer endpoint + client-side cache contract
 - [domain-skills/library/search-box-selector.md](domain-skills/library/search-box-selector.md) — create a Search Box selector widget (Element/Value Filter, Style=Search Box), bind attribute via drag-and-drop (incl. failure protocol: pause and ask user), configure Allow Multiple Selections / Allow Instant Search
 - [domain-skills/library/subscriptions.md](domain-skills/library/subscriptions.md) — My Subscriptions grid columns, 9-type filter (`Personal View · History List · Cache · Alert · Mobile · Email · File · FTP · Print`), Edit dialog field map, Bookmark vs Personal View
 - [domain-skills/library/personal-views.md](domain-skills/library/personal-views.md) — Library PV rows: pre-26.06 read-only (Unsubscribe only, cells non-clickable, browse via BI Web); 26.06+ name cell becomes navigable to the source object with PV state applied
@@ -91,12 +92,17 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/webstation/attribute-editor.md](domain-skills/webstation/attribute-editor.md) — duplicate / rename attributes; set Element display (Unlocked, Locked, Limit); iframe map (`objectsBlade` + `attributeEditor`); the only browser surface that can edit Element display
 - [domain-skills/webstation/schema-lock.md](domain-skills/webstation/schema-lock.md) — diagnose `Schema ... cannot be modified` 500s + in-editor lock banner; release via Schemas page Unlock (in-editor `Enable Editing` returns 400 and does not work)
 - [domain-skills/bi-web/README.md](domain-skills/bi-web/README.md)      — `/MicroStrategy`
-- [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — BI Web dashboard *lifecycle*: create, add/remove datasets, add visualizations, bind data (save → `bi-web/dashboard-save.md`)
+- [domain-skills/bi-web/dashboard-authoring.md](domain-skills/bi-web/dashboard-authoring.md) — BI Web dashboard *lifecycle*: create, add/remove datasets (save → `bi-web/dashboard-save.md`)
+- [domain-skills/bi-web/dashboard-viz.md](domain-skills/bi-web/dashboard-viz.md) — canvas Insert toolbar visualization gallery + active-viz double-click binding + VIUnitList re-find rule
+- [domain-skills/bi-web/derived-attribute-editor.md](domain-skills/bi-web/derived-attribute-editor.md) — bake a derived attribute into a 26.06 dashboard via the inline Formula Editor (type-into-formula + `@` form-picker)
 - [domain-skills/bi-web/dashboard-save.md](domain-skills/bi-web/dashboard-save.md) — BI Web Save mechanics: VIDND-mask clearing and the 26.06 HTML Save As form
 - [domain-skills/bi-web/structural-authoring.md](domain-skills/bi-web/structural-authoring.md) — BI Web chapters / pages / freeform overlays: Insert Page, Insert Chapter, rename via EditableLabel, insert TextBox/Shape overlay
 - [domain-skills/bi-web/filter-panel.md](domain-skills/bi-web/filter-panel.md) — BI Web canvas Insert-toolbar filter widgets; full 4-step Insert / Bind / Link Target / Verify flow
 - [domain-skills/bi-web/object-browser.md](domain-skills/bi-web/object-browser.md) — BI Web ObjectBrowser dialog (`mstr583`): widget map, search vs browse, 50-item pagination
-- [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes/user-hierarchies (single, multi-hierarchy, same-hierarchy duplicate), add prompt to filter, force-save-as flow, plus fixture limits (no User Hierarchy / locked-attribute / per-user ACL authoring from BI Web — Workstation-only)
+- [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes/user-hierarchies (single, multi-hierarchy, same-hierarchy duplicate), add prompt to filter
+- [domain-skills/bi-web/report-save.md](domain-skills/bi-web/report-save.md) — force-save-as flip + Save As dialog mechanic + two-OK-button gotcha for Design Mode reports
+- [domain-skills/bi-web/report-fixture-limits.md](domain-skills/bi-web/report-fixture-limits.md) — fixtures BI Web Design Mode cannot author (User Hierarchy, locked-element-list, per-user ACL); zero-attribute hierarchy verification recipe
+- [domain-skills/bi-web/tutorial-i18n-fixtures.md](domain-skills/bi-web/tutorial-i18n-fixtures.md) — OOB non-ASCII attribute/folder fixtures shipped in Tutorial for i18n display tests
 - [domain-skills/bi-web/prompt-authoring.md](domain-skills/bi-web/prompt-authoring.md) — create value/element-list/qualification/object prompts via UI; `promptType` URL mapping
 - [domain-skills/bi-web/document-authoring.md](domain-skills/bi-web/document-authoring.md) — create BI Web Report Services Document, add dataset section, save
 - [domain-skills/bi-web/personal-views.md](domain-skills/bi-web/personal-views.md) — create, run, edit, and delete Personal Views (saved selector/prompt/filter/sort state); entry points differ by object type and view mode
@@ -131,6 +137,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [interaction-skills/downloads.md](interaction-skills/downloads.md) — download handling
 - [interaction-skills/session-handling.md](interaction-skills/session-handling.md) — 30-min timeout, JSESSIONID, re-auth
 - [interaction-skills/mstrmojo-events.md](interaction-skills/mstrmojo-events.md) — bypass isTrusted check in mstrmojo widgets via captureDomEvent
+- [interaction-skills/network-injection.md](interaction-skills/network-injection.md) — inject server-side failures via `Response.prototype.json/.text` monkey-patch (`window.fetch` / XHR overrides do NOT work); pristine-prototype restore via same-origin iframe; permitted exception only — explicit user confirmation required
 
 ## Capture & consolidate (self-owned evolution)
 

@@ -1,5 +1,5 @@
-**Purpose:** BI Web dashboard *lifecycle* — create a dashboard, add / remove datasets, add visualizations, bind data, and capture durable findings about toolbar accessibility, derived-attribute baking, and selector renaming. For save mechanics and Save As flows (including the 26.06 HTML Save As page), see [./dashboard-save.md](./dashboard-save.md).
-**Related:** [./README.md](./README.md), [./filter-panel.md](./filter-panel.md), [./object-browser.md](./object-browser.md), [./report-authoring.md](./report-authoring.md), [./personal-views.md](./personal-views.md), [../library/dashboard-authoring.md](../library/dashboard-authoring.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [./dashboard-save.md](./dashboard-save.md), [../_shared/visualization-catalog.md](../_shared/visualization-catalog.md)
+**Purpose:** BI Web dashboard *lifecycle* — create a dashboard, add / remove datasets, add visualizations, bind data, and capture durable findings about toolbar accessibility, derived-attribute baking, and selector renaming. For save mechanics and Save As flows (including the 26.06 HTML Save As page), see [./dashboard-save.md](./dashboard-save.md). (viz gallery + dataset binding → [./dashboard-viz.md](./dashboard-viz.md); derived-attribute baking → [./derived-attribute-editor.md](./derived-attribute-editor.md))
+**Related:** [./README.md](./README.md), [./filter-panel.md](./filter-panel.md), [./object-browser.md](./object-browser.md), [./report-authoring.md](./report-authoring.md), [./personal-views.md](./personal-views.md), [../library/dashboard-authoring.md](../library/dashboard-authoring.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [./dashboard-save.md](./dashboard-save.md), [./dashboard-viz.md](./dashboard-viz.md), [./derived-attribute-editor.md](./derived-attribute-editor.md), [../_shared/visualization-catalog.md](../_shared/visualization-catalog.md)
 **Cross-surface rules (read FIRST):**
 - [../_shared/dashboard-preflight.md](../_shared/dashboard-preflight.md) — required dataset decision before any "Create Dashboard" click
 - [../_shared/selector-recipe.md](../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
@@ -28,23 +28,11 @@ const u = document.querySelector('.item.btn.undo'); u.focus();
 Why: Cross-surface accessibility divergence: Library exposes its toolbar to keyboard users (Tab skips disabled, Enter activates enabled) while BI Web's toolbar is mouse-only. Future BI Web automation relying on keyboard activation will fail silently — use direct .click() or framework captureDomEvent instead. Strengthens the disabled-control inertness claim for BI Web (they cannot be activated by any keyboard means) and frames it as a wider keyboard-accessibility limitation rather than an Undo/Redo-specific gating.
 Evidence: scenario-65 keyboard probe on BI Web DSH_BasicGrid — Tab walk from document.body went through breadcrumb <a> links and dashboard content but NEVER landed on any .item.btn toolbar element; document.activeElement after Tab through 10 keypresses never matched any toolbar btn.
 
-## BI Web 26.06 dashboard authoring: baking a derived attribute INTO the dashboard (not a Personal View) uses the same RMC → 'Create Attribute...' entry point on a dataset attribute, but you finalize with File → Save (not File → Create Personal View...). The dashboard-baked derived attribute persists for every user. On this build the 'Attribute Editor' is the inline Formula Editor (mstrDAE / cssClass 'mstrmojo-DAEditor mstrmojo-MetricIDE-editor inline') with: Attribute Name input (#mstrXXXX with value 'New attribute'), ID form, Validate / Save / Cancel — there is NO Objects tree inside the dialog. Dropping Region from the dashboard Datasets panel into the formula textbox via dblclick captureDomEvent or via VIUnitList does NOT inject the token; the editor's formula is populated by FOCUSING the contenteditable formula DIV and TYPING the attribute name (e.g. 'Region'), which opens an inline mstrmojo-suggest-list with the matching attribute. captureDomEvent('click', …) on the .mstrmojo-suggest-text item commits 'Region' as a token. Validation fails because Region alone is ambiguous — type a literal '@' to re-trigger the suggest-list, this time showing ID / DESC; captureDomEvent click on ID produces a valid 'Region@ID' token. After Save, the new derived attribute (named via the Attribute Name input, e.g. 'Coastal') appears in the dataset panel. File → Save then opens the BI Web 26.06 HTML save form (oeFolderID select + saveAsReportName input + OK submit with dynamic name) — navigate by GUID since duplicate folder labels can hang playwright select. After OK the page shows 'Dashboard Saved' with 'Run newly saved dashboard'.
+## Bake a derived attribute into the dashboard (26.06)
 
-```text
-// 1. Open New Dashboard editor (evt=3187). Bind BaseReport. Add Region+Revenue to grid via dblclick.
-// 2. Insert canvas Element/Value Filter on Region (.item.mb.insertFlt → menu .item.insertFlt). Drag Region into dropMsg. Link with fb.setTargets([vizKey]).
-// 3. Right-click Region in Datasets panel (mousedown right / mouseup right). Find the visible mstrmojo-ui-Menu and click 'Create Attribute...' via captureDomEvent.
-// 4. The inline Formula Editor (mstrDAE) opens. Fill Attribute Name via playwright-cli fill '#<idOfName>' 'Coastal' (the mstrmojo widget _set_value did NOT update the DOM here).
-// 5. Click into the contenteditable formula DIV (mousemove→mousedown→mouseup on its centre coords). Type 'Region'. A mstrmojo-suggest-list shows the attribute name; captureDomEvent click on .mstrmojo-suggest-text commits the token but leaves it INVALID.
-// 6. Type '@' after the token. Suggest-list re-opens with ID / DESC items. captureDomEvent click on the 'ID' item → token becomes 'Region@ID' (no .invalid class).
-// 7. Click Validate then Save inside the editor via captureDomEvent on each label. Editor closes; the new attribute appears in the dataset panel.
-// 8. Clear .mstrmojo-VIDND-mask, click File menu → Save (not Save As...). HTML Save form loads.
-// 9. fill input[name=saveAsReportName]; set select[name=oeFolderID].value to folder GUID + dispatchEvent('change'); click input[type=submit][value=OK] by its dynamic name (read .name first).
-// 10. 'Run newly saved dashboard' navigates to the live document; verify by browsing the destination folder (evt=2001&folderID=<GUID>) and reading the documentID from the DSH link href (evt=3140&documentID=...).
-```
+Dashboard-baked derived attributes use the same `Create Attribute…` entry point as Personal-View-scoped ones, but finalize via File → Save instead of File → Create Personal View. The 26.06 inline Formula Editor has no Objects tree — formula tokens are populated by typing.
 
-Why: The prior finding on PV_AddDerivedElement described 'dblclick Region in the dialog's Objects panel' which suggested a separate Objects panel inside the dialog. On this 26.06 inline Formula Editor (mstrDAE) there is no Objects panel — the dataset panel sits outside the editor and dblclicking Region there does NOT inject into the formula. The correct mechanic is TYPE into the focused formula textbox; the suggest-list pops up automatically. The form-picker (ID/DESC) is triggered separately by typing literal '@' after a committed token — not by clicking the token. Without this distinction the editor cannot be driven via captureDomEvent alone, and saving from an invalid Region token throws server-side validation.
-Evidence: <run-id> DSH_WithDerivedElement
+> **See [`./derived-attribute-editor.md`](./derived-attribute-editor.md)** — Formula Editor mechanics, the type-into-formula recipe, and the `@` form-picker for `Region@ID` disambiguation.
 
 ## To rename a selector widget on a BI Web dashboard: (1) click the widget on canvas to select it, (2) the right-side FORMAT pane title shows the widget label as a div.mstrmojo-EditableLabel.hasEditableText, (3) double-click that label to enter edit mode (class adds 'editable'), (4) type new value, (5) press Enter, (6) Save with .item.btn.save click or Ctrl+S. The widget label is NOT renameable via the on-canvas hover-menu-btn (kebab) — that menu only offers Format/Delete/etc, no Rename option. Right-click also doesn't open a context menu in this widget (mstrmojo eats the contextmenu event).
 
@@ -164,80 +152,11 @@ w.captureDomEvent('click', menuBtn, { type: 'click', target: menuBtn, button: 0,
 
 **What happens to dependent vizes:** the visualization that was bound to the deleted dataset is NOT auto-removed. It becomes an empty grid showing the `Add 1 or more attributes…` placeholder. Treat this as expected when capturing PV_RemoveDataset-style fixtures.
 
-## Add visualizations to the canvas
+## Add visualizations and bind data
 
-The top File / Insert / Format / Share / View / Help bar's **"Insert"** entry only exposes `Browse Objects… / Add Data` — it does NOT add a visualization. The canvas Insert toolbar (id e.g. `mstr37`) holds the real `insertVI` (Visualization), `insertFlt` (Filter), `insertText`, `insertShapes`, `insertPanelStack`, `insertInfoWindow` items.
+The canvas Insert toolbar (not the top-bar File / Insert menu) holds `insertVI`. Visualization gallery selection and active-viz binding both require real-mouse coords — captureDomEvent no-ops in several places.
 
-The first visualization is auto-created (empty Grid). Add additional vizes via the canvas toolbar's Visualization entry — but the item's own `fn` errors with "Cannot read properties of undefined (reading 'openVizGallery')" because `this` is wrong. Call the method on the toolbar widget directly:
-
-```javascript
-// 1) Open the Viz Gallery popup (id e.g. mstr123 — reused per session)
-const toolbar = window.mstrmojo.all['mstr37'];        // canvas insert toolbar
-toolbar.openVizGallery(toolbar.items[9]);             // items[9] = "Visualization"
-// Gallery shows categories: Grid / KPI / Bar / Line / Pie / Map / More / Custom
-```
-
-```bash
-# 2) Click a category (e.g. Bar) via real mouse coords — captureDomEvent on .category.<Name> no-ops
-playwright-cli --raw eval "() => {
-  const c = document.querySelector('.category.Bar');
-  const r = c.getBoundingClientRect();
-  return { x: Math.round(r.x + r.width/2), y: Math.round(r.y + r.height/2) };
-}"
-playwright-cli mousemove <x> <y> && playwright-cli mousedown && playwright-cli mouseup
-
-# 3) Click the variant tile (real mouse) — known data-vizname classes:
-#    Bar      → .item.ic-VerticalBarChart, .item.ic-HorizontalBarChart, .item.ic-VerticalClusteredBarChart
-#    KPI      → .item.ic-KPICardVisualizationStyle, .item.ic-MultiMetricKPI, .item.ic-ComparisonKPI, .item.ic-Gauge
-#    Grid/Line/Pie/Map — capture on first encounter
-playwright-cli --raw eval "() => {
-  const v = document.querySelector('.item.ic-VerticalBarChart');
-  const r = v.getBoundingClientRect();
-  return { x: Math.round(r.x + r.width/2), y: Math.round(r.y + r.height/2) };
-}"
-playwright-cli mousemove <x> <y> && playwright-cli mousedown && playwright-cli mouseup
-```
-
-A new VIBox appears next to the existing one. Repeat the gallery flow for each additional viz. The VIBox `selected` class indicates the currently-active viz — verify via:
-
-```javascript
-Array.from(document.querySelectorAll('.mstrmojo-VIBox')).map(b => ({ id: b.id, selected: b.className.toString().includes('selected') }));
-```
-
-## Bind data to the active viz (double-click attributes / metrics)
-
-Double-click an item in the Datasets panel to add it to the **active** viz (the one with `selected` class). For non-active vizes, click the viz first (real mouse) so it gets selected — then dblclick.
-
-```bash
-# Activate Viz N
-playwright-cli --raw eval "() => {
-  const w = window.mstrmojo.all['<vizBoxId>']; const r = w.domNode.getBoundingClientRect();
-  return { x: Math.round(r.x + r.width/2), y: Math.round(r.y + 50) };
-}"
-playwright-cli mousemove <x> <y> && playwright-cli mousedown && playwright-cli mouseup
-
-# Verify the right Editor panel header now reads 'Visualization N'.
-# Then dblclick a unique-text item:
-playwright-cli dblclick "text=Profit1"
-```
-
-> **dblclick failure note:** `playwright-cli dblclick "text=Revenue"` errored on this run because "Revenue" matched multiple visible elements (column header + dataset panel + grid cell). Use a unique-text item (e.g. `Profit1`, `Cost`) or fall back to `captureDomEvent('dblclick', ...)` on the dataset widget. Two consecutive `mousedown / mouseup` pairs at the dataset coords do NOT count as a dblclick — the framework requires a real `dblclick` event.
-
-> **Dataset item names use non-breaking space (`\xA0`), not regular space.** `e.textContent.trim() === 'Call Center'` returns `false` — normalize before comparing: `const norm = (s) => s.replace(/\xA0/g, ' ').trim()`. Also affects Save As `<select>` option breadcrumb text.
-
-> **Re-find the VIUnitList widget between binds** — the dataset-panel `mstrmojo-VIUnitList` widget is destroyed and recreated after each successful `doubleClickItem`; reusing the stale id throws inside `submitUndoRedoUpdates → handleError`. Cross-surface rule: [`../_shared/visualization-catalog.md`](../_shared/visualization-catalog.md) § "Binding rule". Re-locate by `cssClass.includes('VIUnitList')` + item-name check between binds:
->
-> ```javascript
-> () => {
->   const lists = Object.values(window.mstrmojo.all)
->     .filter(w => w?.cssClass?.includes('VIUnitList') && w.domNode?.offsetHeight > 0);
->   // Pick the list that still contains the next item to bind:
->   return lists.find(l =>
->     Array.from(l.domNode.querySelectorAll('.item.unit'))
->       .map(e => e.textContent.trim())
->       .includes('<nextItemName>'));
-> }
-> ```
+> **See [`./dashboard-viz.md`](./dashboard-viz.md)** — Viz Gallery flow, real-mouse mechanics, active-viz binding, and the VIUnitList re-find rule.
 
 ## Save flow
 

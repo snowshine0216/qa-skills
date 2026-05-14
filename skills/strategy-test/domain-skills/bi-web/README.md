@@ -51,6 +51,11 @@ QA_BI_<SLOT>_PASS
 - [prompt-authoring.md](prompt-authoring.md) — create value/element-list/qualification/object prompts; `promptType` URL mapping
 - [document-authoring.md](document-authoring.md) — create Report Services Document, add dataset section, handle two-OK-button quirk, save
 - [personal-views.md](personal-views.md) — create, run, edit, and delete Personal Views (saved selector/prompt/filter state) for dashboards, documents, and reports
+- [report-save.md](report-save.md) — Save a Design Mode report via the `force-save-as` feature flip; Save As dialog two-OK-button gotcha
+- [report-fixture-limits.md](report-fixture-limits.md) — Fixtures BI Web Design Mode cannot author (User Hierarchy, locked-element-list, per-user ACL); zero-attribute hierarchy verification recipe
+- [tutorial-i18n-fixtures.md](tutorial-i18n-fixtures.md) — OOB non-ASCII attribute/folder fixtures shipped in Tutorial (`SGB-Trägerschaft`, `Unterbeschäftigung_AST`, German folders) for i18n display tests
+- [dashboard-viz.md](dashboard-viz.md) — Add visualizations via canvas Insert toolbar (Viz Gallery flow, real-mouse coords); bind data via dblclick + VIUnitList re-find rule
+- [derived-attribute-editor.md](derived-attribute-editor.md) — Bake a derived attribute into a 26.06 dashboard via the inline Formula Editor; type-into-formula + `@` form-picker for `Region@ID`
 
 > For operating on existing canvas controls (Delete a selector / viz, Change Visualization, Sort, etc.) see the cross-surface [`_shared/control-operations.md`](../_shared/control-operations.md) — BI Web mechanic is verified there.
 
