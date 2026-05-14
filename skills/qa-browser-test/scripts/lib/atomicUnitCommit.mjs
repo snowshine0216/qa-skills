@@ -104,11 +104,8 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
   }
   await writeJsonAtomic(unitMetaPath(containerDir), meta)
 
-  const detectedModel = process.env.QA_BROWSER_MODEL_ID ?? 'claude-opus-4-7[1m]'
-  const usagePathRelative = kind === 'object'
-    ? `objects/${unitId}/usage.json`
-    : `scenarios/${unitId}/usage.json`
-  const unitUsagePath = join(runDir, usagePathRelative)
+  const detectedModel = process.env.QA_BROWSER_MODEL_ID ?? 'claude-opus-4-7'
+  const unitUsagePath = join(runDir, meta.usage_path)
   const sidecar = estimateUnitUsage({ runDir, kind, unitId, model: detectedModel })
   await writeJsonAtomic(unitUsagePath, sidecar)
 
