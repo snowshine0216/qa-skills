@@ -8,8 +8,9 @@ const AGENT_PATH = resolve(__dirname, '..', '..', '..', '..', '.claude', 'agents
 
 describe('qa-standalone-file-creator.agent.md', () => {
   const md = readFileSync(AGENT_PATH, 'utf8')
-  it('documents QA_BROWSER_USAGE_PATH and the JSON sidecar shape', () => {
-    expect(md).toMatch(/\$QA_BROWSER_USAGE_PATH/)
-    expect(md).toMatch(/"tool_uses"/)
+  it('does NOT instruct the subagent to write a usage sidecar (orchestrator does it now)', () => {
+    expect(md).not.toMatch(/## Usage Sidecar/)
+    expect(md).not.toMatch(/\$QA_BROWSER_USAGE_PATH/)
+    expect(md).not.toMatch(/"tool_uses"/)
   })
 })

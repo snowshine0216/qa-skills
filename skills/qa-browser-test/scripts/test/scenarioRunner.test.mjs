@@ -366,10 +366,10 @@ describe('buildScenarioManifest (per-unit rework)', () => {
 })
 
 describe('buildScenarioPrompt (per-unit rework)', () => {
-  it('includes Screenshot Location and Usage Sidecar blocks', () => {
+  it('includes Screenshot Location block (no longer includes Usage Sidecar — orchestrator handles it)', () => {
     const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
     expect(prompt).toMatch(/## Screenshot Location/)
-    expect(prompt).toMatch(/## Usage Sidecar/)
+    expect(prompt).not.toMatch(/## Usage Sidecar/)
     expect(prompt).toMatch(/\$QA_BROWSER_SCREENSHOT_DIR/)
   })
   it('result example uses errors[] shape with screenshot field', () => {

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
-import { screenshotBlock, usageSidecarBlock } from './unitPromptBlocks.mjs'
+import { screenshotBlock } from './unitPromptBlocks.mjs'
 
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
   const { strategyTestRunDir } = opts
@@ -44,8 +44,6 @@ ${envJson}
 - Output file (write your result here): ${outputFile}
 
 ${screenshotBlock()}
-
-${usageSidecarBlock('qa-object-creator')}
 
 ## Result format
 
