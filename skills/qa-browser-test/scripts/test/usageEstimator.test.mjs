@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { estimateTokensFromText, estimateUsdCost, MODEL_RATES } from '../lib/usageEstimator.mjs'
 
 describe('estimateTokensFromText', () => {
@@ -66,5 +66,117 @@ describe('estimateUsdCost', () => {
 
   it('returns 0 USD when both token counts are 0', () => {
     expect(estimateUsdCost({ inputTokens: 0, outputTokens: 0, model: 'claude-opus-4-7' }).usd).toBe(0)
+  })
+})
+
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { estimateUnitUsage } from '../lib/usageEstimator.mjs'
+
+describe('estimateUnitUsage', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'eue-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  function seedScenarioManifest(unitId, taskText) {
+    writeFileSync(join(runDir, `spawn_manifest_exec_${unitId}.json`), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-scenario-executor',
+          args: { label: `execute-${unitId}`, task: taskText, output_file: join(runDir, 'scenarios', unitId, 'result.json') },
+          env: { QA_BROWSER_UNIT_ID: unitId },
+        },
+      }],
+    }))
+  }
+
+  function seedResult(unitId, kind, payload) {
+    const dir = join(runDir, kind === 'scenario' ? 'scenarios' : 'objects', unitId)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'result.json'), JSON.stringify(payload))
+  }
+
+  it('returns estimated tokens, duration_ms, and tool_uses from prompt+result on disk', () => {
+    seedScenarioManifest('scenario-01', 'x'.repeat(4000))
+    seedResult('scenario-01', 'scenario', {
+      scenario_id: 'scenario-01', status: 'pass',
+      started_at: '2026-05-04T00:00:00.000Z',
+      completed_at: '2026-05-04T00:00:30.000Z',
+      steps_total: 6, steps_pass: 6,
+      observations: ['a', 'b'],
+    })
+    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-01', model: 'claude-opus-4-7[1m]' })
+    expect(usage.input_tokens).toBe(1000)
+    expect(usage.output_tokens).toBeGreaterThan(0)
+    expect(usage.duration_ms).toBe(30_000)
+    expect(usage.tool_uses).toBe(6)
+    expect(usage.cache_read_tokens).toBe(0)
+    expect(usage.cache_creation_tokens).toBe(0)
+    expect(usage.tokens_source).toBe('estimated_chars_div_4')
+    expect(usage.rate_source).toBe('model_table')
+    expect(usage.usd_estimate).toBeGreaterThan(0)
+    expect(usage.agent).toBe('qa-scenario-executor')
+    expect(usage.model).toBe('claude-opus-4-7[1m]')
+  })
+
+  it('handles object kind via spawn_manifest_objects.json env match', () => {
+    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+      requests: [
+        { openclaw: { agentName: 'qa-object-creator', args: { label: 'create-object-1-FOO', task: 'x'.repeat(40), output_file: join(runDir, 'objects/FOO/result.json') }, env: { QA_BROWSER_UNIT_ID: 'FOO' } } },
+        { openclaw: { agentName: 'qa-object-creator', args: { label: 'create-object-2-BAR', task: 'y'.repeat(80), output_file: join(runDir, 'objects/BAR/result.json') }, env: { QA_BROWSER_UNIT_ID: 'BAR' } } },
+      ],
+    }))
+    seedResult('BAR', 'object', { object_name: 'BAR', status: 'created', started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:00:01Z' })
+    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'BAR', model: 'claude-sonnet-4-6' })
+    expect(usage.input_tokens).toBe(20) // 80/4
+    expect(usage.agent).toBe('qa-object-creator')
+    expect(usage.object_name).toBe('BAR')
+  })
+
+  it('returns degraded sidecar with skip_reason when spawn manifest is missing', () => {
+    seedResult('scenario-99', 'scenario', { scenario_id: 'scenario-99', status: 'pass' })
+    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-99', model: 'claude-opus-4-7' })
+    expect(usage.tokens_source).toBe('estimator_skipped')
+    expect(usage.skip_reason).toBe('prompt_not_found')
+    expect(usage.input_tokens).toBe(0)
+    expect(usage.output_tokens).toBe(0)
+  })
+
+  it('returns degraded sidecar with skip_reason when result.json is missing', () => {
+    writeFileSync(join(runDir, 'spawn_manifest_exec_scenario-77.json'), JSON.stringify({
+      requests: [{ openclaw: { agentName: 'qa-scenario-executor', args: { label: 'execute-scenario-77', task: 'hi', output_file: join(runDir, 'scenarios/scenario-77/result.json') }, env: { QA_BROWSER_UNIT_ID: 'scenario-77' } } }],
+    }))
+    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-77', model: 'claude-opus-4-7' })
+    expect(usage.tokens_source).toBe('estimator_skipped')
+    expect(usage.skip_reason).toBe('response_not_found')
+  })
+
+  it('returns degraded sidecar when manifest JSON is malformed', () => {
+    writeFileSync(join(runDir, 'spawn_manifest_exec_scenario-66.json'), 'not-json{{')
+    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-66', model: 'claude-opus-4-7' })
+    expect(usage.tokens_source).toBe('estimator_skipped')
+    expect(usage.skip_reason).toBe('manifest_parse_error')
+  })
+
+  it('falls back tool_uses to errors[].length when steps_total is missing', () => {
+    seedScenarioManifest('scenario-02', 'hi')
+    seedResult('scenario-02', 'scenario', {
+      scenario_id: 'scenario-02', status: 'fail',
+      errors: [{ step: 1 }, { step: 2 }, { step: 3 }],
+    })
+    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-02', model: 'claude-opus-4-7' })
+    expect(usage.tool_uses).toBe(3)
+  })
+
+  it('handles standalone files via spawn_manifest_standalone_*.json', () => {
+    writeFileSync(join(runDir, 'spawn_manifest_standalone_files.json'), JSON.stringify({
+      requests: [{ openclaw: { agentName: 'qa-standalone-file-creator', args: { label: 'create-file-1-data.csv', task: 'x'.repeat(40), output_file: join(runDir, 'test-data/data.csv') }, env: { QA_BROWSER_UNIT_ID: 'data.csv' } } }],
+    }))
+    mkdirSync(join(runDir, 'test-data'), { recursive: true })
+    writeFileSync(join(runDir, 'test-data/data.csv'), 'a,b,c\n1,2,3\n')
+    const usage = estimateUnitUsage({ runDir, kind: 'standalone', unitId: 'data.csv', model: 'claude-haiku-4-5' })
+    expect(usage.tokens_source).toBe('estimated_chars_div_4')
+    expect(usage.agent).toBe('qa-standalone-file-creator')
   })
 })
