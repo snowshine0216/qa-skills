@@ -14,9 +14,14 @@ function simulateObjectSubagent(runDir, name, { status = 'created', errors = [],
   writeFileSync(join(dir, 'result.json'), JSON.stringify({
     object_name: name, status, errors, started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:01:00Z',
   }))
-  writeFileSync(join(dir, 'usage.json'), JSON.stringify({
-    agent: 'qa-object-creator', object_name: name,
-    input_tokens: 50, output_tokens: 25, tool_uses: 3, duration_ms: 1500,
+  writeFileSync(join(runDir, `spawn_manifest_objects_${name}.json`), JSON.stringify({
+    requests: [{
+      openclaw: {
+        agentName: 'qa-object-creator',
+        args: { label: `create-object-1-${name}`, task: 'x'.repeat(40), output_file: join(dir, 'result.json') },
+        env: { QA_BROWSER_UNIT_ID: name },
+      },
+    }],
   }))
   if (makeStrayPng) writeFileSync(join(runDir, `screenshot-stray-${name}.png`), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
 }

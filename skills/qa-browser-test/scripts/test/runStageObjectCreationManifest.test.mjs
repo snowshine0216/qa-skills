@@ -77,7 +77,7 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     const obj = (manifest.requests || []).find(r => r.openclaw?.agentName === 'qa-object-creator')
     expect(obj).toBeDefined()
-    expect(obj.openclaw.args.task).toContain('## Usage Sidecar')
+    expect(obj.openclaw.args.task).not.toContain('## Usage Sidecar')
   })
 
   it('also emits standalone_file entries WITHOUT the usage instruction', async () => {

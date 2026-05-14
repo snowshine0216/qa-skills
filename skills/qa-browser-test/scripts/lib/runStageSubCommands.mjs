@@ -99,3 +99,26 @@ export async function handleCommitUnit(opts) {
   }
   console.log(`[meta] committed ${idArg} (${opts.stage === 'write-object-meta' ? 'object' : 'scenario'})`)
 }
+
+export async function handleWriteStandaloneUsage(opts) {
+  if (!opts.runDir || !opts.fileId) {
+    console.error('Usage: runStage.mjs write-standalone-usage <runDir> <fileId>')
+    process.exit(1)
+  }
+  const { estimateUnitUsage } = await import('./usageEstimator.mjs')
+  const { aggregateRunUsage } = await import('./runUsageAggregator.mjs')
+  const { writeJsonAtomic } = await import('../../../../lib/json-io.mjs')
+  const { join } = await import('node:path')
+
+  const model = process.env.QA_BROWSER_MODEL_ID ?? 'claude-opus-4-7'
+  const sidecar = estimateUnitUsage({ runDir: opts.runDir, kind: 'standalone', unitId: opts.fileId, model })
+
+  // Usage sidecar lives alongside the data file: test-data/<fileId>.usage.json
+  const usagePath = join(opts.runDir, 'test-data', `${opts.fileId}.usage.json`)
+  await writeJsonAtomic(usagePath, sidecar)
+
+  const usage = await aggregateRunUsage({ runDir: opts.runDir })
+  await writeJsonAtomic(join(opts.runDir, 'run_usage.json'), usage.canonical)
+
+  console.log(`[standalone-usage] wrote ${usagePath}`)
+}

@@ -32,11 +32,11 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
     expect(prompt).toMatch(/3-digit prefix/)
   })
 
-  it('prompt includes the Usage Sidecar block referencing $QA_BROWSER_USAGE_PATH', () => {
+  it('prompt does NOT include the Usage Sidecar block (orchestrator handles usage now)', () => {
     const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
-    expect(prompt).toMatch(/## Usage Sidecar/)
-    expect(prompt).toMatch(/\$QA_BROWSER_USAGE_PATH/)
-    expect(prompt).toMatch(/input_tokens/)
+    expect(prompt).not.toMatch(/## Usage Sidecar/)
+    expect(prompt).not.toMatch(/\$QA_BROWSER_USAGE_PATH/)
+    expect(prompt).not.toMatch(/input_tokens/)
   })
 
   it('prompt does NOT include the markdown ## Usage block instruction', () => {

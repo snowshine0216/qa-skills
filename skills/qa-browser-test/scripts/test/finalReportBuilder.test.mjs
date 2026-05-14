@@ -120,6 +120,22 @@ describe('buildFinalReportPrompt — cost-tracking inputs', () => {
     const prompt = buildFinalReportPrompt(baseArgs)
     expect(prompt).toContain('see strategy-test cost report above for consolidated totals')
   })
+
+  it('includes the estimated-tokens preamble noting ~4 chars/token and ±30% accuracy', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toMatch(/estimated from prompt \+ response character length/)
+    expect(prompt).toMatch(/±30%/)
+  })
+
+  it('requires the Cost Summary table to include a USD est. column', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toMatch(/USD est\./)
+  })
+
+  it('notes that cache_read and cache_creation are unmeasured (0) under estimator mode', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toMatch(/cache_read.*0|cache columns read 0/i)
+  })
 })
 
 it('points the report agent at scenarios/<id>/result.json paths', () => {

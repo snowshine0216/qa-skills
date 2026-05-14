@@ -285,17 +285,23 @@ participate:
 share the `(stage, attempt)` triplet but key uniquely on their `id` field
 (scenario id or resume_count).
 
-**Per-unit usage sidecars** — each Stage 5 object writes `objects/<name>/usage.json`; each
-Stage 6 scenario writes `scenarios/<id>/usage.json`. Usage aggregation happens at three
-trigger points: (1) after each unit commit (`write-object-meta` / `write-meta`), (2)
-`showStatus`, and (3) Stage 8 entry. Aggregation reads per-unit `usage.json` sidecars
-rather than parsing `## Usage` markdown blocks.
+**Per-unit usage sidecars** — after each Stage 5 object commit and each Stage 6 scenario
+commit, the orchestrator (via `commitUnit`) writes `objects/<name>/usage.json` or
+`scenarios/<id>/usage.json` using the **`usageEstimator`** module. Token counts are
+estimated from prompt + response character length (≈4 chars/token, Anthropic's published
+rule-of-thumb). USD is a back-of-envelope estimate using a per-model rate table; cache
+columns are 0 because they cannot be derived from text. Sidecars carry `tokens_source:
+"estimated_chars_div_4"` (happy path) or `"estimator_skipped"` + a `skip_reason` enum
+(`prompt_not_found` / `response_not_found` / `manifest_parse_error`) when the inputs are
+missing. The subagent is NOT asked to write `usage.json` any more.
 
 **Derived run usage (`<runDir>/run_usage.json`)** — seeded at Stage 1 by
-`seedRunUsageFile`. At Stage 8 entry, `runUsageAggregator.aggregateRunUsage` reads the
-per-unit sidecars and overwrites `run_usage.json` with `source: "subagent_aggregate"` and
-summed totals. The orchestrator session's own Claude Code usage is not measured — the file
-is honest about that. Set `QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1` to skip aggregation.
+`seedRunUsageFile`. After each unit commit and at Stage 8 entry,
+`runUsageAggregator.aggregateRunUsage` reads the per-unit sidecars, sums
+`input_tokens` + `output_tokens` + `usd_estimate`, and overwrites `run_usage.json` with
+`source: "subagent_aggregate"` and `totals.tokens_source` of `"estimated"` (all sidecars
+carry `estimated_chars_div_4`), `"mixed"`, or `"not_reported"`. Set
+`QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1` to skip aggregation.
 
 Stage 8 (`qa-run-summarizer`) reads all three plus the strategy-test
 `<strategyTestRunDir>/cost_report.json`, calls `collectUsageReportsWithFallback` and

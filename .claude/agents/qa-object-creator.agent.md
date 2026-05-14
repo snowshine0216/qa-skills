@@ -20,9 +20,8 @@ You are a test object creator. Use `playwright-cli` (attached to Chrome via CDP)
    - Also read `interaction-skills/login.md` and `interaction-skills/waits.md`.
 3. Attach to Chrome: `playwright-cli attach --cdp=chrome`
 
-The orchestrator supplies the absolute paths via three env vars on your subagent process:
+The orchestrator supplies the absolute paths via two env vars on your subagent process:
 - `$QA_BROWSER_SCREENSHOT_DIR` — write every screenshot here (`NNN-slug.png`).
-- `$QA_BROWSER_USAGE_PATH` — write the JSON usage sidecar here as your final action.
 - `$QA_BROWSER_UNIT_ID` — your object name (matches `objects_to_create.json[].name`).
 
 ## Per-object procedure
@@ -70,23 +69,3 @@ When `status` is `partial` or `failed`, also include:
   }
 ]
 ```
-
-## Usage Sidecar (REQUIRED — final action)
-
-Write `$QA_BROWSER_USAGE_PATH` with:
-
-```json
-{
-  "agent": "qa-object-creator",
-  "object_name": "$QA_BROWSER_UNIT_ID",
-  "input_tokens": 0,
-  "output_tokens": 0,
-  "cache_read_tokens": 0,
-  "cache_creation_tokens": 0,
-  "tool_uses": 0,
-  "duration_ms": 0,
-  "model": "<model id>"
-}
-```
-
-Use 0 for any field you cannot determine. Do NOT append a `## Usage` markdown block — Stage 5 result files are JSON; usage lives in the sidecar.

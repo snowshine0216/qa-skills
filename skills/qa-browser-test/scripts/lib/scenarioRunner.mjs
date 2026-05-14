@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
-import { screenshotBlock, usageSidecarBlock } from './unitPromptBlocks.mjs'
+import { screenshotBlock } from './unitPromptBlocks.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -253,8 +253,6 @@ Output a JSON summary:
 \`\`\`
 
 ${screenshotBlock()}
-
-${usageSidecarBlock('qa-scenario-executor')}
 `
 }
 
