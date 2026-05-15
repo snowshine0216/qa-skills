@@ -15,12 +15,16 @@ import { fileURLToPath } from 'node:url';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export function buildSubagentPrompt({ runDir, defectsRunDir, schemaRefPath, featurePrsPath }) {
+export function buildSubagentPrompt({ featureKey, runDir, defectsRunDir, schemaRefPath, featurePrsPath }) {
   const featurePrsSection = featurePrsPath
     ? `\n## Feature Implementation PRs (phase 1 context)\n\nA list of feature implementation PRs was collected during phase 1. Read: \`${featurePrsPath}\`\n\nMerge every entry as \`"sourceKind": "feature_change"\` into the \`prs\` array. Skip if file is missing or empty.\n`
     : '';
 
   return `# Defect Summary Generation Task
+
+## Feature Under Analysis
+
+The feature key is \`${featureKey}\`. The feature ticket itself is NOT a defect — it is the parent ticket that the defects relate to. You MUST exclude any issue whose key equals \`${featureKey}\` from the \`defects[]\` array and from all counts.
 
 ## Role
 You are a QA data analyst. Your task is to read raw defect-analysis artifacts and produce a normalized \`defect_summary.json\` (or \`no_defects.json\` when no defects exist) for use in QA Summary generation.
@@ -65,6 +69,7 @@ The output must match the schema defined in the reference file exactly. Key rule
 - Do not fabricate defect keys, PR numbers, or counts not present in the source artifacts.
 - Do not write both files — write only the appropriate one based on defect count.
 - The output file must be valid JSON parseable by \`JSON.parse\`.
+- Do not include the feature key \`${featureKey}\` itself in the \`defects[]\` array or in any defect count.
 `;
 }
 
@@ -88,17 +93,17 @@ export function buildManifest(prompt) {
 }
 
 async function main() {
-  const [runDir, defectsRunDir] = process.argv.slice(2);
-  if (!runDir || !defectsRunDir) {
+  const [runDir, defectsRunDir, featureKey] = process.argv.slice(2);
+  if (!runDir || !defectsRunDir || !featureKey) {
     process.stderr.write(
-      'Usage: build_defect_summary_spawn_manifest.mjs <run-dir> <defects-run-dir>\n'
+      'Usage: build_defect_summary_spawn_manifest.mjs <run-dir> <defects-run-dir> <feature-key>\n'
     );
     process.exit(1);
   }
 
   const schemaRefPath = join(SKILL_ROOT, 'references', 'planner-and-defects.md');
 
-  const prompt = buildSubagentPrompt({ runDir, defectsRunDir, schemaRefPath });
+  const prompt = buildSubagentPrompt({ featureKey, runDir, defectsRunDir, schemaRefPath });
   const manifest = buildManifest(prompt);
 
   const manifestPath = join(runDir, 'phase2_defect_summary_manifest.json');

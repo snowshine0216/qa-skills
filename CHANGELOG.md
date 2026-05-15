@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.15.6.0] - 2026-05-14
+## [0.15.6.0] - 2026-05-15
 
 ### Added
 - **`qa-browser-test` seed mode** (`--objects-to-create <path>`): Accept a hand-authored
@@ -17,6 +17,17 @@
   `typed_index` and `seed_metadata` pass-through.
 - **`auditReportBuilder.mjs`**: Pure markdown builder (`buildAuditReport(seed, final, issueKey)`)
   generating kept/enriched/audit_inferred tallies with scenario → objects cross-reference.
+- **`extractPlanHeader` helper** (`qa-summary`): Pure function that extracts the prose block between the plan H1 and the first `---` separator or `## ` section heading. Used as a new metadata source for the Feature Overview table when the structured `### 1. Feature Overview` section is absent.
+- **`extractFeatureName` helper** (`qa-summary`): Parses `**Feature:** <name>` from the plan header block to populate the Feature row with `[KEY](url) — Feature Name` display format.
+
+### Changed
+- **Feature Overview table** (`qa-summary`): Now reads plan header metadata (`Confluence Link`, `Conflunce Link`, `design_link`, `design` aliases all map to SE Design) when the structured Feature Overview section is absent. `source` field now reports `planner_header` instead of `planner_metadata` for this case. Pending messages use a hyphen (`-`) instead of an em-dash (`—`).
+- **Feature Overview row format** (`qa-summary`): The Feature row now renders as `[KEY](url) — Feature Name` when a feature name is available, instead of just `[KEY](url)`.
+- **Phase 1 Jira null fallback** (`qa-summary`): When `fetchJiraFeatureMeta` returns `summary: null`, phase 1 now falls back to the QA plan H1 title (`# Feature QA Plan — KEY: Feature Name`), then to `featureOverview.featureName`, and caches the resolved value into `jira_feature_meta.json`.
+- **Phase 2 post-filter** (`qa-summary`): The `--post` step now deterministically strips the feature key from `defect_summary.json` before the existence gate, recomputing `totalDefects`, `openDefects`, and `resolvedDefects`. If all defects are removed, promotes to `no_defects.json` and deletes `defect_summary.json`.
+- **Defect summary subagent prompt** (`qa-summary`): Explicitly instructs the LLM to exclude the feature key ticket from the `defects[]` array.
+- **`buildDefectSummary`** (`qa-summary`): `extractDefectsFromJira` and `extractPrsFromDefectSources` now filter out the feature key issue before mapping, preventing the feature ticket from appearing in its own defect count.
+- **Phase 5 Confluence page title** (`qa-summary`): Format changed from `KEY Summary` to `KEY: Summary` (colon separator).
 
 ## [0.15.5.0] - 2026-05-14
 

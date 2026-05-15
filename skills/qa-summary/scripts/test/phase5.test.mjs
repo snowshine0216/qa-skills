@@ -81,7 +81,7 @@ describe('phase5 — Confluence title always derived from Jira feature ID + summ
         publish_space: 'QA',
       }, deps);
       expect(code).toBe(0);
-      expect(capturedTitle).toBe('FEAT-42 Add dark mode support');
+      expect(capturedTitle).toBe('FEAT-42: Add dark mode support');
     } finally {
       cap.restore();
       await rm(root, { recursive: true, force: true });
@@ -110,7 +110,7 @@ describe('phase5 — Confluence title always derived from Jira feature ID + summ
         confluence_page_id: '12345',
       }, deps);
       expect(code).toBe(0);
-      expect(capturedTitle).toBe('FEAT-99 Improve search performance');
+      expect(capturedTitle).toBe('FEAT-99: Improve search performance');
     } finally {
       cap.restore();
       await rm(root, { recursive: true, force: true });
@@ -139,7 +139,7 @@ describe('phase5 — Confluence title always derived from Jira feature ID + summ
         publish_space: 'QA',
       }, deps);
       expect(code).toBe(0);
-      expect(capturedTitle).toBe('FEAT-7 Onboarding redesign');
+      expect(capturedTitle).toBe('FEAT-7: Onboarding redesign');
     } finally {
       cap.restore();
       await rm(root, { recursive: true, force: true });

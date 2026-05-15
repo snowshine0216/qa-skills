@@ -18,10 +18,29 @@ const SUMMARY_KEY_ALIASES = {
   feature_id: 'feature',
   release: 'release',
   release_version: 'release',
+  target_release: 'release',
   qa_owner: 'qa_owner',
   se_design: 'se_design',
   ux_design: 'ux_design',
+  ux_figma: 'ux_design',
+  confluence_link: 'se_design',
+  conflunce_link: 'se_design',
+  design_link: 'se_design',
+  design: 'se_design',
+  design_document: 'se_design',
 };
+
+function extractFeatureName(planHeaderMarkdown, featureKey) {
+  if (!planHeaderMarkdown) return null;
+  for (const line of planHeaderMarkdown.split('\n')) {
+    const match = line.trim().match(/^\*\*Feature:\*\*\s*(.+?)\s*$/);
+    if (!match) continue;
+    const value = match[1].trim();
+    if (!value || value === featureKey) continue;
+    return value;
+  }
+  return null;
+}
 
 function normalizeRowKey(label) {
   return String(label || '')
@@ -48,6 +67,18 @@ function extractHeadingSection(markdown, heading) {
     }
   }
   return collected.length ? collected.join('\n') : null;
+}
+
+export function extractPlanHeader(markdown) {
+  if (!markdown) return '';
+  const lines = String(markdown).split('\n');
+  const collected = [];
+  for (const line of lines) {
+    if (line.trim() === '---') break;
+    if (/^##\s/.test(line)) break;
+    collected.push(line);
+  }
+  return collected.join('\n');
 }
 
 function parseFeatureOverviewTable(section) {
@@ -89,7 +120,7 @@ function parseSummaryMetadataRows(summaryMarkdown) {
       continue;
     }
 
-    const keyValueMatch = trimmed.match(/^(?:\*\*)?([^:*]+?)(?:\*\*)?\s*:\s*(.+)$/);
+    const keyValueMatch = trimmed.match(/^(?:\*\*)?([^:*]+?)(?:\*\*)?\s*:(?:\*\*)?\s*(.+)$/);
     if (keyValueMatch) {
       addRow(keyValueMatch[1].trim(), keyValueMatch[2].trim());
     }
@@ -108,20 +139,22 @@ function buildRowLookup(rows) {
   return byLabel;
 }
 
-function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown, jiraMetadata, jiraBaseUrl }) {
+function normalizeFeatureOverviewRows({ featureKey, featureName, parsedRows, summaryMarkdown, planHeaderMarkdown, jiraMetadata, jiraBaseUrl }) {
   const baseUrl = jiraBaseUrl ? jiraBaseUrl.replace(/\/+$/, '') : null;
   const planRowsByKey = buildRowLookup(parsedRows);
+  const planHeaderRowsByKey = buildRowLookup(parseSummaryMetadataRows(planHeaderMarkdown));
   const summaryRowsByKey = buildRowLookup(parseSummaryMetadataRows(summaryMarkdown));
   const result = [];
   for (const { label, key } of REQUIRED_ROWS) {
     if (key === 'feature') {
-      const featureValue = baseUrl
+      const linked = baseUrl
         ? `[${featureKey}](${baseUrl}/browse/${featureKey})`
         : featureKey;
-      result.push({ label, value: featureValue, usedPending: false });
+      const value = featureName ? `${linked} — ${featureName}` : linked;
+      result.push({ label, value, usedPending: false });
       continue;
     }
-    const existing = planRowsByKey[key] ?? summaryRowsByKey[key];
+    const existing = planRowsByKey[key] ?? planHeaderRowsByKey[key] ?? summaryRowsByKey[key];
     const jiraValue = jiraMetadata?.[key] ?? null;
     if (existing && existing.value && !existing.value.includes('[PENDING]')) {
       result.push({ ...existing, usedPending: false });
@@ -134,9 +167,10 @@ function normalizeFeatureOverviewRows({ featureKey, parsedRows, summaryMarkdown,
       result.push({ label, value: pendingMsg, usedPending: true });
     }
   }
-  const featureFallbackValue = baseUrl
+  const linkedFallback = baseUrl
     ? `[${featureKey}](${baseUrl}/browse/${featureKey})`
     : featureKey;
+  const featureFallbackValue = featureName ? `${linkedFallback} — ${featureName}` : linkedFallback;
   if (result.length === 0) {
     result.push({ label: 'Feature', value: featureFallbackValue, usedPending: false });
   }
@@ -177,28 +211,35 @@ export async function buildFeatureOverviewTable({ featureKey, planPath, summaryP
 
   const section = extractHeadingSection(planMarkdown, '### 1. Feature Overview');
   const parsedRows = section ? parseFeatureOverviewTable(section) : null;
+  const planHeaderMarkdown = extractPlanHeader(planMarkdown);
+  const featureName = extractFeatureName(planHeaderMarkdown, featureKey);
+  const planHeaderRows = parseSummaryMetadataRows(planHeaderMarkdown);
   const metadataRows = parseSummaryMetadataRows(summaryMarkdown);
   const normalizedRows = normalizeFeatureOverviewRows({
     featureKey,
+    featureName,
     parsedRows,
     summaryMarkdown,
+    planHeaderMarkdown,
     jiraMetadata,
     jiraBaseUrl,
   });
 
-  const usedSection = !!section;
   const source = section
     ? 'planner_section'
-    : metadataRows.length > 0
-      ? 'planner_metadata'
-      : 'fallback_default';
+    : planHeaderRows.length > 0
+      ? 'planner_header'
+      : metadataRows.length > 0
+        ? 'planner_metadata'
+        : 'fallback_default';
 
   return {
     markdown: renderFeatureOverviewSection(normalizedRows),
+    featureName,
     metadata: {
       source,
       table_path: `runs/${featureKey}/context/feature_overview_table.md`,
-      fallback_used: !section,
+      fallback_used: source === 'fallback_default',
       missing_fields: normalizedRows.filter((r) => r.usedPending).map((r) => r.label),
       updated_at: new Date().toISOString(),
     },

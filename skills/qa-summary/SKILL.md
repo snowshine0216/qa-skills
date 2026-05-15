@@ -88,7 +88,7 @@ For phases `0..3` and `5..6`:
 | `PARENT_PAGE_ID` | Yes* | ID of parent Confluence page under which to create a new page (sets `publish_mode=create_new`) |
 | `PLANNER_PLAN_PATH` | No | Override path to `qa_plan_final.md` (skips default lookup under `output/qa-plan-orchestrator/`) |
 
-> **Confluence page title:** Always set to `<ISSUE_KEY> <Jira summary>` (e.g. `FEAT-123 Add dark mode support`), derived from the Jira issue. The title is resolved from the cached `context/jira_feature_meta.json` written by phase 1, with a live Jira fallback. Fallback if Jira is unreachable: `QA Summary — <ISSUE_KEY>`.
+> **Confluence page title:** Always set to `<ISSUE_KEY>: <Jira summary>` (e.g. `FEAT-123: Add dark mode support`), derived from the Jira issue. The title is resolved from the cached `context/jira_feature_meta.json` written by phase 1, with a live Jira fallback. When Jira returns no summary, phase 1 parses the QA plan's H1 heading and the descriptive `**Feature:**` line to populate the cache. Fallback if all sources fail: `QA Summary — <ISSUE_KEY>`.
 
 \* At least one Confluence env var must be provided on a fresh run (`FRESH` report state). Phase 0 will BLOCK with an actionable message if none are set. `publish_mode` is auto-inferred from which variable is supplied — no need to set it manually.
 

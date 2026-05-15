@@ -69,6 +69,37 @@ function captureConsole() {
   };
 }
 
+async function makePlannerArtifactsWithHeader(root, featureKey, headline) {
+  const plannerDir = join(root, 'output', 'qa-plan-orchestrator', featureKey);
+  await mkdir(plannerDir, { recursive: true });
+  await writeFile(
+    join(plannerDir, 'qa_plan_final.md'),
+    [
+      `# Feature QA Plan — ${featureKey}: ${headline}`,
+      `**Feature:** ${headline}`,
+      '',
+      '---',
+      '',
+      '- Some scenario',
+    ].join('\n'),
+    'utf8'
+  );
+}
+
+async function makeJiraStubReturningNullSummary(binDir) {
+  const jiraPath = join(binDir, 'jira');
+  const jiraScript = [
+    '#!/usr/bin/env bash',
+    'set -euo pipefail',
+    'if [[ "${1:-}" == "issue" && "${2:-}" == "view" && "${4:-}" == "--output" && "${5:-}" == "json" ]]; then',
+    "  echo '{\"fields\":{\"summary\":null,\"fixVersions\":[]}}'\n  exit 0",
+    'fi',
+    "echo ''",
+  ].join('\n');
+  await writeFile(jiraPath, jiraScript, 'utf8');
+  await chmod(jiraPath, 0o755);
+}
+
 describe('phase1', () => {
   it('falls back to Jira description text when planner seed has no background/solution sections', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase1-'));
@@ -121,6 +152,95 @@ describe('phase1', () => {
 
       const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
       expect(task.phase1_step).toBe('feature_context_spawned');
+    } finally {
+      process.env.PATH = originalPath;
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to QA plan H1 when Jira returns null summary, caches into jira_feature_meta.json', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase1-h1-'));
+    const featureKey = 'BCIN-7624';
+    const headline = 'Browse Attributes and Elements inside a User Hierarchy';
+    const runDir = await makeRunDir(root, featureKey);
+    const binDir = join(root, 'bin');
+    await mkdir(binDir, { recursive: true });
+    await makePlannerArtifactsWithHeader(root, featureKey, headline);
+    await makeJiraStubReturningNullSummary(binDir);
+
+    const originalPath = process.env.PATH || '';
+    process.env.PATH = `${binDir}:${originalPath}`;
+    const cap = captureConsole();
+    try {
+      await writeFile(
+        join(runDir, 'task.json'),
+        JSON.stringify({ planner_run_root: 'output/qa-plan-orchestrator' }, null, 2),
+        'utf8'
+      );
+      await writeFile(join(runDir, 'run.json'), JSON.stringify({}, null, 2), 'utf8');
+
+      const code = await runPhase1(featureKey, runDir);
+      expect(code).toBe(0);
+
+      const meta = JSON.parse(
+        await readFile(join(runDir, 'context', 'jira_feature_meta.json'), 'utf8')
+      );
+      expect(meta.summary).toBe(headline);
+    } finally {
+      process.env.PATH = originalPath;
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to Feature Summary table row when H1 lacks a colon summary and Jira returns null', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase1-table-'));
+    const featureKey = 'FEAT-77';
+    const headline = 'Smarter Retries for Flaky Integrations';
+    const runDir = await makeRunDir(root, featureKey);
+    const binDir = join(root, 'bin');
+    await mkdir(binDir, { recursive: true });
+
+    // qa-plan-orchestrator header format: # Feature QA Plan — KEY (no colon/summary on H1)
+    const plannerDir = join(root, 'output', 'qa-plan-orchestrator', featureKey);
+    await mkdir(plannerDir, { recursive: true });
+    await writeFile(
+      join(plannerDir, 'qa_plan_final.md'),
+      [
+        `# Feature QA Plan — ${featureKey}`,
+        '',
+        '| Field | Value |',
+        '| --- | --- |',
+        `| Feature ID | ${featureKey} |`,
+        `| Feature Summary | ${headline} |`,
+        '| Target Release | 26.06 |',
+        '',
+        '## Scenarios',
+        '- scenario',
+      ].join('\n'),
+      'utf8'
+    );
+    await makeJiraStubReturningNullSummary(binDir);
+
+    const originalPath = process.env.PATH || '';
+    process.env.PATH = `${binDir}:${originalPath}`;
+    const cap = captureConsole();
+    try {
+      await writeFile(
+        join(runDir, 'task.json'),
+        JSON.stringify({ planner_run_root: 'output/qa-plan-orchestrator' }, null, 2),
+        'utf8'
+      );
+      await writeFile(join(runDir, 'run.json'), JSON.stringify({}, null, 2), 'utf8');
+
+      const code = await runPhase1(featureKey, runDir);
+      expect(code).toBe(0);
+
+      const meta = JSON.parse(
+        await readFile(join(runDir, 'context', 'jira_feature_meta.json'), 'utf8')
+      );
+      expect(meta.summary).toBe(headline);
     } finally {
       process.env.PATH = originalPath;
       cap.restore();

@@ -74,7 +74,7 @@ describe('phase5 — live-Jira fallback when jira_feature_meta.json has summary=
 
       expect(code).toBe(0);
       expect(fetchCalled).toBe(true);
-      expect(capturedTitle).toBe('FEAT-777 Live Jira Summary');
+      expect(capturedTitle).toBe('FEAT-777: Live Jira Summary');
     } finally {
       cap.restore();
       await rm(root, { recursive: true, force: true });
