@@ -19,4 +19,9 @@ describe('deriveSessionName', () => {
     expect(() => deriveSessionName('')).toThrow(/runDir/)
     expect(() => deriveSessionName(undefined)).toThrow(/runDir/)
   })
+
+  it('throws when basename has no session-safe characters (avoids ambiguous "qa-")', () => {
+    expect(() => deriveSessionName('/')).toThrow(/session-safe/)
+    expect(() => deriveSessionName('/runs/!@#')).toThrow(/session-safe/)
+  })
 })

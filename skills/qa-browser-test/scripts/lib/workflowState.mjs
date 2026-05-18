@@ -16,6 +16,7 @@ import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
 import { appendStartEvent, appendEndEvent } from './eventsLogger.mjs'
+import { deriveSessionName } from './sessionName.mjs'
 
 export const STAGE_ORDER = [
   'init',
@@ -239,7 +240,6 @@ export async function loadState(runDir, options = {}) {
       }
     : baseline
 
-  const { deriveSessionName } = await import('./sessionName.mjs')
   const pwSessionName = deriveSessionName(runDir)
   const run = existingRun
     ? { ...defaultRun(runId), ...existingRun, pw_session_name: existingRun.pw_session_name || pwSessionName }

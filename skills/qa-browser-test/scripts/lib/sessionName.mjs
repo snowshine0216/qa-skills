@@ -10,5 +10,8 @@ export function deriveSessionName(runDir) {
   const trimmed = runDir.replace(/\/+$/, '')
   const raw = basename(trimmed)
   const safe = raw.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+  if (!safe) {
+    throw new Error(`deriveSessionName: basename of '${runDir}' has no session-safe characters`)
+  }
   return `qa-${safe}`
 }

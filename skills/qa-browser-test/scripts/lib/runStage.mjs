@@ -1371,7 +1371,10 @@ async function maybeWriteDerivedRunUsage(runDir) {
 async function runFinalReport(state, opts) {
   const { task, run } = state
   const stage = task.stages.final_report
-  if (stage?.status === 'completed') return state
+  if (stage?.status === 'completed') {
+    closeSharedSession(opts.runDir)
+    return state
+  }
 
   await maybeWriteDerivedRunUsage(opts.runDir)
 
