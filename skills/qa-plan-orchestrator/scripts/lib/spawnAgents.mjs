@@ -14,6 +14,19 @@ async function writeManifestFile(manifestPath, manifest) {
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
 }
 
+// Persist the prompt next to the planned output file so the cost-tracker can
+// later estimate input tokens when the subagent fails to report usage.
+// Best-effort: any write failure is swallowed so we never break dispatch.
+async function writePromptSidecars(agents) {
+  await Promise.all(agents.map(async (agent) => {
+    if (!agent?.outputFile || typeof agent?.prompt !== 'string') return
+    try {
+      await mkdir(dirname(agent.outputFile), { recursive: true })
+      await writeFile(`${agent.outputFile}.prompt.txt`, agent.prompt, 'utf8')
+    } catch { /* sidecar is informational — never block dispatch */ }
+  }))
+}
+
 async function readExistingOutputIfReady(outputFile) {
   try {
     const content = await readFile(outputFile, 'utf8')
@@ -77,6 +90,7 @@ export async function runSourceFamilyAgents(agents, opts = {}) {
     }
     const manifestPath = opts.manifestPath ?? (dirname(agents[0].outputFile) + '/.orch-phase1-manifest.json')
     await writeManifestFile(manifestPath, buildOrchManifest(agents))
+    await writePromptSidecars(agents)
     throw new OrchestratorSpawnSignal(manifestPath)
   }
   return runAgentsSequentially(agents, opts)
@@ -96,7 +110,9 @@ export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
     }
     const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
     const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
-    await writeManifestFile(manifestPath, buildOrchManifest([{ agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }]))
+    const agentSpec = { agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }
+    await writeManifestFile(manifestPath, buildOrchManifest([agentSpec]))
+    await writePromptSidecars([agentSpec])
     throw new OrchestratorSpawnSignal(manifestPath)
   }
   return runOneAgent(agentId, prompt, outputFile, opts)
