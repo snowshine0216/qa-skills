@@ -54,6 +54,12 @@ export function stripDeadFixtures(markdown) {
     return { markdown, stripped: [] }
   }
   const referenced = collectReferences(parts.after)
+  // Role-description plan mode: the phase4a contract now tells agents to
+  // describe fixtures by role (not by ID) in action steps. When scenarios
+  // contain zero fixture IDs we cannot tell which declared rows are "dead"
+  // vs "role-referenced", so stripping any of them would destroy legitimate
+  // setup data. Skip stripping entirely in that mode.
+  if (referenced.size === 0) return { markdown, stripped: [] }
   const { sectionAfter, stripped } = stripRowsFromSection(parts.section, referenced)
   if (stripped.length === 0) return { markdown, stripped: [] }
   return { markdown: parts.before + sectionAfter + parts.after, stripped }

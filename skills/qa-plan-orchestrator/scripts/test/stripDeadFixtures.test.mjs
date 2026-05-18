@@ -45,12 +45,17 @@ describe('stripDeadFixtures', () => {
     expect(result.markdown).not.toContain('| RPT_Dead |')
   })
 
-  it('strips all of the BCIN-7624 dead fixtures (13 fixtures)', () => {
+  it('strips the BCIN-7624 dead fixtures in mixed mode (at least one fixture referenced)', () => {
+    // BCIN-7624 reproduction: 13 hallucinated fixture rows alongside a single
+    // legitimately-referenced fixture. The stripper engages because some
+    // scenarios still reference fixtures by ID — proving the plan is not in
+    // pure role-description mode — and removes only the unreferenced rows.
     const md = `## Pre-Requisites
 
 ### Reports
 | Name | Shape | Purpose |
 | --- | --- | --- |
+| RPT_Reference | grid | actually used |
 | RPT_NoFilter | grid | dead |
 | RPT_WithAttributeFilter_Root | grid | dead |
 | RPT_WithNestedFilter | grid | dead |
@@ -79,7 +84,7 @@ describe('stripDeadFixtures', () => {
 
 - EndToEnd
     * scenario
-        - Browse to filter
+        - Open RPT_Reference and browse to filter
 `
     const result = stripDeadFixtures(md)
     expect(result.stripped.sort()).toEqual([
@@ -91,6 +96,8 @@ describe('stripDeadFixtures', () => {
     for (const fixture of result.stripped) {
       expect(result.markdown).not.toContain(`| ${fixture} |`)
     }
+    // RPT_Reference is preserved
+    expect(result.markdown).toContain('| RPT_Reference |')
   })
 
   it('leaves Form B (No additional fixtures required) untouched', () => {
@@ -125,5 +132,53 @@ describe('stripDeadFixtures', () => {
     const result = stripDeadFixtures(md)
     expect(result.stripped).toEqual(['RPT_B'])
     expect(result.markdown).not.toContain('| RPT_B |')
+  })
+
+  // Regression: phase4a contract now tells agents to describe fixtures by
+  // role rather than name in action steps. When the agent complies, the
+  // scenario body contains zero fixture IDs — stripping every declared row
+  // because of that would destroy legitimate setup data. Only strip when
+  // the body references at least one fixture (i.e. ID-based plan), so we
+  // can confidently treat unreferenced rows as dead.
+  it('does not strip anything when the plan uses role-description (zero fixture IDs in body)', () => {
+    const md = `## Pre-Requisites
+
+### Reports
+| Name | Shape | Purpose |
+| --- | --- | --- |
+| RPT_NoFilter | grid | exercises hierarchy expansion |
+| RPT_WithFilter | grid | exercises pre-existing qualification |
+
+### Users
+| Name | Shape | Purpose |
+| --- | --- | --- |
+| USR_Editor | user | edit-mode entry point |
+
+- EndToEnd
+    * scenario
+        - Open a report with no existing filters in edit mode as an editor user
+            - Expand an attribute that has many child elements
+`
+    const result = stripDeadFixtures(md)
+    expect(result.stripped).toEqual([])
+    expect(result.markdown).toBe(md)
+  })
+
+  it('strips dead rows in mixed mode when SOME scenarios still reference fixtures by ID', () => {
+    const md = `## Pre-Requisites
+
+### Reports
+| Name | Shape | Purpose |
+| --- | --- | --- |
+| RPT_Used | grid | linked in scenario |
+| RPT_Dead | grid | never linked |
+
+- EndToEnd
+    * scenario
+        - Open RPT_Used
+`
+    const result = stripDeadFixtures(md)
+    expect(result.stripped).toEqual(['RPT_Dead'])
+    expect(result.markdown).not.toContain('| RPT_Dead |')
   })
 })
