@@ -33,6 +33,7 @@ Do not introduce canonical top-layer grouping in this phase.
 - canonical top-layer categories such as `Security`, `Compatibility`, `EndToEnd`, `i18n`
 - compressed `A -> B -> C` bullets
 - verification text mixed into action bullets
+- fixture identifiers (any token shaped like `PREFIX_Name`, e.g. `RPT_NoFilter`, `USR_Editor`, `ATTR_LargeElementCount`, `HIER_Geography`, `DSH_BasicGrid`) appearing verbatim inside action step bullets — describe the object by its **role** instead
 
 ## Embedded Scaffold
 
@@ -74,6 +75,18 @@ Good (subcategory-first, priority on scenario bullet, atomic nested steps):
                 - Enter an incorrect password
                     - Click Sign in
                         - Inline password error appears
+
+Bad (fixture identifiers leaked into step text):
+- Hierarchy Tree Expansion
+    * <P1> Expand a large attribute element list
+        - Open RPT_NoFilter in edit mode as USR_Editor
+            - Expand ATTR_LargeElementCount within its parent hierarchy
+
+Good (fixture role described, identifier reserved for Pre-Requisites):
+- Hierarchy Tree Expansion
+    * <P1> Expand a large attribute element list
+        - Open a report with no existing filters in edit mode as an editor user
+            - Expand an attribute that has many child elements within its parent hierarchy
 
 ## Supplemental Research Rule
 

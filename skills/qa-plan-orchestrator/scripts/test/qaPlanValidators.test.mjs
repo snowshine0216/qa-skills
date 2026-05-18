@@ -278,6 +278,79 @@ describe('validateCheckpointDelta — narrative bullets after disposition do not
 })
 
 // ---------------------------------------------------------------------------
+// BCIN-7624 regression: accepted-risk with appended reason cell
+// ---------------------------------------------------------------------------
+
+describe('validateCheckpointDelta — accepted-risk status with appended reason suffix (BCIN-7624)', () => {
+  // The LLM frequently writes the advisory row as:
+  //   `- AC-1 | unresolved blocking defect | accepted-risk — reason: regression watch ...`
+  // The validator must extract just `accepted-risk` as the terminal status keyword
+  // and not the whole string including the trailing reason narrative.
+  it('accepts accepted-risk when reason narrative is appended after em dash', () => {
+    const content = `## Blocking Checkpoint Resolution
+- none | — | — | resolved
+
+## Advisory Checkpoint Resolution
+- AC-1 | unresolved blocking defect captured | accepted-risk — reason: regression watch scenarios exist for both defects
+
+## Final Disposition
+- accept
+`
+    const result = validateCheckpointDelta(content)
+    expect(result.failures.filter(f => f.includes('non-terminal status')).join('\n')).toBe('')
+    expect(result.ok).toBe(true)
+  })
+
+  it('accepts accepted-risk when reason is appended with a colon', () => {
+    const content = `## Blocking Checkpoint Resolution
+- none | — | — | resolved
+
+## Advisory Checkpoint Resolution
+- AC-1 | gap | accepted-risk: deferred to next sprint
+
+## Final Disposition
+- accept
+`
+    const result = validateCheckpointDelta(content)
+    expect(result.failures.filter(f => f.includes('non-terminal status')).join('\n')).toBe('')
+    expect(result.ok).toBe(true)
+  })
+
+  it('still rejects a genuinely non-terminal advisory status', () => {
+    const content = `## Blocking Checkpoint Resolution
+- none | — | — | resolved
+
+## Advisory Checkpoint Resolution
+- AC-1 | gap | pending
+
+## Final Disposition
+- accept
+`
+    const result = validateCheckpointDelta(content)
+    expect(result.ok).toBe(false)
+    expect(result.failures.some(f => f.includes('non-terminal status: pending'))).toBe(true)
+  })
+
+  // Regression: the normalizer must not let `bypass-review — reason: x` slip past
+  // the reviewer-id / reason gate. The canonical format puts reviewer and reason
+  // in separate cells after the bypass-review status cell.
+  it('fails when checkpoint bypass-review is collapsed into a single cell with inline reason', () => {
+    const content = `## Blocking Checkpoint Resolution
+- none | — | — | resolved
+
+## Advisory Checkpoint Resolution
+- AC-1 | gap | bypass-review — reason: deferred to next release
+
+## Final Disposition
+- accept
+`
+    const result = validateCheckpointDelta(content)
+    expect(result.ok).toBe(false)
+    expect(result.failures.some(f => /bypass-review.*reviewer/i.test(f))).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // PR #71 advisory enforcement tests (from merged PR #71)
 // ---------------------------------------------------------------------------
 
@@ -516,6 +589,19 @@ describe('validatePhase5aAcceptanceGate — advisory gate', () => {
     const result = validatePhase5aAcceptanceGate(reviewNotes, reviewDelta)
     expect(result.ok).toBe(false)
     expect(result.failures[0]).toContain('bypass-review entries must include reviewer ID and reason')
+  })
+
+  // Regression: bypass-review with inline reason suffix must still require
+  // the canonical separate reviewer + reason cells; the normalizer was making
+  // these collapsed rows look terminal-and-valid.
+  it('fails when bypass-review status is collapsed with inline reason in advisory section', () => {
+    const reviewDelta = makeReviewDelta({
+      advisorySection: '- AF-1 | i18n advisory inapplicable to backend feature | bypass-review — reason: scope-correct content',
+      verdict: 'accept',
+    })
+    const { ok, failures } = validateReviewDelta(reviewDelta)
+    expect(ok).toBe(false)
+    expect(failures.some(f => /bypass-review.*reviewer/i.test(f))).toBe(true)
   })
 })
 
@@ -1353,6 +1439,27 @@ describe('validateE2EMinimum — journey-type diversity advisory', () => {
     const { failures } = validateE2EMinimum(plan)
     expect(failures.some((f) => f.includes('journey'))).toBe(false)
   })
+
+  // Doc-validator alignment: e2e-coverage-rules.md instructs agents to label
+  // every E2E scenario with bracketed `[happy-path]`, `[interruption]`, or
+  // `[error-recovery]`. The detector must accept that format in addition to
+  // the legacy `HappyPath` / `Interruption` / `ErrorRecovery` keywords.
+  it('detects bracketed-label format from e2e-coverage-rules.md', () => {
+    const plan = makeE2EPlan([
+      '[happy-path] Create report from entry point and save to library',
+      '[interruption] Resume an interrupted save and confirm the draft persists',
+      '[error-recovery] Network drops during save and the user retries via the surfaced recovery banner',
+    ])
+    const { warnings, failures } = validateE2EMinimum(plan)
+    expect(failures.some((f) => f.includes('journey'))).toBe(false)
+    expect(warnings.filter((w) => w.includes('journey'))).toHaveLength(0)
+  })
+
+  it('still warns when bracketed labels cover only some of the 3 journey types', () => {
+    const plan = makeE2EPlan(['[happy-path] Create report from entry point'])
+    const { warnings } = validateE2EMinimum(plan)
+    expect(warnings.some((w) => w.includes('journey'))).toBe(true)
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1448,6 +1555,103 @@ describe('validateQualityDelta — Gap #4: rewrite claim not in diff (advisory)'
       afterContent: after,
     })
     expect(warnings.filter((w) => w.includes('Old title'))).toHaveLength(0)
+  })
+})
+
+// BCIN-7624: phase6 reported the advisory `Rewrite claim for "Verify that" may
+// not have been applied` twice but still proceeded with verdict=accept. Make
+// unfulfilled rewrite claims a blocking failure when verdict=accept so the
+// round must be re-run rather than silently shipping a self-contradicting plan.
+describe('validateQualityDelta — Gap #4: unfulfilled rewrite claim blocks accept (BCIN-7624)', () => {
+  it('fails when verdict=accept but a quoted rewrite fragment is unchanged in both drafts', () => {
+    const before = 'Plan\n    * Verify that the modal closes\n'
+    const after = 'Plan\n    * Verify that the modal closes\n'
+    const delta = `## Final Layer Audit
+- All layers audited
+
+## Few-Shot Rewrite Applications
+- Applied rewrite to "Verify that"
+
+## Verdict
+- accept
+`
+    const { ok, failures } = validateQualityDelta(delta, {
+      beforeContent: before,
+      afterContent: after,
+    })
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('Verify that') && f.includes('blocks accept'))).toBe(true)
+  })
+
+  it('still only warns (not fails) when verdict is not accept', () => {
+    const before = 'Plan\n    * Verify that the modal closes\n'
+    const after = 'Plan\n    * Verify that the modal closes\n'
+    const delta = `## Final Layer Audit
+- All layers audited
+
+## Few-Shot Rewrite Applications
+- Applied rewrite to "Verify that"
+
+## Verdict
+- return phase6
+`
+    const { ok, failures, warnings } = validateQualityDelta(delta, {
+      beforeContent: before,
+      afterContent: after,
+    })
+    expect(ok).toBe(true)
+    expect(failures.some((f) => f.includes('Verify that'))).toBe(false)
+    expect(warnings.some((w) => w.includes('Verify that'))).toBe(true)
+  })
+
+  // Regression: when the rewrite row quotes BOTH source and target text
+  // (e.g. `"Old" → "New"`), the target string can legitimately appear in
+  // both drafts; treating it as a source fragment falsely blocks accept.
+  it('does not block accept when only the target text of a rewrite appears in both drafts', () => {
+    const before = 'Plan\n    * Old title (something)\n'
+    const after = 'Plan\n    * New title (something)\n'
+    const delta = `## Final Layer Audit
+- All layers audited
+
+## Few-Shot Rewrite Applications
+- Applied rewrite to "Old title" → "New title"
+
+## Verdict
+- accept
+`
+    const { ok, failures } = validateQualityDelta(delta, {
+      beforeContent: before,
+      afterContent: after,
+    })
+    // "New title" appears in BOTH drafts (after now, before via "Old title (something)"… actually
+    // before does NOT contain "New title" — adjust): ensure check focuses on the SOURCE fragment.
+    // Make "New title" appear in both intentionally:
+    const before2 = 'Plan\n    * Old title (something)\n    * New title (legitimate prior text)\n'
+    const after2 = 'Plan\n    * New title (something)\n    * New title (legitimate prior text)\n'
+    const res2 = validateQualityDelta(delta, { beforeContent: before2, afterContent: after2 })
+    expect(res2.ok, res2.failures.join('\n')).toBe(true)
+    // sanity: the original (single-quoted-target) case should still pass too
+    expect(ok, failures.join('\n')).toBe(true)
+  })
+
+  it('still blocks accept when the source fragment of a rewrite is unchanged in both drafts', () => {
+    const before = 'Plan\n    * Verify that the modal closes\n'
+    const after = 'Plan\n    * Verify that the modal closes\n'
+    const delta = `## Final Layer Audit
+- All layers audited
+
+## Few-Shot Rewrite Applications
+- Applied rewrite to "Verify that" → "Confirm that"
+
+## Verdict
+- accept
+`
+    const { ok, failures } = validateQualityDelta(delta, {
+      beforeContent: before,
+      afterContent: after,
+    })
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('Verify that') && f.includes('blocks accept'))).toBe(true)
   })
 })
 

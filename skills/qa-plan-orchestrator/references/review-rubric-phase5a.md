@@ -98,6 +98,47 @@ Every active plan section must be explicitly assessed:
 - `Performance / Resilience`
 - `Out of Scope / Assumptions`
 
+## Context Artifact Coverage Audit Format (REQUIRED)
+
+The `## Context Artifact Coverage Audit` table is a **6-column markdown table**.
+Every artifact under `context/` must appear at least once. For multi-section
+files such as `coverage_ledger_<feature-id>.md`, **emit one row per top-level
+`## ` heading** in that file (use `(document)` only for single-section files).
+
+If this section is missing, empty, or has fewer than the required rows the
+phase5a validator rejects the round with `Missing context audit row for …`
+errors and the entire review pass must be redone.
+
+Column header (must match exactly):
+
+```
+| artifact_path | artifact_section | disposition | mapped_plan_section | checkpoint | notes |
+| --- | --- | --- | --- | --- | --- |
+```
+
+Allowed `disposition` values: `consumed`, `referenced`, `excluded`,
+`out_of_scope`. When `disposition = consumed` the `mapped_plan_section`
+column MUST cite at least one canonical plan section.
+
+Worked example (covers three context files including a multi-section ledger):
+
+```
+## Context Artifact Coverage Audit
+
+| artifact_path | artifact_section | disposition | mapped_plan_section | checkpoint | notes |
+| --- | --- | --- | --- | --- | --- |
+| context/artifact_lookup_<feature-id>.md | (document) | consumed | EndToEnd | source_inventory_present | confirms artifact lookup covers requested source families |
+| context/coverage_ledger_<feature-id>.md | ## Feature Summary | consumed | EndToEnd | feature_summary_traced | feature summary mapped to E2E happy-path journey |
+| context/coverage_ledger_<feature-id>.md | ## Source Inventory | consumed | EndToEnd | source_inventory_traced | each source artifact mapped at least once |
+| context/coverage_ledger_<feature-id>.md | ## Primary User Journeys | consumed | EndToEnd | journeys_traced | every journey appears as an E2E scenario |
+| context/coverage_ledger_<feature-id>.md | ## Core Capability Families | consumed | Functional | capabilities_traced | each capability has a Functional scenario |
+| context/coverage_ledger_<feature-id>.md | ## Error / Recovery Behaviors | consumed | Error | error_recovery_traced | error paths mapped to Error section |
+| context/coverage_ledger_<feature-id>.md | ## Known Risks / Regressions | consumed | Regression | risks_traced | risks mapped to Regression scenarios |
+| context/coverage_ledger_<feature-id>.md | ## Explicit Exclusions | consumed | OutOfScope | exclusions_traced | exclusions explicitly captured |
+| context/confluence_design_<feature-id>.md | (document) | referenced | Functional | design_referenced | confluence design used for functional shape |
+| context/request_fulfillment_<feature-id>.md | (document) | referenced | EndToEnd | fulfillment_referenced | drives E2E acceptance gating |
+```
+
 ## Coverage Preservation Audit
 
 Each affected node must record:

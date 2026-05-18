@@ -841,10 +841,16 @@ export function validateE2EMinimum(content, options = {}) {
 
     // Advisory: journey-type diversity check — match descriptor lines only (keyword must be the
     // leading text of the bullet label) to avoid false positives from body prose.
+    // Accepts both legacy form (`HappyPath` / `Interruption` / `ErrorRecovery`) and the bracketed
+    // form documented in references/e2e-coverage-rules.md (`[happy-path]` / `[interruption]` /
+    // `[error-recovery]`). Either form satisfies the diversity check.
     const e2eLines = e2eSection.split('\n');
-    const hasHappyPath = e2eLines.some((l) => /^\s*[-*]\s*(<P\d+>\s*)?(Happy[ -]?Path)\b/i.test(l));
-    const hasInterruption = e2eLines.some((l) => /^\s*[-*]\s*(<P\d+>\s*)?(Interruption)\b/i.test(l));
-    const hasErrorRecovery = e2eLines.some((l) => /^\s*[-*]\s*(<P\d+>\s*)?(Error[ -]?Recovery)\b/i.test(l));
+    // Word-boundary anchor uses lookahead so `]` (non-word) → space (non-word)
+    // still terminates the bracketed labels cleanly.
+    const labelEnd = '(?=\\s|$)';
+    const hasHappyPath = e2eLines.some((l) => new RegExp(`^\\s*[-*]\\s*(<P\\d+>\\s*)?(Happy[ -]?Path|\\[happy-path\\])${labelEnd}`, 'i').test(l));
+    const hasInterruption = e2eLines.some((l) => new RegExp(`^\\s*[-*]\\s*(<P\\d+>\\s*)?(Interruption|\\[interruption\\])${labelEnd}`, 'i').test(l));
+    const hasErrorRecovery = e2eLines.some((l) => new RegExp(`^\\s*[-*]\\s*(<P\\d+>\\s*)?(Error[ -]?Recovery|\\[error-recovery\\])${labelEnd}`, 'i').test(l));
     const journeyTypeCount = [hasHappyPath, hasInterruption, hasErrorRecovery].filter(Boolean).length;
     if (journeyTypeCount < 3) {
       if (options.requireJourneySynthesisTable) {
@@ -970,6 +976,17 @@ function parseAdvisoryFindings(content) {
 
 const ADVISORY_TERMINAL = new Set(['resolved', 'acknowledged', 'accepted-risk', 'bypass-review']);
 
+// LLM commonly appends a free-text reason after the status keyword in the same cell,
+// e.g. `accepted-risk — reason: regression watch ...` or `accepted-risk: deferred`.
+// Match the leading status keyword and discard any trailing free-text. Status keywords
+// only contain a-z, digits, hyphens, and underscores (e.g. `accepted-risk`, `bypass-review`,
+// `partially_resolved`); the first character that is not in that alphabet terminates the keyword.
+function normalizeStatusKeyword(rawStatus) {
+  const trimmed = String(rawStatus || '').toLowerCase().trim();
+  const match = trimmed.match(/^([a-z][a-z0-9_-]*)/);
+  return match ? match[1] : trimmed;
+}
+
 // Parses finding-ids that have a terminal status in the advisory section of review_delta.
 // Returns a Set<string> of resolved finding IDs.
 // For bypass-review, validates that reviewer ID and reason are present.
@@ -998,8 +1015,16 @@ function extractResolvedAdvisoryIds(advisorySection) {
         failures.push(`bypass-review entries must include reviewer ID and reason: ${id}`);
       }
     } else {
-      // Standard format - status is the last cell
-      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+      // Standard format - status is the last cell (strip any " — reason: ..." suffix).
+      const status = normalizeStatusKeyword(cells[cells.length - 1]);
+      // bypass-review with inline reason suffix is malformed — the canonical format
+      // requires reviewer ID and reason in separate cells, caught above. Reject here
+      // so the normalizer can't smuggle a collapsed `bypass-review — reason: ...`
+      // row past the reviewer/reason gate.
+      if (status === 'bypass-review') {
+        failures.push(`bypass-review entries must include reviewer ID and reason in separate cells: ${id}`);
+        continue;
+      }
       if (id && ADVISORY_TERMINAL.has(status)) {
         resolved.add(id);
       }
@@ -1021,7 +1046,7 @@ export function validateReviewDelta(content) {
   }
 
   for (const cells of rows) {
-    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+    const status = normalizeStatusKeyword(cells[cells.length - 1]);
     if (!BLOCKING_TERMINAL.has(status)) {
       failures.push(`Blocking finding has non-terminal status: ${status}. Expected: resolved or blocked.`);
     }
@@ -1049,8 +1074,13 @@ export function validateReviewDelta(content) {
         failures.push(`Advisory bypass-review finding must include reviewer ID and reason.`);
       }
     } else {
-      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
-      if (!ADVISORY_TERMINAL.has(status)) {
+      const status = normalizeStatusKeyword(cells[cells.length - 1]);
+      if (status === 'bypass-review') {
+        // Inline-reason form `bypass-review — reason: …` collapses reviewer + reason
+        // into the status cell. Reject so the suffix-stripping normalizer cannot
+        // smuggle malformed bypass-review rows past the reviewer/reason gate.
+        failures.push(`Advisory bypass-review finding must include reviewer ID and reason in separate cells.`);
+      } else if (!ADVISORY_TERMINAL.has(status)) {
         failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
       }
     }
@@ -1539,7 +1569,7 @@ export function validateCheckpointDelta(content) {
   const explicitNone = /\bnone\b/i.test(blockingSection);
   const rawRows = extractTableRows(blockingSection, 4);
   const blockingRows = rawRows.map((cells) => {
-    const status = String(cells[cells.length - 1] || '').toLowerCase();
+    const status = normalizeStatusKeyword(cells[cells.length - 1]);
     const changeSummary = cells.length >= 5 ? cells[3] : cells[2];
     return {
       checkpointId: cells[0],
@@ -1571,8 +1601,13 @@ export function validateCheckpointDelta(content) {
         failures.push(`Advisory checkpoint bypass-review entry must include reviewer ID and reason.`);
       }
     } else {
-      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
-      if (!ADVISORY_TERMINAL.has(status)) {
+      const status = normalizeStatusKeyword(cells[cells.length - 1]);
+      if (status === 'bypass-review') {
+        // Inline-reason form `bypass-review — reason: …` collapses reviewer + reason
+        // into the status cell. Reject so the suffix-stripping normalizer cannot
+        // smuggle malformed bypass-review rows past the reviewer/reason gate.
+        failures.push(`Advisory checkpoint bypass-review entry must include reviewer ID and reason in separate cells.`);
+      } else if (!ADVISORY_TERMINAL.has(status)) {
         failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
       }
     }
@@ -1698,23 +1733,58 @@ export function validateQualityDelta(content) {
       failures.push('Quality delta claims accept but before/after drafts are identical. No rewrites were applied.');
     }
 
-    // Advisory: check quoted rewrite claims in ## Few-Shot Rewrite Applications
-    const rewriteClaimRe = /"([^"]+)"/g;
-    let match;
-    while ((match = rewriteClaimRe.exec(fewShots)) !== null) {
-      const fragment = match[1];
+    // Check quoted rewrite claims in ## Few-Shot Rewrite Applications.
+    // BCIN-7624 regression: previously a warnings-only check, so phase6 could
+    // ship `accept` while quoted rewrites remained verbatim. When the verdict
+    // is `accept`, an unfulfilled rewrite claim is now a hard failure — the
+    // round must be re-run with the stricter prompt rather than silently
+    // proceeding with a self-contradicting plan.
+    for (const fragment of extractRewriteSourceFragments(fewShots)) {
       const inBefore = beforeContent.includes(fragment);
       const inAfter = afterContent.includes(fragment);
-      // If fragment appears in BOTH drafts unchanged, the claimed rewrite didn't happen
+      // If the SOURCE fragment appears in BOTH drafts unchanged, the claimed rewrite didn't happen
       if (inBefore && inAfter) {
-        warnings.push(
-          `Rewrite claim for "${fragment}" may not have been applied: fragment appears unchanged in both before and after drafts.`
-        );
+        if (isAccept) {
+          failures.push(
+            `Rewrite claim for "${fragment}" blocks accept: fragment appears unchanged in both before and after drafts. Re-run phase6 with stricter rewrite instruction.`
+          );
+        } else {
+          warnings.push(
+            `Rewrite claim for "${fragment}" may not have been applied: fragment appears unchanged in both before and after drafts.`
+          );
+        }
       }
     }
   }
 
   return { ok: failures.length === 0, failures, warnings };
+}
+
+// Rewrite rows can quote the source only (`"Old"`) or both source and target
+// (`"Old" → "New"`, `"Old" -> "New"`). Only the SOURCE fragment should be
+// checked for disappearance — the target text legitimately appears in the
+// after draft and may also exist in the before draft as unrelated prior
+// content, so treating it as a source would falsely block accept. Per-row
+// extraction: take the LAST quoted string before an arrow separator if one
+// is present (`source → target` or `... to "source" → "target"` patterns
+// both yield the right source), otherwise the last quoted string on the line
+// (the typical claim format keeps the source as the final quote on the row).
+function extractRewriteSourceFragments(fewShotsSection) {
+  const fragments = [];
+  const arrowRe = /\s+(?:→|->)\s+/;
+  for (const rawLine of String(fewShotsSection || '').split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const arrowMatch = line.match(arrowRe);
+    const head = arrowMatch ? line.slice(0, arrowMatch.index) : line;
+    const headQuotes = [...head.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    if (headQuotes.length === 0) continue;
+    // Last quoted string in the head is the source fragment — earlier quotes
+    // in narrative phrases like `Applied rewrite to "X"` are also acceptable
+    // as a single-quote source, which the same rule covers.
+    fragments.push(headQuotes[headQuotes.length - 1]);
+  }
+  return fragments;
 }
 
 // Returns true when two subcategory labels are em-dash/en-dash/double-dash variants sharing a

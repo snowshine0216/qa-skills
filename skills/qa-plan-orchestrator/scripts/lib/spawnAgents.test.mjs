@@ -127,6 +127,48 @@ describe('runSingleAgent — orchestrator mode', () => {
   })
 })
 
+describe('orchestrator prompt sidecar', () => {
+  let tmpDir
+  const origBridge = process.env.SPAWN_BRIDGE
+
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), 'spawn-prompt-sidecar-'))
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+  })
+
+  afterEach(async () => {
+    if (origBridge === undefined) delete process.env.SPAWN_BRIDGE
+    else process.env.SPAWN_BRIDGE = origBridge
+    await rm(tmpDir, { recursive: true, force: true })
+  })
+
+  it('runSingleAgent writes <outputFile>.prompt.txt so cost-tracker can estimate input tokens', async () => {
+    const outputFile = join(tmpDir, 'phase6_output.md')
+    try {
+      await runSingleAgent('phase6-agent', 'The orchestrator dispatched prompt body', outputFile, { phaseId: 'phase6' })
+    } catch (err) {
+      if (!(err instanceof OrchestratorSpawnSignal)) throw err
+    }
+    const promptSidecar = await readFile(`${outputFile}.prompt.txt`, 'utf8')
+    expect(promptSidecar).toBe('The orchestrator dispatched prompt body')
+  })
+
+  it('runSourceFamilyAgents writes a prompt sidecar per agent', async () => {
+    const aPath = join(tmpDir, 'a.md')
+    const bPath = join(tmpDir, 'b.md')
+    try {
+      await runSourceFamilyAgents([
+        { agentId: 'agent-a', prompt: 'Prompt A body', outputFile: aPath },
+        { agentId: 'agent-b', prompt: 'Prompt B body', outputFile: bPath },
+      ])
+    } catch (err) {
+      if (!(err instanceof OrchestratorSpawnSignal)) throw err
+    }
+    expect(await readFile(`${aPath}.prompt.txt`, 'utf8')).toBe('Prompt A body')
+    expect(await readFile(`${bPath}.prompt.txt`, 'utf8')).toBe('Prompt B body')
+  })
+})
+
 describe('runSourceFamilyAgents — non-orchestrator mode (regression guard)', () => {
   const origBridge = process.env.SPAWN_BRIDGE
 
