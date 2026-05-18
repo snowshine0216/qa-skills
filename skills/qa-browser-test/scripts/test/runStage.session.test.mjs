@@ -1,13 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { loadState, saveState } from '../lib/workflowState.mjs'
-import { closeSharedSession } from '../lib/runStage.mjs'
-
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE_PATH = join(__dirname, '..', 'lib', 'runStage.mjs')
+import { closeSharedSession, closeOnceIfNeeded } from '../lib/runStage.mjs'
 
 describe('workflowState.loadState — pw_session_name persistence', () => {
   let tmpRun
@@ -60,20 +56,34 @@ describe('closeSharedSession', () => {
   })
 })
 
-describe('runFinalReport — cleanup wiring (regression for early-return path)', () => {
-  // Static source-level sentinel: runFinalReport must invoke closeSharedSession on BOTH
-  // its exit paths (already-completed early return AND resume-after-subagent).
-  // Without this regression test, a future refactor could silently remove the early-return
-  // cleanup and leak the shared browser session across consumer re-invocations.
-  it('calls closeSharedSession at least twice inside runFinalReport', () => {
-    const source = readFileSync(RUNSTAGE_PATH, 'utf8')
-    const runFinalReportStart = source.indexOf('async function runFinalReport')
-    expect(runFinalReportStart).toBeGreaterThan(-1)
-    // Slice until the next top-level `async function` or `function ` declaration.
-    const after = source.slice(runFinalReportStart)
-    const nextFnIdx = after.slice(20).search(/\n(async )?function /)
-    const body = nextFnIdx === -1 ? after : after.slice(0, 20 + nextFnIdx)
-    const closeCalls = body.match(/closeSharedSession\s*\(/g) || []
-    expect(closeCalls.length).toBeGreaterThanOrEqual(2)
+describe('closeOnceIfNeeded — one-shot cleanup', () => {
+  it('closes + sets pw_session_closed_at + saves on first call', async () => {
+    const calls = { close: 0, save: 0 }
+    const fakeClose = () => { calls.close += 1 }
+    const fakeSave = async () => { calls.save += 1 }
+    const initial = { run: { run_id: 'X' }, task: {}, runPath: '/x/run.json', taskPath: '/x/task.json' }
+    const next = await closeOnceIfNeeded(initial, { runDir: '/runs/X' }, { close: fakeClose, save: fakeSave })
+    expect(calls.close).toBe(1)
+    expect(calls.save).toBe(1)
+    expect(next.run.pw_session_closed_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+  })
+
+  it('is a no-op on subsequent calls (marker present → skip close + save)', async () => {
+    const calls = { close: 0, save: 0 }
+    const fakeClose = () => { calls.close += 1 }
+    const fakeSave = async () => { calls.save += 1 }
+    const stateWithMarker = { run: { run_id: 'X', pw_session_closed_at: '2026-05-18T10:00:00Z' }, task: {} }
+    const next = await closeOnceIfNeeded(stateWithMarker, { runDir: '/runs/X' }, { close: fakeClose, save: fakeSave })
+    expect(calls.close).toBe(0)
+    expect(calls.save).toBe(0)
+    expect(next).toBe(stateWithMarker)
+  })
+
+  it('still returns updated state with marker even when save fails', async () => {
+    const fakeClose = () => {}
+    const fakeSave = async () => { throw new Error('disk full') }
+    const initial = { run: { run_id: 'X' }, task: {} }
+    const next = await closeOnceIfNeeded(initial, { runDir: '/runs/X' }, { close: fakeClose, save: fakeSave })
+    expect(next.run.pw_session_closed_at).toBeTruthy()
   })
 })

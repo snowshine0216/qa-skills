@@ -30,4 +30,10 @@ describe('buildSessionBootstrapBlock', () => {
     const md = buildSessionBootstrapBlock({ headless: true })
     expect(md).toMatch(/^## Browser session/m)
   })
+
+  it('hard-fails when QA_BROWSER_PW_SESSION is empty or unset (bash :? guard)', () => {
+    const md = buildSessionBootstrapBlock({ headless: true })
+    // The ${VAR:?msg} form is the bash builtin for "fail with message if unset/empty".
+    expect(md).toMatch(/\$\{QA_BROWSER_PW_SESSION:\?/)
+  })
 })

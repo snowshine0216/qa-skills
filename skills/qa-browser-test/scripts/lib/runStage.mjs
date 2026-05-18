@@ -922,8 +922,9 @@ export async function runObjectCreation(state, opts) {
   const standaloneRequests = standaloneFiles.map(
     (f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, { strategyTestRunDir })
   )
+  const objectHeadless = task.flags?.headless ?? true
   const objectRequests = strategyObjects.map(
-    (o, i) => buildObjectCreatorRequest(o, opts.runDir, i, { strategyTestRunDir })
+    (o, i) => buildObjectCreatorRequest(o, opts.runDir, i, { strategyTestRunDir, headless: objectHeadless })
   )
 
   const orchestratorPreamble = buildPreamble({ runDir: strategyTestRunDir })
@@ -1372,8 +1373,7 @@ async function runFinalReport(state, opts) {
   const { task, run } = state
   const stage = task.stages.final_report
   if (stage?.status === 'completed') {
-    closeSharedSession(opts.runDir)
-    return state
+    return await closeOnceIfNeeded(state, opts)
   }
 
   await maybeWriteDerivedRunUsage(opts.runDir)
@@ -1383,8 +1383,7 @@ async function runFinalReport(state, opts) {
   // Resume: subagent already wrote final_report.md
   if (stage?.status === 'in_progress' && existsSync(reportPath)) {
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
-    closeSharedSession(opts.runDir)
-    return { ...state, task: completedTask, run: completedRun }
+    return await closeOnceIfNeeded({ ...state, task: completedTask, run: completedRun }, opts)
   }
 
   // Read spawn events once — used for retry guard and attempt numbering below.
@@ -1467,6 +1466,28 @@ export function closeSharedSession(runDir, spawn = spawnSync) {
   } catch {
     // Cleanup is best-effort; never block run completion on it.
   }
+}
+
+// Close the shared session exactly once per run. Subsequent calls are no-ops
+// (avoids spawning `playwright-cli close` on every later-stage CLI invocation
+// after final_report has already completed). Returns the (possibly updated) state.
+// `deps` is dependency-injected for testability.
+export async function closeOnceIfNeeded(
+  state,
+  opts,
+  deps = { close: closeSharedSession, save: saveState }
+) {
+  if (state.run?.pw_session_closed_at) return state
+  deps.close(opts.runDir)
+  const updatedRun = { ...state.run, pw_session_closed_at: nowIso() }
+  const updatedState = { ...state, run: updatedRun }
+  try {
+    await deps.save(updatedState)
+  } catch {
+    // Persistence is best-effort; the marker is on the returned state so the
+    // current process won't double-close even if disk write failed.
+  }
+  return updatedState
 }
 
 // --- Main dispatch ---

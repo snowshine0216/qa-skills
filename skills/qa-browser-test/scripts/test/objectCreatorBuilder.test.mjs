@@ -67,4 +67,14 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
       expect(md).toMatch(/Do NOT call[^.]*attach\s+--cdp/i)
     }
   })
+
+  it('threads headless=false into the bootstrap block (--no-headless emitted)', () => {
+    const md = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st', headless: false })
+    expect(md).toMatch(/--no-headless/)
+  })
+
+  it('defaults headless=true when not provided (--no-headless absent)', () => {
+    const md = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(md).not.toMatch(/--no-headless/)
+  })
 })

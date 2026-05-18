@@ -10,6 +10,11 @@ export function buildSessionBootstrapBlock({ headless = true } = {}) {
 This run shares ONE playwright-cli browser session across every scenario and object-creation step. The session name is provided in the env var \`$QA_BROWSER_PW_SESSION\`. Run this bootstrap **once** at the very start of your unit:
 
 \`\`\`bash
+# 0. Hard-fail if the orchestrator forgot to inject the session name — otherwise an
+#    empty value below would silently bind every playwright-cli call to "" (an empty
+#    grep -w match would also skip the open step), corrupting later commands.
+: "\${QA_BROWSER_PW_SESSION:?QA_BROWSER_PW_SESSION must be set by the orchestrator (or exported manually for standalone runs)}"
+
 # 1. Ensure the shared session is alive (first unit launches it; later units reuse it).
 if ! playwright-cli list 2>/dev/null | grep -qw "$QA_BROWSER_PW_SESSION"; then
   playwright-cli -s="$QA_BROWSER_PW_SESSION" open${headedFlag}

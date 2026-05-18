@@ -6,7 +6,7 @@ import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
-  const { strategyTestRunDir } = opts
+  const { strategyTestRunDir, headless = true } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildObjectCreatorPrompt: strategyTestRunDir is required')
   }
@@ -20,7 +20,7 @@ export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
 
 ${preamble}
 
-${buildSessionBootstrapBlock({ headless: true })}
+${buildSessionBootstrapBlock({ headless })}
 ## Object to Create
 
 **Name:** ${obj.name}
