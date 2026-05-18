@@ -970,6 +970,17 @@ function parseAdvisoryFindings(content) {
 
 const ADVISORY_TERMINAL = new Set(['resolved', 'acknowledged', 'accepted-risk', 'bypass-review']);
 
+// LLM commonly appends a free-text reason after the status keyword in the same cell,
+// e.g. `accepted-risk — reason: regression watch ...` or `accepted-risk: deferred`.
+// Match the leading status keyword and discard any trailing free-text. Status keywords
+// only contain a-z, digits, hyphens, and underscores (e.g. `accepted-risk`, `bypass-review`,
+// `partially_resolved`); the first character that is not in that alphabet terminates the keyword.
+function normalizeStatusKeyword(rawStatus) {
+  const trimmed = String(rawStatus || '').toLowerCase().trim();
+  const match = trimmed.match(/^([a-z][a-z0-9_-]*)/);
+  return match ? match[1] : trimmed;
+}
+
 // Parses finding-ids that have a terminal status in the advisory section of review_delta.
 // Returns a Set<string> of resolved finding IDs.
 // For bypass-review, validates that reviewer ID and reason are present.
@@ -998,8 +1009,8 @@ function extractResolvedAdvisoryIds(advisorySection) {
         failures.push(`bypass-review entries must include reviewer ID and reason: ${id}`);
       }
     } else {
-      // Standard format - status is the last cell
-      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+      // Standard format - status is the last cell (strip any " — reason: ..." suffix).
+      const status = normalizeStatusKeyword(cells[cells.length - 1]);
       if (id && ADVISORY_TERMINAL.has(status)) {
         resolved.add(id);
       }
@@ -1021,7 +1032,7 @@ export function validateReviewDelta(content) {
   }
 
   for (const cells of rows) {
-    const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+    const status = normalizeStatusKeyword(cells[cells.length - 1]);
     if (!BLOCKING_TERMINAL.has(status)) {
       failures.push(`Blocking finding has non-terminal status: ${status}. Expected: resolved or blocked.`);
     }
@@ -1049,7 +1060,7 @@ export function validateReviewDelta(content) {
         failures.push(`Advisory bypass-review finding must include reviewer ID and reason.`);
       }
     } else {
-      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+      const status = normalizeStatusKeyword(cells[cells.length - 1]);
       if (!ADVISORY_TERMINAL.has(status)) {
         failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
       }
@@ -1539,7 +1550,7 @@ export function validateCheckpointDelta(content) {
   const explicitNone = /\bnone\b/i.test(blockingSection);
   const rawRows = extractTableRows(blockingSection, 4);
   const blockingRows = rawRows.map((cells) => {
-    const status = String(cells[cells.length - 1] || '').toLowerCase();
+    const status = normalizeStatusKeyword(cells[cells.length - 1]);
     const changeSummary = cells.length >= 5 ? cells[3] : cells[2];
     return {
       checkpointId: cells[0],
@@ -1571,7 +1582,7 @@ export function validateCheckpointDelta(content) {
         failures.push(`Advisory checkpoint bypass-review entry must include reviewer ID and reason.`);
       }
     } else {
-      const status = String(cells[cells.length - 1] || '').toLowerCase().trim();
+      const status = normalizeStatusKeyword(cells[cells.length - 1]);
       if (!ADVISORY_TERMINAL.has(status)) {
         failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
       }
@@ -1698,7 +1709,12 @@ export function validateQualityDelta(content) {
       failures.push('Quality delta claims accept but before/after drafts are identical. No rewrites were applied.');
     }
 
-    // Advisory: check quoted rewrite claims in ## Few-Shot Rewrite Applications
+    // Check quoted rewrite claims in ## Few-Shot Rewrite Applications.
+    // BCIN-7624 regression: previously a warnings-only check, so phase6 could
+    // ship `accept` while quoted rewrites remained verbatim. When the verdict
+    // is `accept`, an unfulfilled rewrite claim is now a hard failure — the
+    // round must be re-run with the stricter prompt rather than silently
+    // proceeding with a self-contradicting plan.
     const rewriteClaimRe = /"([^"]+)"/g;
     let match;
     while ((match = rewriteClaimRe.exec(fewShots)) !== null) {
@@ -1707,9 +1723,15 @@ export function validateQualityDelta(content) {
       const inAfter = afterContent.includes(fragment);
       // If fragment appears in BOTH drafts unchanged, the claimed rewrite didn't happen
       if (inBefore && inAfter) {
-        warnings.push(
-          `Rewrite claim for "${fragment}" may not have been applied: fragment appears unchanged in both before and after drafts.`
-        );
+        if (isAccept) {
+          failures.push(
+            `Rewrite claim for "${fragment}" blocks accept: fragment appears unchanged in both before and after drafts. Re-run phase6 with stricter rewrite instruction.`
+          );
+        } else {
+          warnings.push(
+            `Rewrite claim for "${fragment}" may not have been applied: fragment appears unchanged in both before and after drafts.`
+          );
+        }
       }
     }
   }

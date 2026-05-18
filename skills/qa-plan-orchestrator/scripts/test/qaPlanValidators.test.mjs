@@ -278,6 +278,61 @@ describe('validateCheckpointDelta — narrative bullets after disposition do not
 })
 
 // ---------------------------------------------------------------------------
+// BCIN-7624 regression: accepted-risk with appended reason cell
+// ---------------------------------------------------------------------------
+
+describe('validateCheckpointDelta — accepted-risk status with appended reason suffix (BCIN-7624)', () => {
+  // The LLM frequently writes the advisory row as:
+  //   `- AC-1 | unresolved blocking defect | accepted-risk — reason: regression watch ...`
+  // The validator must extract just `accepted-risk` as the terminal status keyword
+  // and not the whole string including the trailing reason narrative.
+  it('accepts accepted-risk when reason narrative is appended after em dash', () => {
+    const content = `## Blocking Checkpoint Resolution
+- none | — | — | resolved
+
+## Advisory Checkpoint Resolution
+- AC-1 | unresolved blocking defect captured | accepted-risk — reason: regression watch scenarios exist for both defects
+
+## Final Disposition
+- accept
+`
+    const result = validateCheckpointDelta(content)
+    expect(result.failures.filter(f => f.includes('non-terminal status')).join('\n')).toBe('')
+    expect(result.ok).toBe(true)
+  })
+
+  it('accepts accepted-risk when reason is appended with a colon', () => {
+    const content = `## Blocking Checkpoint Resolution
+- none | — | — | resolved
+
+## Advisory Checkpoint Resolution
+- AC-1 | gap | accepted-risk: deferred to next sprint
+
+## Final Disposition
+- accept
+`
+    const result = validateCheckpointDelta(content)
+    expect(result.failures.filter(f => f.includes('non-terminal status')).join('\n')).toBe('')
+    expect(result.ok).toBe(true)
+  })
+
+  it('still rejects a genuinely non-terminal advisory status', () => {
+    const content = `## Blocking Checkpoint Resolution
+- none | — | — | resolved
+
+## Advisory Checkpoint Resolution
+- AC-1 | gap | pending
+
+## Final Disposition
+- accept
+`
+    const result = validateCheckpointDelta(content)
+    expect(result.ok).toBe(false)
+    expect(result.failures.some(f => f.includes('non-terminal status: pending'))).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // PR #71 advisory enforcement tests (from merged PR #71)
 // ---------------------------------------------------------------------------
 
@@ -1448,6 +1503,53 @@ describe('validateQualityDelta — Gap #4: rewrite claim not in diff (advisory)'
       afterContent: after,
     })
     expect(warnings.filter((w) => w.includes('Old title'))).toHaveLength(0)
+  })
+})
+
+// BCIN-7624: phase6 reported the advisory `Rewrite claim for "Verify that" may
+// not have been applied` twice but still proceeded with verdict=accept. Make
+// unfulfilled rewrite claims a blocking failure when verdict=accept so the
+// round must be re-run rather than silently shipping a self-contradicting plan.
+describe('validateQualityDelta — Gap #4: unfulfilled rewrite claim blocks accept (BCIN-7624)', () => {
+  it('fails when verdict=accept but a quoted rewrite fragment is unchanged in both drafts', () => {
+    const before = 'Plan\n    * Verify that the modal closes\n'
+    const after = 'Plan\n    * Verify that the modal closes\n'
+    const delta = `## Final Layer Audit
+- All layers audited
+
+## Few-Shot Rewrite Applications
+- Applied rewrite to "Verify that"
+
+## Verdict
+- accept
+`
+    const { ok, failures } = validateQualityDelta(delta, {
+      beforeContent: before,
+      afterContent: after,
+    })
+    expect(ok).toBe(false)
+    expect(failures.some((f) => f.includes('Verify that') && f.includes('blocks accept'))).toBe(true)
+  })
+
+  it('still only warns (not fails) when verdict is not accept', () => {
+    const before = 'Plan\n    * Verify that the modal closes\n'
+    const after = 'Plan\n    * Verify that the modal closes\n'
+    const delta = `## Final Layer Audit
+- All layers audited
+
+## Few-Shot Rewrite Applications
+- Applied rewrite to "Verify that"
+
+## Verdict
+- return phase6
+`
+    const { ok, failures, warnings } = validateQualityDelta(delta, {
+      beforeContent: before,
+      afterContent: after,
+    })
+    expect(ok).toBe(true)
+    expect(failures.some((f) => f.includes('Verify that'))).toBe(false)
+    expect(warnings.some((w) => w.includes('Verify that'))).toBe(true)
   })
 })
 
