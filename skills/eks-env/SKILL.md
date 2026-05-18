@@ -24,6 +24,8 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `9ahb2` | `env-xt7onwm5e9yt8dwa` | `env-xt7onwm5e9yt8dwa.kubeconfig` | `mci-9ahb2-dev.hypernow.microstrategy.com` |
 | `cainb` | `env-fa80od80v0elfksv` | `env-fa80od80v0elfksv.kubeconfig` | `mci-cainb-dev.hypernow.microstrategy.com` |
 | `lod74` | `env-kozcqnp2we5nr1uk` | `env-kozcqnp2we5nr1uk.kubeconfig` | `mci-lod74-dev.hypernow.microstrategy.com` |
+| `4stze` | `env-mpqydjxdyfe5wx7c` | `env-mpqydjxdyfe5wx7c.kubeconfig` | `mci-4stze-dev.hypernow.microstrategy.com` |
+| `osk33` | `env-sjqgjxjkk9az583p` | `env-sjqgjxjkk9az583p.kubeconfig` | `mci-osk33-dev.hypernow.microstrategy.com` |
 
 All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`, `wix8a`, `o2fz9`, etc.) or the full namespace name.
 

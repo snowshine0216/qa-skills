@@ -95,3 +95,5 @@ skills/fix-script-failure/learnings/cases/*.md
 /s[0-9]*-*.png
 /scenario-[0-9]*-*.png
 /scenario[0-9]*-*.png
+
+/demo
