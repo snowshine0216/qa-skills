@@ -296,6 +296,22 @@ When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, the skill emits findings-prompt 
 3. If intentional: call `update-meta <runDir> <objectName> --nothing-durable true` then `--resume`.
 4. If not intentional: ask the user to re-run the scenario/object subagent and capture findings before resuming.
 
+## Shared Browser Session
+
+This skill reuses a single `playwright-cli` named session across every Stage 5 object-creator and Stage 6 scenario in a run.
+
+- **Name:** `qa-<basename(runDir)>` — e.g. `qa-BCIN-2681`. Derived in Stage 1, written to `run.json.pw_session_name`, and exported into every Stage 5/6 spawn manifest as `QA_BROWSER_PW_SESSION`.
+- **First unit launches it.** Each unit's prompt begins with a bootstrap snippet: if `playwright-cli list` shows the session, the unit reuses it; otherwise it calls `playwright-cli -s=$QA_BROWSER_PW_SESSION open` (headed flag follows `--headless` config) and exports `PLAYWRIGHT_CLI_SESSION` so all later bare `playwright-cli` calls hit the shared browser.
+- **Cleanup.** After Stage 9 succeeds, the orchestrator calls `playwright-cli -s=qa-<run-id> close`. If a run is interrupted, run `playwright-cli close-all` (or `kill-all` for zombies) manually.
+- **CDP attach is retired.** Subagents must NOT call `playwright-cli attach --cdp=…`. The shared session replaces that path entirely. See `skills/strategy-test/interaction-skills/named-session.md`.
+
+| Env var | Description |
+|---|---|
+| `QA_BROWSER_PW_SESSION` | Shared session name, injected by orchestrator. Subagents read but never write it. |
+| `PLAYWRIGHT_CLI_SESSION` | Set by the bootstrap snippet inside each subagent so bare `playwright-cli` targets the shared session. |
+
+> Sequential dispatch: Stage 5 and Stage 6 each run subagents one at a time, so there is no contention on the shared session. Do not parallelize Stage 6 without re-evaluating this contract.
+
 ## Cost Tracking
 
 qa-browser-test reuses `lib/cost-tracker/` infrastructure end-to-end. Three artefacts
