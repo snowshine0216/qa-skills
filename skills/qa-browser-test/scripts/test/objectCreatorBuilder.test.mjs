@@ -50,4 +50,31 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
     expect(prompt).toMatch(/"errors":/)
     expect(prompt).toMatch(/"screenshot":/)
   })
+
+  it('emits QA_BROWSER_PW_SESSION derived from runDir', () => {
+    const req = buildObjectCreatorRequest(obj, '/runs/BCIN-2681', 0, { strategyTestRunDir: '/st' })
+    expect(req.openclaw.env.QA_BROWSER_PW_SESSION).toBe('qa-BCIN-2681')
+  })
+
+  it('prompt embeds the session bootstrap block', () => {
+    const md = buildObjectCreatorPrompt(obj, '/runs/BCIN-2681', { strategyTestRunDir: '/st' })
+    expect(md).toMatch(/## Browser session/)
+    expect(md).toMatch(/\$QA_BROWSER_PW_SESSION/)
+    // attach --cdp is allowed only inside the bootstrap "Do NOT call" warning
+    const cdpMatches = md.match(/attach\s+--cdp/g) || []
+    expect(cdpMatches.length).toBeLessThanOrEqual(1)
+    if (cdpMatches.length === 1) {
+      expect(md).toMatch(/Do NOT call[^.]*attach\s+--cdp/i)
+    }
+  })
+
+  it('threads headless=false into the bootstrap block (--no-headless emitted)', () => {
+    const md = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st', headless: false })
+    expect(md).toMatch(/--no-headless/)
+  })
+
+  it('defaults headless=true when not provided (--no-headless absent)', () => {
+    const md = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(md).not.toMatch(/--no-headless/)
+  })
 })

@@ -1,0 +1,89 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loadState, saveState } from '../lib/workflowState.mjs'
+import { closeSharedSession, closeOnceIfNeeded } from '../lib/runStage.mjs'
+
+describe('workflowState.loadState — pw_session_name persistence', () => {
+  let tmpRun
+
+  beforeEach(() => {
+    tmpRun = mkdtempSync(join(tmpdir(), 'qa-pw-session-'))
+  })
+
+  afterEach(() => {
+    rmSync(tmpRun, { recursive: true, force: true })
+  })
+
+  it('writes pw_session_name = qa-<basename(runDir)> into run.json on first load', async () => {
+    const { run } = await loadState(tmpRun, { runId: 'TEST-RUN', qaPlanPath: '/p.md', envs: null, flags: {} })
+    expect(run.pw_session_name).toBe(`qa-${tmpRun.split('/').pop()}`)
+  })
+
+  it('persists pw_session_name across reload (loadState is idempotent on this field)', async () => {
+    const first = await loadState(tmpRun, { runId: 'TEST-RUN', qaPlanPath: '/p.md', envs: null, flags: {} })
+    await saveState(first)
+    const second = await loadState(tmpRun, { runId: 'TEST-RUN', qaPlanPath: '/p.md', envs: null, flags: {} })
+    expect(second.run.pw_session_name).toBe(first.run.pw_session_name)
+  })
+})
+
+describe('closeSharedSession', () => {
+  it('invokes the injected spawn with playwright-cli and the derived session name', () => {
+    const calls = []
+    const fakeSpawn = (...args) => {
+      calls.push(args)
+      return { status: 0 }
+    }
+    closeSharedSession('/runs/BCIN-2681', fakeSpawn)
+    expect(calls).toHaveLength(1)
+    expect(calls[0][0]).toBe('playwright-cli')
+    expect(calls[0][1]).toEqual(['-s=qa-BCIN-2681', 'close'])
+    expect(calls[0][2]).toMatchObject({ stdio: 'ignore' })
+  })
+
+  it('never throws even if spawn rejects', () => {
+    const fakeSpawn = () => {
+      throw new Error('boom')
+    }
+    expect(() => closeSharedSession('/runs/X', fakeSpawn)).not.toThrow()
+  })
+
+  it('never throws even if runDir is invalid', () => {
+    expect(() => closeSharedSession('', () => ({ status: 0 }))).not.toThrow()
+    expect(() => closeSharedSession(undefined, () => ({ status: 0 }))).not.toThrow()
+  })
+})
+
+describe('closeOnceIfNeeded — one-shot cleanup', () => {
+  it('closes + sets pw_session_closed_at + saves on first call', async () => {
+    const calls = { close: 0, save: 0 }
+    const fakeClose = () => { calls.close += 1 }
+    const fakeSave = async () => { calls.save += 1 }
+    const initial = { run: { run_id: 'X' }, task: {}, runPath: '/x/run.json', taskPath: '/x/task.json' }
+    const next = await closeOnceIfNeeded(initial, { runDir: '/runs/X' }, { close: fakeClose, save: fakeSave })
+    expect(calls.close).toBe(1)
+    expect(calls.save).toBe(1)
+    expect(next.run.pw_session_closed_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+  })
+
+  it('is a no-op on subsequent calls (marker present → skip close + save)', async () => {
+    const calls = { close: 0, save: 0 }
+    const fakeClose = () => { calls.close += 1 }
+    const fakeSave = async () => { calls.save += 1 }
+    const stateWithMarker = { run: { run_id: 'X', pw_session_closed_at: '2026-05-18T10:00:00Z' }, task: {} }
+    const next = await closeOnceIfNeeded(stateWithMarker, { runDir: '/runs/X' }, { close: fakeClose, save: fakeSave })
+    expect(calls.close).toBe(0)
+    expect(calls.save).toBe(0)
+    expect(next).toBe(stateWithMarker)
+  })
+
+  it('still returns updated state with marker even when save fails', async () => {
+    const fakeClose = () => {}
+    const fakeSave = async () => { throw new Error('disk full') }
+    const initial = { run: { run_id: 'X' }, task: {} }
+    const next = await closeOnceIfNeeded(initial, { runDir: '/runs/X' }, { close: fakeClose, save: fakeSave })
+    expect(next.run.pw_session_closed_at).toBeTruthy()
+  })
+})

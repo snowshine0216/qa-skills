@@ -1,7 +1,7 @@
 **Purpose:** Cross-surface recipe — edit a custom application's System Status banner in Webstation, then verify the rendered banner / locale / timezone / schedule in Library. Stitches the BCIN-2681 findings into a 5-step flow. **Every detail is a link — no duplicated content.**
 
 **Read:** (pull these into context before starting)
-- [../interaction-skills/cdp-attach.md](../interaction-skills/cdp-attach.md)
+- [../interaction-skills/named-session.md](../interaction-skills/named-session.md)
 - [../interaction-skills/login.md](../interaction-skills/login.md)
 - [../domain-skills/webstation/custom-application-banner.md](../domain-skills/webstation/custom-application-banner.md)
 - [../domain-skills/webstation/application-url-pattern.md](../domain-skills/webstation/application-url-pattern.md)
@@ -14,7 +14,7 @@
 
 ## Prerequisites
 
-- `playwright-cli attach --cdp=chrome` succeeded (see [../interaction-skills/cdp-attach.md](../interaction-skills/cdp-attach.md)).
+- Shared session bootstrap succeeded (see [../interaction-skills/named-session.md](../interaction-skills/named-session.md)).
 - `QA_WEBSTATION_<SLOT>_*` and `QA_LIBRARY_<SLOT>_*` env vars are set (see SKILL.md § Credential contract).
 - Logged into Webstation — see [../interaction-skills/login.md](../interaction-skills/login.md).
 

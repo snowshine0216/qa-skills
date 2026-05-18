@@ -14,6 +14,8 @@ import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
 import { screenshotBlock } from './unitPromptBlocks.mjs'
+import { deriveSessionName } from './sessionName.mjs'
+import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -97,7 +99,7 @@ export function buildPlaywrightSkillRef(envInfo, headless) {
   const headlessNote = headless ? '' : '\n- Pass `--no-headless` to show the browser window'
 
   if (!envInfo?.envs) {
-    return `Use the \`playwright-cli\` skill to drive the browser.
+    return `Use the \`playwright-cli\` skill to drive the browser via the shared session bootstrapped above.
 - Environment URL: ${envInfo?.url || ''}
 - Credentials: \`$QA_LIBRARY_DEFAULT_USER\` / \`$QA_LIBRARY_DEFAULT_PASS\`${headlessNote}`
   }
@@ -117,7 +119,7 @@ export function buildPlaywrightSkillRef(envInfo, headless) {
     }
   }
 
-  return `Use the \`playwright-cli\` skill to drive the browser.
+  return `Use the \`playwright-cli\` skill to drive the browser via the shared session bootstrapped above.
 
 URLs (by \`role.slot\`):
 ${urlLines.join('\n') || '  (none)'}
@@ -180,7 +182,9 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
 
 ${preamble}
 
-${envBlock}## Browser
+${envBlock}${buildSessionBootstrapBlock({ headless })}
+## Browser environment
+
 ${buildPlaywrightSkillRef(envInfo, headless)}
 
 ## Scenario: ${scenario.id} — ${scenario.title} (${scenario.priority})
@@ -274,6 +278,7 @@ export function buildScenarioManifest(runDir, scenario, prompt) {
             QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
             QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
             QA_BROWSER_UNIT_ID: scenario.id,
+            QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
           },
         },
       },

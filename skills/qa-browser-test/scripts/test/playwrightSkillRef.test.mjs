@@ -29,6 +29,11 @@ describe('buildPlaywrightSkillRef — legacy flat envInfo (no envs)', () => {
     expect(typeof ref).toBe('string')
     expect(ref.length).toBeGreaterThan(0)
   })
+
+  it('does not embed the CDP attach instruction', () => {
+    const ref = buildPlaywrightSkillRef(ENV_INFO, true)
+    expect(ref).not.toMatch(/attach\s+--cdp/)
+  })
 })
 
 describe('buildPlaywrightSkillRef — multi-env (envs)', () => {
@@ -68,5 +73,10 @@ describe('buildPlaywrightSkillRef — multi-env (envs)', () => {
     const ref = buildPlaywrightSkillRef(MULTI_ENV, true)
     expect(ref).toContain('{library.admin.user}')
     expect(ref).toContain('never prompt the user')
+  })
+
+  it('does not embed the CDP attach instruction', () => {
+    const ref = buildPlaywrightSkillRef(MULTI_ENV, true)
+    expect(ref).not.toMatch(/attach\s+--cdp/)
   })
 })

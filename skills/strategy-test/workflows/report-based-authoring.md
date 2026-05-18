@@ -1,7 +1,7 @@
 **Purpose:** End-to-end recipe for creating report-based dashboards and report-based documents in BI Web. Covers 4 variants: simple (no prompt) and prompted, for both dashboard and document. Read the linked domain skills — do not duplicate their content here.
 
 **Read before starting:**
-- [../interaction-skills/cdp-attach.md](../interaction-skills/cdp-attach.md) — session attach + session-loss warning
+- [../interaction-skills/named-session.md](../interaction-skills/named-session.md) — shared session bootstrap + session-loss warning
 - [../interaction-skills/login.md](../interaction-skills/login.md) — BI Web login
 - [../domain-skills/bi-web/prompt-authoring.md](../domain-skills/bi-web/prompt-authoring.md) — prompt create/re-use
 - [../domain-skills/bi-web/report-authoring.md](../domain-skills/bi-web/report-authoring.md) — report create/re-use, add metrics, add prompt to filter, save

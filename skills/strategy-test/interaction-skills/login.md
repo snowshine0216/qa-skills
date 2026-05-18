@@ -1,5 +1,5 @@
 **Purpose:** Logging into MicroStrategy Library / Webstation / BI Web via the login page, using slot-based env credentials from the SKILL.md credential contract.
-**Related:** [../SKILL.md](../SKILL.md), [./cdp-attach.md](./cdp-attach.md), [./session-handling.md](./session-handling.md), [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md)
+**Related:** [../SKILL.md](../SKILL.md), [./named-session.md](./named-session.md), [./session-handling.md](./session-handling.md), [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md)
 
 ## Slot-based credentials
 

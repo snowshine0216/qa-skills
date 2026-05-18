@@ -160,6 +160,8 @@ describe('scenarioRunner', () => {
       const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', OPTS)
       expect(prompt).not.toContain('gstack')
       expect(prompt).not.toContain('$B ')
+      // attach --cdp is allowed only inside the bootstrap "Do NOT call" warning;
+      // covered by the per-unit-rework test below.
     })
 
     it('passes --no-headless flag in browser ref when headless is false', () => {
@@ -355,12 +357,13 @@ describe('buildScenarioManifest (per-unit rework)', () => {
     const m = buildScenarioManifest('/runs/R', sc, 'prompt')
     expect(m.requests[0].openclaw.args.output_file).toBe('/runs/R/scenarios/scenario-01/result.json')
   })
-  it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID', () => {
+  it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID / QA_BROWSER_PW_SESSION', () => {
     const m = buildScenarioManifest('/runs/R', sc, 'prompt')
     expect(m.requests[0].openclaw.env).toMatchObject({
       QA_BROWSER_SCREENSHOT_DIR: '/runs/R/scenarios/scenario-01/screenshots',
       QA_BROWSER_USAGE_PATH: '/runs/R/scenarios/scenario-01/usage.json',
       QA_BROWSER_UNIT_ID: 'scenario-01',
+      QA_BROWSER_PW_SESSION: 'qa-R',
     })
   })
 })
@@ -376,5 +379,20 @@ describe('buildScenarioPrompt (per-unit rework)', () => {
     const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
     expect(prompt).toMatch(/"errors":/)
     expect(prompt).toMatch(/"screenshot":/)
+  })
+  it('embeds the session bootstrap block and the QA_BROWSER_PW_SESSION env var', () => {
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/## Browser session/)
+    expect(prompt).toMatch(/\$QA_BROWSER_PW_SESSION/)
+    expect(prompt).toMatch(/PLAYWRIGHT_CLI_SESSION/)
+  })
+  it('only mentions attach --cdp inside a do-not warning, never as a positive instruction', () => {
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    // The bootstrap block adds exactly one mention inside a "Do NOT call ... attach --cdp" warning.
+    const cdpMatches = prompt.match(/attach\s+--cdp/g) || []
+    expect(cdpMatches.length).toBeLessThanOrEqual(1)
+    if (cdpMatches.length === 1) {
+      expect(prompt).toMatch(/Do NOT call[^.]*attach\s+--cdp/i)
+    }
   })
 })
