@@ -20,9 +20,9 @@ Legend: ⏳ pending · 🔄 in-progress · ✅ done · ⚠️ blocked · ⏭️ 
 | 11 | End-to-end validation against a real run | ⚠️ BLOCKED — see `SKIPPED.md` | needs $QA_LIBRARY_DEFAULT_URL + real plan |
 | 12 | Retire `cdp-attach.md` | ⚠️ BLOCKED — gated on Task 11 | |
 | 13 | Full test suite + lint sweep | ✅ | `npm test` → 3805 passed (373 files) |
-| QA | Sonnet QA subagent on cumulative diff | ⏳ | next |
-| Rv | Sonnet review subagent on cumulative diff | ⏳ | next |
-| PR | Open PR `claude/zen-snyder-495cea` → `main` | ⏳ | after QA/Rv |
+| QA | Sonnet QA subagent on cumulative diff | ✅ | PASS — 6/6 acceptance checks, 4/4 behavior checks, 4/4 adversarial checks, no bugs |
+| Rv | Sonnet review subagent on cumulative diff | ✅ | PASS-WITH-NITS — 1 blocker + 1 latent + 2 nits → 3 fixed, 1 accepted |
+| PR | Open PR `claude/zen-snyder-495cea` → `main` | ✅ | [#182](https://github.com/xuyin_mstr/qa-skills/pull/182) — MERGEABLE, awaiting Task 11 human gate |
 
 ## Verification log
 
