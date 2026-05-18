@@ -355,12 +355,13 @@ describe('buildScenarioManifest (per-unit rework)', () => {
     const m = buildScenarioManifest('/runs/R', sc, 'prompt')
     expect(m.requests[0].openclaw.args.output_file).toBe('/runs/R/scenarios/scenario-01/result.json')
   })
-  it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID', () => {
+  it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID / QA_BROWSER_PW_SESSION', () => {
     const m = buildScenarioManifest('/runs/R', sc, 'prompt')
     expect(m.requests[0].openclaw.env).toMatchObject({
       QA_BROWSER_SCREENSHOT_DIR: '/runs/R/scenarios/scenario-01/screenshots',
       QA_BROWSER_USAGE_PATH: '/runs/R/scenarios/scenario-01/usage.json',
       QA_BROWSER_UNIT_ID: 'scenario-01',
+      QA_BROWSER_PW_SESSION: 'qa-R',
     })
   })
 })

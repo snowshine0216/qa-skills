@@ -14,6 +14,8 @@ import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
 import { screenshotBlock } from './unitPromptBlocks.mjs'
+import { deriveSessionName } from './sessionName.mjs'
+import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -274,6 +276,7 @@ export function buildScenarioManifest(runDir, scenario, prompt) {
             QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
             QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
             QA_BROWSER_UNIT_ID: scenario.id,
+            QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
           },
         },
       },
