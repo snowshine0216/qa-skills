@@ -11,14 +11,18 @@ Pure knowledge skill. Teaches agents how to drive `playwright-cli` against Micro
 ## Quick start
 
 ```bash
-# 1. Attach to the user's running Chrome (default)
-playwright-cli attach --cdp=chrome
+# 1. Bootstrap the shared playwright-cli session (the qa-browser-test orchestrator sets
+#    QA_BROWSER_PW_SESSION; standalone manual runs may set it to a fresh string).
+if ! playwright-cli list 2>/dev/null | grep -qw "$QA_BROWSER_PW_SESSION"; then
+  playwright-cli -s="$QA_BROWSER_PW_SESSION" open
+fi
+export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
 
 # 1a. When you need machine-readable output from the page, prefer --raw
 #     Example: playwright-cli --raw eval '() => ({ ready: true })'
 #     Plain eval/goto output appends page metadata that can bury small JSON results.
 
-# 2. On attach failure, consult interaction-skills/cdp-attach.md, then escalate
+# 2. On session-bootstrap failure, consult interaction-skills/named-session.md, then escalate
 # 3. Scan the Topic Map (below), read only what the scenario touches
 # 4. Capture durable findings in drafts/inbox.md during the run (§ Capture)
 # 5. Consolidate drafts/inbox.md into real files before exiting (§ Consolidate)
@@ -124,7 +128,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring strategy-browser-test to the eval harness)
 
 ### By UI mechanic (read when a step hits it)
-- [interaction-skills/cdp-attach.md](interaction-skills/cdp-attach.md) — attach to Chrome, diagnose connection failures
+- [interaction-skills/named-session.md](interaction-skills/named-session.md) — shared playwright-cli session: bootstrap, re-open after crash, cleanup
 - [interaction-skills/cost-recording.md](interaction-skills/cost-recording.md) — optional run-artifact helper for timing and run-level cost reports
 - [interaction-skills/login.md](interaction-skills/login.md) — login flow, credential slot usage
 - [interaction-skills/waits.md](interaction-skills/waits.md) — waits that the built-in navigation wait misses
@@ -212,7 +216,7 @@ evidence: <ticket id / run id / 1-line context>
 
 - **Auth wall** (redirected to login mid-scenario) → stop and ask the user.
 - **Element not found** after snapshot → screenshot + consult the relevant interaction skill → retry once → report blocker if still failing.
-- **CDP disconnect** mid-run → reconnect once (`playwright-cli attach --cdp=chrome`) → report on repeat failure.
+- **Session disconnect** mid-run → re-open once via the bootstrap snippet in [interaction-skills/named-session.md](interaction-skills/named-session.md); re-run the login flow → report on repeat failure.
 
 ## Non-negotiables
 
