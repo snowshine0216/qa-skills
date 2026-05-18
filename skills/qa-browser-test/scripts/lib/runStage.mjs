@@ -31,6 +31,7 @@ import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClass
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
 import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds } from './scenarioRunner.mjs'
+import { deriveSessionName } from './sessionName.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
@@ -1379,6 +1380,7 @@ async function runFinalReport(state, opts) {
   // Resume: subagent already wrote final_report.md
   if (stage?.status === 'in_progress' && existsSync(reportPath)) {
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
+    closeSharedSession(opts.runDir)
     return { ...state, task: completedTask, run: completedRun }
   }
 
@@ -1451,6 +1453,17 @@ async function runGithubIssues(state, opts) {
     runDir: opts.runDir,
   })
   return state
+}
+
+// Close the shared playwright-cli session. Best-effort; never throws.
+// `spawn` is injected to make this testable without spying on node:child_process.
+export function closeSharedSession(runDir, spawn = spawnSync) {
+  try {
+    const sessionName = deriveSessionName(runDir)
+    spawn('playwright-cli', [`-s=${sessionName}`, 'close'], { stdio: 'ignore' })
+  } catch {
+    // Cleanup is best-effort; never block run completion on it.
+  }
 }
 
 // --- Main dispatch ---

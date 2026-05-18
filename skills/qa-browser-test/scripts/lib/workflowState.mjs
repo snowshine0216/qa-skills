@@ -239,9 +239,11 @@ export async function loadState(runDir, options = {}) {
       }
     : baseline
 
+  const { deriveSessionName } = await import('./sessionName.mjs')
+  const pwSessionName = deriveSessionName(runDir)
   const run = existingRun
-    ? { ...defaultRun(runId), ...existingRun }
-    : defaultRun(runId)
+    ? { ...defaultRun(runId), ...existingRun, pw_session_name: existingRun.pw_session_name || pwSessionName }
+    : { ...defaultRun(runId), pw_session_name: pwSessionName }
 
   return { taskPath, runPath, task, run }
 }
