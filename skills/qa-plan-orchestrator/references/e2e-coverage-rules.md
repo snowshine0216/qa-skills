@@ -6,10 +6,22 @@ An end-to-end journey is mandatory for `user_facing` features. In the script-dri
 
 ## Minimum Journey Types
 
-When applicable, include:
-- primary happy path
-- interruption, exit, or state-transition path
-- error or recovery path
+For every `user_facing` feature the `EndToEnd` section MUST include **at least one scenario for each of the three required journey types**. Mark each scenario with its journey label so the validator can detect it:
+
+- `[happy-path]` — primary success workflow from entry to visible completion
+- `[interruption]` — exit / pause / state-transition mid-flow with verifiable resume or persisted state
+- `[error-recovery]` — recoverable failure that surfaces a visible recovery path
+
+If a journey type is genuinely not applicable to this feature, do not omit it silently. Add a `## Journey Synthesis` row with `N/A` and a concrete justification (e.g. "no recoverable error path — every failure routes to a non-recoverable terminal screen, see <evidence>"). Otherwise the phase4b → phase6 advisory will recur on every round.
+
+Example (priority tag stays on the scenario bullet):
+
+```
+- EndToEnd
+    * <P0> [happy-path] Create report from entry point and save to library
+    * <P1> [interruption] Resume an interrupted save and confirm the draft persists
+    * <P1> [error-recovery] Network drops during save and the user retries via the surfaced recovery banner
+```
 
 ## Common E2E Anti-Patterns
 

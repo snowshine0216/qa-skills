@@ -3,6 +3,7 @@ import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile }
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPhase4aBreakdown } from './phase4aBreakdown.mjs'
+import { stripDeadFixtures } from './stripDeadFixtures.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import {
   applyRequestModel,
@@ -823,14 +824,26 @@ async function postValidatePhase4a(featureId, runDir, state, phaseDurationMs = 0
   console.log('PHASE_4A_COMPLETE')
 }
 
+// Auto-strip dead-fixture rows before validation so the dead-fixture advisory
+// can no longer recur across phase4b → phase6 review loops (BCIN-7624 regression).
+// Rewrites the draft on disk and logs which fixtures were removed.
+async function autoStripDeadFixtures(draftPath, content, phaseId) {
+  const { markdown, stripped } = stripDeadFixtures(content)
+  if (stripped.length === 0) return content
+  await writeFile(draftPath, markdown, 'utf8')
+  console.log(`[${phaseId}] stripped ${stripped.length} dead fixture row(s): ${stripped.join(', ')}`)
+  return markdown
+}
+
 async function postValidatePhase4b(runDir, state) {
   const featureId = state.task.feature_id
   const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase4b')
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase4b')
-  const [beforeContent, content] = await Promise.all([
+  const [beforeContent, rawContent] = await Promise.all([
     readRequiredText(beforePath),
     readRequiredText(draftPath),
   ])
+  const content = await autoStripDeadFixtures(draftPath, rawContent, 'phase4b')
   await runValidations('phase4b', runDir, [
     { label: 'phase4b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
     { label: 'phase4b coverage preservation', result: validateDraftCoveragePreservation(beforeContent, content, { allowTopLayerChange: true }) },
@@ -957,7 +970,8 @@ async function postValidatePhase6(runDir, state) {
   const qualityDeltaPath = join(runDir, 'context', `quality_delta_${featureId}.md`)
   const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase6')
   const beforeContent = await readRequiredText(beforePath)
-  const draftContent = await readRequiredText(draftPath)
+  const rawDraftContent = await readRequiredText(draftPath)
+  const draftContent = await autoStripDeadFixtures(draftPath, rawDraftContent, 'phase6')
   const qualityDeltaContent = await readRequiredText(qualityDeltaPath)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
 
