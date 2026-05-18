@@ -2,6 +2,8 @@ import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
 import { screenshotBlock } from './unitPromptBlocks.mjs'
+import { deriveSessionName } from './sessionName.mjs'
+import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
   const { strategyTestRunDir } = opts
@@ -18,6 +20,7 @@ export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
 
 ${preamble}
 
+${buildSessionBootstrapBlock({ headless: true })}
 ## Object to Create
 
 **Name:** ${obj.name}
@@ -99,6 +102,7 @@ export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
         QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
         QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
         QA_BROWSER_UNIT_ID: obj.name,
+        QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
       },
     },
   }
