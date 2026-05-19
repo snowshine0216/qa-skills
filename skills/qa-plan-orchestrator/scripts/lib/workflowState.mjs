@@ -128,6 +128,9 @@ function ensureRequestedSourceFamilies(task) {
   if (String(task.seed_confluence_url || '').trim() && !normalized.includes('confluence')) {
     normalized.push('confluence');
   }
+  if (String(task.seed_figma_url || '').trim() && !normalized.includes('figma')) {
+    normalized.push('figma');
+  }
   task.requested_source_families = normalized;
 }
 

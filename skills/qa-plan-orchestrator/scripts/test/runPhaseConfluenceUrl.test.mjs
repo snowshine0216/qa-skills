@@ -1,24 +1,32 @@
 import { describe, expect, it } from 'vitest'
 
-// Tests the FQPO_SEED_CONFLUENCE_URL env var logic in runPhase0.
+// Tests seed URL → source family injection for both Confluence and Figma in runPhase0.
 //
-// applySeedConfluenceUrl(task, rawEnvValue) is exported from runPhase.mjs so
-// tests exercise the real production function, not a local copy. The function:
-//   1. Trims the raw env value.
-//   2. Validates scheme (must be http/https) and structure (new URL() must succeed).
-//   3. Writes to task.seed_confluence_url only when it is currently falsy.
+// Confluence (FQPO_SEED_CONFLUENCE_URL):
+//   applySeedConfluenceUrl(task, rawEnvValue) is exported from runPhase.mjs so
+//   tests exercise the real production function, not a local copy. The function:
+//     1. Trims the raw env value.
+//     2. Validates scheme (must be http/https) and structure (new URL() must succeed).
+//     3. Writes to task.seed_confluence_url only when it is currently falsy.
 //
-// applyRequestModel (from workflowState.mjs) is called after to verify end-to-end
-// data flow: seed_confluence_url set → 'confluence' added to requested_source_families.
+// Figma (FQPO_SEED_FIGMA_URL):
+//   applyFigmaUrlSeed(task, figmaUrl) is exported from workflowState.mjs.
+//   It writes to task.seed_figma_url only when it is currently falsy (idempotent on resume).
+//
+// In both cases, applyRequestModel (from workflowState.mjs) is called after to verify the
+// end-to-end data flow:
+//   seed_confluence_url set → 'confluence' added to requested_source_families
+//   seed_figma_url set     → 'figma'      added to requested_source_families
 
 import { applySeedConfluenceUrl } from '../lib/runPhase.mjs'
-import { applyRequestModel, normalizeRequestedSourceFamilies } from '../lib/workflowState.mjs'
+import { applyFigmaUrlSeed, applyRequestModel, normalizeRequestedSourceFamilies } from '../lib/workflowState.mjs'
 
 function makeTask(overrides = {}) {
   return {
     feature_id: 'TEST-1',
     primary_feature_id: 'TEST-1',
     seed_confluence_url: null,
+    seed_figma_url: null,
     requested_source_families: ['jira'],
     supporting_issue_keys: [],
     deep_research_topics: [],
@@ -124,5 +132,51 @@ describe('runPhase0 — FQPO_SEED_CONFLUENCE_URL logic', () => {
     const task = makeTask({ seed_confluence_url: null })
 
     expect(() => applySeedConfluenceUrl(task, 'https://')).toThrow('is not a valid URL')
+  })
+})
+
+describe('runPhase0 — seed_figma_url → figma source family', () => {
+  it('adds figma to requested_source_families when seed_figma_url is set', () => {
+    const task = makeTask({ seed_figma_url: null })
+    const figmaUrl = 'https://www.figma.com/design/D5Vum6gfWzk0XY5mogDxA0/test'
+
+    const seeded = applyFigmaUrlSeed(task, figmaUrl)
+    Object.assign(task, seeded)
+    applyRequestModel(task, 'TEST-1')
+
+    expect(normalizeRequestedSourceFamilies(task.requested_source_families)).toContain('figma')
+  })
+
+  it('does not add figma when seed_figma_url is null', () => {
+    const task = makeTask({ seed_figma_url: null })
+
+    applyRequestModel(task, 'TEST-1')
+
+    expect(normalizeRequestedSourceFamilies(task.requested_source_families)).not.toContain('figma')
+  })
+
+  it('does not duplicate figma if already present', () => {
+    const task = makeTask({
+      seed_figma_url: 'https://www.figma.com/design/abc/test',
+      requested_source_families: ['jira', 'figma'],
+    })
+
+    applyRequestModel(task, 'TEST-1')
+
+    const families = normalizeRequestedSourceFamilies(task.requested_source_families)
+    expect(families.filter((f) => f === 'figma')).toHaveLength(1)
+  })
+
+  it('adds both confluence and figma when both seed URLs are set', () => {
+    const task = makeTask({
+      seed_confluence_url: 'https://microstrategy.atlassian.net/wiki/spaces/BEC/pages/123',
+      seed_figma_url: 'https://www.figma.com/design/abc/test',
+    })
+
+    applyRequestModel(task, 'TEST-1')
+
+    const families = normalizeRequestedSourceFamilies(task.requested_source_families)
+    expect(families).toContain('confluence')
+    expect(families).toContain('figma')
   })
 })
