@@ -110,3 +110,44 @@ describe('usage reporting instruction is appended to every phase prompt', () => 
     },
   )
 })
+
+describe('phase1 figma agent: CDP attach only, no anonymous open fallback', () => {
+  const figmaTask = {
+    requested_source_families: ['figma'],
+    seed_figma_url: 'https://www.figma.com/design/abc/Spec',
+  }
+
+  async function getFigmaPrompt() {
+    const runDir = await makeRunDir()
+    const agents = await buildPhase1Agents(
+      'BCIN-123',
+      runDir,
+      { has_supporting_artifacts: false },
+      figmaTask,
+    )
+    return agents[0].prompt
+  }
+
+  it('mandates `playwright-cli attach --cdp http://localhost:9222` to reuse the user\'s logged-in Chrome', async () => {
+    const prompt = await getFigmaPrompt()
+    expect(prompt).toMatch(/playwright-cli\s+attach\s+--cdp\s+http:\/\/localhost:9222/)
+  })
+
+  it('forbids the `playwright-cli open <figma_url>` fallback (CloudFront blocks anonymous → HTTP 403)', async () => {
+    const prompt = await getFigmaPrompt()
+    expect(prompt).toMatch(/do not.*playwright-cli\s+open|never.*playwright-cli\s+open|forbidden.*playwright-cli\s+open/i)
+    expect(prompt).toMatch(/CloudFront|403|anonymous/i)
+  })
+
+  it('on attach failure, instructs the agent to write BROWSER_CAPTURE_UNAVAILABLE with the Chrome relaunch command and stop', async () => {
+    const prompt = await getFigmaPrompt()
+    expect(prompt).toContain('BROWSER_CAPTURE_UNAVAILABLE')
+    expect(prompt).toMatch(/--remote-debugging-port=9222/)
+    expect(prompt).toMatch(/stop|halt/i)
+  })
+
+  it('surfaces seed_figma_url so the agent knows which URL to navigate to', async () => {
+    const prompt = await getFigmaPrompt()
+    expect(prompt).toContain('https://www.figma.com/design/abc/Spec')
+  })
+})
