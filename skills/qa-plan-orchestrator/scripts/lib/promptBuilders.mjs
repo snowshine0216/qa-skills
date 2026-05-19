@@ -234,7 +234,13 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
     return `Required: ${ctx(`github_diff_${featureId}.md`)} and ${ctx(`github_traceability_${featureId}.md`)}`
   }
   if (normalized === 'figma') {
-    return `Required: ${ctx(`figma_metadata_${featureId}.md`)}`
+    return `Required: ${ctx(`figma_metadata_${featureId}.md`)}
+   — Read ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} for the exact playwright-cli capture flow.
+   — Step 1: attempt \`playwright-cli attach --cdp http://localhost:9222\` (10 s budget). If successful, goto the Figma URL, run \`playwright-cli snapshot\` and \`playwright-cli screenshot\` for each major frame/flow.
+   — Step 2: if attach fails, attempt \`playwright-cli open <figma_url>\` (30 s budget), then snapshot + screenshot.
+   — Step 3: if both fail, log BROWSER_CAPTURE_UNAVAILABLE and continue with metadata only.
+   — Include in the file: Figma file name, URL, feature summary, UX flows with descriptions, interaction patterns, and — when captured — embedded textual descriptions of each screenshot frame.
+   — After writing, verify the file exists before returning.`
   }
   return 'Save required artifacts under context/ per the context-coverage-contract.'
 }
@@ -242,14 +248,23 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
 function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts, task = {}) {
   const refBlock = getPhaseReferenceInstructions('phase1', SKILL_ROOT)
   const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts)
+  const normalized = String(sourceFamily || '').trim().toLowerCase()
+  const rawFigmaUrl = task.seed_figma_url
+  const validFigmaUrl = rawFigmaUrl && /^https?:\/\/.+/.test(rawFigmaUrl) ? rawFigmaUrl : null
+  const figmaUrlLine = normalized === 'figma' && validFigmaUrl
+    ? `\nFigma URL: ${validFigmaUrl}`
+    : ''
+  const figmaPreflightRef = normalized === 'figma'
+    ? `\n- ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} — playwright-cli capture flow (attach → open → BROWSER_CAPTURE_UNAVAILABLE fallback)`
+    : ''
   return `Role: ${sourceFamily} evidence sub-agent for feature QA planning.
 
 Feature ID: ${featureId}
 Run directory: ${runDir}
 Requested source family: ${sourceFamily}
-Supporting artifacts declared: ${hasSupportingArtifacts ? 'yes' : 'no'}
+Supporting artifacts declared: ${hasSupportingArtifacts ? 'yes' : 'no'}${figmaUrlLine}
 
-${refBlock}
+${refBlock}${figmaPreflightRef}
 
 Requirements:
 - Read and use only the approved source route for ${sourceFamily}.
@@ -608,8 +623,14 @@ export function getApprovedSkillForFamily(sourceFamily) {
 
 // Return disallowed tools list for evaluateSpawnPolicy validation
 export function getDisallowedToolsForFamily(sourceFamily) {
-  const browserSources = new Set(['jira', 'confluence', 'github'])
-  return browserSources.has(String(sourceFamily || '').trim().toLowerCase())
-    ? ['browser', 'generic web fetch']
-    : []
+  const normalized = String(sourceFamily || '').trim().toLowerCase()
+  // jira/confluence/github: no browser, no generic web fetch
+  if (normalized === 'jira' || normalized === 'confluence' || normalized === 'github') {
+    return ['browser', 'generic web fetch']
+  }
+  // figma: browser capture is allowed (playwright-cli), but generic web fetch is not
+  if (normalized === 'figma') {
+    return ['generic web fetch']
+  }
+  return []
 }
