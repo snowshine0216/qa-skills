@@ -236,9 +236,20 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
   if (normalized === 'figma') {
     return `Required: ${ctx(`figma_metadata_${featureId}.md`)}
    — Read ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} for the exact playwright-cli capture flow.
-   — Step 1: attempt \`playwright-cli attach --cdp http://localhost:9222\` (10 s budget). If successful, goto the Figma URL, run \`playwright-cli snapshot\` and \`playwright-cli screenshot\` for each major frame/flow.
-   — Step 2: if attach fails, attempt \`playwright-cli open <figma_url>\` (30 s budget), then snapshot + screenshot.
-   — Step 3: if both fail, log BROWSER_CAPTURE_UNAVAILABLE and continue with metadata only.
+   — Step 1: attempt \`playwright-cli attach --cdp http://localhost:9222\` (10 s budget). This reuses the user's already-running Chrome and its Figma session cookies. If successful, goto the Figma URL, run \`playwright-cli snapshot\` and \`playwright-cli screenshot\` for each major frame/flow.
+   — Step 2 (attach failure — Chrome not running with --remote-debugging-port=9222, CDP not approved, or page not logged in): do NOT fall back to \`playwright-cli open <figma_url>\`. Figma is authentication-gated and the anonymous browser is blocked by CloudFront with HTTP 403, so the open fallback is forbidden for Figma URLs. Instead, write \`${ctx(`figma_metadata_${featureId}.md`)}\` with the BROWSER_CAPTURE_UNAVAILABLE notification block below and stop:
+
+       ## Screenshot Frames
+
+       *No screenshots captured — BROWSER_CAPTURE_UNAVAILABLE.*
+
+       Reason: <one-line cause from the attach error>.
+
+       To enable capture in a future run:
+       1. Quit Chrome, then relaunch with remote debugging enabled:
+          /Applications/Google\\ Chrome.app/Contents/MacOS/Google\\ Chrome --remote-debugging-port=9222 --no-first-run
+       2. Sign in to Figma in that Chrome window and open the target URL once.
+       3. Re-run the orchestrator; the figma evidence agent will attach via CDP and capture frames.
    — Include in the file: Figma file name, URL, feature summary, UX flows with descriptions, interaction patterns, and — when captured — embedded textual descriptions of each screenshot frame.
    — After writing, verify the file exists before returning.`
   }
@@ -255,7 +266,7 @@ function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts
     ? `\nFigma URL: ${validFigmaUrl}`
     : ''
   const figmaPreflightRef = normalized === 'figma'
-    ? `\n- ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} — playwright-cli capture flow (attach → open → BROWSER_CAPTURE_UNAVAILABLE fallback)`
+    ? `\n- ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} — playwright-cli capture flow (CDP attach only; the anonymous \`playwright-cli open\` fallback is forbidden for Figma URLs because CloudFront returns HTTP 403)`
     : ''
   return `Role: ${sourceFamily} evidence sub-agent for feature QA planning.
 

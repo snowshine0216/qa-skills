@@ -46,16 +46,37 @@ playwright-cli attach --cdp http://localhost:9222
 
 - **Timeout budget:** 10 seconds.
 - **Success:** attached → run `playwright-cli goto <figma_url>`, then capture.
-- **Failure / timeout:** log `CDP_ATTACH_FAILED` and proceed to Stage 2.
+- **Failure / timeout for Figma:** write the `BROWSER_CAPTURE_UNAVAILABLE` notification (see [Figma attach-failure notification](#figma-attach-failure-notification) below) and **stop**. Do not proceed to Stage 2 — `playwright-cli open` cannot reach Figma. For non-auth-gated source families only, Stage 2 may be attempted.
 
-### Stage 2 — Open new browser session (unauthenticated fallback)
+### Stage 2 — Open new browser session (NOT for Figma)
 
 ```bash
-playwright-cli open <figma_url>
+playwright-cli open <public_url>
 ```
 
-- Opens a new headless tab. **Will fail for auth-gated sites (Figma, Confluence, etc.)** — use only as a last resort for public URLs.
-- If this also fails: log `BROWSER_CAPTURE_UNAVAILABLE` and continue with metadata only.
+- Opens a new headless tab. **Forbidden for Figma URLs** — CloudFront blocks the anonymous browser with HTTP 403 and the agent must not fall back to this path.
+- Only acceptable for genuinely public URLs from non-auth-gated source families.
+- If this also fails for a non-Figma URL: log `BROWSER_CAPTURE_UNAVAILABLE` and continue with metadata only.
+
+### Figma attach-failure notification
+
+When Stage 1 fails for a Figma URL, the agent must write the following block into `context/figma_metadata_<FEATURE_ID>.md` and stop:
+
+```
+## Screenshot Frames
+
+*No screenshots captured — BROWSER_CAPTURE_UNAVAILABLE.*
+
+Reason: <one-line cause from the attach error>.
+
+To enable capture in a future run:
+1. Quit Chrome, then relaunch with remote debugging enabled:
+   /Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome --remote-debugging-port=9222 --no-first-run
+2. Sign in to Figma in that Chrome window and open the target URL once.
+3. Re-run the orchestrator; the figma evidence agent will attach via CDP and capture frames.
+```
+
+The notification surfaces the failure to the user with concrete remediation steps. It is the only acceptable outcome of a Figma attach failure — no anonymous browser launch.
 
 ### Capture sequence (after attaching or opening)
 
@@ -75,17 +96,18 @@ Embed textual descriptions of each screenshot directly in `figma_metadata_<FEATU
 
 ## Decision Matrix
 
-| Tool | Budget | On success | On failure |
-|------|--------|-----------|------------|
-| `curl http://localhost:9222/json/version` | 2 s | proceed to attach | log `CDP_NOT_AVAILABLE`, skip to Stage 2 |
-| `playwright-cli attach --cdp http://localhost:9222` | 10 s | goto + snapshot + screenshot | log `CDP_ATTACH_FAILED`, try Stage 2 |
-| `playwright-cli open <url>` | 30 s | snapshot + screenshot (public URLs only) | log `BROWSER_CAPTURE_UNAVAILABLE` |
+| Tool | Budget | On success | On failure (Figma URL) | On failure (non-Figma) |
+|------|--------|-----------|------------------------|------------------------|
+| `curl http://localhost:9222/json/version` | 2 s | proceed to attach | write `BROWSER_CAPTURE_UNAVAILABLE` notification and stop | log `CDP_NOT_AVAILABLE`, skip to Stage 2 |
+| `playwright-cli attach --cdp http://localhost:9222` | 10 s | goto + snapshot + screenshot | write `BROWSER_CAPTURE_UNAVAILABLE` notification and stop | log `CDP_ATTACH_FAILED`, try Stage 2 |
+| `playwright-cli open <url>` | 30 s | snapshot + screenshot (public URLs only) | **forbidden for Figma** | log `BROWSER_CAPTURE_UNAVAILABLE` |
 
 ---
 
 ## Why this matters
 
 - `playwright-cli attach chrome` (no `--cdp`) looks for a named Playwright browser session — it does **not** connect to a Chrome CDP endpoint and always fails with `connect ENOENT chrome`.
-- `playwright-cli open <url>` starts a fresh unauthenticated browser — Figma blocks it with HTTP 403 at the CDN layer.
+- `playwright-cli open <url>` starts a fresh unauthenticated browser — Figma blocks it with HTTP 403 at the CDN layer, so it is forbidden as a fallback for Figma URLs. Attempting it just wastes the time budget and produces no evidence.
 - Only `playwright-cli attach --cdp http://localhost:9222` reuses your existing authenticated Chrome session, making it the only viable path for auth-gated design tools.
 - Without the pre-check (`curl`), a missing CDP endpoint causes a 10-second wait before failing — doing the curl first fails in <1 s.
+- When attach fails for a Figma URL, the agent surfaces the failure to the user via the `BROWSER_CAPTURE_UNAVAILABLE` notification rather than retrying with an anonymous browser. This gives the user concrete remediation steps (relaunch Chrome with `--remote-debugging-port=9222`, log in, retry) instead of silently producing an empty artifact.
