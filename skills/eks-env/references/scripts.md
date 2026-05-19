@@ -4,6 +4,48 @@ All scripts live in `skills/eks-env/scripts/` and accept either the short alias 
 
 ---
 
+## gen-kubeconfig.sh — generate a kubeconfig from a service-account token
+
+```bash
+bash skills/eks-env/scripts/gen-kubeconfig.sh \
+  --cluster <name> \
+  --server  <url> \
+  --token   <sa-token> \
+  --namespace <ns> \
+  [--output <path>] \
+  [--no-skip-tls-verify]
+```
+
+Generates a kubeconfig YAML and writes it to `$EKS_DIR/<namespace>.kubeconfig` (or `--output` path).
+
+| Flag | Required | Description |
+|---|---|---|
+| `--cluster` | ✓ | Cluster name (e.g. `Cluster-CTC`) |
+| `--server`  | ✓ | API server URL (e.g. `https://10.16.34.50:6443`) |
+| `--token`   | ✓ | Service-account Bearer token (JWT) |
+| `--namespace` | ✓ | Target namespace (e.g. `env-yi0xg96n`) |
+| `--output`  |   | Custom output path; default `$EKS_DIR/<namespace>.kubeconfig` |
+| `--no-skip-tls-verify` | | Enable TLS verification (default: skip) |
+
+The generated context is named `sa-context-<cluster>` and uses credential name `sa-user`.
+
+**Example — CTC cluster:**
+
+```bash
+eks-gen-kubeconfig \
+  --cluster Cluster-CTC \
+  --server  https://10.16.34.50:6443 \
+  --token   "$(cat /tmp/sa-token.txt)" \
+  --namespace env-yi0xg96n
+# → writes /Users/xuyin/Documents/Repository/eks/env-yi0xg96n.kubeconfig
+
+# Switch to it immediately:
+eval "$(bash skills/eks-env/scripts/use-ns.sh env-yi0xg96n)"
+kubectl get pods -n env-yi0xg96n
+```
+
+---
+
 ## use-ns.sh — switch to a namespace
 
 ```bash

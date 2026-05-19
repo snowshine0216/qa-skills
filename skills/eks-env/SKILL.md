@@ -42,18 +42,19 @@ cat >> ~/.zshrc << 'EOF'
 EKS_DIR="/Users/xuyin/Documents/Repository/eks"
 EKS_SCRIPTS="/Users/xuyin/Documents/Repository/qa-skills/skills/eks-env/scripts"
 
-eks-use()      { eval "$($EKS_SCRIPTS/use-ns.sh $1)"; }
-eks-version()  { bash $EKS_SCRIPTS/get-version.sh $1; }
-eks-update()   { bash $EKS_SCRIPTS/update-env.sh "$@"; }
-eks-migrate()  { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
-eks-aiconfig() { bash $EKS_SCRIPTS/set-aiconfig.sh "$@"; }
-eks-aiconfig-v2() { bash $EKS_SCRIPTS/set-aiconfig-v2.sh "$@"; }
-eks-sap()      { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
-eks-msireg()   { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
-eks-backup()   { bash $EKS_SCRIPTS/backup-to-s3.sh "$@"; }
-eks-jfrog()    { bash $EKS_SCRIPTS/apply-jfrog-images.sh "$@"; }
-eks-clear-err(){ bash $EKS_SCRIPTS/clear-operator-error.sh "$@"; }
-eks-doctor()   { bash $EKS_SCRIPTS/eks-doctor.sh "$@"; }
+eks-use()          { eval "$($EKS_SCRIPTS/use-ns.sh $1)"; }
+eks-version()      { bash $EKS_SCRIPTS/get-version.sh $1; }
+eks-update()       { bash $EKS_SCRIPTS/update-env.sh "$@"; }
+eks-migrate()      { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
+eks-aiconfig()     { bash $EKS_SCRIPTS/set-aiconfig.sh "$@"; }
+eks-aiconfig-v2()  { bash $EKS_SCRIPTS/set-aiconfig-v2.sh "$@"; }
+eks-sap()          { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
+eks-msireg()       { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
+eks-backup()       { bash $EKS_SCRIPTS/backup-to-s3.sh "$@"; }
+eks-jfrog()        { bash $EKS_SCRIPTS/apply-jfrog-images.sh "$@"; }
+eks-clear-err()    { bash $EKS_SCRIPTS/clear-operator-error.sh "$@"; }
+eks-doctor()       { bash $EKS_SCRIPTS/eks-doctor.sh "$@"; }
+eks-gen-kubeconfig() { bash $EKS_SCRIPTS/gen-kubeconfig.sh "$@"; }
 
 alias u6btx='eks-use u6btx'
 alias pq2sm='eks-use pq2sm'
@@ -99,6 +100,11 @@ eks-jfrog u6btx --build 11.6.0600.0420         # pin to an exact container build
 eks-jfrog u6btx --branch m2605 --no-apply      # patch YAML only (no kubectl apply)
 eks-clear-err u6btx                            # recover env from OPERATOR_ERROR (FieldManagerConflict)
 eks-doctor u6btx                               # at-a-glance health probe (operator-stuck / image drift / pod health)
+
+# Generate a kubeconfig from a service-account token
+eks-gen-kubeconfig --cluster Cluster-CTC --server https://10.16.34.50:6443 \
+  --token "<sa-token>" --namespace env-yi0xg96n
+# Output: /Users/xuyin/Documents/Repository/eks/env-yi0xg96n.kubeconfig
 
 # Backup to S3 (see references/backup.md for full documentation)
 export BACKUP_ACCESS_KEY="YOUR_ACCESS_KEY"
@@ -165,7 +171,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Get passwords | [references/passwords.md](references/passwords.md) |
 | Debug OUTAGE / common failures | [references/debug.md](references/debug.md) |
 | Backup environment to S3 (web UI, API, kubectl) | [references/backup.md](references/backup.md) |
-| Script reference (get-version, use-ns, update-env) | [references/scripts.md](references/scripts.md) |
+| Script reference (get-version, use-ns, update-env, gen-kubeconfig) | [references/scripts.md](references/scripts.md) |
 | Enable MySQL ODBC 8.0 driver (install + odbc.ini + odbcinst.ini) | [references/mysql-odbc.md](references/mysql-odbc.md) |
 | Edit Library configOverride.properties (feature flags, service URLs) | [references/library-config-override.md](references/library-config-override.md) |
 | Expose iserver & repository via NodePort + save to .env | [references/nodeport.md](references/nodeport.md) |
