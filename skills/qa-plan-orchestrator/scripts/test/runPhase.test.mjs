@@ -197,11 +197,12 @@ describe('seedOutputDraftCopy', () => {
 })
 
 describe('writeXmindmarkCompanion', () => {
-  it('first run: writes qa_plan_final.xmindmark and appends section to finalization record', async () => {
+  it('first run: writes qa_plan_final.xmindmark and qa_plan_final.xmind, appends section to finalization record', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'xmindmark-companion-test-'))
     try {
       const finalPath = join(runDir, 'qa_plan_final.md')
       const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
+      const xmindPath = join(runDir, 'qa_plan_final.xmind')
       const recordPath = join(runDir, 'finalization_record.md')
 
       writeFileSync(finalPath, '# My Plan\n\n## Section One\n\n- item\n', 'utf8')
@@ -219,24 +220,32 @@ describe('writeXmindmarkCompanion', () => {
       expect(existsSync(xmindmarkPath)).toBe(true)
       const xmindmarkContent = readFileSync(xmindmarkPath, 'utf8')
       expect(xmindmarkContent).toContain('My Plan')
+      // .xmind binary file should also be written (ZIP magic bytes PK)
+      expect(existsSync(xmindPath)).toBe(true)
+      const xmindBuf = readFileSync(xmindPath)
+      expect(xmindBuf[0]).toBe(0x50)
+      expect(xmindBuf[1]).toBe(0x4b)
       const recordContent = readFileSync(recordPath, 'utf8')
       expect(recordContent).toContain('## XMindMark companion')
+      expect(recordContent).toContain('qa_plan_final.xmind')
       expect(recordContent).toContain('markxmind.js.org')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
 
-  it('re-run: archives existing xmindmark then writes a fresh one', async () => {
+  it('re-run: archives existing .xmindmark and .xmind then writes fresh ones', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'xmindmark-companion-rerun-'))
     try {
       const finalPath = join(runDir, 'qa_plan_final.md')
       const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
+      const xmindPath = join(runDir, 'qa_plan_final.xmind')
       const recordPath = join(runDir, 'finalization_record.md')
       const archiveTimestamp = '20260427T130000'
 
       writeFileSync(finalPath, '# Updated Plan\n\n## New Section\n', 'utf8')
       writeFileSync(xmindmarkPath, 'old xmindmark content', 'utf8')
+      writeFileSync(xmindPath, 'old xmind content', 'utf8')
       writeFileSync(recordPath, '# Finalization Record\n', 'utf8')
 
       const result = await writeXmindmarkCompanion(
@@ -251,8 +260,12 @@ describe('writeXmindmarkCompanion', () => {
       const archivePath = join(runDir, `qa_plan_final_${archiveTimestamp}.xmindmark`)
       expect(existsSync(archivePath)).toBe(true)
       expect(readFileSync(archivePath, 'utf8')).toBe('old xmindmark content')
+      const xmindArchivePath = join(runDir, `qa_plan_final_${archiveTimestamp}.xmind`)
+      expect(existsSync(xmindArchivePath)).toBe(true)
+      expect(readFileSync(xmindArchivePath, 'utf8')).toBe('old xmind content')
       expect(existsSync(xmindmarkPath)).toBe(true)
       expect(readFileSync(xmindmarkPath, 'utf8')).toContain('Updated Plan')
+      expect(existsSync(xmindPath)).toBe(true)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
