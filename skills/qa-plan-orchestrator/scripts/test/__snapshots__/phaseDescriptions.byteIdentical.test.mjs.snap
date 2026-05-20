@@ -42,6 +42,7 @@ The ledger MUST contain EVERY one of these top-level headings as literal \`## \`
 ## Setup / Fixtures Needed
 ## Mandatory Coverage Candidates
 ## Scenario Units
+## Acceptance Criteria Traceability
 \`\`\`
 
 The \`## Scenario Units\` table MUST contain at least one mapped scenario row per \`C<N>\` candidate scenario in \`## Mandatory Coverage Candidates\`. Orphan candidates fail the downstream eval.
@@ -70,11 +71,24 @@ PRESERVE PRE-SEEDED SECTIONS — a preparation step wrote a starter ledger at th
 
 (All five cells are required. A 4-column table causes validateCoverageLedger to report a column-count-mismatch failure.)
 
+ACCEPTANCE CRITERIA TRACEABILITY — emit \`## Acceptance Criteria Traceability\` with one row per \`AC<N>\` found in \`context/jira_issue_\${featureId}.md\`. Format:
+
+    ## Acceptance Criteria Traceability
+
+    | ac_id | ac_text | journey_label | scenario_unit_ids |
+    | --- | --- | --- | --- |
+    | AC1 | <verbatim AC text from jira_issue> | happy-path | S1, S4 |
+
+\`journey_label\` must be one of \`happy-path\`, \`interruption\`, or \`error-recovery\`. Pick the label that best describes the AC outcome — a state transition that resumes after pause is \`interruption\`; a path that recovers from a visible error is \`error-recovery\`; a primary success path is \`happy-path\`. Every AC row MUST list at least one \`S<N>\` from \`## Scenario Units\`.
+
+When \`jira_issue_\${featureId}.md\` emitted \`_no acceptance criteria found_\` (Tier 3 fallback), emit the section heading followed by the single line \`_no acceptance criteria found_\` and zero data rows. Downstream Phase 5a treats this as gate auto-satisfied.
+
 MANDATORY FINAL CHECK before you finish — re-read the ledger file you just wrote and confirm:
 - [ ] Every one of the 13 \`## \` headings above appears verbatim in the file (no renaming, no dropping).
 - [ ] The 3 legacy headings (\`## Scenario Mapping Table\`, \`## Coverage Distribution Summary\`, \`## Explicit Exclusions\`) also appear verbatim with their pre-seeded content preserved.
 - [ ] The file is well over 5 KB; if it is ~500 bytes you almost certainly emitted the stub format instead of the required scaffold.
 - [ ] \`## Mandatory Coverage Candidates\` has at least one \`C<N>\` row, and each \`C<N>\` is referenced by at least one \`S<N>\` row in \`## Scenario Units\` (no orphan candidates).
+- [ ] \`## Acceptance Criteria Traceability\` is present with one row per AC<N> found in jira_issue (or the \`_no acceptance criteria found_\` line when none).
 If any box is unchecked, rewrite the file before reporting completion — the downstream post-validator fails the run otherwise.
 
 ## Usage reporting (REQUIRED)
@@ -177,6 +191,8 @@ Negative-example trap: do NOT write banned identifiers at leaf depth even as neg
 
 Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header".
 
+GESTURE FIDELITY (leaf-level): when \`<RUN_DIR>/context/figma_metadata_FEAT1.md\` contains a \`## Trigger Gestures\` row whose \`ui_element\` matches a UI element referenced by a leaf step, that leaf step MUST use the row's \`actual_gesture\` text verbatim. The row's \`misleading_shorthand\` token is forbidden in any leaf step that triggers that UI element. Example: if the table says \`Copy To menu on dashboard tile | hover tile → click vertical 3-dot menu (kebab) → click "Copy To" | right-click\`, every leaf step that opens Copy To must use the hover→kebab phrasing — not "right-click". When figma_metadata has \`_no trigger gestures captured_\` or no \`## Trigger Gestures\` section exists, this rule does not apply and you may use generic gesture verbs.
+
 Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a priority tag of the form \`* <P0>\`, \`* <P1>\`, \`* <P2>\`, or \`* <P3>\` followed by plain-prose description. The downstream layering validator detects scenario bullet rows by matching \`<P\\d+>\` anywhere on the line (see qaPlanValidators.mjs); a bullet without a \`<P?>\` tag is treated as a non-scenario layer and counts as zero scenario coverage. Use \`<P3>\` for Out of Scope / lowest-signal scenarios that phase4b may group under Out of Scope / Assumptions. Worked example:
 
     - Report open
@@ -187,6 +203,8 @@ Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a prior
             * <P3> open a saved report with an experimental layout toggle and note any rendering differences
 
 Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under <RUN_DIR>/context, and update artifact lookup references before finishing.
+
+ACCEPTANCE CRITERIA TAGGING (user-facing features only): for every \`AC<N>\` row in \`<RUN_DIR>/context/coverage_ledger_FEAT1.md\`'s \`## Acceptance Criteria Traceability\` section, emit ONE EndToEnd-bound scenario whose title is prefixed inline with \`[AC<N>]\` after the priority tag — for example: \`* <P1> [AC1] Free-form Copy Group from canvas group header to a different page lands the entire group on the destination\`. The scenario chain MUST end at an observable outcome that matches the AC's outcome. EndToEnd scenarios that do NOT carry an \`[AC<N>]\` tag MUST be justified in the \`## Journey Synthesis Table\`'s \`na_justification\` column as a "synthesis journey" with an explicit evidence pointer. When the coverage ledger says \`_no acceptance criteria found_\`, this rule does not apply.
 
 ## Journey Synthesis Table (user-facing features only)
 
@@ -336,6 +354,10 @@ One top-level bullet per artifact file, one sub-bullet per ## heading found in t
 Then: read every intermediate context artifact already present under <RUN_DIR>/context, audit <RUN_DIR>/context/artifact_lookup_FEAT1.md with a section-by-section review, refactor <RUN_DIR>/drafts/qa_plan_phase4b_r1.md, and write <RUN_DIR>/context/review_notes_FEAT1.md, <RUN_DIR>/context/review_delta_FEAT1.md, and <RUN_DIR>/drafts/qa_plan_phase5a_r1.md. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. The pass must preserve or enrich evidence-backed coverage, self-review against the Phase 5a rubric, may do one bounded supplemental research pass when evidence is insufficient, and must end with an explicit review_delta disposition of either accept or return phase5a.
 
 JOURNEY SYNTHESIS TABLE SYNC: if you rename or retitle any scenario while refactoring <RUN_DIR>/drafts/qa_plan_phase4b_r1.md, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell for renamed titles before writing <RUN_DIR>/drafts/qa_plan_phase5a_r1.md.
+
+GESTURE LINT INTEGRATION: read <RUN_DIR>/context/gesture_lint_FEAT1.md (emitted by the orchestrator before this phase runs). For every warning row in that file, add one entry under \`## Advisory Findings\` in <RUN_DIR>/context/review_notes_FEAT1.md with finding id \`AF-GESTURE-<n>\`, citing the line number, ui_element, and leaked_token. If the gesture lint file contains \`no figma_metadata available\` or \`0 warnings\`, record that under \`## Advisory Findings\` as a single \`AF-GESTURE-0\` row noting that lint was empty or skipped (this satisfies the artifact inventory and avoids the appearance of suppression).
+
+ACCEPTANCE CRITERIA COVERAGE AUDIT: emit a literal \`## Acceptance Criteria Coverage Audit\` section in <RUN_DIR>/context/review_notes_FEAT1.md. Read every \`AC<N>\` row from \`## Acceptance Criteria Traceability\` in <RUN_DIR>/context/coverage_ledger_FEAT1.md and the current draft <RUN_DIR>/drafts/qa_plan_phase4b_r1.md. For each AC, write one table row in the format \`| AC<N> | <ac_text> | mapped|unmapped|out_of_scope | <mapped_scenario_titles or em-dash> |\`. Use \`mapped\` when an EndToEnd scenario in the draft begins with \`[AC<N>]\`; use \`unmapped\` when none exists; use \`out_of_scope\` with an evidence-backed justification cell when the AC was explicitly deferred. When the coverage ledger says \`_no acceptance criteria found_\`, emit the section heading followed by \`_no acceptance criteria — gate auto-satisfied_\` and no rows.
 
 ## Usage reporting (REQUIRED)
 

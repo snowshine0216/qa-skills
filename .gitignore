@@ -97,3 +97,4 @@ skills/fix-script-failure/learnings/cases/*.md
 /scenario[0-9]*-*.png
 
 /demo
+.autodev-current

@@ -66,6 +66,8 @@ Negative-example trap: do NOT write banned identifiers at leaf depth even as neg
 
 Example wrong: "Open ExpressionConstantPopup and verify X-MSTR-AuthToken header". Example right: "Open the expression constant dialog and verify the authentication token header".
 
+GESTURE FIDELITY (leaf-level): when \`${runDir}/context/figma_metadata_${featureId}.md\` contains a \`## Trigger Gestures\` row whose \`ui_element\` matches a UI element referenced by a leaf step, that leaf step MUST use the row's \`actual_gesture\` text verbatim. The row's \`misleading_shorthand\` token is forbidden in any leaf step that triggers that UI element. Example: if the table says \`Copy To menu on dashboard tile | hover tile → click vertical 3-dot menu (kebab) → click "Copy To" | right-click\`, every leaf step that opens Copy To must use the hover→kebab phrasing — not "right-click". When figma_metadata has \`_no trigger gestures captured_\` or no \`## Trigger Gestures\` section exists, this rule does not apply and you may use generic gesture verbs.
+
 Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a priority tag of the form \`* <P0>\`, \`* <P1>\`, \`* <P2>\`, or \`* <P3>\` followed by plain-prose description. The downstream layering validator detects scenario bullet rows by matching \`<P\\d+>\` anywhere on the line (see qaPlanValidators.mjs); a bullet without a \`<P?>\` tag is treated as a non-scenario layer and counts as zero scenario coverage. Use \`<P3>\` for Out of Scope / lowest-signal scenarios that phase4b may group under Out of Scope / Assumptions. Worked example:
 
     - Report open
@@ -76,6 +78,8 @@ Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a prior
             * <P3> open a saved report with an experimental layout toggle and note any rendering differences
 
 Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}${String(task?.feature_classification || '').trim().toLowerCase() !== 'non_user_facing' ? `
+
+ACCEPTANCE CRITERIA TAGGING (user-facing features only): for every \`AC<N>\` row in \`${runDir}/context/coverage_ledger_${featureId}.md\`'s \`## Acceptance Criteria Traceability\` section, emit ONE EndToEnd-bound scenario whose title is prefixed inline with \`[AC<N>]\` after the priority tag — for example: \`* <P1> [AC1] Free-form Copy Group from canvas group header to a different page lands the entire group on the destination\`. The scenario chain MUST end at an observable outcome that matches the AC's outcome. EndToEnd scenarios that do NOT carry an \`[AC<N>]\` tag MUST be justified in the \`## Journey Synthesis Table\`'s \`na_justification\` column as a "synthesis journey" with an explicit evidence pointer. When the coverage ledger says \`_no acceptance criteria found_\`, this rule does not apply.
 
 ## Journey Synthesis Table (user-facing features only)
 

@@ -35,6 +35,7 @@ section has no applicable content, write the heading plus a single line
 - `## Environment / Platform Constraints`
 - `## Setup / Fixtures Needed`
 - `## Mandatory Coverage Candidates`
+- `## Acceptance Criteria Traceability`
 
 A thirteenth section, `## Scenario Units`, MUST also be emitted and MUST
 contain at least one row per row in `## Mandatory Coverage Candidates`.
@@ -64,6 +65,24 @@ The row id MUST match regex `^S\d+$`. Parent capability MUST match a row in
 
 The row id MUST match regex `^C\d+$`. Every `C<N>` row MUST list at least
 one `S<M>` in `scenario_refs`.
+
+## Acceptance Criteria Traceability Table Format
+
+    ## Acceptance Criteria Traceability
+
+    | ac_id | ac_text       | journey_label | scenario_unit_ids |
+    | ---   | ---           | ---           | ---               |
+    | AC1   | <verbatim>    | happy-path    | S1, S4            |
+
+The row id MUST match regex `^AC\d+$` and must match an `ac_id` from
+`context/jira_issue_<feature-id>.md`'s `## Acceptance Criteria`. Allowed
+`journey_label` values: `happy-path`, `interruption`, `error-recovery`.
+Every `AC<N>` row MUST list at least one `S<M>` in `scenario_unit_ids`.
+
+When `jira_issue_<feature-id>.md` emitted `_no acceptance criteria found_`,
+this section emits its heading followed by the same `_no acceptance
+criteria found_` line and zero rows. Downstream Phase 5a treats that as
+gate auto-satisfied.
 
 ## Forbidden Output
 

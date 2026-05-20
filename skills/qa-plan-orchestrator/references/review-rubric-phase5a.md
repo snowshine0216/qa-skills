@@ -59,6 +59,7 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - `## Blocking Findings`
 - `## Advisory Findings`
 - `## Rewrite Requests`
+- `## Acceptance Criteria Coverage Audit`
 
 ### `review_delta_<feature-id>.md`
 
@@ -157,6 +158,26 @@ Each affected node must record:
 - `Knowledge Pack Coverage Audit` rows must cite the concrete `knowledge_pack_row_id` values that were preserved, mapped, gated, or explicitly excluded.
 - `accept` is forbidden while any `interaction_pairs` entry from the active knowledge pack lacks a cross-section scenario audit entry in `## Cross-Section Interaction Audit`.
 - `accept` is forbidden while any `state_transitions` entry from the active knowledge pack lacks a mapped scenario chain (from-state → trigger → to-state → observable outcome) in the plan.
+
+## Acceptance Criteria Coverage Gate
+
+`accept` is forbidden while any `AC<N>` row in `## Acceptance Criteria
+Coverage Audit` has `disposition = unmapped`. The Phase 5a refactor pass
+must add a `[AC<N>]`-tagged EndToEnd scenario or move the AC to
+`out_of_scope` with an evidence-backed justification.
+
+When the upstream `context/coverage_ledger_<feature-id>.md` emitted
+`_no acceptance criteria found_`, the audit section emits a single line
+`_no acceptance criteria — gate auto-satisfied_` and the gate passes.
+
+Audit table format:
+
+| ac_id | ac_text | disposition | mapped_scenario_titles |
+| ---   | ---     | ---         | ---                    |
+| AC1   | ...     | mapped      | EndToEnd / [AC1] Title |
+| AC2   | ...     | unmapped    | —                      |
+
+Allowed `disposition` values: `mapped`, `unmapped`, `out_of_scope`.
 
 ## Required Final Step — output_file
 

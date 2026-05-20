@@ -212,6 +212,27 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
    — Include ALL child issues table: key, type, summary, status, assignee, and a QA-relevance note for each.
    — Include ALL linked customer defects (typically BCIN-* or similar, linked via "is caused by" / "relates to"): affected behavior, reported symptoms.
    — Include ALL linked internal defects (typically DE-*, linked similarly): root cause, regression risk.
+   — In addition, emit a mandatory \`## Acceptance Criteria\` section using three-tier extraction:
+
+       Tier 1 — explicit AC list: scan the issue body for a heading whose text (case-insensitive) contains "Acceptance Criteria", "AC", or known localized equivalents. Capture every bullet or numbered item under that heading. Mark \`source = explicit\`.
+
+       Tier 2 — derive from description: if Tier 1 finds nothing, scan the Description field for verb-led behavioral statements that look like requirements (\`As a … I can …\`, \`The system must …\`, \`When … then …\`, \`Users can …\`). Extract each as one AC. Mark \`source = derived\`.
+
+       Tier 3 — fallback: if neither tier yields anything, emit the section heading followed by the single line \`_no acceptance criteria found_\` and zero rows.
+
+       Output schema (when at least one AC is found):
+
+       ## Acceptance Criteria
+
+       | ac_id | ac_text | source |
+       | --- | --- | --- |
+       | AC1 | <verbatim AC text> | explicit |
+       | AC2 | <verbatim AC text> | derived |
+
+       Rules:
+       - \`ac_id\` MUST match the regex \`^AC\\d+$\` and number from AC1 upward.
+       - \`ac_text\` MUST be the verbatim line from the Jira ticket; do not paraphrase.
+       - \`source\` MUST be exactly \`explicit\` or \`derived\` — no other values.
    — After writing, verify the file exists at ${ctx(`jira_issue_${featureId}.md`)} before returning.`,
       `2. Related issues: ${ctx(`jira_related_issues_${featureId}.md`)}
    — For EACH child issue: write a QA-relevance section explaining testable behaviors introduced or changed by that story.
@@ -251,6 +272,20 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
        2. Sign in to Figma in that Chrome window and open the target URL once.
        3. Re-run the orchestrator; the figma evidence agent will attach via CDP and capture frames.
    — Include in the file: Figma file name, URL, feature summary, UX flows with descriptions, interaction patterns, and — when captured — embedded textual descriptions of each screenshot frame.
+   — In addition, emit a mandatory \`## Trigger Gestures\` section with one row per UI element whose menu trigger appears in the captured frames. Schema:
+
+       ## Trigger Gestures
+
+       | ui_element | actual_gesture | misleading_shorthand |
+       | --- | --- | --- |
+       | Copy To menu on dashboard tile | hover tile → click vertical 3-dot menu (kebab) → click "Copy To" | right-click |
+       | Copy Group menu on responsive header | click the overflow icon (kebab button) on the group header → click "Copy Group" | right-click |
+       | Copy Group menu on canvas | right-click anywhere on the group body → click "Copy Group" | hover-only |
+
+     Rules:
+     - \`actual_gesture\` MUST describe the literal pointer/keyboard sequence that fires the menu, using arrows ("→") between steps.
+     - \`misleading_shorthand\` MUST contain the one or two-word phrase a careless reviewer would write instead (e.g., "right-click" when the real gesture is hover+kebab).
+     - When the capture step did not surface trigger gestures (BROWSER_CAPTURE_UNAVAILABLE or no menus captured), emit the section heading followed by the single line \`_no trigger gestures captured_\` and zero rows.
    — After writing, verify the file exists before returning.`
   }
   return 'Save required artifacts under context/ per the context-coverage-contract.'

@@ -66,6 +66,8 @@ import {
   validateArtifactInventoryCoverage,
   validateNoDraftUsageSection,
   validatePreRequisitesPlan,
+  lintGestureShorthand,
+  validateAcceptanceCriteriaCoverageAudit,
 } from './qaPlanValidators.mjs'
 import {
   buildPhase1Agents,
@@ -676,6 +678,13 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
     await spawnPhase1Agents(featureId, runDir, state)
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
     requireOrchestratorBridge(phaseId)
+    if (phaseId === 'phase5a') {
+      const phase5aDraftPath = await resolvePreviousDraftPath(state.task, runDir, 'phase5a')
+      if (phase5aDraftPath) {
+        try { await emitGestureLintArtifact(featureId, runDir, phase5aDraftPath) }
+        catch (err) { console.warn(`[phase5a] gesture lint skipped: ${err.message}`) }
+      }
+    }
     const agent = await buildSinglePhaseReviewAgent(phaseId, featureId, runDir, state.task)
     await seedOutputDraftCopy({
       inputDraftPath: agent.inputDraftPath,
@@ -897,6 +906,54 @@ export function logBypassEntries(run, phaseId, reviewDeltaContent) {
   }
 }
 
+export async function emitGestureLintArtifact(featureId, runDir, draftPath) {
+  const figmaPath = join(runDir, 'context', `figma_metadata_${featureId}.md`)
+  const outPath = join(runDir, 'context', `gesture_lint_${featureId}.md`)
+
+  let figmaBody = ''
+  try { figmaBody = await readFile(figmaPath, 'utf8') } catch { figmaBody = '' }
+
+  let draftBody = ''
+  let draftReadError = null
+  try { draftBody = await readFile(draftPath, 'utf8') } catch (err) { draftReadError = err }
+
+  if (!figmaBody) {
+    await writeFile(outPath, '# Gesture Shorthand Lint\n\n_no figma_metadata available — gesture lint skipped._\n', 'utf8')
+    return
+  }
+
+  if (draftReadError) {
+    const reason = draftReadError.code === 'ENOENT' ? 'draft missing' : `draft unavailable (${draftReadError.code || draftReadError.message})`
+    await writeFile(
+      outPath,
+      `# Gesture Shorthand Lint\n\n_${reason} at ${draftPath} — gesture lint skipped._\n`,
+      'utf8',
+    )
+    return
+  }
+
+  const { warnings } = lintGestureShorthand(draftBody, figmaBody)
+  if (warnings.length === 0) {
+    await writeFile(outPath, '# Gesture Shorthand Lint\n\n0 warnings (no warnings).\n', 'utf8')
+    return
+  }
+
+  const rows = warnings.map((w) =>
+    `| line ${w.line_number} | ${w.ui_element} | ${w.leaked_token} | ${w.leaf_text.replace(/\|/g, '\\|')} |`
+  )
+  const body = [
+    '# Gesture Shorthand Lint',
+    '',
+    `${warnings.length} warning(s):`,
+    '',
+    '| location | ui_element | leaked_token | leaf_text |',
+    '| --- | --- | --- | --- |',
+    ...rows,
+    '',
+  ].join('\n')
+  await writeFile(outPath, body, 'utf8')
+}
+
 async function postValidatePhase5a(featureId, runDir, state) {
   const reviewNotesPath = join(runDir, 'context', `review_notes_${featureId}.md`)
   const reviewDeltaPath = join(runDir, 'context', `review_delta_${featureId}.md`)
@@ -916,6 +973,7 @@ async function postValidatePhase5a(featureId, runDir, state) {
   const roundProgression = validateRoundProgression({ task: state.task, phaseId: 'phase5a', producedDraftPath: afterPath, expectedDraftPath: '' })
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
+  const acAudit = validateAcceptanceCriteriaCoverageAudit(reviewNotesContent)
   await runValidations('phase5a', runDir, [
     { label: 'phase5a context coverage audit', result: validateContextCoverageAudit(reviewNotesContent, auditReqs, {
       requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
@@ -931,7 +989,9 @@ async function postValidatePhase5a(featureId, runDir, state) {
     { label: 'phase5a acceptance gate', result: validatePhase5aAcceptanceGate(reviewNotesContent, reviewDeltaContent, roundProgression.failures, {
       unsatisfiedBlockingRequirements: collectUnsatisfiedBlockingRequirements(requestFulfillment),
       unresolvedPackRows: collectUnresolvedPackRows(coverageLedger?.candidates || []),
+      unmappedAcIds: acAudit.unmappedAcIds,
     }) },
+    { label: 'phase5a AC coverage audit', result: acAudit },
     { label: 'phase5a draft usage section', result: validateNoDraftUsageSection(afterContent) },
   ])
 
