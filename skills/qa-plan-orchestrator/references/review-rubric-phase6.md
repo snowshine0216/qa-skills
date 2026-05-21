@@ -49,6 +49,32 @@ Example failure message (so you can self-detect before writing):
 Final draft top layer "Performance / Resilience" has 1 scenario line(s) but requires at least 2.
 ```
 
+## E2E Sizing Rule (per feature surface)
+
+EndToEnd is for golden journeys, not per-AC step-by-step verification. Each feature surface enumerated in `## Design Feature Inventory Audit` gets at MOST 3 EndToEnd scenarios — typically one per required journey type (`[happy-path]`, `[interruption]`, `[error-recovery]`). When the source AC inventory has more AC rows than the 3-per-feature E2E budget, consolidate AC's that share a golden journey into a single E2E scenario with composite tag `[AC1,AC3,AC4,AC5,AC12]`, and move the granular per-AC step-by-step verification into Core Functional Flows.
+
+### Refactor procedure when input draft is bloated
+
+If the input draft (from Phase 5b) has more than 3 EndToEnd scenarios for one feature surface (a common artifact of "one E2E per AC" authoring in Phase 4a):
+
+1. Identify AC's that share a single golden journey for that feature surface.
+2. Author one consolidated `* <P1> [happy-path] [AC1,AC3,AC4,AC5,AC12] …` scenario whose chain ends at the same observable outcome the individual AC scenarios shared.
+3. Move each of the displaced per-AC scenarios into Core Functional Flows under a feature-level subcategory, preserving the original `[AC<N>]` tag on its title so the AC coverage audit still finds it.
+4. Update every Journey Synthesis Table chain segment that referenced a displaced scenario title.
+5. Record the move in `## Few-Shot Rewrite Applications` in `quality_delta_<feature-id>.md`.
+
+The acceptance gate enforces that no single feature surface ends with more than 3 EndToEnd scenarios in the final draft. The Journey Synthesis Table must still cover happy-path / interruption / error-recovery for each feature surface (either by per-feature rows or by clear shared-journey rows).
+
+## Core Functional Flows Depth Rule (per feature surface)
+
+Core Functional Flows is where detail lives. For each feature surface enumerated in `## Design Feature Inventory Audit`, Core Functional Flows MUST cover:
+
+- Every distinct design component / mechanism named in confluence_design §3 (entry points, destination cases, subtype coverage, mixin behaviors, etc.)
+- Every row in any §5.1 testing-suggestion table for that feature surface
+- Edge cases noted in confluence_design "Edge Cases and Risk Notes" that are not already in Error Handling / Recovery
+
+If a feature surface has fewer than 4 Core Functional Flows scenarios while the design enumerates more than 4 components, REFACTOR by adding scenarios derived from design §3 and §5.1 — do not shrink the feature surface. Record additions in `## Few-Shot Rewrite Applications`.
+
 ## Required `quality_delta_<feature-id>.md` Sections
 
 - `## Final Layer Audit`

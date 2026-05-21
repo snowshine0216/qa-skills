@@ -230,15 +230,32 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
       - Phase 5b: `context/checkpoint_audit_<ISSUE_KEY>.md`
    b. **Dispatch the `qa-refactor` subagent** to apply the rewrite requests mechanically:
       ```
+      const phase = verdict === "return phase5b" ? "phase5b" : "phase5a";
+      const reviewNotesPath = phase === "phase5b"
+        ? "<run-dir>/context/checkpoint_audit_<ISSUE_KEY>.md"
+        : "<run-dir>/context/review_notes_<ISSUE_KEY>.md";
+      const reviewDeltaPath = phase === "phase5b"
+        ? "<run-dir>/context/checkpoint_delta_<ISSUE_KEY>.md"
+        : "<run-dir>/context/review_delta_<ISSUE_KEY>.md";
+      const currentDraftPath = phase === "phase5b"
+        ? "<run-dir>/drafts/qa_plan_phase5b_r<N>.md"
+        : "<run-dir>/drafts/qa_plan_phase5a_r<N>.md";
+      const outputDraftPath = phase === "phase5b"
+        ? "<run-dir>/drafts/qa_plan_phase5b_r<N+1>.md"
+        : "<run-dir>/drafts/qa_plan_phase5a_r<N+1>.md";
+      const outputFile = phase === "phase5b"
+        ? "<run-dir>/eval/phase5b_refactor_r<N>.md"
+        : "<run-dir>/eval/phase5a_refactor_r<N>.md";
+
       runSubagent({
         agentName: "qa-refactor",
         prompt: `Refactor the draft to address the reviewer's findings.
 
-      current_draft_path: <run-dir>/drafts/qa_plan_phase5a_r<N>.md
-      review_notes_path: <run-dir>/context/review_notes_<ISSUE_KEY>.md
-      review_delta_path: <run-dir>/context/review_delta_<ISSUE_KEY>.md
-      output_draft_path: <run-dir>/drafts/qa_plan_phase5a_r<N+1>.md
-      output_file: <run-dir>/eval/phase5a_refactor_r<N>.md
+      current_draft_path: ${currentDraftPath}
+      review_notes_path: ${reviewNotesPath}
+      review_delta_path: ${reviewDeltaPath}
+      output_draft_path: ${outputDraftPath}
+      output_file: ${outputFile}
       journey_synthesis_contract: <skill-root>/references/journey-synthesis-contract.md
       `
       })

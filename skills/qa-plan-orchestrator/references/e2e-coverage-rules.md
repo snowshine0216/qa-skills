@@ -23,12 +23,30 @@ Example (priority tag stays on the scenario bullet):
     * <P1> [error-recovery] Network drops during save and the user retries via the surfaced recovery banner
 ```
 
+## E2E Simplicity Rule (≤ 3 scenarios per feature surface)
+
+EndToEnd is for golden journeys, not per-AC step-by-step verification. Each feature surface enumerated in the design doc gets at MOST 3 EndToEnd scenarios — typically one per required journey type (`[happy-path]`, `[interruption]`, `[error-recovery]`).
+
+When the design enumerates multiple parallel features (e.g., "1. Copy Selectors  2. Copy Groups"), the 3-scenario budget applies PER feature surface — a two-feature design ships with at most ~6 EndToEnd scenarios, not 12.
+
+When the AC inventory has more AC rows than the 3-per-feature E2E budget, consolidate AC's that share a golden journey into a single E2E scenario with composite tag `[AC1,AC3,AC4,AC5,AC12]`, and move the granular per-AC step-by-step verification into Core Functional Flows. The AC coverage audit recognizes composite tags — every AC's `[AC<N>]` substring is counted as `mapped` regardless of which top layer holds it.
+
+Granular per-step verification belongs in Core Functional Flows. EndToEnd narrates a complete user workflow; Core Functional Flows verifies each design component, destination case, and edge case in detail.
+
+## Feature Surface Coverage Rule
+
+When the design doc lists more than one parallel feature surface (numbered list, "Two features:" framing, or distinct §3.1.x subsections each with its own §5.1 testing-suggestion table), EACH feature surface MUST appear as its own feature-level subcategory under EndToEnd AND Core Functional Flows. Jira AC's are subset evidence — they constrain ONE feature surface at most and DO NOT define the scope ceiling.
+
+Phase 5a's `## Design Feature Inventory Audit` is the gate that catches missing feature surfaces. Phase 6's E2E sizing rule is the gate that catches per-AC E2E bloat. The two rules work together: feature coverage is wide (every feature gets E2E + Core), E2E depth per feature is shallow (≤ 3 golden journeys).
+
 ## Common E2E Anti-Patterns
 
 1. The draft has categories and subcategories but no scenario chain that reaches a visible completion outcome
 2. The journey covers only entry and not completion
 3. The journey omits the relevant completion, exit, or interruption outcome
 4. The journey duplicates functional cases without describing a full user workflow
+5. **(Anchoring-on-Jira anti-pattern)** Every E2E scenario carries a single `[AC<N>]` tag because the author treated the AC list as the scope ceiling — when AC's constrain only one of multiple feature surfaces enumerated in the design doc, the other feature(s) are missing from E2E entirely. Catch this in Phase 5a's `## Design Feature Inventory Audit`.
+6. **(E2E-bloat anti-pattern)** A feature surface has more than 3 EndToEnd scenarios because each AC was expanded into its own E2E entry. Refactor in Phase 6: consolidate AC's into golden journeys using composite tags, move granular verification into Core Functional Flows.
 
 ## Examples
 

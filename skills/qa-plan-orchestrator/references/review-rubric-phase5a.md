@@ -56,6 +56,7 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - `## Knowledge Pack Coverage Audit`
 - `## Cross-Section Interaction Audit`
 - `## Section Review Checklist`
+- `## Design Feature Inventory Audit`
 - `## Blocking Findings`
 - `## Advisory Findings`
 - `## Rewrite Requests`
@@ -259,6 +260,59 @@ When in doubt on round 1, prefer Advisory — the round-2/round-3 promotion path
 - `Knowledge Pack Coverage Audit` rows must cite the concrete `knowledge_pack_row_id` values that were preserved, mapped, gated, or explicitly excluded.
 - `accept` is forbidden while any `interaction_pairs` entry from the active knowledge pack lacks a cross-section scenario audit entry in `## Cross-Section Interaction Audit`.
 - `accept` is forbidden while any `state_transitions` entry from the active knowledge pack lacks a mapped scenario chain (from-state → trigger → to-state → observable outcome) in the plan.
+
+## Design Feature Inventory Audit (REQUIRED)
+
+The `## Design Feature Inventory Audit` table enumerates every top-level feature surface from the design doc and asserts that each has been authored as a feature-level subcategory in the draft. This is the structural counterpart to the AC coverage gate: AC's track jira-side acceptance criteria; the Feature Inventory tracks design-side feature surfaces. When the design enumerates multiple parallel features, the AC list may constrain only one of them and the orchestrator must not silently drop the others.
+
+### When to enumerate multiple feature surfaces
+
+Treat any of the following as evidence that the design lists more than one parallel feature, and emit one row per feature:
+
+- Numbered enumeration in §1 (Introduction): "1. Copy Selectors — …  2. Copy Groups — …"
+- "Two features:" / "Two related capabilities:" framing
+- Distinct §3.1.x subsections each with its own dedicated §5.1 testing-suggestion table
+- Bold capability headings in §1 / §3 paired with their own design rationale paragraphs
+
+When the design has only one feature surface, emit a single row with `disposition = covered`.
+
+### Table format
+
+| feature_id | design_doc_section | feature_name | e2e_subcategory_present | core_subcategory_present | mapped_scenario_titles | disposition |
+| --- | --- | --- | --- | --- | --- | --- |
+| FA | §1.1, §3.1.1, §5.1 #1–#10 | Copy Selectors | yes | yes | Author copies a filter selector… ; Filter selector right-click menu shows Duplicate alongside Copy To… | covered |
+| FB | §1.2, §3.1.2, §3.1.3, §5.1 #11–#22 | Copy Groups | yes | yes | Author copies an entire heterogeneous Free Form group… ; Kebab menu on a Free Form group container shows Copy To… | covered |
+
+Allowed `disposition` values:
+- `covered` — feature surface has at least one EndToEnd scenario AND at least one Core Functional Flows scenario in the draft
+- `partial` — feature surface has scenarios in one of EndToEnd / Core Functional Flows but not both
+- `missing` — feature surface has NO scenarios in any canonical layer
+
+### Acceptance gate
+
+`accept` is forbidden while any row has `disposition = partial` or `disposition = missing`. Each such row becomes a Round-1 blocking finding with id `BF-FEAT-<n>`. The refactor pass must:
+
+1. Author or import a feature-level subcategory under EndToEnd for the missing feature (≤ 3 golden-journey scenarios per the E2E sizing rule).
+2. Author or import detailed Core Functional Flows subcategories for the missing feature covering every design §3 component and §5.1 testing-suggestion row.
+3. Update the Journey Synthesis Table with at least one journey per feature surface.
+
+## AC Consolidation Policy
+
+When the coverage ledger lists more than 3 AC rows, multiple AC's that share a single golden user journey for the same feature surface MAY be consolidated into ONE EndToEnd scenario whose title carries a composite tag:
+
+```
+* <P1> [happy-path] [AC1,AC3,AC4,AC5,AC12] Author copies an entire heterogeneous Free Form group …
+```
+
+The `## Acceptance Criteria Coverage Audit` table accepts any of the following as a valid `mapped` disposition for `AC<N>`:
+
+- A scenario title containing `[AC<N>]` as a single-AC tag
+- A scenario title containing `[AC<N>]` as part of a composite tag `[AC1,AC3,AC4,AC5,AC12]`
+- A `[AC<N>]`-tagged scenario in Core Functional Flows (not only EndToEnd)
+
+The validator counts AC's as mapped when ANY scenario title in the draft contains `[AC<N>]`, regardless of which top layer holds it.
+
+Phase 5a MAY refactor a draft that has one EndToEnd scenario per AC into a consolidated form when the AC's share a golden journey, recording the consolidation in `## Rewrite Requests` and updating Journey Synthesis Table chain segments verbatim. The granular per-AC step-by-step verification that previously lived in EndToEnd MUST be moved to Core Functional Flows (not deleted) so coverage is preserved.
 
 ## Acceptance Criteria Coverage Gate
 
