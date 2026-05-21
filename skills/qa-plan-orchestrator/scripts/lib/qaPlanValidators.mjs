@@ -1,5 +1,5 @@
 import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
-import { findStaleChainTitles, detectScenarioTableColumnMismatch } from './journeySync.mjs';
+import { groupStaleChainTitlesByRow, detectScenarioTableColumnMismatch } from './journeySync.mjs';
 import { validatePreRequisites } from './preRequisitesValidator.mjs';
 
 const REQUIRED_CONTEXT_HEADINGS = [
@@ -75,6 +75,14 @@ const IMPLEMENTATION_TOKENS = [
 
 const ALL_CAPS_ACRONYM_TOKENS = ['DOM', 'API', 'CSS', 'SDK', 'XSS'];
 const ALL_CAPS_ACRONYM_REGEX = new RegExp(`\\b(${ALL_CAPS_ACRONYM_TOKENS.join('|')})\\b`);
+
+// Fixture-name convention: PREFIX_PartA[_PartB...] where PREFIX is at least two
+// uppercase letters. Examples: FX_MultiPageDashboard, USR_DashboardDesigner,
+// PV_RemoveControl_Single, ENV_LibraryWeb2607, DSH_BasicGrid. Tokens matching
+// this pattern are permitted at leaf depth so scenarios can reference fixture
+// rows verbatim, which keeps the dead-fixture sweep (stripDeadFixtures.mjs)
+// from stripping them out of ## Pre-Requisites.
+const FIXTURE_NAME_PATTERN = /^[A-Z]{2,}(_[A-Za-z0-9]+)+$/;
 
 const STOPWORDS = new Set([
   'the',
@@ -326,7 +334,12 @@ function hasCamelCaseImplementationToken(line) {
   const words = (line.match(/\S+/g) || []).map((w) =>
     w.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, ''),
   )
-  return words.some((word) => camelPattern.test(word) && !CAMEL_CASE_PRODUCT_NAME_ALLOWLIST.has(word))
+  return words.some(
+    (word) =>
+      camelPattern.test(word) &&
+      !CAMEL_CASE_PRODUCT_NAME_ALLOWLIST.has(word) &&
+      !FIXTURE_NAME_PATTERN.test(word),
+  )
 }
 
 function hasAllCapsAcronymToken(line) {
@@ -396,6 +409,22 @@ function stripSection(content, heading) {
   const nextMatch = afterStart.search(nextHeadingPattern)
   if (nextMatch === -1) return normalized.slice(0, start).trimEnd()
   return normalized.slice(0, start).trimEnd() + '\n' + normalized.slice(start + heading.length + nextMatch)
+}
+
+/**
+ * Defensively strip any `## Final Self-Check` / `## Self-Check` / `## Pre-Flight Check`
+ * sections from a phase-4a draft. The agent's own pre-flight checklist sometimes leaks
+ * into the output draft; downstream validators then parse each bullet inside the leaked
+ * section as an orphan subcategory and fail with "block is missing a scenario layer".
+ *
+ * Pure — returns a new string. Idempotent.
+ *
+ * @param {string} content - Draft markdown content.
+ * @returns {string} - Content with any self-check sections removed.
+ */
+export function stripSelfCheckSection(content) {
+  const headings = ['## Final Self-Check', '## Self-Check', '## Pre-Flight Check']
+  return headings.reduce((acc, heading) => stripSection(acc, heading), String(content || ''))
 }
 
 function extractRowsForSection(content, heading, minCells) {
@@ -1142,18 +1171,30 @@ export function validateUnresolvedStepHandling(reviewContent, draftContent, rese
 export function validatePhase4aSubcategoryDraft(content) {
   const options = arguments[1] || {};
   const failures = [];
-  const topLayers = topLevelBullets(content);
+  const warnings = [];
+  // Defensively strip any leaked self-check section before scanning structure —
+  // the agent's pre-flight checklist sometimes ends up in the output draft and its
+  // bullets would otherwise be mis-classified as orphan subcategories.
+  const sanitizedContent = stripSelfCheckSection(content)
+  if (sanitizedContent !== normalizeContent(content)) {
+    // Surface the strip so a leaked checklist doesn't silently propagate into later
+    // phases (the final plan should never contain the agent's pre-flight checklist).
+    warnings.push(
+      'Phase 4a draft contained a leaked self-check section that was stripped before validation. Remove the `## Final Self-Check` / `## Self-Check` / `## Pre-Flight Check` section from the draft on disk so it does not propagate to later phases.',
+    );
+  }
+  const topLayers = topLevelBullets(sanitizedContent);
   const leaked = topLayers.filter((label) => CANONICAL_TOP_LAYERS.includes(label));
   if (leaked.length > 0) {
     failures.push(`Phase 4a must stay below canonical top-layer grouping. Found: ${leaked.join(', ')}`);
   }
-  if (stripHtmlComments(content).includes('->')) {
+  if (stripHtmlComments(sanitizedContent).includes('->')) {
     failures.push('Phase 4a draft still contains compressed arrow-chain steps.');
   }
 
   // Strip the Explicit Exclusions section before checking for scenario layers —
   // exclusion bullets are prose items with no nested scenario content by design.
-  const contentWithoutExclusions = stripSection(content, '## Explicit Exclusions')
+  const contentWithoutExclusions = stripSection(sanitizedContent, '## Explicit Exclusions')
   const blocks = nestedBlocks(contentWithoutExclusions);
   if (blocks.length === 0) {
     failures.push('Phase 4a draft must contain at least one subcategory block.');
@@ -1165,22 +1206,23 @@ export function validatePhase4aSubcategoryDraft(content) {
     }
   }
 
-  if (options.requireSupportTrace && !/supporting_issue_summary_/i.test(normalizeContent(content))) {
+  const sanitizedNormalized = normalizeContent(sanitizedContent);
+  if (options.requireSupportTrace && !/supporting_issue_summary_/i.test(sanitizedNormalized)) {
     failures.push('Phase 4a draft is missing support trace evidence for supporting_issue_summary_<feature-id>.md.');
   }
-  if (options.requireResearchTrace && !/deep_research_(synthesis|tavily|confluence)_/i.test(normalizeContent(content))) {
+  if (options.requireResearchTrace && !/deep_research_(synthesis|tavily|confluence)_/i.test(sanitizedNormalized)) {
     failures.push('Phase 4a draft is missing research trace evidence for deep research artifacts.');
   }
   for (const topic of options.requiredTopics || []) {
-    if (topic === 'report_editor_workstation_functionality' && !/workstation/i.test(normalizeContent(content))) {
+    if (topic === 'report_editor_workstation_functionality' && !/workstation/i.test(sanitizedNormalized)) {
       failures.push('Phase 4a draft is missing explicit coverage or exclusion for report_editor_workstation_functionality.');
     }
-    if (topic === 'report_editor_library_vs_workstation_gap' && !/library\s+vs\s+workstation|library-vs-workstation/i.test(normalizeContent(content))) {
+    if (topic === 'report_editor_library_vs_workstation_gap' && !/library\s+vs\s+workstation|library-vs-workstation/i.test(sanitizedNormalized)) {
       failures.push('Phase 4a draft is missing explicit coverage or exclusion for report_editor_library_vs_workstation_gap.');
     }
   }
 
-  return { ok: failures.length === 0, failures, warnings: [] };
+  return { ok: failures.length === 0, failures, warnings };
 }
 
 export function validateCanonicalLayerCompleteness(content, { skipLayers = [] } = {}) {
@@ -1285,8 +1327,86 @@ export function validateContextCoverageAudit(content, requiredEntries = [], opti
   return { ok: failures.length === 0, failures, warnings: [] };
 }
 
-export function validateCoveragePreservationAudit(reviewNotesContent, beforeDraftContent, afterDraftContent) {
+/**
+ * Pure: scan the `## Coverage Preservation Audit` section header for column shape.
+ * Returns a list of failure strings (empty when the header is absent or matches the
+ * expected shape — i.e. each canonical column appears at its expected index, with
+ * synonyms accepted).
+ *
+ * The validator parses the audit by column position (see `parseCoveragePreservationRows`);
+ * when the column order is wrong, downstream errors like "invalid disposition" surface
+ * with no actionable hint. This header check fires a clear up-front diagnostic.
+ *
+ * Synonyms (case-insensitive, underscore/space/hyphen tolerant) are accepted so
+ * older reviews that used shorthand column names still pass.
+ *
+ * Two distinct failure modes:
+ *   1. The first pipe row has NO recognizable column name (likely a missing/header-less
+ *      table). Emits a single "missing or unrecognized" failure and returns immediately.
+ *   2. The header is recognizable but one or more canonical columns appear at the wrong
+ *      index. Emits a per-column failure for each out-of-position column, since the
+ *      column-position-aware downstream parser will read by index and produce misleading
+ *      errors otherwise.
+ */
+const COVERAGE_AUDIT_HEADER_SYNONYMS = [
+  ['rendered_plan_path', 'rendered_path', 'scenario', 'scenario_path', 'plan_path', 'path'],
+  ['prior_round_status', 'prior_status', 'previous_status', 'before_status'],
+  ['current_round_status', 'current_status', 'after_status', 'now_status', 'status'],
+  ['evidence_source', 'evidence', 'source', 'source_evidence', 'citation'],
+  ['disposition', 'verdict', 'action'],
+  ['reason', 'reasoning', 'rationale', 'notes', 'comment'],
+];
+
+function normalizeAuditHeaderCell(cell) {
+  return String(cell || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function findAuditHeaderColumn(normalized, expectedSynonyms) {
+  for (let index = 0; index < normalized.length; index += 1) {
+    if (expectedSynonyms.includes(normalized[index])) return index;
+  }
+  return -1;
+}
+
+function validateCoveragePreservationAuditHeader(reviewNotesContent) {
   const failures = [];
+  const section = getSection(reviewNotesContent, '## Coverage Preservation Audit');
+  if (!section) return failures; // Section is optional in some contexts.
+  for (const rawLine of section.split('\n')) {
+    const trimmed = rawLine.trim();
+    if (!trimmed.startsWith('|')) continue;
+    const cells = trimmed.split('|').slice(1, -1).map((c) => c.trim());
+    if (cells.every((c) => /^[-:]+$/.test(c))) continue; // separator row
+    const normalized = cells.map(normalizeAuditHeaderCell);
+    // Confirm at least one of the canonical synonyms is recognizable; if none,
+    // the row is probably a data row and there is no header at all.
+    const anyRecognizable = COVERAGE_AUDIT_HEADER_SYNONYMS.some(
+      (synonyms) => findAuditHeaderColumn(normalized, synonyms) !== -1,
+    );
+    if (!anyRecognizable) {
+      failures.push(
+        `Coverage Preservation Audit column header missing or unrecognized: expected \`| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |\` (or recognizable synonyms — see references/review-rubric-phase5a.md). First pipe row: \`| ${cells.join(' | ')} |\`.`,
+      );
+      return failures;
+    }
+    // For each canonical column, the column-position-aware validator will read by index.
+    // Emit a per-column failure when the column at that index doesn't match a synonym —
+    // out-of-position columns must be flagged because positional parsing depends on order.
+    for (let index = 0; index < COVERAGE_AUDIT_HEADER_SYNONYMS.length && index < normalized.length; index += 1) {
+      const synonyms = COVERAGE_AUDIT_HEADER_SYNONYMS[index];
+      if (!synonyms.includes(normalized[index])) {
+        failures.push(
+          `Coverage Preservation Audit column ${index + 1} should be \`${synonyms[0]}\` (or a synonym: ${synonyms.slice(1).join(', ') || '—'}), got \`${normalized[index] || '(empty)'}\`. The downstream validator parses by column position (see references/review-rubric-phase5a.md for the worked example).`,
+        );
+      }
+    }
+    return failures; // First pipe row IS the header; stop after checking it.
+  }
+  return failures;
+}
+
+export function validateCoveragePreservationAudit(reviewNotesContent, beforeDraftContent, afterDraftContent) {
+  const failures = validateCoveragePreservationAuditHeader(reviewNotesContent);
   const beforeEntries = parseDraftScenarioEntries(beforeDraftContent);
   const afterEntries = parseDraftScenarioEntries(afterDraftContent);
   const auditRows = parseCoveragePreservationRows(reviewNotesContent);
@@ -1514,11 +1634,38 @@ export function validateSectionReviewChecklist(content) {
     whyBlocking: cells[3],
     requiredAction: cells[4],
   }));
-  const rewriteRows = extractRowsForSection(content, '## Rewrite Requests', 5);
+  // Rewrite requests have two accepted shapes: the recommended `| finding_id | rewrite_summary |`
+  // (2 cells) and the legacy `| step | section | scenario | required_action | notes |` form
+  // (5+ cells). A mixed table — or rows with 3-4 cells — is ambiguous and is rejected with
+  // a clear error so the malformed table can't silently pass BF↔rewrite pairing.
+  const allRewriteRows = extractRowsForSection(content, '## Rewrite Requests', 2);
+  const widths = new Set(allRewriteRows.map((cells) => (cells.length >= 5 ? '5+' : String(cells.length))));
+  const allTwoCol = widths.size === 1 && widths.has('2');
+  const allWideCol = widths.size === 1 && widths.has('5+');
+  if (allRewriteRows.length > 0 && !allTwoCol && !allWideCol) {
+    failures.push(
+      'Rewrite Requests table has inconsistent column widths. Use either the 2-column form `| finding_id | rewrite_summary |` or the legacy 5+-column form `| step | section | scenario | required_action | notes |` — do not mix shapes.',
+    );
+  }
+  const rewriteRows = allRewriteRows;
   for (const finding of blockingRows.filter((row) => row.findingId && row.findingId.toLowerCase() !== 'none')) {
-    if (!rewriteRows.some((cells) => normalizeContent(cells.join(' ')).toLowerCase().includes(finding.requiredAction.toLowerCase()))) {
-      failures.push(`Blocking finding ${finding.findingId} must have a matching rewrite request.`);
+    // Path 1 (recommended): row-id pairing — any rewrite-request row whose first cell equals the BF-N id.
+    const findingIdLower = String(finding.findingId || '').toLowerCase().trim();
+    const hasIdMatch = rewriteRows.some((cells) =>
+      String(cells[0] || '').toLowerCase().trim() === findingIdLower,
+    );
+    if (hasIdMatch) continue;
+    // Path 2 (legacy): required-action substring pairing.
+    const requiredActionLower = String(finding.requiredAction || '').toLowerCase();
+    if (
+      requiredActionLower &&
+      rewriteRows.some((cells) =>
+        normalizeContent(cells.join(' ')).toLowerCase().includes(requiredActionLower),
+      )
+    ) {
+      continue;
     }
+    failures.push(`Blocking finding ${finding.findingId} must have a matching rewrite request (either same BF-id as row's first cell, or the required-action text inside a rewrite-request row).`);
   }
   return { ok: failures.length === 0, failures, warnings: [] };
 }
@@ -1947,9 +2094,19 @@ export function validateJourneySynthesisTablePreservation(beforeContent, afterCo
     return { ok: false, failures, warnings };
   }
 
-  for (const { missingTitle, suggestion } of findStaleChainTitles(afterContent)) {
-    const hint = suggestion ? ` — did you mean "${suggestion}"?` : '';
-    failures.push(`Journey Synthesis Table chain references scenario "${missingTitle}" which no longer exists in the draft${hint}`);
+  for (const row of groupStaleChainTitlesByRow(afterContent)) {
+    const segments = row.staleSegments
+      .map((seg) => {
+        const hint = seg.suggestion ? ` — did you mean "${seg.suggestion}"?` : ' — no close match found';
+        return `  - ${seg.chainKind}: "${seg.missingTitle}"${hint}`;
+      })
+      .join('\n');
+    const journeyLabel = row.journey_name ? ` ("${row.journey_name}")` : '';
+    const count = row.staleSegments.length;
+    const plural = count === 1 ? '' : 's';
+    failures.push(
+      `Journey Synthesis Table row ${row.rowIndex + 1}${journeyLabel} has ${count} stale chain reference${plural}; each segment must be a verbatim scenario title from the current draft (see references/journey-synthesis-contract.md):\n${segments}`,
+    );
   }
 
   return { ok: failures.length === 0, failures, warnings };

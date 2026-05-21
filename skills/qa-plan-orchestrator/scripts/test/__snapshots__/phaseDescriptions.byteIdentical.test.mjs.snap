@@ -138,7 +138,23 @@ Read the following source evidence artifacts completely before drafting — thes
 - <RUN_DIR>/context/coverage_ledger_FEAT1.md — this is the floor (minimum coverage), NOT the ceiling
 - <RUN_DIR>/context/knowledge_pack_summary_FEAT1.md and knowledge_pack_retrieval_FEAT1.md (when a knowledge pack is active)
 
+If \`<RUN_DIR>/context/validator_feedback_phase4a_FEAT1.md\` exists, the previous attempt of this phase failed post-validation; read it in full and address every listed failure before authoring this round's draft. The file lists the exact validator labels and per-check failure messages from the prior attempt.
+
 Then write a COMPREHENSIVE subcategory-only QA draft at <RUN_DIR>/drafts/qa_plan_phase4a_r1.md.
+
+## Required: H1 metadata header format
+
+The very first lines of the draft are an H1 title followed by a metadata header. The metadata header MUST be a markdown table of the form \`| Field | Value |\`. Bulleted metadata (\`- Feature: …\`, \`- Target Release: …\`) is FORBIDDEN — the downstream validator interprets each bullet as a top-level subcategory and fails the draft with "block is missing a scenario layer". Worked example:
+
+    # Feature QA Plan (<FEATURE_ID>)
+
+    | Field | Value |
+    | --- | --- |
+    | Feature | <feature title> |
+    | Target Release | <release version> |
+    | Primary Surface | <library / workstation / web> |
+
+Use the table form. Always.
 
 ## Required: Pre-Requisites section
 
@@ -153,6 +169,8 @@ descriptive fixture names that scenarios will reference verbatim (e.g., \`DSH_Ba
 \`PV_RemoveControl_Single\`, \`USR_Owner\`). Do NOT include real MicroStrategy object IDs
 unless explicitly provided in the evidence — fixture creation is downstream and IDs are
 assigned at creation time.
+
+Each \`### …\` subsection of \`## Pre-Requisites\` MUST contain a markdown table (header row \`| Fixture Name | Shape Description | Purpose |\` or a fit-for-purpose variant). Bulleted fixture entries (\`- Test dashboard FX_MultiPageDashboard — …\`) are FORBIDDEN — each bullet is read as a subcategory and fails validation.
 
 For each fixture, include in the table the fixture name, a minimal shape description,
 and (for Personal Views or other captured-state objects) the captured manipulations.
@@ -185,6 +203,10 @@ Banned implementation tokens (validateExecutableSteps at qaPlanValidators.mjs:81
 - "renderproxy", "updatefuncreactcomponent"
 And the following all-caps acronyms ANYWHERE in leaf lines: DOM, API, CSS, SDK, XSS. Spell them out ("document object", "programmatic entry point", "style sheet", "software development kit", "cross-site scripting") or remove the detail entirely.
 
+ADDITIONALLY — camelCase heuristic: any whitespace-bounded token at leaf depth that matches the regex \`/[a-z]+[A-Z][A-Za-z0-9]+/\` (a lowercase run, then an uppercase letter, then more letters/digits — e.g. \`VirtualGroup\`, \`responsiveBehavior\`, \`onItemClick\`) is rejected as implementation-heavy wording. The allowlist is defined in \`CAMEL_CASE_PRODUCT_NAME_ALLOWLIST\` in qaPlanValidators.mjs — it currently contains Apple product names (iPhone/iPad/iOS/macOS/iCloud/iMessage/iWatch), MicroStrategy, well-known brands (eBay/LinkedIn/GitHub/YouTube/PowerPoint/OpenAI/ChatGPT), and language/database names (JavaScript/TypeScript/PostgreSQL/MySQL/MongoDB). Anything outside that set fails even if it is not in the explicit banned list above. Brands NOT in the allowlist (e.g. \`PowerBI\`, \`OneDrive\`) will be rejected — check qaPlanValidators.mjs before assuming a brand is permitted. If you need to reference an internal identifier like \`VirtualGroup\` at leaf depth, rewrite as user-observable language ("the virtual-group header", "the group container three-dot menu").
+
+Fixture-name exception: tokens matching the fixture-name convention \`/^[A-Z]{2,}(_[A-Za-z0-9]+)+$/\` (e.g. \`FX_MultiPageDashboard\`, \`USR_DashboardDesigner\`, \`PV_RemoveControl_Single\`, \`ENV_LibraryWeb2607\`, \`DSH_BasicGrid\`) ARE PERMITTED at leaf depth. Use them verbatim when the leaf step needs to identify a specific fixture row declared in \`## Pre-Requisites\` — the dead-fixture sweep (\`stripDeadFixtures.mjs\`) only keeps a fixture row when its name appears somewhere in the draft body, so verbatim references at leaf depth are the mechanism that prevents fixtures from being stripped. (Prefer role-language at leaf depth when the scenario does not need to disambiguate which specific fixture is used — keep fixture identifiers for scenarios that actually depend on the specific shape.)
+
 Translation guidance — turn every service/component name into an observable action, not another noun: instead of "the report authoring service throws an origin-check error", say "the authoring view fails to load and the user sees an origin-check error". Instead of "call the public programmatic entry for the authoring", say "a page outside Workstation opens the authoring component and it refuses to load".
 
 Negative-example trap: do NOT write banned identifiers at leaf depth even as negative examples ("not \`newReportWithApplication\`", "no raw \`internalKey\`", "not seeing \`EmbedPageManager\`", etc.). The validator is a pure substring scan — it does not understand negation, backticks, or parenthetical asides. If you need to assert that a raw internal token is NOT visible to the user, phrase it generically: "no untranslated placeholder text is visible", "the raw English key is not shown", "the internal routing identifier never reaches the title bar". Save the specific token name for the subcategory title at indent 4 if you must reference it.
@@ -212,14 +234,18 @@ After identifying user journeys, emit a literal \`## Journey Synthesis Table\` h
 
     journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification
 
-See references/journey-synthesis-contract.md for format rules and N/A justification patterns. The \`## Journey Synthesis Table\` heading is preserved verbatim through later phases — if the heading is missing at phase4a, phase4a re-runs.
+See references/journey-synthesis-contract.md for the full contract — format rules, N/A justification patterns, and the row-preservation invariant.
 
-Concrete example row (use the Unicode arrow "→" U+2192, NOT the ASCII "->" digraph):
-| Edit embedded report | Open report → Edit cell → Save draft | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |
+VERBATIM CHAIN-SEGMENT RULE (mandatory, source of phase-4b/5a chain-validation failures when violated): every \`→\`-separated segment in a \`happy_path_chain\` / \`interruption_chain\` / \`recovery_chain\` cell MUST be a **verbatim scenario title** from this same draft. "Scenario title" means the text after the \`<P?>\` priority tag on a \`* <P?> …\` bullet, including any \`[AC<N>]\` prefix preserved exactly. Prose chain segments ("Open dashboard in design mode → open three-dot menu …") are forbidden — the chain is a manifest of scenario IDs, not a re-narration. When a journey has no link for a chain (no interruption case, no recovery case), use a single em-dash \`—\` (or \`N/A\`) for the entire cell and document the reason in \`na_justification\`. Do NOT write descriptive prose stubs.
+
+Concrete example row (use the Unicode arrow "→" U+2192, NOT the ASCII "->" digraph; every chain segment is a verbatim scenario title that also appears as \`* <P?> …\` elsewhere in the draft):
+
+| Edit embedded report | [AC1] Open report and edit cell → [AC1] Save draft preserves edit → Last-edited timestamp updates | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |
 
 CRITICAL — no ASCII arrows anywhere in the draft. validatePhase4aSubcategoryDraft (qaPlanValidators.mjs:1017) fails the draft the moment it sees the literal two-character sequence "->" (dash + greater-than). Use the Unicode arrow "→" (U+2192) or the plain word "then" in every chain step, including rows of the Journey Synthesis Table. Search the finished draft for "->" before signalling completion; if any match, replace each with "→" or "then".
 
 MANDATORY FINAL CHECKLIST before writing <RUN_DIR>/drafts/qa_plan_phase4a_r1.md:
+(The checklist below is for your own pre-flight verification only. DO NOT copy it into the output draft as a \`## Final Self-Check\` / \`## Self-Check\` / \`## Pre-Flight Check\` section — the validator strips trailing self-check sections defensively but the canonical output draft contains only the QA plan content. Any bullets inside such a leaked section would otherwise be parsed as orphan subcategories and fail validation.)
 - [ ] The draft contains \`## Journey Synthesis Table\` as a literal \`## \` heading (copy verbatim — no h3, no renaming).
 - [ ] \`## Journey Synthesis Table\` has at least one data row following the pipe-delimited header (\`| journey_name | … |\`); an empty table fails the post-validator at qaPlanValidators.mjs:1730.
 - [ ] Every journey identified in the draft appears as its own row; if a journey has no interruption or recovery path, fill the column with an N/A justification rather than leaving the row out.
@@ -266,6 +292,8 @@ Preflight before you write or return any artifact:
 - Prefer user-observable wording over implementation-heavy wording in executable scenarios.
 
 Task:
+If <RUN_DIR>/context/validator_feedback_phase4b_FEAT1.md exists, the previous attempt of this phase failed post-validation; read it in full and address every listed failure before authoring this round's draft. The file lists the exact validator labels and per-check failure messages from the prior attempt.
+
 Read <RUN_DIR>/drafts/qa_plan_phase4a_r1.md, group Phase 4a output into canonical top-layer labels, preserve subcategory and scenario granularity, and write <RUN_DIR>/drafts/qa_plan_phase4b_r1.md. Grouping and refactor may not silently shrink coverage. If a scenario does not fit a canonical layer, keep the local grouping and add an explicit HTML exception comment. Few-shot cleanup belongs to Phase 6, not this phase. You may do one bounded supplemental research pass when grouping evidence is insufficient.
 
 Subcategory cohesion rule: when a Phase 4a subcategory has scenarios touching multiple concerns (e.g., happy path + error states), keep the entire subcategory under ONE canonical top layer based on its primary concern. Do not split a Phase 4a subcategory across multiple top layers. Exception: em-dash variant subcategories (e.g., "File Type Validation — Supported Types" vs "File Type Validation — Unsupported Extensions") are distinct subcategories and may go to different top layers. Read the subcategory cohesion rule in references/phase4b-contract.md.
@@ -274,7 +302,20 @@ Standard QA checklist: after grouping all Phase 4a scenarios, append the followi
 
 CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, or internal API tokens at leaf depth. When retitling scenarios during grouping, keep title token overlap with the Phase 4a entry above 50% to preserve coverage traceability.
 
-Canonical top-layer list (every one MUST appear as a top-level bullet): EndToEnd, Core Functional Flows, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions. Every canonical layer MUST appear as a top-level \`- <Label>\` node; omission is a validator failure, not a stylistic choice.
+Canonical top-layer list (every one MUST appear as a top-level bullet). The full list, with the rationale for each layer so you can construct a meaningful stub when evidence is thin:
+
+- \`EndToEnd\` — end-to-end user journeys with happy-path / interruption / error-recovery variants. When no concrete E2E flow is in evidence, emit at least one stub scenario that references the most representative user journey from the \`## Journey Synthesis Table\`, or document the omission rationale in \`Out of Scope / Assumptions\`.
+- \`Core Functional Flows\` — primary feature surfaces and their happy-path operations. Always populated from Phase 4a scenarios; never empty for a user-facing feature.
+- \`Error Handling / Recovery\` — the user-visible failure modes and how the feature recovers. When evidence describes no failure cases, emit a stub explaining "no recoverable failure modes identified in evidence" and add the rationale to \`Out of Scope / Assumptions\`.
+- \`Regression / Known Risks\` — areas that historically broke when this surface changed (review jira_related_issues, deep research, and the coverage ledger's regression rows). When no regressions are flagged, emit a stub scenario for the closest related risk OR explicitly document "no historical regressions identified".
+- \`Compatibility\` — version-range / platform / browser combinations the feature must support. ALWAYS populated for user-facing features — at minimum, include the release version range as a stub scenario referencing \`references/standard-qa-checklist.md\`. Omitting Compatibility (the QPO-7 regression) is a hard validator failure.
+- \`Security\` — privilege boundaries, cross-tenant access, auth flows. Emit a stub scenario for the privilege model when no security-flavored evidence is present, or document an exclusion.
+- \`i18n\` — locale-aware verification for any user-visible strings added or changed in this release. When the feature has no UI strings, emit a stub: "no user-visible string changes — i18n verification limited to existing locale parity".
+- \`Accessibility\` — keyboard navigation, screen reader behavior, contrast. Emit a stub when no a11y-specific evidence is present; do not omit.
+- \`Performance / Resilience\` — latency targets, large-dataset behavior, resilience to network or backend disruption. Emit a stub when no performance budget is documented.
+- \`Out of Scope / Assumptions\` — explicit exclusions and the rationale for any canonical layer that is stubbed out. ALWAYS populated; never empty.
+
+Every canonical layer MUST appear as a top-level \`- <Label>\` node — omission is a validator failure, not a stylistic choice. When a layer has no direct evidence in Phase 4a or supplemental sources, emit either (a) a single stub scenario with a generic verification chain referencing \`references/standard-qa-checklist.md\` (preferred for Compatibility, Platform, Pendo, UI Responsive), or (b) an explicit rationale row inside \`Out of Scope / Assumptions\` that names the layer and explains why it is intentionally empty. Never silently drop the layer.
 
 Scenario-level plain-prose rule: Product and platform names at scenario-level (indent-8 \`* <P...>\` bullets) must use plain prose — write \`iOS app\`, \`Android device\`, \`Workstation client\` — not \`iOS\`, \`Android\` as bare tokens. This complements the existing leaf-level (indent≥12) implementation-token rule; bare tokens at scenario-level fail validateExecutableSteps just as they do at leaf level.
 
@@ -350,6 +391,16 @@ Begin review_notes_FEAT1.md with a ## Artifact Inventory block formatted as:
   - ...
 
 One top-level bullet per artifact file, one sub-bullet per ## heading found in that file. This forces enumeration before auditing. Example: artifact_lookup has 13 sections → inventory lists 13 sub-bullets → review_notes must contain 13 coverage rows.
+
+CONTEXT ARTIFACT COVERAGE AUDIT ROW GRANULARITY: emit ONE \`## Context Artifact Coverage Audit\` row per \`(artifact_path, ## section)\` pair enumerated in the Artifact Inventory above. Files with no \`## \` headings use \`(document)\` as the artifact_section. The validator counts rows per pair — fewer rows than the inventory contains is a hard failure.
+
+COVERAGE PRESERVATION AUDIT COLUMN HEADER: the table header MUST be \`| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |\`. The \`disposition\` column accepts \`pass\` or \`rewrite_required\`. Do not put \`present\`/\`drift\` in the disposition column or \`pass\`/\`rewrite_required\` in \`current_round_status\` — see references/review-rubric-phase5a.md for the worked example.
+
+SECTION REVIEW CHECKLIST FORMAT: the table header MUST be \`| section | checkpoint | status | evidence | required_action |\` with one row per canonical top-layer section. Use checkpoint tokens \`Checkpoint 1\` … \`Checkpoint 14\` (or \`supporting_context_and_gap_readiness\`). When \`status = fail\`, \`required_action\` MUST be non-empty.
+
+BLOCKING FINDINGS ↔ REWRITE REQUESTS PAIRING: every \`BF-N\` row in \`## Blocking Findings\` MUST be paired in \`## Rewrite Requests\`. The recommended format is to use the same \`BF-N\` id as the first cell of the rewrite-request row (cleanest). The legacy required-action-substring pairing is still accepted but error-prone — prefer the BF-id form.
+
+FINDING TIERING (Round 1 vs Round 2+): use \`## Blocking Findings\` only for items that BLOCK round 1 (validator failures, acceptance-gate violations, missing AC mappings). Recoverable taxonomy concerns, fixture rename suggestions, and missing Out-of-Scope rationale rows go in \`## Advisory Findings\` on round 1 — they may be promoted to blocking on round 2 if unresolved. See references/review-rubric-phase5a.md "Finding Tiering Policy" for the full tier table.
 
 Then: read every intermediate context artifact already present under <RUN_DIR>/context, audit <RUN_DIR>/context/artifact_lookup_FEAT1.md with a section-by-section review, refactor <RUN_DIR>/drafts/qa_plan_phase4b_r1.md, and write <RUN_DIR>/context/review_notes_FEAT1.md, <RUN_DIR>/context/review_delta_FEAT1.md, and <RUN_DIR>/drafts/qa_plan_phase5a_r1.md. Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it. The pass must preserve or enrich evidence-backed coverage, self-review against the Phase 5a rubric, may do one bounded supplemental research pass when evidence is insufficient, and must end with an explicit review_delta disposition of either accept or return phase5a.
 

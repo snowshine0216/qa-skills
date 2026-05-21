@@ -48,7 +48,7 @@ describe('runValidations', () => {
         { label: 'phase4a draft', result: { ok: false, failures: ['banned phrase'], warnings: [] } },
       ]
       await expect(runValidations('phase4a', runDir, checks))
-        .rejects.toThrow(/phase4a subcategory draft validation failed: missing top layer/)
+        .rejects.toThrow(/HALT_REASON: validation-failed[\s\S]*phase4a subcategory draft: missing top layer/)
 
       const record = JSON.parse(readFileSync(join(runDir, 'eval', 'phase4a_post_validation.json'), 'utf8'))
       expect(record.ok).toBe(false)

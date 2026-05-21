@@ -22,6 +22,8 @@ Do not introduce canonical top-layer grouping in this phase.
 
 ## Required Structure
 
+- H1 title plus `| Field | Value |` metadata table (NOT a bulleted header — bullets are parsed as orphan subcategories and fail validation)
+- `## Pre-Requisites` section with each `### …` subsection containing a markdown table (NOT a bulleted list)
 - central topic
 - subcategory
 - scenario
@@ -34,6 +36,24 @@ Do not introduce canonical top-layer grouping in this phase.
 - compressed `A -> B -> C` bullets
 - verification text mixed into action bullets
 - fixture identifiers (any token shaped like `PREFIX_Name`, e.g. `RPT_NoFilter`, `USR_Editor`, `ATTR_LargeElementCount`, `HIER_Geography`, `DSH_BasicGrid`) appearing verbatim inside action step bullets — describe the object by its **role** instead
+- bulleted metadata header (`- Feature: …`) — must be a `| Field | Value |` table
+- bulleted Pre-Requisites entries — each subsection must contain a markdown table
+- trailing `## Final Self-Check` / `## Self-Check` / `## Pre-Flight Check` sections leaked from the agent's pre-flight checklist — the validator strips them, but the canonical draft contains only QA plan content
+
+## Implementation-Heavy Wording Rules
+
+`validateExecutableSteps` rejects leaf-level lines that contain:
+
+- Any explicit banned token (`service`, `bridge api`, `bridge function`, `internal api`, `hook`, `sdk`, `renderproxy`, `updatefuncreactcomponent`) — case-insensitive substring match.
+- Any of the all-caps acronyms `DOM`, `API`, `CSS`, `SDK`, `XSS` as a whole word.
+- Any whitespace-bounded token matching the camelCase heuristic `/[a-z]+[A-Z][A-Za-z0-9]+/` (lowercase run → uppercase letter → more letters/digits — e.g. `VirtualGroup`, `responsiveBehavior`). The allowlist is `CAMEL_CASE_PRODUCT_NAME_ALLOWLIST` in `qaPlanValidators.mjs`; consult that constant for the authoritative set. Brands not on that list (e.g. `PowerBI`, `OneDrive`) are NOT exempt — they are rejected at leaf depth.
+- The other exception is the **fixture-name convention** `/^[A-Z]{2,}(_[A-Za-z0-9]+)+$/` — tokens like `FX_MultiPageDashboard`, `USR_DashboardDesigner`, `PV_RemoveControl_Single`, `ENV_LibraryWeb2607`, `DSH_BasicGrid` are permitted at leaf depth so scenarios can reference fixture rows verbatim. The dead-fixture sweep (`stripDeadFixtures.mjs`) only keeps a `## Pre-Requisites` row when its name appears somewhere in the draft body; verbatim leaf-step references are the mechanism that protects fixtures from being stripped.
+
+Translation rule: rewrite implementation identifiers as user-observable language at leaf depth. Reserve the identifier for the subcategory title at indent 4 if it must appear at all.
+
+## Journey Synthesis Table Format
+
+See `references/journey-synthesis-contract.md`. The most-violated rule is the **verbatim chain-segment rule** — every `→`-separated segment in any chain cell MUST be a verbatim scenario title from the same draft (the text after the `<P?>` priority tag, with any `[ACn]` prefix preserved exactly). Prose chain segments produce 50+ downstream validator errors when later phases run.
 
 ## Embedded Scaffold
 

@@ -119,6 +119,37 @@ export function detectScenarioTableColumnMismatch(section, rows) {
 }
 
 /**
+ * Group `findStaleChainTitles` output by row so a single broken row produces
+ * one diagnostic listing every unmatched segment, instead of one diagnostic
+ * per `→`-separated segment. Each result includes the row's `journey_name`
+ * for operator-friendly error messages.
+ *
+ * @param {string} content - Current draft markdown content
+ * @returns {{ rowIndex: number, journey_name: string, staleSegments: { chainKind: string, missingTitle: string, suggestion: string|null }[] }[]}
+ */
+export function groupStaleChainTitlesByRow(content) {
+  const stale = findStaleChainTitles(content)
+  if (stale.length === 0) return []
+  const sectionRows = parseJstRows(extractJstSection(content))
+  const byIndex = new Map()
+  for (const entry of stale) {
+    if (!byIndex.has(entry.rowIndex)) {
+      byIndex.set(entry.rowIndex, {
+        rowIndex: entry.rowIndex,
+        journey_name: sectionRows[entry.rowIndex]?.journey_name ?? '',
+        staleSegments: [],
+      })
+    }
+    byIndex.get(entry.rowIndex).staleSegments.push({
+      chainKind: entry.chainKind,
+      missingTitle: entry.missingTitle,
+      suggestion: entry.suggestion,
+    })
+  }
+  return [...byIndex.values()].sort((a, b) => a.rowIndex - b.rowIndex)
+}
+
+/**
  * Find JST chain segments whose titles are absent from the current draft's
  * scenario list. Journey-step labels that were never scenario titles are allowed.
  *

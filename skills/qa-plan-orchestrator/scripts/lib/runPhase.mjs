@@ -966,7 +966,13 @@ async function postValidatePhase5a(featureId, runDir, state) {
   const afterContent = await readRequiredText(afterPath)
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
   if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(reviewDeltaContent)) {
-    throw new Error('phase5a requires the latest draft to differ from the input draft when verdict is not accept')
+    throw new Error(formatStructuredHalt({
+      phaseId: 'phase5a',
+      reason: 'phase5a-no-diff',
+      expectedInput: beforePath,
+      expectedOutput: `${afterPath} (must differ from EXPECTED_INPUT when the disposition is not 'accept')`,
+      nextAction: `Either edit ${afterPath} to address findings in context/review_notes_${featureId}.md, or set the Final Disposition in context/review_delta_${featureId}.md to '- accept', then run with --resume.`,
+    }))
   }
 
   const auditReqs = await listContextAuditRequirements(runDir, featureId)
@@ -1019,7 +1025,13 @@ async function postValidatePhase5b(featureId, runDir, state) {
   ])
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
   if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(checkpointDeltaContent)) {
-    throw new Error('phase5b requires the latest draft to differ from the input draft when verdict is not accept')
+    throw new Error(formatStructuredHalt({
+      phaseId: 'phase5b',
+      reason: 'phase5b-no-diff',
+      expectedInput: beforePath,
+      expectedOutput: `${draftPath} (must differ from EXPECTED_INPUT when the disposition is not 'accept')`,
+      nextAction: `Either edit ${draftPath} to address findings in context/checkpoint_audit_${featureId}.md, or set the Final Disposition in context/checkpoint_delta_${featureId}.md to '- accept', then run with --resume.`,
+    }))
   }
 
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
@@ -1102,6 +1114,71 @@ async function writePostValidationRecord(runDir, phaseId, validators) {
   )
 }
 
+/**
+ * Pure: build a standardized halt block (QPO-14). The block format is
+ *
+ *   HALT_REASON: <reason>
+ *   PHASE: <phaseId>
+ *   EXPECTED_INPUT: <path>           (optional)
+ *   EXPECTED_OUTPUT: <path + note>   (optional)
+ *   NEXT_ACTION: <verb-led sentence>  (optional)
+ *
+ *   VALIDATOR_FAILURES:               (when failures.length > 0)
+ *     - first failure
+ *     - second failure
+ *
+ * Use this to throw structured halt errors and to write the on-disk halt
+ * artifact (`halt_<phase>.md`). The format is stable for tooling to parse.
+ */
+export function formatStructuredHalt({ phaseId, reason, expectedInput, expectedOutput, nextAction, failures = [] } = {}) {
+  const lines = [`HALT_REASON: ${reason || 'unknown'}`, `PHASE: ${phaseId || 'unknown'}`]
+  if (expectedInput) lines.push(`EXPECTED_INPUT: ${expectedInput}`)
+  if (expectedOutput) lines.push(`EXPECTED_OUTPUT: ${expectedOutput}`)
+  if (nextAction) lines.push(`NEXT_ACTION: ${nextAction}`)
+  const failureList = Array.isArray(failures) ? failures.filter((line) => String(line || '').trim().length > 0) : []
+  if (failureList.length > 0) {
+    lines.push('', 'VALIDATOR_FAILURES:')
+    for (const failure of failureList) lines.push(`  - ${failure}`)
+  }
+  return lines.join('\n')
+}
+
+async function safeReadFeatureId(runDir) {
+  try {
+    const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
+    return String(task?.feature_id || '').trim()
+  } catch {
+    return ''
+  }
+}
+
+async function writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures }) {
+  // The agent reads this on the next --resume attempt; the path is referenced
+  // from phase 4a / phase 4b prompts.
+  const safeFeatureId = featureId || 'unknown'
+  const contextDir = join(runDir, 'context')
+  await mkdir(contextDir, { recursive: true })
+  const path = join(contextDir, `validator_feedback_${phaseId}_${safeFeatureId}.md`)
+  const body = [
+    `# Validator feedback — ${phaseId} (${safeFeatureId})`,
+    '',
+    `Last attempt failed the post-validation pass at \`${new Date().toISOString()}\`. Read each failure below and fix it before the next attempt.`,
+    '',
+    '## Failures',
+    '',
+    ...failures.map((failure) => `- ${failure}`),
+    '',
+  ].join('\n')
+  await writeFile(path, body, 'utf8')
+  return path
+}
+
+async function writeHaltArtifact({ runDir, phaseId, structuredHalt }) {
+  const path = join(runDir, `halt_${phaseId}.md`)
+  await writeFile(path, `# Halt — ${phaseId}\n\n\`\`\`\n${structuredHalt}\n\`\`\`\n`, 'utf8')
+  return path
+}
+
 // Accumulating validator runner. Mirrors assertValidation semantics (prints
 // warnings, throws first failure) but also writes a structured post-validation
 // record under <runDir>/eval/<phaseId>_post_validation.json so the eval harness
@@ -1122,10 +1199,25 @@ export async function runValidations(phaseId, runDir, checks) {
     }
   }
   await writePostValidationRecord(runDir, phaseId, validators)
-  const firstFailure = checks.find(({ result }) => !result.ok)
-  if (firstFailure) {
-    throw new Error(`${firstFailure.label} validation failed: ${firstFailure.result.failures.join('; ')}`)
-  }
+  const failedChecks = checks.filter(({ result }) => !result.ok)
+  if (failedChecks.length === 0) return
+
+  // QPO-13 / QPO-14: write structured feedback artifacts the agent can read on
+  // the next --resume attempt, and throw a halt error formatted for operator
+  // readability (HALT_REASON / PHASE / NEXT_ACTION + the full failure list).
+  const labelledFailures = failedChecks.flatMap(({ label, result }) =>
+    (result.failures || []).map((failure) => `${label}: ${failure}`),
+  )
+  const featureId = await safeReadFeatureId(runDir)
+  const feedbackPath = await writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures: labelledFailures })
+  const structuredHalt = formatStructuredHalt({
+    phaseId,
+    reason: 'validation-failed',
+    nextAction: `Read ${feedbackPath} for the per-check failure list, address every item, then re-run with --resume.`,
+    failures: labelledFailures,
+  })
+  await writeHaltArtifact({ runDir, phaseId, structuredHalt })
+  throw new Error(structuredHalt)
 }
 
 function assertValidation(result, label, advisoryContext = null) {

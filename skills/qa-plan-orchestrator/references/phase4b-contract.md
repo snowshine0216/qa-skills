@@ -28,16 +28,47 @@ Group the Phase 4a draft into the canonical top-layer taxonomy without merging a
 
 ## Canonical Top Layer
 
-- `EndToEnd`
-- `Core Functional Flows`
-- `Error Handling / Recovery`
-- `Regression / Known Risks`
-- `Compatibility`
-- `Security`
-- `i18n`
-- `Accessibility`
-- `Performance / Resilience`
-- `Out of Scope / Assumptions`
+Every canonical layer below MUST appear as a top-level `- <Label>` node in the Phase 4b draft. Omitting a layer (the most-common one omitted is `Compatibility`) is a hard validator failure — emit either a stub scenario or an explicit `Out of Scope / Assumptions` rationale, never silently drop the layer.
+
+| Layer | One-line rationale | Stub strategy when evidence is thin |
+| --- | --- | --- |
+| `EndToEnd` | end-to-end user journeys with happy / interruption / error-recovery variants | one stub scenario referencing the most representative `## Journey Synthesis Table` row |
+| `Core Functional Flows` | primary surfaces and happy-path operations | always populated for user-facing features |
+| `Error Handling / Recovery` | user-visible failure modes and recovery | stub: "no recoverable failure modes identified in evidence" + Out-of-Scope rationale |
+| `Regression / Known Risks` | historically-fragile areas around this surface | stub citing the closest related risk OR "no historical regressions identified" |
+| `Compatibility` | version-range / platform / browser combinations | minimum: release-version stub referencing `references/standard-qa-checklist.md` |
+| `Security` | privilege boundaries, cross-tenant access, auth | stub describing the privilege model OR Out-of-Scope rationale |
+| `i18n` | locale-aware verification of changed UI strings | stub: "no user-visible string changes — locale parity check only" |
+| `Accessibility` | keyboard navigation, screen reader, contrast | stub for the primary surface OR Out-of-Scope rationale |
+| `Performance / Resilience` | latency, large-dataset, network resilience | stub citing the primary surface's performance budget |
+| `Out of Scope / Assumptions` | explicit exclusions and stub rationale | always populated; never empty |
+
+## Stub-When-No-Evidence Rule
+
+When a canonical layer has no direct evidence in Phase 4a or supplemental sources, emit one of:
+
+1. **Stub scenario** — a single scenario bullet referencing `references/standard-qa-checklist.md` (preferred for Compatibility, Platform, Pendo, UI Responsive):
+
+   ```md
+   - Compatibility
+       * <P2> Release version compatibility check
+           - Run the standard compatibility matrix from references/standard-qa-checklist.md
+               - Confirm the feature works on each supported version
+                   - All matrix cells pass without regression
+   ```
+
+2. **Out-of-Scope rationale** — a row under `Out of Scope / Assumptions` naming the layer and explaining why it is intentionally empty:
+
+   ```md
+   - Out of Scope / Assumptions
+       - Layer Stubs
+           * <P3> i18n is intentionally empty
+               - No user-visible string changes in this release
+                   - Locale parity is exercised by the standard regression pass
+                       - No feature-specific i18n verification needed
+   ```
+
+Either form satisfies `validateCanonicalLayerCompleteness`; neither requires a `top_layer_exception` HTML comment because the layer label itself IS canonical.
 
 ## Layering Rules
 

@@ -13,7 +13,23 @@ export function buildPhase4aDescription({ featureId, runDir, paths, task, featur
 - ${runDir}/context/coverage_ledger_${featureId}.md — this is the floor (minimum coverage), NOT the ceiling
 - ${runDir}/context/knowledge_pack_summary_${featureId}.md and knowledge_pack_retrieval_${featureId}.md (when a knowledge pack is active)
 
+If \`${runDir}/context/validator_feedback_phase4a_${featureId}.md\` exists, the previous attempt of this phase failed post-validation; read it in full and address every listed failure before authoring this round's draft. The file lists the exact validator labels and per-check failure messages from the prior attempt.
+
 Then write a COMPREHENSIVE subcategory-only QA draft at ${paths.outputDraftPath}.
+
+## Required: H1 metadata header format
+
+The very first lines of the draft are an H1 title followed by a metadata header. The metadata header MUST be a markdown table of the form \`| Field | Value |\`. Bulleted metadata (\`- Feature: …\`, \`- Target Release: …\`) is FORBIDDEN — the downstream validator interprets each bullet as a top-level subcategory and fails the draft with "block is missing a scenario layer". Worked example:
+
+    # Feature QA Plan (<FEATURE_ID>)
+
+    | Field | Value |
+    | --- | --- |
+    | Feature | <feature title> |
+    | Target Release | <release version> |
+    | Primary Surface | <library / workstation / web> |
+
+Use the table form. Always.
 
 ## Required: Pre-Requisites section
 
@@ -28,6 +44,8 @@ descriptive fixture names that scenarios will reference verbatim (e.g., \`DSH_Ba
 \`PV_RemoveControl_Single\`, \`USR_Owner\`). Do NOT include real MicroStrategy object IDs
 unless explicitly provided in the evidence — fixture creation is downstream and IDs are
 assigned at creation time.
+
+Each \`### …\` subsection of \`## Pre-Requisites\` MUST contain a markdown table (header row \`| Fixture Name | Shape Description | Purpose |\` or a fit-for-purpose variant). Bulleted fixture entries (\`- Test dashboard FX_MultiPageDashboard — …\`) are FORBIDDEN — each bullet is read as a subcategory and fails validation.
 
 For each fixture, include in the table the fixture name, a minimal shape description,
 and (for Personal Views or other captured-state objects) the captured manipulations.
@@ -60,6 +78,10 @@ Banned implementation tokens (validateExecutableSteps at qaPlanValidators.mjs:81
 - "renderproxy", "updatefuncreactcomponent"
 And the following all-caps acronyms ANYWHERE in leaf lines: DOM, API, CSS, SDK, XSS. Spell them out ("document object", "programmatic entry point", "style sheet", "software development kit", "cross-site scripting") or remove the detail entirely.
 
+ADDITIONALLY — camelCase heuristic: any whitespace-bounded token at leaf depth that matches the regex \`/[a-z]+[A-Z][A-Za-z0-9]+/\` (a lowercase run, then an uppercase letter, then more letters/digits — e.g. \`VirtualGroup\`, \`responsiveBehavior\`, \`onItemClick\`) is rejected as implementation-heavy wording. The allowlist is defined in \`CAMEL_CASE_PRODUCT_NAME_ALLOWLIST\` in qaPlanValidators.mjs — it currently contains Apple product names (iPhone/iPad/iOS/macOS/iCloud/iMessage/iWatch), MicroStrategy, well-known brands (eBay/LinkedIn/GitHub/YouTube/PowerPoint/OpenAI/ChatGPT), and language/database names (JavaScript/TypeScript/PostgreSQL/MySQL/MongoDB). Anything outside that set fails even if it is not in the explicit banned list above. Brands NOT in the allowlist (e.g. \`PowerBI\`, \`OneDrive\`) will be rejected — check qaPlanValidators.mjs before assuming a brand is permitted. If you need to reference an internal identifier like \`VirtualGroup\` at leaf depth, rewrite as user-observable language ("the virtual-group header", "the group container three-dot menu").
+
+Fixture-name exception: tokens matching the fixture-name convention \`/^[A-Z]{2,}(_[A-Za-z0-9]+)+$/\` (e.g. \`FX_MultiPageDashboard\`, \`USR_DashboardDesigner\`, \`PV_RemoveControl_Single\`, \`ENV_LibraryWeb2607\`, \`DSH_BasicGrid\`) ARE PERMITTED at leaf depth. Use them verbatim when the leaf step needs to identify a specific fixture row declared in \`## Pre-Requisites\` — the dead-fixture sweep (\`stripDeadFixtures.mjs\`) only keeps a fixture row when its name appears somewhere in the draft body, so verbatim references at leaf depth are the mechanism that prevents fixtures from being stripped. (Prefer role-language at leaf depth when the scenario does not need to disambiguate which specific fixture is used — keep fixture identifiers for scenarios that actually depend on the specific shape.)
+
 Translation guidance — turn every service/component name into an observable action, not another noun: instead of "the report authoring service throws an origin-check error", say "the authoring view fails to load and the user sees an origin-check error". Instead of "call the public programmatic entry for the authoring", say "a page outside Workstation opens the authoring component and it refuses to load".
 
 Negative-example trap: do NOT write banned identifiers at leaf depth even as negative examples ("not \`newReportWithApplication\`", "no raw \`internalKey\`", "not seeing \`EmbedPageManager\`", etc.). The validator is a pure substring scan — it does not understand negation, backticks, or parenthetical asides. If you need to assert that a raw internal token is NOT visible to the user, phrase it generically: "no untranslated placeholder text is visible", "the raw English key is not shown", "the internal routing identifier never reaches the title bar". Save the specific token name for the subcategory title at indent 4 if you must reference it.
@@ -87,14 +109,18 @@ After identifying user journeys, emit a literal \`## Journey Synthesis Table\` h
 
     journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification
 
-See references/journey-synthesis-contract.md for format rules and N/A justification patterns. The \`## Journey Synthesis Table\` heading is preserved verbatim through later phases — if the heading is missing at phase4a, phase4a re-runs.
+See references/journey-synthesis-contract.md for the full contract — format rules, N/A justification patterns, and the row-preservation invariant.
 
-Concrete example row (use the Unicode arrow "→" U+2192, NOT the ASCII "->" digraph):
-| Edit embedded report | Open report → Edit cell → Save draft | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |
+VERBATIM CHAIN-SEGMENT RULE (mandatory, source of phase-4b/5a chain-validation failures when violated): every \`→\`-separated segment in a \`happy_path_chain\` / \`interruption_chain\` / \`recovery_chain\` cell MUST be a **verbatim scenario title** from this same draft. "Scenario title" means the text after the \`<P?>\` priority tag on a \`* <P?> …\` bullet, including any \`[AC<N>]\` prefix preserved exactly. Prose chain segments ("Open dashboard in design mode → open three-dot menu …") are forbidden — the chain is a manifest of scenario IDs, not a re-narration. When a journey has no link for a chain (no interruption case, no recovery case), use a single em-dash \`—\` (or \`N/A\`) for the entire cell and document the reason in \`na_justification\`. Do NOT write descriptive prose stubs.
+
+Concrete example row (use the Unicode arrow "→" U+2192, NOT the ASCII "->" digraph; every chain segment is a verbatim scenario title that also appears as \`* <P?> …\` elsewhere in the draft):
+
+| Edit embedded report | [AC1] Open report and edit cell → [AC1] Save draft preserves edit → Last-edited timestamp updates | Network drop mid-save → Retry prompt shown | Save fails → Draft preserved locally | jira_issue_BCIN-7289.md §Acceptance Criteria | — |
 
 CRITICAL — no ASCII arrows anywhere in the draft. validatePhase4aSubcategoryDraft (qaPlanValidators.mjs:1017) fails the draft the moment it sees the literal two-character sequence "->" (dash + greater-than). Use the Unicode arrow "→" (U+2192) or the plain word "then" in every chain step, including rows of the Journey Synthesis Table. Search the finished draft for "->" before signalling completion; if any match, replace each with "→" or "then".
 
 MANDATORY FINAL CHECKLIST before writing ${paths.outputDraftPath}:
+(The checklist below is for your own pre-flight verification only. DO NOT copy it into the output draft as a \`## Final Self-Check\` / \`## Self-Check\` / \`## Pre-Flight Check\` section — the validator strips trailing self-check sections defensively but the canonical output draft contains only the QA plan content. Any bullets inside such a leaked section would otherwise be parsed as orphan subcategories and fail validation.)
 - [ ] The draft contains \`## Journey Synthesis Table\` as a literal \`## \` heading (copy verbatim — no h3, no renaming).
 - [ ] \`## Journey Synthesis Table\` has at least one data row following the pipe-delimited header (\`| journey_name | … |\`); an empty table fails the post-validator at qaPlanValidators.mjs:1730.
 - [ ] Every journey identified in the draft appears as its own row; if a journey has no interruption or recovery path, fill the column with an N/A justification rather than leaving the row out.

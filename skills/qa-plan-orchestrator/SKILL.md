@@ -228,8 +228,23 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
    a. Read the review notes for specific failing criteria:
       - Phase 5a: `context/review_notes_<ISSUE_KEY>.md`
       - Phase 5b: `context/checkpoint_audit_<ISSUE_KEY>.md`
-   b. **YOU (the orchestrator) apply fixes** directly to the current draft.
-   c. Write the revised draft to `entry.openclaw.args.output_draft_path` for this round.
+   b. **Dispatch the `qa-refactor` subagent** to apply the rewrite requests mechanically:
+      ```
+      runSubagent({
+        agentName: "qa-refactor",
+        prompt: `Refactor the draft to address the reviewer's findings.
+
+      current_draft_path: <run-dir>/drafts/qa_plan_phase5a_r<N>.md
+      review_notes_path: <run-dir>/context/review_notes_<ISSUE_KEY>.md
+      review_delta_path: <run-dir>/context/review_delta_<ISSUE_KEY>.md
+      output_draft_path: <run-dir>/drafts/qa_plan_phase5a_r<N+1>.md
+      output_file: <run-dir>/eval/phase5a_refactor_r<N>.md
+      journey_synthesis_contract: <skill-root>/references/journey-synthesis-contract.md
+      `
+      })
+      ```
+      The agent reads the rewrite requests, the current draft, and any relevant contract references, then writes the next-round draft. It is **edit-only** — does NOT re-judge findings or modify review notes.
+   c. (Legacy fallback — only when qa-refactor cannot be dispatched) Apply fixes directly to the current draft as the orchestrator and write the revised draft to `entry.openclaw.args.output_draft_path`.
    d. Re-run `--resume` for post-validation and loop back to step 1.
 6. If 3 rounds exhausted without `accept`: surface remaining issues to user and halt.
 

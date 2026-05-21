@@ -70,6 +70,20 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - `## Evidence Added / Removed`
 - `## Verdict After Refactor`
 
+## Blocking Findings Resolution Schema
+
+`## Blocking Findings Resolution` table (in `review_delta_<feature-id>.md`) requires **5 columns** — the validator's `extractTableRows(blockingSection, 5)` rejects shorter rows. Column header (the literal column names can vary; the validator parses by position):
+
+```
+| Finding | Scenario | Description | Impact | Status |
+| --- | --- | --- | --- | --- |
+| BF-1 | EndToEnd > AC1 happy path | Missing AC1 mapping | acceptance gate failure | resolved |
+```
+
+Allowed Status values: `resolved`, `blocked`. `blocked` keeps the BF open across rounds; `resolved` closes it when the refactor lands.
+
+When there are no blocking findings, either emit an empty 5-column header row OR a literal `- none` bullet after the heading. Both forms satisfy the validator.
+
 ## Advisory Findings Resolution Schema
 
 `## Advisory Findings Resolution` table columns: `finding-id | resolution-summary | status`
@@ -140,16 +154,103 @@ Worked example (covers three context files including a multi-section ledger):
 | context/request_fulfillment_<feature-id>.md | (document) | referenced | EndToEnd | fulfillment_referenced | drives E2E acceptance gating |
 ```
 
+## Coverage Preservation Audit (REQUIRED FORMAT)
+
+The `## Coverage Preservation Audit` table is a **6-column markdown table**. The column header MUST be verbatim (case-insensitive, underscore-tolerant):
+
+```
+| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |
+| --- | --- | --- | --- | --- | --- |
+```
+
+Allowed `disposition` values: `pass`, `rewrite_required`.
+
+Allowed `prior_round_status` / `current_round_status` values: `present`, `preserved`, `clarified`, `split`, `drift`, `removed`, `deferred`, `out_of_scope` (and synonyms — see `classifyAuditCurrentStatus` in qaPlanValidators.mjs).
+
+The `disposition` column is the ACTION verdict (does this row require a rewrite?), distinct from `current_round_status` which is a DESCRIPTIVE status of the scenario itself. Do not put `pass`/`rewrite_required` in `current_round_status` or `present`/`drift` in `disposition` — the validator parses by column position and the wrong column produces "invalid disposition" errors.
+
+Worked example:
+
+```
 ## Coverage Preservation Audit
 
-Each affected node must record:
+| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |
+| --- | --- | --- | --- | --- | --- |
+| Functional > Sign-in > Happy path | preserved | preserved | jira.md §AC1 | pass | unchanged |
+| EndToEnd > Author copies group | preserved | drift | confluence.md §Free-form | rewrite_required | scenario title diverged from Journey Synthesis Table chain segment |
+```
 
-- rendered plan path
-- prior-round status
-- current-round status
-- evidence source
-- disposition (`pass` | `rewrite_required`)
-- reason
+## Section Review Checklist (REQUIRED FORMAT)
+
+The `## Section Review Checklist` table is a **5-column markdown table** with one row per canonical top-layer section. The column header MUST be verbatim (case-insensitive, underscore-tolerant):
+
+```
+| section | checkpoint | status | evidence | required_action |
+| --- | --- | --- | --- | --- |
+```
+
+Allowed `section` values are the 10 canonical layers (EndToEnd, Core Functional Flows, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions).
+
+Allowed `checkpoint` tokens: `Checkpoint 1` through `Checkpoint 14`, plus `supporting_context_and_gap_readiness`. Use a single checkpoint per section row — the section gets one row per active checkpoint and the validator only requires that every canonical section has at least one row.
+
+Allowed `status` values: `pass`, `fail`, `n/a`. When `status = fail`, the `required_action` cell MUST be non-empty (and not the literal `none`).
+
+Worked example:
+
+```
+## Section Review Checklist
+
+| section | checkpoint | status | evidence | required_action |
+| --- | --- | --- | --- | --- |
+| EndToEnd | Checkpoint 1 | pass | jira.md §AC1 | none |
+| Core Functional Flows | Checkpoint 2 | pass | confluence.md §Functional shape | none |
+| Compatibility | Checkpoint 3 | pass | references/standard-qa-checklist.md | none |
+| Security | Checkpoint 4 | n/a | no privilege-boundary surface in this release | none |
+| i18n | Checkpoint 5 | pass | jira.md §Localized strings | none |
+| Accessibility | Checkpoint 6 | pass | jira.md §a11y notes | none |
+| Performance / Resilience | Checkpoint 7 | pass | confluence.md §SLO | none |
+| Error Handling / Recovery | Checkpoint 8 | pass | jira.md §Failure modes | none |
+| Regression / Known Risks | Checkpoint 9 | pass | jira_related_issues.md | none |
+| Out of Scope / Assumptions | Checkpoint 10 | pass | confluence.md §Non-goals | none |
+```
+
+## Blocking Findings + Rewrite Requests Pairing (REQUIRED FORMAT)
+
+Use two co-located tables. Every `BF-N` row in `## Blocking Findings` must be paired by a row in `## Rewrite Requests`. Two paths are accepted:
+
+1. **Recommended — `BF-N` row-id pairing** (cleanest, no fuzzy matching):
+
+   ```
+   ## Blocking Findings
+
+   | finding_id | section | issue | why_blocking | required_action |
+   | --- | --- | --- | --- | --- |
+   | BF-1 | Compatibility | Compatibility layer is empty | hard validator failure on canonical-layer completeness | add a release-version stub scenario citing references/standard-qa-checklist.md |
+   | BF-2 | EndToEnd | Two journey synthesis chains reference renamed scenarios | hard validator failure on JST preservation | rename chain segments to match the renamed scenarios verbatim |
+
+   ## Rewrite Requests
+
+   | finding_id | rewrite_summary |
+   | --- | --- |
+   | BF-1 | Append a release-version Compatibility stub scenario referencing standard-qa-checklist.md |
+   | BF-2 | Update happy_path_chain row 1 and row 3 to use the new scenario titles |
+   ```
+
+2. **Legacy — required-action substring pairing**: a rewrite-request row whose text contains the blocking finding's `required_action` substring also satisfies the pairing (used by older artifacts; kept for backward compat).
+
+Use form 1 whenever you author a new review pass.
+
+## Finding Tiering Policy (Round 1 vs Round 2+)
+
+The validator does not enforce tiering — this is editorial guidance for reviewers. Use `## Blocking Findings` only for items that BLOCK round 1. Everything else goes in `## Advisory Findings` (which has its own resolution gate in `review_delta`).
+
+| Tier | When to use `## Blocking Findings` | Examples |
+| --- | --- | --- |
+| Round-1 hard blocker | acceptance gate or validator failure | missing AC mappings, empty Pre-Requisites tables, missing canonical layers, banned tokens at leaf depth, stale Journey Synthesis chain references |
+| Round-1 advisory → Round-2 promotable | recoverable taxonomy / scope concerns; if unresolved by round 2, promote to blocker | section taxonomy drift (e.g. "Workstation belongs under Compatibility"), fixture rename suggestions, missing Out-of-Scope rationale rows |
+| Round-3 blocker only | low-confidence stylistic or completeness preferences | prose polish, optional checklist sub-items, low-confidence regression hints |
+
+When in doubt on round 1, prefer Advisory — the round-2/round-3 promotion paths exist to escalate persistent issues.
 
 ## Request Fulfillment Gate
 
