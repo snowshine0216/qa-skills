@@ -148,3 +148,20 @@ function needsQuoting(s) {
   if (s !== s.trim()) return true
   return false
 }
+
+/**
+ * Canonical list of supported article types. Frozen — consumers must not mutate.
+ * Source of truth for the catalog builder's scan order and the compile-target validator.
+ */
+export const ARTICLE_TYPES = Object.freeze(['domain', 'operational', 'cross_functional'])
+
+/**
+ * Pure predicate: is value one of the supported article types?
+ * Returns false for undefined / null / unknown strings without throwing.
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isValidArticleType(value) {
+  return ARTICLE_TYPES.includes(value)
+}

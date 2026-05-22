@@ -11,6 +11,7 @@ export const PHASE_ORDER = [
   'phase_3_coverage_mapping',
   'phase_4a_subcategory_draft',
   'phase_4b_top_category_draft',
+  'phase_4_5_xf_audit',
   'phase_5a_review_refactor',
   'phase_5b_checkpoint_refactor',
   'phase_6_quality_refactor',

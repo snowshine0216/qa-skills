@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // CLI command: reindex
-// Rebuilds _catalog.json and _index.md from articles in knowledge/domain/ and knowledge/operational/.
+// Rebuilds _catalog.json and _index.md from articles in knowledge/{domain,operational,cross_functional}/.
 
 import { buildCatalog } from './catalogBuilder.mjs'
 import { writeCatalogAndIndex } from './catalogWriter.mjs'
@@ -24,9 +24,10 @@ try {
 // Print summary
 const domainCount = catalog.entries.filter(e => e.type === 'domain').length
 const opCount = catalog.entries.filter(e => e.type === 'operational').length
+const xfCount = catalog.entries.filter(e => e.type === 'cross_functional').length
 const total = catalog.entries.length
 
-console.log(`Indexed ${total} articles (${domainCount} domain, ${opCount} operational).${warnings.length > 0 ? ` ${warnings.length} warnings.` : ''}`)
+console.log(`Indexed ${total} articles (${domainCount} domain, ${opCount} operational, ${xfCount} cross_functional).${warnings.length > 0 ? ` ${warnings.length} warnings.` : ''}`)
 
 for (const w of warnings) {
   console.warn(`  Warning: ${w}`)

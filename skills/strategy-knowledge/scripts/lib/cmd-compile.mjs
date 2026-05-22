@@ -13,21 +13,28 @@ import { join, dirname, resolve } from 'node:path'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { compile, compileFromLlmOutput, truncateRawContent, readRawFiles, loadCatalogSlugs, loadCatalogEntries, writeFusedArticle } from './articleCompiler.mjs'
+import { ARTICLE_TYPES, isValidArticleType } from './articleFrontmatter.mjs'
 import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
+import { expectValue, RequiredValueError } from './expectValue.mjs'
 
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 function usage() {
-  console.log('Usage: cmd-compile.mjs <knowledge-dir> --source <skill> --run <key> [--llm-output <file>]')
+  console.log('Usage: cmd-compile.mjs <knowledge-dir> --source <skill> --run <key> [--target <type>] [--llm-output <file>]')
   console.log('')
   console.log('Modes:')
   console.log('  SPAWN_BRIDGE=orchestrator (no --llm-output): emit spawn manifest, exit 0')
   console.log('  SPAWN_BRIDGE=orchestrator + --llm-output <file>: validate and write article')
   console.log('  SPAWN_BRIDGE=claude|codex|<binary>: legacy in-process compile (CLI use)')
+  console.log('')
+  console.log('Options:')
+  console.log('  --target <type>   Optional write-target gate: one of domain, operational, cross_functional.')
+  console.log('                    --target cross_functional is REJECTED (exit 2); that namespace is owned')
+  console.log('                    by qa-plan-gap-miner (see ADR-0001).')
 }
 
 const knowledgeDir = process.argv[2]
@@ -37,22 +44,45 @@ if (!knowledgeDir || process.argv.includes('--help') || process.argv.includes('-
 }
 
 const args = process.argv.slice(3)
-let source = null, runKey = null, llmOutputFile = null, fuseOutputFile = null
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--source' && args[i + 1]) source = args[++i]
-  else if (args[i] === '--run' && args[i + 1]) runKey = args[++i]
-  else if (args[i] === '--llm-output' && args[i + 1]) llmOutputFile = args[++i]
-  else if (args[i] === '--fuse-output' && args[i + 1]) fuseOutputFile = args[++i]
+let source = null, runKey = null, llmOutputFile = null, fuseOutputFile = null, target = null
+try {
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--source') { const r = expectValue(args, i, '--source'); source = r.value; i = r.nextIndex }
+    else if (args[i] === '--run') { const r = expectValue(args, i, '--run'); runKey = r.value; i = r.nextIndex }
+    else if (args[i] === '--llm-output') { const r = expectValue(args, i, '--llm-output'); llmOutputFile = r.value; i = r.nextIndex }
+    else if (args[i] === '--fuse-output') { const r = expectValue(args, i, '--fuse-output'); fuseOutputFile = r.value; i = r.nextIndex }
+    else if (args[i] === '--target') { const r = expectValue(args, i, '--target'); target = r.value; i = r.nextIndex }
+  }
+} catch (err) {
+  if (err instanceof RequiredValueError) {
+    console.error(err.message)
+    process.exit(err.exitCode)
+  }
+  throw err
 }
 
 if (!source || !runKey) {
   console.error('Error: --source and --run are required')
   usage()
-  process.exit(1)
+  process.exit(2)
 }
 if (!JIRA_KEY_REGEX.test(runKey)) {
   console.error(`Error: invalid run key '${runKey}'. Expected Jira key format.`)
-  process.exit(1)
+  process.exit(2)
+}
+
+// AC-CC-1..6: --target gate. Validates the flag and rejects writes into cross_functional/.
+// The flag is consumed here and NOT passed through to runOrchestratorEmit() — see OQ-2.
+if (target !== null) {
+  if (!isValidArticleType(target)) {
+    console.error(`Error: --target must be one of ${ARTICLE_TYPES.join(', ')}`)
+    process.exit(2)
+  }
+  if (target === 'cross_functional') {
+    console.error('Error: --target cross_functional is not writable via compile. The cross_functional namespace is owned by qa-plan-gap-miner (see ADR-0001).')
+    process.exit(2)
+  }
+  // target === 'domain' or 'operational' → no behavior change today; gate-only per OQ-2.
 }
 
 const rawDir = join(knowledgeDir, 'raw')

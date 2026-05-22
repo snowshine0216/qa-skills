@@ -1,21 +1,36 @@
 #!/usr/bin/env node
 // CLI command: retrieve
-// Search the knowledge base by keyword query.
+// Search the knowledge base by keyword query or token-bag (ADR-0002).
 
 import { retrieve } from './wikiRetrieval.mjs'
+import { ARTICLE_TYPES, isValidArticleType } from './articleFrontmatter.mjs'
+import { expectValue, RequiredValueError } from './expectValue.mjs'
 
 function usage() {
-  console.log('Usage: cmd-retrieve.mjs <knowledge-dir> --query <text> [options]')
+  console.log('Usage: cmd-retrieve.mjs <knowledge-dir> [--query <text>] [--keywords <bag>] [options]')
+  console.log('')
+  console.log('Inputs (at least one required):')
+  console.log('  --query <text>            Search text (legacy mode — keyword ranking over title/tags/body)')
+  console.log('  --keywords "<bag>"        Token-bag mode — match against frontmatter applies_to_keywords (ADR-0002)')
   console.log('')
   console.log('Options:')
-  console.log('  --query <text>        Search text (required)')
-  console.log('  --limit <n>           Max results (default: 5)')
-  console.log('  --type domain|operational   Filter by article type')
-  console.log('  --json                Output as JSON instead of table')
+  console.log('  --limit <n>               Max results (default: 5)')
+  console.log('  --type <type>             Filter by article type: domain | operational | cross_functional')
+  console.log('  --exclude-type <type>     Exclude a type (e.g., to drop cross_functional from Phase 0)')
+  console.log('  --min-overlap <N>         Token-bag overlap floor (non-negative integer; default 1).')
+  console.log('                            Per-article minimum_keyword_overlap is a stricter floor when set.')
+  console.log('                            Tokens are atomic (split on non-alphanumeric per ADR-0002),')
+  console.log('                            so "personal-view" counts as 2 tokens (personal, view), not 1.')
+  console.log('  --include-universal       Include universal-tier articles (applies_to_keywords: []).')
+  console.log('                            Meaningful only with --type cross_functional; no-op otherwise.')
+  console.log('  --json                    Output as JSON instead of table')
+  console.log('')
+  console.log('Either --query or --keywords must be provided (or --type cross_functional --include-universal).')
   console.log('')
   console.log('Examples:')
   console.log('  run.sh retrieve --query "prompt import"')
   console.log('  run.sh retrieve --query "session timeout" --type operational --json')
+  console.log('  run.sh retrieve --type cross_functional --keywords "personal-view dark-mode" --min-overlap 2 --include-universal --json')
 }
 
 const knowledgeDir = process.argv[2]
@@ -29,23 +44,79 @@ const args = process.argv.slice(3)
 let query = null
 let limit = 5
 let type = undefined
+let excludeType = undefined
+let keywords = null
+let minOverlapRaw = null
+let includeUniversal = false
 let jsonOutput = false
 
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--query' && args[i + 1]) { query = args[++i] }
-  else if (args[i] === '--limit' && args[i + 1]) { limit = parseInt(args[++i], 10) || 5 }
-  else if (args[i] === '--type' && args[i + 1]) { type = args[++i] }
-  else if (args[i] === '--json') { jsonOutput = true }
+try {
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--query') { const r = expectValue(args, i, '--query'); query = r.value; i = r.nextIndex }
+    else if (args[i] === '--limit') { const r = expectValue(args, i, '--limit'); limit = parseInt(r.value, 10) || 5; i = r.nextIndex }
+    else if (args[i] === '--type') { const r = expectValue(args, i, '--type'); type = r.value; i = r.nextIndex }
+    else if (args[i] === '--exclude-type') { const r = expectValue(args, i, '--exclude-type'); excludeType = r.value; i = r.nextIndex }
+    else if (args[i] === '--keywords') { const r = expectValue(args, i, '--keywords'); keywords = r.value; i = r.nextIndex }
+    else if (args[i] === '--min-overlap') { const r = expectValue(args, i, '--min-overlap'); minOverlapRaw = r.value; i = r.nextIndex }
+    else if (args[i] === '--include-universal') { includeUniversal = true }
+    else if (args[i] === '--json') { jsonOutput = true }
+  }
+} catch (err) {
+  if (err instanceof RequiredValueError) {
+    console.error(err.message)
+    process.exit(err.exitCode)
+  }
+  throw err
 }
 
-if (!query) {
-  console.error('Error: --query is required')
+// AC-CR-3: --type enum validation
+if (type !== undefined && !isValidArticleType(type)) {
+  console.error(`Error: --type must be one of ${ARTICLE_TYPES.join(', ')}`)
+  process.exit(2)
+}
+
+// AC-CR-4: --exclude-type enum validation + collision check
+if (excludeType !== undefined && !isValidArticleType(excludeType)) {
+  console.error(`Error: --exclude-type must be one of ${ARTICLE_TYPES.join(', ')}`)
+  process.exit(2)
+}
+if (type !== undefined && excludeType !== undefined && type === excludeType) {
+  console.error(`Error: --type and --exclude-type cannot both be '${type}'`)
+  process.exit(2)
+}
+
+// AC-CR-5: --min-overlap parsing — non-negative integer
+let minOverlap
+if (minOverlapRaw !== null) {
+  const n = parseInt(minOverlapRaw, 10)
+  if (!Number.isFinite(n) || n < 0 || String(n) !== String(minOverlapRaw).trim()) {
+    console.error('Error: --min-overlap must be a non-negative integer')
+    process.exit(2)
+  }
+  minOverlap = n
+} else {
+  // AC-CR-6 (per OQ-1 decision in plan §0): always default to 1. Callers (QPO item 004) pass
+  // --min-overlap 2 explicitly for the XF reservoir case per source spec §6.2.
+  minOverlap = 1
+}
+
+// AC-CR-9: multi-input gate. At least one of --query, --keywords, or (--type cross_functional + --include-universal) is required.
+const hasUniversalOnlyMode = includeUniversal && type === 'cross_functional'
+if (query === null && keywords === null && !hasUniversalOnlyMode) {
+  console.error('Error: at least one of --query or --keywords (or --include-universal with --type cross_functional) is required')
   console.error('')
   usage()
-  process.exit(1)
+  process.exit(2)
 }
 
-const result = await retrieve(knowledgeDir, query, { limit, type })
+const result = await retrieve(knowledgeDir, query || '', {
+  limit,
+  type,
+  excludeType,
+  keywords,
+  minOverlap,
+  includeUniversal,
+})
 
 if (jsonOutput) {
   console.log(JSON.stringify({ articles: result.articles, warnings: result.warnings }, null, 2))
@@ -61,7 +132,8 @@ if (result.articles.length === 0) {
   process.exit(0)
 }
 
-console.log(`[retrieve] ${result.articles.length} result${result.articles.length === 1 ? '' : 's'} for: ${query}`)
+const queryLabel = query || keywords || '(keywords)'
+console.log(`[retrieve] ${result.articles.length} result${result.articles.length === 1 ? '' : 's'} for: ${queryLabel}`)
 console.log('')
 
 for (const article of result.articles) {

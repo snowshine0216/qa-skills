@@ -82,6 +82,7 @@ import { copyFixtures, loadManifest, validateManifest } from './evalFixtures.mjs
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 import { toSnakeCase } from './validatorLabels.mjs'
+import { runPhase5bReconciliation } from './runPhase5bReconciliation.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
   constructor(phaseId, ceiling, featureId) {
@@ -171,6 +172,7 @@ const PHASE_TO_GATE = {
   phase3: 'phase_3_coverage_mapping',
   phase4a: 'phase_4a_subcategory_draft',
   phase4b: 'phase_4b_top_category_draft',
+  phase4_5: 'phase_4_5_xf_audit',
   phase5a: 'phase_5a_review_refactor',
   phase5b: 'phase_5b_checkpoint_refactor',
   phase6: 'phase_6_quality_refactor',
@@ -256,6 +258,9 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       await runSpawnPhase(featureId, runDir, 'phase4a')
     } else if (phaseId === 'phase4b') {
       await runSpawnPhase(featureId, runDir, 'phase4b')
+    } else if (phaseId === 'phase4_5') {
+      const { runPhase4_5 } = await import('./runPhase4_5.mjs')
+      await runPhase4_5(featureId, runDir)
     } else if (phaseId === 'phase5a') {
       await runSpawnPhase(featureId, runDir, 'phase5a')
     } else if (phaseId === 'phase5b') {
@@ -446,6 +451,7 @@ async function runPhase0(featureId, runDir) {
     const wikiKnowledge = await loadRelevantKnowledge({
       queryTexts: wikiQueryTexts,
       limit: 5,
+      excludeType: 'cross_functional',
     })
     if (wikiKnowledge.articles.length > 0) {
       const contextDir = join(runDir, 'context')
@@ -1053,9 +1059,17 @@ async function postValidatePhase5b(featureId, runDir, state) {
     throw new Error(`phase5b cannot recommend shipment while blocking request requirements remain unsatisfied: ${unsatisfiedBlockingRequirements.join(', ')}`)
   }
 
+  // Item 005 (AC-WIRE-4): non-fatal reconciliation pass. Failure logs but proceeds.
+  try {
+    await runPhase5bReconciliation(featureId, runDir, { draftPath, state })
+  } catch (err) {
+    console.warn(`[phase5b-reconcile] non-fatal error: ${err && err.message ? err.message : err}; proceeding with un-reconciled draft.`)
+  }
+
   state.task.current_phase = 'phase_5b_checkpoint_refactor'
   state.task.return_to_phase = extractReturnToPhase(checkpointDeltaContent, ['## Final Disposition'])
-  updateLatestDraftMetadata(state.task, draftPath, 'phase5b')
+  // If reconciliation rewrote latest_draft_path, prefer that; otherwise use draftPath.
+  updateLatestDraftMetadata(state.task, state.task.latest_draft_path || draftPath, 'phase5b')
   state.run.review_completed_at = new Date().toISOString()
   await writeArtifactLookup(featureId, runDir)
   await saveState(state)
@@ -1305,7 +1319,7 @@ async function resolveDraftPath(task, runDir, phaseId) {
   return join(runDir, 'drafts', `qa_plan_${phaseId}_r${round}.md`)
 }
 
-async function resolvePreviousDraftPath(task, runDir, phaseId) {
+export async function resolvePreviousDraftPath(task, runDir, phaseId) {
   if (String(task?.return_to_phase || '').trim().toLowerCase() === phaseId) {
     const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
     if (taskDraftPath && await fileExists(taskDraftPath)) return taskDraftPath
@@ -1313,6 +1327,7 @@ async function resolvePreviousDraftPath(task, runDir, phaseId) {
 
   const previousMap = {
     phase4b: 'phase4a',
+    phase4_5: 'phase4b',
     phase5a: 'phase4b',
     phase5b: 'phase5a',
     phase6: 'phase5b',

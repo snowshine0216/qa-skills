@@ -137,10 +137,10 @@ Session timeout handling and recovery patterns.
       expect(result.stdout).toContain('Import Prompt Progress')
     })
 
-    it('exits 1 when --query is missing', () => {
+    it('exits 2 when no retrieve input is provided (multi-input gate, item 002 AC-CR-2/9)', () => {
       const result = run(['retrieve'], { KNOWLEDGE_DIR: knowledgeDir })
-      expect(result.status).toBe(1)
-      expect(result.stderr).toContain('--query is required')
+      expect(result.status).toBe(2)
+      expect(result.stderr).toContain('at least one of --query or --keywords')
     })
 
     it('returns JSON with --json flag', () => {
@@ -281,15 +281,15 @@ Session timeout handling and recovery patterns.
   })
 
   describe('collect command', () => {
-    it('exits 1 when --source is missing', () => {
+    it('exits 2 when --source is missing', () => {
       const result = run(['collect', '--run', 'BCIN-2681'])
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(2)
       expect(result.stderr).toContain('--source and --run are required')
     })
 
-    it('exits 1 when --run is missing', () => {
+    it('exits 2 when --run is missing', () => {
       const result = run(['collect', '--source', 'qa-browser-test'])
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(2)
       expect(result.stderr).toContain('--source and --run are required')
     })
 
@@ -349,19 +349,19 @@ Session timeout handling and recovery patterns.
   })
 
   describe('compile command', () => {
-    it('exits 1 when --source is missing', () => {
+    it('exits 2 when --source is missing', () => {
       const result = run(['compile', '--run', 'BCIN-2681'])
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(2)
       expect(result.stderr).toContain('--source and --run are required')
     })
 
-    it('exits 1 when --run is missing', () => {
+    it('exits 2 when --run is missing', () => {
       const result = run(['compile', '--source', 'qa-browser-test'])
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(2)
       expect(result.stderr).toContain('--source and --run are required')
     })
 
-    it('exits 1 when raw dir not found for source/key', () => {
+    it('exits 2 when run key is not a valid Jira key format', () => {
       const tmpDir = mkdtempSync(join(tmpdir(), 'sk-compile-'))
       mkdirSync(join(tmpDir, 'domain'), { recursive: true })
       mkdirSync(join(tmpDir, 'operational'), { recursive: true })
@@ -370,7 +370,7 @@ Session timeout handling and recovery patterns.
         ['compile', '--source', 'qa-browser-test', '--run', 'BCIN-NOTEXIST'],
         { KNOWLEDGE_DIR: tmpDir }
       )
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(2)
       expect(result.stderr).toContain('BCIN-NOTEXIST')
 
       rmSync(tmpDir, { recursive: true })

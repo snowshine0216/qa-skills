@@ -11,11 +11,12 @@ export NVM_DIR="$HOME/.nvm"
 
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--confluence-url <url>] [--figma-url <url>]
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--no-xf-audit] [--confluence-url <url>] [--figma-url <url>]
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip Teams notification in Phase 7
   --resume               Continue from last completed phase (phases handle their own idempotency)
+  --no-xf-audit          One-shot opt-out of Phase 4.5 (overrides FQPO_XF_AUDIT_ENABLED for this run).
   --confluence-url <url> Seed Confluence page URL for Phase 0. Sets seed_confluence_url in
                          task.json, which triggers the confluence source-family agent in Phase 1.
   --figma-url <url>      Seed Figma design URL. Sets seed_figma_url in task.json.
@@ -33,6 +34,7 @@ fi
 # Parse args
 ISSUE_KEY=""
 DRY_RUN=""
+NO_XF_AUDIT=""
 CONFLUENCE_URL=""
 FIGMA_URL=""
 
@@ -40,6 +42,7 @@ while [[ $# -gt 0 ]]; do
   case "${1}" in
     --dry-run) DRY_RUN="true" ;;
     --resume) ;;  # phases handle their own idempotency
+    --no-xf-audit) NO_XF_AUDIT="true" ;;
     --confluence-url)
       shift
       CONFLUENCE_URL="${1:-}"
@@ -84,6 +87,10 @@ export DRY_RUN_FLAG="${DRY_RUN:+--dry-run}"
 export ISSUE_KEY
 export FQPO_SEED_CONFLUENCE_URL="${CONFLUENCE_URL:-}"
 export FQPO_SEED_FIGMA_URL="${FIGMA_URL:-}"
+
+if [[ -n "${NO_XF_AUDIT:-}" ]]; then
+  export FQPO_XF_AUDIT_DISABLED_BY_CLI=true
+fi
 
 RUN_DIR="${FQPO_RUN_DIR:-$(run_dir "${ISSUE_KEY}")}"
 mkdir -p "${RUN_DIR}"
@@ -150,6 +157,9 @@ run_phase phase4a
 
 log_info "--- Phase 4b: Top-Category Draft ---"
 run_phase phase4b
+
+log_info "--- Phase 4.5: XF Audit ---"
+run_phase phase4_5
 
 log_info "--- Phase 5a: Review & Refactor ---"
 run_phase phase5a

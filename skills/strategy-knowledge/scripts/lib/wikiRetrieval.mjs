@@ -1,37 +1,34 @@
 // I/O module: keyword search over _catalog.json.
-// Exported `retrieve` is the sole entry point used by lib/wiki-retrieval.mjs
-// and by CLI commands. Writes retrieval telemetry to _retrieval.log.jsonl.
-//
-// Scoring (word-boundary matching — term must appear as a standalone word, not
-// a substring, to count):
-//   title match  → 3 pts (+ 1 pt from search_text overlap = 4 pts effective)
-//   tag match    → 2 pts per term (tag compounds split on - _ whitespace,
-//                  so "browser-automation" matches "browser" but NOT "browse")
-//   search_text  → 1 pt per term (search_text embeds title, so title adds 4 pts effective)
-// Empty query → all eligible articles are returned (score = 1 each).
-//
-// Catalog lifecycle:
-//   missing  → lazy rebuild: buildCatalog() + writeCatalogAndIndex(); warns [catalog:rebuild-failed] on failure
-//   present  → staleness check: rebuild in memory, compare content_hash; on drift rewrite disk copy;
-//              stale:true + [catalog:stale] warning only if rewrite fails; [catalog:stale-check-failed]
-//              if the check itself errors.
-//   parse error → warns [catalog:parse-failed], returns empty articles
+// Three retrieval modes: query (legacy), keywords (token-bag, ADR-0002), query+keywords (both).
+// Scoring: title→3pts, tag→2pts, search_text→1pt. Empty query → score=1 each.
+// Catalog lifecycle: missing→lazy rebuild; present→staleness check; parse error→empty+warn.
+// XF scoring logic extracted into xfReservoirFilter.mjs (AC-X-3).
 
 import { readFileSync, existsSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildCatalog } from './catalogBuilder.mjs'
 import { writeCatalogAndIndex } from './catalogWriter.mjs'
+import { tokenize } from './tokenBagOverlap.mjs'
+import { filterByTokenBag, buildScoredEntries } from './xfReservoirFilter.mjs'
+import { scoreEntry } from './wikiScore.mjs'
 
 /**
  * Search the knowledge catalog by keyword query.
+ *
+ * When opts.keywords is provided, retrieval uses the deterministic token-bag pipeline
+ * (see ADR-0002). The query and keywords modes are composable — both can be set at once.
  *
  * @param {string} knowledgeDir - Path to the knowledge/ root directory
  * @param {string} query        - Space-separated search terms
  * @param {{
  *   limit?: number,
  *   type?: string,
+ *   excludeType?: string,
  *   includeDeprecated?: boolean,
  *   minScore?: number,
+ *   keywords?: string | string[] | Set<string>,
+ *   minOverlap?: number,
+ *   includeUniversal?: boolean,
  * }} [opts]
  * @returns {Promise<{
  *   articles: Array<{ slug, title, type, tags, body, status, score: number, matchedTerms: string[] }>,
@@ -41,7 +38,13 @@ import { writeCatalogAndIndex } from './catalogWriter.mjs'
  * }>}
  */
 export async function retrieve(knowledgeDir, query, opts = {}) {
-  const { limit = 5, type, includeDeprecated = false } = opts
+  const { limit = 5, type, excludeType, includeDeprecated = false, includeUniversal = false } = opts
+
+  // AC-WR-1: opts.keywords may be string | string[] | Set<string>; coerce via tokenize().
+  const keywordTokens = opts.keywords != null ? tokenize(opts.keywords) : new Set()
+  const minOverlap = (typeof opts.minOverlap === 'number' && opts.minOverlap >= 0)
+    ? Math.floor(opts.minOverlap)
+    : 0
 
   const catalogPath = join(knowledgeDir, '_catalog.json')
 
@@ -102,25 +105,33 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   const eligible = allEntries.filter(e => {
     if (!includeDeprecated && e.status === 'deprecated') return false
     if (type && e.type !== type) return false
+    if (excludeType && e.type === excludeType) return false
     return true
   })
 
-  // Score entries
+  // AC-WR-3, AC-WR-4: token-bag filter branch. Active when keywords were provided
+  // OR includeUniversal was set (universal-only mode per AC-CR-9).
+  const useTokenBag = keywordTokens.size > 0 || includeUniversal
+  let tokenBagSurvivors = null
+  if (useTokenBag) {
+    tokenBagSurvivors = filterByTokenBag(eligible, {
+      keywords: keywordTokens,
+      minOverlap,
+      includeUniversal,
+    })
+  }
+
+  // Score entries (three modes: query, keywords, query+keywords) — logic in xfReservoirFilter.mjs
   const queryTerms = String(query || '')
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean)
+  const hasQuery = queryTerms.length > 0
+  const minScore = !hasQuery ? 0 : (typeof opts.minScore === 'number' ? opts.minScore : 0)
 
-  // Empty query: bypass minScore so callers always get results (empty query = "all eligible")
-  const minScore = queryTerms.length === 0 ? 0 : (typeof opts.minScore === 'number' ? opts.minScore : 0)
-
-  const scored = eligible.map(entry => {
-    if (queryTerms.length === 0) {
-      return { entry, score: 1, matchedTerms: [] }
-    }
-    const { score, matchedTerms } = scoreEntry(entry, queryTerms)
-    return { entry, score, matchedTerms }
-  }).filter(({ score }) => score > 0)
+  const { scored, mode } = buildScoredEntries(
+    eligible, queryTerms, tokenBagSurvivors, useTokenBag, scoreEntry
+  )
 
   scored.sort((a, b) => b.score - a.score)
 
@@ -157,72 +168,22 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   }))
 
   // Write telemetry (non-fatal)
-  writeTelemetry(knowledgeDir, query, articles.length, type)
+  writeTelemetry(knowledgeDir, query, articles.length, type, mode)
 
   return { articles, rejectedArticles, warnings, stale }
-}
-
-// --- Internal helpers ---
-
-// Escape a user-supplied query term for use inside a RegExp.
-function escapeRegex(s) {
-  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-// Build a set of matchable tokens from an article's tags:
-//   - the full tag itself (e.g. "browser-automation")
-//   - each component after splitting on -, _, or whitespace (e.g. "browser", "automation")
-// A query term matches only by exact equality against one of these tokens — this
-// prevents substring matches where "browse" would incidentally hit "browser-automation".
-function tagTokenSet(tags) {
-  const tokens = new Set()
-  for (const raw of tags || []) {
-    const t = String(raw).toLowerCase()
-    if (!t) continue
-    tokens.add(t)
-    for (const part of t.split(/[-_\s]+/)) if (part) tokens.add(part)
-  }
-  return tokens
-}
-
-/**
- * Score a catalog entry against a list of query terms using word-boundary matching.
- * Higher weight for title > tags > full search_text.
- *
- * A term matches title/search_text only when it appears as a standalone word
- * (bounded by non-word characters or string edges). A term matches tags only
- * when it equals the full tag OR one of its hyphen-split components.
- *
- * @param {{ title: string, tags: string[], search_text: string }} entry
- * @param {string[]} terms
- * @returns {{ score: number, matchedTerms: string[] }}
- */
-function scoreEntry(entry, terms) {
-  const title = String(entry.title || '').toLowerCase()
-  const searchText = String(entry.search_text || '').toLowerCase()
-  const tagTokens = tagTokenSet(entry.tags)
-
-  let score = 0
-  const matched = new Set()
-  for (const term of terms) {
-    const wordRe = new RegExp(`\\b${escapeRegex(term)}\\b`, 'i')
-    if (wordRe.test(title)) { score += 3; matched.add(term) }
-    if (tagTokens.has(term)) { score += 2; matched.add(term) }
-    if (wordRe.test(searchText)) { score += 1; matched.add(term) }
-  }
-  return { score, matchedTerms: [...matched] }
 }
 
 /**
  * Append a retrieval event to _retrieval.log.jsonl. Non-fatal.
  */
-function writeTelemetry(knowledgeDir, query, resultCount, type) {
+function writeTelemetry(knowledgeDir, query, resultCount, type, mode) {
   try {
     const entry = JSON.stringify({
       query,
       result_count: resultCount,
       timestamp: new Date().toISOString(),
       type: type || null,
+      mode: mode || 'query',
     })
     appendFileSync(join(knowledgeDir, '_retrieval.log.jsonl'), entry + '\n')
   } catch {

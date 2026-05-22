@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { parse } from './articleFrontmatter.mjs'
+import { parse, isValidArticleType, ARTICLE_TYPES } from './articleFrontmatter.mjs'
 import { normalizeTags } from './tagRegistry.mjs'
 
 /**
@@ -21,13 +21,13 @@ export async function buildCatalog(knowledgeDir) {
   const warnings = []
   const entries = []
 
-  for (const type of ['domain', 'operational']) {
+  for (const type of ARTICLE_TYPES) {
     const dir = join(knowledgeDir, type)
     if (!existsSync(dir)) continue
 
     let files
     try {
-      files = readdirSync(dir).filter(f => f.endsWith('.md')).sort()
+      files = readdirSync(dir).filter(f => f.endsWith('.md') && !f.startsWith('_')).sort()
     } catch (err) {
       warnings.push(`Cannot read ${type}/ directory: ${err.message}`)
       continue
@@ -53,6 +53,11 @@ export async function buildCatalog(knowledgeDir) {
         continue
       }
 
+      // AC-CB-3: warn on unrecognized frontmatter type; fall back to subdir name
+      if (frontmatter.type && !isValidArticleType(frontmatter.type)) {
+        warnings.push(`${bodyPath}: unrecognized frontmatter type '${frontmatter.type}' — falling back to subdir-derived type '${type}'`)
+      }
+
       const tags = normalizeTags(frontmatter.tags)
       const bodyText = extractBodyText(body)
 
@@ -63,10 +68,10 @@ export async function buildCatalog(knowledgeDir) {
         bodyText.slice(0, 500),
       ].join(' ').toLowerCase()
 
-      entries.push({
+      const entry = {
         slug,
         title: frontmatter.title || slug,
-        type: String(frontmatter.type || type),
+        type: isValidArticleType(frontmatter.type) ? String(frontmatter.type) : type,
         tags,
         status: String(frontmatter.status || 'draft'),
         search_text: searchText,
@@ -74,7 +79,41 @@ export async function buildCatalog(knowledgeDir) {
         created_at: frontmatter.created_at || null,
         updated_at: frontmatter.updated_at || null,
         source: frontmatter.source || null,
-      })
+      }
+
+      // AC-CB-1 (002), AC-CB-2 (002), AC-CB-3 (002): append XF fields only when present
+      // and well-formed. Field-order matters because JSON.stringify(entries) drives content_hash.
+      if (Array.isArray(frontmatter.applies_to_keywords)) {
+        entry.applies_to_keywords = frontmatter.applies_to_keywords.map(String)
+      }
+      if (typeof frontmatter.tier === 'string' && frontmatter.tier !== '') {
+        entry.tier = frontmatter.tier
+      }
+      if ('minimum_keyword_overlap' in frontmatter) {
+        const n = Number(frontmatter.minimum_keyword_overlap)
+        if (Number.isFinite(n) && Number.isInteger(n) && n > 0) {
+          entry.minimum_keyword_overlap = n
+        } else {
+          warnings.push(`${bodyPath}: minimum_keyword_overlap is not a positive integer — falling back to per-call --min-overlap`)
+        }
+      }
+
+      entries.push(entry)
+    }
+  }
+
+  // AC-CB-5: warn on slug collisions across subdirs; both entries remain in the catalog
+  // because each has a distinct body_path. Scan order (domain → operational → cross_functional)
+  // already produced a deterministic ordering above.
+  const slugCounts = new Map()
+  for (const e of entries) {
+    const list = slugCounts.get(e.slug) || []
+    list.push(e.body_path)
+    slugCounts.set(e.slug, list)
+  }
+  for (const [slug, paths] of slugCounts) {
+    if (paths.length > 1) {
+      warnings.push(`slug collision: '${slug}' appears in multiple subdirs — ${paths.join(', ')}`)
     }
   }
 

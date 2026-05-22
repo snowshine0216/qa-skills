@@ -11,7 +11,7 @@ Read ${paths.inputDraftPath}, group Phase 4a output into canonical top-layer lab
 
 Subcategory cohesion rule: when a Phase 4a subcategory has scenarios touching multiple concerns (e.g., happy path + error states), keep the entire subcategory under ONE canonical top layer based on its primary concern. Do not split a Phase 4a subcategory across multiple top layers. Exception: em-dash variant subcategories (e.g., "File Type Validation — Supported Types" vs "File Type Validation — Unsupported Extensions") are distinct subcategories and may go to different top layers. Read the subcategory cohesion rule in references/phase4b-contract.md.
 
-Standard QA checklist: after grouping all Phase 4a scenarios, append the following stub sections if not already covered by evidence-derived content: Platform (with Workstation sub-item at minimum; add iOS and Android when mobile-applicable), Upgrade (with version-range stub referencing the release version), UI Responsive (with Mobile View and Tablet View, when the feature has UI), and Pendo (with Analytics Tracking Verification). Read references/standard-qa-checklist.md for required structure. These stubs ensure the QA team knows to test these standard areas regardless of evidence depth.
+Standard QA checklist: after grouping all Phase 4a scenarios, append the following stub sections if not already covered by evidence-derived content: Platform (with Workstation sub-item at minimum; add mobile app clients and Android when mobile-applicable), Upgrade (with version-range stub referencing the release version), UI Responsive (with Mobile View and Tablet View, when the feature has UI), and Pendo (with Analytics Tracking Verification). Read references/standard-qa-checklist.md for required structure. These stubs ensure the QA team knows to test these standard areas regardless of evidence depth.
 
 CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, or internal API tokens at leaf depth. When retitling scenarios during grouping, keep title token overlap with the Phase 4a entry above 50% to preserve coverage traceability.
 
@@ -30,11 +30,11 @@ Canonical top-layer list (every one MUST appear as a top-level bullet). The full
 
 Every canonical layer MUST appear as a top-level \`- <Label>\` node — omission is a validator failure, not a stylistic choice. When a layer has no direct evidence in Phase 4a or supplemental sources, emit either (a) a single stub scenario with a generic verification chain referencing \`references/standard-qa-checklist.md\` (preferred for Compatibility, Platform, Pendo, UI Responsive), or (b) an explicit rationale row inside \`Out of Scope / Assumptions\` that names the layer and explains why it is intentionally empty. Never silently drop the layer.
 
-Scenario-level plain-prose rule: Product and platform names at scenario-level (indent-8 \`* <P...>\` bullets) must use plain prose — write \`iOS app\`, \`Android device\`, \`Workstation client\` — not \`iOS\`, \`Android\` as bare tokens. This complements the existing leaf-level (indent≥12) implementation-token rule; bare tokens at scenario-level fail validateExecutableSteps just as they do at leaf level.
+Scenario-level plain-prose rule: Product and platform names at scenario-level (indent-8 \`* <P...>\` bullets) must use plain prose — write \`mobile app\`, \`Android device\`, \`Workstation client\` — not bare platform-name tokens alone. This complements the existing leaf-level (indent≥12) implementation-token rule; bare tokens at scenario-level fail validateExecutableSteps just as they do at leaf level.
 
 Negative few-shot (scenario-level token):
-- REJECTED: \`* <P1> iOS\` — bare token at indent-8
-- ACCEPTED: \`* <P1> iOS app renders editor toolbar\` — plain prose describing observable behavior
+- REJECTED: \`* <P1> mobile app\` — bare token at indent-8 with no observable behavior
+- ACCEPTED: \`* <P1> mobile app renders editor toolbar\` — plain prose describing observable behavior
 
 Out of Scope / Assumptions must be a 3-level tree, not 2-level. Format example (indent shown with spaces):
 

@@ -1,0 +1,14 @@
+{
+  "name": "@qa-skills/qa-plan-gap-miner",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "vitest": "^4.1.7"
+  }
+}

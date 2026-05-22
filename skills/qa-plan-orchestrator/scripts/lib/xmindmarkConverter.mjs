@@ -22,7 +22,7 @@ const LEADING_DASH_RE = /^(\s*)- /
 const NUMBERED_LIST_RE = /^(\s*)\d+\. (.*)$/
 const LEADING_WS_RE = /^(\s*)/
 const TABLE_SEPARATOR_RE = /^:?-{3,}:?$/
-const PRESERVED_TABLE_SECTIONS = new Set(['test dashboards', 'test personal views'])
+const PRESERVED_TABLE_SECTIONS = new Set(['test dashboards', 'test saved views'])
 
 const indentOf = (line) => {
   const m = line.match(LEADING_WS_RE)

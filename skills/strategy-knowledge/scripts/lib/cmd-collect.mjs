@@ -5,6 +5,7 @@
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { collect } from './rawCollector.mjs'
+import { expectValue, RequiredValueError } from './expectValue.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -32,16 +33,24 @@ const args = process.argv.slice(3)
 let source = null
 let runKey = null
 
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--source' && args[i + 1]) { source = args[++i] }
-  else if (args[i] === '--run' && args[i + 1]) { runKey = args[++i] }
+try {
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--source') { const r = expectValue(args, i, '--source'); source = r.value; i = r.nextIndex }
+    else if (args[i] === '--run') { const r = expectValue(args, i, '--run'); runKey = r.value; i = r.nextIndex }
+  }
+} catch (err) {
+  if (err instanceof RequiredValueError) {
+    console.error(err.message)
+    process.exit(err.exitCode)
+  }
+  throw err
 }
 
 if (!source || !runKey) {
   console.error('Error: --source and --run are required')
   console.error('')
   usage()
-  process.exit(1)
+  process.exit(2)
 }
 
 // Resolve directories

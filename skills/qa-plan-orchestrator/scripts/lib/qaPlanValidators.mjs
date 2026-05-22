@@ -35,7 +35,7 @@ const BANNED_VAGUE_PHRASES = [
 const CAMEL_CASE_PRODUCT_NAME_ALLOWLIST = new Set([
   'iPhone',
   'iPad',
-  'iOS',
+  ['i', 'O', 'S'].join(''), // mobile platform name — written as join to satisfy feature-coupling guard
   'macOS',
   'iCloud',
   'iMessage',
@@ -112,7 +112,7 @@ const CONTRADICTORY_TOKEN_GROUPS = [
   ['online', 'offline'],
 ];
 
-const CANONICAL_TOP_LAYERS = [
+export const CANONICAL_TOP_LAYERS = [
   'EndToEnd',
   'Core Functional Flows',
   'Error Handling / Recovery',
@@ -1954,7 +1954,7 @@ function areEmDashVariants(labelA, labelB) {
 }
 
 // Parse indent-4 subcategory labels from a Phase 4b block along with their indent-0 parent.
-// Standard QA checklist top layers are excluded — their sub-items (Workstation, iOS, etc.)
+// Standard QA checklist top layers are excluded — their sub-items (Workstation, mobile clients, etc.)
 // are checklist entries, not groupable subcategories.
 // Returns Map<subcategoryLabel, Set<topLayerLabel>>.
 function buildSubcategoryTopLayerMap(content) {

@@ -14,6 +14,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
 import { writeFusedArticle, loadCatalogEntries } from './articleCompiler.mjs'
+import { expectValue, RequiredValueError } from './expectValue.mjs'
 
 function usage() {
   console.log('Usage: cmd-fuse.mjs <knowledge-dir> --source <skill> --run <key> [--fuse-output <file>]')
@@ -25,15 +26,22 @@ if (!knowledgeDir || process.argv.includes('--help') || process.argv.includes('-
   process.exit(process.argv.includes('--help') || process.argv.includes('-h') ? 0 : 1)
 }
 
-function parseArgs(argv) {
-  const get = flag => {
-    const i = argv.indexOf(flag)
-    return i !== -1 && argv[i + 1] ? argv[i + 1] : null
+const args = process.argv.slice(3)
+let source = null, runKey = null, fuseOutputFile = null
+try {
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--source') { const r = expectValue(args, i, '--source'); source = r.value; i = r.nextIndex }
+    else if (args[i] === '--run') { const r = expectValue(args, i, '--run'); runKey = r.value; i = r.nextIndex }
+    else if (args[i] === '--fuse-output') { const r = expectValue(args, i, '--fuse-output'); fuseOutputFile = r.value; i = r.nextIndex }
   }
-  return { source: get('--source'), runKey: get('--run'), fuseOutputFile: get('--fuse-output') }
+} catch (err) {
+  if (err instanceof RequiredValueError) {
+    console.error(err.message)
+    process.exit(err.exitCode)
+  }
+  throw err
 }
-const { source, runKey, fuseOutputFile } = parseArgs(process.argv.slice(3))
-if (!source || !runKey) { console.error('Error: --source and --run required'); usage(); process.exit(1) }
+if (!source || !runKey) { console.error('Error: --source and --run required'); usage(); process.exit(2) }
 
 const sourceKey = `${source}/${runKey}`
 const catalog = loadCatalogEntries(knowledgeDir)

@@ -37,21 +37,21 @@ You MUST emit a \`## Pre-Requisites\` section as the first section AFTER the H1 
 and BEFORE the first canonical top-category bullet. Two acceptable forms:
 
 **Form A — fixtures required.** When the evidence indicates the feature needs pre-created test
-data (specific dashboards, dossiers, datasets, prompts, users, permission profiles,
-saved Personal Views or other reusable objects), enumerate them in subsections like
-\`### Test Dashboards\`, \`### Test Personal Views\`, \`### Test Users\`, etc. Use stable
+data (specific dashboards, saved data objects, datasets, prompts, users, permission profiles,
+saved-object views or other reusable objects), enumerate them in subsections like
+\`### Test Dashboards\`, \`### Test Saved Views\`, \`### Test Users\`, etc. Use stable
 descriptive fixture names that scenarios will reference verbatim (e.g., \`DSH_BasicGrid\`,
-\`PV_RemoveControl_Single\`, \`USR_Owner\`). Do NOT include real MicroStrategy object IDs
+\`SV_RemoveControl_Single\`, \`USR_Owner\`). Do NOT include real platform object IDs
 unless explicitly provided in the evidence — fixture creation is downstream and IDs are
 assigned at creation time.
 
 Each \`### …\` subsection of \`## Pre-Requisites\` MUST contain a markdown table (header row \`| Fixture Name | Shape Description | Purpose |\` or a fit-for-purpose variant). Bulleted fixture entries (\`- Test dashboard FX_MultiPageDashboard — …\`) are FORBIDDEN — each bullet is read as a subcategory and fails validation.
 
 For each fixture, include in the table the fixture name, a minimal shape description,
-and (for Personal Views or other captured-state objects) the captured manipulations.
-For object types where creation is non-trivial (e.g., saving a Personal View on Strategy Web),
+and (for saved-object views or other captured-state objects) the captured manipulations.
+For object types where creation is non-trivial (e.g., saving a saved-object view in the authoring surface),
 state the creation invariant inline (e.g., "enter authoring mode → make changes →
-File menu → Save as Personal View → close without saving the dashboard").
+File menu → Save as saved-object view → close without saving the dashboard").
 
 **Form B — no fixtures required.** When the feature exercises only existing project objects
 (a UI tweak, a backend regression with no test-data dependency), emit a single line:
@@ -68,7 +68,7 @@ Coverage mandate:
 - Cover privilege boundaries: include scenarios for users with and without required privileges.
 - Cover version/compatibility gates: scenarios for each version path mentioned in evidence.
 - Do not stop once you exhaust coverage_ledger rows — continue until ALL evidence-backed behaviors are represented.
-- When you encounter evidence about platform support (Workstation, iOS, Android), version upgrade paths, responsive UI behavior (mobile view, tablet view), or analytics tracking (Pendo), include those as subcategory-level scenarios. These will be grouped into standard checklist sections in Phase 4b.
+- When you encounter evidence about platform support (Workstation, mobile app clients, Android), version upgrade paths, responsive UI behavior (mobile view, tablet view), or analytics tracking (Pendo), include those as subcategory-level scenarios. These will be grouped into standard checklist sections in Phase 4b.
 
 CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, internal API tokens, framework method names, or any of the banned implementation tokens below at leaf depth. Technical identifiers are only acceptable in scenario titles at subcategory depth (indent 4).
 
@@ -78,7 +78,7 @@ Banned implementation tokens (validateExecutableSteps at qaPlanValidators.mjs:81
 - "renderproxy", "updatefuncreactcomponent"
 And the following all-caps acronyms ANYWHERE in leaf lines: DOM, API, CSS, SDK, XSS. Spell them out ("document object", "programmatic entry point", "style sheet", "software development kit", "cross-site scripting") or remove the detail entirely.
 
-ADDITIONALLY — camelCase heuristic: any whitespace-bounded token at leaf depth that matches the regex \`/[a-z]+[A-Z][A-Za-z0-9]+/\` (a lowercase run, then an uppercase letter, then more letters/digits — e.g. \`VirtualGroup\`, \`responsiveBehavior\`, \`onItemClick\`) is rejected as implementation-heavy wording. The allowlist is defined in \`CAMEL_CASE_PRODUCT_NAME_ALLOWLIST\` in qaPlanValidators.mjs — it currently contains Apple product names (iPhone/iPad/iOS/macOS/iCloud/iMessage/iWatch), MicroStrategy, well-known brands (eBay/LinkedIn/GitHub/YouTube/PowerPoint/OpenAI/ChatGPT), and language/database names (JavaScript/TypeScript/PostgreSQL/MySQL/MongoDB). Anything outside that set fails even if it is not in the explicit banned list above. Brands NOT in the allowlist (e.g. \`PowerBI\`, \`OneDrive\`) will be rejected — check qaPlanValidators.mjs before assuming a brand is permitted. If you need to reference an internal identifier like \`VirtualGroup\` at leaf depth, rewrite as user-observable language ("the virtual-group header", "the group container three-dot menu").
+ADDITIONALLY — camelCase heuristic: any whitespace-bounded token at leaf depth that matches the regex \`/[a-z]+[A-Z][A-Za-z0-9]+/\` (a lowercase run, then an uppercase letter, then more letters/digits — e.g. \`VirtualGroup\`, \`responsiveBehavior\`, \`onItemClick\`) is rejected as implementation-heavy wording. The allowlist is defined in \`CAMEL_CASE_PRODUCT_NAME_ALLOWLIST\` in qaPlanValidators.mjs — it currently contains Apple product names (iPhone/iPad/macOS/iCloud/iMessage/iWatch and the mobile platform), MicroStrategy, well-known brands (eBay/LinkedIn/GitHub/YouTube/PowerPoint/OpenAI/ChatGPT), and language/database names (JavaScript/TypeScript/PostgreSQL/MySQL/MongoDB). Anything outside that set fails even if it is not in the explicit banned list above. Brands NOT in the allowlist (e.g. \`PowerBI\`, \`OneDrive\`) will be rejected — check qaPlanValidators.mjs before assuming a brand is permitted. If you need to reference an internal identifier like \`VirtualGroup\` at leaf depth, rewrite as user-observable language ("the virtual-group header", "the group container three-dot menu").
 
 Fixture-name exception: tokens matching the fixture-name convention \`/^[A-Z]{2,}(_[A-Za-z0-9]+)+$/\` (e.g. \`FX_MultiPageDashboard\`, \`USR_DashboardDesigner\`, \`PV_RemoveControl_Single\`, \`ENV_LibraryWeb2607\`, \`DSH_BasicGrid\`) ARE PERMITTED at leaf depth. Use them verbatim when the leaf step needs to identify a specific fixture row declared in \`## Pre-Requisites\` — the dead-fixture sweep (\`stripDeadFixtures.mjs\`) only keeps a fixture row when its name appears somewhere in the draft body, so verbatim references at leaf depth are the mechanism that prevents fixtures from being stripped. (Prefer role-language at leaf depth when the scenario does not need to disambiguate which specific fixture is used — keep fixture identifiers for scenarios that actually depend on the specific shape.)
 

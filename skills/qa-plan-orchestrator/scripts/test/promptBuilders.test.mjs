@@ -301,11 +301,11 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     } finally { await rm(dir, { recursive: true, force: true }) }
   })
 
-  it('phase4b prompt contains negative few-shot for bare iOS token at scenario-level', async () => {
+  it('phase4b prompt contains negative few-shot for bare token at scenario-level', async () => {
     const dir = await makeFullRunDir('FEAT-24')
     try {
       const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-24', dir, {})
-      expect(agent.prompt).toContain('* <P1> iOS')
+      expect(agent.prompt).toContain('* <P1> mobile app')
       expect(agent.prompt.toLowerCase()).toContain('rejected')
     } finally { await rm(dir, { recursive: true, force: true }) }
   })

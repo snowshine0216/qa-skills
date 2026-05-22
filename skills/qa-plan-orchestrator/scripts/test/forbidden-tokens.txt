@@ -1,0 +1,11 @@
+# Seed list from source spec §9. Add tokens on PR catches. Lowercased; matched case-insensitively.
+# Tokens wrapped \btoken\b match whole words only (e.g., \bios\b matches "iOS" but not "scenarios").
+# Bare tokens match as substrings (e.g., selkey matches "mySelKeyVar").
+personal view
+dark mode
+\bios\b
+image
+dossier
+shortcut
+library mobile
+selkey

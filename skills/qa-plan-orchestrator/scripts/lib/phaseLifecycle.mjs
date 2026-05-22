@@ -10,6 +10,7 @@ const PHASE_TO_GATE = {
   phase3: 'phase_3_coverage_mapping',
   phase4a: 'phase_4a_subcategory_draft',
   phase4b: 'phase_4b_top_category_draft',
+  phase4_5: 'phase_4_5_xf_audit',
   phase5a: 'phase_5a_review_refactor',
   phase5b: 'phase_5b_checkpoint_refactor',
   phase6: 'phase_6_quality_refactor',

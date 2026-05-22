@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest'
+import { buildXfAuditorPrompt } from '../lib/buildXfAuditorPrompt.mjs'
+
+const FIXTURE = {
+  draftMarkdown: '# Plan\n\n## End',
+  featureContextBundle: {
+    issue_key: 'BCDA-9155',
+    jira_summary: 'X',
+    jira_description: '',
+    jira_labels: ['Personal-View'],
+    jira_components: ['BCDA'],
+    out_of_scope_section: null,
+    coverage_ledger_text: null,
+    feature_keyword_bag: ['bcda', 'personal', 'view'],
+  },
+  reservoir: [
+    { pattern_id: 'xf_lifecycle_reentry', tier: 'mandatory', applies_when: ['feature mutates state'], applies_when_logic: 'any' },
+  ],
+  priorXfAuditJson: null,
+  outputFile: '/tmp/xf_audit.json',
+  scenarioCap: 5,
+}
+
+describe('buildXfAuditorPrompt — AC-DISPATCH-1, AC-AGENT-6, AC-AGENT-7, AC-AGENT-8', () => {
+  it('returns a string containing the verdict rubric labels', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('APPLIED')
+    expect(p).toContain('ALREADY_COVERED')
+    expect(p).toContain('SKIPPED')
+  })
+  it('contains all 5 SKIPPED reason prefixes verbatim', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('skip_if matched:')
+    expect(p).toContain('out-of-scope per draft')
+    expect(p).toContain('keyword threshold met but applies_when did not:')
+    expect(p).toContain('placeholder ')
+    expect(p).toContain('target section absent from draft:')
+  })
+  it('embeds the scenarioCap sentence with default 5', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('at most 5 scenarios')
+  })
+  it('embeds the no-commentary boilerplate verbatim from qa-plan-eval-case-runner', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('Do not add commentary, summaries, or markdown fences.')
+  })
+  it('embeds the feature_context_bundle JSON', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('"issue_key": "BCDA-9155"')
+  })
+  it('embeds the xf_reservoir JSON', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('"pattern_id": "xf_lifecycle_reentry"')
+  })
+  it('embeds "null" when priorXfAuditJson is null', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toMatch(/prior_xf_audit_json[\s\S]{0,100}null/)
+  })
+  it('embeds output_file path', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('/tmp/xf_audit.json')
+  })
+  it('embeds the §6.3 output schema (schema_version: 1, verdicts:)', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('"schema_version": 1')
+    expect(p).toContain('"verdicts":')
+  })
+  it('determinism: identical inputs → byte-identical prompt', () => {
+    expect(buildXfAuditorPrompt(FIXTURE)).toBe(buildXfAuditorPrompt(FIXTURE))
+  })
+})

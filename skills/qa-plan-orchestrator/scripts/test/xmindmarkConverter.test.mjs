@@ -71,7 +71,7 @@ describe('convertMarkdownToXmindmark', () => {
       expect(result).toBe('')
     })
 
-    it('preserves fixture table cells under Test Dashboards and Test Personal Views as nested topic chains', () => {
+    it('preserves fixture table cells under Test Dashboards and Test Saved Views as nested topic chains', () => {
       const md = [
         '### Test Dashboards',
         '',
@@ -79,11 +79,11 @@ describe('convertMarkdownToXmindmark', () => {
         '| --- | --- | --- |',
         '| `DSH_BasicGrid` | 1 page | RemoveControl tests |',
         '',
-        '### Test Personal Views',
+        '### Test Saved Views',
         '',
         '| Name | Source dashboard | Captured manipulations |',
         '| --- | --- | --- |',
-        '| `PV_NoOp_Baseline` | `DSH_BasicGrid` | none |',
+        '| `SV_NoOp_Baseline` | `DSH_BasicGrid` | none |',
       ].join('\n')
 
       const result = convertMarkdownToXmindmark(md)
@@ -95,9 +95,9 @@ describe('convertMarkdownToXmindmark', () => {
         '            - 1 page',
         '                - RemoveControl tests',
         '',
-        '    - Test Personal Views',
+        '    - Test Saved Views',
         '',
-        '        - `PV_NoOp_Baseline`',
+        '        - `SV_NoOp_Baseline`',
         '            - `DSH_BasicGrid`',
         '                - none',
       ].join('\n'))
