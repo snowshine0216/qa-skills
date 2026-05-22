@@ -1,0 +1,19 @@
+# XF article authoring contract: explicit placeholders, cross-cut selector, `skip_if` dominance
+
+Three rules govern how XF pattern articles couple to auditor behavior. Together they constrain the LLM's degrees of freedom enough to make audit-table output reviewable and run-to-run stable.
+
+## Rule 1 — Explicit `placeholders:` block
+
+`scenario_template` placeholders are declared in frontmatter with `name`, `description`, `source` (`feature_context | enumerated | constant`), `cardinality` (`one | many`), and optional `values`. The auditor must fill every declared placeholder; an unfillable one produces a SKIPPED verdict with a dedicated reason `"placeholder <name> unfillable: <reasoning>"`, distinct from a `skip_if` match. Without explicit declaration, "scenario_template is parametric, never literal" cannot be enforced — it would depend on prose conventions.
+
+## Rule 2 — Cross-cut `applies_to_scenarios:` selector
+
+When `target_category == "cross-cut AC"`, the article must declare an `applies_to_scenarios` block (`priority_min`, `categories`, `exclude_if_scenario_text_matches`). The auditor doesn't improvise scenario selection per run; it filters by the declared rule, then the post-transformer injects a one-line `[XF-<pattern_id> applies](#xf-<pattern_id>)` bullet on each matched scenario. Full `acceptance_invariants` text lives once in the audit-table row anchored at the same ID, preventing line-bloat.
+
+## Rule 3 — `skip_if` dominance
+
+If any `skip_if` clause matches feature context, the verdict is SKIPPED regardless of any matched `applies_when` clauses. Article authors never have to reason about precedence — exclusions beat inclusions, period. The auditor still quotes the matched `applies_when` clauses in its reasoning for full provenance, but the outcome is unambiguous.
+
+## Style guarantee enforced at promotion
+
+Stage B's promotion rubric (§7.2) gains a fifth question: every `applies_when` / `skip_if` clause must be answerable from the feature-context bundle alone (Jira + draft plan + ledger + out-of-scope), not from world knowledge. Clauses like `"feature is similar to past lifecycle bugs"` fail review; clauses like `"feature has a 'convert' action"` pass.

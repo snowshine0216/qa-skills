@@ -1,0 +1,13 @@
+# Unified wiki catalog with `type: cross_functional` as a third article kind
+
+XF pattern articles live under `knowledge/cross_functional/` and share `knowledge/_catalog.json` with `type: domain` and `type: operational` articles via a new `type: cross_functional` value. We picked one catalog over a separate XF catalog so strategy-knowledge's indexing, search, and retrieval-log machinery is reused; the price is that strategy-knowledge gains type-aware filters so Phase 0 (prose context) excludes XF and Phase 4.5 (audit) retrieves only XF.
+
+## Boundaries baked into this decision
+
+- Only `qa-plan-gap-miner` writes to `knowledge/cross_functional/`. QPO Phase 7 explicitly never does. Enforced at the API boundary: `strategy-knowledge compile --target <domain|operational>` rejects `cross_functional`.
+- `knowledge/cross_functional/_template.md` carries the XF-specific schema; `knowledge/_template.md` stays as-is for the existing two types. Schema split is visible on disk.
+
+## Considered options
+
+- **Separate `_xf_catalog.json` + parallel indexer.** Rejected: duplicates infrastructure for no real benefit.
+- **Live under `knowledge/domain/` as a specially-tagged subset.** Rejected: snapshot articles and reusable templates have different lifecycles; co-locating them invites accidents.
