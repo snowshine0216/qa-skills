@@ -11,10 +11,10 @@ spec_globs:
 verify_signal: NONDETERMINISTIC_DATASET_FLIP
 severity: structural
 confidence: 0.85
-hits: 3
+hits: 5
 linked_cases: []
 created_at: 2026-05-07
-updated_at: 2026-05-08
+updated_at: 2026-05-23
 ---
 
 # Symptom

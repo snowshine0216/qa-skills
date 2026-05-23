@@ -30,6 +30,32 @@
       "hits": 0
     },
     {
+      "file": "patterns/unsorted/element-not-existing-timeout.md",
+      "id": "unsorted/element-not-existing-timeout",
+      "category": "unsorted",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        "element-not-existing-timeout"
+      ],
+      "spec_globs": [],
+      "severity": "spec-fixable",
+      "confidence": 0.5,
+      "hits": 1
+    },
+    {
+      "file": "patterns/unsorted/spectre-screenshot-regression.md",
+      "id": "unsorted/spectre-screenshot-regression",
+      "category": "unsorted",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        "spectre-screenshot-regression"
+      ],
+      "spec_globs": [],
+      "severity": "spec-fixable",
+      "confidence": 0.5,
+      "hits": 1
+    },
+    {
       "file": "patterns/unsorted/xpath-text-mismatch.md",
       "id": "unsorted/xpath-text-mismatch",
       "category": "unsorted",
@@ -57,7 +83,7 @@
       ],
       "severity": "structural",
       "confidence": 0.85,
-      "hits": 3,
+      "hits": 5,
       "verify_signal": "NONDETERMINISTIC_DATASET_FLIP"
     },
     {
@@ -121,7 +147,7 @@
       "spec_globs": [],
       "severity": "spec-fixable",
       "confidence": 0.65,
-      "hits": 2
+      "hits": 3
     },
     {
       "file": "patterns/click-resolution/format-panel-context.md",
@@ -156,5 +182,5 @@
       "hits": 0
     }
   ],
-  "generated_at": "2026-05-20T10:54:29.379Z"
+  "generated_at": "2026-05-23T08:24:53.100Z"
 }
