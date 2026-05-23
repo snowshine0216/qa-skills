@@ -81,4 +81,10 @@ describe('run.sh --backfill (AC-CLI-5..7, AC-CLI-9)', () => {
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/--resume is per-feature and cannot be combined with --backfill/)
   })
+
+  it('AC-G-3: --backfill --resume (no file path) exits 1 with --backfill requires a file path (flag-stealing guard, ADR-0005-aligned)', () => {
+    const r = spawnSync('bash', [RUN_SH, '--backfill', '--resume'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env() })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/--backfill requires a file path/)
+  })
 })

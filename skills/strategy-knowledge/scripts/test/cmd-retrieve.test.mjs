@@ -86,6 +86,30 @@ describe('cmd-retrieve — enum validation (AC-CR-3, AC-CR-4)', () => {
       rmSync(kb, { recursive: true, force: true })
     }
   })
+
+  it('AC-I-1: --include-universal without --type cross_functional exits 2', () => {
+    const kb = setupKb()
+    try {
+      const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--include-universal'],
+        { encoding: 'utf8', timeout: 15000 })
+      expect(r.status).toBe(2)
+      expect(r.stderr).toMatch(/--include-universal requires --type cross_functional/)
+    } finally {
+      rmSync(kb, { recursive: true, force: true })
+    }
+  })
+
+  it('AC-I-1: --include-universal --type domain exits 2', () => {
+    const kb = setupKb()
+    try {
+      const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--type', 'domain', '--include-universal'],
+        { encoding: 'utf8', timeout: 15000 })
+      expect(r.status).toBe(2)
+      expect(r.stderr).toMatch(/--include-universal requires --type cross_functional/)
+    } finally {
+      rmSync(kb, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('cmd-retrieve — --min-overlap parsing (AC-CR-5)', () => {
@@ -198,5 +222,44 @@ describe('cmd-retrieve --help (AC-H-1)', () => {
       expect(r.stdout).toContain(flag)
     }
     expect(r.stdout).toMatch(/either --query or --keywords|--query or --keywords/i)
+  })
+})
+
+describe('cmd-retrieve — --limit parsing (AC-J-1..3)', () => {
+  it('AC-J-1: --limit -1 exits 2 with non-negative-integer message', () => {
+    const kb = setupKb()
+    try {
+      const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--limit', '-1'],
+        { encoding: 'utf8', timeout: 15000 })
+      expect(r.status).toBe(2)
+      expect(r.stderr).toContain('--limit must be a non-negative integer')
+    } finally {
+      rmSync(kb, { recursive: true, force: true })
+    }
+  })
+
+  it('AC-J-1: --limit abc exits 2 with non-negative-integer message', () => {
+    const kb = setupKb()
+    try {
+      const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--limit', 'abc'],
+        { encoding: 'utf8', timeout: 15000 })
+      expect(r.status).toBe(2)
+      expect(r.stderr).toContain('--limit must be a non-negative integer')
+    } finally {
+      rmSync(kb, { recursive: true, force: true })
+    }
+  })
+
+  it('AC-J-2: --limit 0 exits 0 with empty articles', () => {
+    const kb = setupKb()
+    try {
+      const r = spawnSync(NODE, [CMD, kb, '--query', 'Login', '--limit', '0', '--json'],
+        { encoding: 'utf8', timeout: 15000 })
+      expect(r.status).toBe(0)
+      const out = JSON.parse(r.stdout)
+      expect(out.articles).toEqual([])
+    } finally {
+      rmSync(kb, { recursive: true, force: true })
+    }
   })
 })

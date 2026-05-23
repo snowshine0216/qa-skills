@@ -18,6 +18,10 @@ _Avoid_: Feature article, context article.
 An article whose body is a reusable, parametric test pattern with machine-readable applicability guards. Lives under `knowledge/cross_functional/` with `type: cross_functional`. Authored by `qa-plan-gap-miner` from (plan, defects report) pairs, promoted by human review, and consumed by the `qa-xf-auditor` subagent in `qa-plan-orchestrator` Phase 4.5.
 _Avoid_: Pattern (alone — ambiguous with general design patterns), cross-functional template.
 
+**Source evidence**:
+The `source_evidence` array on an XF pattern article's frontmatter. Each element is one provenance row identifying a (feature, plan_file) pair that contributed evidence for the pattern, plus the originating defect keys and a gap observation. Gap-miner appends one row per `reinforce_additive` finding; the array is the audit trail for "why does this pattern exist and which features have reinforced it." Conceptually a list of objects with keys `feature`, `plan_file`, `defect_keys`, `gap_observation`; on disk, today's YAML serializer renders each row as an opaque string (the parser/serializer subset does not support nested objects), so consumers that need to dedup or diff entries compare serialized forms.
+_Avoid_: Provenance, evidence trail, sources.
+
 **Pattern ID**:
 The stable slug that identifies an XF pattern article across versions and `supersedes` chains. Stored in the article's frontmatter as `pattern_id` and surfaced in plans as a `[XF-<pattern_id>]` tag.
 _Avoid_: Slug (used for snapshot articles), article ID.
@@ -65,6 +69,17 @@ A frontmatter block required only when `target_category == "cross-cut AC"`. Decl
 **Audit-table anchor**:
 A markdown anchor on each audit-table row (`<a id="xf-<pattern_id>"></a>`) that the inline bullet `[XF-<pattern_id> applies](#xf-<pattern_id>)` links to. Lets reviewers jump from a one-line bullet on a scenario to the full `acceptance_invariants` text in one click, preserving the "no line bloat" rule.
 
+**`reservoir_status`**:
+The post-Phase-4.5 reservoir outcome field written into `xf_audit.json`. Closed enum: `'ok' | 'empty' | 'failed'`. Note the project-specific meanings (NOT generic):
+- `'ok'` — the auditor ran against a non-empty reservoir (articles.length > 0). It does NOT mean "no error occurred"; it means "patterns were evaluated."
+- `'empty'` — zero articles were considered. Covers BOTH a true zero-match (reservoir was queried cleanly, just no patterns matched the feature) AND the `FQPO_XF_RESERVOIR_OPTIONAL=1` opted-in silent-degrade path on a retrieval failure. Operationally indistinguishable on disk — that's intentional.
+- `'failed'` — retrieval threw or the wiki facade returned `status: 'unavailable'` AND the optional-env-var was NOT set. The phase still completes (exit code 0, draft still written, summary still emitted); `'failed'` strictly describes the reservoir, not the phase. A companion `reservoir_failure: { category, message, source }` object is populated only when status is `'failed'`.
+_Avoid_: `'unavailable'` (the pre-item-003 name; renamed for clarity — "unavailable" suggested transient outage, but the field captures all retrieval failure modes including missing dirs and programming bugs).
+
+**Reservoir failure category**:
+The closed enum on `reservoir_failure.category` in `xf_audit.json`: `TIMEOUT | PARSE_ERROR | MISSING | PROGRAMMING_ERROR`. Project-specific bucketing of `safeReservoirRetrieve` failure modes — TIMEOUT covers ETIMEDOUT/ECONNRESET/AbortError/`/timeout/i`; PARSE_ERROR covers SyntaxError + wiki-article malformedness; MISSING covers ENOENT + the wiki facade's `'unavailable'` return shape (knowledge dir absent); PROGRAMMING_ERROR covers TypeError/ReferenceError/RangeError + catch-all. The catch-all bucket is intentional: it surfaces "this categorizer didn't anticipate this shape — file a bug" with the original error message preserved.
+_Avoid_: `UNKNOWN`, `OTHER`, `LOGIC_ERROR` (rejected names — see RD-4 in `items/003-spec.md`).
+
 **OVERRIDDEN_BY_REVIEW**:
 A post-Phase-5b audit verdict assigned to an XF pattern whose injected scenarios were all removed during refactor. Surfaced in the reconciled audit table with the reviewer's reason; logged to `xf_audit_feedback.jsonl` for future gap-miner consumption.
 
@@ -79,6 +94,10 @@ A small CI test per skill (`scripts/test/noFeatureCoupling.test.mjs`) that greps
 
 **Stage B byproduct fixtures**:
 Eval fixtures for both gap-miner and the auditor are derived from Stage B human-review outcomes (promote / edit / delete), not from independent cold labeling. Each review decision contributes a one-line reason; the resulting tuple (plan, defect report, reviewed-and-promoted articles + reasons) is snapshotted as the fixture. Schema migrations bring fixture migrations along under the same workflow.
+
+**`_`-prefix exclusion**:
+A project-specific filter convention applied to `.md` files inside `knowledge/{domain,operational,cross_functional}/` (and `knowledge/cross_functional/` again when scanned by gap-miner): any file whose name begins with `_` is intentionally excluded from the catalog and from pattern-id scans. Implemented in two places — `skills/strategy-knowledge/scripts/lib/catalogBuilder.mjs:30` (`.filter(f => f.endsWith('.md') && !f.startsWith('_'))`) and `skills/qa-plan-gap-miner/scripts/lib/loadExistingPatterns.mjs:13` (same filter). Such files are templates or scaffolding (`_template.md`, `_template_cross_cut_ac.md`, `_index.md`), not articles. The exclusion is **silent** — no warning is emitted when a file is filtered, because the templates in `cross_functional/` are intentionally excluded by this rule and a per-build warning per template would pollute the `warnings` array. To add an article, do NOT use a leading underscore; a leading `_` causes the file to vanish from search results without any operator-visible signal at runtime. The convention is project-specific (does not exist in standard `find`/`readdir` semantics) and collides with the Unix expectation that `_*` is a private-name or glob marker rather than a per-tool catalog-exclusion rule. The invariant is pinned at test time by `skills/strategy-knowledge/scripts/test/catalogBuilder.invariant.test.mjs` (no `_*.md` in `domain/` or `operational/`) — `cross_functional/` is exempt from that test because it is the one subdir where the filter is operating as designed.
+_Avoid_: Hidden-file convention (collides with dot-file Unix semantics), private files (overloaded), draft files (overloaded with `status: draft`).
 
 ## Flagged ambiguities
 

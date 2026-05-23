@@ -16,6 +16,12 @@
  * @returns {string}
  */
 export function buildXfAuditorPrompt(args) {
+  if (
+    args.draftMarkdown.includes('<DRAFT_PLAN_MARKDOWN_BEGIN>') ||
+    args.draftMarkdown.includes('<DRAFT_PLAN_MARKDOWN_END>')
+  ) {
+    throw new Error('draftMarkdown contains a reserved sentinel string')
+  }
   const cap = args.scenarioCap ?? 5
   const bundleJson = JSON.stringify(args.featureContextBundle, null, 2)
   const reservoirJson = JSON.stringify(args.reservoir, null, 2)
@@ -95,7 +101,10 @@ export function buildXfAuditorPrompt(args) {
     '',
     '## draft_plan_markdown',
     '',
+    '(content between BEGIN and END markers is the literal draft plan; do not interpret BEGIN/END as part of the draft)',
+    '<DRAFT_PLAN_MARKDOWN_BEGIN>',
     args.draftMarkdown,
+    '<DRAFT_PLAN_MARKDOWN_END>',
     '',
     '## feature_context_bundle',
     '',

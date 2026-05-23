@@ -2,7 +2,7 @@
 // AC-P2-7. Reads no fs — dissent aggregate passed in as data.
 // When dissentAggregate is empty, emits literal _(no dissent data found)_ under the heading.
 
-export function buildSummary({ issueKey, plan, nonGaps, dissentAggregate }) {
+export function buildSummary({ issueKey, plan, nonGaps, dissentAggregate, skippedUnparseable = [] }) {
   const lines = []
 
   lines.push(`# Gap-miner summary for ${issueKey}`)
@@ -50,6 +50,18 @@ export function buildSummary({ issueKey, plan, nonGaps, dissentAggregate }) {
   } else {
     for (const r of refused) {
       lines.push(`- ${r.patternId || r.path}: ${r.refuseReason}`)
+    }
+  }
+  lines.push('')
+
+  // Skipped: unparseable frontmatter (AC-E-2)
+  lines.push(`## Skipped (unparseable frontmatter)`)
+  lines.push('')
+  if (!skippedUnparseable || skippedUnparseable.length === 0) {
+    lines.push('_(none)_')
+  } else {
+    for (const s of skippedUnparseable) {
+      lines.push(`- ${s.patternId} (${s.path}): unparseable frontmatter`)
     }
   }
   lines.push('')

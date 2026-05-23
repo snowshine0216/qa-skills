@@ -33,6 +33,7 @@ function parseArgs(argv) {
   while (i < argv.length) {
     const arg = argv[i]
     if (arg === '--backfill') {
+      // Mirrors ADR-0005 expectValue rule: reject --prefixed args to prevent flag stealing.
       if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) {
         fatal('Error: --backfill requires a file path')
       }
@@ -107,12 +108,20 @@ async function runSingleFeature(issueKey, { resume }, repoRoot) {
     markPhase(paths.runDir, 'phase1', 'manifest_emitted')
   }
 
-  // Phase 2 — only proceed when gap_findings.json exists on disk
+  // Phase 2 — proceed when gap_findings.json exists; otherwise distinguish two cases.
   const findingsPath = join(paths.runDir, 'gap_findings.json')
   if (existsSync(findingsPath)) {
     markPhase(paths.runDir, 'phase1', 'complete')
     await applyGapFindingsToFs({ findingsPath, paths, existing, repoRoot })
     markPhase(paths.runDir, 'phase2', 'complete')
+  } else {
+    const currentRun = readRunJson(paths.runDir)
+    if (currentRun.phases && currentRun.phases.phase1 === 'complete') {
+      // State corruption: marker says phase1 done but findings file is gone.
+      fatal(`Error: gap_findings.json missing at ${findingsPath} but phase1 marked complete — state corrupted; remove run.json to restart`, 1)
+    }
+    // Normal first-run path: manifest emitted, subagent hasn't written findings yet.
+    console.log(`[phase1] manifest emitted; awaiting subagent output at ${findingsPath}`)
   }
 }
 

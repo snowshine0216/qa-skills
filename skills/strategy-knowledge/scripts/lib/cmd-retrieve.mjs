@@ -22,7 +22,7 @@ function usage() {
   console.log('                            Tokens are atomic (split on non-alphanumeric per ADR-0002),')
   console.log('                            so "personal-view" counts as 2 tokens (personal, view), not 1.')
   console.log('  --include-universal       Include universal-tier articles (applies_to_keywords: []).')
-  console.log('                            Meaningful only with --type cross_functional; no-op otherwise.')
+  console.log('                            REQUIRES --type cross_functional; rejected (exit 2) otherwise.')
   console.log('  --json                    Output as JSON instead of table')
   console.log('')
   console.log('Either --query or --keywords must be provided (or --type cross_functional --include-universal).')
@@ -42,6 +42,7 @@ if (!knowledgeDir || process.argv.includes('--help') || process.argv.includes('-
 
 const args = process.argv.slice(3)
 let query = null
+let limitRaw = null
 let limit = 5
 let type = undefined
 let excludeType = undefined
@@ -53,7 +54,7 @@ let jsonOutput = false
 try {
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--query') { const r = expectValue(args, i, '--query'); query = r.value; i = r.nextIndex }
-    else if (args[i] === '--limit') { const r = expectValue(args, i, '--limit'); limit = parseInt(r.value, 10) || 5; i = r.nextIndex }
+    else if (args[i] === '--limit') { const r = expectValue(args, i, '--limit'); limitRaw = r.value; i = r.nextIndex }
     else if (args[i] === '--type') { const r = expectValue(args, i, '--type'); type = r.value; i = r.nextIndex }
     else if (args[i] === '--exclude-type') { const r = expectValue(args, i, '--exclude-type'); excludeType = r.value; i = r.nextIndex }
     else if (args[i] === '--keywords') { const r = expectValue(args, i, '--keywords'); keywords = r.value; i = r.nextIndex }
@@ -85,6 +86,12 @@ if (type !== undefined && excludeType !== undefined && type === excludeType) {
   process.exit(2)
 }
 
+// AC-I-1: --include-universal requires --type cross_functional
+if (includeUniversal && type !== 'cross_functional') {
+  console.error('Error: --include-universal requires --type cross_functional')
+  process.exit(2)
+}
+
 // AC-CR-5: --min-overlap parsing — non-negative integer
 let minOverlap
 if (minOverlapRaw !== null) {
@@ -98,6 +105,16 @@ if (minOverlapRaw !== null) {
   // AC-CR-6 (per OQ-1 decision in plan §0): always default to 1. Callers (QPO item 004) pass
   // --min-overlap 2 explicitly for the XF reservoir case per source spec §6.2.
   minOverlap = 1
+}
+
+// AC-J-1: --limit parsing — non-negative integer. Mirrors --min-overlap.
+if (limitRaw !== null) {
+  const n = parseInt(limitRaw, 10)
+  if (!Number.isFinite(n) || n < 0 || String(n) !== String(limitRaw).trim()) {
+    console.error('Error: --limit must be a non-negative integer')
+    process.exit(2)
+  }
+  limit = n
 }
 
 // AC-CR-9: multi-input gate. At least one of --query, --keywords, or (--type cross_functional + --include-universal) is required.

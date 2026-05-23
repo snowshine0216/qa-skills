@@ -48,6 +48,7 @@ describe('catalogBuilder — unrecognized type warning (AC-CB-3)', () => {
     const { catalog, warnings } = await buildCatalog(kb)
     expect(catalog.entries).toHaveLength(1)
     expect(catalog.entries[0].type).toBe('cross_functional') // fell back to subdir
+    expect(catalog.entries[0].type).not.toBe('not_a_real_type') // AC-T-6 (004): coercion contract pinned — raw typo MUST NOT pass through to catalog entry
     expect(warnings.some(w => w.includes('cross_functional/x.md') && w.includes('not_a_real_type'))).toBe(true)
   })
 })

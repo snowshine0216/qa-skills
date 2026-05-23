@@ -94,4 +94,16 @@ describe('whole-word sigil (\\bios\\b) — AC-GUARD-5 + AC-T-15', () => {
     expect(findings.length).toBe(1)
     expect(findings[0].token).toBe('selkey')
   })
+
+  it('AC-H-5: preserves sigil token raw form for findings.token field (does not lowercase the sigil chars)', () => {
+    const lib = join(dir, 'lib6')
+    mkdirSync(lib)
+    writeFileSync(join(lib, 'has-ios-upper.mjs'), 'const note = "iOS device"\n')
+    const tokens = join(dir, 'tokens6.txt')
+    writeFileSync(tokens, '\\bIOS\\b\n')
+    const findings = scanForForbiddenTokens(lib, tokens)
+    expect(findings.length).toBe(1)
+    // The operator wrote \bIOS\b — the finding's token field MUST preserve the uppercase form.
+    expect(findings[0].token).toBe('\\bIOS\\b')
+  })
 })

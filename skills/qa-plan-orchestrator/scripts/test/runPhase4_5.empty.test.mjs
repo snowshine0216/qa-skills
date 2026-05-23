@@ -44,6 +44,7 @@ describe('runPhase4_5 — empty reservoir (AC-T-13, AC-EMPTY-1, AC-EMPTY-2, AC-R
     expect(audit.reservoir_size).toBe(0)
     expect(audit.verdicts).toEqual([])
     expect(audit.feature_key).toBe('BCDA-1')
+    expect(audit.reservoir_status).toBe('empty') // AC-T-7a (item 003)
   })
 
   it('writes xf_audit_summary.json with all counters at 0', async () => {
@@ -63,5 +64,13 @@ describe('runPhase4_5 — empty reservoir (AC-T-13, AC-EMPTY-1, AC-EMPTY-2, AC-R
     await runPhase4_5('BCDA-1', runDir)
     const draft = readFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), 'utf8')
     expect(draft).toContain('Patterns evaluated: 0')
+  })
+
+  it('AC-P45-4: leaves no *.tmp.* files anywhere under runDir', async () => {
+    await runPhase4_5('BCDA-1', runDir)
+    const { readdirSync } = await import('node:fs')
+    const all = readdirSync(runDir, { recursive: true })
+    const leftovers = all.filter(p => String(p).includes('.tmp.'))
+    expect(leftovers).toEqual([])
   })
 })

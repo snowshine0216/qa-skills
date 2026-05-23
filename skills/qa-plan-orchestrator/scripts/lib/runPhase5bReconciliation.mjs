@@ -2,7 +2,8 @@
 // Composes pure helpers from xfReconciliation.mjs and xfAuditTransformer.mjs.
 // Side effects (fs read/write, env read) isolated here. Wall-clock-fast: no LLM.
 
-import { mkdir, readFile, writeFile, appendFile } from 'node:fs/promises'
+import { mkdir, readFile, appendFile } from 'node:fs/promises'
+import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { isXfAuditEnabled, isXfAuditDisabledByCli } from './xfAuditEnv.mjs'
@@ -73,17 +74,20 @@ export async function runPhase5bReconciliation(featureId, runDir, ctx) {
 
   // AC-WIRE-3: write the sibling _reconciled.md.
   const reconciledDraftPath = draftPath.replace(/\.md$/, '_reconciled.md')
-  await writeFile(reconciledDraftPath, reconciledDraftContent, 'utf8')
+  await writeFileAtomic(reconciledDraftPath, reconciledDraftContent)
 
   // Overwrite xf_audit.json + xf_audit_summary.json.
-  await writeFile(auditPath, JSON.stringify(reconciliation.reconciledAuditJson, null, 2) + '\n', 'utf8')
-  await writeFile(summaryPath, JSON.stringify(updatedSummary, null, 2) + '\n', 'utf8')
+  await writeJsonAtomic(auditPath, reconciliation.reconciledAuditJson)
+  await writeJsonAtomic(summaryPath, updatedSummary)
 
   // Append jsonl feedback rows.
   const outputDir = resolveOutputDir(featureId)
   await emitFeedbackRows(reconciliation.overriddenPatterns, outputDir)
 
-  // Update task state — caller (postValidatePhase5b) will saveState.
+  // AC-P5B-4 sequencing fix: mutate state ONLY after every artifact write +
+  // feedback append has succeeded. If any await above throws, ctx.state is
+  // unchanged and the caller's saveState sees the pre-reconciliation
+  // latest_draft_path. See docs/2026-05-22-xf-stage-a-cleanup/items/002-spec.md.
   if (ctx.state && ctx.state.task) {
     ctx.state.task.latest_draft_path = reconciledDraftPath
   }
@@ -102,7 +106,10 @@ export async function emitFeedbackRows(overriddenPatterns, outputDir) {
   }
   await mkdir(outputDir, { recursive: true })
   const path = join(outputDir, 'xf_audit_feedback.jsonl')
-  const seen = await loadSeenPatternIds(path)
+  const { seen, malformedCount, firstMalformedLine } = await loadSeenPatternIds(path)
+  if (malformedCount > 0) {
+    console.warn(`${LOG_TAG} xf_audit_feedback.jsonl: skipped ${malformedCount} malformed line(s); first at line ${firstMalformedLine}`)
+  }
   const fresh = overriddenPatterns.filter(o => !seen.has(o.pattern_id))
   if (fresh.length === 0) return { appended: 0, skipped: overriddenPatterns.length }
   const lines = composeFeedbackRows(fresh)
@@ -111,15 +118,23 @@ export async function emitFeedbackRows(overriddenPatterns, outputDir) {
 }
 
 async function loadSeenPatternIds(path) {
-  if (!existsSync(path)) return new Set()
+  if (!existsSync(path)) return { seen: new Set(), malformedCount: 0, firstMalformedLine: null }
   const content = await readFile(path, 'utf8')
-  const out = new Set()
-  for (const line of content.split('\n')) {
-    const trimmed = line.trim()
+  const seen = new Set()
+  let malformedCount = 0
+  let firstMalformedLine = null
+  const lines = content.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim()
     if (!trimmed) continue
-    try { out.add(JSON.parse(trimmed).pattern_id) } catch { /* skip malformed */ }
+    try {
+      seen.add(JSON.parse(trimmed).pattern_id)
+    } catch {
+      malformedCount++
+      if (firstMalformedLine === null) firstMalformedLine = i + 1
+    }
   }
-  return out
+  return { seen, malformedCount, firstMalformedLine }
 }
 
 async function readJsonFile(path) {

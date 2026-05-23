@@ -3,13 +3,15 @@
 // xfAuditTransformer). Side effects isolated here: fs reads/writes, env reads,
 // LLM dispatch via the existing runSingleAgent + OrchestratorSpawnSignal protocol.
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { readFile, mkdir } from 'node:fs/promises'
+import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { loadState, saveState, fileExists, isPhasePast, getNextPhaseRound } from './workflowState.mjs'
 import { resolvePreviousDraftPath } from './runPhase.mjs'
-import { isXfAuditEnabled, isXfAuditDisabledByCli } from './xfAuditEnv.mjs'
+import { isXfAuditEnabled, isXfAuditDisabledByCli, isReservoirOptional } from './xfAuditEnv.mjs'
+import { categorizeReservoirFailure } from './xfReservoirCategorize.mjs'
 import { buildXfAuditorInputs } from './buildXfAuditorInputs.mjs'
 import { buildXfAuditorPrompt } from './buildXfAuditorPrompt.mjs'
 import { applyXfAudit, summarizeAudit, countVerdictDrift, validateAuditShape } from './xfAuditTransformer.mjs'
@@ -65,11 +67,15 @@ export async function runPhase4_5(featureId, runDir) {
   const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
   const reservoirResult = await safeReservoirRetrieve(loadRelevantKnowledge, featureContextBundle.feature_keyword_bag)
 
-  // Empty/unavailable reservoir → degenerate happy path, NO LLM dispatch.
+  // Empty/failed reservoir → degenerate happy path, NO LLM dispatch.
+  // Status values: 'ok'|'degraded' with zero articles -> 'empty';
+  //                'failed' -> failure visible in xf_audit.json (per item 003).
+  //                'empty'   -> from FQPO_XF_RESERVOIR_OPTIONAL=1 silent-degrade.
   if (!reservoirResult.articles || reservoirResult.articles.length === 0) {
     return await emitEmptyReservoir({
       featureId, runDir, draftMarkdown, state,
-      reservoirStatus: reservoirResult.status,
+      reservoirStatus: reservoirResult.status === 'failed' ? 'failed' : 'empty',
+      reservoirFailure: reservoirResult.failure || null,
       warnings: reservoirResult.warnings || [],
       startedAt,
     })
@@ -120,12 +126,12 @@ export async function runPhase4_5(featureId, runDir) {
   const round = getNextPhaseRound(task, 'phase4_5') || 1
   const draftOutPath = join(runDir, 'drafts', `qa_plan_phase4_5_r${round}.md`)
   await mkdir(join(runDir, 'drafts'), { recursive: true })
-  await writeFile(draftOutPath, transformed.appendsToDraft[0].content, 'utf8')
+  await writeFileAtomic(draftOutPath, transformed.appendsToDraft[0].content)
 
   // Write telemetry summary.
   const wallClockMs = Date.now() - startedAt
   const summary = { ...summarizeAudit(auditJson, { wallClockMs, driftCount: drift }) }
-  await writeFile(join(runDir, 'xf_audit_summary.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8')
+  await writeJsonAtomic(join(runDir, 'xf_audit_summary.json'), summary)
 
   // Advance state.
   task.current_phase = PHASE_GATE
@@ -136,9 +142,17 @@ export async function runPhase4_5(featureId, runDir) {
   console.log('PHASE_4_5_COMPLETE')
 }
 
-async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, reservoirStatus, warnings, startedAt }) {
-  if (reservoirStatus === 'unavailable') {
-    for (const w of warnings) console.log(`[phase4.5] reservoir unavailable: ${w}`)
+// xf_audit.json schema delta for item 003 (ADR-0006 — schema_version stays at 1):
+//   reservoir_status: 'ok' | 'empty' | 'failed'   — ALWAYS present
+//   reservoir_failure?: {                         — only when status === 'failed'
+//     category: 'TIMEOUT' | 'PARSE_ERROR' | 'MISSING' | 'PROGRAMMING_ERROR',
+//     message: string,
+//     source: 'retrieve_threw' | 'retrieval_returned_unavailable'
+//   }
+// Stack traces are NEVER serialized into the audit JSON (AC-CAT-8).
+async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, reservoirStatus, reservoirFailure, warnings, startedAt }) {
+  if (reservoirStatus === 'failed') {
+    for (const w of warnings) console.log(`[phase4.5] reservoir failed: ${w}`)
   } else {
     console.log(`[phase4.5] reservoir empty (0 articles); audit section renders 'Patterns evaluated: 0'`)
   }
@@ -147,16 +161,17 @@ async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, res
     feature_key: featureId,
     reservoir_size: 0,
     verdicts: [],
-    ...(reservoirStatus === 'unavailable' ? { reservoir_status: 'unavailable' } : {}),
+    reservoir_status: reservoirStatus === 'failed' ? 'failed' : 'empty',
+    ...(reservoirStatus === 'failed' && reservoirFailure ? { reservoir_failure: reservoirFailure } : {}),
   }
-  await writeFile(join(runDir, 'xf_audit.json'), JSON.stringify(auditJson, null, 2) + '\n', 'utf8')
+  await writeJsonAtomic(join(runDir, 'xf_audit.json'), auditJson)
   const transformed = applyXfAudit({ auditJson, reservoir: [], draftMarkdown, priorAuditJson: null, now: new Date() })
   const round = getNextPhaseRound(state.task, 'phase4_5') || 1
   const draftOutPath = join(runDir, 'drafts', `qa_plan_phase4_5_r${round}.md`)
   await mkdir(join(runDir, 'drafts'), { recursive: true })
-  await writeFile(draftOutPath, transformed.appendsToDraft[0].content, 'utf8')
+  await writeFileAtomic(draftOutPath, transformed.appendsToDraft[0].content)
   const summary = summarizeAudit(auditJson, { wallClockMs: Date.now() - startedAt, driftCount: 0 })
-  await writeFile(join(runDir, 'xf_audit_summary.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8')
+  await writeJsonAtomic(join(runDir, 'xf_audit_summary.json'), summary)
   state.task.current_phase = PHASE_GATE
   state.task.latest_draft_path = draftOutPath
   state.task.latest_draft_phase = 'phase4_5'
@@ -166,9 +181,25 @@ async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, res
   console.log('PHASE_4_5_COMPLETE')
 }
 
+// `safeReservoirRetrieve` wraps `loadRelevantKnowledge` (programmatic facade for
+// `lib/wiki-retrieval.mjs`) and translates BOTH thrown errors AND the facade's
+// `status: 'unavailable'` return into a categorized `status: 'failed'` shape.
+//
+// In-memory return shape (item 003 / RD-16):
+//   { articles, rejectedArticles, warnings, status: 'ok' | 'degraded' | 'empty' | 'failed',
+//     failure?: { category, message, source: 'retrieve_threw' | 'retrieval_returned_unavailable' } }
+//
+// `'unavailable'` is no longer a valid return value of THIS function; the value is
+// lifted to `'failed'` at this boundary. The facade's `status: 'unavailable'` stays
+// as a separate in-memory contract (AC-X-3 — `lib/wiki-retrieval.mjs` is untouched).
+//
+// When `FQPO_XF_RESERVOIR_OPTIONAL=1`, the function suppresses the stderr warning
+// and returns `status: 'empty'` (no `failure` key) — operators see pre-fix
+// silent-degrade behavior.
 async function safeReservoirRetrieve(loadRelevantKnowledge, featureKeywordBag) {
+  const optional = isReservoirOptional(process.env)
   try {
-    return await loadRelevantKnowledge({
+    const result = await loadRelevantKnowledge({
       queryTexts: [],
       type: 'cross_functional',
       keywords: new Set(featureKeywordBag),
@@ -177,8 +208,48 @@ async function safeReservoirRetrieve(loadRelevantKnowledge, featureKeywordBag) {
       includeDeprecated: false,
       limit: 100,
     })
+    if (result && result.status === 'unavailable') {
+      const message = (result.warnings && result.warnings[0]) || 'knowledge dir unavailable'
+      return buildFailureResult({
+        category: 'MISSING',
+        message,
+        source: 'retrieval_returned_unavailable',
+        warnings: result.warnings || [],
+        optional,
+      })
+    }
+    return result
   } catch (err) {
-    return { articles: [], rejectedArticles: [], warnings: [`retrieval threw: ${err.message}`], status: 'unavailable' }
+    const categorized = categorizeReservoirFailure(err)
+    if (!optional) {
+      process.stderr.write(`[phase4.5] reservoir retrieval failed (category=${categorized.category}): ${categorized.message}\n`)
+      if (process.env.DEBUG && err && err.stack) {
+        process.stderr.write(`[phase4.5] stack: ${err.stack}\n`)
+      }
+    }
+    return buildFailureResult({
+      category: categorized.category,
+      message: categorized.message,
+      source: 'retrieve_threw',
+      warnings: [`retrieval threw (${categorized.category}): ${categorized.message}`],
+      optional,
+    })
+  }
+}
+
+// Pure builder for the failure-shaped result. Returns a fresh object on every call.
+// When `optional` is true, downgrades to `status: 'empty'` and drops the failure
+// metadata — the env-var contract per AC-SRR-5.
+function buildFailureResult({ category, message, source, warnings, optional }) {
+  if (optional) {
+    return { articles: [], rejectedArticles: [], warnings, status: 'empty' }
+  }
+  return {
+    articles: [],
+    rejectedArticles: [],
+    warnings,
+    status: 'failed',
+    failure: { category, message, source },
   }
 }
 

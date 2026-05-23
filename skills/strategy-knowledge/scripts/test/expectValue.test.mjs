@@ -40,4 +40,13 @@ describe('expectValue helper (ADR-0005)', () => {
     const r = expectValue(['--limit', '-5'], 0, '--limit')
     expect(r).toEqual({ value: '-5', nextIndex: 1 })
   })
+
+  it('AC-K-1: throws RequiredValueError when the next slot is an empty string', () => {
+    expect(() => expectValue(['--foo', ''], 0, '--foo')).toThrow(RequiredValueError)
+    try { expectValue(['--foo', ''], 0, '--foo') } catch (err) {
+      expect(err.message).toBe("Error: --foo requires a value (got '')")
+      expect(err.flag).toBe('--foo')
+      expect(err.exitCode).toBe(2)
+    }
+  })
 })

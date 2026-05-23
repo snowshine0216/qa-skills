@@ -1,7 +1,8 @@
 // I/O at edge: read gap_findings.json, apply the pure transformer plan to the filesystem,
 // aggregate dissent, write summary.md. AC-P2-8, AC-P2-9.
 // Exit codes: 0 = success; 1 = every entry refused; 2 = schema errors.
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
+import { readFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
+import { writeFileAtomicSync } from '../../../../lib/json-io.mjs'
 import { join, dirname, resolve, sep } from 'node:path'
 import { parse, serialize } from '../../../strategy-knowledge/scripts/lib/articleFrontmatter.mjs'
 import { applyGapFindings } from './phase2Transformer.mjs'
@@ -20,6 +21,60 @@ export function assertPathWithinKnowledgeBase(absPath, knowledgeBaseAbs) {
   }
 }
 
+// --- Source-evidence dedup (AC-1', AC-4', AC-5') ---
+// Why this is string-based: articleFrontmatter.parse splits inline-array YAML on
+// commas and treats each element as a scalar string. An object written by today's
+// append path serializes via String(obj) -> "[object Object]" and re-parses as that
+// literal string on the next read. So dedup compares serialized strings, not parsed
+// objects. See CONTEXT.md term "Source evidence" and grill Q1.
+//
+// serializeEvidenceCandidate produces the PARSED form, not the on-disk YAML form.
+// After a serialize → write → read → parse round-trip:
+//   - serialize writes: "[object Object]" (quoted, because brackets trigger needsQuoting)
+//   - parse reads that token, calls unquote, strips the surrounding double-quotes
+//   - result in the parsed array: "[object Object]" without surrounding quotes
+// Therefore the comparison value is simply String(candidate).
+function serializeEvidenceCandidate(candidate) {
+  return String(candidate)
+}
+
+/**
+ * Decide how to handle a source-evidence candidate given the existing entries.
+ *
+ * Pure function. AC-1' (exact serialized-string match → noop) runs first; AC-4'
+ * (best-effort substring scan for feature= and plan_file= tokens → conflict) runs
+ * only on miss. AC-5' (template strings with neither token → append) is the fallthrough.
+ *
+ * @param {string[]} existingArray - frontmatter.source_evidence after parse (every entry is a string).
+ * @param {{feature?: string, plan_file?: string, defect_keys?: string[], gap_observation?: string}} candidate
+ * @returns {{decision: 'append'} | {decision: 'noop'} | {decision: 'conflict', conflictIndex: number}}
+ */
+export function classifyEvidenceAgainstExisting(existingArray, candidate) {
+  const serialized = serializeEvidenceCandidate(candidate)
+
+  // AC-1': exact-match noop. First hit wins.
+  for (const entry of existingArray) {
+    if (entry === serialized) return { decision: 'noop' }
+  }
+
+  // AC-4': best-effort substring scan. Skip if either token would be empty.
+  const feature = candidate && candidate.feature
+  const planFile = candidate && candidate.plan_file
+  if (!feature || !planFile) return { decision: 'append' }
+
+  const featureToken = `feature=${feature}`
+  const planFileToken = `plan_file=${planFile}`
+  for (let i = 0; i < existingArray.length; i++) {
+    const entry = existingArray[i]
+    if (typeof entry !== 'string') continue
+    if (entry.includes(featureToken) && entry.includes(planFileToken)) {
+      return { decision: 'conflict', conflictIndex: i }
+    }
+  }
+
+  return { decision: 'append' }
+}
+
 export async function applyGapFindingsToFs({ findingsPath, paths, existing, repoRoot }) {
   const rawFindings = JSON.parse(readFileSync(findingsPath, 'utf8'))
   const now = new Date().toISOString()
@@ -34,6 +89,7 @@ export async function applyGapFindingsToFs({ findingsPath, paths, existing, repo
   }
 
   let successCount = 0
+  const skippedUnparseable = []
   const knowledgeBaseAbs = join(repoRoot, 'knowledge', 'cross_functional')
 
   // Apply write_new entries
@@ -45,7 +101,7 @@ export async function applyGapFindingsToFs({ findingsPath, paths, existing, repo
     const absPath = join(repoRoot, w.path)
     assertPathWithinKnowledgeBase(absPath, knowledgeBaseAbs)
     mkdirSync(dirname(absPath), { recursive: true })
-    writeFileSync(absPath, w.content)
+    writeFileAtomicSync(absPath, w.content)
     successCount++
   }
 
@@ -65,18 +121,38 @@ export async function applyGapFindingsToFs({ findingsPath, paths, existing, repo
     const { frontmatter, body } = parse(existing_content)
     if (!frontmatter) {
       console.warn(`Skipping append for '${a.patternId}': could not parse frontmatter`)
+      skippedUnparseable.push({ patternId: a.patternId, path: absPath })
       continue
     }
+    const existingEvidence = Array.isArray(frontmatter.source_evidence)
+      ? frontmatter.source_evidence
+      : []
+    const decision = classifyEvidenceAgainstExisting(existingEvidence, a.sourceEvidenceEntry)
+
+    if (decision.decision === 'noop') {
+      // AC-1', AC-2, AC-7: byte-identical resume — no array growth, no version bump, no write.
+      // AC-3 option (a): bump successCount so a fully-resumed run does not trip the exit-1 guard.
+      successCount++
+      continue
+    }
+    if (decision.decision === 'conflict') {
+      // AC-4': same (feature, plan_file) tokens but different content. Warn-and-skip.
+      console.warn(
+        `Conflict for '${a.patternId}': existing source_evidence row with (feature='${a.sourceEvidenceEntry.feature}', plan_file='${a.sourceEvidenceEntry.plan_file}') has different content from incoming entry; skipping append.`,
+      )
+      successCount++
+      continue
+    }
+
+    // decision.decision === 'append'
     const currentVersion = typeof frontmatter.version === 'number' ? frontmatter.version : 1
-    const sourceEvidence = Array.isArray(frontmatter.source_evidence)
-      ? [...frontmatter.source_evidence, a.sourceEvidenceEntry]
-      : [a.sourceEvidenceEntry]
+    const sourceEvidence = [...existingEvidence, a.sourceEvidenceEntry]
     const updatedFm = {
       ...frontmatter,
       version: currentVersion + 1,
       source_evidence: sourceEvidence,
     }
-    writeFileSync(absPath, serialize(updatedFm, body))
+    writeFileAtomicSync(absPath, serialize(updatedFm, body))
     successCount++
   }
 
@@ -89,8 +165,9 @@ export async function applyGapFindingsToFs({ findingsPath, paths, existing, repo
     plan,
     nonGaps: rawFindings.non_gaps || [],
     dissentAggregate,
+    skippedUnparseable,
   })
-  writeFileSync(join(paths.runDir, 'summary.md'), summary)
+  writeFileAtomicSync(join(paths.runDir, 'summary.md'), summary)
 
   const totalEntries = plan.writes.length + plan.appends.length
   if (totalEntries > 0 && successCount === 0) {

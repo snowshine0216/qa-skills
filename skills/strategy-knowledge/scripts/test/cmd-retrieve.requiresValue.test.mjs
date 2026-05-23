@@ -50,4 +50,16 @@ describe('cmd-retrieve argparse hardening (ADR-0005)', () => {
     expect(r.stdout).toMatch(/ADR-0002/)
     expect(r.stdout).toMatch(/personal-view/)
   })
+
+  it('AC-K-4: --query "" exits 2 with the empty-value diagnostic', () => {
+    const kb = setupKb()
+    try {
+      const r = spawnSync(NODE, [CMD, kb, '--query', ''],
+        { encoding: 'utf8', timeout: 15000 })
+      expect(r.status).toBe(2)
+      expect(r.stderr).toMatch(/--query requires a value \(got ''\)/)
+    } finally {
+      rmSync(kb, { recursive: true, force: true })
+    }
+  })
 })

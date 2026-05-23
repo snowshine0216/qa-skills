@@ -1,5 +1,5 @@
 // skills/qa-plan-orchestrator/scripts/test/runPhase5bReconciliation.integration.test.mjs
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -115,5 +115,55 @@ describe('runPhase5bReconciliation full integration (AC-WIRE-1..3, AC-FEEDBACK-*
     const reconciledPath2 = join(runDir, 'drafts', 'qa_plan_phase5b_r1_reconciled.md')
     expect(existsSync(reconciledPath2)).toBe(false)
     expect(state.task.latest_draft_path).toBe(draftPath) // unchanged
+  })
+
+  it('AC-P5B-4: when xf_audit_summary write throws, state.latest_draft_path is NOT mutated', async () => {
+    writeFileSync(join(runDir, 'xf_audit.json'), JSON.stringify(audit, null, 2) + '\n')
+    writeFileSync(join(runDir, 'xf_audit_summary.json'), JSON.stringify(priorSummary, null, 2) + '\n')
+    const draftPath = join(runDir, 'drafts', 'qa_plan_phase5b_r1.md')
+    writeFileSync(draftPath, mergedDraft)
+
+    const state = { task: { latest_draft_path: draftPath, latest_draft_phase: 'phase5b', phase5b_round: 1 } }
+    const originalDraftPath = state.task.latest_draft_path
+
+    // Spy on writeJsonAtomic — the SECOND invocation is the xf_audit_summary write
+    // (the first is xf_audit.json overwrite). Throw on the second to simulate ENOSPC
+    // mid-reconciliation; we then assert state was not mutated.
+    const jsonIo = await import('../../../../lib/json-io.mjs')
+    let callIndex = 0
+    const realWriteJsonAtomic = jsonIo.writeJsonAtomic
+    const spy = vi.spyOn(jsonIo, 'writeJsonAtomic').mockImplementation(async (...args) => {
+      callIndex += 1
+      if (callIndex === 2) {
+        throw new Error('synthetic ENOSPC on xf_audit_summary.json')
+      }
+      return realWriteJsonAtomic(...args)
+    })
+
+    await expect(
+      runPhase5bReconciliation('TEST-INT-1', runDir, { draftPath, state })
+    ).rejects.toThrow(/synthetic ENOSPC on xf_audit_summary.json/)
+
+    spy.mockRestore()
+
+    // The whole point of AC-P5B-4: state.task.latest_draft_path was NOT advanced
+    // to the _reconciled.md path because the assignment is downstream of the
+    // failing await. Caller's saveState (postValidatePhase5b) would persist the
+    // pre-reconciliation path on resume.
+    expect(state.task.latest_draft_path).toBe(originalDraftPath)
+  })
+
+  it('AC-P5B-5: leaves no *.tmp.* files anywhere under runDir after successful reconciliation', async () => {
+    writeFileSync(join(runDir, 'xf_audit.json'), JSON.stringify(audit, null, 2) + '\n')
+    writeFileSync(join(runDir, 'xf_audit_summary.json'), JSON.stringify(priorSummary, null, 2) + '\n')
+    const draftPath = join(runDir, 'drafts', 'qa_plan_phase5b_r1.md')
+    writeFileSync(draftPath, mergedDraft)
+    const state = { task: { latest_draft_path: draftPath, latest_draft_phase: 'phase5b', phase5b_round: 1 } }
+    await runPhase5bReconciliation('TEST-INT-1', runDir, { draftPath, state })
+
+    const { readdirSync } = await import('node:fs')
+    const all = readdirSync(runDir, { recursive: true })
+    const leftovers = all.filter(p => String(p).includes('.tmp.'))
+    expect(leftovers).toEqual([])
   })
 })

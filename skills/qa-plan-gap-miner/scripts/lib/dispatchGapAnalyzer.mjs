@@ -40,5 +40,10 @@ export function dispatchGapAnalyzer({ issueKey, planPath, defectsPath, ledgerPat
 }
 
 function existsSafe(p) {
-  try { statSync(p); return true } catch { return false }
+  try { statSync(p); return true } catch (err) {
+    if (err && err.code !== 'ENOENT') {
+      console.warn(`[gap-miner] cannot stat ${p}: ${err.code || err.message}; treating as absent`)
+    }
+    return false
+  }
 }

@@ -29,3 +29,23 @@ export function isXfAuditDisabledByCli(env = process.env) {
   if (raw == null) return false
   return TRUTHY_VALUES.has(String(raw).toLowerCase())
 }
+
+/**
+ * AC-ENV-3 / AC-T-6: Is the cross-functional reservoir's failure path opted-in
+ * to silent-degrade? When true, retrieval failures emit `reservoir_status: 'empty'`
+ * (NOT `'failed'`), suppress the stderr warning, and omit `reservoir_failure`.
+ * Restores pre-item-003 behavior for environments (CI bootstrap, fresh-clone)
+ * that intentionally run without a populated knowledge dir.
+ *
+ * Strict membership in `TRUTHY_VALUES` — degenerate synonyms ('yes', 'on', '0',
+ * 'false', '') all evaluate to false (fail-loud). Matches the existing
+ * `isXfAuditEnabled` convention.
+ *
+ * @param {Record<string, string | undefined>} env  — defaults to process.env
+ * @returns {boolean}
+ */
+export function isReservoirOptional(env = process.env) {
+  const raw = env.FQPO_XF_RESERVOIR_OPTIONAL
+  if (raw == null) return false
+  return TRUTHY_VALUES.has(String(raw).trim().toLowerCase())
+}

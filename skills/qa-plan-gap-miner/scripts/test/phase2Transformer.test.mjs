@@ -185,4 +185,20 @@ describe('summary emission (AC-P2-7)', () => {
     expect(md).toMatch(/D-9/)
     expect(md).toMatch(/_\(no dissent data found\)_/)
   })
+
+  it('AC-E-5: emits Skipped (unparseable frontmatter) section — empty case prints _(none)_', async () => {
+    const { buildSummary } = await import('../lib/summaryBuilder.mjs')
+    const md = buildSummary({
+      issueKey: 'X-1',
+      plan: { writes: [], appends: [], errors: [] },
+      nonGaps: [],
+      dissentAggregate: [],
+      skippedUnparseable: [],
+    })
+    expect(md).toMatch(/## Skipped \(unparseable frontmatter\)/)
+    // Empty case: section heading present, body says _(none)_
+    const idx = md.indexOf('## Skipped (unparseable frontmatter)')
+    const after = md.slice(idx, idx + 200)
+    expect(after).toMatch(/_\(none\)_/)
+  })
 })

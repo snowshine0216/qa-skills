@@ -22,6 +22,7 @@ export class RequiredValueError extends Error {
 export function expectValue(args, i, flag) {
   const next = args[i + 1]
   if (next === undefined) throw new RequiredValueError(flag, undefined)
+  if (next === '') throw new RequiredValueError(flag, '')
   if (next.startsWith('--')) throw new RequiredValueError(flag, next)
   return { value: next, nextIndex: i + 1 }
 }

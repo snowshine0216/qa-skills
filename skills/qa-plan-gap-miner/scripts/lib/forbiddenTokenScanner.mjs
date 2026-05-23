@@ -14,11 +14,14 @@ const SIGIL = '\\b'
 
 function loadTokens(tokensFile) {
   if (!existsSync(tokensFile)) return []
+  // Returns tokens verbatim. Case normalization happens in compileToken for the
+  // substring branch only — sigil tokens carry their own case-insensitivity via
+  // the 'i' regex flag, and their `raw` field preserves the operator's casing
+  // for clearer attribution in findings.
   return readFileSync(tokensFile, 'utf8')
     .split('\n')
     .map(l => l.trim())
     .filter(l => l && !l.startsWith('#'))
-    .map(t => t.toLowerCase())
 }
 
 function compileToken(rawToken) {
@@ -27,7 +30,8 @@ function compileToken(rawToken) {
     const escaped = inner.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     return { raw: rawToken, kind: 'word', regex: new RegExp(`\\b${escaped}\\b`, 'i') }
   }
-  return { raw: rawToken, kind: 'substring' }
+  // Substring tokens compare against a lowercased line, so the raw must be lowercased here.
+  return { raw: rawToken.toLowerCase(), kind: 'substring' }
 }
 
 function walk(dir) {
