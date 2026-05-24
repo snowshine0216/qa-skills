@@ -2,10 +2,13 @@
 
 XF pattern articles live under `knowledge/cross_functional/` and share `knowledge/_catalog.json` with `type: domain` and `type: operational` articles via a new `type: cross_functional` value. We picked one catalog over a separate XF catalog so strategy-knowledge's indexing, search, and retrieval-log machinery is reused; the price is that strategy-knowledge gains type-aware filters so Phase 0 (prose context) excludes XF and Phase 4.5 (audit) retrieves only XF.
 
+For XF articles, reindex persists catalog-normalized retrieval fields in `knowledge/_catalog.json` (`applies_to_keywords`, `tier`, and `minimum_keyword_overlap`) while the markdown frontmatter remains the source of truth. Compatibility fields such as `applies_to_feature_keywords` are normalized during catalog build so `cmd-retrieve` and `loadRelevantKnowledge()` consume the same deterministic catalog shape.
+
 ## Boundaries baked into this decision
 
 - Only `qa-plan-gap-miner` writes to `knowledge/cross_functional/`. QPO Phase 7 explicitly never does. Enforced at the API boundary: `strategy-knowledge compile --target <domain|operational>` rejects `cross_functional`.
 - `knowledge/cross_functional/_template.md` carries the XF-specific schema; `knowledge/_template.md` stays as-is for the existing two types. Schema split is visible on disk.
+- Article markdown is authoritative for authorship; `knowledge/_catalog.json` is authoritative for retrieval input after reindex.
 
 ## Considered options
 

@@ -10,6 +10,10 @@ This repo bundles QA-focused agent skills that read Jira / Confluence / Jenkins 
 The umbrella term for any markdown file in `knowledge/` indexed by `knowledge/_catalog.json`. Every article has frontmatter and a body and is consumed by one or more skills via tag/keyword retrieval.
 _Avoid_: Page, document, entry.
 
+**Catalog-normalized XF fields**:
+The XF retrieval fields persisted in `knowledge/_catalog.json` during reindex. Article markdown remains the authoring source of truth; the catalog stores normalized retrieval fields such as derived `applies_to_keywords`, accepted `tier`, and `minimum_keyword_overlap` so `cmd-retrieve` and `loadRelevantKnowledge()` consume one deterministic shape without reparsing bodies on every lookup.
+_Avoid_: Catalog as source of truth, runtime body normalization.
+
 **Snapshot article**:
 An article whose body is human-prose context about a single feature. Currently lives under `knowledge/domain/` (`type: domain`) or `knowledge/operational/` (`type: operational`). Authored by `qa-plan-orchestrator` Phase 7 and read back as prose context in Phase 0 of future runs.
 _Avoid_: Feature article, context article.
@@ -46,7 +50,7 @@ The deterministic token set used as the left side of XF retrieval. It is built b
 _Avoid_: Feature tags, feature keywords (singular form is fine when contextually clear).
 
 **XF keyword fields**:
-`applies_to_keywords` is the canonical retrieval field on an XF pattern article. `applies_to_feature_keywords` is a compatibility source for current draft corpus articles when `applies_to_keywords` is absent; catalog/projection normalizes it into `applies_to_keywords` before retrieval. `applies_to_scenario_keywords` is optional structured prompt/debug metadata and is not mixed into the main feature-token overlap by default. New authoring templates should continue to use `applies_to_keywords`.
+`applies_to_keywords` is the canonical retrieval field on an XF pattern article. `applies_to_feature_keywords` is a compatibility source for current draft corpus articles when `applies_to_keywords` is absent; reindex persists the normalized value into `knowledge/_catalog.json` before retrieval. Projection uses the same normalization helper for validation parity. `applies_to_scenario_keywords` is optional structured prompt/debug metadata and is not mixed into the main feature-token overlap by default. New authoring templates should continue to use `applies_to_keywords`.
 _Avoid_: Dual retrieval fields, scenario retrieval keywords.
 
 **XF tier**:

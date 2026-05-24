@@ -92,7 +92,7 @@ Update `.env.example` so it no longer sets `FQPO_XF_AUDIT_ENABLED=false` as the 
 
 ### Compatibility Fields
 
-At catalog build time, for `type: cross_functional` articles:
+At catalog build time, for `type: cross_functional` articles, persist normalized retrieval fields into `knowledge/_catalog.json`. Markdown frontmatter remains the source of truth; the catalog is the deterministic retrieval surface consumed by `cmd-retrieve` and `loadRelevantKnowledge()`.
 
 - Treat the split keyword fields as compatibility inputs for the current corpus, not as the authoring contract for new articles. Templates and authoring docs should continue to use `applies_to_keywords`.
 - If `applies_to_keywords` is an array, use it unchanged. An empty array remains valid only for `tier: universal`.
@@ -101,7 +101,7 @@ At catalog build time, for `type: cross_functional` articles:
 - Keep `applies_to_scenario_keywords` as structured metadata for debugging and prompt context, but do not mix it into the main feature-token overlap by default.
 - Treat malformed keyword fields as catalog warnings and test failures for the repository corpus.
 
-This preserves backward compatibility for current saved articles while keeping one deterministic retrieval field.
+This preserves backward compatibility for current saved articles while keeping one deterministic retrieval field. Runtime retrieval should read the normalized catalog fields instead of reparsing article bodies to rediscover compatibility fields.
 
 Keyword-frontmatter normalization should live in one shared pure helper, for example `skills/strategy-knowledge/scripts/lib/xfArticleFrontmatter.mjs`, so catalog build and reservoir projection cannot drift.
 
@@ -159,7 +159,7 @@ projectXfReservoirArticle(article)
 projectXfReservoirArticles(articles)
 ```
 
-The `projectXfReservoirArticle(article)` input is one `loadRelevantKnowledge().articles[]` object with `slug`, `title`, `type`, `tags`, `body`, `status`, `score`, and `matchedTerms`. The helper parses article frontmatter from `body` and returns a normalized reservoir entry. `wikiRetrieval.mjs` should remain a generic retrieval module; Phase 4.5 should call this projection helper after retrieving `type: cross_functional` articles.
+The `projectXfReservoirArticle(article)` input is one `loadRelevantKnowledge().articles[]` object with `slug`, `title`, `type`, `tags`, `body`, `status`, `score`, and `matchedTerms`. Retrieval has already used catalog-normalized fields; the projection helper parses article frontmatter from `body` only to build and validate the auditor-ready reservoir entry. `wikiRetrieval.mjs` should remain a generic retrieval module; Phase 4.5 should call this projection helper after retrieving `type: cross_functional` articles.
 
 Each reservoir entry must include:
 
@@ -276,22 +276,23 @@ Add tests before implementation:
 
 1. `isXfAuditEnabled({})` returns true.
 2. `isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: 'false' })` returns false.
-3. Catalog builder derives `applies_to_keywords` from `applies_to_feature_keywords` for XF articles.
-4. Catalog builder keeps `applies_to_keywords` authoritative when both canonical and split keyword fields exist; a probe matching only `applies_to_feature_keywords` terms does not retrieve the article.
-5. Corpus health fails for an XF article with neither canonical nor derivable keyword fields.
-6. Retrieval using button/theme/dropdown terms returns representative current corpus articles.
-7. Reservoir projection returns `pattern_id`, `target_category`, `scenario_template`, and normalized keywords.
-8. A projected article can be used to build the auditor prompt and validate a matching audit verdict.
-9. Phase 4.5 with unset `FQPO_XF_AUDIT_ENABLED` does not skip before retrieval.
-10. `buildFeatureKeywordBag()` includes terms from summary, description, draft text, and coverage ledger.
-11. Phase 4.5 writes `xf_feature_keyword_bag.json` with per-source `token_count_before_dedupe` when audit is enabled.
-12. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor`, even when `FQPO_XF_RESERVOIR_OPTIONAL=1` is set.
-13. Reservoir projection preserves current `tier: core` and `tier: edge` split-keyword articles as first-class tiers and defaults `minimum_keyword_overlap` to `2`.
-14. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
-15. Corpus health fails for unknown target category aliases.
-16. Corpus health validates `draft` and `published` articles, skips `deprecated` articles, and ignores `_*.md` templates.
-17. Corpus health and reservoir projection fail a `cross-cut AC` article with empty or missing `acceptance_invariants`.
-18. `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades missing/unavailable knowledge setup but does not downgrade projection-invalid selected articles.
+3. Catalog builder derives `applies_to_keywords` from `applies_to_feature_keywords` for XF articles and persists the normalized field in `knowledge/_catalog.json`.
+4. `cmd-retrieve` / `loadRelevantKnowledge()` use the catalog-normalized `applies_to_keywords` field and do not reparse article bodies to derive compatibility keywords at lookup time.
+5. Catalog builder keeps `applies_to_keywords` authoritative when both canonical and split keyword fields exist; a probe matching only `applies_to_feature_keywords` terms does not retrieve the article.
+6. Corpus health fails for an XF article with neither canonical nor derivable keyword fields.
+7. Retrieval using button/theme/dropdown terms returns representative current corpus articles.
+8. Reservoir projection returns `pattern_id`, `target_category`, `scenario_template`, and normalized keywords.
+9. A projected article can be used to build the auditor prompt and validate a matching audit verdict.
+10. Phase 4.5 with unset `FQPO_XF_AUDIT_ENABLED` does not skip before retrieval.
+11. `buildFeatureKeywordBag()` includes terms from summary, description, draft text, and coverage ledger.
+12. Phase 4.5 writes `xf_feature_keyword_bag.json` with per-source `token_count_before_dedupe` when audit is enabled.
+13. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor`, even when `FQPO_XF_RESERVOIR_OPTIONAL=1` is set.
+14. Reservoir projection preserves current `tier: core` and `tier: edge` split-keyword articles as first-class tiers and defaults `minimum_keyword_overlap` to `2`.
+15. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
+16. Corpus health fails for unknown target category aliases.
+17. Corpus health validates `draft` and `published` articles, skips `deprecated` articles, and ignores `_*.md` templates.
+18. Corpus health and reservoir projection fail a `cross-cut AC` article with empty or missing `acceptance_invariants`.
+19. `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades missing/unavailable knowledge setup but does not downgrade projection-invalid selected articles.
 
 Representative retrieval probe slugs:
 
@@ -331,6 +332,7 @@ npm test
 - With no `FQPO_XF_AUDIT_ENABLED` set, Phase 4.5 attempts XF reservoir retrieval.
 - `--no-xf-audit` still skips Phase 4.5 audit work.
 - Current `knowledge/cross_functional` articles that use `applies_to_feature_keywords` become retrievable.
+- Reindex persists normalized XF retrieval fields in `knowledge/_catalog.json`, including derived `applies_to_keywords`.
 - Button/theme/dropdown retrieval probes return expected XF article slugs.
 - Conflict probe proves canonical `applies_to_keywords` wins over `applies_to_feature_keywords` when both fields are present.
 - Retrieved reservoir entries include auditor-required fields, not just generic wiki metadata.
