@@ -75,7 +75,7 @@ Update `skills/qa-plan-orchestrator/SKILL.md` to document:
 - Phase 4.5 runs by default.
 - `--no-xf-audit` disables it for a single run.
 - `FQPO_XF_AUDIT_ENABLED=false` disables it globally.
-- `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades reservoir retrieval failures to empty reservoir behavior for bootstrap or CI setup cases.
+- `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades reservoir retrieval or projection failures to empty reservoir behavior for bootstrap or CI setup cases.
 
 Update `.env.example` so it no longer sets `FQPO_XF_AUDIT_ENABLED=false` as the example default. The example should show the variable commented as an opt-out override:
 
@@ -183,7 +183,7 @@ Each reservoir entry must include:
 
 The mapper should be pure and unit-testable without file I/O or LLM calls.
 
-If a selected article is missing required auditor fields, Phase 4.5 must fail the reservoir visibly. It should write `xf_audit.json` with `reservoir_status: failed`, include a `reservoir_failure` object whose message names the malformed slug and missing field names, and avoid dispatching `qa-xf-auditor`. It must not silently exclude malformed selected articles.
+If a selected article is missing required auditor fields, Phase 4.5 must fail the reservoir visibly unless `FQPO_XF_RESERVOIR_OPTIONAL=1` is explicitly set for bootstrap. It should write `xf_audit.json` with `reservoir_status: failed`, include a `reservoir_failure` object whose message names the malformed slug and missing field names, and avoid dispatching `qa-xf-auditor`. It must not silently exclude malformed selected articles.
 
 Projection validation failures should use the existing reservoir failure envelope:
 
@@ -278,7 +278,7 @@ Add tests before implementation:
 8. Phase 4.5 with unset `FQPO_XF_AUDIT_ENABLED` does not skip before retrieval.
 9. `buildFeatureKeywordBag()` includes terms from summary, description, draft text, and coverage ledger.
 10. Phase 4.5 writes `xf_feature_keyword_bag.json` when audit is enabled.
-11. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor`.
+11. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor` unless `FQPO_XF_RESERVOIR_OPTIONAL=1` is explicitly set.
 12. Reservoir projection preserves a current `tier: edge` split-keyword article and defaults `minimum_keyword_overlap` to `2`.
 13. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
 14. Corpus health fails for unknown target category aliases.
