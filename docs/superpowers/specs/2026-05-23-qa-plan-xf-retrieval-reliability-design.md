@@ -3,7 +3,7 @@
 **Date:** 2026-05-23
 **Status:** Design approved for spec review
 **Scope:** `qa-plan-orchestrator` Phase 4.5 and `strategy-knowledge` cross-functional retrieval
-**Related:** `docs/superpowers/specs/2026-05-21-qa-plan-cross-functional-augmentation-design.md`, `docs/adr/0001-unified-wiki-catalog-with-cross-functional-article-type.md`, `docs/adr/0002-deterministic-token-bag-retrieval-for-xf-patterns.md`, `docs/adr/0003-xf-article-authoring-contract.md`, `docs/adr/0006-xf-audit-schema-version-policy.md`, `docs/adr/0007-stage-a-xf-reservoir-includes-draft-articles.md`
+**Related:** `docs/superpowers/specs/2026-05-21-qa-plan-cross-functional-augmentation-design.md`, `docs/adr/0001-unified-wiki-catalog-with-cross-functional-article-type.md`, `docs/adr/0002-deterministic-token-bag-retrieval-for-xf-patterns.md`, `docs/adr/0003-xf-article-authoring-contract.md`, `docs/adr/0006-xf-audit-schema-version-policy.md`, `docs/adr/0007-stage-a-xf-reservoir-includes-draft-articles.md`, `docs/adr/0008-phase-45-auto-reindexes-xf-catalog-before-retrieval.md`
 
 ## Problem
 
@@ -22,6 +22,7 @@ The review found four concrete failure modes:
 - Make the current `knowledge/cross_functional/` corpus retrievable without requiring a manual rewrite of every article before the fix lands.
 - Preserve `applies_to_keywords` as the canonical retrieval field while supporting existing split keyword fields.
 - Keep XF retrieval deterministic and explainable.
+- Refresh `knowledge/_catalog.json` immediately before Phase 4.5 retrieval so markdown article changes cannot be hidden by a stale catalog.
 - Ensure retrieved XF articles are projected into auditor-ready reservoir objects.
 - Add tests that fail against the current behavior and pass after the fix.
 
@@ -67,6 +68,22 @@ This is preferred over a data-only migration because it prevents future generate
 Phase 4.5 should retrieve `status: draft` and `status: published` XF articles, and should continue to exclude `status: deprecated` articles. This matches the Stage A rollout model: draft XF articles are usable, but the rendered audit section already warns when draft-status articles were evaluated.
 
 Human promotion from draft to published remains out of scope for this fix. This design repairs retrieval and auditor usability; it does not change the article lifecycle gate.
+
+### Catalog Reindex Preflight
+
+When Phase 4.5 is enabled, it must run `strategy-knowledge reindex` from the repository root before retrieving the XF reservoir. The reindex step is the boundary that turns markdown-authored XF articles into catalog-normalized retrieval fields in `knowledge/_catalog.json`, so a QA plan run must not rely on an operator having remembered to refresh the catalog manually.
+
+Reindex is not attempted when Phase 4.5 is explicitly disabled by `FQPO_XF_AUDIT_ENABLED=false` or `--no-xf-audit`.
+
+If the reindex command is unavailable, times out, or exits non-zero, Phase 4.5 must fail visibly:
+
+- write `xf_audit.json` with `reservoir_status: failed`;
+- include `reservoir_failure.source: "catalog_reindex_failed"`;
+- include a message with the command, exit status, and safe stderr/stdout excerpt;
+- avoid dispatching `qa-xf-auditor`;
+- still write the Phase 4.5 draft/audit summary using the existing reservoir-failure path.
+
+`FQPO_XF_RESERVOIR_OPTIONAL=1` must not downgrade a reindex failure to an empty reservoir. Bootstrap environments that want optional empty-reservoir behavior still need a valid empty knowledge directory that can be reindexed successfully.
 
 ### Operator Documentation
 
@@ -251,17 +268,19 @@ This gives operators evidence for why a pattern did or did not enter the reservo
 
 1. Phase 4b produces the latest top-category draft.
 2. Phase 4.5 starts by checking the default-on audit gate and CLI override.
-3. Phase 4.5 builds an enriched feature keyword bag.
-4. Phase 4.5 retrieves `type: cross_functional` articles through token-bag retrieval.
-5. Phase 4.5 projects selected articles with `xfReservoirProjection.mjs`.
-6. If the reservoir is empty, Phase 4.5 writes `xf_audit.json`, `xf_audit_summary.json`, and a Phase 4.5 draft with `Patterns evaluated: 0`.
-7. If the reservoir contains valid entries, Phase 4.5 dispatches `qa-xf-auditor`.
-8. The auditor emits one verdict per reservoir entry.
-9. Phase 4.5 validates `xf_audit.json` against the structured reservoir and merges applied patterns into `drafts/qa_plan_phase4_5_r<N>.md`.
+3. Phase 4.5 runs `strategy-knowledge reindex`; failure writes a visible reservoir-failure artifact and skips the auditor.
+4. Phase 4.5 builds an enriched feature keyword bag.
+5. Phase 4.5 retrieves `type: cross_functional` articles through token-bag retrieval.
+6. Phase 4.5 projects selected articles with `xfReservoirProjection.mjs`.
+7. If the reservoir is empty, Phase 4.5 writes `xf_audit.json`, `xf_audit_summary.json`, and a Phase 4.5 draft with `Patterns evaluated: 0`.
+8. If the reservoir contains valid entries, Phase 4.5 dispatches `qa-xf-auditor`.
+9. The auditor emits one verdict per reservoir entry.
+10. Phase 4.5 validates `xf_audit.json` against the structured reservoir and merges applied patterns into `drafts/qa_plan_phase4_5_r<N>.md`.
 
 ## Error Handling
 
 - Explicit disablement (`FQPO_XF_AUDIT_ENABLED=false` or `--no-xf-audit`) remains a clean no-op that advances the pipeline.
+- Reindex failure produces `reservoir_status: failed` with `reservoir_failure.source: "catalog_reindex_failed"` and no auditor dispatch.
 - Missing knowledge directory produces `reservoir_status: failed` unless `FQPO_XF_RESERVOIR_OPTIONAL=1`.
 - Empty but valid reservoir produces `reservoir_status: empty` and no LLM dispatch.
 - Malformed selected XF article is fail-visible, with a message naming the slug and missing fields, even when `FQPO_XF_RESERVOIR_OPTIONAL=1` is set.
@@ -293,6 +312,8 @@ Add tests before implementation:
 17. Corpus health validates `draft` and `published` articles, skips `deprecated` articles, and ignores `_*.md` templates.
 18. Corpus health and reservoir projection fail a `cross-cut AC` article with empty or missing `acceptance_invariants`.
 19. `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades missing/unavailable knowledge setup but does not downgrade projection-invalid selected articles.
+20. Phase 4.5 invokes `strategy-knowledge reindex` before XF reservoir retrieval when the audit is enabled.
+21. A reindex failure writes `reservoir_status: failed`, records `reservoir_failure.source: "catalog_reindex_failed"`, and does not dispatch `qa-xf-auditor`, even when `FQPO_XF_RESERVOIR_OPTIONAL=1` is set.
 
 Representative retrieval probe slugs:
 
@@ -331,6 +352,8 @@ npm test
 
 - With no `FQPO_XF_AUDIT_ENABLED` set, Phase 4.5 attempts XF reservoir retrieval.
 - `--no-xf-audit` still skips Phase 4.5 audit work.
+- Enabled Phase 4.5 runs `strategy-knowledge reindex` before reading `knowledge/_catalog.json`.
+- Reindex failure is fail-visible and is never downgraded by `FQPO_XF_RESERVOIR_OPTIONAL=1`.
 - Current `knowledge/cross_functional` articles that use `applies_to_feature_keywords` become retrievable.
 - Reindex persists normalized XF retrieval fields in `knowledge/_catalog.json`, including derived `applies_to_keywords`.
 - Button/theme/dropdown retrieval probes return expected XF article slugs.
@@ -347,6 +370,7 @@ Expected files to touch:
 
 - `skills/qa-plan-orchestrator/scripts/lib/xfAuditEnv.mjs`
 - `skills/qa-plan-orchestrator/scripts/lib/runPhase4_5.mjs`
+- new `skills/qa-plan-orchestrator/scripts/lib/xfCatalogPreflight.mjs` or an equivalent small I/O-edge helper
 - `skills/qa-plan-orchestrator/scripts/lib/buildXfAuditorInputs.mjs`
 - `skills/qa-plan-orchestrator/scripts/lib/featureKeywordBag.mjs`
 - `skills/qa-plan-orchestrator/scripts/lib/buildXfAuditorPrompt.mjs`

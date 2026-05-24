@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>qa-plan-orchestrator · Workflow</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #020617;
+    color: #e2e8f0;
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    padding: 32px;
+  }
+  .container { max-width: 1600px; margin: 0 auto; }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 24px;
+    gap: 16px;
+  }
+  .title-block h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #f1f5f9;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  .title-block .dot {
+    width: 10px; height: 10px;
+    background: #22d3ee;
+    border-radius: 50%;
+    box-shadow: 0 0 12px #22d3ee;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(1.2); }
+  }
+  .title-block p {
+    color: #94a3b8;
+    font-size: 11px;
+    margin-left: 22px;
+  }
+
+  .toolbar { display: flex; align-items: center; gap: 8px; position: relative; }
+  .toolbar-toggle {
+    width: 32px; height: 32px;
+    background: rgba(30, 41, 59, 0.6);
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .toolbar-toggle:hover { background: rgba(51, 65, 85, 0.8); color: #f1f5f9; }
+  .toolbar-actions { display: none; gap: 6px; }
+  .toolbar-actions.open { display: flex; }
+  .toolbar-actions button {
+    background: rgba(30, 41, 59, 0.6);
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    transition: all 0.15s;
+  }
+  .toolbar-actions button:hover { background: rgba(51, 65, 85, 0.8); color: #f1f5f9; }
+  @media print { .toolbar { display: none !important; } }
+
+  .diagram-card {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 24px;
+  }
+
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .card {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .card-dot.cyan { background: #22d3ee; box-shadow: 0 0 8px #22d3ee; }
+  .card-dot.emerald { background: #34d399; box-shadow: 0 0 8px #34d399; }
+  .card-dot.violet { background: #a78bfa; box-shadow: 0 0 8px #a78bfa; }
+  .card-dot.amber { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+  .card-dot.rose { background: #fb7185; box-shadow: 0 0 8px #fb7185; }
+  .card h3 { font-size: 12px; color: #f1f5f9; font-weight: 600; }
+  .card ul { list-style: none; }
+  .card ul li { color: #94a3b8; font-size: 10px; line-height: 1.7; }
+  .card ul li strong { color: #cbd5e1; font-weight: 600; }
+
+  .footer { text-align: center; color: #475569; font-size: 10px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="container" id="report-container">
+  <div class="header">
+    <div class="title-block">
+      <h1><span class="dot"></span>qa-plan-orchestrator · Workflow &amp; Skill Dependencies</h1>
+      <p>7-phase QA test plan pipeline · cost-tracked hooks around every phase · post-run improvement-suggester &amp; GitHub issue filing</p>
+    </div>
+    <div class="toolbar">
+      <div class="toolbar-actions" id="toolbarActions">
+        <button onclick="copyAsImage()">📋 Copy</button>
+        <button onclick="downloadPNG()">🖼️ PNG</button>
+        <button onclick="downloadPDF()">📄 PDF</button>
+      </div>
+      <button class="toolbar-toggle" onclick="toggleToolbar()" title="Export">⋯</button>
+    </div>
+  </div>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 1560 1880" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: auto;">
+      <defs>
+        <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+        </pattern>
+        <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+        </marker>
+        <marker id="arrowhead-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#34d399" />
+        </marker>
+        <marker id="arrowhead-violet" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa" />
+        </marker>
+        <marker id="arrowhead-rose" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#fb7185" />
+        </marker>
+        <marker id="arrowhead-amber" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24" />
+        </marker>
+        <marker id="arrowhead-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#fb923c" />
+        </marker>
+      </defs>
+
+      <rect width="1560" height="1880" fill="url(#grid)" />
+
+      <!-- ====================================================== -->
+      <!--  ARROWS DRAWN FIRST (rendered behind boxes)            -->
+      <!-- ====================================================== -->
+
+      <!-- Inputs (top) → Phase 0 -->
+      <line x1="510" y1="120" x2="510" y2="190" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+      <!-- Central pipeline (x=510) -->
+      <line x1="510" y1="270" x2="510" y2="320" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>   <!-- 0→1 -->
+      <line x1="510" y1="400" x2="510" y2="450" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>   <!-- 1→2 -->
+      <line x1="510" y1="530" x2="510" y2="580" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>   <!-- 2→3 -->
+      <line x1="510" y1="660" x2="510" y2="710" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>   <!-- 3→4a -->
+      <line x1="510" y1="790" x2="510" y2="840" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>   <!-- 4a→4b -->
+      <line x1="510" y1="920" x2="510" y2="970" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>   <!-- 4b→4.5 -->
+      <line x1="510" y1="1050" x2="510" y2="1100" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- 4.5→5a -->
+      <line x1="510" y1="1180" x2="510" y2="1230" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- 5a→5b -->
+      <line x1="510" y1="1310" x2="510" y2="1360" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- 5b→6 -->
+      <line x1="510" y1="1440" x2="510" y2="1490" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- 6→7 -->
+      <line x1="510" y1="1570" x2="510" y2="1620" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- 7→post-run -->
+
+      <!-- Phase 0 ↔ strategy-knowledge (read · LEFT) — FIXED direction -->
+      <line x1="360" y1="230" x2="225" y2="230" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="6,3" marker-end="url(#arrowhead-violet)"/>
+      <text x="293" y="222" fill="#a78bfa" font-size="9" text-anchor="middle">retrieve wiki (top 5)</text>
+
+      <!-- Phase 1 → source-family agents (parallel fanout RIGHT) -->
+      <line x1="660" y1="360" x2="1040" y2="330" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+      <line x1="660" y1="360" x2="1040" y2="380" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+      <line x1="660" y1="360" x2="1040" y2="430" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+      <line x1="660" y1="360" x2="1040" y2="480" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+
+      <!-- Phase 3 / 4a / 4b → generic LLM agent -->
+      <line x1="660" y1="610" x2="1040" y2="610" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="660" y1="740" x2="1040" y2="740" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="660" y1="870" x2="1040" y2="870" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <text x="850" y="732" fill="#64748b" font-size="8" text-anchor="middle">single-pass write · re-spawn only on validator fail</text>
+      <text x="850" y="862" fill="#64748b" font-size="8" text-anchor="middle">single-pass write · re-spawn only on validator fail</text>
+
+      <!-- XF catalog reservoir → Phase 4.5 (read) -->
+      <line x1="850" y1="965" x2="660" y2="990" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowhead-violet)"/>
+
+      <!-- Phase 4.5 → qa-xf-auditor (write) + arrow back showing the draft update -->
+      <line x1="660" y1="995" x2="1040" y2="995" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+      <line x1="1040" y1="1025" x2="660" y2="1025" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="3,2" marker-end="url(#arrowhead-rose)"/>
+      <text x="850" y="988" fill="#fb7185" font-size="8" text-anchor="middle">projected reservoir audit · 90s</text>
+      <text x="850" y="1041" fill="#fb7185" font-size="8" text-anchor="middle">merges APPLIED patterns into drafts/qa_plan_phase4_5_r{N}.md</text>
+
+      <!-- Phase 5a → qa-reviewer + qa-refactor (review loop) -->
+      <line x1="660" y1="1115" x2="1040" y2="1115" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+      <line x1="1040" y1="1145" x2="660" y2="1145" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="3,2" marker-end="url(#arrowhead-rose)"/>
+      <text x="850" y="1108" fill="#fb7185" font-size="8" text-anchor="middle">qa-reviewer ⟶ qa-refactor loop · max 3 rounds</text>
+      <text x="850" y="1162" fill="#fb7185" font-size="8" text-anchor="middle">verdict ∈ {accept, return phase5a}</text>
+
+      <!-- Phase 5b → qa-reviewer + qa-refactor -->
+      <line x1="660" y1="1245" x2="1040" y2="1245" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+      <line x1="1040" y1="1275" x2="660" y2="1275" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="3,2" marker-end="url(#arrowhead-rose)"/>
+      <text x="850" y="1238" fill="#fb7185" font-size="8" text-anchor="middle">qa-reviewer ⟶ qa-refactor loop · max 3 rounds</text>
+      <text x="850" y="1292" fill="#fb7185" font-size="8" text-anchor="middle">verdict ∈ {accept, return phase5b}</text>
+
+      <!-- Phase 6 → general LLM agent -->
+      <line x1="660" y1="1390" x2="1040" y2="1390" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+      <!-- Phase 7 → qa-dep-classifier + qa-wiki-compiler + Teams -->
+      <line x1="660" y1="1500" x2="1040" y2="1500" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+      <line x1="660" y1="1525" x2="1040" y2="1525" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead-violet)"/>
+      <line x1="660" y1="1550" x2="1040" y2="1550" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead-amber)"/>
+
+      <!-- Post-run: Cost report → suggest → file-issues chain -->
+      <line x1="510" y1="1700" x2="510" y2="1750" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arrowhead-orange)"/>
+      <line x1="660" y1="1660" x2="1040" y2="1660" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arrowhead-orange)"/>
+      <line x1="660" y1="1775" x2="1040" y2="1775" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arrowhead-orange)"/>
+
+      <!-- Cost tracker hook side-channel arrows (vertical bus on far left) -->
+      <line x1="40" y1="190" x2="40" y2="1570" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5,3"/>
+      <line x1="40" y1="230" x2="305" y2="230" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="360" x2="305" y2="360" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="490" x2="305" y2="490" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="620" x2="305" y2="620" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="750" x2="305" y2="750" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="880" x2="305" y2="880" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="1010" x2="305" y2="1010" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="1140" x2="305" y2="1140" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="1270" x2="305" y2="1270" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="1400" x2="305" y2="1400" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+      <line x1="40" y1="1530" x2="305" y2="1530" stroke="#fb923c" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrowhead-orange)"/>
+
+      <!-- Phase 0 ← External Sources (read) -->
+      <line x1="225" y1="500" x2="290" y2="500" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <line x1="290" y1="500" x2="290" y2="360" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4,3"/>
+
+      <!-- ====================================================== -->
+      <!--  INPUTS                                                -->
+      <!-- ====================================================== -->
+      <rect x="260" y="60" width="500" height="60" rx="6" fill="#0f172a"/>
+      <rect x="260" y="60" width="500" height="60" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+      <text x="510" y="84" fill="white" font-size="12" font-weight="600" text-anchor="middle">CLI Inputs</text>
+      <text x="510" y="102" fill="#94a3b8" font-size="9" text-anchor="middle">ISSUE_KEY · --resume · --dry-run · --confluence-url · --figma-url</text>
+      <text x="510" y="115" fill="#64748b" font-size="8" text-anchor="middle">SPAWN_BRIDGE=orchestrator · JIRA / TEAMS env vars</text>
+
+      <!-- ====================================================== -->
+      <!--  COST TRACKER (far left vertical lane)                 -->
+      <!-- ====================================================== -->
+      <rect x="20" y="190" width="180" height="60" rx="6" fill="#0f172a"/>
+      <rect x="20" y="190" width="180" height="60" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+      <text x="110" y="212" fill="white" font-size="11" font-weight="600" text-anchor="middle">Cost Tracker Hook</text>
+      <text x="110" y="228" fill="#94a3b8" font-size="9" text-anchor="middle">costTrackerHook.mjs</text>
+      <text x="110" y="242" fill="#64748b" font-size="8" text-anchor="middle">open · close · fail · start · end</text>
+
+      <text x="110" y="800" fill="#fb923c" font-size="9" font-weight="600" text-anchor="middle" transform="rotate(-90, 110, 800)">cost_events.jsonl ← every phase &amp; LLM call</text>
+
+      <!-- ====================================================== -->
+      <!--  PERSISTENT DEPS (left of pipeline)                    -->
+      <!-- ====================================================== -->
+      <rect x="225" y="190" width="135" height="120" rx="6" fill="#0f172a"/>
+      <rect x="225" y="190" width="135" height="120" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="293" y="210" fill="white" font-size="11" font-weight="600" text-anchor="middle">strategy-</text>
+      <text x="293" y="222" fill="white" font-size="11" font-weight="600" text-anchor="middle">knowledge</text>
+      <text x="293" y="244" fill="#94a3b8" font-size="9" text-anchor="middle">wiki retrieval (P0)</text>
+      <text x="293" y="258" fill="#94a3b8" font-size="9" text-anchor="middle">XF articles source</text>
+      <text x="293" y="272" fill="#94a3b8" font-size="9" text-anchor="middle">auto compile (P7)</text>
+      <text x="293" y="294" fill="#64748b" font-size="8" text-anchor="middle">bidirectional</text>
+
+      <rect x="225" y="460" width="135" height="80" rx="6" fill="#0f172a"/>
+      <rect x="225" y="460" width="135" height="80" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="293" y="482" fill="white" font-size="11" font-weight="600" text-anchor="middle">External Sources</text>
+      <text x="293" y="498" fill="#94a3b8" font-size="9" text-anchor="middle">Jira · Confluence</text>
+      <text x="293" y="512" fill="#94a3b8" font-size="9" text-anchor="middle">GitHub · Figma</text>
+      <text x="293" y="528" fill="#64748b" font-size="8" text-anchor="middle">queried by P1 agents</text>
+
+      <!-- ====================================================== -->
+      <!--  PHASE BOXES (center column, x=360, width=300)         -->
+      <!-- ====================================================== -->
+
+      <!-- Phase 0 -->
+      <rect x="360" y="190" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="190" width="300" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="510" y="212" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 0 · Runtime Setup</text>
+      <text x="510" y="230" fill="#94a3b8" font-size="9" text-anchor="middle">load task.json · fetch Jira summary</text>
+      <text x="510" y="244" fill="#94a3b8" font-size="9" text-anchor="middle">fetch Confluence title · build wiki query</text>
+      <text x="510" y="258" fill="#94a3b8" font-size="9" text-anchor="middle">retrieve top-5 wiki articles</text>
+
+      <!-- Phase 1 -->
+      <rect x="360" y="320" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="320" width="300" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="510" y="342" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 1 · Evidence Gathering</text>
+      <text x="510" y="360" fill="#94a3b8" font-size="9" text-anchor="middle">spawn source-family agents (parallel)</text>
+      <text x="510" y="374" fill="#94a3b8" font-size="9" text-anchor="middle">Promise.all() via SPAWN_MANIFEST</text>
+      <text x="510" y="388" fill="#94a3b8" font-size="9" text-anchor="middle">writes context/*.md per source</text>
+
+      <!-- Phase 2 -->
+      <rect x="360" y="450" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="450" width="300" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="510" y="472" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 2 · Artifact Index</text>
+      <text x="510" y="490" fill="#94a3b8" font-size="9" text-anchor="middle">scan context/ directory</text>
+      <text x="510" y="504" fill="#94a3b8" font-size="9" text-anchor="middle">build artifact_lookup_KEY.md</text>
+      <text x="510" y="518" fill="#94a3b8" font-size="9" text-anchor="middle">deterministic · no LLM</text>
+
+      <!-- Phase 3 -->
+      <rect x="360" y="580" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="580" width="300" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="510" y="602" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 3 · Coverage Mapping</text>
+      <text x="510" y="620" fill="#94a3b8" font-size="9" text-anchor="middle">spawn coverage-ledger agent</text>
+      <text x="510" y="634" fill="#94a3b8" font-size="9" text-anchor="middle">maps evidence → testable surfaces</text>
+      <text x="510" y="648" fill="#94a3b8" font-size="9" text-anchor="middle">writes coverage_ledger_KEY.md</text>
+
+      <!-- Phase 4a -->
+      <rect x="360" y="710" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="710" width="300" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="510" y="732" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 4a · Subcategory Draft</text>
+      <text x="510" y="750" fill="#94a3b8" font-size="9" text-anchor="middle">single-pass agent write</text>
+      <text x="510" y="764" fill="#94a3b8" font-size="9" text-anchor="middle">deterministic validators only</text>
+      <text x="510" y="778" fill="#94a3b8" font-size="9" text-anchor="middle">→ drafts/qa_plan_phase4a_r{N}.md</text>
+
+      <!-- Phase 4b -->
+      <rect x="360" y="840" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="840" width="300" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="510" y="862" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 4b · Top-Category Draft</text>
+      <text x="510" y="880" fill="#94a3b8" font-size="9" text-anchor="middle">single-pass agent write</text>
+      <text x="510" y="894" fill="#94a3b8" font-size="9" text-anchor="middle">canonical layering validators</text>
+      <text x="510" y="908" fill="#94a3b8" font-size="9" text-anchor="middle">→ drafts/qa_plan_phase4b_r{N}.md</text>
+
+      <!-- Phase 4.5 -->
+      <rect x="360" y="970" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="970" width="300" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="510" y="992" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 4.5 · Cross-Functional Audit</text>
+      <text x="510" y="1010" fill="#94a3b8" font-size="9" text-anchor="middle">auto-reindex then retrieve reservoir</text>
+      <text x="510" y="1024" fill="#94a3b8" font-size="9" text-anchor="middle">project selected articles → xf_audit.json</text>
+      <text x="510" y="1038" fill="#94a3b8" font-size="9" text-anchor="middle">merge verdicts → phase4_5 draft</text>
+
+      <!-- Phase 5a -->
+      <rect x="360" y="1100" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="1100" width="300" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="510" y="1122" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 5a · Review &amp; Refactor</text>
+      <text x="510" y="1140" fill="#94a3b8" font-size="9" text-anchor="middle">qa-reviewer (report-only) →</text>
+      <text x="510" y="1154" fill="#94a3b8" font-size="9" text-anchor="middle">qa-refactor (edit-only) loop</text>
+      <text x="510" y="1168" fill="#94a3b8" font-size="9" text-anchor="middle">accept / return phase5a</text>
+
+      <!-- Phase 5b -->
+      <rect x="360" y="1230" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="1230" width="300" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="510" y="1252" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 5b · Checkpoint Refactor</text>
+      <text x="510" y="1270" fill="#94a3b8" font-size="9" text-anchor="middle">qa-reviewer (checkpoint audit) →</text>
+      <text x="510" y="1284" fill="#94a3b8" font-size="9" text-anchor="middle">qa-refactor (shipment readiness)</text>
+      <text x="510" y="1298" fill="#94a3b8" font-size="9" text-anchor="middle">accept / return phase5b</text>
+
+      <!-- Phase 6 -->
+      <rect x="360" y="1360" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="1360" width="300" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="510" y="1382" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 6 · Quality Refactor</text>
+      <text x="510" y="1400" fill="#94a3b8" font-size="9" text-anchor="middle">spawn quality-refactor agent</text>
+      <text x="510" y="1414" fill="#94a3b8" font-size="9" text-anchor="middle">final layering · few-shot cleanup</text>
+      <text x="510" y="1428" fill="#94a3b8" font-size="9" text-anchor="middle">→ drafts/qa_plan_phase6_r1.md</text>
+
+      <!-- Phase 7 -->
+      <rect x="360" y="1490" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="1490" width="300" height="80" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="510" y="1512" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 7 · Finalization</text>
+      <text x="510" y="1530" fill="#94a3b8" font-size="9" text-anchor="middle">promote → qa_plan_final.md</text>
+      <text x="510" y="1544" fill="#94a3b8" font-size="9" text-anchor="middle">emit objects_to_create.json</text>
+      <text x="510" y="1558" fill="#94a3b8" font-size="9" text-anchor="middle">inject wiki + Teams notify</text>
+
+      <!-- Post-Phase-7: Cost aggregate + Suggest + File-Issues -->
+      <rect x="360" y="1620" width="300" height="80" rx="6" fill="#0f172a"/>
+      <rect x="360" y="1620" width="300" height="80" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+      <text x="510" y="1642" fill="white" font-size="12" font-weight="600" text-anchor="middle">Post-Run · Cost &amp; Suggestions</text>
+      <text x="510" y="1660" fill="#94a3b8" font-size="9" text-anchor="middle">aggregate cost_events.jsonl → cost_report.md</text>
+      <text x="510" y="1674" fill="#94a3b8" font-size="9" text-anchor="middle">suggest → improvement_suggestions.md</text>
+      <text x="510" y="1688" fill="#94a3b8" font-size="9" text-anchor="middle">file-issues → GitHub issues</text>
+
+      <!-- ====================================================== -->
+      <!--  RIGHT-SIDE SUBAGENTS / DEPS                           -->
+      <!-- ====================================================== -->
+
+      <!-- XF catalog reservoir -->
+      <rect x="700" y="900" width="300" height="65" rx="6" fill="#0f172a"/>
+      <rect x="700" y="900" width="300" height="65" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="850" y="920" fill="white" font-size="11" font-weight="600" text-anchor="middle">XF Knowledge Reservoir</text>
+      <text x="850" y="936" fill="#94a3b8" font-size="9" text-anchor="middle">knowledge/cross_functional/*.md</text>
+      <text x="850" y="950" fill="#94a3b8" font-size="9" text-anchor="middle">auto-reindex → knowledge/_catalog.json</text>
+      <text x="850" y="960" fill="#64748b" font-size="8" text-anchor="middle">draft + published eligible · deprecated skipped</text>
+
+      <!-- Source-family cluster -->
+      <rect x="1020" y="305" width="430" height="200" rx="12" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="6,4"/>
+      <text x="1235" y="298" fill="#34d399" font-size="10" font-weight="600" text-anchor="middle">SOURCE-FAMILY SUBAGENTS · Phase 1 (parallel)</text>
+
+      <rect x="1040" y="315" width="390" height="30" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="315" width="390" height="30" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="1235" y="334" fill="white" font-size="11" font-weight="600" text-anchor="middle">jira-source-family · issue + linked tickets + ACs</text>
+
+      <rect x="1040" y="365" width="390" height="30" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="365" width="390" height="30" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="1235" y="384" fill="white" font-size="11" font-weight="600" text-anchor="middle">confluence-source-family · design docs (--confluence-url)</text>
+
+      <rect x="1040" y="415" width="390" height="30" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="415" width="390" height="30" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="1235" y="434" fill="white" font-size="11" font-weight="600" text-anchor="middle">github-source-family · PR diff + impact analysis</text>
+
+      <rect x="1040" y="465" width="390" height="30" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="465" width="390" height="30" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="1235" y="484" fill="white" font-size="11" font-weight="600" text-anchor="middle">figma/ux-source-family · screens + browser evidence</text>
+
+      <!-- Phase 3 / 4a / 4b general LLM agents -->
+      <rect x="1040" y="590" width="390" height="40" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="590" width="390" height="40" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+      <text x="1235" y="610" fill="white" font-size="11" font-weight="600" text-anchor="middle">general-purpose LLM agent</text>
+      <text x="1235" y="624" fill="#94a3b8" font-size="9" text-anchor="middle">coverage_ledger generator</text>
+
+      <rect x="1040" y="720" width="390" height="40" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="720" width="390" height="40" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+      <text x="1235" y="740" fill="white" font-size="11" font-weight="600" text-anchor="middle">general-purpose LLM agent</text>
+      <text x="1235" y="754" fill="#94a3b8" font-size="9" text-anchor="middle">subcategory-draft synthesizer</text>
+
+      <rect x="1040" y="850" width="390" height="40" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="850" width="390" height="40" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+      <text x="1235" y="870" fill="white" font-size="11" font-weight="600" text-anchor="middle">general-purpose LLM agent</text>
+      <text x="1235" y="884" fill="#94a3b8" font-size="9" text-anchor="middle">top-category grouper</text>
+
+      <!-- qa-xf-auditor -->
+      <rect x="1040" y="975" width="390" height="50" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="975" width="390" height="50" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="1235" y="995" fill="white" font-size="11" font-weight="600" text-anchor="middle">⚑ qa-xf-auditor</text>
+      <text x="1235" y="1009" fill="#94a3b8" font-size="9" text-anchor="middle">audits projected reservoir · returns verdicts</text>
+      <text x="1235" y="1019" fill="#94a3b8" font-size="9" text-anchor="middle">appendsToDraft[] → mergeXfInjections()</text>
+
+      <!-- 5a: qa-reviewer + qa-refactor -->
+      <rect x="1040" y="1098" width="190" height="50" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1098" width="190" height="50" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="1135" y="1118" fill="white" font-size="11" font-weight="600" text-anchor="middle">⚑ qa-reviewer</text>
+      <text x="1135" y="1132" fill="#94a3b8" font-size="9" text-anchor="middle">audit · write delta</text>
+      <text x="1135" y="1144" fill="#94a3b8" font-size="9" text-anchor="middle">(report-only)</text>
+
+      <rect x="1240" y="1098" width="190" height="50" rx="6" fill="#0f172a"/>
+      <rect x="1240" y="1098" width="190" height="50" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="1335" y="1118" fill="white" font-size="11" font-weight="600" text-anchor="middle">⚑ qa-refactor</text>
+      <text x="1335" y="1132" fill="#94a3b8" font-size="9" text-anchor="middle">apply rewrites</text>
+      <text x="1335" y="1144" fill="#94a3b8" font-size="9" text-anchor="middle">(edit-only)</text>
+
+      <!-- 5b -->
+      <rect x="1040" y="1228" width="190" height="50" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1228" width="190" height="50" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="1135" y="1248" fill="white" font-size="11" font-weight="600" text-anchor="middle">⚑ qa-reviewer</text>
+      <text x="1135" y="1262" fill="#94a3b8" font-size="9" text-anchor="middle">checkpoint audit</text>
+      <text x="1135" y="1274" fill="#94a3b8" font-size="9" text-anchor="middle">(report-only)</text>
+
+      <rect x="1240" y="1228" width="190" height="50" rx="6" fill="#0f172a"/>
+      <rect x="1240" y="1228" width="190" height="50" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="1335" y="1248" fill="white" font-size="11" font-weight="600" text-anchor="middle">⚑ qa-refactor</text>
+      <text x="1335" y="1262" fill="#94a3b8" font-size="9" text-anchor="middle">shipment readiness</text>
+      <text x="1335" y="1274" fill="#94a3b8" font-size="9" text-anchor="middle">(edit-only)</text>
+
+      <!-- Phase 6 agent -->
+      <rect x="1040" y="1370" width="390" height="40" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1370" width="390" height="40" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+      <text x="1235" y="1390" fill="white" font-size="11" font-weight="600" text-anchor="middle">general-purpose LLM agent</text>
+      <text x="1235" y="1404" fill="#94a3b8" font-size="9" text-anchor="middle">final layering · promotion-readiness</text>
+
+      <!-- Phase 7 sinks -->
+      <rect x="1040" y="1488" width="390" height="24" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1488" width="390" height="24" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="1235" y="1504" fill="white" font-size="11" font-weight="600" text-anchor="middle">⚑ qa-dep-classifier · objects_to_create.json</text>
+
+      <rect x="1040" y="1515" width="390" height="24" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1515" width="390" height="24" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="1235" y="1531" fill="white" font-size="11" font-weight="600" text-anchor="middle">⚑ qa-wiki-compiler (optional)</text>
+
+      <rect x="1040" y="1542" width="390" height="24" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1542" width="390" height="24" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="1235" y="1558" fill="white" font-size="11" font-weight="600" text-anchor="middle">Microsoft Teams · webhook notification</text>
+
+      <!-- Post-run sinks (cost report + improvement suggester + file-issues) -->
+      <rect x="1040" y="1648" width="390" height="24" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1648" width="390" height="24" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+      <text x="1235" y="1664" fill="white" font-size="11" font-weight="600" text-anchor="middle">cost-tracker · aggregate → cost_report.md</text>
+
+      <rect x="1040" y="1675" width="390" height="50" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1675" width="390" height="50" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+      <text x="1235" y="1695" fill="white" font-size="11" font-weight="600" text-anchor="middle">⚑ improvement-suggester subagent</text>
+      <text x="1235" y="1709" fill="#94a3b8" font-size="9" text-anchor="middle">reads cost_report + usage → ranks findings</text>
+      <text x="1235" y="1719" fill="#94a3b8" font-size="9" text-anchor="middle">→ improvement_suggestions.md</text>
+
+      <rect x="1040" y="1763" width="390" height="24" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1763" width="390" height="24" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+      <text x="1235" y="1779" fill="white" font-size="11" font-weight="600" text-anchor="middle">github-issue-creator · files issues from suggestions</text>
+
+      <!-- Final output → wraps to two lines -->
+      <rect x="260" y="1760" width="540" height="80" rx="6" fill="#0f172a"/>
+      <rect x="260" y="1760" width="540" height="80" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="530" y="1782" fill="white" font-size="12" font-weight="600" text-anchor="middle">output/qa-plan-orchestrator/&lt;ISSUE_KEY&gt;/</text>
+      <text x="530" y="1800" fill="#94a3b8" font-size="9" text-anchor="middle">qa_plan_final.md · qa_plan_final.xmindmark · task.json · run.json</text>
+      <text x="530" y="1814" fill="#94a3b8" font-size="9" text-anchor="middle">context/ · drafts/ · objects_to_create.json</text>
+      <text x="530" y="1828" fill="#94a3b8" font-size="9" text-anchor="middle">cost_events.jsonl · cost_report.md · improvement_suggestions.md</text>
+
+      <line x1="510" y1="1700" x2="510" y2="1760" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+      <!-- LEGEND (outside everything) -->
+      <rect x="20" y="1760" width="220" height="80" rx="6" fill="#0f172a"/>
+      <rect x="20" y="1760" width="220" height="80" rx="6" fill="rgba(15, 23, 42, 0.6)" stroke="#334155" stroke-width="1"/>
+      <text x="130" y="1778" fill="#cbd5e1" font-size="10" font-weight="600" text-anchor="middle">LEGEND</text>
+      <circle cx="34" cy="1794" r="4" fill="#fb7185"/>
+      <text x="44" y="1797" fill="#94a3b8" font-size="8">⚑ dedicated subagent</text>
+      <circle cx="34" cy="1808" r="4" fill="#a78bfa"/>
+      <text x="44" y="1811" fill="#94a3b8" font-size="8">dependent skill</text>
+      <circle cx="34" cy="1822" r="4" fill="#fb923c"/>
+      <text x="44" y="1825" fill="#94a3b8" font-size="8">cost-tracker hook</text>
+      <circle cx="34" cy="1836" r="4" fill="#34d399"/>
+      <text x="44" y="1839" fill="#94a3b8" font-size="8">orchestrator phase</text>
+    </svg>
+  </div>
+
+  <div class="cards-grid">
+    <div class="card">
+      <div class="card-header"><div class="card-dot rose"></div><h3>Dedicated Subagents</h3></div>
+      <ul>
+        <li>• <strong>qa-xf-auditor</strong> — P4.5; audits projected XF reservoir; emits verdicts + appendsToDraft</li>
+        <li>• <strong>qa-reviewer</strong> — P5a &amp; P5b; report-only; writes delta + audit notes</li>
+        <li>• <strong>qa-refactor</strong> — P5a &amp; P5b; edit-only; applies rewrite requests</li>
+        <li>• <strong>qa-dep-classifier</strong> — P7; emits objects_to_create.json from Pre-Requisites</li>
+        <li>• <strong>qa-wiki-compiler</strong> — P7; compiles wiki article when pending</li>
+        <li>• <strong>improvement-suggester</strong> — post-run; ranks findings → suggestions.md</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-dot violet"></div><h3>Phase-Loop Truth Table</h3></div>
+      <ul>
+        <li>• <strong>P4a / P4b</strong> — single-pass write; <em>no</em> reviewer; deterministic validators only</li>
+        <li>• <strong>P4.5</strong> — auto-reindexes <strong>_catalog</strong>, retrieves XF reservoir, then <strong>mergeXfInjections</strong> creates next draft round</li>
+        <li>• <strong>P5a / P5b</strong> — reviewer ⟶ refactor loop, max <strong>3 rounds</strong>, verdict accept / return</li>
+        <li>• <strong>P6</strong> — final synthesis; promotion-readiness check</li>
+        <li>• Validator failure on any phase triggers <strong>round+1 re-spawn</strong> of that same phase</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-dot amber"></div><h3>Cost Tracker (orange lane)</h3></div>
+      <ul>
+        <li>• <strong>open / close / fail</strong> wrap every phase in run.sh</li>
+        <li>• <strong>start / end</strong> wrap every LLM call inside phases</li>
+        <li>• All events stream to <strong>cost_events.jsonl</strong></li>
+        <li>• After P7: <strong>aggregate</strong> → cost_report.md</li>
+        <li>• Then <strong>suggest</strong> spawns improvement-suggester → suggestions.md</li>
+        <li>• Then <strong>file-issues</strong> creates GitHub issues from suggestions</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    qa-plan-orchestrator v2 · 11 phases (0 → 7 + 4.5) · cost-tracker hooks · output under output/qa-plan-orchestrator/&lt;ISSUE_KEY&gt;/
+  </div>
+</div>
+
+<script>
+function toggleToolbar() { document.getElementById('toolbarActions').classList.toggle('open'); }
+function captureRect() {
+  const el = document.getElementById('report-container');
+  const r = el.getBoundingClientRect();
+  const pad = 32;
+  return html2canvas(document.body, {
+    x: r.left + window.scrollX - pad,
+    y: r.top + window.scrollY - pad,
+    width: r.width + pad * 2,
+    height: r.height + pad * 2,
+    scale: 2,
+    backgroundColor: '#020617',
+    ignoreElements: (node) => node.classList && node.classList.contains('toolbar'),
+  });
+}
+async function copyAsImage() {
+  try {
+    const canvas = await captureRect();
+    canvas.toBlob(async (blob) => {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      alert('Diagram copied to clipboard.');
+    });
+  } catch (e) { alert('Copy failed: ' + e.message); }
+}
+async function downloadPNG() {
+  const canvas = await captureRect();
+  const link = document.createElement('a');
+  link.download = 'qa-plan-orchestrator-workflow.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+async function downloadPDF() {
+  const canvas = await captureRect();
+  const { jsPDF } = window.jspdf;
+  const imgData = canvas.toDataURL('image/png');
+  const pdf = new jsPDF({ orientation: canvas.width > canvas.height ? 'landscape' : 'portrait', unit: 'pt', format: [canvas.width, canvas.height] });
+  pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+  pdf.save('qa-plan-orchestrator-workflow.pdf');
+}
+</script>
+</body>
+</html>
