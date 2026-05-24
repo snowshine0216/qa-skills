@@ -121,7 +121,7 @@ Reservoir projection must emit `target_category` as one of the canonical Phase 4
 - `Out of Scope / Assumptions`
 - `cross-cut AC`
 
-Existing corpus aliases should normalize as follows:
+Existing corpus aliases should normalize as follows. This alias map is a compatibility bridge for the current corpus, not a permanent authoring surface; templates and new or edited articles should use canonical values.
 
 | Source `target_category` | Projected `target_category` |
 | --- | --- |
