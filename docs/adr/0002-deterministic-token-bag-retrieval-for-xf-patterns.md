@@ -10,7 +10,7 @@ The XF reservoir built for QPO Phase 4.5 is computed by deterministic code: feat
 - Retrieval has one canonical article field: `applies_to_keywords`. During Stage A compatibility, catalog/projection may derive it from `applies_to_feature_keywords` when absent; `applies_to_scenario_keywords` remains prompt/debug metadata and does not contribute to overlap by default.
 - `core` and `edge` preserve useful author intent without adding hidden ranking, priority, or matching differences. Their default `minimum_keyword_overlap` is `2`, same as `domain_tagged`.
 - An empty reservoir is a valid outcome; Phase 4.5 does NOT fall through to LLM inference to "find something to audit". Empty reservoirs render literally in the audit section.
-- A selected article that cannot be projected into an auditor-ready reservoir entry is not silently dropped. Phase 4.5 writes `reservoir_status: failed` with a structured `reservoir_failure` naming the slug and validation problem, unless the explicit `FQPO_XF_RESERVOIR_OPTIONAL=1` bootstrap escape hatch is enabled.
+- A selected article that cannot be projected into an auditor-ready reservoir entry is not silently dropped. Phase 4.5 writes `reservoir_status: failed` with a structured `reservoir_failure` naming the slug and validation problem. The `FQPO_XF_RESERVOIR_OPTIONAL=1` bootstrap escape hatch applies only to missing/unavailable knowledge setup before article selection, not to projection validation failures.
 
 ## Considered options
 

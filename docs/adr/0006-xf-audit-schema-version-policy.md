@@ -4,7 +4,7 @@
 
 In item 003 the field `reservoir_status` changes its emitted-on-failure value from `'unavailable'` to `'failed'`, and the new value `'empty'` is introduced for the success-with-zero-articles path. Both changes are within the same field. Grep across `skills/`, `lib/`, and `docs/` shows zero in-repo readers of the literal value `'unavailable'`, and the field itself is new enough (introduced item-001 / item-002 timeframe) that no external consumer can predate it. Per the policy above, no bump is required for item 003. The policy is captured here so the next person tempted to add or rename a field stops to apply the same test.
 
-Projection validation failures also use `reservoir_status: 'failed'` plus the existing `reservoir_failure` envelope. This is an additional source for an existing value and object shape, not a schema-version bump: consumers already treat `'failed'` as "reservoir unavailable for audit" and inspect `reservoir_failure` for the reason.
+Projection validation failures also use `reservoir_status: 'failed'` plus the existing `reservoir_failure` envelope. This is an additional source for an existing value and object shape, not a schema-version bump: consumers already treat `'failed'` as "reservoir unavailable for audit" and inspect `reservoir_failure` for the reason. `FQPO_XF_RESERVOIR_OPTIONAL=1` does not downgrade projection validation failures; it only covers missing/unavailable knowledge setup before article selection.
 
 ## Considered options
 

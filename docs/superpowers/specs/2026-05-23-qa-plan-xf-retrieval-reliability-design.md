@@ -60,7 +60,7 @@ This is preferred over a data-only migration because it prevents future generate
 
 `--no-xf-audit` remains a one-shot override through `FQPO_XF_AUDIT_DISABLED_BY_CLI=true`.
 
-`FQPO_XF_RESERVOIR_OPTIONAL=true` or `1` remains the explicit escape hatch for bootstrap environments that intentionally lack a populated knowledge directory. Without that escape hatch, missing or corrupt knowledge must remain visible through `reservoir_status: failed`.
+`FQPO_XF_RESERVOIR_OPTIONAL=true` or `1` remains the explicit escape hatch for bootstrap environments that intentionally lack a populated knowledge directory. It may downgrade missing/unavailable knowledge setup before article selection to empty-reservoir behavior. It must not downgrade corrupt active knowledge or projection-invalid selected articles; those remain visible through `reservoir_status: failed`.
 
 ### Status Eligibility
 
@@ -75,7 +75,7 @@ Update `skills/qa-plan-orchestrator/SKILL.md` to document:
 - Phase 4.5 runs by default.
 - `--no-xf-audit` disables it for a single run.
 - `FQPO_XF_AUDIT_ENABLED=false` disables it globally.
-- `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades reservoir retrieval or projection failures to empty reservoir behavior for bootstrap or CI setup cases.
+- `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades missing/unavailable knowledge setup to empty reservoir behavior for bootstrap or CI setup cases.
 
 Update `.env.example` so it no longer sets `FQPO_XF_AUDIT_ENABLED=false` as the example default. The example should show the variable commented as an opt-out override:
 
@@ -187,7 +187,7 @@ Each reservoir entry must include:
 
 The mapper should be pure and unit-testable without file I/O or LLM calls.
 
-If a selected article is missing required auditor fields, Phase 4.5 must fail the reservoir visibly unless `FQPO_XF_RESERVOIR_OPTIONAL=1` is explicitly set for bootstrap. It should write `xf_audit.json` with `reservoir_status: failed`, include a `reservoir_failure` object whose message names the malformed slug and missing field names, and avoid dispatching `qa-xf-auditor`. It must not silently exclude malformed selected articles.
+If a selected article is missing required auditor fields, Phase 4.5 must fail the reservoir visibly even when `FQPO_XF_RESERVOIR_OPTIONAL=1` is set. It should write `xf_audit.json` with `reservoir_status: failed`, include a `reservoir_failure` object whose message names the malformed slug and missing field names, and avoid dispatching `qa-xf-auditor`. It must not silently exclude malformed selected articles.
 
 Projection validation failures should use the existing reservoir failure envelope:
 
@@ -264,7 +264,7 @@ This gives operators evidence for why a pattern did or did not enter the reservo
 - Explicit disablement (`FQPO_XF_AUDIT_ENABLED=false` or `--no-xf-audit`) remains a clean no-op that advances the pipeline.
 - Missing knowledge directory produces `reservoir_status: failed` unless `FQPO_XF_RESERVOIR_OPTIONAL=1`.
 - Empty but valid reservoir produces `reservoir_status: empty` and no LLM dispatch.
-- Malformed selected XF article is fail-visible, with a message naming the slug and missing fields.
+- Malformed selected XF article is fail-visible, with a message naming the slug and missing fields, even when `FQPO_XF_RESERVOIR_OPTIONAL=1` is set.
 - Corrupt existing `xf_audit.json` continues to fail loudly instead of re-dispatching and overwriting evidence.
 - Debug artifacts must not include stack traces or secrets.
 
@@ -285,12 +285,13 @@ Add tests before implementation:
 9. Phase 4.5 with unset `FQPO_XF_AUDIT_ENABLED` does not skip before retrieval.
 10. `buildFeatureKeywordBag()` includes terms from summary, description, draft text, and coverage ledger.
 11. Phase 4.5 writes `xf_feature_keyword_bag.json` with per-source `token_count_before_dedupe` when audit is enabled.
-12. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor` unless `FQPO_XF_RESERVOIR_OPTIONAL=1` is explicitly set.
+12. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor`, even when `FQPO_XF_RESERVOIR_OPTIONAL=1` is set.
 13. Reservoir projection preserves current `tier: core` and `tier: edge` split-keyword articles as first-class tiers and defaults `minimum_keyword_overlap` to `2`.
 14. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
 15. Corpus health fails for unknown target category aliases.
 16. Corpus health validates `draft` and `published` articles, skips `deprecated` articles, and ignores `_*.md` templates.
 17. Corpus health and reservoir projection fail a `cross-cut AC` article with empty or missing `acceptance_invariants`.
+18. `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades missing/unavailable knowledge setup but does not downgrade projection-invalid selected articles.
 
 Representative retrieval probe slugs:
 
@@ -333,7 +334,7 @@ npm test
 - Button/theme/dropdown retrieval probes return expected XF article slugs.
 - Conflict probe proves canonical `applies_to_keywords` wins over `applies_to_feature_keywords` when both fields are present.
 - Retrieved reservoir entries include auditor-required fields, not just generic wiki metadata.
-- Invalid selected XF article data fails visibly with a named slug and reason.
+- Invalid selected XF article data fails visibly with a named slug and reason, even when `FQPO_XF_RESERVOIR_OPTIONAL=1` is set.
 - `xf_feature_keyword_bag.json` is written during Phase 4.5 when audit is enabled, including per-source `token_count_before_dedupe`.
 - Existing empty-reservoir and reservoir-failure behavior remains covered by tests.
 - `knowledge/_catalog.json` is regenerated after implementation so checked-in catalog data matches the updated corpus contract.
