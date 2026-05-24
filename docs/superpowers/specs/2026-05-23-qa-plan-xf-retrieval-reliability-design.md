@@ -137,9 +137,13 @@ Already-canonical values pass through unchanged. Any other non-canonical value i
 
 Add a corpus health test over `knowledge/cross_functional/*.md`:
 
-- Every XF article must have `type: cross_functional`.
-- Every XF article must have `pattern_id`.
-- Every XF article must have a usable retrieval keyword source: canonical `applies_to_keywords` or derivable `applies_to_feature_keywords`.
+- Exclude `_*.md` templates/scaffolding.
+- Validate articles with `status: draft` or `status: published`.
+- Treat missing `status` as `draft`, matching reservoir projection's default.
+- Exclude articles with `status: deprecated`.
+- Every in-scope XF article must have `type: cross_functional`.
+- Every in-scope XF article must have `pattern_id`.
+- Every in-scope XF article must have a usable retrieval keyword source: canonical `applies_to_keywords` or derivable `applies_to_feature_keywords`.
 - Malformed keyword fields fail the test.
 
 The test should use the existing lightweight frontmatter parser instead of ad hoc string parsing.
@@ -282,6 +286,7 @@ Add tests before implementation:
 12. Reservoir projection preserves current `tier: core` and `tier: edge` split-keyword articles as first-class tiers and defaults `minimum_keyword_overlap` to `2`.
 13. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
 14. Corpus health fails for unknown target category aliases.
+15. Corpus health validates `draft` and `published` articles, skips `deprecated` articles, and ignores `_*.md` templates.
 
 Representative retrieval probe slugs:
 
