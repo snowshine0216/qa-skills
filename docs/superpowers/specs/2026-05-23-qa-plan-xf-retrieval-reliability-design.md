@@ -239,9 +239,11 @@ Phase 4.5 should write a compact debug artifact at `<runDir>/xf_feature_keyword_
 
 - `schema_version: 1`
 - `feature_key`
-- `sources_used`: an array in fixed source order. Each item is `{ "source": "<name>", "included": true|false, "char_count": <number>, "path": "<relative path or null>" }`.
+- `sources_used`: an array in fixed source order. Each item is `{ "source": "<name>", "included": true|false, "char_count": <number>, "token_count_before_dedupe": <number>, "path": "<relative path or null>" }`.
 - sorted `keywords`
 - `keyword_count`
+
+`token_count_before_dedupe` counts tokens emitted by that source after source-specific caps and tokenization, before cross-source dedupe and before the final 400-token cap.
 
 This gives operators evidence for why a pattern did or did not enter the reservoir.
 
@@ -282,7 +284,7 @@ Add tests before implementation:
 8. A projected article can be used to build the auditor prompt and validate a matching audit verdict.
 9. Phase 4.5 with unset `FQPO_XF_AUDIT_ENABLED` does not skip before retrieval.
 10. `buildFeatureKeywordBag()` includes terms from summary, description, draft text, and coverage ledger.
-11. Phase 4.5 writes `xf_feature_keyword_bag.json` when audit is enabled.
+11. Phase 4.5 writes `xf_feature_keyword_bag.json` with per-source `token_count_before_dedupe` when audit is enabled.
 12. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor` unless `FQPO_XF_RESERVOIR_OPTIONAL=1` is explicitly set.
 13. Reservoir projection preserves current `tier: core` and `tier: edge` split-keyword articles as first-class tiers and defaults `minimum_keyword_overlap` to `2`.
 14. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
@@ -332,7 +334,7 @@ npm test
 - Conflict probe proves canonical `applies_to_keywords` wins over `applies_to_feature_keywords` when both fields are present.
 - Retrieved reservoir entries include auditor-required fields, not just generic wiki metadata.
 - Invalid selected XF article data fails visibly with a named slug and reason.
-- `xf_feature_keyword_bag.json` is written during Phase 4.5 when audit is enabled.
+- `xf_feature_keyword_bag.json` is written during Phase 4.5 when audit is enabled, including per-source `token_count_before_dedupe`.
 - Existing empty-reservoir and reservoir-failure behavior remains covered by tests.
 - `knowledge/_catalog.json` is regenerated after implementation so checked-in catalog data matches the updated corpus contract.
 

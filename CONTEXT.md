@@ -42,7 +42,7 @@ The `qa-xf-auditor` subagent invoked in QPO Phase 4.5. Reads the draft plan + fe
 The Phase 4.5 step in `qa-plan-orchestrator` between draft (Phase 4) and review (Phase 5a). Produces the "Cross-Functional Coverage Audit" section in the final plan.
 
 **Feature keyword bag**:
-The deterministic token set used as the left side of XF retrieval. It is built by lowercasing and splitting approved Phase 4.5 inputs on non-alphanumeric characters: Jira labels, Jira components, Phase 1 Source-Family Analysis text, `task.feature_summary`, `task.feature_description`, Phase 4b draft text, and `context/coverage_ledger_<FEATURE_ID>.md`. Text sources are mechanically capped before tokenization; the final sorted bag is capped to 400 tokens and written to `xf_feature_keyword_bag.json`. Matched against an XF pattern's `applies_to_keywords`; universal-tier patterns bypass this check.
+The deterministic token set used as the left side of XF retrieval. It is built by lowercasing and splitting approved Phase 4.5 inputs on non-alphanumeric characters: Jira labels, Jira components, Phase 1 Source-Family Analysis text, `task.feature_summary`, `task.feature_description`, Phase 4b draft text, and `context/coverage_ledger_<FEATURE_ID>.md`. Text sources are mechanically capped before tokenization; the final sorted bag is capped to 400 tokens and written to `xf_feature_keyword_bag.json` with fixed source metadata including `char_count` and `token_count_before_dedupe`. Matched against an XF pattern's `applies_to_keywords`; universal-tier patterns bypass this check.
 _Avoid_: Feature tags, feature keywords (singular form is fine when contextually clear).
 
 **XF keyword fields**:
