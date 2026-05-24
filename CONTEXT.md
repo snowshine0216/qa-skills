@@ -49,6 +49,10 @@ _Avoid_: Feature tags, feature keywords (singular form is fine when contextually
 `applies_to_keywords` is the canonical retrieval field on an XF pattern article. `applies_to_feature_keywords` is a compatibility source for current draft corpus articles when `applies_to_keywords` is absent; catalog/projection normalizes it into `applies_to_keywords` before retrieval. `applies_to_scenario_keywords` is optional structured prompt/debug metadata and is not mixed into the main feature-token overlap by default. New authoring templates should continue to use `applies_to_keywords`.
 _Avoid_: Dual retrieval fields, scenario retrieval keywords.
 
+**XF tier**:
+The `tier` field on an XF pattern article. Accepted values are `universal`, `domain_tagged`, `core`, and `edge`. `universal` means `applies_to_keywords: []` and bypasses keyword overlap with `minimum_keyword_overlap: 0`. `domain_tagged`, `core`, and `edge` are first-class labels but share the same retrieval behavior for now: non-empty `applies_to_keywords`, keyword overlap required, and default `minimum_keyword_overlap: 2`. `core` and `edge` preserve author intent; they do not create hidden ranking or priority semantics.
+_Avoid_: Severity, priority, ranking tier.
+
 **Canonical layers**:
 The fixed enum of 10 plan section headers QPO validates: `EndToEnd, Core Functional Flows, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions`. Defined in `scripts/lib/qaPlanValidators.mjs:119`. The XF pattern article's `target_category` field is drawn from this enum plus one special value, `"cross-cut AC"`. Aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` are projection compatibility for the current corpus only; new or edited articles must use canonical values, and unknown aliases fail corpus health / selected-article projection.
 

@@ -10,7 +10,7 @@ created_by: <qa-plan-gap-miner | human>
 source_evidence: "<feature_key>: <plan_file_path>; defects=[<DEF-1>, <DEF-2>]; gap=<one-line gap quote>"
 
 # TIERING
-tier: <universal | domain_tagged>
+tier: <universal | domain_tagged | core | edge>
 applies_to_keywords: [<kw1>, <kw2>, <kw3>]
 minimum_keyword_overlap: 2
 

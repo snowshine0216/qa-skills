@@ -163,7 +163,7 @@ Each reservoir entry must include:
 - `pattern_id`: required non-empty string.
 - `title`: required non-empty string.
 - `status`: default `draft` when absent.
-- `tier`: preserve the source value when present. Default to `domain_tagged` when normalized `applies_to_keywords` is non-empty; default to `universal` when normalized `applies_to_keywords` is empty.
+- `tier`: preserve the source value when present. Accepted values are `universal`, `domain_tagged`, `core`, and `edge`. Default to `domain_tagged` when normalized `applies_to_keywords` is non-empty; default to `universal` when normalized `applies_to_keywords` is empty. `core` and `edge` are first-class XF tiers but share the same retrieval behavior as `domain_tagged`.
 - normalized `applies_to_keywords`: required array after compatibility normalization. Empty array is valid only when `tier` is `universal`.
 - original `applies_to_feature_keywords` when present
 - original `applies_to_scenario_keywords` when present
@@ -279,7 +279,7 @@ Add tests before implementation:
 9. `buildFeatureKeywordBag()` includes terms from summary, description, draft text, and coverage ledger.
 10. Phase 4.5 writes `xf_feature_keyword_bag.json` when audit is enabled.
 11. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor` unless `FQPO_XF_RESERVOIR_OPTIONAL=1` is explicitly set.
-12. Reservoir projection preserves a current `tier: edge` split-keyword article and defaults `minimum_keyword_overlap` to `2`.
+12. Reservoir projection preserves current `tier: core` and `tier: edge` split-keyword articles as first-class tiers and defaults `minimum_keyword_overlap` to `2`.
 13. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
 14. Corpus health fails for unknown target category aliases.
 
