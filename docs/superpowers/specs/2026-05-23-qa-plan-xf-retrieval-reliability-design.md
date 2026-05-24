@@ -275,25 +275,27 @@ Add tests before implementation:
 1. `isXfAuditEnabled({})` returns true.
 2. `isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: 'false' })` returns false.
 3. Catalog builder derives `applies_to_keywords` from `applies_to_feature_keywords` for XF articles.
-4. Corpus health fails for an XF article with neither canonical nor derivable keyword fields.
-5. Retrieval using button/theme/dropdown terms returns representative current corpus articles.
-6. Reservoir projection returns `pattern_id`, `target_category`, `scenario_template`, and normalized keywords.
-7. A projected article can be used to build the auditor prompt and validate a matching audit verdict.
-8. Phase 4.5 with unset `FQPO_XF_AUDIT_ENABLED` does not skip before retrieval.
-9. `buildFeatureKeywordBag()` includes terms from summary, description, draft text, and coverage ledger.
-10. Phase 4.5 writes `xf_feature_keyword_bag.json` when audit is enabled.
-11. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor` unless `FQPO_XF_RESERVOIR_OPTIONAL=1` is explicitly set.
-12. Reservoir projection preserves current `tier: core` and `tier: edge` split-keyword articles as first-class tiers and defaults `minimum_keyword_overlap` to `2`.
-13. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
-14. Corpus health fails for unknown target category aliases.
-15. Corpus health validates `draft` and `published` articles, skips `deprecated` articles, and ignores `_*.md` templates.
-16. Corpus health and reservoir projection fail a `cross-cut AC` article with empty or missing `acceptance_invariants`.
+4. Catalog builder keeps `applies_to_keywords` authoritative when both canonical and split keyword fields exist; a probe matching only `applies_to_feature_keywords` terms does not retrieve the article.
+5. Corpus health fails for an XF article with neither canonical nor derivable keyword fields.
+6. Retrieval using button/theme/dropdown terms returns representative current corpus articles.
+7. Reservoir projection returns `pattern_id`, `target_category`, `scenario_template`, and normalized keywords.
+8. A projected article can be used to build the auditor prompt and validate a matching audit verdict.
+9. Phase 4.5 with unset `FQPO_XF_AUDIT_ENABLED` does not skip before retrieval.
+10. `buildFeatureKeywordBag()` includes terms from summary, description, draft text, and coverage ledger.
+11. Phase 4.5 writes `xf_feature_keyword_bag.json` when audit is enabled.
+12. A malformed selected XF article writes `reservoir_status: failed` and does not dispatch `qa-xf-auditor` unless `FQPO_XF_RESERVOIR_OPTIONAL=1` is explicitly set.
+13. Reservoir projection preserves current `tier: core` and `tier: edge` split-keyword articles as first-class tiers and defaults `minimum_keyword_overlap` to `2`.
+14. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
+15. Corpus health fails for unknown target category aliases.
+16. Corpus health validates `draft` and `published` articles, skips `deprecated` articles, and ignores `_*.md` templates.
+17. Corpus health and reservoir projection fail a `cross-cut AC` article with empty or missing `acceptance_invariants`.
 
 Representative retrieval probe slugs:
 
 - Button feature-keyword probe `personal view bookmark convert save` should retrieve `xf_action_button_gated_during_initial_render_not_only_inflight`.
 - Theme feature-keyword probe `personal view bookmark convert dark mode subscription` should retrieve `xf_theme_variant_visual_coverage_for_new_affordances`.
 - Dropdown feature-keyword probe `picker selector panel menu calendar color picker` should retrieve `xf_dropdown_panel_flips_when_no_space_below`.
+- Synthetic conflict probe fixture `xf_canonical_keyword_wins_conflict_fixture` should retrieve on canonical-only terms from `applies_to_keywords` and should not retrieve on compatibility-only terms from `applies_to_feature_keywords`.
 
 ### Verification Commands
 
@@ -327,6 +329,7 @@ npm test
 - `--no-xf-audit` still skips Phase 4.5 audit work.
 - Current `knowledge/cross_functional` articles that use `applies_to_feature_keywords` become retrievable.
 - Button/theme/dropdown retrieval probes return expected XF article slugs.
+- Conflict probe proves canonical `applies_to_keywords` wins over `applies_to_feature_keywords` when both fields are present.
 - Retrieved reservoir entries include auditor-required fields, not just generic wiki metadata.
 - Invalid selected XF article data fails visibly with a named slug and reason.
 - `xf_feature_keyword_bag.json` is written during Phase 4.5 when audit is enabled.
