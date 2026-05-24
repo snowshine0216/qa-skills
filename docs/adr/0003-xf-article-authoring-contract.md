@@ -20,7 +20,7 @@ New and edited XF pattern articles may use `tier: universal`, `tier: domain_tagg
 
 ## Rule 5 — Cross-cut `applies_to_scenarios:` selector
 
-When `target_category == "cross-cut AC"`, the article must declare an `applies_to_scenarios` block (`priority_min`, `categories`, `exclude_if_scenario_text_matches`). The auditor doesn't improvise scenario selection per run; it filters by the declared rule, then the post-transformer injects a one-line `[XF-<pattern_id> applies](#xf-<pattern_id>)` bullet on each matched scenario. Full `acceptance_invariants` text lives once in the audit-table row anchored at the same ID, preventing line-bloat.
+When `target_category == "cross-cut AC"`, the article must declare an `applies_to_scenarios` block (`priority_min`, `categories`, `exclude_if_scenario_text_matches`) and a non-empty `acceptance_invariants` list. The auditor doesn't improvise scenario selection per run; it filters by the declared rule, then the post-transformer injects a one-line `[XF-<pattern_id> applies](#xf-<pattern_id>)` bullet on each matched scenario. Full `acceptance_invariants` text lives once in the audit-table row anchored at the same ID, preventing line-bloat.
 
 ## Rule 6 — `skip_if` dominance
 

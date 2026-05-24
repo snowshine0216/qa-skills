@@ -61,7 +61,7 @@ _Avoid_: Promotion review, lint-all-markdown.
 The fixed enum of 10 plan section headers QPO validates: `EndToEnd, Core Functional Flows, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions`. Defined in `scripts/lib/qaPlanValidators.mjs:119`. The XF pattern article's `target_category` field is drawn from this enum plus one special value, `"cross-cut AC"`. Aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` are projection compatibility for the current corpus only; new or edited articles must use canonical values, and unknown aliases fail corpus health / selected-article projection.
 
 **Cross-cut AC pattern**:
-An XF pattern whose `target_category == "cross-cut AC"`. Instead of appending a new scenario to a section, the auditor attaches a one-line `[XF-<pattern_id> applies]` bullet to multiple existing scenarios; the full text lives only in the audit table. Contrasts with **scenario-appending pattern** (the default case, which appends fully-formed scenarios to a canonical layer).
+An XF pattern whose `target_category == "cross-cut AC"`. Instead of appending a new scenario to a section, the auditor attaches a one-line `[XF-<pattern_id> applies]` bullet to multiple existing scenarios; the non-empty `acceptance_invariants` text lives only in the audit table. Contrasts with **scenario-appending pattern** (the default case, which appends fully-formed scenarios to a canonical layer).
 
 **Section auto-creation**:
 When an XF pattern is APPLIED but its `target_category` layer is absent from the draft plan, the Phase 4.5 post-transformer creates that section (inserted at its canonical position) and places the injected scenario(s) inside. The created section is reviewable by Phase 5a like any other section.
@@ -79,7 +79,7 @@ A typed substitution slot in an XF pattern's `scenario_template`. Declared in th
 A frontmatter block required only when `target_category == "cross-cut AC"`. Declares which draft scenarios the auditor attaches the AC to, via `priority_min`, `categories`, and `exclude_if_scenario_text_matches`. Makes cross-cut attachment rule-driven rather than auditor-improvised.
 
 **Audit-table anchor**:
-A markdown anchor on each audit-table row (`<a id="xf-<pattern_id>"></a>`) that the inline bullet `[XF-<pattern_id> applies](#xf-<pattern_id>)` links to. Lets reviewers jump from a one-line bullet on a scenario to the full `acceptance_invariants` text in one click, preserving the "no line bloat" rule.
+A markdown anchor on each audit-table row (`<a id="xf-<pattern_id>"></a>`) that the inline bullet `[XF-<pattern_id> applies](#xf-<pattern_id>)` links to. Lets reviewers jump from a one-line bullet on a scenario to the full, non-empty `acceptance_invariants` text in one click, preserving the "no line bloat" rule.
 
 **`reservoir_status`**:
 The post-Phase-4.5 reservoir outcome field written into `xf_audit.json`. Closed enum: `'ok' | 'empty' | 'failed'`. Note the project-specific meanings (NOT generic):

@@ -179,7 +179,7 @@ Each reservoir entry must include:
 - `placeholders`: default empty array.
 - `scenario_template`: required unless `target_category` is `cross-cut AC`.
 - `applies_to_scenarios`: required when `target_category` is `cross-cut AC`; otherwise default `null`.
-- `acceptance_invariants`: default empty array; scalar strings are coerced to a one-item array.
+- `acceptance_invariants`: scalar strings are coerced to a one-item array. Required non-empty when `target_category` is `cross-cut AC`; otherwise default empty array.
 - `priority_hint`: default `P2`.
 - `body`: required string; empty string is allowed only when the source article body is empty.
 - `score`: default `null`.
@@ -287,6 +287,7 @@ Add tests before implementation:
 13. Reservoir projection normalizes current corpus aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` to canonical target categories.
 14. Corpus health fails for unknown target category aliases.
 15. Corpus health validates `draft` and `published` articles, skips `deprecated` articles, and ignores `_*.md` templates.
+16. Corpus health and reservoir projection fail a `cross-cut AC` article with empty or missing `acceptance_invariants`.
 
 Representative retrieval probe slugs:
 
