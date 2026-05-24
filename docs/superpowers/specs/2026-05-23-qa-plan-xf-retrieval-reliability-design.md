@@ -94,6 +94,7 @@ Update `.env.example` so it no longer sets `FQPO_XF_AUDIT_ENABLED=false` as the 
 
 At catalog build time, for `type: cross_functional` articles:
 
+- Treat the split keyword fields as compatibility inputs for the current corpus, not as the authoring contract for new articles. Templates and authoring docs should continue to use `applies_to_keywords`.
 - If `applies_to_keywords` is an array, use it unchanged. An empty array remains valid only for `tier: universal`.
 - If `applies_to_keywords` is absent and `applies_to_feature_keywords` is an array, derive `applies_to_keywords` from `applies_to_feature_keywords`.
 - If both fields are present, keep `applies_to_keywords` as the source of truth.

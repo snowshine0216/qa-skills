@@ -7,6 +7,7 @@ The XF reservoir built for QPO Phase 4.5 is computed by deterministic code: feat
 - Retrieval is debuggable, fast, and identical across runs.
 - Keyword overlap is dumb — relies on humans curating `applies_to_keywords` well. Stage B's promotion-review rubric (§7.2) treats keyword breadth as a question the reviewer must answer.
 - Broader input sources increase recall, but the mechanical per-source caps and final sorted-token cap bound overmatching and keep the query reproducible.
+- Retrieval has one canonical article field: `applies_to_keywords`. During Stage A compatibility, catalog/projection may derive it from `applies_to_feature_keywords` when absent; `applies_to_scenario_keywords` remains prompt/debug metadata and does not contribute to overlap by default.
 - An empty reservoir is a valid outcome; Phase 4.5 does NOT fall through to LLM inference to "find something to audit". Empty reservoirs render literally in the audit section.
 
 ## Considered options

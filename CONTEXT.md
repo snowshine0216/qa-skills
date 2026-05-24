@@ -45,6 +45,10 @@ The Phase 4.5 step in `qa-plan-orchestrator` between draft (Phase 4) and review 
 The deterministic token set used as the left side of XF retrieval. It is built by lowercasing and splitting approved Phase 4.5 inputs on non-alphanumeric characters: Jira labels, Jira components, Phase 1 Source-Family Analysis text, `task.feature_summary`, `task.feature_description`, Phase 4b draft text, and `context/coverage_ledger_<FEATURE_ID>.md`. Text sources are mechanically capped before tokenization; the final sorted bag is capped to 400 tokens and written to `xf_feature_keyword_bag.json`. Matched against an XF pattern's `applies_to_keywords`; universal-tier patterns bypass this check.
 _Avoid_: Feature tags, feature keywords (singular form is fine when contextually clear).
 
+**XF keyword fields**:
+`applies_to_keywords` is the canonical retrieval field on an XF pattern article. `applies_to_feature_keywords` is a compatibility source for current draft corpus articles when `applies_to_keywords` is absent; catalog/projection normalizes it into `applies_to_keywords` before retrieval. `applies_to_scenario_keywords` is optional structured prompt/debug metadata and is not mixed into the main feature-token overlap by default. New authoring templates should continue to use `applies_to_keywords`.
+_Avoid_: Dual retrieval fields, scenario retrieval keywords.
+
 **Canonical layers**:
 The fixed enum of 10 plan section headers QPO validates: `EndToEnd, Core Functional Flows, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions`. Defined in `scripts/lib/qaPlanValidators.mjs:119`. The XF pattern article's `target_category` field is drawn from this enum plus one special value, `"cross-cut AC"`.
 
