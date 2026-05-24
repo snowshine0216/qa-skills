@@ -3,7 +3,7 @@
 Published XF articles are never edited in place beyond appending evidence. The gap-miner classifies each `reinforce` verdict into two paths:
 
 - **`reinforce_additive`** — only appends to `source_evidence`. Bumps `version`. Stays `published`. Audit behavior unchanged.
-- **`reinforce_mutating`** — any change to `applies_when`, `skip_if`, `scenario_template`, `placeholders`, `acceptance_invariants`, `target_category`, `applies_to_scenarios`, `applies_to_keywords`, or `tier`. Emits a NEW article in `status: draft` with `supersedes: [<old_id>]`. The old article stays `published` until the new one is promoted; at promotion, the old flips to `deprecated`. Auditor retrieval filters on `status: published`, so cutover is transparent.
+- **`reinforce_mutating`** — any change to `applies_when`, `skip_if`, `scenario_template`, `placeholders`, `acceptance_invariants`, `target_category`, `applies_to_scenarios`, `applies_to_keywords`, or `tier`. Emits a NEW article in `status: draft` with `supersedes: [<old_id>]`. The old article stays `published` until the new one is promoted; at promotion, the old flips to `deprecated`. ADR-0007 relaxes auditor retrieval during the Stage A/default-on rollout: draft and published articles are eligible, while deprecated articles are excluded. Promotion still marks human confidence; deprecation still removes superseded articles from future reservoirs.
 
 `pattern_id` stays semantic — no `_v2` suffix. The supersession chain lives in `supersedes:` only. If the existing published article is itself `deprecated`, the gap-miner refuses to chain further and exits with an operator-actionable error.
 

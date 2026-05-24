@@ -27,7 +27,7 @@ The stable slug that identifies an XF pattern article across versions and `super
 _Avoid_: Slug (used for snapshot articles), article ID.
 
 **Reservoir**:
-The set of XF pattern articles in `status: published` plus the domain-tagged subset whose keyword overlap with the current feature meets `minimum_keyword_overlap`. The reservoir is what the auditor evaluates; it is recomputed per QPO run, not a stored object.
+The per-run set of eligible XF pattern articles the auditor evaluates: `status: draft` or `status: published`, excluding `status: deprecated`, after deterministic keyword overlap is applied. It is recomputed per QPO run, not a stored object; draft-status articles are allowed during the Stage A/default-on rollout and are called out in the audit table.
 _Avoid_: Pattern library, knowledge base.
 
 ### Skills and phases
@@ -87,7 +87,7 @@ A post-Phase-5b audit verdict assigned to an XF pattern whose injected scenarios
 Only `qa-plan-gap-miner` writes to `knowledge/cross_functional/`. QPO Phase 7 never does. Enforced at the API boundary: `strategy-knowledge compile --target <domain|operational>` rejects `cross_functional`.
 
 **reinforce_additive vs reinforce_mutating**:
-Two gap-miner verdicts that disambiguate the spec's single `reinforce` path. Additive appends only to `source_evidence`, stays `published`, bumps `version`. Mutating (any other frontmatter change) emits a NEW article with `supersedes: [<old_id>]` in `status: draft`; the old article stays `published` until the new one is promoted, at which point the old flips to `deprecated`. Auditor retrieval filters on `status: published`, so cutover is transparent.
+Two gap-miner verdicts that disambiguate the spec's single `reinforce` path. Additive appends only to `source_evidence`, stays `published`, bumps `version`. Mutating (any other frontmatter change) emits a NEW article with `supersedes: [<old_id>]` in `status: draft`; the old article stays `published` until the new one is promoted, at which point the old flips to `deprecated`. During the Stage A/default-on rollout, auditor retrieval includes both `draft` and `published` articles and excludes `deprecated`; promotion still marks human confidence, while deprecation remains the cutover mechanism that removes superseded articles from the reservoir.
 
 **Forbidden-tokens guard**:
 A small CI test per skill (`scripts/test/noFeatureCoupling.test.mjs`) that greps `scripts/lib/**/*.{mjs,sh}` against a curated `forbidden-tokens.txt` list. Mechanically enforces the §9 invariant that skill code is pure plumbing. Out of scope: tests, fixtures, benchmarks, agent prompt files, references.
@@ -107,7 +107,7 @@ None yet. Future ones go here with a resolution.
 
 > **Dev**: Phase 4.5 just injected three scenarios tagged `[XF-LIFECYCLE-REENTRY]`. Why?
 >
-> **QA**: The reservoir held a published XF pattern article called `xf_lifecycle_reentry_after_state_change`. Its `applies_when` matched — the feature mutates the dossier state machine via Convert. The auditor filled the `scenario_template` placeholders from the Jira context and emitted scenarios. They appear under "Regression / Known Risks" per the article's `target_category`.
+> **QA**: The reservoir held an eligible XF pattern article called `xf_lifecycle_reentry_after_state_change`. Its `applies_when` matched — the feature mutates the dossier state machine via Convert. The auditor filled the `scenario_template` placeholders from the Jira context and emitted scenarios. They appear under "Regression / Known Risks" per the article's `target_category`.
 >
 > **Dev**: Why not just a snapshot article?
 >

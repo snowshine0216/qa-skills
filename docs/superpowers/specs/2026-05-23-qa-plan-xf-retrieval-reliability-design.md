@@ -3,7 +3,7 @@
 **Date:** 2026-05-23
 **Status:** Design approved for spec review
 **Scope:** `qa-plan-orchestrator` Phase 4.5 and `strategy-knowledge` cross-functional retrieval
-**Related:** `docs/superpowers/specs/2026-05-21-qa-plan-cross-functional-augmentation-design.md`, `docs/adr/0001-unified-wiki-catalog-with-cross-functional-article-type.md`, `docs/adr/0002-deterministic-token-bag-retrieval-for-xf-patterns.md`, `docs/adr/0003-xf-article-authoring-contract.md`, `docs/adr/0006-xf-audit-schema-version-policy.md`
+**Related:** `docs/superpowers/specs/2026-05-21-qa-plan-cross-functional-augmentation-design.md`, `docs/adr/0001-unified-wiki-catalog-with-cross-functional-article-type.md`, `docs/adr/0002-deterministic-token-bag-retrieval-for-xf-patterns.md`, `docs/adr/0003-xf-article-authoring-contract.md`, `docs/adr/0006-xf-audit-schema-version-policy.md`, `docs/adr/0007-stage-a-xf-reservoir-includes-draft-articles.md`
 
 ## Problem
 
