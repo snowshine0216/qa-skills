@@ -6,7 +6,10 @@
 import { readFile, mkdir } from 'node:fs/promises'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { reindexXfCatalog } from './xfCatalogPreflight.mjs'
+import { projectXfReservoirArticles } from '../../../strategy-knowledge/scripts/lib/xfReservoirProjection.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { loadState, saveState, fileExists, isPhasePast, getNextPhaseRound } from './workflowState.mjs'
 import { resolvePreviousDraftPath } from './runPhase.mjs'
@@ -47,6 +50,30 @@ export async function runPhase4_5(featureId, runDir) {
     return
   }
 
+  // Catalog reindex preflight (ADR-0008). Runs only when audit is enabled.
+  // Use fileURLToPath to decode percent-encoded path segments (paths with spaces, unicode).
+  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+  const knowledgeDir = process.env.KNOWLEDGE_DIR || join(repoRoot, 'knowledge')
+  const preflight = await reindexXfCatalog({ knowledgeDir, repoRoot, timeoutMs: 60_000 })
+  if (!preflight.ok) {
+    const message = `catalog reindex failed: ${preflight.command} exit ${preflight.exitCode}; stderr: ${preflight.stderrExcerpt.slice(0, 500)}`
+    const failure = {
+      category: 'PROGRAMMING_ERROR',
+      message,
+      source: 'catalog_reindex_failed',
+    }
+    // FQPO_XF_RESERVOIR_OPTIONAL=1 must NOT downgrade reindex failure (ADR-0008).
+    const draftPathForFailure = await resolvePreviousDraftPath(task, runDir, 'phase4_5')
+    return await emitEmptyReservoir({
+      featureId, runDir, draftMarkdown: await readFile(draftPathForFailure, 'utf8'),
+      state,
+      reservoirStatus: 'failed',
+      reservoirFailure: failure,
+      warnings: [message],
+      startedAt,
+    })
+  }
+
   const draftPath = await resolvePreviousDraftPath(task, runDir, 'phase4_5')
   const draftMarkdown = await readFile(draftPath, 'utf8')
 
@@ -61,6 +88,14 @@ export async function runPhase4_5(featureId, runDir) {
     coverageLedgerText: await readOptionalFile(join(runDir, 'context', `coverage_ledger_${featureId}.md`)),
     priorXfAuditJson: priorXfAuditRaw,
     phase1Keywords: await readOptionalFile(join(runDir, 'context', `source_family_analysis_${featureId}.md`)),
+  })
+
+  await writeJsonAtomic(join(runDir, 'xf_feature_keyword_bag.json'), {
+    schema_version: 1,
+    feature_key: featureId,
+    sources_used: featureContextBundle.feature_keyword_bag_report.sources_used,
+    keywords: featureContextBundle.feature_keyword_bag_report.keywords,
+    keyword_count: featureContextBundle.feature_keyword_bag_report.keyword_count,
   })
 
   // Reservoir retrieval — programmatic facade.
@@ -81,6 +116,25 @@ export async function runPhase4_5(featureId, runDir) {
     })
   }
 
+  const projection = projectXfReservoirArticles(reservoirResult.articles)
+  if (projection.errors.length > 0) {
+    // FQPO_XF_RESERVOIR_OPTIONAL must NOT downgrade projection-invalid (ADR-0006).
+    const message = `selected XF article ${projection.errors.join('; ')}`
+    const failure = {
+      category: 'PARSE_ERROR',
+      message,
+      source: 'reservoir_projection_invalid',
+    }
+    return await emitEmptyReservoir({
+      featureId, runDir, draftMarkdown, state,
+      reservoirStatus: 'failed',
+      reservoirFailure: failure,
+      warnings: [message],
+      startedAt,
+    })
+  }
+  const projectedReservoir = projection.entries
+
   // --resume detection: if xf_audit.json already exists & valid, skip dispatch.
   // A *corrupt* audit must NOT silently re-dispatch (the previous behavior would
   // overwrite the corrupted file with no operator signal). Fail loudly so the
@@ -94,7 +148,7 @@ export async function runPhase4_5(featureId, runDir) {
     const prompt = buildXfAuditorPrompt({
       draftMarkdown,
       featureContextBundle,
-      reservoir: reservoirResult.articles,
+      reservoir: projectedReservoir,
       priorXfAuditJson: priorXfAuditRaw || null,
       outputFile,
       scenarioCap: 5,
@@ -108,7 +162,7 @@ export async function runPhase4_5(featureId, runDir) {
   }
 
   // Validate before transforming.
-  const validation = validateAuditShape(auditJson, reservoirResult.articles)
+  const validation = validateAuditShape(auditJson, projectedReservoir)
   if (!validation.ok) {
     throw new Error(`PHASE_4_5_INVALID_AUDIT: ${validation.errors.join('; ')}\nExpected at ${auditPath}; feature ${featureId}; re-run with --resume after the auditor produces a corrected file.`)
   }
@@ -116,7 +170,7 @@ export async function runPhase4_5(featureId, runDir) {
   const priorAuditJson = priorXfAuditRaw ? safeJsonParse(priorXfAuditRaw) : null
   const drift = countVerdictDrift(auditJson, priorAuditJson)
   const transformed = applyXfAudit({
-    auditJson, reservoir: reservoirResult.articles, draftMarkdown, priorAuditJson, now: new Date(),
+    auditJson, reservoir: projectedReservoir, draftMarkdown, priorAuditJson, now: new Date(),
   })
   if (transformed.errors.length > 0) {
     throw new Error(`PHASE_4_5_TRANSFORM_FAILED: ${transformed.errors.join('; ')}`)

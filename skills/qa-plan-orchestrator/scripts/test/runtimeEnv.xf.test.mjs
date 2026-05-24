@@ -20,8 +20,8 @@ describe('isXfAuditEnabled — AC-ENV-1', () => {
   it('returns false for "random"', () => {
     expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: 'random' })).toBe(false)
   })
-  it('returns false when unset (Stage A default)', () => {
-    expect(isXfAuditEnabled({})).toBe(false)
+  it('returns true when unset (default-on per spec § Default-On Audit)', () => {
+    expect(isXfAuditEnabled({})).toBe(true)
   })
   it('returns false when empty string', () => {
     expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: '' })).toBe(false)

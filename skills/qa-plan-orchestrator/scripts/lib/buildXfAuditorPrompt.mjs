@@ -1,6 +1,9 @@
 // Pure module: build the orchestrator-side prompt for qa-xf-auditor.agent.md.
 // No fs, no LLM. Returns a string; tests assert structural substring shape.
 // Mirrors the §6.3 schema + verdict rubric + scenario-cap sentence verbatim.
+// reservoir entries are expected to come from skills/strategy-knowledge/scripts/lib/
+// xfReservoirProjection.mjs (auditor-ready shape: pattern_id, target_category,
+// scenario_template, normalized applies_to_keywords, etc.).
 
 /**
  * AC-DISPATCH-1: build the auditor prompt.

@@ -56,3 +56,23 @@ describe('xfAuditEnv — existing helpers (sanity)', () => {
     expect(isXfAuditDisabledByCli({})).toBe(false)
   })
 })
+
+describe('isXfAuditEnabled — default-on semantics (spec red tests #1, #2)', () => {
+  it('returns true when FQPO_XF_AUDIT_ENABLED is unset (red #1)', () => {
+    expect(isXfAuditEnabled({})).toBe(true)
+  })
+  it('returns true for "true"/"1"/"TRUE" (case-insensitive)', () => {
+    expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: 'true' })).toBe(true)
+    expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: '1' })).toBe(true)
+    expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: 'TRUE' })).toBe(true)
+  })
+  it('returns false for "false"/"0" (red #2)', () => {
+    expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: 'false' })).toBe(false)
+    expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: '0' })).toBe(false)
+  })
+  it('returns false for any other explicit value (conservative)', () => {
+    expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: 'yes' })).toBe(false)
+    expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: 'on' })).toBe(false)
+    expect(isXfAuditEnabled({ FQPO_XF_AUDIT_ENABLED: 'maybe' })).toBe(false)
+  })
+})

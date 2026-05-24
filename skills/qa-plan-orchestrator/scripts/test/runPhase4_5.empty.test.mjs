@@ -7,6 +7,9 @@ import { join } from 'node:path'
 vi.mock('../../../../lib/wiki-retrieval.mjs', () => ({
   loadRelevantKnowledge: vi.fn(async () => ({ articles: [], rejectedArticles: [], warnings: [], status: 'ok' })),
 }))
+vi.mock('../lib/xfCatalogPreflight.mjs', () => ({
+  reindexXfCatalog: vi.fn(async () => ({ ok: true, command: 'noop', exitCode: 0, stdoutExcerpt: '' })),
+}))
 
 // Mock the dispatcher to assert it is NEVER called on the empty path.
 vi.mock('../lib/spawnAgents.mjs', async () => {

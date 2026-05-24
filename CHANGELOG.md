@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.15.7.0] - 2026-05-24
+
+### Added
+- **`qa-plan-orchestrator` Phase 4.5 default-on**: Cross-functional audit now runs by
+  default (was disabled-by-default since Stage A). Operators opt out per-run with
+  `--no-xf-audit` or globally with `FQPO_XF_AUDIT_ENABLED=false`. Documented in
+  `skills/qa-plan-orchestrator/SKILL.md` → Phase 4.5 XF Audit Defaults.
+- **`xfArticleFrontmatter.mjs`** (`strategy-knowledge`): Shared pure helper for XF
+  article frontmatter parsing + canonical/alias normalization. Single source of truth
+  consumed by catalog build, reservoir projection, and corpus health.
+- **`xfReservoirProjection.mjs`** (`strategy-knowledge`): Pure helper that projects
+  retrieved cross_functional articles into auditor-ready reservoir entries with
+  required fields (`pattern_id`, `target_category`, `scenario_template`, normalized
+  `applies_to_keywords`, tier defaults, cross-cut AC validation).
+- **`xfCatalogPreflight.mjs`** (`qa-plan-orchestrator`): I/O edge wrapper that
+  runs `strategy-knowledge reindex` before Phase 4.5 retrieval (ADR-0008). Reindex
+  failure is fail-visible and not downgraded by `FQPO_XF_RESERVOIR_OPTIONAL`.
+- **`xf_feature_keyword_bag.json` debug artifact**: Written per Phase 4.5 run with
+  per-source `char_count` + `token_count_before_dedupe` so operators can audit why
+  a pattern did/did not match.
+- **XF corpus health test** (`strategy-knowledge`): Validates every active XF
+  article has `type: cross_functional`, `pattern_id`, usable retrieval keyword
+  source, and known `target_category` (canonical or alias).
+
+### Changed
+- **`featureKeywordBag.mjs`** (`qa-plan-orchestrator`): Enriched bag now includes
+  `featureSummary`, `featureDescription`, `draftMarkdown`, `coverageLedgerText` in
+  addition to Jira labels/components/Phase 1. Per-source character caps applied
+  before tokenization; sorted final bag capped at 400 tokens. Back-compat: legacy
+  `buildFeatureKeywordBag(ctx)` still returns `Set<string>`.
+- **`catalogBuilder.mjs`** (`strategy-knowledge`): For `type: cross_functional`
+  entries, derives canonical `applies_to_keywords` from `applies_to_feature_keywords`
+  when canonical is absent; persists normalized field in `knowledge/_catalog.json`.
+  Canonical wins when both fields are present.
+- **`runPhase4_5.mjs`** (`qa-plan-orchestrator`): Wires reindex preflight, enriched
+  feature keyword bag, reservoir projection, and keyword-bag artifact emission.
+  Projection-invalid selected articles emit `reservoir_status: failed` with named
+  slug + reason (not downgraded by `FQPO_XF_RESERVOIR_OPTIONAL`).
+
+### Fixed
+- **`isXfAuditEnabled` default semantics** (`qa-plan-orchestrator`): Unset env
+  now returns true (was returning false, masking Stage A → Stage D rollout).
+- **XF articles using split-keyword frontmatter** (`applies_to_feature_keywords`
+  with no canonical `applies_to_keywords`) are now retrievable via the
+  catalog-normalization layer — previously silently invisible to token-bag retrieval.
+
 ## [0.15.6.0] - 2026-05-15
 
 ### Added

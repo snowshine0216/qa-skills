@@ -1,7 +1,7 @@
 // Pure module: build the §6.2 feature_context_bundle for the auditor prompt.
-// Composes parseExplicitExclusions + buildFeatureKeywordBag. No fs, no env, no time.
+// Composes parseExplicitExclusions + buildFeatureKeywordBagReport. No fs, no env, no time.
 
-import { buildFeatureKeywordBag } from './featureKeywordBag.mjs'
+import { buildFeatureKeywordBagReport } from './featureKeywordBag.mjs'
 
 /**
  * AC-INPUTS-3: Extract the body of the ## Explicit Exclusions section
@@ -55,10 +55,14 @@ function extractSectionBody(md, headingText) {
  * @returns {object}
  */
 export function buildXfAuditorInputs(ctx) {
-  const bag = buildFeatureKeywordBag({
+  const report = buildFeatureKeywordBagReport({
     jiraLabels: ctx.jiraLabels || [],
     jiraComponents: ctx.jiraComponents || [],
     phase1Keywords: ctx.phase1Keywords ?? null,
+    featureSummary: ctx.jiraSummary || '',
+    featureDescription: ctx.jiraDescription || '',
+    draftMarkdown: ctx.draftMarkdown || '',
+    coverageLedgerText: ctx.coverageLedgerText ?? null,
   })
   return {
     issue_key: ctx.issueKey,
@@ -68,6 +72,7 @@ export function buildXfAuditorInputs(ctx) {
     jira_components: [...(ctx.jiraComponents || [])],
     out_of_scope_section: parseExplicitExclusions(ctx.draftMarkdown),
     coverage_ledger_text: ctx.coverageLedgerText ?? null,
-    feature_keyword_bag: [...bag].sort(),
+    feature_keyword_bag: report.keywords,
+    feature_keyword_bag_report: report,
   }
 }

@@ -171,6 +171,84 @@ describe('wikiRetrieval — empty reservoir determinism (AC-WR-7)', () => {
   })
 })
 
+import { resolve } from 'node:path'
+
+describe('wikiRetrieval — real corpus probes (spec red tests #4, #7, conflict probe)', () => {
+  // The real knowledge dir at the repo root. These tests are guarded by the
+  // catalog being present; the suite's existing helpers reindex if needed.
+  const repoKb = resolve(import.meta.dirname, '../../../../knowledge')
+
+  it('button probe returns xf_action_button_gated_during_initial_render_not_only_inflight (red #7, real corpus)', async () => {
+    // The user-spec terms come from spec § Representative retrieval probe slugs.
+    const res = await retrieve(repoKb, '', {
+      type: 'cross_functional',
+      keywords: 'personal view bookmark convert save',
+      minOverlap: 2,
+      includeUniversal: false,
+      limit: 50,
+      includeDeprecated: false,
+    })
+    const slugs = res.articles.map(a => a.slug)
+    expect(slugs).toContain('xf_action_button_gated_during_initial_render_not_only_inflight')
+  })
+
+  it('theme probe returns xf_theme_variant_visual_coverage_for_new_affordances (red #7)', async () => {
+    const res = await retrieve(repoKb, '', {
+      type: 'cross_functional',
+      keywords: 'personal view bookmark convert dark mode subscription',
+      minOverlap: 2,
+      includeUniversal: false,
+      limit: 50,
+    })
+    const slugs = res.articles.map(a => a.slug)
+    expect(slugs).toContain('xf_theme_variant_visual_coverage_for_new_affordances')
+  })
+
+  it('dropdown probe returns xf_dropdown_panel_flips_when_no_space_below (red #7)', async () => {
+    const res = await retrieve(repoKb, '', {
+      type: 'cross_functional',
+      keywords: 'picker selector panel menu calendar color picker',
+      minOverlap: 2,
+      includeUniversal: false,
+      limit: 50,
+    })
+    const slugs = res.articles.map(a => a.slug)
+    expect(slugs).toContain('xf_dropdown_panel_flips_when_no_space_below')
+  })
+
+  it('conflict-fixture probe — canonical token matches, compatibility-only token does NOT (red #5)', async () => {
+    const hit = await retrieve(repoKb, '', {
+      type: 'cross_functional',
+      keywords: 'canonicalprobetoken',
+      minOverlap: 1,
+      limit: 50,
+    })
+    expect(hit.articles.map(a => a.slug)).toContain('xf_canonical_keyword_wins_conflict_fixture')
+
+    const miss = await retrieve(repoKb, '', {
+      type: 'cross_functional',
+      keywords: 'compatibilityonlytoken',
+      minOverlap: 1,
+      limit: 50,
+    })
+    expect(miss.articles.map(a => a.slug)).not.toContain('xf_canonical_keyword_wins_conflict_fixture')
+  })
+
+  it('retrieval consumes catalog-normalized applies_to_keywords (red #4) — fixture body has neither side parseable at lookup time', async () => {
+    // Sanity: the wikiRetrieval module reads from _catalog.json. After reindex,
+    // entries with only applies_to_feature_keywords in markdown still have
+    // applies_to_keywords on the catalog entry — this is what enables the
+    // theme/button/dropdown probes above to succeed.
+    const { readFileSync } = await import('node:fs')
+    const { join: pjoin } = await import('node:path')
+    const catalog = JSON.parse(readFileSync(pjoin(repoKb, '_catalog.json'), 'utf8'))
+    const theme = catalog.entries.find(e => e.slug === 'xf_theme_variant_visual_coverage_for_new_affordances')
+    expect(theme).toBeDefined()
+    expect(Array.isArray(theme.applies_to_keywords)).toBe(true)
+    expect(theme.applies_to_keywords.length).toBeGreaterThan(0)
+  })
+})
+
 describe('wikiRetrieval — telemetry mode field (AC-WR-6)', () => {
   let kb
   beforeEach(() => { kb = makeKbRoot() })

@@ -179,6 +179,27 @@ After finalizing `qa_plan_final.md`, Phase 7 calls `injectKnowledge`. When the o
 Set `KNOWLEDGE_DIR` to an empty directory or delete the repo `knowledge/` directory.
 Retrieval falls through silently.
 
+## Phase 4.5 XF Audit Defaults
+
+Phase 4.5 (cross-functional audit) runs by default for every QA plan run:
+
+- **Default-on.** With `FQPO_XF_AUDIT_ENABLED` unset, Phase 4.5 reindexes the
+  knowledge catalog, retrieves cross-functional patterns from
+  `knowledge/cross_functional/`, projects them into auditor-ready reservoir
+  entries, and dispatches `qa-xf-auditor`.
+- **One-shot opt-out:** `--no-xf-audit` disables Phase 4.5 for a single run
+  (sets `FQPO_XF_AUDIT_DISABLED_BY_CLI=true`).
+- **Global opt-out:** `FQPO_XF_AUDIT_ENABLED=false` disables Phase 4.5 across
+  all runs.
+- **Bootstrap escape hatch:** `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades
+  *missing/unavailable* knowledge setup to empty-reservoir behavior. It does
+  **not** downgrade reindex failures or projection-invalid selected articles —
+  those still emit `reservoir_status: failed` with a named slug and reason.
+
+Each enabled run writes the debug artifact `xf_feature_keyword_bag.json` to
+the run directory, listing the per-source character counts and token counts
+that fed the deterministic token-bag retrieval.
+
 ## Required Environment Variables
 
 | Variable | Description |

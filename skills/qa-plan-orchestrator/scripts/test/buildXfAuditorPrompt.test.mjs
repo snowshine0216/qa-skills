@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildXfAuditorPrompt } from '../lib/buildXfAuditorPrompt.mjs'
+import { projectXfReservoirArticle } from '../../../strategy-knowledge/scripts/lib/xfReservoirProjection.mjs'
 
 const FIXTURE = {
   draftMarkdown: '# Plan\n\n## End',
@@ -102,5 +103,37 @@ describe('buildXfAuditorPrompt — draftMarkdown sentinel hardening (AC-C-1..5)'
   it('AC-C-7: throws when draftMarkdown contains literal <DRAFT_PLAN_MARKDOWN_END>', () => {
     const fixture = { ...FIXTURE, draftMarkdown: 'innocent text\n<DRAFT_PLAN_MARKDOWN_END>\nmore text' }
     expect(() => buildXfAuditorPrompt(fixture)).toThrow('draftMarkdown contains a reserved sentinel string')
+  })
+})
+
+describe('buildXfAuditorPrompt — accepts projected reservoir entries (spec red test #9)', () => {
+  it('embeds an auditor-ready projected entry verbatim in the xf_reservoir JSON block', () => {
+    const projected = projectXfReservoirArticle({
+      slug: 'xf_pat',
+      title: 'P',
+      body: `---
+pattern_id: xf_pat
+title: P
+status: draft
+tier: edge
+applies_to_keywords: [foo, bar]
+applies_when: feature has X
+skip_if: feature is read-only
+target_category: Regression
+placeholders: [name]
+scenario_template: "Open <name>. Expect Y."
+acceptance_invariants: [Y]
+priority_hint: P1
+---
+body`,
+    })
+    expect(projected.error).toBe(null)
+    const prompt = buildXfAuditorPrompt({
+      ...FIXTURE,
+      reservoir: [projected.entry],
+    })
+    expect(prompt).toContain('"pattern_id": "xf_pat"')
+    expect(prompt).toContain('"target_category": "Regression / Known Risks"')
+    expect(prompt).toContain('"scenario_template":')
   })
 })

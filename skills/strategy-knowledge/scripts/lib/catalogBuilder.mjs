@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { parse, isValidArticleType, ARTICLE_TYPES } from './articleFrontmatter.mjs'
 import { normalizeTags } from './tagRegistry.mjs'
+import { normalizeAppliesToKeywords } from './xfArticleFrontmatter.mjs'
 
 /**
  * Build the search catalog from all articles in knowledge/domain/ and
@@ -83,7 +84,18 @@ export async function buildCatalog(knowledgeDir) {
 
       // AC-CB-1 (002), AC-CB-2 (002), AC-CB-3 (002): append XF fields only when present
       // and well-formed. Field-order matters because JSON.stringify(entries) drives content_hash.
-      if (Array.isArray(frontmatter.applies_to_keywords)) {
+      // XF compatibility normalization: only applies to cross_functional articles.
+      // Canonical `applies_to_keywords` wins; otherwise derive from
+      // `applies_to_feature_keywords`. Malformed shapes produce warnings + omitted field.
+      const isXf = (isValidArticleType(frontmatter.type) ? String(frontmatter.type) : type) === 'cross_functional'
+      if (isXf) {
+        const norm = normalizeAppliesToKeywords(frontmatter)
+        if (norm.error) {
+          warnings.push(`${bodyPath}: ${norm.error}`)
+        } else if (norm.source !== 'absent') {
+          entry.applies_to_keywords = norm.keywords
+        }
+      } else if (Array.isArray(frontmatter.applies_to_keywords)) {
         entry.applies_to_keywords = frontmatter.applies_to_keywords.map(String)
       }
       if (typeof frontmatter.tier === 'string' && frontmatter.tier !== '') {

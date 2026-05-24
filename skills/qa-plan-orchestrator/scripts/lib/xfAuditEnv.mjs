@@ -2,18 +2,22 @@
 // Kept in a sibling module (not in runtimeEnv.mjs) to honor CLAUDE.md file-size soft target.
 
 const TRUTHY_VALUES = new Set(['true', '1'])
+const FALSY_VALUES = new Set(['false', '0'])
 
 /**
  * AC-ENV-1: Is Phase 4.5 (XF Audit) enabled via env flag?
- * Default: false (Stage A — opt-in). Stage D will flip the default via a one-line edit here.
+ * Default: true (Stage D — default-on). Set FQPO_XF_AUDIT_ENABLED=false or =0 to opt-out.
  *
  * @param {Record<string, string | undefined>} env  — defaults to process.env
  * @returns {boolean}
  */
 export function isXfAuditEnabled(env = process.env) {
   const raw = env.FQPO_XF_AUDIT_ENABLED
-  if (raw == null) return false
-  return TRUTHY_VALUES.has(String(raw).toLowerCase())
+  if (raw == null) return true
+  const v = String(raw).toLowerCase()
+  if (TRUTHY_VALUES.has(v)) return true
+  // false / 0 → explicitly disabled. Any other value → disabled (conservative).
+  return false
 }
 
 /**

@@ -145,3 +145,59 @@ describe('catalogBuilder XF field order (AC-CB-3 (002))', () => {
     expect(keys.slice(10)).toEqual(['applies_to_keywords', 'tier', 'minimum_keyword_overlap'])
   })
 })
+
+describe('catalogBuilder XF compatibility normalization (spec red tests #3, #5)', () => {
+  let kb
+  beforeEach(() => { kb = makeKbRoot() })
+  afterEach(() => { rmSync(kb, { recursive: true, force: true }) })
+
+  it('derives applies_to_keywords from applies_to_feature_keywords when canonical is absent (red #3)', async () => {
+    mkdirSync(join(kb, 'cross_functional'), { recursive: true })
+    writeFileSync(join(kb, 'cross_functional', 'split-only.md'),
+      '---\n' +
+      'type: cross_functional\n' +
+      'pattern_id: split_only\n' +
+      'title: SplitOnly\n' +
+      'status: draft\n' +
+      'tier: edge\n' +
+      'applies_to_feature_keywords: [picker, selector, panel]\n' +
+      'target_category: UI\n' +
+      '---\nbody')
+    const { catalog } = await buildCatalog(kb)
+    expect(catalog.entries).toHaveLength(1)
+    expect(catalog.entries[0].applies_to_keywords).toEqual(['picker', 'selector', 'panel'])
+  })
+
+  it('keeps canonical applies_to_keywords authoritative when both fields are present (red #5)', async () => {
+    mkdirSync(join(kb, 'cross_functional'), { recursive: true })
+    writeFileSync(join(kb, 'cross_functional', 'both.md'),
+      '---\n' +
+      'type: cross_functional\n' +
+      'pattern_id: both\n' +
+      'title: Both\n' +
+      'status: draft\n' +
+      'tier: edge\n' +
+      'applies_to_keywords: [alpha, beta]\n' +
+      'applies_to_feature_keywords: [gamma, delta]\n' +
+      'target_category: Regression\n' +
+      '---\nbody')
+    const { catalog } = await buildCatalog(kb)
+    expect(catalog.entries[0].applies_to_keywords).toEqual(['alpha', 'beta'])
+  })
+
+  it('warns when applies_to_feature_keywords is malformed (non-array)', async () => {
+    mkdirSync(join(kb, 'cross_functional'), { recursive: true })
+    writeFileSync(join(kb, 'cross_functional', 'bad.md'),
+      '---\n' +
+      'type: cross_functional\n' +
+      'pattern_id: bad\n' +
+      'title: Bad\n' +
+      'status: draft\n' +
+      'applies_to_feature_keywords: "not_array"\n' +
+      'target_category: Regression\n' +
+      '---\n')
+    const { catalog, warnings } = await buildCatalog(kb)
+    expect('applies_to_keywords' in catalog.entries[0]).toBe(false)
+    expect(warnings.some(w => w.includes('bad.md') && w.includes('applies_to_feature_keywords'))).toBe(true)
+  })
+})
