@@ -1,7 +1,7 @@
 ---
 name: qa-plan-gap-miner
-description: Mines cross-functional pattern gaps from a feature's QA plan and defect report and emits draft XF wiki articles under `knowledge/cross_functional/`. Standalone — no LLM in retrieval, no LLM in the transformer; one subagent (`qa-gap-analyzer`) does all the reasoning.
-version: 0.1.0
+description: Two modes. (1) plan-vs-defects (default) — mines cross-functional pattern gaps from a feature's QA plan and defect report and emits draft XF wiki articles under `knowledge/cross_functional/`. (2) plan-vs-plan (`--compare-plans`) — compares two QA plans and emits a per-feature markdown report listing scenarios missing or partially-covered in plan A relative to plan B. Standalone — no LLM in retrieval, no LLM in the transformer; one subagent does all the reasoning (`qa-gap-analyzer` for mode 1, `qa-plan-comparator` for mode 2).
+version: 0.2.0
 command: bash skills/qa-plan-gap-miner/scripts/run.sh
 ---
 
@@ -19,24 +19,32 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 ## Overview
 
-Accepts a Jira issue key (or a backfill file with multiple keys), resolves the canonical QA plan and defect report paths, and runs three phases: Phase 0 validates inputs and scaffolds the run directory; Phase 1 emits a spawn manifest for the `qa-gap-analyzer` subagent (no LLM called here); Phase 2 transforms the subagent's `gap_findings.json` output into draft cross-functional wiki articles under `knowledge/cross_functional/`.
+Two modes:
+
+**Mode 1 — plan-vs-defects (default):** accepts a Jira issue key (or a backfill file), resolves canonical QA plan and defect report paths, and dispatches `qa-gap-analyzer` to mine cross-functional pattern gaps. Phase 2 transforms `gap_findings.json` into draft XF wiki articles under `knowledge/cross_functional/`.
+
+**Mode 2 — plan-vs-plan (`--compare-plans <a> <b>`):** accepts two QA plan paths (plan A = under test, plan B = reference), and dispatches `qa-plan-comparator` to identify scenarios from plan B that plan A does not adequately cover. Phase 2 transforms `plan_comparison.json` into a per-feature markdown report. No XF articles are emitted by this mode.
+
+Both modes run the same three-phase shape: Phase 0 (validate + scaffold), Phase 1 (emit spawn manifest, exit), Phase 2 (transform subagent output).
 
 ## Usage
 
 ```bash
-# Single feature
+# Mode 1 — single feature, plan vs defects
 bash skills/qa-plan-gap-miner/scripts/run.sh <ISSUE_KEY>
-
-# Resume after subagent produces gap_findings.json
 bash skills/qa-plan-gap-miner/scripts/run.sh <ISSUE_KEY> --resume
 
-# Backfill multiple features from a text file
+# Mode 1 — backfill multiple features
 bash skills/qa-plan-gap-miner/scripts/run.sh --backfill <file>
+
+# Mode 2 — compare two QA plans (plan A under test, plan B reference)
+bash skills/qa-plan-gap-miner/scripts/run.sh --compare-plans <plan_a> <plan_b>
+bash skills/qa-plan-gap-miner/scripts/run.sh --compare-plans <plan_a> <plan_b> --resume
 ```
 
 ## Output
 
-Written to `output/qa-plan-gap-miner/<ISSUE_KEY>/`:
+### Mode 1 — `output/qa-plan-gap-miner/<ISSUE_KEY>/`
 
 | File | Contents |
 |---|---|
@@ -47,13 +55,25 @@ Written to `output/qa-plan-gap-miner/<ISSUE_KEY>/`:
 | `summary.md` | Phase 2 summary: emitted articles, non-gaps, dissent candidates |
 | `knowledge/cross_functional/<pattern_id>.md` | Draft XF wiki articles emitted by Phase 2 |
 
+### Mode 2 — `output/qa-plan-gap-miner/compare/<labelA>__vs__<labelB>/`
+
+`<labelA>` and `<labelB>` are derived from the plan paths: if a path matches `output/qa-plan-orchestrator/<KEY>/...` the label is `<KEY>`; otherwise the label is the basename without extension.
+
+| File | Contents |
+|---|---|
+| `run.json` | Run metadata: mode=`compare-plans`, plan labels, phases, inputs |
+| `spawn_manifest_plan_comparator.json` | Spawn manifest for the `qa-plan-comparator` subagent |
+| `_meta.json` | Dispatcher metadata: agent_name, model, input byte counts, runtime |
+| `plan_comparison.json` | Written by the subagent: missing / partially-covered / already-covered / skipped scenarios |
+| `plan_vs_plan_report.md` | Phase 2 markdown report — counts table + grouped scenarios + recommended test steps |
+
 ## Phases
 
-| Phase | Name | What it does |
+| Phase | Mode 1 | Mode 2 |
 |---|---|---|
-| Phase 0 | Input resolution + validation | Resolves canonical paths; validates plan + defects exist; scaffolds run dir; loads existing pattern inventory |
-| Phase 1 | Spawn manifest emit | Builds the `qa-gap-analyzer` prompt + manifest; writes `spawn_manifest_gap_miner.json` + `_meta.json`; logs `SPAWN_MANIFEST: <path>`; exits (no LLM call) |
-| Phase 2 | Gap findings → article files | Reads `gap_findings.json`; applies verdict logic (new / reinforce_additive / reinforce_mutating); writes draft articles; emits `summary.md` |
+| Phase 0 | Resolve canonical paths; validate plan + defects exist; load existing patterns | Resolve plan-pair labels + run dir; validate both plans exist |
+| Phase 1 | Emit `spawn_manifest_gap_miner.json` for `qa-gap-analyzer`; log `SPAWN_MANIFEST: <path>`; exit | Emit `spawn_manifest_plan_comparator.json` for `qa-plan-comparator`; log `SPAWN_MANIFEST: <path>`; exit |
+| Phase 2 | Read `gap_findings.json`; apply verdict logic; write XF articles + `summary.md` | Read `plan_comparison.json`; render `plan_vs_plan_report.md`; log `REPORT: <path>` and counts |
 
 ## Environment Variables
 

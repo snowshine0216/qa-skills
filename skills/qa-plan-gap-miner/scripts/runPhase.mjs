@@ -10,6 +10,10 @@ import { loadExistingPatterns } from './lib/loadExistingPatterns.mjs'
 import { dispatchGapAnalyzer } from './lib/dispatchGapAnalyzer.mjs'
 import { applyGapFindingsToFs } from './lib/applyGapFindingsToFs.mjs'
 import { readRunJson, writeRunJson, initRunJson, markPhase } from './lib/runManifestState.mjs'
+import { resolvePlanPair } from './lib/resolvePlanPair.mjs'
+import { validateComparePlans } from './lib/validateComparePlans.mjs'
+import { dispatchPlanComparator } from './lib/dispatchPlanComparator.mjs'
+import { applyPlanComparisonToFs } from './lib/applyPlanComparisonToFs.mjs'
 
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]*-\d+$/
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -28,6 +32,8 @@ function parseArgs(argv) {
   let issueKey = null
   let resume = false
   let backfillFile = null
+  let planAPath = null
+  let planBPath = null
 
   let i = 0
   while (i < argv.length) {
@@ -40,6 +46,14 @@ function parseArgs(argv) {
       backfillFile = argv[i + 1]
       mode = 'backfill'
       i += 2
+    } else if (arg === '--compare-plans') {
+      if (i + 2 >= argv.length || argv[i + 1].startsWith('--') || argv[i + 2].startsWith('--')) {
+        fatal('Error: --compare-plans requires two file paths: <plan_a> <plan_b>')
+      }
+      planAPath = argv[i + 1]
+      planBPath = argv[i + 2]
+      mode = 'compare-plans'
+      i += 3
     } else if (arg === '--resume') {
       resume = true
       i++
@@ -58,14 +72,20 @@ function parseArgs(argv) {
   if (mode === 'backfill' && resume) {
     fatal('Error: --resume is per-feature and cannot be combined with --backfill')
   }
+  if (mode === 'compare-plans' && issueKey) {
+    fatal('Error: --compare-plans cannot be combined with a positional issue key')
+  }
+  if (mode === 'compare-plans' && backfillFile) {
+    fatal('Error: --compare-plans cannot be combined with --backfill')
+  }
 
   if (!mode && !issueKey) {
-    fatal('Error: provide an <ISSUE_KEY> or --backfill <file>. Run with --help for usage.')
+    fatal('Error: provide an <ISSUE_KEY>, --backfill <file>, or --compare-plans <a> <b>. Run with --help for usage.')
   }
 
   if (!mode) mode = 'single'
 
-  return { mode, issueKey, resume, backfillFile }
+  return { mode, issueKey, resume, backfillFile, planAPath, planBPath }
 }
 
 function readBackfillKeys(filePath) {
@@ -125,6 +145,63 @@ async function runSingleFeature(issueKey, { resume }, repoRoot) {
   }
 }
 
+function runComparePlans({ planAPath, planBPath, resume }, repoRoot) {
+  const paths = resolvePlanPair(planAPath, planBPath, repoRoot)
+  const val = validateComparePlans(paths, fs)
+  if (!val.ok) fatal(val.error)
+  for (const w of (val.warnings || [])) console.warn(`Warning: ${w}`)
+
+  mkdirSync(paths.runDir, { recursive: true })
+
+  const runJsonPath = join(paths.runDir, 'run.json')
+  const run = (resume && existsSync(runJsonPath))
+    ? JSON.parse(readFileSync(runJsonPath, 'utf8'))
+    : {
+        schema_version: 1,
+        mode: 'compare-plans',
+        plan_a_label: paths.labelA,
+        plan_b_label: paths.labelB,
+        started_at: new Date().toISOString(),
+        phases: { phase0: 'complete', phase1: 'pending', phase2: 'pending' },
+        inputs: { plan_a_path: paths.planAPath, plan_b_path: paths.planBPath },
+        resume_from: null,
+      }
+  fs.writeFileSync(runJsonPath, JSON.stringify(run, null, 2))
+
+  // Phase 1 — manifest emit (skip only on --resume after prior completion)
+  if (!(resume && run.phases && run.phases.phase1 === 'complete')) {
+    dispatchPlanComparator({
+      planAPath: paths.planAPath,
+      planBPath: paths.planBPath,
+      labelA: paths.labelA,
+      labelB: paths.labelB,
+      runDir: paths.runDir,
+    })
+    const updated1 = { ...run, phases: { ...run.phases, phase1: 'manifest_emitted' } }
+    fs.writeFileSync(runJsonPath, JSON.stringify(updated1, null, 2))
+  }
+
+  // Phase 2 — proceed only when plan_comparison.json exists.
+  const findingsPath = join(paths.runDir, 'plan_comparison.json')
+  if (existsSync(findingsPath)) {
+    const refreshed = JSON.parse(readFileSync(runJsonPath, 'utf8'))
+    fs.writeFileSync(runJsonPath, JSON.stringify({ ...refreshed, phases: { ...refreshed.phases, phase1: 'complete' } }, null, 2))
+    const res = applyPlanComparisonToFs({ findingsPath, runDir: paths.runDir, labelA: paths.labelA, labelB: paths.labelB })
+    if (res) {
+      const after = JSON.parse(readFileSync(runJsonPath, 'utf8'))
+      fs.writeFileSync(runJsonPath, JSON.stringify({ ...after, phases: { ...after.phases, phase2: 'complete' } }, null, 2))
+      console.log(`REPORT: ${res.reportPath}`)
+      console.log(`Counts: missing=${res.counts.missing} partially_covered=${res.counts.partially_covered} already_covered=${res.counts.already_covered} skipped=${res.counts.skipped}`)
+    }
+  } else {
+    const currentRun = JSON.parse(readFileSync(runJsonPath, 'utf8'))
+    if (currentRun.phases && currentRun.phases.phase1 === 'complete') {
+      fatal(`Error: plan_comparison.json missing at ${findingsPath} but phase1 marked complete — state corrupted; remove run.json to restart`, 1)
+    }
+    console.log(`[phase1] manifest emitted; awaiting subagent output at ${findingsPath}`)
+  }
+}
+
 async function main() {
   const repoRoot = process.env.GAP_MINER_REPO_ROOT
     ?? execSync(`git -C "${SCRIPT_DIR}" rev-parse --show-toplevel`, { encoding: 'utf8' }).trim()
@@ -136,6 +213,8 @@ async function main() {
       fatal(`Error: invalid issue key '${args.issueKey}'. Expected Jira key format.`)
     }
     await runSingleFeature(args.issueKey, { resume: args.resume }, repoRoot)
+  } else if (args.mode === 'compare-plans') {
+    runComparePlans({ planAPath: args.planAPath, planBPath: args.planBPath, resume: args.resume }, repoRoot)
   } else {
     const keys = readBackfillKeys(args.backfillFile)
     for (const k of keys) {

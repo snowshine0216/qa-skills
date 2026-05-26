@@ -12,10 +12,14 @@ Usage:
   bash skills/qa-plan-gap-miner/scripts/run.sh <ISSUE_KEY>
   bash skills/qa-plan-gap-miner/scripts/run.sh <ISSUE_KEY> --resume
   bash skills/qa-plan-gap-miner/scripts/run.sh --backfill <file>
+  bash skills/qa-plan-gap-miner/scripts/run.sh --compare-plans <plan_a> <plan_b>
+  bash skills/qa-plan-gap-miner/scripts/run.sh --compare-plans <plan_a> <plan_b> --resume
 
 Options:
-  --resume    re-use partial state from a prior run (per-feature only)
-  --backfill  path to a text file with one issue key per line; '#' comments and blank lines tolerated
+  --resume          re-use partial state from a prior run
+  --backfill        path to a text file with one issue key per line; '#' comments and blank lines tolerated
+  --compare-plans   compare two QA plans; plan A is under test, plan B is the reference
+                    output goes to output/qa-plan-gap-miner/compare/<labelA>__vs__<labelB>/
 
 Env (advanced):
   SUBAGENT_RUNTIME           copilot (default) | claude

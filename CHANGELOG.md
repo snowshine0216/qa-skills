@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.15.8.0] - 2026-05-26
+
+### Added
+- **`qa-plan-gap-miner` plan-vs-plan mode**: New `--compare-plans <plan_a> <plan_b>`
+  CLI mode that compares two QA plan markdown files (plan A under test vs plan B
+  reference) and emits a per-feature markdown report listing scenarios missing or
+  partially-covered in plan A. Output lands at
+  `output/qa-plan-gap-miner/compare/<labelA>__vs__<labelB>/plan_vs_plan_report.md`.
+  Labels are derived from the plan paths — `output/qa-plan-orchestrator/<KEY>/...`
+  resolves to `<KEY>`, otherwise basename-without-extension.
+- **`qa-plan-comparator` subagent** (`.claude/agents/`, `.github/agents/`): New
+  subagent definition for plan-vs-plan comparison. Compares on mechanism (not
+  surface wording); classifies every plan-B scenario into exactly one of
+  `missing_scenarios`, `already_covered`, or `skipped_in_reference`; emits
+  `plan_comparison.json` matching the documented schema.
+- **`resolvePlanPair.mjs`**, **`validateComparePlans.mjs`**,
+  **`buildPlanComparatorPrompt.mjs`**, **`buildPlanComparatorManifest.mjs`**,
+  **`dispatchPlanComparator.mjs`**, **`buildPlanComparisonReport.mjs`**,
+  **`applyPlanComparisonToFs.mjs`**: Seven new pure / I/O-edge modules implementing
+  the plan-vs-plan pipeline. 23 new vitest cases (131 total — 0 regressions).
+
+### Changed
+- **`qa-plan-gap-miner` SKILL.md**: Documented both modes (plan-vs-defects and
+  plan-vs-plan) with separate output tables and phase summaries; version bumped
+  to 0.2.0.
+- **`runPhase.mjs`** (`qa-plan-gap-miner`): Added `--compare-plans` argv parsing
+  (mutually exclusive with positional ISSUE_KEY and `--backfill`) and
+  `runComparePlans()` runner mirroring the single-feature pipeline shape.
+- **`run.sh`** (`qa-plan-gap-miner`): Usage text updated for the new mode.
+
 ## [0.15.7.0] - 2026-05-24
 
 ### Added
