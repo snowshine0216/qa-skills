@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.15.8.1] - 2026-05-26
+
+### Fixed
+- **`defects-analysis` symlink main guard** (`scripts/lib/*.mjs`): 13 lib scripts
+  (`auto_fix_report_format`, `build_feature_summary`, `build_report_spawn_manifest`,
+  `classify_input`, `collect_feature_summaries`, `compute_feature_run_plan`,
+  `extract_feature_metadata`, `feature_summary_recovery_plan`,
+  `generate_feature_report`, `generate_release_report`, `generate_report`,
+  `materialize_release_packets`, `report_bundle_validator`) had a broken CLI entry
+  guard — `fileURLToPath(import.meta.url) === process.argv[1]` silently fails when the
+  skill is invoked via the `.claude/skills/` symlink directory because Node.js resolves
+  `import.meta.url` through the symlink target while `process.argv[1]` retains the
+  original path. Scripts exited 0 with no output instead of running their `main()`.
+  Fixed by computing `_realArgv1 = realpathSync(process.argv[1])` and comparing
+  against that, matching the pattern already in `validate_report_review.mjs`.
+
 ## [0.15.8.0] - 2026-05-26
 
 ### Added

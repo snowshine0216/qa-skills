@@ -4,7 +4,7 @@
  *
  * Usage: node generate_report.mjs <run-dir> <run-key> <jira-base-url>
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,6 +41,7 @@ function main() {
   generateReport(runDir, runKey, jiraBaseUrl);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+const _realArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })();
+if (process.argv[1] && fileURLToPath(import.meta.url) === _realArgv1) {
   main();
 }

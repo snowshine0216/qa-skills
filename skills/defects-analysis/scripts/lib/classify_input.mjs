@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const ISSUE_CLASS_TYPES = new Set(['issue', 'bug', 'defect']);
@@ -230,7 +231,8 @@ async function main() {
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+const _realArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })();
+if (process.argv[1] && fileURLToPath(import.meta.url) === _realArgv1) {
   main().catch((error) => {
     console.error(error.message);
     process.exit(1);

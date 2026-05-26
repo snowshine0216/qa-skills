@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -222,7 +223,8 @@ async function main() {
   process.stdout.write(`SPAWN_MANIFEST: ${manifestPath}\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+const _realArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })();
+if (process.argv[1] && fileURLToPath(import.meta.url) === _realArgv1) {
   main().catch((err) => {
     process.stderr.write(`${err.message}\n`);
     process.exit(1);
