@@ -1,5 +1,89 @@
 # Changelog
 
+## [0.15.9.0] - 2026-05-26
+
+### Added
+- **`qa-plan-orchestrator` Coverage Completeness Lens Audit** (Phase 5a):
+  Phase 5a now emits a new required `## Coverage Completeness Lens Audit`
+  section in `review_notes_<feature-id>.md` covering seven feature-agnostic
+  completeness lenses — `SET_MEMBERSHIP`, `NEGATIVE_VISIBILITY`,
+  `INTERNAL_MODEL_PARITY`, `COMPOSITION_MATRIX`, `PATH_PARITY`,
+  `UNIT_VS_CONTAINER`, `CROSS_BOUNDARY_REF_CLEARING`. Each lens row carries
+  `lens_id | lens_name | applicable | evidence | gap_summary | status`. New
+  validator `validateCoverageCompletenessLensAudit` enforces presence,
+  schema, and a strict pairing rule: every `status=fail` row MUST be paired
+  with a `BF-LENS-<lens_id>` row in `## Blocking Findings` so the existing
+  acceptance-gate logic blocks `accept` until the matching rewrite request
+  lands. Catches recurring planner blind spots: partial set-membership
+  variants, negative menu-visibility matrices, internal-model assertions
+  paired with visual outcomes, composition-matrix completeness, path
+  parity (undo/redo/save-reload/regression), unit-vs-container
+  negative-collision, and cross-boundary reference clearing.
+- **`design_contracts_<feature-id>.md` artifact** (Phase 1): The Confluence
+  source-family sub-agent now writes a second artifact that extracts
+  testable contracts verbatim from the design doc across five categories —
+  (A) normative clauses (MUST / MUST NOT / should / should not),
+  (B) Key Risk Area tags, (C) internal-state contracts (registries, mode
+  flags, structural invariants, lifecycle ordering), (D) negative
+  requirements (where the new affordance MUST NOT appear), and
+  (E) permutation matrices (numbered enumerations of member types, modes,
+  surfaces, association types). Each row is shaped as
+  `contract_id | category | source_section | verbatim_text | testable_assertion`.
+  Phase 4a now reads contracts to ground the draft in testable assertions;
+  Phase 5a now reads contracts to cite as evidence in the lens audit
+  (Category A → `PATH_PARITY` / `NEGATIVE_VISIBILITY`; B → flagged lenses;
+  C → `INTERNAL_MODEL_PARITY`; D → `NEGATIVE_VISIBILITY`;
+  E → `SET_MEMBERSHIP` / `COMPOSITION_MATRIX` / `CROSS_BOUNDARY_REF_CLEARING`).
+- **`references/coverage-completeness-lenses.md`**: New reference document
+  defining each lens with applicability heuristic, feature-agnostic worked
+  example, and anti-pattern table the lens catches. Cited from
+  `references/review-rubric-phase5a.md` and from the Phase 5a description
+  prompt.
+- **XF article `xf_association_type_parity_across_remapping_on_copy_or_move.md`**:
+  New cross-functional pattern in `knowledge/cross_functional/` covering
+  the one genuinely cross-functional shape from the plan-vs-plan analysis
+  — when a feature copies / moves / duplicates an entity that holds multiple
+  association types, parity coverage is required across every association
+  type (all-targets-co-copied, no-targets-co-copied, partial-overlap).
+  Catalog count: 35 XF articles (was 34).
+
+### Changed
+- `references/review-rubric-phase5a.md`: New required section
+  `## Coverage Completeness Lens Audit` added to the Phase 5a
+  `review_notes_<feature-id>.md` section list, with full format
+  specification and pairing rules.
+- `scripts/lib/phaseDescriptions/phase4a.mjs`: Phase 4a now reads
+  `design_contracts_<feature-id>.md` (when present) and is instructed to
+  cover every `CT<N>` row with at least one scenario observing the
+  `testable_assertion`.
+- `scripts/lib/phaseDescriptions/phase5a.mjs`: Phase 5a now reads
+  `design_contracts_<feature-id>.md` for lens-audit evidence and includes
+  the BLOCKING instruction to emit the lens audit section with paired
+  `BF-LENS-<lens_id>` Blocking Findings + Rewrite Requests for every
+  `status=fail` row.
+- `scripts/lib/promptBuilders.mjs` (confluence sub-agent): Required-artifact
+  block now lists both `confluence_design_<feature-id>.md` (prose summary)
+  and `design_contracts_<feature-id>.md` (testable-contracts catalogue)
+  with full extraction rules and a feature-agnostic worked example.
+- `scripts/lib/qaPlanValidators.mjs`: New `validateCoverageCompletenessLensAudit`
+  + exported `COVERAGE_COMPLETENESS_LENSES` constant.
+- `scripts/lib/runPhase.mjs`: Phase 5a validation pipeline now includes
+  `phase5a coverage completeness lens audit` as a blocking check.
+- `scripts/test/__snapshots__/phaseDescriptions.byteIdentical.test.mjs.snap`:
+  Snapshot updated for phase4a and phase5a prompt changes (intentional).
+
+### Tests
+- New: `scripts/test/qaPlanValidators.completenessLensAudit.test.mjs` (14
+  cases — missing-section / missing-row / invalid-id / invalid-status /
+  applicable-no/yes / fail-without-gap-summary / fail-without-BF-LENS
+  pairing).
+- New: `scripts/test/promptBuilders.confluenceDesignContracts.test.mjs`
+  (6 cases — verifies the confluence prompt names the 5 extraction
+  categories, mentions MUST / MUST NOT, includes the schema columns, and
+  is suppressed when confluence source family is not requested).
+- All 1074 tests pass. `noFeatureCoupling` guard passes (lenses are
+  feature-agnostic).
+
 ## [0.15.8.1] - 2026-05-26
 
 ### Fixed

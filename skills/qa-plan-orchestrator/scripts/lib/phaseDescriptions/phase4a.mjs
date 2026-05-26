@@ -7,6 +7,7 @@
 export function buildPhase4aDescription({ featureId, runDir, paths, task, featureTokenBlock }) {
   return `Read the following source evidence artifacts completely before drafting — these are your primary coverage inputs:
 - ${runDir}/context/confluence_design_${featureId}.md (if present)
+- ${runDir}/context/design_contracts_${featureId}.md (if present) — structured catalogue of normative clauses (MUST/MUST NOT), Key Risk Area tags, internal-state contracts, negative requirements, and permutation matrices extracted verbatim from the design doc. Treat every \`CT<N>\` row as a testable assertion that the draft MUST cover with at least one scenario whose verification leaf observes the assertion described in the row's \`testable_assertion\` column.
 - ${runDir}/context/jira_issue_${featureId}.md (if present)
 - ${runDir}/context/jira_related_issues_${featureId}.md (if present)
 - ${runDir}/context/deep_research_*.md (all, if present)

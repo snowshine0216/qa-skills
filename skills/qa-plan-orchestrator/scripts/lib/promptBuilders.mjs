@@ -249,7 +249,47 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
     return required.join('\n')
   }
   if (normalized === 'confluence') {
-    return `Required: ${ctx(`confluence_design_${featureId}.md`)}`
+    return `Required artifacts (write BOTH):
+
+1. Prose summary: ${ctx(`confluence_design_${featureId}.md`)}
+   — Standard summary of the design doc: overview, feature surfaces, key components, design rationale, testing suggestions tables (§5.x). This is the file Phase 4a reads for narrative context.
+
+2. Testable contracts extraction: ${ctx(`design_contracts_${featureId}.md`)}
+   — A structured catalogue of every TESTABLE assertion the design doc surfaces, extracted verbatim. The goal is to feed Phase 5a's Coverage Completeness Lens Audit (see references/coverage-completeness-lenses.md) with concrete contracts it can cite as evidence.
+   — Five extraction categories. Walk the design doc end-to-end and capture every clause that fits any category. When a clause fits multiple categories, emit one row per category.
+
+       Category A — Normative clauses. Every sentence containing \`MUST\`, \`MUST NOT\`, \`shall\`, \`shall not\`, \`should\`, \`should not\`, \`required\`, \`forbidden\` (case-insensitive). Capture verbatim — do not paraphrase, do not summarize, do not normalize wording.
+
+       Category B — Key risk area tags. Every section header or paragraph the design doc explicitly tags as "Key Risk Area", "Critical", "Important", "Known Risk", "Risky", or similar emphasis markers. Capture the section path AND the verbatim risk descriptor.
+
+       Category C — Internal-state contracts. Every named internal data structure, registry, mode flag, structural invariant, constant value, lifecycle ordering constraint, or "must exist before X" / "must be in state Y" requirement the design doc surfaces. Examples: registry insertion ordering, mode constants, tree node placement rules, "guard must fire before request returns" ordering.
+
+       Category D — Negative requirements. Every clause stating an entry / control / behavior MUST NOT appear in a particular surface, mode, state, or unit type. Capture the negative target (where it must not appear) verbatim. Examples: "hidden in presentation mode", "absent on standalone unit", "not present in VisBuilder", "no Move To entry on selector".
+
+       Category E — Permutation matrices. Every numbered enumeration the design doc lists (member-type lists, mode lists, surface lists, association-type lists, layout-mode lists, composition tables). Capture the complete enumeration verbatim, preserving the design doc's own ordering and labels.
+
+   — Output schema:
+
+       ## Design Contracts
+
+       | contract_id | category | source_section | verbatim_text | testable_assertion |
+       | --- | --- | --- | --- | --- |
+       | CT1 | A | §3.2 | The destination container MUST be initialized in the target mode before child members mount | Assert destination container mode flag matches the target mode on operation completion |
+       | CT2 | B | §4.1 (Key Risk Area) | Cross-reference remapping inside a parent container is a Key Risk Area | Plan must include at least one scenario per cross-reference remapping branch |
+       | CT3 | C | §3.3 | A registry entry must be created for the new node before the server response is applied | Assert registry entry exists pre-response (internal-model assertion) |
+       | CT4 | D | §3.1 | The new menu entry MUST NOT appear on a standalone item's right-click menu | Assert new entry absent from standalone item's menu |
+       | CT5 | E | §3.4 | Container compositions: members of type-A only, type-A+type-B, type-B+type-C without type-A, all-three-types, plus nested-container-as-child | Plan must exercise each enumerated composition |
+
+       Rules:
+       - \`contract_id\` MUST match \`^CT\\d+$\` numbered from CT1 upward in document order.
+       - \`category\` MUST be exactly one of \`A\`, \`B\`, \`C\`, \`D\`, \`E\`.
+       - \`source_section\` cites the design doc heading path verbatim (e.g. "§3.2 Selector Copy > Context Menu Display").
+       - \`verbatim_text\` is the literal sentence / phrase / enumeration from the design doc. Do not paraphrase. If the original spans multiple sentences, keep them joined with a single space.
+       - \`testable_assertion\` is a single sentence describing what a test scenario must observe to validate this contract. Do NOT propose multiple scenarios — that is Phase 4a's job. Describe the observable check only.
+       - If the design doc surfaces no contracts in a category, emit no rows for that category — do NOT invent contracts.
+       - When the entire design doc has zero extractable contracts (rare — usually a stub design), emit the section heading followed by the single line \`_no design contracts extracted_\` and zero rows.
+
+   — After writing both files, verify each exists before returning.`
   }
   if (normalized === 'github') {
     return `Required: ${ctx(`github_diff_${featureId}.md`)} and ${ctx(`github_traceability_${featureId}.md`)}`

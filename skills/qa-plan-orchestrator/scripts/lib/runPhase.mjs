@@ -68,6 +68,7 @@ import {
   validatePreRequisitesPlan,
   lintGestureShorthand,
   validateAcceptanceCriteriaCoverageAudit,
+  validateCoverageCompletenessLensAudit,
 } from './qaPlanValidators.mjs'
 import {
   buildPhase1Agents,
@@ -1004,6 +1005,7 @@ async function postValidatePhase5a(featureId, runDir, state) {
       unmappedAcIds: acAudit.unmappedAcIds,
     }) },
     { label: 'phase5a AC coverage audit', result: acAudit },
+    { label: 'phase5a coverage completeness lens audit', result: validateCoverageCompletenessLensAudit(reviewNotesContent) },
     { label: 'phase5a draft usage section', result: validateNoDraftUsageSection(afterContent) },
   ])
 

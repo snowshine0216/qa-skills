@@ -57,6 +57,7 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - `## Cross-Section Interaction Audit`
 - `## Section Review Checklist`
 - `## Design Feature Inventory Audit`
+- `## Coverage Completeness Lens Audit`
 - `## Blocking Findings`
 - `## Advisory Findings`
 - `## Rewrite Requests`
@@ -333,6 +334,43 @@ Audit table format:
 | AC2   | ...     | unmapped    | —                      |
 
 Allowed `disposition` values: `mapped`, `unmapped`, `out_of_scope`.
+
+## Coverage Completeness Lens Audit (REQUIRED FORMAT)
+
+The `## Coverage Completeness Lens Audit` table enumerates the seven feature-agnostic
+completeness lenses defined in `references/coverage-completeness-lenses.md`. The reviewer
+applies each lens to the draft and the available evidence; the validator
+`validateCoverageCompletenessLensAudit` enforces presence, schema, and disposition
+consistency.
+
+Column header (must match exactly):
+
+```
+| lens_id | lens_name | applicable | evidence | gap_summary | status |
+| --- | --- | --- | --- | --- | --- |
+```
+
+- All 7 canonical `lens_id` values MUST appear as rows. Allowed ids:
+  `SET_MEMBERSHIP`, `NEGATIVE_VISIBILITY`, `INTERNAL_MODEL_PARITY`,
+  `COMPOSITION_MATRIX`, `PATH_PARITY`, `UNIT_VS_CONTAINER`,
+  `CROSS_BOUNDARY_REF_CLEARING`.
+- `applicable` ∈ `yes` / `no`.
+  - `applicable = yes` requires a non-empty `evidence` citation pointing at a
+    context artifact section that established the lens applies (e.g.
+    `confluence_design_<id>.md §3.2`).
+  - `applicable = no` requires `evidence` to explain WHY the lens does not
+    apply to this feature, AND `status` MUST be `n/a`.
+- `status` ∈ `pass` / `fail` / `n/a`.
+  - `status = fail` requires a non-empty `gap_summary` listing the specific
+    missing scenarios. Each `fail` row MUST be paired with a
+    `BF-LENS-<lens_id>` row in `## Blocking Findings` and a matching
+    rewrite-request row so the refactor pass adds the missing scenarios
+    before `accept`.
+- `status = pass` means the draft already covers the lens.
+- `status = n/a` is only valid when `applicable = no`.
+
+See `references/coverage-completeness-lenses.md` for the full lens definitions,
+applicability heuristics, and a worked audit example.
 
 ## Required Final Step — output_file
 
