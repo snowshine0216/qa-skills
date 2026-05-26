@@ -15,6 +15,7 @@ import {
   syncTaskDraftState,
 } from './workflowState.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { extractDesignVocabulary } from './designVocabulary.mjs'
 
 export { USAGE_REPORTING_INSTRUCTION }
 
@@ -379,6 +380,12 @@ const FEATURE_TOKEN_CAP = 12
 // Scan context artifacts + task.request_requirements for banned-shaped tokens so the
 // subagent sees a concrete "do not use verbatim" list in-prompt. Best-effort: missing
 // files and empty matches are fine — validators remain the source of truth.
+//
+// Design-vocabulary exclusion: tokens that appear inside backticks in
+// design_contracts_<feature-id>.md are NOT banned at leaf depth — they are
+// promoted to first-class model-state assertions. Subtract them from the
+// banned set so the prompt does not give contradictory instructions ("do not
+// use \`layoutMode\` verbatim" vs. "you must assert \`layoutMode\`").
 function collectFeatureScopedTokens(featureId, runDir, task) {
   const found = new Set()
   const scan = (text) => {
@@ -399,6 +406,21 @@ function collectFeatureScopedTokens(featureId, runDir, task) {
   }
   for (const req of Array.isArray(task?.request_requirements) ? task.request_requirements : []) {
     scan(typeof req === 'string' ? req : (req?.requirement ?? ''))
+  }
+  // Subtract design vocabulary so the banned list does not contradict the
+  // design-vocabulary exemption in the Phase 4a prompt.
+  const designContractsPath = join(runDir, `context/design_contracts_${featureId}.md`)
+  if (existsSync(designContractsPath)) {
+    try {
+      const vocab = extractDesignVocabulary(readFileSync(designContractsPath, 'utf8'))
+      for (const token of vocab) {
+        found.delete(token)
+        // Also strip any vocab-token that appears as a dotted-prefix substring.
+        for (const candidate of [...found]) {
+          if (candidate === token) found.delete(candidate)
+        }
+      }
+    } catch { /* unreadable — leave the banned set as-is */ }
   }
   return [...found].slice(0, FEATURE_TOKEN_CAP)
 }

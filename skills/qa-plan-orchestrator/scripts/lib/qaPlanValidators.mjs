@@ -1,6 +1,7 @@
 import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
 import { groupStaleChainTitlesByRow, detectScenarioTableColumnMismatch } from './journeySync.mjs';
 import { validatePreRequisites } from './preRequisitesValidator.mjs';
+import { isDesignVocabularyMatch } from './designVocabulary.mjs';
 
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
@@ -327,23 +328,70 @@ function scenarioBlocks(content) {
   return blocks.map((block) => block.join('\n'));
 }
 
-function hasCamelCaseImplementationToken(line) {
+function hasCamelCaseImplementationToken(line, { designVocab = null } = {}) {
   const camelPattern = /[a-z]+[A-Z][A-Za-z0-9]+/
-  // Split into whitespace-separated tokens; strip leading/trailing punctuation so
-  // "iPhone," and "iPad." resolve to "iPhone" / "iPad" before the allow-list check.
-  const words = (line.match(/\S+/g) || []).map((w) =>
-    w.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, ''),
-  )
-  return words.some(
-    (word) =>
-      camelPattern.test(word) &&
-      !CAMEL_CASE_PRODUCT_NAME_ALLOWLIST.has(word) &&
-      !FIXTURE_NAME_PATTERN.test(word),
-  )
+  // Split into whitespace-separated tokens; strip leading/trailing edge
+  // punctuation so "iPhone," / "iPad." resolve to "iPhone" / "iPad" before the
+  // allow-list check. Keep the ORIGINAL pre-strip word too — design-vocabulary
+  // identifiers can start with an underscore (e.g. `_DocSelectorActions`,
+  // `_preservedLayout`) and the edge-strip would drop that underscore, so
+  // matching the post-strip token alone would miss the vocab entry. We pass
+  // the original to isDesignVocabularyMatch which extracts identifier-shape
+  // sub-tokens including the leading underscore.
+  const rawWords = line.match(/\S+/g) || []
+  return rawWords.some((rawWord) => {
+    const word = rawWord.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '')
+    if (!camelPattern.test(word)) return false
+    if (CAMEL_CASE_PRODUCT_NAME_ALLOWLIST.has(word)) return false
+    if (FIXTURE_NAME_PATTERN.test(word)) return false
+    // Kebab-segment exception: tokens that contain at least one ASCII hyphen
+    // are product-facing labels (Pendo tag names, analytics event names, CSS
+    // classes) rather than internal implementation identifiers. An embedded
+    // camelCase run inside such a token (e.g. `copy-selectors-toPage`) is
+    // tag-naming convention, not an implementation leak. Internal identifiers
+    // in JS/TS source never contain hyphens.
+    if (word.includes('-')) return false
+    if (isDesignVocabularyMatch(word, designVocab)) return false
+    if (isDesignVocabularyMatch(rawWord, designVocab)) return false
+    return true
+  })
 }
 
-function hasAllCapsAcronymToken(line) {
-  return ALL_CAPS_ACRONYM_REGEX.test(line);
+// Implementation-token bans (e.g. "service") match by case-insensitive substring,
+// which sweeps in vocabulary identifiers that happen to contain the banned token —
+// `DocDataService.getCopyControlAction` includes "service". This shelter narrows
+// the ban: when EVERY whitespace-bounded token in the line that contains the
+// banned substring is also a design-vocabulary match, the line is exempt.
+function isImplementationTokenSheltered(line, matchedToken, designVocab) {
+  if (!designVocab || designVocab.size === 0) return false;
+  const lowered = String(matchedToken || '').toLowerCase();
+  if (!lowered) return false;
+  const rawWords = line.match(/\S+/g) || [];
+  let sawMatch = false;
+  for (const rawWord of rawWords) {
+    if (!rawWord.toLowerCase().includes(lowered)) continue;
+    sawMatch = true;
+    const word = rawWord.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '');
+    if (!isDesignVocabularyMatch(word, designVocab)
+      && !isDesignVocabularyMatch(rawWord, designVocab)) {
+      return false;
+    }
+  }
+  return sawMatch;
+}
+
+function hasAllCapsAcronymToken(line, { designVocab = null } = {}) {
+  // Apply the acronym ban only to tokens that are NOT in the design vocabulary.
+  // A design that names `API` or `DOM` as a testable contract still merits a
+  // verbatim assertion in the draft; the spelled-out ban is a stylistic default
+  // for prose, not a hard rule.
+  if (!ALL_CAPS_ACRONYM_REGEX.test(line)) return false
+  if (!designVocab || designVocab.size === 0) return true
+  for (const token of ALL_CAPS_ACRONYM_TOKENS) {
+    if (!new RegExp(`\\b${token}\\b`).test(line)) continue
+    if (!isDesignVocabularyMatch(token, designVocab)) return true
+  }
+  return false
 }
 
 function topLevelBullets(content) {
@@ -907,7 +955,8 @@ export function validateE2EMinimum(content, options = {}) {
   return { ok: failures.length === 0, failures, warnings };
 }
 
-export function validateExecutableSteps(content) {
+export function validateExecutableSteps(content, options = {}) {
+  const { designVocab = null } = options;
   const failures = [];
   if (/setup:/i.test(content)) {
     failures.push('Setup sections are not allowed in script-driven XMindMark plans.');
@@ -925,7 +974,13 @@ export function validateExecutableSteps(content) {
     if (bulletIndent(line) < 8) continue;
     const lower = line.toLowerCase();
     const matchedToken = IMPLEMENTATION_TOKENS.find((token) => lower.includes(token));
-    if (matchedToken || hasCamelCaseImplementationToken(line) || hasAllCapsAcronymToken(line)) {
+    const implementationTokenFlagged = matchedToken
+      && !isImplementationTokenSheltered(line, matchedToken, designVocab);
+    if (
+      implementationTokenFlagged
+      || hasCamelCaseImplementationToken(line, { designVocab })
+      || hasAllCapsAcronymToken(line, { designVocab })
+    ) {
       failures.push(`Implementation-heavy wording found in action step: ${line}`);
     }
   }
@@ -952,6 +1007,44 @@ export function validateExecutableSteps(content) {
   }
 
   return { ok: failures.length === 0, failures, warnings: [] };
+}
+
+// Validates that every identifier in the per-feature design vocabulary (extracted
+// from design_contracts_<feature-id>.md by lib/designVocabulary.mjs) appears
+// verbatim somewhere in the draft. This is the mechanical enforcement of the
+// INTERNAL_MODEL_PARITY lens — see references/coverage-completeness-lenses.md.
+//
+// Each missing token is reported as a warning rather than a hard failure so the
+// existing rubric flow stays intact, but the Phase 5a reviewer rubric requires
+// zero warnings before marking the lens "pass" (see references/review-rubric-phase5a.md).
+//
+// When designVocab is null / empty the check is a no-op — features without
+// design_contracts (older runs, simple UI tweaks) are unaffected.
+export function validateInternalStateInvariants(content, options = {}) {
+  const { designVocab = null } = options;
+  if (!designVocab || designVocab.size === 0) {
+    return { ok: true, failures: [], warnings: [] };
+  }
+  const text = normalizeContent(content);
+  const missing = [];
+  for (const token of designVocab) {
+    if (!text.includes(token)) {
+      missing.push(token);
+    }
+  }
+  if (missing.length === 0) {
+    return { ok: true, failures: [], warnings: [] };
+  }
+  const sample = missing.slice(0, 12).join(', ');
+  const more = missing.length > 12 ? ` (+${missing.length - 12} more)` : '';
+  return {
+    ok: true,
+    failures: [],
+    warnings: [
+      `Internal-state invariants missing from draft (${missing.length}/${designVocab.size}): ${sample}${more}. Each token is a design_contracts identifier the draft must assert verbatim — see references/coverage-completeness-lenses.md INTERNAL_MODEL_PARITY.`,
+    ],
+    missingTokens: missing,
+  };
 }
 
 export function validateXMindMarkHierarchy(content) {
@@ -2342,6 +2435,18 @@ export const COVERAGE_COMPLETENESS_LENSES = [
     name: 'Cross-boundary reference clearing',
     question:
       'When cross-references span a boundary the feature does not preserve on copy/move (cross-layout, cross-page, cross-container), are the references explicitly cleared on the destination with no broken-reference indicator?',
+  },
+  {
+    id: 'NEGATIVE_OF_POSITIVE',
+    name: 'Negative variant of every positive rule',
+    question:
+      'For every positive rule the design enumerates ("rule R applies in context X"), is there an explicit scenario in a non-X context asserting that R does NOT apply?',
+  },
+  {
+    id: 'CROSS_REF_FAMILY_ENUMERATION',
+    name: 'Enumerate every cross-reference family on the surface',
+    question:
+      'When the feature touches an entity that holds multiple distinct families of cross-references (targets, legend associations, vis-as-filter bindings, formula deps), does the draft enumerate every family the surface admits — not just the one most prominently named in the design?',
   },
 ];
 

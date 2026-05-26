@@ -69,7 +69,9 @@ import {
   lintGestureShorthand,
   validateAcceptanceCriteriaCoverageAudit,
   validateCoverageCompletenessLensAudit,
+  validateInternalStateInvariants,
 } from './qaPlanValidators.mjs'
+import { loadDesignVocabulary } from './designVocabulary.mjs'
 import {
   buildPhase1Agents,
   buildSinglePhaseAgent,
@@ -850,10 +852,12 @@ async function postValidatePhase3(featureId, runDir, state) {
 async function postValidatePhase4a(featureId, runDir, state, phaseDurationMs = 0) {
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase4a')
   const content = await readRequiredText(draftPath)
+  const designVocab = await loadDesignVocabulary(runDir, featureId)
   await runValidations('phase4a', runDir, [
     { label: 'phase4a round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4a', producedDraftPath: draftPath, expectedDraftPath: '' }) },
     { label: 'phase4a subcategory draft', result: validatePhase4aSubcategoryDraft(content, buildDesignValidationContext(state.task)) },
-    { label: 'phase4a draft', result: validateExecutableSteps(content) },
+    { label: 'phase4a draft', result: validateExecutableSteps(content, { designVocab }) },
+    { label: 'phase4a internal state invariants', result: validateInternalStateInvariants(content, { designVocab }) },
     { label: 'phase4a journey synthesis table', result: validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }) },
     { label: 'phase4a draft usage section', result: validateNoDraftUsageSection(content) },
   ])
@@ -886,6 +890,7 @@ async function postValidatePhase4b(runDir, state) {
     readRequiredText(draftPath),
   ])
   const content = await autoStripDeadFixtures(draftPath, rawContent, 'phase4b')
+  const designVocab = await loadDesignVocabulary(runDir, featureId)
   await runValidations('phase4b', runDir, [
     { label: 'phase4b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
     { label: 'phase4b coverage preservation', result: validateDraftCoveragePreservation(beforeContent, content, { allowTopLayerChange: true }) },
@@ -893,7 +898,8 @@ async function postValidatePhase4b(runDir, state) {
     { label: 'phase4b category layering', result: validatePhase4bCategoryLayering(content, buildDesignValidationContext(state.task)) },
     { label: 'phase4b canonical layer completeness', result: validateCanonicalLayerCompleteness(content, buildCanonicalCompletenessContext(state.task)) },
     { label: 'phase4b hierarchy', result: validateXMindMarkHierarchy(content) },
-    { label: 'phase4b executable steps', result: validateExecutableSteps(content) },
+    { label: 'phase4b executable steps', result: validateExecutableSteps(content, { designVocab }) },
+    { label: 'phase4b internal state invariants', result: validateInternalStateInvariants(content, { designVocab }) },
     { label: 'phase4b e2e minimum', result: validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }) },
     { label: 'phase4b draft usage section', result: validateNoDraftUsageSection(content) },
     { label: 'phase4b pre-requisites', result: validatePreRequisitesPlan(content) },
@@ -987,6 +993,7 @@ async function postValidatePhase5a(featureId, runDir, state) {
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const acAudit = validateAcceptanceCriteriaCoverageAudit(reviewNotesContent)
+  const designVocab = await loadDesignVocabulary(runDir, featureId)
   await runValidations('phase5a', runDir, [
     { label: 'phase5a context coverage audit', result: validateContextCoverageAudit(reviewNotesContent, auditReqs, {
       requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
@@ -997,7 +1004,8 @@ async function postValidatePhase5a(featureId, runDir, state) {
     { label: 'phase5a artifact inventory coverage', result: validateArtifactInventoryCoverage(reviewNotesContent) },
     { label: 'phase5a journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent) },
     { label: 'phase5a review delta', result: validateReviewDelta(reviewDeltaContent) },
-    { label: 'phase5a executable steps', result: validateExecutableSteps(afterContent) },
+    { label: 'phase5a executable steps', result: validateExecutableSteps(afterContent, { designVocab }) },
+    { label: 'phase5a internal state invariants', result: validateInternalStateInvariants(afterContent, { designVocab }) },
     { label: 'phase5a round progression', result: roundProgression },
     { label: 'phase5a acceptance gate', result: validatePhase5aAcceptanceGate(reviewNotesContent, reviewDeltaContent, roundProgression.failures, {
       unsatisfiedBlockingRequirements: collectUnsatisfiedBlockingRequirements(requestFulfillment),
@@ -1043,9 +1051,10 @@ async function postValidatePhase5b(featureId, runDir, state) {
   }
 
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
+  const designVocab = await loadDesignVocabulary(runDir, featureId)
   await runValidations('phase5b', runDir, [
     { label: 'phase5b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
-    { label: 'phase5b executable steps', result: validateExecutableSteps(afterContent) },
+    { label: 'phase5b executable steps', result: validateExecutableSteps(afterContent, { designVocab }) },
     { label: 'phase5b reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, afterContent) },
     { label: 'phase5b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent) },
     { label: 'phase5b checkpoint audit', result: validateCheckpointAudit(checkpointAuditContent, {
@@ -1088,6 +1097,7 @@ async function postValidatePhase6(runDir, state) {
   const draftContent = await autoStripDeadFixtures(draftPath, rawDraftContent, 'phase6')
   const qualityDeltaContent = await readRequiredText(qualityDeltaPath)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
+  const designVocab = await loadDesignVocabulary(runDir, featureId)
 
   const advisoryCtx6 = { run: state.run, phaseId: 'phase6' }
   await runValidations('phase6', runDir, [
@@ -1095,7 +1105,8 @@ async function postValidatePhase6(runDir, state) {
     { label: 'phase6 reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, draftContent), advisoryContext: advisoryCtx6 },
     { label: 'phase6 journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, draftContent), advisoryContext: advisoryCtx6 },
     { label: 'phase6 final layering', result: validateFinalLayering(draftContent, { minScenariosPerCanonical: 2, coverageLedger }), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 executable steps', result: validateExecutableSteps(draftContent), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 executable steps', result: validateExecutableSteps(draftContent, { designVocab }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 internal state invariants', result: validateInternalStateInvariants(draftContent, { designVocab }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 hierarchy', result: validateXMindMarkHierarchy(draftContent), advisoryContext: advisoryCtx6 },
     { label: 'phase6 e2e minimum', result: validateE2EMinimum(draftContent, {
       featureClassification: resolveFeatureClassification(state.task),

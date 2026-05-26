@@ -114,6 +114,29 @@ This lens is the dangling-reference cleanup question. A copy / move that takes t
 
 **Worked example.** A "duplicate report to another workspace" feature where the report has cross-references to data sources, calculated columns, and saved filters. Plan must assert that when the workspace boundary excludes the references, the destination copy lands with cleared references and no broken-reference error indicator.
 
+### 8. NEGATIVE_OF_POSITIVE — Negative variant of every positive rule
+
+**Question.** For every **positive rule** the design enumerates ("rule R applies in context X"), is there an explicit scenario in a non-X context asserting that **R does NOT apply**?
+
+The planner reliably covers the positive cell ("Y holds when X is true") but skips the corresponding negative cell ("Y does NOT hold when X is false"). The risk: a regression that fires the rule unconditionally — or never fires it — still passes the positive scenario, because the only place R is observable is the X context the plan already exercises. The negative case is the only assertion that distinguishes a correctly-conditioned rule from an always-on / never-on bug.
+
+**Applicability heuristic.** Applies whenever the design says "when X then Y" or "if X then Y" — the inverse phrasing ("when not-X then not-Y", or "in the absence of X, Y does not fire") is a separate testable cell. Common shapes:
+- "the 20px offset applies on same-panel destinations" ↔ "no offset on cross-panel destinations"
+- "the new menu entry appears when the unit is grouped" ↔ "the new menu entry is absent on standalone units"
+- "a new group container wraps the copies on a group operation" ↔ "no group container wraps a single-unit operation"
+
+**Worked example.** A "convert table to chart" feature where the design says "the chart toolbar appears once a column selection exists". Plan must cover: column selection present → toolbar appears (positive); no column selection → toolbar absent (negative); selection cleared after creation → toolbar disappears again (negative-after-positive).
+
+### 9. CROSS_REF_FAMILY_ENUMERATION — Enumerate every cross-reference family on the surface
+
+**Question.** When the feature touches an entity that holds **multiple distinct families of cross-references** (selector→viz targets, legend associations, vis-as-filter bindings, panel-stack member links, formula-cell dependencies), does the draft enumerate **every family** the surface admits — not just the one most prominently named in the design?
+
+The planner reliably covers the cross-reference family the design author named explicitly. The risk: the same operation also mutates other cross-reference families on the same surface that the design did not call out (because the design author treated them as "obvious" or didn't realize they share the path). A copy / move that correctly remaps Family A but breaks Family B is silently shipped.
+
+**Applicability heuristic.** Applies whenever the draft enumerates ONE cross-reference family in its remap / clear scenarios. Trigger: search the surface for parallel families — does the same container type also hold legends, vis-as-filter bindings, formula deps, layout anchors? Each parallel family gets its own remap-or-clear scenario set, mirroring the named family.
+
+**Worked example.** A "copy a chart with its legend" feature where the design names legend-association remapping. Plan must cover that family AND any parallel cross-reference families the surface supports: vis-as-filter bindings (when one chart filters another), formula-cell dependencies (when a chart cell references another cell), shared-axis bindings (when two charts share an axis). For each family, mirror the remap / clear / partial branches the design used for the named family.
+
 ## Anti-patterns the lens audit catches
 
 | Symptom in the draft | Lens that should have caught it |
@@ -125,6 +148,8 @@ This lens is the dangling-reference cleanup question. A copy / move that takes t
 | Undo covered for operation A — but operation B on the same surface has no undo scenario | PATH_PARITY |
 | Container operation tested — but no negative test that unit operation stays unit-scoped | UNIT_VS_CONTAINER |
 | Copy operation tested with all references inside the boundary — but no test of references-outside-boundary that should be cleared | CROSS_BOUNDARY_REF_CLEARING |
+| Positive rule "X applies in context Y" tested — but no negative scenario asserting X does NOT apply outside Y | NEGATIVE_OF_POSITIVE |
+| Cross-reference family A (e.g. selector→viz target) is remapped — but parallel families on the same surface (legend associations, vis-as-filter bindings) are not enumerated | CROSS_REF_FAMILY_ENUMERATION |
 
 ## Worked audit example
 

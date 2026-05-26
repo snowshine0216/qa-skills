@@ -1,5 +1,86 @@
 # Changelog
 
+## [0.15.10.0] - 2026-05-26
+
+### Added
+- **`qa-plan-orchestrator` design vocabulary enforcement** — closes the
+  model-state attrition gap where backticked identifiers from
+  `design_contracts_<feature-id>.md` (e.g. `layoutMode`, `box.m`,
+  `VirtualGroup`, `onPanelCreated`, `defn.gi`) were stripped at leaf depth
+  by the camelCase / acronym / implementation-token bans. New module
+  `scripts/lib/designVocabulary.mjs` extracts every backticked identifier
+  from the design contracts file into a per-feature vocabulary; the
+  validator now exempts those tokens at leaf depth (cascading through
+  `validateExecutableSteps` and a new `validateInternalStateInvariants`
+  check that warns on any vocab token missing from the draft). Phase 4a
+  prompt adds a `DESIGN-VOCABULARY EXEMPTION` section telling the drafter
+  the tokens are PERMITTED and MANDATORY at leaf depth. Phase 5a rubric
+  mechanically enforces `INTERNAL_MODEL_PARITY = pass` only when every
+  vocab token grep-matches in the draft. Generic: features without
+  `design_contracts_<feature-id>.md` get an empty vocab and the existing
+  bans remain in force — no regression for older runs.
+- **Two new Phase 5a completeness lenses**:
+  - `NEGATIVE_OF_POSITIVE` — for every positive rule "X applies in context
+    Y", require an explicit negative scenario "X does NOT apply outside Y".
+    Catches the regression where the only place a rule is observable is
+    its positive context, so an always-on / never-on bug silently passes.
+  - `CROSS_REF_FAMILY_ENUMERATION` — when the feature touches an entity
+    that holds multiple cross-reference families (selector→viz targets,
+    Global Legend associations, Vis-as-Filter bindings, formula
+    dependencies), require enumeration of every family on the surface,
+    not just the one most prominently named in the design.
+  Both are registered in `COVERAGE_COMPLETENESS_LENSES`; the lens audit
+  table now has 9 rows (was 7).
+- **Mandatory `## Internal State Invariants` section in the coverage
+  ledger** (Phase 3): one row per `design_contracts` category-C row,
+  citing the state variable verbatim and the originating CT row. Acts as
+  an unambiguous coverage manifest for the drafter and a mechanical
+  checklist for the Phase 5a reviewer's INTERNAL_MODEL_PARITY lens.
+
+### Changed
+- **`validateExecutableSteps` accepts `{ designVocab }`** — the camelCase
+  ban exempts tokens that match the per-feature vocabulary (whole word,
+  edge-stripped, dotted-prefix, or sub-token inside a compound word).
+  Implementation-token substring bans (e.g. "service") are sheltered when
+  every matching whitespace-bounded word is a vocab match. Added a
+  kebab-segment exception so product-facing tag names (Pendo tags,
+  analytics event names, CSS classes) that contain an embedded camelCase
+  run no longer trip the ban — internal JS/TS identifiers never contain
+  hyphens.
+- **Phase 4a / 4b / 5a / 5b / 6 post-validators** now load the design
+  vocabulary once per phase and thread it through `validateExecutableSteps`
+  plus the new `validateInternalStateInvariants` check. Missing-token
+  warnings surface in the per-phase advisory log and the lens audit
+  cannot mark `INTERNAL_MODEL_PARITY = pass` while warnings exist.
+- **Phase 4a prompt** drops the contradiction between "treat every CT row
+  as a testable assertion" and "do not use camelCase identifiers at leaf
+  depth". `collectFeatureScopedTokens` subtracts the design vocabulary
+  from the auto-generated "do not use verbatim" list so the prompt no
+  longer tells the drafter to translate a backticked CT-row identifier
+  into prose.
+- **`references/phase3-contract.md`, `references/phase4a-contract.md`,
+  `references/review-rubric-phase5a.md`, `references/coverage-completeness-lenses.md`**
+  updated to describe the design-vocabulary mechanism, the new mandatory
+  ledger section, the two new lenses, and the mechanical INTERNAL_MODEL_PARITY
+  enforcement.
+
+### Why
+A plan-vs-plan audit of the BCED-4819 QA plan against a reference
+copy-group plan surfaced 23 gaps (12 missing + 11 partially covered)
+dominated by lost model-state assertions: the design doc named explicit
+internal contracts (`layoutMode === 1`, `box.m === 'm'`, float-tree init
+ordering, `VirtualGroup` registration) that the Phase 4a drafter
+translated into UI-behavioral language ("the new panel is in free-form
+layout mode") under instruction from the camelCase ban — and the Phase 5a
+reviewer accepted the behavioral evidence as model-state coverage,
+hallucinating a `INTERNAL_MODEL_PARITY = pass`. After applying the fixes,
+the same plan-vs-plan audit drops to **0 missing + 0 partial** (62
+covered, 4 intentionally skipped). The mechanism is keyed off
+`design_contracts_<feature-id>.md` so it generalizes to every feature
+without per-feature hardcoding; a sample of 5 other features showed 0%
+survival of design-named identifiers in the final plan today, so the
+same fix lifts coverage across the suite going forward.
+
 ## [0.15.9.0] - 2026-05-26
 
 ### Added

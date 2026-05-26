@@ -15,11 +15,13 @@ const validSection = `## Coverage Completeness Lens Audit
 | PATH_PARITY | Path parity | yes | jira.md AC8 lists undo paths | none | pass |
 | UNIT_VS_CONTAINER | Unit-vs-container distinction | yes | confluence.md §3.5 names both menus | none | pass |
 | CROSS_BOUNDARY_REF_CLEARING | Cross-boundary reference clearing | yes | confluence.md §3.6 names layouts | none | pass |
+| NEGATIVE_OF_POSITIVE | Negative variant of every positive rule | yes | confluence.md §3.7 enumerates positive rules | none | pass |
+| CROSS_REF_FAMILY_ENUMERATION | Enumerate every cross-reference family on the surface | yes | confluence.md §3.8 names one family; surface admits parallel families | none | pass |
 `
 
 describe('validateCoverageCompletenessLensAudit', () => {
-  it('exports the canonical lens list with 7 entries', () => {
-    expect(COVERAGE_COMPLETENESS_LENSES).toHaveLength(7)
+  it('exports the canonical lens list with 9 entries', () => {
+    expect(COVERAGE_COMPLETENESS_LENSES).toHaveLength(9)
     const ids = COVERAGE_COMPLETENESS_LENSES.map((l) => l.id)
     expect(ids).toEqual([
       'SET_MEMBERSHIP',
@@ -29,6 +31,8 @@ describe('validateCoverageCompletenessLensAudit', () => {
       'PATH_PARITY',
       'UNIT_VS_CONTAINER',
       'CROSS_BOUNDARY_REF_CLEARING',
+      'NEGATIVE_OF_POSITIVE',
+      'CROSS_REF_FAMILY_ENUMERATION',
     ])
   })
 

@@ -46,10 +46,22 @@ Do not introduce canonical top-layer grouping in this phase.
 
 - Any explicit banned token (`service`, `bridge api`, `bridge function`, `internal api`, `hook`, `sdk`, `renderproxy`, `updatefuncreactcomponent`) — case-insensitive substring match.
 - Any of the all-caps acronyms `DOM`, `API`, `CSS`, `SDK`, `XSS` as a whole word.
-- Any whitespace-bounded token matching the camelCase heuristic `/[a-z]+[A-Z][A-Za-z0-9]+/` (lowercase run → uppercase letter → more letters/digits — e.g. `VirtualGroup`, `responsiveBehavior`). The allowlist is `CAMEL_CASE_PRODUCT_NAME_ALLOWLIST` in `qaPlanValidators.mjs`; consult that constant for the authoritative set. Brands not on that list (e.g. `PowerBI`, `OneDrive`) are NOT exempt — they are rejected at leaf depth.
+- Any whitespace-bounded token matching the camelCase heuristic `/[a-z]+[A-Z][A-Za-z0-9]+/` (lowercase run → uppercase letter → more letters/digits — e.g. `responsiveBehavior`). The allowlist is `CAMEL_CASE_PRODUCT_NAME_ALLOWLIST` in `qaPlanValidators.mjs`; consult that constant for the authoritative set. Brands not on that list (e.g. `PowerBI`, `OneDrive`) are NOT exempt — they are rejected at leaf depth.
 - The other exception is the **fixture-name convention** `/^[A-Z]{2,}(_[A-Za-z0-9]+)+$/` — tokens like `FX_MultiPageDashboard`, `USR_DashboardDesigner`, `PV_RemoveControl_Single`, `ENV_LibraryWeb2607`, `DSH_BasicGrid` are permitted at leaf depth so scenarios can reference fixture rows verbatim. The dead-fixture sweep (`stripDeadFixtures.mjs`) only keeps a `## Pre-Requisites` row when its name appears somewhere in the draft body; verbatim leaf-step references are the mechanism that protects fixtures from being stripped.
 
 Translation rule: rewrite implementation identifiers as user-observable language at leaf depth. Reserve the identifier for the subcategory title at indent 4 if it must appear at all.
+
+## Design-Vocabulary Exemption (model-state assertions)
+
+The orchestrator extracts a per-feature **design vocabulary** from `design_contracts_<feature-id>.md` — every identifier the design author wrapped in backticks (mode flags, named registries, lifecycle hooks, dotted paths, enum members). These tokens describe internal-state contracts the design promises will hold after the operation runs. The mechanism is implemented in `lib/designVocabulary.mjs` and threaded into the validator via the `{ designVocab }` option.
+
+The validator AUTO-EXEMPTS these tokens from the camelCase / all-caps bans at leaf depth. The drafter MUST take the inverse responsibility:
+
+- **Permitted at leaf depth.** Use the vocabulary token verbatim when asserting an internal-state invariant. Backticks are recommended; not required for the validator pass.
+- **Mandatory coverage.** Every vocabulary token MUST appear verbatim somewhere in the draft. `validateInternalStateInvariants` runs after the ordinary leaf check and surfaces missing tokens as warnings — Phase 5a's INTERNAL_MODEL_PARITY lens refuses to mark `pass` while any vocabulary token is missing.
+- **Model-state form lives alongside UI-observable form, not in place of it.** A UI assertion ("the new panel is in free-form layout mode") covers the user-visible regression; a model-state assertion (`` `layoutMode` `` equals 1 before the first `` `insertNewBox` `` call) catches the silent-render regression where the panel renders right but downstream operations break. Both are required.
+
+Generic across features: a feature without `design_contracts_<feature-id>.md` has an empty vocabulary, the exemption is a no-op, and the existing camelCase ban remains in force.
 
 ## Journey Synthesis Table Format
 

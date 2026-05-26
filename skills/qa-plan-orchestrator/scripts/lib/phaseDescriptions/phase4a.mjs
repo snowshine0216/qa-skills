@@ -79,7 +79,32 @@ Banned implementation tokens (validateExecutableSteps at qaPlanValidators.mjs:81
 - "renderproxy", "updatefuncreactcomponent"
 And the following all-caps acronyms ANYWHERE in leaf lines: DOM, API, CSS, SDK, XSS. Spell them out ("document object", "programmatic entry point", "style sheet", "software development kit", "cross-site scripting") or remove the detail entirely.
 
-ADDITIONALLY — camelCase heuristic: any whitespace-bounded token at leaf depth that matches the regex \`/[a-z]+[A-Z][A-Za-z0-9]+/\` (a lowercase run, then an uppercase letter, then more letters/digits — e.g. \`VirtualGroup\`, \`responsiveBehavior\`, \`onItemClick\`) is rejected as implementation-heavy wording. The allowlist is defined in \`CAMEL_CASE_PRODUCT_NAME_ALLOWLIST\` in qaPlanValidators.mjs — it currently contains Apple product names (iPhone/iPad/macOS/iCloud/iMessage/iWatch and the mobile platform), MicroStrategy, well-known brands (eBay/LinkedIn/GitHub/YouTube/PowerPoint/OpenAI/ChatGPT), and language/database names (JavaScript/TypeScript/PostgreSQL/MySQL/MongoDB). Anything outside that set fails even if it is not in the explicit banned list above. Brands NOT in the allowlist (e.g. \`PowerBI\`, \`OneDrive\`) will be rejected — check qaPlanValidators.mjs before assuming a brand is permitted. If you need to reference an internal identifier like \`VirtualGroup\` at leaf depth, rewrite as user-observable language ("the virtual-group header", "the group container three-dot menu").
+ADDITIONALLY — camelCase heuristic: any whitespace-bounded token at leaf depth that matches the regex \`/[a-z]+[A-Z][A-Za-z0-9]+/\` (a lowercase run, then an uppercase letter, then more letters/digits — e.g. \`responsiveBehavior\`, \`onItemClick\`) is rejected as implementation-heavy wording. The allowlist is defined in \`CAMEL_CASE_PRODUCT_NAME_ALLOWLIST\` in qaPlanValidators.mjs — it currently contains Apple product names (iPhone/iPad/macOS/iCloud/iMessage/iWatch and the mobile platform), MicroStrategy, well-known brands (eBay/LinkedIn/GitHub/YouTube/PowerPoint/OpenAI/ChatGPT), and language/database names (JavaScript/TypeScript/PostgreSQL/MySQL/MongoDB). Anything outside that set fails even if it is not in the explicit banned list above. Brands NOT in the allowlist (e.g. \`PowerBI\`, \`OneDrive\`) will be rejected — check qaPlanValidators.mjs before assuming a brand is permitted. If you need to reference a non-vocabulary internal identifier at leaf depth, rewrite as user-observable language ("the virtual-group header", "the group container three-dot menu").
+
+## DESIGN-VOCABULARY EXEMPTION (model-state invariants are FIRST-CLASS assertions)
+
+This rule overrides the camelCase / all-caps bans above for one specific case. The orchestrator extracts a per-feature **design vocabulary** from \`${runDir}/context/design_contracts_${featureId}.md\` — every identifier the design author wrapped in backticks (mode flags like \`layoutMode\`, named registries like \`VirtualGroup\`, lifecycle hooks like \`onPanelCreated\`, dotted paths like \`box.m\` or \`defn.gi\`, enum members like \`EnumCopyMoveTypes.SELECTOR\`). These tokens describe internal-state contracts the design promises will hold after the operation runs. The validator AUTO-EXEMPTS these tokens from the camelCase / all-caps bans at leaf depth.
+
+**Two consequences for this draft:**
+
+1. **Permitted at leaf depth.** When asserting an internal-state invariant, use the vocabulary token verbatim — do NOT translate it into prose. Backticks are recommended for readability but not required. Worked example:
+
+       * <P1> [internal] After Copy Group to a New Panel, the destination is configured for the target layout
+           - Sign in as USR_Author with ENV_NetworkInspector and open DSH_FreeformGroup12 in design mode
+               - Right-click within the free-form group body and Copy Group to New Panel
+                   - Inspect the destination panel node in the dashboard model
+                       - The destination panel has \`layoutMode\` equal to 1
+                       - The destination panel has \`box.m\` equal to 'm'
+                       - The destination panel has an initialized float group tree before any unit-add deltas are applied
+                       - A \`VirtualGroup\` wrapper is registered for the new group node
+
+   Each leaf assertion above contains a backticked vocabulary token; the validator passes those lines.
+
+2. **MANDATORY coverage.** The post-validator runs a separate "internal state invariants" check that scans the draft for every vocabulary token and reports any token that is absent. Every token MUST appear verbatim somewhere in the draft — typically inside the leaf assertion of a model-state scenario, or in a subcategory title naming that invariant. If you cannot find a way to assert the token as a verification leaf, place the token inside the scenario title at indent 4 and add a leaf-level assertion that describes the observable effect of that invariant holding.
+
+**Rule of thumb for translating a CT row:**
+- If the CT row's \`testable_assertion\` references a backticked identifier from the design vocabulary, the scenario MUST cite the identifier verbatim — not a behavioral substitute. (e.g., do NOT replace "Assert \`layoutMode === 1\`" with "the new panel is in free-form layout mode" — both are needed but the model-state form is the one that prevents silent-render regressions.)
+- If the CT row's \`testable_assertion\` does NOT reference a vocabulary token, the existing user-observable translation rule still applies.
 
 Fixture-name exception: tokens matching the fixture-name convention \`/^[A-Z]{2,}(_[A-Za-z0-9]+)+$/\` (e.g. \`FX_MultiPageDashboard\`, \`USR_DashboardDesigner\`, \`PV_RemoveControl_Single\`, \`ENV_LibraryWeb2607\`, \`DSH_BasicGrid\`) ARE PERMITTED at leaf depth. Use them verbatim when the leaf step needs to identify a specific fixture row declared in \`## Pre-Requisites\` — the dead-fixture sweep (\`stripDeadFixtures.mjs\`) only keeps a fixture row when its name appears somewhere in the draft body, so verbatim references at leaf depth are the mechanism that prevents fixtures from being stripped. (Prefer role-language at leaf depth when the scenario does not need to disambiguate which specific fixture is used — keep fixture identifiers for scenarios that actually depend on the specific shape.)
 

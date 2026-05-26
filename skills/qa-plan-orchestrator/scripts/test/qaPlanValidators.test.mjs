@@ -24,6 +24,7 @@ import {
   parseJourneySynthesisTableRows,
   validateNoDraftUsageSection,
   validatePhase4aSubcategoryDraft,
+  validateInternalStateInvariants,
 } from '../lib/qaPlanValidators.mjs'
 
 // ---------------------------------------------------------------------------
@@ -1215,6 +1216,86 @@ describe('validateExecutableSteps — all-caps acronym detection', () => {
     ].join('\n') + '\n'
     const { failures } = validateExecutableSteps(content)
     expect(failures.every((f) => !f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// validateExecutableSteps — design vocabulary exemption
+// ---------------------------------------------------------------------------
+
+describe('validateExecutableSteps — design vocabulary exemption', () => {
+  const wrapStep = (text) => [
+    '- Core Functional Flows',
+    '    * A sub category',
+    '        - A scenario <P1>',
+    `            - ${text}`,
+    '                - Verify the expected outcome is visible',
+  ].join('\n') + '\n'
+
+  it('flags camelCase identifiers when no design vocab is supplied', () => {
+    const content = wrapStep('Assert layoutMode equals 1 on the new panel')
+    const { failures } = validateExecutableSteps(content)
+    expect(failures.some((f) => f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+
+  it('exempts a camelCase identifier when present in the design vocabulary', () => {
+    const content = wrapStep('Assert `layoutMode` equals 1 on the new panel')
+    const designVocab = new Set(['layoutMode'])
+    const { failures } = validateExecutableSteps(content, { designVocab })
+    expect(failures.every((f) => !f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+
+  it('exempts a dotted-path identifier when its prefix is in the design vocabulary', () => {
+    const content = wrapStep('Assert `box.m` equals m on the destination')
+    const designVocab = new Set(['box.m'])
+    const { failures } = validateExecutableSteps(content, { designVocab })
+    expect(failures.every((f) => !f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+
+  it('still flags unrelated camelCase identifiers even when a vocab is provided', () => {
+    const content = wrapStep('Assert someUnrelatedThing fires correctly')
+    const designVocab = new Set(['layoutMode'])
+    const { failures } = validateExecutableSteps(content, { designVocab })
+    expect(failures.some((f) => f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+
+  it('exempts an all-caps acronym when it is in the design vocabulary', () => {
+    const content = wrapStep('Assert the API returns a 200 status code')
+    const designVocab = new Set(['API'])
+    const { failures } = validateExecutableSteps(content, { designVocab })
+    expect(failures.every((f) => !f.includes('Implementation-heavy wording'))).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// validateInternalStateInvariants
+// ---------------------------------------------------------------------------
+
+describe('validateInternalStateInvariants', () => {
+  it('returns ok with no warnings when designVocab is absent', () => {
+    const result = validateInternalStateInvariants('any content')
+    expect(result.ok).toBe(true)
+    expect(result.warnings.length).toBe(0)
+  })
+
+  it('returns ok with a warning when tokens are missing from the draft', () => {
+    const draft = 'Assert layoutMode works'
+    const designVocab = new Set(['layoutMode', 'box.m', 'VirtualGroup'])
+    const result = validateInternalStateInvariants(draft, { designVocab })
+    expect(result.ok).toBe(true)
+    expect(result.warnings.length).toBe(1)
+    expect(result.warnings[0]).toContain('box.m')
+    expect(result.warnings[0]).toContain('VirtualGroup')
+    expect(result.warnings[0]).not.toContain('layoutMode')
+    expect(result.missingTokens).toEqual(['box.m', 'VirtualGroup'])
+  })
+
+  it('returns ok with no warnings when every token is present', () => {
+    const draft = 'Assert layoutMode and box.m and VirtualGroup all appear'
+    const designVocab = new Set(['layoutMode', 'box.m', 'VirtualGroup'])
+    const result = validateInternalStateInvariants(draft, { designVocab })
+    expect(result.ok).toBe(true)
+    expect(result.warnings.length).toBe(0)
   })
 })
 

@@ -350,10 +350,11 @@ Column header (must match exactly):
 | --- | --- | --- | --- | --- | --- |
 ```
 
-- All 7 canonical `lens_id` values MUST appear as rows. Allowed ids:
+- All 9 canonical `lens_id` values MUST appear as rows. Allowed ids:
   `SET_MEMBERSHIP`, `NEGATIVE_VISIBILITY`, `INTERNAL_MODEL_PARITY`,
   `COMPOSITION_MATRIX`, `PATH_PARITY`, `UNIT_VS_CONTAINER`,
-  `CROSS_BOUNDARY_REF_CLEARING`.
+  `CROSS_BOUNDARY_REF_CLEARING`, `NEGATIVE_OF_POSITIVE`,
+  `CROSS_REF_FAMILY_ENUMERATION`.
 - `applicable` ∈ `yes` / `no`.
   - `applicable = yes` requires a non-empty `evidence` citation pointing at a
     context artifact section that established the lens applies (e.g.
@@ -368,6 +369,32 @@ Column header (must match exactly):
     before `accept`.
 - `status = pass` means the draft already covers the lens.
 - `status = n/a` is only valid when `applicable = no`.
+
+### Mechanical INTERNAL_MODEL_PARITY enforcement
+
+`INTERNAL_MODEL_PARITY = pass` is NOT a judgment call when
+`context/design_contracts_<feature-id>.md` is present. The reviewer MUST:
+
+1. Extract the design vocabulary from `context/design_contracts_<feature-id>.md` —
+   every identifier the design author wrapped in backticks (mode flags, named
+   registries, lifecycle hooks, dotted paths, enum members).
+2. Grep the current draft for each vocabulary token verbatim.
+3. If any vocabulary token is absent from the draft, `INTERNAL_MODEL_PARITY`
+   MUST be marked `status = fail` with `gap_summary` listing the missing
+   tokens AND a paired `BF-LENS-INTERNAL_MODEL_PARITY` Blocking Finding that
+   names the specific tokens.
+4. UI-behavioral coverage ("the new panel is in free-form layout mode") does
+   NOT substitute for model-state assertions (`` `layoutMode` `` equals 1).
+   Both forms are required.
+
+The post-validation `phase5a_internal_state_invariants` check surfaces the
+same missing tokens as a warning. When that warning fires, the reviewer
+cannot mark `INTERNAL_MODEL_PARITY` as `pass` — the warning IS the evidence
+the lens fails.
+
+A feature without a `design_contracts_<feature-id>.md` file has an empty
+vocabulary; in that case the reviewer may mark `INTERNAL_MODEL_PARITY =
+applicable=no` with the absence of design_contracts as the cited evidence.
 
 See `references/coverage-completeness-lenses.md` for the full lens definitions,
 applicability heuristics, and a worked audit example.
