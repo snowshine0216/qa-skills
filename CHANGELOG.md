@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.15.11.0] - 2026-05-27
+
+### Added
+- **`eks-env` — `eks-init-status` script** for diagnosing stuck library /
+  mobile bootstrap Jobs after upgrades. Common failure mode: the
+  `persistent-files-processor` runs `cp -a images/.` onto the NFS PVC
+  while NFS is still saturated from a preceding
+  `iserver-post-upgrade-work` recursive fsGroup chown. The `cp` crawls
+  at <100 KB/s with `wchan` showing `rpc_wait_bit_killable` /
+  `nfs_wait_bit_killable`, and dependent library / mobile deployment
+  pods stay at `Init:5/6` waiting on `init-job-check`. The new script
+  samples `/proc/<cp>/io` twice over 5s to compute real throughput,
+  reads kernel wait channel, compares src vs dst byte totals to detect
+  the "data fully copied, stuck on attribute SETATTRs" case, and emits
+  a verdict (`PROGRESSING` / `SLOW` / `HUNG_ON_METADATA` / `HUNG`).
+  When `HUNG`, it prompts before deleting the Job pod (supports
+  `--yes` / `--no-prompt` for non-interactive runs). Includes the
+  "deleting wastes work" gotcha — `migrate-web-applications` wipes the
+  target dir on every Job retry so cp always restarts from byte 0.
+
+### Changed
+- **`eks-env` — `eks-doctor` extended** with an "Init Jobs" section that
+  flags non-Complete library / mobile init Jobs and routes the user to
+  `eks-init-status` for the deep diagnostic.
+- **`eks-env` — `references/debug.md`** adds "library / mobile stuck on
+  `init-job-check`" section documenting symptoms, root cause, the
+  manual `/proc` probe, remediation table per verdict, and the
+  delete-and-retry gotcha.
+- **`eks-env` — `SKILL.md`** adds the `eks-init-status` function to the
+  shell-setup block, daily-usage examples, a Reference table row, and
+  a Notes bullet describing the failure mode and the "don't kill a
+  SLOW cp" gotcha.
+
 ## [0.15.10.0] - 2026-05-26
 
 ### Added

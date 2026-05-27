@@ -230,6 +230,32 @@ else
   printf '%s\n' "$NOT_READY" | head -10 | awk '{printf "    %-60s %s\n", $1, $2}'
 fi
 
+# --- 6b. Stuck init Jobs (library/mobile bootstrap on slow NFS) --------------
+# After an upgrade, the persistent-files-processor in library-init / mobile-init
+# Jobs copies image assets onto the NFS PVC. If iserver-post-upgrade-work just
+# spent 30-60 min doing a recursive fsGroup chown on the same PVC, NFS perf
+# collapses and the bootstrap's `cp -a images/.` step crawls. Dependent
+# library/mobile deployment pods get stuck at Init:5/6 on `init-job-check`.
+hdr "Init Jobs (library/mobile bootstrap)"
+# kubectl get jobs columns: NAME STATUS COMPLETIONS DURATION AGE
+INIT_JOB_STATE=$(kubectl get jobs -n "$NS" --no-headers 2>/dev/null \
+  | awk '$1 ~ /-(library|mobile)-init$/{print $1, $2, $3}')
+if [[ -z "$INIT_JOB_STATE" ]]; then
+  info "no library-init / mobile-init Jobs in namespace"
+else
+  NOT_DONE=$(printf '%s\n' "$INIT_JOB_STATE" | awk '$2!="Complete"{print $1}')
+  if [[ -z "$NOT_DONE" ]]; then
+    ok "library-init and mobile-init Jobs are Complete"
+  else
+    warn "init Job(s) not Complete:"
+    printf '%s\n' "$INIT_JOB_STATE" | awk '$2!="Complete"{printf "    %-50s status=%s completions=%s\n", $1, $2, $3}'
+    info "  Likely cause: bootstrap cp -a hung on slow NFS (post-upgrade fsGroup chown leftover)."
+    info "  Run: eks-init-status $NS_INPUT       (throughput, ETA, interactive recovery)"
+    info "  See: references/debug.md#common-failure-library-mobile-stuck-on-init-job-check"
+    # Not red — slow progress is normal; eks-init-status decides if intervention is warranted.
+  fi
+fi
+
 # --- 7. Operator-owned secret ownership -------------------------------------
 hdr "Operator-owned secret ownership"
 ENV_ID=$(kubectl get pods -n "$NS" --no-headers 2>/dev/null \

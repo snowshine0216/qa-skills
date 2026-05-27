@@ -195,6 +195,105 @@ These all depend on Redis. Fix Redis first (see `secret "passwords" not found` a
 
 ---
 
+## Common failure: library / mobile stuck on `init-job-check` (cp -a hung on NFS)
+
+Symptoms
+
+- Env is `OUTAGE` after an upgrade; `.status.message` mentions `library:STARTING` and / or `mstrMobile:STARTING`.
+- `mstr-env-<id>-library-<hash>-<pod>` and `mstr-env-<id>-mobile-<hash>-<pod>` are stuck at `Init:5/6` for tens of minutes. The 6th init container is `init-job-check`, looping at `Waiting for init job to finish...`.
+- The corresponding Job pods (`mstr-env-<id>-library-init-<pod>`, `mstr-env-<id>-mobile-init-<pod>`) are `Running 1/1` but never reach `Completed`. The Job itself shows `0/1` complete.
+- A separate symptom like `collabServer is CrashLoopBackOff` may be in the env status message — this is collateral, not the root cause for library being down.
+
+Root cause
+
+The `persistent-files-processor` container in each init Job runs a bash bootstrap that does `cp -a /home/mstr/MicroStrategy{Library,Mobile}/images/. /tmp/{library,mobile}/webapps/<wa-default>/images`. The target lives on a large NFS PVC (e.g. `10.16.32.101:/nfs/pvc-...`).
+
+If `mstr-env-<id>-iserver-post-upgrade-work-<pod>` just spent 30–60 minutes recursively setting fsGroup ownership on the same PVC (events show `Setting volume ownership for ... processed NNN files` with the `consider using OnRootMismatch` warning), the NFS server is saturated for several more minutes after that pod completes. The bootstrap `cp` then crawls at <100 KB/s, with the `cp` process spending most of its time in NFS RPC waits: `wchan` reads `rpc_wait_bit_killable`, `nfs_wait_bit_killable`, or `wait_on_page_bit_common`.
+
+Two flavors of "stuck":
+
+1. **SLOW** — cp is genuinely progressing (write_bytes is moving), just very slowly. Will finish on its own. ETA is `(src_bytes - dst_bytes) / current_KBps`.
+2. **HUNG_ON_METADATA** — src and dst byte counts match (data fully copied) but the `cp` process hasn't exited because `-a` is still trying to push attribute SETATTRs over a stalled NFS RPC. Stays that way indefinitely until the NFS RPC times out, which may never happen.
+
+Diagnosis
+
+```bash
+# One-shot diagnostic — verdict + throughput + ETA + interactive fix prompt
+eks-init-status <alias>
+
+# Read-only run (no deletion prompt)
+eks-init-status <alias> --no-prompt
+```
+
+Manual probe (what eks-init-status does under the hood):
+
+```bash
+export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
+NS=<namespace>
+JOB=mstr-env-<id>-library-init
+POD=$(kubectl get pod -n $NS -l job-name=$JOB --no-headers | awk '$3=="Running"{print $1}')
+
+# Find the cp PID and sample throughput over 5s. ps is NOT installed in this
+# container — go through /proc.
+kubectl exec -n $NS $POD -c persistent-files-processor -- sh -c '
+for p in /proc/[0-9]*; do
+  pid=${p#/proc/}; cmd=$(tr "\0" " " < $p/cmdline 2>/dev/null)
+  case "$cmd" in *cp*)
+    echo "pid=$pid"
+    cat $p/io | grep -E "write_bytes|wchar"
+    echo "wchan=$(cat $p/wchan)"
+    readlink $p/fd/3   # the source file currently being read
+  ;; esac
+done'
+
+# Compare source vs destination bytes — if equal, data is done and cp is
+# only stuck on attribute finalization
+kubectl exec -n $NS $POD -c persistent-files-processor -- sh -c '
+SRC=/home/mstr/MicroStrategyLibrary/images
+DST=/tmp/library/webapps/library-wa-default/images
+echo "src=$(find $SRC -type f -printf "%s\n" | awk "{s+=\$1}END{print s}")"
+echo "dst=$(find $DST -type f -printf "%s\n" | awk "{s+=\$1}END{print s}")"'
+```
+
+Remediation
+
+| Verdict | Action |
+|---|---|
+| `PROGRESSING` (>100 KB/s) | Wait. Will finish within minutes. |
+| `SLOW` (<100 KB/s, write_bytes moving) | Wait. Re-run `eks-init-status` periodically. NFS perf usually recovers within 10–30 min after `iserver-post-upgrade-work` completes. **Do not delete** — kills the in-flight cp and forces a restart from byte 0. |
+| `HUNG_ON_METADATA` (delta=0, src bytes == dst bytes) | Delete the Job pod. Data is already on disk; the next Job retry will re-copy from byte 0 (`migrate-web-applications` init container wipes the dir, so the `[ ! -d images ]` guard always re-triggers cp) but at recovered NFS speed it should complete in 1–3 min. `eks-init-status` will prompt for this. |
+| `HUNG` (delta=0, src bytes != dst bytes) | Same — delete the Job pod. The original cp is wedged in an NFS RPC that won't complete. |
+
+```bash
+# Interactive recovery (eks-init-status prompts and runs this for you):
+kubectl delete pod -n <namespace> \
+  mstr-env-<id>-library-init-<pod> \
+  mstr-env-<id>-mobile-init-<pod>
+```
+
+The Job has `backoffLimit=6`, so several retries are headroom for transient NFS issues.
+
+Why naive "delete and retry" gotcha
+
+The bootstrap script has `if [ ! -d /tmp/library/webapps/library-wa-default/images ]; then cp -a ... ; fi`. It looks idempotent — but isn't. The init container chain (`migrate-web-applications`) wipes the target directory each time the Job pod starts, so the `[ ! -d images ]` test always passes on retry and `cp` always runs from scratch. **Only delete when the cp is truly hung** — killing a SLOW cp costs you all the progress so far.
+
+Verification
+
+```bash
+# After cp completes, the Job writes /tmp/library/init_job_finished and exits 0
+kubectl get jobs -n <namespace> | grep -E '(library|mobile)-init'
+# Expected: NAME ... COMPLETIONS=1/1
+
+# library/mobile deployment pods leave Init:5/6 and start main containers
+kubectl get pods -n <namespace> | grep -E '(library|mobile)-[a-z0-9]+-[a-z0-9]+$'
+# Expected: READY moves from 1/2 to 2/2
+
+# Env status flips back to RUNNING
+kubectl get mstrenvironment <namespace> -n <namespace>
+```
+
+---
+
 ## Common failure: iserver `OUTAGE`, MSTRCtl "Load registry key failed"
 
 Symptoms
