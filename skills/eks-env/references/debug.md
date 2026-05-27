@@ -294,6 +294,258 @@ kubectl get mstrenvironment <namespace> -n <namespace>
 
 ---
 
+## Common failure: library-init / mobile-init `change-pv-owner` OOMKilled
+
+Same downstream symptom as the cp-hang case above (`library-*` deployment pod
+stuck at `Init:5/6` on `init-job-check`) but a completely different root cause
+and a completely different recovery — `eks-init-status` will report
+"no cp process running" and leave you stranded.
+
+Symptoms
+
+- Env is `OUTAGE`. `.status.errorMessage` lists `library:STARTING`.
+- The library deployment pod (`mstr-env-<id>-library-<hash>-<pod>`) is at
+  `Init:5/6` waiting on `init-job-check`.
+- The `mstr-env-<id>-library-init` **Job** shows `Failed completions=0/1`
+  (not Running) and its pods are at `Init:OOMKilled`:
+
+```bash
+kubectl get pods -n <ns> -l app=mstr-env-<id>-library-init
+# Init:OOMKilled, restart count 0, several retries until backoffLimit hit
+```
+
+- The OOMed init container is `change-pv-owner` with `exitCode: 137`:
+
+```bash
+kubectl get pod -n <ns> mstr-env-<id>-library-init-<retry> -o json \
+  | jq '.status.initContainerStatuses[] | select(.name=="change-pv-owner")'
+# state.terminated.reason: "OOMKilled", exitCode: 137
+```
+
+Root cause
+
+The bootstrap script in `change-pv-owner` runs:
+
+```sh
+find /tmp/library -path /tmp/library/storageService -prune -o -print0 \
+  | xargs -0 -n1 -P0  chown 1000:1000
+```
+
+`xargs -P0` means **unlimited concurrent processes** and `-n1` means **one
+file per chown invocation**. On a populated library PVC (~3500–4000 files)
+xargs forks thousands of chown processes simultaneously. Each transient
+chown is small (~2–3 MB resident) but the cgroup memory limit is **256 MiB**.
+The kernel OOM-kills the container at ~50–80 concurrent children.
+
+The work itself is trivial — when the files are already owned by `1000:1000`
+each chown is a no-op syscall. But xargs spawns one process per file
+**regardless of whether work is needed**, so pre-chowning the tree does NOT
+help.
+
+Why this is different from the cp-a hang flavor
+
+| | cp-a hang | change-pv-owner OOM |
+|---|---|---|
+| Failing init container | `persistent-files-processor` | `change-pv-owner` |
+| Job pod state | `Running 1/1` (hung) | `Init:OOMKilled` (failed) |
+| Job status | `0/1` (active) | `Failed completions=0/1` |
+| `eks-init-status` verdict | `HUNG` / `SLOW` / `PROGRESSING` | "no cp process running" — script can't help |
+| Root cause | NFS RPC stall from prior fsGroup chown | xargs `-P0` blowing 256 MiB cgroup limit |
+| Fix | Wait, or delete pod when truly hung | Stash + manual marker write (below) |
+
+Why operator-side reconciliation doesn't recover
+
+- The library-init Job is Helm-managed. The mstr-operator only recreates it
+  on a helm upgrade (typically triggered by a CR generation change).
+- Plain `kubectl delete job mstr-env-<id>-library-init` deletes the Job
+  permanently; the operator does NOT auto-recreate it.
+- Even if the Job were recreated with the same template, it would OOM again
+  on the same data.
+- Critically, the library **deployment** pod has its OWN `change-pv-owner`
+  init container with the SAME 256 MiB limit. The fix below makes both the
+  deployment's chown and the (would-be) Job's chown take the safe `else`
+  branch.
+
+Recovery — stash + marker write
+
+This is a 5-step manual recovery. Total time ~5 minutes. Reversible:
+nothing is deleted on the PVC.
+
+1. **Spin up a debug pod with the library PVC mounted and 2 GiB memory**
+   (uses the same image as the failing init container so seccomp/runAsUser
+   work):
+
+```bash
+export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
+NS=<namespace>
+# Find the env id (the prefix before -iserver-0):
+ENV_ID=$(kubectl get pods -n $NS --no-headers \
+  | awk '/iserver-0/{sub(/-iserver-0$/, "", $1); print $1; exit}')
+# Read the utilbox image and library PVC from the failing Job spec:
+JOB=${ENV_ID}-library-init
+IMAGE=$(kubectl get job -n $NS $JOB \
+  -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="change-pv-owner")].image}')
+PVC=$(kubectl get job -n $NS $JOB \
+  -o jsonpath='{.spec.template.spec.volumes[?(@.name=="library")].persistentVolumeClaim.claimName}')
+SUBPATH=$(kubectl get job -n $NS $JOB \
+  -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="change-pv-owner")].volumeMounts[?(@.name=="library")].subPath}')
+
+cat <<YAML | kubectl apply -n $NS -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pvc-library-helper
+spec:
+  restartPolicy: Never
+  containers:
+  - name: shell
+    image: $IMAGE
+    command: ["sleep", "3600"]
+    resources:
+      limits: { memory: 2Gi }
+      requests: { memory: 256Mi }
+    securityContext:
+      runAsUser: 0
+      capabilities: { add: ["CHOWN"] }
+    volumeMounts:
+    - { mountPath: /tmp, name: library, subPath: $SUBPATH }
+  imagePullSecrets:
+  - name: jfrog-secret
+  volumes:
+  - name: library
+    persistentVolumeClaim:
+      claimName: $PVC
+YAML
+
+kubectl wait pod/pvc-library-helper -n $NS \
+  --for=jsonpath='{.status.phase}'=Running --timeout=60s
+```
+
+2. **Stash `/tmp/library` so the bootstrap's `[ -d library ]` test returns
+   false** — this short-circuits the chown branch in both the failed Job's
+   pod template AND the library deployment's own change-pv-owner:
+
+```bash
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+kubectl exec -n $NS pvc-library-helper -- sh -c "mv /tmp/library /tmp/library-pre-fix-$TS"
+# Note the new directory name — you'll restore from it in step 4.
+echo "STASH=/tmp/library-pre-fix-$TS"
+```
+
+3. **Delete the failed Job.** The library deployment's chown step will
+   re-evaluate and take the `else` branch on its next pod-init transition:
+
+```bash
+kubectl delete job -n $NS ${ENV_ID}-library-init
+# Watch the library deployment pod progress through change-pv-owner -> file-initializer -> mstrbak-health-check
+kubectl get pod -n $NS -l app=mstr-env-<id>-library -w
+# Expected: pod reaches Init:5/6 (waiting on init-job-check)
+```
+
+4. **Restore content from the stash.** The deployment's `file-initializer`
+   step created an empty `/tmp/library/auth` — overwrite it with the backup
+   version:
+
+```bash
+STASH=/tmp/library-pre-fix-$TS    # from step 2
+kubectl exec -n $NS pvc-library-helper -- sh -c "
+  for entry in $STASH/* $STASH/.??*; do
+    [ -e \"\$entry\" ] || continue
+    name=\$(basename \"\$entry\")
+    target=/tmp/library/\$name
+    [ -e \"\$target\" ] && rm -rf \"\$target\"
+    mv \"\$entry\" \"\$target\"
+  done
+  ls -la /tmp/library
+"
+```
+
+5. **Compute and write the `init_job_finished` marker** that the deployment's
+   `init-job-check` is polling for. The expected content is literally
+   `${build_version}${image_name}${webapp_info_hash}` — extract from the
+   deployment pod's init-container args (do NOT hand-construct):
+
+```bash
+LIB_POD=$(kubectl get pod -n $NS -l app=mstr-env-<id>-library --no-headers \
+  | awk '{print $1; exit}')
+# Pull the expect_status literal directly from the init-job-check args:
+EXPECTED=$(kubectl get pod -n $NS $LIB_POD -o json \
+  | jq -r '.spec.initContainers[] | select(.name=="init-job-check") | .args[0]' \
+  | grep -oE 'expect_status="[^"]+"' \
+  | sed 's/expect_status="//; s/"$//' \
+  | sed 's/\${build_version}//; s/\${image_name}//; s/\${webapp_info}//')
+# That's a 3-piece concatenation interpolated from the same args block; build it:
+BV=$(kubectl get pod -n $NS $LIB_POD -o json \
+  | jq -r '.spec.initContainers[] | select(.name=="init-job-check") | .args[0]' \
+  | grep -oE 'build_version="[^"]+"' | sed 's/build_version="//; s/"$//')
+IN=$(kubectl get pod -n $NS $LIB_POD -o json \
+  | jq -r '.spec.initContainers[] | select(.name=="init-job-check") | .args[0]' \
+  | grep -oE 'image_name="[^"]+"' | sed 's/image_name="//; s/"$//')
+WI=$(kubectl get pod -n $NS $LIB_POD -o json \
+  | jq -r '.spec.initContainers[] | select(.name=="init-job-check") | .args[0]' \
+  | grep -oE 'webapp_info="[^"]+"' | sed 's/webapp_info="//; s/"$//')
+EXPECTED="${BV}${IN}${WI}"
+echo "marker contents: $EXPECTED"
+
+kubectl exec -n $NS pvc-library-helper -- sh -c "
+  printf '%s' '$EXPECTED' > /tmp/library/init_job_finished
+  chown 1000:1000 /tmp/library/init_job_finished
+  ls -la /tmp/library/init_job_finished
+  cat /tmp/library/init_job_finished; echo
+"
+```
+
+Within ~10 seconds the deployment pod's `init-job-check` reads the marker,
+matches the expected string, exits 0, and the library main container
+starts.
+
+Verification
+
+```bash
+kubectl get pod -n $NS -l app=mstr-env-<id>-library
+# Expected: 2/2 Running (istio-proxy + library main)
+
+kubectl get mstrenvironment $NS -n $NS
+# Expected: library no longer in errorMessage. Status may still show
+# SERVICE_DISRUPTION if other services (universalSemantic, coordinator, etc.)
+# remain broken — those are independent failures.
+
+# Clean up the debug pod:
+kubectl delete pod pvc-library-helper -n $NS
+# The stash directory /tmp/library-pre-fix-<TS> is now empty (contents moved
+# back in step 4) — it persists on the PVC but takes ~0 bytes. Optionally
+# clean it up via another exec.
+```
+
+Why this is safe
+
+- `/tmp/library` content is preserved throughout (step 2 moves, step 4 moves
+  back). At most ~10 seconds where the deployment's `file-initializer` sees
+  an empty dir and mkdirs the skeleton.
+- The marker contents come verbatim from the operator-generated init
+  container spec — we are writing exactly what the Job would have written
+  on success. No content drift.
+- The library-init Job's actual side effects beyond chown are: ensuring
+  certain subdirs exist (file-initializer — also done by the deployment's
+  identical init step), and running `migrate-web-applications` (a PV layout
+  migration that is a no-op when `pv_version.txt` already matches the
+  current layout). So skipping the Job loses nothing meaningful for an
+  env that previously ran on this version.
+
+Why not bump the chown init container memory limit instead
+
+The Job is Helm-managed. The resource limits live in the operator's chart
+values. `MstrEnvironment.spec.serviceConfigOverrides` does not expose a
+knob for init container resources on the library-init Job. Patching the
+Job spec directly is rejected (pod templates are immutable), and
+recreating the Job by hand races against the operator's next helm
+upgrade. The upstream fix is for the bootstrap to use `chown -R`
+(single process) or `xargs -P10` instead of `-P0`.
+
+Discovered on 3mfe8 (2026-05-27) during a stale-PVC upgrade.
+
+---
+
 ## Common failure: iserver `OUTAGE`, MSTRCtl "Load registry key failed"
 
 Symptoms
@@ -480,8 +732,8 @@ NoUpdate ... The CR was failed last time and can not be recovered.
 Root cause
 
 The mstr-operator pod keeps an unrecoverable verdict for the CR in memory,
-keyed by the CR uid. CR-side patches, spec re-applies, and repeated
-`eks-clear-err` runs do not clear that in-memory guard.
+keyed by the CR uid. Plain spec re-applies, generation bumps, and repeated
+`eks-clear-err` runs all flow past the cache check and do nothing.
 
 Diagnose
 
@@ -490,20 +742,83 @@ bash skills/eks-env/scripts/eks-doctor.sh <alias>
 ```
 
 If the `Unrecoverable-cache check` section is red, stop patching the CR and
-restart the operator instead.
+use one of the recovery paths below.
 
-Fix
+### Fix — preferred: CR-side recovery via `env-resume-monitoring` (no admin)
 
-This requires a cluster-admin kubeconfig and affects every environment managed
-by that operator deployment.
+The operator exposes `cloud.microstrategy.com/env-resume-monitoring` as a
+CR-side recovery trigger. Webhook precondition: `status.environmentStatus`
+must be `ERROR` (uppercase enum) — otherwise the webhook rejects the
+annotation with `Illegal operation, recover environment can only be performed
+when the environment is Error`.
+
+```bash
+eks-resume <alias>
+```
+
+That wraps the safe two-step sequence (status-patch to `ERROR` with
+`--field-manager=fabric8-kubernetes-client` so no stale `kubectl-patch`
+manager is left behind, then apply the annotation) and verifies for up to 90s
+that the cache events stop firing. After it succeeds the env will likely
+transition to `OPERATOR_ERROR` or another non-RUNNING state from whatever
+helm failure was previously masked under the cache — re-run `eks-doctor` to
+see the new top signal, fix it, then re-apply your spec change.
+
+Discovered on 3mfe8 (2026-05-27). Operator versions older than the cluster's
+current build may not honor the annotation; in that case fall back to the
+pod restart below.
+
+### Fix — fallback: restart the mstr-operator pod (cluster-admin)
+
+Use when `eks-resume` reports the annotation didn't take, or when the env
+cannot be transitioned to `ERROR` (e.g. terminal state). This requires a
+cluster-admin kubeconfig and affects every environment managed by that
+operator deployment — coordinate before running.
 
 ```bash
 kubectl get deploy -A | grep -i mstr-operator
 kubectl rollout restart deploy/<mstr-operator-deploy> -n <operator-ns>
 ```
 
-After the new operator pod is Ready, run `eks-doctor <alias>` again, then rerun
-the wrapper that should reconcile the environment.
+After the new operator pod is Ready, run `eks-doctor <alias>` again, then
+rerun the wrapper that should reconcile the environment.
+
+### After recovery: pushing a follow-on spec change
+
+The admission webhook still gates spec mutations on `controllerState=RUNNING`
+and `environmentStatus=RUNNING`. Once the cache is cleared, status-patch to
+`RUNNING` (see [Admission webhook blocks spec changes](#admission-webhook-blocks-spec-changes)
+below) and immediately run your wrapper. The operator will overwrite the
+status override on its next reconcile (~1 min), so the window is short.
+
+If `eks-jfrog`'s whole-document `kubectl apply` fails with
+`strict decoding error: unknown field "spec.serviceConfigOverrides[*].containerEnvs"`
+(or another legacy field the current CRD rejects), fall back to a focused
+merge-patch that carries only the JFrog-relevant fields:
+
+```bash
+# After eks-jfrog --no-apply has patched the local YAML, extract the four
+# fields that matter and apply them directly:
+python3 - <<'PY' > /tmp/jfrog-patch.json
+import yaml, json
+y = yaml.safe_load(open('/Users/xuyin/Documents/Repository/eks/<namespace>.yaml'))
+s = y['spec']
+print(json.dumps({"spec": {
+    "buildNumber":      s["buildNumber"],
+    "imageRegistry":    s["imageRegistry"],
+    "imagePullSecrets": s["imagePullSecrets"],
+    "imageTags":        s["imageTags"],
+}}))
+PY
+
+kubectl patch mstrenvironment <namespace> -n <namespace> \
+  --field-manager=fabric8-kubernetes-client \
+  --type=merge \
+  --patch-file=/tmp/jfrog-patch.json
+```
+
+This bypasses CRD strict validation of the unrelated legacy fields while still
+pinning the build via the same field-manager the operator uses.
 
 ---
 

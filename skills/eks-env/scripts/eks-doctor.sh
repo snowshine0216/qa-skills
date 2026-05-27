@@ -180,8 +180,10 @@ fi
 if [[ "$NO_UPDATE_COUNT" -gt 0 ]]; then
   fail "$NO_UPDATE_COUNT 'can not be recovered' event(s) in retained event window"
   info "  The mstr-operator pod has cached an unrecoverable verdict for this CR."
-  info "  CR-side recovery is INSUFFICIENT — the operator pod must be restarted."
-  info "  Fix (cluster-admin kubeconfig required):"
+  info "  Preferred fix (no cluster-admin needed) — triggers the operator's CR-side"
+  info "  recovery via cloud.microstrategy.com/env-resume-monitoring annotation:"
+  info "    eks-resume $NS_INPUT"
+  info "  Fallback (cluster-admin kubeconfig required, affects all envs):"
   info "    kubectl get deploy -A | grep -i mstr-operator"
   info "    kubectl rollout restart deploy/<mstr-operator-deploy> -n <operator-ns>"
   info "  See: references/debug.md#operator-stuck-in-unrecoverable-cache"
@@ -230,12 +232,18 @@ else
   printf '%s\n' "$NOT_READY" | head -10 | awk '{printf "    %-60s %s\n", $1, $2}'
 fi
 
-# --- 6b. Stuck init Jobs (library/mobile bootstrap on slow NFS) --------------
-# After an upgrade, the persistent-files-processor in library-init / mobile-init
-# Jobs copies image assets onto the NFS PVC. If iserver-post-upgrade-work just
-# spent 30-60 min doing a recursive fsGroup chown on the same PVC, NFS perf
-# collapses and the bootstrap's `cp -a images/.` step crawls. Dependent
-# library/mobile deployment pods get stuck at Init:5/6 on `init-job-check`.
+# --- 6b. Stuck init Jobs (library/mobile bootstrap) --------------------------
+# Two known failure flavors share the same downstream symptom (library/mobile
+# deployment pod stuck at Init:5/6 on init-job-check):
+#
+#   A. cp-a hang in persistent-files-processor — NFS RPC stall after an
+#      upgrade's recursive fsGroup chown. Owned pods are Running 1/1 (hung).
+#      Fix: eks-init-status (waits or deletes hung pod).
+#
+#   B. change-pv-owner OOMKilled — xargs -P0 chown blows the 256 MiB cgroup
+#      limit on a populated library PVC. Owned pods are Init:OOMKilled.
+#      Fix: manual stash + marker write (see debug.md). eks-init-status
+#      cannot help because there is no cp process to sample.
 hdr "Init Jobs (library/mobile bootstrap)"
 # kubectl get jobs columns: NAME STATUS COMPLETIONS DURATION AGE
 INIT_JOB_STATE=$(kubectl get jobs -n "$NS" --no-headers 2>/dev/null \
@@ -249,10 +257,37 @@ else
   else
     warn "init Job(s) not Complete:"
     printf '%s\n' "$INIT_JOB_STATE" | awk '$2!="Complete"{printf "    %-50s status=%s completions=%s\n", $1, $2, $3}'
-    info "  Likely cause: bootstrap cp -a hung on slow NFS (post-upgrade fsGroup chown leftover)."
-    info "  Run: eks-init-status $NS_INPUT       (throughput, ETA, interactive recovery)"
-    info "  See: references/debug.md#common-failure-library-mobile-stuck-on-init-job-check"
-    # Not red — slow progress is normal; eks-init-status decides if intervention is warranted.
+
+    # Differentiate cause by inspecting pods owned by the not-Complete Jobs.
+    # OOMKilled in change-pv-owner is a distinct failure mode from cp-a hang.
+    OOM_JOBS=""
+    for J in $NOT_DONE; do
+      OOM_COUNT=$(kubectl get pods -n "$NS" -o json 2>/dev/null \
+        | jq -r --arg j "$J" '
+            [.items[]
+             | select(.metadata.ownerReferences[]? | .name == $j)
+             | .status.initContainerStatuses[]?
+             | select(.name == "change-pv-owner")
+             | select(.state.terminated.reason == "OOMKilled" or .lastState.terminated.reason == "OOMKilled")
+            ] | length')
+      if [[ "${OOM_COUNT:-0}" -gt 0 ]]; then
+        OOM_JOBS="$OOM_JOBS $J"
+      fi
+    done
+
+    if [[ -n "$OOM_JOBS" ]]; then
+      fail "  change-pv-owner OOMKilled on:${OOM_JOBS}"
+      info "  Cause: xargs -P0 chown blew the 256 MiB cgroup limit on the library PVC."
+      info "  eks-init-status cannot recover this (no cp process to sample)."
+      info "  Manual recovery (stash + marker write, ~5 min, reversible):"
+      info "    See: references/debug.md#common-failure-library-init-mobile-init-change-pv-owner-oomkilled"
+      OVERALL_OK=0
+    else
+      info "  Likely cause: bootstrap cp -a hung on slow NFS (post-upgrade fsGroup chown leftover)."
+      info "  Run: eks-init-status $NS_INPUT       (throughput, ETA, interactive recovery)"
+      info "  See: references/debug.md#common-failure-library-mobile-stuck-on-init-job-check"
+      # Not red — slow progress is normal; eks-init-status decides if intervention is warranted.
+    fi
   fi
 fi
 
@@ -288,10 +323,11 @@ if [[ "$OVERALL_OK" -eq 1 ]]; then
   exit 0
 else
   printf "  ${C_RED}${C_BOLD}STUCK${C_RESET}  one or more red signals above. Fix the highest-priority one first:\n"
-  printf "    1. operator unrecoverable cache    → restart operator pod (admin)\n"
+  printf "    1. operator unrecoverable cache    → eks-resume (CR-side); falls back to operator pod restart\n"
   printf "    2. stale operator status writes    → restart operator pod (admin)\n"
   printf "    3. controllerState != RUNNING      → kubectl patch override (see check above) before applies\n"
   printf "    4. stale ai-service secret owner   → eks-clear-err, then re-run the wrapper\n"
   printf "    5. pod-image / registry drift      → fix operator + admission first, then re-run eks-jfrog\n"
+  printf "    6. library/mobile init OOMKilled   → manual stash+marker (debug.md change-pv-owner section)\n"
   exit 1
 fi

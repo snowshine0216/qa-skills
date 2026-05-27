@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.15.12.0] - 2026-05-27
+
+### Added
+- **`eks-env` — `change-pv-owner` OOMKilled coverage** for stuck library /
+  mobile bootstrap. Same downstream symptom as the cp-a hang case
+  (`library-*` pod at `Init:5/6` on `init-job-check`) but a completely
+  different root cause: the bootstrap runs
+  `find /tmp/library ... | xargs -0 -n1 -P0 chown` and `-P0` spawns
+  unlimited concurrent chown processes, blowing the container's
+  256 MiB cgroup limit on a populated PVC. New section in
+  `references/debug.md` documents the 5-step manual recovery (debug
+  pod with 2 GiB mem, stash `/tmp/library`, delete failed Job, restore,
+  write `init_job_finished` marker extracted verbatim from the
+  deployment pod's `init-job-check` args). `eks-doctor` and
+  `eks-init-status` now inspect init pods owned by not-Complete Jobs
+  and emit a distinct red signal when they see `Init:OOMKilled` on
+  `change-pv-owner`, pointing at the new debug.md section instead of
+  the cp-a-hang playbook (which cannot recover this case because there
+  is no cp process to sample). Discovered on 3mfe8 (2026-05-27).
+- **`eks-env` — `resume-monitoring.sh` / `eks-resume`** wrapper for
+  CR-side recovery from the operator's in-memory unrecoverable cache.
+  Wraps the safe two-step sequence (status-patch to `ERROR` with
+  `--field-manager=fabric8-kubernetes-client` so no stale
+  `kubectl-patch` manager is left behind, then apply
+  `cloud.microstrategy.com/env-resume-monitoring=""`) and verifies for
+  up to 90s that the `NoUpdate ... can not be recovered` events stop
+  firing. Preferred over the cluster-admin `mstr-operator` pod restart
+  fallback (which affects all envs). After it clears, the env usually
+  surfaces a different underlying failure (e.g. `OPERATOR_ERROR` from
+  a helm flake) — re-run `eks-doctor` to see the new top signal.
+  `eks-doctor` now points at this wrapper when it detects the cache
+  pattern.
+
 ## [0.15.11.0] - 2026-05-27
 
 ### Added

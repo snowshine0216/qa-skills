@@ -123,6 +123,27 @@ for JOB in $JOBS_RAW; do
     warn "no Running pod owned by $JOB (failed retries? backoff?)"
     kubectl get pods -n "$NS" -o json 2>/dev/null \
       | jq -r --arg j "$JOB" '.items[] | select(.metadata.ownerReferences[]? | .name == $j) | "    \(.metadata.name)\t\(.status.phase)"' || true
+
+    # Distinct failure mode: change-pv-owner OOMKilled. The xargs -P0 chown in
+    # the bootstrap blows the 256 MiB cgroup limit on a populated library PVC.
+    # This is a different beast from cp-a hang — eks-init-status cannot recover
+    # it because there is no cp process to sample. Route to the manual flow.
+    OOM_FOUND=$(kubectl get pods -n "$NS" -o json 2>/dev/null \
+      | jq -r --arg j "$JOB" '
+          [.items[]
+           | select(.metadata.ownerReferences[]? | .name == $j)
+           | .status.initContainerStatuses[]?
+           | select(.name == "change-pv-owner")
+           | select(.state.terminated.reason == "OOMKilled" or .lastState.terminated.reason == "OOMKilled")
+          ] | length')
+    if [[ "${OOM_FOUND:-0}" -gt 0 ]]; then
+      fail "  change-pv-owner OOMKilled — DIFFERENT failure mode from cp-a hang"
+      info "  Cause: xargs -P0 chown spawns ~thousands of concurrent processes,"
+      info "         each ~2-3 MiB resident — blows the 256 MiB cgroup limit."
+      info "  Pre-chowning does NOT help (process count is what OOMs, not the work)."
+      info "  Recovery: see references/debug.md#common-failure-library-init-mobile-init-change-pv-owner-oomkilled"
+      info "    (5-step manual stash + marker write, ~5 min, fully reversible)"
+    fi
     continue
   fi
   info "active pod: $POD"
