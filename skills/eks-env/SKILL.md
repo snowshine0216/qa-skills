@@ -26,8 +26,12 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `lod74` | `env-kozcqnp2we5nr1uk` | `env-kozcqnp2we5nr1uk.kubeconfig` | `mci-lod74-dev.hypernow.microstrategy.com` |
 | `4stze` | `env-mpqydjxdyfe5wx7c` | `env-mpqydjxdyfe5wx7c.kubeconfig` | `mci-4stze-dev.hypernow.microstrategy.com` |
 | `osk33` | `env-sjqgjxjkk9az583p` | `env-sjqgjxjkk9az583p.kubeconfig` | `mci-osk33-dev.hypernow.microstrategy.com` |
+| `54nav` | `env-523sfnijw6d27c3c` | `env-523sfnijw6d27c3c.kubeconfig` | `mci-54nav-dev.hypernow.microstrategy.com` |
+| `am299` | `env-68hgi1qx77vmlf38` | `env-68hgi1qx77vmlf38.kubeconfig` | `mci-am299-dev.hypernow.microstrategy.com` |
+| `yga50` | `env-2ukq4dq8kj59x8fw` | `env-2ukq4dq8kj59x8fw.kubeconfig` | `mci-yga50-dev.hypernow.microstrategy.com` |
+| `ywtn` | `env-9u04tp2pe646y7ag` | `env-9u04tp2pe646y7ag.kubeconfig` | `mci-ywtn-dev.hypernow.microstrategy.com` |
 
-All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`, `wix8a`, `o2fz9`, etc.) or the full namespace name.
+All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`, `wix8a`, `o2fz9`, `am299`, etc.) or the full namespace name.
 
 ---
 
@@ -69,6 +73,9 @@ alias 3mfe8='eks-use 3mfe8'
 alias 9ahb2='eks-use 9ahb2'
 alias cainb='eks-use cainb'
 alias lod74='eks-use lod74'
+alias am299='eks-use am299'
+alias yga50='eks-use yga50'
+alias ywtn='eks-use ywtn'
 EOF
 
 source ~/.zshrc
@@ -86,6 +93,7 @@ o2fz9                          # switch KUBECONFIG to env-bbgp86oxt9myb7h9
 9ahb2                          # switch KUBECONFIG to env-xt7onwm5e9yt8dwa
 cainb                          # switch KUBECONFIG to env-fa80od80v0elfksv
 lod74                          # switch KUBECONFIG to env-kozcqnp2we5nr1uk
+am299                          # switch KUBECONFIG to env-68hgi1qx77vmlf38
 
 eks-version u6btx              # check version of u6btx env
 eks-update u6btx --revision 2  # same-version upgrade on u6btx

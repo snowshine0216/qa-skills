@@ -12,6 +12,7 @@ yarn-error.log*
 .claude/settings.local.json
 # Output (preserve .gitkeep)
 output/*
+outputs/*
 !output/.gitkeep
 **/output
 **/run

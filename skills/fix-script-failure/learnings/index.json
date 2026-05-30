@@ -30,6 +30,19 @@
       "hits": 0
     },
     {
+      "file": "patterns/unsorted/auto-1779527240162.md",
+      "id": "unsorted/auto-1779527240162",
+      "category": "unsorted",
+      "layer": "planner-heuristic",
+      "error_signatures": [
+        ""
+      ],
+      "spec_globs": [],
+      "severity": "structural",
+      "confidence": 0.5,
+      "hits": 44
+    },
+    {
       "file": "patterns/unsorted/element-not-existing-timeout.md",
       "id": "unsorted/element-not-existing-timeout",
       "category": "unsorted",
@@ -182,5 +195,5 @@
       "hits": 0
     }
   ],
-  "generated_at": "2026-05-23T08:24:53.100Z"
+  "generated_at": "2026-05-29T06:17:24.265Z"
 }

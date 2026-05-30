@@ -337,6 +337,11 @@ async function main() {
 }
 
 // Only run main when executed directly (not imported by tests)
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Use realpathSync to handle symlinked invocation paths (e.g. via .claude/skills/)
+import { realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+const _resolvedSelf = fileURLToPath(import.meta.url)
+const _resolvedArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })()
+if (_resolvedSelf === _resolvedArgv1) {
   main().catch(err => { console.error(err.message); process.exit(1) })
 }
