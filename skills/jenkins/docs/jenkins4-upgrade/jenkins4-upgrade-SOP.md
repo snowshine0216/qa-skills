@@ -132,6 +132,8 @@ Watch boot (new logs only): `docker logs -f --tail 0 jenkins4 | grep -m1 "fully 
 
 ## 6. Rollback (data-safe — uses the Phase-2 backup)
 
+> ⚠️ **2026-05-30 run: rollback is NO LONGER AVAILABLE.** The backup and the parked `jenkins4_old` container were **deleted on 2026-05-30** (operator decision) to reclaim disk. The procedure below remains valid **for future upgrades** (while the assets still exist), but the 2026-05-30 JDK21 instance can no longer be rolled back — **fix-forward is the only path** (agent Java 21 + Update-Center plugin refresh).
+
 The new (upgraded) Jenkins mutates `jenkins_home` in place, so rolling back the version **requires restoring the backup** so the old core reads old-format data.
 
 ```bash
@@ -155,5 +157,6 @@ Once stable, reclaim space: `docker rm jenkins4_old` and (after a few days) remo
 - Deployed; core auto-upgraded 2.501 → 2.566. All `JAVA_OPTS`, TZ=CST, CSP init, log rotation, restart policy **confirmed applied**.
 - **Blocker 1:** `matrix-auth` failed → instance ran unsecured. Manual `cloudbees-folder` bump to 6.1100 restored auth **but cascaded to 24 failed plugins.**
 - **Blocker 2:** all agents flapping with `UnsupportedClassVersionError (65.0)` — agents not on Java 21.
-- **Outcome:** upgrade mechanically succeeds but is **not production-viable** without (a) Java 21 on all agents and (b) a coherent Update-Center plugin refresh. Rollback assets intact and ready.
+- **Outcome:** upgrade mechanically succeeds but is **not production-viable** without (a) Java 21 on all agents and (b) a coherent Update-Center plugin refresh.
 - **Operational hardening that is independent of the version and should be kept regardless:** 4 GB swap + `restart=unless-stopped` + log rotation (these fixed the original OOM-kill incident).
+- **2026-05-30 (later) — rollback assets deleted (operator decision):** removed the `jenkins4_old` container (freed the **40 GB** json.log) and the verified backup `/usr/local/jenkins_home_backup_2026-05-30` (**18 GB**); ~58 GB reclaimed (disk 95 G → 37 G used). The live `jenkins4` (2.566/JDK21) was left running and **remains degraded** (0 agents online / flapping, 24 plugins down). **Rollback is no longer possible for this run — fix-forward (agent Java 21 + Update-Center plugin refresh) is the only route to working CI.**
