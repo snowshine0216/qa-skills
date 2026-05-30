@@ -1,5 +1,5 @@
 **Purpose:** End-to-end workflows for creating and configuring Dashboards (Dossiers) in Library — dataset selection, page management, visualization type changes, Save As to a specific folder, and durable findings about toolbar gating and PV-vs-shortcut isolation.
-**Related:** [./document-authoring.md](./document-authoring.md), [./report-authoring.md](./report-authoring.md), [./filter-panel.md](./filter-panel.md), [./search-box-selector.md](./search-box-selector.md), [./personal-views.md](./personal-views.md), [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md), [../_shared/visualization-catalog.md](../_shared/visualization-catalog.md)
+**Related:** [./dashboard-authoring/](./dashboard-authoring/) (Library-26.07 sub-topics — Read [./dashboard-authoring/README.md](./dashboard-authoring/README.md) for the index), [./selector-catalog.md](./selector-catalog.md), [./document-authoring.md](./document-authoring.md), [./report-authoring.md](./report-authoring.md), [./filter-panel.md](./filter-panel.md), [./search-box-selector.md](./search-box-selector.md), [./personal-views.md](./personal-views.md), [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md), [../_shared/visualization-catalog.md](../_shared/visualization-catalog.md)
 **Cross-surface rules (read FIRST):**
 - [../_shared/dashboard-preflight.md](../_shared/dashboard-preflight.md) — required dataset decision before any "Create New" → "Dashboard" click
 - [../_shared/selector-recipe.md](../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
@@ -8,6 +8,8 @@
 - [../_shared/visualization-catalog.md](../_shared/visualization-catalog.md) — viz-type taxonomy, per-type data slots, and the double-click + re-find binding rule
 
 > **Pre-flight required:** see [`../_shared/dashboard-preflight.md`](../_shared/dashboard-preflight.md) before any "Create New" → "Dashboard" click. The "Blank Dashboard" path also forces a dataset choice on first save.
+
+> **Library 26.07 advanced authoring** (free-form layout, groups, panel stacks, multi-page/chapter, default-grid handling, verification) lives in the [./dashboard-authoring/](./dashboard-authoring/) sub-folder. Selector authoring (5 Filter submenu subtypes, target binding, vis-as-filter, product gaps) lives in [./selector-catalog.md](./selector-catalog.md). Use this file for the core lifecycle (create, add page, change viz, add data, Save As) and the PV / toolbar invariants.
 
 ## Library auto-persists per-user shortcut state per (user, dashboard) — opening a Personal View of the same dashboard does NOT overwrite or mutate the user's saved shortcut state.
 
@@ -141,9 +143,10 @@ playwright-cli dblclick e<metric-ref>  # e.g. "Number of Flights"
 > See [`../_shared/selector-recipe.md`](../_shared/selector-recipe.md) for the cross-surface recipe and the verify-via-API rule.
 
 **Library mapping:**
-- Step 1 (Insert) and Step 2 (Bind) → see [`./filter-panel.md`](./filter-panel.md) (canvas Insert toolbar `data-feature-id` flow + drag-and-drop binding).
-- Step 3 (Link) on Library is implicit: filter widgets auto-target all on-page visualizations by default. Use the per-viz target editor only when targeting a subset.
-- Step 4 (Verify) → see [`./search-box-selector.md`](./search-box-selector.md) § "Verify the widget is configured correctly" + [`./filter-panel.md`](./filter-panel.md) § "Confirm search box filter is ready".
+- Step 1 (Insert) — 5 subtypes via toolbar `authoring-toolbar-filter` submenu; see [`./selector-catalog.md`](./selector-catalog.md) § "Insert menu". Filter Panel sidebar specifics live in [`./filter-panel.md`](./filter-panel.md).
+- Step 2 (Bind source) — pixel-mouse drag is canonical; see [`./selector-catalog.md`](./selector-catalog.md) § "Source binding". Search Box style specifics live in [`./search-box-selector.md`](./search-box-selector.md).
+- Step 3 (Link targets) — `.btn-select-targets` + sequential pixel-click + Apply. Library does NOT auto-target on-page vizes in 26.07; see [`./selector-catalog.md`](./selector-catalog.md) § "Target binding".
+- Step 4 (Verify) — `.btn-select-targets` is removed from the DOM after Apply persists; see [`./selector-catalog.md`](./selector-catalog.md) § "Has-targets indicator" and [`./dashboard-authoring/verification.md`](./dashboard-authoring/verification.md).
 
 ## Save As to a specific folder
 
