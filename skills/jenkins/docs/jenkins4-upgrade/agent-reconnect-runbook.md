@@ -4,6 +4,12 @@
 
 Controller = `web_dossier_ci` in `.env` = `http://tec-l-1081462.labs.microstrategy.com:8080/` = host `10.23.39.146` / container `jenkins4`. The admin API token is in `.env` (`JENKINS_WEB_DOSSIER_CI_TOKEN`); all controller ops go through `skills/jenkins/scripts/jenkins.mjs … groovy` (Script Console).
 
+> **Credentials live in `.env` only (gitignored) — never hardcode them in this repo.**
+> Controller host SSH: `JENKINS_SERVER_USER` / `JENKINS_SERVER_PWD` (+ `JENKINS_SERVER_IP`).
+> Linux agent SSH: `JENKINS_AGENT_SSH_USER` / `JENKINS_AGENT_SSH_PWD`.
+> macOS agent SSH: `JENKINS_MAC_AGENT_SSH_USER` / `JENKINS_MAC_AGENT_SSH_PWD`.
+> Source `.env` (e.g. `set -a; . ./.env; set +a`) before running the commands below.
+
 ---
 
 ## Blocker 2 — 24 failed plugins (root cause: ONE dependency)
@@ -22,8 +28,8 @@ cloudbees-folder 6.1100 → requires credentials ≥ 1447   (installed was 1413)
 # 1. deploy via Script Console (deploy(false) = stage, load on restart)
 node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci groovy --script \
   'def p=jenkins.model.Jenkins.instance.updateCenter.getPlugin("credentials"); p.deploy(false).get(); println "staged "+p.version'
-# 2. restart the container (host 10.23.39.146, admin/sudo)
-ssh admin@10.23.39.146 'echo "<PW>" | sudo -S docker restart -t 60 jenkins4'
+# 2. restart the container (host SSH creds from .env; docker needs sudo)
+ssh "$JENKINS_SERVER_USER@$JENKINS_SERVER_IP" 'echo "$JENKINS_SERVER_PWD" | sudo -S docker restart -t 60 jenkins4'
 # 3. verify: failedPlugins == 0
 node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci groovy --script \
   'println "failed="+jenkins.model.Jenkins.instance.pluginManager.failedPlugins.size()'
@@ -47,8 +53,8 @@ node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci groovy --script \
 
 Then per host, e.g.:
 ```bash
-scp relaunch-agent.sh admin@<host>:/tmp/
-ssh admin@<host> 'bash /tmp/relaunch-agent.sh "grid_node|<secret>|/home/admin/jenkins|/home/admin/jenkins"'
+scp relaunch-agent.sh "$JENKINS_AGENT_SSH_USER@<host>":/tmp/
+ssh "$JENKINS_AGENT_SSH_USER@<host>" 'bash /tmp/relaunch-agent.sh "grid_node|<secret>|/home/admin/jenkins|/home/admin/jenkins"'
 ```
 
 ---
@@ -57,17 +63,17 @@ ssh admin@<host> 'bash /tmp/relaunch-agent.sh "grid_node|<secret>|/home/admin/je
 
 | Node | Host | OS/arch | Access | Launch | Status after fix |
 |------|------|---------|--------|--------|------------------|
-| web_node10.23.36.175 | 10.23.36.175 (tec-l-1315660) | Linux x64 | ssh admin/***REMOVED*** | `~/jenkins/connect.sh` | 🟢 online |
-| web_node10.23.34.106 | 10.23.34.106 (tec-l-1357144) | Linux x64 | ssh admin/***REMOVED*** | `~/jenkins/connect.sh` | 🟢 online |
-| web_node10.23.32.139 | 10.23.32.139 (tec-l-1226960) | Linux x64 | ssh admin/***REMOVED*** | `~/jenkins/connect.sh` | 🟢 online |
-| envnode10.23.32.139 | 10.23.32.139 | Linux x64 | ssh admin/***REMOVED*** | `~/env/connect.sh` | 🟢 online |
-| apinode10.23.32.139 | 10.23.32.139 | Linux x64 | ssh admin/***REMOVED*** | `~/api/connect.sh` | 🟢 online |
-| grid_node | 10.23.38.110 (tec-l-1357143) | Linux x64 | ssh admin/***REMOVED*** | `~/jenkins/connect-jdk21.sh` | 🟢 online |
-| migration_node | 10.23.38.110 | Linux x64 | ssh admin/***REMOVED*** | `~/migration/connect-jdk21.sh` | 🟢 online |
-| CI_BXU1 | 10.197.34.151 (HANM14765-T2) | macOS arm64 | ssh vizcitest/***REMOVED*** | `~/Desktop/Jason/jenkins/CI_BXU1/connect-jdk21.sh` | 🟢 online |
-| CI_BXU2 | 10.197.34.151 | macOS arm64 | ssh vizcitest/***REMOVED*** | `…/CI_BXU2/connect-jdk21.sh` | 🟢 online |
-| multijob_ci_bxu | 10.197.34.151 | macOS arm64 | ssh vizcitest/***REMOVED*** | `…/multijob_node/connect-jdk21.sh` | 🟢 online |
-| CI_BXU_teamsApp | 10.197.34.151 | macOS arm64 | ssh vizcitest/***REMOVED*** | `~/Desktop/Teams/TeamsApp/connect-jdk21.sh` (workDir `~/jenkins`) | 🟢 online |
+| web_node10.23.36.175 | 10.23.36.175 (tec-l-1315660) | Linux x64 | ssh (JENKINS_AGENT_SSH_*) | `~/jenkins/connect.sh` | 🟢 online |
+| web_node10.23.34.106 | 10.23.34.106 (tec-l-1357144) | Linux x64 | ssh (JENKINS_AGENT_SSH_*) | `~/jenkins/connect.sh` | 🟢 online |
+| web_node10.23.32.139 | 10.23.32.139 (tec-l-1226960) | Linux x64 | ssh (JENKINS_AGENT_SSH_*) | `~/jenkins/connect.sh` | 🟢 online |
+| envnode10.23.32.139 | 10.23.32.139 | Linux x64 | ssh (JENKINS_AGENT_SSH_*) | `~/env/connect.sh` | 🟢 online |
+| apinode10.23.32.139 | 10.23.32.139 | Linux x64 | ssh (JENKINS_AGENT_SSH_*) | `~/api/connect.sh` | 🟢 online |
+| grid_node | 10.23.38.110 (tec-l-1357143) | Linux x64 | ssh (JENKINS_AGENT_SSH_*) | `~/jenkins/connect-jdk21.sh` | 🟢 online |
+| migration_node | 10.23.38.110 | Linux x64 | ssh (JENKINS_AGENT_SSH_*) | `~/migration/connect-jdk21.sh` | 🟢 online |
+| CI_BXU1 | 10.197.34.151 (HANM14765-T2) | macOS arm64 | ssh (JENKINS_MAC_AGENT_SSH_*) | `~/Desktop/Jason/jenkins/CI_BXU1/connect-jdk21.sh` | 🟢 online |
+| CI_BXU2 | 10.197.34.151 | macOS arm64 | ssh (JENKINS_MAC_AGENT_SSH_*) | `…/CI_BXU2/connect-jdk21.sh` | 🟢 online |
+| multijob_ci_bxu | 10.197.34.151 | macOS arm64 | ssh (JENKINS_MAC_AGENT_SSH_*) | `…/multijob_node/connect-jdk21.sh` | 🟢 online |
+| CI_BXU_teamsApp | 10.197.34.151 | macOS arm64 | ssh (JENKINS_MAC_AGENT_SSH_*) | `~/Desktop/Teams/TeamsApp/connect-jdk21.sh` (workDir `~/jenkins`) | 🟢 online |
 | CI_XUECHAO / ws-xuechao | 10.197.34.116 | macOS | (already on Java 21) | — | 🟢 online |
 | webstation10.23.35.80 | 10.23.35.80 | Linux | — | — | 🟢 online |
 | **CI_MINGYU_teamsApp** | **10.197.34.168** | macOS | **VNC only (ssh :22 refused)** | needs owner / VNC | 🔴 offline |

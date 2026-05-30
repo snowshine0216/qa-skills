@@ -43,7 +43,9 @@ The controller `tec-l-1081462.labs.microstrategy.com:8080` (= host `10.23.39.146
 launch scripts, and the Java-21 reconnect procedure live in
 [`docs/jenkins4-upgrade/agent-reconnect-runbook.md`](docs/jenkins4-upgrade/agent-reconnect-runbook.md).
 
-Quick reference (Linux agents, SSH `admin` / `***REMOVED***`):
+SSH credentials are in `.env` (gitignored) — Linux agents use `JENKINS_AGENT_SSH_USER`/`JENKINS_AGENT_SSH_PWD`, macOS agents use `JENKINS_MAC_AGENT_SSH_USER`/`JENKINS_MAC_AGENT_SSH_PWD`. Never hardcode them here.
+
+Quick reference (Linux agents):
 
 | Node name | Host | Launch script |
 |---|---|---|
@@ -52,7 +54,7 @@ Quick reference (Linux agents, SSH `admin` / `***REMOVED***`):
 | web_node/envnode/apinode 10.23.32.139 | 10.23.32.139 | `~/jenkins,~/env,~/api/connect.sh` |
 | grid_node, migration_node | 10.23.38.110 | `~/jenkins,~/migration/connect-jdk21.sh` |
 
-macOS agents (`CI_BXU*`, `multijob_ci_bxu`) on `10.197.34.151`: ssh `vizcitest` / `***REMOVED***`.
+macOS agents (`CI_BXU*`, `multijob_ci_bxu`) on `10.197.34.151`: ssh as `JENKINS_MAC_AGENT_SSH_*` (see `.env`).
 
 **Agents require Java ≥ controller's Java (JDK21).** On a `class file version 65.0`
 `UnsupportedClassVersionError`, install Temurin 21 + refresh `agent.jar` + relaunch with
