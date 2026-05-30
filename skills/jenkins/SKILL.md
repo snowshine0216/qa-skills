@@ -38,15 +38,29 @@ JENKINS_DEFAULT_CI=android_ci   # used when --ci is omitted
 
 ## Known Agents (web_dossier_ci)
 
-SSH access for manual node operations (stop builds, fix config, etc.):
+The controller `tec-l-1081462.labs.microstrategy.com:8080` (= host `10.23.39.146`, container
+`jenkins4`) runs **inbound (webSocket) agents**. Full fleet inventory, per-host SSH/VNC access,
+launch scripts, and the Java-21 reconnect procedure live in
+[`docs/jenkins4-upgrade/agent-reconnect-runbook.md`](docs/jenkins4-upgrade/agent-reconnect-runbook.md).
 
-| Node name | IP | SSH user | Password |
-|---|---|---|---|
-| web_node10.23.36.175 | 10.23.36.175 | admin | ***REMOVED*** |
-| web_node10.23.34.106 | 10.23.34.106 | admin | ***REMOVED*** |
-| web_node10.23.32.139 | 10.23.32.139 | admin | ***REMOVED*** |
+Quick reference (Linux agents, SSH `admin` / `***REMOVED***`):
 
-Jenkins master: `tec-l-1081462.labs.microstrategy.com:8080` — use Script Console (`/scriptText`) for master-side operations; SSH not available with above credentials.
+| Node name | Host | Launch script |
+|---|---|---|
+| web_node10.23.36.175 | 10.23.36.175 | `~/jenkins/connect.sh` |
+| web_node10.23.34.106 | 10.23.34.106 | `~/jenkins/connect.sh` |
+| web_node/envnode/apinode 10.23.32.139 | 10.23.32.139 | `~/jenkins,~/env,~/api/connect.sh` |
+| grid_node, migration_node | 10.23.38.110 | `~/jenkins,~/migration/connect-jdk21.sh` |
+
+macOS agents (`CI_BXU*`, `multijob_ci_bxu`) on `10.197.34.151`: ssh `vizcitest` / `***REMOVED***`.
+
+**Agents require Java ≥ controller's Java (JDK21).** On a `class file version 65.0`
+`UnsupportedClassVersionError`, install Temurin 21 + refresh `agent.jar` + relaunch with
+[`docs/jenkins4-upgrade/relaunch-agent.sh`](docs/jenkins4-upgrade/relaunch-agent.sh).
+
+Master-side ops: use Script Console via `jenkins.mjs … groovy` (anonymous API is blocked now
+that security is enforced; the `.env` admin token is required). Host SSH (`admin`) needs `sudo`
+for `docker`.
 
 ## Usage
 
