@@ -1,0 +1,51 @@
+# docker-compose.yml for jenkins4  (host: 10.23.39.146)
+# Deploy dir suggestion: /opt/jenkins4/docker-compose.yml
+# Legacy docker-compose v1? add a top line:  version: "3.8"
+
+services:
+  jenkins:
+    # (#4-image) Pinned to JDK21 so JDK17 retirement doesn't affect you and a future
+    # ":latest" retag (e.g. to JDK25) can't surprise you. Alternatives:
+    #   jenkins/jenkins:lts-jdk21   <- recommended for a controller (stable LTS line)
+    #   jenkins/jenkins:jdk21       <- newest weekly on JDK21 (no "latest-" prefix)
+    image: jenkins/jenkins:latest-jdk21
+    container_name: jenkins4
+    restart: unless-stopped            # (#1) auto-recover after an OOM-kill / crash
+
+    ports:
+      - "8080:8080"
+      - "50000:50000"                  # (#5) fixed agent port -> inbound agents reconnect
+
+    environment:
+      # (#2) container OS timezone
+      TZ: "Asia/Shanghai"
+      # (#2/#3) JVM tuning. NOTE: every value here is space-free on purpose — the
+      # entrypoint word-splits $JAVA_OPTS, so a value with spaces (the CSP string)
+      # CANNOT go here. That one is handled by init.groovy.d/set-csp.groovy instead.
+      JAVA_OPTS: >-
+        -Xmx1536m
+        -Duser.timezone=Asia/Shanghai
+        -Dfile.encoding=UTF-8
+        -Dhudson.model.ParametersAction.keepUndefinedParameters=false
+        -Djenkins.model.Jenkins.slaveAgentPort=50000
+      # (#3) reinforce UTF-8 for build/shell output too
+      LANG: "C.UTF-8"
+      LC_ALL: "C.UTF-8"
+
+    volumes:
+      # (#5) bind-mount preserves ALL state — jobs, plugins, node configs, secret.key
+      # and per-agent secrets — so agents reconnect WITHOUT new credentials.
+      - /usr/local/jenkins_home:/var/jenkins_home
+
+    # (#1) log rotation — prevents the json.log from growing to 40 GB again
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "5"
+
+    # Optional hard memory cap. Left OFF by default: with -Xmx1536m + the 4 GB swap
+    # already added, a cgroup limit could introduce NEW container-OOM kills if builds
+    # run on the controller. Enable only after confirming headroom.
+    # mem_limit: 3g
+    # memswap_limit: 5g
