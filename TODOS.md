@@ -1,5 +1,25 @@
 # TODOS
 
+## BCED-4819 sub-object schema — teach the creator/executor agents to consume it
+
+`output/qa-browser-test/BCED-4819/objects_to_create.json` was rewritten to a new
+`sub-object-v1` schema: a single dashboard (`DB1`) plus fine-grained sub-objects
+(viz, selector, selector-group, group, panel-stack, information-window) with
+`kind`, `phase` (atomic/composite), `chapter`, `page`, `parent` (containment),
+`targets`/`members`, and `status`. The existing pipeline agents only understand the
+old `strategy_objects[]` shape (top-level dashboards/users with `creation_steps` prose).
+
+Follow-ups:
+- [ ] Update `.claude/agents/qa-dep-classifier.agent.md` (+ `.github/agents/` mirror) so it
+      can emit the `sub-object-v1` schema (single-dashboard, sub-object list, atomic/composite phases).
+- [ ] Update `qa-object-creator` to build a single dashboard chapter-by-chapter/page-by-page from
+      the `objects[]` list, honoring `parent` containment and `phase` build order.
+- [ ] Update `qa-scenario-executor` to read the two-file gated plan
+      (`test_progress.atomic.md` must pass before `test_progress.composite.md`).
+- [ ] Provide verified create+bind recipes (in `skills/strategy-test`) for the kinds currently
+      flagged `creation_recipe_unverified`: Attribute/Metric Selector, Panel Selector,
+      Parameter Selector, Selector Panel, Form Panel, Information Window, Selector Window.
+
 ## qa-browser-test seed mode — adversarial review follow-ups (v0.15.6.0)
 
 ### Validate seed metadata before embedding in LLM prompts

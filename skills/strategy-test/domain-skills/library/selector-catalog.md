@@ -18,10 +18,12 @@ Submenu order, exact label, and what gets inserted:
 | Submenu label | Inserted DOM class | Select Target button class | Has source binding |
 |---|---|---|---|
 | `Element / Value Filter` | `.mstrmojo-FilterBox` | `.mstrmojo-Button.btn-select-targets` | YES — drag attribute (ic12) or metric (ic4) |
-| `Attribute / Metric Selector` | TBD (future) | TBD | TBD |
+| `Attribute / Metric Selector` | `.mstrmojo-FilterBox.mstrmojo-AMSelectorBox` (`overlay horizontal`) | `.mstrmojo-Button.btn-select-targets` | derived — needs a data-bound target viz on the page first (see Gotcha) |
 | `Legend Selector` | `.mstrmojo-VIBox` (header text "Legend Selector 1") | `.mstrmojo-Button.global-legend-btn-select-targets` | NO — derived from targets |
-| `Panel Selector` | TBD (future) | TBD | TBD |
-| `Parameter Selector` | TBD (future) | TBD | TBD |
+| `Panel Selector` | `.mstrmojo-FilterBox.mstrmojo-PanelSelectorBox.mstrmojo-LinkBar` | `.mstrmojo-Button.btn-select-targets` | auto — associates with the nearest Panel Stack |
+| `Parameter Selector` | `.mstrmojo-FilterBox.mstrmojo-ParameterSelectorBox` (menu item `.insertParameterSelector`) | `.mstrmojo-Button.btn-select-targets` | derived from the bound parameter/variable |
+
+> **All five subtypes verified insertable in 26.07** (BCED-4819 discovery, tec-l-1183620). The three formerly "TBD (future)" subtypes (Attribute/Metric, Panel, Parameter) are live, insertable widgets — see § "[Attribute/Metric · Panel · Parameter selectors](#attributemetric--panel--parameter-selectors-verified-insertable-2607)" below. Each is a `.mstrmojo-FilterBox` flavor carrying the **same** `.mstrmojo-Button.btn-select-targets` as Element/Value Filter, so the [canonical 3-step target-bind flow](#target-binding--the-canonical-3-step-flow) applies unchanged.
 
 Compound inventory across selector types:
 
@@ -173,6 +175,27 @@ playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo
 ```
 
 Same hover-button Context Menu pattern is expected to work on Text widgets and any non-viz `UnitContainer-root` widget.
+
+## Attribute/Metric · Panel · Parameter selectors (verified insertable, 26.07)
+
+All three insert from the same `authoring-toolbar-filter` submenu and are `.mstrmojo-FilterBox` flavors carrying the standard `.btn-select-targets`. **Insert with NOTHING selected** (click an empty page corner first) so the widget lands at page level.
+
+```bash
+# Generic insert — substitute the exact submenu label
+playwright-cli --raw eval '() => document.querySelector("[data-feature-id=\"authoring-toolbar-filter\"]").click()'
+sleep 1
+playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo-ui-Menu-item")).find(e=>e.offsetHeight>0 && e.textContent.trim()==="Panel Selector").click()'
+sleep 2
+playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo-UnitContainer-root")).map(e=>e.className).join(" | ")'  # confirm the *SelectorBox class
+```
+
+- **Attribute / Metric Selector** → `.mstrmojo-FilterBox.mstrmojo-AMSelectorBox`. Swaps the displayed attribute/metric on its target grid (re-groups, does not row-filter). Format-pane header reads `Selector 1 / Objects / Select Targets`. **Gotcha:** on a page whose only viz is the empty default Grid it renders an empty config — insert a **data-bound** target viz first, then the selector.
+- **Panel Selector** → `.mstrmojo-FilterBox.mstrmojo-PanelSelectorBox.mstrmojo-LinkBar`. Switches which panel of a Panel Stack is shown; **insert the Panel Stack first** — the selector auto-associates with the nearest stack and the LAYERS tree nests it as `Panel Stack 1 ▸ Panel 1 ▸ Panel Selector 1`. Format pane offers a Style picker (default `Link Bar`) + a `Selections` row (Auto / single / multi), same Style-dropdown mechanic as Element/Value Filter.
+- **Parameter Selector** → `.mstrmojo-FilterBox.mstrmojo-ParameterSelectorBox` (submenu item class `insertParameterSelector`). Drives a grid via a bound parameter/variable; the DATASETS panel exposes a `Dashboard Parameters ▸ Create Parameter` affordance for defining the parameter it binds to. Canvas text `Parameter / Select Target`.
+
+> **Verified:** insert + DOM class + `.btn-select-targets` affordance for all three (BCED-4819 discovery). **Not yet replayed end-to-end:** the Apply-commit of target binding *with live data* — when authoring a functional fixture, run the [canonical 3-step target-bind flow](#target-binding--the-canonical-3-step-flow) and confirm `.btn-select-targets` is removed from the DOM (the has-targets signal) before trusting the binding.
+
+Related: [./dashboard-authoring/panel-stack.md](./dashboard-authoring/panel-stack.md) (the Panel Stack a Panel Selector binds to), [./dashboard-authoring/information-window.md](./dashboard-authoring/information-window.md).
 
 ## Product gaps confirmed in Library 26.07
 

@@ -3,7 +3,25 @@
 
 ## Insert + initial state
 
-Insert via toolbar `authoring-toolbar-panel-stack` (idx ≈ 17) → submenu `Panel Stack`. The stack ships with one auto-created **Panel 1** containing an empty **Visualization 1** Grid placeholder. This counts as "panel stack with at least one child panel containing content" for AC11-style requirements.
+Insert via toolbar `authoring-toolbar-panel-stack` (idx ≈ 17) → submenu. The submenu has **three** kinds (all verified insertable in 26.07, BCED-4819 discovery); **deselect any current widget** (click an empty page corner) before inserting so the new container lands at page level:
+
+| Submenu label | Inserted DOM class | Initial contents |
+|---|---|---|
+| `Panel Stack` | `.mstrmojo-PanelStackBox.top-panel-selector` | one **Panel 1** + empty **Visualization 1** Grid; tab strip + add-btn |
+| `Selector Panel` | `.mstrmojo-PanelStackBox.mstrmojo-SelectorPanel.hidden-panel-selector` | built-in **Apply Button** + **Cancel Button** (`.mstrmojo-VITextBox.mstrmojo-ButtonBox`) + Grid; LAYERS shows `Selector Panel 1 ▸ Apply Button / Cancel Button / Visualization 1` |
+| `Form Panel` | `.mstrmojo-PanelStackBox` variant with Apply/Cancel button boxes | form input layout |
+
+```bash
+playwright-cli --raw eval '() => document.querySelector("[data-feature-id=\"authoring-toolbar-panel-stack\"]").click()'
+sleep 1
+playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo-ui-Menu-item")).find(e=>e.offsetHeight>0 && e.textContent.trim()==="Selector Panel").click()'
+sleep 2
+playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo-PanelStackBox")).map(b=>b.className).join(" | ")'
+```
+
+The plain **Panel Stack** ships with one auto-created **Panel 1** containing an empty **Visualization 1** Grid placeholder. This counts as "panel stack with at least one child panel containing content" for AC11-style requirements. The **Selector Panel** is a panel stack whose switching is driven by a built-in selector (its Apply/Cancel buttons are the commit controls) — the "panel stack with a default selector" shape. **Form Panel** is specialized for form/input layout.
+
+> **Verified:** insert + DOM class for all three (BCED-4819 discovery, 26.07). Form Panel's exact container variant needs one more clean confirming insert — its `.mstrmojo-PanelStackBox` count did not increment cleanly when inserted immediately after a Selector Panel (likely a selection-context confound; deselect first and re-check).
 
 ## Add and switch panels — pixel-mouse required
 

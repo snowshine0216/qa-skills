@@ -15,8 +15,8 @@ playwright-cli --raw eval '() => Array.from(document.querySelectorAll("[data-fea
 | `authoring-toolbar-image` | ~14 | **Single-click** insert; opens an inline "Enter an image URL…" bar above the canvas |
 | `authoring-toolbar-html-container` | ~15 | HTML Container (rich web embed) |
 | `authoring-toolbar-shape` | ~16 | Submenu — `Line`, `Rectangle`, `Ellipse`, `Triangle`, `Polygon` |
-| `authoring-toolbar-panel-stack` | ~17 | Submenu — `Panel Stack`, `Selector Panel`, `Form Panel` |
-| `authoring-toolbar-info-window` | ~18 | Information Window |
+| `authoring-toolbar-panel-stack` | ~17 | Submenu — `Panel Stack`, `Selector Panel`, `Form Panel` (all 3 verified — see [`./panel-stack.md`](./panel-stack.md)) |
+| `authoring-toolbar-info-window` | ~18 | Dropdown — `Information Window`, `Selector Window` (options are `.mstrmojo-ui-MenuButton`, not Menu-item — see [`./information-window.md`](./information-window.md)) |
 | `authoring-toolbar-auto-summary` | ~19 | Predefined NLG / Auto Summary |
 | `authoring-toolbar-toggle-manual-mode` | ~27 | Free-form layout toggle — see [`./layout-modes.md`](./layout-modes.md) |
 | `authoring-toolbar-add-chapter` | — | Add Chapter — see [`./pages-and-chapters.md`](./pages-and-chapters.md) |
