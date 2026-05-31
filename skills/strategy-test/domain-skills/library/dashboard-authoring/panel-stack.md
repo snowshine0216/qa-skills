@@ -9,7 +9,7 @@ Insert via toolbar `authoring-toolbar-panel-stack` (idx ≈ 17) → submenu. The
 |---|---|---|
 | `Panel Stack` | `.mstrmojo-PanelStackBox.top-panel-selector` | one **Panel 1** + empty **Visualization 1** Grid; tab strip + add-btn |
 | `Selector Panel` | `.mstrmojo-PanelStackBox.mstrmojo-SelectorPanel.hidden-panel-selector` | built-in **Apply Button** + **Cancel Button** (`.mstrmojo-VITextBox.mstrmojo-ButtonBox`) + Grid; LAYERS shows `Selector Panel 1 ▸ Apply Button / Cancel Button / Visualization 1` |
-| `Form Panel` | `.mstrmojo-PanelStackBox` variant with Apply/Cancel button boxes | form input layout |
+| `Form Panel` | `.mstrmojo-PanelStackBox.mstrmojo-FormPanel.mstrmojo-NavigationPanelStack` | form input layout; built-in **Submit + Reset** ButtonBoxes (the transaction commit controls) |
 
 ```bash
 playwright-cli --raw eval '() => document.querySelector("[data-feature-id=\"authoring-toolbar-panel-stack\"]").click()'
@@ -23,7 +23,33 @@ The plain **Panel Stack** ships with one auto-created **Panel 1** containing an 
 
 > **Default end-state — don't leave the panel's grid empty.** The seeded `Visualization 1` is an empty Grid placeholder ("Add 1 or more attributes and/or 1 or more metrics"). By default, finish the job: put an attribute **and** a metric in it so the panel displays real data. Recipe (add objects one at a time, re-activating the DATASETS dock between each): [./panel-grid-bind.md](./panel-grid-bind.md).
 
-> **Verified (round 2):** insert + DOM class for all three (26.07). The **Selector Panel** ships with built-in **Apply + Cancel** ButtonBoxes (confirmed). The **Form Panel** clean-insert is now RESOLVED — its container variant is **`.mstrmojo-PanelStackBox.mstrmojo-FormPanel.mstrmojo-NavigationPanelStack`**, and the earlier "count did not increment" was a **selection-context confound**: deselect first (pixel-click exposed empty canvas — with two side-by-side widgets there is canvas below them at `y > widget-bottom`; a single page-filling widget leaves none) and the count increments cleanly. Functional Apply/Cancel-commits-a-switch + form-input behavior still pending panel content.
+> **Verified (round 2):** insert + DOM class for all three (26.07). The **Selector Panel** ships with built-in **Apply + Cancel** ButtonBoxes (confirmed). The **Form Panel** clean-insert is now RESOLVED — its container variant is **`.mstrmojo-PanelStackBox.mstrmojo-FormPanel.mstrmojo-NavigationPanelStack`**, and the earlier "count did not increment" was a **selection-context confound**: deselect first (pixel-click exposed empty canvas — with two side-by-side widgets there is canvas below them at `y > widget-bottom`; a single page-filling widget leaves none) and the count increments cleanly. Functional Apply/Cancel-commits-a-switch behavior still pending. Putting content INTO these panels is partly resolved and partly tooling-blocked — see § "Put content into a Selector Panel / Form Panel" below (BCED-4819 round 6).
+
+## Put content into a Selector Panel / Form Panel
+
+Both ship with a built-in button row — **Selector Panel → Apply + Cancel**, **Form Panel → Submit + Reset** (Submit/Reset are the transaction commit controls). The empty state shows a centred hint ("Add filters or selectors" / "Add texts and configure transaction"). The hint string **lingers in `textContent` even after content lands** (hidden hint layer) — verify with child element counts (`.mstrmojo-FilterBox`, non-button `.mstrmojo-VITextBox`) or `getObjectsInViz().length`, never `textContent.includes(<hint>)`.
+
+> **Disambiguation trap:** a **Form Panel ALSO carries the `mstrmojo-SelectorPanel` class** at runtime, so `querySelectorAll(".mstrmojo-PanelStackBox.mstrmojo-SelectorPanel")` matches BOTH panels. Tell them apart by the **`FormPanel` class flag** and by **x-position** (the selector panel is left of the form panel), never by the SelectorPanel class alone.
+
+### Form Panel — add text (VERIFIED, reload-persistent)
+
+SELECT the Form Panel (click its top, below the title — away from the centred hint and the bottom Submit/Reset row), then Insert **Text** from the toolbar (`authoring-toolbar-text` → `Text`). Unlike a standalone FilterBox (whose toolbar insert lands as a PAGE SIBLING), a toolbar insert **with the Form Panel selected lands INSIDE the panel**. Then set the text by the standard VITextBox recipe ([./insert-toolbar.md](./insert-toolbar.md) § Text widget): pixel-mouse **double-click** the in-panel `.vi-doc-tf-value-text` body (filter out the Submit/Reset `.ButtonBox` VITextBoxes when locating it) → `type` → click empty canvas to commit. Verified persisting "Cost Update Transaction Form" across Save + full reload.
+
+### Grid inside a panel — add attribute + metric (VERIFIED)
+
+A Grid viz inside a panel binds normally: select the grid (title-bar click if populated) → re-activate the DATASETS dock + `sleep` → double-click the dataset object. Full recipe + the async-dock gotcha: [./panel-grid-bind.md](./panel-grid-bind.md).
+
+### Selector Panel — source-bind is BLOCKED in this playwright-cli build (LIMITATION)
+
+An inserted Selector Panel seeds an **unbound `.mstrmojo-ParameterSelectorBox`** ("Drag a parameter here.") plus Apply/Cancel. Making it a *functional* selector needs a SOURCE bind, and **every programmatic path fails** (BCED-4819 round 6, 26.07 tec-l-1183620):
+
+- **Grid-style select-panel → DATASETS → double-click attribute** is a **no-op** on a Selector Panel — that gesture only adds objects to a *Grid* viz, not to a panel's selector slot.
+- **Pixel-mouse drag** of a Dashboard Parameter (or attribute) onto the ParameterSelectorBox is a **no-op** — the same `draggable=false` / mstrmojo-DnD-not-armed limit as [../../_shared/drag-drop-failure.md](../../_shared/drag-drop-failure.md) and [../selector-catalog.md](../selector-catalog.md) § "Source binding". No drag ghost arms.
+- **Inserting an Element/Value Filter with the panel selected** lands the new FilterBox as a **PAGE SIBLING** (`closest("[panel]")===null`), NOT inside the panel — the selection-context rule routes it to the page. (Delete the stray via the FilterBox hover-button Context Menu → Delete, per [../selector-catalog.md](../selector-catalog.md) § Deletion.)
+
+**Net:** the Selector Panel can be inserted and its built-in Apply/Cancel render, but a source-bound in-panel selector cannot be authored through this tooling — it needs a **real human drag** of the parameter/attribute onto the slot. Leave it as an unbound selector unless a human binds it. This is a **tooling limitation, not a 26.07 product gap** (the manual drag works in the product).
+
+> **Persistence — verify RIGHT.** A post-gesture `eval` reads the **optimistic in-memory DOM** and reports success even when nothing committed; two earlier "selector added" claims were exactly this false positive. **SAVE after each widget add, then verify by full reload + re-login + a fresh per-widget eval** (or accessibility snapshot). Also: `document.title` **lags the breadcrumb** after a page switch — never confirm which page you're on by `document.title`; check by visible breadcrumb text or by which widgets (`.mstrmojo-PanelStackBox` count) are present. To switch the left dock from DATASETS to the page list, click the CONTENTS tab icon at the dock's top-left, then click the page row.
 
 ## Add and switch panels — pixel-mouse required
 
