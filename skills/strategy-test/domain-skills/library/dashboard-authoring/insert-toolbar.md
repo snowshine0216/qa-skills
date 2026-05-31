@@ -82,7 +82,11 @@ Other category items used in BCED-4819: `.item.ic-VerticalBarChart`, `.item.ic-L
 
 Inserts a `.mstrmojo-VITextBox`. Setting body content via `el.textContent = "..."` is silently discarded on save (the framework's `commitValueChange` only fires on real keyboard input through the contenteditable). The reliable path:
 
-1. Pixel-mouse double-click the body region (`.vi-doc-tf-value-text.hasEditableText.mstrmojo-scrollNode`) — a single click only selects the VIBox; the second click enters edit mode and adds class `editable focus-visible` to set `document.activeElement` to the body div.
+1. Enter edit mode on the body (`.vi-doc-tf-value-text.hasEditableText.mstrmojo-scrollNode`): **pixel-click
+   once to select the VIBox, then a rapid second double-click** — this adds class `editable focus-visible`
+   and sets `document.activeElement` to the body div. A lone Playwright `dblclick` (or `dblclick` on the
+   selector) does **not** reliably enter edit mode. In free-form, a widget stacked above intercepts the
+   click — **position/isolate the text first** (no overlap), then edit.
 2. `playwright-cli type "<text>"`.
 3. Click outside to commit. No explicit Save button on the widget.
 
@@ -93,6 +97,28 @@ Verified post-reopen text reads from `.vi-doc-tf-value-text.textContent`.
 **Single-click action** — no submenu. Inserts `.mstrmojo-ImageBox` (top-level UnitContainer-root) AND simultaneously opens an inline `Enter an image URL or choose a file.` input bar with `Browse` + `OK`. URL is **optional** — leaving it empty renders a small placeholder icon, which is acceptable for structural-only fixtures. LAYERS-row icon class: `mstr-antd-icon ut102`.
 
 To insert INSIDE a panel, apply the selection-context rule above (select a widget that's already in the target panel first).
+
+**Setting a real image URL (verified, persists):** the URL field **validates the target is a real image
+file** — a same-origin guess like `…/favicon.ico` hits the SPA HTML fallback and pops an
+"Invalid URL — Please ensure that the URL points to a valid image file" dialog. A **`data:image/png;base64,…`
+URI is accepted**, renders (`img.naturalWidth>0`), and survives Save+reload. The input needs real keyboard
+`type` — programmatic `fill` is silently dropped. Two URL inputs coexist (the floating canvas bar at x>480
+and the Format-pane "Insert Image" field at x<480) — both drive the same value; commit via either OK.
+
+```bash
+URI=$(printf 'data:image/png;base64,%s' "<base64-png>")
+playwright-cli mousemove <floatInputX> <floatInputY>; playwright-cli mousedown; playwright-cli mouseup
+playwright-cli press "ControlOrMeta+a"; playwright-cli press Backspace; playwright-cli type "$URI"
+# click the floating bar's blue OK (ant-btn-primary at x>480)
+```
+
+### HTML Container widget (`authoring-toolbar-html-container`)
+
+**Single-click insert, no submenu.** Inserts `.mstrmojo-HtmlBox`. The Format pane offers two modes via
+tabs — **iFrame** (URL embed) and **HTML Text**. In iFrame mode, type the address into the Format-pane
+`http://` **textarea** and click the full-width blue **OK**; the iframe `src` persists across Save+reload.
+An external site may render an Access-Denied / 403 page (X-Frame-Options / lab proxy) — that is cosmetic;
+the address is stored. Verified `https://www.microstrategy.com/` round-trips through reload.
 
 ### Shape widget (`authoring-toolbar-shape`)
 

@@ -1,26 +1,60 @@
 **Purpose:** Library 26.07 — free-form vs responsive (automatic) layout per page and per panel: how to toggle, what survives save+reopen, and which DOM signals are authoritative.
 **Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./groups.md](./groups.md), [./panel-stack.md](./panel-stack.md), [./pages-and-chapters.md](./pages-and-chapters.md), [./verification.md](./verification.md)
 
-## Free-form toggle lives on the main authoring toolbar — there is NO right-click "Switch Layout" menu in Library 26.07 (that path exists only in BI Web).
+## PAGE free-form toggle — in the toolbar "more" (⋮) overflow menu (NOT a standalone button on tec-l-1183620 26.07)
 
-```text
-data-feature-id: "authoring-toolbar-toggle-manual-mode"  (idx ≈ 27)
+There is NO right-click "Switch Layout" menu in Library 26.07 (that path exists only in BI Web). The
+toggle's `data-feature-id="authoring-toolbar-toggle-manual-mode"` / `.item.toggleManualMode` is **not a
+visible standalone toolbar button** on this build — querying it returns `null`. Two paths that work:
 
-OFF: class="item toggleManualMode"     tooltip="Convert to Free-form Layout"
-ON:  class="item toggleManualMode on"  tooltip="Convert to Automatic Layout"
-```
+1. **Toolbar "more" (⋮) menu** → menu-item **"Convert to Free-form Layout"** (toggles to "Convert to
+   Automatic Layout" when on). The clicked element still carries `item toggleManualMode … mstrmojo-ui-Menu-item`.
+2. **Page Format pane → Panel → "Layout mode"** radio: left icon (overlapping rectangles) = Free-form,
+   right icon (grid) = Automatic. Select the page (deselect any widget) to expose it.
 
-A LAYERS panel slides in on the right when free-form is active. The toggle is **click-once, no confirmation** — the conversion is in-place and reversible.
+A LAYERS panel slides in on the right when free-form is active; the conversion is in-place and reversible.
 
 ```bash
-# Detect current layout
-playwright-cli --raw eval '() => {
-  const btn = document.querySelector("[data-feature-id=\"authoring-toolbar-toggle-manual-mode\"]");
-  return { isFreeForm: btn?.classList.contains("on"), found: !!btn };
-}'
-# Flip
-playwright-cli --raw eval '() => document.querySelector("[data-feature-id=\"authoring-toolbar-toggle-manual-mode\"]").click()'
+# Flip via the more-menu (verified path)
+playwright-cli --raw eval '() => document.querySelector("[data-feature-id=\"authoring-toolbar-more\"]").click()'
+sleep 1
+playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo-ui-Menu-item")).find(e=>e.offsetHeight>0 && e.textContent.trim()==="Convert to Free-form Layout").click()'
+# Detect: a page-level .mstrmojo-GroupContainer appears once free-form is on
+playwright-cli --raw eval '() => document.querySelectorAll(".mstrmojo-GroupContainer").length'
 ```
+
+> If a future build restores the direct `authoring-toolbar-toggle-manual-mode` button, prefer it; this
+> note records the 26.07 fallback when that selector is absent.
+
+## Move & resize a free-form widget — drag/resize-handle gestures are NOT automatable; use the Format pane "Position And Size"
+
+A selected free-form widget exposes a `.hover-drag-icon-btn` (move) and four `.resizer` corners, but
+**every synthesized drag is a no-op** in this playwright-cli build — separate `mousedown`/`mousemove`/
+`mouseup`, hover-armed variants, and even a single-process `page.mouse.down → move(steps) → up` via
+`run-code` all leave `top/left/width/height` unchanged (same breakage class as
+[`../../_shared/drag-drop-failure.md`](../../_shared/drag-drop-failure.md), extended to canvas reposition).
+
+The reliable path is the **Format pane → 2nd tab ("Title & Container") → "Position And Size"** section:
+**X / Y / Width / Height** as **%** fields. Setting them both moves and resizes, and persists across
+Save + reload. Newly-inserted free-form widgets land in the **canvas center** (overlapping); free-form
+**rejects overlap**, so position them to non-overlapping rects.
+
+```bash
+# Select widget (LAYERS row) -> click 2nd Format tab -> scroll the pane down.
+# Field centers after scroll: X≈(277,593) Y≈(382,593) Width≈(277,667) Height≈(382,667)
+setfield(){ playwright-cli mousemove "$1" "$2"; playwright-cli mousedown; playwright-cli mouseup; sleep 0.4
+  playwright-cli press "ControlOrMeta+a"; playwright-cli type "$3"; playwright-cli press Enter; sleep 0.5; }
+setfield 277 593 "4%";  setfield 382 593 "4%"    # move to top-left
+setfield 277 667 "22%"; setfield 382 667 "26%"   # resize
+```
+
+## Z-order is on the widget KEBAB, not the body right-click
+
+`Bring to Front` / `Bring Forward` / `Send to Back` / `Send Backward` live on the widget **kebab**
+(for text/image/html: the `.hover-btn.hover-menu-btn` revealed on hover at the widget's top-right; for a
+viz: the viz `⋮`). A right-click on the widget **body** gives only a reduced menu
+(`Conditional Display / Format / Copy-Paste Formatting / Create Link`). The **LAYERS panel order reflects
+z-order** — "Send to Back" drops the widget to the bottom of the list; persists across Save + reload.
 
 ## Canonical authoring flow — insert in responsive, then flip to free-form
 

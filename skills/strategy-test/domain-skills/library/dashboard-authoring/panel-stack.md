@@ -142,6 +142,8 @@ playwright-cli --raw eval '() => {
 
 After the toggle: the panel's containerNode adopts free-form positioning, gains its own wrapping `.mstrmojo-GroupContainer` (panel-level, NOT a user group — beware of [`./layout-modes.md`](./layout-modes.md) § "Two GroupContainer flavors"), and the right-click context menu inside the panel now shows the full free-form set including `Group`.
 
+A free-form panel behaves like a free-form page for its contents: inserted text/image/html land in the **panel center** (overlapping); **move/resize via drag handles are NOT automatable — use the Format pane "Position And Size" X/Y/W/H fields** (% relative to the panel content area, Y offset by the tab strip); z-order via the widget kebab; and the panel's default Grid deletion is **gated** exactly like the page (delete only after ≥1 other widget exists in the panel). Per-panel free-form state and in-panel widget positions/sizes persist across Save+reload (`.mstrmojo-PanelStackBox .mstrmojo-GroupContainer` present after reload). Full recipe: [`./layout-modes.md`](./layout-modes.md) § "Move & resize a free-form widget".
+
 ## Insert into a panel — selection-context rule
 
 Inserting a widget INSIDE a panel requires a widget IN that panel to be selected when the Insert toolbar fires — see [`./insert-toolbar.md`](./insert-toolbar.md) § "Selection-context insert rule". Clicking an empty panel area often deselects everything and routes the next insert to the page.
