@@ -21,7 +21,7 @@ playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo
 
 The plain **Panel Stack** ships with one auto-created **Panel 1** containing an empty **Visualization 1** Grid placeholder. This counts as "panel stack with at least one child panel containing content" for AC11-style requirements. The **Selector Panel** is a panel stack whose switching is driven by a built-in selector (its Apply/Cancel buttons are the commit controls) — the "panel stack with a default selector" shape. **Form Panel** is specialized for form/input layout.
 
-> **Verified:** insert + DOM class for all three (BCED-4819 discovery, 26.07). Form Panel's exact container variant needs one more clean confirming insert — its `.mstrmojo-PanelStackBox` count did not increment cleanly when inserted immediately after a Selector Panel (likely a selection-context confound; deselect first and re-check).
+> **Verified (round 2):** insert + DOM class for all three (26.07). The **Selector Panel** ships with built-in **Apply + Cancel** ButtonBoxes (confirmed). The **Form Panel** clean-insert is now RESOLVED — its container variant is **`.mstrmojo-PanelStackBox.mstrmojo-FormPanel.mstrmojo-NavigationPanelStack`**, and the earlier "count did not increment" was a **selection-context confound**: deselect first (pixel-click exposed empty canvas — with two side-by-side widgets there is canvas below them at `y > widget-bottom`; a single page-filling widget leaves none) and the count increments cleanly. Functional Apply/Cancel-commits-a-switch + form-input behavior still pending panel content.
 
 ## Add and switch panels — pixel-mouse required
 
@@ -36,8 +36,41 @@ playwright-cli --raw eval '() => {
   const r = btn.getBoundingClientRect();
   return { x: Math.round(r.x + r.width/2), y: Math.round(r.y + r.height/2) };
 }'
-# Then: playwright-cli mousemove $x $y; mousedown; mouseup
+# Then: mousemove $x $y; HOVER first; mousemove $x $y; mousedown; sleep 1; mouseup
 ```
+
+**Hover-first is required (26.07).** A bare `mousemove(x,y); mousedown; mouseup` on the addBtn is silently ignored (panel count stays 1) — the handler needs a preceding `hover` to arm it:
+
+```bash
+playwright-cli mousemove $x $y
+playwright-cli hover ".mstrmojo-VITabStrip-addBtn"
+playwright-cli mousemove $x $y
+playwright-cli mousedown; sleep 1; playwright-cli mouseup
+```
+
+## Standalone Panel Selector — binds via explicit target-set (NOT auto-bind)
+
+The Filter-submenu **Panel Selector** is separate from the stack's built-in `top-panel-selector` tab strip. It does NOT auto-associate; you set its target explicitly and it then drives the target stack's panel switching. (This CORRECTS an earlier note that called it a Legend-style gap — it is not.)
+
+```bash
+# 1. Insert the target Panel Stack first. Insert the Panel Selector (deselect onto empty canvas
+#    first for a page-level selector; or select a panel's own grid for a nested one).
+# 2. Click the selector's .btn-select-targets ("Use Panel Selector N to select panels in targets"):
+playwright-cli --raw eval '() => { const s=document.querySelector(".mstrmojo-PanelSelectorBox .btn-select-targets"); const r=s.getBoundingClientRect(); return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}; }'  # pixel-click
+# 3. Pixel-click the TARGET stack. Valid target => class "targeted" (NOT "inactive"), Apply enables.
+# 4. Click Apply. Selector renders the stack's panels as a LinkBar; pixel-click an option to switch.
+```
+
+**Validity = container scope** (BCED-4819 round 3, verified):
+
+| Selector location | Target stack | Result |
+|---|---|---|
+| page level | page-level stack | ✓ `targeted`, Apply enables, switches |
+| inside Panel Stack A's panel | a SIBLING stack in that SAME panel | ✓ `targeted`, Apply enables, switches |
+| inside the stack it targets | that same stack (circular) | ✗ `targeted inactive`, Apply disabled |
+| inside Panel Stack A's panel | an OUTSIDE / page-level stack | ✗ `targeted inactive`, Apply disabled |
+
+A stack also accepts only ONE controlling selector. To insert a selector as a SIBLING of an inner stack (not nested inside it), select the panel's OWN grid before inserting — selecting the inner stack nests the selector INSIDE it (circular). See [../selector-catalog.md](../selector-catalog.md) § "Attribute/Metric · Panel · Parameter selectors".
 
 Tabs are at `.mstrmojo-VITab` (text `Panel 1`, `Panel 2`, …). The active tab carries class `mstrmojo-VITab unselectable  selected`. Switching panels = pixel-click on the tab. Tab labels are editable via dblclick (class `.mstrmojo-EditableLabel.hasEditableText`).
 

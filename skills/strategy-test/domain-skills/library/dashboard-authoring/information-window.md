@@ -31,9 +31,11 @@ Both are implemented on the panel-stack overlay machinery (consistent with the o
 playwright-cli --raw eval '() => "VIBox="+document.querySelectorAll(".mstrmojo-VIBox").length+" roots="+document.querySelectorAll(".mstrmojo-UnitContainer-root").length'
 ```
 
-## Trigger / content binding — NOT yet recipe-verified
+## Trigger / content binding — STILL NOT recipe-verified (2 rounds)
 
-The mechanism that wires a **source grid row-click → window opens** (and, for Selector Window, a selector → window content) was not replayed end-to-end with live data in the discovery run. When authoring a functional fixture:
+> **Round-2 (BCED-4819 bind-with-data) could not get a clean insert.** The `authoring-toolbar-info-window` dropdown is **toggle-flaky under automation**: repeated open-clicks desync (one opens, the next closes) and the `.mstrmojo-ui-MenuButton` options intermittently fail to render within 2–3 s. When confirmed open, the option must be actuated by a **PIXEL click** — MenuButton `.click()` does NOT actuate. Budget a reliable open gesture (poll until 2 MenuButtons are visible; consider **hover-first** on the toolbar button, as the panel-stack addBtn needs). The **row-click trigger binding remains UNVERIFIED**.
+
+The mechanism that wires a **source grid row-click → window opens** (and, for Selector Window, a selector → window content) was not replayed end-to-end with live data in either run. When authoring a functional fixture:
 
 1. Place a data-bound source grid on the page first.
 2. Insert the window kind.
