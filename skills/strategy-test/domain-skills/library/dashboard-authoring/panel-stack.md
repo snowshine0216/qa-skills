@@ -1,5 +1,5 @@
 **Purpose:** Library 26.07 Panel Stack — add and switch child panels, the per-panel layout-mode toggle that gates grouping inside a panel, DOM hierarchy used by selection/group, and the view-mode tab-hidden-content gotcha.
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./insert-toolbar.md](./insert-toolbar.md), [./layout-modes.md](./layout-modes.md), [./groups.md](./groups.md), [./verification.md](./verification.md)
+**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./insert-toolbar.md](./insert-toolbar.md), [./default-grid.md](./default-grid.md), [./layout-modes.md](./layout-modes.md), [./groups.md](./groups.md), [./verification.md](./verification.md)
 
 ## Insert + initial state
 
@@ -20,6 +20,8 @@ playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo
 ```
 
 The plain **Panel Stack** ships with one auto-created **Panel 1** containing an empty **Visualization 1** Grid placeholder. This counts as "panel stack with at least one child panel containing content" for AC11-style requirements. The **Selector Panel** is a panel stack whose switching is driven by a built-in selector (its Apply/Cancel buttons are the commit controls) — the "panel stack with a default selector" shape. **Form Panel** is specialized for form/input layout.
+
+> **Default end-state — don't leave the panel's grid empty.** The seeded `Visualization 1` is an empty Grid placeholder ("Add 1 or more attributes and/or 1 or more metrics"). By default, finish the job: put an attribute **and** a metric in it so the panel displays real data. Recipe (add objects one at a time, re-activating the DATASETS dock between each): [./panel-grid-bind.md](./panel-grid-bind.md).
 
 > **Verified (round 2):** insert + DOM class for all three (26.07). The **Selector Panel** ships with built-in **Apply + Cancel** ButtonBoxes (confirmed). The **Form Panel** clean-insert is now RESOLVED — its container variant is **`.mstrmojo-PanelStackBox.mstrmojo-FormPanel.mstrmojo-NavigationPanelStack`**, and the earlier "count did not increment" was a **selection-context confound**: deselect first (pixel-click exposed empty canvas — with two side-by-side widgets there is canvas below them at `y > widget-bottom`; a single page-filling widget leaves none) and the count increments cleanly. Functional Apply/Cancel-commits-a-switch + form-input behavior still pending panel content.
 
@@ -117,6 +119,10 @@ After the toggle: the panel's containerNode adopts free-form positioning, gains 
 ## Insert into a panel — selection-context rule
 
 Inserting a widget INSIDE a panel requires a widget IN that panel to be selected when the Insert toolbar fires — see [`./insert-toolbar.md`](./insert-toolbar.md) § "Selection-context insert rule". Clicking an empty panel area often deselects everything and routes the next insert to the page.
+
+## Bind data into a panel's grid — the inserted viz should hold data
+
+Don't leave the panel's `Visualization 1` as an empty shell. Add objects one at a time, **re-activating the DATASETS dock between each**: select the grid (empty → body-click; populated → TITLE-BAR click) → click the DATASETS dock toggle and `sleep` (the select→EDITOR swap is async) → double-click the dataset object. Repeat for the metric. Verified to build full attribute+metric grids (`Category × Revenue`, `Region × Profit`) that **persist across Save+reload**. Full recipe + the async-dock gotcha live in **[./panel-grid-bind.md](./panel-grid-bind.md)**.
 
 ## DOM hierarchy — selection and grouping
 
