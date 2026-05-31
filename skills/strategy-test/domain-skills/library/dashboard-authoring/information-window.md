@@ -1,7 +1,7 @@
 **Purpose:** Library 26.07 Information Window + Selector Window — the dedicated toolbar entry point, the two kinds, their inserted DOM containers, and the MenuButton-not-Menu-item gotcha.
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./insert-toolbar.md](./insert-toolbar.md), [./panel-stack.md](./panel-stack.md), [../selector-catalog.md](../selector-catalog.md), [./verification.md](./verification.md)
+**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./insert-toolbar.md](./insert-toolbar.md), [./panel-stack.md](./panel-stack.md), [./panel-grid-bind.md](./panel-grid-bind.md), [../selector-catalog.md](../selector-catalog.md), [./verification.md](./verification.md)
 
-> Verified in the BCED-4819 recipe-discovery run (tec-l-1183620, Library 26.07): insert + DOM class confirmed. The row-click trigger binding (source grid → window opens) still needs a data-bound end-to-end replay.
+> Verified in the BCED-4819 recipe-discovery run (tec-l-1183620, Library 26.07): insert + DOM class confirmed. **Row-click trigger binding now VERIFIED end-to-end** (see § "Trigger binding") — including in-window content authoring (grid bind + a targeted Element/Value Filter) and a context-scoped View-mode replay.
 
 ## Entry point — dedicated toolbar button, NOT a submenu of filter/panel-stack
 
@@ -31,15 +31,30 @@ Both are implemented on the panel-stack overlay machinery (consistent with the o
 playwright-cli --raw eval '() => "VIBox="+document.querySelectorAll(".mstrmojo-VIBox").length+" roots="+document.querySelectorAll(".mstrmojo-UnitContainer-root").length'
 ```
 
-## Trigger / content binding — STILL NOT recipe-verified (2 rounds)
+## Trigger binding — VERIFIED (BCED-4819, Library 26.07)
 
-> **Round-2 (BCED-4819 bind-with-data) could not get a clean insert.** The `authoring-toolbar-info-window` dropdown is **toggle-flaky under automation**: repeated open-clicks desync (one opens, the next closes) and the `.mstrmojo-ui-MenuButton` options intermittently fail to render within 2–3 s. When confirmed open, the option must be actuated by a **PIXEL click** — MenuButton `.click()` does NOT actuate. Budget a reliable open gesture (poll until 2 MenuButtons are visible; consider **hover-first** on the toolbar button, as the panel-stack addBtn needs). The **row-click trigger binding remains UNVERIFIED**.
+> The trigger lives on the **SOURCE viz's kebab**, NOT on the info window's own Format pane or kebab. It is a **per-source** binding: each source viz independently points at `No Target` (default) or one named window. Build the window's content first, then wire the trigger, save in place, and replay in View mode.
 
-The mechanism that wires a **source grid row-click → window opens** (and, for Selector Window, a selector → window content) was not replayed end-to-end with live data in either run. When authoring a functional fixture:
+**Full end-to-end recipe** (a data-bound source grid is already on the page):
 
-1. Place a data-bound source grid on the page first.
-2. Insert the window kind.
-3. Look for the window's "Show on" / trigger config (expected on the window's Format pane or via its kebab) and bind it to the source grid's row interaction.
-4. Verify by clicking a source row and confirming the window opens with that row's context.
+1. **Insert the window** (§ Entry point) — seeds `Information Window 1 → Panel 1 → Visualization 1` (visible in the LAYERS dock under `INFORMATION WINDOWS`; the source grid sits under `CANVAS`).
+2. **Fill the in-window grid.** The info-window grid's `.closest(".mstrmojo-DocPanelStack")` is non-null, so the standard [panel-grid-bind](./panel-grid-bind.md) flow applies verbatim. **Gotcha:** re-activate the DATASETS dock by **pixel-clicking the dock icon `authoring-toolbar-view-datasets-panel` (x≈24, y≈152)** — the framework `.click()` toggle is unreliable while editing a window, and after selecting a grid the dock can silently flip back to CONTENTS, so re-confirm dataset rows (not page/TOC names) before each `dblclick`.
+3. **(optional) Add a selector into the window.** Apply the [selection-context rule](./insert-toolbar.md#selection-context-insert-rule): **force-select the in-window grid first**, then Filter submenu → `Element / Value Filter`. The new `.mstrmojo-FilterBox` lands inside the window (`.closest(".mstrmojo-DocPanelStack")` truthy). Source-bind by pixel-drag of a dataset attribute onto it, then the canonical 3-step `.btn-select-targets` → pixel-click the in-window grid → `Apply` ([selector-catalog](../selector-catalog.md#target-binding--the-canonical-3-step-flow)).
+4. **Wire the trigger on the source viz.** Select the source grid (e.g. click its `CANVAS > Visualization 1` row in the LAYERS dock), open its kebab, then pick `Select Information Window`:
 
-Capture the exact trigger-binding gesture here once verified (append via `drafts/inbox.md` → consolidate).
+```bash
+# Open the source viz kebab (framework .click() opens the kebab fine)
+playwright-cli --raw eval '() => document.getElementById("<SOURCE-VIBox-id>").querySelector("[aria-label=\"Visualization Options\"]").click()'
+sleep 1
+# "Select Information Window" sits between "Select Target Visualizations" and "Create Contextual Link"
+# and carries a ► submenu. Get its coords and HOVER by pixel (the framework .click() does NOT open the submenu):
+playwright-cli --raw eval '() => { const e=Array.from(document.querySelectorAll(".mstrmojo-ui-Menu-item")).find(x=>x.offsetHeight>0&&x.textContent.trim()==="Select Information Window"); const r=e.getBoundingClientRect(); return Math.round(r.x+r.width/2)+","+Math.round(r.y+r.height/2); }'
+# playwright-cli mousemove <x> <y>; sleep 2   # submenu opens: "No Target" (✓ default) + "Information Window 1" …
+# Pixel-click the window name; the chosen item's class flips to include "on" (checkMark moves off "No Target").
+```
+
+5. **Save in place** (`authoring-toolbar-save` — no Save As dialog for an existing dashboard) and **replay in View mode**: `goto` the page URL **without** `/edit?continue`. Clicking a source-grid **attribute cell** opens the window **scoped to that row's context**; clicking empty canvas dismisses it.
+
+**Context-scoping confirmed:** with the in-window grid bound to `Category × Revenue` and a `Category` Element/Value Filter targeting it, clicking `Region = Northeast` showed Revenue `$662,777` and `Region = Web` showed `$372,244` — the window re-queries per clicked row, it is not a static popup.
+
+> **Selector Window** (the second dropdown kind) uses the same insert + content machinery; its trigger is expected to be the same `Select Information Window` kebab entry on the driving selector/viz — not yet replayed separately.
