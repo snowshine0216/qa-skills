@@ -714,6 +714,96 @@ Prevention
 
 ---
 
+## Common failure: universal-semantic coordinator CrashLoop, poisoned persisted config
+
+Symptoms
+
+- `mstr-env-<id>-universal-semantic-coordinator-*` in `CrashLoopBackOff` with a
+  very high restart count (e.g. 2891). The main container logs:
+
+```text
+ERROR  io.trino.server.Server - Configuration is invalid
+Errors:
+1) Invalid value '2.147483647e+09' for type int (property 'node-scheduler.max-splits-per-node') ...
+2) Configuration property 'scheduler.http-client.max-requests-queued-per-destination' was not used.
+   Did you mean to use 'exchange.http-client.max-requests-queued-per-destination'?
+```
+
+- Often the upstream cause of a stuck `0xxx → 0yyy` upgrade: the coordinator
+  never goes Ready, helm `--wait` times out and leaves a `pending-upgrade`
+  release secret, which then trips the [unrecoverable cache](#operator-stuck-in-unrecoverable-cache).
+
+Root cause
+
+Trino reads `/etc/trino/config.properties`, which is **persisted on the shared
+PVC** (`mstr-env-<id>-persistent-storage`, subPath `<env>/unisemantic/config`),
+NOT the configmap. On each pod **creation**, init container
+`bootstrap-coordinator-config` runs `bootstrap-config.sh` → `merge_properties`
+to merge the configmap (`mstr-env-<id>-universal-semantic-coordinator`, key
+`config.properties`) into the persisted file. That merge **only overwrites keys
+listed in `OVERRIDE_KEYS_ARRAY`, and never deletes persisted keys** — so a bad
+value baked in by an earlier/half-finished USL version sticks forever. The
+configmap can be perfectly correct (`node-scheduler.max-splits-per-node=8192`)
+and the pod still crashes on the persisted poison
+(`...=2.147483647e+09`, Integer.MAX_VALUE rendered in scientific notation, which
+no Trino int parser accepts). Frequently paired with a frozen mid-upgrade
+**version skew** — image from one branch (`m2021-.-...00142`, newer Trino) vs
+config from another (`m2606`/older) → the renamed-property error. A coherent
+upgrade (matching image+config, e.g. `m2606-.-...00241`) makes the renamed
+property acceptable again; the scientific-notation `max-splits` is the part that
+breaks **every** Trino version.
+
+Diagnose / fix (in place — do NOT delete the pod)
+
+The PVC is `ReadWriteMany` (NFS), so mount it in a debug pod alongside the live
+(crashlooping) coordinator. Pull a small image through JFrog — anonymous
+`aws-cli:latest` returns 401:
+
+```bash
+NS=env-<id>
+cat <<'EOF' | kubectl apply -n $NS -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: usl-config-inspect
+  annotations: {sidecar.istio.io/inject: "false"}
+spec:
+  restartPolicy: Never
+  imagePullSecrets: [{name: jfrog-secret}]
+  containers:
+  - name: shell
+    image: jfrog.internal.microstrategy.com/dockerhub-docker-thirdparty-remote/busybox:latest
+    command: ["sleep","3600"]
+    volumeMounts: [{name: pv, mountPath: /pv}]
+  volumes:
+  - name: pv
+    persistentVolumeClaim: {claimName: mstr-env-<id>-persistent-storage}
+EOF
+kubectl wait --for=condition=Ready pod/usl-config-inspect -n $NS --timeout=90s
+
+CFG=/pv/mstr-env-<id>/unisemantic/config/config.properties
+kubectl exec usl-config-inspect -n $NS -- sh -c "cp $CFG ${CFG}.poison-bak"
+kubectl exec usl-config-inspect -n $NS -- sh -c "
+  sed -i 's|^node-scheduler.max-splits-per-node=.*|node-scheduler.max-splits-per-node=8192|' $CFG
+  sed -i '/^scheduler.http-client.max-requests-queued-per-destination=/d' $CFG"
+```
+
+Then **wait for the CrashLoopBackOff to cycle the main container (≤5 min)**. A
+container restart re-reads the persisted file and does NOT re-run the bootstrap,
+so the edit is picked up and Trino starts (the pod goes `2/2 Running`,
+`ready=true`). **Do NOT `kubectl delete pod`** — pod recreation re-runs the
+bootstrap merge from the still-stale configmap and re-adds the bad
+`scheduler.http-client...` line, re-poisoning the file.
+
+When the operator later completes a coherent upgrade it rolls a new versioned
+deployment (`...-coordinator-v11-6-0600-<uslver>-N`) on the matching image; its
+bootstrap merges the new configmap into your cleaned persisted base and starts
+clean (0 restarts). The old USL-version deployment lingers at `1/1` and is
+garbage-collected by the `usl-cleanup-orphans` cronjob. Delete the
+`usl-config-inspect` debug pod when done. Discovered on jlonq (2026-06-01).
+
+---
+
 ## Operator stuck in unrecoverable cache
 
 Symptoms
@@ -764,24 +854,70 @@ transition to `OPERATOR_ERROR` or another non-RUNNING state from whatever
 helm failure was previously masked under the cache — re-run `eks-doctor` to
 see the new top signal, fix it, then re-apply your spec change.
 
-Discovered on 3mfe8 (2026-05-27). Operator versions older than the cluster's
-current build may not honor the annotation; in that case fall back to the
-pod restart below.
+Discovered on 3mfe8 (2026-05-27). Some operator versions do not honor the
+annotation at all — instead of the `Illegal operation` precondition rejection,
+the `eks-resume` annotate step fails with
 
-### Fix — fallback: restart the mstr-operator pod (cluster-admin)
-
-Use when `eks-resume` reports the annotation didn't take, or when the env
-cannot be transitioned to `ERROR` (e.g. terminal state). This requires a
-cluster-admin kubeconfig and affects every environment managed by that
-operator deployment — coordinate before running.
-
-```bash
-kubectl get deploy -A | grep -i mstr-operator
-kubectl rollout restart deploy/<mstr-operator-deploy> -n <operator-ns>
+```text
+Error from server (InternalError): Internal error occurred: failed calling
+webhook "mstr-env-validate.v1beta1.k8s": ... an error on the server ("unknown")
 ```
 
-After the new operator pod is Ready, run `eks-doctor <alias>` again, then
-rerun the wrapper that should reconcile the environment.
+This is the `mstr-validator` webhook erroring **specifically** on
+`env-resume-monitoring` (ordinary annotations on the same CR still succeed) —
+the wedged operator can't service its own resume. It is consistent, not a
+blip: retrying never lands. When you see this webhook error (vs `Illegal
+operation`), stop retrying path A and go to the fallback. Confirmed on jlonq
+(2026-06-01, build 0187 / 26.06).
+
+### Fix — fallback: clear the status, then restart the mstr-operator pod (cluster-admin)
+
+Use when `eks-resume` reports the annotation didn't take or fails with the
+webhook `InternalError` above. **A bare operator restart is NOT enough** — the
+fresh operator re-derives the `ErrorState` from the CR's stale
+`.status.errorMessage` (operator log: `Init a controller(state: ...ErrorState@xxxx)`
+then `has same uuid, reuse`) and wedges again. You must clear the status first,
+then restart so the fresh pod reads it clean.
+
+The cluster-admin kubeconfig already exists: `~/.kube/config` context
+**`sa-context-Cluster-CTC`** (user `sa-user` → EKS `https://10.16.34.50:6443`).
+The operator deploy is `mstr-operator-deployment` in ns `mstr-operator`. This
+affects every environment that operator manages — coordinate before running.
+
+```bash
+# 0) admin context (the per-env kubeconfigs are namespace-scoped and can't do this)
+unset KUBECONFIG && kubectl config use-context sa-context-Cluster-CTC
+
+# 1) clear the stale terminal status (status subresource — bypasses the webhook;
+#    fabric8 manager so no stale kubectl-patch manager is left behind)
+kubectl patch mstrenvironment <ns> -n <ns> \
+  --field-manager=fabric8-kubernetes-client --subresource status --type=merge \
+  -p '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","errorMessage":""}}'
+
+# 2) restart the operator — clearing status alone won't evict the sticky in-memory state
+kubectl rollout restart deploy/mstr-operator-deployment -n mstr-operator
+kubectl rollout status  deploy/mstr-operator-deployment -n mstr-operator
+```
+
+The fresh operator reads `RUNNING` / empty error, sees
+`installedBuildNumber < spec.buildNumber`, and re-runs `helm upgrade` on its
+own (no generation bump needed) — `ErrorState → UPGRADING → RUNNING`. If a
+helm lock is also present (an orphan `pending-upgrade` release secret →
+`another operation in progress`), delete that secret first or the retry hits
+the same lock:
+
+```bash
+kubectl get secret -n <ns> -l owner=helm \
+  -o custom-columns=NAME:.metadata.name,STATUS:.metadata.labels.status | sort
+# back up, then delete the lone pending-upgrade secret so helm reverts to the last 'deployed'
+kubectl get secret sh.helm.release.v1.<release>.vN -n <ns> -o yaml > /tmp/helm-vN.bak.yaml
+kubectl delete secret sh.helm.release.v1.<release>.vN -n <ns>
+```
+
+After the new operator pod is Ready, run `eks-doctor <alias>` again to confirm
+the cache events stop and watch the env converge. On jlonq the underlying
+blocker that originally failed the upgrade was a USL Trino config poison — see
+[universal-semantic coordinator: poisoned persisted config](#common-failure-universal-semantic-coordinator-crashloop-poisoned-persisted-config).
 
 ### After recovery: pushing a follow-on spec change
 
