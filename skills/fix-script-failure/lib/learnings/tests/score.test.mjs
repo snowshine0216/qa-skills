@@ -71,4 +71,22 @@ describe('scorePattern', () => {
     const pattern = { ...samplePattern, error_signatures: [] };
     expect(() => scorePattern(pattern, { errorMsg: 'x', specFile: '' })).toThrow();
   });
+
+  it('throws if every error_signature is blank (corpus invariant)', () => {
+    const pattern = { ...samplePattern, error_signatures: [''], spec_globs: [] };
+    expect(() => scorePattern(pattern, { errorMsg: 'anything at all', specFile: '' })).toThrow();
+  });
+
+  it('ignores blank signatures so they never inflate the match score', () => {
+    const pattern = { ...samplePattern, error_signatures: ['NEEDLE', ''], spec_globs: [] };
+    // errorMsg lacks NEEDLE; the blank entry must NOT count as a match.
+    const score = scorePattern(pattern, { errorMsg: 'totally unrelated', specFile: '' });
+    expect(score).toBe(0);
+  });
+
+  it('ignores non-string signature entries instead of throwing mid-scan', () => {
+    const pattern = { ...samplePattern, error_signatures: ['getGridCellTextByPos', null, 42], spec_globs: [] };
+    const score = scorePattern(pattern, { errorMsg: 'x getGridCellTextByPos y', specFile: '' });
+    expect(score).toBe(1); // only the valid string signature is considered, and it matches
+  });
 });

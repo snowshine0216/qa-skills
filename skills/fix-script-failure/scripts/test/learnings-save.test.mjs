@@ -88,6 +88,18 @@ describe('bin/learnings-save', () => {
     expect(drafts[0]).toMatch(/\.md$/);
   });
 
+  it('pass-iter-gt-0 with no signature (empty errorMsg + plannerErrorType): writes case only, never drafts a blank pattern', () => {
+    const out = runSave({
+      trigger: 'pass-iter-gt-0',
+      tcId: 'TCblank', specFile: 'z.spec.js', iterations: 1, commitSha: '1234567',
+      errorMsg: '', diffSummary: '', plannerErrorType: '',
+    });
+    expect(out.pattern_action).toBe('skipped-no-signature');
+    // A blank-signature pattern would match every future error — must not be created.
+    expect(existsSync(join(root, 'patterns', 'unsorted'))).toBe(false);
+    expect(existsSync(join(root, 'cases', out.case_written.split('/').pop()))).toBe(true);
+  });
+
   it('pass-iter-0-trivial: writes case + bumps hits, never auto-drafts', () => {
     seedPattern('foo/bar', {
       id: 'foo/bar', category: 'foo', layer: 'planner-heuristic', severity: 'spec-fixable',

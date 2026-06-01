@@ -117,19 +117,25 @@ if (payload.trigger === 'verify-upgrade-hit') {
     out.matched_pattern = matched.id;
   } else if (payload.trigger === 'pass-iter-gt-0') {
     const candidateSigs = deriveCandidateSignatures(payload);
-    const dup = findDuplicatePattern(
-      candidateSigs,
-      idx.patterns,
-      config.dedup.pattern_match_threshold
-    );
-    if (dup) {
-      bumpHits(dup.file, (d) => ({ ...d, hits: (d.hits ?? 0) + 1 }));
-      out.pattern_action = 'hits++';
-      out.matched_pattern = dup.id;
+    if (candidateSigs.length === 0) {
+      // No meaningful signature to draft from — a blank-signature pattern would
+      // match every future error, so skip the draft and keep just the case.
+      out.pattern_action = 'skipped-no-signature';
     } else {
-      const draftId = autoDraft(payload);
-      out.pattern_action = 'auto-drafted';
-      out.matched_pattern = draftId;
+      const dup = findDuplicatePattern(
+        candidateSigs,
+        idx.patterns,
+        config.dedup.pattern_match_threshold
+      );
+      if (dup) {
+        bumpHits(dup.file, (d) => ({ ...d, hits: (d.hits ?? 0) + 1 }));
+        out.pattern_action = 'hits++';
+        out.matched_pattern = dup.id;
+      } else {
+        const draftId = autoDraft(payload);
+        out.pattern_action = 'auto-drafted';
+        out.matched_pattern = draftId;
+      }
     }
   }
 }
