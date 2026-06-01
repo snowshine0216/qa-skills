@@ -21,7 +21,7 @@ playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo
 
 The plain **Panel Stack** ships with one auto-created **Panel 1** containing an empty **Visualization 1** Grid placeholder. This counts as "panel stack with at least one child panel containing content" for AC11-style requirements. The **Selector Panel** is a panel stack whose switching is driven by a built-in selector (its Apply/Cancel buttons are the commit controls) — the "panel stack with a default selector" shape. **Form Panel** is specialized for form/input layout.
 
-> **Default end-state — don't leave the panel's grid empty.** The seeded `Visualization 1` is an empty Grid placeholder ("Add 1 or more attributes and/or 1 or more metrics"). By default, finish the job: put an attribute **and** a metric in it so the panel displays real data. Recipe (add objects one at a time, re-activating the DATASETS dock between each): [./panel-grid-bind.md](./panel-grid-bind.md).
+> **Default end-state — don't leave the panel's grid empty.** The seeded `Visualization 1` is an empty Grid placeholder ("Add 1 or more attributes and/or 1 or more metrics"). By default, finish the job: put an attribute **and** a metric in it so the panel displays real data. Recipe (add objects one at a time, re-activating the DATASETS dock between each): [./panel-grid-bind.md](./panel-grid-bind.md). **Also delete the page's OWN leftover default grid** — the page-level VIBox that survives the panel-stack insert — via its viz Visualization-Options kebab → Delete (gated, but the panel satisfies the ≥1-other-widget rule), else the page shows an empty placeholder beside the panel.
 
 > **Verified (round 2):** insert + DOM class for all three (26.07). The **Selector Panel** ships with built-in **Apply + Cancel** ButtonBoxes (confirmed). The **Form Panel** clean-insert is now RESOLVED — its container variant is **`.mstrmojo-PanelStackBox.mstrmojo-FormPanel.mstrmojo-NavigationPanelStack`**, and the earlier "count did not increment" was a **selection-context confound**: deselect first (pixel-click exposed empty canvas — with two side-by-side widgets there is canvas below them at `y > widget-bottom`; a single page-filling widget leaves none) and the count increments cleanly. Functional Apply/Cancel-commits-a-switch behavior still pending. Putting content INTO these panels is partly resolved and partly tooling-blocked — see § "Put content into a Selector Panel / Form Panel" below (BCED-4819 round 6).
 
@@ -39,15 +39,16 @@ SELECT the Form Panel (click its top, below the title — away from the centred 
 
 A Grid viz inside a panel binds normally: select the grid (title-bar click if populated) → re-activate the DATASETS dock + `sleep` → double-click the dataset object. Full recipe + the async-dock gotcha: [./panel-grid-bind.md](./panel-grid-bind.md).
 
-### Selector Panel — source-bind is BLOCKED in this playwright-cli build (LIMITATION)
+### Selector Panel — a FUNCTIONAL in-panel selector IS authorable (CORRECTED — BCED-4819 Ch6)
 
-An inserted Selector Panel seeds an **unbound `.mstrmojo-ParameterSelectorBox`** ("Drag a parameter here.") plus Apply/Cancel. Making it a *functional* selector needs a SOURCE bind, and **every programmatic path fails** (BCED-4819 round 6, 26.07 tec-l-1183620):
+Earlier rounds called this BLOCKED. The block is real **only for the panel's built-in slot**: a pixel-drag of a parameter/attribute onto the seeded `.mstrmojo-ParameterSelectorBox` is a no-op (`draggable=false` / DnD-not-armed, per [../../_shared/drag-drop-failure.md](../../_shared/drag-drop-failure.md)). But a **separately-inserted Filter-submenu selector works end-to-end**:
 
-- **Grid-style select-panel → DATASETS → double-click attribute** is a **no-op** on a Selector Panel — that gesture only adds objects to a *Grid* viz, not to a panel's selector slot.
-- **Pixel-mouse drag** of a Dashboard Parameter (or attribute) onto the ParameterSelectorBox is a **no-op** — the same `draggable=false` / mstrmojo-DnD-not-armed limit as [../../_shared/drag-drop-failure.md](../../_shared/drag-drop-failure.md) and [../selector-catalog.md](../selector-catalog.md) § "Source binding". No drag ghost arms.
-- **Inserting an Element/Value Filter with the panel selected** lands the new FilterBox as a **PAGE SIBLING** (`closest("[panel]")===null`), NOT inside the panel — the selection-context rule routes it to the page. (Delete the stray via the FilterBox hover-button Context Menu → Delete, per [../selector-catalog.md](../selector-catalog.md) § Deletion.)
+1. Insert ▸ Panel Stack ▸ **Selector Panel** (seeds Apply + Cancel ButtonBoxes + a ghost Grid).
+2. **Immediately** Insert ▸ Filter ▸ **Attribute/Metric Selector** — the just-inserted Selector Panel is the active insert context, so it lands INSIDE the panel (`fb.closest("[class*=SelectorPanel]")` truthy; LAYERS shows `Selector Panel 1 ▸ Selector N`).
+3. **Source-bind by pixel-drag of a dataset attribute onto the inserted FilterBox — this WORKS** (it is a normal `.mstrmojo-FilterBox`, not the param slot; `sourceBound` flips true).
+4. Target-bind via the selector's real `.mstrmojo-Button.hot.btn-select-targets` → pixel-click the target grid → Apply (the target's existing attribute auto-joins, e.g. Region+Category).
 
-**Net:** the Selector Panel can be inserted and its built-in Apply/Cancel render, but a source-bound in-panel selector cannot be authored through this tooling — it needs a **real human drag** of the parameter/attribute onto the slot. Leave it as an unbound selector unless a human binds it. This is a **tooling limitation, not a 26.07 product gap** (the manual drag works in the product).
+Verified reload-persistent on two pages; Apply/Cancel are the deferred-commit controls. **Gotcha:** insert the selector RIGHT AFTER the panel (active context). Selecting the panel CONTAINER later and inserting routes the FilterBox to the PAGE as a sibling instead — delete that stray via its hover Context Menu → Delete.
 
 > **Persistence — verify RIGHT.** A post-gesture `eval` reads the **optimistic in-memory DOM** and reports success even when nothing committed; two earlier "selector added" claims were exactly this false positive. **SAVE after each widget add, then verify by full reload + re-login + a fresh per-widget eval** (or accessibility snapshot). Also: `document.title` **lags the breadcrumb** after a page switch — never confirm which page you're on by `document.title`; check by visible breadcrumb text or by which widgets (`.mstrmojo-PanelStackBox` count) are present. To switch the left dock from DATASETS to the page list, click the CONTENTS tab icon at the dock's top-left, then click the page row.
 
@@ -67,7 +68,7 @@ playwright-cli --raw eval '() => {
 # Then: mousemove $x $y; HOVER first; mousemove $x $y; mousedown; sleep 1; mouseup
 ```
 
-**Hover-first is required (26.07).** A bare `mousemove(x,y); mousedown; mouseup` on the addBtn is silently ignored (panel count stays 1) — the handler needs a preceding `hover` to arm it:
+**Hover-first is required (26.07) — because the addBtn is width-0 until hovered.** A bare `mousemove(x,y); mousedown; mouseup` is silently ignored (panel count stays 1): the addBtn renders **collapsed at width 0**, so stale coords land in dead space. `hover` expands it (~79px); then **re-read its rect** before pixel-clicking the new center. For a **nested** stack, `.mstrmojo-VITabStrip-addBtn` matches the OUTER one first — scope the query to the nested `PanelStackBox` (`e.parentElement.closest(".mstrmojo-DocPanelStack")`), tag THAT addBtn, hover-expand, then click. Adding a 2nd panel to a nested stack IS achievable this way.
 
 ```bash
 playwright-cli mousemove $x $y
@@ -88,6 +89,9 @@ playwright-cli --raw eval '() => { const s=document.querySelector(".mstrmojo-Pan
 # 3. Pixel-click the TARGET stack. Valid target => class "targeted" (NOT "inactive"), Apply enables.
 # 4. Click Apply. Selector renders the stack's panels as a LinkBar; pixel-click an option to switch.
 ```
+
+> **The REAL select-targets button is `.mstrmojo-Button.hot.btn-select-targets`** (width ~86) — NOT the first `.btn-select-targets` match, which is the wide invisible `.ctrlOverlay` ghost that only opens the Format pane. Select the `.mstrmojo-PanelSelectorBox` first so the real button renders.
+> **Page-level insert when a stack already fills the page** (no empty canvas to deselect into): flip the page free-form → resize the stack smaller (Position-And-Size) to expose empty canvas → click that empty canvas to deselect → THEN insert (lands page-level). For an Auto page, flip back to Automatic afterward — the selector's page-level membership + its target binding survive the round-trip.
 
 **Validity = container scope** (BCED-4819 round 3, verified):
 

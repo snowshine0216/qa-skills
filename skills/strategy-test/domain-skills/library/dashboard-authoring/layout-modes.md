@@ -1,5 +1,5 @@
 **Purpose:** Library 26.07 — free-form vs responsive (automatic) layout per page and per panel: how to toggle, what survives save+reopen, and which DOM signals are authoritative.
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./groups.md](./groups.md), [./panel-stack.md](./panel-stack.md), [./pages-and-chapters.md](./pages-and-chapters.md), [./verification.md](./verification.md)
+**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./groups.md](./groups.md), [./panel-stack.md](./panel-stack.md), [./pages-and-chapters.md](./pages-and-chapters.md), [./verification.md](./verification.md), [./insert-toolbar.md](./insert-toolbar.md)
 
 ## PAGE free-form toggle — in the toolbar "more" (⋮) overflow menu (NOT a standalone button on tec-l-1183620 26.07)
 
@@ -48,6 +48,24 @@ setfield 277 593 "4%";  setfield 382 593 "4%"    # move to top-left
 setfield 277 667 "22%"; setfield 382 667 "26%"   # resize
 ```
 
+### Scripting traps when driving "Position And Size"
+
+- **The fields can sit below the fold.** For widgets with many format options (Grid, Panel Stack), the
+  "Position And Size" X/Y/W/H section is **below the visible Format pane** — scroll the pane container
+  (`.grid-layout.grid.content`, `scrollTop=scrollHeight`) before the fields are clickable. Text / HTML /
+  Image expose the section without scrolling. Heuristic scroll (find the tall scrollable column in the
+  Format-pane x-zone — left of x<470, right of the canvas — and bottom it out):
+  ```bash
+  playwright-cli --raw eval '() => { const c=[...document.querySelectorAll("*")].filter(e=>{const r=e.getBoundingClientRect();return r.x>260&&r.x<470&&r.width>120&&e.scrollHeight>e.clientHeight+30&&e.clientHeight>200;}).sort((a,b)=>b.clientHeight-a.clientHeight)[0]; if(c)c.scrollTop=c.scrollHeight; }'
+  ```
+- **LAYERS names are GLOBAL across pages, not per-page.** Inserting Text on page A yields "Text 1"; the
+  next Text on page B is "Text 2" (not reset). Never hardcode a name to re-select across pages. A
+  **just-inserted widget stays selected**, so positioning *immediately* after insert needs no re-select —
+  prefer that over name lookups.
+- **Don't click near the top canvas (small y).** Clicking the top strip can toggle an Element/Value
+  **Filter link-bar** selection and leave its target grid showing **"No data returned for this view"**.
+  Recover by real-clicking the link bar's **"(All)"** cell, not by reloading.
+
 ## Z-order is on the widget KEBAB, not the body right-click
 
 `Bring to Front` / `Bring Forward` / `Send to Back` / `Send Backward` live on the widget **kebab**
@@ -55,6 +73,41 @@ setfield 277 667 "22%"; setfield 382 667 "26%"   # resize
 viz: the viz `⋮`). A right-click on the widget **body** gives only a reduced menu
 (`Conditional Display / Format / Copy-Paste Formatting / Create Link`). The **LAYERS panel order reflects
 z-order** — "Send to Back" drops the widget to the bottom of the list; persists across Save + reload.
+
+## Image as background on a free-form page — insert, stretch full-page, Send to Back
+
+There is no dedicated "background image" property; a full-page image sent to the back stands in. Steps:
+
+1. **Insert Image** — single-click `authoring-toolbar-image`. Type a `data:image/png;base64,…` URI into
+   the **floating canvas URL bar** (the field in the **x>480 zone** — distinct from the Format-pane URL
+   field in the x<470 zone) and press Enter. A tiny base64 PNG works (no PIL needed — any minimal
+   1×1-style `data:` URI stretches fine).
+2. **Stretch full-page** — select via its LAYERS row, open the 2nd Format tab, set Position And Size
+   **X=0 Y=0 W=100% H=100%**. Image Size defaults to **"Fit to Container"**, so it fills the page.
+3. **Send to Back** — open the image's `[aria-label="Context Menu"]` kebab → **"Send to Back"**
+   (`.mtxt` / `.mstrmojo-ui-Menu-item`).
+
+**KEY GOTCHA — an opaque full-page Grid or Panel Stack on the same page completely covers the
+background**; it only peeks out at the top. To reveal it, **resize the foreground grid/panel smaller**
+(e.g. confine it to the upper area) so the image shows around it. Z-order alone is not enough.
+
+> **Editing an existing image's URI in place is unreliable** — DELETE + re-insert is the clean path.
+
+## Insert Image / HTML INTO a free-form PANEL — never lead the recipe with Escape
+
+Insert helpers that begin with `playwright-cli press Escape` **deselect the in-panel widget**, so the new
+widget routes to **PAGE level** (selection context lost). For in-panel placement: **select an in-panel
+widget FIRST (no Escape)**, then click the toolbar insert button — Image, Text, and HTML then land with
+`.closest(".mstrmojo-DocPanelStack")` truthy. (Text recipes that already omit Escape work as-is; the
+Image/HTML recipes that lead with Escape must drop it.)
+
+```bash
+# Real-click an in-panel widget to set selection context (NO Escape), then click the toolbar insert button.
+playwright-cli --raw eval '() => { const v=document.querySelector("[data-qa=inPanelGrid]"); const r=v.getBoundingClientRect(); ["mousedown","mouseup","click"].forEach(t=>v.dispatchEvent(new MouseEvent(t,{bubbles:true,button:0,clientX:r.x+r.width/2,clientY:r.y+8}))); }'
+# ...click toolbar insert (authoring-toolbar-image / -html / -text)...
+# Verify the newest widget is inside the panel:
+playwright-cli --raw eval '() => { const els=[...document.querySelectorAll(".mstrmojo-VizBox,.mstrmojo-TextField")]; const w=els[els.length-1]; return !!w?.closest(".mstrmojo-DocPanelStack"); }'
+```
 
 ## Canonical authoring flow — insert in responsive, then flip to free-form
 

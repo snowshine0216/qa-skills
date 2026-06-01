@@ -1,20 +1,21 @@
-**Purpose:** Library 26.07 Information Window + Selector Window — the dedicated toolbar entry point, the two kinds, their inserted DOM containers, and the MenuButton-not-Menu-item gotcha.
+**Purpose:** Library 26.07 Information Window + Selector Window — the dedicated toolbar entry point, the two kinds, their inserted DOM containers, the `.mtxt`-not-MenuButton dropdown gotcha, the panel-stack insert-order constraint, and in-window vs page-grid disambiguation.
 **Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./insert-toolbar.md](./insert-toolbar.md), [./panel-stack.md](./panel-stack.md), [./panel-grid-bind.md](./panel-grid-bind.md), [../selector-catalog.md](../selector-catalog.md), [./verification.md](./verification.md)
 
 > Verified in the BCED-4819 recipe-discovery run (tec-l-1183620, Library 26.07): insert + DOM class confirmed. **Row-click trigger binding now VERIFIED end-to-end** (see § "Trigger binding") — including in-window content authoring (grid bind + a targeted Element/Value Filter) and a context-scoped View-mode replay.
 
 ## Entry point — dedicated toolbar button, NOT a submenu of filter/panel-stack
 
-Information windows have their own top-level toolbar button `authoring-toolbar-info-window` (idx ≈ 16). Clicking it opens a dropdown with **two** kinds. The dropdown options render as `.mstrmojo-ui-MenuButton` — **NOT** the usual `.mstrmojo-ui-Menu-item`. An agent querying `.mstrmojo-ui-Menu-item` here gets an empty list and wrongly concludes the menu didn't open.
+Information windows have their own top-level toolbar button `authoring-toolbar-info-window` (idx ≈ 16). Clicking it opens a dropdown with **two** kinds. The dropdown options render as **`.mtxt` divs** — **NOT** `.mstrmojo-ui-MenuButton` and **NOT** `.mstrmojo-ui-Menu-item`. Querying either MenuButton or Menu-item here returns an empty list, leading to a false "menu didn't open" conclusion. Pick by `.mtxt` exact text and **pixel-click** (not framework `.click()`).
 
 ```bash
 playwright-cli --raw eval '() => document.querySelector("[data-feature-id=\"authoring-toolbar-info-window\"]").click()'
 sleep 1
-# Options are MenuButton, not Menu-item:
-playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo-ui-MenuButton")).filter(e=>e.offsetHeight>0).map(e=>e.textContent.trim()).join(" | ")'
-# -> Information Window | Selector Window
-playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo-ui-MenuButton")).find(e=>e.offsetHeight>0 && e.textContent.trim()==="Information Window").click()'
-sleep 2
+# Options are .mtxt divs, not MenuButton/Menu-item:
+playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mtxt")).filter(e=>e.offsetHeight>0 && /^(Information Window|Selector Window)$/.test(e.textContent.trim())).map(e=>e.textContent.trim())'
+# -> ["Information Window", "Selector Window"]
+# Get the option's center and pixel-click it:
+playwright-cli --raw eval '() => { const e=Array.from(document.querySelectorAll(".mtxt")).find(x=>x.offsetHeight>0&&x.textContent.trim()==="Information Window"); const r=e.getBoundingClientRect(); return Math.round(r.x+r.width/2)+","+Math.round(r.y+r.height/2); }'
+# playwright-cli click <x> <y>; sleep 2
 ```
 
 ## The two kinds
@@ -31,15 +32,46 @@ Both are implemented on the panel-stack overlay machinery (consistent with the o
 playwright-cli --raw eval '() => "VIBox="+document.querySelectorAll(".mstrmojo-VIBox").length+" roots="+document.querySelectorAll(".mstrmojo-UnitContainer-root").length'
 ```
 
+## Insert-order constraint — cannot insert into a panel-stack context
+
+Info windows are **page-level overlay roots** and need a page-level insert context (a non-panel page grid selected, or empty page canvas). They **CANNOT** be inserted while a panel-stack widget is the active context: the `authoring-toolbar-info-window` button gets class `... insertInfoWindow mb disabled` and its `textContent` becomes the tooltip *"Information windows cannot be added to a panel stack."* `Escape` does **NOT** demote a panel-stack selection back to page level when the stack fills the page.
+
+**Forced build order** for a page that needs BOTH a panel placement and an info window:
+1. Insert the **Information Window FIRST**, while the default page grid still provides page-level context.
+2. Add the **panel stack** and bind its grid.
+3. Delete the temp page grid.
+4. Wire the trigger.
+
+```bash
+# Probe the button state before clicking — disabled+tooltip means wrong context:
+playwright-cli --raw eval '() => { const b=document.querySelector("[data-feature-id=\"authoring-toolbar-info-window\"]"); return {cls:b.className, disabled:/disabled/.test(b.className), txt:b.textContent.trim()}; }'
+```
+
+## Is this widget inside the info window? — shared DocPanelStack, not `.contains()`
+
+Every inserted Library widget is its own top-level `.mstrmojo-UnitContainer-root`, so `infoWindowRoot.contains(filterBox)` returns **FALSE even when the widget IS inside the window**. The reliable test is that the in-window selector and the in-window grid share the **same** `.closest('.mstrmojo-DocPanelStack')` element (info windows are panel-stack-derived). Confirmed by the LAYERS tree `Information Window 1 > Panel 1 > {Filter 1, Visualization 1}`.
+
+In edit mode the in-window content renders **only when the window node/grid is active** — otherwise it is `offsetHeight:0` and absent from the collapsed layers tree. **Activate** by clicking the `Information Window 1` layer row, then read `getObjectsInViz()` / money cells.
+
+```bash
+playwright-cli --raw eval '() => { const fb=Array.from(document.querySelectorAll(".mstrmojo-FilterBox")).filter(v=>v.offsetHeight>0).pop(); const grid=document.querySelector("[data-qa=iwgrid]"); return {samePanelStack: fb.closest(".mstrmojo-DocPanelStack")===grid.closest(".mstrmojo-DocPanelStack")}; }'
+```
+
+## In-window grid vs page panel-stack grid — disambiguation
+
+When a page holds BOTH an Information Window and a page-level Panel Stack, **both** grids are `.closest('.mstrmojo-DocPanelStack')`-truthy. To target the **page** panel-stack grid (not the in-window grid): tag the info-window panel stack, then pick the `.mstrmojo-VIBox` that is in a DocPanelStack **AND** is not the in-window grid **AND** `!closest('[data-qa=iwpanel]')`.
+
+Post-reload (data-qa tags may be gone), re-identify by **data content**, e.g. for a Library 26.07 build the in-window grid (Category × Revenue) shows `Electronics $1,035,021`, while the page panel grid (Region × Revenue) shows `Northeast $662,777`.
+
 ## Trigger binding — VERIFIED (BCED-4819, Library 26.07)
 
-> The trigger lives on the **SOURCE viz's kebab**, NOT on the info window's own Format pane or kebab. It is a **per-source** binding: each source viz independently points at `No Target` (default) or one named window. Build the window's content first, then wire the trigger, save in place, and replay in View mode.
+> The trigger lives on the **SOURCE viz's kebab**, NOT on the info window's own Format pane or kebab. It is a **per-source** binding: each source viz independently points at `No Target` (default) or one named window. The `Select Information Window` entry is available on a **Panel-Stack grid's** kebab too (not only page-level canvas grids) — so the trigger source can live inside a panel stack. Build the window's content first, then wire the trigger, save in place, and replay in View mode.
 
 **Full end-to-end recipe** (a data-bound source grid is already on the page):
 
 1. **Insert the window** (§ Entry point) — seeds `Information Window 1 → Panel 1 → Visualization 1` (visible in the LAYERS dock under `INFORMATION WINDOWS`; the source grid sits under `CANVAS`).
 2. **Fill the in-window grid.** The info-window grid's `.closest(".mstrmojo-DocPanelStack")` is non-null, so the standard [panel-grid-bind](./panel-grid-bind.md) flow applies verbatim. **Gotcha:** re-activate the DATASETS dock by **pixel-clicking the dock icon `authoring-toolbar-view-datasets-panel` (x≈24, y≈152)** — the framework `.click()` toggle is unreliable while editing a window, and after selecting a grid the dock can silently flip back to CONTENTS, so re-confirm dataset rows (not page/TOC names) before each `dblclick`.
-3. **(optional) Add a selector into the window.** Apply the [selection-context rule](./insert-toolbar.md#selection-context-insert-rule): **force-select the in-window grid first**, then Filter submenu → `Element / Value Filter`. The new `.mstrmojo-FilterBox` lands inside the window (`.closest(".mstrmojo-DocPanelStack")` truthy). Source-bind by pixel-drag of a dataset attribute onto it, then the canonical 3-step `.btn-select-targets` → pixel-click the in-window grid → `Apply` ([selector-catalog](../selector-catalog.md#target-binding--the-canonical-3-step-flow)).
+3. **(optional) Add a selector into the window.** Apply the [selection-context rule](./insert-toolbar.md#selection-context-insert-rule): **force-select the in-window grid first**, then Filter submenu → `Element / Value Filter`. Confirm the new `.mstrmojo-FilterBox` is inside the window via the **shared-DocPanelStack** test (§ "Is this widget inside the info window?") — **not** `.contains()`. Source-bind by pixel-drag of a dataset attribute onto it, then the canonical 3-step `.btn-select-targets` → pixel-click the in-window grid → `Apply` ([selector-catalog](../selector-catalog.md#target-binding--the-canonical-3-step-flow)).
 4. **Wire the trigger on the source viz.** Select the source grid (e.g. click its `CANVAS > Visualization 1` row in the LAYERS dock), open its kebab, then pick `Select Information Window`:
 
 ```bash
@@ -49,8 +81,13 @@ sleep 1
 # "Select Information Window" sits between "Select Target Visualizations" and "Create Contextual Link"
 # and carries a ► submenu. Get its coords and HOVER by pixel (the framework .click() does NOT open the submenu):
 playwright-cli --raw eval '() => { const e=Array.from(document.querySelectorAll(".mstrmojo-ui-Menu-item")).find(x=>x.offsetHeight>0&&x.textContent.trim()==="Select Information Window"); const r=e.getBoundingClientRect(); return Math.round(r.x+r.width/2)+","+Math.round(r.y+r.height/2); }'
-# playwright-cli mousemove <x> <y>; sleep 2   # submenu opens: "No Target" (✓ default) + "Information Window 1" …
-# Pixel-click the window name; the chosen item's class flips to include "on" (checkMark moves off "No Target").
+# playwright-cli mousemove <x> <y>; sleep 2
+# Submenu options are .mtxt divs (NOT MenuButton/Menu-item): "No Target" (✓ default) + each window name.
+playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mtxt")).filter(e=>e.offsetHeight>0).map(e=>e.textContent.trim())'
+# -> ["No Target", "Information Window 1", …]
+# Pixel-click the window name. Persisted-state marker: the chosen row's .item.checkMark class flips to include
+# "on" (and moves off "No Target"). Re-open the submenu to confirm; survives Save + reload:
+playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".item.checkMark")).map(e=>({txt:e.textContent.trim(), on:/\bon\b/.test(e.className)}))'
 ```
 
 5. **Save in place** (`authoring-toolbar-save` — no Save As dialog for an existing dashboard) and **replay in View mode**: `goto` the page URL **without** `/edit?continue`. Clicking a source-grid **attribute cell** opens the window **scoped to that row's context**; clicking empty canvas dismisses it.

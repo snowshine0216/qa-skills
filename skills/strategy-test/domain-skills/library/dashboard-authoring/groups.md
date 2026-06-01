@@ -49,6 +49,16 @@ Menu items have class `item mstrmojo-ui-Menu-item`. Match by `textContent.trim()
 playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo-ui-Menu-item")).find(e => e.offsetHeight > 0 && e.textContent.trim() === "Group").click()'
 ```
 
+## Cross-page DOM contamination — scope EVERY query to the visible canvas
+
+The dashboard SPA keeps **prior pages' widgets mounted**. `querySelectorAll(type).find(...)` returns the OLDEST page's widget (first in DOM), and `offsetHeight>0` **alone** is unreliable at query time. Symptom: multi-select grabs another page's already-grouped widgets → too few selected → `Group` never appears. A `data-qa` value reused across pages compounds this — `querySelector("[data-qa=X]")` returns the wrong page's element.
+
+Fixes (apply on **every** multi-page build):
+
+- Scope each widget query to **visible + inside the canvas viewport**, e.g. `e.offsetHeight>0 && r.width>10 && r.x>340 && r.x<1520 && r.y>=70 && r.y<1060` (for in-panel, also require `e.closest(".mstrmojo-DocPanelStack")`).
+- **Clear stale tags at each page-build start:** `document.querySelectorAll("[data-qa]").forEach(e=>e.removeAttribute("data-qa"))`.
+- For a panel insert-context, **re-find the in-panel grid fresh on every insert** — the tag is lost on panel re-render.
+
 ## User groups are NESTED `.mstrmojo-GroupContainer` elements
 
 Library 26.07 implements a user group as a `.mstrmojo-GroupContainer` whose **parent is itself** a `.mstrmojo-GroupContainer` (the framework wrapper). The class `.mstrmojo-VIGroup` returns 0 even when a user group is present — it is a BI Web-era class that no longer surfaces.
@@ -75,6 +85,23 @@ The LAYERS panel renders the group as `Group` (folder icon) with child rows labe
 ## Heterogeneous groups — count by member type, not just VIBox
 
 A group with one `.mstrmojo-FilterBox` + one `.mstrmojo-VITextBox` (no viz at all) produces the same nested-GroupContainer shape. `querySelectorAll(".mstrmojo-VIBox").length` returns 0 in that case — which is correct, but counting VIBoxes alone misclassifies heterogeneous groups as "empty". Sum all member types or check `.mstrmojo-GroupContainer` presence directly.
+
+### End-to-end recipe — multi-member heterogeneous group (verified reload-persistent)
+
+Verified for a Grid + E/V Filter + Image + Text + HTML group, both page-level and inside a free-form panel:
+
+1. Build/position all members in free-form (page or child panel).
+2. Multi-select: dispatch a **plain** native `MouseEvent` (mousedown/mouseup/click) on the first member, then a **ctrl** `MouseEvent` (`ctrlKey:true`) on each remaining member; confirm each carries class `selected` after every step (see § "Multi-select via dispatched native event").
+3. Dispatch `contextmenu` on the anchor member → click the top-level `Group` `.mstrmojo-ui-Menu-item`. (`Group` exists **only** in free-form; absent in auto/responsive mode.)
+4. Verify nested-`.mstrmojo-GroupContainer` count + the group's `insidePanelStack` flag + per-type member counts.
+
+LAYERS renders it `Group ▸ {HTML Container N, Text N, Image N, Visualization 1, <selector-source-attr>}`. `Copy to` appears in the pre-group multi-select context menu (the Group-Copy-To target).
+
+```bash
+playwright-cli --raw eval '() => { const ugs=Array.from(document.querySelectorAll(".mstrmojo-GroupContainer")).filter(g=>g.parentElement&&g.parentElement.classList.contains("mstrmojo-GroupContainer")); return ugs.map(g=>({inPanel:!!g.closest(".mstrmojo-DocPanelStack"), vib:g.querySelectorAll(".mstrmojo-VIBox").length, filters:g.querySelectorAll(".mstrmojo-FilterBox").length, texts:g.querySelectorAll(".mstrmojo-VITextBox:not(.mstrmojo-ButtonBox)").length, htmls:g.querySelectorAll(".mstrmojo-HtmlBox").length, images:g.querySelectorAll(".mstrmojo-ImageBox").length})); }'
+```
+
+> **Selector tag-loss before grouping.** After target-binding a selector (clicking **Apply**), its `.mstrmojo-FilterBox` re-renders with a new DOM id, dropping any `data-qa` tag set earlier. A subsequent multi-select-by-tag silently MISSES the selector → group forms with N-1 members (e.g. `filters:0`). **Re-find the in-container `.mstrmojo-FilterBox` fresh** immediately before multi-select. If already mis-grouped: edge-click the group → `contextmenu` → `Ungroup`, re-tag all members fresh, regroup.
 
 ## Per-widget membership — use DOM `contains()`
 
@@ -129,3 +156,13 @@ The Group menuitem is gated by **"all selected items must be ungrouped"**. When 
 The group-level edge-click context menu also does **not** contain a Group / Subgroup / Nest option.
 
 **Implication for fixture planning:** any "outer group whose members include an inner group" fixture is **impossible** in Library 26.07 via UI. The closest deliverable is a single flat group containing all members; otherwise re-scope or file a BCED defect.
+
+## Product gap — no "Move to" affordance for a whole group (26.07)
+
+A free-form user group has **no group-level Move-to entry point**:
+
+- **Group edge-click menu:** `Ungroup | Bring to Front | Bring Forward | Send to Back | Send Backward` — no Move/Copy.
+- **In-group member menu:** `Change Visualization | Format | Copy Formatting | Paste Formatting` — no Move-to.
+- **Only an individual ungrouped viz** exposes `Move to` (Visualization-Options kebab, alongside `Copy to`/`Duplicate`).
+
+So moving a whole group has no group-level affordance: Ungroup → move members individually → regroup. (`Copy to` does appear in the **pre-group** multi-select menu — see the end-to-end recipe.)
