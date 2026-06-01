@@ -125,4 +125,37 @@ describe('bin/learnings-search', () => {
     ]);
     expect(out).toEqual({ should_short_circuit: false });
   });
+
+  it('skips a corrupt blank-signature pattern instead of crashing the whole scan', () => {
+    // A pattern that violates the corpus invariant (blank-only signatures).
+    mkdirSync(join(root, 'patterns', 'unsorted'), { recursive: true });
+    writeFileSync(join(root, 'patterns', 'unsorted', 'corrupt.md'),
+      `---
+id: unsorted/corrupt
+category: unsorted
+layer: planner-heuristic
+severity: structural
+confidence: 0.5
+hits: 0
+error_signatures:
+  - ""
+spec_globs: []
+---
+# body
+`);
+
+    const r = spawnSync('node', [CLI, '--root', root,
+      '--mode=plan',
+      '--error-msg', "getGridCellTextByPos failed Expected '$5'",
+      '--spec-file', 'specs/regression/reportEditor/sort.spec.js',
+    ], { encoding: 'utf8' });
+
+    // The one bad pattern must not blind the retriever to the good ones.
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out[0].id).toBe('non-determinism/value-swap-flip');
+    expect(out.map((p) => p.id)).not.toContain('unsorted/corrupt');
+    // ...and the skip is surfaced on stderr, not swallowed.
+    expect(r.stderr).toContain('unsorted/corrupt');
+  });
 });

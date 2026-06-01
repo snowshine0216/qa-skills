@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readIndexLazy, writeIndex, buildIndex } from '../lib/learnings/index.mjs';
-import { scorePattern } from '../lib/learnings/score.mjs';
+import { scorePatterns } from '../lib/learnings/score.mjs';
 import { findDuplicatePattern } from '../lib/learnings/dedup.mjs';
 import { readPattern, writePattern } from '../lib/learnings/pattern.mjs';
 import { writeCase } from '../lib/learnings/case.mjs';
@@ -38,11 +38,13 @@ function findMatchedPattern(idx) {
   const errorMsg = payload.errorMsg ?? '';
   const specFile = payload.specFile ?? '';
   const { spec_glob_bonus, min_score } = config.retrieval;
-  const scored = idx.patterns
-    .map((p) => ({ pattern: p, score: scorePattern(p, { errorMsg, specFile }, { spec_glob_bonus }) }))
+  const { scored, skipped } = scorePatterns(idx.patterns, { errorMsg, specFile }, { spec_glob_bonus });
+  for (const s of skipped) {
+    process.stderr.write(`learnings-save: skipping invalid pattern '${s.pattern.id}': ${s.error}\n`);
+  }
+  return scored
     .filter((x) => x.score >= min_score)
-    .sort((a, b) => b.score - a.score);
-  return scored[0]?.pattern ?? null;
+    .sort((a, b) => b.score - a.score)[0]?.pattern ?? null;
 }
 
 function findPatternByVerifySignal(idx, signal) {

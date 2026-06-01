@@ -168,6 +168,32 @@ describe('bin/learnings-save', () => {
     expect(raw).toMatch(/hits: 1/);
   });
 
+  it('does not crash when the corpus contains a corrupt blank-signature pattern', () => {
+    seedPattern('foo/good', {
+      id: 'foo/good', category: 'foo', layer: 'planner-heuristic', severity: 'spec-fixable',
+      confidence: 0.9, hits: 0, error_signatures: ['matching-sig'], spec_globs: [],
+    });
+    // Invariant-violating pattern that makes scorePattern throw.
+    seedPattern('unsorted/corrupt', {
+      id: 'unsorted/corrupt', category: 'unsorted', layer: 'planner-heuristic', severity: 'structural',
+      confidence: 0.5, hits: 0, error_signatures: [''], spec_globs: [],
+    });
+
+    const r = spawnSync('node', [CLI, '--root', root], {
+      input: JSON.stringify({
+        trigger: 'pass-iter-gt-0', tcId: 'TCres', specFile: 'a.spec.js', iterations: 1,
+        commitSha: 'abcabca', errorMsg: 'matching-sig appeared', diffSummary: 'd', plannerErrorType: 't',
+      }),
+      encoding: 'utf8',
+    });
+
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.matched_pattern).toBe('foo/good');
+    expect(out.pattern_action).toBe('hits++');
+    expect(r.stderr).toContain('unsorted/corrupt');
+  });
+
   it('verify-upgrade-hit: bumps hits on pattern with matching verify_signal, writes no case', () => {
     seedPattern('dnd/m', {
       id: 'dnd/m', category: 'dnd', layer: 'verify-signal', severity: 'structural',

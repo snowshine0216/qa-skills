@@ -25,3 +25,19 @@ export function scorePattern(pattern, input, options = {}) {
 
   return base + bonus;
 }
+
+// Score a list of patterns, isolating any that violate the corpus invariant
+// (scorePattern throws) into `skipped` instead of failing the whole scan.
+// Pure: no I/O — callers decide how to surface `skipped`.
+export function scorePatterns(patterns, input, options = {}) {
+  const scored = [];
+  const skipped = [];
+  for (const pattern of patterns) {
+    try {
+      scored.push({ pattern, score: scorePattern(pattern, input, options) });
+    } catch (err) {
+      skipped.push({ pattern, error: err.message });
+    }
+  }
+  return { scored, skipped };
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scorePattern } from '../score.mjs';
+import { scorePattern, scorePatterns } from '../score.mjs';
 
 const samplePattern = {
   id: 'non-determinism/value-swap-flip',
@@ -88,5 +88,27 @@ describe('scorePattern', () => {
     const pattern = { ...samplePattern, error_signatures: ['getGridCellTextByPos', null, 42], spec_globs: [] };
     const score = scorePattern(pattern, { errorMsg: 'x getGridCellTextByPos y', specFile: '' });
     expect(score).toBe(1); // only the valid string signature is considered, and it matches
+  });
+});
+
+describe('scorePatterns', () => {
+  const valid = { id: 'ok/one', error_signatures: ['NEEDLE'], spec_globs: [] };
+  const corrupt = { id: 'bad/blank', error_signatures: [''], spec_globs: [] };
+
+  it('scores valid patterns and isolates throwing patterns into skipped', () => {
+    const { scored, skipped } = scorePatterns([valid, corrupt], { errorMsg: 'has NEEDLE here', specFile: '' });
+    expect(scored).toEqual([{ pattern: valid, score: 1 }]);
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0].pattern.id).toBe('bad/blank');
+    expect(skipped[0].error).toMatch(/error_signatures/);
+  });
+
+  it('one corrupt pattern does not blind the scan to the rest', () => {
+    const { scored } = scorePatterns([corrupt, valid], { errorMsg: 'has NEEDLE here', specFile: '' });
+    expect(scored.map((s) => s.pattern.id)).toEqual(['ok/one']);
+  });
+
+  it('returns empty scored/skipped for an empty pattern list', () => {
+    expect(scorePatterns([], { errorMsg: 'x', specFile: '' })).toEqual({ scored: [], skipped: [] });
   });
 });
