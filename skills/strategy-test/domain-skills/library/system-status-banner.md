@@ -9,7 +9,7 @@ The banner only renders on:
 https://<host>/MicroStrategyLibrary/app/config/<application-id>
 ```
 
-**Gotcha:** NEVER renders on the admin-modeling editor URL, and NEVER on the default Library home (`/MicroStrategyLibrary/app`, which serves the built-in "Strategy" app). Verify on the **constructed URL**, not on `window.location` after Save. See [../webstation/application-url-pattern.md](../webstation/application-url-pattern.md) for how to construct it.
+**Gotcha:** NEVER renders on the workstation editor URL, and NEVER on the default Library home (`/MicroStrategyLibrary/app`, which serves the built-in "Strategy" app). Verify on the **constructed URL**, not on `window.location` after Save. See [../webstation/application-url-pattern.md](../webstation/application-url-pattern.md) for how to construct it.
 
 ## DOM selector
 
@@ -51,7 +51,7 @@ The stored `systemStatus.scheduleTimezone` is an IANA zone name (e.g. `Europe/Lo
 
 ## Locale boundary — iframe isolation
 
-Locale formatting inside the admin-modeling editor runs in its OWN iframe and does NOT inherit from the Library shell (sc-21 FAIL). Date/time display **inside the picker** can disagree with the same value rendered **on the banner**. This is by design of the iframe boundary, not a bug in either surface. See [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md).
+Locale formatting inside the workstation editor runs in its OWN iframe and does NOT inherit from the Library shell (sc-21 FAIL). Date/time display **inside the picker** can disagree with the same value rendered **on the banner**. This is by design of the iframe boundary, not a bug in either surface. See [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md).
 
 ## Timezone picker list — match by name, not by index
 

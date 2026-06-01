@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.15.13.1] - 2026-06-01
+
+### Changed
+- **`strategy-test`: Webstation app slug renamed `admin-modeling` → `workstation`** (verified
+  on current 26.x build, tec-l-1183620). The old `/MicroStrategyLibrary/apps/admin-modeling`
+  path now returns HTTP 404 once authenticated. Replaced the slug across all 15 webstation /
+  interaction / workflow / library docs plus `env.json` and `.env.example`; added a rename
+  note + the new-metric editor URL pattern to `domain-skills/webstation/README.md` (incl. the
+  "authenticated 404 vs. unauthenticated 303-to-login" diagnosis gotcha).
+
+### Added
+- **`strategy-test`: `domain-skills/webstation/metric-editor.md`** — drives the Workstation
+  metric editor: `metricEditorNew` iframe, the Formula → Validate → OK gate that unlocks the
+  Breakdown/Formatting/**Options** tabs, the "Allow smart metric" toggle (not formula-validated
+  — BCSM-6924), insert-fact-to-disambiguate-name, and the Save As folder picker. Wired into the
+  webstation README and the SKILL.md topic map. Source: BCSM-6924 validity check.
+
 ## [0.15.13.0] - 2026-06-01
 
 ### Added

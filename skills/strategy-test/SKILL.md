@@ -6,7 +6,7 @@ command: echo 'strategy-test is a knowledge skill — invoke via Skill({ skill:"
 
 # strategy-test
 
-Pure knowledge skill. Teaches agents how to drive `playwright-cli` against MicroStrategy's three browser surfaces: **Library**, **Webstation** (admin-modeling SPA), and **BI Web**. No in-skill CLI wrapper, no stage pipeline, and no credentials persistence. Optional cost recording uses the shared `strategy-test-cost` helper documented in `interaction-skills/cost-recording.md`.
+Pure knowledge skill. Teaches agents how to drive `playwright-cli` against MicroStrategy's three browser surfaces: **Library**, **Webstation** (workstation SPA), and **BI Web**. No in-skill CLI wrapper, no stage pipeline, and no credentials persistence. Optional cost recording uses the shared `strategy-test-cost` helper documented in `interaction-skills/cost-recording.md`.
 
 ## Quick start
 
@@ -92,7 +92,8 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/search-box-selector.md](domain-skills/library/search-box-selector.md) — create a Search Box selector widget (Element/Value Filter, Style=Search Box), bind attribute via drag-and-drop (incl. failure protocol: pause and ask user), configure Allow Multiple Selections / Allow Instant Search
 - [domain-skills/library/subscriptions.md](domain-skills/library/subscriptions.md) — My Subscriptions grid columns, 9-type filter (`Personal View · History List · Cache · Alert · Mobile · Email · File · FTP · Print`), Edit dialog field map, Bookmark vs Personal View
 - [domain-skills/library/personal-views.md](domain-skills/library/personal-views.md) — Library PV rows: pre-26.06 read-only (Unsubscribe only, cells non-clickable, browse via BI Web); 26.06+ name cell becomes navigable to the source object with PV state applied
-- [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/admin-modeling`
+- [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/workstation` (app slug renamed from `admin-modeling`)
+- [domain-skills/webstation/metric-editor.md](domain-skills/webstation/metric-editor.md) — create/edit metrics: `metricEditorNew` iframe, Formula→Validate→OK gate that unlocks Breakdown/Formatting/Options, "Allow smart metric" toggle (not formula-validated — BCSM-6924), insert-fact-to-disambiguate, Save As folder picker
 - [domain-skills/webstation/user-authoring.md](domain-skills/webstation/user-authoring.md) — create users: iframe selectors, React input filling, ag-grid groups, Save modal
 - [domain-skills/webstation/attribute-editor.md](domain-skills/webstation/attribute-editor.md) — duplicate / rename attributes; set Element display (Unlocked, Locked, Limit); iframe map (`objectsBlade` + `attributeEditor`); the only browser surface that can edit Element display
 - [domain-skills/webstation/schema-lock.md](domain-skills/webstation/schema-lock.md) — diagnose `Schema ... cannot be modified` 500s + in-editor lock banner; release via Schemas page Unlock (in-editor `Enable Editing` returns 400 and does not work)
@@ -136,7 +137,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [interaction-skills/dialogs.md](interaction-skills/dialogs.md) — modal dialogs (including parent-document modals from iframe SPAs)
 - [interaction-skills/screenshots.md](interaction-skills/screenshots.md) — snapshot vs screenshot, when to use which
 - [interaction-skills/tabs.md](interaction-skills/tabs.md) — new tab for constructed URLs, preserving session
-- [interaction-skills/iframes.md](interaction-skills/iframes.md) — admin-modeling iframe boundary, locale isolation
+- [interaction-skills/iframes.md](interaction-skills/iframes.md) — workstation iframe boundary, locale isolation
 - [interaction-skills/dropdowns.md](interaction-skills/dropdowns.md) — virtualized dropdowns, text-append combobox
 - [interaction-skills/uploads.md](interaction-skills/uploads.md) — hidden file input + DataTransfer injection
 - [interaction-skills/downloads.md](interaction-skills/downloads.md) — download handling

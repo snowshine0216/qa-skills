@@ -20,7 +20,7 @@
 
 ## Step 1 — Edit custom app in Webstation
 
-Open the Applications list in admin-modeling. Right-click the target app's row → `Edit` (NOT direct-navigation to `#/application/<id>/edit` — that hash doesn't render the editor).
+Open the Applications list in workstation. Right-click the target app's row → `Edit` (NOT direct-navigation to `#/application/<id>/edit` — that hash doesn't render the editor).
 
 - STATUS MESSAGE section lives on the **General** tab — see [../domain-skills/webstation/custom-application-banner.md](../domain-skills/webstation/custom-application-banner.md) § Where the editor lives.
 - For the timezone combobox: it's a **virtualized list** + **text-append combobox** — see [../interaction-skills/dropdowns.md](../interaction-skills/dropdowns.md) and the same file § Timezone dropdown.
@@ -35,7 +35,7 @@ Capture the application ID from the editor URL hash or from `GET /api/v2/applica
 
 ## Step 3 — Construct the Library URL and open in a new tab
 
-Construct the URL — see [../domain-skills/webstation/application-url-pattern.md](../domain-skills/webstation/application-url-pattern.md) § (a) Construct the URL directly. Open in a **NEW tab** — see [../interaction-skills/tabs.md](../interaction-skills/tabs.md). Do not reuse the admin-modeling tab; it may swallow the navigation. The server redirects through `/auth/ui/loginPage?applicationId=<id>` if the session isn't established.
+Construct the URL — see [../domain-skills/webstation/application-url-pattern.md](../domain-skills/webstation/application-url-pattern.md) § (a) Construct the URL directly. Open in a **NEW tab** — see [../interaction-skills/tabs.md](../interaction-skills/tabs.md). Do not reuse the workstation tab; it may swallow the navigation. The server redirects through `/auth/ui/loginPage?applicationId=<id>` if the session isn't established.
 
 ## Step 4 — Verify banner / locale on `/app/config/<id>`
 
@@ -47,7 +47,7 @@ On the rendered app, assert:
 
 ## Step 5 — API fallback when the UI can't clear required fields
 
-If a scenario needs to clear a required field the admin-modeling UI blocks (banner text, schedule window), use GET-modify-PUT:
+If a scenario needs to clear a required field the workstation UI blocks (banner text, schedule window), use GET-modify-PUT:
 
 - Auth flow — see [../domain-skills/library/api-patterns.md](../domain-skills/library/api-patterns.md) § Auth.
 - Roundtrip — see same file § GET-modify-PUT roundtrip. Always include both `outputFlag` params.

@@ -1,9 +1,9 @@
-**Purpose:** Drive the Library admin-modeling attribute editor (`/apps/admin-modeling/#/objects` → right-click attribute → Edit) — duplicate / rename / set Element display / save. This is the only browser-reachable surface that can change an attribute's Element display (BI Web 2021 cannot).
+**Purpose:** Drive the Library workstation attribute editor (`/apps/workstation/#/objects` → right-click attribute → Edit) — duplicate / rename / set Element display / save. This is the only browser-reachable surface that can change an attribute's Element display (BI Web 2021 cannot).
 **Related:** [./README.md](./README.md), [./schema-lock.md](./schema-lock.md), [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md), [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md)
 
 ## Iframe structure
 
-`/MicroStrategyLibrary/apps/admin-modeling/#/objects` hosts two iframes:
+`/MicroStrategyLibrary/apps/workstation/#/objects` hosts two iframes:
 
 | Frame id | Plugin | Purpose |
 |---|---|---|
@@ -26,7 +26,7 @@ document.getElementById("attributeEditor").contentDocument
 ## Editor URL pattern
 
 ```
-/MicroStrategyLibrary/apps/admin-modeling/#/objects/<attributeId>?windowId=attributeEditor&editorCtx=<base64-json>
+/MicroStrategyLibrary/apps/workstation/#/objects/<attributeId>?windowId=attributeEditor&editorCtx=<base64-json>
 ```
 
 `editorCtx` is base64 of `{"objectType":"Attribute","projectId":"<projectId>","objectServerType":12}`. **Direct navigation to this URL does NOT mount the editor iframe** — the SPA only constructs the editor when the route is triggered by a UI action. Always enter via right-click → Edit.
@@ -88,7 +88,7 @@ The `Element display` dropdown is the only Options-tab control that affects User
 | `Locked` | Element list is suppressed; attribute is non-drillable in a User Hierarchy. |
 | `Limit` | Element list is bounded (capped count of elements visible per browse). The cap itself is set in Advanced Properties / VLDB; the dropdown switch alone is enough for fixture creation. |
 
-Use Locked / Limit fixtures to test Library hierarchy browse rendering. Note BI Web 2021 cannot change this — it's admin-modeling-only.
+Use Locked / Limit fixtures to test Library hierarchy browse rendering. Note BI Web 2021 cannot change this — it's workstation-only.
 
 ## Save → User Comments modal
 
@@ -113,12 +113,12 @@ Save and Close also releases the schema lock that the editor implicitly acquired
 
 ```bash
 # 0. Schema lock prereq — release any stale lock first
-playwright-cli goto "https://<host>/MicroStrategyLibrary/apps/admin-modeling/#/schemas"
+playwright-cli goto "https://<host>/MicroStrategyLibrary/apps/workstation/#/schemas"
 # Click Unlock on the target project row, accept confirm dialog.
 # See ./schema-lock.md for details.
 
 # 1. Open Objects, select project
-playwright-cli goto "https://<host>/MicroStrategyLibrary/apps/admin-modeling/#/objects"
+playwright-cli goto "https://<host>/MicroStrategyLibrary/apps/workstation/#/objects"
 # Project picker → MicroStrategy Tutorial → Apply
 
 # 2. Search the source attribute by name (header search box)

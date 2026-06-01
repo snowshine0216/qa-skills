@@ -5,10 +5,10 @@
 
 **STATUS MESSAGE section** lives on the **General** tab of the application editor — NOT on Home Screen or More Settings. It contains: message text, `Show message on schedule` toggle, timezone combobox, start/end date+time, range (home/all screens), position, `Allow users to close this message`.
 
-**Editor navigation.** The admin-modeling SPA is iframe-isolated. Editor URL hash pattern:
+**Editor navigation.** The workstation SPA is iframe-isolated. Editor URL hash pattern:
 
 ```
-https://<host>/MicroStrategyLibrary/apps/admin-modeling#/application/<id>?windowId=homeScreenConfigEditor&editorCtx=...
+https://<host>/MicroStrategyLibrary/apps/workstation#/application/<id>?windowId=homeScreenConfigEditor&editorCtx=...
 ```
 
 **Gotcha:** direct navigation to `#/application/<id>/edit` does NOT render the editor. Right-click an app row in the Applications list → `Edit` from context menu, or click `New Application`.
@@ -67,7 +67,7 @@ document.querySelectorAll('.home-screen-general-system-status-time-input--error'
 
 ## Save modal — User Comments (renders in PARENT document)
 
-Clicking Save in the application editor opens a `User Comments` modal rendered in the **PARENT document** (outside the admin-modeling iframe). Query its OK button via `document.querySelectorAll` — NOT via the iframe's `contentDocument`. The comment field is optional; empty + OK commits.
+Clicking Save in the application editor opens a `User Comments` modal rendered in the **PARENT document** (outside the workstation iframe). Query its OK button via `document.querySelectorAll` — NOT via the iframe's `contentDocument`. The comment field is optional; empty + OK commits.
 
 ```javascript
 // From the parent frame (NOT from inside the iframe)
@@ -78,7 +78,7 @@ See [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md) f
 
 ## Required-field UI gap — API fallback
 
-The admin-modeling form blocks clearing certain required fields (banner text, schedule window) through the UI alone. To regression-test the empty-value path, fall back to the API GET-modify-PUT pattern with an empty string in the relevant slot — see [../library/api-patterns.md](../library/api-patterns.md).
+The workstation form blocks clearing certain required fields (banner text, schedule window) through the UI alone. To regression-test the empty-value path, fall back to the API GET-modify-PUT pattern with an empty string in the relevant slot — see [../library/api-patterns.md](../library/api-patterns.md).
 
 ## Evidence
 

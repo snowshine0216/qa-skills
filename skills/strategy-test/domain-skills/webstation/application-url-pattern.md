@@ -1,4 +1,4 @@
-**Purpose:** After creating or editing an application in admin-modeling, the URL bar shows the EDITOR route — not the rendered app. This file gives the two ways to reach the rendered app and the trap that makes tests mis-verify.
+**Purpose:** After creating or editing an application in workstation, the URL bar shows the EDITOR route — not the rendered app. This file gives the two ways to reach the rendered app and the trap that makes tests mis-verify.
 **Related:** [./custom-application-banner.md](./custom-application-banner.md), [../library/system-status-banner.md](../library/system-status-banner.md), [../../interaction-skills/tabs.md](../../interaction-skills/tabs.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md)
 
 ## The trap
@@ -6,7 +6,7 @@
 The URL bar after Save shows the **editor**, not the running app:
 
 ```
-https://<host>/MicroStrategyLibrary/apps/admin-modeling#/application/<id>/edit
+https://<host>/MicroStrategyLibrary/apps/workstation#/application/<id>/edit
 ```
 
 Navigating back to that URL reopens the editor — not the published app. Tests that assume "after Save, the same URL shows the running app" will mis-verify every banner, layout, or behavior change.
@@ -26,10 +26,10 @@ Deterministic, clipboard-free, and reproducible across sessions. The server redi
 ## (b) Hover-copy from the Applications list (fallback)
 
 ```
-1. After Save, return to the Applications list in admin-modeling.
+1. After Save, return to the Applications list in workstation.
 2. Hover the row of the application you just edited.
 3. A copy-link affordance (icon or context menu) appears — copy that link.
-4. Open a NEW tab (do NOT navigate the current tab — the admin-modeling SPA may swallow the navigation).
+4. Open a NEW tab (do NOT navigate the current tab — the workstation SPA may swallow the navigation).
 5. Paste the copied URL.
 ```
 
@@ -37,7 +37,7 @@ Deterministic, clipboard-free, and reproducible across sessions. The server redi
 
 ## Where to get the application ID
 
-- **From the admin-modeling editor URL** after Save — embedded in the hash (e.g. `#/application/<id>/edit`).
+- **From the workstation editor URL** after Save — embedded in the hash (e.g. `#/application/<id>/edit`).
 - **From `GET /api/v2/applications`** — returns each application's ID plus its systemStatus / locale / theme — see [../library/api-patterns.md](../library/api-patterns.md).
 - **From the Applications list DOM** — the copy-link button usually exposes the ID as a `data-*` attribute or in its href.
 
@@ -47,7 +47,7 @@ Deterministic, clipboard-free, and reproducible across sessions. The server redi
 - **Do not** click an inline "Open" or "Preview" button without checking the resulting URL — many of these stay inside the admin SPA.
 - **Do not** assume the default Library home shows the custom app's banner — it does not.
 - **Use a fresh tab** so the user-session cookie is exercised cleanly and dismissal/locale state from the admin tab does not contaminate observation. See [../../interaction-skills/tabs.md](../../interaction-skills/tabs.md).
-- **Record both the application ID AND the constructed URL** in test output so subsequent steps and resume runs can navigate directly without re-traversing admin-modeling.
+- **Record both the application ID AND the constructed URL** in test output so subsequent steps and resume runs can navigate directly without re-traversing workstation.
 
 ## End-to-end pattern
 

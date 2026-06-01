@@ -3,13 +3,13 @@
 
 ## Why open a new tab
 
-After editing an application in admin-modeling, the URL bar shows the editor route — not the rendered app (see [../domain-skills/webstation/application-url-pattern.md](../domain-skills/webstation/application-url-pattern.md)). To verify the rendered app:
+After editing an application in workstation, the URL bar shows the editor route — not the rendered app (see [../domain-skills/webstation/application-url-pattern.md](../domain-skills/webstation/application-url-pattern.md)). To verify the rendered app:
 
 1. Construct the URL: `<library-url>/app/config/<application-id>`.
 2. Open in a NEW tab.
 3. Let the server redirect to `/auth/ui/loginPage?applicationId=<id>` if the session isn't established, then back to the app.
 
-**Why new tab, not navigate-current-tab:** the admin-modeling SPA may swallow the navigation. A new tab also starts with a clean DOM state — no leftover dialogs or locale flags from the admin flow.
+**Why new tab, not navigate-current-tab:** the workstation SPA may swallow the navigation. A new tab also starts with a clean DOM state — no leftover dialogs or locale flags from the admin flow.
 
 ## playwright-cli pattern
 

@@ -1,4 +1,4 @@
-**Purpose:** Diagnose and release the project-level schema lock that the admin-modeling SPA requires before duplicating or editing any schema object (attribute, fact, hierarchy, table, transformation). The in-editor "Enable Editing" button does NOT release a stale lock — the Schemas page (`#/schemas`) is the only browser-reachable surface that works.
+**Purpose:** Diagnose and release the project-level schema lock that the workstation SPA requires before duplicating or editing any schema object (attribute, fact, hierarchy, table, transformation). The in-editor "Enable Editing" button does NOT release a stale lock — the Schemas page (`#/schemas`) is the only browser-reachable surface that works.
 **Related:** [./README.md](./README.md), [./attribute-editor.md](./attribute-editor.md)
 
 ## Symptoms
@@ -18,7 +18,7 @@ Note the message will name a user — often it is the SAME user as the current s
 
 ```bash
 # 1. Navigate to the Schemas page
-playwright-cli goto "https://<host>/MicroStrategyLibrary/apps/admin-modeling/#/schemas"
+playwright-cli goto "https://<host>/MicroStrategyLibrary/apps/workstation/#/schemas"
 
 # 2. Page hosts one iframe: id="sfModelingView" (workstation-modeling-view plugin).
 #    Inside, a grid lists every project with columns:

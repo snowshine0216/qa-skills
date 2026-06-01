@@ -1,4 +1,4 @@
-**Purpose:** MicroStrategy Library REST API patterns — auth + X-MSTR-AuthToken, GET-modify-PUT roundtrip, timezone validation, objectVersion staleness. Use this file as the API fallback when the admin-modeling UI blocks required-field clearing.
+**Purpose:** MicroStrategy Library REST API patterns — auth + X-MSTR-AuthToken, GET-modify-PUT roundtrip, timezone validation, objectVersion staleness. Use this file as the API fallback when the workstation UI blocks required-field clearing.
 **Related:** [./system-status-banner.md](./system-status-banner.md), [../webstation/custom-application-banner.md](../webstation/custom-application-banner.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md)
 
 ## Auth — POST /api/auth/login
@@ -85,7 +85,7 @@ See [./system-status-banner.md](./system-status-banner.md) for how the banner re
 
 ## Required-field UI gap → API fallback
 
-When the admin-modeling UI blocks clearing a required field (banner text, schedule window), use GET-modify-PUT with the empty string in the relevant slot. This is the fallback the editor cannot provide — see [../webstation/custom-application-banner.md](../webstation/custom-application-banner.md) § Required-field UI gap.
+When the workstation UI blocks clearing a required field (banner text, schedule window), use GET-modify-PUT with the empty string in the relevant slot. This is the fallback the editor cannot provide — see [../webstation/custom-application-banner.md](../webstation/custom-application-banner.md) § Required-field UI gap.
 
 ## Session expiry
 

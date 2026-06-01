@@ -1,4 +1,4 @@
-**Purpose:** Create and edit MicroStrategy users via the Webstation admin-modeling user editor (`#/create-user`). Covers iframe access, React input filling, required-field quirks, and the Save → User Comments modal pattern.
+**Purpose:** Create and edit MicroStrategy users via the Webstation workstation user editor (`#/create-user`). Covers iframe access, React input filling, required-field quirks, and the Save → User Comments modal pattern.
 **Related:** [./README.md](./README.md), [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md), [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md)
 
 ## Iframe structure
