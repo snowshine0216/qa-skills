@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.15.13.0] - 2026-06-01
+
+### Added
+- **`qa-browser-test` now consumes the `sub-object-v1` matrix `objects_to_create.json`**
+  (BCED-4819). New pure adapter `skills/qa-browser-test/scripts/lib/subObjectV1.mjs`
+  (detect, `parseMatrix` with structural validation, per-page build units topo-sorted
+  by `parent`, scenario derivation, chapter-ascending gate, id-keyed status update,
+  status rollup, recipe-status reconciliation lint). Schema-aware routing added behind
+  `isSubObjectV1()` in seed ingestion, Stage 5 object creation (one build subagent per
+  page into a single dashboard `DB1`, honoring containment order), and Stage 6 execution
+  (chapter-gated single `test_progress.md`). 28 new tests.
+- The 3 pipeline agents learned matrix mode: `qa-dep-classifier` (emit/audit sub-object-v1
+  + reconcile stale `creation_recipe_unverified` status), `qa-object-creator` ("build a
+  page into DB1"), `qa-scenario-executor` (chapter-gate), `qa-test-planner` (chapter→page
+  →operation awareness).
+
+### Changed
+- Stage 1 seed ingestion accepts a `sub-object-v1` seed via `--objects-to-create` and
+  passes it through losslessly (no flatten); legacy `strategy_objects[]` path unchanged.
+
+### Docs
+- `SKILL.md` Stage 5 per-page note; `templates/objects_to_create.md` + `templates/test_progress.md`
+  document the matrix shape; `TODOS.md` BCED-4819 section reconciled (matrix canonical,
+  single-file chapter-gate supersedes atomic/composite; recipes mostly verified, 3 partials noted).
+
 ## [0.15.12.0] - 2026-05-27
 
 ### Added

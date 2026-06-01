@@ -160,3 +160,37 @@ describe('Stage 5 — D2 re-entry status', () => {
     expect(result.task.stages.object_creation.skipped_reason).toMatch(/no pending/i)
   })
 })
+
+const MATRIX = new URL('./fixtures/subObjectV1/matrix.json', import.meta.url).pathname
+
+async function setupMatrixRunDir(matrixPath) {
+  const runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-mx-'))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
+  writeFileSync(join(runDir, 'task.json'), '{}')
+  writeFileSync(join(runDir, 'run.json'), '{}')
+  writeFileSync(join(runDir, 'objects_to_create.json'), readFileSync(matrixPath))
+  return { runDir }
+}
+
+async function expectSpawnManifest(runDir) {
+  const state = buildState(runDir)
+  return captureManifest(state, runDir)
+}
+
+describe('runObjectCreation — matrix per-page manifest', () => {
+  let runDir
+  afterEach(() => { if (runDir) rmSync(runDir, { recursive: true, force: true }) })
+
+  it('emits one request per non-done page targeting qa-object-creator', async () => {
+    const setup = await setupMatrixRunDir(MATRIX)
+    runDir = setup.runDir
+    await expectSpawnManifest(runDir)
+    const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_objects.json'), 'utf8'))
+    expect(manifest.requests.length).toBeGreaterThan(0)
+    expect(manifest.requests.every(r => r.openclaw.agentName === 'qa-object-creator')).toBe(true)
+    // page 1.1 has V1_1 created:true but S1_1 created:false → still pending → present
+    expect(manifest.requests.some(r => r.openclaw.args.label.includes('1.1'))).toBe(true)
+    expect(manifest.objects_to_create_path).toBe(join(runDir, 'objects_to_create.json'))
+  })
+})

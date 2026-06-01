@@ -4,6 +4,7 @@ import { readJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
 import { readEvents, appendEvent } from './eventsLogger.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from './objectsManifest.mjs'
 import { assertSafeUnitName } from './unitContainer.mjs'
+import { isSubObjectV1 } from './subObjectV1.mjs'
 
 const LEGACY_LAYOUT = /^(object_result_|object_meta_|scenario_result_|scenario_meta_).+\.json$/
 
@@ -77,7 +78,26 @@ export async function reconcileFromDisk(runDir) {
   const scenarioResults = await listScenarioResults(runDir)
 
   let manifest = await readObjectsManifest(runDir)
-  if (manifest) {
+  if (manifest && isSubObjectV1(manifest)) {
+    for (const { name: pageId, result } of objectResults) {
+      // F8: guard against result.objects being present but non-array
+      for (const objResult of (Array.isArray(result.objects) ? result.objects : [])) {
+        const status = isValidStatus(objResult.status) ? objResult.status : 'created'
+        manifest = updateEntryStatus(manifest, objResult.id, {
+          status,
+          // F3: only mark created:true for status='created'; partial/failed keep created:false
+          // so the page is re-dispatched on resume.
+          created: status === 'created',
+          errors: objResult.errors || [],
+          result_path: `objects/${pageId}/result.json`,
+          last_attempt_at: result.completed_at ?? result.started_at ?? null,
+        })
+      }
+    }
+    await writeObjectsManifest(runDir, manifest)
+    // matrix runs do not use the legacy standalone_files path; fall through to the
+    // shared events/task reconcile below using summarizeStatus (already matrix-aware).
+  } else if (manifest) {
     const standaloneResults = await listStandaloneResults(runDir, manifest)
     for (const { name, result } of objectResults) {
       const status = isValidStatus(result.status) ? result.status : 'created'
@@ -165,12 +185,14 @@ export async function reconcileFromDisk(runDir) {
   if (task) {
     const summary = manifest ? summarizeStatus(manifest) : { total: 0, pending: 0, in_progress: 0, created: 0, partial: 0, failed: 0 }
     const completedCount = summary.created + summary.partial + summary.failed
-    const pendingNames = manifest
-      ? [
-          ...(manifest.strategy_objects || []),
-          ...(manifest.standalone_files || []),
-        ].filter(e => e.status === 'pending' || e.status === 'in_progress').map(e => e.name)
-      : []
+    const pendingNames = manifest && isSubObjectV1(manifest)
+      ? manifest.objects.filter(o => o.created !== true).map(o => o.id)
+      : manifest
+        ? [
+            ...(manifest.strategy_objects || []),
+            ...(manifest.standalone_files || []),
+          ].filter(e => e.status === 'pending' || e.status === 'in_progress').map(e => e.name)
+        : []
     const stages = { ...task.stages }
     if (manifest) {
       stages.object_creation = {

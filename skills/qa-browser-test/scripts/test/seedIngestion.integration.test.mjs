@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 const RUN_STAGE = new URL('../lib/runStage.mjs', import.meta.url).pathname
+const MATRIX_FIXTURE = new URL('./fixtures/subObjectV1/matrix.json', import.meta.url).pathname
 
 const MINIMAL_SEED = {
   dashboards: [{ name: 'DSH_A', purpose: 'p', creation_spec: { steps: ['s1', 's2'] } }],
@@ -127,5 +128,39 @@ describe('Stage 1 seed ingestion', () => {
     expect(r.status, r.stderr).toBe(0)
     expect(existsSync(join(runDir, 'objects_to_create.seed.json'))).toBe(false)
     expect(existsSync(join(runDir, 'objects_to_create.seed.normalized.json'))).toBe(false)
+  })
+})
+
+describe('Stage 1 accepts a sub-object-v1 matrix seed', () => {
+  let runDir
+  beforeEach(() => { runDir = setupRunDir() })
+  afterEach(() => rmSync(runDir, { recursive: true, force: true }))
+
+  it('does not reject the matrix file and writes a normalized sidecar preserving objects', () => {
+    const planPath = writeQaPlan(runDir)
+    const r = runInitStage(runDir, ['--qa-plan', planPath, '--objects-to-create', MATRIX_FIXTURE])
+    expect(r.status, r.stderr).toBe(0)
+    expect(existsSync(join(runDir, 'objects_to_create.seed.json'))).toBe(true)
+    const normalized = JSON.parse(readFileSync(join(runDir, 'objects_to_create.seed.normalized.json'), 'utf8'))
+    expect(normalized.schema_version).toBe('sub-object-v1')
+    expect(normalized.objects).toHaveLength(102)
+    expect(normalized.chapters).toHaveLength(8)
+  })
+})
+
+describe('Stage 1 resume re-normalizes a missing/corrupt normalized sidecar', () => {
+  let runDir
+  beforeEach(() => { runDir = setupRunDir() })
+  afterEach(() => rmSync(runDir, { recursive: true, force: true }))
+
+  it('rebuilds objects_to_create.seed.normalized.json from the locked seed', () => {
+    const planPath = writeQaPlan(runDir)
+    expect(runInitStage(runDir, ['--qa-plan', planPath, '--objects-to-create', MATRIX_FIXTURE]).status).toBe(0)
+    // simulate a lost/corrupt sidecar
+    writeFileSync(join(runDir, 'objects_to_create.seed.normalized.json'), '{ corrupt')
+    const r = runInitStage(runDir, ['--qa-plan', planPath, '--objects-to-create', MATRIX_FIXTURE])
+    expect(r.status, r.stderr).toBe(0)
+    const normalized = JSON.parse(readFileSync(join(runDir, 'objects_to_create.seed.normalized.json'), 'utf8'))
+    expect(normalized.objects).toHaveLength(102)
   })
 })

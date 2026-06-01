@@ -1,0 +1,1940 @@
+{
+  "feature": "BCED-4819",
+  "title": "Copy / Duplicate / Move of Selectors, Panel Stacks, Groups & Information Windows — single test-bench dashboard (testmatrix.xlsx aligned)",
+  "schema_version": "sub-object-v1",
+  "description": "ONE dashboard (DB1). Structure mirrors testmatrix.xlsx: Excel ROWS (object kinds) -> chapters; Excel COLUMNS (placement x layout mode) -> pages; Excel BLOCKS (selector duplicate / selector copy-to / group copy-to / group move-to) -> per-page scenarios. Chapters 1-6 are selector kinds (each page carries Duplicate + Copy To + a Format-preserve variant); chapter 7 = Group Copy To; chapter 8 = Group Move To (with/without selector). Supersedes the prior atomic/composite manifest (now legacy/objects_to_create.prematrix.json).",
+  "environment": {
+    "role": "library",
+    "slot": "default",
+    "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+    "username": "mstr1",
+    "project": "MicroStrategy Tutorial",
+    "target_location": "/Shared Reports/BCED-4819/",
+    "version": "Library 26.07"
+  },
+  "source_matrix": {
+    "file": "testmatrix.xlsx",
+    "blocks": {
+      "selector duplicate": "chapters 1-6, per-page 'Duplicate' scenario",
+      "selector copy to": "chapters 1-6, per-page 'Copy To' scenario",
+      "group copy to": "chapter 7",
+      "group move to": "chapter 8",
+      "modify the formatting (added per block)": "per-page 'Format-preserve' scenario (reuses the page objects)"
+    },
+    "columns": [
+      "This Page · Auto",
+      "This Panel · Auto",
+      "This Page · Freeform Layout",
+      "This Panel · Freeform Layout"
+    ]
+  },
+  "conventions": {
+    "single_dashboard": "All sub-objects live inside DB1 (QA-BCED4819-TestBench). 'parent' = CONTAINMENT; 'targets' = the objects a selector drives; 'members' = a group's contents.",
+    "chapter_is_kind": "Each chapter = one Excel row (selector/group kind). Each page = one Excel column (placement x layout mode). placement: page-level vs inside a panel-stack panel. layout: auto vs freeform-layout.",
+    "page_label": "page = '<chapter>.<page> <Kind> — <placement> · <mode>'. The creator builds the object on that page of DB1.",
+    "format_preserve_variant": "Per the Excel 'add one more case -> modify the formatting' lines, every page also carries a Format-preserve scenario: change the object's formatting, run the page's operation, assert the formatting is preserved on the result. No extra objects.",
+    "freeform-layout_groups": "Chapters 7-8 use RESPONSIVE groups (group-header kebab > Copy Group / Move to), distinct from free-form user-groups. Library 26.07 cannot author groups in freeform-layout layout via free-form nesting, but freeform-layout groups are formed from freeform-layout containers; >=2 members.",
+    "move_to_caveat": "Selector 'Move to' is SUPPRESSED in 26.07. Group 'Move to' (chapter 8) availability is UNVERIFIED — attempt it; if the menu entry is absent, mark the scenario Blocked and record the gap.",
+    "freeform-layout_layout_prereq": "Every freeform-layout page/panel page (1.3,1.4,2.3,2.4,3.3,3.4,4.3,4.4,5.2,6.2 and all of 7-8) depends on the freeform-layout-layout authoring recipe, which is UNVERIFIED. Verify it FIRST (set page freeform-layout; set a panel freeform-layout independently; add objects + confirm reflow) before building those pages — see open_questions.",
+    "status_values": {
+      "planned": "Creation recipe known/verified in skills/strategy-test; build it.",
+      "insert_verified": "INSERT verified live in 26.07; the bind-with-data Apply-commit (selectors) / row-click trigger (windows) is NOT yet replayed — run it and confirm has-targets before trusting.",
+      "creation_recipe_unverified": "Kind exists in the product but strategy-test has NO verified create recipe (Text / Image / HTML widgets). Attempt; if it cannot be authored in 26.07, mark BLOCKED.",
+      "product_gap": "Known limited/blocked in 26.07; instantiate but expect the documented limitation."
+    }
+  },
+  "deferred": [
+    "nested free-form layout",
+    "button in selector panel / form panel",
+    "composite ones (the prior chapter 5-8 ladders; see legacy/objects_to_create.prematrix.json)",
+    "Legend Selector (absent from testmatrix.xlsx; was a 26.07 product gap)"
+  ],
+  "open_questions": [
+    "RESOLVED 2026-05-31: all 5 selector kinds INSERT in 26.07; Element/Value, Attribute/Metric, Panel selectors bind-with-data (recipes in selector-catalog.md / panel-stack.md). Panel Selector scope rule confirmed (round 3).",
+    "Parameter Selector: SOURCE-bound only — a Value param exposes no visible .btn-select-targets; needs a parameter-aware metric or an Element-List param for functional target update. Do NOT promote past insert_verified.",
+    "Information / Selector Window: INSERT verified; row-click TRIGGER binding UNVERIFIED (authoring-toolbar-info-window dropdown toggle-flaky; option needs a PIXEL click).",
+    "Attribute/Metric 'This Panel · Auto' (page 2.2): Excel cell text says 'page level' (likely copy-pasted from col B); we placed it inside a panel to honour the column header — confirm with the author.",
+    "RESPONSIVE LAYOUT AUTHORING — UNVERIFIED, verify FIRST. Before any freeform-layout page (1.3/2.3/3.3/4.3, all of 7-8 page cases) or freeform-layout panel (1.4/2.4/3.4/4.4/5.2/6.2, 7.2, 8.3, 8.4): (a) set a PAGE to freeform-layout layout and confirm the mode toggle + resulting container class; (b) set a PANEL inside a panel stack to freeform-layout independently of its siblings; (c) add objects (grid, selector, group) INTO the freeform-layout page/panel and confirm they REFLOW on resize. Capture the recipe into skills/strategy-test/domain-skills/library/dashboard-authoring/. If freeform-layout authoring is gated for a case in 26.07, mark the affected scenarios Blocked and record the gap.",
+    "Group 'Move to' (chapter 8): availability in 26.07 UNVERIFIED (selector Move-to is suppressed). Attempt; Blocked-and-record if absent.",
+    "Text / Image / HTML widgets (chapters 7-8 group members): no verified strategy-test create recipe yet — build-risk; capture recipes during execution.",
+    "Dataset attribute/metric names are indicative — use whatever 'Normal report - bxu' actually provides (Region, Category, Subcategory, Year, Month, Call Center / Revenue, Profit, Cost, Row Count)."
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "name": "Element / Value Filter",
+      "kind": "Element / Value Filter",
+      "scope": "selector",
+      "pages": [
+        {
+          "id": "1.1",
+          "label": "1.1 Element / Value Filter — This Page · Auto",
+          "placement": "page",
+          "layout": "auto",
+          "objects": [
+            "V1_1",
+            "S1_1"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "1.2",
+          "label": "1.2 Element / Value Filter — This Panel · Auto",
+          "placement": "panel",
+          "layout": "auto",
+          "objects": [
+            "PS1_2",
+            "V1_2",
+            "S1_2"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "1.3",
+          "label": "1.3 Element / Value Filter — This Page · Freeform Layout",
+          "placement": "page",
+          "layout": "freeform-layout",
+          "objects": [
+            "V1_3",
+            "S1_3"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "1.4",
+          "label": "1.4 Element / Value Filter — This Panel · Freeform Layout",
+          "placement": "panel",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS1_4",
+            "V1_4",
+            "S1_4"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "name": "Attribute / Metric Selector",
+      "kind": "Attribute / Metric Selector",
+      "scope": "selector",
+      "pages": [
+        {
+          "id": "2.1",
+          "label": "2.1 Attribute / Metric Selector — This Page · Auto",
+          "placement": "page",
+          "layout": "auto",
+          "objects": [
+            "V2_1",
+            "S2_1"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "2.2",
+          "label": "2.2 Attribute / Metric Selector — This Panel · Auto",
+          "placement": "panel",
+          "layout": "auto",
+          "objects": [
+            "PS2_2",
+            "V2_2",
+            "S2_2"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "2.3",
+          "label": "2.3 Attribute / Metric Selector — This Page · Freeform Layout",
+          "placement": "page",
+          "layout": "freeform-layout",
+          "objects": [
+            "V2_3",
+            "S2_3"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "2.4",
+          "label": "2.4 Attribute / Metric Selector — This Panel · Freeform Layout",
+          "placement": "panel",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS2_4",
+            "V2_4",
+            "S2_4"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "name": "Panel Selector",
+      "kind": "Panel Selector",
+      "scope": "selector",
+      "pages": [
+        {
+          "id": "3.1",
+          "label": "3.1 Panel Selector — This Page · Auto",
+          "placement": "page",
+          "layout": "auto",
+          "objects": [
+            "PS3_1",
+            "V3_1a",
+            "V3_1b",
+            "S3_1"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "3.2",
+          "label": "3.2 Panel Selector — This Panel · Auto",
+          "placement": "panel",
+          "layout": "auto",
+          "objects": [
+            "PS3_2o",
+            "PS3_2n",
+            "V3_2a",
+            "V3_2b",
+            "S3_2"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "3.3",
+          "label": "3.3 Panel Selector — This Page · Freeform Layout",
+          "placement": "page",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS3_3",
+            "V3_3a",
+            "V3_3b",
+            "S3_3"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "3.4",
+          "label": "3.4 Panel Selector — This Panel · Freeform Layout",
+          "placement": "panel",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS3_4o",
+            "PS3_4n",
+            "V3_4a",
+            "V3_4b",
+            "S3_4"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "name": "Parameter Selector",
+      "kind": "Parameter Selector",
+      "scope": "selector",
+      "pages": [
+        {
+          "id": "4.1",
+          "label": "4.1 Parameter Selector — This Page · Auto",
+          "placement": "page",
+          "layout": "auto",
+          "objects": [
+            "V4_1",
+            "S4_1"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "4.2",
+          "label": "4.2 Parameter Selector — This Panel · Auto",
+          "placement": "panel",
+          "layout": "auto",
+          "objects": [
+            "PS4_2",
+            "V4_2",
+            "S4_2"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "4.3",
+          "label": "4.3 Parameter Selector — This Page · Freeform Layout",
+          "placement": "page",
+          "layout": "freeform-layout",
+          "objects": [
+            "V4_3",
+            "S4_3"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "4.4",
+          "label": "4.4 Parameter Selector — This Panel · Freeform Layout",
+          "placement": "panel",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS4_4",
+            "V4_4",
+            "S4_4"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "name": "Selector in Information Window",
+      "kind": "Selector in Information Window",
+      "scope": "selector",
+      "pages": [
+        {
+          "id": "5.1",
+          "label": "5.1 Selector in Information Window — This Panel · Auto",
+          "placement": "panel",
+          "layout": "auto",
+          "objects": [
+            "PS5_1",
+            "V5_1",
+            "IW5_1",
+            "S5_1"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "5.2",
+          "label": "5.2 Selector in Information Window — This Panel · Freeform Layout",
+          "placement": "panel",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS5_2",
+            "V5_2",
+            "IW5_2",
+            "S5_2"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "name": "Selector in Selector Panel",
+      "kind": "Selector in Selector Panel",
+      "scope": "selector",
+      "pages": [
+        {
+          "id": "6.1",
+          "label": "6.1 Selector in Selector Panel — This Panel · Auto",
+          "placement": "panel",
+          "layout": "auto",
+          "objects": [
+            "PS6_1",
+            "V6_1",
+            "SP6_1",
+            "S6_1"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "6.2",
+          "label": "6.2 Selector in Selector Panel — This Panel · Freeform Layout",
+          "placement": "panel",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS6_2",
+            "V6_2",
+            "SP6_2",
+            "S6_2"
+          ],
+          "operations": [
+            "Duplicate",
+            "Copy To",
+            "Format-preserve"
+          ]
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "name": "Group Copy To",
+      "kind": "group",
+      "scope": "group",
+      "pages": [
+        {
+          "id": "7.1",
+          "label": "7.1 Group Copy To — Freeform Layout page",
+          "placement": "page",
+          "layout": "freeform-layout",
+          "objects": [
+            "IMG7_1",
+            "TXT7_1",
+            "HTML7_1",
+            "S7_1",
+            "V7_1",
+            "G7_1"
+          ],
+          "operations": [
+            "Copy Group",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "7.2",
+          "label": "7.2 Group Copy To — Freeform Layout panel in panel stack",
+          "placement": "panel",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS7_2",
+            "V7_2",
+            "HTML7_2",
+            "TXT7_2",
+            "S7_2",
+            "IMG7_2",
+            "G7_2"
+          ],
+          "operations": [
+            "Copy Group",
+            "Format-preserve"
+          ]
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "name": "Group Move To",
+      "kind": "group",
+      "scope": "group",
+      "pages": [
+        {
+          "id": "8.1",
+          "label": "8.1 Group Move To (with selector) — Page level · freeform-layout",
+          "placement": "page",
+          "layout": "freeform-layout",
+          "objects": [
+            "TXT8_1",
+            "IMG8_1",
+            "V8_1",
+            "S8_1",
+            "G8_1"
+          ],
+          "operations": [
+            "Move Group",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "8.2",
+          "label": "8.2 Group Move To (no selector) — Page level · freeform-layout",
+          "placement": "page",
+          "layout": "freeform-layout",
+          "objects": [
+            "HTML8_2",
+            "TXT8_2",
+            "V8_2",
+            "IMG8_2",
+            "G8_2"
+          ],
+          "operations": [
+            "Move Group",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "8.3",
+          "label": "8.3 Group Move To (with selector) — Panel in stack · freeform-layout",
+          "placement": "panel",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS8_3",
+            "TXT8_3",
+            "IMG8_3",
+            "V8_3",
+            "S8_3",
+            "G8_3"
+          ],
+          "operations": [
+            "Move Group",
+            "Format-preserve"
+          ]
+        },
+        {
+          "id": "8.4",
+          "label": "8.4 Group Move To (no selector) — Panel in stack · freeform-layout",
+          "placement": "panel",
+          "layout": "freeform-layout",
+          "objects": [
+            "PS8_4",
+            "HTML8_4",
+            "TXT8_4",
+            "V8_4",
+            "IMG8_4",
+            "G8_4"
+          ],
+          "operations": [
+            "Move Group",
+            "Format-preserve"
+          ]
+        }
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "DS1",
+      "name": "Normal report - bxu",
+      "type": "dataset",
+      "status": "planned",
+      "notes": "Shared source cube (a.k.a. 'Normal report - bxu - new' in-memory cube). Attributes: Region, Category, Subcategory, Year, Month, Call Center. Metrics: Revenue, Profit, Cost, Row Count. Do NOT import a new cube.",
+      "created": false
+    },
+    {
+      "id": "DB1",
+      "name": "QA-BCED4819-TestBench",
+      "type": "dashboard",
+      "status": "planned",
+      "notes": "THE single test-bench dashboard. 8 chapters mirroring testmatrix.xlsx rows; pages mirror the placement x layout columns. Save to /Shared Reports/BCED-4819/. Group-hosting pages use freeform-layout (freeform-layout groups) per the Excel; any free-form group needs free-form layout.",
+      "created": false
+    },
+    {
+      "id": "P1",
+      "name": "RevenueThreshold",
+      "type": "parameter",
+      "kind": "Value (Number)",
+      "parent": "DB1",
+      "status": "planned",
+      "notes": "Dashboard Parameter (Value/Number, default 500000) driving the Parameter Selector chapter.",
+      "created": false
+    },
+    {
+      "id": "V1_1",
+      "name": "C1.1 Grid (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 1,
+      "page": "1.1 Element / Value Filter — This Page · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Region on rows, Revenue on values - target of the Element/Value Filter.",
+      "created": true
+    },
+    {
+      "id": "S1_1",
+      "name": "C1.1 Element / Value Filter (page-level)",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 1,
+      "page": "1.1 Element / Value Filter — This Page · Auto",
+      "parent": "DB1",
+      "targets": [
+        "V1_1"
+      ],
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false
+    },
+    {
+      "id": "PS1_2",
+      "name": "C1.2 Panel Stack (1 panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 1,
+      "page": "1.2 Element / Value Filter — This Panel · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Host stack; the grid + selector live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V1_2",
+      "name": "C1.2 Grid in panel (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 1,
+      "page": "1.2 Element / Value Filter — This Panel · Auto",
+      "parent": "PS1_2",
+      "status": "planned",
+      "notes": "Region on rows, Revenue on values - target of the Element/Value Filter.",
+      "created": false
+    },
+    {
+      "id": "S1_2",
+      "name": "C1.2 Element / Value Filter (in-panel)",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 1,
+      "page": "1.2 Element / Value Filter — This Panel · Auto",
+      "parent": "PS1_2",
+      "targets": [
+        "V1_2"
+      ],
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false
+    },
+    {
+      "id": "V1_3",
+      "name": "C1.3 Grid (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 1,
+      "page": "1.3 Element / Value Filter — This Page · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Region on rows, Revenue on values - target of the Element/Value Filter.",
+      "created": false
+    },
+    {
+      "id": "S1_3",
+      "name": "C1.3 Element / Value Filter (page-level)",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 1,
+      "page": "1.3 Element / Value Filter — This Page · Freeform Layout",
+      "parent": "DB1",
+      "targets": [
+        "V1_3"
+      ],
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false
+    },
+    {
+      "id": "PS1_4",
+      "name": "C1.4 Panel Stack (1 panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 1,
+      "page": "1.4 Element / Value Filter — This Panel · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Host stack; the grid + selector live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V1_4",
+      "name": "C1.4 Grid in panel (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 1,
+      "page": "1.4 Element / Value Filter — This Panel · Freeform Layout",
+      "parent": "PS1_4",
+      "status": "planned",
+      "notes": "Region on rows, Revenue on values - target of the Element/Value Filter.",
+      "created": false
+    },
+    {
+      "id": "S1_4",
+      "name": "C1.4 Element / Value Filter (in-panel)",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 1,
+      "page": "1.4 Element / Value Filter — This Panel · Freeform Layout",
+      "parent": "PS1_4",
+      "targets": [
+        "V1_4"
+      ],
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false
+    },
+    {
+      "id": "V2_1",
+      "name": "C2.1 Grid (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 2,
+      "page": "2.1 Attribute / Metric Selector — This Page · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Category on rows, Revenue on values - target; the selector swaps the displayed attribute/metric (re-groups).",
+      "created": false
+    },
+    {
+      "id": "S2_1",
+      "name": "C2.1 Attribute / Metric Selector (page-level)",
+      "type": "selector",
+      "kind": "Attribute / Metric Selector",
+      "chapter": 2,
+      "page": "2.1 Attribute / Metric Selector — This Page · Auto",
+      "parent": "DB1",
+      "targets": [
+        "V2_1"
+      ],
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Insert > Selector > Attribute/Metric Selector. Swaps the displayed attribute/metric on its target grid (re-groups, NOT row-filters). Bind-with-data VERIFIED 26.07 (round 2); has-targets via FilterBox-scoped query (global .btn-select-targets count unreliable while selected).",
+      "created": false
+    },
+    {
+      "id": "PS2_2",
+      "name": "C2.2 Panel Stack (1 panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 2,
+      "page": "2.2 Attribute / Metric Selector — This Panel · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Host stack; the grid + selector live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V2_2",
+      "name": "C2.2 Grid in panel (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 2,
+      "page": "2.2 Attribute / Metric Selector — This Panel · Auto",
+      "parent": "PS2_2",
+      "status": "planned",
+      "notes": "Category on rows, Revenue on values - target; the selector swaps the displayed attribute/metric (re-groups).",
+      "created": false
+    },
+    {
+      "id": "S2_2",
+      "name": "C2.2 Attribute / Metric Selector (in-panel)",
+      "type": "selector",
+      "kind": "Attribute / Metric Selector",
+      "chapter": 2,
+      "page": "2.2 Attribute / Metric Selector — This Panel · Auto",
+      "parent": "PS2_2",
+      "targets": [
+        "V2_2"
+      ],
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Insert > Selector > Attribute/Metric Selector. Swaps the displayed attribute/metric on its target grid (re-groups, NOT row-filters). Bind-with-data VERIFIED 26.07 (round 2); has-targets via FilterBox-scoped query (global .btn-select-targets count unreliable while selected). | FLAG: the Excel 'This Panel · Auto' cell for Attribute/Metric reads 'selector is placed in page level' (looks copy-pasted from col B). We honour the COLUMN HEADER and place it inside a panel; confirm with the author.",
+      "created": false
+    },
+    {
+      "id": "V2_3",
+      "name": "C2.3 Grid (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 2,
+      "page": "2.3 Attribute / Metric Selector — This Page · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Category on rows, Revenue on values - target; the selector swaps the displayed attribute/metric (re-groups).",
+      "created": false
+    },
+    {
+      "id": "S2_3",
+      "name": "C2.3 Attribute / Metric Selector (page-level)",
+      "type": "selector",
+      "kind": "Attribute / Metric Selector",
+      "chapter": 2,
+      "page": "2.3 Attribute / Metric Selector — This Page · Freeform Layout",
+      "parent": "DB1",
+      "targets": [
+        "V2_3"
+      ],
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Insert > Selector > Attribute/Metric Selector. Swaps the displayed attribute/metric on its target grid (re-groups, NOT row-filters). Bind-with-data VERIFIED 26.07 (round 2); has-targets via FilterBox-scoped query (global .btn-select-targets count unreliable while selected).",
+      "created": false
+    },
+    {
+      "id": "PS2_4",
+      "name": "C2.4 Panel Stack (1 panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 2,
+      "page": "2.4 Attribute / Metric Selector — This Panel · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Host stack; the grid + selector live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V2_4",
+      "name": "C2.4 Grid in panel (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 2,
+      "page": "2.4 Attribute / Metric Selector — This Panel · Freeform Layout",
+      "parent": "PS2_4",
+      "status": "planned",
+      "notes": "Category on rows, Revenue on values - target; the selector swaps the displayed attribute/metric (re-groups).",
+      "created": false
+    },
+    {
+      "id": "S2_4",
+      "name": "C2.4 Attribute / Metric Selector (in-panel)",
+      "type": "selector",
+      "kind": "Attribute / Metric Selector",
+      "chapter": 2,
+      "page": "2.4 Attribute / Metric Selector — This Panel · Freeform Layout",
+      "parent": "PS2_4",
+      "targets": [
+        "V2_4"
+      ],
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Insert > Selector > Attribute/Metric Selector. Swaps the displayed attribute/metric on its target grid (re-groups, NOT row-filters). Bind-with-data VERIFIED 26.07 (round 2); has-targets via FilterBox-scoped query (global .btn-select-targets count unreliable while selected).",
+      "created": false
+    },
+    {
+      "id": "PS3_1",
+      "name": "C3.1 Panel Stack (2 panels)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 3,
+      "page": "3.1 Panel Selector — This Page · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Target of the page-level Panel Selector (scope: page->page).",
+      "created": false
+    },
+    {
+      "id": "V3_1a",
+      "name": "C3.1 Grid — Panel 1",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 3,
+      "page": "3.1 Panel Selector — This Page · Auto",
+      "parent": "PS3_1",
+      "status": "planned",
+      "notes": "Panel 1 content.",
+      "created": false
+    },
+    {
+      "id": "V3_1b",
+      "name": "C3.1 Grid — Panel 2",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 3,
+      "page": "3.1 Panel Selector — This Page · Auto",
+      "parent": "PS3_1",
+      "status": "planned",
+      "notes": "Panel 2 content.",
+      "created": false
+    },
+    {
+      "id": "S3_1",
+      "name": "C3.1 Panel Selector (page-level)",
+      "type": "selector",
+      "kind": "Panel Selector",
+      "chapter": 3,
+      "page": "3.1 Panel Selector — This Page · Auto",
+      "parent": "DB1",
+      "targets": [
+        "PS3_1"
+      ],
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Binds via explicit target-set (.btn-select-targets > pixel-click target stack > Apply), then shows the stack's panels as a LinkBar and switches them. VERIFIED 26.07 (round 3). SCOPE RULE: page-level selector->page-level stack OK; nested selector->SIBLING stack in same panel OK; selector INSIDE its target (circular) and nested->outside/page-level stack are UNSUPPORTED (target 'inactive', Apply disabled). A stack takes ONE controlling selector. Recipe: panel-stack.md.",
+      "created": false
+    },
+    {
+      "id": "PS3_2o",
+      "name": "C3.2 Outer Panel Stack (1 panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 3,
+      "page": "3.2 Panel Selector — This Panel · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Outer container; the nested stack + selector are siblings inside its panel.",
+      "created": false
+    },
+    {
+      "id": "PS3_2n",
+      "name": "C3.2 Nested Panel Stack (2 panels)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 3,
+      "page": "3.2 Panel Selector — This Panel · Auto",
+      "parent": "PS3_2o",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Sibling target of the nested Panel Selector (scope: nested->sibling-in-same-panel).",
+      "created": false
+    },
+    {
+      "id": "V3_2a",
+      "name": "C3.2 Grid — Nested Panel 1",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 3,
+      "page": "3.2 Panel Selector — This Panel · Auto",
+      "parent": "PS3_2n",
+      "status": "planned",
+      "notes": "Nested panel 1 content.",
+      "created": false
+    },
+    {
+      "id": "V3_2b",
+      "name": "C3.2 Grid — Nested Panel 2",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 3,
+      "page": "3.2 Panel Selector — This Panel · Auto",
+      "parent": "PS3_2n",
+      "status": "planned",
+      "notes": "Nested panel 2 content.",
+      "created": false
+    },
+    {
+      "id": "S3_2",
+      "name": "C3.2 Panel Selector (nested, sibling)",
+      "type": "selector",
+      "kind": "Panel Selector",
+      "chapter": 3,
+      "page": "3.2 Panel Selector — This Panel · Auto",
+      "parent": "PS3_2o",
+      "targets": [
+        "PS3_2n"
+      ],
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Binds via explicit target-set (.btn-select-targets > pixel-click target stack > Apply), then shows the stack's panels as a LinkBar and switches them. VERIFIED 26.07 (round 3). SCOPE RULE: page-level selector->page-level stack OK; nested selector->SIBLING stack in same panel OK; selector INSIDE its target (circular) and nested->outside/page-level stack are UNSUPPORTED (target 'inactive', Apply disabled). A stack takes ONE controlling selector. Recipe: panel-stack.md.",
+      "created": false
+    },
+    {
+      "id": "PS3_3",
+      "name": "C3.3 Panel Stack (2 panels)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 3,
+      "page": "3.3 Panel Selector — This Page · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Target of the page-level Panel Selector (scope: page->page).",
+      "created": false
+    },
+    {
+      "id": "V3_3a",
+      "name": "C3.3 Grid — Panel 1",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 3,
+      "page": "3.3 Panel Selector — This Page · Freeform Layout",
+      "parent": "PS3_3",
+      "status": "planned",
+      "notes": "Panel 1 content.",
+      "created": false
+    },
+    {
+      "id": "V3_3b",
+      "name": "C3.3 Grid — Panel 2",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 3,
+      "page": "3.3 Panel Selector — This Page · Freeform Layout",
+      "parent": "PS3_3",
+      "status": "planned",
+      "notes": "Panel 2 content.",
+      "created": false
+    },
+    {
+      "id": "S3_3",
+      "name": "C3.3 Panel Selector (page-level)",
+      "type": "selector",
+      "kind": "Panel Selector",
+      "chapter": 3,
+      "page": "3.3 Panel Selector — This Page · Freeform Layout",
+      "parent": "DB1",
+      "targets": [
+        "PS3_3"
+      ],
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Binds via explicit target-set (.btn-select-targets > pixel-click target stack > Apply), then shows the stack's panels as a LinkBar and switches them. VERIFIED 26.07 (round 3). SCOPE RULE: page-level selector->page-level stack OK; nested selector->SIBLING stack in same panel OK; selector INSIDE its target (circular) and nested->outside/page-level stack are UNSUPPORTED (target 'inactive', Apply disabled). A stack takes ONE controlling selector. Recipe: panel-stack.md.",
+      "created": false
+    },
+    {
+      "id": "PS3_4o",
+      "name": "C3.4 Outer Panel Stack (1 panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 3,
+      "page": "3.4 Panel Selector — This Panel · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Outer container; the nested stack + selector are siblings inside its panel.",
+      "created": false
+    },
+    {
+      "id": "PS3_4n",
+      "name": "C3.4 Nested Panel Stack (2 panels)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 3,
+      "page": "3.4 Panel Selector — This Panel · Freeform Layout",
+      "parent": "PS3_4o",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Sibling target of the nested Panel Selector (scope: nested->sibling-in-same-panel).",
+      "created": false
+    },
+    {
+      "id": "V3_4a",
+      "name": "C3.4 Grid — Nested Panel 1",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 3,
+      "page": "3.4 Panel Selector — This Panel · Freeform Layout",
+      "parent": "PS3_4n",
+      "status": "planned",
+      "notes": "Nested panel 1 content.",
+      "created": false
+    },
+    {
+      "id": "V3_4b",
+      "name": "C3.4 Grid — Nested Panel 2",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 3,
+      "page": "3.4 Panel Selector — This Panel · Freeform Layout",
+      "parent": "PS3_4n",
+      "status": "planned",
+      "notes": "Nested panel 2 content.",
+      "created": false
+    },
+    {
+      "id": "S3_4",
+      "name": "C3.4 Panel Selector (nested, sibling)",
+      "type": "selector",
+      "kind": "Panel Selector",
+      "chapter": 3,
+      "page": "3.4 Panel Selector — This Panel · Freeform Layout",
+      "parent": "PS3_4o",
+      "targets": [
+        "PS3_4n"
+      ],
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Binds via explicit target-set (.btn-select-targets > pixel-click target stack > Apply), then shows the stack's panels as a LinkBar and switches them. VERIFIED 26.07 (round 3). SCOPE RULE: page-level selector->page-level stack OK; nested selector->SIBLING stack in same panel OK; selector INSIDE its target (circular) and nested->outside/page-level stack are UNSUPPORTED (target 'inactive', Apply disabled). A stack takes ONE controlling selector. Recipe: panel-stack.md.",
+      "created": false
+    },
+    {
+      "id": "V4_1",
+      "name": "C4.1 Grid (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 4,
+      "page": "4.1 Parameter Selector — This Page · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Parameter-driven grid (a filter / derived value reads the RevenueThreshold parameter) - target of the Parameter Selector.",
+      "created": false
+    },
+    {
+      "id": "S4_1",
+      "name": "C4.1 Parameter Selector (page-level)",
+      "type": "selector",
+      "kind": "Parameter Selector",
+      "chapter": 4,
+      "page": "4.1 Parameter Selector — This Page · Auto",
+      "parent": "DB1",
+      "targets": [
+        "V4_1"
+      ],
+      "layout": "auto",
+      "status": "insert_verified",
+      "notes": "Create Parameter (.item.createobjects.iccreateobjects) > Value/Element-List/Object > editor modal; insert selector; pixel-drag the param onto it. SOURCE-BIND VERIFIED 26.07 (round 2); a Value param renders as a numeric value-input. CAVEAT: target-grid-update on value-change NOT replayed (Value-param selector exposes no visible .btn-select-targets) - needs a parameter-aware metric or an Element-List param.",
+      "created": false
+    },
+    {
+      "id": "PS4_2",
+      "name": "C4.2 Panel Stack (1 panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 4,
+      "page": "4.2 Parameter Selector — This Panel · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Host stack; the grid + selector live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V4_2",
+      "name": "C4.2 Grid in panel (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 4,
+      "page": "4.2 Parameter Selector — This Panel · Auto",
+      "parent": "PS4_2",
+      "status": "planned",
+      "notes": "Parameter-driven grid (a filter / derived value reads the RevenueThreshold parameter) - target of the Parameter Selector.",
+      "created": false
+    },
+    {
+      "id": "S4_2",
+      "name": "C4.2 Parameter Selector (in-panel)",
+      "type": "selector",
+      "kind": "Parameter Selector",
+      "chapter": 4,
+      "page": "4.2 Parameter Selector — This Panel · Auto",
+      "parent": "PS4_2",
+      "targets": [
+        "V4_2"
+      ],
+      "layout": "auto",
+      "status": "insert_verified",
+      "notes": "Create Parameter (.item.createobjects.iccreateobjects) > Value/Element-List/Object > editor modal; insert selector; pixel-drag the param onto it. SOURCE-BIND VERIFIED 26.07 (round 2); a Value param renders as a numeric value-input. CAVEAT: target-grid-update on value-change NOT replayed (Value-param selector exposes no visible .btn-select-targets) - needs a parameter-aware metric or an Element-List param.",
+      "created": false
+    },
+    {
+      "id": "V4_3",
+      "name": "C4.3 Grid (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 4,
+      "page": "4.3 Parameter Selector — This Page · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Parameter-driven grid (a filter / derived value reads the RevenueThreshold parameter) - target of the Parameter Selector.",
+      "created": false
+    },
+    {
+      "id": "S4_3",
+      "name": "C4.3 Parameter Selector (page-level)",
+      "type": "selector",
+      "kind": "Parameter Selector",
+      "chapter": 4,
+      "page": "4.3 Parameter Selector — This Page · Freeform Layout",
+      "parent": "DB1",
+      "targets": [
+        "V4_3"
+      ],
+      "layout": "freeform-layout",
+      "status": "insert_verified",
+      "notes": "Create Parameter (.item.createobjects.iccreateobjects) > Value/Element-List/Object > editor modal; insert selector; pixel-drag the param onto it. SOURCE-BIND VERIFIED 26.07 (round 2); a Value param renders as a numeric value-input. CAVEAT: target-grid-update on value-change NOT replayed (Value-param selector exposes no visible .btn-select-targets) - needs a parameter-aware metric or an Element-List param.",
+      "created": false
+    },
+    {
+      "id": "PS4_4",
+      "name": "C4.4 Panel Stack (1 panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 4,
+      "page": "4.4 Parameter Selector — This Panel · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Host stack; the grid + selector live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V4_4",
+      "name": "C4.4 Grid in panel (target)",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 4,
+      "page": "4.4 Parameter Selector — This Panel · Freeform Layout",
+      "parent": "PS4_4",
+      "status": "planned",
+      "notes": "Parameter-driven grid (a filter / derived value reads the RevenueThreshold parameter) - target of the Parameter Selector.",
+      "created": false
+    },
+    {
+      "id": "S4_4",
+      "name": "C4.4 Parameter Selector (in-panel)",
+      "type": "selector",
+      "kind": "Parameter Selector",
+      "chapter": 4,
+      "page": "4.4 Parameter Selector — This Panel · Freeform Layout",
+      "parent": "PS4_4",
+      "targets": [
+        "V4_4"
+      ],
+      "layout": "freeform-layout",
+      "status": "insert_verified",
+      "notes": "Create Parameter (.item.createobjects.iccreateobjects) > Value/Element-List/Object > editor modal; insert selector; pixel-drag the param onto it. SOURCE-BIND VERIFIED 26.07 (round 2); a Value param renders as a numeric value-input. CAVEAT: target-grid-update on value-change NOT replayed (Value-param selector exposes no visible .btn-select-targets) - needs a parameter-aware metric or an Element-List param.",
+      "created": false
+    },
+    {
+      "id": "PS5_1",
+      "name": "C5.1 Panel Stack",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 5,
+      "page": "5.1 Selector in Information Window — This Panel · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Host panel stack; the container + grid live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V5_1",
+      "name": "C5.1 Grid in panel",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 5,
+      "page": "5.1 Selector in Information Window — This Panel · Auto",
+      "parent": "PS5_1",
+      "status": "planned",
+      "notes": "Grid in the panel; target of the in-container selector.",
+      "created": false
+    },
+    {
+      "id": "IW5_1",
+      "name": "C5.1 Information Window",
+      "type": "information-window",
+      "kind": "Information Window",
+      "chapter": 5,
+      "page": "5.1 Selector in Information Window — This Panel · Auto",
+      "parent": "PS5_1",
+      "layout": "auto",
+      "status": "insert_verified",
+      "notes": "INSERT VERIFIED 26.07 (authoring-toolbar-info-window > 'Information Window', .mstrmojo-ui-MenuButton). Hosts the in-window selector. CAVEAT: row-click TRIGGER binding STILL UNVERIFIED (dropdown toggle-flaky; option needs a PIXEL click). See information-window.md.",
+      "created": false
+    },
+    {
+      "id": "S5_1",
+      "name": "C5.1 Element / Value Filter (in Information Window)",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 5,
+      "page": "5.1 Selector in Information Window — This Panel · Auto",
+      "parent": "IW5_1",
+      "targets": [
+        "V5_1"
+      ],
+      "layout": "auto",
+      "status": "insert_verified",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false
+    },
+    {
+      "id": "PS5_2",
+      "name": "C5.2 Panel Stack",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 5,
+      "page": "5.2 Selector in Information Window — This Panel · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Host panel stack; the container + grid live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V5_2",
+      "name": "C5.2 Grid in panel",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 5,
+      "page": "5.2 Selector in Information Window — This Panel · Freeform Layout",
+      "parent": "PS5_2",
+      "status": "planned",
+      "notes": "Grid in the panel; target of the in-container selector.",
+      "created": false
+    },
+    {
+      "id": "IW5_2",
+      "name": "C5.2 Information Window",
+      "type": "information-window",
+      "kind": "Information Window",
+      "chapter": 5,
+      "page": "5.2 Selector in Information Window — This Panel · Freeform Layout",
+      "parent": "PS5_2",
+      "layout": "freeform-layout",
+      "status": "insert_verified",
+      "notes": "INSERT VERIFIED 26.07 (authoring-toolbar-info-window > 'Information Window', .mstrmojo-ui-MenuButton). Hosts the in-window selector. CAVEAT: row-click TRIGGER binding STILL UNVERIFIED (dropdown toggle-flaky; option needs a PIXEL click). See information-window.md.",
+      "created": false
+    },
+    {
+      "id": "S5_2",
+      "name": "C5.2 Element / Value Filter (in Information Window)",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 5,
+      "page": "5.2 Selector in Information Window — This Panel · Freeform Layout",
+      "parent": "IW5_2",
+      "targets": [
+        "V5_2"
+      ],
+      "layout": "freeform-layout",
+      "status": "insert_verified",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false
+    },
+    {
+      "id": "PS6_1",
+      "name": "C6.1 Panel Stack",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 6,
+      "page": "6.1 Selector in Selector Panel — This Panel · Auto",
+      "parent": "DB1",
+      "layout": "auto",
+      "status": "planned",
+      "notes": "Host panel stack; the container + grid live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V6_1",
+      "name": "C6.1 Grid in panel",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 6,
+      "page": "6.1 Selector in Selector Panel — This Panel · Auto",
+      "parent": "PS6_1",
+      "status": "planned",
+      "notes": "Grid in the panel; target of the in-container selector.",
+      "created": false
+    },
+    {
+      "id": "SP6_1",
+      "name": "C6.1 Selector Panel",
+      "type": "panel-stack",
+      "kind": "Selector Panel",
+      "chapter": 6,
+      "page": "6.1 Selector in Selector Panel — This Panel · Auto",
+      "parent": "PS6_1",
+      "layout": "auto",
+      "status": "insert_verified",
+      "notes": "INSERT VERIFIED 26.07 (.mstrmojo-PanelStackBox.mstrmojo-SelectorPanel.hidden-panel-selector; built-in Apply + Cancel). Hosts the in-panel attribute/metric selector. Functional Apply/Cancel commit not yet replayed.",
+      "created": false
+    },
+    {
+      "id": "S6_1",
+      "name": "C6.1 Attribute / Metric Selector (in Selector Panel)",
+      "type": "selector",
+      "kind": "Attribute / Metric Selector",
+      "chapter": 6,
+      "page": "6.1 Selector in Selector Panel — This Panel · Auto",
+      "parent": "SP6_1",
+      "targets": [
+        "V6_1"
+      ],
+      "layout": "auto",
+      "status": "insert_verified",
+      "notes": "Insert > Selector > Attribute/Metric Selector. Swaps the displayed attribute/metric on its target grid (re-groups, NOT row-filters). Bind-with-data VERIFIED 26.07 (round 2); has-targets via FilterBox-scoped query (global .btn-select-targets count unreliable while selected).",
+      "created": false
+    },
+    {
+      "id": "PS6_2",
+      "name": "C6.2 Panel Stack",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 6,
+      "page": "6.2 Selector in Selector Panel — This Panel · Freeform Layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Host panel stack; the container + grid live inside its panel.",
+      "created": false
+    },
+    {
+      "id": "V6_2",
+      "name": "C6.2 Grid in panel",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 6,
+      "page": "6.2 Selector in Selector Panel — This Panel · Freeform Layout",
+      "parent": "PS6_2",
+      "status": "planned",
+      "notes": "Grid in the panel; target of the in-container selector.",
+      "created": false
+    },
+    {
+      "id": "SP6_2",
+      "name": "C6.2 Selector Panel",
+      "type": "panel-stack",
+      "kind": "Selector Panel",
+      "chapter": 6,
+      "page": "6.2 Selector in Selector Panel — This Panel · Freeform Layout",
+      "parent": "PS6_2",
+      "layout": "freeform-layout",
+      "status": "insert_verified",
+      "notes": "INSERT VERIFIED 26.07 (.mstrmojo-PanelStackBox.mstrmojo-SelectorPanel.hidden-panel-selector; built-in Apply + Cancel). Hosts the in-panel attribute/metric selector. Functional Apply/Cancel commit not yet replayed.",
+      "created": false
+    },
+    {
+      "id": "S6_2",
+      "name": "C6.2 Attribute / Metric Selector (in Selector Panel)",
+      "type": "selector",
+      "kind": "Attribute / Metric Selector",
+      "chapter": 6,
+      "page": "6.2 Selector in Selector Panel — This Panel · Freeform Layout",
+      "parent": "SP6_2",
+      "targets": [
+        "V6_2"
+      ],
+      "layout": "freeform-layout",
+      "status": "insert_verified",
+      "notes": "Insert > Selector > Attribute/Metric Selector. Swaps the displayed attribute/metric on its target grid (re-groups, NOT row-filters). Bind-with-data VERIFIED 26.07 (round 2); has-targets via FilterBox-scoped query (global .btn-select-targets count unreliable while selected).",
+      "created": false
+    },
+    {
+      "id": "IMG7_1",
+      "name": "C7.1 Image",
+      "type": "other",
+      "kind": "Image",
+      "chapter": 7,
+      "page": "7.1 Group Copy To — Freeform Layout page",
+      "parent": "G7_1",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Image (needs an image source/URL). CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "TXT7_1",
+      "name": "C7.1 Text",
+      "type": "other",
+      "kind": "Text",
+      "chapter": 7,
+      "page": "7.1 Group Copy To — Freeform Layout page",
+      "parent": "G7_1",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Text box. CAVEAT: create recipe not yet verified in 26.07 automation - attempt; if it cannot be authored, mark the scenario Blocked and record the gap.",
+      "created": false
+    },
+    {
+      "id": "HTML7_1",
+      "name": "C7.1 HTML box",
+      "type": "other",
+      "kind": "HTML box",
+      "chapter": 7,
+      "page": "7.1 Group Copy To — Freeform Layout page",
+      "parent": "G7_1",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > HTML container/box. CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "S7_1",
+      "name": "C7.1 Element/Value Filter",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 7,
+      "page": "7.1 Group Copy To — Freeform Layout page",
+      "parent": "G7_1",
+      "status": "planned",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false,
+      "targets": [
+        "V7_1"
+      ]
+    },
+    {
+      "id": "V7_1",
+      "name": "C7.1 Grid",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 7,
+      "page": "7.1 Group Copy To — Freeform Layout page",
+      "parent": "G7_1",
+      "status": "planned",
+      "notes": "Group member; in-group target of the in-group Element/Value Filter.",
+      "created": false
+    },
+    {
+      "id": "G7_1",
+      "name": "C7.1 Group (image+text+html+selector+viz)",
+      "type": "group",
+      "kind": "freeform-layout user-group",
+      "chapter": 7,
+      "page": "7.1 Group Copy To — Freeform Layout page",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "members": [
+        "IMG7_1",
+        "TXT7_1",
+        "HTML7_1",
+        "S7_1",
+        "V7_1"
+      ],
+      "status": "planned",
+      "notes": "Freeform Layout group (group-header kebab > Copy Group). Mixed members exercise the per-member MIXED dispatch + in-group selector target remap on copy.",
+      "created": false
+    },
+    {
+      "id": "PS7_2",
+      "name": "C7.2 Panel Stack (freeform-layout panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 7,
+      "page": "7.2 Group Copy To — Freeform Layout panel in panel stack",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Host stack; the group lives inside its freeform-layout panel.",
+      "created": false
+    },
+    {
+      "id": "V7_2",
+      "name": "C7.2 Grid",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 7,
+      "page": "7.2 Group Copy To — Freeform Layout panel in panel stack",
+      "parent": "G7_2",
+      "status": "planned",
+      "notes": "Group member; in-group target of the in-group Element/Value Filter.",
+      "created": false
+    },
+    {
+      "id": "HTML7_2",
+      "name": "C7.2 HTML box",
+      "type": "other",
+      "kind": "HTML box",
+      "chapter": 7,
+      "page": "7.2 Group Copy To — Freeform Layout panel in panel stack",
+      "parent": "G7_2",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > HTML container/box. CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "TXT7_2",
+      "name": "C7.2 Text",
+      "type": "other",
+      "kind": "Text",
+      "chapter": 7,
+      "page": "7.2 Group Copy To — Freeform Layout panel in panel stack",
+      "parent": "G7_2",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Text box. CAVEAT: create recipe not yet verified in 26.07 automation - attempt; if it cannot be authored, mark the scenario Blocked and record the gap.",
+      "created": false
+    },
+    {
+      "id": "S7_2",
+      "name": "C7.2 Element/Value Filter",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 7,
+      "page": "7.2 Group Copy To — Freeform Layout panel in panel stack",
+      "parent": "G7_2",
+      "status": "planned",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false,
+      "targets": [
+        "V7_2"
+      ]
+    },
+    {
+      "id": "IMG7_2",
+      "name": "C7.2 Image",
+      "type": "other",
+      "kind": "Image",
+      "chapter": 7,
+      "page": "7.2 Group Copy To — Freeform Layout panel in panel stack",
+      "parent": "G7_2",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Image (needs an image source/URL). CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "G7_2",
+      "name": "C7.2 Group (image+text+html+selector+viz)",
+      "type": "group",
+      "kind": "freeform-layout user-group",
+      "chapter": 7,
+      "page": "7.2 Group Copy To — Freeform Layout panel in panel stack",
+      "parent": "PS7_2",
+      "layout": "freeform-layout",
+      "members": [
+        "V7_2",
+        "HTML7_2",
+        "TXT7_2",
+        "S7_2",
+        "IMG7_2"
+      ],
+      "status": "planned",
+      "notes": "Freeform Layout group (group-header kebab > Copy Group). Mixed members exercise the per-member MIXED dispatch + in-group selector target remap on copy.",
+      "created": false
+    },
+    {
+      "id": "TXT8_1",
+      "name": "C8.1 Text",
+      "type": "other",
+      "kind": "Text",
+      "chapter": 8,
+      "page": "8.1 Group Move To (with selector) — Page level · freeform-layout",
+      "parent": "G8_1",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Text box. CAVEAT: create recipe not yet verified in 26.07 automation - attempt; if it cannot be authored, mark the scenario Blocked and record the gap.",
+      "created": false
+    },
+    {
+      "id": "IMG8_1",
+      "name": "C8.1 Image",
+      "type": "other",
+      "kind": "Image",
+      "chapter": 8,
+      "page": "8.1 Group Move To (with selector) — Page level · freeform-layout",
+      "parent": "G8_1",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Image (needs an image source/URL). CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "V8_1",
+      "name": "C8.1 Grid",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 8,
+      "page": "8.1 Group Move To (with selector) — Page level · freeform-layout",
+      "parent": "G8_1",
+      "status": "planned",
+      "notes": "Group member (in-group target of the in-group selector).",
+      "created": false
+    },
+    {
+      "id": "S8_1",
+      "name": "C8.1 Element/Value Filter",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 8,
+      "page": "8.1 Group Move To (with selector) — Page level · freeform-layout",
+      "parent": "G8_1",
+      "status": "planned",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false,
+      "targets": [
+        "V8_1"
+      ]
+    },
+    {
+      "id": "G8_1",
+      "name": "C8.1 Group (text+image+viz+selector)",
+      "type": "group",
+      "kind": "freeform-layout user-group",
+      "chapter": 8,
+      "page": "8.1 Group Move To (with selector) — Page level · freeform-layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "members": [
+        "TXT8_1",
+        "IMG8_1",
+        "V8_1",
+        "S8_1"
+      ],
+      "status": "planned",
+      "notes": "Freeform Layout group for the Move-To test. Contains a selector (target-remap path).",
+      "created": false
+    },
+    {
+      "id": "HTML8_2",
+      "name": "C8.2 HTML container",
+      "type": "other",
+      "kind": "HTML container",
+      "chapter": 8,
+      "page": "8.2 Group Move To (no selector) — Page level · freeform-layout",
+      "parent": "G8_2",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > HTML container. CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "TXT8_2",
+      "name": "C8.2 Text",
+      "type": "other",
+      "kind": "Text",
+      "chapter": 8,
+      "page": "8.2 Group Move To (no selector) — Page level · freeform-layout",
+      "parent": "G8_2",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Text box. CAVEAT: create recipe not yet verified in 26.07 automation - attempt; if it cannot be authored, mark the scenario Blocked and record the gap.",
+      "created": false
+    },
+    {
+      "id": "V8_2",
+      "name": "C8.2 Grid",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 8,
+      "page": "8.2 Group Move To (no selector) — Page level · freeform-layout",
+      "parent": "G8_2",
+      "status": "planned",
+      "notes": "Group member.",
+      "created": false
+    },
+    {
+      "id": "IMG8_2",
+      "name": "C8.2 Image",
+      "type": "other",
+      "kind": "Image",
+      "chapter": 8,
+      "page": "8.2 Group Move To (no selector) — Page level · freeform-layout",
+      "parent": "G8_2",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Image (needs an image source/URL). CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "G8_2",
+      "name": "C8.2 Group (html+text+viz+image)",
+      "type": "group",
+      "kind": "freeform-layout user-group",
+      "chapter": 8,
+      "page": "8.2 Group Move To (no selector) — Page level · freeform-layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "members": [
+        "HTML8_2",
+        "TXT8_2",
+        "V8_2",
+        "IMG8_2"
+      ],
+      "status": "planned",
+      "notes": "Freeform Layout group for the Move-To test. Pure-widget group (no selector).",
+      "created": false
+    },
+    {
+      "id": "PS8_3",
+      "name": "C8.3 Panel Stack (freeform-layout panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 8,
+      "page": "8.3 Group Move To (with selector) — Panel in stack · freeform-layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Host stack; the group lives inside its freeform-layout panel.",
+      "created": false
+    },
+    {
+      "id": "TXT8_3",
+      "name": "C8.3 Text",
+      "type": "other",
+      "kind": "Text",
+      "chapter": 8,
+      "page": "8.3 Group Move To (with selector) — Panel in stack · freeform-layout",
+      "parent": "G8_3",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Text box. CAVEAT: create recipe not yet verified in 26.07 automation - attempt; if it cannot be authored, mark the scenario Blocked and record the gap.",
+      "created": false
+    },
+    {
+      "id": "IMG8_3",
+      "name": "C8.3 Image",
+      "type": "other",
+      "kind": "Image",
+      "chapter": 8,
+      "page": "8.3 Group Move To (with selector) — Panel in stack · freeform-layout",
+      "parent": "G8_3",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Image (needs an image source/URL). CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "V8_3",
+      "name": "C8.3 Grid",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 8,
+      "page": "8.3 Group Move To (with selector) — Panel in stack · freeform-layout",
+      "parent": "G8_3",
+      "status": "planned",
+      "notes": "Group member (in-group target of the in-group selector).",
+      "created": false
+    },
+    {
+      "id": "S8_3",
+      "name": "C8.3 Element/Value Filter",
+      "type": "selector",
+      "kind": "Element / Value Filter",
+      "chapter": 8,
+      "page": "8.3 Group Move To (with selector) — Panel in stack · freeform-layout",
+      "parent": "G8_3",
+      "status": "planned",
+      "notes": "Insert > Selector > Element/Value Filter. Source-bind Region (pixel-drag); target-bind via .btn-select-targets > pixel-click target > Apply; confirm has-targets (FilterBox-scoped query). Verified recipe: selector-catalog.md.",
+      "created": false,
+      "targets": [
+        "V8_3"
+      ]
+    },
+    {
+      "id": "G8_3",
+      "name": "C8.3 Group (text+image+viz+selector)",
+      "type": "group",
+      "kind": "freeform-layout user-group",
+      "chapter": 8,
+      "page": "8.3 Group Move To (with selector) — Panel in stack · freeform-layout",
+      "parent": "PS8_3",
+      "layout": "freeform-layout",
+      "members": [
+        "TXT8_3",
+        "IMG8_3",
+        "V8_3",
+        "S8_3"
+      ],
+      "status": "planned",
+      "notes": "Freeform Layout group for the Move-To test. Contains a selector (target-remap path).",
+      "created": false
+    },
+    {
+      "id": "PS8_4",
+      "name": "C8.4 Panel Stack (freeform-layout panel)",
+      "type": "panel-stack",
+      "kind": "Panel Stack",
+      "chapter": 8,
+      "page": "8.4 Group Move To (no selector) — Panel in stack · freeform-layout",
+      "parent": "DB1",
+      "layout": "freeform-layout",
+      "status": "planned",
+      "notes": "Host stack; the group lives inside its freeform-layout panel.",
+      "created": false
+    },
+    {
+      "id": "HTML8_4",
+      "name": "C8.4 HTML container",
+      "type": "other",
+      "kind": "HTML container",
+      "chapter": 8,
+      "page": "8.4 Group Move To (no selector) — Panel in stack · freeform-layout",
+      "parent": "G8_4",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > HTML container. CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "TXT8_4",
+      "name": "C8.4 Text",
+      "type": "other",
+      "kind": "Text",
+      "chapter": 8,
+      "page": "8.4 Group Move To (no selector) — Panel in stack · freeform-layout",
+      "parent": "G8_4",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Text box. CAVEAT: create recipe not yet verified in 26.07 automation - attempt; if it cannot be authored, mark the scenario Blocked and record the gap.",
+      "created": false
+    },
+    {
+      "id": "V8_4",
+      "name": "C8.4 Grid",
+      "type": "viz",
+      "kind": "Grid",
+      "chapter": 8,
+      "page": "8.4 Group Move To (no selector) — Panel in stack · freeform-layout",
+      "parent": "G8_4",
+      "status": "planned",
+      "notes": "Group member.",
+      "created": false
+    },
+    {
+      "id": "IMG8_4",
+      "name": "C8.4 Image",
+      "type": "other",
+      "kind": "Image",
+      "chapter": 8,
+      "page": "8.4 Group Move To (no selector) — Panel in stack · freeform-layout",
+      "parent": "G8_4",
+      "status": "creation_recipe_unverified",
+      "notes": "Insert > Image (needs an image source/URL). CAVEAT: create recipe not yet verified in 26.07 automation.",
+      "created": false
+    },
+    {
+      "id": "G8_4",
+      "name": "C8.4 Group (html+text+viz+image)",
+      "type": "group",
+      "kind": "freeform-layout user-group",
+      "chapter": 8,
+      "page": "8.4 Group Move To (no selector) — Panel in stack · freeform-layout",
+      "parent": "PS8_4",
+      "layout": "freeform-layout",
+      "members": [
+        "HTML8_4",
+        "TXT8_4",
+        "V8_4",
+        "IMG8_4"
+      ],
+      "status": "planned",
+      "notes": "Freeform Layout group for the Move-To test. Pure-widget group (no selector).",
+      "created": false
+    }
+  ]
+}

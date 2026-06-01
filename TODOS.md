@@ -2,23 +2,44 @@
 
 ## BCED-4819 sub-object schema — teach the creator/executor agents to consume it
 
-`output/qa-browser-test/BCED-4819/objects_to_create.json` was rewritten to a new
-`sub-object-v1` schema: a single dashboard (`DB1`) plus fine-grained sub-objects
-(viz, selector, selector-group, group, panel-stack, information-window) with
-`kind`, `phase` (atomic/composite), `chapter`, `page`, `parent` (containment),
-`targets`/`members`, and `status`. The existing pipeline agents only understand the
-old `strategy_objects[]` shape (top-level dashboards/users with `creation_steps` prose).
+**Canonical model = matrix.** `output/qa-browser-test/BCED-4819/objects_to_create.json` uses the
+`sub-object-v1` **matrix** schema: one dashboard (`DB1`) + `chapters[]` (Excel rows / kinds) +
+`pages[]` (placement × layout) + `objects[]` keyed by `id` with `parent` (containment),
+`targets`/`members`, `kind`, and `status`. The earlier **atomic/composite** variant (per-object
+`phase` + a two-file gate) is **superseded** and archived under
+`output/qa-browser-test/BCED-4819/legacy/objects_to_create.prematrix.json`.
 
 Follow-ups:
-- [ ] Update `.claude/agents/qa-dep-classifier.agent.md` (+ `.github/agents/` mirror) so it
-      can emit the `sub-object-v1` schema (single-dashboard, sub-object list, atomic/composite phases).
-- [ ] Update `qa-object-creator` to build a single dashboard chapter-by-chapter/page-by-page from
-      the `objects[]` list, honoring `parent` containment and `phase` build order.
-- [ ] Update `qa-scenario-executor` to read the two-file gated plan
-      (`test_progress.atomic.md` must pass before `test_progress.composite.md`).
-- [ ] Provide verified create+bind recipes (in `skills/strategy-test`) for the kinds currently
-      flagged `creation_recipe_unverified`: Attribute/Metric Selector, Panel Selector,
-      Parameter Selector, Selector Panel, Form Panel, Information Window, Selector Window.
+- [x] Teach the pipeline + agents to consume the matrix schema (central pure adapter
+      `skills/qa-browser-test/scripts/lib/subObjectV1.mjs`; Stage 1/5/6 routing; agent docs).
+- [x] **#3 (reframed): chapter-gate, not two-file.** Stage 6 runs a single matrix
+      `test_progress.md` with a **chapter-order gate** (chapter N+1 stays blocked until every
+      chapter N scenario PASSES) via `subObjectV1.isScenarioUnblocked`, wired into
+      `runStage.runExecution` through `scenarioRunner.selectNextUnblockedScenario`. The stale
+      `test_progress.atomic.md`/`test_progress.composite.md` split is dropped.
+- [x] **#4 (mostly done): recipes exist.** Verified create+bind recipes are in `skills/strategy-test`
+      for Element/Value, Attribute/Metric, Panel Selector, Information/Selector Window, Panel Stack,
+      free-form layout, and groups. **Remaining genuine partials** (out of scope here, kept
+      accurately flagged): Parameter Selector target-bind (product UI blocker), Selector Panel
+      source-bind (tooling blocker), Form Panel commit; plus Text/Image/HTML widget create recipes
+      (build-risk — capture during execution).
+
+### matrix-schema-consume follow-ups (accepted review nits, v0.15.13.0)
+
+Deferred nits from the pre-push review (P2 — none block; see
+`docs/2026-06-01-matrix-schema-consume/items/001-review.md`):
+
+- [ ] **Sidecar read swallows non-ENOENT errors.** `runStage.mjs` seed-sidecar guard uses a bare
+      `catch { sidecarOk = false }`; a permissions/EMFILE fault is misclassified as "missing". Bind
+      the error and only treat ENOENT as missing. **Effort:** S · **Priority:** P3
+- [ ] **Ambiguous dual-key seed warning.** A seed with BOTH `objects[]` (matrix) and
+      `strategy_objects[]` (legacy) takes the matrix path and silently drops the legacy entries.
+      The dep-classifier never emits both, but a one-line warning would surface a hand-edited
+      mistake. **Effort:** S · **Priority:** P3
+- [ ] **Chapter-gate zero-scenario-chapter edge.** `isScenarioUnblocked` keys on `s.chapter < N`;
+      if a chapter legitimately has zero scenarios, a later chapter could unblock prematurely.
+      Fixture-safe today (no empty chapters). Gate on max-passed-chapter contiguity if empty
+      chapters become possible. **Effort:** S · **Priority:** P3
 
 ## qa-browser-test seed mode — adversarial review follow-ups (v0.15.6.0)
 

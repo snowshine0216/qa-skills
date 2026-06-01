@@ -16,6 +16,7 @@ import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir
 import { screenshotBlock } from './unitPromptBlocks.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
+import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -299,4 +300,21 @@ export function filterByIds(scenarios, idsString) {
   if (!idsString) return []
   const ids = new Set(idsString.split(',').map(s => s.trim()).filter(Boolean))
   return scenarios.filter(s => ids.has(s.id))
+}
+
+// Pure: pick the next pending/error scenario that the chapter-gate allows to run.
+// passedSet = scenario ids whose task status is 'pass'. Matrix-only; legacy execution
+// continues to use buildExecutionPlan/sortByDependency.
+// F7: scenariosFromMatrix(model) is computed once here (not per-candidate) to avoid O(n²).
+export function selectNextUnblockedScenario(scenarios, taskScenarios, model) {
+  const statusById = new Map((taskScenarios || []).map((s) => [s.id, s.status]))
+  const passedSet = new Set((taskScenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
+  // Precompute the full scenario list once so isScenarioUnblocked doesn't rebuild it per candidate.
+  const allScenarios = scenariosFromMatrix(model)
+  for (const scenario of scenarios) {
+    const status = statusById.get(scenario.id) || 'pending'
+    if (status !== 'pending' && status !== 'error') continue
+    if (isScenarioUnblocked(scenario, passedSet, model, allScenarios)) return scenario
+  }
+  return null
 }

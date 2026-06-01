@@ -30,7 +30,7 @@ import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
 import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
-import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds } from './scenarioRunner.mjs'
+import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds, selectNextUnblockedScenario } from './scenarioRunner.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
@@ -260,6 +260,7 @@ async function runInit(state, opts) {
   // different content, reject immediately — before any other work.
   if (opts.objectsToCreate) {
     const seedTargetPath = join(opts.runDir, 'objects_to_create.seed.json')
+    const seedNormalizedPathGuard = join(opts.runDir, 'objects_to_create.seed.normalized.json')
     if (existsSync(seedTargetPath)) {
       const incoming = await readFile(opts.objectsToCreate, 'utf8')
       const existing = await readFile(seedTargetPath, 'utf8')
@@ -268,6 +269,17 @@ async function runInit(state, opts) {
           `Stage 1: seed already locked for this run (${seedTargetPath}). ` +
           `Re-passing --objects-to-create with a different file is not supported. Start a fresh run instead.`
         )
+      }
+      // Re-normalize if the deterministic sidecar is missing or corrupt (Stage 2 reads it;
+      // a lost sidecar would strand the run even on resume after init is completed).
+      let sidecarOk = false
+      if (existsSync(seedNormalizedPathGuard)) {
+        try { JSON.parse(await readFile(seedNormalizedPathGuard, 'utf8')); sidecarOk = true } catch { sidecarOk = false }
+      }
+      if (!sidecarOk) {
+        const lockedRaw = JSON.parse(existing)
+        const runIdForNorm = task.run_id || 'UNKNOWN'
+        await writeJson(seedNormalizedPathGuard, normalizeSeed(lockedRaw, runIdForNorm))
       }
     }
   }
@@ -293,8 +305,7 @@ async function runInit(state, opts) {
   let taskWithSeedInputs = updatedTask
   if (opts.objectsToCreate) {
     if (existsSync(seedTargetPath)) {
-      // Same seed on resume — no-op (already normalized on first run).
-      // Mismatch case is caught by the pre-check above.
+      // Same seed on resume — sidecar recovery already handled in the lock guard above.
     } else {
       let raw
       try {
@@ -309,13 +320,26 @@ async function runInit(state, opts) {
           }`
         )
       }
-      const RECOGNIZED = ['dashboards', 'personal_views', 'documents', 'users', 'standalone_files', 'strategy_objects']
-      const hasAny = RECOGNIZED.some(k => Array.isArray(raw[k]) && raw[k].length > 0)
+      const RECOGNIZED = ['dashboards', 'personal_views', 'documents', 'users', 'standalone_files', 'strategy_objects', 'objects']
+      const isMatrix = raw.schema_version === 'sub-object-v1' && Array.isArray(raw.objects)
+      const hasAny = isMatrix || RECOGNIZED.some(k => Array.isArray(raw[k]) && raw[k].length > 0)
       if (!hasAny) {
         throw new Error(
-          `Stage 1: --objects-to-create has no recognized top-level array (expected one of: ${RECOGNIZED.join(', ')}). ` +
+          `Stage 1: --objects-to-create has no recognized top-level array (expected one of: ${RECOGNIZED.join(', ')}, ` +
+          `or schema_version "sub-object-v1" with an objects[] array). ` +
           `Found keys: ${Object.keys(raw).join(', ') || '(none)'}`
         )
+      }
+      // F9: for sub-object-v1 manifests, validate structure early in Stage 1 so the error is
+      // surfaced with a clear "Stage 1 validation" message rather than a raw internal throw
+      // from parseMatrix deep inside runObjectCreation.
+      if (isMatrix) {
+        const { parseMatrix: validateMatrixSeed } = await import('./subObjectV1.mjs')
+        try {
+          validateMatrixSeed(raw)
+        } catch (err) {
+          throw new Error(`Stage 1: sub-object-v1 seed validation failed: ${err.message}`)
+        }
       }
       // Normalize first — if normalization throws, we haven't written the lock
       // file yet, so a retry will re-validate and re-normalize cleanly.
@@ -324,10 +348,13 @@ async function runInit(state, opts) {
       await writeJson(seedNormalizedPath, normalized)
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:seed', {
         seed_source: opts.objectsToCreate,
-        strategy_objects_count: normalized.strategy_objects.length,
-        standalone_files_count: normalized.standalone_files.length,
+        schema: normalized.schema_version || 'legacy',
+        strategy_objects_count: (normalized.strategy_objects || []).length,
+        standalone_files_count: (normalized.standalone_files || []).length,
+        objects_count: (normalized.objects || []).length,
+        chapters_count: (normalized.chapters || []).length,
         typed_index: normalized.typed_index,
-        warnings: normalized.warnings,
+        warnings: normalized.warnings || [],
       }))
       taskWithSeedInputs = {
         ...updatedTask,
@@ -850,6 +877,48 @@ export async function runObjectCreation(state, opts) {
     return { ...state, task: updatedTask, run: updatedRun }
   }
 
+  // --- Matrix (sub-object-v1) per-page build path ---
+  {
+    const { isSubObjectV1, parseMatrix, pageBuildUnits } = await import('./subObjectV1.mjs')
+    if (isSubObjectV1(objectsToCreate)) {
+      const strategyTestRunDir = run.strategy_test_run_dir
+      if (!strategyTestRunDir) throw new Error('runObjectCreation: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+      const model = parseMatrix(objectsToCreate)
+      const headless = task.flags?.headless ?? true
+      const units = pageBuildUnits(model)
+      // F6: zero-object pages are treated as done (objects.length === 0 → no work to do → skip).
+      const pageDone = (u) => u.objects.length === 0 || u.objects.every((o) => o.created === true)
+      const pendingUnits = units.filter((u) => !pageDone(u))
+
+      if (pendingUnits.length === 0) {
+        const anyCreated = units.some((u) => u.objects.some((o) => o.created === true))
+        const status = anyCreated ? 'completed' : 'skipped'
+        const finishOpts = anyCreated
+          ? { runDir: opts.runDir, status }
+          : { runDir: opts.runDir, status, skipped_reason: 'No pending pages in matrix objects_to_create.json' }
+        const { task: t, run: r } = await finishStageWithEvent(task, run, 'object_creation', finishOpts)
+        return { ...state, task: t, run: r }
+      }
+
+      const { buildPageBuilderRequest } = await import('./objectCreatorBuilder.mjs')
+      const requests = pendingUnits.map((u, i) => buildPageBuilderRequest(u, model, opts.runDir, i, { strategyTestRunDir, headless }))
+      const manifest = {
+        orchestrator_preamble: buildPreamble({ runDir: strategyTestRunDir }),
+        requests,
+        objects_to_create_path: join(opts.runDir, 'objects_to_create.json'),
+        test_progress_md_path: join(opts.runDir, 'test_progress.md'),
+        schema: 'sub-object-v1',
+        pending_pages: pendingUnits.map((u) => ({ page_id: u.pageId, label: u.label, chapter: u.chapter, object_ids: u.objects.map((o) => o.id) })),
+      }
+      const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')
+      await writeJson(manifestPath, manifest)
+      const { task: t, run: r } = await beginStageWithEvent(task, run, 'object_creation', { runDir: opts.runDir })
+      await saveState({ ...state, task: t, run: r })
+      throw spawnSignal(manifestPath)
+    }
+  }
+  // --- end matrix path; legacy path continues below ---
+
   // Stage 3.5 snapshot merge — pre-fill env_info from profile+overrides.
   // Safe no-op if snapshot absent (legacy run or no profiles needed).
   const snapshotPath = join(opts.runDir, 'profiles_snapshot.json')
@@ -1249,14 +1318,36 @@ async function runExecution(state, opts) {
   const testable = opts.scenarioFilter
     ? filterByIds(allTestable, opts.scenarioFilter)
     : allTestable
-  const nextScenario = testable.find((s) => {
-    const taskScenario = stagedTask.scenarios.find((ts) => ts.id === s.id)
-    if (!taskScenario || (taskScenario.status !== 'pending' && taskScenario.status !== 'error')) return false
-    const execAttempts = eventsForRetry.filter(
-      (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === s.id
-    ).length
-    return execAttempts < MAX_SPAWN_ATTEMPTS
-  })
+
+  // F1: for matrix (sub-object-v1) runs, use selectNextUnblockedScenario to enforce the
+  // chapter-ascending gate (spec §6, Phase D2). Legacy runs use the bare find() below.
+  let nextScenario
+  const objectsManifestForGate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  if (objectsManifestForGate) {
+    const { isSubObjectV1: isMatrixManifest, parseMatrix: buildMatrixModel } = await import('./subObjectV1.mjs')
+    if (isMatrixManifest(objectsManifestForGate)) {
+      const matrixModel = buildMatrixModel(objectsManifestForGate)
+      // Apply attempt-limit filter first, then chapter-gate selection.
+      const eligible = testable.filter((s) => {
+        const attempts = eventsForRetry.filter(
+          (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === s.id
+        ).length
+        return attempts < MAX_SPAWN_ATTEMPTS
+      })
+      nextScenario = selectNextUnblockedScenario(eligible, stagedTask.scenarios, matrixModel)
+    }
+  }
+  if (nextScenario === undefined) {
+    // Legacy path: bare find without chapter gate.
+    nextScenario = testable.find((s) => {
+      const taskScenario = stagedTask.scenarios.find((ts) => ts.id === s.id)
+      if (!taskScenario || (taskScenario.status !== 'pending' && taskScenario.status !== 'error')) return false
+      const execAttempts = eventsForRetry.filter(
+        (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === s.id
+      ).length
+      return execAttempts < MAX_SPAWN_ATTEMPTS
+    })
+  }
 
   if (!nextScenario) {
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })

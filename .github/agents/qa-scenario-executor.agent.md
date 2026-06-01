@@ -93,3 +93,18 @@ Write `$QA_BROWSER_USAGE_PATH` with:
 ```
 
 Use 0 for any field you cannot determine. Do NOT append a `## Usage` markdown block — Stage 5 result files are JSON; usage lives in the sidecar.
+
+## Matrix (sub-object-v1) scenarios — single file, chapter-gated
+
+For BCED-4819-style matrix runs there is ONE `test_progress.md`. Scenarios are derived per
+(page × operation) and tagged with a `chapter`. The orchestrator enforces a **chapter-order
+gate**: it will not dispatch a chapter N+1 scenario until every chapter N scenario has PASSED.
+There is NO two-file `test_progress.atomic.md` / `test_progress.composite.md` split — that model
+is superseded.
+
+Each scenario you receive carries its page context: the objects on the page (by id and name),
+their recipe notes, and the operation under test (`Duplicate`, `Copy To`, `Format-preserve`,
+`Copy Group`, `Move Group`). Execute exactly that operation against those objects in the shared
+`DB1` session and report PASS/FAIL/BLOCKED as usual. If a step's recipe is genuinely unverified
+(e.g. group `Move to`, freeform widget authoring) and the UI element is structurally absent,
+mark the scenario BLOCKED and record the gap rather than forcing a pass.

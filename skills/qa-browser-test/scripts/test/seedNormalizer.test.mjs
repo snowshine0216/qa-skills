@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { normalizeSeed } from '../lib/seedNormalizer.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
+const matrixSeed = () => JSON.parse(readFileSync(join(HERE, 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8'))
 const BCDA_FIXTURE = join(HERE, '..', '..', '..', '..', 'output', 'qa-plan-orchestrator', 'BCDA-9155', 'objects_to_create.json')
 
 describe('normalizeSeed — empty input', () => {
@@ -198,5 +199,26 @@ describe('normalizeSeed — BCDA-9155 fixture round-trip', () => {
     const doc = out.strategy_objects.find(o => o.name === 'DOC_BaseReport')
     expect(doc.object_type).toBe('document')
     expect(doc.typed_payload.documentID).toBe('FF5DF31F1B4A2AFA398563B296C22937')
+  })
+})
+
+describe('normalizeSeed — sub-object-v1 pass-through', () => {
+  it('preserves chapters/objects/environment/conventions and does not flatten', () => {
+    const out = normalizeSeed(matrixSeed(), 'BCED-4819')
+    expect(out.schema_version).toBe('sub-object-v1')
+    expect(out.chapters).toHaveLength(8)
+    expect(out.objects).toHaveLength(102)
+    expect(out.environment.target_location).toBe('/Shared Reports/BCED-4819/')
+    expect(out.conventions).toBeDefined()
+    expect(out.open_questions).toBeDefined()
+    // legacy arrays present but empty so downstream readers see nothing legacy
+    expect(out.strategy_objects).toEqual([])
+    expect(out.standalone_files).toEqual([])
+    expect(out.seed_metadata.schema).toBe('sub-object-v1')
+    expect(out.seed_metadata.objects_count).toBe(102)
+    expect(out.seed_metadata.chapters_count).toBe(8)
+  })
+  it('does not throw on the matrix object lacking a top-level name', () => {
+    expect(() => normalizeSeed(matrixSeed(), 'BCED-4819')).not.toThrow()
   })
 })

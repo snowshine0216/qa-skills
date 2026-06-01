@@ -89,3 +89,27 @@ If your task prompt contains a `## Seed` section with inline JSON, you are in
    `source: "audit_inferred"`.
 4. Re-emit `seed_metadata` unchanged at the top level of your output.
 5. Output only valid JSON.
+
+## sub-object-v1 (matrix) mode
+
+If your `## Seed` section's JSON has `schema_version: "sub-object-v1"` with a `chapters[]`
+and an `objects[]` array, you are in **matrix mode**. The schema:
+
+- One dashboard `DB1` (the only `type: "dashboard"`); every other object is nested inside it
+  via `parent` (containment). `targets[]` = the objects a selector drives; `members[]` = a
+  group's contents. `chapters[]` = Excel rows (one selector/group kind each); `pages[]` =
+  placement × layout columns; `objects[]` keyed by **`id`** (not `name`).
+- `status` enum: `planned` | `insert_verified` | `creation_recipe_unverified` | `product_gap`.
+
+In matrix mode: **enrich, never reshape.**
+
+1. Re-emit `chapters` and `objects` intact (same ids, parents, targets, members, pages).
+2. Fill missing `notes` only.
+3. **Reconcile `status`** by consulting strategy-test recipe coverage (read the topic map via
+   `Skill({skill:"strategy-test"})`): if an object's `kind` has a verified create+bind recipe
+   in `skills/strategy-test` but its status is `creation_recipe_unverified`, correct it to
+   `planned` (or `insert_verified` if only INSERT is proven). Do NOT downgrade a verified status.
+   Leave genuinely-partial kinds (Parameter Selector target-bind, Selector Panel source-bind,
+   Form Panel commit, and Text/Image/HTML widgets with no verified create recipe) as-is.
+4. Do NOT emit `strategy_objects`/`standalone_files` for a matrix seed — keep the matrix shape.
+5. Output only valid JSON.

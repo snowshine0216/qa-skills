@@ -60,3 +60,11 @@ Filled by Stage 6 and `--reconcile-progress`:
 > `screenshots/` directory. The orchestrator pins the screenshot directory via
 > `$QA_BROWSER_SCREENSHOT_DIR` on the subagent process. Strays at the run-dir
 > root will be swept into the responsible scenario folder by `write-meta`.
+
+## sub-object-v1 (matrix) plans
+
+For a matrix run the Prerequisites section is a **DB1 Build Inventory** grouped by chapter →
+page (one dashboard, objects nested via `parent`) instead of the two flat tables. Scenarios are
+generated in **chapter → page → operation** order, one per (page × operation), with ids
+`c<chapter>p<page-minor>-<op-slug>` (e.g. `c1p1-duplicate`). Stage 6 enforces a chapter-order
+gate (chapter N+1 scenarios stay blocked until every chapter N scenario PASSES).

@@ -107,3 +107,99 @@ export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
     },
   }
 }
+
+// Pure: build a "build one page into DB1" prompt for the matrix (sub-object-v1) path.
+// Multi-object, containment-ordered, single shared DB1 authoring session. Distinct from
+// the legacy per-object buildObjectCreatorPrompt, which is unchanged.
+export function buildPageBuilderPrompt(pageUnit, model, runDir, opts = {}) {
+  const { strategyTestRunDir, headless = true } = opts
+  if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
+    throw new Error('buildPageBuilderPrompt: strategyTestRunDir is required')
+  }
+  const preamble = buildPreamble({ runDir: strategyTestRunDir })
+  const containerDir = objectContainerDir(runDir, pageUnit.pageId)
+  const outputFile = unitResultPath(containerDir)
+  const dash = model.dashboard
+  const objectLines = pageUnit.objects.map((o, i) => {
+    const parent = o.parent ? `parent=${o.parent}` : 'parent=(page root)'
+    const bind = o.targets?.length ? ` targets=[${o.targets.join(', ')}]`
+      : o.members?.length ? ` members=[${o.members.join(', ')}]` : ''
+    return `${i + 1}. ${o.id} — "${o.name}" (type=${o.type}${o.kind ? `, kind=${o.kind}` : ''}, ${parent}, status=${o.status})${bind}\n   notes: ${o.notes || ''}`
+  }).join('\n')
+
+  return `You are a test object creator working on ONE page of a single test-bench dashboard.
+
+${preamble}
+
+${buildSessionBootstrapBlock({ headless })}
+## Dashboard (shared session)
+
+**Name:** ${dash.name} (id ${dash.id})
+**Target Location:** ${dash.target_location}
+
+Open or CONTINUE the existing ${dash.name} authoring session (do NOT create a second dashboard).
+
+## Page to build
+
+**Page:** ${pageUnit.pageId} — ${pageUnit.label}
+**Placement:** ${pageUnit.placement}   **Layout:** ${pageUnit.layout}
+**Operations this page will be tested with (Stage 6):** ${pageUnit.operations.join(', ')}
+
+Ensure page ${pageUnit.pageId} exists at the right placement and layout. If layout is \`freeform-layout\`, set the page/panel to free-form per the strategy-test layout-modes recipe.
+
+## Objects to build — IN BUILD ORDER (containers before contents; containment order honors \`parent\`)
+
+${objectLines}
+
+For each object, follow the strategy-test recipe for its \`kind\`. Build it INSIDE its \`parent\` (the dashboard ${dash.id}, a panel-stack, an information window, or a group). Bind \`targets\` (selector → viz) and \`members\` (group contents) as listed. Objects already \`created:true\` are done — skip them.
+
+After all objects on this page are built, SAVE the dashboard.
+
+## Bookkeeping target
+
+- Objects manifest: ${join(runDir, 'objects_to_create.json')}
+- Output file (write your result here): ${outputFile}
+
+${screenshotBlock()}
+
+## Result format
+
+Write JSON listing each object's outcome:
+
+\`\`\`json
+{
+  "page_id": "${pageUnit.pageId}",
+  "status": "created" | "partial" | "failed",
+  "objects": [
+    { "id": "<object id>", "status": "created" | "partial" | "failed", "errors": [] }
+  ],
+  "started_at": "<ISO-8601>",
+  "completed_at": "<ISO-8601>"
+}
+\`\`\`
+
+Mark the page \`partial\` if any object failed; record per-object errors with the \`{ component, code, message, screenshot, captured_at }\` shape. Failed objects keep \`created:false\` for resume.
+`
+}
+
+export function buildPageBuilderRequest(pageUnit, model, runDir, index, opts = {}) {
+  const prompt = buildPageBuilderPrompt(pageUnit, model, runDir, opts)
+  const containerDir = objectContainerDir(runDir, pageUnit.pageId)
+  return {
+    openclaw: {
+      agentName: 'qa-object-creator',
+      args: {
+        label: `build-page-${index + 1}-${pageUnit.pageId}`,
+        task: prompt,
+        output_file: unitResultPath(containerDir),
+        output_format: 'json',
+      },
+      env: {
+        QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
+        QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
+        QA_BROWSER_UNIT_ID: pageUnit.pageId,
+        QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
+      },
+    },
+  }
+}

@@ -258,6 +258,17 @@ Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated item
 **Resume semantics:** items already resolved (status `created`, `partial`, or `failed`) are skipped on re-run. Killing the
 orchestrator mid-stage and resuming only re-runs pending/in-progress items.
 
+### Stage 5 — sub-object-v1 (matrix) per-page builds
+
+When `objects_to_create.json` is a `sub-object-v1` matrix file (single dashboard `DB1` +
+`chapters[]`/`objects[]`), Stage 5 emits **one `qa-object-creator` request per page** (not per
+object). Each request asks the subagent to open/continue the shared `DB1` session, ensure the
+page exists at its placement+layout, build that page's objects in containment order (honoring
+`parent`), bind `targets`/`members`, and SAVE. Per-page output lands in `objects/<pageId>/`
+(`result.json` lists per-object `created`/`partial`/`failed`). A page already fully `created`
+is skipped on resume; the reconciler marks objects `created` by **id** from each page result.
+The legacy per-object / per-standalone-file dispatch is unchanged for non-matrix files.
+
 ### Findings Capture (Stage 5 — strategy objects only)
 
 After each Stage 5 `qa-object-creator` subagent completes, record findings via `write-object-meta`. This does **not** apply to standalone files (`qa-standalone-file-creator`).

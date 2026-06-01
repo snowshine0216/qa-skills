@@ -69,3 +69,22 @@ When `status` is `partial` or `failed`, also include:
   }
 ]
 ```
+
+## Build a page into DB1 (sub-object-v1 matrix mode)
+
+When your task says "build ONE page of a single test-bench dashboard", you are in matrix mode:
+
+1. Open or **continue** the existing shared dashboard authoring session named in the task
+   (`QA-BCED4819-TestBench` / `DB1`). NEVER create a second dashboard.
+2. Ensure the named page exists at the right `placement` (page-level vs inside a panel-stack
+   panel) and `layout` (`auto` vs `freeform-layout`). For `freeform-layout`, set free-form per
+   the strategy-test `layout-modes.md` recipe.
+3. Build the listed objects **in the given order** — containers before contents — honoring each
+   object's `parent` (the dashboard, a panel-stack, an information window, or a group). For each
+   object follow the strategy-test recipe for its `kind`. Bind `targets` (selector → viz) and
+   `members` (group contents) as listed.
+4. Skip objects already marked `created:true` (resume).
+5. SAVE the dashboard after the page is built.
+6. Write the per-page `result.json` listing every object's outcome (`{ page_id, status,
+   objects: [{ id, status, errors }], started_at, completed_at }`). Page status is `partial`
+   if any object failed; failed objects keep `created:false`.

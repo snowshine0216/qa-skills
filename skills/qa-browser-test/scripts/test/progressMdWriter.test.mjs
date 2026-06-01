@@ -12,6 +12,7 @@ import {
   updateScenarioStepBoxes,
   updateStatusSummary,
   hasNonPendingStepBox,
+  updateMatrixObjectRow,
 } from '../lib/progressMdWriter.mjs'
 
 // Fixture: a representative test_progress.md produced by the qa-test-planner
@@ -289,5 +290,23 @@ describe('hasNonPendingStepBox', () => {
       '',
     ].join('\n')
     expect(hasNonPendingStepBox(md, 'scenario-01')).toBe(false)
+  })
+})
+
+describe('updateMatrixObjectRow', () => {
+  it('ticks a matrix build-inventory row by object id', () => {
+    const md = [
+      '| Object | Kind | Parent | Built |',
+      '| --- | --- | --- | --- |',
+      '| S1_1 | Element / Value Filter | DB1 | ⏳ |',
+      '| V1_1 | Grid | DB1 | ✅ |',
+    ].join('\n')
+    const out = updateMatrixObjectRow(md, 'S1_1')
+    expect(out).toContain('| S1_1 | Element / Value Filter | DB1 | ✅ |')
+    expect(out).toContain('| V1_1 | Grid | DB1 | ✅ |') // untouched
+  })
+  it('is a no-op when the id is absent', () => {
+    const md = '| Object | Kind | Parent | Built |\n| S9_9 | x | DB1 | ⏳ |'
+    expect(updateMatrixObjectRow(md, 'NOPE')).toBe(md)
   })
 })

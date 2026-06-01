@@ -9,6 +9,7 @@
 
 import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
+import { isSubObjectV1, parseMatrix } from './subObjectV1.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -23,9 +24,33 @@ Steps:
 ${stepsText}`
 }
 
+// Pure: format a matrix (sub-object-v1) objects_to_create as a DB1 build inventory.
+function formatMatrixInventory(objectsToCreate) {
+  const model = parseMatrix(objectsToCreate)
+  const lines = ['## DB1 Build Inventory', '',
+    `Single dashboard **${model.dashboard.name}** (id ${model.dashboard.id}) at ${model.dashboard.target_location}. ` +
+    `All objects below are nested inside it via \`parent\`. Build per page in chapter→page order.`, '']
+  for (const ch of model.chaptersInOrder) {
+    lines.push(`### Chapter ${ch.n} — ${ch.name} (${ch.scope})`)
+    for (const pid of ch.pages) {
+      const page = model.pages.find((p) => p.id === pid)
+      lines.push(`- **Page ${page.id}** — ${page.label} (${page.placement} · ${page.layout}); operations: ${page.operations.join(', ')}`)
+      for (const oid of page.objectIds) {
+        const o = model.objectsById[oid]
+        const rel = o.targets?.length ? ` → targets ${o.targets.join(', ')}`
+          : o.members?.length ? ` → members ${o.members.join(', ')}` : ''
+        lines.push(`  - \`${o.id}\` ${o.name} (${o.type}${o.kind ? `/${o.kind}` : ''}, parent ${o.parent ?? '(none)'}, ${o.status})${rel}`)
+      }
+    }
+    lines.push('')
+  }
+  return lines.join('\n')
+}
+
 // Pure: format objects_to_create.json as a context block for the planner prompt
 function formatObjectsContext(objectsToCreate) {
   if (!objectsToCreate) return ''
+  if (isSubObjectV1(objectsToCreate)) return formatMatrixInventory(objectsToCreate)
 
   const prefix = (e) => (e.source === 'audit_inferred' ? '🆕' : '')
   const lines = ['## Dependencies (from objects_to_create.json)', '']
@@ -180,6 +205,31 @@ function envSlotRule(envInfo) {
    - If the plan requires an action against a role/slot that is NOT in the Environment Pool, set scenario status to ⛔ Blocked and note the missing slot in **Notes:**.`
 }
 
+// Pure: build the prerequisites template block for matrix (sub-object-v1) manifests.
+// Replaces the two flat tables with a DB1 build inventory hint.
+function matrixPrerequisitesTemplate() {
+  return `## Prerequisites (from objects_to_create.json)
+
+### DB1 Build Inventory
+(Copy from the ## DB1 Build Inventory context above, grouped by chapter → page.
+Each row: object id, name, type/kind, parent, status.)`
+}
+
+// Pure: build the prerequisites template block for legacy manifests.
+function legacyPrerequisitesTemplate() {
+  return `## Prerequisites (from objects_to_create.json)
+
+### Standalone Files
+| Name | Path | Created |
+| --- | --- | --- |
+| <name> | <target_path> | ⏳ |
+
+### Strategy Objects
+| Name | Type | Env | Created |
+| --- | --- | --- | --- |
+| <name> | <type> | (pending) | ⏳ |`
+}
+
 export function buildTestPlanPrompt(parsedPlan, envInfo, opts = {}, objectsToCreate = null, outputDir = '') {
   const { strategyTestRunDir } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
@@ -196,6 +246,18 @@ export function buildTestPlanPrompt(parsedPlan, envInfo, opts = {}, objectsToCre
   const projectLine = envInfo?.project ? `\n- Project: ${envInfo.project}` : ''
   const envPoolForOutput = formatOutputEnvPoolTable(envInfo)
   const outputPoolInsert = envPoolForOutput ? `\n\n${envPoolForOutput.trim()}\n` : ''
+  const isMatrix = isSubObjectV1(objectsToCreate)
+  const prerequisitesTemplate = isMatrix ? matrixPrerequisitesTemplate() : legacyPrerequisitesTemplate()
+  const mandatoryPrereqRule = isMatrix
+    ? `2. **Prerequisites section** must list the DB1 Build Inventory grouped by chapter → page from the context above.`
+    : `2. **Prerequisites section** must list ALL items from the Dependencies section. If there are no dependencies, write:
+   \`\`\`
+   ### Standalone Files
+   (none)
+
+   ### Strategy Objects
+   (none)
+   \`\`\``
 
   return `You are a QA test plan builder. Convert the QA plan below into a browser-executable test plan written as test_progress.md.
 
@@ -224,17 +286,7 @@ Write test_progress.md with EXACTLY this structure (section anchors are load-bea
 - Failed: 0
 - Pending: ${scenarioCount}${outputPoolInsert}
 
-## Prerequisites (from objects_to_create.json)
-
-### Standalone Files
-| Name | Path | Created |
-| --- | --- | --- |
-| <name> | <target_path> | ⏳ |
-
-### Strategy Objects
-| Name | Type | Env | Created |
-| --- | --- | --- | --- |
-| <name> | <type> | (pending) | ⏳ |
+${prerequisitesTemplate}
 
 ## Scenarios
 
@@ -244,14 +296,7 @@ ${scenarioTemplate(envInfo)}
 ## MANDATORY RULES
 
 1. **No vague references.** Every file/object mention in steps must use the EXACT name from the Dependencies section above (e.g., \`test_prompt_3col.csv\`, not "a CSV file").
-2. **Prerequisites section** must list ALL items from the Dependencies section. If there are no dependencies, write:
-   \`\`\`
-   ### Standalone Files
-   (none)
-
-   ### Strategy Objects
-   (none)
-   \`\`\`
+${mandatoryPrereqRule}
 3. **Section anchors** (\`### scenario-NN —\`, \`**Status:**\`, \`| Name |\`) must be present and stable — do not change their format.
 4. **Scenario count**: you MUST write exactly ${scenarioCount} scenario sections.
 5. **Natural language steps**: write each step as a human instruction, not a CLI command.

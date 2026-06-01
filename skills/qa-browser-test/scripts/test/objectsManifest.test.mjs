@@ -7,6 +7,7 @@ import {
   updateEntryStatus, summarizeStatus, isValidStatus,
   STATUSES,
 } from '../lib/objectsManifest.mjs'
+import { isSubObjectV1 } from '../lib/subObjectV1.mjs'
 
 describe('objectsManifest', () => {
   let runDir
@@ -82,5 +83,52 @@ describe('objectsManifest', () => {
     const manifest = { strategy_objects: [{ name: 'A', status: 'created' }], standalone_files: [] }
     await writeObjectsManifest(runDir, manifest)
     expect(await readObjectsManifest(runDir)).toEqual(manifest)
+  })
+})
+
+describe('objectsManifest — sub-object-v1 (matrix) mode', () => {
+  const matrixManifest = () => ({
+    schema_version: 'sub-object-v1',
+    objects: [
+      { id: 'DB1', type: 'dashboard', status: 'planned', created: false },
+      { id: 'V1_1', type: 'viz', status: 'planned', created: true },
+      { id: 'S1_1', type: 'selector', status: 'pending', created: false },
+    ],
+  })
+  it('updateEntryStatus updates by id, immutably, on a matrix manifest', () => {
+    const m = matrixManifest()
+    const next = updateEntryStatus(m, 'S1_1', { status: 'created', created: true })
+    expect(next).not.toBe(m)
+    expect(m.objects.find(o => o.id === 'S1_1').status).toBe('pending')
+    expect(next.objects.find(o => o.id === 'S1_1')).toMatchObject({ status: 'created', created: true })
+    expect(next.objects.find(o => o.id === 'V1_1').created).toBe(true) // untouched
+  })
+  it('summarizeStatus counts matrix objects by status', () => {
+    const counts = summarizeStatus(matrixManifest())
+    expect(counts.total).toBe(3)
+    // 'planned' (DB1, V1_1) maps to pending bucket; 'pending' (S1_1) too → pending 3
+    expect(counts.pending).toBe(3)
+  })
+  it('legacy manifests still work unchanged', () => {
+    const legacy = { strategy_objects: [{ name: 'A', status: 'created' }], standalone_files: [] }
+    expect(summarizeStatus(legacy)).toMatchObject({ total: 1, created: 1 })
+    expect(updateEntryStatus(legacy, 'A', { status: 'failed' }).strategy_objects[0].status).toBe('failed')
+  })
+
+  // F2 — matrix branch must validate status and throw on unknown id
+  it('F2: updateEntryStatus on matrix manifest throws on invalid status', () => {
+    const m = matrixManifest()
+    expect(() => updateEntryStatus(m, 'S1_1', { status: 'done' }))
+      .toThrow(/invalid status "done"/i)
+  })
+  it('F2: updateEntryStatus on matrix manifest throws on unknown id (does not silently return unchanged)', () => {
+    const m = matrixManifest()
+    expect(() => updateEntryStatus(m, 'GHOST', { status: 'created' }))
+      .toThrow(/unknown.*id.*"GHOST"/i)
+  })
+  it('F2: updateEntryStatus on legacy manifest still throws on invalid status', () => {
+    const legacy = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
+    expect(() => updateEntryStatus(legacy, 'A', { status: 'typo' }))
+      .toThrow(/invalid status "typo"/i)
   })
 })

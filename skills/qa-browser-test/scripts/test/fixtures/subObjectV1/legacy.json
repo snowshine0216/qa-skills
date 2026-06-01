@@ -1,0 +1,896 @@
+{
+  "standalone_files": [],
+  "strategy_objects": [
+    {
+      "name": "QA-BCED4819-FreeformGroup12-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Primary source dashboard for cross-page Copy Group from a Free Form layout: two-chapter dashboard whose chapter 1 hosts a free-form panel containing 3 member group (group1: text + rich text + KPI cards on top; group2: image + html container + shape + line charts in the middle; group3: panel stack with two child panels at the bottom — panel 1 has image + bar chart, panel 2 acts as an information window for a grid), and chapter 2 hosts one empty free-form panel and one empty responsive panel.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. in page 1, switch to free-form layout, insert elements specified below and the create 3 sub-groupings: top row of text/rich-text/KPI cards, middle row of image/html container/shape/line chart, bottom panel stack with two child panels — panel 1 image + bar chart, panel 2 grid information window. (to create group, do multisection then rmc -> group) Add chapter 2 with one empty free-form panel and one empty responsive panel. Save as QA-BCED4819-FreeformGroup12-Dashboard.",
+      "scenarios": [
+        "copy-groups-golden-happy-path",
+        "copy-groups-golden-undo",
+        "copy-selectors-golden-happy-path",
+        "copy-selectors-golden-undo",
+        "ac2-copy-group-moves-all-members",
+        "ac3-entire-group-copied",
+        "ac5-relative-positioning-preserved",
+        "p2-source-group-unaffected",
+        "ac6-copy-to-in-group-vis",
+        "ac7-copy-to-lands-on-page",
+        "ac8-only-selected-vis-copied",
+        "ac9-in-group-matches-standalone",
+        "ac10-dialog-matches-standalone",
+        "freeform-copy-group-entry-visibility",
+        "freeform-copy-group-submenu-enumeration",
+        "freeform-group-header-this-page",
+        "group-level-duplicate-from-header",
+        "group-level-duplicate-from-unit-menu",
+        "mixed-batch-defn-t-dispatch",
+        "copy-engine-mixed-3-dispatch",
+        "copy-engine-srcdst-key-map",
+        "copy-engine-onpanel-created-callback",
+        "copy-engine-onunits-created-callback",
+        "panel-creation-callback-runs-before-insert",
+        "destination-same-panel-loaded",
+        "destination-different-panel-loaded",
+        "destination-new-panel",
+        "_preservedLayout-snapshot",
+        "20px-offset-before-insert",
+        "freeform-newpanel-layout-mode-set",
+        "float-tree-restructured-after-insert",
+        "final-orchestrator-call-signature",
+        "free-form-same-panel-20px-offset",
+        "no-20px-offset-on-different-panel",
+        "freeform-positioning-bit-exact-after-reload",
+        "group-structure-persists-save-reopen",
+        "freeform-copy-group-to-new-panel-freeform-layout",
+        "freeform-copy-group-spacing-identical-to-source",
+        "freeform-to-responsive-cross-layout",
+        "group-detection-freeform-predicate",
+        "unit-copy-to-no-group-copy-logic",
+        "container-copy-group-no-unit-duplication",
+        "presentation-mode-hides-copy-group",
+        "layout-preview-mode-hides-copy-group",
+        "visual-filter-config-hides-copy-group",
+        "visualization-builder-hides-copy-group",
+        "workstation-parity-copy-group",
+        "info-window-freeform-new-identity",
+        "release-version-compat-matrix",
+        "localization-fr-jp-copy-group",
+        "localization-destination-strings",
+        "consumer-no-copy-entries",
+        "author-no-design-perm-no-copy-entries",
+        "pendo-tags-on-new-context-items",
+        "pendo-tags-not-fired-when-hidden",
+        "group-copy-k-units-k-actions",
+        "cross-dossier-paste-negative",
+        "cross-dossier-paste-source-intact"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "result_path": "objects/QA-BCED4819-FreeformGroup12-Dashboard/result.json",
+      "last_attempt_at": "2026-05-28T01:18:00Z",
+      "attempts": 1,
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/14F2C53F4C4004376D29DF9DDE185A6D",
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-FreeformMixedGroup-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Mixed-type group fixture for AC4 and dispatch-by-defn.t scenarios: single page in freemform laytout, insert a panelstack hosting a 3-member group containing one visualization, one filter selector that targets that visualization, and one field box (image). ",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'.  In page 1, switch to freeform layout. Add one panelstack, in panel 1, create one visualization (e.g., bar chart) on it, one filter selector targeting that visualization, and one image container. Multi-select the three units and Group them into a single free-form group. Save as QA-BCED4819-FreeformMixedGroup-Dashboard.",
+      "scenarios": [
+        "ac4-all-items-included",
+        "ac12-renders-correctly",
+        "mixed-batch-defn-t-dispatch",
+        "copy-engine-srcdst-key-map",
+        "target-remap-after-loop",
+        "selector-remap-all-targets-co-copied",
+        "remap-actions-per-target",
+        "mixed-type-group-composition",
+        "accessibility-group-members",
+        "performance-batch-counts-per-selector"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/D21AA14BAF456FC38F832AAC8AE915A0",
+      "result_path": "objects/QA-BCED4819-FreeformMixedGroup-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T09:53:04Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-FreeformNestedGroup-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Nested free-form group fixture (CT78 / S22) for recursive leaf-unit collection via floatGroupTreeNode.children: one free-form panel hosts a parent group whose members include a child group plus standalone visualizations.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Create an inner (child) group containing two visualizations. Add two additional standalone visualizations on the same panel. Multi-select the child group and the two standalone visualizations and Group them into an outer parent group. Save as QA-BCED4819-FreeformNestedGroup-Dashboard.",
+      "scenarios": [
+        "freeform-group-header-recursive-anchor",
+        "nested-free-form-group-leaf-collection"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "partial",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/350310D3F0435A6ED7391E8077F8E0A8",
+      "result_path": "objects/QA-BCED4819-FreeformNestedGroup-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T10:10:15Z",
+      "attempts": 1,
+      "partial_reason": "PRODUCT GAP: Library 26.07 does NOT support nested user-groups via UI. Group menuitem is hidden when any selected member is already in a group. Saved as flat 4-viz group instead of (outer group containing inner group + 2 standalone vizes). Inner-group + standalones multi-select shows context menu with Align/Distribute/Paste/Copy but NO Group. Test scenarios depending on true recursive nesting may need spec amendment.",
+      "errors": [
+        {
+          "component": "outer-group nesting",
+          "code": "PRODUCT_LIMITATION",
+          "message": "Library 26.07 does not support nested user-groups via the Group menu operation. The framework actively disables the Group menuitem when any selected item is already a member of a user group. LAYERS panel drag-drop of vizes into an existing group does not work either (drag events not honored by the framework). Saved as a flat 4-viz group as the closest achievable approximation.",
+          "screenshot": "objects/QA-BCED4819-FreeformNestedGroup-Dashboard/screenshots/006-layers-after-flat-group.png",
+          "captured_at": "2026-05-27T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "name": "QA-BCED4819-FreeformPartialTargets-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Partial set-membership fixture (CT47 / CT48 / S27 / S28) for SET_MEMBERSHIP lens: one free-form panel containing a selector that targets two visualizations — one inside the group, one outside the group. Used for partial-target clearing and 5-target remap perf bound.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Drop two visualizations A and B on it. Create a free-form group containing only visualization A. Add a filter selector outside the group and configure it to target BOTH visualization A (in-group) and visualization B (out-of-group). For perf scenarios, optionally extend the selector to target up to 5 visualizations. Save as QA-BCED4819-FreeformPartialTargets-Dashboard.",
+      "scenarios": [
+        "selector-remap-no-targets-co-copied",
+        "selector-remap-some-targets-co-copied",
+        "selector-cross-layout-clears-targets",
+        "selector-multi-target-one-co-copied",
+        "performance-target-remap-O-n"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/741E7C634B43407E20352880A2238E26",
+      "result_path": "objects/QA-BCED4819-FreeformPartialTargets-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T10:25:43Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-FreeformCleanCopy-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Negative-of-positive fixture confirming 'Copy Group' menu is absent on standalone units and single-unit Copy-to does NOT enter group-copy logic: one free-form panel containing a single non-grouped visualization.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Drop a single visualization (e.g., bar chart) on it; do NOT place it in any group. Save as QA-BCED4819-FreeformCleanCopy-Dashboard.",
+      "scenarios": [
+        "standalone-unit-no-copy-group-entry",
+        "single-unit-copy-to-no-group-logic"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/B952DB29A34D67641E00D8A5BE1F37A8",
+      "result_path": "objects/QA-BCED4819-FreeformCleanCopy-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T07:34:21Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-ResponsiveGroup2-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Source dashboard for responsive group-header Copy Group across pages (CT17, CT18, CT41, CT42, CT74): chapter 1 contains a responsive panel hosting a 2-member group; chapter 2 contains an empty responsive panel and an empty free-form panel.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add chapter 1 with one responsive-layout panel hosting two visualizations grouped together (2-member responsive group). Add chapter 2 with one empty responsive panel and one empty free-form panel. Save as QA-BCED4819-ResponsiveGroup2-Dashboard.",
+      "scenarios": [
+        "responsive-group-header-copy-group-2-members",
+        "responsive-copy-group-submenu-no-this-page",
+        "responsive-group-body-rightclick-group-entries",
+        "responsive-copy-group-null-options",
+        "responsive-fresh-uuid-after-copy",
+        "responsive-uuid-survives-reload",
+        "responsive-to-freeform-cross-layout",
+        "group-detection-responsive-predicate",
+        "responsive-member-collection-getGroupInfo",
+        "undo-redo-uuid-rotation",
+        "info-window-new-identity",
+        "outline-pane-new-group-node",
+        "accessibility-selectors",
+        "cross-layout-destination-enumeration-responsive"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "failed",
+      "skip_reason": "SKIPPED per user decision (2026-05-27). PRODUCT GAP: Library 26.07 has NO UI path to author user-groups in responsive layout. Right-click context menu in responsive shows only Paste Formatting (disabled) + Copy to — no Group menuitem. Viz Options kebab menu has 22 items, none are Group. Verified across 4 surfaces. Group operation is gated to free-form layout only.",
+      "last_attempt_at": "2026-05-27T08:22:15Z",
+      "attempts": 1,
+      "errors": [
+        {
+          "component": "ch1-responsive-group",
+          "code": "PRODUCT_GAP_NO_RESPONSIVE_GROUP",
+          "message": "Library 26.07 does not expose a 'Group' command in responsive (default) layout. With 2 VIBoxes multi-selected (verified .selected class on each), the right-click context menu contains only 'Paste Formatting' (disabled) and 'Copy to' — no Group menuitem. Group only appears in free-form layout's context menu. Verified across right-click context menu, Visualization Options (3-dot kebab) menu, menubar Insert menu, and menubar Format menu — none of them expose a Group operation in responsive layout. This is a product constraint of the responsive auto-flow layout model, not a tooling failure. Per the spec's blocking rule ('If Group is greyed out or missing when items are multi-selected, STOP'), I am stopping before saving. Decision needed from user: (a) accept that 'responsive group' fixtures are impossible in Library 26.07 and re-plan AC11 with free-form-only grouping; (b) treat this as a BCED product defect to file; or (c) re-spec the fixture to use free-form for chapter 1 (which changes the AC11 baseline). Did NOT proceed with the chapter-2 panel/free-form portion of the spec since the chapter-1 step is the blocker.",
+          "screenshot": "objects/QA-BCED4819-ResponsiveGroup2-Dashboard/screenshots/004-responsive-context-menu-no-group.png",
+          "captured_at": "2026-05-27T08:22:15Z"
+        }
+      ],
+      "result_path": "objects/QA-BCED4819-ResponsiveGroup2-Dashboard/result.json"
+    },
+    {
+      "name": "QA-BCED4819-ResponsiveGroupSingle-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Negative-visibility fixture for CT17 — responsive group-header 'Copy Group' must NOT appear when the group has fewer than 2 members: single-page dashboard with one responsive panel hosting a 1-member group (degenerate case).",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one responsive-layout panel on a single page. Drop a single visualization and create a group containing only that one member (1-member group degenerate case). Save as QA-BCED4819-ResponsiveGroupSingle-Dashboard.",
+      "scenarios": [
+        "responsive-single-member-no-copy-group",
+        "responsive-single-member-no-group-level-entries"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": false,
+      "source": "derived_from_plan",
+      "status": "skipped",
+      "skip_reason": "SKIPPED per user decision (2026-05-27). Same product gap as ResponsiveGroup2 — Library 26.07 cannot author groups in responsive layout. Additionally, 1-member group is degenerate (Group requires >= 2 selected members).",
+      "last_attempt_at": "2026-05-28T00:00:00Z",
+      "attempts": 0
+    },
+    {
+      "name": "QA-BCED4819-PanelStack-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Selector-into-panel-stack-child case (CT54: same panel loaded / different panel loaded / different panel unloaded): single chapter with one panel stack containing two child panels, each child panel hosts a small free-form group.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one chapter with one panel stack. Add two child panels to the stack. In each child panel, host a small free-form group (e.g., two visualizations grouped). Save as QA-BCED4819-PanelStack-Dashboard.",
+      "scenarios": [
+        "selector-copy-to-panel-stack-child",
+        "selector-copy-to-unloaded-destination",
+        "selector-copy-to-any-stack-child",
+        "panel-stack-header-no-copy-group"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/DCDD9C46B04335291158CAB74350CD85",
+      "result_path": "objects/QA-BCED4819-PanelStack-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T09:37:49Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-MultiSheet-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Cross-layout destinations (other sheets / New Sheet) for CT5, CT16, CT19, CT55, CT70-CT72: three-sheet dashboard with one chapter per sheet, each containing one free-form panel and one responsive panel.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add three sheets, each containing one chapter. In each chapter, add one free-form panel and one responsive panel. Add a non-action filter selector targeting two visualizations on the active chapter (for cross-chapter target-clearing). Save as QA-BCED4819-MultiSheet-Dashboard.",
+      "scenarios": [
+        "selector-copy-to-different-chapter",
+        "selector-copy-to-new-chapter",
+        "cross-layout-destination-existing",
+        "cross-layout-destination-new",
+        "selector-cross-layout-clears-targets"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/EDCF5E6CFD43EB5B2B7144967595D928",
+      "result_path": "objects/QA-BCED4819-MultiSheet-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T12:57:08Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-SelectorSubtypes-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Selector subtype coverage for CT69 / CT83 / S26 and action-selector negative case for CT1 / CT3: single panel hosting one of each selector subtype — dropdown filter, list filter (multi-select on), slider filter, date filter (with display format + min/max range), search-box filter — plus one navigation action selector and one transaction selector.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel on a single page. Drop the following selectors on it: (1) dropdown filter on an attribute, (2) list filter configured as multi-select on an attribute, (3) slider filter on a metric, (4) date filter with a specific display format and min/max range, (5) search-box filter on an attribute, (6) one navigation action selector, (7) one transaction selector with a button caption and target binding. Save as QA-BCED4819-SelectorSubtypes-Dashboard.",
+      "scenarios": [
+        "selector-copy-to-entry-visibility",
+        "selector-copy-to-submenu-enumeration",
+        "selector-duplicate-entry-visibility",
+        "action-selector-no-duplicate",
+        "selector-no-move-to",
+        "selector-presentation-layout-preview-hidden",
+        "transaction-selector-copy-to-works",
+        "selector-config-persists-save-close-reopen",
+        "selector-subtype-coverage",
+        "list-multi-select-preserved",
+        "date-format-minmax-preserved",
+        "duplicate-resolves-owning-panel-stack",
+        "undo-selector-duplicate",
+        "undo-selector-copy-to",
+        "legacy-iserver-graceful-degrade",
+        "legacy-iserver-missing-task-response",
+        "workstation-parity-selector",
+        "accessibility-selectors"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "partial",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/B2C54BF872483EEE9EB3729AE4AEA6BB",
+      "result_path": "objects/QA-BCED4819-SelectorSubtypes-Dashboard/result.json",
+      "last_attempt_at": "2026-05-28T01:00:00Z",
+      "attempts": 1,
+      "partial_reason": "4/7 subtypes fully authored + 1 partial proxy + 2 product gaps. Authored: Dropdown (Element/Value Filter Style=Drop-down on Category); List+multi (Style=List Box, allow_multiple=true on Region); Slider (Style=Slider on Revenue metric); Search Box (Style=Search Box on Subcategory). Partial: Date filter substituted with Year-attribute proxy (Style=Link Bar) — dataset has no datetime attribute AND Library 26.07 has no Date/Calendar style. Skipped (product gaps): Navigation Action selector (no widget on Insert toolbar / Filter submenu / Viz gallery); Transaction selector (no widget anywhere in Library 26.07 Dashboard surface).",
+      "errors": [
+        {
+          "component": "subtype-4-date-filter",
+          "code": "NO_DATE_STYLE",
+          "message": "Element/Value Filter Style dropdown lacks Date/Calendar option in Library 26.07; dataset has no datetime attribute. Year-attribute proxy used with default Link Bar style.",
+          "screenshot": "objects/QA-BCED4819-SelectorSubtypes-Dashboard/screenshots/015-subtype4-yearfilter.png",
+          "captured_at": "2026-05-28T00:55:00Z"
+        },
+        {
+          "component": "subtype-6-navigation-action",
+          "code": "WIDGET_NOT_IN_PRODUCT",
+          "message": "No Navigation Action widget on Library 26.07 Insert toolbar or Filter submenu. Product gap.",
+          "screenshot": "objects/QA-BCED4819-SelectorSubtypes-Dashboard/screenshots/016-pre-save.png",
+          "captured_at": "2026-05-28T00:57:00Z"
+        },
+        {
+          "component": "subtype-7-transaction-selector",
+          "code": "WIDGET_NOT_IN_PRODUCT",
+          "message": "No Transaction selector widget on Library 26.07 Insert toolbar, Filter submenu, or Visualization gallery. Product gap; transaction services not exposed on Library Dashboard surface.",
+          "screenshot": "objects/QA-BCED4819-SelectorSubtypes-Dashboard/screenshots/016-pre-save.png",
+          "captured_at": "2026-05-28T00:57:00Z"
+        }
+      ]
+    },
+    {
+      "name": "QA-BCED4819-StandaloneVis-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Regression baseline for AC11 — existing standalone Copy To paths must remain unchanged: single chapter, one free-form panel hosting one ungrouped visualization, one ungrouped field box, and one ungrouped panel stack.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one chapter with one free-form panel. Drop one ungrouped visualization (e.g., bar chart), one ungrouped field box, and one ungrouped panel stack (with at least one child panel containing simple content). None of these units may be part of any group. Save as QA-BCED4819-StandaloneVis-Dashboard.",
+      "scenarios": [
+        "ac9-in-group-matches-standalone",
+        "single-unit-and-unrelated-multiselect-no-gi",
+        "ac11-standalone-vis-unchanged",
+        "ac11-standalone-fieldbox-unchanged",
+        "ac11-standalone-panelstack-unchanged",
+        "single-unit-and-unrelated-multiselect-null-callbacks"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1AA728B9D446C922AAF2A29360D66735",
+      "result_path": "objects/QA-BCED4819-StandaloneVis-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T07:50:57Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-TwoChapterFreeform-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Same-chapter different-page topology (S13, S14) and cross-chapter happy path: two-chapter, two-page-per-chapter dashboard with all panels in free-form layout, each containing a small group.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add two chapters, each with two pages. Every page hosts one free-form panel containing a small (2-3 member) free-form group. Save as QA-BCED4819-TwoChapterFreeform-Dashboard.",
+      "scenarios": [
+        "selector-copy-to-same-chapter-different-page",
+        "freeform-copy-group-to-other-chapter"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0D5E2CDB8D4CB1D0D822A1A96D481D40",
+      "result_path": "objects/QA-BCED4819-TwoChapterFreeform-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T11:27:21Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-FreeformGroupVizSelectorOnly-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "COMPOSITION_MATRIX — group with only viz + selector (no field box): single page, one free-form panel hosting a group composed of one visualization plus one filter selector.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Drop one visualization and one filter selector (configured to target the visualization). Multi-select the two units and Group them into a single free-form group (no field box member). Save as QA-BCED4819-FreeformGroupVizSelectorOnly-Dashboard.",
+      "scenarios": [
+        "group-vis-selector-only-copy"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/E4F30A8ACF40897930F5A0B8E341079D",
+      "result_path": "objects/QA-BCED4819-FreeformGroupVizSelectorOnly-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T08:43:07Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-FreeformGroupVizOnly-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "COMPOSITION_MATRIX — multi-vis-only group composition: single page, one free-form panel hosting a group composed only of multiple visualizations (no selectors, no field boxes).",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Drop three visualizations (e.g., bar chart, line chart, grid). Multi-select all three and Group them into a single free-form group. Save as QA-BCED4819-FreeformGroupVizOnly-Dashboard.",
+      "scenarios": [
+        "group-multi-vis-only-copy"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/C6C3D317424D6B06077485A2DE4B3D18",
+      "result_path": "objects/QA-BCED4819-FreeformGroupVizOnly-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T08:10:07Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-NestedChainFreeform-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Nested chain fixture — free-form group containing a panel stack containing another free-form group: single page, one free-form panel.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Drop a panel stack with two child panels. Inside one of the child panels, create a small free-form group of two visualizations (this is the inner group). On the outer free-form panel, drop another visualization and Group it together with the panel stack into the outer free-form group (so the outer group contains: one visualization + one panel stack, where the panel stack's child contains the inner group). Save as QA-BCED4819-NestedChainFreeform-Dashboard.",
+      "scenarios": [
+        "nested-chain-free-form-panel-stack-group"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": false,
+      "source": "derived_from_plan",
+      "status": "skipped",
+      "skip_reason": "SKIPPED per user decision (2026-05-28). Library 26.07 cannot author nested user-groups via UI (Group menuitem hidden when any selected member is already in a group). The panel-stack-boundary nesting was not attempted per user's choice.",
+      "last_attempt_at": "2026-05-28T00:00:00Z",
+      "attempts": 0
+    },
+    {
+      "name": "QA-BCED4819-GlobalLegendCohort-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "CROSS_REF_FAMILY_ENUMERATION — global legend associations parallel to selector→viz targets: single panel with a global legend control whose associations bind to three visualizations (two inside a group, one outside).",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Drop three visualizations: A, B, C. Create a free-form group containing A and B. Leave C ungrouped. Add a Global Legend control and configure its associations to bind to A, B, and C. Save as QA-BCED4819-GlobalLegendCohort-Dashboard.",
+      "scenarios": [
+        "global-legend-remap-all-co-copied",
+        "global-legend-clear-on-partial"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "partial",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1786BD9C1C4EEBEB54C266B0D0A20DF5",
+      "result_path": "objects/QA-BCED4819-GlobalLegendCohort-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T10:46:18Z",
+      "attempts": 1,
+      "partial_reason": "PRODUCT GAP: Legend Selector target binding refused in Library 26.07. Apply button stays disabled despite valid target clicks across all gesture variants (LAYERS rows, title-bar clicks, metric drag). Saved with structural skeleton: 3 vizes (A=Bar+B=Line+C=Grid), group A+B, standalone C, Legend Selector widget present but UNBOUND (zero functional targets). Test scenarios needing functional legend→viz target may fail; selector-presence and DOM-shape scenarios remain valid.",
+      "errors": [
+        {
+          "component": "Legend Selector target binding",
+          "code": "TARGET_BINDING_REFUSED",
+          "message": "Library 26.07 Legend Selector did NOT accept any of the 3 vizes as targets via the standard Select Target mode. Apply button remained disabled after sequential pixel-clicks on each viz canvas (both with and without a color-by Region dimension on the targets). LAYERS panel click on viz rows during select-target mode also did not register them as targets. Drag-from-dataset of Revenue onto the legend body did not bind. Saving with Legend Selector present but with ZERO targets bound. Test intent of 'global legend driving cohort of 3 vizes' is partially fulfilled — the legend widget exists in the dashboard structure but does not functionally drive any viz.",
+          "screenshot": "objects/QA-BCED4819-GlobalLegendCohort-Dashboard/screenshots/015-click-viz-title-area.png",
+          "captured_at": "2026-05-27T10:43:00Z"
+        }
+      ]
+    },
+    {
+      "name": "QA-BCED4819-VisAsFilterCohort-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "CROSS_REF_FAMILY_ENUMERATION — vis-as-filter bindings parallel to selector→viz targets: single panel with a vis-as-filter source visualization whose bindings drive two target visualizations; the source and one target are inside the same group.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Drop three visualizations: a source visualization S (e.g., grid) configured as vis-as-filter, and two targets T1 and T2 driven by S. Create a free-form group containing S and T1. Leave T2 ungrouped. Save as QA-BCED4819-VisAsFilterCohort-Dashboard.",
+      "scenarios": [
+        "vis-as-filter-remap-co-copied",
+        "vis-as-filter-clear-without-targets"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/72633D3C534323990D1D499C5F79E5CF",
+      "result_path": "objects/QA-BCED4819-VisAsFilterCohort-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T11:03:31Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-ResponsiveStandaloneAndGroup-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Responsive negative-visibility (P2) — confirms 'Copy Group' is absent on a standalone (non-grouped) unit on a responsive panel even when another grouped pair exists on the same panel. Derived from the regression scenario 'Author right-clicks a standalone (non-grouped) unit on a responsive panel...'.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one responsive-layout panel. Drop two visualizations and Group them as a 2-member responsive group. On the same responsive panel, drop a third standalone visualization that is NOT in any group. Save as QA-BCED4819-ResponsiveStandaloneAndGroup-Dashboard.",
+      "scenarios": [
+        "responsive-standalone-no-copy-group"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": false,
+      "source": "derived_from_plan",
+      "status": "skipped",
+      "skip_reason": "SKIPPED per user decision (2026-05-27). Same product gap as ResponsiveGroup2 — Library 26.07 cannot author groups in responsive layout.",
+      "last_attempt_at": "2026-05-28T00:00:00Z",
+      "attempts": 0
+    },
+    {
+      "name": "QA-BCED4819-FreeformGroupSelectorFieldBox-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "COMPOSITION_MATRIX (P2) — group composed of one filter selector and one field box only (no visualization member). Used to verify the destination renders both members wrapped in a fresh group and the copied selector lands with zero target references.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Drop one filter selector and one field box (e.g., text or image field box). Multi-select the two units and Group them into a single free-form group (no visualization member). Save as QA-BCED4819-FreeformGroupSelectorFieldBox-Dashboard.",
+      "scenarios": [
+        "group-selector-fieldbox-only-copy"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/2EE67FE330428F770C9F4280F5EB24B3",
+      "result_path": "objects/QA-BCED4819-FreeformGroupSelectorFieldBox-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T09:01:43Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-FreeformGroupVisPanelStack-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "COMPOSITION_MATRIX (P2) — group whose direct member is a panel stack alongside a sibling visualization (no inner group inside the stack). Verifies the panel stack copies as a single member preserving its child-panel structure on the destination.",
+      "creation_steps": "Create a new dashboard from dataset 'Normal report - bxu'. Add one free-form panel. Drop one visualization and one panel stack with at least two child panels (each child panel hosts simple content, but NO inner group inside the stack). Multi-select the visualization and the panel stack and Group them into a single free-form group. Save as QA-BCED4819-FreeformGroupVisPanelStack-Dashboard.",
+      "scenarios": [
+        "group-vis-panel-stack-copy"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": true,
+      "source": "derived_from_plan",
+      "status": "created",
+      "location": "/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FE7A168C474247072B60A09F1BA9CC95",
+      "result_path": "objects/QA-BCED4819-FreeformGroupVisPanelStack-Dashboard/result.json",
+      "last_attempt_at": "2026-05-27T09:19:44Z",
+      "attempts": 1,
+      "errors": []
+    },
+    {
+      "name": "QA-BCED4819-DocumentClassic-Dossier",
+      "object_type": "document",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Out-of-scope negative-visibility fixture for Document (Dossier classic) mode — confirms 'Copy Group' is absent in classic Document mode.",
+      "creation_steps": "Create a classic Document (Dossier classic mode) backed by dataset 'Normal report - bxu' or any minimal dataset. Add any unit (visualization or text box) that supports right-click in classic mode. Save as QA-BCED4819-DocumentClassic-Dossier.",
+      "scenarios": [
+        "document-classic-no-copy-group"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": false,
+      "source": "derived_from_plan",
+      "status": "skipped",
+      "skip_reason": "SKIPPED per user decision (2026-05-27). Classic Document (Dossier classic mode) authoring is a BI Web surface; this batch was scoped to Library only.",
+      "last_attempt_at": "2026-05-28T00:00:00Z",
+      "attempts": 0
+    },
+    {
+      "name": "QA-BCED4819-PreviousReleaseDashboard-2606",
+      "object_type": "dashboard",
+      "target_location": "/Shared Reports/BCED-4819/",
+      "when_to_use": "Upgrade compatibility fixture — a dashboard saved at Library 26.06 (pre-26.07) that contains grouped units, used to verify it opens in Library Web 26.07 design mode and 'Copy Group' is available where applicable.",
+      "creation_steps": "Using a Library 26.06 build, create a dashboard from dataset 'Normal report - bxu' with at least one free-form panel containing a 2-3 member free-form group. Save the dashboard at 26.06. Migrate (or copy) the saved object into the 26.07 test environment so it can be opened in Library Web 26.07. Save as QA-BCED4819-PreviousReleaseDashboard-2606.",
+      "scenarios": [
+        "pre-2607-dashboard-opens-with-copy-group"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": false,
+      "source": "derived_from_plan",
+      "status": "skipped",
+      "skip_reason": "SKIPPED per user decision (2026-05-27). Requires a Library 26.06 build to author the source dashboard and then migrate into the 26.07 environment. The current env is 26.07-only; cross-build authoring infrastructure not available in this batch.",
+      "last_attempt_at": "2026-05-28T00:00:00Z",
+      "attempts": 0
+    },
+    {
+      "name": "QA-BCED4819-Author-User",
+      "object_type": "user",
+      "when_to_use": "Primary persona (USR_Author) for every positive Copy Group / Copy to / Duplicate flow — authoring user with Web Dashboard Design permission and isDesignMode granted.",
+      "creation_steps": "Create a Library user named 'qa-bced4819-author'. Assign membership to a group that grants Web Dashboard Design permission (allowWebDashboardDesign = true). Grant the user permission to enter design mode on all BCED-4819 test dashboards in /Shared Reports/BCED-4819/.",
+      "scenarios": [
+        "copy-groups-golden-happy-path",
+        "copy-groups-golden-undo",
+        "copy-selectors-golden-happy-path",
+        "copy-selectors-golden-undo",
+        "ac2-copy-group-moves-all-members",
+        "ac3-entire-group-copied",
+        "ac4-all-items-included",
+        "ac5-relative-positioning-preserved",
+        "ac6-copy-to-in-group-vis",
+        "ac7-copy-to-lands-on-page",
+        "ac8-only-selected-vis-copied",
+        "ac9-in-group-matches-standalone",
+        "ac10-dialog-matches-standalone",
+        "ac11-standalone-vis-unchanged",
+        "ac12-renders-correctly",
+        "all-positive-flows"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": false,
+      "source": "derived_from_plan",
+      "status": "skipped",
+      "skip_reason": "SKIPPED per user decision (2026-05-27). User creation deferred from this batch (would require Webstation admin-modeling surface; user opted to skip the 3 users).",
+      "last_attempt_at": "2026-05-28T00:00:00Z",
+      "attempts": 0
+    },
+    {
+      "name": "QA-BCED4819-Consumer-User",
+      "object_type": "user",
+      "when_to_use": "Consumption-only persona (USR_Consumer) — negative-visibility for CT10 / CT60 / S11. Copy entries must be hidden and operations must be blocked. allowWebDashboardDesign = false.",
+      "creation_steps": "Create a Library user named 'qa-bced4819-consumer'. Assign membership to a consumption-only group with no Web Dashboard Design permission (allowWebDashboardDesign = false). The user must be able to OPEN the BCED-4819 test dashboards but not enter design mode.",
+      "scenarios": [
+        "consumer-no-copy-entries",
+        "pendo-tags-not-fired-when-hidden"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": false,
+      "source": "derived_from_plan",
+      "status": "skipped",
+      "skip_reason": "SKIPPED per user decision (2026-05-27). User creation deferred from this batch.",
+      "last_attempt_at": "2026-05-28T00:00:00Z",
+      "attempts": 0
+    },
+    {
+      "name": "QA-BCED4819-AuthorNoDesignPerm-User",
+      "object_type": "user",
+      "when_to_use": "Authoring user without dashboard-design permission on the specific dossier under test (USR_AuthorNoDesignPerm) — per-dossier permission gate for CT60. The user's group permits dashboard authoring on other dossiers but NOT on the BCED-4819 fixtures.",
+      "creation_steps": "Create a Library user named 'qa-bced4819-author-no-perm'. Assign membership to a group that grants Web Dashboard Design permission in general. Then explicitly DENY (or omit) allowWebDashboardDesign on the BCED-4819 test dashboards in /Shared Reports/BCED-4819/ so that isDesignMode is true but allowWebDashboardDesign evaluates false for these specific dossiers.",
+      "scenarios": [
+        "author-no-design-perm-no-copy-entries",
+        "pendo-tags-not-fired-when-hidden"
+      ],
+      "creation_profile": "admin-shared",
+      "env_info": {
+        "role": "library",
+        "project": "MicroStrategy Tutorial",
+        "target_path": "Shared Reports/_strategy-test/BCFR-3695",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary",
+        "username": "mstr1",
+        "password": "123456",
+        "supporting_objects": []
+      },
+      "created": false,
+      "source": "derived_from_plan",
+      "status": "skipped",
+      "skip_reason": "SKIPPED per user decision (2026-05-27). User creation deferred from this batch.",
+      "last_attempt_at": "2026-05-28T00:00:00Z",
+      "attempts": 0
+    }
+  ],
+  "batch_summary": {
+    "batch_id": "BCED-4819-2026-05-27-to-28",
+    "completed_at": "2026-05-28T00:00:00Z",
+    "totals": {
+      "total_objects": 25,
+      "success": 13,
+      "partial": 3,
+      "skipped": 9
+    },
+    "user_decisions": [
+      "2026-05-27: Q1 layout flow = insert in default (responsive) -> convert to FREE-FORM after insert. Confirmed: responsive->freeform conversion preserves placement.",
+      "2026-05-27: Q3 hard cases = skip PreviousReleaseDashboard-2606 and DocumentClassic-Dossier; create users via Webstation; flag and stop on blocker.",
+      "2026-05-27: Q-RespGrp = skip 3 Responsive* fixtures AND the 3 users (mark as skipped). Continue with others. Mixed-layout pages -> use separate PAGES per layout.",
+      "2026-05-28: Q-NestedGrp = keep FreeformNestedGroup as flat 4-viz partial save; skip NestedChainFreeform without attempting."
+    ],
+    "product_gaps_documented": [
+      "Library 26.07 cannot author groups in responsive layout (Group menuitem absent in all menus)",
+      "Library 26.07 cannot author nested user-groups (Group hidden when any selected member already in a group)",
+      "Library 26.07 layout toggle is PAGE-SCOPED (mixed-layout panels on same page not authorable)",
+      "Library 26.07 minimum group size = 2 members (1-member groups not authorable)",
+      "Legend Selector target binding refused in Library 26.07 (Apply button gated)",
+      "No Date/Calendar selector style in Library 26.07 for attribute-based date filters",
+      "No Navigation Action selector widget on Library 26.07 Insert toolbar / Filter submenu / Viz gallery",
+      "No Transaction selector widget in Library 26.07 Dashboard authoring surface"
+    ]
+  }
+}

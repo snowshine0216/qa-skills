@@ -180,3 +180,83 @@ describe('reconcileFromDisk', () => {
     await expect(reconcileFromDisk(runDir)).rejects.toThrow(/LEGACY_LAYOUT/)
   })
 })
+
+import { readFileSync } from 'node:fs'
+const MATRIX_FX = new URL('./fixtures/subObjectV1/matrix.json', import.meta.url).pathname
+
+describe('reconcileFromDisk — matrix per-page results', () => {
+  it('marks page objects created from objects/<pageId>/result.json by id', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-mx-'))
+    writeFileSync(join(runDir, 'objects_to_create.json'), readFileSync(MATRIX_FX))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
+    mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
+    writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
+      page_id: '1.1', status: 'created',
+      objects: [{ id: 'S1_1', status: 'created' }],
+      completed_at: '2026-06-01T00:00:00Z',
+    }))
+    await reconcileFromDisk(runDir)
+    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const s11 = manifest.objects.find(o => o.id === 'S1_1')
+    expect(s11.created).toBe(true)
+    expect(s11.status).toBe('created')
+    // an object on an un-built page is unchanged
+    expect(manifest.objects.find(o => o.id === 'S2_1').created).toBe(false)
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  // F3: partial objects must keep created:false so the page is re-dispatched on resume
+  it('F3: object with status partial keeps created:false (page retried on resume)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-f3-'))
+    writeFileSync(join(runDir, 'objects_to_create.json'), readFileSync(MATRIX_FX))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
+    mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
+    writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
+      page_id: '1.1', status: 'partial',
+      objects: [
+        { id: 'S1_1', status: 'partial', errors: [{ message: 'bind failed' }] },
+        { id: 'V1_1', status: 'created' },
+      ],
+      completed_at: '2026-06-01T00:00:00Z',
+    }))
+    await reconcileFromDisk(runDir)
+    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const s11 = manifest.objects.find(o => o.id === 'S1_1')
+    // partial → created must remain false so the page is re-dispatched
+    expect(s11.status).toBe('partial')
+    expect(s11.created).toBe(false)
+    // fully-created sibling on same page is correctly marked
+    const v11 = manifest.objects.find(o => o.id === 'V1_1')
+    expect(v11.created).toBe(true)
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  // F8: result.objects present-but-non-array must not throw
+  it('F8: result.objects as null safely skips object reconciliation', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-f8-'))
+    writeFileSync(join(runDir, 'objects_to_create.json'), readFileSync(MATRIX_FX))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
+    mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
+    writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
+      page_id: '1.1', status: 'created',
+      objects: null,  // present-but-null — must not throw
+      completed_at: '2026-06-01T00:00:00Z',
+    }))
+    await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('F8: result.objects as a string (non-array) does not throw', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-f8b-'))
+    writeFileSync(join(runDir, 'objects_to_create.json'), readFileSync(MATRIX_FX))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
+    mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
+    writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
+      page_id: '1.1', status: 'created',
+      objects: 'not-an-array',  // present-but-non-array — must not throw
+      completed_at: '2026-06-01T00:00:00Z',
+    }))
+    await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+})

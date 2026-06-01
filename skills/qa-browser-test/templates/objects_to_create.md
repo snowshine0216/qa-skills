@@ -79,3 +79,39 @@ required to.
 
 Present when a seed was supplied. Carries `creation_invariants`, `best_effort_setup_notes`,
 and `backward_compatibility_notes` from the original seed file unchanged.
+
+## sub-object-v1 (matrix) shape (alongside the legacy shape above)
+
+A matrix seed describes ONE dashboard plus its nested sub-objects, instead of the
+`strategy_objects[]`/`standalone_files[]` arrays. Top-level keys: `feature`, `title`,
+`schema_version: "sub-object-v1"`, `description`, `environment`, `source_matrix`,
+`conventions`, `deferred`, `open_questions`, `chapters[]`, `objects[]`.
+
+```json
+{
+  "schema_version": "sub-object-v1",
+  "environment": { "role": "library", "target_location": "/Shared Reports/BCED-4819/", "version": "Library 26.07" },
+  "chapters": [
+    { "n": 1, "name": "Element / Value Filter", "kind": "Element / Value Filter", "scope": "selector",
+      "pages": [
+        { "id": "1.1", "label": "1.1 … This Page · Auto", "placement": "page", "layout": "auto",
+          "objects": ["V1_1", "S1_1"], "operations": ["Duplicate", "Copy To", "Format-preserve"] }
+      ] }
+  ],
+  "objects": [
+    { "id": "DB1", "name": "QA-BCED4819-TestBench", "type": "dashboard", "status": "planned", "created": false },
+    { "id": "V1_1", "name": "C1.1 Grid (target)", "type": "viz", "kind": "Grid", "chapter": 1, "page": "1.1 …", "parent": "DB1", "status": "planned", "created": true },
+    { "id": "S1_1", "name": "C1.1 Element / Value Filter", "type": "selector", "kind": "Element / Value Filter", "chapter": 1, "page": "1.1 …", "parent": "DB1", "targets": ["V1_1"], "status": "planned", "created": false }
+  ]
+}
+```
+
+Object fields: `id` (the key — not `name`), `name`, `type` (`dashboard`/`dataset`/`parameter`/
+`viz`/`selector`/`panel-stack`/`information-window`/`group`/`other`), `kind`, `chapter`, `page`,
+`parent` (containment → another id or `DB1`), `targets[]` (selector → viz ids), `members[]`
+(group member ids), `layout`, `status`, `notes`, `created`. Exactly one `type:"dashboard"`
+(`DB1`); `dashboard`/`dataset`/`parameter` objects need not appear on any page.
+
+Matrix `status` enum: `planned` | `insert_verified` | `creation_recipe_unverified` |
+`product_gap` (distinct from the runtime `pending`/`in_progress`/`created`/`partial`/`failed`
+enum the pipeline writes during Stage 5).

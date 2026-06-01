@@ -78,3 +78,36 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
     expect(md).not.toMatch(/--no-headless/)
   })
 })
+
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join as pjoin } from 'node:path'
+import { buildPageBuilderRequest } from '../lib/objectCreatorBuilder.mjs'
+import { parseMatrix, pageBuildUnits } from '../lib/subObjectV1.mjs'
+
+const HERE_OCB = dirname(fileURLToPath(import.meta.url))
+const matrixModel = () => parseMatrix(JSON.parse(readFileSync(pjoin(HERE_OCB, 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8')))
+
+describe('buildPageBuilderRequest (matrix per-page build)', () => {
+  it('targets qa-object-creator, page container dir, and lists objects in build order', () => {
+    const model = matrixModel()
+    const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
+    const req = buildPageBuilderRequest(unit, model, '/run', 1, { strategyTestRunDir: '/st' })
+    expect(req.openclaw.agentName).toBe('qa-object-creator')
+    expect(req.openclaw.args.label).toContain('1.2')
+    expect(req.openclaw.args.output_file).toBe('/run/objects/1.2/result.json')
+    expect(req.openclaw.env.QA_BROWSER_UNIT_ID).toBe('1.2')
+    // prompt names the dashboard, the page, build-order ids, parent containment, and save
+    const task = req.openclaw.args.task
+    expect(task).toContain('QA-BCED4819-TestBench')
+    expect(task).toContain('PS1_2')
+    expect(task).toMatch(/parent/i)
+    expect(task).toMatch(/PS1_2.*before|build order|containment order/i)
+    expect(task).toMatch(/save/i)
+  })
+  it('throws without strategyTestRunDir', () => {
+    const model = matrixModel()
+    const unit = pageBuildUnits(model)[0]
+    expect(() => buildPageBuilderRequest(unit, model, '/run', 0, {})).toThrow(/strategyTestRunDir/)
+  })
+})

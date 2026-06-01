@@ -188,6 +188,17 @@ export async function updateScenarioStatusInFile(mdPath, scenarioId, status) {
 }
 
 /**
+ * Pure: tick a matrix build-inventory row's Built column by object id.
+ * Matches `| <id> | <kind> | <parent> | ⏳ |` and replaces the glyph with ✅.
+ * No-op when the id is not present. Legacy prereq-row updaters are untouched.
+ */
+export function updateMatrixObjectRow(md, objectId) {
+  const escaped = objectId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`(\\| ${escaped} \\| [^|]+ \\| [^|]+ \\|) ⏳ (\\|)`, 'm')
+  return md.replace(pattern, '$1 ✅ $2')
+}
+
+/**
  * I/O: tick step-level checkboxes for one scenario block in test_progress.md.
  *
  * @param {string} mdPath               - Absolute path to test_progress.md

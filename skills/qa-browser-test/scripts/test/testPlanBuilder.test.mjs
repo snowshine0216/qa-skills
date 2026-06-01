@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '../lib/testPlanBuilder.mjs'
+
+const HERE_TPB = dirname(fileURLToPath(import.meta.url))
+const matrixFixture = () => JSON.parse(readFileSync(join(HERE_TPB, 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8'))
 
 const PARSED_PLAN = {
   title: 'BCIN-2681 Feature QA Plan',
@@ -320,5 +326,26 @@ describe('buildRewritePrompt — multi-env', () => {
     const prompt = buildRewritePrompt(PARSED_PLAN, MULTI_ENV_INFO, 'feedback', OPTS, null, '')
     expect(prompt).toContain('## Environment Pool')
     expect(prompt).toContain('{role.slot.url}')
+  })
+})
+
+const parsedPlan = { title: 'BCED-4819', scenarios: [] }
+
+describe('formatObjectsContext — matrix branch (via buildTestPlanPrompt)', () => {
+  it('emits a DB1 build inventory grouped by chapter → page', () => {
+    const prompt = buildTestPlanPrompt(parsedPlan, { project: 'BCED-4819' }, { strategyTestRunDir: '/st' }, matrixFixture(), '')
+    expect(prompt).toContain('## DB1 Build Inventory')
+    expect(prompt).toContain('QA-BCED4819-TestBench')
+    expect(prompt).toMatch(/Chapter 1.*Element \/ Value Filter/s)
+    expect(prompt).toContain('1.1') // page id
+    expect(prompt).toContain('S1_1')
+    // it does NOT emit the legacy flat tables for a matrix file
+    expect(prompt).not.toContain('### Standalone Files')
+  })
+  it('legacy objects_to_create still renders the two flat tables', () => {
+    const legacy = { strategy_objects: [{ name: 'A', object_type: 'dashboard', when_to_use: 'x' }], standalone_files: [] }
+    const prompt = buildTestPlanPrompt(parsedPlan, { project: 'X' }, { strategyTestRunDir: '/st' }, legacy, '')
+    expect(prompt).toContain('### Strategy Objects')
+    expect(prompt).toContain('| A | dashboard | x |')
   })
 })

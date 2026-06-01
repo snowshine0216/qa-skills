@@ -61,3 +61,18 @@ The file must use EXACTLY this structure (anchors are load-bearing — downstrea
 - Write steps as natural language instructions (not CLI syntax)
 - Write the output to the path specified in the task — the directory already exists, do not run mkdir
 - Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
+
+## sub-object-v1 (matrix) awareness
+
+When the dependency context is a `## DB1 Build Inventory` (chapter → page tree) rather than the
+two flat prerequisite tables, the run is a matrix run. In that case:
+
+- Write the Prerequisites section as the DB1 build inventory grouped by **chapter → page**
+  (one dashboard, objects nested via `parent`) — not the two flat tables.
+- Generate scenario sections in **chapter → page → operation** order. One scenario per
+  (page × operation), where operations are `Duplicate` / `Copy To` / `Format-preserve` (chapters
+  1–6) or `Copy Group` / `Move Group` / `Format-preserve` (chapters 7–8).
+- Scenario ids follow `c<chapter>p<page-minor>-<op-slug>` (e.g. `c1p1-duplicate`,
+  `c1p2-copy-to`, `c7p1-copy-group`).
+- The **Uses:** line references the page's object ids and names.
+- Keep `### scenario-…`/`**Status:**`/`**Uses:**`/`**Steps:**` anchors stable.

@@ -3,11 +3,17 @@
 // Input: { dashboards?, personal_views?, documents?, users?, strategy_objects?,
 //          standalone_files?, creation_invariants?, best_effort_setup_notes?,
 //          backward_compatibility_notes? }
-// Output: { standalone_files, strategy_objects, typed_index, seed_metadata, warnings }
+//   OR sub-object-v1 matrix: { schema_version: 'sub-object-v1', chapters[], objects[], … }
+// Output (legacy): { standalone_files, strategy_objects, typed_index, seed_metadata, warnings }
+// Output (matrix): { schema_version, chapters, objects, environment, conventions,
+//                    open_questions, deferred, source_matrix, feature, title, description,
+//                    strategy_objects:[], standalone_files:[], typed_index, seed_metadata, warnings:[] }
 //
 // All entries get `source: "seed"`. Rich typed categories are flattened into
 // strategy_objects[] with the correct object_type. Category-specific extras are
 // preserved under typed_payload so downstream stages that want them can read.
+
+import { isSubObjectV1 } from './subObjectV1.mjs'
 
 const TYPED_CATEGORIES = [
   ['dashboards', 'dashboard', ['documentID', 'shape', 'purpose']],
@@ -76,6 +82,32 @@ function passThroughStandaloneFile(entry, source) {
 }
 
 export function normalizeSeed(raw, issueKey) { // issueKey reserved for future use
+  if (isSubObjectV1(raw)) {
+    return {
+      schema_version: 'sub-object-v1',
+      feature: raw.feature,
+      title: raw.title,
+      description: raw.description,
+      environment: raw.environment,
+      source_matrix: raw.source_matrix,
+      conventions: raw.conventions,
+      deferred: raw.deferred,
+      open_questions: raw.open_questions,
+      chapters: raw.chapters,
+      objects: raw.objects,
+      // legacy arrays kept empty so id-keyed readers see no legacy entries
+      strategy_objects: [],
+      standalone_files: [],
+      typed_index: { dashboard: [], personal_view: [], document: [], user: [] },
+      seed_metadata: {
+        schema: 'sub-object-v1',
+        chapters_count: (raw.chapters || []).length,
+        objects_count: (raw.objects || []).length,
+      },
+      warnings: [],
+    }
+  }
+  // ----- existing legacy normalization below (unchanged) -----
   const warnings = []
   const seenAcrossCategories = new Map() // name → category
   let strategy_objects = []
