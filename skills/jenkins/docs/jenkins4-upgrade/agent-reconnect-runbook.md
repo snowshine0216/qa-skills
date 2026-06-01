@@ -59,6 +59,42 @@ ssh "$JENKINS_AGENT_SSH_USER@<host>" 'bash /tmp/relaunch-agent.sh "grid_node|<se
 
 ---
 
+## Blocker 3 — EnvInject `onOnline` error on every agent connect (post-JDK21)
+
+**Symptom (in `/computer/<agent>/log`):** the agent connects ("Agent successfully connected and online") but the controller log shows a stack trace from `EnvInjectComputerListener.onOnline`. On JDK21 it surfaces in escalating layers as flags are added:
+
+1. `java.lang.reflect.InaccessibleObjectException: ... does not "opens java.lang"` — agent JVM lacks `--add-opens`.
+2. After `--add-opens java.base/java.lang`: `... does not "opens java.lang.reflect"` (the `Field.modifiers` hack).
+3. After all `--add-opens`: `java.lang.IllegalAccessException: static final field has no write access: hudson.EnvVars.masterEnvVars/...putStatic` — **unfixable by flags**; the JVM forbids writing a `static final` field.
+
+**Root cause:** EnvInject's `EnvInjectComputerListener` propagates the controller's `EnvVars.masterEnvVars` (a `static final` map) onto each agent on connect. JDK17+ strong encapsulation + the static-final write ban make this impossible. Non-fatal (agent still connects), but it spams the log on every connect, fleet-wide.
+
+**Constraints:**
+- `jenkins-multijob-plugin` **depends on** `envinject` → cannot uninstall/disable the plugin.
+- `0` jobs use `EnvInjectJobProperty` → the master-env-vars-on-agent feature isn't needed here.
+- Even the current `envinject 2.926` still does this; updating is not a reliable fix.
+
+**Fix (applied 2026-06-01) — two parts:**
+
+1. **Agent JVM flags** (baseline hygiene for any reflection-using plugin on JDK21). `relaunch-agent.sh` now bakes these into every generated `connect-jdk21.sh`:
+   ```
+   --add-opens java.base/java.lang=ALL-UNNAMED
+   --add-opens java.base/java.lang.reflect=ALL-UNNAMED
+   --add-opens java.base/java.util=ALL-UNNAMED
+   ```
+2. **Remove just the broken extension** (keeps the plugin loaded for MultiJob). Live, reversible, no restart:
+   ```bash
+   node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci groovy --script \
+     'def el=jenkins.model.Jenkins.instance.getExtensionList(hudson.slaves.ComputerListener); \
+      el.findAll{it.class.name.contains("EnvInjectComputerListener")}.each{el.remove(it)}; \
+      println "remaining="+el.findAll{it.class.name.contains("EnvInject")}.collect{it.class.name}'
+   ```
+   Verify by forcing a reconnect: `getComputer("<agent>").disconnect(...)` → the agent auto-reconnects with a clean log.
+
+> ⚠️ **Durability:** the live `el.remove(...)` reverts on the next controller restart (the `@Extension` re-registers). To persist, drop an `init.groovy.d/disable-envinject-listener.groovy` into the container that runs the same removal at boot. Until then, re-run the Groovy one-liner after any `jenkins4` restart.
+
+---
+
 ## Agent fleet inventory (web_dossier_ci) — as fixed 2026-05-30
 
 | Node | Host | OS/arch | Access | Launch | Status after fix |

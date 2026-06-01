@@ -37,7 +37,10 @@ for entry in "$@"; do
   ( cd "$ADIR" && curl -fsS -m 120 -O "$CTRL/jnlpJars/agent.jar" ) \
     && echo "  agent.jar refreshed ($(wc -c < "$ADIR/agent.jar" | tr -d ' ') bytes)" \
     || { echo "  agent.jar DL FAILED -> skip"; continue; }
-  printf '#!/bin/bash\ncd "%s"\nnohup "%s" -jar agent.jar -url %s/ -secret %s -name "%s" -webSocket -workDir "%s" >> "%s/nohup-jdk21.out" 2>&1 &\n' \
+  # --add-opens: EnvInject's onOnline master-env-var setter uses reflection into
+  # java.base internals; Java 17+ strong encapsulation blocks it without these,
+  # throwing InaccessibleObjectException on every agent connect.
+  printf '#!/bin/bash\ncd "%s"\nnohup "%s" --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED -jar agent.jar -url %s/ -secret %s -name "%s" -webSocket -workDir "%s" >> "%s/nohup-jdk21.out" 2>&1 &\n' \
     "$ADIR" "$JAVA_BIN" "$CTRL" "$SECRET" "$NAME" "$WDIR" "$ADIR" > "$ADIR/connect-jdk21.sh"
   chmod +x "$ADIR/connect-jdk21.sh"
   if pkill -f "agent.jar.*-name $NAME" 2>/dev/null; then echo "  killed old proc"; else echo "  no old proc matched"; fi
