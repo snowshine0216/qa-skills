@@ -29,7 +29,10 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `54nav` | `env-523sfnijw6d27c3c` | `env-523sfnijw6d27c3c.kubeconfig` | `mci-54nav-dev.hypernow.microstrategy.com` |
 | `am299` | `env-68hgi1qx77vmlf38` | `env-68hgi1qx77vmlf38.kubeconfig` | `mci-am299-dev.hypernow.microstrategy.com` |
 | `yga50` | `env-2ukq4dq8kj59x8fw` | `env-2ukq4dq8kj59x8fw.kubeconfig` | `mci-yga50-dev.hypernow.microstrategy.com` |
-| `ywtn` | `env-9u04tp2pe646y7ag` | `env-9u04tp2pe646y7ag.kubeconfig` | `mci-ywtn-dev.hypernow.microstrategy.com` |
+| `yfwtn` | `env-9u04tp2pe646y7ag` | `env-9u04tp2pe646y7ag.kubeconfig` | `mci-yfwtn-dev.hypernow.microstrategy.com` |
+| `54kcg` | `env-smb00our579r08q9` | `env-smb00our579r08q9.kubeconfig` | `mci-54kcg-dev.hypernow.microstrategy.com` |
+| `ac4b2` | `env-4ehx2ylx9ulp9co0` | `env-4ehx2ylx9ulp9co0.kubeconfig` | `mci-ac4b2-dev.hypernow.microstrategy.com` |
+| `h7kzr` | `env-e45tfatj5belyziv` | `env-e45tfatj5belyziv.kubeconfig` | `mci-h7kzr-dev.hypernow.microstrategy.com` |
 
 All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`, `wix8a`, `o2fz9`, `am299`, etc.) or the full namespace name.
 
@@ -75,7 +78,10 @@ alias cainb='eks-use cainb'
 alias lod74='eks-use lod74'
 alias am299='eks-use am299'
 alias yga50='eks-use yga50'
-alias ywtn='eks-use ywtn'
+alias yfwtn='eks-use yfwtn'
+alias 54kcg='eks-use 54kcg'
+alias ac4b2='eks-use ac4b2'
+alias h7kzr='eks-use h7kzr'
 EOF
 
 source ~/.zshrc
