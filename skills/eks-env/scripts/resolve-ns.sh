@@ -29,7 +29,9 @@ resolve_ns() {
     54kcg|env-smb00our579r08q9) resolved="env-smb00our579r08q9" ;;
     ac4b2|env-4ehx2ylx9ulp9co0) resolved="env-4ehx2ylx9ulp9co0" ;;
     h7kzr|env-e45tfatj5belyziv) resolved="env-e45tfatj5belyziv" ;;
-    *) echo "Error: unknown namespace or alias '$input'. Valid aliases: u6btx, pq2sm, v85h4, wix8a, o2fz9, jlonq, pkb3f, 3mfe8, 9ahb2, cainb, lod74, 4stze, osk33, 54nav, am299, yga50, yfwtn, 54kcg, ac4b2, h7kzr" >&2; return 1 ;;
+    mtnd7|env-92ux75gfn2esv6zl) resolved="env-92ux75gfn2esv6zl" ;;
+    pqc3c|env-rbu1u1xg3lt4eqjv) resolved="env-rbu1u1xg3lt4eqjv" ;;
+    *) echo "Error: unknown namespace or alias '$input'. Valid aliases: u6btx, pq2sm, v85h4, wix8a, o2fz9, jlonq, pkb3f, 3mfe8, 9ahb2, cainb, lod74, 4stze, osk33, 54nav, am299, yga50, yfwtn, 54kcg, ac4b2, h7kzr, mtnd7, pqc3c" >&2; return 1 ;;
   esac
   echo "$resolved"
 }

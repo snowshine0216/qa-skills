@@ -33,8 +33,10 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `54kcg` | `env-smb00our579r08q9` | `env-smb00our579r08q9.kubeconfig` | `mci-54kcg-dev.hypernow.microstrategy.com` |
 | `ac4b2` | `env-4ehx2ylx9ulp9co0` | `env-4ehx2ylx9ulp9co0.kubeconfig` | `mci-ac4b2-dev.hypernow.microstrategy.com` |
 | `h7kzr` | `env-e45tfatj5belyziv` | `env-e45tfatj5belyziv.kubeconfig` | `mci-h7kzr-dev.hypernow.microstrategy.com` |
+| `mtnd7` | `env-92ux75gfn2esv6zl` | `env-92ux75gfn2esv6zl.kubeconfig` | `mci-mtnd7-dev.hypernow.microstrategy.com` |
+| `pqc3c` | `env-rbu1u1xg3lt4eqjv` | `env-rbu1u1xg3lt4eqjv.kubeconfig` | `mci-pqc3c-dev.hypernow.microstrategy.com` |
 
-All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`, `wix8a`, `o2fz9`, `am299`, etc.) or the full namespace name.
+All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`, `wix8a`, `o2fz9`, `am299`, `mtnd7`, `pqc3c`, etc.) or the full namespace name.
 
 ---
 
@@ -58,6 +60,7 @@ eks-aiconfig-v2()  { bash $EKS_SCRIPTS/set-aiconfig-v2.sh "$@"; }
 eks-sap()          { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
 eks-msireg()       { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
 eks-backup()       { bash $EKS_SCRIPTS/backup-to-s3.sh "$@"; }
+eks-backup-sso()   { bash $EKS_SCRIPTS/backup-sso-s3.sh "$@"; }
 eks-jfrog()        { bash $EKS_SCRIPTS/apply-jfrog-images.sh "$@"; }
 eks-clear-err()    { bash $EKS_SCRIPTS/clear-operator-error.sh "$@"; }
 eks-resume()       { bash $EKS_SCRIPTS/resume-monitoring.sh "$@"; }
@@ -82,6 +85,8 @@ alias yfwtn='eks-use yfwtn'
 alias 54kcg='eks-use 54kcg'
 alias ac4b2='eks-use ac4b2'
 alias h7kzr='eks-use h7kzr'
+alias mtnd7='eks-use mtnd7'
+alias pqc3c='eks-use pqc3c'
 EOF
 
 source ~/.zshrc
@@ -100,6 +105,8 @@ o2fz9                          # switch KUBECONFIG to env-bbgp86oxt9myb7h9
 cainb                          # switch KUBECONFIG to env-fa80od80v0elfksv
 lod74                          # switch KUBECONFIG to env-kozcqnp2we5nr1uk
 am299                          # switch KUBECONFIG to env-68hgi1qx77vmlf38
+mtnd7                          # switch KUBECONFIG to env-92ux75gfn2esv6zl
+pqc3c                          # switch KUBECONFIG to env-rbu1u1xg3lt4eqjv
 
 eks-version u6btx              # check version of u6btx env
 eks-update u6btx --revision 2  # same-version upgrade on u6btx
@@ -126,11 +133,29 @@ eks-gen-kubeconfig --cluster Cluster-CTC --server https://10.16.34.50:6443 \
 # Output: /Users/xuyin/Documents/Repository/eks/env-yi0xg96n.kubeconfig
 
 # Backup to S3 (see references/backup.md for full documentation)
+#
+# Two paths — pick by how you authenticate to S3:
+#
+# (a) eks-backup — in-cluster handler ships the tarball using a STATIC
+#     access-key/secret stored as a Kubernetes secret. Use when you have a
+#     long-lived IAM key pair.
 export BACKUP_ACCESS_KEY="YOUR_ACCESS_KEY"
 export BACKUP_SECRET_KEY="YOUR_SECRET_KEY"
 export BACKUP_S3_ENDPOINT="https://s3.us-east-1.amazonaws.com"
 export BACKUP_S3_BUCKET="mci-dev-backups"
 eks-backup o2fz9              # backup o2fz9 to S3 (requires kubeconfig + network access)
+
+# (b) eks-backup-sso — uses your LOCAL aws session (after `aws sso login`).
+#     No static secret. Submits a fileHandler-less MstrBackup (tarball made
+#     in-cluster, no upload), spawns a read-only helper pod, gzip-verifies the
+#     archive, then uploads pod->S3 via boto3 with your exported SSO creds
+#     (kubectl-exec streaming truncates multi-GB files, so the transfer runs
+#     cluster->S3, not through your laptop). Default bucket mci-dev-mstrbak,
+#     folder defaults to env_name (e.g. mci-pq2sm-dev). Size verified end-to-end.
+aws sso login                                  # establish the local session first
+eks-backup-sso pq2sm                           # -> s3://mci-dev-mstrbak/mci-pq2sm-dev/mci-pq2sm-dev-iserver-0-<ts>.tar.gz
+eks-backup-sso pq2sm --s3-url s3://mci-dev-mstrbak/mci-pq2sm-dev/   # explicit destination prefix
+eks-backup-sso pq2sm --bucket my-bucket --keep-cr                  # override bucket, retain the CR
 
 eks-migrate jlonq                 # config-only migration of jlonq from tanzu
 eks-migrate jlonq --mode full     # full migration including biweb
@@ -189,7 +214,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Apply config overrides (replicas, memory) | [references/config.md](references/config.md) |
 | Get passwords | [references/passwords.md](references/passwords.md) |
 | Debug OUTAGE / common failures | [references/debug.md](references/debug.md) |
-| Backup environment to S3 (web UI, API, kubectl) | [references/backup.md](references/backup.md) |
+| Backup environment to S3 — static-secret handler (`eks-backup`) and local AWS-SSO upload (`eks-backup-sso`) | [references/backup.md](references/backup.md) |
 | Script reference (get-version, use-ns, update-env, gen-kubeconfig) | [references/scripts.md](references/scripts.md) |
 | Enable MySQL ODBC 8.0 driver (install + odbc.ini + odbcinst.ini) | [references/mysql-odbc.md](references/mysql-odbc.md) |
 | Edit Library configOverride.properties (feature flags, service URLs) | [references/library-config-override.md](references/library-config-override.md) |

@@ -340,6 +340,72 @@ Uploading mstr-env-1teh4-iserver-0-2026-05-08-03_34_48.327155.tar.gz to s3://mci
 Upload complete: https://s3.us-east-1.amazonaws.com/mci-dev-backups/env-bbgp86oxt9myb7h9/mstr-env-1teh4-iserver-0-2026-05-08-03_34_48.327155.tar.gz
 ```
 
+## Alternative: upload with your local AWS SSO session (`backup-sso-s3.sh`)
+
+The flow above relies on the operator's **in-cluster handler job**, which ships
+the tarball using a **static** `ACCESS_KEY`/`SECRET_KEY` stored in the
+`s3-credentials` secret. That cannot use AWS SSO temporary credentials — they
+require a session token and expire hourly — and there is no place to inject one
+into the handler secret.
+
+When you authenticate locally with `aws sso login`, use `backup-sso-s3.sh`
+instead. It keeps the heavy tarball creation in the cluster and uploads with your
+SSO identity — but the data transfer runs **cluster → S3**, not through your
+machine, because a `kubectl exec ... cat` of a multi-GB tarball truncates near the
+end. Verified flow (pq2sm + u6btx, 2026-06-08):
+
+1. Preflight — `aws sts get-caller-identity` and `aws s3 ls s3://<bucket>/` must
+   succeed, so the run fails fast if the SSO session is missing/expired.
+2. Submit a **fileHandler-less** `MstrBackup` (`spec.backupTemplate: {}`). With no
+   handler the terminal status is `SUCCEEDED` and no `s3-credentials` secret is
+   needed. **Observed:** `status.backupResult.filePath` is **empty**, and the
+   tarball is **not** placed in `ContainerState/backup.tar.gz`. It stays in a
+   per-run working dir on the shared NFS PVC:
+   `<pvc>/<release>/logs/mstrbak-service/<backup-pod>/<release>-iserver-0-<ts>.tar.gz`.
+   The backup Job pod ends `Completed` (cannot be `exec`'d).
+3. Spawn a **read-only helper pod** that mounts the env NFS PVC. It reuses the
+   backup Job pod's image (the `mstrbak-service` image — ships `python3`+`boto3`)
+   and pull secret, disables istio injection, and **omits `fsGroup`** (an
+   `fsGroup` on a large NFS PVC triggers a slow recursive ownership change of the
+   whole env — use `fsGroupChangePolicy: OnRootMismatch` and a world-readable
+   644 tarball instead).
+4. Locate the newest `*-iserver-0-*.tar.gz` under the per-run logs dir, verify its
+   mtime ≥ submit time (refuse a stale tarball), read `env_name` from the adjacent
+   `mstrbak_backup_summary.json`, and run `gzip -t` for integrity.
+5. **boto3 multipart upload from the pod** to `s3://<bucket>/<env_name>/<object>`
+   using your exported SSO credentials (`aws configure export-credentials`),
+   then verify the uploaded `ContentLength` equals the source size.
+6. Delete the helper pod and (unless `--keep-cr`) the `MstrBackup` CR.
+
+```bash
+aws sso login                         # establish the local session
+eks-backup-sso pq2sm                  # -> s3://mci-dev-mstrbak/mci-pq2sm-dev/mci-pq2sm-dev-iserver-0-<ts>.tar.gz
+# or
+bash skills/eks-env/scripts/backup-sso-s3.sh pq2sm \
+  --s3-url s3://mci-dev-mstrbak/mci-pq2sm-dev/
+```
+
+Options / env:
+
+| Flag / env | Default | Purpose |
+|---|---|---|
+| `--s3-url s3://bucket/prefix/` | — | Exact destination prefix; the object name is appended. Overrides bucket+env_name. |
+| `--bucket NAME` / `BACKUP_S3_BUCKET` | `mci-dev-mstrbak` | Bucket when no `--s3-url`; folder defaults to `env_name`. |
+| `--region` / `BACKUP_S3_REGION` | `us-east-1` | AWS region for the boto3 client. |
+| `--image <img>` | (from backup Job pod) | Helper-pod image override if the Completed backup pod is already gone. |
+| `--keep-cr` | (deletes CR) | Retain the `MstrBackup` CR after upload. |
+
+**Notes:**
+- A fileHandler-less backup is accepted **even when the env is in
+  `SERVICE_DISRUPTION`** (e.g. a USL coordinator CrashLoop) as long as iserver-0
+  is healthy — the metadata/iServer/DB components back up independently of USL.
+- The on-PVC tarball is named after the pod (`<release>-iserver-0-<ts>.tar.gz`);
+  the upload renames it to the `env_name` convention
+  (`<env_name>-iserver-0-<ts>.tar.gz`) so it sits beside what the static-secret
+  handler produces.
+- The transfer goes cluster → S3 (one hop), uses your own SSO identity, and is
+  size-verified end to end. The helper pod mounts the PVC **read-only**.
+
 ## Important notes
 
 - **Backup name collision**: The script generates a unique name with timestamp (`backup-<namespace>-<YYYYMMDDHHMMSS>`) to avoid conflicts.
