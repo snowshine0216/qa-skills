@@ -61,6 +61,7 @@ eks-sap()          { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
 eks-msireg()       { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
 eks-backup()       { bash $EKS_SCRIPTS/backup-to-s3.sh "$@"; }
 eks-backup-sso()   { bash $EKS_SCRIPTS/backup-sso-s3.sh "$@"; }
+eks-migrate-nfs()  { bash $EKS_SCRIPTS/migrate-nfs.sh "$@"; }
 eks-jfrog()        { bash $EKS_SCRIPTS/apply-jfrog-images.sh "$@"; }
 eks-clear-err()    { bash $EKS_SCRIPTS/clear-operator-error.sh "$@"; }
 eks-resume()       { bash $EKS_SCRIPTS/resume-monitoring.sh "$@"; }
@@ -159,6 +160,11 @@ eks-backup-sso pq2sm --bucket my-bucket --keep-cr                  # override bu
 
 eks-migrate jlonq                 # config-only migration of jlonq from tanzu
 eks-migrate jlonq --mode full     # full migration including biweb
+
+eks-migrate-nfs pq2sm --to-sc nfs-client-provisioner-storage-class-103 --backup --dry-run  # preview NFS move
+eks-migrate-nfs pq2sm --to-sc nfs-client-provisioner-storage-class-103 --backup            # backup, recreate on NFS-103, restore
+eks-migrate-nfs pq2sm --to-sc nfs-client-provisioner-storage-class-103 \
+  --backup-s3 s3://mci-dev-mstrbak/mci-pq2sm-dev/<object>.tar.gz                            # reuse an existing backup
 ```
 
 ---
@@ -220,6 +226,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Edit Library configOverride.properties (feature flags, service URLs) | [references/library-config-override.md](references/library-config-override.md) |
 | Expose iserver & repository via NodePort + save to .env | [references/nodeport.md](references/nodeport.md) |
 | Tanzu → EKS migration (`migrate-from-tanzu.sh`) | [references/migrate-from-tanzu.md](references/migrate-from-tanzu.md) |
+| Migrate an env to a different NFS storage class (delete+recreate on new SC, restore from S3, keep DNS/configOverride/MySQL/JFrog settings) | [references/migrate-nfs.md](references/migrate-nfs.md) — `scripts/migrate-nfs.sh` |
 | Re-patch MySQL ODBC after pod restart/upgrade | `scripts/restore-mysql-odbc.sh` |
 | Enable SAP BW (sapjco3 driver + services entries) | [references/sap-bw.md](references/sap-bw.md) |
 | Re-patch SAP BW after pod restart/upgrade | `scripts/restore-sap-bw.sh` |
@@ -329,8 +336,41 @@ for symptoms, root cause, and verification steps.
 
 ---
 
+## Migrate to a different NFS storage class
+
+Move an env off a crowded/slow NFS onto another `nfs-client-provisioner-storage-class-*`,
+**keeping current settings** (version, JFrog images, build pin, DNS,
+`serviceConfigOverrides`, `volumePermissions`). Because a PVC's `storageClassName`
+is **immutable**, this is a delete + recreate restored from an S3 backup — old
+and new can't coexist in one namespace, so there is a **downtime window**.
+
+```bash
+aws sso login
+# Dry-run prints the plan + rendered manifest, touches nothing:
+eks-migrate-nfs pq2sm --to-sc nfs-client-provisioner-storage-class-103 --backup --dry-run
+# Real run: backup -> set old PV Retain -> confirm -> delete CR/PVC/record -> recreate -> wait RUNNING:
+eks-migrate-nfs pq2sm --to-sc nfs-client-provisioner-storage-class-103 --backup
+# Or reuse a verified backup object instead of making a new one:
+eks-migrate-nfs pq2sm --to-sc nfs-client-provisioner-storage-class-103 \
+  --backup-s3 s3://mci-dev-mstrbak/mci-pq2sm-dev/<object>.tar.gz
+```
+
+`migrate-nfs.sh` captures the CR + configOverride + odbc.ini + secrets to
+`$EKS_DIR/<namespace>-nfs-migrate/`, flips the old PV to `Retain` (so its data
+survives as a rollback source), gates on a typed confirmation, then deletes the
+CR → PVC → leftover `MstrEnvironmentRecord`, renders a clean manifest via
+`scripts/lib/render-recreate-yaml.py` (keeps the whole spec, swaps
+`storageClassName` + `restoreFrom`, drops `internalRevision`/status), applies it,
+and prints the post-restore reapply checklist (MySQL driver/DSN,
+`configOverride`, NodePorts, SAP). **Two safety nets**: the verified S3 backup
+and the retained old PV. After verifying the new env, delete the retained PV to
+reclaim space. Full playbook + gotchas: [references/migrate-nfs.md](references/migrate-nfs.md).
+
+---
+
 ## Notes
 - **iserver deploy requirements**: always include `replicas: 1` and `memory: 32Gi` limit in `serviceConfigOverrides` when creating or recreating an environment — the cluster cannot sustain more than one iserver replica and needs the full 32 Gi to avoid OOM kills.
+- **NFS storage-class migration** (`eks-migrate-nfs` / [references/migrate-nfs.md](references/migrate-nfs.md)): `storageClassName` is immutable, so moving NFS = delete + recreate restored from S3 (downtime; old+new can't share a namespace). Key gotchas: (1) **delete the shared `-persistent-storage` PVC** after deleting the CR — the operator finalizer leaves it, and reusing it keeps the old NFS; (2) **"Environment record already exists, clean it first"** — a persistent `MstrEnvironmentRecord` CR (empty `deletionTimestamp`; `TERMINATED` is a printer-column, not a real delete) survives CR deletion and the webhook blocks recreate until you `kubectl delete mstrenvironmentrecord <ns>`; (3) **DNS is preserved** — MetalLB (pool `10.16.35.0/23`) allocates lowest-free, so the freed LB IP is almost always re-assigned to the recreate; the CRD has no `loadBalancerIP` to pin it, so verify after and ask admin to re-point only if it raced; (4) set the **old PV to `Retain` before** deleting the PVC so its data survives as a rollback source; (5) **back up in-cluster** (`eks-backup-sso` boto3 pod) — `kubectl exec cat`/`kubectl cp` of a multi-GB tarball off NFS is apiserver-throttled and silently truncates (rc=0, short file); (6) the backup does NOT restore the custom MySQL driver dir, warehouse DSN, or Library `configOverride.properties` — reapply those after RUNNING.
 - `@` is not valid in Kubernetes label values — encode as `_at_` (e.g. `xuyin_at_strategy.com`).
 - The admission webhook (`mstr-env-validate.v1beta1.k8s`) blocks spec changes while `PROVISIONING` — always wait for `RUNNING` before patching.
 - `replica` (singular) is rejected by the CRD — use `replicas` (plural).
