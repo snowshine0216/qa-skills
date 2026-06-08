@@ -8,12 +8,24 @@ Enable SAP BW connectivity on an EKS iserver pod. Reference: [Confluence: How to
 |---|---|---|---|
 | `sapjco3.jar` | `/opt/mstr/ContainerState/iServer/customized_drivers/` | PVC ✅ | **None** — persists |
 | `libsapjco3.so` | `/opt/mstr/ContainerState/iServer/customized_drivers/` | PVC ✅ | **None** — persists as source |
-| `MSIReg.reg` (JCO classpath) | `/opt/mstr/ContainerState/iServer/MSIReg.reg` | PVC ✅ | **None** — persists |
+| `MSIReg.reg` JCO classpath | per-pod `…/iServer/<pod>/MSIReg.reg` **+** `…/iServer/MSIReg.reg.template` | PVC ✅ | **Re-point** per-pod + template; the workdir copy regenerates from them — see [Which MSIReg.reg the server actually reads](#which-msiregreg-the-server-actually-reads) |
 | `services` backup | `/opt/mstr/ContainerState/iServer/services` | PVC ✅ | **None** — reference copy |
 | `libsapjco3.so` (active) | `/opt/mstr/MicroStrategy/install/lib/` | Image FS ❌ | **Must re-copy from PVC** |
 | `/etc/services` entries | `/etc/services` (runtime) | Image FS ❌ | **Must re-patch** |
 
-**TL;DR**: After every upgrade or pod restart, `restore-sap-bw.sh` copies `libsapjco3.so` from PVC to image FS and re-patches `/etc/services` — **no local driver files needed** after initial setup.
+**TL;DR**: After every upgrade or pod restart, `restore-sap-bw.sh` re-points the JCO classpath in the per-pod + template `MSIReg.reg` (reloading the iserver if the loaded copy is stale), copies `libsapjco3.so` from PVC to image FS, and re-patches `/etc/services` — **no local driver files needed** after initial setup.
+
+### Which MSIReg.reg the server actually reads
+
+There are **three** `MSIReg.reg` copies in the iserver container, and editing the wrong one silently does nothing (the JCO bridge keeps loading the image's bundled `install/jar/sapjco3.jar`, which can then be too new for your `libsapjco3.so` → *"Native library sapjco3 is too old"*):
+
+| Copy | Path | Role |
+|---|---|---|
+| per-pod | `/opt/mstr/ContainerState/iServer/<pod>/MSIReg.reg` (the "**MS&lt;pod&gt;**" dir) | PVC source of truth |
+| template | `/opt/mstr/ContainerState/iServer/MSIReg.reg.template` | PVC regen source |
+| workdir | `/opt/mstr/MicroStrategy/MSIReg.reg` | image-FS copy **MSTRSvr actually loads** |
+
+The workdir copy is **regenerated from the per-pod copy + template on every pod start**, and MSTRSvr loads it into memory at startup. So the durable fix is to patch the **per-pod copy + template** (not the unused `…/iServer/MSIReg.reg`), then restart so the registry reloads. `restore-sap-bw.sh` does this automatically. Reference: [How to Connect to SAP BW in Container (TPAC 5365923851)](https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/5365923851).
 
 ---
 
@@ -39,10 +51,17 @@ KUBECONFIG="$KC" kubectl cp "$SAP_DIR/libsapjco3.so" "$NS/$POD:/opt/mstr/Contain
 # 3. Copy libsapjco3.so to image FS (active for this pod session)
 KUBECONFIG="$KC" kubectl cp "$SAP_DIR/libsapjco3.so" "$NS/$POD:/opt/mstr/MicroStrategy/install/lib/libsapjco3.so" -c "$CTR"
 
-# 3. Update MSIReg.reg to point JCO Ver.3 classpath at PVC-backed jar
-KUBECONFIG="$KC" kubectl exec -n "$NS" "$POD" -c "$CTR" -- \
-  sed -i 's|"Additional ClassPath"="/opt/mstr/MicroStrategy/install/jar/sapjco3.jar"|"Additional ClassPath"="/opt/mstr/ContainerState/iServer/customized_drivers/sapjco3.jar"|g' \
-  /opt/mstr/ContainerState/iServer/MSIReg.reg
+# 3. Point the JCO classpath at the PVC-backed jar in the PVC-resident MSIReg
+#    sources (per-pod copy + template). NOT /opt/mstr/ContainerState/iServer/MSIReg.reg
+#    — the server does not read that one. The workdir copy MSTRSvr loads regenerates
+#    from these on the next start. We rewrite every install/jar/sapjco3.jar ref (the
+#    JCO "Additional ClassPath" key AND the JDBCBridge base classpath) so the image's
+#    bundled sapjco3.jar can't win on the classpath.
+for REG in "/opt/mstr/ContainerState/iServer/$POD/MSIReg.reg" \
+           "/opt/mstr/ContainerState/iServer/MSIReg.reg.template"; do
+  KUBECONFIG="$KC" kubectl exec -n "$NS" "$POD" -c "$CTR" -- \
+    sed -i 's|/opt/mstr/MicroStrategy/install/jar/sapjco3.jar|/opt/mstr/ContainerState/iServer/customized_drivers/sapjco3.jar|g' "$REG"
+done
 
 # 4. Save a services file with sapms entries to PVC (backup / reference)
 KUBECONFIG="$KC" kubectl exec -n "$NS" "$POD" -c "$CTR" -- bash -c '
@@ -76,10 +95,13 @@ KUBECONFIG="$KC" kubectl delete pod "$POD" -n "$NS"
 bash skills/eks-env/scripts/restore-sap-bw.sh u6btx
 ```
 
-This:
-1. Copies `libsapjco3.so` from `/Users/xuyin/Documents/Repository/sap-driver/` to image FS
-2. Appends sapms entries to `/etc/services` (idempotent)
-3. Deletes the iserver pod so it restarts with the library loaded
+This (idempotent):
+1. Ensures `sapjco3.jar` + `libsapjco3.so` are on the PVC (copies from the local driver dir if missing)
+2. Re-points the JCO classpath to the PVC jar in the **per-pod** `MSIReg.reg` + the **template** (the durable sources the workdir copy regenerates from)
+3. Restarts the iserver **only if** the loaded (workdir) registry is still stale, so the new classpath is read into memory
+4. Re-stages the image-FS bits **after** the restart — copies `libsapjco3.so` to `install/lib` and appends sapms entries to `/etc/services`
+
+> **Why the restart is conditional + last:** the image-FS `libsapjco3.so` and `/etc/services` are wiped by a pod restart, so they must be staged on the *running* pod after any restart — staging them before a restart (the old behavior) silently lost them.
 
 Custom driver dir:
 
@@ -121,8 +143,8 @@ KUBECONFIG="$KC" kubectl exec -n "$NS" "$POD" -c "$CTR" -- ls -lh /opt/mstr/Cont
 # Check libsapjco3.so (image FS)
 KUBECONFIG="$KC" kubectl exec -n "$NS" "$POD" -c "$CTR" -- ls -lh /opt/mstr/MicroStrategy/install/lib/libsapjco3.so
 
-# Check MSIReg.reg JCO classpath
-KUBECONFIG="$KC" kubectl exec -n "$NS" "$POD" -c "$CTR" -- grep -A2 "JCO Ver.3" /opt/mstr/ContainerState/iServer/MSIReg.reg
+# Check MSIReg.reg JCO classpath in the copy MSTRSvr actually loads (the workdir copy)
+KUBECONFIG="$KC" kubectl exec -n "$NS" "$POD" -c "$CTR" -- grep -A2 "JCO Ver.3" /opt/mstr/MicroStrategy/MSIReg.reg
 
 # Check /etc/services sapms entries
 KUBECONFIG="$KC" kubectl exec -n "$NS" "$POD" -c "$CTR" -- grep "sapms" /etc/services
