@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.15.13.2] - 2026-06-09
+
+### Changed
+- **`strategy-test`: split `domain-skills/library/selector-catalog.md` (286 → 164 lines)**
+  into an entry-point file plus a `selector-catalog/` sub-folder, mirroring the existing
+  `dashboard-authoring/` pattern so every file stays within the ~200-line guideline. The parent
+  keeps the 5-subtype map, source-bind, Style picker, the canonical 3-step target-bind, FilterBox
+  deletion, and the 26.07 product gaps; three deep-dive topics were promoted: `vis-as-filter.md`
+  (a regular viz as a filter source + the `ut521` LAYERS signal), `advanced-subtypes.md`
+  (Attribute/Metric · Panel · Parameter bind-with-data), and `relocation.md` (Duplicate / Copy
+  To / Move + format/target preservation). Added a `selector-catalog/README.md` index and rewired
+  every inbound link (`dashboard-authoring/panel-stack.md`, the `information-window.md`
+  target-binding anchor, `library/README.md`, `SKILL.md`). Content relocated 1:1 — no findings
+  reworded or dropped; all file + anchor links verified.
+
 ## [0.15.13.1] - 2026-06-01
 
 ### Changed

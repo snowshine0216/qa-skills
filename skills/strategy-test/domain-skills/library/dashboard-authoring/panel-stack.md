@@ -102,7 +102,7 @@ playwright-cli --raw eval '() => { const s=document.querySelector(".mstrmojo-Pan
 | inside the stack it targets | that same stack (circular) | ✗ `targeted inactive`, Apply disabled |
 | inside Panel Stack A's panel | an OUTSIDE / page-level stack | ✗ `targeted inactive`, Apply disabled |
 
-A stack also accepts only ONE controlling selector. To insert a selector as a SIBLING of an inner stack (not nested inside it), select the panel's OWN grid before inserting — selecting the inner stack nests the selector INSIDE it (circular). See [../selector-catalog.md](../selector-catalog.md) § "Attribute/Metric · Panel · Parameter selectors".
+A stack also accepts only ONE controlling selector. To insert a selector as a SIBLING of an inner stack (not nested inside it), select the panel's OWN grid before inserting — selecting the inner stack nests the selector INSIDE it (circular). See [../selector-catalog/advanced-subtypes.md](../selector-catalog/advanced-subtypes.md) § "Attribute/Metric · Panel · Parameter selectors".
 
 Tabs are at `.mstrmojo-VITab` (text `Panel 1`, `Panel 2`, …). The active tab carries class `mstrmojo-VITab unselectable  selected`. Switching panels = pixel-click on the tab. Tab labels are editable via dblclick (class `.mstrmojo-EditableLabel.hasEditableText`).
 
@@ -189,7 +189,7 @@ playwright-cli --raw eval '() => {
 
 ## Duplicate / Copy To a Panel Selector (BCED-4819, 26.07)
 
-The generic selector copy/duplicate contract is in [../selector-catalog.md](../selector-catalog.md) § "Duplicate / Copy To / Move". Panel-Selector- and stack-structural specifics:
+The generic selector copy/duplicate contract is in [../selector-catalog/relocation.md](../selector-catalog/relocation.md) § "Duplicate / Copy To / Move". Panel-Selector- and stack-structural specifics:
 
 - **Page-level Panel Selector Duplicate** clones onto the **same free-form page** as a page-level sibling (NOT nested into the stack); on an Auto page it reflows. The duplicate is born **un-targeted** (renders `Select Target`); the original keeps its LinkBar + target binding — no silent retarget.
 - **Page-level Panel Selector Copy to** submenu = current-chapter pages (current excluded) + `New Page` + other chapters + `New Chapter`. The copy **remaps** only if the destination already holds a **compatible Panel Stack** (existing-page copy renders the LinkBar, `.btn-select-targets` removed); it is **cleared** on `New Page` / `New Chapter` (no stack to remap to). A **lone** Panel Selector Copy to never co-copies its target stack, so the remap branch fires only via an existing compatible stack — or via Group Copy.
