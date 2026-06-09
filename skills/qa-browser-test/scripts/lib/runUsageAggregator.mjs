@@ -1,6 +1,7 @@
-import { readFile, readdir } from 'node:fs/promises'
+import { readFile, readdir, writeFile, mkdir, access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseAgentUsageBlock } from '../../../../lib/cost-tracker/usageParser.mjs'
+import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
 
 const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
 const SCOPE_SUBAGENT_AGGREGATE = 'subagent_aggregate'
@@ -17,6 +18,15 @@ function emptyTotals() {
     usd_estimate: 0,
     tokens_source: 'not_reported',
   }
+}
+
+// Pure: collapse the set of per-sidecar tokens_source labels into a single run-level label.
+export function runLevelTokensSource(sources) {
+  if (sources.size === 0) return 'not_reported'
+  if (sources.size === 1 && sources.has('estimated_chars_div_4')) return 'estimated'
+  if ([...sources].every(s => s === 'estimator_skipped' || s === 'not_reported')) return 'not_reported'
+  if ([...sources].every(s => s === 'estimated_backfill')) return 'estimated_backfill'
+  return 'mixed'
 }
 
 async function readJsonFile(path, fallback) {
@@ -98,7 +108,113 @@ async function expectedScenarioKeys(runDir) {
   return (task?.scenarios || []).map(s => `scenario:${s.id}`)
 }
 
+// Pure: decide which expected keys need a backfill sidecar written.
+// Returns an array of { key, kind, unitId } for each key that:
+// - is in expectedKeys
+// - is NOT already in existingSidecarKeys
+// - has a result on disk (hasResult returns true)
+export function planUsageBackfill({ expectedKeys, existingSidecarKeys, hasResult }) {
+  return expectedKeys
+    .filter(key => !existingSidecarKeys.has(key) && hasResult(key))
+    .map(key => {
+      const colonIdx = key.indexOf(':')
+      const kind = key.slice(0, colonIdx)
+      const unitId = key.slice(colonIdx + 1)
+      return { key, kind, unitId }
+    })
+}
+
+async function fileExists(path) {
+  try { await access(path); return true } catch { return false }
+}
+
+function buildBackfillSidecar({ kind, unitId, resultText }) {
+  const inputTokens = estimateTokensFromText(resultText)
+  const outputTokens = 0
+  const { usd } = estimateUsdCost({ inputTokens, outputTokens, model: 'claude-opus-4' })
+  const idField = kind === 'scenario' ? 'scenario_id' : 'object_name'
+  return {
+    [idField]: unitId,
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    cache_read_tokens: 0,
+    cache_creation_tokens: 0,
+    tool_uses: 0,
+    duration_ms: 0,
+    usd_estimate: usd,
+    tokens_source: 'estimated_backfill',
+    rate_source: 'fallback_opus',
+  }
+}
+
+function containerDirForKey(runDir, kind, unitId) {
+  if (kind === 'scenario') return join(runDir, 'scenarios', unitId)
+  if (kind === 'object') return join(runDir, 'objects', unitId)
+  return join(runDir, 'test-data', unitId)
+}
+
+// I/O edge: write missing usage.json sidecars for units that have a committed result but no sidecar.
+// Never overwrites an existing usage.json. Only writes if result.json exists (unit actually ran).
+// Returns the expected keys so the caller can reuse them without re-reading task.json/objects_to_create.json.
+// Best-effort: a per-unit write failure (EACCES/ENOSPC) is swallowed — the sidecar stays missing and is
+// counted as a coverage gap, which never breaks aggregation (previously a pure read).
+export async function backfillMissingUsageSidecars({ runDir, writeSidecar = defaultWriteSidecar }) {
+  const expectedKeys = [
+    ...await expectedUnitKeys(runDir),
+    ...await expectedScenarioKeys(runDir),
+  ]
+  if (expectedKeys.length === 0) return expectedKeys
+
+  // Collect which keys already have sidecars on disk
+  const existingKeys = new Set()
+  for (const { key } of await collectJsonSidecars(runDir)) {
+    existingKeys.add(key)
+  }
+
+  // Use planUsageBackfill pure planner to get candidates needing sidecars;
+  // the predicate keeps only scenario/object keys (standalone has no result.json convention),
+  // and the async disk checks below confirm result.json exists and usage.json is still absent.
+  const plan = planUsageBackfill({
+    expectedKeys,
+    existingSidecarKeys: existingKeys,
+    hasResult: key => key.startsWith('scenario:') || key.startsWith('object:'),
+  })
+
+  for (const { kind, unitId } of plan) {
+    const dir = containerDirForKey(runDir, kind, unitId)
+    const resultPath = join(dir, 'result.json')
+    const usagePath = join(dir, 'usage.json')
+    const [hasResult, alreadyExists] = await Promise.all([
+      fileExists(resultPath),
+      fileExists(usagePath),
+    ])
+    if (!hasResult || alreadyExists) continue
+
+    let resultText = ''
+    try { resultText = await readFile(resultPath, 'utf8') } catch { continue }
+
+    const sidecar = buildBackfillSidecar({ kind, unitId, resultText })
+    try {
+      await writeSidecar({ dir, usagePath, sidecar })
+    } catch {
+      // Best-effort: read-only mount, ENOSPC, etc. Leave the sidecar missing (coverage gap) and move on.
+      continue
+    }
+  }
+
+  return expectedKeys
+}
+
+async function defaultWriteSidecar({ dir, usagePath, sidecar }) {
+  await mkdir(dir, { recursive: true })
+  await writeFile(usagePath, JSON.stringify(sidecar, null, 2), 'utf8')
+}
+
 export async function aggregateRunUsage({ runDir }) {
+  // Backfill missing per-unit sidecars before aggregating (idempotent — never overwrites existing).
+  // Reuse the expected keys it computed so we don't re-read task.json/objects_to_create.json.
+  const expectedKeys = await backfillMissingUsageSidecars({ runDir })
+
   const totals = emptyTotals()
   const capturedKeys = []
   const missingKeys = []
@@ -117,15 +233,9 @@ export async function aggregateRunUsage({ runDir }) {
     capturedKeys.push(key)
   }
 
-  function runLevelTokensSource(sources) {
-    if (sources.size === 0) return 'not_reported'
-    if (sources.size === 1 && sources.has('estimated_chars_div_4')) return 'estimated'
-    if ([...sources].every(s => s === 'estimator_skipped' || s === 'not_reported')) return 'not_reported'
-    return 'mixed'
-  }
   totals.tokens_source = runLevelTokensSource(sidecarSources)
   const seen = new Set(capturedKeys)
-  for (const key of [...await expectedUnitKeys(runDir), ...await expectedScenarioKeys(runDir)]) {
+  for (const key of expectedKeys) {
     if (!seen.has(key)) missingKeys.push(key)
   }
 
@@ -144,9 +254,9 @@ export async function aggregateRunUsage({ runDir }) {
     markdownTokensAdded = true
   }
 
-  // If markdown captures added tokens but are not reflected in input/output/usd,
-  // the run-level source is no longer purely 'estimated' — mark it 'mixed'.
-  if (markdownTokensAdded && totals.tokens_source === 'estimated') {
+  // If markdown captures added tokens but are not reflected in input/output/usd, the run-level
+  // source is no longer a single pure estimator label ('estimated' or 'estimated_backfill') — mark it 'mixed'.
+  if (markdownTokensAdded && (totals.tokens_source === 'estimated' || totals.tokens_source === 'estimated_backfill')) {
     totals.tokens_source = 'mixed'
   }
 
