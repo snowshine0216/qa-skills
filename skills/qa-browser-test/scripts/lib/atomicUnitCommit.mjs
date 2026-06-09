@@ -34,7 +34,7 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
   }
 
   const rawErrors = result.errors ?? []
-  const canonicalErrors = normalizeErrors(result.errors)
+  const canonicalErrors = normalizeErrors(rawErrors)
   // WARN only for codes coerced on THIS pass (the raw code differs from the canonical).
   // original_code persists on disk after the first commit, so it cannot be the warn trigger
   // — otherwise every re-commit of an already-coerced unit would re-warn spuriously.
