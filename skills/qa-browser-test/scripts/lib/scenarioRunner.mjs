@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
-import { screenshotBlock } from './unitPromptBlocks.mjs'
+import { screenshotBlock, transientErrorsBlock } from './unitPromptBlocks.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
@@ -196,6 +196,8 @@ ${buildPlaywrightSkillRef(envInfo, headless)}
 ${formatSteps(steps)}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
+${transientErrorsBlock()}
+
 ## Instructions
 
 For each step:

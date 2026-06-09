@@ -321,7 +321,23 @@ This skill reuses a single `playwright-cli` named session across every Stage 5 o
 | `QA_BROWSER_PW_SESSION` | Shared session name, injected by orchestrator. Subagents read but never write it. |
 | `PLAYWRIGHT_CLI_SESSION` | Set by the bootstrap snippet inside each subagent so bare `playwright-cli` targets the shared session. |
 
-> Sequential dispatch: Stage 5 and Stage 6 each run subagents one at a time, so there is no contention on the shared session. Do not parallelize Stage 6 without re-evaluating this contract.
+> **Sequential dispatch (STRICT CONTRACT):** Stage 5 and Stage 6 each dispatch subagents one at a time. There is no contention on the shared session because only one subagent runs at a time. **Do NOT parallelize Stage 6 without re-evaluating this contract end-to-end.** The shared session is not safe for concurrent access — parallel lanes would produce interleaved navigation state, corrupted editor edits, and conflicting findings. The BCED-4819 parallel run was operator-driven OUTSIDE this skill; it is NOT the model here.
+
+### Stage 6 Preflight Warm-Up
+
+Before dispatching the first Stage 6 scenario subagent, the orchestrator must run the **Stage 6 preflight** once. The preflight is built by `buildSessionPreflightBlock()` in `scripts/lib/sessionBootstrap.mjs`.
+
+The preflight:
+1. **Ensures the shared session is alive** (same open/reuse logic as the per-unit bootstrap).
+2. **Detects a login page and authenticates** per `skills/strategy-test/interaction-skills/login.md` — so login cost is paid once up front, not by whichever scenario runs first.
+3. **Navigates to the dashboard `/edit` URL** so the editor is loaded before any scenario runs.
+4. **Asserts the authoring toolbar canvas node is present** via `playwright-cli eval`; exits non-zero with a clear message if absent.
+
+**Fail fast:** if the preflight exits non-zero, do NOT proceed with Stage 6 scenario dispatch. The dashboard editor is not ready. Fix the URL, auth, or environment issue before re-running.
+
+The preflight uses the selector `[data-feature-id^="authoring-toolbar"]` (default) as the canvas-ready signal. This is the most stable indicator that the Library 26.07 dashboard editor is fully mounted — documented in `domain-skills/library/dashboard-authoring/insert-toolbar.md`. Pass `canvasSelector` to override for non-Library surfaces.
+
+The `dashboardUrl` (full `/edit` URL) must be supplied by the orchestrator from `objects_to_create.json` or run context. If unavailable, the emitted snippet contains a clearly-marked `DASHBOARD_EDIT_URL` placeholder. Builder: `buildSessionPreflightBlock({ headless, dashboardUrl, canvasSelector })` in `scripts/lib/sessionBootstrap.mjs`.
 
 ## Cost Tracking
 
