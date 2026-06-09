@@ -6,6 +6,7 @@ import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs
 import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath } from './unitContainer.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from './objectsManifest.mjs'
 import { normalizeTiming } from './normalizeTiming.mjs'
+import { normalizeErrors } from './errorCodes.mjs'
 import { reconcileFromDisk } from './reconciler.mjs'
 import { auditScreenshots } from './screenshotAuditor.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
@@ -32,12 +33,29 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     throw err
   }
 
+  const rawErrors = result.errors ?? []
+  const canonicalErrors = normalizeErrors(result.errors)
+  // WARN only for codes coerced on THIS pass (the raw code differs from the canonical).
+  // original_code persists on disk after the first commit, so it cannot be the warn trigger
+  // — otherwise every re-commit of an already-coerced unit would re-warn spuriously.
+  const coercedThisPass = canonicalErrors.filter((e, i) => e.original_code !== undefined && rawErrors[i]?.code !== e.code)
+  if (coercedThisPass.length > 0) {
+    const summary = coercedThisPass.map(e => `${e.original_code}→${e.code}`).join(', ')
+    console.warn(`[atomicUnitCommit] error codes coerced for ${unitId}:`, summary)
+  }
+  // WRITE back only when the normalized errors differ from disk, so reconcileFromDisk and
+  // auditScreenshots see canonical codes without churning result.json on every re-commit.
+  const errorsChanged = JSON.stringify(result.errors) !== JSON.stringify(canonicalErrors)
+  if (errorsChanged) {
+    await writeJsonAtomic(unitResultPath(containerDir), { ...result, errors: canonicalErrors })
+  }
+
   if (kind === 'object') {
     let manifest = await readObjectsManifest(runDir)
     if (manifest) {
       manifest = updateEntryStatus(manifest, unitId, {
         status: result.status,
-        errors: result.errors || [],
+        errors: canonicalErrors,
         result_path: `objects/${unitId}/result.json`,
         last_attempt_at: result.completed_at ?? nowIso(),
         attempts: attempt,

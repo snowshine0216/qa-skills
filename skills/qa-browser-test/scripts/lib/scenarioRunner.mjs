@@ -17,6 +17,7 @@ import { screenshotBlock } from './unitPromptBlocks.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
+import { ERROR_CODES } from './errorCodes.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -237,6 +238,12 @@ Write your results as:
 3. Screenshots saved to the screenshots directory${outputDir ? ` at \`${join(outputDir, 'screenshots', scenario.id)}/\`` : ''}.
 ${outputDir ? `\nIMPORTANT: First run \`mkdir -p ${outputDir}\` via Bash to ensure the output directory exists. Write all output files to \`${outputDir}/\` using absolute paths.\n` : ''}
 Output a JSON summary:
+
+Allowed values for \`errors[].code\` — choose EXACTLY ONE per error:
+${ERROR_CODES.map(c => `  - \`${c}\``).join('\n')}
+
+Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
+
 \`\`\`json
 {
   "scenario_id": "${scenario.id}",
@@ -248,8 +255,9 @@ Output a JSON summary:
   "errors": [
     {
       "component": "step-3",
-      "code": "",
-      "message": "...",
+      "code": "OPERATION_ABSENT",
+      "detail": "Move To menu absent on grouped visualization",
+      "message": "The Move To option was not present in the right-click context menu when a grouped viz was selected.",
       "screenshot": "scenarios/${scenario.id}/screenshots/047-step3-fail.png",
       "captured_at": "<ISO-8601>"
     }

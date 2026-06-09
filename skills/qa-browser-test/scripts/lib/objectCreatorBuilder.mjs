@@ -4,6 +4,7 @@ import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir }
 import { screenshotBlock } from './unitPromptBlocks.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
+import { ERROR_CODES } from './errorCodes.mjs'
 
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
   const { strategyTestRunDir, headless = true } = opts
@@ -62,6 +63,11 @@ On success, write JSON like:
 }
 \`\`\`
 
+Allowed values for \`errors[].code\` — choose EXACTLY ONE per error:
+${ERROR_CODES.map(c => `- \`${c}\``).join('\n')}
+
+Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
+
 On partial success (e.g., container created but components failed), write:
 
 \`\`\`json
@@ -71,7 +77,8 @@ On partial success (e.g., container created but components failed), write:
   "errors": [
     {
       "component": "<which component>",
-      "code": "<error code or empty>",
+      "code": "OPERATION_ABSENT",
+      "detail": "Save button absent after panel creation",
       "message": "<short reason>",
       "screenshot": "objects/${obj.name}/screenshots/NNN-<slug>.png",
       "captured_at": "<ISO-8601>"
@@ -178,7 +185,7 @@ Write JSON listing each object's outcome:
 }
 \`\`\`
 
-Mark the page \`partial\` if any object failed; record per-object errors with the \`{ component, code, message, screenshot, captured_at }\` shape. Failed objects keep \`created:false\` for resume.
+Mark the page \`partial\` if any object failed; record per-object errors with the \`{ component, code, detail, message, screenshot, captured_at }\` shape where \`code\` is one of: ${ERROR_CODES.join(', ')}. Put the specific symptom in \`detail\`. Failed objects keep \`created:false\` for resume.
 `
 }
 

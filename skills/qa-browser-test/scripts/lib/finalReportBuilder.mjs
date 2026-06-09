@@ -1,6 +1,7 @@
 // Pure: prompt + spawn-manifest builders for the final_report stage.
 
 import { join } from 'node:path'
+import { ERROR_CODES } from './errorCodes.mjs'
 
 export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
@@ -73,8 +74,15 @@ To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stag
 ## Failures
 (one subsection per fail/blocked scenario; cite screenshot paths if present)
 
+Group failures by the canonical \`errors[].code\` value from each scenario's result.json.
+The canonical error-code enum is: ${ERROR_CODES.join(', ')}.
+Emit one sub-group per code that appears; within each sub-group list the affected scenarios.
+If a scenario has no errors[] use code OTHER. Do NOT invent groupings outside this enum.
+
 ## Aggregated Product Findings
 (group findings from cost_report.json (if available) plus per-scenario observations into 3-7 top-level findings; deduplicate)
+
+When describing product gaps, reference the canonical error code bucket (${ERROR_CODES.join(', ')}) for each finding so readers can trace back to the raw failures.
 
 ## Per-Scenario Detail
 (condensed per-scenario block: title, status, knowledge_required, key observations)
