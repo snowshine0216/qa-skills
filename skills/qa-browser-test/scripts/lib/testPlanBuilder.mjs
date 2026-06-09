@@ -168,7 +168,8 @@ function formatLegacyEnvBlock(envInfo) {
 // Pure: render a scenario template block for the MANDATORY RULES section.
 function scenarioTemplate(envInfo) {
   if (envInfo?.envs) {
-    return `### scenario-01 — <title> (P1)
+    return `<!-- sid: scenario-01 -->
+### scenario-01 — <title> (P1)
 **Status:** ⏳ Pending
 **Uses:**
 - <role>.<url_slot> + <role>.<user_slot>    (short rationale)
@@ -180,7 +181,8 @@ function scenarioTemplate(envInfo) {
 **Expected:** <expected result>
 **Notes:** (populated during execution)`
   }
-  return `### scenario-01 — <title> (P1)
+  return `<!-- sid: scenario-01 -->
+### scenario-01 — <title> (P1)
 **Status:** ⏳ Pending
 **Uses:** <comma-separated names from objects_to_create.json>
 
@@ -297,7 +299,7 @@ ${scenarioTemplate(envInfo)}
 
 1. **No vague references.** Every file/object mention in steps must use the EXACT name from the Dependencies section above (e.g., \`test_prompt_3col.csv\`, not "a CSV file").
 ${mandatoryPrereqRule}
-3. **Section anchors** (\`### scenario-NN —\`, \`**Status:**\`, \`| Name |\`) must be present and stable — do not change their format.
+3. **Section anchors** must be present and stable. The \`<!-- sid: scenario-NN -->\` comment placed immediately above each scenario header is the stable machine key — do not change its value once set. The \`### scenario-NN —\`, \`**Status:**\`, and \`| Name |\` patterns are also load-bearing and must not change format.
 4. **Scenario count**: you MUST write exactly ${scenarioCount} scenario sections.
 5. **Natural language steps**: write each step as a human instruction, not a CLI command.
 ${envSlotRule(envInfo)}

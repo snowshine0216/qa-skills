@@ -159,3 +159,134 @@ describe('reconcileProgress idempotency', () => {
     expect(s3).toMatch(/\*\*Status:\*\* 🚫 Blocked/)
   })
 })
+
+// ── Req 3: fail-loud 0-of-N guard ──────────────────────────────────────────
+
+describe('reconcileProgress — 0-of-N guard', () => {
+  it('throws when task.json expects N>0 scenarios but the md matches 0 anchors', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-guard-'))
+    try {
+      // task.json with 3 expected scenarios
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [
+        { id: 'scenario-001' }, { id: 'scenario-002' }, { id: 'scenario-003' },
+      ] }))
+      // test_progress.md that uses a different heading scheme (drifted — 0 matches)
+      writeFileSync(join(runDir, 'test_progress.md'),
+        `# Test Progress\n\n## Status Summary\n- Total: 3\n\n## Scenarios\n\n### S001 — Login\n**Status:** ⏳ Pending\n\n### S002 — Logout\n**Status:** ⏳ Pending\n\n### S003 — Edit\n**Status:** ⏳ Pending\n`)
+
+      await expect(reconcileProgress(runDir)).rejects.toThrow(/test_progress anchor mismatch/)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does NOT throw when N===0 (legitimately empty/pre-plan state)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-guard-empty-'))
+    try {
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [] }))
+      writeFileSync(join(runDir, 'test_progress.md'),
+        `# Test Progress\n\n## Status Summary\n- Total: 0\n- Completed: 0\n- Failed: 0\n- Pending: 0\n`)
+
+      await expect(reconcileProgress(runDir)).resolves.not.toThrow()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does NOT throw when some (but not zero) scenarios match (partial state)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-guard-partial-'))
+    try {
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [
+        { id: 'scenario-01' }, { id: 'scenario-02' },
+      ] }))
+      // Only 1 of 2 expected scenarios present — partial, not zero → no throw
+      writeFileSync(join(runDir, 'test_progress.md'),
+        `# Test Progress\n\n## Status Summary\n- Total: 2\n- Completed: 0\n- Failed: 0\n- Pending: 2\n\n## Scenarios\n\n### scenario-01 — A (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] do\n`)
+      writeFileSync(join(runDir, 'scenario_result_scenario-01.json'),
+        JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
+
+      await expect(reconcileProgress(runDir)).resolves.not.toThrow()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does NOT throw when no task.json is present (legacy run with no expected count)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-guard-notask-'))
+    try {
+      // No task.json at all
+      writeFileSync(join(runDir, 'test_progress.md'),
+        `# Test Progress\n\n## Status Summary\n- Total: 1\n- Completed: 0\n- Failed: 0\n- Pending: 1\n\n## Scenarios\n\n### scenario-01 — A (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] do\n`)
+
+      await expect(reconcileProgress(runDir)).resolves.not.toThrow()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('throws on corrupt task.json instead of silently disabling the guard', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-guard-corrupt-'))
+    try {
+      writeFileSync(join(runDir, 'task.json'), '{ this is not valid json ]')
+      writeFileSync(join(runDir, 'test_progress.md'),
+        `# Test Progress\n\n## Status Summary\n- Total: 1\n\n## Scenarios\n\n### scenario-01 — A (P1)\n**Status:** ⏳ Pending\n`)
+
+      // SyntaxError from JSON.parse must propagate — the guard must not be silently disabled.
+      await expect(reconcileProgress(runDir)).rejects.toThrow(SyntaxError)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+// ── Review #1: mixed sid/non-sid files count every scenario ─────────────────
+
+describe('reconcileProgress — mixed sid/non-sid anchor counting', () => {
+  it('counts every scenario (2 with sid + 1 without) so total===3', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-mixed-'))
+    try {
+      const md = [
+        '# Test Progress',
+        '',
+        '## Status Summary',
+        '- Total: 3',
+        '- Completed: 0',
+        '- Failed: 0',
+        '- Pending: 3',
+        '',
+        '## Scenarios',
+        '',
+        '<!-- sid: scenario-01 -->',
+        '### scenario-01 — A (P1)',
+        '**Status:** ⏳ Pending',
+        '',
+        '**Steps:**',
+        '1. [ ] do',
+        '',
+        '<!-- sid: scenario-02 -->',
+        '### scenario-02 — B (P1)',
+        '**Status:** ⏳ Pending',
+        '',
+        '**Steps:**',
+        '1. [ ] do',
+        '',
+        '### scenario-03 — C (P2)',
+        '**Status:** ⏳ Pending',
+        '',
+        '**Steps:**',
+        '1. [ ] do',
+        '',
+      ].join('\n')
+      writeFileSync(join(runDir, 'test_progress.md'), md)
+
+      const summary = await reconcileProgress(runDir)
+      // No result files updated → all 3 scenarios should count as pending.
+      expect(summary.scenariosUpdated).toBe(0)
+      const out = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+      expect(out).toMatch(/^- Total: 3$/m)
+      expect(out).toMatch(/^- Pending: 3$/m)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
