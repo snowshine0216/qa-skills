@@ -53,6 +53,8 @@ Every inserted Library widget is its own top-level `.mstrmojo-UnitContainer-root
 
 In edit mode the in-window content renders **only when the window node/grid is active** — otherwise it is `offsetHeight:0` and absent from the collapsed layers tree. **Activate** by clicking the `Information Window 1` layer row, then read `getObjectsInViz()` / money cells.
 
+> **To make a specific in-window FilterBox interactive** (for Duplicate / target check / format), the bare `Information Window 1` row-click is not enough: expand `INFORMATION WINDOWS ▸ Information Window 1 ▸ Panel 1` in the LAYERS tree (framework `.click()` on the `.ant-tree-switcher`) and **pixel-click the in-window widget's own leaf row** (e.g. the `Category` FilterBox row). Only that leaf-row click flips exactly one `.mstrmojo-FilterBox` to `offsetHeight>0`. Double-clicking the IW layer row, single-clicking the IW1/Panel rows, and right-clicking do NOT render the window. **All of a document's info-window FilterBoxes share one `kW…` layout key** (NOT the page layout key), so they are unmappable to a page by DOM ancestry — identify the current page's in-window selector by **activation**, not by ancestry.
+
 ```bash
 playwright-cli --raw eval '() => { const fb=Array.from(document.querySelectorAll(".mstrmojo-FilterBox")).filter(v=>v.offsetHeight>0).pop(); const grid=document.querySelector("[data-qa=iwgrid]"); return {samePanelStack: fb.closest(".mstrmojo-DocPanelStack")===grid.closest(".mstrmojo-DocPanelStack")}; }'
 ```
@@ -95,3 +97,14 @@ playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".item.che
 **Context-scoping confirmed:** with the in-window grid bound to `Category × Revenue` and a `Category` Element/Value Filter targeting it, clicking `Region = Northeast` showed Revenue `$662,777` and `Region = Web` showed `$372,244` — the window re-queries per clicked row, it is not a static popup.
 
 > **Selector Window** (the second dropdown kind) uses the same insert + content machinery; its trigger is expected to be the same `Select Information Window` kebab entry on the driving selector/viz — not yet replayed separately.
+
+## Operating on an in-window selector — Duplicate / Copy to / Format (BCED-4819, 26.07)
+
+An Element/Value FilterBox **inside** an Information Window **does** expose the full operate-on-control set on its `[aria-label="Context Menu"]` hover-button (`Duplicate`, `Copy to`, `Format`, `Copy/Paste Formatting`, `Delete`, plus selector-config items). This **contrasts** with an AM Selector inside a *Selector Panel* (which has **no** Copy to / Move to — see [../selector-catalog.md](../selector-catalog.md) § "Product gaps") — the relocation affordance is **subtype- and container-dependent**, so verify per case rather than assuming "selectors in panels lack Copy to".
+
+- **Format an in-window selector via its Context Menu `Format` item.** A canvas-click and a LAYERS-tree single-click both resolve to the **containing Panel** (Format pane shows Panel/Layout mode), not the selector. Only the widget's own Context Menu `Format` opens the selector's format pane (3 segment sub-tabs: `Selector Options` / `Text and Form` / `Title and Container`).
+- **`Copy to` for an in-window selector lists the window's OTHER panels (`Panel 2`, …) + `New Panel`** — **NOT** dashboard pages/chapters (container scope governs Copy-to destinations). A scenario expecting `This Page / New Page` for an in-window selector won't find them — by design.
+- **`Copy to ▸ New Panel`** creates a sibling panel in the info-window DocPanelStack with the copied selector **plus a fresh empty auto-seeded grid**, and auto-switches the view to it. The copy is **born un-targeted** (target cleared even though a grid is co-copied — the grid is structural-only); the original on Panel 1 keeps its target. Re-activate Panel 1 via its LAYERS row to inspect the original.
+- **Duplicate** adds a second selector to the **same** in-window panel (shared DocPanelStack) at an offset, born un-targeted; original target preserved.
+- **Per-control formatting (weight / text colour / fill) is preserved** by both Duplicate and Copy To (fill on the FilterBox root; text colour/weight on the inner `.mstrmojo-DocSelector`).
+- **Gesture gotcha:** the `Copy to ▸ New Panel` submenu item ignores pixel clicks — dispatch `mouseenter/mouseover` on the `Copy to` `.item.pop` to expand, then call **framework `.click()`** on the `New Panel` item. Same for `Duplicate` (pixel click leaves the menu open). See [../../../interaction-skills/waits.md](../../../interaction-skills/waits.md) for the editor-pacing rule.

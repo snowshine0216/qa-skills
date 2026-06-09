@@ -91,6 +91,10 @@ playwright-cli --raw eval '() => {
 # New page is automatically activated and becomes the current canvas
 ```
 
+## Navigate between pages (edit mode)
+
+The design-mode CONTENTS left-tree page rows are `div.item.unit > span.txt` (same DOM shape as the DATASETS panel). They navigate **only** via a trusted Playwright click on the row's `span.txt` (or snapshot ref) — pixel `mousemove/down/up` is silently ignored by the row handler, and `click <x> <y>` crashes the CLI. After switching, confirm via the selected `.item.unit` row (`current-display selected`) or `.macro-current-page-name`, **never** `document.title` (it lags until Save). Full mechanic + gotchas: [`../../interaction-skills/waits.md`](../../interaction-skills/waits.md) § "Library dashboard editor".
+
 ## Change visualization type
 
 The "Visualization Options" button is hidden by default — hover over the visualization group to reveal it.

@@ -90,6 +90,15 @@ Available properties in the dialog: Background fill, Padding, Card vs Flat, Opti
 
 Library's modern editor exposes equivalent theme/palette/format controls (the modern Library dashboard editor is the BI Web canvas re-skinned). Concrete selectors for `MicroStrategyLibrary/app` are not yet captured. Likely path: similar React rc_base dialog under the Library FORMAT panel. Verify the same PV-capture behavior holds on Library before relying on it as a Library fixture.
 
+### Library per-control Format-pane gotchas (26.07, BCED-4819)
+
+When modifying a control's formatting via the Library FORMAT pane (`Text and Form` / `Title and Container` sub-tabs):
+
+- **The font-size field (`.ant-input-number-input`, value like `8pt`) is a typing tar-pit.** `Ctrl+A`/`Delete`, triple-click-select, and `playwright-cli fill` all **APPEND** to the existing value (`8pt` + `24` → `824pt` → `82116pt`), and the bogus value silently **clamps to ~10000px** rather than being rejected. The AntD input also **rejects unit-suffixed fills** (`14pt` silently reverts) — fill a **plain integer** only if you must type it. Prefer changing format via the **B/I/U toggles + color swatches**, which commit cleanly and are easy to verify via `getComputedStyle` on the inner `.mstrmojo-DocSelector`.
+- **B/I/U toggles** (`span.ant-tag.ant-tag-checkable` inside `.mstr-editor-toggle`) need a full **`mousemove → mousedown → mouseup`** pointer sequence — a single `playwright-cli click` and framework `.click()` both silently no-op. Verify via the `.ant-tag-checkable-checked` class.
+- **Color swatches:** the HEX field does **NOT** commit via keyboard (Enter does nothing) — **click a palette swatch** instead. The arrow buttons order is `.color-picker-arrow-button` → `[0]` text colour, `[1]` Background, `[2]` Border.
+- **Opening a second color picker while one is open re-targets the still-open picker**, not the newly-clicked label's picker — press `Escape` between pickers.
+
 ## Gotchas
 
 - **Theme change triggers a "revert?" toast.** The toast appears at the top-left of the canvas after Apply. Choosing Undo silently rolls the theme back; Dismiss commits it. If your script proceeds without acknowledging the toast, subsequent clicks may target it instead of the canvas.

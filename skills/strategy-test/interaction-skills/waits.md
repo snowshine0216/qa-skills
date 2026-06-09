@@ -36,6 +36,22 @@ playwright-cli goto <url>
   playwright-cli eval "() => !!document.querySelector('div.mstrd-SystemStatusBar')"
   ```
 
+## Library dashboard editor — pacing, navigation, and transient alerts
+
+- **Pace browser actions 2–4s apart** in the mstrmojo dashboard editor. Over-driving triggers server `500` / `Document model load timeout` / transient `no healthy upstream` (Envoy/Istio) errors and a `This session may have timed out…` Alert. A "broken dashboard" is often just over-driving — retry once on these.
+- **The `This session may have timed out or the connection is down` Alert is usually a transient over-drive symptom, NOT a real auth/session loss.** Recovery: click its `OK` button (`.mstrmojo-Button` text `OK`), wait ~8–10s, then re-probe widget inventory + `.macro-current-page-name`. **Do NOT reload** — a reload discards unsaved edits and is not needed; the editor self-heals after dismiss+pause.
+- **`document.title` (and often `.macro-current-page-name`) is STALE on in-app page navigation** — they refresh only on Save and frequently read the prior page. **Verify the active page via the selected CONTENTS row** gaining classes `current-display selected`, not `document.title`:
+
+  ```bash
+  playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrmojo-VIUnitList .item.unit")].filter(e=>e.offsetHeight>0 && /selected|current-display/.test(e.className)).map(e=>e.textContent.trim())'
+  ```
+
+- **CONTENTS-tree page navigation requires a REAL Playwright click on the row's `span.txt`** (or a snapshot ref). Pixel `mousemove`/`mousedown`/`mouseup` on the row is **flaky and silently no-ops** — the tree auto-scrolls after a Copy-to-New-Page/Chapter so eval-captured coords go stale, and even fresh coords don't always actuate the row handler. Use the selector-based `click` (it self-waits, one call); `click <x> <y>` is **invalid and crashes the CLI** (the `click` subcommand takes a target ref/selector, not raw coordinates). Tag the row first if you need a unique selector:
+
+  ```bash
+  playwright-cli click "span.txt:has-text('1.3 Page · Freeform Layout')"
+  ```
+
 ## Rule of thumb
 
 **Prefer waiting for a specific DOM signal over a fixed timeout.** Fixed timeouts hide flakes on slow CI and waste time on fast runs.

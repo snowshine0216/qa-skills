@@ -95,7 +95,7 @@ Verified for a Grid + E/V Filter + Image + Text + HTML group, both page-level an
 3. Dispatch `contextmenu` on the anchor member → click the top-level `Group` `.mstrmojo-ui-Menu-item`. (`Group` exists **only** in free-form; absent in auto/responsive mode.)
 4. Verify nested-`.mstrmojo-GroupContainer` count + the group's `insidePanelStack` flag + per-type member counts.
 
-LAYERS renders it `Group ▸ {HTML Container N, Text N, Image N, Visualization 1, <selector-source-attr>}`. `Copy to` appears in the pre-group multi-select context menu (the Group-Copy-To target).
+LAYERS renders it `Group ▸ {HTML Container N, Text N, Image N, Visualization 1, <selector-source-attr>}`. For copying/moving the **formed** group, drive the group's own menu — see § "Whole-group Copy / Duplicate / Move (26.07)".
 
 ```bash
 playwright-cli --raw eval '() => { const ugs=Array.from(document.querySelectorAll(".mstrmojo-GroupContainer")).filter(g=>g.parentElement&&g.parentElement.classList.contains("mstrmojo-GroupContainer")); return ugs.map(g=>({inPanel:!!g.closest(".mstrmojo-DocPanelStack"), vib:g.querySelectorAll(".mstrmojo-VIBox").length, filters:g.querySelectorAll(".mstrmojo-FilterBox").length, texts:g.querySelectorAll(".mstrmojo-VITextBox:not(.mstrmojo-ButtonBox)").length, htmls:g.querySelectorAll(".mstrmojo-HtmlBox").length, images:g.querySelectorAll(".mstrmojo-ImageBox").length})); }'
@@ -124,11 +124,13 @@ This is more reliable than walking SplitterHost children (intermediate layout co
 
 ## Select a group AS A UNIT — edge-click
 
-In free-form mode the visible group boundary is rendered as `.edge.v` / `.edge` elements at the group's bounding-rect perimeter. **Clicking the boundary line** (a few pixels wide, at `x ≈ groupRect.x` or `x ≈ groupRect.x + width - 1`) selects the group container — its DOM gains class `selected`, AND every descendant `.mstrmojo-VIBox` also gains `selected`. Right-click on the boundary opens a **group-level** context menu:
+In free-form mode the visible group boundary is rendered as `.edge.v` / `.edge` elements at the group's bounding-rect perimeter. **Clicking the boundary line** (a few pixels wide, at `x ≈ groupRect.x` or `x ≈ groupRect.x + width - 1`) selects the group container — its DOM gains class `selected`, AND every descendant `.mstrmojo-VIBox` also gains `selected`. Right-click on the boundary opens a **group-level** context menu (26.07):
 
 ```
-Ungroup | Bring to Front | Bring Forward | Send to Back | Send Backward
+Ungroup | Duplicate | Copy to | [Move to] | Bring to Front | Bring Forward | Send to Back | Send Backward
 ```
+
+> **Updated for 26.07 (BCED-4819):** the group edge-click menu now carries `Duplicate` + `Copy to` in **all** group configs (page-level and panel-in-stack, with or without an in-group selector). `Move to` appears only in some configs — see § "Whole-group Copy / Duplicate / Move (26.07)" below. The earlier "Ungroup + z-order only" inventory is stale.
 
 > The LAYERS-panel `Group` row also selects the children, but does NOT mark the group container DOM element with `selected`. **Edge-click is the canonical "group selected as unit" gesture.**
 
@@ -157,12 +159,44 @@ The group-level edge-click context menu also does **not** contain a Group / Subg
 
 **Implication for fixture planning:** any "outer group whose members include an inner group" fixture is **impossible** in Library 26.07 via UI. The closest deliverable is a single flat group containing all members; otherwise re-scope or file a BCED defect.
 
-## Product gap — no "Move to" affordance for a whole group (26.07)
+## Whole-group Copy / Duplicate / Move (26.07 — supersedes the old "no Move to" gap)
 
-A free-form user group has **no group-level Move-to entry point**:
+A formed free-form user group exposes group-level operations on its **own** context menu — driving this menu is the canonical "Copy Group" / "Move Group" path; do **not** re-multi-select the members or use the pre-group `Copy to`.
 
-- **Group edge-click menu:** `Ungroup | Bring to Front | Bring Forward | Send to Back | Send Backward` — no Move/Copy.
-- **In-group member menu:** `Change Visualization | Format | Copy Formatting | Paste Formatting` — no Move-to.
-- **Only an individual ungrouped viz** exposes `Move to` (Visualization-Options kebab, alongside `Copy to`/`Duplicate`).
+### Reaching the true group menu
 
-So moving a whole group has no group-level affordance: Ungroup → move members individually → regroup. (`Copy to` does appear in the **pre-group** multi-select menu — see the end-to-end recipe.)
+The group's own menu is what you want; two surfaces resolve to it depending on config:
+
+- **Edge-click + dispatched `contextmenu`** on the group boundary (`.mstrmojo-GroupContainer` whose parent is also a `.mstrmojo-GroupContainer`) opens it in most configs.
+- **For a page-level no-selector group**, a real OS right-click / dispatched `contextmenu` on the group **bubbles to the underlying member** (resolving to the member's `Format`-only menu); the true group menu is instead the **group container's top-right `[aria-label="More"]` kebab**. The LAYERS `Group` row has no context menu.
+
+```bash
+# Edge-click contextmenu (most configs):
+playwright-cli --raw eval '() => { const ug=[...document.querySelectorAll(".mstrmojo-GroupContainer")].filter(g=>g.parentElement?.classList?.contains("mstrmojo-GroupContainer")).find(g=>g.offsetHeight>0); const r=ug.getBoundingClientRect(); ["mousedown","mouseup","contextmenu"].forEach(t=>ug.dispatchEvent(new MouseEvent(t,{bubbles:true,button:2,buttons:2,clientX:r.x+1,clientY:r.y+r.height/2}))); }'
+# Page-level no-selector group: open the group's top-right "More" kebab instead, then pixel-click it.
+```
+
+`Copy to` and `Move to` are `.item.pop` flyouts — **hover** the parent (mousemove to its center) to expand the submenu, then click the destination.
+
+### Copy Group — works in ALL configs
+
+`Copy to` is present on the group menu in every config (page-level + panel-in-stack, with or without an in-group selector). Destinations match a page-level selector's (pages + `New Page` + chapters + `New Chapter`) at page level, and `New Panel` for a panel-in-stack group. Copy Group is a **true deep copy**:
+
+- **All member types** land — Grid, HTML, Text, Image, and the E/V-filter/selector — each with **fresh `mstrNNNN` ids**.
+- The **in-group selector remaps to the co-copied grid inside the new group** (not the original) — verified behaviorally: clicking the copied selector changes the COPIED grid only; the original group's grid is untouched (independent binding).
+- **Per-member formatting is preserved** (text colour, grid border, etc.) on both the original and the copy. Note value-node colour commits on `.vi-doc-tf-value-text`, not the EditableLabel wrapper.
+
+### Move Group — present only for NO-SELECTOR groups (the asymmetry)
+
+`Move to` surfacing is **inconsistent** in 26.07:
+
+| Group config | `Move to` available? | Path |
+|---|---|---|
+| No-selector, page-level, free-form | **Yes** | group container's top-right `[aria-label="More"]` kebab → `Move to` (sibling pages + `New Page` + chapters) |
+| No-selector, panel-in-stack, free-form | **Yes** | edge-menu `Move to ▸ New Panel` (relocates the whole group to a fresh panel) |
+| **With-selector**, page-level, free-form | **No** | edge menu = `Ungroup \| Duplicate \| Copy to \| z-order` — no `Move to` on any surface |
+| **With-selector**, panel-in-stack, free-form | **No** | group-as-unit menu and in-group member menus both lack `Move to` |
+
+Where present, `Move to` is a **true move** (source page/panel is emptied; the destination receives the group with all members intact and **format-preserved** — members re-render with new ids). Where absent (with-selector configs), mark a Move-Group scenario **BLOCKED** (product gap) — the only relocate paths are `Copy to` / `Duplicate` (which copy, not move) or Ungroup → move members individually → regroup.
+
+> **For a panel-in-stack group, the panel-header `More` button is NOT the group menu** — it is the panel's. Drive the group's own edge menu / `[aria-label="More"]` kebab.

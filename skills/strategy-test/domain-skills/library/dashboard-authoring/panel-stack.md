@@ -187,6 +187,27 @@ playwright-cli --raw eval '() => {
 }'
 ```
 
+## Duplicate / Copy To a Panel Selector (BCED-4819, 26.07)
+
+The generic selector copy/duplicate contract is in [../selector-catalog.md](../selector-catalog.md) § "Duplicate / Copy To / Move". Panel-Selector- and stack-structural specifics:
+
+- **Page-level Panel Selector Duplicate** clones onto the **same free-form page** as a page-level sibling (NOT nested into the stack); on an Auto page it reflows. The duplicate is born **un-targeted** (renders `Select Target`); the original keeps its LinkBar + target binding — no silent retarget.
+- **Page-level Panel Selector Copy to** submenu = current-chapter pages (current excluded) + `New Page` + other chapters + `New Chapter`. The copy **remaps** only if the destination already holds a **compatible Panel Stack** (existing-page copy renders the LinkBar, `.btn-select-targets` removed); it is **cleared** on `New Page` / `New Chapter` (no stack to remap to). A **lone** Panel Selector Copy to never co-copies its target stack, so the remap branch fires only via an existing compatible stack — or via Group Copy.
+- **Nested (in-panel) Panel Selector Copy to ▸ New Panel adds the new panel to the OUTER Panel Stack** (NOT the nested target stack), auto-activates it, and seeds a fresh empty grid. Because the nested target stack is not co-copied, the copy is **born un-targeted**; the original (now in the inactive outer panel, `offsetHeight 0` but DOM-present) keeps its committed binding. The nested-selector Copy-to submenu offers **only `New Panel`**.
+- **Format-preserve:** Style/font/colour/fill survive both Duplicate and Copy To; verify via the Format pane (a born-un-targeted Panel Selector has no LinkBar labels to sample computed style from). Enumerate copies **without** the `offsetHeight>0` filter — a copy in an inactive panel is `offsetHeight 0` and would be missed. (Note: a Panel Selector exposes **only Style + Selections** in its Format pane — no font/colour/border/fill UI; see [../selector-catalog.md](../selector-catalog.md) § "Product gaps".)
+
+### Copy to ▸ New Panel on a FREEFORM page does not surface the new tab in unsaved edit
+
+On a **freeform-layout** page, `Copy to ▸ New Panel` for an in-panel selector creates the new panel + co-copied selector & grid in the **model** and a **hidden** `.mstrmojo-DocPanel` in the DOM, but does **NOT** surface the new panel's tab or auto-switch (unlike **Auto-layout** pages, which auto-activate the new Panel 2). `setTitleSelectedIndex(1)` flips the model index but does not re-render; the tab does not appear until Save+reopen. A visible-DOM-only check undercounts the copied widgets and falsely reads the Copy-To as a no-op — **verify via the stack's second (hidden) DocPanel model children + `hasInitBindings`**, not via tab-strip activation:
+
+```bash
+playwright-cli --raw eval '() => { const st = document.getElementById("<panelStackId>"); return Array.from(st.querySelectorAll(".mstrmojo-DocPanel.mstrmojo-VIDocRelativePanel")).map(p => ({ visible: p.offsetHeight>0, kids: (window.mstrmojo.all[p.id]?.children||[]).map(c=>c.title) })); }'
+```
+
+## TestBench page naming — map by chapter.page + layout, not the descriptive label
+
+Live CONTENTS-tree page rows follow `N.M Page|Panel · Auto|Freeform Layout` (e.g. `3.3 Page · Freeform Layout`). Scenario-manifest descriptive suffixes (e.g. `Panel Selector — This Page`) are **NOT** in the live page name — an agent grepping the TOC for the verbatim manifest name finds nothing and may wrongly mark the page missing/BLOCKED. Map scenarios by **chapter.page number + layout**. Verify the current page via `.macro-current-page-name` or the selected `.item.unit` row (`current-display selected`), **never** `document.title` (it lags on a stale prior page until Save).
+
 ## View-mode rendering — inactive panels' content is DOM-present but `offsetHeight === 0`
 
 In view mode (and edit mode), only the CURRENT panel's contents are visible. Inactive panels' content (VIBoxes, VITextBoxes, FilterBoxes) is present in the DOM but display-hidden by the panel-stack tab logic. The default-active tab is the LAST panel that was active when Save was clicked.
