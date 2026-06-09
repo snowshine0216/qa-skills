@@ -214,6 +214,111 @@ describe('commitUnit — scenario', () => {
   })
 })
 
+describe('commitUnit — timing normalization', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('writes started_at and completed_at from result.json when timestamps are valid', async () => {
+    seedScenario(runDir, 'scenario-01')
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios/scenario-01/meta.json'), 'utf8'))
+    expect(meta.started_at).toBe('2026-05-04T00:00:00Z')
+    expect(meta.completed_at).toBe('2026-05-04T00:01:00Z')
+    expect(meta.timing_anomaly).toBe(false)
+  })
+
+  it('clamps started_at to completed_at and sets timing_anomaly when timestamps are inverted', async () => {
+    mkdirSync(join(runDir, 'scenarios/scenario-inverted'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/scenario-inverted/result.json'), JSON.stringify({
+      scenario_id: 'scenario-inverted', status: 'pass',
+      started_at: '2026-06-09T08:48:00Z',   // AFTER completed_at — inverted
+      completed_at: '2026-06-09T01:00:00Z',
+      steps_total: 1, steps_pass: 1,
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_exec_scenario-inverted.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-scenario-executor',
+          args: { label: 'execute-scenario-inverted', task: 'y'.repeat(40), output_file: join(runDir, 'scenarios/scenario-inverted/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'scenario-inverted' },
+        },
+      }],
+    }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-inverted', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios/scenario-inverted/meta.json'), 'utf8'))
+    expect(meta.timing_anomaly).toBe(true)
+    // No prior meta.json → clamp to completed_at
+    expect(meta.started_at).toBe('2026-06-09T01:00:00Z')
+    expect(meta.completed_at).toBe('2026-06-09T01:00:00Z')
+  })
+
+  it('uses prior started_at from existing meta.json when it is <= completed_at (re-open scenario)', async () => {
+    mkdirSync(join(runDir, 'scenarios/scenario-reopen'), { recursive: true })
+    // Write an existing meta.json simulating a prior run with a valid earlier started_at
+    writeFileSync(join(runDir, 'scenarios/scenario-reopen/meta.json'), JSON.stringify({
+      scenario_id: 'scenario-reopen',
+      started_at: '2026-06-09T00:30:00Z',  // valid: before completed_at
+      completed_at: '2026-06-09T00:45:00Z',
+    }))
+    writeFileSync(join(runDir, 'scenarios/scenario-reopen/result.json'), JSON.stringify({
+      scenario_id: 'scenario-reopen', status: 'pass',
+      started_at: '2026-06-09T08:48:00Z',   // inverted — stale/corrupt
+      completed_at: '2026-06-09T01:00:00Z',
+      steps_total: 1, steps_pass: 1,
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_exec_scenario-reopen.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-scenario-executor',
+          args: { label: 'execute-scenario-reopen', task: 'y'.repeat(40), output_file: join(runDir, 'scenarios/scenario-reopen/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'scenario-reopen' },
+        },
+      }],
+    }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-reopen', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios/scenario-reopen/meta.json'), 'utf8'))
+    expect(meta.timing_anomaly).toBe(true)
+    // Prior started_at (00:30) <= completed_at (01:00) → use prior
+    expect(meta.started_at).toBe('2026-06-09T00:30:00Z')
+    expect(meta.completed_at).toBe('2026-06-09T01:00:00Z')
+  })
+
+  it('applies the same timing normalization for object kind', async () => {
+    mkdirSync(join(runDir, 'objects/QA-Inverted'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-Inverted/result.json'), JSON.stringify({
+      object_name: 'QA-Inverted', status: 'created',
+      started_at: '2026-06-09T09:00:00Z',  // inverted
+      completed_at: '2026-06-09T08:00:00Z',
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'QA-Inverted', status: 'in_progress' }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-object-creator',
+          args: { label: 'create-object-1-QA-Inverted', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-Inverted/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'QA-Inverted' },
+        },
+      }],
+    }))
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Inverted', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Inverted/meta.json'), 'utf8'))
+    expect(meta.timing_anomaly).toBe(true)
+    expect(meta.started_at).toBe('2026-06-09T08:00:00Z')
+    expect(meta.completed_at).toBe('2026-06-09T08:00:00Z')
+  })
+
+  it('sets timing_anomaly: false in meta when timestamps are in order', async () => {
+    seedObject(runDir, 'QA-Normal')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Normal', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Normal/meta.json'), 'utf8'))
+    expect(meta.timing_anomaly).toBe(false)
+  })
+})
+
 describe('commitUnit — findingsSync failure logging', () => {
   let runDir
   beforeEach(() => { runDir = makeRunDir() })

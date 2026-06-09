@@ -5,6 +5,7 @@ import { resolveRepoRoot } from './repoRoot.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
 import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath } from './unitContainer.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from './objectsManifest.mjs'
+import { normalizeTiming } from './normalizeTiming.mjs'
 import { reconcileFromDisk } from './reconciler.mjs'
 import { auditScreenshots } from './screenshotAuditor.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
@@ -84,14 +85,22 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
   const { moved: screenshots_count } = await auditScreenshots(runDir, { kind, name: unitId })
   await reconcileFromDisk(runDir)
 
+  const priorMeta = await readJson(unitMetaPath(containerDir), null)
+  const timing = normalizeTiming({
+    startedAt: result.started_at ?? null,
+    completedAt: result.completed_at ?? null,
+    priorStartedAt: priorMeta?.started_at ?? null,
+  })
+
   const meta = {
     [kind === 'object' ? 'object_name' : 'scenario_id']: unitId,
     agent_name: agentName ?? (kind === 'object' ? 'qa-object-creator' : 'qa-scenario-executor'),
     agent_runtime: agentRuntime ?? 'claude',
     fallback_used: fallbackUsed,
     attempt,
-    started_at: result.started_at ?? null,
-    completed_at: result.completed_at ?? null,
+    started_at: timing.started_at,
+    completed_at: timing.completed_at,
+    timing_anomaly: timing.timing_anomaly,
     findings_before: findingsBefore,
     findings_after: findingsAfter,
     findings_captured: Math.max(0, findingsAfter - findingsBefore),
