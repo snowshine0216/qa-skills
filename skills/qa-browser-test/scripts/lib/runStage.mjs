@@ -45,6 +45,7 @@ import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResul
 import { resolveRepoRoot } from './repoRoot.mjs'
 import { normalizeSeed } from './seedNormalizer.mjs'
 import { buildAuditReport } from './auditReportBuilder.mjs'
+import { incompleteObjectsAtHandoff } from './objectsManifest.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -121,6 +122,23 @@ function parseArgs(argv) {
 // Signal that a spawn manifest is ready (orchestrator will handle dispatch)
 function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
+}
+
+// Stage-5 handoff completeness guard. Emits a non-silent console.warn listing any objects
+// left in a NON-terminal status (not created/partial/failed) — catches pending, in_progress,
+// and off-enum values like 'planned' that the created-flag filter may have missed before the
+// final report. WARNING only: partial/failed objects are legitimate terminal states and are
+// NOT flagged. Works for both legacy and sub-object-v1 (matrix) manifests.
+function warnIncompleteObjectsAtHandoff(objectsManifest) {
+  const incomplete = incompleteObjectsAtHandoff(objectsManifest)
+  if (incomplete.length === 0) return
+  const summary = incomplete
+    .map((o) => `"${o.name ?? o.id}" (status: ${o.status ?? 'unknown'})`)
+    .join(', ')
+  console.warn(
+    `[object_creation:handoff] ${incomplete.length} object(s) left in non-terminal status at Stage-5 handoff: ${summary}. ` +
+    `These were not reached by the executor — verify they were built or mark them failed.`
+  )
 }
 
 // True when caller asked us to retry stages that were previously skipped.
@@ -892,6 +910,10 @@ export async function runObjectCreation(state, opts) {
 
       if (pendingUnits.length === 0) {
         const anyCreated = units.some((u) => u.objects.some((o) => o.created === true))
+        // Handoff completeness guard (see warnIncompleteObjectsAtHandoff). Only on completion.
+        // The matrix path returns here before the legacy guard, so the check must run here too —
+        // matrix manifests carry off-enum statuses like 'planned' that leak the same way.
+        if (anyCreated) warnIncompleteObjectsAtHandoff(objectsToCreate)
         const status = anyCreated ? 'completed' : 'skipped'
         const finishOpts = anyCreated
           ? { runDir: opts.runDir, status }
@@ -972,6 +994,9 @@ export async function runObjectCreation(state, opts) {
         throw spawnSignal(fpManifestPath)
       }
     }
+    // Handoff completeness guard (see warnIncompleteObjectsAtHandoff). Only on completion.
+    if (anyCreated) warnIncompleteObjectsAtHandoff(objectsToCreate)
+
     const status = anyCreated ? 'completed' : 'skipped'
     const finishOpts = anyCreated
       ? { runDir: opts.runDir, status }

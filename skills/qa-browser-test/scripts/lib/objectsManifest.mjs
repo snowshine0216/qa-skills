@@ -4,6 +4,10 @@ import { isSubObjectV1 } from './subObjectV1.mjs'
 
 export const STATUSES = ['pending', 'in_progress', 'created', 'partial', 'failed']
 
+// The set of statuses that mean an object has been handled (success, partial, or definitively failed).
+// Anything NOT in this set is considered non-terminal at handoff.
+const HANDOFF_TERMINAL = new Set(['created', 'partial', 'failed'])
+
 export function isValidStatus(status) {
   return STATUSES.includes(status)
 }
@@ -59,4 +63,22 @@ export function summarizeStatus(manifest) {
     counts[s] += 1
   }
   return counts
+}
+
+/**
+ * Pure: return all manifest entries that are NOT in a terminal status at handoff.
+ * Terminal = { created, partial, failed }. Flags: pending, in_progress, and any off-enum
+ * value such as 'planned'. Returns an array of the raw entry objects (id or name preserved).
+ * Works for both legacy ({ strategy_objects, standalone_files }) and sub-object-v1 ({ objects })
+ * manifests.
+ */
+export function incompleteObjectsAtHandoff(manifest) {
+  if (isSubObjectV1(manifest)) {
+    return (manifest.objects || []).filter((o) => !HANDOFF_TERMINAL.has(o.status))
+  }
+  const all = [
+    ...(manifest.strategy_objects || []),
+    ...(manifest.standalone_files || []),
+  ]
+  return all.filter((e) => !HANDOFF_TERMINAL.has(e.status))
 }

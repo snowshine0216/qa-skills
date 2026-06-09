@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -192,5 +192,121 @@ describe('runObjectCreation — matrix per-page manifest', () => {
     // page 1.1 has V1_1 created:true but S1_1 created:false → still pending → present
     expect(manifest.requests.some(r => r.openclaw.args.label.includes('1.1'))).toBe(true)
     expect(manifest.objects_to_create_path).toBe(join(runDir, 'objects_to_create.json'))
+  })
+})
+
+describe('Stage 5 — handoff completeness guard', () => {
+  let runDir
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-hcg-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('emits console.warn when a "planned" object is left non-terminal at completion', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    // One object has created:true (legacy boolean) but status:'planned' (off-enum, not updated)
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'C1.1 Grid', object_type: 'grid', creation_steps: 'X', scenarios: [], status: 'planned', created: true, env_info: {} },
+        { name: 'Dashboard A', object_type: 'dashboard', creation_steps: 'Y', scenarios: [], status: 'created', created: true, env_info: {} },
+      ],
+    }))
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('completed')
+    expect(warnSpy).toHaveBeenCalledOnce()
+    expect(warnSpy.mock.calls[0][0]).toMatch(/C1\.1 Grid/)
+    expect(warnSpy.mock.calls[0][0]).toMatch(/planned/)
+    expect(warnSpy.mock.calls[0][0]).toMatch(/non-terminal/)
+  })
+
+  it('does NOT warn when all objects are in terminal statuses (created/partial/failed)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'Done', object_type: 'dashboard', creation_steps: 'A', scenarios: [], status: 'created', created: true, env_info: {} },
+        { name: 'Partial', object_type: 'report', creation_steps: 'B', scenarios: [], status: 'partial', created: true, env_info: {} },
+        { name: 'Failed', object_type: 'grid', creation_steps: 'C', scenarios: [], status: 'failed', created: false, env_info: {} },
+      ],
+    }))
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('completed')
+    expect(warnSpy).not.toHaveBeenCalled()
+  })
+
+  it('does NOT warn on a skipped stage (nothing was ever created)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [],
+    }))
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('skipped')
+    expect(warnSpy).not.toHaveBeenCalled()
+  })
+})
+
+// Minimal sub-object-v1 matrix where every page object is created:true (so no pending units →
+// completion path), with caller-supplied per-object statuses to drive the handoff guard.
+function buildCompletedMatrix(objectStatuses) {
+  return {
+    schema_version: 'sub-object-v1',
+    chapters: [
+      { n: 1, name: 'Ch1', pages: [{ id: '1.1', label: 'Page 1.1', operations: ['Duplicate'], objects: objectStatuses.filter(o => o.id !== 'DB1').map(o => o.id) }] },
+    ],
+    objects: [
+      { id: 'DB1', type: 'dashboard', name: 'TestBench', status: 'created', created: true },
+      ...objectStatuses.map(o => ({ id: o.id, type: o.type ?? 'viz', name: o.id, status: o.status, created: true })),
+    ],
+  }
+}
+
+describe('Stage 5 — matrix handoff completeness guard', () => {
+  let runDir
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-mx-hcg-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('warns at matrix completion when an object is left in a non-terminal status (planned)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    // All objects created:true → no pending pages → completion path. V1_1 left 'planned'.
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify(buildCompletedMatrix([
+      { id: 'V1_1', status: 'planned' },
+      { id: 'S1_1', status: 'created' },
+    ])))
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('completed')
+    expect(warnSpy).toHaveBeenCalledOnce()
+    expect(warnSpy.mock.calls[0][0]).toMatch(/V1_1/)
+    expect(warnSpy.mock.calls[0][0]).toMatch(/planned/)
+    expect(warnSpy.mock.calls[0][0]).toMatch(/non-terminal/)
+  })
+
+  it('does NOT warn at matrix completion when all objects are terminal (created/partial/failed)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify(buildCompletedMatrix([
+      { id: 'V1_1', status: 'created' },
+      { id: 'S1_1', status: 'partial' },
+      { id: 'S1_2', status: 'failed' },
+    ])))
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('completed')
+    expect(warnSpy).not.toHaveBeenCalled()
   })
 })
