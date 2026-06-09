@@ -10,6 +10,7 @@ yarn-error.log*
 
 .claude/worktrees/
 .claude/settings.local.json
+.claude/scheduled_tasks.lock
 # Output (preserve .gitkeep)
 output/*
 outputs/*
