@@ -14,6 +14,7 @@ import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
 import { screenshotBlock } from './unitPromptBlocks.mjs'
+import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
@@ -194,6 +195,7 @@ ${buildPlaywrightSkillRef(envInfo, headless)}
 ### Steps
 ${formatSteps(steps)}
 ${lessonsSection}
+${renderKnownGapsBlock()}
 ## Instructions
 
 For each step:

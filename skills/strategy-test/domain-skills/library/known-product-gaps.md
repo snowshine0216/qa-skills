@@ -1,0 +1,67 @@
+# Known MicroStrategy 26.07 Product Gaps
+
+> **Paired source (structured catalog):** `skills/qa-browser-test/scripts/lib/knownProductGaps.mjs`
+> Keep gap `id` values identical in both files to prevent drift.
+
+These are confirmed product limits in Library 26.07, not test tooling failures.  
+When a QA executor encounters a scenario whose widget + operation matches one of these gaps, it MUST:
+
+1. Run **only** the listed `confirm_hint` check (one action, one screenshot).
+2. If the hint confirms the gap still holds → record `status: blocked`, `errors[].code: "PRODUCT_GAP"`, `detail: "<gap id>"`, and **STOP** — do not exhaustively probe every menu surface.
+3. If the hint shows the control **now exists** (gap may be fixed in this build) → **proceed to test it normally** — a fixed gap is a real signal that must not be masked.
+
+For full prose context on each gap see `selector-catalog.md` (§ "Product gaps confirmed in Library 26.07").
+
+---
+
+## GAP-2607-SELECTOR-FORMAT-UI
+
+| Field | Value |
+|---|---|
+| **Widget** | E/V FilterBox or Panel Selector |
+| **Operation** | format font / colour / border / fill |
+| **Scenarios** | 012 (BLOCKED), 036 (FAIL), 057 (partial BLOCKED) |
+
+**Summary:** E/V FilterBoxes and Panel Selectors expose **no per-control visual Format UI** — their Format pane (Context Menu `Format`, body right-click `Format`, and FORMAT menubar `Format Selected Container`) shows **only Style** (Link Bar / Button Bar / etc.) **and selection options**. There are no font / text-colour / border / fill controls. A `[class*="font"],[class*="color"],[class*="border"],[class*="fill"]` scan of the left pane returns `[]`. Any "modify the selector's font/colour/border/fill" step is **unexecutable** for these subtypes.
+
+**Confirm hint:** Right-click the selector → Format (or use FORMAT menubar → Format Selected Container). Snapshot the left pane and run: `document.querySelectorAll('[class*="font"],[class*="color"],[class*="border"],[class*="fill"]').length` — a result of 0 confirms the gap.
+
+**If confirmed:** `status: blocked`, `errors[].code: "PRODUCT_GAP"`, `detail: "GAP-2607-SELECTOR-FORMAT-UI"`.
+
+**Note:** AM Selectors and Parameter Selectors **do** expose Text-and-Form formatting (on inner nodes). This gap applies only to E/V FilterBox and Panel Selector subtypes.
+
+---
+
+## GAP-2607-AM-SELECTOR-MOVE-TO
+
+| Field | Value |
+|---|---|
+| **Widget** | AM Selector inside a Selector Panel |
+| **Operation** | copy to / move to |
+| **Scenarios** | 056 (BLOCKED), 059 (BLOCKED), 057 (partial BLOCKED) |
+
+**Summary:** An AM Selector **inside a Selector Panel** has **no "Copy to" / "Move to"** — its hover Context Menu, body right-click, and LAYERS-node right-click offer only in-place `Duplicate`. The operation exists at page level (the sibling grid viz's Visualization-Options kebab carries `Copy to ▸ New Panel` and `Move to`), so this is missing widget-level wiring, not a missing capability.
+
+**Confirm hint:** Right-click the AM selector inside its Selector Panel and inspect the context menu. If neither "Copy to" nor "Move to" appears (only Duplicate), the gap is confirmed.
+
+**If confirmed:** `status: blocked`, `errors[].code: "PRODUCT_GAP"`, `detail: "GAP-2607-AM-SELECTOR-MOVE-TO"`.
+
+---
+
+## GAP-2607-GROUP-MOVE-TO
+
+| Field | Value |
+|---|---|
+| **Widget** | freeform user group containing a selector |
+| **Operation** | move to (whole group) |
+| **Scenarios** | 065 (BLOCKED), 066 (BLOCKED), 069 (BLOCKED), 070 (BLOCKED) |
+
+**Summary:** Whole-group **"Move to" is absent** for with-selector freeform groups. The group edge-click context menu shows `Ungroup | Duplicate | Copy to | z-order` but **no Move to**. This gap applies when a selector is a member; no-selector groups can still be moved (page-level via the group's top-right "More" kebab; panel-stack via the edge menu's "New Panel").
+
+**Confirm hint:** Select the group (not an individual member) by clicking its edge/border. Open the group context menu and verify it contains Duplicate and Copy to but no "Move to" entry.
+
+**If confirmed:** `status: blocked`, `errors[].code: "PRODUCT_GAP"`, `detail: "GAP-2607-GROUP-MOVE-TO"`.
+
+---
+
+*Last updated: 2026-06-09 based on BCED-4819 run (72 scenarios, Library 26.07).*
