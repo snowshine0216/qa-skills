@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync, existsSync, readFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { aggregateRunUsage } from '../lib/runUsageAggregator.mjs'
+import { aggregateRunUsage, planUsageBackfill, backfillMissingUsageSidecars, runLevelTokensSource } from '../lib/runUsageAggregator.mjs'
 
 const usageBlock = (total, tools, dur) =>
   `Output...\n\n## Usage\n<usage>\ntotal_tokens: ${total}\ntool_uses: ${tools}\nduration_ms: ${dur}\n</usage>\n`
@@ -154,5 +154,223 @@ describe('runUsageAggregator — estimator-aware totals', () => {
     const result = await aggregateRunUsage({ runDir })
     expect(result.canonical.totals.tokens_source).toBe('not_reported')
     expect(result.canonical.breakdown_status).toBe('total_only')
+  })
+})
+
+describe('planUsageBackfill — pure planner', () => {
+  it('returns entries for expected keys that have a result but no usage sidecar', () => {
+    const plan = planUsageBackfill({
+      expectedKeys: ['scenario:s-01', 'scenario:s-02', 'object:MyObj'],
+      existingSidecarKeys: new Set(['scenario:s-01']),
+      hasResult: key => key === 'scenario:s-02' || key === 'object:MyObj',
+    })
+    expect(plan.map(e => e.key).sort()).toEqual(['object:MyObj', 'scenario:s-02'])
+  })
+
+  it('returns empty array when all expected keys already have sidecars', () => {
+    const plan = planUsageBackfill({
+      expectedKeys: ['scenario:s-01'],
+      existingSidecarKeys: new Set(['scenario:s-01']),
+      hasResult: () => true,
+    })
+    expect(plan).toEqual([])
+  })
+
+  it('skips keys with no result on disk (unit never ran)', () => {
+    const plan = planUsageBackfill({
+      expectedKeys: ['scenario:s-01', 'scenario:s-02'],
+      existingSidecarKeys: new Set(),
+      hasResult: key => key === 'scenario:s-01',
+    })
+    expect(plan.map(e => e.key)).toEqual(['scenario:s-01'])
+  })
+
+  it('parses kind and unitId correctly for each key type', () => {
+    const plan = planUsageBackfill({
+      expectedKeys: ['scenario:my-sc', 'object:MyObj', 'standalone:data.csv'],
+      existingSidecarKeys: new Set(),
+      hasResult: () => true,
+    })
+    const byKey = Object.fromEntries(plan.map(e => [e.key, e]))
+    expect(byKey['scenario:my-sc']).toMatchObject({ kind: 'scenario', unitId: 'my-sc' })
+    expect(byKey['object:MyObj']).toMatchObject({ kind: 'object', unitId: 'MyObj' })
+    expect(byKey['standalone:data.csv']).toMatchObject({ kind: 'standalone', unitId: 'data.csv' })
+  })
+})
+
+describe('backfillMissingUsageSidecars — I/O edge', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rua-backfill-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('writes usage.json with tokens_source estimated_backfill when result.json exists but usage.json is missing', async () => {
+    mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({
+      status: 'pass', started_at: '2026-01-01T00:00:00.000Z', completed_at: '2026-01-01T00:01:00.000Z',
+      summary: 'All checks passed with no issues found during testing.',
+    }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      scenarios: [{ id: 's-01' }],
+    }))
+
+    await backfillMissingUsageSidecars({ runDir })
+
+    const usagePath = join(runDir, 'scenarios/s-01/usage.json')
+    expect(existsSync(usagePath)).toBe(true)
+    const usage = JSON.parse(readFileSync(usagePath, 'utf8'))
+    expect(usage.tokens_source).toBe('estimated_backfill')
+    expect(typeof usage.input_tokens).toBe('number')
+    expect(typeof usage.output_tokens).toBe('number')
+    expect(typeof usage.usd_estimate).toBe('number')
+  })
+
+  it('does NOT overwrite an existing usage.json (idempotent)', async () => {
+    mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({ status: 'pass' }))
+    const existing = { input_tokens: 999, output_tokens: 111, tokens_source: 'estimated_chars_div_4' }
+    writeFileSync(join(runDir, 'scenarios/s-01/usage.json'), JSON.stringify(existing))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 's-01' }] }))
+
+    await backfillMissingUsageSidecars({ runDir })
+
+    const usage = JSON.parse(readFileSync(join(runDir, 'scenarios/s-01/usage.json'), 'utf8'))
+    expect(usage.input_tokens).toBe(999)
+    expect(usage.tokens_source).toBe('estimated_chars_div_4')
+  })
+
+  it('also backfills object units that have result.json but no usage.json', async () => {
+    mkdirSync(join(runDir, 'objects/MyObj'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/MyObj/result.json'), JSON.stringify({
+      status: 'created', object_name: 'MyObj',
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'MyObj' }],
+      standalone_files: [],
+    }))
+
+    await backfillMissingUsageSidecars({ runDir })
+
+    const usagePath = join(runDir, 'objects/MyObj/usage.json')
+    expect(existsSync(usagePath)).toBe(true)
+    const usage = JSON.parse(readFileSync(usagePath, 'utf8'))
+    expect(usage.tokens_source).toBe('estimated_backfill')
+  })
+
+  it('skips a scenario directory that has meta.json but no result.json (unit never ran)', async () => {
+    mkdirSync(join(runDir, 'scenarios/s-02'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-02/meta.json'), JSON.stringify({ scenario_id: 's-02' }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 's-02' }] }))
+
+    await backfillMissingUsageSidecars({ runDir })
+
+    expect(existsSync(join(runDir, 'scenarios/s-02/usage.json'))).toBe(false)
+  })
+})
+
+describe('aggregateRunUsage — backfill integration', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rua-bfint-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('counts a backfilled scenario in captured_keys after aggregation', async () => {
+    // scenario has result.json but no usage.json (re-opened run pattern)
+    mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({
+      status: 'pass', summary: 'OK',
+    }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 's-01' }] }))
+
+    const result = await aggregateRunUsage({ runDir })
+    expect(result.canonical.captured_keys).toContain('scenario:s-01')
+    expect(result.canonical.missing_keys).not.toContain('scenario:s-01')
+    expect(result.canonical.coverage_status).toBe('complete')
+  })
+
+  it('labels run-level tokens_source estimated_backfill for a pure-backfill run', async () => {
+    mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({ status: 'pass', summary: 'OK' }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 's-01' }] }))
+
+    const result = await aggregateRunUsage({ runDir })
+    // 100% backfill estimates → estimated_backfill (NOT the catch-all 'mixed', which implies real captures)
+    expect(result.canonical.totals.tokens_source).toBe('estimated_backfill')
+  })
+
+  it('labels run-level tokens_source mixed for a genuinely mixed run (backfill + real capture)', async () => {
+    // Backfilled scenario sidecar (estimated_backfill) + a real captured object sidecar (estimated_chars_div_4)
+    mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({ status: 'pass', summary: 'OK' }))
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/A/usage.json'), JSON.stringify({
+      input_tokens: 100, output_tokens: 50, tool_uses: 1, duration_ms: 100,
+      tokens_source: 'estimated_chars_div_4',
+    }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 's-01' }] }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'A' }], standalone_files: [],
+    }))
+
+    const result = await aggregateRunUsage({ runDir })
+    expect(result.canonical.totals.tokens_source).toBe('mixed')
+  })
+})
+
+describe('runLevelTokensSource — pure label collapse', () => {
+  it('returns not_reported for an empty source set', () => {
+    expect(runLevelTokensSource(new Set())).toBe('not_reported')
+  })
+
+  it('returns estimated when every sidecar is estimated_chars_div_4', () => {
+    expect(runLevelTokensSource(new Set(['estimated_chars_div_4']))).toBe('estimated')
+  })
+
+  it('returns estimated_backfill when every sidecar is estimated_backfill', () => {
+    expect(runLevelTokensSource(new Set(['estimated_backfill']))).toBe('estimated_backfill')
+  })
+
+  it('returns not_reported when every sidecar is estimator_skipped / not_reported', () => {
+    expect(runLevelTokensSource(new Set(['estimator_skipped', 'not_reported']))).toBe('not_reported')
+  })
+
+  it('returns mixed when sources combine distinct estimator labels', () => {
+    expect(runLevelTokensSource(new Set(['estimated_chars_div_4', 'estimated_backfill']))).toBe('mixed')
+  })
+})
+
+describe('backfillMissingUsageSidecars — write failure is best-effort', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rua-wfail-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('does NOT throw and leaves the sidecar missing when the writer throws', async () => {
+    mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({ status: 'pass', summary: 'OK' }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 's-01' }] }))
+
+    const failingWriter = async () => { const e = new Error('EACCES'); e.code = 'EACCES'; throw e }
+    await expect(backfillMissingUsageSidecars({ runDir, writeSidecar: failingWriter })).resolves.toBeDefined()
+    // The sidecar must not exist (write failed) — it stays a coverage gap, not a fabricated capture
+    expect(existsSync(join(runDir, 'scenarios/s-01/usage.json'))).toBe(false)
+  })
+
+  it('aggregateRunUsage still returns canonical totals when a sidecar write would fail (read-only runDir)', async () => {
+    // Simulate a read-only mount: pre-create the scenario dir then make it unwritable so writeFile EACCES.
+    mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({ status: 'pass', summary: 'OK' }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 's-01' }] }))
+    chmodSync(join(runDir, 'scenarios/s-01'), 0o500) // r-x: writeFile of usage.json → EACCES
+
+    try {
+      const result = await aggregateRunUsage({ runDir })
+      // Aggregation must still succeed and return a canonical shape; the unmade sidecar is a coverage gap.
+      // With 0 captured keys, coverage_status is not_reported (the honest "nothing captured" outcome),
+      // and the unwritten scenario stays in missing_keys rather than being fabricated as a capture.
+      expect(result.canonical.totals).toBeDefined()
+      expect(result.canonical.coverage_status).toBe('not_reported')
+      expect(result.canonical.captured_keys).not.toContain('scenario:s-01')
+      expect(result.canonical.missing_keys).toContain('scenario:s-01')
+    } finally {
+      chmodSync(join(runDir, 'scenarios/s-01'), 0o700) // restore so afterEach rmSync can clean up
+    }
   })
 })

@@ -8,6 +8,20 @@
 
 const HEADER_RE = /^### (scenario-\d+) — (.+?)(?:\s*\((P[123])\))?\s*$/
 const STEP_RE = /^\s*(\d+)\.\s*\[(.)\]\s*(.+)$/
+// Stable machine anchor: <!-- sid: scenario-NNN --> placed above each header.
+// Exported as a pattern source (not a RegExp) so callers can build their own
+// fresh RegExp — including a `/gm` counting variant — without sharing lastIndex.
+export const SID_LINE_PATTERN = '^<!--\\s*sid:\\s*(scenario-\\d+)\\s*-->$'
+const SID_RE = new RegExp(SID_LINE_PATTERN)
+
+/**
+ * Pure: extract the scenario id from an HTML sid comment line.
+ * Returns the id string (e.g. "scenario-042") or null.
+ */
+export function parseSidFromLine(line) {
+  const m = line.trim().match(SID_RE)
+  return m ? m[1] : null
+}
 
 const STATUS_GLYPHS = [
   { re: /⏳\s*Pending/i, status: 'pending' },
@@ -24,6 +38,10 @@ const SECTION_KEYS = ['Status', 'Uses', 'Steps', 'Expected', 'Notes']
 
 function isScenarioHeader(line) {
   return HEADER_RE.test(line)
+}
+
+function isSidComment(line) {
+  return SID_RE.test(line.trim())
 }
 
 function isSectionHeader(line) {
@@ -64,9 +82,9 @@ function parseStepsBlock(body) {
   return steps
 }
 
-function buildScenario(headerLine, sectionMap) {
+function buildScenario(headerLine, sectionMap, sidOverride = null) {
   const header = headerLine.match(HEADER_RE)
-  const id = header[1]
+  const id = sidOverride ?? header[1]
   const title = header[2].trim()
   const priority = header[3] || 'P2'
 
@@ -96,10 +114,18 @@ export function parseTestProgress(markdownText) {
   const raw = []
 
   let i = 0
+  let pendingSid = null
   while (i < lines.length) {
-    if (!isScenarioHeader(lines[i])) { i += 1; continue }
+    if (isSidComment(lines[i])) {
+      pendingSid = parseSidFromLine(lines[i])
+      i += 1
+      continue
+    }
+    if (!isScenarioHeader(lines[i])) { pendingSid = null; i += 1; continue }
 
     const headerLine = lines[i]
+    const sidOverride = pendingSid
+    pendingSid = null
     const sectionMap = {}
     i += 1
 
@@ -114,7 +140,7 @@ export function parseTestProgress(markdownText) {
       currentBuf = []
     }
 
-    while (i < lines.length && !isScenarioHeader(lines[i])) {
+    while (i < lines.length && !isScenarioHeader(lines[i]) && !isSidComment(lines[i])) {
       const sectionKey = isSectionHeader(lines[i])
       if (sectionKey) {
         flush()
@@ -128,7 +154,7 @@ export function parseTestProgress(markdownText) {
     }
     flush()
 
-    raw.push(buildScenario(headerLine, sectionMap))
+    raw.push(buildScenario(headerLine, sectionMap, sidOverride))
   }
 
   // Deduplicate by id — last entry wins (handles duplicate H3 headers from malformed planner output)

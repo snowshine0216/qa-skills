@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { parseTestProgress } from '../lib/parseTestProgress.mjs'
+import { parseTestProgress, parseSidFromLine } from '../lib/parseTestProgress.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -229,5 +229,110 @@ describe('parseTestProgress — BCFR-3695 fixture', () => {
     expect(status_summary.completed).toBe(1)
     expect(status_summary.pending).toBe(0)
     expect(status_summary.pending + status_summary.completed + status_summary.failed + status_summary.blocked + status_summary.skipped).toBe(status_summary.total)
+  })
+})
+
+// ── Req 1 & 2: stable sid anchor parsing ────────────────────────────────────
+
+describe('parseSidFromLine', () => {
+  it('returns the sid from a valid <!-- sid: scenario-NNN --> comment', () => {
+    expect(parseSidFromLine('<!-- sid: scenario-001 -->')).toBe('scenario-001')
+  })
+
+  it('returns null for a non-comment line', () => {
+    expect(parseSidFromLine('### scenario-01 — Title (P1)')).toBeNull()
+  })
+
+  it('returns null for a comment with wrong content', () => {
+    expect(parseSidFromLine('<!-- something else -->')).toBeNull()
+  })
+
+  it('is tolerant of extra whitespace inside the comment', () => {
+    expect(parseSidFromLine('<!--  sid:  scenario-042  -->')).toBe('scenario-042')
+  })
+})
+
+describe('parseTestProgress — sid anchor (Req 2)', () => {
+  const WITH_SID = `## Scenarios
+
+<!-- sid: scenario-001 -->
+### scenario-001 — Login (P1)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] Navigate to URL
+
+<!-- sid: scenario-002 -->
+### scenario-002 — Logout (P2)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] Click logout
+`
+
+  it('parses id from sid anchor when present (canonical source)', () => {
+    const { scenarios } = parseTestProgress(WITH_SID)
+    expect(scenarios).toHaveLength(2)
+    expect(scenarios[0].id).toBe('scenario-001')
+    expect(scenarios[1].id).toBe('scenario-002')
+  })
+
+  it('returns correct title and priority when sid anchor is present', () => {
+    const { scenarios } = parseTestProgress(WITH_SID)
+    expect(scenarios[0].title).toBe('Login')
+    expect(scenarios[0].priority).toBe('P1')
+  })
+
+  it('backward compat: parses correctly WITHOUT sid anchor (legacy files)', () => {
+    const NO_SID = `### scenario-01 — A (P1)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] do something
+`
+    const { scenarios } = parseTestProgress(NO_SID)
+    expect(scenarios).toHaveLength(1)
+    expect(scenarios[0].id).toBe('scenario-01')
+  })
+
+  it('mixed: some scenarios with sid, some without — all parse correctly', () => {
+    const MIXED = `### scenario-01 — Old (P1)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] legacy step
+
+<!-- sid: scenario-002 -->
+### scenario-002 — New (P2)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] new step
+`
+    const { scenarios } = parseTestProgress(MIXED)
+    expect(scenarios).toHaveLength(2)
+    expect(scenarios[0].id).toBe('scenario-01')
+    expect(scenarios[1].id).toBe('scenario-002')
+  })
+
+  it('sid anchor takes precedence — heading text drift does NOT change scenario id', () => {
+    // The sid comment has scenario-042; the heading says scenario-001 (simulates drift)
+    const DRIFTED = `<!-- sid: scenario-042 -->
+### scenario-001 — Drifted Title (P1)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] do something
+`
+    const { scenarios } = parseTestProgress(DRIFTED)
+    expect(scenarios[0].id).toBe('scenario-042')
+  })
+
+  it('sid anchor must be immediately above the heading — a blank line clears it (falls back to heading id)', () => {
+    // Documents current behavior: any non-header/non-sid line (here a blank line)
+    // between the sid comment and the heading resets pendingSid, so the heading id wins.
+    const GAPPED = `<!-- sid: scenario-042 -->
+
+### scenario-001 — Title (P1)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] do something
+`
+    const { scenarios } = parseTestProgress(GAPPED)
+    expect(scenarios[0].id).toBe('scenario-001')
   })
 })

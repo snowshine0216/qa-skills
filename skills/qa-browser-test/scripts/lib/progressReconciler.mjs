@@ -5,6 +5,33 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox } from './progressMdWriter.mjs'
+import { SID_LINE_PATTERN } from './parseTestProgress.mjs'
+
+// Fresh `/gm` variant of the parser's SID matcher so counting matches what the
+// parser keys on (incl. the `$` end-anchor — won't count `<!-- sid: ... --> EXTRA`).
+const SID_COUNT_RE = new RegExp(SID_LINE_PATTERN, 'gm')
+
+// Pure: count scenario anchors in md. Migration-era files mix sid-tagged and
+// untagged scenarios, so take the max of both counts rather than preferring one.
+function countScenarioAnchors(md) {
+  const sidCount = (md.match(SID_COUNT_RE) || []).length
+  const headerCount = (md.match(/^### scenario-\d+\b/gm) || []).length
+  return Math.max(sidCount, headerCount)
+}
+
+// Async: read expected scenario count from task.json (0 if absent/unreadable).
+// A corrupt task.json (invalid JSON) re-throws so the guard is never silently
+// disabled; a missing/unreadable file returns 0 (legacy runs have no count).
+async function readExpectedCount(runDir) {
+  let raw
+  try {
+    raw = await readFile(join(runDir, 'task.json'), 'utf8')
+  } catch {
+    return 0
+  }
+  const task = JSON.parse(raw) // SyntaxError on corrupt JSON propagates by design
+  return Array.isArray(task.scenarios) ? task.scenarios.length : 0
+}
 
 const STATUS_LABEL = {
   pass: '✅ Pass',
@@ -16,6 +43,16 @@ export async function reconcileProgress(runDir) {
   const progressPath = join(runDir, 'test_progress.md')
   let md
   try { md = await readFile(progressPath, 'utf8') } catch { return { scenariosUpdated: 0, reason: 'no-progress-md' } }
+
+  // Fail-loud guard: if task.json declares N>0 scenarios but the md matches 0 anchors,
+  // the heading format has drifted — surfacing this early prevents silent 0-scenario runs.
+  const expectedCount = await readExpectedCount(runDir)
+  const anchorCount = countScenarioAnchors(md)
+  if (expectedCount > 0 && anchorCount === 0) {
+    throw new Error(
+      `test_progress anchor mismatch: expected ${expectedCount} scenarios, matched 0 — heading format may have drifted`,
+    )
+  }
 
   const entries = await readdir(runDir)
   const resultFiles = entries.filter(f => /^scenario_result_scenario-\d+\.json$/.test(f)).sort()
@@ -48,7 +85,7 @@ export async function reconcileProgress(runDir) {
   }
 
   // Pending = total scenarios in the file minus those we just updated.
-  const totalAnchors = (md.match(/^### scenario-\d+\b/gm) || []).length
+  const totalAnchors = countScenarioAnchors(md)
   counts.pending = Math.max(0, totalAnchors - scenariosUpdated)
 
   md = updateStatusSummary(md, {

@@ -96,8 +96,12 @@ describe('runStage — final_report — D4-a aggregator', () => {
 
       const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
       expect(usage.source).toBe('subagent_aggregate')
-      expect(usage.totals.total_tokens).toBe(1234)
-      expect(usage.captured_keys).toEqual(['agent-a'])
+      // Backfill adds estimated tokens for scenario-01 + scenario-02 (result.json on disk, no usage.json).
+      // 1234 (agent-a markdown) + 19 (s-01 backfill) + 19 (s-02 backfill) = 1272.
+      expect(usage.totals.total_tokens).toBe(1272)
+      expect(usage.captured_keys).toContain('agent-a')
+      expect(usage.captured_keys).toContain('scenario:scenario-01')
+      expect(usage.captured_keys).toContain('scenario:scenario-02')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

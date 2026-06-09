@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { commitUnit } from '../lib/atomicUnitCommit.mjs'
@@ -211,6 +211,296 @@ describe('commitUnit — scenario', () => {
     const endEv = events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')
     expect(endEv).toBeDefined()
     expect(endEv.status).toBe('pass')
+  })
+})
+
+describe('commitUnit — timing normalization', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('writes started_at and completed_at from result.json when timestamps are valid', async () => {
+    seedScenario(runDir, 'scenario-01')
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios/scenario-01/meta.json'), 'utf8'))
+    expect(meta.started_at).toBe('2026-05-04T00:00:00Z')
+    expect(meta.completed_at).toBe('2026-05-04T00:01:00Z')
+    expect(meta.timing_anomaly).toBe(false)
+  })
+
+  it('clamps started_at to completed_at and sets timing_anomaly when timestamps are inverted', async () => {
+    mkdirSync(join(runDir, 'scenarios/scenario-inverted'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/scenario-inverted/result.json'), JSON.stringify({
+      scenario_id: 'scenario-inverted', status: 'pass',
+      started_at: '2026-06-09T08:48:00Z',   // AFTER completed_at — inverted
+      completed_at: '2026-06-09T01:00:00Z',
+      steps_total: 1, steps_pass: 1,
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_exec_scenario-inverted.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-scenario-executor',
+          args: { label: 'execute-scenario-inverted', task: 'y'.repeat(40), output_file: join(runDir, 'scenarios/scenario-inverted/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'scenario-inverted' },
+        },
+      }],
+    }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-inverted', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios/scenario-inverted/meta.json'), 'utf8'))
+    expect(meta.timing_anomaly).toBe(true)
+    // No prior meta.json → clamp to completed_at
+    expect(meta.started_at).toBe('2026-06-09T01:00:00Z')
+    expect(meta.completed_at).toBe('2026-06-09T01:00:00Z')
+  })
+
+  it('uses prior started_at from existing meta.json when it is <= completed_at (re-open scenario)', async () => {
+    mkdirSync(join(runDir, 'scenarios/scenario-reopen'), { recursive: true })
+    // Write an existing meta.json simulating a prior run with a valid earlier started_at
+    writeFileSync(join(runDir, 'scenarios/scenario-reopen/meta.json'), JSON.stringify({
+      scenario_id: 'scenario-reopen',
+      started_at: '2026-06-09T00:30:00Z',  // valid: before completed_at
+      completed_at: '2026-06-09T00:45:00Z',
+    }))
+    writeFileSync(join(runDir, 'scenarios/scenario-reopen/result.json'), JSON.stringify({
+      scenario_id: 'scenario-reopen', status: 'pass',
+      started_at: '2026-06-09T08:48:00Z',   // inverted — stale/corrupt
+      completed_at: '2026-06-09T01:00:00Z',
+      steps_total: 1, steps_pass: 1,
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_exec_scenario-reopen.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-scenario-executor',
+          args: { label: 'execute-scenario-reopen', task: 'y'.repeat(40), output_file: join(runDir, 'scenarios/scenario-reopen/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'scenario-reopen' },
+        },
+      }],
+    }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-reopen', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios/scenario-reopen/meta.json'), 'utf8'))
+    expect(meta.timing_anomaly).toBe(true)
+    // Prior started_at (00:30) <= completed_at (01:00) → use prior
+    expect(meta.started_at).toBe('2026-06-09T00:30:00Z')
+    expect(meta.completed_at).toBe('2026-06-09T01:00:00Z')
+  })
+
+  it('applies the same timing normalization for object kind', async () => {
+    mkdirSync(join(runDir, 'objects/QA-Inverted'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-Inverted/result.json'), JSON.stringify({
+      object_name: 'QA-Inverted', status: 'created',
+      started_at: '2026-06-09T09:00:00Z',  // inverted
+      completed_at: '2026-06-09T08:00:00Z',
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'QA-Inverted', status: 'in_progress' }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-object-creator',
+          args: { label: 'create-object-1-QA-Inverted', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-Inverted/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'QA-Inverted' },
+        },
+      }],
+    }))
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Inverted', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Inverted/meta.json'), 'utf8'))
+    expect(meta.timing_anomaly).toBe(true)
+    expect(meta.started_at).toBe('2026-06-09T08:00:00Z')
+    expect(meta.completed_at).toBe('2026-06-09T08:00:00Z')
+  })
+
+  it('sets timing_anomaly: false in meta when timestamps are in order', async () => {
+    seedObject(runDir, 'QA-Normal')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Normal', attempt: 1 })
+    const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Normal/meta.json'), 'utf8'))
+    expect(meta.timing_anomaly).toBe(false)
+  })
+})
+
+describe('commitUnit — error code normalization', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('normalizes free-text error codes before persisting to objects_to_create.json', async () => {
+    seedObject(runDir, 'QA-NormTest', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-NormTest/result.json'), JSON.stringify({
+      object_name: 'QA-NormTest',
+      status: 'partial',
+      errors: [
+        { component: 'step-1', code: 'MOVE_TO_ABSENT', message: 'missing', captured_at: '2026-01-01T00:00:00Z' },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'QA-NormTest', status: 'in_progress' }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-object-creator',
+          args: { label: 'create-object-1-QA-NormTest', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-NormTest/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'QA-NormTest' },
+        },
+      }],
+    }))
+
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-NormTest', attempt: 1 })
+
+    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const errors = manifest.strategy_objects.find(o => o.name === 'QA-NormTest').errors
+    expect(errors[0].code).toBe('OPERATION_ABSENT')
+    expect(errors[0].original_code).toBe('MOVE_TO_ABSENT')
+  })
+
+  it('emits a console.warn when an error code is coerced', async () => {
+    seedObject(runDir, 'QA-WarnTest', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-WarnTest/result.json'), JSON.stringify({
+      object_name: 'QA-WarnTest',
+      status: 'partial',
+      errors: [
+        { component: 'step-2', code: 'BLOCKED_BY_STEP_3', message: 'blocked', captured_at: '2026-01-01T00:00:00Z' },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'QA-WarnTest', status: 'in_progress' }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-object-creator',
+          args: { label: 'create-object-1-QA-WarnTest', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-WarnTest/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'QA-WarnTest' },
+        },
+      }],
+    }))
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-WarnTest', attempt: 1 })
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('[atomicUnitCommit]'), expect.stringContaining('BLOCKED_BY_STEP_3'))
+  })
+
+  it('does NOT throw when error codes are invalid — coerces + records', async () => {
+    seedObject(runDir, 'QA-BadCode', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-BadCode/result.json'), JSON.stringify({
+      object_name: 'QA-BadCode',
+      status: 'partial',
+      errors: [
+        { component: 'x', code: '', message: 'empty code', captured_at: '2026-01-01T00:00:00Z' },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'QA-BadCode', status: 'in_progress' }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-object-creator',
+          args: { label: 'create-object-1-QA-BadCode', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-BadCode/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'QA-BadCode' },
+        },
+      }],
+    }))
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await expect(commitUnit({ runDir, kind: 'object', unitId: 'QA-BadCode', attempt: 1 })).resolves.not.toThrow()
+
+    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const errors = manifest.strategy_objects.find(o => o.name === 'QA-BadCode').errors
+    expect(errors[0].code).toBe('OTHER')
+  })
+
+  it('does NOT re-warn or re-write result.json on a second commit of an already-coerced unit', async () => {
+    seedObject(runDir, 'QA-Recommit', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-Recommit/result.json'), JSON.stringify({
+      object_name: 'QA-Recommit',
+      status: 'partial',
+      errors: [
+        { component: 'step-1', code: 'MOVE_TO_ABSENT', message: 'missing', captured_at: '2026-01-01T00:00:00Z' },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'QA-Recommit', status: 'in_progress' }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-object-creator',
+          args: { label: 'create-object-1-QA-Recommit', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-Recommit/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'QA-Recommit' },
+        },
+      }],
+    }))
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const resultPath = join(runDir, 'objects/QA-Recommit/result.json')
+
+    // First commit: coerces MOVE_TO_ABSENT → OPERATION_ABSENT, warns, writes canonical back.
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Recommit', attempt: 1 })
+    const coerceWarnsAfterFirst = warnSpy.mock.calls.filter(a => a[0]?.includes('error codes coerced'))
+    expect(coerceWarnsAfterFirst).toHaveLength(1)
+    // result.json now holds canonical OPERATION_ABSENT + original_code
+    const afterFirst = JSON.parse(readFileSync(resultPath, 'utf8'))
+    expect(afterFirst.errors[0].code).toBe('OPERATION_ABSENT')
+    expect(afterFirst.errors[0].original_code).toBe('MOVE_TO_ABSENT')
+    const mtimeAfterFirst = statSync(resultPath).mtimeMs
+
+    warnSpy.mockClear()
+    // Ensure any re-write would change mtime (mtime resolution can be coarse)
+    await new Promise(r => setTimeout(r, 10))
+
+    // Second commit: errors are already canonical → must NOT warn and must NOT re-write result.json.
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Recommit', attempt: 1 })
+    const coerceWarnsAfterSecond = warnSpy.mock.calls.filter(a => a[0]?.includes('error codes coerced'))
+    expect(coerceWarnsAfterSecond).toHaveLength(0)
+    expect(statSync(resultPath).mtimeMs).toBe(mtimeAfterFirst)
+  })
+
+  it('does not warn when all error codes are canonical', async () => {
+    seedObject(runDir, 'QA-Clean', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-Clean/result.json'), JSON.stringify({
+      object_name: 'QA-Clean',
+      status: 'partial',
+      errors: [
+        { component: 'x', code: 'PRODUCT_GAP', message: 'known gap', captured_at: '2026-01-01T00:00:00Z' },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'QA-Clean', status: 'in_progress' }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-object-creator',
+          args: { label: 'create-object-1-QA-Clean', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-Clean/result.json') },
+          env: { QA_BROWSER_UNIT_ID: 'QA-Clean' },
+        },
+      }],
+    }))
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Clean', attempt: 1 })
+    const coerceCalls = warnSpy.mock.calls.filter(args => args[0]?.includes('[atomicUnitCommit]') && args[0]?.includes('coerced'))
+    expect(coerceCalls).toHaveLength(0)
   })
 })
 

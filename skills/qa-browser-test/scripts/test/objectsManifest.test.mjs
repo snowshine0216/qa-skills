@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import {
   readObjectsManifest, writeObjectsManifest,
   updateEntryStatus, summarizeStatus, isValidStatus,
-  STATUSES,
+  STATUSES, incompleteObjectsAtHandoff,
 } from '../lib/objectsManifest.mjs'
 import { isSubObjectV1 } from '../lib/subObjectV1.mjs'
 
@@ -130,5 +130,93 @@ describe('objectsManifest — sub-object-v1 (matrix) mode', () => {
     const legacy = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
     expect(() => updateEntryStatus(legacy, 'A', { status: 'typo' }))
       .toThrow(/invalid status "typo"/i)
+  })
+})
+
+// Cluster F: incompleteObjectsAtHandoff pure predicate
+describe('incompleteObjectsAtHandoff', () => {
+  it('returns empty array when all items are in terminal statuses (created/partial/failed)', () => {
+    const manifest = {
+      strategy_objects: [
+        { name: 'A', status: 'created' },
+        { name: 'B', status: 'partial' },
+        { name: 'C', status: 'failed' },
+      ],
+      standalone_files: [
+        { name: 'D.csv', status: 'created' },
+      ],
+    }
+    expect(incompleteObjectsAtHandoff(manifest)).toEqual([])
+  })
+
+  it('flags objects with status=pending', () => {
+    const manifest = {
+      strategy_objects: [{ name: 'Pending-One', status: 'pending' }],
+      standalone_files: [],
+    }
+    const result = incompleteObjectsAtHandoff(manifest)
+    expect(result).toHaveLength(1)
+    expect(result[0]).toMatchObject({ name: 'Pending-One', status: 'pending' })
+  })
+
+  it('flags objects with status=in_progress', () => {
+    const manifest = {
+      strategy_objects: [{ name: 'Stuck', status: 'in_progress' }],
+      standalone_files: [],
+    }
+    const result = incompleteObjectsAtHandoff(manifest)
+    expect(result).toHaveLength(1)
+    expect(result[0]).toMatchObject({ name: 'Stuck', status: 'in_progress' })
+  })
+
+  it('flags objects with an off-enum status like "planned"', () => {
+    const manifest = {
+      strategy_objects: [{ name: 'C1.1 Grid', status: 'planned' }],
+      standalone_files: [],
+    }
+    const result = incompleteObjectsAtHandoff(manifest)
+    expect(result).toHaveLength(1)
+    expect(result[0]).toMatchObject({ name: 'C1.1 Grid', status: 'planned' })
+  })
+
+  it('does NOT flag created, partial, or failed objects', () => {
+    const manifest = {
+      strategy_objects: [
+        { name: 'Done', status: 'created' },
+        { name: 'Half', status: 'partial' },
+        { name: 'Err',  status: 'failed' },
+      ],
+      standalone_files: [],
+    }
+    expect(incompleteObjectsAtHandoff(manifest)).toEqual([])
+  })
+
+  it('checks both strategy_objects and standalone_files', () => {
+    const manifest = {
+      strategy_objects: [{ name: 'SO', status: 'created' }],
+      standalone_files: [{ name: 'file.csv', status: 'pending' }],
+    }
+    const result = incompleteObjectsAtHandoff(manifest)
+    expect(result).toHaveLength(1)
+    expect(result[0].name).toBe('file.csv')
+  })
+
+  it('works on sub-object-v1 matrix manifests (checks objects[])', () => {
+    const manifest = {
+      schema_version: 'sub-object-v1',
+      objects: [
+        { id: 'DB1', status: 'created', created: true },
+        { id: 'V1_1', status: 'planned', created: false },
+        { id: 'S1_1', status: 'pending', created: false },
+      ],
+    }
+    const result = incompleteObjectsAtHandoff(manifest)
+    expect(result).toHaveLength(2)
+    expect(result.map(r => r.id)).toEqual(['V1_1', 'S1_1'])
+  })
+
+  it('returns an empty array for an empty manifest', () => {
+    expect(incompleteObjectsAtHandoff({ strategy_objects: [], standalone_files: [] })).toEqual([])
+    expect(incompleteObjectsAtHandoff({ schema_version: 'sub-object-v1', objects: [] })).toEqual([])
   })
 })

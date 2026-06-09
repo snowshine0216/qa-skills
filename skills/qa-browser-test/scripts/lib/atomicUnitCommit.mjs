@@ -5,6 +5,8 @@ import { resolveRepoRoot } from './repoRoot.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
 import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath } from './unitContainer.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from './objectsManifest.mjs'
+import { normalizeTiming } from './normalizeTiming.mjs'
+import { normalizeErrors } from './errorCodes.mjs'
 import { reconcileFromDisk } from './reconciler.mjs'
 import { auditScreenshots } from './screenshotAuditor.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
@@ -31,12 +33,29 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     throw err
   }
 
+  const rawErrors = result.errors ?? []
+  const canonicalErrors = normalizeErrors(rawErrors)
+  // WARN only for codes coerced on THIS pass (the raw code differs from the canonical).
+  // original_code persists on disk after the first commit, so it cannot be the warn trigger
+  // — otherwise every re-commit of an already-coerced unit would re-warn spuriously.
+  const coercedThisPass = canonicalErrors.filter((e, i) => e.original_code !== undefined && rawErrors[i]?.code !== e.code)
+  if (coercedThisPass.length > 0) {
+    const summary = coercedThisPass.map(e => `${e.original_code}→${e.code}`).join(', ')
+    console.warn(`[atomicUnitCommit] error codes coerced for ${unitId}:`, summary)
+  }
+  // WRITE back only when the normalized errors differ from disk, so reconcileFromDisk and
+  // auditScreenshots see canonical codes without churning result.json on every re-commit.
+  const errorsChanged = JSON.stringify(result.errors) !== JSON.stringify(canonicalErrors)
+  if (errorsChanged) {
+    await writeJsonAtomic(unitResultPath(containerDir), { ...result, errors: canonicalErrors })
+  }
+
   if (kind === 'object') {
     let manifest = await readObjectsManifest(runDir)
     if (manifest) {
       manifest = updateEntryStatus(manifest, unitId, {
         status: result.status,
-        errors: result.errors || [],
+        errors: canonicalErrors,
         result_path: `objects/${unitId}/result.json`,
         last_attempt_at: result.completed_at ?? nowIso(),
         attempts: attempt,
@@ -84,14 +103,22 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
   const { moved: screenshots_count } = await auditScreenshots(runDir, { kind, name: unitId })
   await reconcileFromDisk(runDir)
 
+  const priorMeta = await readJson(unitMetaPath(containerDir), null)
+  const timing = normalizeTiming({
+    startedAt: result.started_at ?? null,
+    completedAt: result.completed_at ?? null,
+    priorStartedAt: priorMeta?.started_at ?? null,
+  })
+
   const meta = {
     [kind === 'object' ? 'object_name' : 'scenario_id']: unitId,
     agent_name: agentName ?? (kind === 'object' ? 'qa-object-creator' : 'qa-scenario-executor'),
     agent_runtime: agentRuntime ?? 'claude',
     fallback_used: fallbackUsed,
     attempt,
-    started_at: result.started_at ?? null,
-    completed_at: result.completed_at ?? null,
+    started_at: timing.started_at,
+    completed_at: timing.completed_at,
+    timing_anomaly: timing.timing_anomaly,
     findings_before: findingsBefore,
     findings_after: findingsAfter,
     findings_captured: Math.max(0, findingsAfter - findingsBefore),

@@ -369,6 +369,34 @@ describe('buildScenarioManifest (per-unit rework)', () => {
 })
 
 describe('buildScenarioPrompt (per-unit rework)', () => {
+  it('includes Known Product Gaps block with all three 26.07 gap ids', () => {
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toContain('## Known Product Gaps')
+    expect(prompt).toContain('GAP-2607-SELECTOR-FORMAT-UI')
+    expect(prompt).toContain('GAP-2607-AM-SELECTOR-MOVE-TO')
+    expect(prompt).toContain('GAP-2607-GROUP-MOVE-TO')
+  })
+
+  it('Known Product Gaps block appears before the Instructions section', () => {
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    const gapsIdx = prompt.indexOf('## Known Product Gaps')
+    const instructionsIdx = prompt.indexOf('## Instructions')
+    expect(gapsIdx).toBeGreaterThan(-1)
+    expect(instructionsIdx).toBeGreaterThan(-1)
+    expect(gapsIdx).toBeLessThan(instructionsIdx)
+  })
+
+  it('Known Product Gaps block contains the PRODUCT_GAP error code and blocked status instruction', () => {
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toContain('PRODUCT_GAP')
+    expect(prompt).toMatch(/status.*blocked|blocked.*status/i)
+  })
+
+  it('Known Product Gaps block contains the do-not-mask-fixed-gap instruction', () => {
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/fix(ed)?.*proceed|now exists.*proceed|control.*now.*proceed|no longer.*gap/i)
+  })
+
   it('includes Screenshot Location block (no longer includes Usage Sidecar — orchestrator handles it)', () => {
     const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
     expect(prompt).toMatch(/## Screenshot Location/)
