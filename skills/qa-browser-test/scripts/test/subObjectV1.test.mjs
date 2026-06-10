@@ -420,3 +420,29 @@ describe('isSubObjectV1', () => {
     expect(isSubObjectV1({ objects: [] })).toBe(false)
   })
 })
+
+describe('isScenarioUnblocked — dropChapterOrdering option (Plan C)', () => {
+  it('with default opts (chapter-asc), a chapter-2 scenario is blocked while chapter-1 is unpassed', () => {
+    const model = parseMatrix(matrix())
+    const scenarios = scenariosFromMatrix(model)
+    const ch2 = scenarios.find((s) => s.chapter === 2)
+    expect(isScenarioUnblocked(ch2, new Set(), model, scenarios)).toBe(false)
+  })
+
+  it('with dropChapterOrdering=true, the same chapter-2 scenario is NOT blocked by chapter order', () => {
+    const model = parseMatrix(matrix())
+    const scenarios = scenariosFromMatrix(model)
+    const ch2 = scenarios.find((s) => s.chapter === 2)
+    expect(isScenarioUnblocked(ch2, new Set(), model, scenarios, { dropChapterOrdering: true })).toBe(true)
+  })
+
+  it('with dropChapterOrdering=true, the prerequisite-capability gate STILL blocks an unverified-recipe layout', () => {
+    const model = parseMatrix(matrix())
+    // Same construction as the existing :271-276 test: an unverified prerequisite recipe.
+    const noPrereqModel = { ...model, gate: { type: 'chapter-asc', prerequisites: [{ name: 'made-up-recipe', blocksLayout: 'freeform-layout' }] } }
+    const scenarios = scenariosFromMatrix(model)
+    const ff = scenarios.find((s) => s.page === '1.3') // chapter-1 freeform page
+    expect(ff.layout).toBe('freeform-layout')
+    expect(isScenarioUnblocked(ff, new Set(), noPrereqModel, scenarios, { dropChapterOrdering: true })).toBe(false)
+  })
+})

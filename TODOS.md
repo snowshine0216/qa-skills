@@ -636,13 +636,29 @@ Landed the C-Iso + C-Fence parallel-safety primitives
       `runFindingsSync` ceiling).
 
 Remaining (sibling plans, NOT in Plan B):
-- [ ] **Plan C** — Stage-5.5 lane preflight, per-lane sessions, round-robin scheduler (`--lanes N`),
-      the live capability adapter (`ErrorSignal` from real `playwright-cli`), C3/simple-C2 executor
-      wiring. Plan B's `closeAndVerifyGone` + `attempts/<gen>/` + lock are the primitives it consumes.
+- [x] **Plan C** — DONE (v0.15.16.0; run dir `docs/2026-06-10-qa-browser-sessions-scheduler/`). Live capability
+      adapter (`captureAdapter.mjs`: `normalizeCapture`/`parseStructuredCapture`/`decideCaptureCapability`,
+      Amendment A cross-channel collapse, real-fixture golden), Amendment B (`authToken` query-param redaction)
+      + nits #3/#4/#5 resolved, per-lane session names + round-robin scheduler (sliding-semaphore reuse, drop
+      chapter-asc / keep prereq gate), per-lane manifest (`attempts/<gen>/` + screenshot pin), Stage-5.5
+      preflight command builders + fallback, screenshot-sweep parallel guard, C3/C2 executor-prompt wiring,
+      SKILL.md contract update. All flag-gated; full vitest suite green. **Deferred (Non-goals):** live-golden
+      T2 / 5-lane==1-lane equivalence (blocked on a pinned defective MSTR build — Plan D / live-env session).
 - [ ] **Plan D** — eval harness (replace stub `benchmarks/adapter.mjs`; T1 trace-replay; live-golden + holdout).
+      When Plan D wires the live parallel call sites, own `laneScheduler.mjs` call-site validation (2 nits from
+      PR #263 review): `buildDispatchTasks` should clamp/validate `laneSessions` length vs max lane; `assignLanes`
+      should throw a contextual error on null/undefined `scenarioIds` (match `deriveLaneSessionName`'s style).
+      Also wire `commitUnit({ parallel })` from the live dispatch context (the flag is threaded; the orchestrator
+      must pass `parallel: lanes > 1` once lanes activate).
 - Carry-forward: make `commitUnit` incremental **before** raising the lane cap or N≫72 (O(N²) note, §6.3).
 
 ## qa-browser-test Phase 1 defect-detection — deferred review nits (v0.15.14.0)
+
+> **RESOLVED in Plan C (v0.15.16.0).** Nit #1 handled by the structured-API adapter (`requestfailed → null`,
+> never reads console `:0` as status); nit #3 `redactEvidenceObject`; nit #4 corrupt-JSONL skip; nit #5
+> `channels` Set→Array; Amendment A (drop console resource-error echoes); Amendment B (`authToken` query-param
+> redaction). Nit #2 remains intentionally deferred (latent — adapter URLs are absolute). See run dir
+> `docs/2026-06-10-qa-browser-sessions-scheduler/`.
 
 Deferred design nits from the Plan-A pre-landing review (none block; see
 `docs/2026-06-10-qa-browser-defect-detection/items/001-review.md`). These belong to the

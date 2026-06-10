@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.15.16.0] - 2026-06-10
+
+### Added
+- **`qa-browser-test`: Phase-1 sessions + scheduler + executor wiring + live capability adapter (Plan C)** —
+  wires the merged Plan-A detection core (v0.15.14.0) and Plan-B parallel-safety primitives (v0.15.15.0)
+  into the live execution path. All new behavior is flag-gated so default serial / no-C3 runs are unchanged.
+  - **`captureAdapter.mjs`** — the live capability adapter. Pure `normalizeCapture()` maps a structured
+    `playwright-cli` `page.on(console|pageerror|requestfinished|requestfailed)` capture into the `ErrorSignal`
+    shape (a shape that exists nowhere as JSON and must be constructed). Stamps `ts` from capture order;
+    maps `requestfailed → status:null` (never `0`); infers network level from `status>=400`/failure; filters
+    success/info network noise. `parseStructuredCapture()` tolerates the `--raw run-code` double-encoding.
+    `decideCaptureCapability()` records the CLI version and disables C3 — never silently — when a channel or
+    the version is absent (§6.4 / §8). Validated against the committed real-`playwright-cli` trace fixture.
+  - **Amendment A (cross-channel collapse)** — drops console "Failed to load resource …" resource-error
+    echoes and trusts the network channel, so a failure reported on both channels collapses to one
+    `signalKey` (the corrected adapter's 3 keys, not the naive 1). User-authored console echoes key off the
+    page URL and stay distinct, as intended.
+  - **Amendment B (security)** — `redactEvidence` now redacts the MSTR `?authToken=`/`auth_token`/`token` URL
+    query param (previously only the header form was matched; `pwd=` already worked).
+  - **Deferred-nit fixes** — `redactEvidenceObject()` deep-maps redaction over nested evidence strings
+    (nit #3); deduped-signal `channels` `Set` is serialized to an `Array` before persistence (nit #5);
+    `readDefects` skips a single corrupt JSONL line with context instead of aborting the whole read (nit #4).
+  - **Per-lane sessions + round-robin scheduler** — per-lane session names `qa-<run>-w<k>` (cap 5, default 4);
+    a round-robin lane scheduler that reuses `sliding-semaphore` to cap fan-out; the scheduler drops only the
+    chapter-asc *ordering* while keeping the prerequisite-capability gate (flag-gated); per-lane manifests
+    write to `attempts/<gen>/` and pin `QA_BROWSER_SCREENSHOT_DIR` for fenced redispatch.
+  - **Stage-5.5 lane preflight** — pure command builders + fallback decision (N-editor failure → fewer
+    lanes / serial; concurrent-Save-As failure → Phase-2 persistence probe disabled; both reported).
+  - **C3/C2 executor-prompt wiring** — pure renderers for the C3 watermark→act→read error-channel loop and
+    the simple C2 probes (undo/redo restore, residual sweep, config-dialog survival), injected into
+    `buildScenarioPrompt` only when the C3 flag is on (prompt byte-identical when off).
+  - **`screenshotAuditor`** — the repo-root cross-lane stray-screenshot sweep is skipped under the parallel
+    flag (it self-documents misattribution under concurrency); default serial behavior unchanged.
+  - **`SKILL.md`** — the Stage-6 dispatch contract is updated to describe the flag-gated parallel-lane model
+    gated on the Stage-5.5 preflight, replacing the unconditional "sequential STRICT CONTRACT" disclaimer.
+  - Live-golden (T2) catch-rate / 5-lane==1-lane equivalence and the C1 invariant oracle remain deferred
+    (Plan D eval harness + Phase 2) — see `docs/2026-06-10-qa-browser-sessions-scheduler/`.
+
 ## [0.15.15.0] - 2026-06-10
 
 ### Added

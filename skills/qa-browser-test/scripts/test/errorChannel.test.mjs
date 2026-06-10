@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/errorChannel.test.mjs
 import { describe, it, expect } from 'vitest'
-import { dedupeSignals, applyAllowlist, classifyIntermittency } from '../lib/errorChannel.mjs'
+import { dedupeSignals, applyAllowlist, classifyIntermittency, serializeDedupedSignal } from '../lib/errorChannel.mjs'
 
 const netErr = { channel: 'network', level: 'error', url: 'https://h/api/x', status: 500, message: 'boom', ts: 5 }
 const consoleEcho = { channel: 'console', level: 'error', url: 'https://h/api/x', status: 500, message: 'Failed to load 500', ts: 6 }
@@ -72,5 +72,24 @@ describe('classifyIntermittency', () => {
 
   it('returns nothing when no attempt produced a signal', () => {
     expect(classifyIntermittency([[], [], []])).toEqual([])
+  })
+})
+
+describe('serializeDedupedSignal (nit #5)', () => {
+  it('converts the channels Set to an array so JSON.stringify keeps cross-channel evidence', () => {
+    const [collapsed] = dedupeSignals([netErr, consoleEcho]) // both share req key -> one entry, 2 channels
+    expect(collapsed.channels instanceof Set).toBe(true)
+    const serial = serializeDedupedSignal(collapsed)
+    expect(Array.isArray(serial.channels)).toBe(true)
+    expect(serial.channels.sort()).toEqual(['console', 'network'])
+    const roundTripped = JSON.parse(JSON.stringify(serial))
+    expect(roundTripped.channels.sort()).toEqual(['console', 'network'])
+  })
+
+  it('returns a new object and leaves a signal without a channels Set unchanged', () => {
+    const plain = { channel: 'console', message: 'x', occurrences: 1 }
+    const out = serializeDedupedSignal(plain)
+    expect(out).not.toBe(plain)
+    expect(out.channels).toBeUndefined()
   })
 })

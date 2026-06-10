@@ -19,5 +19,19 @@ export async function readDefects(filePath) {
     if (err.code === 'ENOENT') return []
     throw err
   }
-  return raw.split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line))
+  // Nit #4: skip a malformed line with file+line context rather than aborting the whole
+  // read. A single corrupt JSONL line (partial write, manual edit) must not lose every
+  // valid defect already persisted.
+  return raw
+    .split('\n')
+    .map((line, i) => ({ line, lineNo: i + 1 }))
+    .filter(({ line }) => line.trim())
+    .flatMap(({ line, lineNo }) => {
+      try {
+        return [JSON.parse(line)]
+      } catch (err) {
+        console.warn(`[productDefectStore] readDefects: skipping malformed line ${lineNo} of ${filePath}: ${err.message}`)
+        return []
+      }
+    })
 }

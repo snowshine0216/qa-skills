@@ -114,7 +114,7 @@ async function rewriteErrorScreenshots(runDir, unitDir, moves) {
   await writeJsonAtomic(resultPath, { ...parsed, errors: updated })
 }
 
-export async function auditScreenshots(runDir, currentUnit) {
+export async function auditScreenshots(runDir, currentUnit, opts = {}) {
   const strays = await listStrayPngs(runDir)
 
   if (!currentUnit) {
@@ -144,9 +144,13 @@ export async function auditScreenshots(runDir, currentUnit) {
     await rename(join(runDir, name), dest)
     moves.set(name, relative(runDir, dest))
   }
-  // Sweep allow-listed strays from repo root
-  const repoRoot = resolveRepoRoot()
-  const swept = await sweepRepoRootStrays(repoRoot, runDir, screenshotsDir)
+  // Plan C: under parallel lanes the repo-root sweep misattributes strays across lanes
+  // (the existing comment at the top of this branch documents this). Skip it when parallel.
+  let swept = 0
+  if (!opts.parallel) {
+    const repoRoot = resolveRepoRoot()
+    swept = await sweepRepoRootStrays(repoRoot, runDir, screenshotsDir)
+  }
   await rewriteErrorScreenshots(runDir, unitDir, moves)
   return { moved: strays.length + swept, orphaned: 0 }
 }

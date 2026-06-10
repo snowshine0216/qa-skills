@@ -150,3 +150,19 @@ describe('auditScreenshots — repo-root stray sweep', () => {
     await expect(auditScreenshots(runDir, { kind: 'object', name: 'A' })).resolves.toBeDefined()
   })
 })
+
+describe('auditScreenshots — parallel flag disables the repo-root sweep (Plan C)', () => {
+  it('with { parallel: true } it does NOT sweep allow-listed repo-root strays', async () => {
+    // runDir is a child of a fake repo root that has an allow-listed stray PNG.
+    const repoRoot = mkdtempSync(join(tmpdir(), 'repo-'))
+    const runDir = join(repoRoot, 'output', 'qa-browser-test', 'R')
+    mkdirSync(runDir, { recursive: true })
+    writeFileSync(join(repoRoot, '001-stray.png'), 'x') // allow-listed repo-root stray
+    const before = readdirSync(repoRoot).filter((f) => f.endsWith('.png'))
+    expect(before).toContain('001-stray.png')
+    await auditScreenshots(runDir, { kind: 'scenario', name: 'scenario-01' }, { parallel: true })
+    const after = readdirSync(repoRoot).filter((f) => f.endsWith('.png'))
+    expect(after).toContain('001-stray.png') // NOT swept under parallel
+    rmSync(repoRoot, { recursive: true, force: true })
+  })
+})

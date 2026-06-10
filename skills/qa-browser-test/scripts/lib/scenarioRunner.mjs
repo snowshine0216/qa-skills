@@ -12,9 +12,10 @@
 import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
-import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
+import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir } from './unitContainer.mjs'
 import { screenshotBlock, transientErrorsBlock } from './unitPromptBlocks.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
+import { renderC3ReadLoopBlock, renderC2ProbesBlock } from './executorProbes.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
@@ -157,7 +158,7 @@ ${tableRows.join('\n')}
 
 // Pure: build the subagent prompt for one scenario
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
-  const { strategyTestRunDir } = opts
+  const { strategyTestRunDir, c3Enabled = false } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
   }
@@ -181,6 +182,10 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
 
 `
 
+  const probesSection = c3Enabled
+    ? `\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n`
+    : ''
+
   return `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 
 ${preamble}
@@ -196,7 +201,7 @@ ${buildPlaywrightSkillRef(envInfo, headless)}
 ${formatSteps(steps)}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
-${transientErrorsBlock()}
+${probesSection}${transientErrorsBlock()}
 
 ## Instructions
 
@@ -274,8 +279,23 @@ ${screenshotBlock()}
 }
 
 // Pure: build spawn manifest for one scenario.
-export function buildScenarioManifest(runDir, scenario, prompt) {
+// Plan C: when opts.laneSession is set, route this (re)dispatch to a per-lane session and
+// write only to scenarios/<id>/attempts/<gen>/ (Plan-B fenced container). Default (no opts)
+// keeps the canonical container + shared session — byte-identical to the serial path.
+export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
+  const { laneSession, generation } = opts
+  const parallel = typeof laneSession === 'string' && laneSession.length > 0
   const containerDir = scenarioContainerDir(runDir, scenario.id)
+  const gen = generation ?? 1
+  const outputFile = parallel
+    ? attemptResultPath(runDir, 'scenario', scenario.id, gen)
+    : unitResultPath(containerDir)
+  const screenshotDir = parallel
+    ? attemptScreenshotsDir(runDir, 'scenario', scenario.id, gen)
+    : unitScreenshotsDir(containerDir)
+  const usagePath = parallel
+    ? join(attemptDir(runDir, 'scenario', scenario.id, gen), 'usage.json')
+    : unitUsagePath(containerDir)
   return {
     requests: [
       {
@@ -284,14 +304,14 @@ export function buildScenarioManifest(runDir, scenario, prompt) {
           args: {
             label: `execute-${scenario.id}`,
             task: prompt,
-            output_file: unitResultPath(containerDir),
+            output_file: outputFile,
             output_format: 'json',
           },
           env: {
-            QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
-            QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
+            QA_BROWSER_SCREENSHOT_DIR: screenshotDir,
+            QA_BROWSER_USAGE_PATH: usagePath,
             QA_BROWSER_UNIT_ID: scenario.id,
-            QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
+            QA_BROWSER_PW_SESSION: parallel ? laneSession : deriveSessionName(runDir),
           },
         },
       },
@@ -318,7 +338,7 @@ export function filterByIds(scenarios, idsString) {
 // passedSet = scenario ids whose task status is 'pass'. Matrix-only; legacy execution
 // continues to use buildExecutionPlan/sortByDependency.
 // F7: scenariosFromMatrix(model) is computed once here (not per-candidate) to avoid O(n²).
-export function selectNextUnblockedScenario(scenarios, taskScenarios, model) {
+export function selectNextUnblockedScenario(scenarios, taskScenarios, model, opts = {}) {
   const statusById = new Map((taskScenarios || []).map((s) => [s.id, s.status]))
   const passedSet = new Set((taskScenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
   // Precompute the full scenario list once so isScenarioUnblocked doesn't rebuild it per candidate.
@@ -326,7 +346,7 @@ export function selectNextUnblockedScenario(scenarios, taskScenarios, model) {
   for (const scenario of scenarios) {
     const status = statusById.get(scenario.id) || 'pending'
     if (status !== 'pending' && status !== 'error') continue
-    if (isScenarioUnblocked(scenario, passedSet, model, allScenarios)) return scenario
+    if (isScenarioUnblocked(scenario, passedSet, model, allScenarios, opts)) return scenario
   }
   return null
 }

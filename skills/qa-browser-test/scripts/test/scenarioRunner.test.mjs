@@ -11,6 +11,8 @@ import {
   filterByIds,
 } from '../lib/scenarioRunner.mjs'
 import { parseTestProgress } from '../lib/parseTestProgress.mjs'
+import { attemptResultPath, attemptScreenshotsDir } from '../lib/unitContainer.mjs'
+import { deriveLaneSessionName } from '../lib/sessionName.mjs'
 
 const __scenarioDir = _dirname(_ftu(import.meta.url))
 
@@ -422,5 +424,47 @@ describe('buildScenarioPrompt (per-unit rework)', () => {
     if (cdpMatches.length === 1) {
       expect(prompt).toMatch(/Do NOT call[^.]*attach\s+--cdp/i)
     }
+  })
+})
+
+describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => {
+  const scenario = { id: 'scenario-01', title: 'one', priority: 'P1' }
+
+  it('default (no lane opts): writes to the canonical container + shared session (back-compat)', () => {
+    const m = buildScenarioManifest('/runs/r', scenario)
+    const req = m.requests[0].openclaw
+    expect(req.args.output_file).toBe('/runs/r/scenarios/scenario-01/result.json')
+    expect(req.env.QA_BROWSER_PW_SESSION).toBe('qa-r')
+    expect(req.env.QA_BROWSER_SCREENSHOT_DIR).toBe('/runs/r/scenarios/scenario-01/screenshots')
+  })
+
+  it('with { laneSession, generation }: writes to attempts/<gen>/ and pins the lane session', () => {
+    const m = buildScenarioManifest('/runs/r', scenario, undefined, {
+      laneSession: deriveLaneSessionName('/runs/r', 2),
+      generation: 3,
+    })
+    const req = m.requests[0].openclaw
+    expect(req.args.output_file).toBe(attemptResultPath('/runs/r', 'scenario', 'scenario-01', 3))
+    expect(req.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w2')
+    expect(req.env.QA_BROWSER_SCREENSHOT_DIR).toBe(attemptScreenshotsDir('/runs/r', 'scenario', 'scenario-01', 3))
+  })
+})
+
+describe('buildScenarioPrompt — C3/C2 flag wiring (Plan C)', () => {
+  const scenario = { id: 'scenario-01', title: 'one', priority: 'P1', steps: [] }
+  const envInfo = { url: 'https://h', user: 'u', project: 'p' }
+  const opts = { strategyTestRunDir: '/runs/st' }
+
+  it('OFF by default: prompt contains neither the C3 read loop nor the C2 probes (back-compat)', () => {
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', opts)
+    expect(prompt).not.toMatch(/C3 — Error-channel capture/)
+    expect(prompt).not.toMatch(/C2 — Simple adversarial probes/)
+  })
+
+  it('ON: with opts.c3Enabled it injects the C3 read loop and the C2 probes', () => {
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c3Enabled: true })
+    expect(prompt).toMatch(/C3 — Error-channel capture/)
+    expect(prompt).toMatch(/C2 — Simple adversarial probes/)
+    expect(prompt).toMatch(/watermark/i)
   })
 })

@@ -16,11 +16,11 @@ import { countFindings, readFindingsBeforeCache } from './findingsTracker.mjs'
 import { withCommitLock } from './commitLock.mjs'
 import { mintFindingId } from './findingId.mjs'
 
-export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1, generation = 1 }) {
-  return withCommitLock(runDir, () => commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation }))
+export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1, generation = 1, parallel = false }) {
+  return withCommitLock(runDir, () => commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel }))
 }
 
-async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation }) {
+async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false }) {
   const containerDir = kind === 'object'
     ? objectContainerDir(runDir, unitId)
     : scenarioContainerDir(runDir, unitId)
@@ -147,7 +147,7 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
     await appendScenarioEndEvent(runDir, { stage: 'execution', attempt, scenario_id: unitId, status: result.status, timestamp: ts }, { locked: true })
   }
 
-  const { moved: screenshots_count } = await auditScreenshots(runDir, { kind, name: unitId })
+  const { moved: screenshots_count } = await auditScreenshots(runDir, { kind, name: unitId }, { parallel })
   await reconcileFromDisk(runDir, { locked: true })
 
   const priorMeta = await readJson(unitMetaPath(containerDir), null)

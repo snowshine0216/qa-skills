@@ -153,8 +153,12 @@ export const KNOWN_VERIFIED_KINDS = new Set([
 // Callers that invoke isScenarioUnblocked in a loop should derive allScenarios once
 // via scenariosFromMatrix(model) and pass it in. The 3-arg form (no allScenarios) is
 // retained for backward-compat: it computes the list internally (one-off calls only).
-export function isScenarioUnblocked(scenario, passedSet, model, allScenarios) {
-  if (model.gate?.type === 'chapter-asc') {
+export function isScenarioUnblocked(scenario, passedSet, model, allScenarios, opts = {}) {
+  // Plan C: under parallel dispatch, per-lane sessions give full per-scenario isolation
+  // (no shared mutable state), so the chapter-asc *ordering* is dropped. The
+  // prerequisite-capability gate below is KEPT — it blocks a scenario whose layout needs
+  // an unverified recipe regardless of ordering.
+  if (!opts.dropChapterOrdering && model.gate?.type === 'chapter-asc') {
     const scenarios = allScenarios ?? scenariosFromMatrix(model)
     const lower = scenarios.filter((s) => s.chapter < scenario.chapter)
     if (!lower.every((s) => passedSet.has(s.id))) return false

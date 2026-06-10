@@ -54,4 +54,54 @@ describe('redactEvidence', () => {
     expect(out).not.toContain('dXNlcjpwYXNzd29yZA==')
     expect(out).toContain('[REDACTED]')
   })
+
+  it('redacts BOTH authToken= and pwd= in a realistic MSTR URL (Amendment B)', () => {
+    const url = 'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/api/documents/ABC?authToken=secret123&pwd=hunter2'
+    const out = redactEvidence(url)
+    expect(out).not.toContain('secret123')
+    expect(out).not.toContain('hunter2')
+    expect(out).toContain('authToken=[REDACTED]')
+  })
+
+  it('redacts auth_token and bare token query params', () => {
+    expect(redactEvidence('GET /api?auth_token=abc123 200')).not.toContain('abc123')
+    expect(redactEvidence('GET /api?token=xyz789 200')).not.toContain('xyz789')
+  })
+})
+
+import { redactEvidenceObject } from '../lib/defectFingerprint.mjs'
+
+describe('redactEvidenceObject', () => {
+  it('redacts string fields inside the structured evidence object (nit #3)', () => {
+    const evidence = {
+      screenshots: ['scenarios/s1/screenshots/001.png'],
+      console: ['authorization: Bearer abc.def.ghi'],
+      network: ['GET https://tec-l-1183620.labs.microstrategy.com/api?authToken=secret123 500'],
+    }
+    const out = redactEvidenceObject(evidence)
+    expect(out.console[0]).not.toContain('abc.def.ghi')
+    expect(out.network[0]).not.toContain('secret123')
+    expect(out.network[0]).toContain('[REDACTED_HOST]')
+    // screenshots are paths, not secrets — left intact but still mapped (no crash on non-secret strings)
+    expect(out.screenshots[0]).toBe('scenarios/s1/screenshots/001.png')
+  })
+
+  it('returns a NEW object (does not mutate the input)', () => {
+    const evidence = { console: ['pwd=hunter2'], network: [], screenshots: [] }
+    const out = redactEvidenceObject(evidence)
+    expect(out).not.toBe(evidence)
+    expect(evidence.console[0]).toBe('pwd=hunter2') // original untouched
+    expect(out.console[0]).not.toContain('hunter2')
+  })
+
+  it('passes through non-object / nullish input unchanged', () => {
+    expect(redactEvidenceObject(null)).toBe(null)
+    expect(redactEvidenceObject('a string')).toBe('a string')
+  })
+
+  it('redacts string values nested inside non-array object fields too', () => {
+    const out = redactEvidenceObject({ note: 'token=xyz789', meta: { url: 'pwd=p' } })
+    expect(out.note).not.toContain('xyz789')
+    expect(out.meta.url).not.toContain('=p')
+  })
 })

@@ -58,6 +58,17 @@ export function applyAllowlist(signals, allowlist = []) {
   return { kept, suppressed }
 }
 
+// Pure: prepare a deduped signal for JSON persistence. Nit #5: a deduped signal's
+// `channels` is a Set, which JSON.stringify serializes to `{}` — losing the
+// cross-channel evidence (which channels saw the failure). Convert to an Array.
+// Returns a NEW object; non-Set channels (or absent) pass through untouched.
+export function serializeDedupedSignal(signal) {
+  if (signal?.channels instanceof Set) {
+    return { ...signal, channels: Array.from(signal.channels) }
+  }
+  return { ...signal }
+}
+
 // Given an array of per-attempt signal arrays (one entry per retry), classify each distinct
 // failure by how reproducibly it appeared. Retained, never dropped: a < all-attempts signal
 // is an intermittent candidate with a confidence ratio.
