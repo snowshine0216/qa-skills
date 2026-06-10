@@ -1,0 +1,5 @@
+### Result
+[GET] http://127.0.0.1:8791/api/missing => [404] Not Found
+[GET] http://127.0.0.1:8791/api/boom => [500] Internal Server Error
+[GET] http://127.0.0.1:1/dead => [FAILED] net::ERR_UNSAFE_PORT
+[GET] http://127.0.0.1:1/dead => [FAILED] net::ERR_UNSAFE_PORT

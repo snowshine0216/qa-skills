@@ -1,0 +1,19 @@
+### Result
+Total messages: 9 (Errors: 8, Warnings: 1)
+
+[ERROR] synthetic console error: plain message no url @ http://127.0.0.1:8791/:4
+[WARNING] synthetic console warning: deprecation-style @ http://127.0.0.1:8791/:6
+[ERROR] Failed to load resource: net::ERR_UNSAFE_PORT @ http://127.0.0.1:1/dead:0
+[ERROR] request failed: http://127.0.0.1:1/dead Failed to fetch @ http://127.0.0.1:8791/:12
+[ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:8791/api/missing:0
+[ERROR] request failed: /api/missing returned 404 @ http://127.0.0.1:8791/:8
+[ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://127.0.0.1:8791/api/boom:0
+[ERROR] request failed: /api/boom returned 500 @ http://127.0.0.1:8791/:10
+Error: synthetic uncaught boom from page script
+    at http://127.0.0.1:8791/:15:28
+### Page
+- Page URL: http://127.0.0.1:8791/
+- Page Title: probe
+- Console: 8 errors, 1 warnings
+### Events
+- New console entries: .playwright-cli/console-2026-06-10T06-03-17-604Z.log#L9-L10

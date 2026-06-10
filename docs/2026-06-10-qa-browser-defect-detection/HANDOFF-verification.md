@@ -5,6 +5,74 @@
 
 ---
 
+## ✅ STATUS: VERIFICATION DONE — 2026-06-10 — verdict **GO for B/C/D**
+
+The shape-verification below (steps 1–4) is **complete**. Full evidence-backed verdict + reproducible
+fixtures: [`verification/VERIFICATION-VERDICT.md`](verification/VERIFICATION-VERDICT.md) (committed on branch
+`verification/qa-browser-defect-detection-realdata`, not pushed). Headlines:
+
+- **`ErrorSignal` shape holds as a target, but exists nowhere as JSON** — `playwright-cli console`/`network`
+  emit plain **text**, there is **no network log file**, and `ts` is **absent** from events. Plan C's adapter
+  must *construct* the shape; recommend the structured `run-code`/`page.on(...)` path over text-parsing.
+- **Nit dispositions:** #1 **re-scoped** (connection-refused = `status: null`, **not `0`**; CLI `:0` is the
+  source *lineNumber*), #2 latent-confirmed (URLs absolute), #3/#4/#5 confirmed real → all in `TODOS.md`.
+- **2 new amendments Plan C must absorb:** **A (P1)** cross-channel collapse needs status reconciliation
+  (naive adapter collapses 1 key, corrected 3); **B (P1/P2 security)** `redactEvidence` leaks MSTR
+  `?authToken=` URL query param.
+
+**The only remaining item is the MSTR defect-golden T1 capture (former step 5) — see the next section.**
+Everything below the "Original handoff" divider is now historical record.
+
+---
+
+## ⏳ REMAINING WORK — MSTR defect-golden T1 capture (the time-sensitive piece)
+
+**What it is:** capture real *defective-build* `playwright-cli` console+network traces for the BCED-4819-class
+High defects (5979 / 5982 / 5983 / 5986 / 5987 / 5989) → Plan D's T1 **defect**-golden set. (The committed
+`structured-capture.json` is only the *shape*-golden; this is the missing *defect*-golden.)
+
+**When — before or after B/C/D?  → Neither; it is gated on an EXTERNAL clock, not on plan progress.**
+Run the **raw capture** as an urgent out-of-band task **as soon as the prerequisites are in hand — ideally
+concurrent with Plan B, before Plan C's adapter is finalized.** Then build the golden assertions during/after
+Plans C/D. Rationale:
+
+1. **The fix-PR merge is the only hard deadline.** The defective-build positive signals **vanish** once
+   **#9610 / #9621** merge. That clock is independent of B/C/D, so "after B/C/D" risks the window closing →
+   T1 golden set **lost permanently** (degrades to the harder T2 "pin & redeploy a defective build" path).
+2. **It de-risks Plan C, not just Plan D.** A real MSTR trace exposes MicroStrategy's actual error
+   *vocabulary* (REST URL shapes, MSTR console-error formats, whether failed REST calls surface as parseable
+   4xx/5xx) — directly informing Plan C's adapter parsing, esp. **Amendment A** status reconciliation. The
+   verification probe proved the *playwright* shape but not *MSTR's* error content.
+3. **Capture ≠ consume.** The capture harness ([`verification/capture-structured.js`](verification/capture-structured.js))
+   is proven and format-stable — you do **not** need Plan C's adapter to *capture* raw JSON, only to
+   *transform* it. So: **capture raw now; replay through the finalized adapter in C/D.**
+
+**Gate it first (this part can be done immediately, independent of B/C/D):**
+- (a) **Is the window still open?** Are #9610/#9621 still unmerged and is the defective build still deployed?
+  (Per memory `[[reference_tec_l_1183620]]`, the helm release is upgraded ~daily — verify the build version
+  is still pre-fix.) If the window is closed, urgency evaporates; it becomes a no-rush deliberate-pinned-build
+  (T2) task.
+- (b) **Does each target defect actually emit a console/network signal?** Quick repro via the harness. Any
+  that don't are the **Phase-2 content-key oracle's** job, **not** Plan A's T1 set — drop them from this
+  capture.
+
+**Prerequisites this session could NOT satisfy (why it wasn't done here — blocked on inputs, NOT connectivity):**
+- The Library is **reachable** (FQDN/SNI → `303` login / `401` API; bare-IP 404 is istio Host/SNI routing).
+- ❌ `output/defects-analysis/BCED-4819/BCED-4819_REPORT_FINAL.md` is **absent from this workspace** — no
+  repro steps / target objects for the six defects.
+- ❌ Defective-build deploy + #9610/#9621 merge status **unverifiable** from this session (daily helm
+  upgrades; product PRs not reachable via local `gh`).
+- ❌ Library **app login credentials** not confirmed available (SSH creds are known; app creds are not).
+
+**How (once prerequisites are met):** SSH/resolve the Library FQDN → authenticate a `playwright-cli` session
+→ drive each confirmed-observable defect's repro → capture via `capture-structured.js` → park the raw JSON as
+Plan-D T1 fixtures. Connectivity, harness, and adapter shape are all proven here, so that session is purely an
+**env + repro** exercise.
+
+---
+
+## --- Original handoff (historical — steps 1–4 RESOLVED, step 5 → "Remaining work" above) ---
+
 ## Why this session exists (the one-paragraph version)
 
 Plan A (qa-browser-test Phase 1 defect-detection core) is implemented, reviewed twice, and merged to `main` as **v0.15.14.0**. It is **pure logic, unit-tested (30 tests), but has never seen real data.** Every module consumes a normalized `ErrorSignal` shape that is *an assumption* about what `playwright-cli console`/`network` output looks like — the live adapter that produces it is Plan C, not yet written. Before committing to B/C/D, confirm that assumption against reality: capture real `playwright-cli` console+network JSON from a live MicroStrategy run and validate that Plan A's shape + detection behaviors (cross-channel `signalKey` collapse, dedup, redaction, intermittency) hold up. This de-risks Plan C's adapter and gives Plan D its first real T1 golden trace.
@@ -25,22 +93,34 @@ Three latent issues were already fixed over the verbatim plan during review (see
 
 ## The verification to perform (in order)
 
-1. **Capture real `playwright-cli` console + network JSON** from a live `qa-browser-test`/`strategy-test` run against a MicroStrategy build (Library / BI Web). This is literally Plan C's stated first task, pulled forward as a de-risking step. Save the raw JSON as a fixture.
-2. **Validate the `ErrorSignal` mapping + `signalKey`** on that real data:
-   - Do the assumed fields exist (`channel`/`level`/`url`/`status`/`message`/`ts`)? What does the real JSON actually call them?
-   - Do a console report and a network report of the *same* failed request collapse to one `signalKey`?
-   - Are the URLs absolute (→ the relative-URL fallback nit is moot) or relative?
-   - Does Playwright report connection-refused / aborted requests as `status: 0`? (→ confirms/denies the deferred `status:0→null` nit.)
-   - Is the evidence payload a flat string or a structured object? (→ confirms/denies the structured-evidence redaction nit.)
-3. **Check the 5 deferred nits against reality** (TODOS list above). Promote any that actually bite on real data into Plan C's scope; close the rest as non-issues with evidence.
-4. **Hand-run a mini T1 trace-replay**: feed the captured real signals through the Plan A pipeline (`dedupeSignals` → `classifyIntermittency` → `computeFingerprint` → `redactEvidence` → `appendDefect`/`readDefects`) and eyeball the product defects produced. This previews Plan D's eval harness and is the cheapest possible end-to-end validation.
-5. **⏰ TIME-SENSITIVE (from project memory):** capture T1 *defective-build* traces for the BCED-4819-class High defects **before** the fix PRs **#9610 / #9621** merge — the positive signals vanish once those fixes land. Target defects: 5979 / 5982 / 5983 / 5986 / 5987 / 5989 (context: `output/defects-analysis/BCED-4819/BCED-4819_REPORT_FINAL.md`). These captured traces become Plan D's T1 golden set and the highest-value verification input.
+> ✅ Steps 1–4 **DONE** 2026-06-10 — done against a deterministic local probe page (the playwright
+> console/network normalization is origin-independent, so it fully validates the *shape*). Evidence:
+> [`verification/`](verification/) + [`VERIFICATION-VERDICT.md`](verification/VERIFICATION-VERDICT.md).
+> Step 5 → re-scoped to the "Remaining work" section at the top.
+
+1. ✅ **Capture real `playwright-cli` console + network JSON** — captured both CLI-text and structured
+   `page.on(...)` surfaces. Fixture: `verification/fixtures/structured-capture.json`. **Finding:** there is no
+   JSON surface — `console`/`network` emit text, no network log file exists.
+2. ✅ **Validate the `ErrorSignal` mapping + `signalKey`** — fields recoverable but must be *constructed* by
+   the adapter; console+network of the same request collapse **only** if the adapter reconciles status
+   (Amendment A); URLs **absolute**; connection-refused = `status: null` **not `0`** (CLI `:0` is lineNumber);
+   playwright emits flat text, the structured `evidence` object is built downstream.
+3. ✅ **Check the 5 deferred nits against reality** — #1 re-scoped, #2 latent, #3/#4/#5 real, + new
+   Amendments A & B. All in `TODOS.md`.
+4. ✅ **Hand-run a mini T1 trace-replay** — `verification/replay.mjs` ran the real signals through the actual
+   `dedupeSignals → classifyIntermittency → computeFingerprint → redactEvidence → appendDefect/readDefects`
+   pipeline (no mocks). Output: `verification/fixtures/replay-output.txt`.
+5. ⏳ **MSTR defect-golden T1 capture** — **NOT done; re-scoped to the "Remaining work" section at the top**
+   (blocked on missing BCED-4819 report / build confirmation / Library creds; sequencing answer there).
 
 ## Exit criteria for the verification session
 
-- A captured real-trace fixture (console+network JSON) committed to the repo (candidate Plan-D T1 golden).
-- A written verdict: **does the `ErrorSignal` shape hold as-is, or must Plan C's adapter reshape it?** Which of the 5 deferred nits are real?
-- A go / no-go for B/C/D, plus any spec amendments to `…parallel-exploratory-design.md` the captured data demands.
+- ✅ A captured real-trace fixture (console+network) committed → `verification/fixtures/structured-capture.json`
+  (Plan-D T1 *shape*-golden; the *defect*-golden is the remaining MSTR capture).
+- ✅ A written verdict — shape holds as a target but the adapter must construct it; #1 re-scoped, #2 latent,
+  #3/#4/#5 real (+ Amendments A & B). See `VERIFICATION-VERDICT.md`.
+- ✅ Go / no-go + spec amendments → **GO**; amendments for `…parallel-exploratory-design.md` §6.4/§6.6 listed
+  in the verdict.
 
 ## Suggested skills (invoke in the new session)
 

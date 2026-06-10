@@ -38,6 +38,14 @@ Merged into protected branch: YES — user gave explicit "merge to main" opt-in 
 - **Merged to `main`** — PR #259 merged on explicit opt-in.
 - **Verification gate before B/C/D** — handoff written: [`HANDOFF-verification.md`](HANDOFF-verification.md). A fresh session must capture real `playwright-cli` console/network traces and validate Plan A's `ErrorSignal` assumptions + the 5 deferred nits against real data BEFORE Plans B/C/D. ⏰ Capture defective-build T1 traces before fix PRs #9610/#9621 merge.
 
+### Verification gate — DONE ✅ (2026-06-10) — verdict: **GO for B/C/D**
+- Full verdict + evidence: [`verification/VERIFICATION-VERDICT.md`](verification/VERIFICATION-VERDICT.md). Real `playwright-cli` console+network captured (CLI text + structured `page.on(...)` API) and replayed through the **actual** Plan-A modules — no mocks.
+- **`ErrorSignal` shape holds as a target**, but exists nowhere as JSON — Plan C's adapter must *construct* it (CLI output is plain text; no network log; `ts` absent from events). Recommend the structured `run-code`/`page.on(...)` path.
+- **Nit dispositions:** #1 RE-SCOPED (refused = `status: null` not `0`; CLI `:0` is lineNumber), #2 latent-confirmed (URLs absolute), #3/#4/#5 confirmed real (persistence/store). See TODOS.md.
+- **2 new amendments for Plan C:** **A (P1)** cross-channel collapse needs status reconciliation — naive adapter collapses 1 key, corrected 3; **B (P1/P2 security)** `redactEvidence` leaks MSTR `?authToken=` URL query param.
+- **No Plan-A code changed** (verification confirms/denies scoping, per handoff).
+- **Item #5 (MSTR defect-golden T1) — ATTEMPTED, BLOCKED on inputs, NOT connectivity.** Library reachable via FQDN/SNI (303/401). Blockers: BCED-4819 report absent from workspace; defective-build deploy/PR-merge status unverifiable (daily helm upgrades); + Plan A sees console/network only (content-key oracle is Phase 2) so data-correctness defects may not be capturable here. Needs a session with the report + confirmed pre-fix build + Library creds.
+
 **Follow-up work:** Sibling Plans B (parallel-safety contracts), C (sessions + scheduler + live capability adapter), D (T1 trace-replay eval harness) — see the plan's "Sibling plans" section. The deferred review nits in TODOS.md should be picked up by Plan C.
 
 ## Pre-existing state set aside (restore at close-out)

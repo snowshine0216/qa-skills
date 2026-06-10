@@ -1,0 +1,5 @@
+nit#3 redactEvidence(object) returns same ref unredacted: true
+nit#3 secret still present: true
+nit#5 channels is Set: true -> size 2
+nit#5 JSON.stringify drops it: kept -> {}
+nit#4 readDefects THREW on corrupt line: SyntaxError - Expected property name or '}' in JSON at position 2 (no line/file context)

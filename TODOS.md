@@ -641,3 +641,33 @@ output) rather than the pure-logic foundation:
 - [ ] **`dedupeSignals` `channels` is a `Set`** — JSON.stringify drops it. The defect-evidence
       serialization (later plan) must convert to `Array.from(channels)` before persisting.
       **Effort:** S · **Priority:** P3
+
+### Verified against real `playwright-cli` data — 2026-06-10 (`docs/2026-06-10-qa-browser-defect-detection/verification/VERIFICATION-VERDICT.md`)
+
+Real console/network captured + replayed through the actual modules. Dispositions:
+
+- **Nit #1 — RE-SCOPED, not as written.** Connection-refused is **`status: null`** at the Playwright API
+  (`requestfailed` → no response), **not `status: 0`**; the `:0` in CLI text is the source *lineNumber*, not
+  a status. Refused already collapses (`:na` = `:na`). Real rule for Plan C: map `requestfailed → null` and,
+  if text-parsing, **never read the console location `:0` as an HTTP status**. Non-issue if the adapter uses
+  the structured `page.on(...)` API.
+- **Nit #2 — CONFIRMED latent.** All adapter URLs are absolute; the relative-fallback path is not exercised.
+- **Nit #3 — CONFIRMED real.** `redactEvidence(object)` returns the same ref with the secret intact (silent
+  skip). Persistence must map it over each nested string. **P2.**
+- **Nit #4 — CONFIRMED real.** One corrupt JSONL line throws with no line/file context. **P3.**
+- **Nit #5 — CONFIRMED real.** `channels` Set serializes to `{}`; convert to `Array.from` before persist. **P3.**
+
+New findings from the same run (route to Plan C):
+
+- [ ] **AMENDMENT A — cross-channel collapse needs status reconciliation (P1).** Console "Failed to load
+      resource …" events carry the request URL but expose the HTTP status **only in prose** ("status of 404").
+      A naive `status: null` mapping forks console (`req:url:na`) from network (`req:url:404`) — proven:
+      naive adapter collapses **1** key, corrected adapter collapses **3**. The adapter must parse
+      `status of (\d{3})` from the prose, or drop console resource-error duplicates and trust the network
+      channel. `signalKey` itself is correct.
+- [ ] **AMENDMENT B — `redactEvidence` leaks MSTR `authToken` URL query param (security, P1/P2).** `pwd=` is
+      redacted but `?authToken=secret123` survives (only the *header* `X-MSTR-AuthToken:` form is matched).
+      Add a query-param rule (`authToken`/`auth_token`/`token`) before any evidence is persisted.
+- [ ] **Adapter note — network channel has no `level`/`ts`; `requestfailed` has no `status`.** Adapter infers
+      level from status/`[FAILED]` and stamps `ts` (capture-order or `Date.now()`). Recommend the structured
+      `run-code`/`page.on(...)` path over CLI text-parsing.

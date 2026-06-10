@@ -1,0 +1,36 @@
+################ NAIVE adapter (console status = null) ################
+
+=== naive : 12 raw signals ===
+  [console        ] x5  req:http://127.0.0.1:8791:na
+  [console+network] x2  req:http://127.0.0.1:1/dead:na
+  [console        ] x1  req:http://127.0.0.1:8791/api/missing:na
+  [console        ] x1  req:http://127.0.0.1:8791/api/boom:na
+  [console        ] x1  msg:error: synthetic uncaught boom from page script
+  [network        ] x1  req:http://127.0.0.1:8791/api/missing:404
+  [network        ] x1  req:http://127.0.0.1:8791/api/boom:500
+################ CORRECTED adapter (console status parsed from prose) ################
+
+=== corrected : 12 raw signals ===
+  [console        ] x5  req:http://127.0.0.1:8791:na
+  [console+network] x2  req:http://127.0.0.1:1/dead:na
+  [console+network] x2  req:http://127.0.0.1:8791/api/missing:404
+  [console+network] x2  req:http://127.0.0.1:8791/api/boom:500
+  [console        ] x1  msg:error: synthetic uncaught boom from page script
+
+Cross-channel collapsed keys (console+network in one): naive=1  corrected=3
+
+=== intermittency (3 identical attempts) ===
+  conf=1.00 stable=true req:http://127.0.0.1:8791:na
+  conf=1.00 stable=true req:http://127.0.0.1:1/dead:na
+  conf=1.00 stable=true req:http://127.0.0.1:8791/api/missing:404
+  conf=1.00 stable=true req:http://127.0.0.1:8791/api/boom:500
+  conf=1.00 stable=true msg:error: synthetic uncaught boom from page script
+
+=== fingerprint + redaction (realistic MSTR signal) ===
+  fingerprint: 935f5dc897d15ded4d0a966f8354a621fd30b41d
+  redacted msg: host [REDACTED_IP] unreachable; request failed: GET /api/documents/ABC returned 500; Authorization: [REDACTED]
+  redacted url: https://[REDACTED_HOST]/MicroStrategyLibrary/api/documents/ABC?authToken=secret123&pwd=[REDACTED]
+
+=== store round-trip ===
+  appended triage_state=new  read-back count=1
+  evidence persisted as object with nested fields: {"channel":"network","url":"https://[REDACTED_HOST]/MicroStrategyLibrary/api/documents/ABC?authToken=secret123&pwd=[REDACTED]","status":500,"message":"host [REDACTED_IP] unreachable; request failed: GET /api/documents/ABC returned 500; Authorization: [REDACTED]"}
