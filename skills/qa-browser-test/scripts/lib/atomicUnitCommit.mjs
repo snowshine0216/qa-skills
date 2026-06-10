@@ -1,9 +1,9 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir, copyFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, writeJsonAtomic, writeFileAtomic, nowIso } from '../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
-import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath } from './unitContainer.mjs'
+import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath, attemptResultPath, selectPromotableAttempt } from './unitContainer.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from './objectsManifest.mjs'
 import { normalizeTiming } from './normalizeTiming.mjs'
 import { normalizeErrors } from './errorCodes.mjs'
@@ -13,12 +13,32 @@ import { aggregateRunUsage } from './runUsageAggregator.mjs'
 import { estimateUnitUsage } from './usageEstimator.mjs'
 import { runFindingsSync } from './findingsSyncRunner.mjs'
 import { countFindings, readFindingsBeforeCache } from './findingsTracker.mjs'
+import { withCommitLock } from './commitLock.mjs'
+import { mintFindingId } from './findingId.mjs'
 
-export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1 }) {
+export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1, generation = 1 }) {
+  return withCommitLock(runDir, () => commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation }))
+}
+
+async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation }) {
   const containerDir = kind === 'object'
     ? objectContainerDir(runDir, unitId)
     : scenarioContainerDir(runDir, unitId)
   await mkdir(containerDir, { recursive: true })
+
+  // Fenced promote: read the attempts/ staging dir (if any) and promote ONLY the
+  // current generation to canonical. A run with no attempts/ falls through to the
+  // canonical path unchanged (back-compat with the serial executor).
+  const attemptsRoot = join(containerDir, 'attempts')
+  const presentGenerations = (await readdir(attemptsRoot).catch(() => []))
+    .map(Number).filter(n => Number.isInteger(n) && n >= 1)
+  const promoteDecision = selectPromotableAttempt({ presentGenerations, currentGeneration: generation })
+  if (promoteDecision.promote) {
+    const src = attemptResultPath(runDir, kind, unitId, promoteDecision.generation)
+    await copyFile(src, unitResultPath(containerDir))
+  }
+  // reason 'current_generation_absent' or 'no_attempts' → leave canonical as-is;
+  // the readJson below will surface RESULT_INVALID if canonical is also missing.
 
   const result = await readJson(unitResultPath(containerDir), null)
   const SCENARIO_STATUSES = ['pass', 'fail', 'blocked']
@@ -64,6 +84,33 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     }
   }
 
+  // Per-scenario findings: stamp committer-assigned finding_id (<unit_id>:<gen>:<seq>)
+  // on any record lacking one, and count from THIS file (never a shared delta).
+  const perUnitFindingsPath = join(containerDir, 'findings.jsonl')
+  let findingsCaptured = 0
+  try {
+    const raw = await readFile(perUnitFindingsPath, 'utf8')
+    // F9: log a warn (with unitId + truncated line) for each malformed line instead of silently dropping.
+    const records = raw.split('\n').filter(l => l.trim()).map(l => {
+      try { return JSON.parse(l) } catch {
+        console.warn(`[atomicUnitCommit] malformed findings.jsonl line for ${unitId} (dropped):`, l.slice(0, 120))
+        return null
+      }
+    }).filter(Boolean)
+    const stamped = records.map((rec, seq) =>
+      (typeof rec.finding_id === 'string' && rec.finding_id.length > 0)
+        ? rec
+        : { ...rec, finding_id: mintFindingId({ unitId: unitId, generation, seq }) })
+    findingsCaptured = stamped.length
+    if (stamped.some((r, i) => r !== records[i])) {
+      // F5: use atomic write (temp+rename) to prevent truncated findings.jsonl on crash.
+      await writeFileAtomic(perUnitFindingsPath, stamped.map(r => JSON.stringify(r)).join('\n') + '\n')
+    }
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e
+    findingsCaptured = 0
+  }
+
   const run = await readJson(join(runDir, 'run.json'), null)
   const stRunDir = run?.strategy_test_run_dir
   let findingsBefore = 0
@@ -78,7 +125,7 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
         if (!sync.ok) {
           console.warn(`[atomicUnitCommit] findings sync failed for ${unitId}:`, sync.error)
         }
-        findingsSynced = sync.syncedFiles
+        findingsSynced = sync.syncedFiles ?? []  // F8: syncedFiles is absent when !sync.ok
       } catch (e) {
         console.warn(`[atomicUnitCommit] findings sync threw for ${unitId}:`, e.message)
       }
@@ -95,13 +142,13 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
 
   const ts = nowIso()
   if (kind === 'object') {
-    await appendObjectEndEvent(runDir, { stage: 'object_creation', attempt, object_name: unitId, status: result.status, timestamp: ts })
+    await appendObjectEndEvent(runDir, { stage: 'object_creation', attempt, object_name: unitId, status: result.status, timestamp: ts }, { locked: true })
   } else {
-    await appendScenarioEndEvent(runDir, { stage: 'execution', attempt, scenario_id: unitId, status: result.status, timestamp: ts })
+    await appendScenarioEndEvent(runDir, { stage: 'execution', attempt, scenario_id: unitId, status: result.status, timestamp: ts }, { locked: true })
   }
 
   const { moved: screenshots_count } = await auditScreenshots(runDir, { kind, name: unitId })
-  await reconcileFromDisk(runDir)
+  await reconcileFromDisk(runDir, { locked: true })
 
   const priorMeta = await readJson(unitMetaPath(containerDir), null)
   const timing = normalizeTiming({
@@ -121,7 +168,7 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     timing_anomaly: timing.timing_anomaly,
     findings_before: findingsBefore,
     findings_after: findingsAfter,
-    findings_captured: Math.max(0, findingsAfter - findingsBefore),
+    findings_captured: findingsCaptured,
     findings_synced_files: findingsSynced,
     nothing_durable: result.nothing_durable ?? false,
     screenshots_count,

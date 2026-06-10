@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { commitUnit } from '../lib/atomicUnitCommit.mjs'
@@ -501,6 +501,185 @@ describe('commitUnit — error code normalization', () => {
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Clean', attempt: 1 })
     const coerceCalls = warnSpy.mock.calls.filter(args => args[0]?.includes('[atomicUnitCommit]') && args[0]?.includes('coerced'))
     expect(coerceCalls).toHaveLength(0)
+  })
+})
+
+function seedScenarioAttempt(runDir, id, gen, status = 'pass') {
+  const dir = join(runDir, 'scenarios', id, 'attempts', String(gen))
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'result.json'), JSON.stringify({
+    scenario_id: id, status,
+    started_at: '2026-05-04T00:00:00Z',
+    completed_at: '2026-05-04T00:01:00Z',
+    steps_total: 4, steps_pass: 4,
+  }))
+  writeFileSync(join(runDir, `spawn_manifest_exec_${id}.json`), JSON.stringify({
+    requests: [{ openclaw: { agentName: 'qa-scenario-executor', args: { label: `execute-${id}`, task: 'y'.repeat(40), output_file: join(dir, 'result.json') }, env: { QA_BROWSER_UNIT_ID: id } } }],
+  }))
+}
+
+describe('commitUnit — findings_captured from per-scenario file (C2)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('counts findings_captured from the per-scenario findings.jsonl', async () => {
+    seedScenario(runDir, 'scenario-10', 'pass')
+    const sdir = join(runDir, 'scenarios', 'scenario-10')
+    writeFileSync(join(sdir, 'findings.jsonl'),
+      JSON.stringify({ captured_at: 't1', finding: 'a' }) + '\n' +
+      JSON.stringify({ captured_at: 't2', finding: 'b' }) + '\n')
+    const { meta } = await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-10' })
+    expect(meta.findings_captured).toBe(2)
+  })
+
+  it('findings_captured is 0 when the per-scenario file is absent', async () => {
+    seedScenario(runDir, 'scenario-11', 'pass')
+    const { meta } = await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-11' })
+    expect(meta.findings_captured).toBe(0)
+  })
+})
+
+describe('commitUnit — fenced promote (C1)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('promotes the current generation attempt to canonical result.json', async () => {
+    seedScenarioAttempt(runDir, 'scenario-01', 2, 'pass')
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', generation: 2, attempt: 2 })
+    const canonical = JSON.parse(readFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), 'utf8'))
+    expect(canonical.status).toBe('pass')
+  })
+
+  it('does NOT promote a stale-generation attempt (zombie from gen 1) when current is gen 2', async () => {
+    seedScenarioAttempt(runDir, 'scenario-02', 1, 'fail')   // stale zombie
+    // current generation is 2, but only gen 1 is present → must not promote
+    await expect(commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-02', generation: 2, attempt: 2 }))
+      .rejects.toMatchObject({ code: 'RESULT_INVALID' })
+    expect(existsSync(join(runDir, 'scenarios', 'scenario-02', 'result.json'))).toBe(false)
+  })
+
+  it('back-compat: a run with NO attempts/ dir commits from canonical result.json identically', async () => {
+    seedScenario(runDir, 'scenario-03', 'pass')   // legacy: writes scenarios/<id>/result.json directly
+    const { meta } = await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-03' })
+    expect(meta.scenario_id).toBe('scenario-03')
+    expect(meta.result_path).toBe('scenarios/scenario-03/result.json')
+    expect(existsSync(join(runDir, 'scenarios', 'scenario-03', 'meta.json'))).toBe(true)
+    expect(existsSync(join(runDir, 'run_usage.json'))).toBe(true)
+  })
+})
+
+describe('commitUnit — lock lifecycle', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('releases .commit.lock after a successful commit', async () => {
+    seedScenario(runDir, 'scenario-01')
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01' })
+    expect(existsSync(join(runDir, '.commit.lock'))).toBe(false)
+  })
+
+  it('releases .commit.lock when the commit throws (RESULT_INVALID)', async () => {
+    mkdirSync(join(runDir, 'scenarios', 'scenario-bad'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', 'scenario-bad', 'result.json'), JSON.stringify({ scenario_id: 'scenario-bad' })) // no status
+    await expect(commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-bad' })).rejects.toMatchObject({ code: 'RESULT_INVALID' })
+    expect(existsSync(join(runDir, '.commit.lock'))).toBe(false)
+  })
+})
+
+describe('commitUnit — finding_id stamp atomic write (F5)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('stamps finding_id on records that lack one, writes atomically (no .tmp file left)', async () => {
+    seedScenario(runDir, 'scenario-f5', 'pass')
+    const sdir = join(runDir, 'scenarios', 'scenario-f5')
+    writeFileSync(join(sdir, 'findings.jsonl'),
+      JSON.stringify({ captured_at: 't1', finding: 'x' }) + '\n' +
+      JSON.stringify({ captured_at: 't2', finding: 'y', finding_id: 'already' }) + '\n')
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-f5' })
+
+    const content = readFileSync(join(sdir, 'findings.jsonl'), 'utf8')
+    const records = content.trim().split('\n').filter(Boolean).map(l => JSON.parse(l))
+    // First record must now have a finding_id
+    expect(typeof records[0].finding_id).toBe('string')
+    expect(records[0].finding_id.length).toBeGreaterThan(0)
+    // Second record should keep the pre-existing finding_id
+    expect(records[1].finding_id).toBe('already')
+    // No leftover .tmp file
+    const entries = readdirSync(sdir)
+    const tmpFiles = entries.filter(e => e.endsWith('.tmp'))
+    expect(tmpFiles).toHaveLength(0)
+  })
+})
+
+describe('commitUnit — findings.jsonl malformed lines warn (F9)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('logs a console.warn including unitId and truncated line for a malformed JSONL line — F9', async () => {
+    seedScenario(runDir, 'scenario-f9', 'pass')
+    const sdir = join(runDir, 'scenarios', 'scenario-f9')
+    writeFileSync(join(sdir, 'findings.jsonl'),
+      JSON.stringify({ captured_at: 't1', finding: 'good' }) + '\n' +
+      'NOT VALID JSON @@@@\n' +
+      JSON.stringify({ captured_at: 't2', finding: 'also good' }) + '\n')
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { meta } = await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-f9' })
+
+    // Should warn about the bad line
+    const warnCalls = warnSpy.mock.calls.flat().join(' ')
+    expect(warnCalls).toMatch(/scenario-f9/)
+    expect(warnCalls).toMatch(/NOT VALID JSON/)
+    // Good lines should still be counted
+    expect(meta.findings_captured).toBe(2)
+  })
+})
+
+describe('commitUnit — findingsSynced fallback (F8)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('findingsSynced_files is [] (not undefined) when sync returns ok:false — F8', async () => {
+    const stRunDir = mkdtempSync(join(tmpdir(), 'st-f8-'))
+    writeFileSync(join(stRunDir, 'findings.jsonl'), JSON.stringify({ captured_at: '1' }) + '\n')
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      run_id: 'R', strategy_test_run_dir: stRunDir, started_at: '2026-05-04T00:00:00Z',
+    }))
+    seedObject(runDir, 'QA-F8')
+
+    const fakeRepoRoot = mkdtempSync(join(tmpdir(), 'repo-f8-'))
+    mkdirSync(join(fakeRepoRoot, 'bin'), { recursive: true })
+    const fakeCli = join(fakeRepoRoot, 'bin', 'strategy-test-run')
+    // ok:false with NO syncedFiles key — exercises the ?? [] fallback
+    writeFileSync(fakeCli, '#!/bin/sh\necho \'{"ok":false,"error":"f8 test"}\'\nexit 0\n')
+    chmodSync(fakeCli, 0o755)
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    process.env.QA_STRATEGY_TEST_REPO_ROOT = fakeRepoRoot
+    try {
+      const { meta } = await commitUnit({ runDir, kind: 'object', unitId: 'QA-F8', attempt: 1 })
+      // Must be an array (not undefined)
+      expect(Array.isArray(meta.findings_synced_files)).toBe(true)
+      expect(meta.findings_synced_files).toHaveLength(0)
+    } finally {
+      delete process.env.QA_STRATEGY_TEST_REPO_ROOT
+      rmSync(stRunDir, { recursive: true, force: true })
+      rmSync(fakeRepoRoot, { recursive: true, force: true })
+    }
   })
 })
 

@@ -105,6 +105,36 @@ import {
   appendObjectStartEvent, appendObjectEndEvent, appendSpawnEvent,
 } from '../lib/eventsLogger.mjs'
 
+describe('appendEvent locking', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'evt-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('acquires the commit lock by default (lock is gone after the call)', async () => {
+    await appendEvent(runDir, { kind: 'k', stage: 's', attempt: 1, id: 'x' })
+    expect(existsSync(join(runDir, '.commit.lock'))).toBe(false)
+    expect(await readEvents(runDir)).toHaveLength(1)
+  })
+
+  it('does NOT acquire the lock when locked:true (caller already holds it)', async () => {
+    // Forge a held lock; with locked:true the append must NOT block on it.
+    writeFileSync(join(runDir, '.commit.lock'), JSON.stringify({ pid: process.pid, hostname: 'h', acquired_at: Date.now() }))
+    await appendEvent(runDir, { kind: 'k', stage: 's', attempt: 1, id: 'y' }, { locked: true })
+    expect(await readEvents(runDir)).toHaveLength(1)
+    // the forged lock is untouched (we did not acquire/release it)
+    expect(existsSync(join(runDir, '.commit.lock'))).toBe(true)
+  })
+
+  it('two concurrent default appends do not lose updates', async () => {
+    await Promise.all([
+      appendEvent(runDir, { kind: 'k', stage: 's', attempt: 1, id: 'a' }),
+      appendEvent(runDir, { kind: 'k', stage: 's', attempt: 1, id: 'b' }),
+    ])
+    const ids = (await readEvents(runDir)).map(e => e.id).sort()
+    expect(ids).toEqual(['a', 'b'])
+  })
+})
+
 describe('eventsLogger — object_start / object_end / spawn (per-unit rework)', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-pu-')) })

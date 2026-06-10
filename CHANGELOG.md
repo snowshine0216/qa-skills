@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.15.15.0] - 2026-06-10
+
+### Added
+- **`qa-browser-test`: Phase-1 parallel-safety contracts (Plan B)** — the C-Iso + C-Fence
+  primitives that make the run-directory bookkeeping safe for concurrent multi-lane scenario
+  execution, while remaining behaviorally identical to today's serial executor (generation
+  defaults to 1; a run with no `attempts/` dir commits unchanged):
+  - `commitLock.mjs` — a zero-dependency O_EXCL lockfile mutex (pure `staleLockDecision` + shell
+    `withCommitLock`). Single-writer enforced by an OS lock, not orchestrator discipline. Releases
+    on the throw path; reclaims a crashed holder by same-host dead-pid (immediate) or mtime age.
+    `maxAge`/`timeout` default to 35 min so a healthy committer running the in-lock `runFindingsSync`
+    (30-min ceiling) is never reclaimed mid-commit.
+  - `laneRecovery.mjs` — `classifyVerifyGone` (pure) + `closeAndVerifyGone` (injectable exec):
+    fenced lane recovery that runs `playwright-cli close` then `list` as the oracle, **never**
+    `kill-all`, and reports (does not swallow) a session that won't close.
+  - `findingId.mjs` — `mintFindingId({unitId,generation,seq})` → unique `<unit_id>:<gen>:<seq>`
+    identity (distinct from QPO's `AF-*`); `lib/strategy-test/findingBackfill.mjs` stamps a
+    namespaced `finding_id` on pre-existing records lacking one.
+  - `unitContainer.mjs` — `attempts/<gen>/` staging-path helpers + `assertGeneration` + a pure
+    `selectPromotableAttempt` fenced-promote selector (only the current generation is promotable;
+    a stale-generation zombie attempt is never promoted to canonical).
+
+### Changed
+- **`qa-browser-test` `commitUnit` (`atomicUnitCommit.mjs`)** — the whole commit now runs under the
+  shared `.commit.lock` (append end-event, reconcile, aggregate usage, screenshots, findings merge,
+  fenced promote); internal `appendEvent`/`reconcileFromDisk` calls pass `{ locked: true }` to avoid
+  the non-reentrant deadlock. Promotes the current generation's `attempts/<gen>/result.json` to
+  canonical; `findings_captured` now counts the **per-scenario** findings file (committer-stamped
+  `finding_id`, written atomically), never a shared before/after delta.
+- **`qa-browser-test` `eventsLogger.appendEvent` / `reconciler.reconcileFromDisk`** — take the shared
+  commit lock (the racy read-modify-write is now single-writer); `{ locked }` threads through.
+- **`strategy-test` findings identity re-keyed `captured_at` → `finding_id` in lockstep**
+  (`findingSchema` stops stripping unknown fields and carries `finding_id`/`severity`;
+  `consolidator` `promotedFindings`/`skippedFindings` return contract; `findingsSync`
+  `markSynced`/`markPromoted`/`buildSyncReport`/`syncFindings` matchers). `captured_at` **remains the
+  chronological sort key** in `consolidator.groupAndSort` — re-keying identity does not change
+  ordering. Two findings sharing a `captured_at` now get distinct ids and are both retained.
+
 ## [0.15.14.0] - 2026-06-10
 
 ### Added

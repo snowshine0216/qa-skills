@@ -3,6 +3,7 @@
 import { readFile, appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { buildStartEvent, buildEndEvent } from '../../../../lib/cost-tracker/index.mjs'
+import { withCommitLock } from './commitLock.mjs'
 
 const EVENTS_FILE = 'events.jsonl'
 
@@ -27,11 +28,18 @@ export async function readEvents(runDir) {
   })
 }
 
-export async function appendEvent(runDir, event) {
+// Lockless body — read-modify-write. Only safe to call while the commit lock is held.
+async function appendEventLocked(runDir, event) {
   const existing = await readEvents(runDir)
   const key = idempotencyKey(event)
   if (existing.some(e => idempotencyKey(e) === key)) return
   await appendFile(join(runDir, EVENTS_FILE), JSON.stringify(event) + '\n', 'utf8')
+}
+
+// Public: takes the shared commit lock unless the caller already holds it (locked:true).
+export async function appendEvent(runDir, event, { locked = false } = {}) {
+  if (locked) return appendEventLocked(runDir, event)
+  return withCommitLock(runDir, () => appendEventLocked(runDir, event))
 }
 
 export async function appendStartEvent(runDir, { stage, attempt = 1, timestamp }) {
@@ -48,10 +56,10 @@ export async function appendScenarioStartEvent(runDir, { stage, attempt = 1, sce
   })
 }
 
-export async function appendScenarioEndEvent(runDir, { stage, attempt = 1, scenario_id, status, timestamp }) {
+export async function appendScenarioEndEvent(runDir, { stage, attempt = 1, scenario_id, status, timestamp }, opts = {}) {
   await appendEvent(runDir, {
     kind: 'scenario_end', stage, attempt, id: scenario_id, scenario_id, status, timestamp,
-  })
+  }, opts)
 }
 
 export async function appendProgressEvent(runDir, { stage, attempt = 1, resume_count, timestamp }) {
@@ -66,10 +74,10 @@ export async function appendObjectStartEvent(runDir, { stage, attempt = 1, objec
   })
 }
 
-export async function appendObjectEndEvent(runDir, { stage, attempt = 1, object_name, status, timestamp }) {
+export async function appendObjectEndEvent(runDir, { stage, attempt = 1, object_name, status, timestamp }, opts = {}) {
   await appendEvent(runDir, {
     kind: 'object_end', stage, attempt, id: object_name, object_name, status, timestamp,
-  })
+  }, opts)
 }
 
 export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, unit_id, manifest_path, timestamp }) {

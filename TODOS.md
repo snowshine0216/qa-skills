@@ -617,6 +617,31 @@ These read clauses from `qa-object-creator.agent.md` that appear to have diverge
 **Done in:** `claude/stoic-raman` — isolated `QA_SKILLS_HOME` per test invocation; created `runPhase.mjs` + proxy module
 **Completed:** v0.7.9 (2026-04-08)
 
+## qa-browser-test Phase 1 parallel-safety contracts (Plan B) — DONE (v0.15.15.0)
+
+Landed the C-Iso + C-Fence parallel-safety primitives
+(`docs/2026-06-10-qa-browser-parallel-safety/`), back-compatible with the serial executor:
+
+- [x] **C1 — per-scenario `attempts/<gen>/` ownership + fenced promote** (`unitContainer.mjs`
+      helpers + `selectPromotableAttempt`; `commitUnit` promotes only the current generation;
+      no-`attempts`/gen=1 falls back to canonical unchanged).
+- [x] **C2 — `finding_id` identity re-key** (`<unit_id>:<gen>:<seq>`) across
+      `findingSchema`/`consolidator`/`findingsSync`/`sessionRunner.finalizeRun` in lockstep,
+      `captured_at` kept as the `groupAndSort` sort key, + namespaced back-fill; `findings_captured`
+      counted per-scenario.
+- [x] **C3 — fenced recovery** (`laneRecovery.closeAndVerifyGone`: `close`+`list` oracle, never
+      `kill-all`; generation + fenced promote).
+- [x] **C4 — `flock` single-writer commit** (zero-dep O_EXCL `commitLock.withCommitLock` around the
+      whole `commitUnit` + the `events.jsonl` append; lock `maxAge` ≥ the 30-min in-lock
+      `runFindingsSync` ceiling).
+
+Remaining (sibling plans, NOT in Plan B):
+- [ ] **Plan C** — Stage-5.5 lane preflight, per-lane sessions, round-robin scheduler (`--lanes N`),
+      the live capability adapter (`ErrorSignal` from real `playwright-cli`), C3/simple-C2 executor
+      wiring. Plan B's `closeAndVerifyGone` + `attempts/<gen>/` + lock are the primitives it consumes.
+- [ ] **Plan D** — eval harness (replace stub `benchmarks/adapter.mjs`; T1 trace-replay; live-golden + holdout).
+- Carry-forward: make `commitUnit` incremental **before** raising the lane cap or N≫72 (O(N²) note, §6.3).
+
 ## qa-browser-test Phase 1 defect-detection — deferred review nits (v0.15.14.0)
 
 Deferred design nits from the Plan-A pre-landing review (none block; see

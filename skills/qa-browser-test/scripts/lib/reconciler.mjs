@@ -64,7 +64,7 @@ function eventExists(events, kind, id) {
   return events.some(e => e.kind === kind && e.id === id)
 }
 
-export async function reconcileFromDisk(runDir) {
+export async function reconcileFromDisk(runDir, { locked = false } = {}) {
   const legacy = await listLegacyArtefacts(runDir)
   if (legacy.length > 0) {
     throw new Error(
@@ -149,7 +149,7 @@ export async function reconcileFromDisk(runDir) {
         status: 'created',
         timestamp: nowIso(),
         reconciled: true,
-      })
+      }, { locked })
     }
   }
 
@@ -164,7 +164,7 @@ export async function reconcileFromDisk(runDir) {
       status: result.status || 'created',
       timestamp: result.completed_at ?? nowIso(),
       reconciled: true,
-    })
+    }, { locked })
   }
 
   for (const { id, result } of scenarioResults) {
@@ -178,7 +178,7 @@ export async function reconcileFromDisk(runDir) {
       status: result.status || 'pass',
       timestamp: result.completed_at ?? nowIso(),
       reconciled: true,
-    })
+    }, { locked })
   }
 
   const task = await readJson(join(runDir, 'task.json'), null)
