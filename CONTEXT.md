@@ -99,6 +99,78 @@ _Avoid_: `UNKNOWN`, `OTHER`, `LOGIC_ERROR` (rejected names — see RD-4 in `item
 **OVERRIDDEN_BY_REVIEW**:
 A post-Phase-5b audit verdict assigned to an XF pattern whose injected scenarios were all removed during refactor. Surfaced in the reconciled audit table with the reviewer's reason; logged to `xf_audit_feedback.jsonl` for future gap-miner consumption.
 
+**Vetted execution invariant**:
+A placeholder-filled acceptance assertion that has passed QPO's XF audit gates and can be used by qa-browser-test as a fail-capable oracle. The human progress plan may display invariant IDs for review, but it does not author or canonicalize the oracle.
+_Avoid_: Raw invariant, test-progress invariant, acceptance invariant (without "vetted").
+
+**Verification recipe**:
+A typed or otherwise deterministic browser-check procedure that makes a vetted execution invariant enforceable. Recipe metadata is authored with the XF pattern article, projected into the run's invariant sidecar, and executed by generic qa-browser-test / strategy-test handlers; vetted prose without a recipe is reported as unverifiable instead of forcing a scenario failure.
+_Avoid_: Prose oracle, executor-improvised check.
+
+**Source scenario ID**:
+The stable identity of a QPO-authored scenario as it moves into qa-browser-test execution planning. Vetted execution invariants only bind through this exact identity; title or semantic similarity can explain mismatches but cannot apply an oracle.
+_Avoid_: Scenario title as ID, fuzzy scenario match.
+
+**Execution scope metadata**:
+The scheduler-facing description of what a qa-browser-test scenario touches and whether it can mutate durable state. It is derived from structured run inputs when available; planner text can propose it only when structure is missing, and unresolved scope runs exclusively.
+_Avoid_: Planner-owned scope, best-effort lane metadata.
+
+**Parallel-safety canary**:
+A pre-execution proof that the target MicroStrategy build tolerates the specific same-dashboard concurrency shape the scheduler wants to use. Without a passing canary, qa-browser-test degrades same-dashboard mutating scenarios to serial execution while preserving read-only parallelism.
+_Avoid_: Assume page-disjoint edits are safe, dashboard-level conflict forever.
+
+**Execution track**:
+A serialization group for qa-browser-test scenarios that must reuse ordering because they share state. The default is page-local when scope proves page-local, escalating to chapter or dashboard for cross-page/chapter operations, shared selector/target mutations, layout-container mutations, or persistence.
+_Avoid_: Chapter as the universal track, lane (lane is a worker assignment, not the dependency group).
+
+**Execution lane**:
+A qa-browser-test worker slot with its own Playwright browser session. Tracks may be pinned to lanes to reuse state, but lanes are not themselves dependency groups.
+_Avoid_: Shared run browser session, track.
+
+**Wave journal**:
+The qa-browser-test ledger for parallel execution leases and in-flight scenario assignment. It owns assigned/dispatched/lease state; `task.json` owns only committed terminal scenario state after serial commit.
+_Avoid_: Parallel writes to task.json, scenario meta as lease source.
+
+**Wave request**:
+A one-scenario execution request selected as part of a parallel wave and pinned to a recorded execution lane. Waves batch scheduler decisions, not subagent context; each subagent still receives exactly one scenario.
+_Avoid_: Multi-scenario agent prompt, one request means one wave.
+
+**Lane bootstrap**:
+The per-lane browser initialization that establishes authenticated state independently for that execution lane. Lanes do not share a writable browser profile; any future storage-state reuse must be copied into lanes rather than shared.
+_Avoid_: Shared persistent profile, run-level browser session.
+
+**Reclaimable scenario**:
+A dispatched qa-browser-test scenario whose expired lease can be retried after a proven lane reset because it has not persisted durable product state. Persisting scenarios are not reclaimable after an unknown outcome; they fail visibly and require manual review or a fresh fixture.
+_Avoid_: Blind retry, all leases are reclaimable.
+
+**Persisting scenario**:
+A qa-browser-test scenario that intentionally saves or otherwise changes durable product state. Persisting scenarios run in a final serial pass by default, except when an explicit later scenario depends on that persisted state.
+_Avoid_: Exclusive wave only, ordinary mutating scenario.
+
+**Probe precondition**:
+The concrete product state that must exist before an adversarial qa-browser-test probe can produce a meaningful verdict. Known product gaps may suppress redundant affordance discovery, but they do not stop unrelated probes whose preconditions are satisfied.
+_Avoid_: Probe everything, known gap means stop.
+
+**Correlated error-channel defect**:
+A non-allowlisted console or network failure observed inside the significant-operation window of a qa-browser-test scenario and tied to the operation under test. Severe correlated signals fail the scenario and also produce a product-defect record; weak or unattributed signals remain report-only candidates.
+_Avoid_: Console noise, report-only error signal (when operation-correlated and severe).
+
+**Product defect**:
+A suspected product bug discovered during qa-browser-test execution and preserved as report evidence in the current design. It is distinct from a GitHub issue for qa-skills automation work or improvement suggestions; ticket creation is a separate future workflow.
+_Avoid_: GitHub issue (when referring to product bugs), automation suggestion.
+
+**Product-defect report-only boundary**:
+The current qa-browser-test boundary that records product defects with evidence but does not create Jira or GitHub tickets. Filing is deferred to a separate explicit workflow after evidence review.
+_Avoid_: Auto-file, hidden ticket creation, filing gate.
+
+**Product-defect evidence redaction**:
+The qa-browser-test rule that preserves internal reproduction context such as hosts, paths, status codes, and console/network signals while removing secret-bearing values. Credentials, cookies, session tokens, authorization headers, and passwords are never valid evidence payloads.
+_Avoid_: No redaction, host-only redaction.
+
+**Regression-eval fixture**:
+A deterministic offline fixture used to measure qa-browser-test oracle behavior against expected defect fingerprints and negative controls. Live MicroStrategy browser runs can validate confidence, but they are not the default commit gate.
+_Avoid_: Live-only benchmark, coverage claim.
+
 **Write-boundary**:
 Only `qa-plan-gap-miner` writes to `knowledge/cross_functional/`. QPO Phase 7 never does. Enforced at the API boundary: `strategy-knowledge compile --target <domain|operational>` rejects `cross_functional`.
 

@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.15.14.0] - 2026-06-10
+
+### Added
+- **`qa-browser-test`: Phase-1 defect-detection core (Plan A)** — five pure, unit-tested ESM
+  modules under `skills/qa-browser-test/scripts/lib/` that form the C3 error channel's detection
+  foundation, with no browser or parallelism dependency:
+  - `errorSignal.mjs` — the normalized `ErrorSignal` shape + `signalKey()` cross-channel identity
+    (a console "Failed to load …/api/x 500" and a network 500 to `/api/x` collapse to one key;
+    query-order and trailing-slash normalized; console-only errors keyed by normalized message).
+  - `productDefect.mjs` — first-class product-defect schema + `validateProductDefect()` (required
+    fields, severity enum, non-empty fingerprint, `triage_state` defaulting to `new`).
+  - `defectFingerprint.mjs` — deterministic `computeFingerprint()` (excludes `ts`/free-text wording
+    so re-observation doesn't fork identity) + `redactEvidence()` (strips password params, internal
+    lab hostnames, and bearer/basic/session tokens before persistence).
+  - `errorChannel.mjs` — `dedupeSignals()` (cross-channel collapse, earliest-`ts` representative,
+    occurrences + channel tally), `applyAllowlist()` (conservative per-entry-scoped suppression with
+    an auditable log; unknown → kept; a malformed rule regex never crashes the batch), and
+    `classifyIntermittency()` (transients retained as intermittent candidates with a confidence
+    ratio, not dropped).
+  - `productDefectStore.mjs` — the single I/O edge: validate-before-write `appendDefect()` +
+    `readDefects()` JSONL store.
+  - 30 unit tests across 5 files. A pre-landing review hardened three latent issues over the source
+    plan: Basic-auth credential redaction, an allowlist invalid-regex crash guard, and an immutable
+    intermittency tally. Deferred design nits (status-0 dedup, relative-URL fallback, structured-
+    evidence redaction) are tracked in TODOS.md for the Plan C live adapter.
+
 ## [0.15.13.2] - 2026-06-09
 
 ### Changed

@@ -616,3 +616,28 @@ These read clauses from `qa-object-creator.agent.md` that appear to have diverge
 
 **Done in:** `claude/stoic-raman` — isolated `QA_SKILLS_HOME` per test invocation; created `runPhase.mjs` + proxy module
 **Completed:** v0.7.9 (2026-04-08)
+
+## qa-browser-test Phase 1 defect-detection — deferred review nits (v0.15.14.0)
+
+Deferred design nits from the Plan-A pre-landing review (none block; see
+`docs/2026-06-10-qa-browser-defect-detection/items/001-review.md`). These belong to the
+**Plan C live capability adapter** (which produces the `ErrorSignal` shape from `playwright-cli`
+output) rather than the pure-logic foundation:
+
+- [ ] **`status: 0` should normalize to `null` for cross-channel dedup.** Playwright reports
+      connection-refused (`net::ERR_*`) failures as `status: 0`; a console echo of the same failure
+      is `status: null`, so `signalKey` forks them (`req:url:0` vs `req:url:na`). The Plan C
+      normalizer should fold `0 → null` before constructing the signal. **Effort:** S · **Priority:** P2
+- [ ] **Relative / malformed URL fallback degrades dedup.** `canonicalUrl`'s catch path only strips
+      trailing slashes (no query-sort), so two relative URLs differing in query order fork. Real
+      Playwright network/console URLs are absolute, so this is latent; if the adapter ever emits
+      relative URLs it must resolve them against the page origin first. **Effort:** S · **Priority:** P3
+- [ ] **`redactEvidence` is string-only by contract.** Passing the structured `evidence` object
+      skips redaction silently. The Stage-9 persistence path (a later plan) must map `redactEvidence`
+      over each nested string field, not pass the object. **Effort:** S · **Priority:** P2
+- [ ] **`readDefects` aborts the whole read on one corrupt JSONL line** with no file/line context.
+      A per-line guard that skips-with-warning (or rethrows with line number) would make the store
+      crash-resilient. **Effort:** S · **Priority:** P3
+- [ ] **`dedupeSignals` `channels` is a `Set`** — JSON.stringify drops it. The defect-evidence
+      serialization (later plan) must convert to `Array.from(channels)` before persisting.
+      **Effort:** S · **Priority:** P3
