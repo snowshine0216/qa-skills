@@ -108,7 +108,7 @@ A typed or otherwise deterministic browser-check procedure that makes a vetted e
 _Avoid_: Prose oracle, executor-improvised check.
 
 **Source scenario ID**:
-The stable identity of a QPO-authored scenario as it moves into qa-browser-test execution planning. Vetted execution invariants only bind through this exact identity; title or semantic similarity can explain mismatches but cannot apply an oracle.
+The stable identity of a QPO-authored scenario as it moves into qa-browser-test execution planning. It remains the stable planning identity, but as of Phase 2 it is **no longer the oracle join key**: vetted execution invariants bind **two-stage** — (1) by `operation_class` (a deterministic op key on both the article and the matrix), then (2) gated on a runtime-observed predicate (e.g. `co_copied`) — because the R2 scenario-id join was non-injective (see `invariants.json` + `invariantOracle.mjs`). The anti-fuzzy principle is unchanged: binding is still deterministic, never by title or semantic similarity.
 _Avoid_: Scenario title as ID, fuzzy scenario match.
 
 **Execution scope metadata**:

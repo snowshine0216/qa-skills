@@ -104,6 +104,12 @@ When describing product gaps, reference the canonical error code bucket (${ERROR
 
 ${perScenarioRows}
 ${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
+## Product Defects (report-only)
+
+If \`product_defects_triage.json\` exists in ${runDir}, add a **Product Defects** section listing
+each deduped defect: severity, title, observed vs expected, evidence pointers, occurrences.
+These are **report-only** — do NOT file issues from this report; they are surfaced for visibility only.
+
 ## Rules
 
 - Output ONLY the markdown file — no fences, no commentary.

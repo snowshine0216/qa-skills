@@ -62,3 +62,33 @@ describe('laneSessionNames', () => {
     expect(laneSessionNames('/runs/r', 0)).toEqual(['qa-r-w1'])
   })
 })
+
+import { scratchPrefix, deriveScratchObjectName } from '../lib/sessionName.mjs'
+
+describe('scratchPrefix', () => {
+  it('is qa-<run>-scratch- built on the run session token', () => {
+    expect(scratchPrefix('docs/2026-06-11-run')).toBe('qa-2026-06-11-run-scratch-')
+  })
+})
+
+describe('deriveScratchObjectName', () => {
+  it('formats qa-<run>-scratch-<sid>-<gen>-<rand> and starts with scratchPrefix', () => {
+    const name = deriveScratchObjectName('docs/2026-06-11-run', 'c8p1-move', 2, 'ab12')
+    expect(name).toBe('qa-2026-06-11-run-scratch-c8p1-move-2-ab12')
+    expect(name.startsWith(scratchPrefix('docs/2026-06-11-run'))).toBe(true)
+  })
+  it('sanitizes scenario id + rand to shell-safe tokens', () => {
+    const name = deriveScratchObjectName('docs/run', 'c8 p1/move!', 1, 'A/b 2')
+    expect(name).toMatch(/^qa-run-scratch-[A-Za-z0-9_-]+-1-[A-Za-z0-9_-]+$/)
+  })
+  it('rejects a non-positive-integer generation', () => {
+    expect(() => deriveScratchObjectName('docs/run', 'c1', 0, 'x')).toThrow(/generation/)
+  })
+  it('rejects a scenarioId that sanitizes to empty (no malformed double-dash name)', () => {
+    // Guard parity with deriveSessionName: distinct all-symbol ids must not collide on `qa-run-scratch--1-…`.
+    expect(() => deriveScratchObjectName('docs/run', '!!!', 1, 'ab')).toThrow(/name-safe/)
+  })
+  it('rejects a rand that sanitizes to empty', () => {
+    expect(() => deriveScratchObjectName('docs/run', 'c1', 1, '   ')).toThrow(/name-safe/)
+  })
+})

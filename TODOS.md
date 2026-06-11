@@ -644,12 +644,23 @@ Remaining (sibling plans, NOT in Plan B):
       preflight command builders + fallback, screenshot-sweep parallel guard, C3/C2 executor-prompt wiring,
       SKILL.md contract update. All flag-gated; full vitest suite green. **Deferred (Non-goals):** live-golden
       T2 / 5-lane==1-lane equivalence (blocked on a pinned defective MSTR build — Plan D / live-env session).
+- [x] **Phase 2 (oracle + persistence + issue-filing)** — DONE (v0.15.17.0; run dir
+      `docs/2026-06-11-qa-browser-phase2-oracle/`; PRs #265/#266/#267 → feature branch). C1 invariant oracle
+      (QPO `operation_class` + `invariants.json` + minted `inv_id` + two-stage `operation_class`/runtime-predicate
+      binding + lone-selector control; `relocation.md` reframe), in-place persistence probe (scratch
+      Save-As → direct-Save + scratch naming + GC builder), report-only defect surface + env-gated/precision-guarded
+      Stage-9 filing (`defectTriage.mjs`). All additive, flag-/env-gated, unit-tested; full repo vitest 5049/5049.
+      **Deferred to Plan D / live-env** (see run dir `ISSUE-REPORT.md`): live `runStage.runExecution`
+      opts-population + eval-protocol (T1/T2/T3) + precision measurement.
 - [ ] **Plan D** — eval harness (replace stub `benchmarks/adapter.mjs`; T1 trace-replay; live-golden + holdout).
-      When Plan D wires the live parallel call sites, own `laneScheduler.mjs` call-site validation (2 nits from
-      PR #263 review): `buildDispatchTasks` should clamp/validate `laneSessions` length vs max lane; `assignLanes`
-      should throw a contextual error on null/undefined `scenarioIds` (match `deriveLaneSessionName`'s style).
-      Also wire `commitUnit({ parallel })` from the live dispatch context (the flag is threaded; the orchestrator
-      must pass `parallel: lanes > 1` once lanes activate).
+      When Plan D wires the live parallel call sites, also populate the **Phase-2 opts** at the
+      `runStage.mjs:1385` dispatch — `persistenceProbeEnabled` (from `decidePreflightOutcome`), `boundInvariants`
+      (from `bindInvariants(invariants.json)`), `c3Enabled` — and call `buildScratchGcCommands` at end-of-run.
+      Own `laneScheduler.mjs` call-site validation (2 nits from PR #263 review): `buildDispatchTasks` should
+      clamp/validate `laneSessions` length vs max lane; `assignLanes` should throw a contextual error on
+      null/undefined `scenarioIds` (match `deriveLaneSessionName`'s style). Also wire `commitUnit({ parallel })`
+      from the live dispatch context (the flag is threaded; the orchestrator must pass `parallel: lanes > 1` once
+      lanes activate). Precision measurement (item 003 auto-file gate) also unblocks here.
 - Carry-forward: make `commitUnit` incremental **before** raising the lane cap or N≫72 (O(N²) note, §6.3).
 
 ## qa-browser-test Phase 1 defect-detection — deferred review nits (v0.15.14.0)

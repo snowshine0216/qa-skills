@@ -106,6 +106,25 @@ describe('buildXfAuditorPrompt — draftMarkdown sentinel hardening (AC-C-1..5)'
   })
 })
 
+describe('buildXfAuditorPrompt — operation_class in prompt (A2)', () => {
+  it('contains operation_class in the reservoir field list (inputs section)', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('operation_class')
+  })
+  it('contains operation_class in the output schema block', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    // Both occurrences check: one in field list description, one in schema JSON block
+    const count = (p.match(/operation_class/g) || []).length
+    expect(count).toBeGreaterThanOrEqual(2)
+  })
+  it('contains the verbatim echo instruction for operation_class', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    expect(p).toContain('echo each pattern')
+    expect(p).toContain('operation_class')
+    expect(p).toContain('verbatim')
+  })
+})
+
 describe('buildXfAuditorPrompt — accepts projected reservoir entries (spec red test #9)', () => {
   it('embeds an auditor-ready projected entry verbatim in the xf_reservoir JSON block', () => {
     const projected = projectXfReservoirArticle({

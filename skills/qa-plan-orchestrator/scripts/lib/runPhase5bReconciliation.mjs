@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { isXfAuditEnabled, isXfAuditDisabledByCli } from './xfAuditEnv.mjs'
 import { reconcileXfAudit, parseRemovedInjectionsHints, composeFeedbackRows } from './xfReconciliation.mjs'
 import { applyXfAudit, summarizeAudit } from './xfAuditTransformer.mjs'
+import { pruneInvariantsByPattern } from './xfInvariants.mjs'
 
 const LOG_TAG = '[phase5b-reconcile]'
 
@@ -49,6 +50,7 @@ export async function runPhase5bReconciliation(featureId, runDir, ctx) {
 
   if (reconciliation.overriddenPatterns.length === 0) {
     console.log(`${LOG_TAG} 0 patterns overridden by review; no changes`)
+    // 0 overridden → nothing to prune from invariants.json; leave it as emitted by Phase 4.5.
     return { overriddenCount: 0, reconciledDraftPath: null }
   }
 
@@ -79,6 +81,15 @@ export async function runPhase5bReconciliation(featureId, runDir, ctx) {
   // Overwrite xf_audit.json + xf_audit_summary.json.
   await writeJsonAtomic(auditPath, reconciliation.reconciledAuditJson)
   await writeJsonAtomic(summaryPath, updatedSummary)
+
+  // Prune invariants.json by overridden pattern_ids (only when the file exists).
+  const invariantsPath = join(runDir, 'invariants.json')
+  if (existsSync(invariantsPath)) {
+    const overriddenPatternIds = reconciliation.overriddenPatterns.map(p => p.pattern_id)
+    const invariantsJson = JSON.parse(await readFile(invariantsPath, 'utf8'))
+    const pruned = pruneInvariantsByPattern(invariantsJson, overriddenPatternIds)
+    await writeJsonAtomic(invariantsPath, pruned)
+  }
 
   // Append jsonl feedback rows.
   const outputDir = resolveOutputDir(featureId)

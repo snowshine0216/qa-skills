@@ -389,3 +389,11 @@ Repo root is resolved via `resolveRepoRoot()` (`QA_STRATEGY_TEST_REPO_ROOT` env 
 **Manual cleanup** — `bin/qa-cleanup-strays [--dir <path>] [--dry-run]`.
 
 **`.gitignore`** — root-anchored patterns (`/.shots-*/`, `/.tmp-screenshots*/`, `/.screenshots/`, `/[0-9][0-9][0-9]-*.png`, `/s[0-9]*-*.png`, `/scenario*.png`) prevent accidental commits.
+
+## Stage-9 Defect Filing — Precision Gate (default OFF)
+
+Stage-9 defect issue filing is **off by default**; both env vars are required:
+`QA_BROWSER_FILE_DEFECTS=true` + `QA_BROWSER_DEFECTS_PRECISION_MEASURED=true`.
+The precision var must only be set after Plan-D holdout measurement (see SKIPPED.md).
+Without both flags, Stage-9 writes `product_defects_triage.json` (report-only) only.
+`QA_BROWSER_DEFECT_SEVERITY_GATE` (default `high`) sets the minimum filing severity.

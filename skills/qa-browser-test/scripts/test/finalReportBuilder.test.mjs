@@ -164,3 +164,33 @@ it('asks the agent to emit a Per-Object Outcomes section listing partial/failed 
   expect(prompt).toMatch(/## Per-Object Outcomes/)
   expect(prompt).toMatch(/partial|failed/)
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 003 — Product Defects report-only section
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('buildFinalReportPrompt — Product Defects section', () => {
+  const baseArgs = {
+    runId: 'R1',
+    runDir: '/tmp/runs/R1',
+    summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+    scenarioResults: [],
+    outputFile: '/tmp/runs/R1/final_report.md',
+    strategyTestRunDir: '/tmp/strategy-test/runs/R1',
+  }
+
+  it('prompt contains "Product Defects"', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toContain('Product Defects')
+  })
+
+  it('prompt contains "report-only"', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toContain('report-only')
+  })
+
+  it('prompt references product_defects_triage.json', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toContain('product_defects_triage.json')
+  })
+})

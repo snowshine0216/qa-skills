@@ -38,6 +38,19 @@ There is **no literal "This Page" entry** — same-place copy is the separate `D
 - **Remapped** when copying to an **existing page that already holds a compatible grid** (e.g. an AM Selector auto-renames `Selector 1 → Selector 2` and binds onto the destination grid), or when the whole group is co-copied (Group Copy To remaps to the copied grid).
 - **Trap:** even when `Copy to ▸ New Panel` co-copies a structural grid into the new panel, a **single** selector's target still **clears** (the grid lands empty/unbound — no auto-remap). Only Group Copy remaps to a co-copied grid.
 
+#### C1 invariant gate — lone-selector "born un-targeted" is intended behavior
+
+The **Cleared (born un-targeted)** outcome on `New Page` / `New Chapter` / a fresh `New Panel` (no compatible grid co-copied) is **documented-correct behavior** for a lone selector — it is **not a defect**.
+
+The C1 association-parity invariant (`xf_association_type_parity_across_remapping_on_copy_or_move`) covers whether the association type is preserved when a selector is copied/moved and its target is remapped. This invariant must therefore be **gated on the runtime predicate `co_copied`**:
+
+- **Assert association parity** ONLY when a compatible target was co-copied (`co_copied=true`): either an existing-grid destination (the selector lands on a page that already holds a compatible grid) or a Group Copy (the whole group is co-copied together).
+- **Do not assert** when `co_copied=false` (the lone-selector born-un-targeted case) — the invariant is **intent-only** in that context. No defect is raised.
+
+This is the design §10/§13 "0 false defects on the lone-selector control" guarantee. In the executor, `evaluateRuntimeGate('co_copied', {co_copied:false, group_vs_lone:'lone'})` returns `false`, preventing the assertion from firing.
+
+`inv_id` for this invariant is minted from the article frontmatter as `sha1(pattern_id + ':' + invariant_index)` — stable across runs and independent of the auditor's per-run filled text. Cross-reference: `skills/qa-browser-test/scripts/lib/invariantOracle.mjs`.
+
 ### Format-preserve across Duplicate and Copy To
 
 Where a selector has any authorable format, **both Duplicate and Copy To preserve it** (format-preserve and target-preserve are independent — copies inherit formatting but reset target binding). Two verification traps:

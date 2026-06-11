@@ -3,6 +3,8 @@
 // (live-golden run) executes the commands; this module only builds them and decides the
 // outcome from observed confirmations. No I/O. (§6.1 / §8.)
 
+import { scratchPrefix } from './sessionName.mjs'
+
 // Pure: open each lane session on the one canonical /edit url.
 export function buildEditorOpenCommands(laneSessions, editUrl) {
   return laneSessions.map((s) => ['playwright-cli', `-s=${s}`, 'open', editUrl])
@@ -13,6 +15,24 @@ export function buildEditorOpenCommands(laneSessions, editUrl) {
 // two lane sessions for the orchestrator to run concurrently.
 export function buildSaveAsProbeCommands(laneSessions) {
   return laneSessions.slice(0, 2).map((s) => ['playwright-cli', `-s=${s}`, 'eval', '/* scratch Save-As probe */'])
+}
+
+// Pure: end-of-run GC command-builder for scratch objects (Phase-2 §8).
+// Returns the playwright-cli call(s) a live orchestrator runs at end-of-run to list
+// dashboards and delete any matching the qa-<run>-scratch- prefix (orphans from
+// delete-failed / zombie mid-Save-As). Prefix-scoped so it can NEVER touch lane
+// sessions or the canonical object.
+//
+// NOTE: Live finalize wiring is DEFERRED to Plan-D live-activation — consistent with
+// Plan C, which likewise deferred c3Enabled / C3/C2 live runStage.runExecution
+// activation. The GC builder is fully unit-tested here; it is not executed inline in
+// finalize (no live browser in this environment). The GC is idempotent: no-op when no
+// scratch objects matching the prefix exist.
+export function buildScratchGcCommands(runDir) {
+  const prefix = scratchPrefix(runDir)
+  return [
+    ['playwright-cli', 'eval', `/* GC: list dashboards; delete all whose name starts with "${prefix}" */`],
+  ]
 }
 
 // Pure: decide the lane count + persistence-probe flag from observed confirmations.

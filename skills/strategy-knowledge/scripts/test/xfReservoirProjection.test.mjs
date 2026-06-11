@@ -171,6 +171,26 @@ describe('projectXfReservoirArticle — required-field validation', () => {
   })
 })
 
+describe('projectXfReservoirArticle — operation_class (A1)', () => {
+  it('coerces operation_class array from frontmatter', () => {
+    const a = withFrontmatter(ARTICLE_FULL, 'priority_hint: P1', 'priority_hint: P1\noperation_class: [copy, move]')
+    const r = projectXfReservoirArticle(a)
+    expect(r.error).toBe(null)
+    expect(r.entry.operation_class).toEqual(['copy', 'move'])
+  })
+  it('defaults operation_class to [] when absent from frontmatter', () => {
+    const r = projectXfReservoirArticle(ARTICLE_FULL)
+    expect(r.error).toBe(null)
+    expect(r.entry.operation_class).toEqual([])
+  })
+  it('coerces operation_class scalar to one-item array', () => {
+    const a = withFrontmatter(ARTICLE_FULL, 'priority_hint: P1', 'priority_hint: P1\noperation_class: copy')
+    const r = projectXfReservoirArticle(a)
+    expect(r.error).toBe(null)
+    expect(r.entry.operation_class).toEqual(['copy'])
+  })
+})
+
 describe('projectXfReservoirArticles — batch + named-slug error message', () => {
   it('returns { entries, errors } and names the offending slug in error', () => {
     const bad = withFrontmatter(ARTICLE_FULL, 'target_category: Regression', 'target_category: Foo')

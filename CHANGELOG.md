@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.15.17.0] - 2026-06-11
+
+### Added
+- **`qa-browser-test` Phase 2 — C1 invariant oracle + in-place persistence probe + report-only/flag-gated
+  defect filing** (run dir `docs/2026-06-11-qa-browser-phase2-oracle/`; 3 items, each its own merged PR
+  #265/#266/#267). All new behavior is additive + flag-/env-gated; default serial / no-oracle runs are
+  byte-for-byte unchanged. Live `runStage.runExecution` opts-population + eval-protocol/precision
+  measurement are deferred to a Plan-D + live-env session (see the run dir's `ISSUE-REPORT.md`/`SKIPPED.md`).
+  - **C1 invariant oracle (item 002).** qa-plan-orchestrator now emits APPLIED-only `invariants.json`
+    (`xfInvariants.mjs`: `buildInvariantsJson` + stable `inv_id = sha1(pattern_id:index)` minted from the
+    **article** frontmatter, emitted at Phase 4.5 and pruned at 5b on review-override; always emits an
+    empty file on an empty/failed reservoir). New `operation_class` field flows article → projection
+    (`xfReservoirProjection`) → auditor prompt/output → tolerant `validateAuditShape`. qa-browser-test
+    `invariantOracle.mjs` does **two-stage content-key binding** — bind by `operation_class`, then gate
+    each assertion on a runtime-observed predicate (`co_copied` / `always`, fail-closed on unknown). The
+    lone-selector "born un-targeted" control is proven to **not** assert (0 false defects on controls).
+    `relocation.md` reframed to document the `co_copied` gate.
+  - **In-place persistence probe (item 001).** `executorProbes.renderPersistenceProbeBlock` (scratch
+    Save-As → direct-Save → reload canonical, never the canonical object), `scenarioPersists` deriver,
+    `deriveScratchObjectName`/`scratchPrefix` naming, and `buildScratchGcCommands` prefix-scoped GC.
+    Gated in `buildScenarioPrompt` on `persistenceProbeEnabled && scenarioPersists` (default-off
+    unchanged).
+  - **Report-only defect surface + flag-gated filing (item 003).** `defectTriage.mjs` (dedup-by-fingerprint
+    at triage only, severity filter, `redactDefectForOutput` wiring `redactEvidenceObject` + `serializeDedupedSignal`,
+    defect→issue adapter, precision-gate decision). The Stage-9 wrapper always writes a report-only
+    `product_defects_triage.json` and files issues only behind `QA_BROWSER_FILE_DEFECTS` +
+    `QA_BROWSER_DEFECTS_PRECISION_MEASURED` (both default OFF → never auto-files). Stage-8 report gains a
+    conditional Product Defects section. `productDefect` optional-field guards (`inv_id`/`lane`/`generation`/…).
+
 ## [0.15.16.0] - 2026-06-10
 
 ### Added

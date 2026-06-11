@@ -81,6 +81,22 @@ describe('validateAuditShape — AC-TRANSFORM-2 .. 6', () => {
     expect(r.ok).toBe(false)
     expect(r.errors.some(e => /reason/i.test(e))).toBe(true)
   })
+  it('operation_class as string (not array) on a verdict → error (A3)', () => {
+    const bad = { ...VALID_AUDIT.verdicts[0], operation_class: 'copy' }
+    const a = { ...VALID_AUDIT, verdicts: [bad, VALID_AUDIT.verdicts[1]] }
+    const r = validateAuditShape(a, RESERVOIR)
+    expect(r.ok).toBe(false)
+    expect(r.errors.some(e => /operation_class/.test(e))).toBe(true)
+  })
+  it('operation_class as array of strings on a verdict → ok (A3)', () => {
+    const good = { ...VALID_AUDIT.verdicts[0], operation_class: ['copy'] }
+    const a = { ...VALID_AUDIT, verdicts: [good, VALID_AUDIT.verdicts[1]] }
+    expect(validateAuditShape(a, RESERVOIR)).toEqual({ ok: true })
+  })
+  it('operation_class absent from a verdict → ok (A3 back-compat)', () => {
+    // Existing fixtures have no operation_class — must stay valid
+    expect(validateAuditShape(VALID_AUDIT, RESERVOIR)).toEqual({ ok: true })
+  })
   it('malformed XF tag in scenario title → error (AC-TRANSFORM-6)', () => {
     const bad = {
       ...VALID_AUDIT.verdicts[0],

@@ -56,6 +56,11 @@ export function validateAuditShape(auditJson, reservoir) {
         const reasonOk = SKIPPED_REASON_PREFIXES.some(p => typeof v.reason === 'string' && v.reason.startsWith(p))
         if (!reasonOk) errors.push(`verdict[${i}].reason must start with one of the 5 prefixes, got: ${v.reason}`)
       }
+      if (v.operation_class !== undefined && !Array.isArray(v.operation_class)) {
+        errors.push(`verdict[${i}].operation_class must be an array of strings when present, got: ${typeof v.operation_class}`)
+      } else if (Array.isArray(v.operation_class) && v.operation_class.some(x => typeof x !== 'string')) {
+        errors.push(`verdict[${i}].operation_class items must all be strings`)
+      }
       const scenarios = Array.isArray(v.scenarios) ? v.scenarios : []
       for (const s of scenarios) {
         const title = String(s.title || '')

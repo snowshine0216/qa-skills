@@ -18,6 +18,7 @@ import { categorizeReservoirFailure } from './xfReservoirCategorize.mjs'
 import { buildXfAuditorInputs } from './buildXfAuditorInputs.mjs'
 import { buildXfAuditorPrompt } from './buildXfAuditorPrompt.mjs'
 import { applyXfAudit, summarizeAudit, countVerdictDrift, validateAuditShape } from './xfAuditTransformer.mjs'
+import { emitInvariantsJson } from './xfInvariants.mjs'
 import { runSingleAgent } from './spawnAgents.mjs'
 
 const PHASE_GATE = 'phase_4_5_xf_audit'
@@ -187,6 +188,9 @@ export async function runPhase4_5(featureId, runDir) {
   const summary = { ...summarizeAudit(auditJson, { wallClockMs, driftCount: drift }) }
   await writeJsonAtomic(join(runDir, 'xf_audit_summary.json'), summary)
 
+  // Emit invariants.json (APPLIED-only oracle for the executor).
+  await emitInvariantsJson(runDir, { auditJson, reservoir: projectedReservoir })
+
   // Advance state.
   task.current_phase = PHASE_GATE
   task.latest_draft_path = draftOutPath
@@ -226,6 +230,8 @@ async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, res
   await writeFileAtomic(draftOutPath, transformed.appendsToDraft[0].content)
   const summary = summarizeAudit(auditJson, { wallClockMs: Date.now() - startedAt, driftCount: 0 })
   await writeJsonAtomic(join(runDir, 'xf_audit_summary.json'), summary)
+  // AC#3: always emit invariants.json (empty set) so downstream consumers can rely on it.
+  await emitInvariantsJson(runDir, { auditJson, reservoir: [] })
   state.task.current_phase = PHASE_GATE
   state.task.latest_draft_path = draftOutPath
   state.task.latest_draft_phase = 'phase4_5'

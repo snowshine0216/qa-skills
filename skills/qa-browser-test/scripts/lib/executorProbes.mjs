@@ -35,3 +35,66 @@ export function renderC2ProbesBlock() {
 catalogued Known Product Gap, run only that gap's \`confirm_hint\` check. REMOVE the global
 "confirm and STOP": after confirming a gap, continue the C2 probes above; do not halt the scenario.`
 }
+
+// Pure: the Phase-2 in-place persistence probe block (§6.8). Instructs the executor to exercise
+// the dirty-flag / persistence path on an isolated scratch object — NEVER the canonical dashboard.
+// Gated: injected into the prompt only when persistenceProbeEnabled && scenarioPersists(scenario).
+export function renderPersistenceProbeBlock() {
+  return `## In-place persistence probe (Phase-2 — dirty-flag / persistence path)
+
+**Isolation invariant:** NEVER Save the canonical dashboard object. Only Save-As/direct-Save the
+scratch copy. Do not save the canonical object at any point during this probe.
+
+**Ordering (§6.8):**
+
+1. **Record dirty state** before Save-As: note the current unsaved change indicator.
+2. **Save-As a scratch copy** named as instructed (supplied by the orchestrator). This takes the
+   \`Save-As\` path (different from the direct-save path) and displaces the editor onto the copy.
+3. **Direct-Save the scratch** via the **File menu → real-click "Save"** item. Do NOT use Ctrl+S
+   or JS-click — they are known to be unreliable (see repo memory). Verify the dirty flag cleared
+   on the scratch after saving.
+4. **Reload the scratch** (navigate to its \`/edit\` URL) and assert: (a) the change persisted and
+   (b) the dirty flag is absent on reopen.
+5. **Delete the scratch** object from the Library to keep the environment clean.
+6. **Reload the canonical \`/edit\` URL** to restore the editor to the original dashboard before
+   continuing. The canonical object must be unchanged.
+
+If any step fails, report it as a product-defect candidate (report-only; do not STOP the scenario).`
+}
+
+// Pure: render the C1 invariant assertions block for the executor prompt (§6.7).
+// Lists each bound invariant, its runtime predicate, and instructs: compute the
+// predicate from post-operation facts → if it holds, verify the invariant → on
+// violation, capture a product-defect candidate carrying inv_id. Empty list → ''.
+export function renderInvariantAssertionsBlock(boundInvariants) {
+  const invs = boundInvariants ?? []
+  if (invs.length === 0) return ''
+
+  const lines = invs.map((inv, i) =>
+    `${i + 1}. **inv_id:** \`${inv.inv_id}\`\n` +
+    `   **Invariant:** ${inv.invariant_text}\n` +
+    `   **Gate predicate:** \`${inv.runtime_predicate}\``,
+  )
+
+  return `## C1 — Invariant assertions (runtime-gated)
+
+For each bound invariant below:
+1. **Compute the runtime predicate** from post-operation observed facts.
+   - \`always\` → always holds.
+   - \`co_copied\` → holds only when a compatible grid was co-copied to the destination (\`co_copied=true\`).
+   - \`group_not_lone\` → holds only when the copy/move was a Group operation.
+2. **If the predicate holds:** verify the invariant text. On violation, capture a **product-defect candidate** carrying \`inv_id\`, \`source:"invariant"\` (report-only; do not STOP the scenario).
+3. **If the predicate does NOT hold:** record intent-only (no assertion, no defect). This is expected — the gate prevents false defects on documented-correct behavior (lone-selector born-un-targeted).
+
+**Bound invariants:**
+
+${lines.join('\n\n')}`
+}
+
+// Pure: derive whether a scenario exercises the dirty-flag / persistence path.
+// Returns true iff any step action or expected_result mentions a save-related verb.
+const SAVE = /\b(save|save\s*as|direct[- ]?save|persist|ctrl\+s)\b/i
+
+export function scenarioPersists(scenario) {
+  return (scenario?.steps || []).some(s => SAVE.test(`${s?.action ?? ''} ${s?.expected_result ?? ''}`))
+}

@@ -103,6 +103,9 @@ export function projectXfReservoirArticle(article) {
 
   // acceptance_invariants — required non-empty for cross-cut AC (checked before applies_to_scenarios
   // so this error surfaces first when both are missing/empty)
+  // operation_class — optional; default empty array; coerce scalar
+  const operation_class = coerceStringArray(fm.operation_class) || []
+
   const acceptance_invariants = coerceStringArray(fm.acceptance_invariants) || []
   if (isCrossCut && acceptance_invariants.length === 0) {
     return { entry: null, error: `${article.slug}: acceptance_invariants must be a non-empty array when target_category is 'cross-cut AC'` }
@@ -141,6 +144,7 @@ export function projectXfReservoirArticle(article) {
       scenario_template,
       applies_to_scenarios,
       acceptance_invariants,
+      operation_class,
       priority_hint,
       body,
       score: article.score ?? null,

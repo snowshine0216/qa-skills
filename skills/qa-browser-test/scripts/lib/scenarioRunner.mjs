@@ -15,7 +15,7 @@ import { interpolateSlotRefs } from './envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir } from './unitContainer.mjs'
 import { screenshotBlock, transientErrorsBlock } from './unitPromptBlocks.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
-import { renderC3ReadLoopBlock, renderC2ProbesBlock } from './executorProbes.mjs'
+import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
@@ -158,7 +158,7 @@ ${tableRows.join('\n')}
 
 // Pure: build the subagent prompt for one scenario
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
-  const { strategyTestRunDir, c3Enabled = false } = opts
+  const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [] } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
   }
@@ -186,6 +186,14 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
     ? `\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n`
     : ''
 
+  const persistenceSection = (persistenceProbeEnabled && scenarioPersists(scenario))
+    ? `\n${renderPersistenceProbeBlock()}\n`
+    : ''
+
+  const invariantSection = boundInvariants.length > 0
+    ? `\n${renderInvariantAssertionsBlock(boundInvariants)}\n`
+    : ''
+
   return `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 
 ${preamble}
@@ -201,7 +209,7 @@ ${buildPlaywrightSkillRef(envInfo, headless)}
 ${formatSteps(steps)}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
-${probesSection}${transientErrorsBlock()}
+${probesSection}${persistenceSection}${invariantSection}${transientErrorsBlock()}
 
 ## Instructions
 

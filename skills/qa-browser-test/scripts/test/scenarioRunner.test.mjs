@@ -468,3 +468,56 @@ describe('buildScenarioPrompt — C3/C2 flag wiring (Plan C)', () => {
     expect(prompt).toMatch(/watermark/i)
   })
 })
+
+describe('buildScenarioPrompt — persistence probe flag wiring (Phase 2, 001)', () => {
+  const base = { id: 'c8p1-move', title: 'Move group', priority: 'P1',
+    steps: [{ action: 'Move group to Chapter 7' }, { action: 'Save the dashboard' }] }
+  const opts = (extra) => ({ strategyTestRunDir: '/tmp/st', ...extra })
+
+  it('omits the persistence probe when persistenceProbeEnabled is false (default — back-compat)', () => {
+    const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts())
+    expect(p).not.toMatch(/In-place persistence probe/i)
+  })
+  it('injects the persistence probe when enabled AND the scenario has a Save step', () => {
+    const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts({ persistenceProbeEnabled: true }))
+    expect(p).toContain('In-place persistence probe')
+  })
+  it('omits the persistence probe when enabled but the scenario has no Save step', () => {
+    const noSave = { ...base, steps: [{ action: 'Duplicate the filter' }] }
+    const p = buildScenarioPrompt(noSave, { url: 'u' }, '', true, '', opts({ persistenceProbeEnabled: true }))
+    expect(p).not.toMatch(/In-place persistence probe/i)
+  })
+})
+
+describe('buildScenarioPrompt — invariant assertions block flag wiring (Phase 2, 002)', () => {
+  const base = { id: 'c8p1-copy', title: 'Copy group', priority: 'P1',
+    steps: [{ action: 'Copy group to Chapter 7' }] }
+  const opts = (extra) => ({ strategyTestRunDir: '/tmp/st', ...extra })
+
+  it('omits the invariant block when boundInvariants is empty (default — byte-compat)', () => {
+    const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts())
+    expect(p).not.toMatch(/C1 — Invariant assertions/i)
+    expect(p).not.toMatch(/inv_id/i)
+  })
+  it('omits the invariant block when boundInvariants is explicitly empty array', () => {
+    const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts({ boundInvariants: [] }))
+    expect(p).not.toMatch(/C1 — Invariant assertions/i)
+  })
+  it('injects the invariant block when boundInvariants has entries', () => {
+    const boundInvariants = [{ inv_id: 'x42', invariant_text: 'test invariant', runtime_predicate: 'always' }]
+    const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts({ boundInvariants }))
+    expect(p).toContain('x42')
+  })
+  it('injects the invariant block after the persistence section', () => {
+    const saveBase = { ...base, steps: [{ action: 'Copy and Save' }] }
+    const boundInvariants = [{ inv_id: 'y99', invariant_text: 'parity check', runtime_predicate: 'co_copied' }]
+    const p = buildScenarioPrompt(saveBase, { url: 'u' }, '', true, '', opts({
+      persistenceProbeEnabled: true,
+      boundInvariants,
+    }))
+    const persIdx = p.indexOf('In-place persistence probe')
+    const invIdx = p.indexOf('y99')
+    expect(persIdx).toBeGreaterThan(-1)
+    expect(invIdx).toBeGreaterThan(persIdx)
+  })
+})

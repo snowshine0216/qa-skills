@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/lanePreflight.test.mjs
 import { describe, it, expect } from 'vitest'
-import { buildEditorOpenCommands, buildSaveAsProbeCommands, decidePreflightOutcome } from '../lib/lanePreflight.mjs'
+import { buildEditorOpenCommands, buildSaveAsProbeCommands, decidePreflightOutcome, buildScratchGcCommands } from '../lib/lanePreflight.mjs'
 
 describe('buildEditorOpenCommands', () => {
   it('builds one open-on-/edit command per lane session', () => {
@@ -46,5 +46,17 @@ describe('decidePreflightOutcome', () => {
     expect(out.persistenceProbeEnabled).toBe(false)
     expect(out.degraded).toBe(true)
     expect(out.reason).toMatch(/Save-As/)
+  })
+})
+
+describe('buildScratchGcCommands', () => {
+  it('builds a prefix-scoped scratch GC command carrying the qa-<run>-scratch- prefix', () => {
+    const cmds = buildScratchGcCommands('docs/2026-06-11-run')
+    expect(Array.isArray(cmds)).toBe(true)
+    expect(cmds.length).toBeGreaterThanOrEqual(1)
+    const flat = cmds.flat().join(' ')
+    expect(flat).toContain('playwright-cli')
+    expect(flat).toContain('qa-2026-06-11-run-scratch-')   // prefix-scoped: never bare qa- or a lane name
+    expect(flat).not.toMatch(/-w\d/)                        // must not target lane sessions
   })
 })
