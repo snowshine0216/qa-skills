@@ -66,7 +66,7 @@
       "spec_globs": [],
       "severity": "spec-fixable",
       "confidence": 0.5,
-      "hits": 32
+      "hits": 38
     },
     {
       "file": "patterns/non-determinism/dataset-flip-multi-cell.md",
@@ -182,5 +182,5 @@
       "hits": 0
     }
   ],
-  "generated_at": "2026-06-01T03:24:55.590Z"
+  "generated_at": "2026-06-13T02:34:14.941Z"
 }
