@@ -30,9 +30,11 @@ import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
 import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
-import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds, selectNextUnblockedScenario } from './scenarioRunner.mjs'
+import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, selectUnblockedBatch, filterByIds, selectNextUnblockedScenario } from './scenarioRunner.mjs'
 import { derivePhase2PromptOpts, planEndOfRunScratchGc } from './phase2Wiring.mjs'
-import { deriveSessionName } from './sessionName.mjs'
+import { deriveSessionName, laneSessionNames } from './sessionName.mjs'
+import { assignLanes } from './laneScheduler.mjs'
+import { resolveLaneCount } from './envParser.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
@@ -1338,46 +1340,63 @@ async function runExecution(state, opts) {
 
   const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
 
-  // Find next pending/error scenario (apply SCENARIO_FILTER if set).
-  // Per-scenario attempt count comes from events.jsonl scenario_start events
-  // (one per dispatch, tagged with id=scenario_id).
+  // ---- Stage 6 scenario selection: serial single OR parallel lane batch (default 5) ----
+  // Per-scenario attempt count comes from events.jsonl scenario_start events (one per dispatch).
   const eventsForRetry = await readEvents(opts.runDir)
   const { testable: allTestable } = buildExecutionPlan(scenarios)
   const testable = opts.scenarioFilter
     ? filterByIds(allTestable, opts.scenarioFilter)
     : allTestable
 
-  // F1: for matrix (sub-object-v1) runs, use selectNextUnblockedScenario to enforce the
-  // chapter-ascending gate (spec §6, Phase D2). Legacy runs use the bare find() below.
-  let nextScenario
+  // QA_BROWSER_LANES (default 5) drives fan-out; QA_BROWSER_PARALLEL=false forces serial.
+  const laneCount = resolveLaneCount(process.env)
+  const attemptCount = (id) => eventsForRetry.filter(
+    (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === id,
+  ).length
+  const underAttemptCap = (s) => attemptCount(s.id) < MAX_SPAWN_ATTEMPTS
+  const statusById = new Map((stagedTask.scenarios || []).map((s) => [s.id, s.status]))
+  const passedSet = new Set((stagedTask.scenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
+  const isPendingOrError = (s) => statusById.has(s.id) && ['pending', 'error'].includes(statusById.get(s.id))
+
+  // F1: matrix (sub-object-v1) runs enforce the chapter-ascending gate (spec §6, Phase D2);
+  // legacy runs gate on depends_on. Parse the matrix model once; both selection paths reuse it.
   const objectsManifestForGate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  let matrixModel = null
+  let isScenarioUnblockedFn = null
+  let matrixScenarios = null
   if (objectsManifestForGate) {
-    const { isSubObjectV1: isMatrixManifest, parseMatrix: buildMatrixModel } = await import('./subObjectV1.mjs')
-    if (isMatrixManifest(objectsManifestForGate)) {
-      const matrixModel = buildMatrixModel(objectsManifestForGate)
-      // Apply attempt-limit filter first, then chapter-gate selection.
-      const eligible = testable.filter((s) => {
-        const attempts = eventsForRetry.filter(
-          (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === s.id
-        ).length
-        return attempts < MAX_SPAWN_ATTEMPTS
-      })
-      nextScenario = selectNextUnblockedScenario(eligible, stagedTask.scenarios, matrixModel)
+    const { isSubObjectV1, parseMatrix, scenariosFromMatrix, isScenarioUnblocked } = await import('./subObjectV1.mjs')
+    if (isSubObjectV1(objectsManifestForGate)) {
+      matrixModel = parseMatrix(objectsManifestForGate)
+      matrixScenarios = scenariosFromMatrix(matrixModel)
+      isScenarioUnblockedFn = isScenarioUnblocked
     }
   }
-  if (nextScenario === undefined) {
-    // Legacy path: bare find without chapter gate.
-    nextScenario = testable.find((s) => {
-      const taskScenario = stagedTask.scenarios.find((ts) => ts.id === s.id)
-      if (!taskScenario || (taskScenario.status !== 'pending' && taskScenario.status !== 'error')) return false
-      const execAttempts = eventsForRetry.filter(
-        (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === s.id
-      ).length
-      return execAttempts < MAX_SPAWN_ATTEMPTS
-    })
+  // A scenario can run NOW iff its dependencies are satisfied. Because a scenario only becomes
+  // unblocked once its deps have passed, no two scenarios in one batch depend on each other —
+  // so a parallel batch is always safe to dispatch concurrently.
+  const isUnblocked = matrixModel
+    ? (s) => isScenarioUnblockedFn(s, passedSet, matrixModel, matrixScenarios)
+    : (s) => (s.depends_on || []).every((dep) => statusById.get(dep) === 'pass')
+
+  let selected
+  if (laneCount > 1) {
+    const isEligible = (s) => isPendingOrError(s) && underAttemptCap(s) && isUnblocked(s)
+    selected = selectUnblockedBatch(testable, isEligible, laneCount)
+  } else {
+    // Serial (byte-identical legacy path): matrix chapter-gate first, then the bare find().
+    let nextScenario
+    if (matrixModel) {
+      const eligible = testable.filter(underAttemptCap)
+      nextScenario = selectNextUnblockedScenario(eligible, stagedTask.scenarios, matrixModel)
+    }
+    if (nextScenario === undefined) {
+      nextScenario = testable.find((s) => isPendingOrError(s) && underAttemptCap(s))
+    }
+    selected = nextScenario ? [nextScenario] : []
   }
 
-  if (!nextScenario) {
+  if (selected.length === 0) {
     // Plan-D end-of-run wiring: if the persistence probe ran, persist the prefix-scoped
     // scratch GC commands for the live orchestrator to execute. Idempotent + prefix-scoped
     // (can never touch lane sessions or the canonical object). No-op when the probe was off.
@@ -1411,32 +1430,8 @@ async function runExecution(state, opts) {
       && invariantsDoc.invariants != null) {
     throw new Error(`runExecution: invariants.json has an invalid shape (${invariantsPath}): expected an array or { invariants: [...] }`)
   }
-  // NOTE: run.preflight / run.capture are populated by the LIVE preflight + capture-capability
-  // steps, which are deferred to a live-agent session (SKILL.md / SKIPPED.md). Until then they
-  // are absent → every Phase-2 feature is OFF. The debug line below makes that state observable
-  // (not silent) so a live run can confirm the signals actually flipped the features on.
-  const promptOpts = derivePhase2PromptOpts({
-    scenario: nextScenario,
-    strategyTestRunDir,
-    invariants: invariantsDoc,
-    preflight: run.preflight,
-    capture: run.capture,
-  })
-  const prompt = buildScenarioPrompt(nextScenario, envInfo, '', envInfo.headless, opts.runDir, promptOpts)
-  const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt)
 
-  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
-    scenarioId: nextScenario.id,
-    position: testable.indexOf(nextScenario) + 1,
-    c3Enabled: promptOpts.c3Enabled,
-    persistenceProbeEnabled: promptOpts.persistenceProbeEnabled,
-    boundInvariants: promptOpts.boundInvariants.length,
-  }))
-
-  const manifestPath = join(opts.runDir, `spawn_manifest_exec_${nextScenario.id}.json`)
-  await writeJson(manifestPath, manifest)
-
-  // Init progress file if it does not exist
+  // Init progress file if it does not exist (independent of which scenarios dispatch this round).
   const progressPath = join(opts.runDir, 'test_progress.md')
   if (!(await fileExists(progressPath))) {
     const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
@@ -1466,15 +1461,64 @@ async function runExecution(state, opts) {
     })
   }
 
-  const nextScenarioAttempts = eventsForRetry.filter(
-    (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === nextScenario.id
-  ).length
-  await appendScenarioStartEvent(opts.runDir, {
-    stage: 'execution',
-    attempt: nextScenarioAttempts + 1,
-    scenario_id: nextScenario.id,
-    timestamp: nowIso(),
-  })
+  // NOTE: run.preflight / run.capture are populated by the LIVE preflight + capture-capability
+  // steps, deferred to a live-agent session (SKILL.md / SKIPPED.md). Until then they are absent
+  // → every Phase-2 feature is OFF. Build one prompt per dispatched scenario.
+  const buildEntry = (scenario, generation, laneSession) => {
+    const promptOpts = derivePhase2PromptOpts({
+      scenario, strategyTestRunDir, invariants: invariantsDoc,
+      preflight: run.preflight, capture: run.capture,
+    })
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, opts.runDir, promptOpts)
+    return { scenario, prompt, promptOpts, generation, laneSession }
+  }
+
+  let manifest
+  let manifestPath
+  if (laneCount > 1) {
+    // Parallel: round-robin the batch across per-lane sessions; each (re)dispatch is fenced into
+    // its own attempts/<gen>/ container (Plan-B). The orchestrator runs the Stage-5.5 lane
+    // preflight (lane_sessions / lane_count) and commits each unit with --parallel true.
+    // Provision only as many lanes as there are scenarios in this batch — a partial final batch
+    // must not make the preflight open idle browsers.
+    const effectiveLanes = Math.min(laneCount, selected.length)
+    const laneSessions = laneSessionNames(opts.runDir, effectiveLanes)
+    const assignments = assignLanes(selected.map((s) => s.id), effectiveLanes)
+    const entries = selected.map((scenario, i) =>
+      buildEntry(scenario, attemptCount(scenario.id) + 1, laneSessions[assignments[i].lane - 1]))
+    manifest = buildScenarioBatchManifest(opts.runDir, entries, { laneCount: effectiveLanes, laneSessions })
+    manifestPath = join(opts.runDir, 'spawn_manifest_exec_batch.json')
+    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select-batch', {
+      scenarioIds: selected.map((s) => s.id),
+      laneCount: effectiveLanes,
+      requestedLanes: laneCount,
+      laneSessions,
+    }))
+  } else {
+    // Serial: single-request, canonical container + shared session (byte-identical legacy path).
+    const scenario = selected[0]
+    const { prompt, promptOpts } = buildEntry(scenario, 1, undefined)
+    manifest = buildScenarioManifest(opts.runDir, scenario, prompt)
+    manifestPath = join(opts.runDir, `spawn_manifest_exec_${scenario.id}.json`)
+    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
+      scenarioId: scenario.id,
+      position: testable.indexOf(scenario) + 1,
+      c3Enabled: promptOpts.c3Enabled,
+      persistenceProbeEnabled: promptOpts.persistenceProbeEnabled,
+      boundInvariants: promptOpts.boundInvariants.length,
+    }))
+  }
+  await writeJson(manifestPath, manifest)
+
+  // One scenario_start event per dispatched scenario (attempt = prior attempts + 1).
+  for (const scenario of selected) {
+    await appendScenarioStartEvent(opts.runDir, {
+      stage: 'execution',
+      attempt: attemptCount(scenario.id) + 1,
+      scenario_id: scenario.id,
+      timestamp: nowIso(),
+    })
+  }
 
   await saveState({ ...state, task: stagedTask, run: stagedRun })
   throw spawnSignal(manifestPath)

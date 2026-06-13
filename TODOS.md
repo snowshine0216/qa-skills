@@ -667,6 +667,13 @@ Remaining (sibling plans, NOT in Plan B):
             `--generation`).
       - [x] **`laneScheduler.mjs` call-site validation** (2 nits): `assignLanes` throws on non-array
             `scenarioIds`; `buildDispatchTasks` throws when `laneSessions` is short of the max assigned lane.
+      - [x] **Live Stage 6 parallel dispatch wired + default-5 (v0.15.19.0).** `runExecution` now branches on
+            `envParser.resolveLaneCount(process.env)` (default 5, `QA_BROWSER_LANES`/`QA_BROWSER_PARALLEL`):
+            new pure `scenarioRunner.selectUnblockedBatch` + `buildScenarioBatchManifest` emit one
+            `spawn_manifest_exec_batch.json` per resume (≤N lane-pinned, fenced `attempts/<gen>/` requests,
+            round-robined via `assignLanes`; partial batch provisions only its scenario count). Serial path
+            (`QA_BROWSER_LANES=1`) byte-identical. SKILL.md gains the Stage 6 Parallel Dispatch protocol.
+            Unit/integration green; live 5-lane==1-lane equivalence still the T2 item below.
       - [ ] **Still BLOCKED on a pinned defective MSTR build (T2 territory):** live-golden T2 recall, T3 holdout,
             the actual **precision measurement** (item-003 auto-file gate), and live EXECUTION of the persisted
             scratch-GC commands. See `docs/2026-06-11-qa-browser-phase2-oracle/SKIPPED.md`.

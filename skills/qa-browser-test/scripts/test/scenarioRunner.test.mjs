@@ -7,6 +7,8 @@ import {
   filterTestable,
   buildScenarioPrompt,
   buildScenarioManifest,
+  buildScenarioBatchManifest,
+  selectUnblockedBatch,
   buildExecutionPlan,
   filterByIds,
 } from '../lib/scenarioRunner.mjs'
@@ -519,5 +521,80 @@ describe('buildScenarioPrompt — invariant assertions block flag wiring (Phase 
     const invIdx = p.indexOf('y99')
     expect(persIdx).toBeGreaterThan(-1)
     expect(invIdx).toBeGreaterThan(persIdx)
+  })
+})
+
+describe('selectUnblockedBatch — parallel-lane scenario selection', () => {
+  const ordered = [
+    { id: 's1' }, { id: 's2' }, { id: 's3' }, { id: 's4' },
+  ]
+
+  it('returns up to `limit` eligible scenarios, preserving order', () => {
+    const batch = selectUnblockedBatch(ordered, () => true, 2)
+    expect(batch.map(s => s.id)).toEqual(['s1', 's2'])
+  })
+
+  it('skips ineligible scenarios but keeps order', () => {
+    const isEligible = (s) => s.id !== 's2'
+    const batch = selectUnblockedBatch(ordered, isEligible, 2)
+    expect(batch.map(s => s.id)).toEqual(['s1', 's3'])
+  })
+
+  it('returns all eligible when limit exceeds the eligible count', () => {
+    const batch = selectUnblockedBatch(ordered, (s) => s.id === 's3', 5)
+    expect(batch.map(s => s.id)).toEqual(['s3'])
+  })
+
+  it('a limit of 1 behaves like single-scenario selection (serial parity)', () => {
+    const batch = selectUnblockedBatch(ordered, () => true, 1)
+    expect(batch.map(s => s.id)).toEqual(['s1'])
+  })
+
+  it('returns [] for a limit below 1', () => {
+    expect(selectUnblockedBatch(ordered, () => true, 0)).toEqual([])
+  })
+
+  it('throws on a non-array scenarios input or non-function predicate', () => {
+    expect(() => selectUnblockedBatch(null, () => true, 2)).toThrow(/array/)
+    expect(() => selectUnblockedBatch(ordered, 'nope', 2)).toThrow(/function/)
+  })
+})
+
+describe('buildScenarioBatchManifest — multi-lane Stage 6 manifest', () => {
+  const s1 = { id: 'scenario-01', title: 'one', priority: 'P1' }
+  const s2 = { id: 'scenario-02', title: 'two', priority: 'P1' }
+  const laneSessions = [deriveLaneSessionName('/runs/r', 1), deriveLaneSessionName('/runs/r', 2)]
+  const entries = [
+    { scenario: s1, prompt: 'PROMPT-1', laneSession: laneSessions[0], generation: 1 },
+    { scenario: s2, prompt: 'PROMPT-2', laneSession: laneSessions[1], generation: 4 },
+  ]
+
+  it('builds one request per entry, in order, carrying each prompt', () => {
+    const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 2, laneSessions })
+    expect(m.requests).toHaveLength(2)
+    expect(m.requests[0].openclaw.args.task).toBe('PROMPT-1')
+    expect(m.requests[1].openclaw.args.task).toBe('PROMPT-2')
+  })
+
+  it('pins each request to its lane session and fenced attempt dir', () => {
+    const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 2, laneSessions })
+    expect(m.requests[0].openclaw.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w1')
+    expect(m.requests[1].openclaw.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w2')
+    expect(m.requests[1].openclaw.args.output_file).toBe(attemptResultPath('/runs/r', 'scenario', 'scenario-02', 4))
+  })
+
+  it('carries per-request commit hints (scenario_id, generation, parallel) for the orchestrator', () => {
+    const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 2, laneSessions })
+    expect(m.requests[1]).toMatchObject({ scenario_id: 'scenario-02', generation: 4, parallel: true, lane_session: 'qa-r-w2' })
+  })
+
+  it('exposes run-level lane metadata for the preflight', () => {
+    const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 2, laneSessions })
+    expect(m).toMatchObject({ parallel: true, lane_count: 2, lane_sessions: ['qa-r-w1', 'qa-r-w2'] })
+  })
+
+  it('handles an empty entry list', () => {
+    const m = buildScenarioBatchManifest('/runs/r', [], { laneCount: 2, laneSessions })
+    expect(m.requests).toEqual([])
   })
 })

@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>qa-browser-test Workflow Diagram</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: #020617;
+      min-height: 100vh;
+      padding: 2rem;
+      color: white;
+    }
+
+    .container { max-width: 1320px; margin: 0 auto; }
+
+    .header { margin-bottom: 2rem; }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .pulse-dot {
+      width: 12px;
+      height: 12px;
+      background: #34d399;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
+
+    .subtitle { color: #94a3b8; font-size: 0.875rem; margin-left: 1.75rem; }
+
+    .diagram-container {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 1rem;
+      border: 1px solid #1e293b;
+      padding: 1.5rem;
+      overflow-x: auto;
+    }
+
+    svg { width: 100%; min-width: 980px; display: block; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 0.75rem;
+      border: 1px solid #1e293b;
+      padding: 1.25rem;
+    }
+
+    .card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+
+    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; }
+
+    .card h3 { font-size: 0.875rem; font-weight: 600; }
+
+    .card ul { list-style: none; color: #94a3b8; font-size: 0.75rem; }
+    .card li { margin-bottom: 0.375rem; }
+
+    .footer { text-align: center; margin-top: 1.5rem; color: #475569; font-size: 0.75rem; }
+
+    .toolbar { display: flex; gap: 0.5rem; margin-left: auto; flex-shrink: 0; align-items: center; }
+    .toolbar-toggle {
+      background: transparent; border: none; color: #475569; cursor: pointer;
+      font-size: 1.25rem; line-height: 1; padding: 0.25rem 0.5rem;
+      border-radius: 0.375rem; transition: color 0.2s, background 0.2s;
+    }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions { display: none; gap: 0.5rem; }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button {
+      background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; color: #94a3b8;
+      padding: 0.375rem 0.75rem; border-radius: 0.375rem; font-family: inherit;
+      font-size: 0.75rem; cursor: pointer; transition: all 0.2s; white-space: nowrap;
+    }
+    .toolbar-actions button:hover { background: rgba(51, 65, 85, 0.8); color: white; border-color: #475569; }
+
+    @media print {
+      body { background: #020617; padding: 1rem; }
+      .toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>qa-browser-test Workflow</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">Orchestrator-driven 10-stage QA execution pipeline · qa_plan_final.md → browser run → findings &amp; issues</p>
+    </div>
+
+    <!-- Main Diagram -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 1010 1300">
+        <defs>
+          <marker id="ah-slate" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/></marker>
+          <marker id="ah-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker>
+          <marker id="ah-amber" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 9 3, 0 6" fill="#fbbf24"/></marker>
+          <marker id="ah-rose" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 9 3, 0 6" fill="#fb7185"/></marker>
+          <marker id="ah-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker>
+          <marker id="ah-violet" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 9 3, 0 6" fill="#a78bfa"/></marker>
+          <marker id="ah-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <!-- Background Grid -->
+        <rect width="100%" height="100%" fill="url(#grid)"/>
+
+        <!-- =========================================================
+             PHASE BANDS (behind the stage column)
+             ========================================================= -->
+        <rect x="300" y="140" width="400" height="264" rx="10" fill="rgba(30, 41, 59, 0.30)" stroke="#475569" stroke-width="1" stroke-dasharray="6,4"/>
+        <rect x="300" y="404" width="400" height="264" rx="10" fill="rgba(8, 51, 68, 0.28)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="6,4"/>
+        <rect x="300" y="668" width="400" height="182" rx="10" fill="rgba(6, 78, 59, 0.26)" stroke="#34d399" stroke-width="1" stroke-dasharray="6,4"/>
+        <rect x="300" y="850" width="400" height="346" rx="10" fill="rgba(76, 29, 149, 0.24)" stroke="#a78bfa" stroke-width="1" stroke-dasharray="6,4"/>
+
+        <text x="500" y="160" fill="#94a3b8" font-size="10" font-weight="600" text-anchor="middle" letter-spacing="1.5">PHASE A · SETUP</text>
+        <text x="500" y="424" fill="#22d3ee" font-size="10" font-weight="600" text-anchor="middle" letter-spacing="1.5">PHASE B · PLAN &amp; APPROVE</text>
+        <text x="500" y="688" fill="#34d399" font-size="10" font-weight="600" text-anchor="middle" letter-spacing="1.5">PHASE C · BUILD &amp; EXECUTE</text>
+        <text x="500" y="870" fill="#a78bfa" font-size="10" font-weight="600" text-anchor="middle" letter-spacing="1.5">PHASE D · REPORT &amp; FILE</text>
+
+        <!-- =========================================================
+             FLOW ARROWS (drawn before boxes so they sit behind)
+             ========================================================= -->
+        <!-- input -> S1 -->
+        <line x1="500" y1="113" x2="500" y2="172" stroke="#22d3ee" stroke-width="1.6" marker-end="url(#ah-cyan)"/>
+        <!-- stage-to-stage (orange = emit SPAWN_MANIFEST -> --resume) -->
+        <line x1="500" y1="233" x2="500" y2="254" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="315" x2="500" y2="336" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="397" x2="500" y2="436" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="497" x2="500" y2="518" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="579" x2="500" y2="600" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="661" x2="500" y2="700" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="761" x2="500" y2="782" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="843" x2="500" y2="882" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="943" x2="500" y2="964" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="1025" x2="500" y2="1046" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <line x1="500" y1="1107" x2="500" y2="1128" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+
+        <!-- Stage 4.5 revise feedback loop -> resets Stages 3-4 -->
+        <path d="M 315 631 C 280 631, 280 467, 315 467" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#ah-rose)"/>
+        <text x="293" y="549" fill="#fb7185" font-size="7" text-anchor="middle" transform="rotate(-90 293 549)">revise ↺ reset 3·4</text>
+
+        <!-- Shared-service connectors (amber dashed) -->
+        <line x1="685" y1="201" x2="747" y2="250" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
+        <text x="700" y="218" fill="#fbbf24" font-size="6.5">begin</text>
+        <line x1="685" y1="731" x2="747" y2="448" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
+        <line x1="685" y1="813" x2="747" y2="452" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
+        <text x="712" y="772" fill="#fbbf24" font-size="6.5">drive browser</text>
+        <line x1="685" y1="903" x2="747" y2="560" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
+        <text x="700" y="906" fill="#fbbf24" font-size="6.5">finalize</text>
+        <!-- Stage 8 reads run-dir state (violet dashed) -->
+        <line x1="685" y1="995" x2="734" y2="862" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-violet)"/>
+
+        <!-- =========================================================
+             INPUT
+             ========================================================= -->
+        <rect x="315" y="48" width="370" height="64" rx="6" fill="#0f172a"/>
+        <rect x="315" y="48" width="370" height="64" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="500" y="68" fill="#22d3ee" font-size="10" font-weight="700" text-anchor="middle" letter-spacing="1">INPUT  ·  run.sh</text>
+        <text x="500" y="86" fill="#cbd5e1" font-size="8.5" text-anchor="middle">qa_plan_final.md   ·   --library-url   ·   --library-user</text>
+        <text x="500" y="102" fill="#94a3b8" font-size="8" text-anchor="middle">[--objects-to-create seed]   ·   SPAWN_BRIDGE=orchestrator</text>
+
+        <!-- =========================================================
+             STAGE CARDS  (helper layout: opaque bg + styled rect + 3 text lines)
+             ========================================================= -->
+
+        <!-- S1 Init -->
+        <rect x="315" y="174" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="174" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="500" y="195" fill="white" font-size="11" font-weight="600" text-anchor="middle">1 · Init</text>
+        <text x="500" y="211" fill="#94a3b8" font-size="9" text-anchor="middle">run.sh  ·  strategy-test-run begin</text>
+        <text x="500" y="225" fill="#a78bfa" font-size="8" text-anchor="middle">→ task.json · run.json · context/</text>
+
+        <!-- S2 Dependency Classification -->
+        <rect x="315" y="256" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="256" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="500" y="277" fill="white" font-size="11" font-weight="600" text-anchor="middle">2 · Dependency Classification</text>
+        <text x="500" y="293" fill="#94a3b8" font-size="9" text-anchor="middle">qa-dep-classifier  (audit + enrich seed)</text>
+        <text x="500" y="307" fill="#a78bfa" font-size="8" text-anchor="middle">→ objects_to_create.json</text>
+
+        <!-- S2.5 Profile Collection (GATE) -->
+        <rect x="315" y="338" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="338" width="370" height="58" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="500" y="359" fill="white" font-size="11" font-weight="600" text-anchor="middle">2.5 · Profile Collection　⟨user gate⟩</text>
+        <text x="500" y="375" fill="#94a3b8" font-size="9" text-anchor="middle">orchestrator · AskUserQuestion</text>
+        <text x="500" y="389" fill="#a78bfa" font-size="8" text-anchor="middle">→ profiles_snapshot.json</text>
+
+        <!-- S3 Test Plan Creation -->
+        <rect x="315" y="438" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="438" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="500" y="459" fill="white" font-size="11" font-weight="600" text-anchor="middle">3 · Test Plan Creation</text>
+        <text x="500" y="475" fill="#94a3b8" font-size="9" text-anchor="middle">qa-test-planner</text>
+        <text x="500" y="489" fill="#a78bfa" font-size="8" text-anchor="middle">→ test_progress.md</text>
+
+        <!-- S4 Review -->
+        <rect x="315" y="520" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="520" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="500" y="541" fill="white" font-size="11" font-weight="600" text-anchor="middle">4 · Review</text>
+        <text x="500" y="557" fill="#94a3b8" font-size="9" text-anchor="middle">qa-test-reviewer  (6 rubrics)</text>
+        <text x="500" y="571" fill="#a78bfa" font-size="8" text-anchor="middle">→ review_result.md</text>
+
+        <!-- S4.5 User Plan Approval (GATE) -->
+        <rect x="315" y="602" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="602" width="370" height="58" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="500" y="623" fill="white" font-size="11" font-weight="600" text-anchor="middle">4.5 · User Plan Approval　⟨user gate⟩</text>
+        <text x="500" y="639" fill="#94a3b8" font-size="9" text-anchor="middle">orchestrator · Approve / Revise</text>
+        <text x="500" y="653" fill="#a78bfa" font-size="8" text-anchor="middle">→ user_approval_result.json</text>
+
+        <!-- S5 Object Creation -->
+        <rect x="315" y="702" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="702" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="500" y="723" fill="white" font-size="11" font-weight="600" text-anchor="middle">5 · Object Creation</text>
+        <text x="500" y="739" fill="#94a3b8" font-size="9" text-anchor="middle">qa-object-creator · qa-standalone-file-creator</text>
+        <text x="500" y="753" fill="#a78bfa" font-size="8" text-anchor="middle">→ objects/&lt;name&gt;/ · test-data/</text>
+
+        <!-- S6 Test Execution -->
+        <rect x="315" y="784" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="784" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="500" y="805" fill="white" font-size="11" font-weight="600" text-anchor="middle">6 · Test Execution</text>
+        <text x="500" y="821" fill="#94a3b8" font-size="9" text-anchor="middle">qa-scenario-executor   (5 lanes by default)</text>
+        <text x="500" y="835" fill="#a78bfa" font-size="8" text-anchor="middle">→ scenarios/&lt;id&gt;/ · findings.jsonl</text>
+
+        <!-- S7 Knowledge Save -->
+        <rect x="315" y="884" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="884" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="500" y="905" fill="white" font-size="11" font-weight="600" text-anchor="middle">7 · Knowledge Save</text>
+        <text x="500" y="921" fill="#94a3b8" font-size="9" text-anchor="middle">strategy-test-run finalize</text>
+        <text x="500" y="935" fill="#a78bfa" font-size="8" text-anchor="middle">→ cost_report.{json,md} · staged edits</text>
+
+        <!-- S8 Final Report -->
+        <rect x="315" y="966" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="966" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="500" y="987" fill="white" font-size="11" font-weight="600" text-anchor="middle">8 · Final Report</text>
+        <text x="500" y="1003" fill="#94a3b8" font-size="9" text-anchor="middle">qa-run-summarizer</text>
+        <text x="500" y="1017" fill="#a78bfa" font-size="8" text-anchor="middle">→ final_report.md (+ Cost Summary)</text>
+
+        <!-- S8.5 Suggestion Generation -->
+        <rect x="315" y="1048" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="1048" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="500" y="1069" fill="white" font-size="11" font-weight="600" text-anchor="middle">8.5 · Suggestion Generation</text>
+        <text x="500" y="1085" fill="#94a3b8" font-size="9" text-anchor="middle">improvement-suggester</text>
+        <text x="500" y="1099" fill="#a78bfa" font-size="8" text-anchor="middle">→ improvement_suggestions.md</text>
+
+        <!-- S9 GitHub Issues (precision-gated) -->
+        <rect x="315" y="1130" width="370" height="58" rx="6" fill="#0f172a"/>
+        <rect x="315" y="1130" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <rect x="315" y="1130" width="370" height="58" rx="6" fill="none" stroke="#fb7185" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="500" y="1151" fill="white" font-size="11" font-weight="600" text-anchor="middle">9 · GitHub Issues　⟨precision-gated⟩</text>
+        <text x="500" y="1167" fill="#94a3b8" font-size="9" text-anchor="middle">gh issue create  (default: report-only)</text>
+        <text x="500" y="1181" fill="#a78bfa" font-size="8" text-anchor="middle">→ github_issues_filed.json · triage.json</text>
+
+        <!-- =========================================================
+             LEFT RAIL — ORCHESTRATOR LOOP (the engine)
+             ========================================================= -->
+        <rect x="40" y="140" width="220" height="1056" rx="10" fill="rgba(6, 78, 59, 0.18)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="150" y="166" fill="#34d399" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="0.5">ORCHESTRATOR LOOP</text>
+        <text x="150" y="183" fill="#94a3b8" font-size="7.5" text-anchor="middle">SPAWN_BRIDGE=orchestrator</text>
+        <line x1="56" y1="194" x2="244" y2="194" stroke="#1f3d34" stroke-width="1"/>
+
+        <text x="60" y="212" fill="#e2e8f0" font-size="8.5" font-weight="600">Per spawn point:</text>
+        <text x="62" y="230" fill="#94a3b8" font-size="8">1 · read spawn_manifest</text>
+        <text x="62" y="247" fill="#94a3b8" font-size="8">2 · dispatch subagent</text>
+        <text x="74" y="262" fill="#64748b" font-size="7.5">runSubagent / Agent</text>
+        <text x="62" y="279" fill="#94a3b8" font-size="8">3 · forward task verbatim</text>
+        <text x="62" y="296" fill="#94a3b8" font-size="8">4 · verify output_file</text>
+        <text x="74" y="311" fill="#64748b" font-size="7.5">(retry guard ≤ 3×)</text>
+        <text x="62" y="328" fill="#94a3b8" font-size="8">5 · call --resume &lt;RUN_ID&gt;</text>
+        <text x="62" y="349" fill="#fb923c" font-size="8" font-weight="600">↻ repeat until no</text>
+        <text x="62" y="363" fill="#fb923c" font-size="8" font-weight="600">　 manifest emitted</text>
+        <line x1="56" y1="376" x2="244" y2="376" stroke="#1f3d34" stroke-width="1"/>
+
+        <text x="60" y="395" fill="#34d399" font-size="8" font-weight="600">RESUME-SAFE</text>
+        <text x="60" y="411" fill="#94a3b8" font-size="7.5">resolved units (created /</text>
+        <text x="60" y="425" fill="#94a3b8" font-size="7.5">partial / failed) skipped</text>
+        <text x="60" y="439" fill="#94a3b8" font-size="7.5">on re-run / --resume</text>
+        <line x1="56" y1="452" x2="244" y2="452" stroke="#1f3d34" stroke-width="1"/>
+
+        <text x="60" y="471" fill="#34d399" font-size="8" font-weight="600">SUBAGENT_RUNTIME</text>
+        <text x="60" y="487" fill="#94a3b8" font-size="7.5">copilot (default)  ·  claude</text>
+        <line x1="56" y1="500" x2="244" y2="500" stroke="#1f3d34" stroke-width="1"/>
+
+        <text x="60" y="519" fill="#e2e8f0" font-size="8" font-weight="600">DISPATCHED AGENTS</text>
+        <text x="60" y="536" fill="#94a3b8" font-size="7.5">qa-dep-classifier</text>
+        <text x="60" y="551" fill="#94a3b8" font-size="7.5">qa-test-planner</text>
+        <text x="60" y="566" fill="#94a3b8" font-size="7.5">qa-test-reviewer</text>
+        <text x="60" y="581" fill="#94a3b8" font-size="7.5">qa-object-creator</text>
+        <text x="60" y="596" fill="#94a3b8" font-size="7.5">qa-standalone-file-creator</text>
+        <text x="60" y="611" fill="#94a3b8" font-size="7.5">qa-scenario-executor</text>
+        <text x="60" y="626" fill="#94a3b8" font-size="7.5">qa-run-summarizer</text>
+        <text x="60" y="641" fill="#94a3b8" font-size="7.5">improvement-suggester</text>
+
+        <!-- Gates callout -->
+        <rect x="54" y="668" width="192" height="116" rx="6" fill="rgba(136, 19, 55, 0.28)" stroke="#fb7185" stroke-width="1.2"/>
+        <text x="150" y="687" fill="#fb7185" font-size="8" font-weight="700" text-anchor="middle">ORCHESTRATOR-DRIVEN GATES</text>
+        <text x="64" y="705" fill="#cbd5e1" font-size="7.5">2.5 · profile collection</text>
+        <text x="64" y="720" fill="#cbd5e1" font-size="7.5">4.5 · plan approval</text>
+        <text x="64" y="735" fill="#cbd5e1" font-size="7.5">5 · creation approval</text>
+        <text x="64" y="750" fill="#cbd5e1" font-size="7.5">findings prompts (opt-in)</text>
+        <text x="150" y="772" fill="#94a3b8" font-size="7" text-anchor="middle">AskUserQuestion · pauses loop</text>
+        <text x="150" y="782" fill="#64748b" font-size="6.5" text-anchor="middle">--skip-confirm bypasses</text>
+
+        <!-- resume re-entry visual -->
+        <path d="M 150 1180 C 104 1090, 104 940, 150 868" fill="none" stroke="#34d399" stroke-width="1.4" stroke-dasharray="5,5" marker-end="url(#ah-emerald)"/>
+        <text x="118" y="1024" fill="#34d399" font-size="7.5" text-anchor="middle" transform="rotate(-90 118 1024)">↻ each stage re-enters via --resume</text>
+
+        <!-- =========================================================
+             RIGHT — SHARED SERVICES (amber)
+             ========================================================= -->
+        <rect x="735" y="196" width="235" height="470" rx="10" fill="rgba(120, 53, 15, 0.22)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="852" y="218" fill="#fbbf24" font-size="10" font-weight="700" text-anchor="middle" letter-spacing="0.5">SHARED SERVICES</text>
+
+        <!-- strategy-test -->
+        <rect x="748" y="230" width="209" height="128" rx="6" fill="#0f172a"/>
+        <rect x="748" y="230" width="209" height="128" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.3"/>
+        <text x="852" y="249" fill="white" font-size="10" font-weight="600" text-anchor="middle">strategy-test (skill)</text>
+        <text x="852" y="264" fill="#94a3b8" font-size="8" text-anchor="middle">knowledge retrieval + capture</text>
+        <text x="852" y="289" fill="#cbd5e1" font-size="7.5" text-anchor="middle">Skill({skill:'strategy-test'})</text>
+        <text x="852" y="304" fill="#cbd5e1" font-size="7.5" text-anchor="middle">bin/strategy-test-run</text>
+        <text x="852" y="319" fill="#94a3b8" font-size="7.5" text-anchor="middle">begin · capture-finding · finalize</text>
+        <text x="852" y="340" fill="#fbbf24" font-size="8" text-anchor="middle">used by Stages 1 · 5 · 6 · 7</text>
+
+        <!-- playwright-cli -->
+        <rect x="748" y="372" width="209" height="120" rx="6" fill="#0f172a"/>
+        <rect x="748" y="372" width="209" height="120" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.3"/>
+        <text x="852" y="391" fill="white" font-size="10" font-weight="600" text-anchor="middle">playwright-cli</text>
+        <text x="852" y="406" fill="#94a3b8" font-size="8" text-anchor="middle">shared named browser session</text>
+        <text x="852" y="429" fill="#22d3ee" font-size="8" text-anchor="middle">qa-&lt;run-id&gt;</text>
+        <text x="852" y="446" fill="#cbd5e1" font-size="7.5" text-anchor="middle">5 lanes by default (Stage 6)</text>
+        <text x="852" y="462" fill="#94a3b8" font-size="7.5" text-anchor="middle">per-lane: qa-&lt;run&gt;-w1..w5</text>
+        <text x="852" y="480" fill="#fbbf24" font-size="8" text-anchor="middle">used by Stages 5 · 6</text>
+
+        <!-- cost-tracker -->
+        <rect x="748" y="506" width="209" height="142" rx="6" fill="#0f172a"/>
+        <rect x="748" y="506" width="209" height="142" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.3"/>
+        <text x="852" y="525" fill="white" font-size="10" font-weight="600" text-anchor="middle">lib/cost-tracker</text>
+        <text x="852" y="543" fill="#94a3b8" font-size="8" text-anchor="middle">events.jsonl (start / end)</text>
+        <text x="852" y="560" fill="#94a3b8" font-size="8" text-anchor="middle">usage.json sidecars (per unit)</text>
+        <text x="852" y="577" fill="#94a3b8" font-size="8" text-anchor="middle">run_usage.json (aggregate)</text>
+        <text x="852" y="596" fill="#64748b" font-size="7" text-anchor="middle">tokens estimated · chars ÷ 4</text>
+        <text x="852" y="614" fill="#fbbf24" font-size="8" text-anchor="middle">used by Stages 5 · 6 · 8</text>
+        <text x="852" y="634" fill="#94a3b8" font-size="7" text-anchor="middle">Stage 8 reads all + finalize report</text>
+
+        <!-- RIGHT — RUN DIRECTORY (violet, shared state) -->
+        <rect x="735" y="700" width="235" height="320" rx="10" fill="rgba(76, 29, 149, 0.32)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="852" y="722" fill="#a78bfa" font-size="10" font-weight="700" text-anchor="middle">RUN DIRECTORY · shared state</text>
+        <text x="852" y="739" fill="#cbd5e1" font-size="8" text-anchor="middle">output/qa-browser-test/&lt;RUN_ID&gt;/</text>
+        <line x1="750" y1="748" x2="955" y2="748" stroke="#3b2a63" stroke-width="1"/>
+        <text x="750" y="765" fill="#94a3b8" font-size="7.5">task.json · run.json</text>
+        <text x="750" y="781" fill="#94a3b8" font-size="7.5">objects_to_create.json</text>
+        <text x="750" y="797" fill="#94a3b8" font-size="7.5">test_progress.md · review_result.md</text>
+        <text x="750" y="813" fill="#94a3b8" font-size="7.5">spawn_manifest_*.json</text>
+        <text x="750" y="829" fill="#94a3b8" font-size="7.5">events.jsonl · run_usage.json</text>
+        <text x="750" y="845" fill="#94a3b8" font-size="7.5">context/ · test-data/</text>
+        <text x="750" y="861" fill="#94a3b8" font-size="7.5">objects/&lt;name&gt;/ {result,meta,usage}</text>
+        <text x="750" y="877" fill="#94a3b8" font-size="7.5">scenarios/&lt;id&gt;/ {result,meta,usage}</text>
+        <text x="750" y="893" fill="#94a3b8" font-size="7.5">cost_report.{json,md}</text>
+        <text x="750" y="909" fill="#94a3b8" font-size="7.5">final_report.md</text>
+        <text x="750" y="925" fill="#94a3b8" font-size="7.5">improvement_suggestions.md</text>
+        <text x="750" y="941" fill="#94a3b8" font-size="7.5">github_issues_filed.json</text>
+        <line x1="750" y1="952" x2="955" y2="952" stroke="#3b2a63" stroke-width="1"/>
+        <text x="852" y="969" fill="#a78bfa" font-size="7.5" text-anchor="middle">every stage reads / writes here</text>
+        <text x="852" y="985" fill="#64748b" font-size="7" text-anchor="middle">strategy-test run dir linked via</text>
+        <text x="852" y="997" fill="#64748b" font-size="7" text-anchor="middle">run.json.strategy_test_run_dir</text>
+
+        <!-- =========================================================
+             LEGEND  (below all bands / boxes)
+             ========================================================= -->
+        <text x="50" y="1228" fill="white" font-size="10" font-weight="600">Legend</text>
+
+        <rect x="50" y="1240" width="16" height="10" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="72" y="1249" fill="#94a3b8" font-size="8">Pipeline stage / subagent</text>
+
+        <rect x="270" y="1240" width="16" height="10" rx="2" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+        <text x="292" y="1249" fill="#94a3b8" font-size="8">User gate (human-in-loop)</text>
+
+        <rect x="500" y="1240" width="16" height="10" rx="2" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1"/>
+        <text x="522" y="1249" fill="#94a3b8" font-size="8">Shared service</text>
+
+        <rect x="700" y="1240" width="16" height="10" rx="2" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+        <text x="722" y="1249" fill="#94a3b8" font-size="8">Output / run-dir state</text>
+
+        <rect x="50" y="1262" width="16" height="10" rx="2" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+        <text x="72" y="1271" fill="#94a3b8" font-size="8">Input</text>
+
+        <line x1="270" y1="1267" x2="286" y2="1267" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
+        <text x="292" y="1271" fill="#94a3b8" font-size="8">SPAWN_MANIFEST → --resume flow</text>
+
+        <line x1="500" y1="1267" x2="516" y2="1267" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="4,3"/>
+        <text x="522" y="1271" fill="#94a3b8" font-size="8">Revise feedback loop</text>
+
+        <line x1="700" y1="1267" x2="716" y2="1267" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
+        <text x="722" y="1271" fill="#94a3b8" font-size="8">Shared-service call</text>
+      </svg>
+    </div>
+
+    <!-- Info Cards -->
+    <div class="cards">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot emerald"></div>
+          <h3>Orchestrator Contract</h3>
+        </div>
+        <ul>
+          <li>• Always run with <code>SPAWN_BRIDGE=orchestrator</code></li>
+          <li>• Each stage emits <code>SPAWN_MANIFEST</code> and exits 0</li>
+          <li>• Forward <code>entry.openclaw.args.task</code> verbatim — never paraphrase</li>
+          <li>• Verify <code>output_file</code> after each subagent (≤3 retries)</li>
+          <li>• <code>--resume &lt;RUN_ID&gt;</code> re-enters the loop until no manifest</li>
+          <li>• Resume-safe: resolved units skipped on re-run</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot rose"></div>
+          <h3>Human-in-the-Loop Gates</h3>
+        </div>
+        <ul>
+          <li>• <b>2.5</b> Profile collection — missing/conflicting fields</li>
+          <li>• <b>4.5</b> Plan approval — Approve, or Revise → reset Stages 3–4</li>
+          <li>• <b>5</b> Object-creation approval prompt (N files + M objects)</li>
+          <li>• Zero-findings prompts when <code>PROMPT_ON_MISSING_FINDINGS=1</code></li>
+          <li>• <code>--skip-confirm</code> auto-completes every gate</li>
+          <li>• <b>9</b> defect filing precision-gated — report-only by default</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot amber"></div>
+          <h3>Shared Session &amp; Cost</h3>
+        </div>
+        <ul>
+          <li>• One <code>playwright-cli</code> session <code>qa-&lt;run-id&gt;</code>; Stage 5 serial</li>
+          <li>• Stage 6 fans out to 5 per-lane browsers by default (<code>QA_BROWSER_LANES</code>, preflight-gated)</li>
+          <li>• <code>strategy-test</code>: begin (1) · capture (5/6) · finalize (7)</li>
+          <li>• <code>lib/cost-tracker</code>: events.jsonl + per-unit usage sidecars</li>
+          <li>• <code>run_usage.json</code> aggregated; Stage 8 writes Cost Summary</li>
+          <li>• Screenshots pinned to <code>$QA_BROWSER_SCREENSHOT_DIR</code></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <p class="footer">
+      qa-browser-test • 10-stage browser QA execution pipeline • skills/qa-browser-test/SKILL.md • generated 2026-06-13
+    </p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPNG(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a');
+        link.download = 'qa-browser-test-workflow.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPDF(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save('qa-browser-test-workflow.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>

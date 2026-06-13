@@ -7,8 +7,10 @@ import {
   resolveSlotRef,
   interpolateSlotRefs,
   stripPasswords,
+  resolveLaneCount,
   EnvParseError,
 } from '../lib/envParser.mjs'
+import { MAX_LANES } from '../lib/sessionName.mjs'
 
 describe('envParser.parseSlotToken', () => {
   it('returns shorthand for a bare value', () => {
@@ -322,5 +324,40 @@ describe('envParser.stripPasswords', () => {
     const serialized = JSON.stringify(stripped)
     expect(serialized).not.toContain('secret')
     expect(serialized).toContain('pass_env')
+  })
+})
+
+describe('envParser.resolveLaneCount', () => {
+  it('defaults to MAX_LANES (5 — parallel on) when nothing is set', () => {
+    expect(resolveLaneCount({})).toBe(MAX_LANES)
+    expect(resolveLaneCount(undefined)).toBe(MAX_LANES)
+  })
+
+  it('honours an explicit QA_BROWSER_LANES count', () => {
+    expect(resolveLaneCount({ QA_BROWSER_LANES: '3' })).toBe(3)
+    expect(resolveLaneCount({ QA_BROWSER_LANES: '1' })).toBe(1)
+  })
+
+  it('clamps QA_BROWSER_LANES to [1, MAX_LANES]', () => {
+    expect(resolveLaneCount({ QA_BROWSER_LANES: '99' })).toBe(MAX_LANES)
+    expect(resolveLaneCount({ QA_BROWSER_LANES: '0' })).toBe(1)
+    expect(resolveLaneCount({ QA_BROWSER_LANES: '-4' })).toBe(1)
+  })
+
+  it('falls back to the default when QA_BROWSER_LANES is non-numeric or blank', () => {
+    expect(resolveLaneCount({ QA_BROWSER_LANES: 'abc' })).toBe(MAX_LANES)
+    expect(resolveLaneCount({ QA_BROWSER_LANES: '   ' })).toBe(MAX_LANES)
+  })
+
+  it('QA_BROWSER_PARALLEL off-switch forces serial (1), overriding QA_BROWSER_LANES', () => {
+    expect(resolveLaneCount({ QA_BROWSER_PARALLEL: 'false', QA_BROWSER_LANES: '5' })).toBe(1)
+    expect(resolveLaneCount({ QA_BROWSER_PARALLEL: '0' })).toBe(1)
+    expect(resolveLaneCount({ QA_BROWSER_PARALLEL: 'no' })).toBe(1)
+    expect(resolveLaneCount({ QA_BROWSER_PARALLEL: 'OFF' })).toBe(1)
+  })
+
+  it('QA_BROWSER_PARALLEL truthy/other values do not force serial', () => {
+    expect(resolveLaneCount({ QA_BROWSER_PARALLEL: 'true' })).toBe(MAX_LANES)
+    expect(resolveLaneCount({ QA_BROWSER_PARALLEL: 'true', QA_BROWSER_LANES: '2' })).toBe(2)
   })
 })

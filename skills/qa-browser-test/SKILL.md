@@ -141,7 +141,7 @@ If a scenario is marked `degraded` by `runStage.mjs` (stderr: `SCENARIO_DEGRADED
 
 ### Stage 5 Execution Loop
 
-Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles Stage 5 directly (see above). Stage 6 emits one `SPAWN_MANIFEST` per scenario (sequential execution for finding propagation).
+Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles Stage 5 directly (see above). Stage 6 emits a **lane batch** (`spawn_manifest_exec_batch.json`, up to `QA_BROWSER_LANES` scenarios, default 5) per resume — or one `spawn_manifest_exec_<id>.json` per resume under `QA_BROWSER_LANES=1`. See **Stage 6 Parallel Dispatch** below.
 
 ## Required Environment Variables
 
@@ -154,6 +154,8 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 | `QA_BROWSER_SKIP_CONFIRM` | `true` skips Stage 4.5 gate (prefer `--skip-confirm`) |
 | `QA_BROWSER_AUTO_FILE_ISSUES` | `true` enables Stage 9 under `--skip-confirm`; off by default |
 | `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS` | `1` enables zero-findings prompt manifests at Stage 5 and 6 |
+| `QA_BROWSER_LANES` | Stage 6 parallel lane count, clamped to 1–5 (**default 5**); `1` = serial |
+| `QA_BROWSER_PARALLEL` | `false`/`0`/`no`/`off` forces serial Stage 6, overriding `QA_BROWSER_LANES` |
 | `SUBAGENT_RUNTIME` | `copilot` (default) or `claude` |
 
 `<ROLE>`: `LIBRARY`, `WEBSTATION`, or `BI`. `<SLOT>`: uppercased slot name (`DEFAULT` for shorthand).
@@ -321,7 +323,20 @@ This skill reuses a single `playwright-cli` named session across every Stage 5 o
 | `QA_BROWSER_PW_SESSION` | Shared session name, injected by orchestrator. Subagents read but never write it. |
 | `PLAYWRIGHT_CLI_SESSION` | Set by the bootstrap snippet inside each subagent so bare `playwright-cli` targets the shared session. |
 
-> **Dispatch contract:** By default (no `QA_BROWSER_LANES`/`QA_BROWSER_PARALLEL`) Stage 5 and Stage 6 dispatch subagents **one at a time** on the single shared session — the safe, byte-identical legacy path. **Stage 6 may run up to N concurrent per-lane sessions (`qa-<run>-w1..wN`, default 4, cap 5)** when parallel lanes are enabled, gated on the **Stage-5.5 lane preflight** (N concurrent editors + 2 concurrent scratch Save-As). Each lane is a **separate browser** on the one shared dashboard `/edit`; no lane saves to the canonical object, so lanes share no mutable state. Per-lane isolation is enforced by Plan-B primitives: each (re)dispatch writes only to `scenarios/<id>/attempts/<gen>/`, pins `QA_BROWSER_SCREENSHOT_DIR` to that attempt dir, and the commit path is single-writer (`commitLock`). On dispatch timeout the orchestrator runs `closeAndVerifyGone` (`close` + `list`, **never `kill-all`**), increments `generation`, and redispatches into a fresh attempt. If the preflight fails, lanes fall back to fewer/serial (reported). The BCED-4819 operator-driven parallel run is superseded by this in-skill contract.
+> **Dispatch contract:** **Stage 6 runs in parallel by default.** `QA_BROWSER_LANES` (default **5**, cap 5) per-lane sessions `qa-<run>-w1..wN`, each a **separate browser** on the one shared dashboard `/edit`. Set `QA_BROWSER_LANES=1` or `QA_BROWSER_PARALLEL=false` for the byte-identical **serial** path. **Stage 5 always dispatches one-at-a-time.** No lane saves to the canonical object, so lanes share no mutable state; per-lane isolation is enforced by Plan-B primitives — each (re)dispatch writes only to `scenarios/<id>/attempts/<gen>/`, pins `QA_BROWSER_SCREENSHOT_DIR` to that attempt dir, and the commit path is single-writer (`commitLock`). On dispatch timeout the orchestrator runs `closeAndVerifyGone` (`close` + `list`, **never `kill-all`**), increments `generation`, and redispatches into a fresh attempt. Because a scenario only becomes eligible once its `depends_on` have passed, no two scenarios in one batch depend on each other — the batch is always safe to run concurrently.
+
+### Stage 6 Parallel Dispatch (default — `QA_BROWSER_LANES=5`)
+
+When Stage 6 emits `spawn_manifest_exec_batch.json` (top-level `parallel: true`, `lane_count`, `lane_sessions[]`, plus one lane-pinned entry per scenario under `requests[]`):
+
+1. **Lane preflight (Stage 5.5), once per batch.** Open each `lane_sessions[]` entry on the dashboard `/edit` URL (`buildEditorOpenCommands`) and run ≤2 concurrent scratch Save-As probes (`buildSaveAsProbeCommands`). Feed the observed counts to `decidePreflightOutcome({ requestedLanes, editorsConfirmed, saveAsConfirmed })`; if fewer editors confirm, dispatch with that many lanes (reported, never silent).
+2. **Dispatch concurrently.** For each `requests[]` entry, spawn its `qa-scenario-executor` (manifest-forwarding contract applies — forward `task` verbatim) pinned to `entry.openclaw.env.QA_BROWSER_PW_SESSION` (its lane). Run up to `lane_count` at once.
+3. **Commit each unit as it returns**, with the parallel flags:
+   - `mark-scenario-dispatched <runDir> <id> --subagent qa-scenario-executor --manifest-path <path>`
+   - `write-meta <runDir> <id> --agent-name qa-scenario-executor --agent-runtime <runtime> --fallback-used <bool> --parallel true --generation <entry.generation>`
+   `commitUnit` promotes `attempts/<gen>/result.json` → canonical under `commitLock` (single-writer), so concurrent commits are safe.
+4. **On a lane timeout/hang:** `closeAndVerifyGone({ session })` (close + verify via `list`, never `kill-all`), then redispatch that scenario into a fresh `generation` on a free lane.
+5. **`--resume`** once the batch is committed; Stage 6 emits the next batch of unblocked scenarios until none remain. The serial path (`QA_BROWSER_LANES=1`) emits one `spawn_manifest_exec_<id>.json` per resume, unchanged.
 
 ### Stage 6 Preflight Warm-Up
 

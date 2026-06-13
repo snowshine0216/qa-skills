@@ -327,6 +327,58 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   }
 }
 
+// Pure: build a multi-lane Stage 6 spawn manifest from an ordered list of dispatch entries.
+// Each entry is { scenario, prompt, laneSession, generation }. Reuses buildScenarioManifest
+// per entry (so the per-request output_file / screenshot_dir / pinned lane session stay
+// byte-identical to the single-scenario fenced path), then decorates each request with the
+// commit hints (scenario_id / generation / parallel / lane_session) the orchestrator needs
+// to call `write-meta --parallel true --generation <gen>`. Run-level lane metadata
+// (lane_count / lane_sessions) lets the orchestrator run the Stage-5.5 lane preflight.
+export function buildScenarioBatchManifest(runDir, entries, opts = {}) {
+  if (!Array.isArray(entries)) {
+    throw new Error(`buildScenarioBatchManifest: entries must be an array, got ${entries === null ? 'null' : typeof entries}`)
+  }
+  const { laneCount, laneSessions = [] } = opts
+  const requests = entries.map((e) => {
+    const gen = e.generation ?? 1
+    const single = buildScenarioManifest(runDir, e.scenario, e.prompt, { laneSession: e.laneSession, generation: gen })
+    return {
+      ...single.requests[0],
+      scenario_id: e.scenario.id,
+      lane_session: e.laneSession,
+      generation: gen,
+      parallel: true,
+    }
+  })
+  return {
+    parallel: true,
+    lane_count: laneCount ?? laneSessions.length,
+    lane_sessions: laneSessions,
+    requests,
+  }
+}
+
+// Pure: pick the first `limit` scenarios from an ordered list for which `isEligible` is true,
+// preserving order. Used to fan Stage 6 across lanes — because a scenario only becomes
+// eligible once all its dependencies have passed, no two scenarios in one batch can depend on
+// each other, so the batch is always safe to run concurrently. `limit < 1` yields [].
+export function selectUnblockedBatch(orderedScenarios, isEligible, limit) {
+  if (!Array.isArray(orderedScenarios)) {
+    throw new Error(`selectUnblockedBatch: orderedScenarios must be an array, got ${orderedScenarios === null ? 'null' : typeof orderedScenarios}`)
+  }
+  if (typeof isEligible !== 'function') {
+    throw new Error(`selectUnblockedBatch: isEligible must be a function, got ${typeof isEligible}`)
+  }
+  const n = Number.isFinite(limit) ? Math.floor(limit) : 1
+  if (n < 1) return []
+  const out = []
+  for (const s of orderedScenarios) {
+    if (out.length >= n) break
+    if (isEligible(s)) out.push(s)
+  }
+  return out
+}
+
 // Pure: build the full execution plan from scenarios
 export function buildExecutionPlan(scenarios) {
   const testable = filterTestable(scenarios)

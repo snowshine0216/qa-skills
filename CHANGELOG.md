@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.15.19.0] - 2026-06-13
+
+### Changed
+- **`qa-browser-test` Stage 6 now runs in parallel by default (`QA_BROWSER_LANES=5`).** Wired the
+  previously-scaffolded per-lane machinery (Plan C/D) into the live `runStage.runExecution` selection +
+  emit path so the default-5 fan-out actually takes effect — until now Stage 6 always dispatched one
+  scenario at a time regardless of the lane env vars (which nothing read).
+  - **New env resolver.** `envParser.resolveLaneCount(env)` (pure): `QA_BROWSER_LANES` clamped to 1–5
+    (**default 5**); `QA_BROWSER_PARALLEL` in `{false,0,no,off}` forces serial, overriding `QA_BROWSER_LANES`.
+  - **Batch selection + manifest.** New pure `scenarioRunner.selectUnblockedBatch` (first N eligible,
+    order-preserving) + `buildScenarioBatchManifest` (one lane-pinned, fenced `attempts/<gen>/` request per
+    scenario; run-level `lane_count`/`lane_sessions` for the Stage-5.5 preflight). `runExecution` emits one
+    `spawn_manifest_exec_batch.json` per resume (≤ `QA_BROWSER_LANES` independent unblocked scenarios),
+    round-robined across `qa-<run>-w1..wN` via `assignLanes`. A partial final batch provisions only as many
+    lanes as it has scenarios (no idle browsers).
+  - **Serial path preserved byte-for-byte.** `QA_BROWSER_LANES=1` (or `QA_BROWSER_PARALLEL=false`) emits the
+    unchanged single `spawn_manifest_exec_<id>.json` on the canonical container + shared session.
+  - Reuses the existing fenced-commit machinery (`commitUnit` promote + `commitLock` single-writer +
+    per-unit findings sync), so concurrent commits are safe. SKILL.md gains a **Stage 6 Parallel Dispatch**
+    protocol (lane preflight → concurrent dispatch → `write-meta --parallel true --generation <gen>` →
+    `closeAndVerifyGone` on timeout). Unit/integration tested (full qa-browser-test vitest green); live
+    5-lane==1-lane equivalence remains the deferred Plan-D golden-run (pinned defective MSTR build).
+  - Adds `skills/qa-browser-test/docs/workflow-diagram.html` (10-stage pipeline diagram).
+
 ## [0.15.18.0] - 2026-06-13
 
 ### Added
