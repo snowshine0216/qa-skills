@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.15.18.0] - 2026-06-13
+
+### Added
+- **`qa-browser-test` Plan D — T1 trace-replay eval harness (deterministic, CI) + live-dispatch wiring**
+  (branch `plan-d/eval-harness-t1-wiring`). The buildable subset of the eval harness that needs no live
+  MSTR build. All wiring is additive + default-OFF — default serial / no-oracle runs are byte-for-byte
+  unchanged.
+  - **T1 trace-replay formalized.** New `skills/qa-browser-test/benchmarks/t1Replay.mjs` (pure
+    `replayC3`/`replayC1`/`evaluateCase`/`runT1Corpus` over the **real** C1/C2/C3 detection modules) +
+    `benchmarks/fixtures/t1-corpus.mjs` (state-sequenced BCED-4819: the 6 open High defects fire on their
+    positive sequences; the lone-selector "born un-targeted" control and a clean-copy control fire nothing;
+    intermittency retained) + `benchmarks/t1.mjs` CLI (exit 0/1) + `benchmarks/test/t1Replay.test.mjs`.
+    Formalizes the manual probe at `docs/2026-06-10-qa-browser-defect-detection/verification/bced4819-t1-replay.mjs`.
+  - **`benchmarks/adapter.mjs` de-stubbed.** Surfaces the T1 harness (`runT1()` + re-exports); `runStage`
+    no longer returns a blanket `{ok:true}` — every result carries an explicit `deferred` marker
+    (`requires-live-agent-runtime` by default; `live-stage-entrypoint-not-wired` under `QA_BROWSER_EVAL_LIVE=1`).
+  - **Live-dispatch wiring.** New pure `scripts/lib/phase2Wiring.mjs` (`derivePhase2PromptOpts`,
+    `planEndOfRunScratchGc`, `resolveCommitParallel`) wired into `runStage.runExecution`: Phase-2 prompt
+    opts (`c3Enabled`/`persistenceProbeEnabled`/`boundInvariants` from `invariants.json` + `run.preflight`/
+    `run.capture`), end-of-run scratch-GC artifact (`scratch_gc.json`, only when the persistence probe ran),
+    and `commitUnit({ parallel, generation })` threaded through the `write-meta` subcommand
+    (`--parallel`/`--generation`). A present-but-malformed `invariants.json` now fails loudly with its path.
+
+### Changed
+- **`laneScheduler` call-site validation.** `assignLanes` throws a contextual error on a non-array
+  `scenarioIds`; `buildDispatchTasks` throws when an assignment lacks a positive-integer lane or when
+  `laneSessions` is shorter than the max assigned lane (no more silent `undefined`-laneSession dispatch).
+
+### Notes
+- **Still blocked on a pinned defective MSTR build (T2 territory):** live-golden T2 recall, T3 holdout, the
+  item-003 precision **measurement**, and live execution of the persisted scratch-GC commands. §6.9
+  reservoir feedback remains a spec non-goal. See `docs/2026-06-11-qa-browser-phase2-oracle/SKIPPED.md`.
+
 ## [0.15.17.0] - 2026-06-11
 
 ### Added

@@ -23,11 +23,11 @@ export function buildSaveAsProbeCommands(laneSessions) {
 // delete-failed / zombie mid-Save-As). Prefix-scoped so it can NEVER touch lane
 // sessions or the canonical object.
 //
-// NOTE: Live finalize wiring is DEFERRED to Plan-D live-activation — consistent with
-// Plan C, which likewise deferred c3Enabled / C3/C2 live runStage.runExecution
-// activation. The GC builder is fully unit-tested here; it is not executed inline in
-// finalize (no live browser in this environment). The GC is idempotent: no-op when no
-// scratch objects matching the prefix exist.
+// Plan-D wiring (now landed): runExecution's end-of-run branch calls this builder via
+// phase2Wiring.planEndOfRunScratchGc and persists the commands to scratch_gc.json for the
+// live orchestrator to execute (only when the persistence probe ran). EXECUTING the commands
+// still needs a live browser, so it stays a hand-off artifact, not an inline call. The GC is
+// idempotent + prefix-scoped: no-op when no scratch objects matching the prefix exist.
 export function buildScratchGcCommands(runDir) {
   const prefix = scratchPrefix(runDir)
   return [

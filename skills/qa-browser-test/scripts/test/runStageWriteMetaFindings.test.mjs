@@ -74,4 +74,15 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     expect(events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')?.status).toBe('pass')
   })
+
+  // Plan-D parallel wiring: --parallel/--generation parse and thread into commitUnit
+  // (gen=1 falls back to canonical; parallel screenshot audit is a no-op here) without
+  // breaking the commit.
+  it('accepts --parallel and --generation and still commits the unit', () => {
+    seed(runDir)
+    const cli = makeFakeSyncFindings(runDir)
+    const r = run([runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor', '--generation', '1', '--parallel', 'true'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+    expect(r.status).toBe(0)
+    expect(existsSync(join(runDir, 'scenarios/scenario-01/meta.json'))).toBe(true)
+  })
 })

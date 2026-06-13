@@ -76,8 +76,8 @@ export async function handleMarkDispatched(opts) {
 export async function handleCommitUnit(opts) {
   const idArg = opts.stage === 'write-object-meta' ? opts.objectName : opts.scenarioId
   const usageMsg = opts.stage === 'write-object-meta'
-    ? 'Usage: runStage.mjs write-object-meta <runDir> <objectName> [--agent-name X] [--agent-runtime claude] [--fallback-used true|false] [--attempt N]'
-    : 'Usage: runStage.mjs write-meta <runDir> <scenarioId> [--agent-name X] [--agent-runtime claude] [--fallback-used true|false] [--attempt N]'
+    ? 'Usage: runStage.mjs write-object-meta <runDir> <objectName> [--agent-name X] [--agent-runtime claude] [--fallback-used true|false] [--attempt N] [--generation N] [--parallel true|false]'
+    : 'Usage: runStage.mjs write-meta <runDir> <scenarioId> [--agent-name X] [--agent-runtime claude] [--fallback-used true|false] [--attempt N] [--generation N] [--parallel true|false]'
   if (!opts.runDir || !idArg) { console.error(usageMsg); process.exit(1) }
   try {
     assertSafeUnitName(idArg, opts.stage === 'write-object-meta' ? 'objectName' : 'scenarioId')
@@ -92,6 +92,10 @@ export async function handleCommitUnit(opts) {
       agentRuntime: opts.agentRuntime,
       fallbackUsed: opts.fallbackUsed ?? false,
       attempt: opts.attempt ?? 1,
+      // Plan-D parallel wiring: the orchestrator passes --generation/--parallel once lanes
+      // activate (parallel iff lanes>1). Default 1/false → serial promote (unchanged).
+      generation: opts.generation ?? 1,
+      parallel: opts.parallel ?? false,
     })
   } catch (err) {
     if (err.code === 'RESULT_INVALID') { console.error(err.message); process.exit(3) }

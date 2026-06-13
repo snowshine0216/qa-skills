@@ -22,6 +22,15 @@ describe('assignLanes', () => {
   it('returns [] for no scenarios', () => {
     expect(assignLanes([], 4)).toEqual([])
   })
+
+  it('throws a contextual error when scenarioIds is null/undefined', () => {
+    expect(() => assignLanes(null, 2)).toThrow(/assignLanes: scenarioIds must be an array/)
+    expect(() => assignLanes(undefined, 2)).toThrow(/assignLanes: scenarioIds must be an array/)
+  })
+
+  it('throws a contextual error when scenarioIds is a non-array value', () => {
+    expect(() => assignLanes('s1', 2)).toThrow(/assignLanes: scenarioIds must be an array, got string/)
+  })
 })
 
 describe('buildDispatchTasks', () => {
@@ -55,6 +64,38 @@ describe('buildDispatchTasks', () => {
     })
     await tasks[0]()
     expect(seen).toEqual([3])
+  })
+
+  it('throws a contextual error when laneSessions is shorter than the max assigned lane', () => {
+    const dispatch = async () => null
+    expect(() => buildDispatchTasks({
+      assignments: [{ id: 's1', lane: 1 }, { id: 's2', lane: 2 }],
+      laneSessions: ['qa-r-w1'], // only 1 session, but assignment references lane 2
+      dispatch,
+    })).toThrow(/buildDispatchTasks: laneSessions has 1 entr.* but an assignment references lane 2/)
+  })
+
+  it('throws a contextual error when laneSessions is not an array', () => {
+    const dispatch = async () => null
+    expect(() => buildDispatchTasks({
+      assignments: [{ id: 's1', lane: 1 }],
+      laneSessions: undefined,
+      dispatch,
+    })).toThrow(/buildDispatchTasks: laneSessions must be an array/)
+  })
+
+  it('does not require laneSessions when there are no assignments', () => {
+    const dispatch = async () => null
+    expect(buildDispatchTasks({ assignments: [], laneSessions: [], dispatch })).toEqual([])
+  })
+
+  it('throws when an assignment is missing a positive-integer lane (no silent undefined dispatch)', () => {
+    const dispatch = async () => null
+    expect(() => buildDispatchTasks({
+      assignments: [{ id: 's1' }], // no .lane → would make maxLane NaN and slip past the length guard
+      laneSessions: ['qa-r-w1'],
+      dispatch,
+    })).toThrow(/buildDispatchTasks: each assignment needs a positive integer lane/)
   })
 
   it('feeds the thunks to runWithSlidingWindow with a concurrency cap (the §6.1 fan-out reuse)', async () => {

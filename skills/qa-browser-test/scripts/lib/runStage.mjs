@@ -31,6 +31,7 @@ import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClass
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
 import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, filterByIds, selectNextUnblockedScenario } from './scenarioRunner.mjs'
+import { derivePhase2PromptOpts, planEndOfRunScratchGc } from './phase2Wiring.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
 import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
@@ -113,6 +114,8 @@ function parseArgs(argv) {
     else if (rest[i] === '--subagent') { opts.subagent = rest[++i] }
     else if (rest[i] === '--manifest-path') { opts.manifestPath = rest[++i] }
     else if (rest[i] === '--attempt') { opts.attempt = Number(rest[++i]) || 1 }
+    else if (rest[i] === '--generation') { opts.generation = Number(rest[++i]) || 1 }
+    else if (rest[i] === '--parallel') { opts.parallel = rest[++i] === 'true' }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -1375,6 +1378,14 @@ async function runExecution(state, opts) {
   }
 
   if (!nextScenario) {
+    // Plan-D end-of-run wiring: if the persistence probe ran, persist the prefix-scoped
+    // scratch GC commands for the live orchestrator to execute. Idempotent + prefix-scoped
+    // (can never touch lane sessions or the canonical object). No-op when the probe was off.
+    const gc = planEndOfRunScratchGc({ runDir: opts.runDir, preflight: run.preflight })
+    if (gc.emit) {
+      await writeJson(join(opts.runDir, 'scratch_gc.json'), { generated_at: nowIso(), commands: gc.commands })
+      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:scratch-gc', { commandCount: gc.commands.length }))
+    }
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
     return { ...state, task: completedTask, run: completedRun }
   }
@@ -1382,12 +1393,44 @@ async function runExecution(state, opts) {
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runExecution: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
-  const prompt = buildScenarioPrompt(nextScenario, envInfo, '', envInfo.headless, opts.runDir, { strategyTestRunDir })
+  // Plan-D wiring: populate the Phase-2 prompt opts from the run-dir invariants.json (QPO
+  // contract) + the run's live preflight/capture signals. All default OFF when their signal
+  // is absent → the prompt is byte-identical to the pre-Plan-D `{ strategyTestRunDir }` call.
+  // A MISSING invariants.json is the normal default-off case (→ null); a PRESENT-but-corrupt
+  // file must fail loudly with the path, not as a bare SyntaxError mid-stage.
+  const invariantsPath = join(opts.runDir, 'invariants.json')
+  let invariantsDoc = null
+  try {
+    invariantsDoc = await readJson(invariantsPath, null)
+  } catch (err) {
+    throw new Error(`runExecution: invariants.json present but invalid JSON (${invariantsPath}): ${err.message}`)
+  }
+  // Shape guard: the QPO contract is an array or { invariants: [...] }. A present-but-malformed
+  // shape must fail loudly here (with the path), not silently disable the oracle downstream.
+  if (invariantsDoc != null && !Array.isArray(invariantsDoc) && !Array.isArray(invariantsDoc.invariants)
+      && invariantsDoc.invariants != null) {
+    throw new Error(`runExecution: invariants.json has an invalid shape (${invariantsPath}): expected an array or { invariants: [...] }`)
+  }
+  // NOTE: run.preflight / run.capture are populated by the LIVE preflight + capture-capability
+  // steps, which are deferred to a live-agent session (SKILL.md / SKIPPED.md). Until then they
+  // are absent → every Phase-2 feature is OFF. The debug line below makes that state observable
+  // (not silent) so a live run can confirm the signals actually flipped the features on.
+  const promptOpts = derivePhase2PromptOpts({
+    scenario: nextScenario,
+    strategyTestRunDir,
+    invariants: invariantsDoc,
+    preflight: run.preflight,
+    capture: run.capture,
+  })
+  const prompt = buildScenarioPrompt(nextScenario, envInfo, '', envInfo.headless, opts.runDir, promptOpts)
   const manifest = buildScenarioManifest(opts.runDir, nextScenario, prompt)
 
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
     scenarioId: nextScenario.id,
     position: testable.indexOf(nextScenario) + 1,
+    c3Enabled: promptOpts.c3Enabled,
+    persistenceProbeEnabled: promptOpts.persistenceProbeEnabled,
+    boundInvariants: promptOpts.boundInvariants.length,
   }))
 
   const manifestPath = join(opts.runDir, `spawn_manifest_exec_${nextScenario.id}.json`)

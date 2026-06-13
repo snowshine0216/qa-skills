@@ -652,15 +652,24 @@ Remaining (sibling plans, NOT in Plan B):
       Stage-9 filing (`defectTriage.mjs`). All additive, flag-/env-gated, unit-tested; full repo vitest 5049/5049.
       **Deferred to Plan D / live-env** (see run dir `ISSUE-REPORT.md`): live `runStage.runExecution`
       opts-population + eval-protocol (T1/T2/T3) + precision measurement.
-- [ ] **Plan D** — eval harness (replace stub `benchmarks/adapter.mjs`; T1 trace-replay; live-golden + holdout).
-      When Plan D wires the live parallel call sites, also populate the **Phase-2 opts** at the
-      `runStage.mjs:1385` dispatch — `persistenceProbeEnabled` (from `decidePreflightOutcome`), `boundInvariants`
-      (from `bindInvariants(invariants.json)`), `c3Enabled` — and call `buildScratchGcCommands` at end-of-run.
-      Own `laneScheduler.mjs` call-site validation (2 nits from PR #263 review): `buildDispatchTasks` should
-      clamp/validate `laneSessions` length vs max lane; `assignLanes` should throw a contextual error on
-      null/undefined `scenarioIds` (match `deriveLaneSessionName`'s style). Also wire `commitUnit({ parallel })`
-      from the live dispatch context (the flag is threaded; the orchestrator must pass `parallel: lanes > 1` once
-      lanes activate). Precision measurement (item 003 auto-file gate) also unblocks here.
+- [~] **Plan D** — eval harness. **Buildable subset LANDED** (branch `plan-d/eval-harness-t1-wiring`):
+      - [x] **T1 trace-replay formalized** — `benchmarks/t1Replay.mjs` (pure replay of the real C1/C2/C3
+            modules) + `benchmarks/fixtures/t1-corpus.mjs` (state-sequenced BCED-4819: 6 High positives +
+            controls incl. the lone-selector firewall + intermittency) + `benchmarks/t1.mjs` CLI +
+            `benchmarks/test/t1Replay.test.mjs` (CI-green). `benchmarks/adapter.mjs` **de-stubbed**: surfaces
+            the T1 harness (`runT1()`) and replaces `runStage→{ok:true}` with a real subprocess path
+            (`QA_BROWSER_EVAL_LIVE=1`) + an EXPLICIT deferral marker by default (no silent ok:true).
+      - [x] **Phase-2 opts wired at `runStage.mjs:1385`** — `derivePhase2PromptOpts` (pure, `phase2Wiring.mjs`)
+            populates `persistenceProbeEnabled` / `c3Enabled` (from `run.preflight`/`run.capture`) +
+            `boundInvariants` (from `bindInvariants(invariants.json)`); default-OFF → byte-identical prompt.
+            `buildScratchGcCommands` now CALLED at end-of-run (persists `scratch_gc.json` when the probe ran).
+            `commitUnit({ parallel, generation })` threaded through the `write-meta` subcommand (`--parallel`/
+            `--generation`).
+      - [x] **`laneScheduler.mjs` call-site validation** (2 nits): `assignLanes` throws on non-array
+            `scenarioIds`; `buildDispatchTasks` throws when `laneSessions` is short of the max assigned lane.
+      - [ ] **Still BLOCKED on a pinned defective MSTR build (T2 territory):** live-golden T2 recall, T3 holdout,
+            the actual **precision measurement** (item-003 auto-file gate), and live EXECUTION of the persisted
+            scratch-GC commands. See `docs/2026-06-11-qa-browser-phase2-oracle/SKIPPED.md`.
 - Carry-forward: make `commitUnit` incremental **before** raising the lane cap or N≫72 (O(N²) note, §6.3).
 
 ## qa-browser-test Phase 1 defect-detection — deferred review nits (v0.15.14.0)

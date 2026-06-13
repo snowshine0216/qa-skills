@@ -3,6 +3,20 @@
 OUT-of-scope work, with blocker + recommended unblock path. The orchestrator does NOT retry these
 without explicit user instruction.
 
+> **UPDATE 2026-06-13 — Plan D buildable subset LANDED** (branch `plan-d/eval-harness-t1-wiring`).
+> The parts that need NO live env are now built + CI-green (full vitest 500 files / 5082 tests):
+> - **T1 trace-replay harness** formalized — `skills/qa-browser-test/benchmarks/t1Replay.mjs` +
+>   `fixtures/t1-corpus.mjs` (state-sequenced BCED-4819: 6 High positives, lone-selector firewall
+>   control, intermittency) + `t1.mjs` CLI + `test/t1Replay.test.mjs`. `benchmarks/adapter.mjs`
+>   de-stubbed (surfaces `runT1()`; `runStage` is a real subprocess path + explicit deferral, not a
+>   silent `{ok:true}`).
+> - **Phase-2 opts wired** at `runStage.mjs` dispatch (`phase2Wiring.derivePhase2PromptOpts`,
+>   default-OFF → byte-identical), end-of-run `buildScratchGcCommands` persistence, `commitUnit({parallel})`
+>   threading, and the 2 `laneScheduler` validation nits.
+>
+> What remains below is **still blocked on a pinned defective MSTR build** (T2/T3/precision +
+> live execution of the GC commands) and the §6.9 spec non-goal. The blockers are unchanged.
+
 ## §6.9 execution → reservoir auto-ingestion feedback loop
 
 **Blocker:** Explicit spec **non-goal** — design §3 ("no execution→reservoir auto-ingestion until
@@ -34,6 +48,10 @@ T3 on a holdout feature from {BCDA-9155, BCIN-2681, BCIN-3830, BCIN-7289, BCIN-7
 ## Plan D itself (eval harness) — note, not a Phase-2 item
 
 Plan D (T1 trace-replay + live-golden + holdout) is a **Phase-1** build-sequence deliverable (design
-§7 step 4 / §6.10), still open per `TODOS.md`. It is **not** part of this Phase-2 run (the user scoped
-this turn to Phase 2 = steps 5/6/7). Flagged here only because the Phase-2 *validation bars* depend on
-it (see MASTER-PLAN "Validation note").
+§7 step 4 / §6.10). It was **not** part of the original Phase-2 run (which was scoped to steps 5/6/7);
+flagged here because the Phase-2 *validation bars* depend on it (see MASTER-PLAN "Validation note").
+
+**2026-06-13:** the **deterministic, no-live-env subset** of Plan D is now built (T1 trace-replay
+harness + adapter de-stub + the live-dispatch opt/GC/parallel wiring + laneScheduler nits) — see the
+update banner at the top. Only the **live-golden T2 / T3 holdout / precision measurement** remain,
+blocked on a pinned defective MSTR build as documented in the two sections above.
