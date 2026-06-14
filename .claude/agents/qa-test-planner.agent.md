@@ -1,6 +1,7 @@
 ---
 name: qa-test-planner
 description: Converts a QA plan into a browser-executable test plan written as test_progress.md, with per-scenario steps referencing exact object names from objects_to_create.json
+model: opus
 tools:
   - Read
   - Write

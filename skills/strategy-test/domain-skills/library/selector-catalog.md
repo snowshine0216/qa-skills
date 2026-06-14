@@ -4,7 +4,54 @@
 > Library filter widgets are inserted from the same Insert-toolbar entry (`data-feature-id="authoring-toolbar-filter"`, idx ≈ 12) but produce **different DOM shapes** depending on subtype. Any inventory query that assumes `.mstrmojo-FilterBox` covers all selectors will undercount.
 
 > **Advanced selector topics live in the [./selector-catalog/](./selector-catalog/) sub-folder:** the three advanced subtypes' bind-with-data flows ([advanced-subtypes.md](./selector-catalog/advanced-subtypes.md)), Duplicate / Copy To / Move and format/target preservation ([relocation.md](./selector-catalog/relocation.md)), and configuring a regular viz as a filter source ([vis-as-filter.md](./selector-catalog/vis-as-filter.md)). This file covers the core: the 5-subtype map, source-bind, Style picker, the 3-step target-bind, deletion, and product gaps.
+## E/V FilterBox (page-level) exposes 'Copy to' in its hover Context Menu in 26.07
 
+```text
+const fb = document.querySelector('.mstrmojo-FilterBox'); const btn = fb.querySelector(':scope > [aria-label="Context Menu"]'); btn.click();
+```
+
+Why: Confirms Copy to is available for page-level E/V FilterBox selectors via the hover-button Context Menu (not body right-click). Scenario-16 PASS.
+Evidence: Right-clicked S1_1 (E/V FilterBox on 1.1 Page · Auto) via [aria-label="Context Menu"] hover-button. Context menu items: Sort Ascending By, Sort Descending By, Include, Exclude, Dynamic Selection, Selection Required, Unset Filter, Sync Selections Across Pages, Display Attribute Forms, Display Style, Allow Multiple Selections, Limit Element Source, Edit Targets..., Show Title Bar, Hide Context Menu, Duplicate, Copy to, Format, Copy Formatting, Paste Formatting, Delete, Advanced Options. 'Copy to' confirmed present.
+## E/V FilterBox 'Copy to' submenu enumerates all same-chapter pages and cross-chapter destinations (8 chapter names + New Page + New Chapter) on 1.1 Page · Auto
+
+```text
+document.querySelector('.mstrmojo-FilterBox').querySelector('[aria-label="Context Menu"]').click(); // then hover menuitem 'Copy to'
+```
+
+Why: Confirms Copy to is fully wired for non-action (page-level) E/V FilterBox selectors in 26.07, with complete destination enumeration including New Page and cross-chapter options
+Evidence: Opened Context Menu hover-button on S1_1 (E/V FilterBox, page-level, 1.1 Page · Auto) via [aria-label='Context Menu'] button. Hovered 'Copy to' menuitem to expand submenu. Submenu listed: 1.2 Panel · Auto, 1.3 Page · Freeform Layout, 1.4 Panel · Freeform Layout, New Page (same-chapter pages); Attribute / Metric Selector, Panel Selector, Parameter Selector, Selector in Information Window, Selector in Selector Panel, Group Copy To, Group Move To, New Chapter (cross-chapter destinations). No JS exceptions observed.
+## E/V FilterBox inside a Panel Stack child panel exposes 'Copy to' with ONLY 'New Panel' as destination — destination list is correctly scoped to panel-stack context
+
+```text
+const allFBs = document.querySelectorAll('.mstrmojo-FilterBox'); const visibleFB = Array.from(allFBs).find(fb => { const r = fb.getBoundingClientRect(); return r.width > 0 && r.height > 0; }); visibleFB.querySelector(':scope > [aria-label="Context Menu"]').click(); // then hover Copy to → submenu shows only 'New Panel'
+```
+
+Why: Confirms that Copy to is NOT absent for panel-stack child selectors (contrast with AM Selector in Selector Panel which has no Copy to). The destination list is panel-context-aware: only 'New Panel' appears, not page/chapter destinations. This is the expected correct behavior and closes the defect 5983+5979 watch.
+Evidence: Opened Context Menu hover button on S1_2 (E/V FilterBox inside Panel 1 of Panel Stack 1, page 1.2 Panel Auto, QA-BCED4819-TestBench). Copy to submenu showed exactly one destination: 'New Panel'. No page-level or chapter-level destinations were offered. No JS exceptions. The visible FilterBox is the second .mstrmojo-FilterBox in the DOM (index 1, rect {x:489, y:121, w:609, h:42}); the first has 0-dim because it is inside the hidden panel stack backing DOM. Context Menu accessed via [aria-label='Context Menu'] hover button (direct child of visible FilterBox, not LAYERS panel).
+## Copy Group on the same page is exposed as group-menu 'Duplicate' (Copy to submenu lists ONLY other pages/panels/chapters, never 'This Page'); the copy path captures each source member's box via getSelfBoxConfig() into _preservedLayout before insertion.
+
+```text
+_preservedLayout shape: {fixed, height:'pct|px', hidden, k:<memberKey>, l, left:'pct|px', rk:<parentKey>, t:'flc', top:'pct|px', width:'pct|px', zIndex}. Engine probe: wrap the proto owning getSelfBoxConfig in window.mstrmojo.all; one prototype owns it (proto depth 1). Group node selector for context menu: right-click the LAYERS-panel 'Group' SPAN.
+```
+
+Why: Confirms the BCED-4819 _preservedLayout/getSelfBoxConfig engine contract for whole-group copy, documents that same-page copy == Duplicate (no 'This Page' in Copy to), and gives a reusable instrumentation recipe + the _preservedLayout schema for future engine-level checks.
+Evidence: On TestBench page 7.1 (Group Copy To chapter), selected freeform group G7_1 (5 members: HTML Container/Text/Image/Visualization + Region selector). Wrapped the single mstrmojo prototype that owns getSelfBoxConfig() with a call recorder, then invoked group context-menu Duplicate. Recorded exactly 5 getSelfBoxConfig() calls; afterwards 5 model objects carried a populated _preservedLayout. The set of member keys getSelfBoxConfig() was called on === the set of members with _preservedLayout (callsEqualPreserved:true), each call's self.k === its result.k, and all 5 captured geometries were distinct (distinctGeomCount:5).
+## E/V FilterBox selector Copy to is only accessible via hover Context Menu button, NOT canvas right-click or LAYERS right-click
+
+```text
+playwright-cli hover e870 (group 'Region,'); then playwright-cli click e1010 (button 'Context Menu'); then playwright-cli click e1253 (menuitem 'Copy to'); then playwright-cli click e1289 (menuitem 'New Page')
+```
+
+Why: Canvas and LAYERS right-click on E/V FilterBox selector both omit Copy to — only the hover-revealed Context Menu button provides the full menu. Future scenarios testing Copy to on selectors must use the Context Menu hover button, not right-click.
+Evidence: On page 1.1 Page Auto, right-clicking the E/V FilterBox (Region) on the canvas shows only Format/Copy Formatting/Paste Formatting/Edit Targets. Same LAYERS right-click shows Format/Copy Formatting/Paste Formatting/Delete. The hover Context Menu button (button 'Context Menu' [ref appears on hover]) exposes the full menu including Duplicate, Copy to with submenu destinations (1.2 Panel Auto, 1.3 Page Freeform, 1.4 Panel Freeform, New Page, Attribute/Metric Selector, Panel Selector, etc).
+## Selector Copy to -> New Page Undo is atomic: ONE undo removes the copy and new page entirely; source selector remains intact
+
+```text
+document.querySelector('.item.btn.undo').click() // 1 undo sufficient; page count 27->26
+```
+
+Why: Confirms Undo behavior for single-unit (E/V FilterBox) Copy to New Page: atomic 1-step undo, matches Copy Group -> New Page undo behavior from scenario-106. Future undo-count assertions for selector Copy to New Page should expect exactly 1 undo.
+Evidence: scenario-109: Triggered Copy to -> New Page on E/V FilterBox selector S1_1 (Region filter, page 1.1 Page Auto). Page count went 26->27 (new Page 1 appeared under Element/Value Filter chapter). ONE .item.btn.undo click removed Page 1 entirely, restored count to 26, and left source 1.1 Page Auto with Region selector fully intact (All/Northeast/Web options present).
 ## Insert menu — 5 subtypes from the Filter submenu
 
 Toolbar idx ≈ 12. First click opens a submenu; pick the option via `a.mstrmojo-ui-Menu-item` matched by `textContent.trim()`.

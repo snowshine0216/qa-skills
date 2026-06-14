@@ -121,7 +121,7 @@
           <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
         </div>
       </div>
-      <p class="subtitle">Orchestrator-driven 10-stage QA execution pipeline · qa_plan_final.md → browser run → findings &amp; issues</p>
+      <p class="subtitle">Orchestrator-driven 10-stage QA execution pipeline · qa_plan_final.md → browser run → findings &amp; issues · Stage 6 = parallel exploratory execution (expanded below)</p>
     </div>
 
     <!-- Main Diagram -->
@@ -174,20 +174,25 @@
         <line x1="500" y1="1025" x2="500" y2="1046" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
         <line x1="500" y1="1107" x2="500" y2="1128" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ah-orange)"/>
 
-        <!-- Stage 4.5 revise feedback loop -> resets Stages 3-4 -->
-        <path d="M 315 631 C 280 631, 280 467, 315 467" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#ah-rose)"/>
-        <text x="293" y="549" fill="#fb7185" font-size="7" text-anchor="middle" transform="rotate(-90 293 549)">revise ↺ reset 3·4</text>
+        <!-- Stage 4.5 revise feedback loop -> resets Stages 3-4 (label kept clear of the curve) -->
+        <path d="M 315 631 C 286 631, 286 467, 315 467" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#ah-rose)"/>
+        <text x="276" y="549" fill="#fb7185" font-size="7" text-anchor="middle" transform="rotate(-90 276 549)">revise ↺ reset 3·4</text>
 
-        <!-- Shared-service connectors (amber dashed) -->
-        <line x1="685" y1="201" x2="747" y2="250" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
-        <text x="700" y="218" fill="#fbbf24" font-size="6.5">begin</text>
-        <line x1="685" y1="731" x2="747" y2="448" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
-        <line x1="685" y1="813" x2="747" y2="452" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
-        <text x="712" y="772" fill="#fbbf24" font-size="6.5">drive browser</text>
-        <line x1="685" y1="903" x2="747" y2="560" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
-        <text x="700" y="906" fill="#fbbf24" font-size="6.5">finalize</text>
-        <!-- Stage 8 reads run-dir state (violet dashed) -->
-        <line x1="685" y1="995" x2="734" y2="862" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-violet)"/>
+        <!-- Shared-service connectors (amber dashed) — orthogonal channel routing
+             so they no longer cross each other, the phase bands, or the run-dir box -->
+        <!-- begin: S1 -> strategy-test (channel x=706) -->
+        <path d="M685 205 H706 V262 H748" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
+        <text x="724" y="257" fill="#fbbf24" font-size="6.5" text-anchor="middle">begin</text>
+        <!-- drive browser: S5 + S6 -> playwright-cli (channel x=712) -->
+        <path d="M685 813 H712 V438 H748" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
+        <path d="M685 731 H712" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
+        <text x="708" y="628" fill="#fbbf24" font-size="6.5" text-anchor="middle" transform="rotate(-90 708 628)">drive browser</text>
+        <!-- finalize: S7 -> cost-tracker (channel x=720) -->
+        <path d="M685 903 H720 V600 H748" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-amber)"/>
+        <text x="716" y="762" fill="#fbbf24" font-size="6.5" text-anchor="middle" transform="rotate(-90 716 762)">finalize</text>
+        <!-- Stage 8 reads run-dir state (violet dashed, channel x=728) -->
+        <path d="M685 995 H728 V862 H735" fill="none" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ah-violet)"/>
+        <text x="722" y="930" fill="#a78bfa" font-size="6.5" text-anchor="middle" transform="rotate(-90 722 930)">reads</text>
 
         <!-- =========================================================
              INPUT
@@ -254,9 +259,9 @@
         <!-- S6 Test Execution -->
         <rect x="315" y="784" width="370" height="58" rx="6" fill="#0f172a"/>
         <rect x="315" y="784" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
-        <text x="500" y="805" fill="white" font-size="11" font-weight="600" text-anchor="middle">6 · Test Execution</text>
-        <text x="500" y="821" fill="#94a3b8" font-size="9" text-anchor="middle">qa-scenario-executor   (5 lanes by default)</text>
-        <text x="500" y="835" fill="#a78bfa" font-size="8" text-anchor="middle">→ scenarios/&lt;id&gt;/ · findings.jsonl</text>
+        <text x="500" y="805" fill="white" font-size="11" font-weight="600" text-anchor="middle">6 · Test Execution　⟨parallel + exploratory⟩</text>
+        <text x="500" y="821" fill="#94a3b8" font-size="9" text-anchor="middle">qa-scenario-executor · 5 lanes · C1–C4 channels</text>
+        <text x="500" y="835" fill="#a78bfa" font-size="8" text-anchor="middle">→ scenarios/&lt;id&gt;/attempts/&lt;gen&gt;/ · product_defects　(expanded below ↓)</text>
 
         <!-- S7 Knowledge Save -->
         <rect x="315" y="884" width="370" height="58" rx="6" fill="#0f172a"/>
@@ -337,9 +342,9 @@
         <text x="150" y="772" fill="#94a3b8" font-size="7" text-anchor="middle">AskUserQuestion · pauses loop</text>
         <text x="150" y="782" fill="#64748b" font-size="6.5" text-anchor="middle">--skip-confirm bypasses</text>
 
-        <!-- resume re-entry visual -->
-        <path d="M 150 1180 C 104 1090, 104 940, 150 868" fill="none" stroke="#34d399" stroke-width="1.4" stroke-dasharray="5,5" marker-end="url(#ah-emerald)"/>
-        <text x="118" y="1024" fill="#34d399" font-size="7.5" text-anchor="middle" transform="rotate(-90 118 1024)">↻ each stage re-enters via --resume</text>
+        <!-- resume re-entry: runs alongside the stage column, in the clear gap left of the phase band -->
+        <path d="M 287 1160 V 872" fill="none" stroke="#34d399" stroke-width="1.4" stroke-dasharray="5,5" marker-end="url(#ah-emerald)"/>
+        <text x="273" y="1016" fill="#34d399" font-size="7.5" text-anchor="middle" transform="rotate(-90 273 1016)">↻ each stage re-enters via --resume</text>
 
         <!-- =========================================================
              RIGHT — SHARED SERVICES (amber)
@@ -431,6 +436,186 @@
       </svg>
     </div>
 
+    <!-- Detail header -->
+    <div class="header" style="margin-top:2.5rem;">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1 style="font-size:1.2rem;">Stage 6 — Parallel Exploratory Execution (expanded)</h1>
+      </div>
+      <p class="subtitle">How the code runs: <code>runExecution</code> loops a batch → per-lane <code>qa-scenario-executor</code>s → adversarial probes + invariant oracle → fenced recovery + single-writer commit · skills/qa-browser-test/scripts/lib/</p>
+    </div>
+
+    <!-- Detail Diagram: Stage 6 expanded (code-accurate) -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 1010 555">
+        <defs>
+          <marker id="d-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker>
+          <marker id="d-rose" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 9 3, 0 6" fill="#fb7185"/></marker>
+          <marker id="d-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker>
+          <marker id="d-violet" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 9 3, 0 6" fill="#a78bfa"/></marker>
+          <marker id="d-cyan" markerWidth="9" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 9 3, 0 6" fill="#22d3ee"/></marker>
+          <pattern id="d-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <rect width="100%" height="100%" fill="url(#d-grid)"/>
+
+        <text x="505" y="18" fill="#cbd5e1" font-size="8" text-anchor="middle">Stage 6 expanded — select batch → assign lanes → fan out → per-lane exploratory channels → fenced recovery + single-writer commit, looped until no scenario is eligible</text>
+
+        <!-- ===== ORCHESTRATOR CONTROL ROW (runExecution) ===== -->
+        <line x1="324" y1="69" x2="346" y2="69" stroke="#fb923c" stroke-width="1.6" marker-end="url(#d-orange)"/>
+        <line x1="648" y1="69" x2="670" y2="69" stroke="#fb923c" stroke-width="1.6" marker-end="url(#d-orange)"/>
+
+        <rect x="24" y="34" width="300" height="70" rx="6" fill="#0f172a"/>
+        <rect x="24" y="34" width="300" height="70" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.4"/>
+        <text x="174" y="51" fill="white" font-size="9" font-weight="700" text-anchor="middle">① Select batch · runExecution</text>
+        <text x="34" y="66" fill="#94a3b8" font-size="7">resolveLaneCount(QA_BROWSER_LANES) · default 5</text>
+        <text x="34" y="77" fill="#94a3b8" font-size="7">eligible = pending/error · attempts &lt; cap · deps passed</text>
+        <text x="34" y="88" fill="#94a3b8" font-size="7">selectUnblockedBatch(testable, eligible, lanes)</text>
+        <text x="34" y="99" fill="#34d399" font-size="7">deps-passed ⇒ no intra-batch deps ⇒ safe concurrent</text>
+
+        <rect x="348" y="34" width="300" height="70" rx="6" fill="#0f172a"/>
+        <rect x="348" y="34" width="300" height="70" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.4"/>
+        <text x="498" y="51" fill="white" font-size="9" font-weight="700" text-anchor="middle">② Assign lanes · laneScheduler</text>
+        <text x="358" y="66" fill="#94a3b8" font-size="7">assignLanes(ids, lanes): round-robin (i % lanes)+1</text>
+        <text x="358" y="77" fill="#94a3b8" font-size="7">effectiveLanes = min(lanes, batch) — no idle lanes</text>
+        <text x="358" y="88" fill="#22d3ee" font-size="7">sessions qa-&lt;run&gt;-w1..wN · cap MAX_LANES = 5</text>
+
+        <rect x="672" y="34" width="314" height="70" rx="6" fill="#0f172a"/>
+        <rect x="672" y="34" width="314" height="70" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.4"/>
+        <text x="829" y="51" fill="white" font-size="9" font-weight="700" text-anchor="middle">③ Fan out · buildScenarioBatchManifest</text>
+        <text x="682" y="66" fill="#94a3b8" font-size="7">one fenced request / scenario → attempts/&lt;gen&gt;/</text>
+        <text x="682" y="77" fill="#94a3b8" font-size="7">pin QA_BROWSER_PW_SESSION + screenshot dir</text>
+        <text x="682" y="88" fill="#94a3b8" font-size="7">runWithSlidingWindow caps concurrency</text>
+        <text x="682" y="99" fill="#94a3b8" font-size="7">one scenario_start event per dispatch (attempt n)</text>
+
+        <!-- control -> lanes -->
+        <line x1="505" y1="104" x2="505" y2="118" stroke="#34d399" stroke-width="1.4" marker-end="url(#d-emerald)"/>
+
+        <!-- ===== PARALLEL LANES BAND ===== -->
+        <rect x="24" y="120" width="962" height="72" rx="6" fill="#0f172a"/>
+        <rect x="24" y="120" width="962" height="72" rx="6" fill="rgba(6, 78, 59, 0.30)" stroke="#34d399" stroke-width="1.4"/>
+        <text x="505" y="137" fill="white" font-size="9" font-weight="700" text-anchor="middle">Per-lane executors — qa-scenario-executor · ×N concurrent, one own browser per lane</text>
+        <rect x="40" y="148" width="92" height="30" rx="4" fill="rgba(6,78,59,0.5)" stroke="#34d399" stroke-width="1"/>
+        <text x="86" y="167" fill="#cbd5e1" font-size="8" text-anchor="middle">lane w1</text>
+        <rect x="142" y="148" width="92" height="30" rx="4" fill="rgba(6,78,59,0.5)" stroke="#34d399" stroke-width="1"/>
+        <text x="188" y="167" fill="#cbd5e1" font-size="8" text-anchor="middle">lane w2</text>
+        <rect x="244" y="148" width="92" height="30" rx="4" fill="rgba(6,78,59,0.5)" stroke="#34d399" stroke-width="1"/>
+        <text x="290" y="167" fill="#cbd5e1" font-size="8" text-anchor="middle">lane w3</text>
+        <rect x="346" y="148" width="92" height="30" rx="4" fill="rgba(6,78,59,0.5)" stroke="#34d399" stroke-width="1"/>
+        <text x="392" y="167" fill="#cbd5e1" font-size="8" text-anchor="middle">lane w4</text>
+        <rect x="448" y="148" width="92" height="30" rx="4" fill="rgba(6,78,59,0.5)" stroke="#34d399" stroke-width="1"/>
+        <text x="494" y="167" fill="#cbd5e1" font-size="8" text-anchor="middle">lane w5</text>
+        <text x="560" y="153" fill="#94a3b8" font-size="7">round-robin assignment · sliding-semaphore caps fan-out</text>
+        <text x="560" y="165" fill="#fbbf24" font-size="7">own browser · NO canonical save</text>
+        <text x="560" y="177" fill="#94a3b8" font-size="7">writes only scenarios/&lt;id&gt;/attempts/&lt;gen&gt;/{result, shots, usage}</text>
+
+        <!-- lanes -> channels -->
+        <line x1="505" y1="192" x2="505" y2="206" stroke="#a78bfa" stroke-width="1.3" stroke-dasharray="4,3"/>
+        <text x="505" y="212" fill="#cbd5e1" font-size="7.5" text-anchor="middle">each lane runs the scenario's literal steps (execute → verify → ≤2 recovery), then these exploratory channels ↓</text>
+
+        <!-- ===== EXPLORATORY CHANNELS (the falsify-the-feature core) ===== -->
+        <!-- C2 adversarial probes (emphasized) -->
+        <rect x="24" y="220" width="320" height="206" rx="6" fill="#0f172a"/>
+        <rect x="24" y="220" width="320" height="206" rx="6" fill="rgba(6, 78, 59, 0.36)" stroke="#34d399" stroke-width="1.7"/>
+        <text x="184" y="239" fill="#34d399" font-size="9.5" font-weight="700" text-anchor="middle">C2 · Adversarial probes</text>
+        <text x="34" y="256" fill="#64748b" font-size="7">executorProbes — run AFTER the primary operation:</text>
+        <text x="34" y="270" fill="#cbd5e1" font-size="7">• undo → redo → assert FULL restore</text>
+        <text x="34" y="281" fill="#94a3b8" font-size="7">      mismatch ⇒ product-defect candidate</text>
+        <text x="34" y="295" fill="#cbd5e1" font-size="7">• residual sweep of the SOURCE after move/delete</text>
+        <text x="34" y="306" fill="#94a3b8" font-size="7">      leftover copy ⇒ candidate</text>
+        <text x="34" y="320" fill="#cbd5e1" font-size="7">• config-dialog survival: open copied widget</text>
+        <text x="34" y="331" fill="#94a3b8" font-size="7">      config; assert it opens AND saves</text>
+        <text x="34" y="349" fill="#cbd5e1" font-size="7">known-gaps split: KEEP the affordance check,</text>
+        <text x="34" y="360" fill="#cbd5e1" font-size="7">DROP the global 'confirm &amp; STOP' → keep probing</text>
+        <text x="34" y="378" fill="#fbbf24" font-size="7">candidates report-only — never STOP the scenario</text>
+        <text x="34" y="400" fill="#64748b" font-size="6.5">renderC2ProbesBlock() injected into the executor prompt</text>
+        <text x="34" y="411" fill="#64748b" font-size="6.5">when the C3/probe signal is on (preflight-derived)</text>
+
+        <!-- C1 invariant oracle (emphasized) -->
+        <rect x="358" y="220" width="320" height="206" rx="6" fill="#0f172a"/>
+        <rect x="358" y="220" width="320" height="206" rx="6" fill="rgba(76, 29, 149, 0.28)" stroke="#a78bfa" stroke-width="1.7"/>
+        <text x="518" y="239" fill="#a78bfa" font-size="9.5" font-weight="700" text-anchor="middle">C1 · Invariant oracle</text>
+        <text x="368" y="256" fill="#64748b" font-size="7">invariantOracle — falsify, don't just confirm:</text>
+        <text x="368" y="270" fill="#cbd5e1" font-size="7">bind by operation_class:</text>
+        <text x="368" y="281" fill="#94a3b8" font-size="7">   deriveOperationClass(op) → bindInvariants(...)</text>
+        <text x="368" y="295" fill="#cbd5e1" font-size="7">runtime predicate (deriveRuntimePredicate):</text>
+        <text x="368" y="306" fill="#94a3b8" font-size="7">   always · co_copied · group_not_lone</text>
+        <text x="368" y="320" fill="#cbd5e1" font-size="7">evaluateRuntimeGate(pred, facts) — FAIL-CLOSED</text>
+        <text x="368" y="334" fill="#cbd5e1" font-size="7">gate holds → verify invariant text;</text>
+        <text x="368" y="345" fill="#94a3b8" font-size="7">   violation ⇒ candidate {inv_id, source:invariant}</text>
+        <text x="368" y="363" fill="#cbd5e1" font-size="7">gate fails → intent-only: NO assert, NO defect</text>
+        <text x="368" y="374" fill="#34d399" font-size="7">   (lone-selector control stays clean)</text>
+        <text x="368" y="396" fill="#64748b" font-size="6.5">bound invariants come from the run-dir invariants.json</text>
+        <text x="368" y="407" fill="#64748b" font-size="6.5">(QPO); empty ⇒ this block is omitted from the prompt</text>
+
+        <!-- C3 error channel -->
+        <rect x="694" y="220" width="292" height="206" rx="6" fill="#0f172a"/>
+        <rect x="694" y="220" width="292" height="206" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.4"/>
+        <text x="840" y="239" fill="#22d3ee" font-size="9.5" font-weight="700" text-anchor="middle">C3 · Error channel</text>
+        <text x="704" y="256" fill="#64748b" font-size="7">errorChannel — surface runtime faults:</text>
+        <text x="704" y="270" fill="#cbd5e1" font-size="7">watermark(ts) → act → read console + network</text>
+        <text x="704" y="281" fill="#94a3b8" font-size="7">   after the watermark (structured page.on)</text>
+        <text x="704" y="295" fill="#cbd5e1" font-size="7">dedupeSignals: collapse cross-channel dups</text>
+        <text x="704" y="309" fill="#cbd5e1" font-size="7">applyAllowlist: unknown KEPT; suppressions logged</text>
+        <text x="704" y="323" fill="#cbd5e1" font-size="7">classifyIntermittency: reproductions / attempts</text>
+        <text x="704" y="337" fill="#94a3b8" font-size="7">surviving signal ⇒ candidate (console | network)</text>
+        <text x="704" y="359" fill="#64748b" font-size="6.5">gated extra — persistence probe: scratch Save-As</text>
+        <text x="704" y="370" fill="#64748b" font-size="6.5">→ direct-Save, never the canonical object</text>
+        <text x="704" y="392" fill="#a78bfa" font-size="6.5">all channels emit report-only product-defect candidates;</text>
+        <text x="704" y="403" fill="#a78bfa" font-size="6.5">findings captured via bin/strategy-test-run capture-finding</text>
+
+        <!-- channels -> bottom -->
+        <line x1="505" y1="426" x2="505" y2="440" stroke="#fb923c" stroke-width="1.6" marker-end="url(#d-orange)"/>
+
+        <!-- ===== ORCHESTRATOR COMMIT / RECOVERY ROW ===== -->
+        <line x1="344" y1="480" x2="356" y2="480" stroke="#fb923c" stroke-width="1.6" marker-end="url(#d-orange)"/>
+        <line x1="658" y1="480" x2="670" y2="480" stroke="#fb923c" stroke-width="1.6" marker-end="url(#d-orange)"/>
+
+        <rect x="24" y="446" width="320" height="68" rx="6" fill="#0f172a"/>
+        <rect x="24" y="446" width="320" height="68" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.4"/>
+        <text x="184" y="464" fill="white" font-size="9" font-weight="700" text-anchor="middle">Fenced recovery · laneRecovery</text>
+        <text x="34" y="480" fill="#94a3b8" font-size="7">timeout → close lane + verify-gone via list</text>
+        <text x="34" y="491" fill="#fb7185" font-size="7">(NEVER kill-all) · fresh lane + generation++</text>
+        <text x="34" y="502" fill="#94a3b8" font-size="7">redispatch; only the current-gen attempt is promoted</text>
+
+        <rect x="358" y="446" width="300" height="68" rx="6" fill="#0f172a"/>
+        <rect x="358" y="446" width="300" height="68" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.4"/>
+        <text x="508" y="464" fill="white" font-size="9" font-weight="700" text-anchor="middle">Single-writer commit · atomicUnitCommit</text>
+        <text x="368" y="480" fill="#fbbf24" font-size="7">flock &lt;runDir&gt;/.commit.lock → fenced promote</text>
+        <text x="368" y="491" fill="#94a3b8" font-size="7">→ scenarios/&lt;id&gt;/result.json · merge defects</text>
+        <text x="368" y="502" fill="#94a3b8" font-size="7">finding_id identity · reconcile · aggregate usage</text>
+
+        <rect x="672" y="446" width="314" height="68" rx="6" fill="#0f172a"/>
+        <rect x="672" y="446" width="314" height="68" rx="6" fill="rgba(76, 29, 149, 0.30)" stroke="#a78bfa" stroke-width="1.4"/>
+        <text x="829" y="464" fill="#a78bfa" font-size="9" font-weight="700" text-anchor="middle">↺ next batch → Stage 7 / 8</text>
+        <text x="682" y="480" fill="#94a3b8" font-size="7">loop until no scenario is eligible</text>
+        <text x="682" y="491" fill="#94a3b8" font-size="7">product defects are report-only</text>
+        <text x="682" y="502" fill="#fbbf24" font-size="7">dedup ONLY at Stage 8/9 triage</text>
+
+        <!-- fenced-recovery feedback: recovery -> back into the parallel lanes -->
+        <path d="M 40 446 C 12 360, 12 240, 40 192" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#d-rose)"/>
+        <text x="20" y="320" fill="#fb7185" font-size="7" text-anchor="middle" transform="rotate(-90 20 320)">↺ redispatch (gen++)</text>
+
+        <!-- next-batch feedback: exit -> back to select batch -->
+        <path d="M 986 446 C 1006 320, 1006 150, 986 104" fill="none" stroke="#fb923c" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#d-orange)"/>
+        <text x="1000" y="290" fill="#fb923c" font-size="7" text-anchor="middle" transform="rotate(-90 1000 290)">↺ per batch (--resume)</text>
+
+        <!-- ===== LEGEND ===== -->
+        <rect x="24" y="530" width="16" height="10" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="46" y="539" fill="#94a3b8" font-size="8">orchestrator / lane executor</text>
+        <rect x="248" y="530" width="16" height="10" rx="2" fill="rgba(76, 29, 149, 0.30)" stroke="#a78bfa" stroke-width="1"/>
+        <text x="270" y="539" fill="#94a3b8" font-size="8">invariant oracle / state</text>
+        <rect x="438" y="530" width="16" height="10" rx="2" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+        <text x="460" y="539" fill="#94a3b8" font-size="8">error channel</text>
+        <line x1="592" y1="535" x2="608" y2="535" stroke="#fb923c" stroke-width="1.6" marker-end="url(#d-orange)"/>
+        <text x="614" y="539" fill="#94a3b8" font-size="8">stage flow / loop</text>
+        <line x1="760" y1="535" x2="776" y2="535" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4"/>
+        <text x="782" y="539" fill="#94a3b8" font-size="8">fenced recovery</text>
+      </svg>
+    </div>
+
     <!-- Info Cards -->
     <div class="cards">
       <div class="card">
@@ -477,11 +662,55 @@
           <li>• Screenshots pinned to <code>$QA_BROWSER_SCREENSHOT_DIR</code></li>
         </ul>
       </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot emerald"></div>
+          <h3>Parallel Lanes (round-robin)</h3>
+        </div>
+        <ul>
+          <li>• <code>resolveLaneCount(QA_BROWSER_LANES)</code> defaults to 5; <code>QA_BROWSER_PARALLEL=false</code> forces serial</li>
+          <li>• <code>selectUnblockedBatch</code> takes ≤N eligible (pending/error · under attempt cap · deps passed)</li>
+          <li>• A scenario is eligible only once its deps pass ⇒ no two in a batch depend on each other ⇒ safe to run concurrently</li>
+          <li>• <code>assignLanes</code> round-robins ids to <code>qa-&lt;run&gt;-w1..wN</code> (cap <code>MAX_LANES=5</code>); <code>effectiveLanes=min(N,batch)</code></li>
+          <li>• <code>runWithSlidingWindow</code> (sliding-semaphore) caps the actual fan-out</li>
+          <li>• Each request is fenced into <code>scenarios/&lt;id&gt;/attempts/&lt;gen&gt;/</code> with a pinned lane session</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
+          <h3>Adversarial Probes + Invariant Oracle</h3>
+        </div>
+        <ul>
+          <li>• <b>C2</b> (<code>executorProbes</code>): after the primary op — undo/redo→assert restore, residual sweep of source, config-dialog survival</li>
+          <li>• Known-gaps split: keep the affordance check, drop the global "confirm &amp; STOP" so the run keeps exploring</li>
+          <li>• <b>C1</b> (<code>invariantOracle</code>): bind by <code>operation_class</code> → runtime predicate (<code>always/co_copied/group_not_lone</code>) → <code>evaluateRuntimeGate</code> (fail-closed)</li>
+          <li>• Gate holds → verify invariant, violation ⇒ defect candidate (<code>inv_id</code>); gate fails → intent-only (no false defect)</li>
+          <li>• <b>C3</b> (<code>errorChannel</code>): watermark→read console+network→<code>dedupeSignals</code>→<code>applyAllowlist</code> (unknown kept)→intermittency</li>
+          <li>• Every channel is report-only and never STOPs the scenario</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot rose"></div>
+          <h3>Fenced Recovery &amp; Single Writer</h3>
+        </div>
+        <ul>
+          <li>• <code>laneRecovery.closeAndVerifyGone</code>: timeout → close lane, confirm gone via <code>list</code> (never <code>kill-all</code>)</li>
+          <li>• Fresh lane + <code>generation++</code> → redispatch into <code>attempts/&lt;gen+1&gt;/</code>; only the current-gen attempt is promoted</li>
+          <li>• <code>atomicUnitCommit</code> under <code>flock &lt;runDir&gt;/.commit.lock</code>; per-scenario findings/product_defects merged</li>
+          <li>• Product defects are report-only; fingerprinted + redacted; dedup ONLY at Stage 8/9 triage</li>
+          <li>• Loop the next batch until none eligible, then continue to Stage 7/8</li>
+        </ul>
+      </div>
     </div>
 
     <!-- Footer -->
     <p class="footer">
-      qa-browser-test • 10-stage browser QA execution pipeline • skills/qa-browser-test/SKILL.md • generated 2026-06-13
+      qa-browser-test • 10-stage browser QA execution pipeline • Stage 6 parallel exploratory execution (expanded) • skills/qa-browser-test/SKILL.md • generated 2026-06-13
     </p>
   </div>
 

@@ -1,6 +1,7 @@
 ---
 name: qa-object-creator
 description: Creates test objects (reports, dashboards, prompts, etc.) in the test environment using playwright-cli and the strategy-test skill
+model: opus
 tools:
   - Read
   - Bash

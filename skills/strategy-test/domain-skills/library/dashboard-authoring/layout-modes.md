@@ -1,6 +1,13 @@
 **Purpose:** Library 26.07 — free-form vs responsive (automatic) layout per page and per panel: how to toggle, what survives save+reopen, and which DOM signals are authoritative.
 **Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./groups.md](./groups.md), [./panel-stack.md](./panel-stack.md), [./pages-and-chapters.md](./pages-and-chapters.md), [./verification.md](./verification.md), [./insert-toolbar.md](./insert-toolbar.md)
+## Free-form per-member positioning (both percentage and pixel) of a Copy-Group-to-New-Page result survives Save+Reload BIT-EXACT in Library 26.07; the per-widget oracle is the box instance's _currentLayout (px strings) + _currentLayoutOriginal (floats), with percentage = float/panelRect-dimension.
 
+```text
+const w=window.mstrmojo.all[domId]; w._currentLayout; w._currentLayoutOriginal; // panelRect = ug.closest('.mstrmojo-VIDocRelativePanel').getBoundingClientRect()
+```
+
+Why: Gives future free-form persistence scenarios a machine-readable, bit-exact oracle for the percentage+pixel pair without scrolling the Format pane. Confirms scenario-72 P1 (free-form positioning survives save+reload) PASSES in the 26.07 xverify-0613b build.
+Evidence: Copy Group (G7_1, 5-member with-selector freeform group) -> New Page on a scratch copy of QA-BCED4819-TestBench, then File-menu Save + full server reload. Each copied member box exposes its resolved free-form geometry on the widget instance (window.mstrmojo.all[domId]._currentLayout = {top/left/width/height in px-strings} and ._currentLayoutOriginal = {same as floats}). Derived percentage = float / panel-rect dimension * 100. Pre-save vs post-reload were identical to full float precision: e.g. copied VIBox top=28.4375px(2.9871%) left=20.171875px(1.9913%) width=464.13848684210524px(45.8182%) height=418.0357142857141px(43.9113%); FilterBox left=514.5802631578945px(50.7977%); ImageBox top=208.95292207792204px(21.9488%); all 5 members and their fresh-UUID unit keys matched bit-exact across reload.
 ## PAGE free-form toggle — in the toolbar "more" (⋮) overflow menu (NOT a standalone button on tec-l-1183620 26.07)
 
 There is NO right-click "Switch Layout" menu in Library 26.07 (that path exists only in BI Web). The

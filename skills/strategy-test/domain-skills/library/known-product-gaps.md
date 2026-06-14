@@ -13,7 +13,14 @@ When a QA executor encounters a scenario whose widget + operation matches one of
 For full prose context on each gap see `selector-catalog.md` (§ "Product gaps confirmed in Library 26.07").
 
 ---
+## No `_DocSelectorActions` mixin exists on DocModel in 26.07; the analogous mixin is `_DocActionSelector` and its 3 orchestrator methods are NOT exposed on DocModel.
 
+```text
+('_DocSelectorActions' in mstrmojo) === false; mstrmojo._DocActionSelector._mixinName === 'mstrmojo._DocActionSelector'; ['onCommit','onDiscard','onRecalculate'].every(n => typeof mstrmojo.DocModel.prototype[n] !== 'function') === true
+```
+
+Why: Scenario-40 asserts a new selector mixin _DocSelectorActions exposes three orchestrator methods on DocModel. This build neither has that mixin name nor exposes those methods on DocModel — future engine-verify runs should probe `_DocActionSelector` and check the selector widget model prototype, not DocModel.
+Evidence: Live JS eval on QA-BCED4819-TestBench (26.07, tec-l-1183620) in design mode. `'_DocSelectorActions' in mstrmojo` => false. The only selector-action mixin present is `mstrmojo._DocActionSelector` (_mixinName='mstrmojo._DocActionSelector'), whose three orchestrator-style methods onCommit/onDiscard/onRecalculate are functions on the MIXIN object but are absent on DocModel.prototype (DocModel.prototype[onCommit|onDiscard|onRecalculate] all typeof !== function; DocModel.mixins is none).
 ## GAP-2607-SELECTOR-FORMAT-UI
 
 | Field | Value |
