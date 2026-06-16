@@ -3,9 +3,6 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-vi.mock('../lib/xfCatalogPreflight.mjs', () => ({
-  reindexXfCatalog: vi.fn(() => { throw new Error('preflight must not be called when audit is disabled') }),
-}))
 
 import { runPhase4_5 } from '../lib/runPhase4_5.mjs'
 

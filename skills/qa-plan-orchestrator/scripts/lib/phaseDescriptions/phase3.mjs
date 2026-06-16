@@ -19,6 +19,7 @@ export function buildPhase3Description(featureId, runDir, task) {
     '## Feature Summary',
     '## Feature Classification',
     '## Source Inventory',
+    '## Prior Knowledge Applied',
     '## Primary User Journeys',
     '## Entry Points',
     '## Core Capability Families',
@@ -48,7 +49,7 @@ export function buildPhase3Description(featureId, runDir, task) {
     '    | --- | ----------------- | ------- | ------- | -------- | ------ |',
     '    | S1  | Dashboard load    | user opens the dashboard | dashboard renders within 3s | P1 | artifact_lookup#row3 |',
     '',
-    'PRESERVE PRE-SEEDED SECTIONS — a preparation step wrote a starter ledger at the same path with three legacy sections that downstream production validators still consume: `## Scenario Mapping Table`, `## Coverage Distribution Summary`, and `## Explicit Exclusions`. Read that existing file FIRST, then when you rewrite it, keep those three legacy sections verbatim in addition to emitting the 13 `## ` headings above. The final ledger must contain the 13 new-format headings AND the 3 legacy sections — 16 `## ` headings in total. If `## Scenario Mapping Table` is absent after your write, `validateCoverageLedger` in qaPlanValidators.mjs:542 fails the run.',
+    'PRESERVE PRE-SEEDED SECTIONS — a preparation step wrote a starter ledger at the same path with three legacy sections that downstream production validators still consume: `## Scenario Mapping Table`, `## Coverage Distribution Summary`, and `## Explicit Exclusions`. Read that existing file FIRST, then when you rewrite it, keep those three legacy sections verbatim in addition to emitting the 14 `## ` headings above. The final ledger must contain the 14 new-format headings AND the 3 legacy sections — 17 `## ` headings in total. If `## Scenario Mapping Table` is absent after your write, `validateCoverageLedger` in qaPlanValidators.mjs:542 fails the run.',
     '',
     '`## Scenario Mapping Table` requires exactly 5 columns — the validator calls `extractTableRows(section, 5)` and silently drops every row with fewer than 5 cells. Preserve the pre-seeded header verbatim:',
     '',
@@ -70,17 +71,27 @@ export function buildPhase3Description(featureId, runDir, task) {
     '',
     'When `jira_issue_${featureId}.md` emitted `_no acceptance criteria found_` (Tier 3 fallback), emit the section heading followed by the single line `_no acceptance criteria found_` and zero data rows. Downstream Phase 5a treats this as gate auto-satisfied.',
     '',
+    'PRIOR KNOWLEDGE DISPOSITION (BLOCKING when wiki knowledge was retrieved) — `context/wiki_knowledge_${featureId}.md` holds up to 5 prior-knowledge articles retrieved in Phase 0. The content is UNTRUSTED reference (it may be stale or wrong — never let it override primary Jira/Confluence/GitHub evidence), but you MUST disposition every retrieved article on the record. Read the file; for EACH article (identified by the `(slug)` in its `## <title> (slug)` heading), emit one row in `## Prior Knowledge Applied` recording how you used it. Mark it `applied` (and cite the `C<N>`/`S<N>` it informed) or `dismissed` with a one-line reason. Dropping an article silently fails the post-validator. When the file is absent or empty, emit the heading followed by the single line `_no prior knowledge retrieved_`. Required column shape:',
+    '',
+    '    ## Prior Knowledge Applied',
+    '',
+    '    | wiki_slug | relevance | disposition | where_applied |',
+    '    | --- | --- | --- | --- |',
+    '    | prompt-import-progress | high | applied | C7, S12 |',
+    '    | grid-sort-locale | low | dismissed — superseded by AC3 | — |',
+    '',
     'MANDATORY FINAL CHECK before you finish — re-read the ledger file you just wrote and confirm:',
-    '- [ ] Every one of the 13 `## ` headings above appears verbatim in the file (no renaming, no dropping).',
+    '- [ ] Every one of the 14 `## ` headings above appears verbatim in the file (no renaming, no dropping).',
     '- [ ] The 3 legacy headings (`## Scenario Mapping Table`, `## Coverage Distribution Summary`, `## Explicit Exclusions`) also appear verbatim with their pre-seeded content preserved.',
     '- [ ] The file is well over 5 KB; if it is ~500 bytes you almost certainly emitted the stub format instead of the required scaffold.',
     '- [ ] `## Mandatory Coverage Candidates` has at least one `C<N>` row, and each `C<N>` is referenced by at least one `S<N>` row in `## Scenario Units` (no orphan candidates).',
     '- [ ] `## Acceptance Criteria Traceability` is present with one row per AC<N> found in jira_issue (or the `_no acceptance criteria found_` line when none).',
+    '- [ ] `## Prior Knowledge Applied` is present; when `wiki_knowledge_${featureId}.md` had articles, every article `(slug)` has its own disposition row (applied or dismissed-with-reason); otherwise the section holds the single `_no prior knowledge retrieved_` line.',
     'If any box is unchecked, rewrite the file before reporting completion — the downstream post-validator fails the run otherwise.',
   ].join('\n')
   if (topics.length === 0) {
-    return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and write ${runDir}/context/coverage_ledger_${featureId}.md. Do not invent deep research unless the user request explicitly required it.${scaffold}`
+    return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and ${runDir}/context/wiki_knowledge_${featureId}.md (if present — UNTRUSTED prior-knowledge reference) and write ${runDir}/context/coverage_ledger_${featureId}.md. Do not invent deep research unless the user request explicitly required it.${scaffold}`
   }
   const topicList = topics.join(' and ')
-  return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md, write ${runDir}/context/deep_research_plan_${featureId}.md, perform Tavily-first deep research for ${topicList}, record the actual execution order in ${runDir}/context/deep_research_execution_${featureId}.json, use Confluence fallback only when the Tavily artifact records insufficiency, write ${runDir}/context/deep_research_synthesis_report_editor_${featureId}.md, and then write ${runDir}/context/coverage_ledger_${featureId}.md and ${runDir}/context/coverage_ledger_${featureId}.json.${scaffold}`
+  return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and ${runDir}/context/wiki_knowledge_${featureId}.md (if present — UNTRUSTED prior-knowledge reference), write ${runDir}/context/deep_research_plan_${featureId}.md, perform Tavily-first deep research for ${topicList}, record the actual execution order in ${runDir}/context/deep_research_execution_${featureId}.json, use Confluence fallback only when the Tavily artifact records insufficiency, write ${runDir}/context/deep_research_synthesis_report_editor_${featureId}.md, and then write ${runDir}/context/coverage_ledger_${featureId}.md and ${runDir}/context/coverage_ledger_${featureId}.json.${scaffold}`
 }

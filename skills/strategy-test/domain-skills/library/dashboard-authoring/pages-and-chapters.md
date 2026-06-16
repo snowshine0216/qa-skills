@@ -1,5 +1,5 @@
 **Purpose:** Library 26.07 — chapter/page management during authoring, the new-page free-form reset gotcha, the sidebar swap to TOC after add-page/add-chapter, and the view-mode TOC dropdown for navigation.
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./layout-modes.md](./layout-modes.md), [./insert-toolbar.md](./insert-toolbar.md), [./verification.md](./verification.md)
+**Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./layout-modes.md](./layout-modes.md), [./insert-toolbar.md](./insert-toolbar.md), [./verification.md](./verification.md)
 
 ## Add Chapter / Add Page — authoring-toolbar buttons
 

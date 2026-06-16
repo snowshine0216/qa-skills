@@ -153,7 +153,7 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     try {
       const agent = await buildSinglePhaseAgent('phase3', 'FEAT-LEDGER', dir, {})
       expect(agent.prompt).toContain('MANDATORY FINAL CHECK')
-      expect(agent.prompt).toContain('Every one of the 13 `## ` headings')
+      expect(agent.prompt).toContain('Every one of the 14 `## ` headings')
       expect(agent.prompt).toContain('no orphan candidates')
     } finally {
       await rm(dir, { recursive: true, force: true })

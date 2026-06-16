@@ -1,5 +1,5 @@
 **Purpose:** Working with filters and the Filter Panel in the Library dossier editor — inserting in-canvas filters, enabling the Filter Panel sidebar, binding attributes, and configuring the Search Box selector style with Allow Multiple Selections / Allow Instant Search.
-**Related:** [./dashboard-authoring.md](./dashboard-authoring.md), [./search-box-selector.md](./search-box-selector.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md), [../../interaction-skills/dropdowns.md](../../interaction-skills/dropdowns.md)
+**Related:** [./dashboard-authoring/README.md](./dashboard-authoring/README.md), [./search-box-selector.md](./search-box-selector.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md), [../../interaction-skills/dropdowns.md](../../interaction-skills/dropdowns.md)
 **Cross-surface rules (read FIRST):**
 - [../_shared/selector-recipe.md](../_shared/selector-recipe.md) — selector creation is a 4-step recipe; verify via API
 - [../_shared/drag-drop-failure.md](../_shared/drag-drop-failure.md) — drag → pixel-mouse → ask user; do not loop

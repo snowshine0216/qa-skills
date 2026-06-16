@@ -3,9 +3,6 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-vi.mock('../lib/xfCatalogPreflight.mjs', () => ({
-  reindexXfCatalog: vi.fn(async () => ({ ok: true, command: 'noop', exitCode: 0, stdoutExcerpt: '' })),
-}))
 vi.mock('../../../../lib/wiki-retrieval.mjs', () => ({
   loadRelevantKnowledge: vi.fn(async () => ({ articles: [], rejectedArticles: [], warnings: [], status: 'ok' })),
 }))

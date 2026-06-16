@@ -1,5 +1,5 @@
 **Purpose:** Creating and configuring a Search Box selector widget (Element/Value Filter with Style = Search Box) in the Library dossier editor — inserting the widget, binding an attribute, and configuring Allow Multiple Selections / Allow Instant Search.
-**Related:** [./filter-panel.md](./filter-panel.md), [./dashboard-authoring.md](./dashboard-authoring.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md)
+**Related:** [./filter-panel.md](./filter-panel.md), [./dashboard-authoring/README.md](./dashboard-authoring/README.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md)
 
 > **Selector vs Filter Panel** — a Search Box selector is a standalone filter *widget* placed on the dossier canvas (or inside a panel). It is not the same as the Filter Panel sidebar. The Filter Panel is a separate sidebar container. This file covers the widget itself. See [filter-panel.md](./filter-panel.md) to add a widget into the sidebar.
 
@@ -25,7 +25,7 @@ The Style combobox stays disabled until an attribute is bound. All configuration
 
 **Step 1 — Ensure a dataset is available:**
 
-If the dossier has no dataset yet, add one first (see [dashboard-authoring.md](./dashboard-authoring.md) § Add dataset).
+If the dossier has no dataset yet, add one first (see [dashboard-authoring/create-flow.md](./dashboard-authoring/create-flow.md) § "Attach a dataset").
 
 **Step 2 — Drag the attribute onto the widget:**
 

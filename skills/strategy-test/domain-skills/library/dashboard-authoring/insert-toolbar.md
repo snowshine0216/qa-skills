@@ -1,5 +1,5 @@
 **Purpose:** Library 26.07 authoring-toolbar inventory — full `data-feature-id` list, submenu vs single-click patterns, the selection-context insert rule, and per-widget insertion specifics (Text, Shape, Image, KPI, Visualization gallery).
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./layout-modes.md](./layout-modes.md), [./panel-stack.md](./panel-stack.md), [./groups.md](./groups.md), [../selector-catalog.md](../selector-catalog.md), [../_shared/visualization-catalog.md](../../_shared/visualization-catalog.md)
+**Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./layout-modes.md](./layout-modes.md), [./panel-stack.md](./panel-stack.md), [./groups.md](./groups.md), [../selector-catalog.md](../selector-catalog.md), [../_shared/visualization-catalog.md](../../_shared/visualization-catalog.md)
 
 ## Toolbar inventory
 

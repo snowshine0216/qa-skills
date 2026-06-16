@@ -1,5 +1,5 @@
 **Purpose:** What BI Web Design Mode cannot author — fixtures that must be pre-created via Workstation or REST. Includes the verify-only recipe for zero-attribute user hierarchies.
-**Related:** [./report-authoring.md](./report-authoring.md), [./dashboard-authoring.md](./dashboard-authoring.md), [../workstation/README.md](../workstation/README.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
+**Related:** [./report-authoring.md](./report-authoring.md), [./dashboard-authoring.md](./dashboard-authoring.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
 
 ## Fixture limitations — what BI Web Design Mode cannot author
 

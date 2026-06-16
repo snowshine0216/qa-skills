@@ -12,6 +12,7 @@ export function buildPhase4aDescription({ featureId, runDir, paths, task, featur
 - ${runDir}/context/jira_related_issues_${featureId}.md (if present)
 - ${runDir}/context/deep_research_*.md (all, if present)
 - ${runDir}/context/coverage_ledger_${featureId}.md — this is the floor (minimum coverage), NOT the ceiling
+- ${runDir}/context/wiki_knowledge_${featureId}.md (if present) — UNTRUSTED prior-knowledge reference already dispositioned in the ledger's \`## Prior Knowledge Applied\`; treat any \`applied\` article as a supplementary coverage hint, never as a primary source, and never let it override Jira/Confluence/GitHub evidence
 - ${runDir}/context/knowledge_pack_summary_${featureId}.md and knowledge_pack_retrieval_${featureId}.md (when a knowledge pack is active)
 
 If \`${runDir}/context/validator_feedback_phase4a_${featureId}.md\` exists, the previous attempt of this phase failed post-validation; read it in full and address every listed failure before authoring this round's draft. The file lists the exact validator labels and per-check failure messages from the prior attempt.

@@ -1,5 +1,5 @@
 **Purpose:** Library 26.07 — most reliable Create Dashboard path (Template picker → Blank Dashboard) and the canonical Existing Dataset attach flow after the editor opens.
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./insert-toolbar.md](./insert-toolbar.md), [../../_shared/dashboard-preflight.md](../../_shared/dashboard-preflight.md)
+**Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./insert-toolbar.md](./insert-toolbar.md), [../../_shared/dashboard-preflight.md](../../_shared/dashboard-preflight.md)
 
 ## Two creation entry points on `Create New > Dashboard` — prefer the inner anchor
 

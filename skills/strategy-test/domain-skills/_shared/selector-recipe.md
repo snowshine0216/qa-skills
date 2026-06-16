@@ -24,6 +24,6 @@ A selector that's been inserted (Step 1) and bound (Step 2) but never linked (St
 ## Used by
 - [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md)
 - [../bi-web/filter-panel.md](../bi-web/filter-panel.md)
-- [../library/dashboard-authoring.md](../library/dashboard-authoring.md)
+- [../library/dashboard-authoring/README.md](../library/dashboard-authoring/README.md)
 - [../library/filter-panel.md](../library/filter-panel.md)
 - [../library/search-box-selector.md](../library/search-box-selector.md)

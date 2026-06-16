@@ -163,7 +163,7 @@ function buildRetryCommand(source, runKey) {
   return `bash skills/strategy-knowledge/scripts/run.sh compile --source ${source} --run ${runKey}`
 }
 
-export async function writeFusedArticle({ knowledgeDir, target, fusedLlmOutput, sourcesToArchive = [] }) {
+export async function writeFusedArticle({ knowledgeDir, target, fusedLlmOutput, sourcesToArchive = [], status = 'draft' }) {
   const cleaned = stripCodeFences(fusedLlmOutput)
   const validation = validateAndPrepareArticle(cleaned)
   if (!validation.ok) {
@@ -174,7 +174,9 @@ export async function writeFusedArticle({ knowledgeDir, target, fusedLlmOutput, 
     return { error: 'Fused article frontmatter is missing created_at — must be preserved from existing article.' }
   }
   const cleanFm = whitelistFrontmatter(frontmatter)
-  cleanFm.status = 'draft'
+  // Default 'draft' preserves fuse back-compat; promote passes 'reviewed' to fold
+  // the draft into the canonical (reviewed) knowledge base.
+  cleanFm.status = status === 'reviewed' ? 'reviewed' : 'draft'
   const targetDir = join(knowledgeDir, target.type)
   mkdirSync(targetDir, { recursive: true })
   const articlePath = join(targetDir, `${target.slug}.md`)

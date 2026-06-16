@@ -45,6 +45,7 @@ import {
   getAdvisorySection,
   validateCoveragePreservationAudit,
   validateCoverageLedger,
+  validatePriorKnowledgeApplied,
   validateDraftCoveragePreservation,
   validateCheckpointAudit,
   validateCheckpointDelta,
@@ -81,6 +82,8 @@ import {
   getDisallowedToolsForFamily,
 } from './promptBuilders.mjs'
 import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
+import { resolveBridge } from '../../../../lib/spawn-bridge.mjs'
+import { isKnowledgePromoteEnabled } from './knowledgePromoteEnv.mjs'
 import { copyFixtures, loadManifest, validateManifest } from './evalFixtures.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
@@ -383,6 +386,68 @@ export function applySeedConfluenceUrl(task, rawEnvValue) {
   if (!task.seed_confluence_url) task.seed_confluence_url = envConfluenceUrl
 }
 
+// In-process catalog rebuild (no subprocess). Returns the indexed article count.
+export async function reindexKnowledgeCatalog(knowledgeDir) {
+  const { buildCatalog } = await import('../../../strategy-knowledge/scripts/lib/catalogBuilder.mjs')
+  const { writeCatalogAndIndex } = await import('../../../strategy-knowledge/scripts/lib/catalogWriter.mjs')
+  const { catalog } = await buildCatalog(knowledgeDir)
+  writeCatalogAndIndex(knowledgeDir, catalog)
+  return catalog.entries.length
+}
+
+// Phase 0 (Fix 1): reindex the knowledge catalog and promote pending domain/
+// operational drafts into the reviewed base BEFORE wiki retrieval, so this run
+// reads a freshly curated KB. Replaces the former Phase 4.5 reindex preflight.
+//
+// Reindex is always best-effort and non-fatal. Promotion dispatches the
+// qa-wiki-compiler subagent, so it runs only under SPAWN_BRIDGE=orchestrator
+// (skipped in tests / inline bridges) and can be disabled via
+// STRATEGY_KNOWLEDGE_AUTO_PROMOTE=false. A mergeable draft makes runSingleAgent
+// throw OrchestratorSpawnSignal (relayed as SPAWN_MANIFEST; applied on --resume).
+export async function refreshAndPromoteKnowledge(featureId, runDir) {
+  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+  const knowledgeDir = process.env.KNOWLEDGE_DIR || join(repoRoot, 'knowledge')
+  if (!(await fileExists(knowledgeDir))) return
+
+  try {
+    const count = await reindexKnowledgeCatalog(knowledgeDir)
+    console.log(`[wiki] Reindexed knowledge catalog (${count} articles)`)
+  } catch (err) {
+    console.log(`[wiki] Reindex skipped: ${err.message}`)
+    return
+  }
+
+  if (!isKnowledgePromoteEnabled(process.env) || resolveBridge() !== 'orchestrator') return
+
+  const { runPromotePass, buildPromoteManifest, applyPromotion } =
+    await import('../../../strategy-knowledge/scripts/lib/promote.mjs')
+
+  // One spawn/resume per mergeable draft; novel drafts are flipped in place each pass.
+  for (;;) {
+    const nowIso = new Date().toISOString()
+    const pass = await runPromotePass({ knowledgeDir, nowIso })
+    for (const slug of pass.flipped) console.log(`[wiki] Promoted novel draft to reviewed: ${slug}`)
+    for (const warn of pass.errors) console.log(`[wiki] Promote warning: ${warn}`)
+    if (!pass.pending) break
+
+    const { draft, target } = pass.pending
+    const { prompt, outputFile } = buildPromoteManifest({ knowledgeDir, draft, target, nowIso })
+    // Throws OrchestratorSpawnSignal under the orchestrator bridge when the merge
+    // output is not yet present; returns the completed output once --resume re-enters.
+    await runSingleAgent(`promote-${draft.slug}`, prompt, outputFile, {
+      phaseId: 'phase0', agentName: 'qa-wiki-compiler', timeout: 90_000,
+    })
+    const llmOutput = await readFile(outputFile, 'utf8')
+    const applied = await applyPromotion({ knowledgeDir, target, draft, llmOutput })
+    if (applied.error) {
+      console.log(`[wiki] Promote apply failed (${draft.slug}): ${applied.error}`)
+      break
+    }
+    console.log(`[wiki] Promoted draft '${draft.slug}' into reviewed '${target.slug}'`)
+    try { await reindexKnowledgeCatalog(knowledgeDir) } catch { break }
+  }
+}
+
 async function runPhase0(featureId, runDir) {
   const fixtureDir = process.env.EVAL_FIXTURES_DIR
   if (fixtureDir) {
@@ -414,6 +479,12 @@ async function runPhase0(featureId, runDir) {
   const requestedSources = normalizeRequestedSourceFamilies(task.requested_source_families).length > 0
     ? normalizeRequestedSourceFamilies(task.requested_source_families)
     : ['jira']
+
+  // Catalog refresh + draft promotion BEFORE wiki retrieval, so this run reads a
+  // freshly reindexed and promoted knowledge base. Replaces the former Phase 4.5
+  // reindex preflight. May throw OrchestratorSpawnSignal (relayed as SPAWN_MANIFEST)
+  // when a draft needs an LLM merge — that propagates by design.
+  await refreshAndPromoteKnowledge(featureId, runDir)
 
   // Wiki knowledge retrieval (non-fatal)
   try {
@@ -466,6 +537,7 @@ async function runPhase0(featureId, runDir) {
       )
       run.wiki_knowledge_loaded_at = new Date().toISOString()
       run.wiki_knowledge_article_count = wikiKnowledge.articles.length
+      run.wiki_knowledge_slugs = wikiKnowledge.articles.map((a) => a.slug).filter(Boolean)
       console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} articles for ${featureId}`)
     } else {
       console.log(`[wiki] No relevant knowledge found for ${featureId}`)
@@ -835,6 +907,11 @@ async function postValidatePhase3(featureId, runDir, state) {
   const ledgerPath = join(runDir, 'context', `coverage_ledger_${featureId}.md`)
   const content = await readRequiredText(ledgerPath)
   assertValidation(validateCoverageLedger(content), 'coverage ledger')
+  // Fix 2 gate: every wiki article retrieved in Phase 0 must be dispositioned
+  // in the ledger's `## Prior Knowledge Applied` section. Inert when none were
+  // retrieved (empty slug list).
+  const wikiSlugs = Array.isArray(state.run?.wiki_knowledge_slugs) ? state.run.wiki_knowledge_slugs : []
+  assertValidation(validatePriorKnowledgeApplied(content, wikiSlugs), 'prior knowledge applied')
   const researchValidation = await validateDeepResearchArtifacts(featureId, runDir, state.task)
   if (!researchValidation.ok) {
     throw new Error(researchValidation.failures.join('; '))

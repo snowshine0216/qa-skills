@@ -24,7 +24,7 @@ Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases
 
 | Phase | Name | Description |
 |-------|------|-------------|
-| 0 | Runtime Setup | Load task state, retrieve wiki knowledge, write runtime setup artifacts |
+| 0 | Runtime Setup | Reindex knowledge catalog + promote pending drafts, load task state, retrieve wiki knowledge, write runtime setup artifacts |
 | 1 | Evidence Gathering | Spawn source-family agents (Jira, Confluence, GitHub, Figma) in parallel |
 | 2 | Artifact Index | Build artifact lookup table from context directory |
 | 3 | Coverage Mapping | Generate coverage ledger from evidence artifacts |
@@ -138,7 +138,23 @@ The orchestrator reads from and writes to the `strategy-knowledge` wiki. See
 In Phase 0, `runPhase.mjs` calls `loadRelevantKnowledge()` from `lib/wiki-retrieval.mjs`
 using query texts derived from `feature_id` and `deep_research_topics`. Up to 5 matching
 articles are rendered into `context/wiki_knowledge_<FEATURE_ID>.md` with an `UNTRUSTED`
-header. Downstream phases (4a/4b/5a) can reference this file as supplementary context.
+header. The retrieved slugs are recorded in `run.json` as `wiki_knowledge_slugs`.
+
+Consumption is **gated, not optional**: Phase 3 must disposition every retrieved article
+in a `## Prior Knowledge Applied` section of the coverage ledger (one row per slug, marked
+`applied` with `C<N>`/`S<N>` refs or `dismissed` with a reason). `validatePriorKnowledgeApplied`
+fails the phase (re-spawn) if a retrieved slug has no row — so the wiki can be *dismissed* on
+its merits (it stays UNTRUSTED) but never silently ignored. Phases 4a/4b/5a read the file as
+advisory supplementary input thereafter, and its influence flows forward into `qa_plan_final.md`.
+
+### Catalog reindex + draft promotion (Phase 0, before retrieval)
+
+Before retrieving, Phase 0 reindexes the knowledge catalog in-process and — under
+`SPAWN_BRIDGE=orchestrator` — promotes pending `draft` domain/operational articles into the
+reviewed base (novel drafts flipped in place; mergeable drafts fused into a related reviewed
+article via the `qa-wiki-compiler` subagent, then archived). This replaces the former Phase 4.5
+reindex preflight, so the whole run reads a freshly reindexed and curated base. Disable with
+`STRATEGY_KNOWLEDGE_AUTO_PROMOTE=false`. `cross_functional` (XF) articles are never promoted.
 
 Logs:
 - `[wiki] Loaded N articles for <FEATURE_ID>` — articles found
@@ -183,10 +199,13 @@ Retrieval falls through silently.
 
 Phase 4.5 (cross-functional audit) runs by default for every QA plan run:
 
-- **Default-on.** With `FQPO_XF_AUDIT_ENABLED` unset, Phase 4.5 reindexes the
-  knowledge catalog, retrieves cross-functional patterns from
-  `knowledge/cross_functional/`, projects them into auditor-ready reservoir
-  entries, and dispatches `qa-xf-auditor`.
+- **Default-on.** With `FQPO_XF_AUDIT_ENABLED` unset, Phase 4.5 retrieves
+  cross-functional patterns from `knowledge/cross_functional/`, projects them
+  into auditor-ready reservoir entries, and dispatches `qa-xf-auditor`. The
+  catalog is reindexed once in Phase 0 (Phase 4.5 no longer runs its own
+  reindex preflight); `retrieve()` still performs an in-process staleness
+  rebuild as a backstop, and a genuinely unavailable catalog surfaces as
+  `reservoir_status: failed` (source `retrieval_returned_unavailable`).
 - **One-shot opt-out:** `--no-xf-audit` disables Phase 4.5 for a single run
   (sets `FQPO_XF_AUDIT_DISABLED_BY_CLI=true`).
 - **Global opt-out:** `FQPO_XF_AUDIT_ENABLED=false` disables Phase 4.5 across

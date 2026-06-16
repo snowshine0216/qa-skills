@@ -1,13 +1,16 @@
 **Purpose:** Library 26.07 — durable DOM signals for post-author and post-reopen verification: in-DOM vs visible counts, user-group counts, per-widget membership, filter has-targets, vis-as-filter source, and the Invalid-URL probe for stale object IDs.
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./layout-modes.md](./layout-modes.md), [./groups.md](./groups.md), [./panel-stack.md](./panel-stack.md), [./pages-and-chapters.md](./pages-and-chapters.md), [../selector-catalog.md](../selector-catalog.md)
-## Copied group identity (group node W-UUID + members' rk) AND per-member percentage|pixel positioning persist byte-identical across Save/close/reopen from a fresh model
+**Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./layout-modes.md](./layout-modes.md), [./groups.md](./groups.md), [./panel-stack.md](./panel-stack.md), [./pages-and-chapters.md](./pages-and-chapters.md), [../selector-catalog.md](../selector-catalog.md)
+
+## Copied-group identity + positioning persist across save/reopen
+
+A Copy-Group's fresh group identity (group node W-UUID) and every member's percentage|pixel positioning survive Save → close → reopen byte-identical. Model-level reopen oracle (more robust than DOM member counts):
 
 ```text
-const dm=mstrmojo.all['mstr77']; const cur=dm.defn.layouts.find(l=>l.k===dm.currlaykey); const u=cur.units; /* group node = type-9 W-key with 5 leaf members types {102,106,107,111,521}; members wrap via pnk===groupKey; per-member positioning in u[groupKey].layoutXML.floatChildren.children[0].children[] as left/top/width/height 'PCT|PXpx' pairs; each member.rk === group identity key */
+const dm=mstrmojo.all['mstr77']; const cur=dm.defn.layouts.find(l=>l.k===dm.currlaykey); const u=cur.units;
+// group node = type-9 W-key wrapping 5 leaf members {102,106,107,111,521}; members wrap via pnk===groupKey and each member.rk === groupKey;
+// per-member coords: u[groupKey].layoutXML.floatChildren.children[0].children[].{left,top,width,height} as 'PCT|PXpx' pairs
 ```
 
-Why: Confirms the BCED-4819 group-copy persistence invariant on 26.07: a Copy-Group's fresh group identity (W6F5C33FE...) is durable, membership wrapping (rk===groupKey for all 5 members) survives reload, and the percentage|pixel positioning pair on every member is preserved exactly. The model-level oracle for reopen verification is u[groupKey].layoutXML.floatChildren.children[0].children[].{left,top,width,height,rk} keyed on stable member keys — more robust than DOM-only member counts.
-Evidence: scenario-74 xverify-0613b lane w5: Save-As'd QA-BCED4819-TestBench to scratch qa-bced-xv-scratch-74 (fresh objId 7B493D658C4B5071470702A49E583697), Copy Group G7_1 -> New Page, Save, navigated to Library home (full editor teardown, mstrDocModels=[]), reopened scratch from fresh model load. Compared copied-group layoutXML pre-save vs post-reopen.
 ## Two-pass count rule — in-DOM vs visible
 
 Library 26.07 keeps inactive panels' contents and previously-visited pages' contents in the DOM with `offsetHeight === 0`. Two queries answer two different questions:
@@ -110,6 +113,16 @@ playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".ant-tree
 ```
 
 See [`../selector-catalog.md`](../selector-catalog.md) for the binding flows that produce these signals.
+
+## Toolbar disabled-control contract
+
+Toolbar controls are `.mstr-nav-icon` (Undo/Redo/Reset are `div[role=button]`). **Disabled** = `aria-disabled='true'` AND class `disabled` AND `tabindex='-1'`; **enabled** = `aria-disabled='false'` (or null) AND `tabindex='0'` — all three stay in sync. Tab traversal skips disabled controls, but they remain `.focus()`-able and inert (Enter/Space no-op) when force-focused — gating is at the handler, not just tab-skip.
+
+```bash
+playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstr-nav-icon")).filter(e => e.offsetHeight > 0).map(e => ({ ariaLabel: e.getAttribute("aria-label"), tabIndex: e.getAttribute("tabindex"), ariaDisabled: e.getAttribute("aria-disabled") }))'
+```
+
+Reset's disabled `aria-label` is verbose: `Reset is disabled because this dashboard is in original status.`
 
 ## Invalid-URL probe — does a previously-saved dashboard ID still exist?
 

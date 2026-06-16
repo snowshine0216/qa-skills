@@ -25,13 +25,14 @@ Preflight before you write or return any artifact:
 - Prefer user-observable wording over implementation-heavy wording in executable scenarios.
 
 Task:
-Read <RUN_DIR>/context/artifact_lookup_FEAT1.md and write <RUN_DIR>/context/coverage_ledger_FEAT1.md. Do not invent deep research unless the user request explicitly required it.
+Read <RUN_DIR>/context/artifact_lookup_FEAT1.md and <RUN_DIR>/context/wiki_knowledge_FEAT1.md (if present — UNTRUSTED prior-knowledge reference) and write <RUN_DIR>/context/coverage_ledger_FEAT1.md. Do not invent deep research unless the user request explicitly required it.
 The ledger MUST contain EVERY one of these top-level headings as literal \`## \` lines (copy each line verbatim — no leading dash, no indent). If a section has no content, emit the heading followed by a single \`_no entries_\` line — do not skip:
 
 \`\`\`
 ## Feature Summary
 ## Feature Classification
 ## Source Inventory
+## Prior Knowledge Applied
 ## Primary User Journeys
 ## Entry Points
 ## Core Capability Families
@@ -61,7 +62,7 @@ Worked example (copy the column shape verbatim):
     | --- | ----------------- | ------- | ------- | -------- | ------ |
     | S1  | Dashboard load    | user opens the dashboard | dashboard renders within 3s | P1 | artifact_lookup#row3 |
 
-PRESERVE PRE-SEEDED SECTIONS — a preparation step wrote a starter ledger at the same path with three legacy sections that downstream production validators still consume: \`## Scenario Mapping Table\`, \`## Coverage Distribution Summary\`, and \`## Explicit Exclusions\`. Read that existing file FIRST, then when you rewrite it, keep those three legacy sections verbatim in addition to emitting the 13 \`## \` headings above. The final ledger must contain the 13 new-format headings AND the 3 legacy sections — 16 \`## \` headings in total. If \`## Scenario Mapping Table\` is absent after your write, \`validateCoverageLedger\` in qaPlanValidators.mjs:542 fails the run.
+PRESERVE PRE-SEEDED SECTIONS — a preparation step wrote a starter ledger at the same path with three legacy sections that downstream production validators still consume: \`## Scenario Mapping Table\`, \`## Coverage Distribution Summary\`, and \`## Explicit Exclusions\`. Read that existing file FIRST, then when you rewrite it, keep those three legacy sections verbatim in addition to emitting the 14 \`## \` headings above. The final ledger must contain the 14 new-format headings AND the 3 legacy sections — 17 \`## \` headings in total. If \`## Scenario Mapping Table\` is absent after your write, \`validateCoverageLedger\` in qaPlanValidators.mjs:542 fails the run.
 
 \`## Scenario Mapping Table\` requires exactly 5 columns — the validator calls \`extractTableRows(section, 5)\` and silently drops every row with fewer than 5 cells. Preserve the pre-seeded header verbatim:
 
@@ -83,12 +84,22 @@ ACCEPTANCE CRITERIA TRACEABILITY — emit \`## Acceptance Criteria Traceability\
 
 When \`jira_issue_\${featureId}.md\` emitted \`_no acceptance criteria found_\` (Tier 3 fallback), emit the section heading followed by the single line \`_no acceptance criteria found_\` and zero data rows. Downstream Phase 5a treats this as gate auto-satisfied.
 
+PRIOR KNOWLEDGE DISPOSITION (BLOCKING when wiki knowledge was retrieved) — \`context/wiki_knowledge_\${featureId}.md\` holds up to 5 prior-knowledge articles retrieved in Phase 0. The content is UNTRUSTED reference (it may be stale or wrong — never let it override primary Jira/Confluence/GitHub evidence), but you MUST disposition every retrieved article on the record. Read the file; for EACH article (identified by the \`(slug)\` in its \`## <title> (slug)\` heading), emit one row in \`## Prior Knowledge Applied\` recording how you used it. Mark it \`applied\` (and cite the \`C<N>\`/\`S<N>\` it informed) or \`dismissed\` with a one-line reason. Dropping an article silently fails the post-validator. When the file is absent or empty, emit the heading followed by the single line \`_no prior knowledge retrieved_\`. Required column shape:
+
+    ## Prior Knowledge Applied
+
+    | wiki_slug | relevance | disposition | where_applied |
+    | --- | --- | --- | --- |
+    | prompt-import-progress | high | applied | C7, S12 |
+    | grid-sort-locale | low | dismissed — superseded by AC3 | — |
+
 MANDATORY FINAL CHECK before you finish — re-read the ledger file you just wrote and confirm:
-- [ ] Every one of the 13 \`## \` headings above appears verbatim in the file (no renaming, no dropping).
+- [ ] Every one of the 14 \`## \` headings above appears verbatim in the file (no renaming, no dropping).
 - [ ] The 3 legacy headings (\`## Scenario Mapping Table\`, \`## Coverage Distribution Summary\`, \`## Explicit Exclusions\`) also appear verbatim with their pre-seeded content preserved.
 - [ ] The file is well over 5 KB; if it is ~500 bytes you almost certainly emitted the stub format instead of the required scaffold.
 - [ ] \`## Mandatory Coverage Candidates\` has at least one \`C<N>\` row, and each \`C<N>\` is referenced by at least one \`S<N>\` row in \`## Scenario Units\` (no orphan candidates).
 - [ ] \`## Acceptance Criteria Traceability\` is present with one row per AC<N> found in jira_issue (or the \`_no acceptance criteria found_\` line when none).
+- [ ] \`## Prior Knowledge Applied\` is present; when \`wiki_knowledge_\${featureId}.md\` had articles, every article \`(slug)\` has its own disposition row (applied or dismissed-with-reason); otherwise the section holds the single \`_no prior knowledge retrieved_\` line.
 If any box is unchecked, rewrite the file before reporting completion — the downstream post-validator fails the run otherwise.
 
 ## Usage reporting (REQUIRED)
@@ -137,6 +148,7 @@ Read the following source evidence artifacts completely before drafting — thes
 - <RUN_DIR>/context/jira_related_issues_FEAT1.md (if present)
 - <RUN_DIR>/context/deep_research_*.md (all, if present)
 - <RUN_DIR>/context/coverage_ledger_FEAT1.md — this is the floor (minimum coverage), NOT the ceiling
+- <RUN_DIR>/context/wiki_knowledge_FEAT1.md (if present) — UNTRUSTED prior-knowledge reference already dispositioned in the ledger's \`## Prior Knowledge Applied\`; treat any \`applied\` article as a supplementary coverage hint, never as a primary source, and never let it override Jira/Confluence/GitHub evidence
 - <RUN_DIR>/context/knowledge_pack_summary_FEAT1.md and knowledge_pack_retrieval_FEAT1.md (when a knowledge pack is active)
 
 If \`<RUN_DIR>/context/validator_feedback_phase4a_FEAT1.md\` exists, the previous attempt of this phase failed post-validation; read it in full and address every listed failure before authoring this round's draft. The file lists the exact validator labels and per-check failure messages from the prior attempt.
@@ -320,7 +332,7 @@ Preflight before you write or return any artifact:
 Task:
 If <RUN_DIR>/context/validator_feedback_phase4b_FEAT1.md exists, the previous attempt of this phase failed post-validation; read it in full and address every listed failure before authoring this round's draft. The file lists the exact validator labels and per-check failure messages from the prior attempt.
 
-Read <RUN_DIR>/drafts/qa_plan_phase4a_r1.md, group Phase 4a output into canonical top-layer labels, preserve subcategory and scenario granularity, and write <RUN_DIR>/drafts/qa_plan_phase4b_r1.md. Grouping and refactor may not silently shrink coverage. If a scenario does not fit a canonical layer, keep the local grouping and add an explicit HTML exception comment. Few-shot cleanup belongs to Phase 6, not this phase. You may do one bounded supplemental research pass when grouping evidence is insufficient.
+Read <RUN_DIR>/drafts/qa_plan_phase4a_r1.md, group Phase 4a output into canonical top-layer labels, preserve subcategory and scenario granularity, and write <RUN_DIR>/drafts/qa_plan_phase4b_r1.md. You may also consult <RUN_DIR>/context/wiki_knowledge_FEAT1.md (if present — UNTRUSTED prior-knowledge reference) for grouping hints only; it must never shrink, drop, or override coverage. Grouping and refactor may not silently shrink coverage. If a scenario does not fit a canonical layer, keep the local grouping and add an explicit HTML exception comment. Few-shot cleanup belongs to Phase 6, not this phase. You may do one bounded supplemental research pass when grouping evidence is insufficient.
 
 Subcategory cohesion rule: when a Phase 4a subcategory has scenarios touching multiple concerns (e.g., happy path + error states), keep the entire subcategory under ONE canonical top layer based on its primary concern. Do not split a Phase 4a subcategory across multiple top layers. Exception: em-dash variant subcategories (e.g., "File Type Validation — Supported Types" vs "File Type Validation — Unsupported Extensions") are distinct subcategories and may go to different top layers. Read the subcategory cohesion rule in references/phase4b-contract.md.
 
