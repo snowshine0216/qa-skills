@@ -25,6 +25,7 @@ Commands:
   collect --source <skill> --run <key>   Copy raw outputs to staging (no LLM)
   compile --source <skill> --run <key>   Compile raw material into wiki article (LLM)
   fuse --source <skill> --run <key>   Consolidate same-source duplicate articles (LLM)
+  promote [--promote-output <file>]   Promote draft articles into the reviewed base (LLM merge; novel drafts flipped in place)
 
 Options:
   --help, -h                Show this help message
@@ -68,6 +69,9 @@ case "$COMMAND" in
     ;;
   fuse)
     node "$SCRIPT_DIR/lib/cmd-fuse.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  promote)
+    node "$SCRIPT_DIR/lib/cmd-promote.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   *)
     echo "Error: Unknown command '$COMMAND'" >&2

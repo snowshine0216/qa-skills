@@ -58,3 +58,26 @@ describe('phase3 prompt pins Scenario Mapping Table column shape', () => {
     expect(agent.prompt).toContain('scenario id | mapped candidate | mapped capability | recommended section | priority')
   })
 })
+
+// Fix 2: wiki knowledge must be consumed from Phase 3 onward
+describe('Fix 2: wiki knowledge consumption is wired into phase 3/4a/4b prompts', () => {
+  it('phase3 reads the wiki artifact and pins the Prior Knowledge Applied gate', async () => {
+    const runDir = makeRunDir('FEAT-W')
+    const agent = await buildSinglePhaseAgent('phase3', 'FEAT-W', runDir, { feature_id: 'FEAT-W' })
+    expect(agent.prompt).toContain('context/wiki_knowledge_FEAT-W.md (if present')
+    expect(agent.prompt).toContain('## Prior Knowledge Applied')
+    expect(agent.prompt).toContain('wiki_slug | relevance | disposition | where_applied')
+  })
+
+  it('phase4a lists the wiki artifact as an UNTRUSTED supplementary input', async () => {
+    const runDir = makeRunDir('FEAT-W')
+    const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-W', runDir, { feature_id: 'FEAT-W' })
+    expect(agent.prompt).toContain('context/wiki_knowledge_FEAT-W.md (if present)')
+  })
+
+  it('phase4b may consult the wiki artifact for grouping hints only', async () => {
+    const runDir = makeRunDir('FEAT-W')
+    const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-W', runDir, { feature_id: 'FEAT-W' })
+    expect(agent.prompt).toContain('context/wiki_knowledge_FEAT-W.md (if present')
+  })
+})
