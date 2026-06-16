@@ -150,6 +150,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 ## Capture & consolidate (self-owned evolution)
 
 strategy-test owns its own evolution loop. Findings are captured here — not in any external consumer file.
+- `domain-skills/library/pin-filter-summary-bcda-9233.md` — pin filter summary bcda 9233
 
 ### Entry check (every session)
 

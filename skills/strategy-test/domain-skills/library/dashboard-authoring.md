@@ -169,6 +169,14 @@ context_menu_items: [Duplicate, Copy to, Move to, Conditional Display, Format, C
 
 Why: Confirms P1 regression baseline: standalone field box and image Copy To behavior is unchanged in 26.07. Field box has additional 'Number Format' menu item vs image (widget type distinction). Both are single-unit copy dispatches (not group copy path).
 Evidence: Standalone field box 'Text 1' (Free-form Text) on page 1.3 Freeform Layout: Copy to submenu shows 1.1 Page Auto, 1.2 Panel Auto, 1.4 Panel Freeform Layout, New Page, Attribute/Metric Selector, Panel Selector, Parameter Selector, Selector in Information Window, Selector in Selector Panel, Group Copy To, Group Move To, New Chapter. Current page (1.3) is correctly absent. Copy to New Page produced 'Text 1 copy' on new Page 1 (26->27 pages). Undo in 1 step restored 26 pages. Same behavior confirmed for standalone Image 2.
+## Pinned filter-summary resize separator: ArrowUp SHRINKS, ArrowDown GROWS, 20px per keystroke; panel '.mstrd-FilterSummaryPanel' height equals aria-valuenow
+
+```text
+.mstrd-FilterSummaryPanel-resizeHandle (role=separator, tabindex=0); panel height read from .mstrd-FilterSummaryPanel getBoundingClientRect().height
+```
+
+Why: Arrow direction is inverted from naive expectation (Up grows); future runs should assert the 20px step magnitude and read panel height from .mstrd-FilterSummaryPanel, not from a wrapper (wrappers report height 8 on the handle row).
+Evidence: On R02_Big Amount of Filters, after pinning the filter summary, the resize separator '.mstrd-FilterSummaryPanel-resizeHandle' (role=separator, aria-orientation=horizontal, tabindex=0, aria-valuemin=98, aria-valuemax=520) was focused via .focus(). ArrowUp went 490->470->450->430->410 (SHRINK) and ArrowDown 410->430->450->470->490 (GROW), each keystroke exactly 20px. Confirmed the real panel element '.mstrd-FilterSummaryPanel' pixel height tracks aria-valuenow exactly (490px==490, 470px==470).
 ## Create a new dashboard
 
 ### With a dataset (standard flow)

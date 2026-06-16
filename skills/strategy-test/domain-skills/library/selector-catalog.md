@@ -52,6 +52,14 @@ document.querySelector('.item.btn.undo').click() // 1 undo sufficient; page coun
 
 Why: Confirms Undo behavior for single-unit (E/V FilterBox) Copy to New Page: atomic 1-step undo, matches Copy Group -> New Page undo behavior from scenario-106. Future undo-count assertions for selector Copy to New Page should expect exactly 1 undo.
 Evidence: scenario-109: Triggered Copy to -> New Page on E/V FilterBox selector S1_1 (Region filter, page 1.1 Page Auto). Page count went 26->27 (new Page 1 appeared under Element/Value Filter chapter). ONE .item.btn.undo click removed Page 1 entirely, restored count to 26, and left source 1.1 Page Auto with Region selector fully intact (All/Northeast/Web options present).
+## FilterSummaryPanel resize handle only renders after pinning the expanded panel; handle exposes a full ARIA separator contract with 20px arrow-key step.
+
+```text
+.mstrd-FilterSummaryPanel-resizeHandle[role=separator][aria-orientation=horizontal][tabindex=0][aria-label='Resize filter summary panel'][aria-valuenow][aria-valuemin=98][aria-valuemax=520]
+```
+
+Why: Accessibility scenarios must pin before probing the handle; ArrowUp decrements aria-valuenow by 20, ArrowDown increments by 20 (verified 490->470->490). aria-valuemin reads 98 on this 26.07 build.
+Evidence: On R02_Big Amount of Filters, the resize handle (.mstrd-FilterSummaryPanel-resizeHandle) is NOT rendered until the filter summary panel is PINNED. Workflow: click .mstrd-FilterSummaryBar-viewAll to expand the panel; the pin button (.mstrd-FilterSummaryPanel-pinButton, aria-label 'Pin', aria-pressed false) appears in the expanded panel; clicking it flips to aria-label 'Unpin', aria-pressed true, and only then does the resize handle appear.
 ## Insert menu — 5 subtypes from the Filter submenu
 
 Toolbar idx ≈ 12. First click opens a submenu; pick the option via `a.mstrmojo-ui-Menu-item` matched by `textContent.trim()`.
