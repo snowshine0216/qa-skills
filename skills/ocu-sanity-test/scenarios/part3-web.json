@@ -1,0 +1,47 @@
+{
+  "part": "part3-web",
+  "steps": [
+    {
+      "id": "p3-s01",
+      "handler": "biWebLogin",
+      "args": {
+        "url": "$WEB_URL",
+        "user": "$LOGIN_USER",
+        "pass": "$LOGIN_PASS"
+      },
+      "screenshot": "p3-06-home.png"
+    },
+    {
+      "id": "p3-s07",
+      "handler": "biWebOpenObject",
+      "args": {
+        "url": "$WEB_URL",
+        "project": "$WEB_PROJECT",
+        "name": "$D01",
+        "expectText": "Airline",
+        "user": "$LOGIN_USER",
+        "pass": "$LOGIN_PASS"
+      },
+      "assert": {
+        "textPresent": "Airline"
+      },
+      "screenshot": "p3-07-d01.png"
+    },
+    {
+      "id": "p3-s08",
+      "handler": "biWebOpenObject",
+      "args": {
+        "url": "$WEB_URL",
+        "project": "$WEB_PROJECT",
+        "name": "$R01",
+        "expectText": "Year",
+        "user": "$LOGIN_USER",
+        "pass": "$LOGIN_PASS"
+      },
+      "assert": {
+        "textPresent": "Year"
+      },
+      "screenshot": "p3-08-r01.png"
+    }
+  ]
+}

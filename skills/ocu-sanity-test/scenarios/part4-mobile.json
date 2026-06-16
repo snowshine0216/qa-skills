@@ -1,0 +1,6 @@
+{
+  "part": "part4-mobile",
+  "steps": [
+    { "id": "p4-s01", "handler": "mobileAdminCheck", "args": { "url": "$MOBILE_URL", "user": "$MOBILE_LOGIN_USER", "pass": "$MOBILE_LOGIN_PASS" }, "assert": { "textPresent": "Disconnect" }, "screenshot": "p4-08-disconnect.png" }
+  ]
+}

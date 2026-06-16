@@ -1,0 +1,128 @@
+{
+  "dashboard": {
+    "id": "AEF36DD8134957EED3BF9D930FFD51D7",
+    "name": "D01_OverR01_Prompt"
+  },
+  "locales": [
+    {
+      "locale": "en-US",
+      "language": "English (United States)",
+      "user": "administrator",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1,234,567.89",
+      "datetimeFormat1": "M/d/yyyy h:mm:ss AM/PM",
+      "datetimeFormat2": "yyyy-MM-dd h:mm:ss AM/PM"
+    },
+    {
+      "locale": "en-IE",
+      "language": "English (Ireland)",
+      "user": "aexpm_en-IE",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1,234,567.89",
+      "datetimeFormat1": "dd/MM/yyyy HH:mm:ss",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    },
+    {
+      "locale": "zh-CN",
+      "language": "Chinese (Simplified)",
+      "user": "aexpm_zh-CN",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1,234,567.89",
+      "datetimeFormat1": "yyyy-M-d H:mm:ss",
+      "datetimeFormat2": "yyyy-MM-dd H:mm:ss"
+    },
+    {
+      "locale": "nl-BE",
+      "language": "Dutch (Belgium)",
+      "user": "aexpm_nl-BE",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1.234.567,89",
+      "datetimeFormat1": "d/MM/yyyy H:mm:ss",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    },
+    {
+      "locale": "es-CL",
+      "language": "Spanish (Chile)",
+      "user": "aexpm_es-CL",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1.234.567,89",
+      "datetimeFormat1": "dd-MM-yyyy H:mm:ss",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    },
+    {
+      "locale": "es-EC",
+      "language": "Spanish (Ecuador)",
+      "user": "aexpm_es-EC",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1.234.567,89",
+      "datetimeFormat1": "d/M/yyyy H:mm:ss",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    },
+    {
+      "locale": "es-PE",
+      "language": "Spanish (Peru)",
+      "user": "aexpm_es-PE",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1,234,567.89",
+      "datetimeFormat1": "d/MM/yyyy HH:mm:ss",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    },
+    {
+      "locale": "es-PR",
+      "language": "Spanish (Puerto Rico)",
+      "user": "aexpm_es-PR",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1,234,567.89",
+      "datetimeFormat1": "MM/dd/yyyy h:mm:ss AM/PM",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    },
+    {
+      "locale": "es-UY",
+      "language": "Spanish (Uruguay)",
+      "user": "aexpm_es-UY",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1.234.567,89",
+      "datetimeFormat1": "d/M/yyyy H:mm:ss",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    },
+    {
+      "locale": "en-PH",
+      "language": "English (Philippines)",
+      "user": "aexpm_en-PH",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1,234,567.89",
+      "datetimeFormat1": "M/d/yyyy h:mm:ss AM/PM",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    },
+    {
+      "locale": "en-SG",
+      "language": "English (Singapore)",
+      "user": "aexpm_en-SG",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1,234,567.89",
+      "datetimeFormat1": "d/M/yyyy h:mm:ss AM/PM",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    },
+    {
+      "locale": "es-AR",
+      "language": "Spanish (Argentina)",
+      "user": "aexpm_es-AR",
+      "pass": "1",
+      "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
+      "numberFormat": "1.234.567,89",
+      "datetimeFormat1": "d/M/yyyy HH:mm:ss",
+      "datetimeFormat2": "yyyy-MM-dd HH:mm:ss"
+    }
+  ]
+}

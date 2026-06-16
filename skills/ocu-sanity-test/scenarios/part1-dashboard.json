@@ -1,0 +1,31 @@
+{
+  "part": "part1-dashboard",
+  "steps": [
+    { "id": "p1-s01", "action": "open", "value": "$LIBRARY_URL", "screenshot": "p1-01-login.png" },
+    { "id": "p1-s02", "action": "wait", "wait": { "load": "networkidle" } },
+    { "id": "p1-s03", "action": "fill", "target": { "css": "#username" }, "value": "$LOGIN_USER" },
+    { "id": "p1-s04", "action": "fill", "target": { "css": "#password" }, "value": "$LOGIN_PASS" },
+    { "id": "p1-s05", "action": "click", "target": { "css": "#loginButton" } },
+    { "id": "p1-s06", "action": "wait", "wait": { "load": "networkidle" }, "screenshot": "p1-06-home.png" },
+    { "id": "p1-s06a", "action": "wait", "wait": { "fn": "!!document.querySelector('[aria-label=\"Create New\"]')" } },
+    { "id": "p1-s07", "action": "click", "target": { "role": "button", "name": "Create New" } },
+    { "id": "p1-s08", "action": "click", "target": { "role": "menuitem", "name": "Dashboard" } },
+    { "id": "p1-s08a", "action": "wait", "wait": { "fn": "!!document.querySelector('.blank-dossier-btn')" } },
+    { "id": "p1-s08b", "action": "click", "target": { "css": ".blank-dossier-btn" } },
+    { "id": "p1-s09", "action": "wait", "wait": { "text": "New Data" }, "screenshot": "p1-09-blank-dashboard.png" },
+    { "id": "p1-s10", "handler": "importAirlineSampleData", "args": { "sample": "Airline Sample Data" }, "screenshot": "p1-10-imported.png" },
+    { "id": "p1-s11", "handler": "dragToVisualization", "args": { "field": "Airline Name", "zone": "Rows" }, "screenshot": "p1-11-attr.png" },
+    { "id": "p1-s12", "handler": "dragToVisualization", "args": { "field": "Flights Cancelled", "zone": "Metrics" }, "screenshot": "p1-12-metric.png" },
+    { "id": "p1-s13", "handler": "addAutoNarratives", "args": { "instruction": "What is the trend of flight cancellation for each airline?" }, "assert": { "textPresent": "airline" }, "screenshot": "p1-13-narratives.png" },
+    { "id": "p1-s14", "handler": "dashboardFilter", "args": { "action": "add", "field": "Airline Name" }, "screenshot": "p1-14-filter.png" },
+    { "id": "p1-s15", "handler": "saveObject", "args": { "name": "$D01" }, "screenshot": "p1-19-saved.png" },
+    { "id": "p1-s16", "action": "wait", "wait": { "fn": "!!document.querySelector('.item.btn.library')" } },
+    { "id": "p1-s20", "action": "click", "target": { "css": ".item.btn.library" } },
+    { "id": "p1-s21", "handler": "reopenObject", "args": { "name": "$D01" }, "screenshot": "p1-22-reopened.png" },
+    { "id": "p1-s24", "handler": "verifyExport", "args": { "format": "xlsx", "menu": "Export to Excel" }, "assert": { "downloadExists": true }, "screenshot": "p1-24-excel.png" },
+    { "id": "p1-s25", "handler": "verifyExport", "args": { "format": "pdf", "menu": "Export to PDF" }, "assert": { "downloadExists": true }, "screenshot": "p1-25-pdf.png" },
+    { "id": "p1-s26", "handler": "dashboardFilter", "args": { "action": "unselectFirstElement", "field": "Airline Name" }, "screenshot": "p1-26-filtered.png" },
+    { "id": "p1-s27", "handler": "createBookmark", "args": { "name": "$BM02" }, "assert": { "textPresent": "$BM02" }, "screenshot": "p1-30-bookmark.png" },
+    { "id": "p1-s31", "action": "click", "target": { "css": ".mstr-nav-icon.icon-library" }, "screenshot": "p1-31-home.png" }
+  ]
+}

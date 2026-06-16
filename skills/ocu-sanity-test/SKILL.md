@@ -1,0 +1,48 @@
+---
+name: ocu-sanity-test
+description: Deterministic end-to-end MicroStrategy sanity test (Library dashboard + report, BI Web, Mobile Server). Runs AI-free via agent-browser; AI engages only on failure to classify script-bug vs product-issue and self-heal selector drift.
+command: bash skills/ocu-sanity-test/scripts/run.sh
+allowed-tools: Bash, Read, Edit, Agent, Write
+---
+
+# OCU-Sanity-Test
+
+Runs the 4-part MicroStrategy journey as a deterministic script. The happy path uses **no AI**.
+
+## Required run inputs (remind the user every run)
+
+Before running, confirm these are set (skill-local `.env` or exported):
+- **URLs:** `LIBRARY_URL`, `WEB_URL`, `MOBILE_URL`
+- **Primary account (Parts 1-3):** `OCU_USER`, `OCU_PASSWORD`
+- **Mobile account (Part 4):** `OCU_MOBILE_USER`, `OCU_MOBILE_PASSWORD`
+
+If any are missing, `run.sh` exits with a reminder listing them — relay it and ask the user.
+
+## Run
+
+1. Run `bash skills/ocu-sanity-test/scripts/run.sh`.
+2. **Exit 0** → all steps passed. Read `output/ocu-sanity-test/<runId>/report.md` and present the
+   pass/fail matrix + screenshot evidence index. Remind the user to eyeball the narrative/data
+   screenshots (quality is not judged in-script).
+3. **Exit 2** → a step failed. Enter the self-heal loop below.
+4. **Exit 1** → preflight/config error. Relay the reminder; do not proceed.
+
+## Self-heal loop (AI engages ONLY here)
+
+On exit 2:
+1. Read the newest `output/ocu-sanity-test/<runId>/failure-*.json`.
+2. Invoke the `ocu-failure-analyst` subagent with that file's contents + the failing manifest step.
+   It returns `{ verdict, reasoning, patch? }`.
+3. Act on the verdict:
+   - **SCRIPT_BUG + declarative step**: apply the returned `patch` to the manifest JSON (Edit the
+     `target`/`wait`), append the change to `output/.../heal-log.md`, then resume:
+     `bash skills/ocu-sanity-test/scripts/run.sh --resume --run-id <runId> --part <part> --from-step <stepId>`.
+     Max **3** heal attempts per step; if still failing, stop and report.
+   - **SCRIPT_BUG + custom handler**: present the proposed code fix; **do not auto-apply**. Stop.
+   - **PRODUCT_ISSUE**: stop. Summarize the verdict + evidence (screenshot path, console) for the user.
+   - **ENVIRONMENT**: stop. Tell the user what to check (URL/cred/data/network).
+4. Never edit handler `.mjs` code automatically. Never relax an assert to force a pass.
+
+## Telemetry
+
+After the run, fire the repo telemetry epilogue with skill name `ocu-sanity-test`.
