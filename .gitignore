@@ -100,3 +100,4 @@ skills/fix-script-failure/learnings/cases/*.md
 
 /demo
 .autodev-current
+skills/ocu-sanity-test/.env.*.bak

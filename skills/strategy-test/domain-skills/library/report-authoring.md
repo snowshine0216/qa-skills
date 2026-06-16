@@ -1,5 +1,5 @@
 **Purpose:** Verified workflows for creating and configuring reports in Library report editor — blank template creation, object placement, view filter, save dialog, and sort.
-**Related:** [./report-editor.md](./report-editor.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md), [../../interaction-skills/dropdowns.md](../../interaction-skills/dropdowns.md)
+**Related:** [./report-editor.md](./report-editor.md), [./consumption-view.md](./consumption-view.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md), [../../interaction-skills/dropdowns.md](../../interaction-skills/dropdowns.md)
 
 ## Create a blank report
 
@@ -12,6 +12,35 @@ playwright-cli click e<create-ref>     # button "Create"
 ```
 
 **Gotcha:** The Blank template has no visible text label in the DOM — the accessible name is exactly `"Blank"` (not `"Blank Report"`). The project dropdown defaults to the user's last used project; verify before clicking Create.
+
+### 26.x: "Report" is a click-triggered flyout, not a plain menuitem
+
+On Library 26.x (verified stg-env 2026-06-10) the Create New menu's "Report" row opens a flyout
+submenu (Report / Freeform SQL Report / Python Query Report) whose items are conditionally rendered —
+unlike "Dashboard", which is a directly-clickable menuitem. Naive clicks fail: the row's
+`a[role=menuitem]`, its center point, synthetic hover dispatch, and the anchor's React `onClick` all
+leave the flyout closed. The trigger zone is the row's **text side** — real-pointer click the
+`.mstrd-CreateDossierDropdownMenuContainer-text-wrapper` (own-text `Report`) at roughly **left+30% of
+its width**, and retry if the menu dismissed (a missed click closes it):
+
+```js
+// 1. trigger point (left+30%, vertical center) of the Report row's text-wrapper
+const r = [...document.querySelectorAll('.mstrd-CreateDossierDropdownMenuContainer-text-wrapper')]
+  .find(e => e.textContent.trim() === 'Report').getBoundingClientRect();
+// real-pointer click at { x: r.x + r.width*0.3, y: r.y + r.height/2 }
+
+// 2. flyout open == `.…-report-submenu` exists. The option accepts a plain DOM .click() (React):
+[...document.querySelectorAll('.mstrd-CreateDossierDropdownMenuContainer-submenu-item-title')]
+  .find(t => t.textContent.trim() === 'Report')
+  .closest('.mstrd-CreateDossierDropdownMenuContainer-report-submenu-item').click();
+
+// 3. template picker renders SLOWLY (~3s) — wait for `button.blank-dossier-btn`, then click it
+//    (same stable class as the dashboard "Blank Dashboard" modal). Editor URL gains `isNew=true`.
+```
+
+**Gotcha:** the editor body can intermittently render blank (File/Format/View chrome only, no
+panels) — one page reload recovers it; wait for the ALL OBJECTS `"Shortcut, Attributes."` button as
+the rendered signal.
 
 ## Add attributes/metrics to rows and columns
 
@@ -33,6 +62,29 @@ playwright-cli click e<add-to-columns-ref>          # menuitem "Add to Columns"
 ```
 
 **Gotcha:** Drag-and-drop to the Rows/Columns sections is blocked by a context menu appearing on release. Right-click → Add to Rows/Columns is the reliable path. Metrics added to Columns also appear in the Metrics panel (count tracks separately).
+
+### Synthetic-input fallback (CDP runtimes, e.g. agent-browser)
+
+The right-click path above works under playwright-cli (trusted input). Under synthetic CDP input,
+right-click only yields the report-level File menu and drag stays dead. Working fallback (verified
+stg-env 2026-06-10): search the panel, then invoke the row's React `onDoubleClick` prop directly —
+same effect as a user double-click (attribute → Rows, metric → Metrics):
+
+```js
+const e = document.querySelector('.object-item-container[aria-label="Attribute, Year."]');
+const pk = Object.keys(e).find(k => k.startsWith('__reactProps$'));
+e[pk].onDoubleClick({ preventDefault(){}, stopPropagation(){}, currentTarget: e, target: e, detail: 2 });
+```
+
+Related quirks from the same walk:
+- **Resume Data Retrieval is a TOGGLE** — exactly ONE real-pointer click on the `.btn-wrapper`
+  enclosing `.single-icon-library-resume`; a DOM `.click()` followed by a real click re-pauses it.
+- **Toolbar Save opener is `button.save-btn`** (React), but the dialog it opens is the same mstrmojo
+  SaveAsEditor as the dashboard editor (`input.mstrmojo-SaveAsEditor-nameInput` + `.okButton`); the
+  okButton needs a REAL pointer click and the first click can no-op while the dialog settles — retry
+  until the dialog closes.
+- **Editor → Library home** is `.mstrd-LibraryNavItem-link` ("Go to your Library home"); the report
+  editor has no `.item.btn.library` (that's dashboard-editor chrome).
 
 ## Add a view filter in design mode (Data Retrieval Paused)
 

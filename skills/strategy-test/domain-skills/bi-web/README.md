@@ -21,6 +21,25 @@ playwright-cli goto "$QA_BI_DEFAULT_URL/servlet/mstrWeb?evt=3010&src=mstrWeb.301
 
 The `Server` / `ServerAlias` / `Project` / `Port` quadruple is the canonical project handle and recurs in every BI Web event URL once authenticated.
 
+### Login form + click-through navigation (no event URLs)
+
+Verified stg-env 2026-06-10 — when navigating by clicks instead of event URLs:
+
+- The server login form is `#Uid` / `#Pwd` plus a submit `<input>` whose id is the NUMERIC string
+  `3054` — invalid as a CSS `#id` selector. Target `input[type=submit]` instead.
+- The FIRST project entry after server login shows an interstitial project-login page that is
+  **submit-only** (the session carries credentials; no `#Uid` present) — click `input[type=submit]`
+  when `/Login/.test(document.title)` and `#Uid` is absent. Later entries land on `Home. Strategy`
+  directly.
+- Navigate folders/objects by DOM-clicking **exact-text `<a>` anchors** ("Shared Reports", the object
+  name). Text-search clicks can hit the welcome/home tiles' description text instead of the link.
+- **Object rendering is SLOW** — a dashboard can take ~25s after `document.title` updates, with
+  `document.body.innerText` empty meanwhile. Poll innerText for expected content; a navigation-idle
+  wait alone is NOT a rendered signal.
+- **Browser BACK is unsafe** — BI Web navigation is POST-driven; history back lands on a
+  `chrome-error://` page. To open another object, re-open the BI Web URL from scratch (the session
+  holds, no re-login).
+
 ### Common event IDs
 
 | `evt=` | Page |
@@ -61,6 +80,6 @@ QA_BI_<SLOT>_PASS
 
 ## TODO
 
-- [ ] Login flow specific to BI Web (if it differs from Library).
+- [x] Login flow specific to BI Web — see "Login form + click-through navigation" above.
 - [ ] Report prompt interaction.
 - [ ] Export / share surfaces.

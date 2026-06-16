@@ -1,5 +1,5 @@
 **Purpose:** Create a new prompt object in BI Web Design Mode — value/numeric prompts, element list prompts, and expression prompts. Covers UI flow and task-API approach.
-**Related:** [./README.md](./README.md), [./report-authoring.md](./report-authoring.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
+**Related:** [./README.md](./README.md), [./report-authoring.md](./report-authoring.md), [./url-api-prompt-answers.md](./url-api-prompt-answers.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
 
 ## Prompt types
 

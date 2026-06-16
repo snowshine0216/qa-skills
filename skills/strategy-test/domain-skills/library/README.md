@@ -41,6 +41,9 @@ QA_LIBRARY_<SLOT>_PASS
 - [element-selector-error.md](./element-selector-error.md) — Race condition in on-canvas checkbox selectors: unchecking (All) + immediately selecting an element triggers "Cannot retrieve elements of a locked attribute" error; workaround and amplifying factors. Source: BCDA-9359.
 - [subscriptions.md](./subscriptions.md) — My Subscriptions grid layout, Subscription Type filter (9 types), Edit dialog fields by subscription kind (Bookmark vs Personal View), URL-doesn't-change SPA gotcha. Source: strategy-test session 2026-05-10.
 - [personal-views.md](./personal-views.md) — Personal View rows on the Subscriptions grid: pre-26.06 are read-only (Unsubscribe only, no click handlers — browse via `../bi-web/personal-views.md`); 26.06+ name cell becomes clickable and opens the source object with PV state applied. Source: strategy-test session 2026-05-10 + user 26.06 update.
+- [prompt-concepts.md](./prompt-concepts.md) — core prompt object model (IDSSPrompt, IDSSResolution, lifecycle, report/dashboard execution flow, saved-answer re-use). Source: internal "Usage of Prompts" doc, Confluence 863566326.
+- [prompt-reference.md](./prompt-reference.md) — comprehensive prompt reference: all 5 types (EnumWebPromptType), WebPrompt/WebConstantPrompt/WebElementsPrompt/WebExpressionPrompt/WebObjectsPrompt interfaces, programmatic answer patterns, {&PromptN&} token behaviour, and testing checklist. Source: MicroStrategy Web SDK docs + Confluence 863566326.
+- [prompt-answering-ui.md](./prompt-answering-ui.md) — end-user UI flows for answering all prompt types at runtime: Available/Selected panels, search syntax, typed value validation, attribute/metric filter builders, file import, personal saved answers (Load Answers / Remember this answer). Source: MicroStrategy Web Help docs.
 
 ## Cross-surface rules (read FIRST for any authoring scenario)
 
