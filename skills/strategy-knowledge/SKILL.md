@@ -100,7 +100,12 @@ After a successful collect, prints an advisory with the next `compile` command.
 
 Send raw collected files to the LLM (via `SPAWN_BRIDGE`) and synthesize a wiki article.
 The output article is written to `knowledge/domain/` or `knowledge/operational/` with
-`status: draft` and must be reviewed before it is surfaced by default retrieval.
+`status: draft`.
+
+> **Retrieval eligibility:** `draft` and `reviewed` articles are BOTH eligible for
+> retrieval — only `deprecated` is excluded by default (see `wikiRetrieval.retrieve`).
+> A `draft` therefore *is* surfaced to consumers; `status` records review maturity,
+> not retrieval gating. Run `promote` (below) to fold drafts into the reviewed base.
 
 - `--source`: source skill name
 - `--run`: Jira issue key
@@ -108,6 +113,24 @@ The output article is written to `knowledge/domain/` or `knowledge/operational/`
 - On error, prints a copy-pasteable retry command
 
 After compile, run `reindex` to update `_catalog.json`.
+
+### `promote [--promote-output <file>]`
+
+Curate the knowledge base by promoting `draft` **domain/operational** articles into the
+reviewed (canonical) base. `cross_functional` articles are never promoted — the XF
+reservoir is consumed as `draft` by design (Phase 4.5).
+
+Two outcomes per draft:
+- **Novel draft** (no related reviewed article): flipped to `status: reviewed` in place
+  (deterministic; no LLM).
+- **Mergeable draft** (a reviewed article of the same type shares ≥1 tag): the draft is
+  folded into that article via an LLM fuse, written back as `reviewed`, and the draft
+  archived. Emits `SPAWN_MANIFEST_PROMOTE`; re-run with `--promote-output <file>` to apply.
+
+`promote` is invoked **automatically in qa-plan-orchestrator Phase 0** (before wiki
+retrieval, under `SPAWN_BRIDGE=orchestrator`) so the current run reads a freshly curated
+base; it is also available standalone here. Disable the Phase 0 trigger with
+`STRATEGY_KNOWLEDGE_AUTO_PROMOTE=false`. The bare `reindex` command does NOT promote.
 
 ## Article Format
 
@@ -208,7 +231,10 @@ source skill run
   → retrieve → article available in search
 ```
 
-Compiled articles default to `status: draft`. Review and change to `reviewed` when verified.
+Compiled articles default to `status: draft` and are immediately retrieval-eligible (only
+`deprecated` is excluded). To curate them into the reviewed base — either manually editing
+`status: reviewed`, or via `promote` (automatic in qa-plan-orchestrator Phase 0) which folds
+mergeable drafts into related reviewed articles and flips novel drafts in place.
 
 ## Directory Structure
 

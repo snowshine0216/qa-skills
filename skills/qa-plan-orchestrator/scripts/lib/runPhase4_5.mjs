@@ -6,9 +6,7 @@
 import { readFile, mkdir } from 'node:fs/promises'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { existsSync, readFileSync } from 'node:fs'
-import { join, dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { reindexXfCatalog } from './xfCatalogPreflight.mjs'
+import { join } from 'node:path'
 import { projectXfReservoirArticles } from '../../../strategy-knowledge/scripts/lib/xfReservoirProjection.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { loadState, saveState, fileExists, isPhasePast, getNextPhaseRound } from './workflowState.mjs'
@@ -51,30 +49,11 @@ export async function runPhase4_5(featureId, runDir) {
     return
   }
 
-  // Catalog reindex preflight (ADR-0008). Runs only when audit is enabled.
-  // Use fileURLToPath to decode percent-encoded path segments (paths with spaces, unicode).
-  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
-  const knowledgeDir = process.env.KNOWLEDGE_DIR || join(repoRoot, 'knowledge')
-  const preflight = await reindexXfCatalog({ knowledgeDir, repoRoot, timeoutMs: 60_000 })
-  if (!preflight.ok) {
-    const message = `catalog reindex failed: ${preflight.command} exit ${preflight.exitCode}; stderr: ${preflight.stderrExcerpt.slice(0, 500)}`
-    const failure = {
-      category: 'PROGRAMMING_ERROR',
-      message,
-      source: 'catalog_reindex_failed',
-    }
-    // FQPO_XF_RESERVOIR_OPTIONAL=1 must NOT downgrade reindex failure (ADR-0008).
-    const draftPathForFailure = await resolvePreviousDraftPath(task, runDir, 'phase4_5')
-    return await emitEmptyReservoir({
-      featureId, runDir, draftMarkdown: await readFile(draftPathForFailure, 'utf8'),
-      state,
-      reservoirStatus: 'failed',
-      reservoirFailure: failure,
-      warnings: [message],
-      startedAt,
-    })
-  }
-
+  // Catalog reindex is now performed once in Phase 0 (reindex + draft promotion,
+  // before wiki retrieval). Phase 4.5 no longer runs its own cmd-reindex preflight;
+  // loadRelevantKnowledge → retrieve() still does an in-process staleness rebuild as
+  // a backstop, and a genuinely unavailable catalog surfaces as reservoir_status:
+  // failed (source retrieval_returned_unavailable) via safeReservoirRetrieve below.
   const draftPath = await resolvePreviousDraftPath(task, runDir, 'phase4_5')
   const draftMarkdown = await readFile(draftPath, 'utf8')
 

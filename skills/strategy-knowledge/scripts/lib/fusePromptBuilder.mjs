@@ -1,8 +1,9 @@
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 export function buildFuseCompilePrompt({
-  existingArticle, newRawContent, target, source, runKey, nowIso,
+  existingArticle, newRawContent, target, source, runKey, nowIso, targetStatus = 'draft',
 }) {
+  const statusValue = targetStatus === 'reviewed' ? 'reviewed' : 'draft'
   const crossSource = target.source && target.source !== source
   const historyLine = crossSource
     ? `- source_history: [${JSON.stringify(target.source)}, ${JSON.stringify(source)}]`
@@ -33,7 +34,7 @@ ${newRawContent}
 7. ${historyLine}
 8. Body must contain: a summary paragraph, a ## Key Facts section (consolidated, deduplicated, grouped by topic), a ## Related section ([[wikilinks]]), a ## Evidence section (union of source refs).
 9. Do NOT drop Key Facts from the existing article. You may rephrase, merge, or reorder — never delete distinctive information.
-10. Set \`status: draft\`.
+10. Set \`status: ${statusValue}\`.
 11. The target slug is ${JSON.stringify(target.slug)}. Do not change it.
 
 ${USAGE_REPORTING_INSTRUCTION}

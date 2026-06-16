@@ -6,16 +6,12 @@ import { join } from 'node:path'
 vi.mock('../../../../lib/wiki-retrieval.mjs', () => ({
   loadRelevantKnowledge: vi.fn(async () => ({ articles: [], rejectedArticles: [], warnings: [], status: 'ok' })),
 }))
-vi.mock('../lib/xfCatalogPreflight.mjs', () => ({
-  reindexXfCatalog: vi.fn(async () => ({ ok: true, command: 'noop', exitCode: 0, stdoutExcerpt: '' })),
-}))
 vi.mock('../lib/spawnAgents.mjs', async () => {
   const actual = await vi.importActual('../lib/spawnAgents.mjs')
   return { ...actual, runSingleAgent: vi.fn() }
 })
 
 import { runPhase4_5 } from '../lib/runPhase4_5.mjs'
-import { reindexXfCatalog } from '../lib/xfCatalogPreflight.mjs'
 
 function seedRunDir() {
   const dir = mkdtempSync(join(tmpdir(), 'qpo-4_5-defon-'))
@@ -32,16 +28,14 @@ describe('runPhase4_5 — default-on retrieval (spec red test #10)', () => {
     savedEnv = { ...process.env }
     delete process.env.FQPO_XF_AUDIT_ENABLED
     delete process.env.FQPO_XF_AUDIT_DISABLED_BY_CLI
-    reindexXfCatalog.mockClear()
   })
   afterEach(() => {
     process.env = savedEnv
     rmSync(runDir, { recursive: true, force: true })
   })
 
-  it('with unset FQPO_XF_AUDIT_ENABLED, calls reindex AND retrieval (does NOT short-circuit)', async () => {
+  it('with unset FQPO_XF_AUDIT_ENABLED, runs retrieval (does NOT short-circuit)', async () => {
     await runPhase4_5('B-1', runDir)
-    expect(reindexXfCatalog).toHaveBeenCalled()
     expect(existsSync(join(runDir, 'xf_audit.json'))).toBe(true)
   })
 })

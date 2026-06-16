@@ -6,6 +6,24 @@
 - `qa-skills update` stashes local edits, pulls, and pops — preserving article edits across upgrades. Concurrent edits on the same article surface as standard git conflict markers with resolution guidance in the output.
 - `qa-skills update` runs `reindex` after a successful pull so the first retrieve doesn't pay the rebuild cost.
 
+## 0.3.0 — 2026-06-16
+
+### Added
+
+- **`promote` command** (`run.sh promote [--promote-output <file>]`) — curates draft `domain`/`operational` articles into the reviewed (canonical) base. Novel drafts (no related reviewed article) are flipped to `status: reviewed` in place (deterministic, no LLM); mergeable drafts (same type, ≥1 shared tag) are fused into the related reviewed article via the `qa-wiki-compiler` subagent and the draft archived. `cross_functional` articles are never promoted — the XF reservoir is consumed as `draft` by design (Phase 4.5).
+- `promoteCandidateSelector.mjs` — pure draft→target pairing (status/type/tag-overlap scoring, XF-excluded).
+- `promote.mjs` — I/O helpers: `flipDraftToReviewed`, `buildPromoteManifest`, `applyPromotion`, `runPromotePass`.
+- `cmd-promote.mjs` — CLI entry (emit `SPAWN_MANIFEST_PROMOTE` / apply on `--promote-output`), with an exported `main` and a main-guard subprocess smoke test.
+- `writeFusedArticle` gained a `status` option (`'draft'` default, `'reviewed'` for promote); `buildFuseCompilePrompt` gained `targetStatus` so rule 10 reflects the written status.
+
+### Changed
+
+- Promotion runs automatically in qa-plan-orchestrator **Phase 0** (before wiki retrieval, `SPAWN_BRIDGE=orchestrator` only); disable with `STRATEGY_KNOWLEDGE_AUTO_PROMOTE=false`. The bare `reindex` command remains a pure catalog rebuild and never promotes.
+
+### Fixed
+
+- SKILL.md corrected: `draft` articles **are** retrieval-eligible — only `deprecated` is excluded by default. `status` records review maturity, not retrieval gating. (Previously the docs implied drafts were withheld until reviewed, which the retrieval code never enforced.)
+
 ## 0.2.0 — 2026-04-14
 
 ### Added
