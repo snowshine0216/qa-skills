@@ -1,5 +1,5 @@
 **Purpose:** When a newly-saved dashboard was built from a prompted report, the editor re-presents the prompt panel on first run. Cross-surface rule.
-**Related:** [./README.md](./README.md), [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md), [../library/dashboard-authoring.md](../library/dashboard-authoring.md)
+**Related:** [./README.md](./README.md), [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md), [../library/dashboard-authoring/README.md](../library/dashboard-authoring/README.md)
 
 ## Attribute prompt panel on first run after Save As
 
@@ -38,4 +38,4 @@ File > Save As preserves the original prompt configuration. The "Run Dashboard" 
 
 ## Used by
 - [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md)
-- [../library/dashboard-authoring.md](../library/dashboard-authoring.md)
+- [../library/dashboard-authoring/README.md](../library/dashboard-authoring/README.md)

@@ -1,5 +1,5 @@
 **Purpose:** Library 26.07 default `Visualization 1` Grid placeholder — when it can be deleted, when it must be converted, and the kebab `Change Visualization` path that preserves data binding.
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./insert-toolbar.md](./insert-toolbar.md), [./verification.md](./verification.md), [../_shared/visualization-catalog.md](../../_shared/visualization-catalog.md)
+**Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./insert-toolbar.md](./insert-toolbar.md), [./verification.md](./verification.md), [../_shared/visualization-catalog.md](../../_shared/visualization-catalog.md)
 
 ## Every newly-created page seeds one empty Grid placeholder
 

@@ -1,5 +1,5 @@
 **Purpose:** Library 26.07 Information Window + Selector Window — the dedicated toolbar entry point, the two kinds, their inserted DOM containers, the `.mtxt`-not-MenuButton dropdown gotcha, the panel-stack insert-order constraint, and in-window vs page-grid disambiguation.
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./insert-toolbar.md](./insert-toolbar.md), [./panel-stack.md](./panel-stack.md), [./panel-grid-bind.md](./panel-grid-bind.md), [../selector-catalog.md](../selector-catalog.md), [./verification.md](./verification.md)
+**Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./insert-toolbar.md](./insert-toolbar.md), [./panel-stack.md](./panel-stack.md), [./panel-grid-bind.md](./panel-grid-bind.md), [../selector-catalog.md](../selector-catalog.md), [./verification.md](./verification.md)
 
 > Verified in the BCED-4819 recipe-discovery run (tec-l-1183620, Library 26.07): insert + DOM class confirmed. **Row-click trigger binding now VERIFIED end-to-end** (see § "Trigger binding") — including in-window content authoring (grid bind + a targeted Element/Value Filter) and a context-scoped View-mode replay.
 

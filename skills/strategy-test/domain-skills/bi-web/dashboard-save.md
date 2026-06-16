@@ -1,4 +1,4 @@
-**Purpose:** BI Web dashboard *save* mechanics — clearing the VIDND mask after selector commits, and driving the 26.06 HTML Save As form (which replaces the older mstrmojo Save As dialog). For Library Save As mechanics, see [`../library/dashboard-authoring.md`](../library/dashboard-authoring.md) § "Save As to a specific folder".
+**Purpose:** BI Web dashboard *save* mechanics — clearing the VIDND mask after selector commits, and driving the 26.06 HTML Save As form (which replaces the older mstrmojo Save As dialog). For Library Save As mechanics, see [`../library/dashboard-authoring/lifecycle.md`](../library/dashboard-authoring/lifecycle.md) § "Save As to a folder".
 **Related:** [./dashboard-authoring.md](./dashboard-authoring.md), [./object-browser.md](./object-browser.md), [./filter-panel.md](./filter-panel.md), [../_shared/prompt-on-first-run.md](../_shared/prompt-on-first-run.md), [../_shared/selector-recipe.md](../_shared/selector-recipe.md)
 
 ## Clear the VIDND mask first

@@ -1,5 +1,5 @@
 **Purpose:** The required pre-flight check before ANY "Create Dashboard" / "New Dashboard" click. Cross-surface rule — applies to both BI Web and Library.
-**Related:** [./README.md](./README.md), [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md), [../library/dashboard-authoring.md](../library/dashboard-authoring.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md)
+**Related:** [./README.md](./README.md), [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md), [../library/dashboard-authoring/README.md](../library/dashboard-authoring/README.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md)
 
 ## Pre-flight: dataset selection (REQUIRED before any dashboard create)
 
@@ -17,4 +17,4 @@ Decide the underlying data BEFORE clicking "Create Dashboard" / "New Dashboard".
 
 ## Used by
 - [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md)
-- [../library/dashboard-authoring.md](../library/dashboard-authoring.md)
+- [../library/dashboard-authoring/README.md](../library/dashboard-authoring/README.md)

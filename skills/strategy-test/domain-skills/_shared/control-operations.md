@@ -133,4 +133,4 @@ Until a Library scenario forces it, this section is a placeholder. When the time
 - Whether menu-item clicks need to be DOM-level or go through Library's command bus
 - Whether Library Personal Views (when supported) capture the same way as BI Web's
 
-Cross-reference: [../library/dashboard-authoring.md](../library/dashboard-authoring.md) for Library dashboard authoring; [../library/filter-panel.md](../library/filter-panel.md) for filter-panel insertion.
+Cross-reference: [../library/dashboard-authoring/README.md](../library/dashboard-authoring/README.md) for Library dashboard authoring; [../library/filter-panel.md](../library/filter-panel.md) for filter-panel insertion.
