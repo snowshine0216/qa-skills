@@ -1,5 +1,5 @@
 **Purpose:** Known error behavior for on-canvas element selectors (checkbox-style) in Library dashboards — race condition between "(All)" deselect and individual element selection.
-**Related:** [./dashboard-authoring.md](./dashboard-authoring.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md)
+**Related:** [./dashboard-authoring/README.md](./dashboard-authoring/README.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md)
 
 ## Error: "Cannot retrieve elements of a locked attribute"
 

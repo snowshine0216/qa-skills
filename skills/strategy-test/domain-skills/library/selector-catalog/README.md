@@ -1,5 +1,5 @@
 **Purpose:** Index of Library 26.07 selector sub-topics promoted out of the canonical [`../selector-catalog.md`](../selector-catalog.md). The parent file remains the entry point — read it first for the 5-subtype overview and the core create-and-bind recipe (insert, source-bind, style, target-bind, deletion) plus the product gaps. This sub-folder collects the deeper Library-26.07 specifics gathered from BCED-4819 batch authoring.
-**Related:** [../selector-catalog.md](../selector-catalog.md), [../dashboard-authoring.md](../dashboard-authoring.md), [../dashboard-authoring/README.md](../dashboard-authoring/README.md), [../README.md](../README.md), [../_shared/selector-recipe.md](../../_shared/selector-recipe.md)
+**Related:** [../selector-catalog.md](../selector-catalog.md), [../dashboard-authoring/README.md](../dashboard-authoring/README.md), [../README.md](../README.md), [../_shared/selector-recipe.md](../../_shared/selector-recipe.md)
 
 ## Topics
 

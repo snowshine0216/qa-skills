@@ -1,5 +1,5 @@
 **Purpose:** Library 26.07 — populate an inserted Panel Stack's `Visualization 1` Grid with an attribute **and** a metric so the panel displays real data instead of the empty placeholder. This is the default end-state for a usable panel stack.
-**Related:** [./panel-stack.md](./panel-stack.md), [./default-grid.md](./default-grid.md), [./insert-toolbar.md](./insert-toolbar.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./verification.md](./verification.md)
+**Related:** [./panel-stack.md](./panel-stack.md), [./default-grid.md](./default-grid.md), [./insert-toolbar.md](./insert-toolbar.md), [./lifecycle.md](./lifecycle.md), [./verification.md](./verification.md)
 
 > An inserted Panel Stack seeds one empty `Visualization 1` Grid per panel ("Add 1 or more attributes and/or 1 or more metrics"). Don't leave it a shell — put an attribute + a metric in it.
 

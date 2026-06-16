@@ -1,5 +1,5 @@
-**Purpose:** The cross-surface visualization catalog — type taxonomy, per-type data slots, and the "double-click to bind + re-find between binds" rule. Applies to BOTH BI Web (mstrmojo Viz Gallery) and Library (`Change Visualization...` dialog) — surface-specific selectors live in `dashboard-authoring.md`.
-**Related:** [./README.md](./README.md), [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md), [../library/dashboard-authoring.md](../library/dashboard-authoring.md)
+**Purpose:** The cross-surface visualization catalog — type taxonomy, per-type data slots, and the "double-click to bind + re-find between binds" rule. Applies to BOTH BI Web (mstrmojo Viz Gallery) and Library (`Change Visualization...` dialog) — surface-specific selectors live in the BI Web `dashboard-authoring.md` and the Library `dashboard-authoring/` folder.
+**Related:** [./README.md](./README.md), [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md), [../library/dashboard-authoring/README.md](../library/dashboard-authoring/README.md)
 
 ## Visualization type inventory
 
@@ -37,8 +37,8 @@ In both surfaces, the recipe to add data to a visualization is identical in shap
 
 The surface-specific code lives in:
 - [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md) § "Bind data to the active viz"
-- [../library/dashboard-authoring.md](../library/dashboard-authoring.md) § "Add data to a visualization"
+- [../library/dashboard-authoring/lifecycle.md](../library/dashboard-authoring/lifecycle.md) § "Add data to a visualization"
 
 ## Used by
 - [../bi-web/dashboard-authoring.md](../bi-web/dashboard-authoring.md)
-- [../library/dashboard-authoring.md](../library/dashboard-authoring.md)
+- [../library/dashboard-authoring/README.md](../library/dashboard-authoring/README.md)

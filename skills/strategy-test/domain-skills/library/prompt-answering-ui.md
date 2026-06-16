@@ -1,5 +1,6 @@
 **Purpose:** End-user UI flows for answering all prompt types when running a prompted report or dashboard in MicroStrategy Web/Library — panels, controls, button names, search syntax, validation rules, personal answers, and file import. Use this as the browser interaction guide when a prompt dialog appears during test execution.
-**Related:** [./prompt-reference.md](./prompt-reference.md), [./prompt-concepts.md](./prompt-concepts.md), [../bi-web/prompt-authoring.md](../bi-web/prompt-authoring.md)
+**Related:** [./prompt-concepts.md](./prompt-concepts.md), [../bi-web/prompt-authoring.md](../bi-web/prompt-authoring.md), [../bi-web/url-api-prompt-answers.md](../bi-web/url-api-prompt-answers.md)
+> Web SDK prompt-type model + programmatic answer patterns: strategy-knowledge wiki article `library-web-prompt-sdk-model-reference`.
 
 > Source: MicroStrategy Web Help docs (www2.microstrategy.com/producthelp/Current/MSTRWeb), extracted 2026-05-07.
 

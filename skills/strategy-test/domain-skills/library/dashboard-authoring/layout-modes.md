@@ -1,5 +1,5 @@
 **Purpose:** Library 26.07 — free-form vs responsive (automatic) layout per page and per panel: how to toggle, what survives save+reopen, and which DOM signals are authoritative.
-**Related:** [./README.md](./README.md), [../dashboard-authoring.md](../dashboard-authoring.md), [./groups.md](./groups.md), [./panel-stack.md](./panel-stack.md), [./pages-and-chapters.md](./pages-and-chapters.md), [./verification.md](./verification.md), [./insert-toolbar.md](./insert-toolbar.md)
+**Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./groups.md](./groups.md), [./panel-stack.md](./panel-stack.md), [./pages-and-chapters.md](./pages-and-chapters.md), [./verification.md](./verification.md), [./insert-toolbar.md](./insert-toolbar.md)
 ## Free-form per-member positioning (both percentage and pixel) of a Copy-Group-to-New-Page result survives Save+Reload BIT-EXACT in Library 26.07; the per-widget oracle is the box instance's _currentLayout (px strings) + _currentLayoutOriginal (floats), with percentage = float/panelRect-dimension.
 
 ```text
