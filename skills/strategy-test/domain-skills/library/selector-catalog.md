@@ -156,3 +156,12 @@ These are **product limits**, not tool problems — fixtures needing them must r
 - **AM Selector inside a Selector Panel has no "Copy to" / "Move to".** Context Menu offers only in-place `Duplicate` (Unset Selector | Display Style | Allow Multiple Selections | Edit Targets | Show Title Bar | Hide Context Menu | Duplicate | Format | Copy/Paste Formatting | Delete | z-order); body right-click, LAYERS-node right-click, and `Cmd/Ctrl+C/V` all fail to relocate. Operation **exists at page level** (sibling grid viz's `Visualization Options` kebab has `Copy to ▸ New Panel` + `Move to`) — missing widget-level wiring, not a missing capability. Mark such selector Copy-To/Move-To scenarios **BLOCKED**, not FAIL.
 
 **Why this matters:** any fixture spec'ing "N selector subtypes" / "7-subtype coverage" should be reframed as "up to 9 distinct E/V Filter Styles (8 attribute + 1 metric default Slider) + 4 Filter-submenu subtypes" — not "N distinct widget types". Differs from BI Web Documents (which have date pickers + navigation actions).
+
+## FilterSummaryPanel resize handle only renders after pinning the expanded panel; handle exposes a full ARIA separator contract with 20px arrow-key step.
+
+```text
+.mstrd-FilterSummaryPanel-resizeHandle[role=separator][aria-orientation=horizontal][tabindex=0][aria-label='Resize filter summary panel'][aria-valuenow][aria-valuemin=98][aria-valuemax=520]
+```
+
+Why: Accessibility scenarios must pin before probing the handle; ArrowUp decrements aria-valuenow by 20, ArrowDown increments by 20 (verified 490->470->490). aria-valuemin reads 98 on this 26.07 build.
+Evidence: On R02_Big Amount of Filters, the resize handle (.mstrd-FilterSummaryPanel-resizeHandle) is NOT rendered until the filter summary panel is PINNED. Workflow: click .mstrd-FilterSummaryBar-viewAll to expand the panel; the pin button (.mstrd-FilterSummaryPanel-pinButton, aria-label 'Pin', aria-pressed false) appears in the expanded panel; clicking it flips to aria-label 'Unpin', aria-pressed true, and only then does the resize handle appear.
