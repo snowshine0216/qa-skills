@@ -6,7 +6,6 @@
 playwright-cli --raw eval "() => Object.values(window.mstrmojo.all).filter(w => w?.cssClass==='mstrmojo-VIBox' && w.domNode?.offsetHeight>0).map(v => ({ aria: v.domNode.getAttribute('aria-label'), key: v.key, roleDesc: v.roleDesc }))"
 ```
 
-Why: Existing scenario-44 (PV_RemoveViz) inferred viz type by SVG presence + width — that disambiguates Grid vs Chart but cannot tell Bar from Pie or Line. roleDesc is the framework-canonical name and avoids brittle class probes.
 Evidence: <run-id> scenario-45 PV_ChangeViz
 ## Why `dispatchEvent` is silently rejected
 

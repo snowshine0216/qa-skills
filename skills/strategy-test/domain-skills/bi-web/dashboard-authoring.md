@@ -25,7 +25,6 @@ const u = document.querySelector('.item.btn.undo'); u.focus();
 // document.activeElement does not change to u
 ```
 
-Why: Cross-surface accessibility divergence: Library exposes its toolbar to keyboard users (Tab skips disabled, Enter activates enabled) while BI Web's toolbar is mouse-only. Future BI Web automation relying on keyboard activation will fail silently — use direct .click() or framework captureDomEvent instead. Strengthens the disabled-control inertness claim for BI Web (they cannot be activated by any keyboard means) and frames it as a wider keyboard-accessibility limitation rather than an Undo/Redo-specific gating.
 Evidence: scenario-65 keyboard probe on BI Web DSH_BasicGrid — Tab walk from document.body went through breadcrumb <a> links and dashboard content but NEVER landed on any .item.btn toolbar element; document.activeElement after Tab through 10 keypresses never matched any toolbar btn.
 
 ## Bake a derived attribute into the dashboard (26.06)
@@ -45,7 +44,6 @@ playwright-cli press Enter
 # Save via .item.btn.save click
 ```
 
-Why: BI Web has no Rename menu item on selector widgets. The only path is the EditableLabel in the FORMAT pane, which double-clicks into edit mode.
 Evidence: <run-id> scenario-42 — rename selector widget label
 
 ## Create dashboard and add dataset — full workflow

@@ -9,7 +9,6 @@
 document.querySelector('.mstrd-FilterSummaryPanel').className /* includes mstrd-FilterSummaryPanel--pinned */; pin button: .mstrd-FilterSummaryPanel-pinButton[aria-pressed='true'][aria-label='Unpin']
 ```
 
-Why: Confirms AC 'No overlay while pinned / clicking dossier content must not auto-close the panel' and gives stable selectors (--pinned modifier, pinButton aria) for future pinned-mode in-canvas-affordance scenarios. Note: a [class*=Curtain] element always exists in DOM but is display:none when pinned — must check computed visibility, not mere presence.
 Evidence: On R02_Big Amount of Filters opened in Library Web consumption mode, the filter summary panel was already pinned (state persists per-user/per-dossier). Verified pin state via .mstrd-FilterSummaryPanel--pinned class and the pin button aria. After a real Playwright click on a grid data cell (.ag-center-cols-viewport .ag-cell) and a second click on the grid viewport, the panel retained --pinned, aria-pressed=true, aria-label=Unpin, height>0, isPopupMode=false, and the dim curtain (mstrmojo-VIDND-mask) stayed display:none. The clicked cell showed a blue selection border, confirming in-canvas grid affordance still works while pinned.
 ## Insert an in-canvas filter
 

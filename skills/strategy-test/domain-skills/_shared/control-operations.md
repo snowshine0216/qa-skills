@@ -9,7 +9,6 @@ w.doItemSelect(item, { hWin: window, e: { metaKey: true, ctrlKey: true, shiftKey
 // → toolbar Undo enables on both Library and BI Web; Redo stays disabled until Undo is clicked
 ```
 
-Why: Two distinct event buses: (a) undo-stack tracker that fires on any model mutation — enables the toolbar Undo button; (b) PV-capture tracker that only fires for actions routed through the framework's own widget command path (kebab-menu fn(), captureDomEvent on Insert/File/Format, etc.). doItemSelect with metaKey hits (a) but bypasses (b). Useful for fast toolbar-gating tests that don't need the manipulation to persist as a real PV change.
 Evidence: scenario-62 <run-id>: manipulated selector via LinkList.doItemSelect on both Library (mstr136) and BI Web (mstr207) PVs, both surfaces flipped Undo from disabled to enabled and kept Redo disabled
 ## The shared concept
 

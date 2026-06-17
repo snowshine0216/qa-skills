@@ -163,5 +163,4 @@ These are **product limits**, not tool problems — fixtures needing them must r
 .mstrd-FilterSummaryPanel-resizeHandle[role=separator][aria-orientation=horizontal][tabindex=0][aria-label='Resize filter summary panel'][aria-valuenow][aria-valuemin=98][aria-valuemax=520]
 ```
 
-Why: Accessibility scenarios must pin before probing the handle; ArrowUp decrements aria-valuenow by 20, ArrowDown increments by 20 (verified 490->470->490). aria-valuemin reads 98 on this 26.07 build.
 Evidence: On R02_Big Amount of Filters, the resize handle (.mstrd-FilterSummaryPanel-resizeHandle) is NOT rendered until the filter summary panel is PINNED. Workflow: click .mstrd-FilterSummaryBar-viewAll to expand the panel; the pin button (.mstrd-FilterSummaryPanel-pinButton, aria-label 'Pin', aria-pressed false) appears in the expanded panel; clicking it flips to aria-label 'Unpin', aria-pressed true, and only then does the resize handle appear.
