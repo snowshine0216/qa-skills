@@ -64,3 +64,14 @@ mstrmojo.all["mstr615"].captureDomEvent(
 );
 // Wait ~500ms, then re-enumerate
 ```
+
+## Report Editor object browser — tree/list display-format toggle
+
+The Report Editor's left **ALL OBJECTS** panel has a display-format toggle that switches the object browser between **List** mode (click a folder/hierarchy = navigate into it, replacing the view) and **Tree** mode (each node — folders, Hierarchies, user hierarchies, attributes, elements — gets an inline **expand caret ▸/▼** and expands in place). Tree mode is what surfaces the legacy hierarchical drill `Hierarchies ▸ <hierarchy> ▸ <attribute> ▸ <element> ▸ <child attribute> ▸ …`.
+
+```javascript
+// Toggle id is stable; title reflects the *target* mode you'd switch to.
+const t = document.getElementById("changeFormat"); // class mstrIcon-btnChangeDisplayFormatTree ⇄ ...List; title "Tree"|"List"
+t.closest("a") && t.closest("a").click();          // href: mstrWeb?...evt=83005&src=...tbObjBrwsr.pbt.83005
+document.getElementById("upFolder");                // sibling "Up One Level" (mstrIcon-btnUpFolderDisabled at root)
+```
