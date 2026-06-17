@@ -180,7 +180,6 @@ evidence: <ticket id / run id / 1-line context>
 ```bash
 <copy-pasteable command or js block>
 ```
-**Why:** <1–2 lines on why this isn't obvious from existing files>
 
 ```
 
@@ -210,7 +209,7 @@ evidence: <ticket id / run id / 1-line context>
    - **Scoped** — maps to one file per the routing rules (§6 of the spec); cross-surface goes to `workflows/`.
 3. For qualifying entries:
    - Resolve the write path: `skills/strategy-test/<proposed_destination>`. Verify the prefix is one of `domain-skills/`, `interaction-skills/`, or `workflows/`. **Never write to `knowledge/`.**
-   - Edit the real target file per the conventions below (snippet-first, `Related:` line, Why/Gotcha).
+   - Edit the real target file per the conventions below (snippet-first, `Related:` line, `Evidence:` block — no `Why:` line; the heading states the problem and the snippet states how).
    - Update `Related:` cross-links on every sibling file now connected.
    - Update the Topic Map in this file (`SKILL.md`) if a new workflow or top-level topic is added.
    - If the edited file now exceeds ~200 lines, apply the Topic Growth Rule (promote to a sub-folder in the same diff — see §5 of the spec).

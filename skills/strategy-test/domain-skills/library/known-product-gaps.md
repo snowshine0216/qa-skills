@@ -19,7 +19,6 @@ For full prose context on each gap see `selector-catalog.md` (§ "Product gaps c
 ('_DocSelectorActions' in mstrmojo) === false; mstrmojo._DocActionSelector._mixinName === 'mstrmojo._DocActionSelector'; ['onCommit','onDiscard','onRecalculate'].every(n => typeof mstrmojo.DocModel.prototype[n] !== 'function') === true
 ```
 
-Why: Scenario-40 asserts a new selector mixin _DocSelectorActions exposes three orchestrator methods on DocModel. This build neither has that mixin name nor exposes those methods on DocModel — future engine-verify runs should probe `_DocActionSelector` and check the selector widget model prototype, not DocModel.
 Evidence: Live JS eval on QA-BCED4819-TestBench (26.07, tec-l-1183620) in design mode. `'_DocSelectorActions' in mstrmojo` => false. The only selector-action mixin present is `mstrmojo._DocActionSelector` (_mixinName='mstrmojo._DocActionSelector'), whose three orchestrator-style methods onCommit/onDiscard/onRecalculate are functions on the MIXIN object but are absent on DocModel.prototype (DocModel.prototype[onCommit|onDiscard|onRecalculate] all typeof !== function; DocModel.mixins is none).
 ## Filter-summary pin button lacks the data-feature-id=filter-summary-pin product-analytics identifier in 26.07
 
@@ -27,7 +26,6 @@ Evidence: Live JS eval on QA-BCED4819-TestBench (26.07, tec-l-1183620) in design
 document.querySelector('.mstrd-FilterSummaryPanel-pinButton').getAttribute('data-feature-id') // => null
 ```
 
-Why: Pendo/product-analytics cannot track pin/unpin engagement on the filter summary panel without this attribute; tests asserting the identifier will fail until it is wired up.
 Evidence: On R02_Big Amount of Filters (consumption mode), expanded the filter summary via .mstrd-FilterSummaryBar-viewAll. The pin button (.mstrd-FilterSummaryPanel-pinButton) carries only class, type, aria-label=Pin, aria-pressed=false. document.querySelector('.mstrd-FilterSummaryPanel-pinButton').getAttribute('data-feature-id') returns null. querySelector('[data-feature-id="filter-summary-pin"]') is null document-wide. 13 data-feature-id els exist (all navbar/library items); none filter-summary related. No ancestor carries a feature id. No .mstrd-FilterSummaryPanel-resizeHandle element exists in the panel.
 ## GAP-2607-SELECTOR-FORMAT-UI
 
