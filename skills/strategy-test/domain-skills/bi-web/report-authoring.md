@@ -198,6 +198,16 @@ Tutorial ships German-named attributes and folders usable for i18n / non-ASCII d
 
 > **See [`./tutorial-i18n-fixtures.md`](./tutorial-i18n-fixtures.md)** — fixture catalog, SQL caveat, detection recipe.
 
+## MDX cube report editor — no object browser / no hierarchy tree
+
+An **MDX cube** report opened in Design mode (`evt=4001&reportViewMode=1`) has **no ALL OBJECTS panel and no hierarchy tree**. The left rail exposes only the tabs `Report Objects: MDX Cube` · `Notes` · `Related Reports`, the report header reads **"Intelligent Cube Filter"** (not "Report Filter"), and the tree/list `changeFormat` toggle is absent. So the Data Explorer / attribute-element tree browse is suppressed for MDX/cube-sourced report editors — a required negative test for any tree-view feature.
+
+```javascript
+const tabs = [...document.querySelectorAll("span.mstrTabSetTab")].map(n => n.textContent.trim());
+const isMdx = !tabs.includes("All Objects") && tabs.some(t => /MDX Cube/i.test(t));
+const hasTreeToggle = !!document.getElementById("changeFormat"); // false for MDX reports
+```
+
 ## Capture anything new
 
 Append to `../../drafts/inbox.md` if task IDs, network parameters, or new UI selectors are discovered.
