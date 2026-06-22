@@ -1,0 +1,31 @@
+{
+  "baseUrl": "https://env-4apau1cx8nh32vpj.trial.cloud.strategy.com/MicroStrategyLibrary",
+  "loginPath": "/api/auth/login",
+  "requestTimeoutMs": 20000,
+  "pilot": {
+    "levels": [250, 500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000],
+    "holdSec": 15,
+    "maxErrorRate": 0.05
+  },
+  "stages": [{ "name": "noop", "concurrency": 1, "durationSec": 1 }],
+  "breaker": { "windowSec": 10, "minSamples": 50, "maxErrorRate": 0.1, "maxP99Ms": 10000 },
+  "template": {
+    "interactions": [],
+    "errors": [],
+    "networkErrors": [
+      {
+        "timestamp": 0,
+        "url": "/MicroStrategyLibrary/api/dossiers/01682BB3C2460DAD70FD858F536DC33E/instances/63F4A9F67A49C08F0CAA76999502AE95?includeTOC=true&includeShortcutInfo=true&resultFlag=3&checkPrompted=true",
+        "method": "GET",
+        "status": 500,
+        "statusText": "Internal Server Error",
+        "pluginId": "detection"
+      }
+    ],
+    "metadata": {
+      "url": "https://env-4apau1cx8nh32vpj.trial.cloud.strategy.com/MicroStrategyLibrary/app/884AD04A11EAB17E16F90080EF15F6DA/01682BB3C2460DAD70FD858F536DC33E/K53--K46",
+      "userAgent": "loadtest",
+      "userId": "54F3D26011D2896560009A8E67019608"
+    }
+  }
+}

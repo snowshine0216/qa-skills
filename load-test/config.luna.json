@@ -1,0 +1,38 @@
+{
+  "baseUrl": "https://luna.trial.cloud.strategy.com/MicroStrategyLibrary",
+  "loginPath": "/api/auth/login",
+  "dossierId": "68A8632CFB4A461F320963BF6FECA489",
+  "projectId": "47761EC611EA16DDAA780080EFB5CE10",
+  "applicationId": "C2B2023642F6753A2EF159A75E0CFF29",
+  "requestTimeoutMs": 15000,
+  "stages": [{ "name": "flat-1000", "concurrency": 1000, "durationSec": 300 }],
+  "breaker": { "windowSec": 10, "minSamples": 50, "maxErrorRate": 0.1, "maxP99Ms": 14000 },
+  "template": {
+    "interactions": [
+      { "timestamp": 1781863784213, "type": "click", "description": "Clicked on \"\" (in: loadingTest | Yin, Xue • Viewed 11/25/2025)", "pluginId": "detection" },
+      { "timestamp": 1781863791720, "type": "redux_action", "description": "Loaded page: K53--K46", "pluginId": "detection" },
+      { "timestamp": 1781863793679, "type": "click", "description": "Clicked on \"Go to your Library home\" (in: Skip to main content | loadingTest)", "pluginId": "detection" },
+      { "timestamp": 1781863800204, "type": "click", "description": "Clicked on \"My Reports\" (in: Shared Reports | Loading...)", "pluginId": "detection" },
+      { "timestamp": 1781863801371, "type": "click", "description": "Clicked on \"Select project\" (in: Folders | Platform Analytics)", "pluginId": "detection" },
+      { "timestamp": 1781863803321, "type": "click", "description": "Clicked on \"Rally Analytics Lite\" (in: Folders)", "pluginId": "detection" },
+      { "timestamp": 1781863804312, "type": "click", "description": "Clicked on \"My Reports\" (in: Shared Reports | Loading...)", "pluginId": "detection" },
+      { "timestamp": 1781863810146, "type": "click", "description": "Clicked on \"Open Airline Analysis_xuyin\"", "pluginId": "detection" }
+    ],
+    "errors": [],
+    "networkErrors": [
+      {
+        "timestamp": 1781863812141,
+        "url": "/MicroStrategyLibrary/api/dossiers/68A8632CFB4A461F320963BF6FECA489/instances/00AF5A4972436806E99844A45206CDDE?includeTOC=true&includeShortcutInfo=true&resultFlag=3&checkPrompted=true",
+        "method": "GET",
+        "status": 500,
+        "statusText": "",
+        "pluginId": "detection"
+      }
+    ],
+    "metadata": {
+      "url": "https://luna.trial.cloud.strategy.com/MicroStrategyLibrary/app/47761EC611EA16DDAA780080EFB5CE10/68A8632CFB4A461F320963BF6FECA489",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
+      "userId": "1A25A5EA11E933EED72C0080EF353A0D"
+    }
+  }
+}

@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.15.20.0] - 2026-06-22
+
+### Added
+- **`load-test/` — Auto Expert intake / case-service load-test harness** (Node ESM, native `fetch`,
+  TDD, 64 unit tests). Replays MicroStrategy's `POST /api/autoExpert/intake` (and optionally the full
+  dashboard-open flow `POST instance → GET instance → POST intake`) under controlled concurrency to
+  measure case-service capacity.
+  - **Modes:** `stress` (configured stages), `pilot` (step-up knee finder), `flow` (3-call dashboard
+    open with per-API metrics). `--once` runs a single validating iteration; `--dry-run` prints the
+    plan without sending traffic.
+  - **Auth:** login via `LT_USER`/`LT_PASS` (auto-refresh on 401) or a static captured browser session
+    via `LT_TOKEN`/`LT_COOKIE` (no login). Credentials are read from env, never config or CLI args.
+  - **Closed-loop concurrency driver** with a rolling-window circuit breaker (abort on error-rate or
+    p99 threshold), per-stage + per-API metrics (throughput, RPS, latency percentiles, error rate),
+    and JSON/Markdown reports under `output/load-test/<run-id>/`.
+  - Pure/IO separation: `config`, `auth`, `intake`, `flow`, `pool`, `breaker`, `pilot`, `metrics`,
+    `report`, `run`. Design spec in `docs/superpowers/specs/2026-06-19-load-test-autoexpert-intake-design.md`.
+  - **Findings (captured envs):** case service is drain-rate bound (~460–500 RPS on luna; ~250-concurrent
+    sustainable / ~2000 burst on env-4apau…); memory raises burst tolerance but not sustainable rate;
+    full-flow load is bottlenecked by iServer instance-creation, not the case service.
+
 ## [0.15.19.0] - 2026-06-13
 
 ### Changed
