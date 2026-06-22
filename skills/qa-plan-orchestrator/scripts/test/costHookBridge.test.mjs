@@ -15,6 +15,20 @@ describe('buildStageFileMap', () => {
     expect(map.phase7).toBeUndefined()
   })
 
+  it('maps phase4_5 (xf-audit) to its JSON deliverable with estimate fallback (BCIN-8324 #5 / BCVE-8234 #3)', () => {
+    const map = buildStageFileMap({
+      featureId,
+      task: { requested_source_families: [], deep_research_topics: [] },
+    })
+    expect(map.phase4_5).toBeDefined()
+    expect(map.phase4_5.stage).toBe('phase4_5')
+    const candidate = map.phase4_5.candidates.find((c) => c.path === 'xf_audit.json')
+    expect(candidate).toBeDefined()
+    // Estimate must be enabled so the stage reports `estimated` (input augmented
+    // from xf_audit.json.prompt.txt) instead of `not_reported`.
+    expect(candidate.estimate).toBe(true)
+  })
+
   it('maps phase1 per source family with sub-stage ids', () => {
     const map = buildStageFileMap({
       featureId,

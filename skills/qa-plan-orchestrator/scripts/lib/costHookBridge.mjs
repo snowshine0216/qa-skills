@@ -107,6 +107,20 @@ export function buildStageFileMap({ featureId, task = {} }) {
     ],
   }
 
+  // Phase 4.5 (cross-functional audit) writes its verdict to xf_audit.json (pure
+  // JSON, no ## Usage block) so it previously aggregated as `not_reported` despite
+  // being the largest single un-costed stage (a ~156KB prompt). Map it to that
+  // deliverable with estimate enabled: output is estimated from the audit JSON and
+  // input is augmented from the dispatched xf_audit.json.prompt.txt sidecar, so the
+  // stage reports `estimated` like its neighbors. (BCIN-8324 #5 / BCVE-8234 #3)
+  map.phase4_5 = {
+    stage: 'phase4_5',
+    attempt: 1,
+    candidates: [
+      { path: 'xf_audit.json', estimate: true },
+    ],
+  }
+
   for (const topic of task.deep_research_topics || []) {
     map[`phase3::research::${topic}`] = phase3ResearchEntry(topic, featureId)
   }

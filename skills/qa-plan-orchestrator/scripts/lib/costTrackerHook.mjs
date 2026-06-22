@@ -88,6 +88,20 @@ async function readPhase4aBreakdown(runDir) {
   } catch { return null }
 }
 
+// Parse an optional run-level usage capture (run_usage.{json,md}) into the
+// { source, tokens } shape aggregateEvents merges into run-level totals. Mirrors
+// lib/strategy-test/costRecordingCli.collectRunUsage. Absent file → null, so
+// run_usage stays null with no regression for runtimes that emit no run-level
+// capture (the prior behavior of every qa-plan-orchestrator run). (BCIN-8324 #1)
+async function readRunUsage(runDir) {
+  const reports = await collectUsageReportsWithFallback(runDir, {
+    stageFiles: { run_usage: { candidates: ['run_usage.json', 'run_usage.md'], attempt: 1 } },
+    allowAgentUsageBlocks: false,
+  })
+  if (!reports[0]) return null
+  return { source: reports[0].source, tokens: reports[0].tokens }
+}
+
 async function cmdAggregate(runDir, runId) {
   await mkdir(runDir, { recursive: true })
   const eventsPath = join(runDir, 'cost_events.jsonl')
@@ -104,7 +118,8 @@ async function cmdAggregate(runDir, runId) {
     stageFiles: stageFileMap,
     estimator: estimateTokensFromText,
   })
-  const report = aggregateEvents({ runId: runId || featureId, events, usageReports, phase4aBreakdown: await readPhase4aBreakdown(runDir) })
+  const runUsage = await readRunUsage(runDir)
+  const report = aggregateEvents({ runId: runId || featureId, events, usageReports, runUsage, phase4aBreakdown: await readPhase4aBreakdown(runDir) })
   await writeFile(join(runDir, 'cost_report.json'), JSON.stringify(report, null, 2) + '\n', 'utf8')
   await writeFile(join(runDir, 'cost_report.md'), renderReportMarkdown(report), 'utf8')
 }

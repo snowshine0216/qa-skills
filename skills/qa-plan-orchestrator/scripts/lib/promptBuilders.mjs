@@ -375,7 +375,12 @@ ${USAGE_REPORTING_INSTRUCTION}`
 // in Jira/Confluence prose. If coverage gaps appear, widen both regex and fixture.
 const BANNED_CAMEL_CASE_RE = /\b[A-Za-z][A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*\b/g
 const BANNED_ACRONYM_RE = /\b(API|DOM|CSS|SDK|XSS)\b/g
-const FEATURE_TOKEN_CAP = 12
+// Cap on how many banned-shaped identifiers are listed in the preventive
+// "do not use verbatim" block. The previous cap of 12 silently truncated the
+// list: feature contexts routinely carry 30+ implementation identifiers, so the
+// ones past position 12 reached the draft un-warned and failed validateExecutableSteps.
+// 60 covers realistic contexts while keeping the block to a few hundred bytes.
+const FEATURE_TOKEN_CAP = 60
 
 // Scan context artifacts + task.request_requirements for banned-shaped tokens so the
 // subagent sees a concrete "do not use verbatim" list in-prompt. Best-effort: missing
@@ -434,6 +439,43 @@ Do not use these identifiers verbatim in leaf steps (indent ≥ 8). Each one is 
 ${bullets}`
 }
 
+const INVARIANT_ASSERTION_CAP = 60
+
+// I/O: load the design-contract vocabulary tokens (backtick-wrapped identifiers
+// in design_contracts_<feature-id>.md) so the authoring prompt can list them as
+// must-assert invariants. Best-effort — a missing/unreadable file yields [].
+function collectDesignInvariants(featureId, runDir) {
+  const designContractsPath = join(runDir, `context/design_contracts_${featureId}.md`)
+  if (!existsSync(designContractsPath)) return []
+  try {
+    return [...extractDesignVocabulary(readFileSync(designContractsPath, 'utf8'))]
+  } catch {
+    return []
+  }
+}
+
+// Positive counterpart to the banned-token block: the design-vocabulary exemption
+// guidance tells the agent these tokens are permitted, but the recurring
+// "Internal-state invariants missing from draft" advisory (BCVE-8234 #6 — e.g.
+// `library` across phase4b/5a/6) showed the agent dropped specific tokens. Listing
+// the exact tokens with an assert-verbatim instruction makes INTERNAL_MODEL_PARITY
+// satisfiable on the first draft instead of resurfacing across phases.
+function formatInvariantAssertionBlock(tokens) {
+  if (!tokens.length) return ''
+  const bullets = tokens.slice(0, INVARIANT_ASSERTION_CAP).map((t) => `- \`${t}\``).join('\n')
+  return `
+
+DESIGN-CONTRACT INVARIANTS — assert each verbatim (post-validator INTERNAL_MODEL_PARITY; see references/coverage-completeness-lenses.md). Each identifier below is a design_contracts internal-state invariant. Each MUST appear verbatim in at least one leaf assertion of this draft; if a token cannot be a verification leaf, place it in a subcategory title at indent 4 and add a leaf describing its observable effect. Do not paraphrase these away — the draft fails the internal-state-invariant check when any is missing:
+${bullets}`
+}
+
+// Dead-fixture advisories (BCVE-8234 #7 — 14 per run) come from scenarios that
+// describe fixtures in prose instead of naming them. A declared fixture whose name
+// never appears verbatim is stripped and never reaches the dependency classifier.
+const FIXTURE_NAMING_BLOCK = `
+
+FIXTURE NAMING — reference declared fixtures by their exact name. Every fixture row you declare in \`## Pre-Requisites\` (Form A) MUST be referenced by its exact declared name (e.g. \`RPT_BasicGrid\`, \`USR_Owner\`, \`LOC_English\`) in at least one scenario leaf that consumes it. A declared fixture that no scenario names verbatim is flagged as a dead fixture, stripped from the plan, and never emitted for creation by the dependency classifier. When several scenarios share a fixture, name it verbatim in each. Reserve role-language for objects you did NOT declare in \`## Pre-Requisites\`.`
+
 async function loadRoundFeedback(runDir, phaseId) {
   try {
     return await readFile(join(runDir, 'context', `${phaseId}_round_feedback.md`), 'utf8')
@@ -460,9 +502,14 @@ async function prependRoundFeedback(base, runDir, phaseId, task) {
 async function buildPhaseTaskText(phaseId, featureId, runDir, task) {
   const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
-  const featureTokenBlock = (phaseId === 'phase4a' || phaseId === 'phase4b')
+  const isAuthoringPhase = phaseId === 'phase4a' || phaseId === 'phase4b'
+  const featureTokenBlock = isAuthoringPhase
     ? formatFeatureScopedTokenBlock(collectFeatureScopedTokens(featureId, runDir, task))
     : ''
+  const invariantBlock = isAuthoringPhase
+    ? formatInvariantAssertionBlock(collectDesignInvariants(featureId, runDir))
+    : ''
+  const fixtureNamingBlock = isAuthoringPhase ? FIXTURE_NAMING_BLOCK : ''
   const descriptions = {
     phase3: buildPhase3Description(featureId, runDir, task),
   }
@@ -498,7 +545,7 @@ Preflight before you write or return any artifact:
 - Prefer user-observable wording over implementation-heavy wording in executable scenarios.
 
 Task:
-${description}
+${description}${invariantBlock}${fixtureNamingBlock}
 
 ${USAGE_REPORTING_INSTRUCTION}`
 

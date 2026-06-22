@@ -291,6 +291,8 @@ MANDATORY FINAL CHECKLIST before writing <RUN_DIR>/drafts/qa_plan_phase4a_r1.md:
 - [ ] Every subcategory bullet (indent 2) MUST be followed by at least one scenario bullet (\`* <P?>\`) before the next subcategory or end-of-file. \`validatePhase4aSubcategoryDraft\` iterates each block and fails if a block has zero scenario bullets. Commentary-only subcategories (deferred / out-of-scope / "operational concern") are not allowed — either add a \`<P3>\` scenario bullet or move the text into \`## Explicit Exclusions\` at the end of the draft.
 Do not report completion until every box is checked — the retry loop will fail this phase otherwise.
 
+FIXTURE NAMING — reference declared fixtures by their exact name. Every fixture row you declare in \`## Pre-Requisites\` (Form A) MUST be referenced by its exact declared name (e.g. \`RPT_BasicGrid\`, \`USR_Owner\`, \`LOC_English\`) in at least one scenario leaf that consumes it. A declared fixture that no scenario names verbatim is flagged as a dead fixture, stripped from the plan, and never emitted for creation by the dependency classifier. When several scenarios share a fixture, name it verbatim in each. Reserve role-language for objects you did NOT declare in \`## Pre-Requisites\`.
+
 ## Usage reporting (REQUIRED)
 
 At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
@@ -374,6 +376,8 @@ Top-layer bullet, subcategory bullet, scenario bullet (with <P?> tag), then atom
 Journey Synthesis Table preservation: if <RUN_DIR>/drafts/qa_plan_phase4a_r1.md contains \`## Journey Synthesis Table\`, copy that section heading and table rows copied verbatim into <RUN_DIR>/drafts/qa_plan_phase4b_r1.md. Do not delete or reduce data rows — row-count preservation is validator-enforced. Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.
 
 JOURNEY SYNTHESIS TABLE SYNC: when you rename or retitle any scenario during canonical top-layer grouping, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell and replace any renamed title with its new title before writing <RUN_DIR>/drafts/qa_plan_phase4b_r1.md.
+
+FIXTURE NAMING — reference declared fixtures by their exact name. Every fixture row you declare in \`## Pre-Requisites\` (Form A) MUST be referenced by its exact declared name (e.g. \`RPT_BasicGrid\`, \`USR_Owner\`, \`LOC_English\`) in at least one scenario leaf that consumes it. A declared fixture that no scenario names verbatim is flagged as a dead fixture, stripped from the plan, and never emitted for creation by the dependency classifier. When several scenarios share a fixture, name it verbatim in each. Reserve role-language for objects you did NOT declare in \`## Pre-Requisites\`.
 
 ## Usage reporting (REQUIRED)
 
