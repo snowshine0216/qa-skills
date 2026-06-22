@@ -1603,7 +1603,7 @@ async function validateSupportingContextArtifacts(task, runDir) {
   return { failures, executionLog, generated: failures.length === 0 }
 }
 
-async function validateDeepResearchArtifacts(featureId, runDir, task) {
+export async function validateDeepResearchArtifacts(featureId, runDir, task) {
   const failures = []
   const executionLog = []
   let fallbackUsed = false
@@ -1634,18 +1634,25 @@ async function validateDeepResearchArtifacts(featureId, runDir, task) {
       failures.push(`Tavily-first artifact is missing for ${topic}: ${tavilyPath}`)
       continue
     }
-    if (!tavilyStep) {
-      failures.push(`Deep research execution log is missing Tavily step for ${topic}.`)
-    } else {
-      executionLog.push({
-        phase: 'phase3',
-        topic_slug: topic,
-        tool: 'tavily-search',
-        status: tavilyStep.status || 'satisfied',
-        artifacts: Array.isArray(tavilyStep.artifacts) ? tavilyStep.artifacts : [tavilyPath.replace(`${runDir}/`, '')],
-        step: tavilyStep.step,
-      })
-    }
+    // The per-topic Tavily artifact is the deliverable; its presence proves the
+    // Tavily step ran. The steps[] log is bookkeeping the research subagent
+    // sometimes writes with a drifted/missing topic_slug — which previously
+    // raised a spurious "missing Tavily step" hard failure even though run.json
+    // recorded the topic as satisfied (BCVE-8234 #8). Recover the step from a
+    // looser match (slug-normalized topic or artifact reference), then synthesize
+    // a satisfied entry as a last resort so the artifact is still credited.
+    const tavilyRel = tavilyPath.replace(`${runDir}/`, '')
+    const effectiveTavilyStep = tavilyStep
+      || recoverResearchStep(steps, 'tavily-search', topic, tavilyRel)
+      || { step: topicSteps.length + 1, status: 'satisfied' }
+    executionLog.push({
+      phase: 'phase3',
+      topic_slug: topic,
+      tool: 'tavily-search',
+      status: effectiveTavilyStep.status || 'satisfied',
+      artifacts: Array.isArray(effectiveTavilyStep.artifacts) ? effectiveTavilyStep.artifacts : [tavilyRel],
+      step: effectiveTavilyStep.step,
+    })
     if (await fileExists(confluencePath)) {
       fallbackUsed = true
       const tavilyContent = await readRequiredText(tavilyPath)
@@ -1654,7 +1661,11 @@ async function validateDeepResearchArtifacts(featureId, runDir, task) {
       const missingCheckpointEvidence = /missing_checkpoints:\s*(?!none\b).+/i.test(tavilyContent)
       if (!confluenceStep) {
         failures.push(`Deep research execution log is missing Confluence fallback step for ${topic}.`)
-      } else if (!tavilyStep || Number(confluenceStep.step || 0) <= Number(tavilyStep.step || 0)) {
+      } else if (tavilyStep && Number(confluenceStep.step || 0) <= Number(tavilyStep.step || 0)) {
+        // Only flag invalid ordering when a real Tavily step exists to compare
+        // against. When the Tavily step was recovered/synthesized from the
+        // artifact, ordering can't be verified — the insufficiency-marker checks
+        // below remain the gate for whether the Confluence fallback was legitimate.
         failures.push(`Deep research execution order is invalid for ${topic}: Tavily must be recorded before Confluence fallback.`)
       }
       if (!hasInsufficiencyMarker) {
@@ -1824,6 +1835,25 @@ async function buildFinalizationLineage(featureId, runDir) {
     supporting: (await fileExists(supportSummary)) ? `- \`context/supporting_issue_summary_${featureId}.md\`` : '- none',
     research: (await fileExists(researchSynthesis)) ? `- \`context/deep_research_synthesis_report_editor_${featureId}.md\`` : '- none',
   }
+}
+
+// Pure: recover a research execution step whose topic_slug drifted from the
+// requested topic (case/separator differences) or that only references its
+// artifact. Returns the matching step or null. Used so a present artifact is
+// still credited when the steps[] log bookkeeping is imperfect (BCVE-8234 #8).
+function recoverResearchStep(steps, tool, topic, artifactRel) {
+  const norm = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const wantSlug = norm(topic)
+  const wantBase = String(artifactRel || '').split('/').pop()
+  return (Array.isArray(steps) ? steps : []).find((step) => {
+    if (String(step.tool || '').trim().toLowerCase() !== tool) return false
+    if (norm(step.topic_slug) === wantSlug) return true
+    const artifacts = Array.isArray(step.artifacts) ? step.artifacts : []
+    return artifacts.some((entry) => {
+      const str = String(entry)
+      return str === artifactRel || str.split('/').pop() === wantBase || str.includes(wantBase)
+    })
+  }) || null
 }
 
 function researchArtifactFilename(kind, topic, featureId) {
