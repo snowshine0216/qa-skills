@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.15.21.0] - 2026-06-22
+
+### Added
+- **`strategy-object-inventory` skill — per-environment inventory of reusable test objects.** A committed,
+  env-keyed store at repo-root `environments/<env-id>/inventory.json` (parallel to `knowledge/`) so browser
+  QA reuses existing MicroStrategy objects instead of re-creating them.
+  - **CLI verbs:** `query` (pure, fast read API — keyword/type/feature filters + deterministic token-overlap
+    ranking), `record` (idempotent single-object upsert), `sync-run <runDir>` (backfill `created` objects from
+    a finished `qa-browser-test` run's `objects/*/result.json`), and `scan` (browser-walk interface; the live
+    BI-Web `mstrWeb` walk is gated behind `STRATEGY_OBJECT_INVENTORY_BROWSER` and surfaces
+    `BROWSER_CAPTURE_UNAVAILABLE` until wired — pure parser + merge are complete and tested).
+  - **Pure core / I/O-at-edges:** `envIdFromUrl`, `scanParser`, `inventoryMerge` (merge key
+    `(folder_path, name)` case-insensitive via a U+0000 separator; `source:"created"` rows are never clobbered
+    by a scan; add/update only — no auto-delete), `queryCore`, `resultToInventory` are pure and unit-tested.
+  - **Shared helper** `lib/env-id.mjs` (`envIdFromUrl`) consumed by ≥2 skills.
+- New bash guards `tests/bash/qa-dep-classifier-inventory-rule.bats` and
+  `tests/bash/strategy-test-topic-map-inventory.bats`.
+
+### Changed
+- **qa-plan-orchestrator (Phase 7):** `buildDepClassifierPrompt` now seeds a `## Existing Objects (inventory)`
+  block from an inventory lookup; matched objects are emitted `created:true, reused_from_inventory:true` and
+  kept out of the creation work (additive — no-match features behave exactly as before).
+- **qa-dep-classifier:** new audit-and-enrich rule maps a `source:"inventory"` seed entry to
+  `created:true, reused_from_inventory:true` with its real `folder_path`/`object_id` preserved.
+- **qa-browser-test (Stage 2 read):** `buildStage2SeedAwarePrompt` now best-effort **queries the inventory
+  itself** by feature/issue key (`inventoryQuery.mjs`, env URL from the run's `context/environment.json`) and
+  seeds the `## Existing Objects (inventory)` block into the dep-classifier prompt (fresh + audit modes), so a
+  **standalone** qa-browser-test run reuses existing objects — no longer only transitively via an
+  orchestrator-produced manifest. Best-effort/non-fatal; lazily imported so non-Stage-2 stages don't load the
+  inventory deps.
+- **qa-browser-test (Stage 5 write):** best-effort, **non-fatal** inventory `record` hook in the per-object
+  commit path (opt-out via `QA_OBJECT_INVENTORY_SYNC=0`); a missing/disabled inventory never blocks a run.
+- **strategy-test:** one Topic-Map line pointing scenario executors at `strategy-object-inventory query`.
+- **`buildInventorySeedBlock` moved to shared `lib/inventorySeedBlock.mjs`** (consumed by both
+  qa-plan-orchestrator and qa-browser-test, per the `lib/` decision guide).
+
 ## [0.15.20.0] - 2026-06-22
 
 ### Added

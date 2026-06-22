@@ -177,6 +177,25 @@ Outputs: `objects_audit_report.md` (kept/enriched/inferred tallies + scenario cr
 `test_progress.md`. Re-running `--resume` with a different seed file is rejected
 (`seed already locked for this run`).
 
+## Object inventory integration (strategy-object-inventory)
+
+qa-browser-test both **reads** and **writes** the
+[`strategy-object-inventory`](../strategy-object-inventory/SKILL.md) — a per-environment store of
+reusable test objects at repo-root `environments/<env-id>/inventory.json`.
+
+- **Read — Stage 2 (seed):** `buildStage2SeedAwarePrompt` best-effort queries the inventory by the
+  feature/issue key (`inventoryQuery.mjs`, env URL taken from the run's `context/environment.json`)
+  and appends a `## Existing Objects (inventory)` seed block (`lib/inventorySeedBlock.mjs`) to the
+  `qa-dep-classifier` prompt in **both** fresh and audit modes. Matching existing objects are emitted
+  `created: true, reused_from_inventory: true` and skipped in Stage 5 instead of being re-created.
+  Stage 3's planner sees them transitively via `objects_to_create.json`. This works standalone — it no
+  longer requires an orchestrator-produced manifest. Best-effort: a missing/empty inventory is a no-op.
+- **Write — Stage 5 (sync-back):** after a `created` object commits, `commitUnit` calls a non-fatal
+  best-effort `record` hook (`inventorySyncHook.mjs` → `strategy-object-inventory record`) so the new
+  object is reusable by future runs. Opt out with `QA_OBJECT_INVENTORY_SYNC=0`. A missing/disabled
+  inventory never blocks or degrades a run. Backfill older runs with `strategy-object-inventory
+  sync-run <runDir>`.
+
 ## Stage 2.5 Protocol — Profile Collection (Orchestrator-Driven)
 
 Stage 2.5 emits `spawn_manifest_profiles.json` when any profile is missing fields or

@@ -536,7 +536,8 @@
         <li>• <strong>qa-xf-auditor</strong> — P4.5; audits projected XF reservoir; emits verdicts + appendsToDraft</li>
         <li>• <strong>qa-reviewer</strong> — P5a &amp; P5b; report-only; writes delta + audit notes</li>
         <li>• <strong>qa-refactor</strong> — P5a &amp; P5b; edit-only; applies rewrite requests</li>
-        <li>• <strong>qa-dep-classifier</strong> — P7; emits objects_to_create.json from Pre-Requisites</li>
+        <li>• <strong>qa-dep-classifier</strong> — P7; emits objects_to_create.json from Pre-Requisites (seeded with strategy-object-inventory matches → reused objects get <code>created:true, reused_from_inventory:true</code>)</li>
+        <li>• <strong>strategy-object-inventory</strong> — P7 queries it (best-effort) for existing reusable objects of this feature so the classifier skips re-creation</li>
         <li>• <strong>qa-wiki-compiler</strong> — P7; compiles wiki article when pending</li>
         <li>• <strong>improvement-suggester</strong> — post-run; ranks findings → suggestions.md</li>
       </ul>

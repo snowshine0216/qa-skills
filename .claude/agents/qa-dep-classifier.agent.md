@@ -88,7 +88,8 @@ If your task prompt contains a `## Seed` section with inline JSON, you are in
 3. Append objects the QA plan requires but the seed lacks as new entries with
    `source: "audit_inferred"`.
 4. Re-emit `seed_metadata` unchanged at the top level of your output.
-5. Output only valid JSON.
+5. A seed entry whose `source` is `"inventory"` (e.g. one listed under a `## Existing Objects (inventory)` block) refers to an object that ALREADY EXISTS. Re-emit it with `created: true` and `reused_from_inventory: true`, preserving its `folder_path` and `object_id`. Do NOT add it to the creation work. You still decide, with both the plan and the inventory in context, whether the existing object actually satisfies a needed fixture; if it does not, ignore it and emit the needed fixture normally.
+6. Output only valid JSON.
 
 ## sub-object-v1 (matrix) mode
 

@@ -113,6 +113,17 @@ Every `qa_plan_final.md` carries a `## Pre-Requisites` section as the first sect
 
 When Form A is used, Phase 7 invokes `qa-dep-classifier` to emit `objects_to_create.json` next to `qa_plan_final.md`. Form B suppresses the JSON emission.
 
+### Object inventory reuse (strategy-object-inventory)
+
+Before dispatching `qa-dep-classifier`, Phase 7 best-effort queries the
+[`strategy-object-inventory`](../strategy-object-inventory/SKILL.md) for objects already tagged with
+this feature (`resolveInventoryMatches` in `objectsManifestEmitter.mjs`, reading the env URL from
+`QA_BI_DEFAULT_URL`/`QA_LIBRARY_DEFAULT_URL`). Matches are appended to the classifier prompt as a
+`## Existing Objects (inventory)` seed block (`lib/inventorySeedBlock.mjs`); the classifier emits any
+object an existing fixture satisfies with `created: true, reused_from_inventory: true` and keeps it out
+of the creation work. A missing/disabled/empty inventory degrades to today's behavior (fresh emit) —
+the lookup never breaks the classifier.
+
 A warn-only validator (`preRequisitesValidator.mjs`) checks for missing section, fixture refs without declarations, and dead fixtures.
 
 ## Pre-flight

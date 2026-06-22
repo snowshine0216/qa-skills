@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+import { execSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { dirname } from 'node:path'
+import { envIdFromUrl } from '../../../lib/env-id.mjs'
+import { recordVerb, queryVerb, syncRunVerb } from './lib/verbs.mjs'
+import { scanRoots, BrowserCaptureUnavailableError } from './lib/scanAdapter.mjs'
+import { parseScanRows } from './lib/scanParser.mjs'
+import { loadInventory, saveInventory, emptyInventory } from './lib/inventoryStore.mjs'
+import { mergeObjects } from './lib/inventoryMerge.mjs'
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+
+export function parseArgs(argv) {
+  const [verb, ...rest] = argv
+  const flags = {}
+  const positionals = []
+  const roots = []
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]
+    if (a === '--deep') flags.deep = true
+    else if (a === '--root') roots.push(rest[++i])
+    else if (a.startsWith('--')) flags[a.slice(2)] = rest[++i]
+    else positionals.push(a)
+  }
+  return { verb, flags, roots, positionals }
+}
+
+function resolveRepoRoot() {
+  return process.env.QA_SKILLS_REPO_ROOT
+    ?? execSync(`git -C "${SCRIPT_DIR}" rev-parse --show-toplevel`, { encoding: 'utf8' }).trim()
+}
+
+function resolveEnvId(flags) {
+  if (flags['env-id']) return flags['env-id']
+  const url = process.env.QA_BI_DEFAULT_URL ?? process.env.QA_LIBRARY_DEFAULT_URL
+  if (!url) throw new Error('cannot resolve env-id: pass --env-id or set QA_BI_DEFAULT_URL')
+  return envIdFromUrl(url)
+}
+
+function usage() {
+  return [
+    'Usage: cli.mjs <verb> [flags]',
+    '  query  --env-id X [--keywords k] [--type t] [--feature f] [--limit n]',
+    '  scan   [--env-id X] [--root path]... [--deep]',
+    '  record --env-id X --json \'<inventory-object-json>\'',
+    '  sync-run <runDir> [--env-id X]',
+  ].join('\n')
+}
+
+async function main(argv) {
+  const { verb, flags, roots, positionals } = parseArgs(argv)
+  const repoRoot = resolveRepoRoot()
+  const nowIso = new Date().toISOString()
+
+  if (verb === 'query') {
+    const envId = resolveEnvId(flags)
+    const out = await queryVerb({ repoRoot, envId, filter: {
+      keywords: flags.keywords, type: flags.type, feature: flags.feature,
+      limit: flags.limit ? Number(flags.limit) : undefined,
+    } })
+    process.stdout.write(`${JSON.stringify(out, null, 2)}\n`)
+    return 0
+  }
+  if (verb === 'record') {
+    const envId = resolveEnvId(flags)
+    await recordVerb({ repoRoot, envId, object: JSON.parse(flags.json), scannedAt: nowIso })
+    return 0
+  }
+  if (verb === 'sync-run') {
+    const runDir = positionals[0]
+    if (!runDir) { process.stderr.write('sync-run requires <runDir>\n'); return 2 }
+    const envId = resolveEnvId(flags)
+    const res = await syncRunVerb({ repoRoot, envId, runDir, scannedAt: nowIso })
+    process.stdout.write(`synced ${res.added} created object(s)\n`)
+    return 0
+  }
+  if (verb === 'scan') {
+    const envId = resolveEnvId(flags)
+    const inv = await loadInventory(repoRoot, envId, emptyInventory({ id: envId }))
+    const scanRootsList = roots.length ? roots.map((path) => ({ path, recursive: true })) : (inv.scan_roots ?? [])
+    const rawRows = await scanRoots({ scanRoots: scanRootsList, deep: Boolean(flags.deep) })
+    const parsed = parseScanRows(rawRows, { project: inv.env?.project ?? null, scannedAt: nowIso })
+    await saveInventory(repoRoot, envId, mergeObjects(inv, parsed, { scannedAt: nowIso }))
+    process.stdout.write(`scanned ${parsed.length} object(s) into env ${envId}\n`)
+    return 0
+  }
+  process.stderr.write(`${usage()}\n`)
+  return 2
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main(process.argv.slice(2))
+    .then((code) => process.exit(code))
+    .catch((err) => {
+      if (err instanceof BrowserCaptureUnavailableError || err.code === 'BROWSER_CAPTURE_UNAVAILABLE') {
+        process.stderr.write(`BROWSER_CAPTURE_UNAVAILABLE: ${err.message}\n`)
+        process.exit(3)
+      }
+      process.stderr.write(`${err.message}\n`)
+      process.exit(1)
+    })
+}

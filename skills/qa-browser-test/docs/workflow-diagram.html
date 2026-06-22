@@ -218,7 +218,7 @@
         <rect x="315" y="256" width="370" height="58" rx="6" fill="#0f172a"/>
         <rect x="315" y="256" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
         <text x="500" y="277" fill="white" font-size="11" font-weight="600" text-anchor="middle">2 · Dependency Classification</text>
-        <text x="500" y="293" fill="#94a3b8" font-size="9" text-anchor="middle">qa-dep-classifier  (audit + enrich seed)</text>
+        <text x="500" y="293" fill="#94a3b8" font-size="9" text-anchor="middle">qa-dep-classifier  (audit+enrich seed + inventory reuse)</text>
         <text x="500" y="307" fill="#a78bfa" font-size="8" text-anchor="middle">→ objects_to_create.json</text>
 
         <!-- S2.5 Profile Collection (GATE) -->
@@ -660,6 +660,19 @@
           <li>• <code>lib/cost-tracker</code>: events.jsonl + per-unit usage sidecars</li>
           <li>• <code>run_usage.json</code> aggregated; Stage 8 writes Cost Summary</li>
           <li>• Screenshots pinned to <code>$QA_BROWSER_SCREENSHOT_DIR</code></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot amber"></div>
+          <h3>Object Inventory (strategy-object-inventory)</h3>
+        </div>
+        <ul>
+          <li>• <b>Read · Stage 2</b> — best-effort query by feature (<code>inventoryQuery.mjs</code>); existing reusable objects seed the dep-classifier (<code>## Existing Objects (inventory)</code>) ⇒ emitted <code>created:true, reused_from_inventory:true</code>, skipped in Stage 5</li>
+          <li>• <b>Write · Stage 5</b> — after a created object commits, <code>commitUnit</code> records it back (non-fatal; opt-out <code>QA_OBJECT_INVENTORY_SYNC=0</code>) so future runs reuse it</li>
+          <li>• Store: repo-root <code>environments/&lt;env-id&gt;/inventory.json</code>; both paths degrade to no-op when the inventory is missing/disabled</li>
+          <li>• Backfill older runs: <code>strategy-object-inventory sync-run &lt;runDir&gt;</code></li>
         </ul>
       </div>
 

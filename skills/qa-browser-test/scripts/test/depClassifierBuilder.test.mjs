@@ -189,3 +189,29 @@ describe('depClassifierBuilder — creation_profile instruction', () => {
     expect(prompt).toMatch(/"default"/)
   })
 })
+
+describe('buildDepClassifierPrompt — inventory seed block (strategy-object-inventory)', () => {
+  const MATCHES = [{ name: 'QA-Existing', object_type: 'dashboard', folder_path: 'Shared Reports/BCED-4819', object_id: 'G1' }]
+
+  it('appends the "## Existing Objects (inventory)" block in fresh mode when inventoryMatches are given', () => {
+    const prompt = buildDepClassifierPrompt('qa plan', 'BCED-4819', '/run',
+      { strategyTestRunDir: '/runs/strategy/x', inventoryMatches: MATCHES })
+    expect(prompt).toContain('## Existing Objects (inventory)')
+    expect(prompt).toContain('reused_from_inventory')
+    expect(prompt).toContain('"name": "QA-Existing"')
+  })
+
+  it('appends the inventory block in audit mode (seed present) too', () => {
+    const seed = { strategy_objects: [{ name: 'Seeded', object_type: 'report', source: 'seed' }], standalone_files: [], typed_index: {}, seed_metadata: {} }
+    const prompt = buildDepClassifierPrompt('qa plan', 'BCED-4819', '/run',
+      { strategyTestRunDir: '/runs/strategy/x', inventoryMatches: MATCHES }, null, seed)
+    expect(prompt).toContain('audit-and-enrich')
+    expect(prompt).toContain('## Existing Objects (inventory)')
+    expect(prompt).toContain('"name": "QA-Existing"')
+  })
+
+  it('omits the inventory block when there are no matches (default)', () => {
+    const prompt = buildDepClassifierPrompt('qa plan', 'BCED-4819', '/run', { strategyTestRunDir: '/runs/strategy/x' })
+    expect(prompt).not.toContain('## Existing Objects (inventory)')
+  })
+})

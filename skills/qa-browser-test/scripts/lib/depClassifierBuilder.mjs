@@ -5,6 +5,7 @@
 
 import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
+import { buildInventorySeedBlock } from '../../../../lib/inventorySeedBlock.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -29,16 +30,18 @@ function formatEnvPoolHint(envInfo) {
 }
 
 export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir, opts = {}, envInfo = null, seed = null) {
-  const { strategyTestRunDir } = opts
+  const { strategyTestRunDir, inventoryMatches = [] } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildDepClassifierPrompt: opts.strategyTestRunDir is required')
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
   const outputFile = join(runDir, 'objects_to_create.json')
   const envSection = formatEnvPoolHint(envInfo)
+  // Existing reusable objects (from strategy-object-inventory). Empty -> '' (no-op).
+  const inventoryBlock = buildInventorySeedBlock(inventoryMatches)
 
   if (seed) {
-    return buildAuditPrompt({ qaPlanText, issueKey, runDir, outputFile, preamble, envSection, seed })
+    return buildAuditPrompt({ qaPlanText, issueKey, runDir, outputFile, preamble, envSection, seed }) + inventoryBlock
   }
 
   return `You are a QA dependency classifier. Read the QA plan below and identify every file or object that must exist before test execution can begin.
@@ -110,7 +113,7 @@ Write ONLY valid JSON to the output file. No markdown fences, no commentary. Exa
 Every entry must include \`"source": "derived_from_plan"\`.
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
-`
+` + inventoryBlock
 }
 
 function buildAuditPrompt({ qaPlanText, issueKey, runDir, outputFile, preamble, envSection, seed }) {

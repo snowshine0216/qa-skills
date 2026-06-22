@@ -1,7 +1,11 @@
+import { execSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { OrchestratorSpawnSignal, runSingleAgent } from './spawnAgents.mjs'
+import { buildInventorySeedBlock } from '../../../../lib/inventorySeedBlock.mjs'
+import { envIdFromUrl } from '../../../../lib/env-id.mjs'
+import { queryVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 
 /**
  * Emit objects_to_create.json next to qa_plan_final.md when the plan declares fixtures.
@@ -51,8 +55,8 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, cla
  * prompt supplies the run-specific paths and reinforces the contract so the dispatch also
  * works under non-orchestrator bridges (where the agent system prompt is not applied).
  */
-export function buildDepClassifierPrompt({ planPath, outputPath, featureId }) {
-  return [
+export function buildDepClassifierPrompt({ planPath, outputPath, featureId, inventoryMatches = [] }) {
+  const base = [
     'Read the QA plan and emit the test-dependency manifest as a single JSON file.',
     '',
     `Feature ID: ${featureId}`,
@@ -71,6 +75,22 @@ export function buildDepClassifierPrompt({ planPath, outputPath, featureId }) {
     '',
     'At the very end of your response message (not the JSON file), append a `## Usage` section with token counts (record 0 if unavailable).',
   ].join('\n')
+  return base + buildInventorySeedBlock(inventoryMatches)
+}
+
+// Best-effort inventory lookup for Phase 7. A missing/disabled inventory must never break the
+// classifier — any error degrades to no matches (Form B / fresh emit as today).
+async function resolveInventoryMatches(featureId) {
+  try {
+    const url = process.env.QA_BI_DEFAULT_URL ?? process.env.QA_LIBRARY_DEFAULT_URL
+    if (!url) return []
+    const envId = envIdFromUrl(url)
+    const repoRoot = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim()
+    return await queryVerb({ repoRoot, envId, filter: { feature: featureId } })
+  } catch (err) {
+    console.warn(`[objectsManifestEmitter] resolveInventoryMatches failed (degrading to no matches): ${err.message}`)
+    return []
+  }
 }
 
 async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
@@ -78,7 +98,8 @@ async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
   // deliverable. Never re-dispatch when it exists.
   if (existsSync(outputPath)) return { written: true }
 
-  const prompt = buildDepClassifierPrompt({ planPath, outputPath, featureId })
+  const inventoryMatches = await resolveInventoryMatches(featureId)
+  const prompt = buildDepClassifierPrompt({ planPath, outputPath, featureId, inventoryMatches })
   const responseLog = join(dirname(outputPath), 'objects_classifier_output.md')
 
   // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal on the first pass

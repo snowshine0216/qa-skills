@@ -28,6 +28,9 @@ import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
+// NOTE: inventoryQuery.mjs is imported lazily inside buildStage2SeedAwarePrompt (not at the
+// top level) so runStage's other stages don't eagerly pull in the strategy-object-inventory +
+// top-level lib/ deps — partial test fixtures (e.g. knowledge_save) don't ship those skills.
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
 import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, selectUnblockedBatch, filterByIds, selectNextUnblockedScenario } from './scenarioRunner.mjs'
@@ -172,13 +175,19 @@ function liftSkippedToPending(task) {
 
 // Async: build the Stage 2 prompt, switching to audit-and-enrich mode when a normalized seed exists.
 // Returns the prompt string. Exported for testing.
-export async function buildStage2SeedAwarePrompt({ qaPlanText, issueKey, runDir, strategyTestRunDir, envInfo }) {
+export async function buildStage2SeedAwarePrompt({ qaPlanText, issueKey, runDir, strategyTestRunDir, envInfo, repoRoot }) {
   const seedPath = join(runDir, 'objects_to_create.seed.normalized.json')
   let seed = null
   if (existsSync(seedPath)) {
     seed = await readJson(seedPath, null)
   }
-  return buildDepClassifierPrompt(qaPlanText, issueKey, runDir, { strategyTestRunDir }, envInfo, seed)
+  // Best-effort: seed reusable existing objects from strategy-object-inventory so the
+  // classifier marks them created:true instead of re-creating them. Degrades to [] on any failure.
+  // repoRoot is injectable for tests; production callers omit it -> resolved from git.
+  // Lazy import: only the Stage-2 path needs the strategy-object-inventory + lib/ deps.
+  const { resolveInventoryMatches } = await import('./inventoryQuery.mjs')
+  const inventoryMatches = await resolveInventoryMatches({ issueKey, envInfo, repoRoot: repoRoot ?? resolveRepoRoot() })
+  return buildDepClassifierPrompt(qaPlanText, issueKey, runDir, { strategyTestRunDir, inventoryMatches }, envInfo, seed)
 }
 
 // Pure: throw when any seed entry is missing from the final output or was reclassified.

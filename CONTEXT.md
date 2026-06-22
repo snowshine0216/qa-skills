@@ -187,6 +187,18 @@ Eval fixtures for both gap-miner and the auditor are derived from Stage B human-
 A project-specific filter convention applied to `.md` files inside `knowledge/{domain,operational,cross_functional}/` (and `knowledge/cross_functional/` again when scanned by gap-miner): any file whose name begins with `_` is intentionally excluded from the catalog and from pattern-id scans. Implemented in two places — `skills/strategy-knowledge/scripts/lib/catalogBuilder.mjs:30` (`.filter(f => f.endsWith('.md') && !f.startsWith('_'))`) and `skills/qa-plan-gap-miner/scripts/lib/loadExistingPatterns.mjs:13` (same filter). Such files are templates or scaffolding (`_template.md`, `_template_cross_cut_ac.md`, `_index.md`), not articles. The exclusion is **silent** — no warning is emitted when a file is filtered, because the templates in `cross_functional/` are intentionally excluded by this rule and a per-build warning per template would pollute the `warnings` array. To add an article, do NOT use a leading underscore; a leading `_` causes the file to vanish from search results without any operator-visible signal at runtime. The convention is project-specific (does not exist in standard `find`/`readdir` semantics) and collides with the Unix expectation that `_*` is a private-name or glob marker rather than a per-tool catalog-exclusion rule. The invariant is pinned at test time by `skills/strategy-knowledge/scripts/test/catalogBuilder.invariant.test.mjs` (no `_*.md` in `domain/` or `operational/`) — `cross_functional/` is exempt from that test because it is the one subdir where the filter is operating as designed.
 _Avoid_: Hidden-file convention (collides with dot-file Unix semantics), private files (overloaded), draft files (overloaded with `status: draft`).
 
+### Object inventory
+
+**Object inventory**:
+A per-environment, committed JSON catalog of **reusable** testable MicroStrategy objects (reports, dashboards, documents, prompts, personal views, users, …) at repo-root `environments/<env-id>/inventory.json`, owned by the `strategy-object-inventory` skill. It exists so browser QA reuses existing objects instead of re-creating a fresh fixture for every feature. Consumers only **query** it (`qa-plan-orchestrator` Phase 7 seed block, `qa-browser-test` Stage 2/3 advisory, `strategy-test` Topic-Map); the skill is the sole writer. An object is `source: "scanned"` (found by a browser walk) or `source: "created"` (synced back from a `qa-browser-test` run). v1 only adds/updates — never auto-deletes. See ADR 0009.
+_Avoid_: "object cache" (implies eviction/TTL — it doesn't auto-expire), "object registry" (overloaded with the machine-local secret `profiles.json` registry).
+
+**env-id**:
+The first DNS host label of an environment URL (e.g. `tec-l-1183620` from `https://tec-l-1183620.labs.microstrategy.com/...`), derived by the shared `lib/env-id.mjs` `envIdFromUrl()`. It keys the inventory file (`environments/<env-id>/inventory.json`) so every consumer that knows the env's library/web URL resolves the same store. Overridable with `--env-id`.
+
+**Inventory merge key**:
+The case-insensitive `(folder_path, name)` pair (joined by a U+0000 separator so it stays injective when paths/names contain spaces) used to dedupe inventory rows. A re-scan updates a matching row in place and refreshes `last_seen_at`; a `source: "created"` row is **never** clobbered by a scan. `feature_tags` (e.g. `["BCED-4819"]`) derive from the leaf folder name at every write path and drive feature-keyed reuse lookups.
+
 ## Flagged ambiguities
 
 None yet. Future ones go here with a resolution.

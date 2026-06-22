@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildStage2SeedAwarePrompt, assertSeedEntriesPreserved } from '../lib/runStage.mjs'
+import { recordVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 
 describe('Stage 2 seed-aware helpers', () => {
   describe('buildStage2SeedAwarePrompt', () => {
@@ -32,6 +33,40 @@ describe('Stage 2 seed-aware helpers', () => {
         })
         expect(prompt).toContain('## Seed')
         expect(prompt).toContain('"D"')
+      } finally { rmSync(runDir, { recursive: true, force: true }) }
+    })
+
+    it('seeds the inventory block when an existing object matches the feature (end-to-end)', async () => {
+      const runDir = mkdtempSync(join(tmpdir(), 's2-'))
+      const repoRoot = mkdtempSync(join(tmpdir(), 's2-repo-'))
+      try {
+        await recordVerb({
+          repoRoot, envId: 'tec-l-9', scannedAt: '2026-06-22T00:00:00Z',
+          object: { name: 'QA-Existing-Dash', object_type: 'dashboard', folder_path: 'Shared Reports/BCED-4819', source: 'created' },
+        })
+        const prompt = await buildStage2SeedAwarePrompt({
+          qaPlanText: 'plan', issueKey: 'BCED-4819', runDir,
+          strategyTestRunDir: '/runs/x',
+          envInfo: { envs: { bi_web: { urls: { default: 'https://tec-l-9.example.com/MicroStrategy' } } } },
+          repoRoot,
+        })
+        expect(prompt).toContain('## Existing Objects (inventory)')
+        expect(prompt).toContain('QA-Existing-Dash')
+        expect(prompt).toContain('reused_from_inventory')
+      } finally {
+        rmSync(runDir, { recursive: true, force: true })
+        rmSync(repoRoot, { recursive: true, force: true })
+      }
+    })
+
+    it('degrades to no inventory block when envInfo has no URL', async () => {
+      const runDir = mkdtempSync(join(tmpdir(), 's2-'))
+      try {
+        const prompt = await buildStage2SeedAwarePrompt({
+          qaPlanText: 'plan', issueKey: 'BCED-4819', runDir,
+          strategyTestRunDir: '/runs/x', envInfo: null, repoRoot: '/nonexistent',
+        })
+        expect(prompt).not.toContain('## Existing Objects (inventory)')
       } finally { rmSync(runDir, { recursive: true, force: true }) }
     })
   })

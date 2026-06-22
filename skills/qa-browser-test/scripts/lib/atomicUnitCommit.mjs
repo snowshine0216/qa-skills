@@ -15,6 +15,7 @@ import { runFindingsSync } from './findingsSyncRunner.mjs'
 import { countFindings, readFindingsBeforeCache } from './findingsTracker.mjs'
 import { withCommitLock } from './commitLock.mjs'
 import { mintFindingId } from './findingId.mjs'
+import { maybeRecordToInventory } from './inventorySyncHook.mjs'
 
 export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1, generation = 1, parallel = false }) {
   return withCommitLock(runDir, () => commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel }))
@@ -143,6 +144,14 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   const ts = nowIso()
   if (kind === 'object') {
     await appendObjectEndEvent(runDir, { stage: 'object_creation', attempt, object_name: unitId, status: result.status, timestamp: ts }, { locked: true })
+    try {
+      const sync = await maybeRecordToInventory({ runDir, unitId, result, repoRoot: resolveRepoRoot() })
+      if (!sync.recorded && sync.reason && sync.reason !== 'disabled' && sync.reason !== 'not-created') {
+        console.warn(`[inventory-sync] skipped for ${unitId}: ${sync.reason}`)
+      }
+    } catch (e) {
+      console.warn(`[inventory-sync] threw for ${unitId}:`, e.message)
+    }
   } else {
     await appendScenarioEndEvent(runDir, { stage: 'execution', attempt, scenario_id: unitId, status: result.status, timestamp: ts }, { locked: true })
   }

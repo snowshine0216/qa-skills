@@ -739,3 +739,27 @@ New findings from the same run (route to Plan C):
 - [ ] **Adapter note — network channel has no `level`/`ts`; `requestfailed` has no `status`.** Adapter infers
       level from status/`[FAILED]` and stamps `ts` (capture-order or `Date.now()`). Recommend the structured
       `run-code`/`page.on(...)` path over CLI text-parsing.
+
+## strategy-object-inventory — follow-ups (v0.15.21.0)
+
+Deferred from the initial ship (the feature-tag wiring + concurrent-writer lock latent bugs are fixed in
+this PR; these remain open):
+- [ ] **Wire the live BI-Web (`mstrWeb`) browser walk for `scan`.** v1 ships the pure parser + merge and a
+      surface-agnostic adapter, but `scanAdapter.scanRoots` is an interface stub that throws
+      `BROWSER_CAPTURE_UNAVAILABLE`. Implement the actual folder enumeration + `--deep` object-open capture via
+      `strategy-test` + playwright-cli (login as `mstr1`). Until then the inventory fills only via `record` /
+      `sync-run` (created objects).
+- [ ] **Distinguish "scan not implemented" from "browser/capture failed" in `scanAdapter`/`cli`.** Both
+      currently collapse to `BROWSER_CAPTURE_UNAVAILABLE` (exit 3). Once the live walk lands, a real
+      login/navigation failure must not look like "feature absent" — give it a distinct error + exit code.
+- [ ] **`inventoryMerge.foldOne` capabilities narrowing (P2).** When an incoming scan row is "deeper" by
+      `object_id`/`open_url` but carries a *shorter* `capabilities` list, the merge can narrow the existing
+      list. Prefer keeping the longer/union of capabilities.
+- [ ] **Opt-in stale-object pruning (`--prune`).** `last_seen_at` is recorded; a future opt-in prune can drop
+      rows not seen in the last N scans (v1 is add/update only by design).
+- [ ] **Harden `inventoryLock` stale-detection with holder-pid liveness (P3).** v1 uses time-based staleness
+      (30s window). For the actual store (a local in-repo file, same-host writers, sub-second writes) this is
+      safe, but on a hypothetical NFS-hosted store a legitimately-slow writer stalled mid-`rename` past 30s
+      could have its lock stolen (adversarial review note). Add a same-host `process.kill(pid, 0)` liveness
+      check before breaking a stale lock (never steal a live holder; recover immediately from a dead one),
+      with the time-based window as the cross-host/pid-reuse backstop.
