@@ -1,17 +1,20 @@
-import { spawn } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const REPO_ROOT = join(__dirname, '..', '..', '..', '..')
+import { OrchestratorSpawnSignal, runSingleAgent } from './spawnAgents.mjs'
 
 /**
  * Emit objects_to_create.json next to qa_plan_final.md when the plan declares fixtures.
  *
  * Skips entirely when the plan uses Form B ("no additional fixtures required") or has no
  * Pre-Requisites section. Returns { written, reason? } so callers can log telemetry.
+ *
+ * The default classifier dispatches the `qa-dep-classifier` agent through the orchestrator
+ * spawn protocol (the same mechanism every other phase uses). Under SPAWN_BRIDGE=orchestrator
+ * it throws OrchestratorSpawnSignal on the first pass — that signal MUST propagate so the
+ * outer loop can dispatch the agent; on the resume pass it finds the agent-written
+ * objects_to_create.json and reports success. This replaces the previous shell-out to a
+ * non-existent skills/qa-dep-classifier/scripts/run.sh that silently dropped the manifest.
  *
  * @param {{ planPath: string, outputPath: string, featureId: string,
  *           classifyFn?: ({planPath, outputPath, featureId}) => Promise<{written: boolean, error?: string}>
@@ -26,7 +29,7 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, cla
     return { written: false, reason: 'plan declares no fixtures required' }
   }
 
-  const fn = classifyFn ?? defaultClassifyViaCli
+  const fn = classifyFn ?? defaultClassifyViaAgent
   try {
     const result = await fn({ planPath, outputPath, featureId })
     if (result?.written !== true) {
@@ -34,22 +37,76 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, cla
     }
     return { written: true }
   } catch (err) {
+    // The orchestrator-bridge dispatch path short-circuits by throwing a spawn signal so
+    // the outer loop can run qa-dep-classifier; it must propagate, not be swallowed into a
+    // silent skip (the original missing-script regression).
+    if (err instanceof OrchestratorSpawnSignal) throw err
     return { written: false, reason: err.message }
   }
 }
 
-function defaultClassifyViaCli({ planPath, outputPath, featureId }) {
-  return new Promise((resolve, reject) => {
-    const cliPath = join(REPO_ROOT, 'skills', 'qa-dep-classifier', 'scripts', 'run.sh')
-    const proc = spawn('bash', [cliPath, '--plan', planPath, '--out', outputPath, '--feature-id', featureId], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    let stderr = ''
-    proc.stderr.on('data', d => { stderr += d })
-    proc.on('error', err => reject(err))
-    proc.on('close', code => {
-      if (code === 0 && existsSync(outputPath)) resolve({ written: true })
-      else resolve({ written: false, error: `qa-dep-classifier exited ${code}: ${stderr}` })
-    })
+/**
+ * Task prompt for the qa-dep-classifier agent. The agent's own definition
+ * (.claude/agents/qa-dep-classifier.agent.md) carries the full JSON schema and rules; this
+ * prompt supplies the run-specific paths and reinforces the contract so the dispatch also
+ * works under non-orchestrator bridges (where the agent system prompt is not applied).
+ */
+export function buildDepClassifierPrompt({ planPath, outputPath, featureId }) {
+  return [
+    'Read the QA plan and emit the test-dependency manifest as a single JSON file.',
+    '',
+    `Feature ID: ${featureId}`,
+    `Input plan (read this): ${planPath}`,
+    `Output file (write valid JSON here): ${outputPath}`,
+    '',
+    "Analyze the plan's `## Pre-Requisites` section and every scenario. Emit JSON with two arrays:",
+    '- `standalone_files`: files scenarios import, upload, or read (csv, xlsx, txt, ...).',
+    '- `strategy_objects`: platform objects that must exist before execution (reports, dashboards, applications, users, prompts, ...).',
+    '',
+    'Rules:',
+    '- Use the fixture names declared in `## Pre-Requisites` verbatim as each object\'s `name`.',
+    '- Every entry lists the consuming `scenarios` by id; `created` is always `false`; `env_info` is always `{}` for strategy objects.',
+    '- Only include items the plan actually references — do not invent extras. Empty arrays are valid.',
+    `- Write ONLY valid JSON to ${outputPath} — no markdown, no commentary.`,
+    '',
+    'At the very end of your response message (not the JSON file), append a `## Usage` section with token counts (record 0 if unavailable).',
+  ].join('\n')
+}
+
+async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
+  // Idempotency: a prior resume pass (or a manual run) may have already produced the
+  // deliverable. Never re-dispatch when it exists.
+  if (existsSync(outputPath)) return { written: true }
+
+  const prompt = buildDepClassifierPrompt({ planPath, outputPath, featureId })
+  const responseLog = join(dirname(outputPath), 'objects_classifier_output.md')
+
+  // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal on the first pass
+  // (writing a manifest the outer loop dispatches) and returns a completed result on the
+  // resume pass. Under other bridges it runs the agent inline and returns its text output.
+  const result = await runSingleAgent('qa-dep-classifier', prompt, responseLog, {
+    agentName: 'qa-dep-classifier',
+    phaseId: 'phase7',
   })
+
+  // Orchestrator resume path: the dispatched agent wrote objects_to_create.json directly.
+  if (existsSync(outputPath)) return { written: true }
+
+  // Non-orchestrator inline path: the bridge returns the JSON as text — persist it.
+  const json = extractJsonObject(typeof result?.output === 'string' ? result.output : '')
+  if (json) {
+    await writeFile(outputPath, `${JSON.stringify(json, null, 2)}\n`, 'utf8')
+    return { written: true }
+  }
+  return { written: false, error: 'qa-dep-classifier produced no objects_to_create.json' }
+}
+
+function extractJsonObject(text) {
+  if (!text) return null
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
+  const candidate = fenced ? fenced[1] : text
+  const start = candidate.indexOf('{')
+  const end = candidate.lastIndexOf('}')
+  if (start === -1 || end === -1 || end <= start) return null
+  try { return JSON.parse(candidate.slice(start, end + 1)) } catch { return null }
 }
