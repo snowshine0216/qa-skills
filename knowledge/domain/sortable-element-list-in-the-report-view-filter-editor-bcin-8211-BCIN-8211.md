@@ -5,9 +5,10 @@ tags: ""
 source: qa-plan-orchestrator/BCIN-8211
 source_files: []
 created_at: 2026-06-18T00:00:00Z
-updated_at: 2026-06-18T00:00:00Z
-status: draft
+updated_at: 2026-06-22T06:07:32.965Z
+status: reviewed
 ---
+
 
 
 The View Filter editor's element list was enhanced from a flat list into a sortable grid/table. Each attribute-form column carries a header that toggles ascending/descending via a caret control, and sorting is applied per-page against a client-side paginated dataset (1000 elements per page). Search spans the full element set across pages, while sort scope is limited to the currently rendered page. QA surfaced a list-vs-grid rendering threshold contradiction between cardinalities CT10 and CT31, plus two cross-functional UX patterns: dismissing an error dialog must clear any in-flight loading state, and the synthetic (non-native) grid must expose keyboard navigation and ARIA semantics for accessibility.

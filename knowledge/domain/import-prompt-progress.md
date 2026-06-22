@@ -1,21 +1,22 @@
 ---
-title: Prompt Element Import, Web SDK Prompt Model, Hierarchy Element Browsing, Cross-Page Copy, Modern Grid Row Sets, and Open/Edit in New Tab
+title: "Prompt Element Import, Web SDK Prompt Model, Hierarchy & Tree-View Element Browsing, Cross-Page Copy, Modern Grid Row Sets, and Open/Edit in New Tab"
 type: domain
-tags: [prompt, report, dashboard, library, authoring, import, attribute-editor, view-filter, report-filter, navigation, selector, regression, i18n, accessibility, performance, security, element-import, qualification, web-sdk, api, reference, resolution, token, workstation, save, export, consumption]
+tags: [prompt, report, dashboard, library, authoring, import, attribute-editor, view-filter, report-filter, navigation, selector, regression, i18n, accessibility, performance, security, element-import, qualification, web-sdk, api, reference, resolution, token, workstation, save, export, consumption, bi-web]
 source: qa-plan-orchestrator/BCED-4945
 source_files: []
-source_history: [qa-plan-orchestrator/BCED-4945, strategy-test/prompt-reference, qa-plan-orchestrator/BCIN-3830, qa-plan-orchestrator/BCIN-8039]
+source_history: [qa-plan-orchestrator/BCED-4945, qa-plan-orchestrator/BCIN-8099]
 created_at: 2026-04-10T14:30:00Z
-updated_at: 2026-06-18T05:50:37.908Z
+updated_at: 2026-06-22T06:07:32.965Z
 status: reviewed
 ---
 
 
 
 
-# Prompt Element Import, Web SDK Prompt Model, Hierarchy Element Browsing, Cross-Page Copy, Modern Grid Row Sets, and Open/Edit in New Tab
 
-This article covers MicroStrategy prompt and element-handling capabilities across both the authoring UI and the Web SDK, plus the Modern Grid Row Sets authoring surface and Library Home multi-object Open/Edit in New Tab. First, the Web SDK prompt model: the five `EnumWebPromptType` types, the `WebPrompt` base interface and its per-type sub-interfaces, the programmatic answer patterns (per-prompt, all-at-once, by-PIN, via XML, chained), the runtime resolution lifecycle, and `{&PromptN&}` token behaviour that drives Library dashboards. Second, prompt element import (BCED-4945): only 2 of 6 authoring prompt types support "Allow element import" (Attribute Qualification and Hierarchy Qualification), enabled via a checkbox on the Qualification tab, with import-enabled prompts surfacing an "Import file..." button and an import progress indicator that polls via a REST API endpoint. Third, the BCIN-7624 feature for browsing attribute elements inside a User Hierarchy: a hierarchical tree view in the BI Web filter qualification panel that supports incremental scroll fetch, multi-select with cross-fetch persistence, drag-and-drop and right-click add-to-filter (edit mode only), live search, and drill-down that stops at leaf nodes and locked attributes. Fourth, BCED-4819 cross-page Copy Selector / Copy Group: Library Web authoring support for copying a Selector or Group container across pages and chapters from three distinct menu entry points, preserving targets, child vizzes, formatting, and selector-to-target wiring. Fifth, Modern Grid Row Sets (BCIN-3830): a multi-row-set authoring surface hosted exclusively in the Outline Compact display mode, where each row set behaves as an independent sub-grid sharing only a vertical column stack, mutually exclusive with the older advanced column-side controls, exposed via a two-tier Format Panel scope selector, with downstream impacts on the iOS client and the Excel/Google Sheets plugins. Sixth, Open and Edit in New Tab (BCIN-8039): "Open in New Tab" / "Edit in New Tab" context menu entries on Library Home for multi-selected dashboards, reports, and documents, scoped to the first-party Library Home surface only, capped at MAX_TABS=10, enabling simultaneous multi-object viewing/editing and parallel report execution. The combined QA coverage spans the 6-prompt-type matrix, 96 scenarios across 10 canonical layers for hierarchy browsing, an entry-point/layout/wiring matrix for cross-page copy, the row-set host-mode/mutex/scope/payload scenarios, and the 49-scenario Open/Edit-in-New-Tab plan; tracked defects include BCIN-8247, BCIN-8241, and BCIN-8235 as analog gate regression watches.
+# Prompt Element Import, Web SDK Prompt Model, Hierarchy & Tree-View Element Browsing, Cross-Page Copy, Modern Grid Row Sets, and Open/Edit in New Tab
+
+This article covers MicroStrategy prompt and element-handling capabilities across both the authoring UI and the Web SDK, plus element browsing in user hierarchies (flat data explorer and the new report-editor tree view), the Modern Grid Row Sets authoring surface, and Library Home multi-object Open/Edit in New Tab. First, the Web SDK prompt model: the five `EnumWebPromptType` types, the `WebPrompt` base interface and its per-type sub-interfaces, the programmatic answer patterns (per-prompt, all-at-once, by-PIN, via XML, chained), the runtime resolution lifecycle, and `{&PromptN&}` token behaviour that drives Library dashboards. Second, prompt element import (BCED-4945): only 2 of 6 authoring prompt types support "Allow element import" (Attribute Qualification and Hierarchy Qualification), enabled via a checkbox on the Qualification tab, with import-enabled prompts surfacing an "Import file..." button and an import progress indicator that polls via a REST API endpoint. Third, the BCIN-7624 feature for browsing attribute elements inside a User Hierarchy: a flat single-click-drill data explorer in the BI Web filter qualification panel that supports incremental scroll fetch, multi-select with cross-fetch persistence, drag-and-drop and right-click add-to-filter (edit mode only), live search, and drill-down that stops at leaf nodes and locked attributes. Fourth, BCIN-8099 (26.07) extends BCIN-7624 by adding a true hierarchical tree view to the Library Report Editor object browser (the Data Explorer), a caret-expand chain reaching parity with legacy Strategy Web (BI Web), with a tree/list display-format toggle and an explicit MDX-cube-editor exclusion. Fifth, BCED-4819 cross-page Copy Selector / Copy Group: Library Web authoring support for copying a Selector or Group container across pages and chapters from three distinct menu entry points, preserving targets, child vizzes, formatting, and selector-to-target wiring. Sixth, Modern Grid Row Sets (BCIN-3830): a multi-row-set authoring surface hosted exclusively in the Outline Compact display mode, where each row set behaves as an independent sub-grid sharing only a vertical column stack, mutually exclusive with the older advanced column-side controls, exposed via a two-tier Format Panel scope selector, with downstream impacts on the iOS client and the Excel/Google Sheets plugins. Seventh, Open and Edit in New Tab (BCIN-8039): "Open in New Tab" / "Edit in New Tab" context menu entries on Library Home for multi-selected dashboards, reports, and documents, scoped to the first-party Library Home surface only, capped at MAX_TABS=10, enabling simultaneous multi-object viewing/editing and parallel report execution. The combined QA coverage spans the 6-prompt-type matrix, 96 scenarios across 10 canonical layers for hierarchy browsing, ~58 scenarios across 13 canonical sections for the report-editor tree view, an entry-point/layout/wiring matrix for cross-page copy, the row-set host-mode/mutex/scope/payload scenarios, and the 49-scenario Open/Edit-in-New-Tab plan; tracked defects include BCIN-8247, BCIN-8241, and BCIN-8235 as analog gate regression watches.
 
 ## Key Facts
 
@@ -228,17 +229,30 @@ Documents/dashboards: the document-level Resolution pre-answers all child report
 - **Test environment**: BiWeb instance at `tec-l-1183620.labs.microstrategy.com` using the MicroStrategy Tutorial project.
 - **Created test objects**: 4 import-enabled prompts saved to Shared Reports > BCED-4945 for QA validation (single-attribute qualifications such as Category and Subcategory, hierarchy qualifications, and a multi-section attribute qualification with 5 attributes).
 
-### Hierarchy tree view and navigation (BCIN-7624)
+### Hierarchy element browsing — flat data explorer (BCIN-7624)
 
 - **Tree view & object path display**: the panel renders a hierarchical tree; the current drill path is always shown to orient the user within the hierarchy.
 - **Entry constraint — leaf & locked stop drill-down**: navigating to a leaf node or a locked attribute terminates further drill; the UI must clearly indicate the stop condition.
 - **Search**: live incremental search returns results as the user types.
-
-### Fetch, selection, and filter behavior (BCIN-7624)
-
 - **Incremental fetch on scroll**: elements beyond 100 are loaded lazily on scroll; fetch must complete in <2 s; multi-select state must survive across incremental loads (BCIN-8241 regression watch).
 - **Drag-and-drop is edit-mode only**: DnD to the filter qualification panel is blocked in view mode; right-click "Add to Filter" is the alternative path.
 - **Filter append logic**: when the same attribute already exists at root level in the filter, added elements are appended rather than creating a duplicate filter entry.
+- **26.06 limitation (closed by BCIN-8099)**: the 26.06 data explorer was a flat, single-click-drill, view-replace surface — it had no true hierarchical tree. BCIN-8099 is the explicit follow-up that adds the tree.
+
+### Report-editor object-browser tree view / Data Explorer (BCIN-8099)
+
+- **Scope**: BCIN-8099 (26.07, target release; SPLIT FROM BCIN-7624) adds a **true hierarchical tree view** to the Library Report Editor object browser (the Data Explorer), reaching parity with the legacy Strategy Web (BI Web) report-editor object-browser tree. Customer driver: ResMed (Cognos → Library migration). QA owner: Xue Yin.
+- **Tree/list display-format toggle**: the ALL OBJECTS panel header carries a toggle that switches the object browser between a flat **list** view (shows an "N Objects" count line) and a **tree** view (caret-expand, no count). In legacy BI Web this is the `changeFormat` icon (`mstrIcon-btnChangeDisplayFormatTree` ⇄ `List`, event `evt=83005`), beside the Up-One-Level (`upFolder`) button.
+- **Data Explorer is the tree entry point**: clicking the Data Explorer node fires an **async fetch with an inline loading spinner**, then renders the user hierarchies (Tutorial: Customer / Geography / Products / Time) as child tree nodes.
+- **Drill chain (caret-expand, inline)**: `Data Explorer → hierarchy → attribute → element → child attribute → …` — each node expands in place via its caret (e.g. `Products → Category → Books (element) → Subcategory (child attribute)`). This replaces the 26.06 single-click view-replace navigation.
+- **Object path / breadcrumb** is displayed in the object browser to orient the user within the hierarchy.
+- **Incremental fetch on scroll**: element batches (>100) load lazily within each expanded node; multi-select state must survive incremental fetch within AND across multiple simultaneously-expanded nodes.
+- **Element search** at each browse level with live/server-side results, clear-to-restore, and cascading-filter preservation.
+- **Add-to-filter, two paths**: right-click → "Add to Filter" context menu, OR drag-and-drop onto the Report Filter; single or multi-select (Ctrl/Shift-click). Same-attribute additions **merge into the existing predicate** instead of creating a new filter.
+- **MDX boundary (required negative test)**: the tree view, the display-format toggle, and the Data Explorer node must **NOT appear in the MDX-cube report editor** — its left panel exposes only `Report Objects: MDX Cube / Notes / Related Reports` (no All Objects tab, no `changeFormat`), and the filter header reads **"Intelligent Cube Filter"**. Confirmed live: `document.getElementById('changeFormat') === null` for MDX reports.
+- **Drop-target restriction**: the Report Filter is the only valid drop target; drag-to-grid/canvas, page-by, and view-filter remain out of scope unless BCIN-8099 widens them (confirm against AC).
+- **Editor opens data-retrieval-paused**: grid / page-by show "Add … attributes and/or … metrics" placeholders.
+- **Guards / stop conditions**: System-Hierarchy browse guard (no attribute-tree behavior), non-hierarchy-path attribute click guard, and leaf-node / locked-attribute drill stops.
 
 ### Cross-page Copy Selector / Copy Group (BCED-4819)
 
@@ -282,15 +296,15 @@ Documents/dashboards: the document-level Resolution pre-answers all child report
 
 ### Regression watches (analog gates)
 
-- **DateTime attribute (BCIN-8247, HIGH × 3 gates)**: three scenarios gate on BCIN-8247 being resolved before the DateTime add-to-filter path is considered passing.
-- **Selection state (BCIN-8241, HIGH × 1 gate)**: one scenario gates on BCIN-8241 for selection persistence after incremental scroll.
-- **String attribute right-click filter (BCIN-8235)**: fixed defect; covered as a regression watch to confirm the fix holds.
+- **DateTime attribute (BCIN-8247, HIGH × 3 gates)**: three scenarios gate on BCIN-8247 being resolved before the DateTime add-to-filter path is considered passing; on the tree-view surface (BCIN-8099) the symptom is DateTime element → "Incorrect Date/Time value" on add-to-filter.
+- **Selection state (BCIN-8241, HIGH × 1 gate)**: one scenario gates on BCIN-8241 for selection persistence after incremental scroll; this is the highest-risk regression on the BCIN-8099 tree because multiple expanded nodes amplify the lost-selection failure mode.
+- **String attribute right-click filter (BCIN-8235)**: fixed defect (context-menu add-to-filter empty-element-list predicate error); covered as a regression watch to confirm the fix holds, re-run against both the BCIN-7624 data-explorer surface and the BCIN-8099 tree.
 
 ### Cross-cutting quality attributes
 
-- **Error recovery (BCIN-7624)**: server error during browse and filter-qualification creation failure both require graceful UI recovery with actionable messaging.
+- **Error recovery (BCIN-7624 / BCIN-8099)**: server error during browse and filter-qualification creation failure both require graceful UI recovery with actionable messaging; async load-dialog dismiss must clear the inline loading spinner (XF pattern applied on BCIN-8099).
 - **Security**: hierarchy access is restricted by entitlements; view-mode DnD prevention is enforced at the UI layer (BCIN-7624). Copy commands hidden from consumer-only sessions (BCED-4819). Edit in New Tab hidden/disabled for view-only users (BCIN-8039).
-- **i18n**: non-English UI labels and non-ASCII element values must display correctly and survive round-trip into filter qualifications (BCIN-7624); copy command labels appear in all supported Library locales and menu width must not clip long translations — de-DE, ja-JP, zh-CN tested (BCED-4819); iOS disabled-state message and row-set affordances must be localized (BCIN-3830).
+- **i18n**: non-English UI labels and non-ASCII element values must display correctly and survive round-trip into filter qualifications (BCIN-7624); localized browse labels (no-attributes / no-elements messages) and non-ASCII element values must render correctly and round-trip into Report Filter labels (BCIN-8099); copy command labels appear in all supported Library locales and menu width must not clip long translations — de-DE, ja-JP, zh-CN tested (BCED-4819); iOS disabled-state message and row-set affordances must be localized (BCIN-3830).
 - **Accessibility**: full keyboard navigation through the hierarchy tree and screen-reader announcements for expand/collapse and selection state (BCIN-7624); the new copy menu item must be keyboard-reachable from all three entry points, expose an accessible name, announce on screen readers, and the Layers panel context menu requires Shift+F10 / context-menu key parity with right-click (BCED-4819).
 - **Performance baseline (BCIN-7624)**: initial hierarchy panel render must complete in <3 s; each incremental fetch in <2 s under nominal load.
 - **Deployment parity (BCIN-7624)**: on-premises and cloud deployments are both in scope; no BI Web–specific divergence is expected.
@@ -300,6 +314,7 @@ Documents/dashboards: the document-level Resolution pre-answers all child report
 
 - **BCED-4945 prompt import**: QA plan spans 9 canonical sections — EndToEnd, Core Functional Flows, Error Handling, Regression, Compatibility, Security, i18n, Accessibility, and Performance. Acceptance review confirmed comprehensive coverage with resolution of blocking findings BF-1 (Performance/Resilience section) and BF-2 (Browse Values Dialog regression scenario).
 - **BCIN-7624 hierarchy browsing**: 96 scenarios, 30 subcategories, 10 canonical layers; phases 1–6 completed; 7 few-shot rewrites in Phase 6 quality refactor; 0 blocking checkpoints, 11 advisory checkpoints.
+- **BCIN-8099 report-editor tree view**: 13 canonical sections, ~58 scenarios, 8 derived ACs traced, XF audit 2 applied / 13 skipped, all 17 shipment checkpoints pass.
 - **BCIN-3830 Modern Grid Row Sets**: scenarios cover Outline Compact host-mode gating, mutex against column sets / action buttons / microcharts, Format Panel Top/Bottom Section scope, per-row-set filter and manipulation independence, iOS disabled-state messaging, and Excel + Google Sheets plugin payload consumption.
 - **BCIN-8039 Open/Edit in New Tab**: 49 scenarios across 10 canonical top layers (incl. 3 end-to-end journey-typed); 41 design contracts (CT1–CT41); coverage gates on surface exclusion, MAX_TABS=10 boundary, viewMedia URL encoding, Pendo events, privilege boundary, and parallel report execution.
 
@@ -310,6 +325,7 @@ Documents/dashboards: the document-level Resolution pre-answers all child report
 - [[admin-modeling-application-url]] — application configuration for import functionality
 - [[report-editor-selectors]]
 - [[browse-attribute-elements-inside-a-user-hierarchy-BCIN-7624]]
+- [[tree-view-in-the-library-report-editor-object-browser-data-explorer-bcin-8099-BCIN-8099]]
 - [[copy-selectors-and-copy-groups-cross-page-bced-4819-BCED-4819]]
 - [[session-timeout-handling]] — session expiry can interrupt long-running imports
 - [[language-preference-requires-relogin]]
@@ -325,6 +341,8 @@ Documents/dashboards: the document-level Resolution pre-answers all child report
 - [[xf_browser_refresh_on_orphaned_navigation_state]]
 - [[xf_action_button_gated_during_initial_render_not_only_inflight]]
 - [[xf_parent_close_confirm_must_fire_regardless_of_child_modal_state]]
+- [[xf_error_dialog_dismiss_must_clear_inflight_loading_state]] — XF pattern APPLIED (async load dialog dismiss clears the spinner) on BCIN-8099
+- [[xf_shared_filter_selection_handlers_must_be_regressed_on_legacy_surfaces]] — XF pattern APPLIED (shared filter-selection handlers regressed on legacy surfaces) on BCIN-8099
 - strategy-test domain-skills `bi-web/url-api-prompt-answers.md` — URL-parameter answering (`valuePromptAnswers`, `elementsPromptAnswers`, `objectsPromptAnswers`, `promptsAnswerXML`) — the browser/URL-level equivalent of `populateAnswers()`
 - strategy-test domain-skills `library/prompt-concepts.md`, `library/prompt-answering-ui.md`, `bi-web/prompt-authoring.md` — UI-level prompt authoring/answering
 
@@ -333,12 +351,16 @@ Documents/dashboards: the document-level Resolution pre-answers all child report
 - **BCED-4945** — original Jira ticket mapping all 6 prompt types and their "Allow element import" support; web-dossier import file enhancement initiative.
 - BCED-4945 investigation conducted on the BiWeb environment (`tec-l-1183620.labs.microstrategy.com`, MicroStrategy Tutorial project) with systematic creation and testing of all 6 prompt types; test prompts include single-attribute qualifications (Category, Subcategory), hierarchy qualifications, and a multi-section attribute qualification with 5 attributes, saved to Shared Reports > BCED-4945.
 - BCED-4945 QA plan acceptance review confirms coverage across all functional areas; blocking findings BF-1 (Performance/Resilience section) and BF-2 (Browse Values Dialog regression scenario) resolved.
-- **BCIN-7624** — Primary Jira story: Browse Attributes Elements inside a User Hierarchy. Design doc: https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/6139642126/BCIN-7624+Browse+Attribtues+Elements+inside+a+User+Hierarchy
+- **BCIN-7624** — Primary Jira story: Browse Attributes Elements inside a User Hierarchy (Done, 26.06; flat data explorer + drag/right-click add-to-filter; documented no-tree limitation closed by BCIN-8099). Design doc: https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/6139642126/BCIN-7624+Browse+Attribtues+Elements+inside+a+User+Hierarchy
 - **BCIN-7391** — Core parent story underpinning the hierarchy browsing capability.
 - **BCIN-7565** — Custom hierarchy element refresh (partially deferred); Out-of-Scope P3 scenarios tagged accordingly.
-- **BCIN-8235** — Fixed defect: string attribute right-click add-to-filter; covered as regression watch (FR-5 quality refactor).
-- **BCIN-8241** — Open defect (HIGH): selection state lost after incremental scroll; analog gate applied to one scenario (FR-3 quality refactor).
-- **BCIN-8247** — Open defect (HIGH): DateTime attribute add-to-filter failure; analog gate applied to three scenarios (FR-2 quality refactor).
+- **BCIN-8099** — Feature (Highest, In Progress, target 26.07): tree view in the report object browser (Data Explorer). SPLIT FROM BCIN-7624. QA owner Xue Yin. Customer driver: ResMed (Cognos → Library migration).
+- **BCIN-8099 Figma** — Data Explorer spec, page "BCIN-8099 Support tree view in the report object browser" (node 105-5483, UX in Refinement): tree/list toggle, Data Explorer loading spinner, caret-expand drill, object-path display.
+- **BCIN-8099 live BI Web parity capture** (tec-l-1183620, Tutorial): `changeFormat` tree toggle + full `Geography → Country → USA → child attrs` drill; MDX-cube report editor shows no All Objects / no tree (`document.getElementById('changeFormat') === null`).
+- BCIN-8099 QA plan: 13 canonical sections, ~58 scenarios, 8 derived ACs traced, XF audit 2 applied / 13 skipped, all 17 shipment checkpoints pass.
+- **BCIN-8235** — Fixed defect: string attribute right-click add-to-filter (context-menu add-to-filter empty-element-list predicate error); covered as regression watch (FR-5 quality refactor) and re-run against the BCIN-8099 tree.
+- **BCIN-8241** — Open defect (HIGH): selection state lost after incremental scroll; analog gate applied to one scenario (FR-3 quality refactor); highest-risk regression on the BCIN-8099 multi-expanded-node tree.
+- **BCIN-8247** — Open defect (HIGH): DateTime attribute add-to-filter failure ("Incorrect Date/Time value"); analog gate applied to three scenarios (FR-2 quality refactor).
 - QA plan phases 1–6 completed for BCIN-7624; 96 scenarios, 30 subcategories, 10 canonical layers; 7 few-shot rewrites applied in Phase 6 quality refactor; 0 blocking checkpoints, 11 advisory checkpoints.
 - `output/qa-plan-orchestrator/BCED-4819/context/jira_issue_BCED-4819.md` — feature title, Wells Fargo customer driver, 26.07 target release, scope of "copy a group of contents cross pages".
 - `output/qa-plan-orchestrator/BCED-4819/context/confluence_design_BCED-4819.md` — design spec describing the three entry points (canvas context menu, group header menu, Layers panel context menu) and free-form vs responsive layout handling.
