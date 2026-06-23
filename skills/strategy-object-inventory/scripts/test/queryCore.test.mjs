@@ -101,19 +101,6 @@ describe('queryCore', () => {
     expect(out.map((o) => o.name)).toEqual(['b', 'a'])
   })
 
-  it('with requireKeywordMatch drops zero-overlap rows (no padding with non-matches)', () => {
-    const out = queryCore(inv([
-      obj({ name: 'prompted report', folder_path: 'f' }),
-      obj({ name: 'totally unrelated thing', folder_path: 'g' }),
-    ]), { keywords: 'prompted', requireKeywordMatch: true })
-    expect(out.map((o) => o.name)).toEqual(['prompted report'])
-  })
-
-  it('requireKeywordMatch is a no-op when no keywords are given (returns all up to limit)', () => {
-    const out = queryCore(inv([obj({ name: 'a' }), obj({ name: 'b' })]), { requireKeywordMatch: true })
-    expect(out.map((o) => o.name)).toEqual(['a', 'b'])
-  })
-
   it('does not mutate the inventory', () => {
     const i = inv([obj({ name: 'a' })])
     const snap = JSON.stringify(i)

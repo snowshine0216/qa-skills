@@ -126,7 +126,7 @@ feature-first:
 
 1. objects tagged with this feature (`{ feature: <ISSUE_KEY> }`), and
 2. objects across the whole env whose name/folder overlap the plan's `## Pre-Requisites` fixture
-   names (keyword-ranked via `queryCore` with `requireKeywordMatch`, capped at 30).
+   names (keyword-ranked via `queryCore`, capped at 30).
 
 Matches are appended to the classifier prompt as a `## Existing Objects (inventory)` seed block
 (`lib/inventorySeedBlock.mjs`); the classifier emits any object an existing fixture satisfies with

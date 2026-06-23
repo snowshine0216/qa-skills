@@ -187,7 +187,7 @@ reusable test objects at repo-root `environments/<env-id>/inventory.json`.
   inventory** (`inventoryQuery.mjs`, env URL taken from the run's `context/environment.json`) for any
   reusable object — objects tagged with this feature/issue key PLUS objects across the env whose
   name/folder match the QA plan's `## Pre-Requisites` fixtures (keyword-ranked via the shared
-  `lib/inventoryMatchPlan.mjs` + `queryCore` `requireKeywordMatch`, capped at 30) — and appends a
+  `lib/inventoryMatchPlan.mjs` + `queryCore`, capped at 30) — and appends a
   `## Existing Objects (inventory)` seed block (`lib/inventorySeedBlock.mjs`) to the `qa-dep-classifier`
   prompt in **both** fresh and audit modes. Objects an existing fixture satisfies are emitted
   `created: true, reused_from_inventory: true` and skipped in Stage 5 instead of being re-created (the

@@ -34,9 +34,8 @@ function searchableText(o) {
 }
 
 export function queryCore(inventory, filter) {
-  // `requireKeywordMatch` (from the env-wide reuse search) is accepted for backward
-  // compatibility but is now implied: a keyword search always drops zero-overlap rows
-  // rather than padding the result up to the limit.
+  // A keyword search always drops zero-overlap rows rather than padding the result up to the
+  // limit, so a keyword query returns relevant matches only.
   const { keywords, type, feature, limit = DEFAULT_LIMIT } = filter ?? {}
   const allObjects = inventory.objects ?? []
   let rows = allObjects

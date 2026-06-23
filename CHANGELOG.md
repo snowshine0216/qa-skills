@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.15.24.0] - 2026-06-23
+
+### Removed
+- **`queryCore` `requireKeywordMatch` filter option — dead-code cleanup.** The flag was already inert:
+  `queryCore` never destructured it and a keyword search always drops zero-overlap rows, so passing it was
+  a no-op. Removed from both consumer call sites (`objectsManifestEmitter.mjs`, `inventoryQuery.mjs`), the
+  now-stale `queryCore.mjs` comment, the two `queryCore` tests that only documented the flag (their
+  behaviors stay covered by the existing keyword / no-keyword tests), and the two `SKILL.md` references.
+  No behavior change — keyword reuse search is byte-for-byte identical.
+
 ## [0.15.23.0] - 2026-06-23
 
 ### Changed

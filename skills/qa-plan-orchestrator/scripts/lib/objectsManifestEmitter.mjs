@@ -110,7 +110,7 @@ export async function resolveInventoryMatches({ featureId, planText = '', env = 
       : []
     const keywords = buildInventoryKeywords(featureId, planText)
     const keywordMatches = keywords
-      ? await queryVerb({ repoRoot: root, envId, filter: { keywords, requireKeywordMatch: true, limit: INVENTORY_MATCH_LIMIT } })
+      ? await queryVerb({ repoRoot: root, envId, filter: { keywords, limit: INVENTORY_MATCH_LIMIT } })
       : []
     return mergeInventoryMatches([featureMatches, keywordMatches], INVENTORY_MATCH_LIMIT)
   } catch (err) {
