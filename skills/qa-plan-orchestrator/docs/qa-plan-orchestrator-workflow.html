@@ -222,8 +222,12 @@
 
       <!-- Phase 7 → qa-dep-classifier + qa-wiki-compiler + Teams -->
       <line x1="660" y1="1500" x2="1040" y2="1500" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+      <text x="850" y="1496" fill="#fb7185" font-size="8" text-anchor="middle">env given → first searches environments/&lt;env-id&gt; for any reusable object</text>
       <line x1="660" y1="1525" x2="1040" y2="1525" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead-violet)"/>
       <line x1="660" y1="1550" x2="1040" y2="1550" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead-amber)"/>
+
+      <!-- environments/<env-id> inventory store → qa-dep-classifier (read · reuse search) -->
+      <line x1="1235" y1="1466" x2="1235" y2="1486" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowhead-violet)"/>
 
       <!-- Post-run: Cost report → suggest → file-issues chain -->
       <line x1="510" y1="1700" x2="510" y2="1750" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arrowhead-orange)"/>
@@ -378,7 +382,7 @@
       <rect x="360" y="1490" width="300" height="80" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
       <text x="510" y="1512" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 7 · Finalization</text>
       <text x="510" y="1530" fill="#94a3b8" font-size="9" text-anchor="middle">promote → qa_plan_final.md</text>
-      <text x="510" y="1544" fill="#94a3b8" font-size="9" text-anchor="middle">emit objects_to_create.json</text>
+      <text x="510" y="1544" fill="#94a3b8" font-size="9" text-anchor="middle">emit objects_to_create.json (inventory-reuse aware)</text>
       <text x="510" y="1558" fill="#94a3b8" font-size="9" text-anchor="middle">inject wiki + Teams notify</text>
 
       <!-- Post-Phase-7: Cost aggregate + Suggest + File-Issues -->
@@ -476,6 +480,13 @@
       <text x="1235" y="1390" fill="white" font-size="11" font-weight="600" text-anchor="middle">general-purpose LLM agent</text>
       <text x="1235" y="1404" fill="#94a3b8" font-size="9" text-anchor="middle">final layering · promotion-readiness</text>
 
+      <!-- Object inventory store (read by qa-dep-classifier in P7) -->
+      <rect x="1040" y="1418" width="390" height="46" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="1418" width="390" height="46" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="1235" y="1434" fill="white" font-size="10" font-weight="600" text-anchor="middle">environments/&lt;env-id&gt;/inventory.json</text>
+      <text x="1235" y="1447" fill="#94a3b8" font-size="9" text-anchor="middle">strategy-object-inventory · reusable test objects</text>
+      <text x="1235" y="1459" fill="#94a3b8" font-size="8" text-anchor="middle">feature-tagged + plan-keyword matches across the env</text>
+
       <!-- Phase 7 sinks -->
       <rect x="1040" y="1488" width="390" height="24" rx="6" fill="#0f172a"/>
       <rect x="1040" y="1488" width="390" height="24" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
@@ -536,8 +547,8 @@
         <li>• <strong>qa-xf-auditor</strong> — P4.5; audits projected XF reservoir; emits verdicts + appendsToDraft</li>
         <li>• <strong>qa-reviewer</strong> — P5a &amp; P5b; report-only; writes delta + audit notes</li>
         <li>• <strong>qa-refactor</strong> — P5a &amp; P5b; edit-only; applies rewrite requests</li>
-        <li>• <strong>qa-dep-classifier</strong> — P7; emits objects_to_create.json from Pre-Requisites (seeded with strategy-object-inventory matches → reused objects get <code>created:true, reused_from_inventory:true</code>)</li>
-        <li>• <strong>strategy-object-inventory</strong> — P7 queries it (best-effort) for existing reusable objects of this feature so the classifier skips re-creation</li>
+        <li>• <strong>qa-dep-classifier</strong> — P7; emits objects_to_create.json from Pre-Requisites. <strong>When an environment is given</strong> (<code>QA_ENV_ID</code> or env URL), P7 first searches <code>environments/&lt;env-id&gt;</code> for any reusable object and seeds matches → reused ones get <code>created:true, reused_from_inventory:true</code></li>
+        <li>• <strong>strategy-object-inventory</strong> — owns <code>environments/&lt;env-id&gt;/inventory.json</code>; P7 best-effort searches it env-wide (this feature's tagged objects <em>plus</em> objects whose name/folder match the plan's Pre-Requisites fixtures) so the classifier reuses existing objects instead of re-creating them</li>
         <li>• <strong>qa-wiki-compiler</strong> — P7; compiles wiki article when pending</li>
         <li>• <strong>improvement-suggester</strong> — post-run; ranks findings → suggestions.md</li>
       </ul>

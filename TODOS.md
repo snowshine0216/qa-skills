@@ -763,3 +763,9 @@ this PR; these remain open):
       could have its lock stolen (adversarial review note). Add a same-host `process.kill(pid, 0)` liveness
       check before breaking a stale lock (never steal a live holder; recover immediately from a dead one),
       with the time-based window as the cross-host/pid-reuse backstop.
+- [ ] **Observability for the reuse-search degrade-to-`[]` path (P3, v0.15.22.0 review note).** Both
+      `resolveInventoryMatches` (qa-plan-orchestrator `objectsManifestEmitter.mjs`, qa-browser-test
+      `inventoryQuery.mjs`) swallow errors to `[]` with a bare `console.warn`. A persistently-failing env
+      (corrupt `inventory.json` `SyntaxError`, `git rev-parse` failure) then silently yields "no reuse"
+      forever with only stderr noise. Route through the project's logger and include the failing path/env-id
+      so a corrupt or misconfigured inventory is diagnosable — still degrading to `[]` (best-effort contract).

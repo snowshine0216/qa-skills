@@ -68,3 +68,29 @@ describe('resolveInventoryMatches (best-effort read)', () => {
     expect(matches).toEqual([])
   })
 })
+
+describe('resolveInventoryMatches — env-wide reuse search (not only feature-tagged)', () => {
+  let repoRoot
+  beforeEach(() => { repoRoot = mkdtempSync(join(tmpdir(), 'qbt-inv-wide-')) })
+  afterEach(() => { rmSync(repoRoot, { recursive: true, force: true }) })
+
+  const AT = '2026-06-22T00:00:00Z'
+  const envInfo = envWith('bi_web', 'https://tec-l-9.example.com/MicroStrategy')
+  const seed = (object) => recordVerb({ repoRoot, envId: 'tec-l-9', scannedAt: AT, object })
+
+  it('surfaces a non-feature-tagged object whose name matches a plan fixture, skipping unrelated ones', async () => {
+    await seed({ name: 'BXU-Blank Report', object_type: 'report', folder_path: 'Shared Reports/02_Users/bxu', source: 'scanned', feature_tags: [] })
+    await seed({ name: 'Totally Unrelated Widget', object_type: 'document', folder_path: 'Shared Reports/Misc', source: 'scanned', feature_tags: [] })
+    const planText = '## Pre-Requisites\n\n### Test Reports\n| Fixture | Shape |\n| --- | --- |\n| Blank Report | empty |\n'
+    const matches = await resolveInventoryMatches({ issueKey: 'BCED-9999', planText, envInfo, repoRoot })
+    const names = matches.map((m) => m.name)
+    expect(names).toContain('BXU-Blank Report')
+    expect(names).not.toContain('Totally Unrelated Widget')
+  })
+
+  it('still surfaces feature-tagged objects for the issue under test', async () => {
+    await seed({ name: 'QA-Feat', object_type: 'dashboard', folder_path: 'Shared Reports/BCED-9999', source: 'created', feature_tags: ['BCED-9999'] })
+    const matches = await resolveInventoryMatches({ issueKey: 'BCED-9999', planText: '## Pre-Requisites\n', envInfo, repoRoot })
+    expect(matches.map((m) => m.name)).toContain('QA-Feat')
+  })
+})

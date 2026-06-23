@@ -115,14 +115,25 @@ When Form A is used, Phase 7 invokes `qa-dep-classifier` to emit `objects_to_cre
 
 ### Object inventory reuse (strategy-object-inventory)
 
-Before dispatching `qa-dep-classifier`, Phase 7 best-effort queries the
-[`strategy-object-inventory`](../strategy-object-inventory/SKILL.md) for objects already tagged with
-this feature (`resolveInventoryMatches` in `objectsManifestEmitter.mjs`, reading the env URL from
-`QA_BI_DEFAULT_URL`/`QA_LIBRARY_DEFAULT_URL`). Matches are appended to the classifier prompt as a
-`## Existing Objects (inventory)` seed block (`lib/inventorySeedBlock.mjs`); the classifier emits any
-object an existing fixture satisfies with `created: true, reused_from_inventory: true` and keeps it out
-of the creation work. A missing/disabled/empty inventory degrades to today's behavior (fresh emit) —
-the lookup never breaks the classifier.
+**When an environment is given, the classifier first searches it for reusable objects.** Before
+dispatching `qa-dep-classifier`, Phase 7 resolves an `env-id` (`resolveEnvId` in
+`objectsManifestEmitter.mjs`): an explicit `QA_ENV_ID` wins, otherwise the host label of
+`QA_BI_DEFAULT_URL`/`QA_LIBRARY_DEFAULT_URL`. With an env-id resolved, `resolveInventoryMatches`
+searches the [`strategy-object-inventory`](../strategy-object-inventory/SKILL.md) store at
+`environments/<env-id>/inventory.json` for **any existing object that could satisfy a planned
+fixture** — not only objects already tagged with this feature. It merges two candidate groups,
+feature-first:
+
+1. objects tagged with this feature (`{ feature: <ISSUE_KEY> }`), and
+2. objects across the whole env whose name/folder overlap the plan's `## Pre-Requisites` fixture
+   names (keyword-ranked via `queryCore` with `requireKeywordMatch`, capped at 30).
+
+Matches are appended to the classifier prompt as a `## Existing Objects (inventory)` seed block
+(`lib/inventorySeedBlock.mjs`); the classifier emits any object an existing fixture satisfies with
+`created: true, reused_from_inventory: true` and keeps it out of the creation work (it still decides
+per fixture whether a candidate genuinely fits). When **no** environment is given — or the inventory
+is missing/disabled/empty, or the search errors — the search degrades to no matches (fresh emit) and
+never breaks the classifier.
 
 A warn-only validator (`preRequisitesValidator.mjs`) checks for missing section, fixture refs without declarations, and dead fixtures.
 

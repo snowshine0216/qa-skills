@@ -183,13 +183,17 @@ qa-browser-test both **reads** and **writes** the
 [`strategy-object-inventory`](../strategy-object-inventory/SKILL.md) — a per-environment store of
 reusable test objects at repo-root `environments/<env-id>/inventory.json`.
 
-- **Read — Stage 2 (seed):** `buildStage2SeedAwarePrompt` best-effort queries the inventory by the
-  feature/issue key (`inventoryQuery.mjs`, env URL taken from the run's `context/environment.json`)
-  and appends a `## Existing Objects (inventory)` seed block (`lib/inventorySeedBlock.mjs`) to the
-  `qa-dep-classifier` prompt in **both** fresh and audit modes. Matching existing objects are emitted
-  `created: true, reused_from_inventory: true` and skipped in Stage 5 instead of being re-created.
-  Stage 3's planner sees them transitively via `objects_to_create.json`. This works standalone — it no
-  longer requires an orchestrator-produced manifest. Best-effort: a missing/empty inventory is a no-op.
+- **Read — Stage 2 (seed):** `buildStage2SeedAwarePrompt` best-effort **searches the whole env
+  inventory** (`inventoryQuery.mjs`, env URL taken from the run's `context/environment.json`) for any
+  reusable object — objects tagged with this feature/issue key PLUS objects across the env whose
+  name/folder match the QA plan's `## Pre-Requisites` fixtures (keyword-ranked via the shared
+  `lib/inventoryMatchPlan.mjs` + `queryCore` `requireKeywordMatch`, capped at 30) — and appends a
+  `## Existing Objects (inventory)` seed block (`lib/inventorySeedBlock.mjs`) to the `qa-dep-classifier`
+  prompt in **both** fresh and audit modes. Objects an existing fixture satisfies are emitted
+  `created: true, reused_from_inventory: true` and skipped in Stage 5 instead of being re-created (the
+  classifier still decides per fixture whether a candidate genuinely fits). Stage 3's planner sees them
+  transitively via `objects_to_create.json`. This works standalone — it no longer requires an
+  orchestrator-produced manifest. Best-effort: no env URL, or a missing/empty inventory, is a no-op.
 - **Write — Stage 5 (sync-back):** after a `created` object commits, `commitUnit` calls a non-fatal
   best-effort `record` hook (`inventorySyncHook.mjs` → `strategy-object-inventory record`) so the new
   object is reusable by future runs. Opt out with `QA_OBJECT_INVENTORY_SYNC=0`. A missing/disabled

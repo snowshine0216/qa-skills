@@ -186,7 +186,7 @@ export async function buildStage2SeedAwarePrompt({ qaPlanText, issueKey, runDir,
   // repoRoot is injectable for tests; production callers omit it -> resolved from git.
   // Lazy import: only the Stage-2 path needs the strategy-object-inventory + lib/ deps.
   const { resolveInventoryMatches } = await import('./inventoryQuery.mjs')
-  const inventoryMatches = await resolveInventoryMatches({ issueKey, envInfo, repoRoot: repoRoot ?? resolveRepoRoot() })
+  const inventoryMatches = await resolveInventoryMatches({ issueKey, planText: qaPlanText, envInfo, repoRoot: repoRoot ?? resolveRepoRoot() })
   return buildDepClassifierPrompt(qaPlanText, issueKey, runDir, { strategyTestRunDir, inventoryMatches }, envInfo, seed)
 }
 

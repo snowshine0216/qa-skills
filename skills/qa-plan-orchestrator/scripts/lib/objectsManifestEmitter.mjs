@@ -6,6 +6,10 @@ import { OrchestratorSpawnSignal, runSingleAgent } from './spawnAgents.mjs'
 import { buildInventorySeedBlock } from '../../../../lib/inventorySeedBlock.mjs'
 import { envIdFromUrl } from '../../../../lib/env-id.mjs'
 import { queryVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
+import { buildInventoryKeywords, mergeInventoryMatches } from '../../../../lib/inventoryMatchPlan.mjs'
+
+// Cap on reuse candidates fed to the classifier — bounds the seed block / prompt size.
+const INVENTORY_MATCH_LIMIT = 30
 
 /**
  * Emit objects_to_create.json next to qa_plan_final.md when the plan declares fixtures.
@@ -78,15 +82,37 @@ export function buildDepClassifierPrompt({ planPath, outputPath, featureId, inve
   return base + buildInventorySeedBlock(inventoryMatches)
 }
 
-// Best-effort inventory lookup for Phase 7. A missing/disabled inventory must never break the
-// classifier — any error degrades to no matches (Form B / fresh emit as today).
-async function resolveInventoryMatches(featureId) {
+// Resolve the env-id whose inventory Phase 7 searches. An explicit QA_ENV_ID wins; otherwise the
+// host label of the configured env URL. Returns null when no environment is given — the signal
+// that the classifier should skip the inventory search and emit fresh.
+export function resolveEnvId(env = process.env) {
+  const explicit = env.QA_ENV_ID?.trim()
+  if (explicit) return explicit
+  const url = env.QA_BI_DEFAULT_URL ?? env.QA_LIBRARY_DEFAULT_URL
+  if (!url) return null
+  return envIdFromUrl(url)
+}
+
+// Best-effort inventory search for Phase 7. WHEN AN ENVIRONMENT IS GIVEN, search
+// environments/<env-id>/inventory.json for any existing object that could satisfy a planned
+// fixture so the classifier reuses it instead of re-creating it. Two candidate groups, merged
+// feature-first: (1) objects already tagged with this feature, (2) objects across the whole env
+// inventory whose name/folder overlaps the plan's Pre-Requisites keywords. A missing env, a
+// missing/disabled inventory, or any query error degrades to [] (fresh emit as before) — the
+// search never breaks the classifier.
+export async function resolveInventoryMatches({ featureId, planText = '', env = process.env, repoRoot } = {}) {
   try {
-    const url = process.env.QA_BI_DEFAULT_URL ?? process.env.QA_LIBRARY_DEFAULT_URL
-    if (!url) return []
-    const envId = envIdFromUrl(url)
-    const repoRoot = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim()
-    return await queryVerb({ repoRoot, envId, filter: { feature: featureId } })
+    const envId = resolveEnvId(env)
+    if (!envId) return []
+    const root = repoRoot ?? execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim()
+    const featureMatches = featureId
+      ? await queryVerb({ repoRoot: root, envId, filter: { feature: featureId, limit: INVENTORY_MATCH_LIMIT } })
+      : []
+    const keywords = buildInventoryKeywords(featureId, planText)
+    const keywordMatches = keywords
+      ? await queryVerb({ repoRoot: root, envId, filter: { keywords, requireKeywordMatch: true, limit: INVENTORY_MATCH_LIMIT } })
+      : []
+    return mergeInventoryMatches([featureMatches, keywordMatches], INVENTORY_MATCH_LIMIT)
   } catch (err) {
     console.warn(`[objectsManifestEmitter] resolveInventoryMatches failed (degrading to no matches): ${err.message}`)
     return []
@@ -98,7 +124,9 @@ async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
   // deliverable. Never re-dispatch when it exists.
   if (existsSync(outputPath)) return { written: true }
 
-  const inventoryMatches = await resolveInventoryMatches(featureId)
+  // Pass the plan text so the inventory search can rank reuse candidates by the declared fixtures.
+  const planText = existsSync(planPath) ? await readFile(planPath, 'utf8') : ''
+  const inventoryMatches = await resolveInventoryMatches({ featureId, planText })
   const prompt = buildDepClassifierPrompt({ planPath, outputPath, featureId, inventoryMatches })
   const responseLog = join(dirname(outputPath), 'objects_classifier_output.md')
 

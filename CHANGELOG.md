@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.15.22.0] - 2026-06-23
+
+### Changed
+- **qa-dep-classifier inventory reuse search is now environment-wide.** When an environment is given,
+  the reuse search looks across the whole `environments/<env-id>/inventory.json` for any object that
+  could satisfy a planned fixture — objects already tagged with the feature **plus** objects whose
+  name/folder match the QA plan's `## Pre-Requisites` fixtures — instead of only feature-tagged objects.
+  Applies to both **qa-plan-orchestrator** Phase 7 and **qa-browser-test** Stage 2.
+  - qa-plan-orchestrator: `objectsManifestEmitter.mjs` gains `resolveEnvId` (explicit `QA_ENV_ID` wins,
+    else the host label of `QA_BI_DEFAULT_URL`/`QA_LIBRARY_DEFAULT_URL`; no env ⇒ search skipped) and a
+    reworked `resolveInventoryMatches` that merges feature-tagged + plan-keyword candidate groups (capped
+    at 30). The Phase 7 workflow diagram now shows the `environments/<env-id>` read step.
+  - qa-browser-test: Stage 2 `inventoryQuery.mjs` does the same env-wide search, sourcing keywords from
+    the Stage-2 plan text.
+  - Both remain best-effort and non-fatal: no env, a missing/disabled inventory, or any query error
+    degrades to no matches (fresh emit), never breaking the classifier.
+
+### Added
+- **Shared `lib/inventoryMatchPlan.mjs`** (used by both consumers) — pure helpers `preRequisitesText`,
+  `extractFixtureNames`, `buildInventoryKeywords`, `mergeInventoryMatches` that derive the reuse-search
+  keywords from a plan's `## Pre-Requisites` fixture names and merge candidate groups deterministically.
+- **`queryCore` `requireKeywordMatch` option** — a keyword query becomes a true search that drops
+  zero-overlap rows instead of padding the result up to the limit.
+
 ## [0.15.21.0] - 2026-06-22
 
 ### Added
