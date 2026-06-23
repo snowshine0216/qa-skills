@@ -10,6 +10,15 @@ describe('tokenize', () => {
   it('lower-cases and splits on non-alphanumerics', () => {
     expect(tokenize('Prompted Report - BCED_4819')).toEqual(['prompted', 'report', 'bced', '4819'])
   })
+
+  it('splits camelCase so a concatenated name is keyword-searchable', () => {
+    expect(tokenize('mdxReport')).toEqual(['mdx', 'report'])
+    expect(tokenize('mdxTestDashboard')).toEqual(['mdx', 'test', 'dashboard'])
+  })
+
+  it('splits an acronym run from a following word', () => {
+    expect(tokenize('MDXReport')).toEqual(['mdx', 'report'])
+  })
 })
 
 describe('overlapScore', () => {
@@ -31,14 +40,54 @@ describe('queryCore', () => {
   })
 
   it('ranks by keyword token overlap, deterministic tie-break by name', () => {
+    // 'note' is used instead of 'report' so the keywords carry no object_type word —
+    // this test isolates pure overlap ranking from the type-narrowing behavior below.
     const out = queryCore(inv([
-      obj({ name: 'zeta prompted report', folder_path: 'f' }),
-      obj({ name: 'alpha report', folder_path: 'f' }),
-      obj({ name: 'prompted report alpha', folder_path: 'f' }),
-    ]), { keywords: 'prompted report' })
-    expect(out[0].name).toBe('prompted report alpha')
-    expect(out[1].name).toBe('zeta prompted report')
-    expect(out[2].name).toBe('alpha report')
+      obj({ name: 'zeta prompted note', folder_path: 'f' }),
+      obj({ name: 'alpha note', folder_path: 'f' }),
+      obj({ name: 'prompted note alpha', folder_path: 'f' }),
+    ]), { keywords: 'prompted note' })
+    expect(out[0].name).toBe('prompted note alpha')
+    expect(out[1].name).toBe('zeta prompted note')
+    expect(out[2].name).toBe('alpha note')
+  })
+
+  it('treats a keyword that names a known type as a hard type filter (mdx report)', () => {
+    const out = queryCore(inv([
+      obj({ name: 'mdxReport', object_type: 'report', capabilities: ['mdx'] }),
+      obj({ name: 'mdxTestDashboard', object_type: 'dashboard', capabilities: ['mdx'] }),
+      obj({ name: 'plainReport', object_type: 'report', capabilities: [] }),
+    ]), { keywords: 'mdx report' })
+    // 'report' narrows to reports (excludes the mdx dashboard); 'mdx' then keeps only the
+    // capability match (excludes the plain report). Exactly the mdx reports remain.
+    expect(out.map((o) => o.name)).toEqual(['mdxReport'])
+  })
+
+  it('ranks a capability match above a name-only non-match', () => {
+    const out = queryCore(inv([
+      obj({ name: 'plain-grid', folder_path: 'f', capabilities: [] }),
+      obj({ name: 'sales-figures', folder_path: 'f', capabilities: ['mdx'] }),
+    ]), { keywords: 'mdx' })
+    expect(out[0].name).toBe('sales-figures')
+  })
+
+  it('ranks an object_type match above a row lacking that type (mdx report)', () => {
+    // names/folder carry no 'report' token — only object_type does, so this isolates
+    // the type signal: 'beta' is mdx AND report (score 2), 'alpha' is mdx only (score 1).
+    const out = queryCore(inv([
+      obj({ name: 'alpha', folder_path: 'f', object_type: 'dashboard', capabilities: ['mdx'] }),
+      obj({ name: 'beta', folder_path: 'f', object_type: 'report', capabilities: ['mdx'] }),
+    ]), { keywords: 'mdx report' })
+    expect(out[0].name).toBe('beta')
+  })
+
+  it('drops zero-overlap rows when keywords are given (no filler to limit)', () => {
+    const out = queryCore(inv([
+      obj({ name: 'mdxReport', capabilities: ['mdx'] }),
+      obj({ name: 'unrelated-one' }),
+      obj({ name: 'unrelated-two' }),
+    ]), { keywords: 'mdx', limit: 10 })
+    expect(out.map((o) => o.name)).toEqual(['mdxReport'])
   })
 
   it('respects limit (default 20)', () => {

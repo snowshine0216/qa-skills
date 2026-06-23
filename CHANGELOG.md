@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.15.23.0] - 2026-06-23
+
+### Changed
+- **`strategy-object-inventory` `query` verb — capability/type-aware ranking.** Keyword search now scores
+  against `name + folder_path + object_type + capabilities + feature_tags` (previously only `name +
+  folder_path`), so objects whose match signal lives in the `capabilities` tag (e.g. an `mdx` report) are
+  found. Builds on the env-wide reuse search added in 0.15.22.0:
+  - `tokenize` splits camelCase and acronym-to-word seams, so a concatenated name like `mdxReport` matches
+    the keyword `mdx`.
+  - A keyword token that exactly names a known object type acts as a hard type filter, so
+    `--keywords "mdx report"` means capability=`mdx` AND type=`report`.
+  - Zero-overlap rows are always dropped for a keyword search; the 0.15.22.0 `requireKeywordMatch` opt-in
+    is now implied and retained only for backward compatibility.
+
 ## [0.15.22.0] - 2026-06-23
 
 ### Changed
