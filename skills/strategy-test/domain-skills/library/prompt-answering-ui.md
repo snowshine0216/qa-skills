@@ -5,7 +5,20 @@
 > Source: MicroStrategy Web Help docs (www2.microstrategy.com/producthelp/Current/MSTRWeb), extracted 2026-05-07.
 
 ---
+## Element-list cart prompt: distinguish Available/Selected by x-position, use REAL dblclick to move, watch the pre-highlighted default item; Run = div.mstrPromptEditorButtonRun
 
+```text
+const items=[...document.querySelectorAll('div.mstrListBlockItem,div.mstrListBlockItemSelected')]; const el=items.find(it=>it.getBoundingClientRect().x<800 && /Electronics/.test(it.textContent)); el.setAttribute('data-qa-tag','x'); /* then */ playwright-cli dblclick "[data-qa-tag='x']"; /* run */ playwright-cli click 'div.mstrPromptEditorButtonRun'
+```
+
+Evidence: On QA-ElemList-Prompt-Report (Library 26.x, tec-l-1183620) the element-list (shopping-cart) prompt renders Available/Selected as two .mstrListBlockItem columns distinguishable ONLY by x-position (left Available x~579, right Selected x~956); there is no per-list ancestor selector. A real Playwright dblclick on a .mstrListBlockItem MOVES it across; a synthetic dispatchEvent('dblclick') does NOT register. The PRE-HIGHLIGHTED item (class mstrListBlockItemSelected) is the one that moves when you dblclick a *different* row's name, so to answer with exactly 'Electronics' you must (1) clear any default by dblclicking the right-column item back, then (2) dblclick the left-column Electronics row. Verify by reading body innerText slices between 'Available:' and 'Selected:'. Run button is div.mstrPromptEditorButtonRun (text 'Apply').
+## Element-list cart prompt can be answered deterministically with single-click-row + Add button (span.mstrBGIcon_tbAdd) instead of the dblclick recipe; verify via body innerText 'Selected:' slice. Pre-highlighted default (mstrListBlockItemSelected) is just a highlight, not a Selected-column member.
+
+```text
+items=[...document.querySelectorAll('div.mstrListBlockItem,div.mstrListBlockItemSelected')]; click target row; playwright-cli click 'span.mstrBGIcon_tbAdd'; assert /Selected: Electronics/.test(body.innerText); run: playwright-cli click 'div.mstrPromptEditorButtonRun'
+```
+
+Evidence: On QA-ElemList-Prompt-Report (tec-l-1183620, Library 26.x) the element-list prompt initially rendered all 4 elements (Books/Electronics/Movies/Music) in the Available column at the SAME x (439); 'Books' carried class mstrListBlockItemSelected as a pre-highlight only (Selected text = '(none)'). A single playwright-cli click on the Electronics row moved its highlight off Books, but did NOT move it to Selected; clicking the toolbar Add button (span.mstrBGIcon_tbAdd, title='Add') then moved exactly Electronics into Selected ('Selected: Electronics', Available='Books Movies Music'). Apply = div.mstrPromptEditorButtonRun (text 'Apply').
 ## Overview — prompt types at runtime
 
 | User-facing type | What the user does | Underlying prompt type |

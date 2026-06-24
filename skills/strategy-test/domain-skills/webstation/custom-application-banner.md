@@ -1,6 +1,26 @@
 **Purpose:** Admin-modeling editor UI for the System Status banner (Webstation surface) — STATUS MESSAGE section, TZ dropdown, schedule time inputs, required-field UI gaps. Sibling of `system-status-banner.md` (which covers rendering) and the `/api-patterns.md` fallback.
 **Related:** [./application-url-pattern.md](./application-url-pattern.md), [../library/system-status-banner.md](../library/system-status-banner.md), [../library/api-patterns.md](../library/api-patterns.md), [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md), [../../interaction-skills/dropdowns.md](../../interaction-skills/dropdowns.md), [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md)
+## Webstation app-default export Header/Footer use Quill .ql-editor + {-mention picker; insert macro via press '{' then type-filter then Enter (click does not insert)
 
+```text
+press '{'; press 'S';press 'Q';press 'L'; // .ql-mention-list-item 'Report SQL' becomes selected; press 'Enter' -> span.macro[data-value='{&ReportSQL}']
+```
+
+Evidence: On the (Default) Strategy app editor (id C2B2023642F6753A2EF159A75E0CFF29) Export Settings -> Report Export Settings -> More settings -> Customize header and footer, the Header/Footer default fields are Quill .ql-editor contenteditable DIVs (NOT the Library mstrd-TextAssistant-textbox). Macro insertion: real-click into the header .ql-editor (index 0), playwright-cli press '{' opens a .ql-mention-list-container picker of .ql-mention-list-item macros, then type-to-filter 'SQL' narrowed the list to exactly one selected item 'Report SQL', and press 'Enter' inserted the token. Result: header .ql-editor innerHTML <span class=macro data-value={&ReportSQL}>{&ReportSQL}</span>. A plain CLICK on the .ql-mention-list-item did NOT insert (Enter on the selected item is required).
+## Clear a Webstation app-default Quill macro chip via container.__quill.deleteText(0,len,'user') (keyboard Delete fails on the atomic embed); editor Cancel+navigate raises a beforeunload dialog needing dialog-accept
+
+```text
+const q=document.querySelector('.ql-container').__quill; q.deleteText(0,q.getLength(),'user'); // then uncheck Customize header and footer + Save + OK
+```
+
+Evidence: Reverting the (Default) Strategy app export default: reopened the app editor via right-click row -> Edit, Export Settings tab. The saved state had Customize header and footer checked + Header {&ReportSQL}. To clear the macro chip (a Quill contenteditable=false embed that select-all+Delete via keyboard did NOT remove), used the Quill instance on the .ql-container (container.__quill) and called q.deleteText(0, q.getLength(), 'user') -> getText() became '\n'. Then unchecked Customize header and footer, Save -> OK the parent-doc User Comments modal. Verified persisted on reopen (Customize unchecked, ql-editors empty) and on the Library consumer side the Export-to-Excel dialog reverted to Customize header and footer aria-checked=false with no pre-populated Header/Footer (only the File Name textbox present). NOTE: navigating away from the editor after a Cancel raised a native beforeunload dialog requiring playwright-cli dialog-accept.
+## Webstation app-default Customize header/footer is an ant-design checkbox id reportSettings.excelSettings.customizedContent.enabled; ql-editors pre-exist hidden; in-app Cancel with pending edits raises a parent-doc 'Are you sure you want to cancel' Yes/No dialog (separate from beforeunload)
+
+```text
+const input=doc.querySelector("#reportSettings\\.excelSettings\\.customizedContent\\.enabled"); input.checked; // state. Clear header chip: editors[0].closest('.ql-container').__quill.deleteText(0,q.getLength(),'user'). In-app Cancel pending-edits dialog: [role=dialog] with text 'Are you sure you want to cancel' -> button 'No' keeps edits.
+```
+
+Evidence: On the (Default) Strategy app editor (C2B2023642F6753A2EF159A75E0CFF29) Export Settings -> Report Export Settings -> More settings, the 'Customize header and footer' toggle is an ant-design checkbox with a STABLE input id 'reportSettings.excelSettings.customizedContent.enabled' (wrapper div.home-screen-export-settings-customize-header-footer). Reading input.checked is the reliable state check (no aria-checked node). The two .ql-editor DIVs exist in the DOM even while unchecked (offsetParent null = hidden); they become visible and editable only after the checkbox is checked. Toggling via coordinate click on the checkbox glyph at the label's left edge works. When the Cancel button was pressed earlier and a real edit was pending, a parent-document confirmation dialog 'Are you sure you want to cancel? All changes will be lost.' appeared (role=dialog, Yes/No buttons) -- click No to keep edits, Yes to discard. This is distinct from the native beforeunload dialog raised on navigate-away.
 ## Where the editor lives
 
 **STATUS MESSAGE section** lives on the **General** tab of the application editor — NOT on Home Screen or More Settings. It contains: message text, `Show message on schedule` toggle, timezone combobox, start/end date+time, range (home/all screens), position, `Allow users to close this message`.

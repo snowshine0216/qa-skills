@@ -1,6 +1,12 @@
 **Purpose:** MicroStrategy Library REST API patterns — auth + X-MSTR-AuthToken, GET-modify-PUT roundtrip, timezone validation, objectVersion staleness. Use this file as the API fallback when the workstation UI blocks required-field clearing.
 **Related:** [./system-status-banner.md](./system-status-banner.md), [../webstation/custom-application-banner.md](../webstation/custom-application-banner.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md)
+## Live report SQL oracle = POST /api/v2/reports/{id}/instances then GET .../instances/{inst}/sqlView (returns {sqlStatement}); statistics are NOT included.
 
+```text
+POST /api/v2/reports/{report}/instances {} ; GET /api/v2/reports/{report}/instances/{inst}/sqlView -> {sqlStatement}
+```
+
+Evidence: On report 9D3F04067E42E947CFD2DDAC43A0C243 (daniel sql, Freeform SQL report), POST /api/v2/reports/{id}/instances (body {}) with X-MSTR-AuthToken + X-MSTR-ProjectID returned status:1 (finished) and an instanceId. GET /api/v2/reports/{id}/instances/{inst}/sqlView returned 200 {sqlStatement} containing the generated SQL plus analytical-engine calculation steps. The v1 forms (/api/reports/.../sqlView, .../sql) returned 404 ERR004. Query params ?detailed/?showStatistics/?type were ignored (always the same 136-char abbreviated body).
 ## Auth — POST /api/auth/login
 
 Direct API writes require a token + session cookies. The cookie is set by the server on the login response and tied to the token.

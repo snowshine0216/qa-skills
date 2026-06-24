@@ -35,6 +35,69 @@ document.querySelector('.icon-pin') // aria-label='Pin'; after click -> '.icon-u
 ```
 
 Evidence: On R02 in consumption mode as consumer aexpm, the toolbar filter funnel ([class*=icon-tb_filter]) opens a 'Filter Data' flyout whose header carries a pin affordance: div.mstrd-IconButton.mstrd-DropdownMenu-headerIcon.icon-pin (aria-label='Pin'). A single click toggled it to .icon-unpin (aria-label='Unpin'); clicking again reverted to .icon-pin. No privilege prompt at any point.
+## Excel export header/footer macros render as merged banner cells in the worksheet body (A1 header, A10 footer), not into the .xlsx <headerFooter> print element
+
+```text
+unzip daniel.xlsx -d x; xl/worksheets/worksheet1.xml row r=1 mergeCell A1:D1 t=s v=0 (header); row r=10 mergeCell A10:D10 t=s v=13 (footer); resolve via xl/sharedStrings.xml <si> index
+```
+
+Evidence: On the Export-to-Excel 'Customize header and footer' panel, the Header field = {&ReportSQL} and Footer field = {&ReportDetails}. The downloaded daniel-sql.xlsx (unzipped) places these NOT in the worksheet <headerFooter> print element but as merged banner cells in sheetData: header -> A1:D1 (shared string [0], tall row ht=712.8 holding the full Query Engine stats + 'SQL Statements:' + 'SELECT id, category, subcateogry, price FROM public.test_products;'); footer -> A10:D10 (shared string [13] = 'Report Filter:\nEmpty Filter'). With 'Display before standard headers' the header banner sits above the column headers (row 3).
+## Excel-export Header/Footer are contenteditable .mstrd-TextAssistant-textbox divs; open the auto-text macro picker with `press {` (NOT `type {`, which crashes); macros = {&ReportSQL},{&ReportDetails},{&Date},{&Project},{&User},{&ReportName} etc.
+
+```text
+playwright-cli click '[data-qa=hf-header]'; playwright-cli press '{'; click '.mstrd-TextAssistant-suggestion' with textContent 'Report SQL'  // -> div now textContent='{&ReportSQL}'
+```
+
+Evidence: Export-to-Excel -> MORE SETTINGS (div.mstrd-Collapse-header--clickable) -> check 'Customize header and footer' (div.mstrd-ExportForm-checkboxArea:has-text(...)) reveals Header + Footer fields. Both are contenteditable DIVs class 'mstrd-TextAssistant-textbox' (contenteditable=plaintext-only, NOT <input>). Typing '{' via `playwright-cli type` CRASHED the CLI (Node stream error, brace likely parsed as a fill template); the brace did NOT register. Workaround: click the field (it focuses), then `playwright-cli press '{'` -> the macro picker opens. Picker options are '.mstrd-TextAssistant-suggestion' elements; clicking 'Report SQL' inserts token {&ReportSQL}, 'Report Details' inserts {&ReportDetails}. Field order: textbox[0]=Header (label top 364/box 401), textbox[1]=Footer (label 457/box 494), textbox[2]=File Name.
+## Excel-export Customize-header/footer placement persists across closing the Export Settings panel without exporting and reopening it within the same session; reopen re-renders pre-expanded with the remembered token and no duplicate/stray placement.
+
+```text
+close panel: playwright-cli click '[aria-label=Close].icon-pnl_close'  // then reopen Share -> Export to Excel; .mstrd-TextAssistant-textbox[0].textContent === '{&ReportSQL}' (count 1)
+```
+
+Evidence: On daniel sql report: placed {&ReportSQL} in the Excel export Header (textbox[0]), then closed the Export-to-Excel settings via the panel's Close icon (div.mstrd-IconButton.icon-pnl_close[aria-label=Close]) WITHOUT clicking the hot Export button (network log cleared first showed zero excel/xlsx requests). Reopened Share -> Export to Excel: the dialog re-rendered ALREADY EXPANDED with the 3 header/footer/filename textboxes visible (no need to re-check 'Customize header and footer'), and Header still showed exactly one {&ReportSQL} token (headerTokenCount=1, footer/filename empty). Committing the export from that remembered state produced daniel sql.xlsx whose worksheet1.xml A1:D1 merged banner (ht=712.8) = sharedString[0] holding the generated 'SELECT id, category, subcateogry, price FROM public.test_products;' query.
+## Google Sheets export reuses the Excel ExportForm + TextAssistant macro picker; new Report SQL/Report Details macros are offered and insertable from the Google Sheets entry point
+
+```text
+share -> '.mstrd-ExportGoogleSheetsItemContainer'; expand '.mstrd-Collapse-header--clickable:has-text(MORE SETTINGS)'; click '.mstrd-ExportForm-checkboxArea:has-text(Customize header and footer) .mstrd-Checkbox-label'; tb=[...document.querySelectorAll('.mstrd-TextAssistant-textbox')]; tb[0].focus(); press '{'; click .mstrd-TextAssistant-suggestion 'Report SQL'; commit '.mstrd-Button--hot.mstrd-Button--lg'
+```
+
+Evidence: On Library 26.x (tec-l-1183620), Share menu -> 'Export to Google Sheets' (item class .mstrd-ExportGoogleSheetsItemContainer) opens the SAME mstrd-ExportForm dialog as Excel. Expand 'MORE SETTINGS' (.mstrd-Collapse-header--clickable), enable 'Customize header and footer' by real-clicking the .mstrd-Checkbox-label inside that .mstrd-ExportForm-checkboxArea (aria-checked goes true; 3 .mstrd-TextAssistant-textbox appear: [0]=Header [1]=Footer [2]=File Name). Focus textbox[0], 'playwright-cli press {' opens the macro picker (.mstrd-TextAssistant-suggestion). The 12-item list INCLUDES the new 'Report SQL' and 'Report Details' macros (also Execution Date/Time, Filter Details, Page-by, Project Name, Prompt Details, Prompt N, Report Description, User Name, View Filter Details). Clicking 'Report SQL' inserts {&ReportSQL}; 'Report Details' inserts {&ReportDetails}. Export commit button = .mstrd-Button--hot.mstrd-Button--lg (NOT nested under .mstrd-ExportForm). After Export a toast 'View exported file in your Google Drive' confirmed success with NO Google OAuth interstitial (Drive integration pre-configured in this env).
+## Switching Report Details from footer to header in the Excel export header/footer settings is honored end-to-end: header banner lands at A1 (merged A1:D1) and the footer leaves no remnant row; the prior footer placement (A10:D10) is fully cleared.
+
+```text
+// clear footer: click '.mstrd-TextAssistant-textbox >> nth=1'; press 'Meta+a'; press 'Delete' (textContent -> ''). set header: click '.mstrd-TextAssistant-textbox >> nth=0'; press '{'; click .mstrd-TextAssistant-suggestion 'Report Details'. verify xlsx: header banner at mergeCell A1:D1 (v=0), no A10 footer row, dimension A1:D9
+```
+
+Evidence: On daniel sql report Excel export Customize-header/footer: placed {&ReportDetails} in Footer (textbox[1]), then SWITCHED it to Header by clearing the footer contenteditable (click field -> Meta+a -> Delete, confirmed textbox[1].textContent='') and re-inserting {&ReportDetails} into Header (textbox[0]) via press '{' -> click 'Report Details' suggestion. Exported. Unzipped daniel sql.xlsx: worksheet1.xml has the Report Details banner ONLY at A1 (mergeCell A1:D1, tall row ht=26.4, t=s v=0 = sharedString[0] 'Report Filter:\nEmpty Filter'), sitting above standard column headers in row 3 ('Display before standard headers'). dimension=A1:D9, last data row r=9, NO A10 footer banner. Exactly one occurrence of sharedString[0]; footer had zero leftover copy.
+## Excel-export Footer {&ReportDetails} on an answered-prompt report renders as a merged banner cell directly below the data (A3:B3 for a 2-col/1-row result) holding 'Report Filter:\n<attr> = <answered element>'; description omitted when the report has none.
+
+```text
+footer = .mstrd-TextAssistant-textbox[1]; click + press '{' + click .mstrd-TextAssistant-suggestion 'Report Details' -> '{&ReportDetails}'; verify xlsx mergeCell A(n):B(n) sharedString contains 'Report Filter:' + answered element
+```
+
+Evidence: On QA-ElemList-Prompt-Report (Library 26.x, tec-l-1183620) exported to Excel with {&ReportDetails} placed in the FOOTER (textbox[1], answered prompt = Electronics). Unzipped QA-ElemList-Prompt-Report.xlsx: worksheet1.xml dimension A1:B4, footer banner is a merged cell A3:B3 (ht=26.4) carrying sharedString[2] = 'Report Filter:\nCategory = Electronics', placed BELOW the column-header row (r=1) and data row (r=2). For a report with NO authored description, {&ReportDetails} resolves to ONLY the 'Report Filter:' line listing the answered prompt value; no description/template line is emitted.
+## {&ReportDetails} footer for an element-list prompted report renders 'Report Filter:\nCategory = <e1>, <e2>' preserving the Selected-cart add order; the report only HAS one prompt so this is multi-ELEMENT (not multi-PROMPT) ordering.
+
+```text
+footer merged cell A3:B3 t=s v=2; sharedString[2]='Report Filter:\nCategory = Electronics, Books'
+```
+
+Evidence: On QA-ElemList-Prompt-Report answered with Category in-list {Electronics, Books}, Excel export with {&ReportDetails} in the Footer produced QA-ElemList-Prompt-Report.xlsx. Unzipped: sharedStrings.xml uniqueCount=3, si[2] = 'Report Filter:\nCategory = Electronics, Books'. worksheet1.xml: dimension A1:B4, data row r=2, footer banner merged A3:B3 (ht=26.4) t=s v=2 = that filter string. The footer lists BOTH answered element-list values in the same order they were added to the Selected cart (Electronics first, then Books).
+## Enable 'Customize header and footer' by clicking the inner .mstrd-Checkbox-shape glyph, not the label/main/wrapper
+
+```text
+playwright-cli click '.mstrd-ExportForm-checkboxArea .mstrd-Checkbox-shape'  // the icon-checkmark span; label/main/Space all no-op
+```
+
+Evidence: On the Export-to-Excel MORE SETTINGS panel, clicking the 'Customize header and footer' row via .mstrd-Checkbox-main[role=checkbox], its .mstrd-Checkbox-label, or the wrapper .mstrd-Checkbox all silently NO-OPped (aria-checked stayed false, textbox count stayed 1). Only a real Playwright click on the inner checkmark glyph .mstrd-Checkbox-shape (icon-checkmark) toggled aria-checked->true and revealed the 3 .mstrd-TextAssistant-textbox fields (Header[0], Footer[1], File Name[2]). Focus()+Space also failed (focus jumped to a sibling icon-menu-arrow).
+## Footer-only {&ReportDetails} lands as a single merged banner BELOW the data (A8:D8 here); empty Header produces NO top banner and zero macro leakage into header row or data body
+
+```text
+footer=.mstrd-TextAssistant-textbox[1]; header[0] left empty; verify: grep -c '<v>N</v>' worksheet1.xml ==1 at the post-data merged row; sharedString[N] is the only macro string
+```
+
+Evidence: daniel sql report (E8DCF814A44EEC23C5EB77A32C59716B/9D3F04067E42E947CFD2DDAC43A0C243), Excel export with {&ReportDetails} in Footer ONLY (Header textbox left empty). Unzipped daniel sql.xlsx: sharedStrings uniqueCount=13, si[12]='Report Filter:\nEmpty Filter'. worksheet1.xml dimension A1:D9; row1 = data column headers si[0..3] only; rows 2-7 = 6 data rows (si[4..11]+numerics); the Report Details banner is a SINGLE merged cell A8:D8 (ht=26.4, t=s v=12) placed BELOW the last data row. grep '<v>12</v>' count==1, located only at A8. NO v=12 in row1 (header) and NONE among data cells. No top (A1) banner exists when header is empty.
 ## Reopen a saved object — quick-search, not the home grid
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving

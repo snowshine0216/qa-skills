@@ -215,7 +215,7 @@
     },
     {
       "name": "airline dataset with filter",
-      "object_type": "report",
+      "object_type": "dashboard",
       "object_id": "68209DA7124BD7B94951FBB6D138BC51",
       "folder_path": "Shared Reports/BCDA-9155",
       "owner": "mstr1",
@@ -1721,7 +1721,7 @@
       "owner": "bxu",
       "project": "MicroStrategy Tutorial",
       "capabilities": [
-        "cube"
+        "cube", "long-loading"
       ],
       "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/7AF9B1158941C57B3BF0F5846EFCCB36",
       "source": "scanned",
@@ -1930,24 +1930,6 @@
       "deep": true
     },
     {
-      "name": "balance_sheet_byd",
-      "object_type": "report",
-      "object_id": "0797FA57E54E781B5F2B1880960526A9",
-      "folder_path": "Shared Reports/02_Users/xuyin",
-      "owner": "mstr1",
-      "project": "MicroStrategy Tutorial",
-      "capabilities": [
-        "cube"
-      ],
-      "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0797FA57E54E781B5F2B1880960526A9",
-      "source": "scanned",
-      "created_by_run": null,
-      "feature_tags": [],
-      "captured_at": "2026-06-22T11:02:39.566Z",
-      "last_seen_at": "2026-06-22T11:42:08.177Z",
-      "deep": true
-    },
-    {
       "name": "blankReport",
       "object_type": "report",
       "object_id": "725E02687946CF6DDA1F9A87C331BBC1",
@@ -2004,24 +1986,6 @@
       "project": "MicroStrategy Tutorial",
       "capabilities": [],
       "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0E8D3490D04EB6907F3013BE936883AD",
-      "source": "scanned",
-      "created_by_run": null,
-      "feature_tags": [],
-      "captured_at": "2026-06-22T11:02:39.566Z",
-      "last_seen_at": "2026-06-22T11:42:08.177Z",
-      "deep": true
-    },
-    {
-      "name": "byd_all_en_ds",
-      "object_type": "report",
-      "object_id": "3FDC6494114151EF8F6E4C874BB050F8",
-      "folder_path": "Shared Reports/02_Users/xuyin",
-      "owner": "mstr1",
-      "project": "MicroStrategy Tutorial",
-      "capabilities": [
-        "cube"
-      ],
-      "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3FDC6494114151EF8F6E4C874BB050F8",
       "source": "scanned",
       "created_by_run": null,
       "feature_tags": [],
@@ -3337,6 +3301,60 @@
         "prompt"
       ],
       "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/066410744546ED04992B33AA2F455B73",
+      "source": "scanned",
+      "created_by_run": null,
+      "feature_tags": [],
+      "captured_at": "2026-06-22T11:02:39.566Z",
+      "last_seen_at": "2026-06-22T11:42:08.177Z",
+      "deep": true
+    },
+    {
+      "name": "Python query, year & cost",
+      "object_type": "report",
+      "object_id": "5B5AA61D2241D115F3A969894BFB00B1",
+      "folder_path": null,
+      "owner": "mstr1",
+      "project": "MicroStrategy Tutorial",
+      "capabilities": [
+        "python-query"
+      ],
+      "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/5B5AA61D2241D115F3A969894BFB00B1",
+      "source": "scanned",
+      "created_by_run": null,
+      "feature_tags": [],
+      "captured_at": "2026-06-22T11:02:39.566Z",
+      "last_seen_at": "2026-06-22T11:42:08.177Z",
+      "deep": true
+    },
+    {
+      "name": "daniel sql",
+      "object_type": "report",
+      "object_id": "9D3F04067E42E947CFD2DDAC43A0C243",
+      "folder_path": null,
+      "owner": "mstr1",
+      "project": null,
+      "capabilities": [
+        "sql-query"
+      ],
+      "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/E8DCF814A44EEC23C5EB77A32C59716B/9D3F04067E42E947CFD2DDAC43A0C243",
+      "source": "scanned",
+      "created_by_run": null,
+      "feature_tags": [],
+      "captured_at": "2026-06-22T11:02:39.566Z",
+      "last_seen_at": "2026-06-22T11:42:08.177Z",
+      "deep": true
+    },
+    {
+      "name": "subset report",
+      "object_type": "report",
+      "object_id": "CDECB1F1A74CC0DBF66DE1960E0D096C",
+      "folder_path": null,
+      "owner": "mstr1",
+      "project": null,
+      "capabilities": [
+        "cube", "prompt", "report-filter"
+      ],
+      "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/CDECB1F1A74CC0DBF66DE1960E0D096C/",
       "source": "scanned",
       "created_by_run": null,
       "feature_tags": [],
