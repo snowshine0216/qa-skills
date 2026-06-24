@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QA Plan</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/marked.min.js"></script>
+  <script src="/static/purify.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="back" href="/">← All plans</a>
+    <span id="key" class="key"></span>
+    <a id="dl" class="dl" download>⬇ Download .md</a>
+  </header>
+  <article id="doc" class="doc">Loading…</article>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const key = params.get("key") || "";
+    document.getElementById("key").textContent = key;
+    document.getElementById("dl").href = "/raw/" + encodeURIComponent(key) + ".md";
+    fetch("/api/plan?key=" + encodeURIComponent(key))
+      .then(r => { if (!r.ok) throw new Error("not found"); return r.text(); })
+      .then(md => { document.getElementById("doc").innerHTML = DOMPurify.sanitize(marked.parse(md)); })
+      .catch(() => { document.getElementById("doc").innerHTML = "<p class='empty'>Plan not found.</p>"; });
+  </script>
+</body>
+</html>

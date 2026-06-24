@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QA Plans</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar"><h1>QA Plans</h1>
+    <input id="q" class="search" type="search" placeholder="Filter plans…" autocomplete="off">
+  </header>
+  <main id="list" class="cards">Loading…</main>
+  <script>
+    const JIRA_BASE = "%%JIRA_BROWSE_BASE%%";
+    let PLANS = [];
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+      c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    function render(filter) {
+      const f = (filter || "").toLowerCase();
+      const el = document.getElementById("list");
+      const rows = PLANS.filter(p =>
+        p.key.toLowerCase().includes(f) || (p.title || "").toLowerCase().includes(f));
+      if (!rows.length) { el.innerHTML = "<p class='empty'>No plans.</p>"; return; }
+      el.innerHTML = rows.map(p => `
+        <a class="card" href="/view?key=${encodeURIComponent(p.key)}">
+          <span class="key">${esc(p.key)}</span>
+          <span class="title">${esc(p.title || p.key)}</span>
+        </a>
+        <a class="jira" href="${JIRA_BASE}/${encodeURIComponent(p.key)}" target="_blank" rel="noopener">Jira ↗</a>
+      `).join("");
+    }
+    fetch("/api/plans").then(r => r.json()).then(d => { PLANS = d; render(""); });
+    document.getElementById("q").addEventListener("input", e => render(e.target.value));
+  </script>
+</body>
+</html>

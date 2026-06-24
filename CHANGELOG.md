@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.15.25.0] - 2026-06-24
+
+### Added
+- **QA Plan Portal (`tools/qa-plan-portal/`)** — QA plans are now browser-readable HTML documents at
+  `http://10.23.38.9:8060` instead of force-downloaded `.xmind`. A Python-stdlib server serves each
+  plan's `qa_plan_final.md` as `<KEY>.md`, rendered client-side with vendored `marked.js` (offline,
+  no CDN) and a "Download .md" button. The index lists all plans with titles, search, and Jira links;
+  new plans appear automatically on upload. Runs as a hardened, auto-restarting `systemd` service.
+- **`publish.sh <KEY>`** — one-command publish: uploads a plan's `qa_plan_final.md` to the box and
+  repoints the ticket's "QA plan" Jira link to the in-browser viewer (`…/view?key=<KEY>`). `deploy.sh`
+  installs/updates the service (systemd, with a hardened `nohup` fallback).
+
+### Security
+- **QA Plan Portal sanitizes rendered markdown with DOMPurify (vendored, offline).** Plans are
+  LLM-generated from Jira ticket fields (semi-trusted), so the viewer runs `marked.parse` output through
+  `DOMPurify.sanitize` before injection, and the index HTML-escapes plan keys/titles — closing a
+  stored-XSS sink while preserving tables/links/formatting. Path-traversal on every route was verified
+  blocked.
+
 ## [0.15.24.0] - 2026-06-23
 
 ### Removed

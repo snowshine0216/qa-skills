@@ -769,3 +769,22 @@ this PR; these remain open):
       (corrupt `inventory.json` `SyntaxError`, `git rev-parse` failure) then silently yields "no reuse"
       forever with only stderr noise. Route through the project's logger and include the failing path/env-id
       so a corrupt or misconfigured inventory is diagnosable — still degrading to `[]` (best-effort contract).
+
+## qa-plan-portal — deferred review nits (v0.15.25.0, all P2, none block)
+
+From the pre-landing + adversarial review of `tools/qa-plan-portal/`. The P0 stored-XSS (marked →
+innerHTML) and P1 index escaping were **fixed** in v0.15.25.0 (DOMPurify + `esc()`). Remaining:
+
+- [ ] **Symlink target check in `read_plan`/`_read_static` (P2, requires shell-on-box).** A plan file
+      symlinked to e.g. `/etc/passwd` would be served. Not remotely exploitable (needs box access to plant
+      the symlink), but `resolve()`-and-verify the target stays inside `PLAN_DIR`/`STATIC_DIR` would close it.
+- [ ] **`errors="replace"` masks malformed/binary `.md` (P2).** `portal.py` `read_text(..., errors="replace")`
+      renders a corrupt or wrong-encoding upload as U+FFFD soup with no log line (cf. the known NUL-byte
+      hazard, `[[feedback_nul_byte_in_authored_files]]`). Log to stderr when replacement occurs, or surface a
+      422-style viewer error.
+- [ ] **`scan_plans` missing `PLAN_DIR` returns `[]` silently (P2).** Indistinguishable from "no plans yet";
+      emit a stderr warning when the dir is absent.
+- [ ] **`deploy.sh` `run() { eval "$@"; }` is a footgun for paths with spaces/metachars (P2).** Controlled
+      values today; the dry-run `echo` can also diverge from what `eval` runs. Consider arrays over `eval`.
+- [ ] **Friendly error for missing `JIRA_EMAIL`/`JIRA_API_TOKEN` in `repoint_jira_link.py` (P2).** Bare
+      `KeyError` today; a clear "source .env first" message would help operators.
