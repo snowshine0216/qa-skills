@@ -77,6 +77,13 @@ footer=page.locator('.mstrd-TextAssistant-textbox').nth(1); click; keyboard.pres
 ```
 
 Evidence: BaseReport (B7CA92F04B9FAE8D941C3E9B7E0CD754/A74B3E90984298DA8CF62F90FF993096), a report with FILTERS (0) / 'No filter selections' and no prompt/description, exported to Excel with footer={&ReportDetails}. Unzipped BaseReport.xlsx (4548 bytes, 'Microsoft Excel 2007+', unzip -t clean). sharedStrings.xml uniqueCount=28; the {&ReportDetails} macro resolved to the LAST shared string si[27] = 'Report Filter:\nEmpty Filter'. worksheet1.xml dimension A1:F36: row1=col headers, rows2-34=33 data rows, row35 cell A35=si[27] footer block at bottom in its own out-of-band cell (no leak into data cells). grep for error|exception|failed|stacktrace across all xl/*.xml = zero hits; literal '{&ReportDetails}' token NOT present (macro resolved, not raw).
+## Report Filter 'Based On' rc_select: options are zero-width until ArrowDown; select via mousemove/mousedown/mouseup on rect, never Enter; add-control is .icon-pnl_add-new
+
+```text
+playwright-cli click '.ant-select.mstr-searchable-pulldown-select'; playwright-cli press ArrowDown; mousemove X Y; mousedown; mouseup
+```
+
+Evidence: In the report Filter Data dialog, after clicking the add-control header .icon-pnl_add-new (NOT .new-qualification-button which is display:none), the 'Based On' combo is .ant-select.mstr-searchable-pulldown-select. Its options render zero-width (getBoundingClientRect 0x0) until the panel is keyboard-activated. Recipe that worked: click the combo, press 'ArrowDown' (capitalized key name; 'arrowdown' errors as Unknown key), re-read the option rect (now 729,130 324x26), then mousemove+mousedown+mouseup on its center. Never press Enter (closes panel). Selection .ant-select-selection-item then read 'Customer'.
 ## Create a blank report
 
 From Library home: Create New → Report → select "Blank" in the template grid → "Create".

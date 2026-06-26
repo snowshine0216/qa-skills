@@ -9,10 +9,10 @@ error_signatures:
 spec_globs: []
 severity: spec-fixable
 confidence: 0.65
-hits: 3
+hits: 4
 linked_cases: []
 created_at: 2026-05-07
-updated_at: 2026-05-23
+updated_at: 2026-06-25
 ---
 
 # Symptom

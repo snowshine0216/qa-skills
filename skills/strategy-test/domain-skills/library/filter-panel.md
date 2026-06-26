@@ -10,6 +10,41 @@ document.querySelector('.mstrd-FilterSummaryPanel').className /* includes mstrd-
 ```
 
 Evidence: On R02_Big Amount of Filters opened in Library Web consumption mode, the filter summary panel was already pinned (state persists per-user/per-dossier). Verified pin state via .mstrd-FilterSummaryPanel--pinned class and the pin button aria. After a real Playwright click on a grid data cell (.ag-center-cols-viewport .ag-cell) and a second click on the grid viewport, the panel retained --pinned, aria-pressed=true, aria-label=Unpin, height>0, isPopupMode=false, and the dim curtain (mstrmojo-VIDND-mask) stayed display:none. The clicked cell showed a blue selection border, confirming in-canvas grid affordance still works while pinned.
+## Element-list grid sort is NOT page-scoped: clicking a column header sorts each page ascending and the sort PERSISTS across pagination (page 2 is re-sorted A->Z), so it DOES leak to neighbouring pages.
+
+```text
+document.querySelector('.ag-theme-mstr-rc-3-grid .ag-header-cell[col-id="col_0"] .ag-header-cell-label').click(); /* aria-sort flips to 'ascending'; .grid-pagination-info shows page; footer text /\d+-\d+ elements/ */
+```
+
+Evidence: customer report (id 49E50A402747EAA6365C33AD4439BAE7, project B7CA92F04B9FAE8D941C3E9B7E0CD754), Filter Data -> add filter -> Based On Customer -> Qualify On Elements. The .ag-theme-mstr-rc-3-grid element-list paginates the ~10000 Customer elements 1000 per page. BEFORE sorting, page 2 (footer '1001-2000 elements') began with 'Ivars / 3823 / Benevich'. Returned to page 1, clicked the First Name (col_0) header label -> aria-sort became 'ascending'; page 1 reordered to begin with 'Ada / 9382 / Aubin' and ran A->Z to 'Zachary' at row-index 998. Moved to page 2 AGAIN: First Name header still aria-sort='ascending' and page 2 now began with 'Abba / 9902 / Carara' (then Abe, Abe, Abner...), NOT the pre-sort 'Ivars / 3823 / Benevich'.
+## Small attribute (Region, 7 elements) shows all elements on a single Filter element-list page (footer '1-7 elements', Next/Prev disabled) and a header sort reorders the entire list at once.
+
+```text
+document.querySelector(".ag-theme-mstr-rc-3-grid .ag-header-cell[col-id=name] .ag-header-cell-label").click(); /* 1st->aria-sort=ascending, 2nd->descending; button[aria-label='Next page'].disabled===true */
+```
+
+Evidence: Regional sales report (id 11AE49724A44DA8A411489B4BC264B47, project B7CA92F04B9FAE8D941C3E9B7E0CD754), Filter Data -> .icon-pnl_add-new -> Based On=Region (span.object-item-text click; no typing/Enter), Qualify On=Elements. The .ag-theme-mstr-rc-3-grid element list rendered all 7 region elements on ONE page: footer node text '1-7 elements', and BOTH button[aria-label='Next page'] and button[aria-label='Previous page'] present-but-disabled. Header cell col-id=name aria-sort started 'none'; first label click -> aria-sort='ascending' (Central..Web, order unchanged because already A-Z); second click -> aria-sort='descending', reordering the ENTIRE single page to Web,Southwest,Southeast,South,Northwest,Mid-Atlantic,Central. Left report unmodified via Cancel (button.mstrd-Button text 'Cancel', NOT Apply).
+## Delete a single committed filter qualification via its 'Qualification Menu' -> 'Delete' menuitem, NOT by stripping element chips (which leaves an Apply-blocking incomplete qualification); Escape discards edits, Setting->Remove All Filters is global.
+
+```text
+playwright-cli click 'button=Qualification Menu: Hit Enter to open the menu.'; playwright-cli click 'menuitem=Delete'; playwright-cli click '.filter-apply-button'
+```
+
+Evidence: In the Filter Data editor (Regional sales report), removing all element chips from a committed qualification leaves an EMPTY/incomplete qualification (ant-select with .ant-select-status-error red border, generic aria 'Attribute Qualification, incomplete qualification') that DISABLES the dialog Apply button. Removing chips alone cannot revert. The per-qualification 'Qualification Menu' button (aria 'Qualification Menu: Hit Enter to open the menu.') opens a menu with Not / Create a Set / Edit / Delete; clicking Delete removes the whole qualification node and re-ENABLES Apply. The header Setting menu (.icon-pnl_more-option / aria 'Setting') offers only 'Remove All Filters' + 'Hide Filter Summary' — 'Remove All Filters' would also drop sibling qualifications, so do NOT use it for a targeted revert. Pressing Escape closes the editor WITHOUT applying (discards chip edits).
+## Stuck pagination after a failed element fetch is recoverable WITHOUT page reload: a new successful element fetch (search type/clear, or re-paginate after removing the failure) un-sticks the grid and re-enables pagination in place.
+
+```text
+playwright-cli unroute '**/.../elements**'; playwright-cli fill 'input[placeholder="Search..."]' 'Aaby'; /* 200 */ playwright-cli fill 'input[placeholder="Search..."]' ''; /* 200, Next re-enabled */ playwright-cli click 'button[aria-label="Next page"]'; /* offset=2001 => 200, page 2 */
+```
+
+Evidence: After the silent element-fetch 500 left both pagination buttons disabled, removing the route (playwright-cli unroute) ALONE did NOT re-enable pagination — both buttons stayed disabled. Recovery required issuing a NEW successful element fetch: typed 'Aaby' into input[placeholder='Search...'] -> GET .../elements?...&searchTerm=Aaby => 200, grid showed '1-1 elements'. Clearing the search via fill('') re-fetched the full list (200), Next page button RE-ENABLED. Clicking Next page then succeeded: GET .../elements?...&offset=2001 => 200, footer advanced to '1001-2000 elements' page 2, both Next+Prev enabled. NO full page reload, reopen, or re-login was needed.
+## Region single-form element-list header renders the attribute form's display name 'DESC' in BOTH English and French; the header is NOT a localizable UI 'Name' token - it is the metadata form-name, so it does not change with locale even though element values DO localize.
+
+```text
+document.querySelector('.ag-theme-mstr-rc-3-grid .ag-header-cell[col-id=name] .ag-header-cell-text').textContent /* 'DESC' in en AND fr */
+```
+
+Evidence: Switched session to French (locale 1036, htmlLang=fr, UI chrome localized: 'Filtrer les données', 'Basé sur', 'Qualifier sur', 'Éléments') via Account->Preferences->My Language->French(France)->Save then full Log Out + Log In (preference does NOT apply to active session per preferences.md). Opened Regional sales report (11AE49724A44DA8A411489B4BC264B47) Filter Data -> add-new -> Based On=Region (span.object-item-text) -> Qualify On=Elements. The .ag-theme-mstr-rc-3-grid element list rendered the 7 Region elements with French-translated element VALUES (Centre, Mid-Atlantique, Nord-Ouest, Sud, Sud-Est, Sud-Ouest, Web vs English Central/Mid-Atlantic/Northwest/South/Southeast/Southwest/Web). The single column header [col-id=name] read 'DESC' (.ag-header-cell-text) - IDENTICAL to the English run.
 ## Insert an in-canvas filter
 
 Click the filter toolbar button (stable `data-feature-id`) to open the dropdown:
