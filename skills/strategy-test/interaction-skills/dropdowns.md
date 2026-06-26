@@ -74,6 +74,28 @@ playwright-cli --raw eval '() => {
 
 The same rule applies to other ant-select-tree dropdowns on the editor surface. If the destination is the **Data Explorer** at MicroStrategy Tutorial root, the in-panel shortcut tile (`[data-feature-id='dataExplorer-shortcut']`) bypasses this requirement entirely — see [`../domain-skills/library/hierarchy-browse.md`](../domain-skills/library/hierarchy-browse.md).
 
+## account-preferences combobox — dispatched mouse-event sequence
+
+The Language / Time Zone combobox on the Library **Preferences** panel is a third variant (`.mstrd-DropDown.mstrd-Select`, `[data-feature-id="account-preferences-language-select"]`). Like ant-select-tree, a synthetic `click <ref>` on an option does NOT select it — the combobox keeps its current value. Here the working fix is a **dispatched mouse-event sequence** (not real-mouse coordinates):
+
+```bash
+# Open the dropdown — a normal click on the BUTTON works:
+playwright-cli click '[data-feature-id="account-preferences-language-select"]'
+
+# Each option's data-value is the underlying object's REST id. Options render lazily for a
+# fresh user, so wait for the node to exist, then dispatch the sequence on it:
+playwright-cli --raw eval '() => {
+  const id = "<option data-value>";
+  const o = document.querySelector(`[data-feature-id="account-preferences-language-option"][data-value="${id}"]`);
+  if (!o) return { error: "option not rendered yet" };
+  for (const t of ["pointerover","mouseover","pointerdown","mousedown","pointerup","mouseup","click"])
+    o.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window }));
+  return { ok: true };
+}'
+```
+
+**Verify by `aria-selected` / `data-value`, never the displayed label** — the label localizes once a non-English language is applied (e.g. `Chinese (Simplified)` → `中文(简体)`). Domain flow + re-login caveat: [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md).
+
 ## TODO
 
 - [ ] Non-MicroStrategy dropdown patterns (once we hit one).

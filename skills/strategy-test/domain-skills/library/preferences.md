@@ -25,6 +25,13 @@ MicroStrategy Library → user menu → **Preferences** → **Language** → sel
 
 See [../../interaction-skills/login.md](../../interaction-skills/login.md) for the login flow.
 
+## Selecting the language in the GUI (DOM)
+
+The Language control is a custom combobox (`[data-feature-id="account-preferences-language-select"]`); its options are `[data-feature-id="account-preferences-language-option"]` whose **`data-value` is the language object's REST id**; Save is `[data-feature-id="account-preferences-save"]`.
+
+- **A synthetic click does not select an option** — you must dispatch a mouse-event sequence on it. Recipe: [../../interaction-skills/dropdowns.md](../../interaction-skills/dropdowns.md) § account-preferences combobox.
+- **Verify the selection by the option's `aria-selected="true"` (matched on `data-value`), NOT the displayed name** — the label localizes for non-English languages (e.g. `Chinese (Simplified)` renders as `中文(简体)`), so a text comparison false-fails. This DOM check only confirms the preference was selected + saved; the rendered UI bundle still needs the re-login above.
+
 ## Testing guidance
 
 - **Do not** assert new-language UI text immediately after saving — the save succeeds but the labels stay in the old language.

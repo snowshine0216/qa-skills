@@ -93,6 +93,26 @@ See [./system-status-banner.md](./system-status-banner.md) for how the banner re
 
 When the workstation UI blocks clearing a required field (banner text, schedule window), use GET-modify-PUT with the empty string in the relevant slot. This is the fallback the editor cannot provide — see [../webstation/custom-application-banner.md](../webstation/custom-application-banner.md) § Required-field UI gap.
 
+## User & language provisioning (admin)
+
+Patterns from provisioning Library login users each set to a base language:
+
+- **A user's email is a `/addresses` object, NOT a create field.** `defaultEmailAddress` in the `POST /api/users` body is ignored, and it cannot be `PATCH`ed/`PUT` afterward (400/405). Set it after the user exists:
+
+  ```http
+  POST /api/users/{id}/addresses
+  { "name": "Default Email", "deliveryMode": "EMAIL",
+    "deviceId": "1D2E6D168A7711D4BE8100B0D04B6F0B",   // MSTR built-in "Generic Email" device
+    "value": "<username>@<domain>", "isDefault": true }
+  ```
+  `GET /api/users/{id}` then reflects `defaultEmailAddress`.
+
+- **`POST /api/users` must NOT include the implicit "Everyone" group** in `memberships` or it 500s ("already exists in child collection"). When duplicating a source user, copy its memberships but filter out `Everyone`.
+
+- **`GET /api/users?...` returns a bare array OR `{ "users": [...] }`** depending on the call — handle both shapes (`Array.isArray(d) ? d : d.users`), else a probe silently reads empty.
+
+- **Languages** (`GET /api/languages`): lists only languages **already configured in the metadata**, not the full base-language catalog. A base language has `baseLangLcid === 0`. `POST /api/languages { "baseLanguageLcid": <Windows LCID>, "name": "..." }` with an LCID not yet present **registers that base**; POSTing again against the same base creates a *derived custom* (new lcid, name suffixed " (1)"). A language's REST id equals its option `data-value` in the Preferences combobox (see [./preferences.md](./preferences.md)).
+
 ## Session expiry
 
 Session cookies behave per [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md). 30-min inactivity → 401 on API calls → re-login.

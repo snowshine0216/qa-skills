@@ -50,6 +50,18 @@ playwright-cli --raw eval '() => document.title'   # expect "Home. Strategy"
 
 Changing a user's language preference does NOT take effect until the user signs out and signs back in. See [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md).
 
+## First-run onboarding overlay (new users)
+
+A brand-new user's first login interposes an onboarding carousel that overlays the home and intercepts clicks until dismissed. Dismiss it tolerantly before any home interaction (no-op for already-onboarded users):
+
+```bash
+playwright-cli click 'button[class*="OnboardingCarousel"]' 2>/dev/null || true   # the "Skip" button
+```
+
+## Home hydrates slowly — poll, don't click immediately
+
+The Library home can take 10–20s to become interactive, and nav controls (e.g. the Account button `[data-feature-id="navbar-account"]`) exist in the DOM **before** their handlers are wired — an early click is a no-op, or a re-render closes a just-opened menu. Wait for the control AND poll the result (e.g. open the Account menu, then confirm the Preferences item `[data-feature-id="account-preferences-select"]` actually appeared) instead of firing clicks back-to-back. See [./waits.md](./waits.md).
+
 ## TODO
 
 - [ ] Login API fallback (POST /api/auth/login) when the UI is not reachable — see [../domain-skills/library/api-patterns.md](../domain-skills/library/api-patterns.md).
