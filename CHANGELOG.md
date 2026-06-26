@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.15.26.0] - 2026-06-26
+
+### Added
+- **`library-language-users` skill** — provision MicroStrategy Library test users each set to a
+  specific base language. For each configured base language it idempotently (a) adds the base
+  language to the metadata via REST if it isn't already configured, (b) duplicates the `aexpm` user
+  as `aexpm_<locale>` (e.g. `aexpm_en-IN`) with a `<username>@test.com` email, and (c) sets that
+  user's "My Language" through the Library GUI (`agent-browser`) and verifies it by reading it back.
+  Deterministic — AI engages only on a browser-step failure. Live-validated end-to-end for English
+  (India), English (Australia), and Chinese (Simplified).
+
 ## [0.15.25.0] - 2026-06-24
 
 ### Added
