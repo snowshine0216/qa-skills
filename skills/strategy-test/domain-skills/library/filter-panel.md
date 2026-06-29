@@ -45,6 +45,13 @@ document.querySelector('.ag-theme-mstr-rc-3-grid .ag-header-cell[col-id=name] .a
 ```
 
 Evidence: Switched session to French (locale 1036, htmlLang=fr, UI chrome localized: 'Filtrer les données', 'Basé sur', 'Qualifier sur', 'Éléments') via Account->Preferences->My Language->French(France)->Save then full Log Out + Log In (preference does NOT apply to active session per preferences.md). Opened Regional sales report (11AE49724A44DA8A411489B4BC264B47) Filter Data -> add-new -> Based On=Region (span.object-item-text) -> Qualify On=Elements. The .ag-theme-mstr-rc-3-grid element list rendered the 7 Region elements with French-translated element VALUES (Centre, Mid-Atlantique, Nord-Ouest, Sud, Sud-Est, Sud-Ouest, Web vs English Central/Mid-Atlantic/Northwest/South/Southeast/Southwest/Web). The single column header [col-id=name] read 'DESC' (.ag-header-cell-text) - IDENTICAL to the English run.
+## Adding a Data-Explorer element from an attribute with NO existing filter creates a FRESH separate predicate AND-joined to existing ones (not merged into a different attribute's predicate).
+
+```text
+document.querySelector('.report-filter-container').innerText.replace(/\s+/g,' ') === 'Report Filters Customer Region Northeast AND Customer Country USA'  // two .mstr-qualification-panel-class predicate blocks + 'AND' operator badge between them
+```
+
+Evidence: Report Editor (template-test normal Tutorial report, project B7CA92F04B9FAE8D941C3E9B7E0CD754) FILTER tab > Report Filter. Pre-seeded one element predicate (Customer Region: Northeast via Data Explorer element right-click > Add to Report Filter). Then expanded a DIFFERENT attribute (Customer Country, no existing filter) and added its element USA the same way. The Report Filter rendered TWO distinct predicate blocks joined by an AND operator badge: 'Customer Region: Northeast AND Customer Country: USA'. report-filter-container.innerText = 'Report Filters Customer Region Northeast AND Customer Country USA'. The new attribute did NOT merge into the existing Region predicate; a fresh qualification was created and AND-joined.
 ## Insert an in-canvas filter
 
 Click the filter toolbar button (stable `data-feature-id`) to open the dropdown:
