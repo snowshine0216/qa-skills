@@ -148,11 +148,21 @@ cmd_install_cron() {
   local agent_dir="$HOME/Library/LaunchAgents"
   local plist_path="$agent_dir/${LABEL_DEFAULT}.plist"
   local log_path="$HOME/Library/Logs/eks-operator-watch.log"
-  mkdir -p "$agent_dir" "$(dirname "$log_path")"
-  cmd_launchd_plist --interval "$interval" --script "$SCRIPT_PATH" --log "$log_path" --label "$LABEL_DEFAULT" > "$plist_path"
+  # Run the agent from a copy OUTSIDE the TCC-protected folders (~/Documents,
+  # ~/Desktop, ~/Downloads): a LaunchAgent executes via /bin/bash, which lacks
+  # Full Disk Access and gets "Operation not permitted" running a script under
+  # them. ~/Library/Application Support is not TCC-gated. Re-run install-cron
+  # to refresh this copy after updating the repo script.
+  local install_dir="$HOME/Library/Application Support/${LABEL_DEFAULT}"
+  local installed_script="$install_dir/eks-operator-watch.sh"
+  mkdir -p "$agent_dir" "$install_dir" "$(dirname "$log_path")"
+  cp "$SCRIPT_PATH" "$installed_script"
+  chmod +x "$installed_script"
+  cmd_launchd_plist --interval "$interval" --script "$installed_script" --log "$log_path" --label "$LABEL_DEFAULT" > "$plist_path"
   launchctl unload "$plist_path" 2>/dev/null || true
   if launchctl load "$plist_path" 2>/dev/null; then
     echo "Installed and loaded LaunchAgent: $plist_path"
+    echo "  script copy: $installed_script  (TCC-safe; refresh by re-running install-cron)"
     echo "  runs every ${interval}s; logs -> $log_path"
     echo "  uninstall: bash $SCRIPT_PATH uninstall-cron"
   else
@@ -166,6 +176,7 @@ cmd_uninstall_cron() {
   local plist_path="$HOME/Library/LaunchAgents/${LABEL_DEFAULT}.plist"
   launchctl unload "$plist_path" 2>/dev/null || true
   rm -f "$plist_path"
+  rm -rf "$HOME/Library/Application Support/${LABEL_DEFAULT}"
   echo "Removed LaunchAgent: $plist_path"
 }
 

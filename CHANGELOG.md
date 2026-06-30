@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.15.28.1] - 2026-06-30
+
+### Fixed
+- **`eks-operator-watch install-cron` failed under macOS TCC** (`LastExitStatus=32256`,
+  `Operation not permitted`). A LaunchAgent executes via `/bin/bash`, which lacks Full Disk
+  Access and cannot run a script located in a TCC-protected folder (`~/Documents`, `~/Desktop`,
+  `~/Downloads`) — and this repo lives under `~/Documents`. `install-cron` now copies the script
+  to `~/Library/Application Support/com.mstr.eks-operator-watch/` (not TCC-gated) and points the
+  LaunchAgent there; `uninstall-cron` removes that copy. Re-run `install-cron` to refresh the copy
+  after updating the repo script. Verified: the launchd run now exits `0` from the copy.
+
 ## [0.15.28.0] - 2026-06-30
 
 ### Added
