@@ -41,6 +41,7 @@ subagents load only the topic files they need (lazy retrieval).
 | 6 | Test Execution | Per-scenario subagents drive browser; capture findings via `bin/strategy-test-run capture-finding` | `scenarios/<id>/result.json`, screenshots |
 | 7 | Knowledge Save | `bin/strategy-test-run finalize` → `cost_report.{json,md}`, staged strategy-test edits | `cost_report.*` |
 | 8 | Final Report | `qa-run-summarizer` → `final_report.md` | `final_report.md` |
+| 8.6 | Re-verification Report | `reproReportBuilder.mjs` joins per-scenario artifacts → `reverification_data.json`; `qa-repro-reporter` writes `reverification_report.md` (fail/blocked dossiers). Skipped when zero fail/blocked. | `reverification_data.json`, `reverification_report.md` |
 | 8.5 | Suggestion Generation | `improvement-suggester` reads `cost_report.json` → `improvement_suggestions.md` | `improvement_suggestions.md` |
 | 9 | GitHub Issues | Files issues via `gh issue create` | `github_issues_filed.json` |
 
@@ -69,6 +70,9 @@ bash skills/qa-browser-test/scripts/run.sh \
 # Resume interrupted run
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
 
+# Backfill the re-verification report for a completed run (no tests re-run)
+bash skills/qa-browser-test/scripts/run.sh --repro-report BCIN-8099
+
 # Seeded with a hand-authored objects_to_create.json (rich qa-plan-orchestrator schema)
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan output/qa-plan-orchestrator/BCDA-9155/qa_plan_final.md \
@@ -86,6 +90,8 @@ output/qa-browser-test/<RUN_ID>/
 ├── task.json / run.json         ← workflow + run state
 ├── objects_to_create.json       ← Stage 2; updated by Stage 5
 ├── test_progress.md             ← Stage 3; updated by Stages 5 & 6
+├── reverification_data.json      ← Stage 8.6 join sidecar (redacted)
+├── reverification_report.md      ← Stage 8.6 per-scenario re-verification dossiers
 ├── review_result.md             ← Stage 4
 ├── spawn_manifest_*.json        ← one per spawn point
 ├── context/                     ← qa_plan_input.md, environment.json

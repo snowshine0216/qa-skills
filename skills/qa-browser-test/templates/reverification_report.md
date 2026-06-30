@@ -1,0 +1,64 @@
+# reverification_report.md — Template (Stage 8.6)
+
+Stage 8.6 (`qa-repro-reporter`) writes this file from `reverification_data.json` (the join
+sidecar) + `final_report.md`. The deterministic `reproReportBuilder.mjs` builds the sidecar;
+the agent writes this prose. Covers every **failed and blocked** scenario only.
+
+## Format
+
+```markdown
+# QA Re-verification Report — <runId>
+
+**Environment:** <library URL, redacted> · **User:** <user>
+**Counts:** N failed · M blocked
+**Legend:** ✅ pass · ❌ fail · 🚫 blocked · ⚠️ mixed
+
+## Defect Clusters (re-verify once per cluster)
+
+| Cluster | Root cause | Scenarios | Type | Priority |
+|---|---|---|---|---|
+| C1 | Data Explorer incremental-fetch drops loaded elements/selections | 67, 70, 74 | Product defect | P1 |
+| C3 | Intelligent Cube browse/filter model diverges from normal report | 11 | Product divergence | P1 |
+| C8 | Environment / engine / fixture blocks (reachable arm passed) | 79, 80, 84, 85, 87 | Environment block — not product | — |
+
+### <scenario-id> — <title>
+**Priority:** P1 · **Status:** ❌ FAIL (2/5) · **Cluster:** C3 · **Codes:** OPERATION_ABSENT, UI_CONTROL_ABSENT
+
+**Setup / Preconditions**
+- **Env:** <url> · **User:** <user>
+- **Object under test:** `<name>` → `<object_type>`, id `<object_id>` (`<target_location>`)
+- **Knowledge needed:** <knowledge_required>
+
+**Reproduce**
+1. ✅ <step 1 text>
+2. ✅ <step 2 text>
+3. ❌ <step 3 text>
+4. ⚠️ <step 4 text>
+5. ❌ <step 5 text>
+
+**Expected:** <expected>
+
+**Where it broke (Expected vs Actual)**
+
+| Step | Expected | Actual | Code |
+|---|---|---|---|
+| 3 | <expected behavior> | <actual behavior> | OPERATION_ABSENT |
+| 5 | <expected behavior> | <actual behavior> | UI_CONTROL_ABSENT |
+
+**Conclusion:** <one line — product divergence / defect / environment block>
+**Re-verify:** <one imperative line>
+
+**Evidence (in order)**
+![003 caption](scenarios/scenario-11/attempts/1/screenshots/003-tree-mode-browse.png)
+![005 caption — KEY](scenarios/scenario-11/attempts/1/screenshots/005-cube-attr-no-element-drill.png)
+```
+
+## Rules
+
+| Section | Source | Rule |
+|---|---|---|
+| Reproduce markers | sidecar `steps[].marker` | ❌/🚫 verbatim; `neutral` renders ✅. **Never** from `[x]`/`[!]`/`[~]` checkboxes — those disagree with `result.json`. |
+| Where it broke | sidecar `where_broke[]` | One row per failing/blocked step only. Empty `errors[]` → "No structured error recorded" + list `observations`. |
+| Evidence | sidecar `evidence` | Inline markdown images, run-relative paths so the viewer renders them. `evidence.key` shots tagged **KEY**; gallery = `evidence.galleryDir`. |
+| Clusters | `final_report.md` | Reuse the `### Code:` + `**Root cause: ...**` groupings; fall back to sidecar `codes` only if the final report is absent. |
+| Blocked dossiers | sidecar | Same shape; Conclusion states env/engine/fixture block + names the reachable arm that passed. |

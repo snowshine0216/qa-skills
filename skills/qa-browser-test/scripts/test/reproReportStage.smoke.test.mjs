@@ -1,0 +1,47 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { makeRunDirFixture } from './helpers/reproFixture.mjs'
+
+const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const RUN_STAGE = join(SKILL_ROOT, 'scripts', 'lib', 'runStage.mjs')
+
+// A completed-run fixture needs run.json with strategy_test_run_dir set so the
+// resume guard in main() passes, plus the per-scenario artifacts.
+
+describe('repro_report stage (subprocess smoke)', () => {
+  let dir
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'repro-stage-')) })
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+
+  it('emits SPAWN_MANIFEST pointing at a manifest whose output_file is reverification_report.md', () => {
+    const runDir = makeRunDirFixture(dir, { runId: 'BCIN-8099', scenarios: [{ id: 'scenario-11', status: 'fail' }] })
+    // run.json with strategy_test_run_dir so the resume guard passes
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'BCIN-8099', strategy_test_run_dir: join(runDir, 'st') }))
+    mkdirSync(join(runDir, 'st'), { recursive: true })
+
+    const res = spawnSync(process.execPath, [RUN_STAGE, 'repro_report', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    expect(res.status).toBe(0)
+    expect(res.stdout).toMatch(/^SPAWN_MANIFEST: .*spawn_manifest_repro_report\.json$/m)
+    const manifestPath = res.stdout.match(/SPAWN_MANIFEST: (.*spawn_manifest_repro_report\.json)/)[1]
+    expect(existsSync(manifestPath)).toBe(true)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(manifest.requests[0].openclaw.agentName).toBe('qa-repro-reporter')
+    expect(manifest.requests[0].openclaw.args.output_file).toBe(join(runDir, 'reverification_report.md'))
+  })
+
+  it('zero-failure fixture completes WITHOUT emitting a manifest', () => {
+    const runDir = makeRunDirFixture(dir, { runId: 'BCIN-0000', scenarios: [{ id: 'scenario-01', status: 'pass' }] })
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'BCIN-0000', strategy_test_run_dir: join(runDir, 'st') }))
+    mkdirSync(join(runDir, 'st'), { recursive: true })
+
+    const res = spawnSync(process.execPath, [RUN_STAGE, 'repro_report', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    expect(res.status).toBe(0)
+    expect(res.stdout).not.toMatch(/SPAWN_MANIFEST:/)
+    expect(existsSync(join(runDir, 'spawn_manifest_repro_report.json'))).toBe(false)
+    expect(readFileSync(join(runDir, 'reverification_report.md'), 'utf8')).toContain('No failed or blocked scenarios')
+  })
+})

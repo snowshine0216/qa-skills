@@ -46,6 +46,7 @@ Optional:
   --resume <ISSUE_KEY>             Resume an interrupted run
   --scenario <ids>                 Run only specified scenario IDs (comma-separated)
   --status <RUN_ID>                Print run status and exit
+  --repro-report <ISSUE_KEY>       Rebuild reverification_report.md for a completed run (backfill, no tests re-run)
 
 Debug:
   --debug                          Enable debug logging (writes debug.md to run dir)
@@ -96,6 +97,28 @@ if [[ "${1:-}" == "--status" ]]; then
   fi
   node "${SCRIPT_DIR}/lib/showStatus.mjs" "${STATUS_DIR}"
   exit 0
+fi
+
+# Standalone re-verification report backfill: rebuild reverification_report.md for an
+# existing/completed run without re-executing tests. Deletes the stale report so the
+# orchestrator handshake re-dispatches the agent.
+if [[ "${1:-}" == "--repro-report" ]]; then
+  REPRO_RUN_ID="${2:-}"
+  if [[ -z "${REPRO_RUN_ID}" ]]; then
+    printf 'Error: --repro-report requires an ISSUE_KEY\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  REPRO_DIR="$(run_dir "${REPRO_RUN_ID}")"
+  if [[ ! -d "${REPRO_DIR}" ]]; then
+    log_error "No run found at ${REPRO_DIR}"
+    exit 1
+  fi
+  rm -f "${REPRO_DIR}/reverification_report.md"
+  log_info "=== Re-verification report backfill: ${REPRO_RUN_ID} ==="
+  export RUN_ID="${REPRO_RUN_ID}"
+  node "${SCRIPT_DIR}/lib/runStage.mjs" repro_report "${REPRO_DIR}"
+  exit $?
 fi
 
 # Parse args — env flag arrays are populated in parse order for envParserCli.
@@ -391,6 +414,9 @@ run_stage knowledge_save
 
 log_info "--- Stage 8: Final Report ---"
 run_stage final_report
+
+log_info "--- Stage 8.6: Re-verification Report ---"
+run_stage repro_report
 
 log_info "--- Stage 8.5: Improvement Suggestions ---"
 run_stage suggestion_generation

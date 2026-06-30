@@ -1660,6 +1660,13 @@ async function runSuggestionGeneration(state, opts) {
   return state
 }
 
+async function runReproReport(state, opts) {
+  const runId = state.run.run_id
+  const { manifestPath } = await (await import('./reproReportBuilder.mjs')).runReproReport({ runId, runDir: opts.runDir })
+  if (manifestPath) console.log(`SPAWN_MANIFEST: ${manifestPath}`)
+  return state
+}
+
 async function runGithubIssues(state, opts) {
   const runId = state.run.run_id
   await (await import('./githubIssuesStage.mjs')).runGithubIssuesStage({
@@ -1715,6 +1722,7 @@ const STAGE_HANDLERS = {
   execution: runExecution,
   knowledge_save: runKnowledgeSave,
   final_report: runFinalReport,
+  repro_report: runReproReport,
   suggestion_generation: runSuggestionGeneration,
   github_issues: runGithubIssues,
 }
@@ -1818,8 +1826,10 @@ async function main() {
     process.exit(2)
   }
 
-  // Check if already completed
-  if (isRunCompleted(state.task)) {
+  // Check if already completed — untracked post-completion stages (repro_report,
+  // suggestion_generation) are rebuilt unconditionally and must bypass this guard.
+  const POST_COMPLETION_STAGES = new Set(['repro_report', 'suggestion_generation'])
+  if (isRunCompleted(state.task) && !POST_COMPLETION_STAGES.has(opts.stage)) {
     console.log(`Run ${state.task.run_id} is already completed.`)
     return
   }

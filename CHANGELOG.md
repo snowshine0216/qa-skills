@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.15.27.0] - 2026-06-29
+
+### Added
+- **`qa-browser-test` re-verification report (Stage 8.6).** After a run, a new post-completion
+  stage joins each **failed/blocked** scenario's reproduce steps (`test_progress.md`), actual
+  behaviour + errors + screenshots (`result.json`), resolved object ids (`objects_to_create.json`),
+  and environment (`environment.json`) into a tested, secret-redacted `reverification_data.json`
+  **join sidecar**, then dispatches the new `qa-repro-reporter` agent to write
+  `reverification_report.md` — a self-contained per-scenario **re-verification dossier** (header,
+  a defect-cluster index reused from `final_report.md`, and hybrid Reproduce / Expected-vs-Actual /
+  Evidence dossiers). Per-step ✅/❌/🚫 markers are derived authoritatively from `result.json`
+  `errors[].component` (not the inconsistent `[x]`/`[!]`/`[~]` checkboxes). Built purely from
+  on-disk artifacts — no browser tests are re-run — so it is backfillable against completed runs.
+  Independent of the dormant product-defect store (documented trade-off).
+- **`--repro-report <ISSUE_KEY>` flag** on `skills/qa-browser-test/scripts/run.sh` — rebuild the
+  re-verification report for a completed run without re-executing any browser tests. Streams the
+  agent spawn manifest live and **fails loud** on missing/corrupt required artifacts (`task.json`,
+  `test_progress.md`) rather than emitting a misleading empty report.
+
 ## [0.15.26.0] - 2026-06-26
 
 ### Added

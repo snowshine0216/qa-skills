@@ -199,6 +199,24 @@ The first DNS host label of an environment URL (e.g. `tec-l-1183620` from `https
 **Inventory merge key**:
 The case-insensitive `(folder_path, name)` pair (joined by a U+0000 separator so it stays injective when paths/names contain spaces) used to dedupe inventory rows. A re-scan updates a matching row in place and refreshes `last_seen_at`; a `source: "created"` row is **never** clobbered by a scan. `feature_tags` (e.g. `["BCED-4819"]`) derive from the leaf folder name at every write path and drive feature-keyed reuse lookups.
 
+### qa-browser-test re-verification
+
+**Re-verification report**:
+The `reverification_report.md` artifact a `qa-browser-test` run produces alongside `final_report.md`, covering every failed and blocked scenario. Where `final_report.md` is the aggregated 5-minute read, the re-verification report is the per-issue, re-checkable surface: a header, a defect-cluster index, and one re-verification dossier per scenario. Built from on-disk run artifacts only.
+_Avoid_: Repro report (filename-ish), defect report (overloaded with the dormant product-defect store), failure summary.
+
+**Re-verification dossier**:
+The self-contained per-scenario unit inside a re-verification report. Carries Setup/Preconditions, a Reproduce step list, Expected, an Expected-vs-Actual table for the failing/blocked steps, a Conclusion with a re-verify instruction, and ordered screenshot evidence. One dossier per failed/blocked scenario, cross-referencing its defect cluster.
+_Avoid_: Failure entry, defect card, repro block.
+
+**Defect cluster**:
+A set of failed/blocked scenarios that share one root cause (e.g. BCIN-8099 scenario-67/70/74 all being the same Data Explorer incremental-fetch defect). Clusters are **reused from** the `final_report.md` `### Root cause:` groupings so the two reports agree, not re-derived; the cluster index lets a human re-verify once per cluster instead of once per scenario. Each cluster carries an agent-judged **Type** (product defect / product divergence / environment-or-fixture block).
+_Avoid_: Root cause (the final-report term — a cluster is the scenario *set*, not the cause text), defect group, bucket.
+
+**Join sidecar**:
+The `reverification_data.json` file the deterministic builder writes before the agent runs. It is the tested join of `test_progress.md` step text + `result.json` `errors[]`/`observations[]` + resolved objects + screenshot paths, with all text passed through `redactEvidenceObject`. The agent reads the sidecar (not the raw artifacts) and writes prose, so the error-prone join lives in tested code rather than agent improvisation.
+_Avoid_: Defect record (reserved for the dormant `productDefect.mjs` schema), intermediate JSON, scratch file.
+
 ## Flagged ambiguities
 
 None yet. Future ones go here with a resolution.

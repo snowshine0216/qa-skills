@@ -788,3 +788,22 @@ innerHTML) and P1 index escaping were **fixed** in v0.15.25.0 (DOMPurify + `esc(
       values today; the dry-run `echo` can also diverge from what `eval` runs. Consider arrays over `eval`.
 - [ ] **Friendly error for missing `JIRA_EMAIL`/`JIRA_API_TOKEN` in `repoint_jira_link.py` (P2).** Bare
       `KeyError` today; a clear "source .env first" message would help operators.
+
+## qa-browser-test re-verification report follow-ups (accepted review nits, v0.15.27.0)
+
+Deferred defensive/style nits from the pre-push review (N2 — none block; all P0/P1 fixed before
+merge; see `docs/2026-06-29-qa-reverification-report/items/001-review.md`):
+
+- [ ] **Out-of-range / duplicate `step-N` markers (P2).** In `reproReportBuilder.mjs`, an
+      `errors[].component` referencing a step beyond the parsed step list shows in `where_broke`
+      but gets no per-step ✅/❌/🚫 glyph; multiple errors on one step render a single glyph. The
+      error info is never hidden (it stays in `where_broke`), but the glyph view under-counts.
+- [ ] **`selectEvidence` gallery path not existence-checked (P2).** A stale or absolute
+      `errors[].screenshot` whose `dirname` matches no attempts dir yields a `galleryDir` pointing
+      at a non-existent location → a broken image link in the rendered report. Validate against the
+      listed attempts dirs.
+- [ ] **Blank `environment.json` → blank report header (P3).** `envSummary({})` yields empty
+      url/user with no warning; a backfill on a run with a deleted `context/` produces an
+      environment-blind-but-valid-looking header. Surface a note when env is empty.
+- [ ] **`runReproReport` edge fn is 35 lines (P3, style).** Slightly over the 20-line guideline;
+      extract the per-scenario read loop into a named helper on a future cleanup pass.
