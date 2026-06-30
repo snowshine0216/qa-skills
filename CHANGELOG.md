@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.15.29.0] - 2026-06-30
+
+### Added
+- **`eks-doctor` — Platform Analytics warehouse (paconsumer) detection** (`skills/eks-env/scripts/eks-doctor.sh`).
+  A new check flags a crash-looping `paconsumer` (PA data-migration failure) that holds an env in
+  `SERVICE_DISRUPTION` and silently **freezes an upgrade** (`spec.build` ahead of `installed.build`,
+  because the operator will not finalize the build while paconsumer is `ERROR`). It fires when
+  `.status.errorMessage` names paconsumer or a `-paconsumer-` pod is in CrashLoop/Error, points at the
+  real failing SQL `STATEMENT` in the repository Postgres log on the PVC, and routes to the new
+  playbook. Adds verdict line 7.
+- **debug.md playbook — "paconsumer CrashLoop, Platform Analytics warehouse migration aborts (upgrade frozen)"**
+  (`skills/eks-env/references/debug.md`, linked from `SKILL.md` reference table + notes). Documents the
+  diagnostic (read the warehouse Postgres log on the PVC; the error repeating at the crashloop cadence is
+  the blocker) and two fixes: **(A)** stale `etl_pa_version` marker → `column already exists` → INSERT the
+  missing `Platform_Analytics_DDL.<ver>` marker into the live table **and** the backup CSV (do **not** drop
+  columns); **(B)** guardless `DROP TABLE … CASCADE` → `relation does not exist` → create an
+  `mstr_pa`-owned stub table.
+
+### Fixed
+- **`eks-doctor` paconsumer check no longer reports a false-green when the pod list cannot be fetched.**
+  A `kubectl get pods` failure (expired token, RBAC, API unreachable) was indistinguishable from "no
+  crash"; the check now separates the two and reports `paconsumer/PA state UNKNOWN, not confirmed clean`
+  instead of a clean bill of health.
+- **doctor bats `stale` test (pre-existing red on `main`).** Section 6b's `kubectl get jobs` had no stub
+  case, so under `set -euo pipefail` the script aborted before the secret-ownership check. Added the
+  missing stub case; the `stale` ownership test now reaches and verifies the `eks-clear-err` hint.
+
 ## [0.15.28.1] - 2026-06-30
 
 ### Fixed

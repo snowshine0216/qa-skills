@@ -990,3 +990,186 @@ This status-subresource patch is intentionally different from patching an
 operator-owned Secret. The explicit `--field-manager=fabric8-kubernetes-client`
 matches the operator's manager and avoids leaving stale `kubectl-patch`
 ownership behind.
+
+---
+
+## Common failure: paconsumer CrashLoop, Platform Analytics warehouse migration aborts (upgrade frozen)
+
+Symptoms
+
+- An upgrade to a new build looks **stuck**: `eks-version <alias>` shows
+  `spec.buildNumber` ahead of `status.installedBuildNumber`, and `eks-doctor`
+  reports `controllerState=SERVICE_DISRUPTION` with
+  `errorMessage: ... paconsumer:ERROR | paconsumer is CrashLoopBackOff`.
+- The **operator is otherwise healthy and reconciling** (live
+  `EnvironmentRealTimeMonitor` log lines for the env, `metadata.generation` and
+  `.status.installedGeneration` differ by ≤1). This is **not** an operator fault
+  or the [unrecoverable cache](#operator-stuck-in-unrecoverable-cache) — the
+  upgrade is gated on env health.
+- Pod `mstr-env-<id>-paconsumer-*` is in `CrashLoopBackOff`. Its container log is
+  short and ends with:
+
+```text
+Restoring Platform Analytics Warehouse from CSV backup and upgrading the database
+ERROR: Platform Analytics Data Migration Tool failed with exit code 1
+```
+
+The **detailed SQL error is NOT in the container log** — the Java migration tool
+writes its detail to an emptyDir (`/opt/MicroStrategy/platform-analytics/log`)
+that is lost on each pod recreation, so `kubectl logs` only shows the wrapper.
+
+### Why the upgrade is frozen
+
+The operator will not advance `installedBuildNumber` / finalize the helm upgrade
+while a core service (`paconsumer`) is `ERROR`; the env stays
+`SERVICE_DISRUPTION`. So a failing PA migration silently blocks the **entire**
+version bump. **Fix the migration → paconsumer goes Ready → env returns to
+RUNNING → the operator auto-finalizes the held upgrade** (rolls the remaining
+images, reaches RUNNING). You do not separately re-trigger the upgrade.
+
+### Diagnose — read the warehouse Postgres log on the PVC (the real error)
+
+The PA warehouse is a database **inside the repository Postgres**
+(`WHHOST=mstr-env-<id>-repository`, `WHPORT=5432`, `WHDB=platform_analytics_wh`),
+whose server log is persisted on the shared PVC — so the exact failing
+`STATEMENT` survives even though paconsumer is crashlooping. Mount the
+persistent-storage PVC (RWX/NFS) in a debug pod:
+
+```bash
+NS=env-<id>
+cat <<'EOF' | kubectl apply -n $NS -f -
+apiVersion: v1
+kind: Pod
+metadata: {name: pa-log-reader, annotations: {sidecar.istio.io/inject: "false"}}
+spec:
+  restartPolicy: Never
+  imagePullSecrets: [{name: jfrog-secret}]
+  containers:
+  - name: reader
+    image: jfrog.internal.microstrategy.com/dockerhub-docker-thirdparty-remote/busybox:latest
+    command: ["sleep","3600"]
+    volumeMounts: [{name: pv, mountPath: /pv}]
+  volumes:
+  - name: pv
+    persistentVolumeClaim: {claimName: mstr-env-<id>-persistent-storage}
+EOF
+kubectl wait --for=condition=Ready pod/pa-log-reader -n $NS --timeout=90s
+
+# ContainerState is at subPath <env-id> on the PVC; PG logs rotate by weekday.
+LOG=/pv/mstr-env-<id>/repository/log/postgresql-$(date +%a).log
+kubectl exec pa-log-reader -n $NS -- sh -c "grep -nE 'ERROR:|STATEMENT:' $LOG | tail -40"
+```
+
+The blocking error **repeats at the paconsumer crashloop cadence (~every
+5–6 min)** — that periodicity is how you separate the migration's DDL error from
+one-off PA report/cube query noise (sporadic `column ... does not exist` bursts
+from dashboards are **not** the blocker). The recurring `ERROR:` plus its
+`STATEMENT:` is the migration's exact failing DDL. Match it to one of two
+root causes.
+
+### Variant A — stale `etl_pa_version` marker (migration re-applies an already-present DDL)
+
+Signature: recurring `ERROR: column "<x>" of relation "<table>" already exists`
+with `STATEMENT: ALTER TABLE <table> ADD COLUMN ...` and no `IF NOT EXISTS`
+(seen on pqc3c: `custom_application_id` on `agg_fact_client_executions`).
+
+Root cause: the migration decides which DDL files to run by checking
+`platform_analytics_wh.etl_pa_version` (rows named `Platform_Analytics_DDL.<version>`,
+filetype `DDL`). The CSV backup that seeded the warehouse carries an
+`etl_pa_version.csv` that is **one (or more) revisions behind the actual restored
+schema** — the schema already has that version's objects, but its marker row is
+missing. The migration re-runs that version's DDL, the non-idempotent
+`ADD COLUMN` collides, the whole tool aborts (exit 1), and it dies at the **same
+statement on every restart** without ever advancing. `installedBuildNumber`
+stays frozen.
+
+Fix (non-destructive — record the missing marker; **do NOT drop columns**):
+
+1. Find the exact marker filename the migration expects, from the paconsumer
+   image's baked DDL scripts (run a throwaway pod on the paconsumer image):
+
+```bash
+PACIMG=$(kubectl get deploy mstr-env-<id>-paconsumer -n $NS -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl run pa-ddl-inspect -n $NS --restart=Never --image="$PACIMG" \
+  --overrides='{"spec":{"imagePullSecrets":[{"name":"jfrog-secret"}]}}' --command -- sleep 3600
+kubectl wait --for=condition=Ready pod/pa-ddl-inspect -n $NS --timeout=120s
+# e.g. .../Platform_Analytics_DDL.11.3.9.2.sql  → marker "Platform_Analytics_DDL.11.3.9.2"
+kubectl exec pa-ddl-inspect -n $NS -- sh -c 'grep -rl "ADD COLUMN custom_application_id" / 2>/dev/null | grep -i "\.sql"'
+```
+
+2. Verify **every** change in that DDL version is already present in the live
+   schema (only then is skipping it safe). The repository Postgres superuser is
+   **`mstr`** over the local socket — **not** `postgres`:
+
+```bash
+RP=$(kubectl get pod -n $NS -o name | grep -m1 'repository-' | sed 's#pod/##')
+RC=$(kubectl get pod "$RP" -n $NS -o jsonpath='{.spec.containers[0].name}')
+kubectl exec -n $NS "$RP" -c "$RC" -- psql -U mstr -d platform_analytics_wh -c \
+  "select column_name from information_schema.columns
+     where table_schema='platform_analytics_wh' and table_name='agg_fact_client_executions'
+       and column_name in ('custom_application_id','client_cache_type_id','sum_client_view_time','sum_client_request_time');"
+```
+
+3. Insert the missing marker into **both** the live table **and** the backup CSV
+   (or the next restore re-introduces the stale state). Match the CSV's existing
+   column order/format:
+
+```bash
+# live table
+kubectl exec -n $NS "$RP" -c "$RC" -- psql -U mstr -d platform_analytics_wh -c \
+  "insert into platform_analytics_wh.etl_pa_version(filename,filetype,insert_ts)
+     values ('Platform_Analytics_DDL.11.3.9.2','DDL', now());"
+# backup CSV on the PVC
+kubectl exec pa-log-reader -n $NS -- sh -c \
+  "printf 'Platform_Analytics_DDL.11.3.9.2,DDL,%s\n' \"$(date -u +%FT%TZ)\" \
+     >> /pv/mstr-env-<id>/dbs/platform_analytics/etl_pa_version.csv"
+```
+
+4. Restart paconsumer and let the migration work through the rest of the chain:
+
+```bash
+kubectl rollout restart deploy/mstr-env-<id>-paconsumer -n $NS
+```
+
+   With the one stale marker filled, the migration skips that DDL and proceeds;
+   it then legitimately applies and marks every later version (on pqc3c:
+   `11.3.9.1 → 11.6.5.1`, 54 → 126 markers). paconsumer goes `2/2` Ready, the env
+   clears `SERVICE_DISRUPTION`, and the operator auto-rolls the held build to
+   completion.
+
+**Why insert the marker instead of dropping the column:** the DDL file is one
+logical unit and a partial run can have applied several of its statements.
+Dropping the single colliding column just moves the failure to the next
+already-applied statement in the same file (whack-a-mole). Recording the version
+marker skips the whole file in one shot and is data-safe.
+
+### Variant B — guardless `DROP TABLE` on tables the restore never materialized
+
+Signature: recurring `ERROR: relation "<table>" does not exist` with
+`STATEMENT: DROP TABLE <table> CASCADE` and no `IF EXISTS` (e.g.
+`lu_ai_question_type`, `fact_ai_subscription_info`). A newer migration step drops
+tables this older CSV backup never created, and the bare `DROP TABLE ... CASCADE`
+aborts the tool.
+
+Fix: create an empty stub table so the `DROP` succeeds, **owned by the PA role**
+(`mstr_pa`, not `mstr`/`postgres`) so later steps can manipulate it; then restart
+paconsumer as in Variant A and iterate if the next restart surfaces another
+missing table:
+
+```bash
+kubectl exec -n $NS "$RP" -c "$RC" -- psql -U mstr -d platform_analytics_wh -c \
+  "create table if not exists platform_analytics_wh.lu_ai_question_type();
+   alter table platform_analytics_wh.lu_ai_question_type owner to mstr_pa;"
+```
+
+### Verify / cleanup
+
+```bash
+kubectl get pod -n $NS | grep paconsumer     # 2/2 Running, restart count stops climbing
+eks-version <alias>                          # installedBuildNumber catches up to spec
+eks-doctor  <alias>                          # controllerState back to RUNNING
+kubectl delete pod pa-log-reader pa-ddl-inspect -n $NS --ignore-not-found
+```
+
+Discovered on pqc3c (Variant A, stale marker, 2026-06-30); the guardless-DROP
+(Variant B) was seen earlier on the same family of envs.

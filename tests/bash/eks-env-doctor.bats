@@ -26,10 +26,24 @@ from datetime import datetime, timezone
 import json
 
 now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+mode = "$mode"
+disrupt = mode == "paconsumer"
+status = {
+    "installedGeneration": 1,
+    "preCheckedGeneration": 1,
+    "controllerState": "SERVICE_DISRUPTION" if disrupt else "RUNNING",
+    "environmentStatus": "SERVICE_DISRUPTION" if disrupt else "RUNNING",
+    # paconsumer mode simulates a frozen upgrade: spec.build ahead of installed.
+    "installedBuildNumber": "12340" if disrupt else "12345",
+    "installedVersion": "26.06",
+}
+if disrupt:
+    status["errorMessage"] = ("The following services are not running: "
+                              "paconsumer:ERROR | paconsumer is CrashLoopBackOff.")
 print(json.dumps({
     "metadata": {
         "uid": "uid-123",
-        "generation": 1,
+        "generation": 2 if disrupt else 1,
         "managedFields": [
             {"manager": "fabric8-kubernetes-client", "subresource": "status", "time": now}
         ],
@@ -39,14 +53,7 @@ print(json.dumps({
         "buildNumber": "12345",
         "imageRegistry": "mstrcmcdev.azurecr.io",
     },
-    "status": {
-        "installedGeneration": 1,
-        "preCheckedGeneration": 1,
-        "controllerState": "RUNNING",
-        "environmentStatus": "RUNNING",
-        "installedBuildNumber": "12345",
-        "installedVersion": "26.06",
-    },
+    "status": status,
 }))
 PY
     exit 0
@@ -59,15 +66,29 @@ PY
     exit 0
     ;;
   "get pods -n $ENV_NS --no-headers")
-    printf '%s\n' "mstr-env-nt3pv-iserver-0 1/1 Running 0 1d" "mstr-env-nt3pv-library-0 1/1 Running 0 1d"
+    if [ "$mode" = "paconsumer" ]; then
+      printf '%s\n' "mstr-env-nt3pv-iserver-0 1/1 Running 0 1d" \
+                    "mstr-env-nt3pv-paconsumer-7c9b 0/1 CrashLoopBackOff 9 31m"
+    elif [ "$mode" = "pac_unreachable" ]; then
+      # Simulate a kubectl/API failure listing pods (expired token, RBAC, etc.)
+      echo "error: You must be logged in to the server (Unauthorized)" >&2
+      exit 1
+    else
+      printf '%s\n' "mstr-env-nt3pv-iserver-0 1/1 Running 0 1d" \
+                    "mstr-env-nt3pv-library-0 1/1 Running 0 1d"
+    fi
+    exit 0
+    ;;
+  "get jobs -n $ENV_NS --no-headers")
     exit 0
     ;;
   "get secret mstr-env-nt3pv-ai-service-config -n $ENV_NS --show-managed-fields -o json")
     python3 - <<'PY'
 import json
 mode = "$mode"
-manager = "fabric8" if mode == "healthy" else "kubectl-patch"
-operation = "Apply" if mode == "healthy" else "Update"
+stale = mode == "stale"
+manager = "kubectl-patch" if stale else "fabric8"
+operation = "Update" if stale else "Apply"
 print(json.dumps({"metadata": {"managedFields": [{"manager": manager, "operation": operation}]}}))
 PY
     exit 0
@@ -107,4 +128,43 @@ EOF
 
   assert_failure
   [[ "$output" == *"eks-clear-err"* ]]
+}
+
+@test "eks-doctor flags paconsumer PA-warehouse migration failure and routes to the playbook" {
+  local eks_dir="$TEST_TEMP_DIR/eks"
+  local stub_dir="$TEST_TEMP_DIR/bin"
+  local kubectl_log="$TEST_TEMP_DIR/kubectl.log"
+  mkdir -p "$stub_dir"
+  write_doctor_fixture "$eks_dir"
+  write_doctor_stub "$stub_dir" paconsumer
+
+  run env PATH="$stub_dir:$PATH" KUBECTL_LOG="$kubectl_log" EKS_DIR="$eks_dir" bash "$ENTRY" v85h4
+
+  assert_failure
+  # Names the failing service and the warehouse subsystem
+  [[ "$output" == *"paconsumer"* ]]
+  [[ "$output" == *"Platform Analytics"* ]]
+  # Routes to the debug.md playbook anchor
+  [[ "$output" == *"common-failure-paconsumer-crashloop-platform-analytics-warehouse-migration-aborts-upgrade-frozen"* ]]
+}
+
+@test "eks-doctor reports paconsumer state UNKNOWN (not clean) when the pod list cannot be fetched" {
+  local eks_dir="$TEST_TEMP_DIR/eks"
+  local stub_dir="$TEST_TEMP_DIR/bin"
+  local kubectl_log="$TEST_TEMP_DIR/kubectl.log"
+  mkdir -p "$stub_dir"
+  write_doctor_fixture "$eks_dir"
+  write_doctor_stub "$stub_dir" pac_unreachable
+
+  run env PATH="$stub_dir:$PATH" KUBECTL_LOG="$kubectl_log" EKS_DIR="$eks_dir" bash "$ENTRY" v85h4
+
+  # A failed pod query must NOT be reported as a clean bill of health.
+  # (explicit return so this is enforced, not just the final bats command)
+  if echo "$output" | grep -q "no paconsumer pod in a crash/error state"; then
+    echo "false-green: reported clean when the pod list could not be fetched" >&2
+    echo "Output: $output" >&2
+    return 1
+  fi
+  # The check must surface the UNKNOWN state (final command = enforced by bats).
+  [[ "$output" == *"UNKNOWN"* ]]
 }

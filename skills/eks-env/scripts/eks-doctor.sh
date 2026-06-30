@@ -291,6 +291,41 @@ else
   fi
 fi
 
+# --- 6c. Platform Analytics warehouse migration (paconsumer CrashLoop) -------
+# A failing PA data migration keeps the paconsumer pod in CrashLoopBackOff,
+# which holds the env in SERVICE_DISRUPTION so the operator never finalizes the
+# build — an upgrade silently "freezes" (spec.build ahead of installed.build).
+# The real SQL error is NOT in the paconsumer container log; it lives in the
+# repository Postgres server log on the PVC. Route to the debug.md playbook.
+hdr "Platform Analytics warehouse (paconsumer)"
+# Fetch the pod list once, distinguishing a kubectl error (state UNKNOWN) from a
+# genuinely clean list — so a failed query is never reported as a clean bill of
+# health. `… || PAC_LIST_OK=0` keeps the assignment from aborting under set -e.
+PAC_PODS=""; PAC_LIST_OK=1
+PAC_PODS=$(kubectl get pods -n "$NS" --no-headers 2>/dev/null) || PAC_LIST_OK=0
+PAC_CRASH=$(printf '%s\n' "$PAC_PODS" \
+  | awk '$1 ~ /-paconsumer-/ && $3 ~ /CrashLoopBackOff|Error|RunContainerError|CreateContainerError/ {print $1" "$3; exit}' || true)
+if printf '%s' "$ERR_MSG" | grep -qiE 'paconsumer' || [[ -n "$PAC_CRASH" ]]; then
+  fail "paconsumer unhealthy — Platform Analytics warehouse migration is likely aborting"
+  [[ -n "$PAC_CRASH" ]] && info "  pod: $PAC_CRASH"
+  if [[ -n "$SPEC_BUILD" && -n "$INST_BUILD" && "$SPEC_BUILD" != "$INST_BUILD" ]]; then
+    info "  this is freezing the upgrade: spec.build=$SPEC_BUILD vs installed.build=$INST_BUILD"
+    info "  (the operator will not finalize the build while paconsumer is ERROR)"
+  fi
+  info "  The container log only shows the wrapper exit; the real failing SQL STATEMENT"
+  info "  is in the repository Postgres log on the PVC (db platform_analytics_wh, psql -U mstr):"
+  info "    /pv/<env-id>/repository/log/postgresql-<Day>.log"
+  info "  Two causes: (A) stale etl_pa_version marker -> 'column already exists' (INSERT the"
+  info "  missing marker into the live table + backup CSV; do NOT drop columns);"
+  info "  (B) guardless DROP -> 'relation does not exist' (create an mstr_pa-owned stub table)."
+  info "  See: references/debug.md#common-failure-paconsumer-crashloop-platform-analytics-warehouse-migration-aborts-upgrade-frozen"
+  OVERALL_OK=0
+elif [[ "$PAC_LIST_OK" -eq 0 ]]; then
+  warn "could not list pods in $NS (kubectl error) — paconsumer/PA state UNKNOWN, not confirmed clean"
+else
+  ok "no paconsumer pod in a crash/error state (migration not deep-checked)"
+fi
+
 # --- 7. Operator-owned secret ownership -------------------------------------
 hdr "Operator-owned secret ownership"
 ENV_ID=$(kubectl get pods -n "$NS" --no-headers 2>/dev/null \
@@ -329,5 +364,6 @@ else
   printf "    4. stale ai-service secret owner   → eks-clear-err, then re-run the wrapper\n"
   printf "    5. pod-image / registry drift      → fix operator + admission first, then re-run eks-jfrog\n"
   printf "    6. library/mobile init OOMKilled   → manual stash+marker (debug.md change-pv-owner section)\n"
+  printf "    7. paconsumer / PA migration       → read warehouse PG log, INSERT etl_pa_version marker (debug.md PA section)\n"
   exit 1
 fi
