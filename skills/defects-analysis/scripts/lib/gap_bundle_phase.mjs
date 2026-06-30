@@ -47,15 +47,19 @@ function bundleIsFresh(pathsForRun) {
   return statSync(pathsForRun.bundlePath).mtimeMs >= statSync(pathsForRun.finalReportPath).mtimeMs;
 }
 
-function issueSummaries(jiraRawPath) {
+function issueSummaries(jiraRawPath, featureKey) {
   if (!existsSync(jiraRawPath)) {
     return [];
   }
   const payload = readJson(jiraRawPath);
-  return (payload.issues ?? []).map((issue) => ({
-    key: issue.key,
-    summary: issue.fields?.summary ?? issue.key,
-  }));
+  // The feature/parent ticket is fetched alongside its defects but is not itself a
+  // defect — exclude it from the source-defect summaries.
+  return (payload.issues ?? [])
+    .filter((issue) => featureKey == null || issue.key !== featureKey)
+    .map((issue) => ({
+      key: issue.key,
+      summary: issue.fields?.summary ?? issue.key,
+    }));
 }
 
 function buildPrompt(runKey, finalReport, summaries, featureFamily) {
@@ -185,7 +189,7 @@ export function prepareGapBundle(runDir, runKey, featureFamily) {
     return `GAP_BUNDLE_REUSED: ${pathsForRun.bundlePath}`;
   }
   const finalReport = readFileSync(pathsForRun.finalReportPath, 'utf8');
-  const prompt = buildPrompt(runKey, finalReport, issueSummaries(pathsForRun.jiraRawPath), featureFamily);
+  const prompt = buildPrompt(runKey, finalReport, issueSummaries(pathsForRun.jiraRawPath, runKey), featureFamily);
   writeFileSync(pathsForRun.promptPath, `${prompt}\n`, 'utf8');
   writeJson(pathsForRun.manifestPath, buildManifest(pathsForRun));
   return `SPAWN_MANIFEST: ${pathsForRun.manifestPath}`;

@@ -72,3 +72,43 @@ it('buildFeatureSummaryData derives top risk areas from defect text when area is
   }
 });
 
+it('buildFeatureSummaryData excludes the feature parent key from defects and counts', async () => {
+  const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-exclude-parent-'));
+  try {
+    await mkdir(join(runDir, 'context'), { recursive: true });
+    await writeFile(
+      join(runDir, 'context', 'feature_metadata.json'),
+      JSON.stringify({ feature_key: 'BCIN-8099', feature_title: 'Tree view' }),
+      'utf8',
+    );
+    await writeFile(
+      join(runDir, 'context', 'defect_index.json'),
+      JSON.stringify({
+        defects: [
+          // The feature/parent ticket itself — must NOT be counted as a defect.
+          { key: 'BCIN-8099', summary: 'Support tree view', priority: 'Highest', status: 'Validation In Progress', area: 'General' },
+          { key: 'BCIN-8836', summary: 'cannot D&D objects', priority: 'High', status: 'Done', area: 'General' },
+          { key: 'BCIN-8863', summary: 'shortcut folder ACL', priority: 'Low', status: 'To Do', area: 'General' },
+        ],
+      }),
+      'utf8',
+    );
+    await writeFile(
+      join(runDir, 'context', 'pr_impact_summary.json'),
+      JSON.stringify({ pr_count: 0, repos_changed: [], top_risky_prs: [] }),
+      'utf8',
+    );
+
+    const { summary, defects } = buildFeatureSummaryData(runDir, 'BCIN-8099');
+    expect(defects.map((d) => d.key)).not.toContain('BCIN-8099');
+    expect(summary.total_defects).toBe(2);
+    expect(summary.open_defects).toBe(1);
+    expect(summary.open_high_defects).toBe(0);
+    expect(summary.blocking_defects).not.toContain('BCIN-8099');
+    // Without the fix the lone Highest open "defect" would force risk HIGH.
+    expect(summary.risk_level).not.toBe('HIGH');
+  } finally {
+    await rm(runDir, { recursive: true, force: true });
+  }
+});
+

@@ -117,7 +117,11 @@ jq -c '.issues[]?' "$CONTEXT_DIR/jira_raw.json" | while IFS= read -r issue; do
   printf '%s\n' "$issue" >"$CONTEXT_DIR/jira_issues/${key}.json"
 done
 
-issue_count="$(jq '.issues | length' "$CONTEXT_DIR/jira_raw.json")"
+# The feature/parent ticket (run key) is fetched alongside its linked defects but is
+# not itself a defect — exclude it from the count. For JQL/release routes the run key
+# never matches an issue key, so this is a no-op there.
+feature_key="$(basename "$RUN_DIR")"
+issue_count="$(jq --arg fk "$feature_key" '[.issues[]? | select(.key != $fk)] | length' "$CONTEXT_DIR/jira_raw.json")"
 if [[ -f "$RUN_DIR/task.json" ]]; then
   jq '.processed_defects = '"$issue_count"' | .current_phase = "phase2_extract" | .updated_at = "'"$TS"'"' "$RUN_DIR/task.json" >"$RUN_DIR/task.json.tmp"
   mv "$RUN_DIR/task.json.tmp" "$RUN_DIR/task.json"

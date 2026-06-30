@@ -36,17 +36,22 @@ function isHighRiskDefect(defect) {
   return HIGH_RISK_PRIORITIES.has(normalizePriority(defect.priority));
 }
 
-function loadDefects(runDir) {
+function loadDefects(runDir, featureKey) {
+  // The feature/parent ticket is retained upstream for title/PR-link purposes but is
+  // not a defect — exclude it so counts, risk level, and blocking lists are accurate.
+  const isFeatureKey = (key) => featureKey != null && key === featureKey;
   const index = safeReadJson(join(runDir, 'context', 'defect_index.json'));
   if (Array.isArray(index?.defects)) {
-    return index.defects.map((defect) => ({
-      ...defect,
-      area: inferFunctionalArea(defect),
-    }));
+    return index.defects
+      .filter((defect) => !isFeatureKey(defect.key))
+      .map((defect) => ({
+        ...defect,
+        area: inferFunctionalArea(defect),
+      }));
   }
 
   const jiraRaw = safeReadJson(join(runDir, 'context', 'jira_raw.json')) ?? { issues: [] };
-  return (jiraRaw.issues ?? []).map((issue) => ({
+  return (jiraRaw.issues ?? []).filter((issue) => !isFeatureKey(issue.key)).map((issue) => ({
     key: issue.key,
     summary: issue.fields?.summary ?? issue.key,
     status: issue.fields?.status?.name ?? 'Unknown',
@@ -119,7 +124,7 @@ function collectReposChanged(prSummary) {
 
 export function buildFeatureSummaryData(runDir, runKey) {
   const metadata = extractFeatureMetadata(runDir, runKey);
-  const defects = loadDefects(runDir);
+  const defects = loadDefects(runDir, metadata.feature_key ?? runKey);
   const prSummary = loadPrSummary(runDir);
   const openDefects = defects.filter(isOpenDefect);
   const openHighDefects = openDefects.filter(isHighRiskDefect);

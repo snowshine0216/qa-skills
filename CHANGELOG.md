@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.15.29.1] - 2026-06-30
+
+### Fixed
+- **`defects-analysis` — feature/parent ticket no longer counted as a defect**
+  (`skills/defects-analysis/scripts/phase2.sh`, `phase3.sh`, `lib/build_report_spawn_manifest.mjs`,
+  `lib/build_feature_summary.mjs`, `lib/gap_bundle_phase.mjs`). For single-key (Story/Feature/Epic)
+  runs, the feature ticket itself was fetched alongside its linked defects and then surfaced in the
+  report's defect table, counts, and risk derivation — e.g. a feature in *Validation In Progress* at
+  *Highest* priority was reported as an open Highest-priority defect and skewed the readiness verdict.
+  The parent ticket is still scanned for its title and implementation PR links, but is now excluded
+  from `defect_index.json`, `processed_defects`, the report defect table, feature-summary counts /
+  blocking-defect list / risk level, and qa-plan-evolution source-defect summaries. The exclusion is a
+  no-op for JQL/release run keys (which never match a Jira issue key).
+
 ## [0.15.29.0] - 2026-06-30
 
 ### Added

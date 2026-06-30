@@ -127,6 +127,18 @@ const raw = JSON.parse(readFileSync(join(contextDir, 'jira_raw.json'), 'utf8'));
 const prPattern = /https:\/\/github\.com\/[^\s)]+\/pull\/\d+/g;
 const seen = new Set();
 const defects = [];
+// The feature/parent ticket (run key) is fetched alongside its linked defects so we
+// can read its title and harvest the implementation PR links from it, but it is NOT a
+// defect — keep its PR links, exclude it from the defect index.
+const featureKey = (() => {
+  try {
+    const meta = JSON.parse(readFileSync(join(contextDir, 'feature_metadata.json'), 'utf8'));
+    if (meta.feature_key) return meta.feature_key;
+  } catch {
+    // not generated yet
+  }
+  return runDir.split('/').filter(Boolean).pop();
+})();
 
 function detectArea(fields) {
   return (
@@ -152,6 +164,9 @@ for (const issue of raw.issues ?? []) {
       seen.add(match);
     }
   }
+
+  // PR links already harvested above; the parent feature ticket is not a defect.
+  if (issue.key === featureKey) continue;
 
   const normalized = {
     key: issue.key,

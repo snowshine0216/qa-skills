@@ -241,6 +241,78 @@ it('buildRawDefectFacts returns empty array when neither issues nor defects prop
   expect(facts).toEqual([]);
 });
 
+it('buildRawDefectFacts excludes the feature/parent key row when featureKey is provided (defect_index format)', () => {
+  const defectIndex = {
+    defects: [
+      { key: 'BCIN-8099', summary: 'Feature: tree view', priority: 'Highest', status: 'Validation In Progress' },
+      { key: 'BCIN-8836', summary: 'cannot D&D', priority: 'High', status: 'Done' },
+      { key: 'BCIN-8863', summary: 'shortcut ACL', priority: 'Low', status: 'To Do' },
+    ],
+  };
+  const facts = buildRawDefectFacts(defectIndex, 'https://jira.example.com', 'BCIN-8099');
+  expect(facts.map((d) => d.key)).toEqual(['BCIN-8836', 'BCIN-8863']);
+});
+
+it('buildRawDefectFacts excludes the feature/parent key row when featureKey is provided (jira_raw format)', () => {
+  const facts = buildRawDefectFacts(
+    {
+      issues: [
+        ...SAMPLE_JIRA_RAW.issues,
+        { key: 'BCIN-7000', fields: { summary: 'Feature parent', status: { name: 'Validation In Progress' }, priority: { name: 'Highest' } } },
+      ],
+    },
+    'https://jira.example.com',
+    'BCIN-7000',
+  );
+  expect(facts.map((d) => d.key)).not.toContain('BCIN-7000');
+  expect(facts.length).toBe(3);
+});
+
+it('buildRawDefectFacts keeps all rows when featureKey is not provided (back-compat)', () => {
+  const facts = buildRawDefectFacts(SAMPLE_JIRA_RAW, 'https://jira.example.com');
+  expect(facts.length).toBe(3);
+});
+
+it('build_report_spawn_manifest.mjs CLI excludes the run-key feature row from the defect table', async () => {
+  const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-spawn-exclude-'));
+  try {
+    await mkdir(join(runDir, 'context'), { recursive: true });
+    await writeFile(
+      join(runDir, 'task.json'),
+      JSON.stringify({ run_key: 'BCIN-7000', route_kind: 'reporter_scope_single_key', phase5_round: 0 }),
+    );
+    await writeFile(
+      join(runDir, 'context', 'defect_index.json'),
+      JSON.stringify({
+        defects: [
+          { key: 'BCIN-7000', summary: 'Feature parent', priority: 'Highest', status: 'Validation In Progress' },
+          { key: 'BCIN-7669', summary: 'Save fails', priority: 'High', status: 'Done' },
+        ],
+      }),
+    );
+    await writeFile(
+      join(runDir, 'context', 'pr_impact_summary.json'),
+      JSON.stringify(SAMPLE_PR_IMPACT_SUMMARY),
+    );
+
+    const { spawnSync } = await import('node:child_process');
+    const scriptPath = new URL('../lib/build_report_spawn_manifest.mjs', import.meta.url).pathname;
+    const result = spawnSync(process.execPath, [scriptPath, runDir, 'BCIN-7000'], {
+      encoding: 'utf8',
+      env: { ...process.env, JIRA_SERVER: 'https://jira.example.com' },
+    });
+    expect(result.status).toBe(0);
+
+    const manifest = JSON.parse(await readFile(join(runDir, 'phase5_spawn_manifest.json'), 'utf8'));
+    const task = manifest.requests[0].openclaw.args.task;
+    const defectTable = task.slice(task.indexOf('### Defects'), task.indexOf('### Pull Requests'));
+    expect(defectTable).not.toMatch(/\| BCIN-7000 \|/);
+    expect(defectTable).toMatch(/\| BCIN-7669 \|/);
+  } finally {
+    await rm(runDir, { recursive: true, force: true });
+  }
+});
+
 it('buildManifest produces valid JSON with count=1 and one request', () => {
   const manifest = buildManifest('Do the task');
   expect(manifest.version).toBe(1);

@@ -20,27 +20,35 @@ const SECTION_HEADINGS = [
   '## 12. Appendix: Defect Reference List',
 ];
 
-export function buildRawDefectFacts(jiraRaw, jiraBaseUrl) {
+export function buildRawDefectFacts(jiraRaw, jiraBaseUrl, featureKey) {
+  // The feature/parent ticket (run key) is kept in jira_raw/defect_index for title
+  // extraction and PR-link harvesting, but it is NOT a defect and must never be
+  // counted or reported as one.
+  const isFeatureKey = (key) => featureKey != null && key === featureKey;
   // defect_index.json format: { defects: [{ key, priority, status, summary, ... }] }
   if (Array.isArray(jiraRaw.defects)) {
-    return jiraRaw.defects.map((d) => ({
-      key: d.key,
-      url: `${jiraBaseUrl}/browse/${d.key}`,
-      title: d.summary ?? '',
-      priority: d.priority ?? 'Unknown',
-      status: d.status ?? 'Unknown',
-      summary: d.summary ?? '',
-    }));
+    return jiraRaw.defects
+      .filter((d) => !isFeatureKey(d.key))
+      .map((d) => ({
+        key: d.key,
+        url: `${jiraBaseUrl}/browse/${d.key}`,
+        title: d.summary ?? '',
+        priority: d.priority ?? 'Unknown',
+        status: d.status ?? 'Unknown',
+        summary: d.summary ?? '',
+      }));
   }
   // jira_raw.json format: { issues: [{ key, fields: { priority, status, summary } }] }
-  return (jiraRaw.issues || []).map((issue) => ({
-    key: issue.key,
-    url: `${jiraBaseUrl}/browse/${issue.key}`,
-    title: issue.fields?.summary ?? '',
-    priority: issue.fields?.priority?.name ?? 'Unknown',
-    status: issue.fields?.status?.name ?? 'Unknown',
-    summary: issue.fields?.summary ?? '',
-  }));
+  return (jiraRaw.issues || [])
+    .filter((issue) => !isFeatureKey(issue.key))
+    .map((issue) => ({
+      key: issue.key,
+      url: `${jiraBaseUrl}/browse/${issue.key}`,
+      title: issue.fields?.summary ?? '',
+      priority: issue.fields?.priority?.name ?? 'Unknown',
+      status: issue.fields?.status?.name ?? 'Unknown',
+      summary: issue.fields?.summary ?? '',
+    }));
 }
 
 export function buildRawPrFacts(prImpactSummary) {
@@ -198,7 +206,16 @@ async function main() {
     }
   })();
 
-  const defects = buildRawDefectFacts(jiraRaw, jiraBaseUrl);
+  const featureKey = await (async () => {
+    try {
+      const meta = JSON.parse(await readFile(join(runDir, 'context', 'feature_metadata.json'), 'utf8'));
+      return meta.feature_key ?? runKey;
+    } catch {
+      return runKey;
+    }
+  })();
+
+  const defects = buildRawDefectFacts(jiraRaw, jiraBaseUrl, featureKey);
   const prs = buildRawPrFacts(prImpactSummary);
 
   const rubricPaths = {
