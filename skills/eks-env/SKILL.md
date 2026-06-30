@@ -66,6 +66,7 @@ eks-jfrog()        { bash $EKS_SCRIPTS/apply-jfrog-images.sh "$@"; }
 eks-clear-err()    { bash $EKS_SCRIPTS/clear-operator-error.sh "$@"; }
 eks-resume()       { bash $EKS_SCRIPTS/resume-monitoring.sh "$@"; }
 eks-doctor()       { bash $EKS_SCRIPTS/eks-doctor.sh "$@"; }
+eks-operator-watch() { bash $EKS_SCRIPTS/eks-operator-watch.sh "$@"; }
 eks-init-status()  { bash $EKS_SCRIPTS/eks-init-status.sh "$@"; }
 eks-gen-kubeconfig() { bash $EKS_SCRIPTS/gen-kubeconfig.sh "$@"; }
 
@@ -124,7 +125,11 @@ eks-jfrog u6btx --build 11.6.0600.0420         # pin to an exact container build
 eks-jfrog u6btx --branch m2605 --no-apply      # patch YAML only (no kubectl apply)
 eks-clear-err u6btx                            # recover env from OPERATOR_ERROR (FieldManagerConflict)
 eks-resume 3mfe8                               # CR-side recovery from operator unrecoverable cache (no admin)
-eks-doctor u6btx                               # at-a-glance health probe (operator-stuck / image drift / pod health)
+eks-doctor u6btx                               # per-env at-a-glance health probe (operator-stuck / image drift / pod health)
+eks-operator-watch                             # CLUSTER-WIDE operator reconcile-health probe (catches boot informer race); exit 0=healthy 1=wedged
+eks-operator-watch --quiet --notify            # cron mode: silent unless WEDGED, then macOS notification (+ Teams if TEAMS_WEBHOOK_URL)
+eks-operator-watch install-cron                # install a launchd LaunchAgent that runs the probe every 5 min and alerts on WEDGED
+eks-operator-watch uninstall-cron              # remove the launchd LaunchAgent
 eks-init-status o2fz9                          # diagnose stuck library/mobile init Jobs (cp -a hung on NFS), interactive recovery
 eks-init-status o2fz9 --no-prompt              # diagnose only (no deletion prompt)
 
@@ -200,6 +205,51 @@ kubectl get pods -n <namespace> -w
 
 Status lifecycle: `PROVISIONING` → `RUNNING` (healthy) or `OUTAGE` (degraded).
 
+## Monitor the cluster-wide operator (catch the boot informer race)
+
+`eks-doctor` is **per-env and reactive**. The failure that silently froze reconcile
+for ~10h is **cluster-wide**: the single `mstr-operator` hits a boot-time informer
+race (`DynamicNamespaceConfiguration - Informer not ready after 30 attempts, giving
+up`). The pod stays `Running` (restarts=0) and the *timer* monitor keeps every env
+looking `RUNNING`, but the *event-driven* reconcile is dead — a new build / generation
+bump is never delivered. The fix is to **restart the operator**; the point of this
+probe is to find out *before* it costs you 10 hours.
+
+```bash
+eks-operator-watch                 # one-shot probe; exit 0 = healthy, 1 = WEDGED, 2 = unreachable
+eks-operator-watch --watch 300     # foreground loop every 5 min
+eks-operator-watch --quiet --notify   # silent unless WEDGED, then a macOS notification
+```
+
+Two independent detectors (read-only, via the cluster-admin context
+`sa-context-Cluster-CTC` in `~/.kube/config`):
+
+1. **Boot-log classifier** — per operator pod, the most-recent boot marker must be
+   `Operator is fully started and all event sources are healthy`, not an
+   `Informer not ready ... giving up` / `informer manually stopped before starting`.
+2. **Reconcile liveness** (log-independent) — across all envs, the newest operator
+   *status-write* (`managedFields`) must be **newer** than the newest operator pod
+   `startTime` (i.e. the running operator has reconciled since boot). Note:
+   `observedGeneration` / `lastReconcileTime` are empty on every env on this operator
+   build, so they are **not** used.
+
+When `WEDGED`, the probe prints the exact remediation:
+`kubectl --context sa-context-Cluster-CTC -n mstr-operator rollout restart deploy/mstr-operator-deployment`
+— then re-run and confirm both pods log the healthy line. A bare restart can hit the
+same race (restart again); expect an OOM (exit137) on the first new leader as the
+backlog drains; envs still showing a build/gen gap afterward need a
+`spec.internalRevision` (STRING) bump.
+
+**Run it automatically on your Mac** (launchd LaunchAgent — modern macOS "cron"; only
+fires while the Mac is awake, so an overnight stall is caught on next wake):
+
+```bash
+eks-operator-watch install-cron               # every 5 min; logs -> ~/Library/Logs/eks-operator-watch.log
+eks-operator-watch install-cron --interval 600   # every 10 min instead
+eks-operator-watch uninstall-cron             # remove it
+export TEAMS_WEBHOOK_URL=...                   # (optional) also POST a Teams card on WEDGED
+```
+
 ## Delete an environment
 
 ```bash
@@ -236,6 +286,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Recover env from OPERATOR_ERROR (FieldManagerConflict on sub-secret) | `scripts/clear-operator-error.sh` ([debug.md](references/debug.md#common-failure-operator_error-from-fieldmanagerconflict)) |
 | CR-side recovery from operator unrecoverable cache (env-resume-monitoring annotation, no admin) | `scripts/resume-monitoring.sh` ([debug.md](references/debug.md#operator-stuck-in-unrecoverable-cache)) |
 | At-a-glance env health probe (operator-stuck cache / image drift / stale ai-service Secret ownership) | `scripts/eks-doctor.sh` ([debug.md](references/debug.md#operator-stuck-in-unrecoverable-cache)) |
+| Cluster-wide operator reconcile-health probe (boot informer race / event-loop dead) — exit 0/1, launchd cron + notify | `scripts/eks-operator-watch.sh` (see "Monitor the cluster-wide operator" below) |
 | Diagnose stuck library/mobile init Jobs (cp -a hung on NFS) with interactive recovery | `scripts/eks-init-status.sh` ([debug.md](references/debug.md#common-failure-library-mobile-stuck-on-init-job-check)) |
 | library-init / mobile-init `change-pv-owner` OOMKilled (xargs -P0 vs 256 MiB) — manual stash + marker write | [debug.md](references/debug.md#common-failure-library-init--mobile-init-change-pv-owner-oomkilled) |
 | Operator stuck in unrecoverable cache (NoUpdate / can not be recovered) — incl. env-resume webhook-reject + clear-status-then-restart fallback | [debug.md](references/debug.md#operator-stuck-in-unrecoverable-cache) |

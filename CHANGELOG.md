@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.15.28.0] - 2026-06-30
+
+### Added
+- **`eks-operator-watch` — cluster-wide mstr-operator reconcile-health probe** (`skills/eks-env/scripts/eks-operator-watch.sh`).
+  Catches the boot-time informer race that silently kills event-driven reconcile while the timer
+  monitor keeps every env looking `RUNNING` (the failure mode that froze upgrades for ~10h with no
+  visible error). Two independent, read-only detectors via the cluster-admin context: **(A)** a
+  boot-log classifier — each operator pod's most-recent boot marker must be
+  `Operator is fully started and all event sources are healthy`, not `Informer not ready ... giving up`;
+  **(B)** reconcile liveness — the newest operator status-write (`managedFields`) across all
+  `mstrenvironment`s must be newer than the newest operator pod `startTime`. Exit `0`=healthy,
+  `1`=WEDGED (prints the exact `rollout restart` remediation + OOM-surge / `spec.internalRevision`
+  follow-ups), `2`=unreachable. `--quiet` (cron-silent unless WEDGED), `--notify` (macOS
+  notification + optional Teams via `TEAMS_WEBHOOK_URL`), and `--watch [N]` foreground loop.
+- **launchd "cron" for the operator probe** — `eks-operator-watch install-cron [--interval N]`
+  writes and loads a LaunchAgent that runs the probe every 5 min and alerts only on WEDGED;
+  `uninstall-cron` removes it. Pure, cluster-free units (`classify` stdin→verdict, `launchd-plist`)
+  are unit-tested in `skills/eks-env/scripts/test/eks_operator_watch_test.sh` (20 cases).
+- SKILL.md: new "Monitor the cluster-wide operator" section, `eks-operator-watch` shell alias,
+  usage lines, and a reference-table row. Note recorded that `observedGeneration`/`lastReconcileTime`
+  are empty on every env on this operator build and must not be used as a freshness signal.
+
 ## [0.15.27.0] - 2026-06-29
 
 ### Added
