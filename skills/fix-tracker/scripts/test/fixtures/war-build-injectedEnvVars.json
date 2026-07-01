@@ -1,0 +1,24 @@
+{
+  "_class": "hudson.model.FreeStyleBuild",
+  "number": 33950,
+  "result": "SUCCESS",
+  "actions": [
+    { "_class": "hudson.model.CauseAction" },
+    {
+      "_class": "hudson.model.ParametersAction",
+      "parameters": [
+        { "_class": "hudson.model.BooleanParameterValue", "name": "se_ignore_e2e", "value": false },
+        { "_class": "hudson.model.StringParameterValue", "name": "APPLICATION_VERSION", "value": "11.6.0700.01404" },
+        { "_class": "hudson.model.StringParameterValue", "name": "APPLICATION_COMMIT_HASH", "value": "ffe924b151fde1617349ed63221f1d452e4405ed" },
+        { "_class": "hudson.model.StringParameterValue", "name": "BUILD_RESULT", "value": "SUCCESS" }
+      ]
+    }
+  ],
+  "changeSet": {
+    "_class": "hudson.plugins.git.GitChangeSetList",
+    "items": [
+      { "_class": "hudson.plugins.git.GitChangeSet", "commitId": "594179b45df331e2eeed1eacc4a83e55e4569fd1" },
+      { "_class": "hudson.plugins.git.GitChangeSet", "commitId": "ffe924b151fde1617349ed63221f1d452e4405ed" }
+    ]
+  }
+}

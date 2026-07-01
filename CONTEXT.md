@@ -217,6 +217,40 @@ _Avoid_: Root cause (the final-report term — a cluster is the scenario *set*, 
 The `reverification_data.json` file the deterministic builder writes before the agent runs. It is the tested join of `test_progress.md` step text + `result.json` `errors[]`/`observations[]` + resolved objects + screenshot paths, with all text passed through `redactEvidenceObject`. The agent reads the sidecar (not the raw artifacts) and writes prose, so the error-prone join lives in tested code rather than agent improvisation.
 _Avoid_: Defect record (reserved for the dormant `productDefect.mjs` schema), intermediate JSON, scratch file.
 
+### fix-tracker
+
+**Tracked fix**:
+The atomic unit the `fix-tracker` skill follows — one **root PR** and the single version-propagation chain it starts. Keyed by `owner/repo#number` (e.g. `mstr-modules/react-object-browser#457`), **not** by the Jira issue. Per-fix state lives at `output/fix-tracker/state/<owner>__<repo>__<number>.json`.
+_Avoid_: "tracked issue", "tracked ticket" (a Jira issue is a grouping label, not the unit).
+
+**Root PR**:
+The pull request in an upstream module repo that carries the actual code fix and bumps its own package `version`, starting a chain. Discovered from a Jira issue's comments or supplied directly by URL. One Jira issue may yield several root PRs (a fix spanning independent modules) — each is its own tracked fix.
+_Avoid_: "the fix PR" (ambiguous with downstream bump PRs), "source PR".
+
+**Grouping label**:
+A Jira issue key as it appears on the board — it groups one or more tracked fixes visually but is never itself a tracked unit. `fix-tracker add <KEY>` enqueues every root PR found in the issue's comments; a fix added by PR URL has no grouping label.
+_Avoid_: "parent issue", "tracked issue".
+
+**Hop**:
+One repo-to-repo edge in a chain: the upstream module's published package version and the downstream change that bumps that dependency to consume it. A hop's downstream change is either a **human PR** (e.g. an SE manually bumping `@mstr/react-object-browser` in `react-report-editor#1584`) or an **automated commit** (e.g. `svc-corp-jenkins` auto-bumping `@mstr/react-report-editor` in web-dossier — no PR). Resolved by exact **version-string match** in the downstream's `package.json` at a repo-specific manifest path (e.g. `production/src/react/package.json`), never by semantic guess. The upstream's published version is read from its own `package.json` `version` field at the hop's merge commit; versions are opaque strings — object-browser is semver (`3.16.73`), report-editor calendar (`1.2607.22`) — the tracker never parses or compares them, only equality-matches.
+_Avoid_: "link", "step" (overloaded with pipeline stages), "dependency edge".
+
+**Human-gated hop vs automated hop**:
+A hop whose downstream bump requires a person (the SE creating/merging a bump PR) versus one performed by CI automation. In the canonical chain the root PR and the `react-report-editor` bump are **human-gated** (the only places a fix can wait on a person); the web-dossier bump and everything after (terminal builds) are **automated**. The distinction drives the **Stalled** signal: a fix parked at a human-gated hop past threshold is a person-nudge; a fix parked at an automated hop is a CI/build problem.
+_Avoid_: "manual step" (a hop is a state, not an action), conflating the two stall causes.
+
+**Version trail**:
+The ordered list of intermediate upstream package versions a tracked fix has reached, one per resolved hop (e.g. `react-object-browser@3.16.73 → react-report-editor@1.2607.22`). It is the "intermediate version" half of the tracked fix's output; the terminal WAR + image versions are separate.
+_Avoid_: "version chain" (chain is the topology), "version history".
+
+**Terminal build**:
+The pair of MicroStrategy-internal Jenkins jobs that turn a merged web-dossier bump into shippable artifacts for one release line: the **war job** (`web-dossier-.-<release>-.-stage-1-dev`, war version = the build's `APPLICATION_VERSION` env, fallback `BUILD_TAG`) and the **image job** (`container-web-dossier-.-<release>-.-stage-1-docker`, image version = the docker tag; x86 is canonical, `-arm64`/`-cgr` are optional variants). A tracked fix is **Built** only when *both* jobs whose git checkout includes the web-dossier merge commit have completed `SUCCESS`. Runs on the `mstr_internal` `jenkins.mjs` instance (`jenkins.internal.microstrategy.com`), distinct from `web_dossier_ci` (the tec-l WDIO controller).
+_Avoid_: "the Jenkins build" (there are two jobs), "artifact" (war/image are not Jenkins-archived artifacts — they go to Nexus / a registry).
+
+**Build correlation**:
+The rule that picks *which* terminal build belongs to a tracked fix: the first build of the war/image job whose `changeSet` (git checkout) contains the web-dossier merge commit. Necessary because one build **batches many merges** (auto-version-bump commits by `svc-corp-jenkins` plus human pushes), so build number alone does not identify a fix.
+_Avoid_: "latest build", "the build after the merge" (timestamp order is unreliable — builds batch).
+
 ## Flagged ambiguities
 
 None yet. Future ones go here with a resolution.

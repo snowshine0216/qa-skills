@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.15.30.0] - 2026-07-01
+
+### Added
+- **`fix-tracker` — new skill: fix-propagation tracker + auto-refreshing board** (`skills/fix-tracker/`).
+  Tracks a fix as it propagates through the `mstr-modules → web-dossier` build chain (root PR →
+  `react-report-editor` hop → web-dossier `svc-corp-jenkins` auto-bump → war + x86 image terminal
+  build on the `mstr_internal` Jenkins) and serves a static auto-refreshing status board. Decouples
+  collection (a launchd cron `sweep` → `snapshot.json`) from viewing (a thin `serve` HTTP viewer),
+  mirroring the `eks-operator-watch` pattern. Version strings are **equality-matched only** (never
+  parsed/ordered — heterogeneous semver vs. calendar). Functional core (`model`/`discovery`/
+  `topology`) with effects at the edges (`github`/`jenkins`/`jira` adapters wrapping the existing
+  `gh`/`skills/jenkins`/`jira-cli` tooling via an injected runner seam); verbs
+  `sweep`/`serve`/`add`/`remove`/`list`/`resolve`. Terminal war/image versions come from the Jenkins
+  build env across two correlated jobs, not artifacts (see
+  [ADR 0011](docs/adr/0011-fix-tracker-terminal-versions-from-build-env-not-artifacts.md)). In-app
+  notification only (tab-title badge + advance/stall highlights); no chat alerting; observe-only
+  (never merges/bumps/triggers builds). New env keys: `JENKINS_MSTR_INTERNAL_{URL,USER,TOKEN}` +
+  `FIX_TRACKER_*` (see `.env.example`). 98 vitest + 4 bats tests.
+
 ## [0.15.29.2] - 2026-07-01
 
 ### Changed

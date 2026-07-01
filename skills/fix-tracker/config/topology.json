@@ -1,0 +1,31 @@
+{
+  "terminal": {
+    "repo": "mstr-kiai/web-dossier",
+    "ci": "mstr_internal",
+    "consumes_manifest": "production/src/react/package.json",
+    "release_lines": {
+      "m2021": {
+        "war_job": "web-dossier-.-m2021-.-stage-1-dev",
+        "image_job": "container-web-dossier-.-m2021-.-stage-1-docker",
+        "image_variants": [
+          "container-web-dossier-.-m2021-.-stage-1-docker-arm64",
+          "container-web-dossier-.-m2021-.-stage-1-docker-cgr"
+        ]
+      }
+    }
+  },
+  "aggregators": {
+    "mstr-modules/react-report-editor": {
+      "package": "@mstr/react-report-editor",
+      "manifest": "production/package.json",
+      "downstream": "mstr-kiai/web-dossier"
+    }
+  },
+  "modules": {
+    "mstr-modules/react-object-browser": {
+      "package": "@mstr/react-object-browser",
+      "manifest": "production/package.json",
+      "downstream": "mstr-modules/react-report-editor"
+    }
+  }
+}

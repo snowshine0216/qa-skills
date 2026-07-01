@@ -1,0 +1,28 @@
+{
+  "_class": "hudson.model.FreeStyleBuild",
+  "number": 26565,
+  "result": "SUCCESS",
+  "displayName": "11.6.0700.01413",
+  "description": null,
+  "actions": [
+    { "_class": "hudson.model.CauseAction" },
+    {
+      "_class": "hudson.model.ParametersAction",
+      "parameters": [
+        { "_class": "hudson.model.StringParameterValue", "name": "APPLICATION_VERSION", "value": "11.6.0700.01413" },
+        {
+          "_class": "hudson.model.StringParameterValue",
+          "name": "METRICS_DOCKER",
+          "value": "[{\"DOCKER_BUILD_REPOSITORY\":\"web-dossier\",\"DOCKER_BUILD_TAG\":\"m2021-.-11.6.0700.01413\",\"DOCKER_BUILD_START_TIME_STAMP\":\"2026-07-01T07:13:58.933Z\",\"DOCKER_BUILD_STATUS\":\"PASS\"}]"
+        },
+        { "_class": "hudson.model.StringParameterValue", "name": "APPLICATION_COMMIT_HASH", "value": "b8af912c1cf6710487d16b174facacd0a6311153" }
+      ]
+    }
+  ],
+  "changeSet": {
+    "_class": "hudson.plugins.git.GitChangeSetList",
+    "items": [
+      { "_class": "hudson.plugins.git.GitChangeSet", "commitId": "b8af912c1cf6710487d16b174facacd0a6311153" }
+    ]
+  }
+}

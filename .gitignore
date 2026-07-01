@@ -101,3 +101,6 @@ skills/fix-script-failure/learnings/cases/*.md
 /demo
 .autodev-current
 skills/ocu-sanity-test/.env.*.bak
+
+# fix-tracker runtime state (snapshot.json, registry.json, per-issue state)
+output/fix-tracker/

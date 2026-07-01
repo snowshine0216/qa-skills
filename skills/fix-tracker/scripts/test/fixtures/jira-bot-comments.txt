@@ -1,0 +1,9 @@
+─────────────────────────────
+svc-corp-jira-reader
+New pull request created by asmith for m2021: https://github.com/mstr-modules/react-object-browser/pull/457
+─────────────────────────────
+svc-corp-jira-reader
+Pull request merged into m2021 by asmith: https://github.com/mstr-modules/react-object-browser/pull/457
+─────────────────────────────
+svc-corp-jira-reader
+Pull request merged into m2021 by bjones: https://github.com/mstr-modules/react-report-editor/pull/1584

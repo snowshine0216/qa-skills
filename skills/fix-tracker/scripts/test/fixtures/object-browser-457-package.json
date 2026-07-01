@@ -1,0 +1,7 @@
+{
+  "name": "@mstr/react-object-browser",
+  "version": "3.16.73",
+  "dependencies": {
+    "react": "^18.2.0"
+  }
+}

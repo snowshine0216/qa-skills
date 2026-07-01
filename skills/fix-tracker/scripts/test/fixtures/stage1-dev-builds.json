@@ -1,0 +1,15 @@
+{
+  "builds": [
+    { "number": 844, "result": "SUCCESS", "changeSet": { "items": [
+      { "commitId": "zzz111" }, { "commitId": "zzz222" }
+    ] } },
+    { "number": 842, "result": "SUCCESS", "changeSet": { "items": [
+      { "commitId": "aaa001" }, { "commitId": "6be12ea0" }, { "commitId": "bbb002" },
+      { "commitId": "ccc003" }, { "commitId": "ddd004" }, { "commitId": "eee005" },
+      { "commitId": "fff006" }, { "commitId": "ggg007" }
+    ] } },
+    { "number": 843, "result": "SUCCESS", "changeSet": { "items": [
+      { "commitId": "6be12ea0" }, { "commitId": "hhh008" }
+    ] } }
+  ]
+}

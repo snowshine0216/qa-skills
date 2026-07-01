@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>fix-tracker</title>
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; margin: 1.5rem; background: #0f1115; color: #e6e6e6; }
+    h1 { font-size: 1.1rem; margin: 0 0 1rem; }
+    .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: .75rem; }
+    .col { background: #171a21; border-radius: 8px; padding: .5rem; }
+    .col h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: #9aa4b2; margin: .25rem .25rem .5rem; }
+    .card { background: #1e2531; border-radius: 6px; padding: .5rem; margin-bottom: .5rem; font-size: .82rem; }
+    .card .trail { color: #8fb4ff; font-family: ui-monospace, monospace; font-size: .72rem; }
+    .card .waiting { color: #f0b45a; }
+    .flash-advanced { outline: 2px solid #3ddc84; }
+    .stall-needs-push { outline: 2px solid #f0b45a; }
+    .stall-broken { outline: 2px solid #ff5c5c; }
+    .strip { margin-top: 1rem; background: #171a21; border-radius: 8px; padding: .5rem; }
+  </style>
+</head>
+<body>
+  <h1>fix-tracker <span id="badge"></span></h1>
+  <div class="strip" id="queued"><b>Queued (awaiting PR)</b><div id="queued-body"></div></div>
+  <div class="board" id="board"></div>
+  <div class="strip" id="shipped"><b>Recently shipped</b><div id="shipped-body"></div></div>
+  <script>
+    const REFRESH = Number("__REFRESH_SECONDS__");
+    const COLS = [
+      ['source_fixed', 'Source Fixed'], ['propagating', 'Propagating'],
+      ['building', 'Building'], ['built', 'Built ✓'], ['stalled', 'Stalled'],
+    ];
+    // F3: card fields (Jira key, waiting_on, repo/version strings, warSource) are
+    // opaque strings sourced from git/Jenkins/Jira today, but nothing guarantees
+    // that forever (e.g. a future Jira summary field) — escape everything
+    // interpolated into innerHTML as defense in depth.
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    function card(f) {
+      const trail = (f.hops || []).filter(h => h.published_version)
+        .map(h => escapeHtml(`${h.repo.split('/').pop()}@${h.published_version}`)).join(' → ');
+      const stallClass = f.stall_reason === 'needs-push' ? 'stall-needs-push'
+        : f.stall_reason === 'broken' ? 'stall-broken' : '';
+      const waiting = f.waiting_on ? `<div class="waiting">waiting on ${escapeHtml(f.waiting_on)}</div>` : '';
+      const key = f.key ? `<b>${escapeHtml(f.key)}</b> ` : '';
+      // B7: a non-'params' war-version source (envMap/build_tag) means the job never
+      // exposed a real APPLICATION_VERSION — surface it so a misconfigured job isn't
+      // mistaken for a real version on the board.
+      const warSource = f.terminal?.war?.warVersionSource;
+      const warDrift = warSource && warSource !== 'params'
+        ? `<div class="waiting">⚠ war version from ${escapeHtml(warSource)} (not APPLICATION_VERSION)</div>` : '';
+      return `<div class="card ${stallClass}">${key}<div class="trail">${trail || '—'}</div>${waiting}${warDrift}</div>`;
+    }
+    async function refresh() {
+      const snap = await (await fetch('/api/snapshot')).json();
+      const board = document.getElementById('board');
+      board.innerHTML = COLS.map(([id, label]) => {
+        const inCol = (snap.fixes || []).filter(f => f.column === id && !f.queued);
+        return `<div class="col"><h2>${label}</h2>${inCol.map(card).join('')}</div>`;
+      }).join('');
+      const queued = (snap.fixes || []).filter(f => f.queued);
+      document.getElementById('queued-body').innerHTML = queued.map(card).join('') || '<i>none</i>';
+      // §6: "Recently shipped" collapsed strip — archived Built fixes past
+      // FIX_TRACKER_ARCHIVE_DAYS, populated by runSweep's snapshot.archived.
+      const shipped = snap.archived || [];
+      document.getElementById('shipped-body').innerHTML = shipped.map(card).join('') || '<i>none</i>';
+      const stalled = (snap.fixes || []).filter(f => f.column === 'stalled').length;
+      document.getElementById('badge').textContent = stalled ? `(${stalled} stalled)` : '';
+      document.title = stalled ? `(${stalled}) fix-tracker` : 'fix-tracker';
+    }
+    refresh();
+    setInterval(refresh, REFRESH * 1000);
+  </script>
+</body>
+</html>
