@@ -17,10 +17,13 @@ function fakeRunner(responses) {
 }
 
 describe('prView', () => {
-  it('maps gh pr view --json output', () => {
+  // `gh pr view --json` has NO `merged` field — it exposes `state` (OPEN/CLOSED/MERGED).
+  // Requesting `merged` makes gh exit non-zero, so the runner must ask for `state`
+  // and derive the boolean. These fixtures use the REAL gh shape.
+  it('maps gh pr view --json output, deriving merged from state === MERGED', () => {
     const run = fakeRunner({
       'pr view 457': JSON.stringify({
-        merged: true, mergedAt: '2026-06-30T10:00:00Z', baseRefName: 'm2021',
+        state: 'MERGED', mergedAt: '2026-06-30T10:00:00Z', baseRefName: 'm2021',
         mergeCommit: { oid: 'abc123' }, url: 'https://github.com/mstr-modules/react-object-browser/pull/457',
       }),
     })
@@ -31,6 +34,32 @@ describe('prView', () => {
     })
     expect(run.calls[0].args).toContain('--repo')
     expect(run.calls[0].args).toContain('mstr-modules/react-object-browser')
+    // Lock the regression: request `state`, never the non-existent `merged` field.
+    const jsonArg = run.calls[0].args[run.calls[0].args.indexOf('--json') + 1]
+    expect(jsonArg.split(',')).toContain('state')
+    expect(jsonArg.split(',')).not.toContain('merged')
+  })
+
+  it('reports merged=false for an open PR', () => {
+    const run = fakeRunner({
+      'pr view 458': JSON.stringify({
+        state: 'OPEN', mergedAt: null, baseRefName: 'm2021',
+        mergeCommit: null, url: 'https://github.com/mstr-modules/react-object-browser/pull/458',
+      }),
+    })
+    const r = prView('mstr-modules/react-object-browser', 458, run)
+    expect(r.merged).toBe(false)
+    expect(r.mergeCommit).toBe(null)
+  })
+
+  it('reports merged=false for a closed-but-unmerged PR', () => {
+    const run = fakeRunner({
+      'pr view 459': JSON.stringify({
+        state: 'CLOSED', mergedAt: null, baseRefName: 'm2021',
+        mergeCommit: null, url: 'https://github.com/mstr-modules/react-object-browser/pull/459',
+      }),
+    })
+    expect(prView('mstr-modules/react-object-browser', 459, run).merged).toBe(false)
   })
 })
 
@@ -49,6 +78,21 @@ describe('fileAtRef', () => {
 })
 
 describe('commitsForPath', () => {
+  // A runner where the `commits?path` call throws `commitsError()` and the bare
+  // `gh api repos/<owner>/<repo>` accessibility probe either succeeds (repo reachable) or
+  // 404s (repo hidden from the token). Lets us exercise the ambiguous-404 disambiguation.
+  const commits404Runner = ({ commitsError, repoAccessible = true }) => (cmd, args) => {
+    const key = args.join(' ')
+    if (key.includes('commits?path')) throw commitsError()
+    if (/api repos\/[^/]+\/[^/]+$/.test(key)) {
+      if (repoAccessible) return '{"full_name":"repo"}'
+      const e = new Error('Command failed: gh api repos/...')
+      e.stderr = 'gh: Not Found (HTTP 404)\n'
+      throw e
+    }
+    throw new Error(`unexpected gh call: ${key}`)
+  }
+
   it('maps the commits API to {sha, message, date} (B2: date needed for merged_at)', () => {
     const run = fakeRunner({
       'commits?path': JSON.stringify([
@@ -65,6 +109,84 @@ describe('commitsForPath', () => {
     })
     const r = commitsForPath('mstr-kiai/web-dossier', 'production/src/react/package.json', 'm2021', run)
     expect(r).toEqual([{ sha: 'c1', message: 'msg', date: null }])
+  })
+
+  // A release line that only some repos in the chain carry (e.g. react-object-browser
+  // has `next` but react-report-editor does not) makes gh return 404. That is a normal
+  // "not propagated to this hop" state, not a failure — the resolver must see an empty
+  // commit list and record an un-merged hop, not crash the whole fix into an error card.
+  it('returns [] on a 404 (ref/path absent in an ACCESSIBLE repo) instead of throwing', () => {
+    const run = commits404Runner({
+      commitsError: () => {
+        const e = new Error('Command failed: gh api repos/x/commits?path=production%2Fpackage.json&sha=next')
+        e.stderr = 'gh: Not Found (HTTP 404)\n'
+        return e
+      },
+      repoAccessible: true,
+    })
+    expect(commitsForPath('mstr-modules/react-report-editor', 'production/package.json', 'next', run)).toEqual([])
+  })
+
+  // GitHub hides private repos behind a generic 404. If the repo probe ALSO 404s, the
+  // original commits 404 is an access/scope failure, not an absent ref — it must re-throw
+  // loudly rather than be swallowed into a false "not-propagated" hop.
+  it('re-throws a 404 when the repo itself is inaccessible (access masked as 404)', () => {
+    const run = commits404Runner({
+      commitsError: () => {
+        const e = new Error('Command failed: gh api repos/x/commits?path=production%2Fpackage.json&sha=next')
+        e.stderr = 'gh: Not Found (HTTP 404)\n'
+        return e
+      },
+      repoAccessible: false,
+    })
+    expect(() => commitsForPath('mstr-modules/react-report-editor', 'production/package.json', 'next', run)).toThrow('Command failed')
+  })
+
+  it('re-throws non-404 errors (auth, rate limit) so genuine failures still surface', () => {
+    const run = () => {
+      const e = new Error('Command failed: gh api ...')
+      e.stderr = 'gh: Bad credentials (HTTP 401)\n'
+      throw e
+    }
+    expect(() => commitsForPath('mstr-modules/react-report-editor', 'production/package.json', 'next', run)).toThrow('Command failed')
+  })
+
+  // GitHub returns `"message":"Not Found"` for a private resource a token cannot see —
+  // a scope/SSO failure in disguise, carrying a NON-404 status. It must re-throw, not be
+  // swallowed as an empty (falsely un-merged) hop. Anchoring isNotFound to the 404 status
+  // (not the bare "Not Found" phrase) is what makes this re-throw.
+  it('re-throws a 403 whose body contains "Not Found" (private-repo scope disguise)', () => {
+    const run = () => {
+      const e = new Error('Command failed: gh api ...')
+      e.stdout = '{"message":"Not Found","documentation_url":"...","status":"403"}'
+      e.stderr = 'gh: HTTP 403\n'
+      throw e
+    }
+    expect(() => commitsForPath('mstr-modules/react-report-editor', 'production/package.json', 'next', run)).toThrow('Command failed')
+  })
+
+  it('returns [] when gh prints the 404 body to stdout ("status":"404"), repo accessible', () => {
+    const run = commits404Runner({
+      commitsError: () => {
+        const e = new Error('Command failed: gh api ...')
+        e.stdout = '{"message":"No commit found for the ref next","status":"404"}'
+        return e
+      },
+      repoAccessible: true,
+    })
+    expect(commitsForPath('mstr-modules/react-report-editor', 'production/package.json', 'next', run)).toEqual([])
+  })
+
+  // execFileSync echoes the command (with the branch name in `sha=<branch>`) into
+  // err.message. A branch literally containing a 404 anchor must NOT make a real auth
+  // failure (401 in stderr) look like a not-found and get swallowed.
+  it('re-throws a real auth failure even when the echoed branch name contains "(HTTP 404)"', () => {
+    const run = () => {
+      const e = new Error('Command failed: gh api repos/x/commits?path=production%2Fpackage.json&sha=fix-(HTTP 404)-x')
+      e.stderr = 'gh: Bad credentials (HTTP 401)\n'
+      throw e
+    }
+    expect(() => commitsForPath('mstr-modules/react-report-editor', 'production/package.json', 'fix-(HTTP 404)-x', run)).toThrow('Command failed')
   })
 })
 

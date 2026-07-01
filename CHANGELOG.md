@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.15.31.1] - 2026-07-01
+
+### Fixed
+- **`fix-tracker` — GitHub PR resolution was completely broken on the first live run.** `prView`
+  requested `gh pr view --json merged`, but `gh pr view` has no `merged` field (the valid field is
+  `state` → `OPEN`/`CLOSED`/`MERGED`), so `gh` exited non-zero and **every** tracked fix failed to
+  resolve. Now requests `state` and derives `merged = state === 'MERGED'`
+  (`skills/fix-tracker/scripts/lib/github.mjs`).
+- **`fix-tracker` — a release line present in only some repos of the chain crashed the whole fix
+  into a false `stalled/broken` card.** A fix merged to a branch that a downstream repo doesn't
+  carry (e.g. `react-object-browser` has `next` but `react-report-editor` does not) made
+  `commitsForPath` 404. It now maps a genuine 404 to an empty commit list so the hop degrades to an
+  honest un-merged / "source-fixed, not propagated on this line" state. The 404 match is anchored to
+  gh's actual status shapes (`(HTTP 404)` / `"status":"404"`) over **gh's own output only** (not the
+  echoed command, which carries the caller-controlled branch name), and a genuine 404 is only
+  swallowed after a repo-accessibility probe confirms the repo is reachable — so an access / scope /
+  SSO failure (GitHub hides private repos behind 404) re-throws loudly instead of masking as a false
+  un-merged hop. Non-404 errors (auth, rate-limit) always re-throw.
+
 ## [0.15.31.0] - 2026-07-01
 
 ### Changed
