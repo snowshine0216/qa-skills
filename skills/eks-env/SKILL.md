@@ -128,7 +128,7 @@ eks-resume 3mfe8                               # CR-side recovery from operator 
 eks-doctor u6btx                               # per-env at-a-glance health probe (operator-stuck / image drift / pod health)
 eks-operator-watch                             # CLUSTER-WIDE operator reconcile-health probe (catches boot informer race); exit 0=healthy 1=wedged
 eks-operator-watch --quiet --notify            # cron mode: silent unless WEDGED, then macOS notification (+ Teams if TEAMS_WEBHOOK_URL)
-eks-operator-watch install-cron                # install a launchd LaunchAgent that runs the probe every 5 min and alerts on WEDGED
+eks-operator-watch install-cron                # install a launchd LaunchAgent that runs the probe every 1 hr and alerts on WEDGED
 eks-operator-watch uninstall-cron              # remove the launchd LaunchAgent
 eks-init-status o2fz9                          # diagnose stuck library/mobile init Jobs (cp -a hung on NFS), interactive recovery
 eks-init-status o2fz9 --no-prompt              # diagnose only (no deletion prompt)
@@ -244,8 +244,8 @@ backlog drains; envs still showing a build/gen gap afterward need a
 fires while the Mac is awake, so an overnight stall is caught on next wake):
 
 ```bash
-eks-operator-watch install-cron               # every 5 min; logs -> ~/Library/Logs/eks-operator-watch.log
-eks-operator-watch install-cron --interval 600   # every 10 min instead
+eks-operator-watch install-cron               # every 1 hr; logs -> ~/Library/Logs/eks-operator-watch.log
+eks-operator-watch install-cron --interval 300   # every 5 min instead
 eks-operator-watch uninstall-cron             # remove it
 export TEAMS_WEBHOOK_URL=...                   # (optional) also POST a Teams card on WEDGED
 ```

@@ -78,12 +78,12 @@ plist_has "notify flag"          "<string>--notify</string>"
 plist_has "log stdout path"      "<string>/tmp/x/watch.log</string>"
 plist_has "RunAtLoad"            "<key>RunAtLoad</key>"
 
-# default interval is 300 when --interval omitted
+# default interval is 3600 (1 hr) when --interval omitted
 PLIST_DEF="$(bash "$ENTRY" launchd-plist --script /tmp/x/w.sh 2>/dev/null)"
-if printf '%s' "$PLIST_DEF" | grep -qF "<integer>300</integer>"; then
-  note "PASS plist: default interval 300"
+if printf '%s' "$PLIST_DEF" | grep -qF "<integer>3600</integer>"; then
+  note "PASS plist: default interval 3600"
 else
-  note "FAIL plist: default interval should be 300"
+  note "FAIL plist: default interval should be 3600"
 fi
 
 # --- arg handling -----------------------------------------------------------

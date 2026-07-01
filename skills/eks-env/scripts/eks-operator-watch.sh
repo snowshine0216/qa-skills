@@ -94,7 +94,7 @@ cmd_classify() {
 # PURE UNIT 2 — render a LaunchAgent plist (no cluster, no I/O)
 # ============================================================================
 cmd_launchd_plist() {
-  local interval=300 script="$SCRIPT_PATH" log="$HOME/Library/Logs/eks-operator-watch.log" label="$LABEL_DEFAULT"
+  local interval=3600 script="$SCRIPT_PATH" log="$HOME/Library/Logs/eks-operator-watch.log" label="$LABEL_DEFAULT"
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --interval) interval="$2"; shift 2 ;;
@@ -138,7 +138,7 @@ EOF
 
 # --- launchd install / uninstall (mutates ~/Library/LaunchAgents) ------------
 cmd_install_cron() {
-  local interval=300
+  local interval=3600
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --interval) interval="$2"; shift 2 ;;

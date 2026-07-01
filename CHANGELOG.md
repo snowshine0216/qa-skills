@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.29.2] - 2026-07-01
+
+### Changed
+- **`eks-operator-watch` — scheduled operator healthiness probe now runs hourly instead of every 5 min**
+  (`skills/eks-env/scripts/eks-operator-watch.sh`). The default `StartInterval` for the launchd
+  LaunchAgent installed by `install-cron` (and the `launchd-plist` renderer default) changed from
+  `300` to `3600` seconds, cutting probe frequency 12×. Override with `install-cron --interval 300`
+  to keep the old 5-min cadence. The interactive `--watch` foreground loop default is unchanged
+  (still 300s). Applies to **new** installs only — re-run `eks-operator-watch install-cron` to
+  regenerate an existing plist. Docs and the `eks_operator_watch_test.sh` default-interval assertion
+  updated accordingly.
+
 ## [0.15.29.1] - 2026-06-30
 
 ### Fixed
