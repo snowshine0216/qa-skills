@@ -9,6 +9,7 @@
 //   4. Click `button.blank-dossier-btn` (same stable class as Part 1's dashboard modal) -> editor.
 //   Success = URL gains `isNew=true` (server-generated report GUID; not pre-constructable).
 import { evalValue, mouseClickAt } from './domHelpers.mjs'
+import { selectProject } from './selectProject.mjs'
 
 const MENU_OPEN = `!!document.querySelector('.mstrd-DropdownMenu-main')`
 const FLYOUT_OPEN = `!!document.querySelector('.mstrd-CreateDossierDropdownMenuContainer-report-submenu')`
@@ -54,6 +55,15 @@ export async function createBlankReport(args, ctx) {
   if (evalValue(ctx, CLICK_REPORT_OPTION) !== true) return { status: 'fail', actual: 'Report flyout option not found' }
   if (run(['wait', '.blank-dossier-btn']).status !== 0) {
     return { status: 'fail', actual: 'report template picker (.blank-dossier-btn) did not appear' }
+  }
+
+  // 3b. The "New Report" dialog holds a project picker (`.ant-select.project-selector`) alongside the
+  //     Blank Report button. Point the report at the configured project (default "MicroStrategy
+  //     Tutorial") BEFORE opening the editor. args.project falls back to ctx.config.webProject.
+  const project = args.project ?? ctx.config?.webProject
+  if (project) {
+    const picked = await selectProject({ name: project }, ctx)
+    if (picked.status !== 'ok') return { status: 'fail', actual: `project selection failed: ${picked.actual}` }
   }
 
   // 4. Blank Report -> editor.

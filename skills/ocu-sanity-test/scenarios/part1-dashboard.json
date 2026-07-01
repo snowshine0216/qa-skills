@@ -11,6 +11,7 @@
     { "id": "p1-s07", "action": "click", "target": { "role": "button", "name": "Create New" } },
     { "id": "p1-s08", "action": "click", "target": { "role": "menuitem", "name": "Dashboard" } },
     { "id": "p1-s08a", "action": "wait", "wait": { "fn": "!!document.querySelector('.blank-dossier-btn')" } },
+    { "id": "p1-s08sel", "handler": "selectProject", "args": { "name": "$WEB_PROJECT" }, "screenshot": "p1-08-project.png" },
     { "id": "p1-s08b", "action": "click", "target": { "css": ".blank-dossier-btn" } },
     { "id": "p1-s09", "action": "wait", "wait": { "text": "New Data" }, "screenshot": "p1-09-blank-dashboard.png" },
     { "id": "p1-s10", "handler": "importAirlineSampleData", "args": { "sample": "Airline Sample Data" }, "screenshot": "p1-10-imported.png" },

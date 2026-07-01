@@ -11,6 +11,7 @@ export const KNOWN_HANDLERS = new Set([
   'createBookmark',
   'ensureLoggedIn',
   'createBlankReport',
+  'selectProject',
   'addObjectToRows',
   'resumeDataRetrieval',
   'biWebLogin',

@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.15.31.0] - 2026-07-01
+
+### Changed
+- **`ocu-sanity-test` — Library dashboard/report sanity now runs in a chosen project (e.g. Platform Analytics)**
+  (`skills/ocu-sanity-test/`). Creating the dashboard (Part 1) and report (Part 2) now selects the
+  project named by `OCU_WEB_PROJECT` in the New Dashboard / New Report dialog before opening the
+  editor, via a new `selectProject` handler. The Part 2 report now adds the **Year** attribute
+  (A06. Time) plus the **Actions** metric (M01. Telemetry) and validates the executed grid. Verified
+  end-to-end headed on `tec-l-1265449.labs` (Parts 1+2: 39/39 steps; Part 4 mobile: 1/1).
+
+### Fixed
+- **`ocu-sanity-test` — adding a metric after an attribute, and reopening a freshly-saved object, no longer race the UI**
+  (`skills/ocu-sanity-test/scripts/lib/handlers/addObjectToRows.mjs`, `reopenObject.mjs`).
+  `addObjectToRows` now scopes the report editor's ALL OBJECTS panel via the object-type dropdown
+  (Attributes/Metrics), which works mid-state — the old "Shortcut, <type>." tile exists only at the
+  panel root, so switching to Metrics after adding an attribute silently searched the wrong type (the
+  tile approach is kept as a fallback). `reopenObject` now waits for the Library home search box to
+  render before typing, instead of racing the slower editor→home transition of a heavier report.
+
 ## [0.15.30.0] - 2026-07-01
 
 ### Added

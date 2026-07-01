@@ -2,8 +2,9 @@
   "part": "part2-report",
   "steps": [
     { "id": "p2-s00", "handler": "ensureLoggedIn", "args": { "url": "$LIBRARY_URL", "user": "$LOGIN_USER", "pass": "$LOGIN_PASS" }, "screenshot": "p2-00-home.png" },
-    { "id": "p2-s01", "handler": "createBlankReport", "args": {}, "screenshot": "p2-05-blank-report.png" },
+    { "id": "p2-s01", "handler": "createBlankReport", "args": { "project": "$WEB_PROJECT" }, "screenshot": "p2-05-blank-report.png" },
     { "id": "p2-s06", "handler": "addObjectToRows", "args": { "field": "Year", "kind": "Attribute" }, "screenshot": "p2-06-year.png" },
+    { "id": "p2-s06b", "handler": "addObjectToRows", "args": { "field": "Actions", "kind": "Metric" }, "screenshot": "p2-06b-actions.png" },
     { "id": "p2-s07", "handler": "resumeDataRetrieval", "args": {} },
     { "id": "p2-s08", "action": "wait", "wait": { "text": "Year" }, "screenshot": "p2-08-data.png" },
     { "id": "p2-s09", "handler": "saveObject", "args": { "name": "$R01" }, "screenshot": "p2-09-saved.png" },

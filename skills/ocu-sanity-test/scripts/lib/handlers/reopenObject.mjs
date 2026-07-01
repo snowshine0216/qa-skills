@@ -22,6 +22,13 @@ function clickSearchResultExpr(name) {
 export async function reopenObject(args, ctx) {
   const run = (a) => ctx.runCommand(a.map(String), { cwd: ctx.runDir })
 
+  // The editor→Library-home transition can lag (a heavier report saves + tears down slowly), leaving
+  // a blank page for a beat. Wait for the home search box to render before filling it, rather than
+  // racing the navigation. Native element wait pierces shadow + retries (~30s), and is a fast no-op
+  // when the box is already present.
+  const appeared = run(['wait', SEARCH_INPUT])
+  if (appeared.status !== 0) return { status: 'fail', actual: 'Library home search box did not appear' }
+
   const filled = run(['fill', SEARCH_INPUT, args.name])
   if (filled.status !== 0) return { status: 'fail', actual: `search box not found: ${filled.stderr}` }
 

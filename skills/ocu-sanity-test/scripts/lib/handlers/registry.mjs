@@ -9,6 +9,7 @@ import { reopenObject } from './reopenObject.mjs'
 import { createBookmark } from './createBookmark.mjs'
 import { ensureLoggedIn } from './ensureLoggedIn.mjs'
 import { createBlankReport } from './createBlankReport.mjs'
+import { selectProject } from './selectProject.mjs'
 import { addObjectToRows } from './addObjectToRows.mjs'
 import { resumeDataRetrieval } from './resumeDataRetrieval.mjs'
 import { biWebLogin } from './biWebLogin.mjs'
@@ -27,6 +28,7 @@ export const HANDLERS = {
   createBookmark,
   ensureLoggedIn,
   createBlankReport,
+  selectProject,
   addObjectToRows,
   resumeDataRetrieval,
   biWebLogin,
