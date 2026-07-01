@@ -149,4 +149,28 @@ describe('resolveFix', () => {
       expect(fix.hops[1].downstream_change).toBeNull()
     })
   })
+
+  // BCIN-8897 live regression: react-object-browser's root PR base branch is "next",
+  // but react-report-editor and web-dossier only have a bare "m2021" branch (no
+  // "next") — confirmed live via `gh api repos/.../branches/next` (404 on
+  // report-editor) and a real merged bump commit on report-editor's "m2021" branch.
+  // Before this fix, releaseLine was propagated verbatim from the root PR's base
+  // branch, so every downstream commitsForPath call queried the wrong branch name and
+  // the hop was permanently misclassified as unmerged.
+  it('cross-repo release-line aliasing: root PR base branch name differs from downstream repos, hop still resolves', () => {
+    const github = fakeGithub()
+    const originalPrView = github.prView
+    github.prView = (repo, number) => ({ ...originalPrView(repo, number), baseRefName: 'next' })
+    const originalCommitsForPath = github.commitsForPath
+    github.commitsForPath = (repo, manifest, branch) => {
+      // Simulate the real 404-tolerant empty result when queried on the wrong branch.
+      if ((repo.endsWith('react-report-editor') || repo.endsWith('web-dossier')) && branch !== 'm2021') return []
+      return originalCommitsForPath(repo, manifest, branch)
+    }
+    const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins: fakeJenkins(true) } })
+    expect(fix.release_line).toBe('m2021')
+    expect(fix.hops[1].merged).toBe(true)
+    expect(fix.hops[2].merged).toBe(true)
+    expect(fix.terminal.war).not.toBeNull()
+  })
 })

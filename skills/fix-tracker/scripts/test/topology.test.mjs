@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { terminalFor, downstreamOf, manifestOf, packageOf, withDiscoveredHop } from '../lib/topology.mjs'
+import { terminalFor, downstreamOf, manifestOf, packageOf, withDiscoveredHop, canonicalReleaseLine, branchFor } from '../lib/topology.mjs'
 
 const TOPO = JSON.parse(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'config', 'topology.json'), 'utf8'),
@@ -33,6 +33,21 @@ describe('downstream / manifest / package lookup', () => {
   it('resolves manifest + package for a module', () => {
     expect(manifestOf(TOPO, 'mstr-modules/react-object-browser')).toBe('production/package.json')
     expect(packageOf(TOPO, 'mstr-modules/react-report-editor')).toBe('@mstr/react-report-editor')
+  })
+})
+
+describe('canonicalReleaseLine (cross-repo branch-name aliasing)', () => {
+  it('reverses an aliased branch name back to the canonical release line', () => {
+    // react-object-browser's mainline branch is called "next", not "m2021" — confirmed
+    // live: react-report-editor/web-dossier have a bare "m2021" branch, object-browser
+    // does not; object-browser has "next", the others don't.
+    expect(canonicalReleaseLine(TOPO, 'mstr-modules/react-object-browser', 'next')).toBe('m2021')
+  })
+})
+
+describe('branchFor (cross-repo branch-name aliasing)', () => {
+  it('returns the repo-specific branch name for a repo with an alias', () => {
+    expect(branchFor(TOPO, 'mstr-modules/react-object-browser', 'm2021')).toBe('next')
   })
 })
 

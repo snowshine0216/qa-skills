@@ -1,5 +1,31 @@
 # TODOS
 
+## fix-tracker — release-line alias table follow-ups (v0.15.31.3)
+
+### Guard against ambiguous reverse-alias lookups
+
+**What:** `canonicalReleaseLine` (`skills/fix-tracker/scripts/lib/topology.mjs`) iterates `release_line_aliases` entries and returns the first canonical key whose per-repo map matches `(repo, branch)`. If a future config ever aliased the same `(repo, branch)` pair under two different canonical release lines, the result would be silently whichever key JS object iteration yields first — not an error — and `resolveTerminal` could then look up the wrong sibling release line's Jenkins jobs.
+
+**Why:** Adversarial review (v0.15.31.3 ship) — not exploitable with today's single-entry alias table, but no guard/test exists to catch it once the table grows past one canonical line.
+
+**Fix:** Add a load-time (or test-time) assertion that no `(repo, branch)` pair appears under more than one canonical key in `release_line_aliases`.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** v0.15.31.3 shipped
+
+### Remove dead `releaseLine` param threaded through sweep.mjs
+
+**What:** `sweep.mjs`'s `processFix` passes `releaseLine: entry.release_line` into `resolveFn`, but `resolveFix` destructures only `{ rootPr, topology, deps }` — the param has been silently ignored since before this fix (release line is always derived internally from the root PR's base branch).
+
+**Why:** Pre-landing review (v0.15.31.3 ship) — not a bug, but dead plumbing that could mislead a future reader into thinking `entry.release_line` drives resolution.
+
+**Fix:** Drop the unused param from the call site, or wire it through as an explicit override if that's ever actually needed.
+
+**Effort:** XS
+**Priority:** P3
+**Depends on:** none
+
 ## BCED-4819 sub-object schema — teach the creator/executor agents to consume it
 
 **Canonical model = matrix.** `output/qa-browser-test/BCED-4819/objects_to_create.json` uses the

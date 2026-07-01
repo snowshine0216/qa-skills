@@ -27,5 +27,10 @@
       "manifest": "production/package.json",
       "downstream": "mstr-modules/react-report-editor"
     }
+  },
+  "release_line_aliases": {
+    "m2021": {
+      "mstr-modules/react-object-browser": "next"
+    }
   }
 }

@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.15.31.3] - 2026-07-01
+
+### Fixed
+- **`fix-tracker` — a fix that had genuinely propagated stayed stuck at "Source Fixed" forever
+  because downstream repos were queried on the wrong branch.** `resolveFix` derived a single
+  `releaseLine` string from the root PR's base branch and reused it verbatim for every repo in
+  the hop chain, but repos in this topology don't share branch names for the same conceptual
+  release line — `react-object-browser`'s mainline branch is `next`, while
+  `react-report-editor`/`web-dossier` only have a bare `m2021` branch (confirmed live:
+  `branches/next` 404s on report-editor, `branches/m2021` 404s on object-browser). The 0.15.31.1
+  fix made that 404 degrade gracefully to an honest "unmerged" state instead of crashing, but the
+  hop was still permanently misclassified — it never found the real bump commit even after it
+  landed. Found tracking `BCIN-8897`: `react-report-editor` merged the exact matching version bump
+  (`@mstr/react-object-browser` `^3.16.71` → `^3.16.73`) within 10 minutes of the root PR, on its
+  own `m2021` branch — `fix-tracker` just never looked there. Added `canonicalReleaseLine` /
+  `branchFor` (`skills/fix-tracker/scripts/lib/topology.mjs`) backed by a new
+  `release_line_aliases` map in `topology.json`, so each repo's own branch name is resolved from a
+  shared canonical release line instead of propagating one repo's branch name into every other
+  repo's lookup.
+
 ## [0.15.31.2] - 2026-07-01
 
 ### Fixed

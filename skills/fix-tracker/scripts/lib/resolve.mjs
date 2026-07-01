@@ -1,6 +1,6 @@
 // skills/fix-tracker/scripts/lib/resolve.mjs
 import { parsePackageVersion, parseDiffDepBump, versionMatch, parseAutoBumpCommitMessage } from './discovery.mjs'
-import { downstreamOf, manifestOf, packageOf, terminalFor } from './topology.mjs'
+import { downstreamOf, manifestOf, packageOf, terminalFor, canonicalReleaseLine, branchFor } from './topology.mjs'
 
 const shortName = (repoFull) => repoFull.split('/').pop()
 const repoFull = (root) => `${root.owner}/${root.repo}`
@@ -10,7 +10,11 @@ export function resolveFix({ rootPr, topology, deps }) {
   const { github, jenkins } = deps
   const rootRepo = repoFull(rootPr)
   const rootView = github.prView(rootRepo, rootPr.number)
-  const releaseLine = rootView.baseRefName
+  // Each repo may name the same conceptual release line differently (e.g.
+  // react-object-browser's mainline is "next", not "m2021" — confirmed live). Resolve
+  // to the canonical name once here so every downstream lookup can translate back to
+  // that repo's own branch name via branchFor.
+  const releaseLine = canonicalReleaseLine(topology, rootRepo, rootView.baseRefName)
 
   const rootHop = buildRootHop(rootRepo, rootPr.number, rootView, topology, github)
   const hops = [rootHop]
@@ -22,8 +26,8 @@ export function resolveFix({ rootPr, topology, deps }) {
   while (cursor) {
     const isTerminal = cursor.repo === topology.terminal.repo
     const hop = isTerminal
-      ? terminalHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github)
-      : aggregatorHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github)
+      ? terminalHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github, topology)
+      : aggregatorHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github, topology)
     hops.push(hop)
     if (!hop.merged) break
     if (isTerminal) break
@@ -55,8 +59,8 @@ function buildRootHop(repo, number, view, topology, github) {
 // number is hardcoded or probed — the diff-based version-match is the sole authority.
 // `kind` stays 'human' (a person authored/merged this hop) even though it is now
 // located via commit history rather than a seeded PR number.
-function aggregatorHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github) {
-  const commits = github.commitsForPath(cursor.repo, cursor.manifest, releaseLine)
+function aggregatorHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github, topology) {
+  const commits = github.commitsForPath(cursor.repo, cursor.manifest, branchFor(topology, cursor.repo, releaseLine))
   const hit = commits.find((c) => {
     const bump = parseDiffDepBump(github.commitDiff(cursor.repo, c.sha), upstreamPkg)
     return bump !== null && versionMatch(bump.to, upstreamVersion)
@@ -76,8 +80,8 @@ function aggregatorHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github
 // The automated terminal hop (web-dossier): found by the auto-bump commit whose `to`
 // equals the upstream (report-editor) published version — version-match is the
 // authority (spec §5.1.2), not "first bump-shaped commit in history".
-function terminalHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github) {
-  const commits = github.commitsForPath(cursor.repo, cursor.manifest, releaseLine)
+function terminalHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github, topology) {
+  const commits = github.commitsForPath(cursor.repo, cursor.manifest, branchFor(topology, cursor.repo, releaseLine))
   const mod = shortName(upstreamPkg)
   const hit = commits.find((c) => {
     const b = parseAutoBumpCommitMessage(c.message, mod)
