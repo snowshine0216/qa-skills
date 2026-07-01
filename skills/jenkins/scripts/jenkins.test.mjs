@@ -99,6 +99,15 @@ describe('parseArgs', () => {
     expect(parseArgs(['jobs', '--view', 'SNOW_JOBS', '--pattern', 'deploy-*']))
       .toMatchObject({ view: 'SNOW_JOBS', pattern: 'deploy-*' })
   })
+
+  it('parses --tree flag (Jenkins tree passthrough for status)', () => {
+    const result = parseArgs(['status', '--job', 'my-job', '--tree', 'builds[number,result,changeSet[items[commitId]]]{0,60}'])
+    expect(result.tree).toBe('builds[number,result,changeSet[items[commitId]]]{0,60}')
+  })
+
+  it('tree defaults to null when omitted', () => {
+    expect(parseArgs(['status', '--job', 'my-job'])).toMatchObject({ tree: null })
+  })
 })
 
 describe('buildJobsPath', () => {

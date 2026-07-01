@@ -807,3 +807,20 @@ merge; see `docs/2026-06-29-qa-reverification-report/items/001-review.md`):
       environment-blind-but-valid-looking header. Surface a note when env is empty.
 - [ ] **`runReproReport` edge fn is 35 lines (P3, style).** Slightly over the 20-line guideline;
       extract the per-scenario read loop into a named helper on a future cleanup pass.
+
+## fix-tracker terminal correlation follow-ups (v0.15.31.2 review notes)
+
+- [ ] **`parseDockerTag` assumes `entries[0]` is the x86/web-dossier image (P1, pre-existing).**
+      In `skills/fix-tracker/scripts/lib/discovery.mjs`, both the JSON-parse and the new regex
+      paths take the first `METRICS_DOCKER` `DOCKER_BUILD_TAG`. Live data has the web-dossier
+      image first, but if `mstr_internal` ever emits `arm64`/`cgr` first, the wrong tag ships.
+      Filter by `DOCKER_BUILD_REPOSITORY === "web-dossier"` instead of blindly taking `[0]`.
+- [ ] **Overloaded `null` from image/war correlation hides why (P2, observability).** `findWarBuild`
+      / `findImageBuildByVersion` return `null` for "not built yet", "outside the 60-build window",
+      and "correlation bug" alike, so `model.mjs` shows Building→Stalled without distinguishing them.
+      Consider a sentinel/reason (`window_miss` vs `no_candidates` vs `version_mismatch`) and a
+      debug log, so a stuck fix points at the right stage.
+- [ ] **`resolveTerminal` skips the image when the war version is `BUILD_TAG`-sourced (P2).** A war
+      build with only `BUILD_TAG` (config drift, `warVersionSource==='build_tag'`) yields a
+      non-real version; the image version-match then can't succeed and the drift signal is dropped.
+      Surface the drift on the card rather than silently reporting `image: null`.

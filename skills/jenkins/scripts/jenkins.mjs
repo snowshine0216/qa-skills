@@ -51,6 +51,7 @@ export function parseArgs(argv) {
     pattern: null,
     params: null,
     tail: null,
+    tree: null,
     view: null,
     download: null,
     failOnFailures: false,
@@ -69,6 +70,7 @@ export function parseArgs(argv) {
     if (arg === '--pattern') { result.pattern = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--params') { result.params = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--tail') { result.tail = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--tree') { result.tree = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--view') { result.view = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--last') { result.last = true; i += 1; continue }
     if (arg === '--download') { result.download = argv[i + 1] ?? null; i += 2; continue }
@@ -121,7 +123,7 @@ function usage() {
   return `Usage:
   jenkins.mjs --ci <label> jobs [--pattern <glob>] [--view <name>] [--fail-on-failures]
   jenkins.mjs --ci <label> build --job <jobName> [--params '<json>']
-  jenkins.mjs --ci <label> status --job <jobName> [--build <number>] [--last]
+  jenkins.mjs --ci <label> status --job <jobName> [--build <number>] [--last] [--tree <expr>]
   jenkins.mjs --ci <label> console --job <jobName> [--build <number>] [--last] [--tail <lines>]
   jenkins.mjs --ci <label> stop --job <jobName> --build <number>
   jenkins.mjs --ci <label> queue
@@ -228,7 +230,13 @@ async function main() {
   if (opts.command === 'status') {
     if (!opts.job) { console.error(usage()); process.exit(1) }
     if (!opts.build && !opts.last) {
-      const data = await requestJson(url, auth, `/job/${encodeURIComponent(opts.job)}/api/json?tree=name,url,color,lastBuild[number,result,timestamp,duration,building]`)
+      // --tree overrides the default job summary so callers can pull richer job-level
+      // data (e.g. builds[...] with changeSets for commit correlation). Jenkins tree
+      // syntax uses [],{} which are valid unencoded in the query string, matching the
+      // default below. `||` (not `??`) so an empty --tree "" also falls back to the
+      // summary rather than sending `?tree=` (which returns a bare, useless object).
+      const tree = opts.tree || 'name,url,color,lastBuild[number,result,timestamp,duration,building]'
+      const data = await requestJson(url, auth, `/job/${encodeURIComponent(opts.job)}/api/json?tree=${tree}`)
       console.log(JSON.stringify(data, null, 2))
       return
     }

@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { correlateBuild, findWarBuild, findImageBuild } from '../lib/jenkins.mjs'
+import { correlateBuild, correlateBuildByVersion, findWarBuild, findImageBuildByVersion } from '../lib/jenkins.mjs'
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const read = (f) => readFileSync(join(FIX, f), 'utf8')
@@ -45,15 +45,53 @@ describe('findWarBuild', () => {
   })
 })
 
-describe('findImageBuild', () => {
-  it('correlates the image build then extracts the docker tag (real mstr_internal shape: METRICS_DOCKER param)', () => {
+describe('correlateBuildByVersion (image job — matched by APPLICATION_VERSION, not commit)', () => {
+  it('picks the build whose APPLICATION_VERSION equals the war version', () => {
+    const builds = JSON.parse(read('image-builds.json'))
+    expect(correlateBuildByVersion(builds, '11.6.0700.01413')).toEqual({ number: 26565, result: 'SUCCESS' })
+  })
+  it('returns null when no build carries that version within the window', () => {
+    const builds = JSON.parse(read('image-builds.json'))
+    expect(correlateBuildByVersion(builds, '11.6.0700.99999')).toBeNull()
+  })
+
+  it('returns null for a null/empty version instead of matching a versionless build', () => {
+    // A build with no APPLICATION_VERSION parses to value===null; correlating on null
+    // must NOT match it (would falsely report an image for a war with no real version).
+    const builds = { builds: [{ number: 10, result: 'SUCCESS' }] }
+    expect(correlateBuildByVersion(builds, null)).toBeNull()
+    expect(correlateBuildByVersion(builds, '')).toBeNull()
+  })
+
+  it('picks the newest build when a version was retried (newer SUCCESS beats older FAILURE)', () => {
+    const av = (v) => [{ _class: 'hudson.model.ParametersAction', parameters: [{ name: 'APPLICATION_VERSION', value: v }] }]
+    const builds = { builds: [
+      { number: 100, result: 'FAILURE', actions: av('11.6.0700.01500') },
+      { number: 105, result: 'SUCCESS', actions: av('11.6.0700.01500') },
+    ] }
+    expect(correlateBuildByVersion(builds, '11.6.0700.01500')).toEqual({ number: 105, result: 'SUCCESS' })
+  })
+})
+
+describe('findImageBuildByVersion', () => {
+  it('locates the image build by APPLICATION_VERSION match then extracts the docker tag (METRICS_DOCKER param)', () => {
     const run = (args) => {
       const s = args.join(' ')
-      if (s.includes('changeSet')) return read('stage1-dev-builds.json')
-      if (s.includes('/api/json')) return read('docker-build.json')
+      // version-match query pulls parameters, not changeSet
+      if (s.includes('parameters')) return read('image-builds.json')
+      if (s.includes('--build')) return read('docker-build.json')
       throw new Error(`unexpected jenkins call: ${s}`)
     }
-    const r = findImageBuild('container-web-dossier-.-m2021-.-stage-1-docker', '6be12ea0', 60, run)
-    expect(r).toEqual({ number: 842, result: 'SUCCESS', dockerTag: 'm2021-.-11.6.0700.01413' })
+    const r = findImageBuildByVersion('container-web-dossier-.-m2021-.-stage-1-docker', '11.6.0700.01413', 60, run)
+    expect(r).toEqual({ number: 26565, result: 'SUCCESS', dockerTag: 'm2021-.-11.6.0700.01413' })
+  })
+
+  it('returns null when no image build matches the war version', () => {
+    const run = (args) => {
+      const s = args.join(' ')
+      if (s.includes('parameters')) return read('image-builds.json')
+      throw new Error(`unexpected jenkins call: ${s}`)
+    }
+    expect(findImageBuildByVersion('container-web-dossier-.-m2021-.-stage-1-docker', '11.6.0700.99999', 60, run)).toBeNull()
   })
 })

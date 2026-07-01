@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.15.31.2] - 2026-07-01
+
+### Fixed
+- **`fix-tracker` — the terminal war/image build correlation was fully broken; fixes never
+  showed as Built.** Three defects, found tracking `BCIN-8897` (see
+  [ADR 0011 → Correction](docs/adr/0011-fix-tracker-terminal-versions-from-build-env-not-artifacts.md)):
+  - The shared `skills/jenkins/scripts/jenkins.mjs` CLI had **no `--tree` flag**, so
+    `status --job … --tree 'builds[…]'` silently fell through to the hardcoded job-summary
+    tree (no `builds` array). Correlation always saw an empty list → war/image **always
+    `null`** even when the build existed. Added a `--tree` passthrough to the job-level
+    `status` command (empty `--tree` still falls back to the summary).
+  - The **image** job (`container-web-dossier-…-docker`) can't be correlated by the
+    web-dossier commit — its `changeSet` tracks `artifacts_info`, not web-dossier source.
+    It's now matched by **`APPLICATION_VERSION` equality** against the war build's version
+    (`correlateBuildByVersion` / `findImageBuildByVersion`; newest build wins on a retry, and
+    a null/empty version never matches a versionless build).
+  - `parseDockerTag` broke on the live `METRICS_DOCKER` value, which ships trailing ANSI
+    escape residue (`\x1b[0m`) that makes `JSON.parse` throw; it now regex-extracts
+    `DOCKER_BUILD_TAG` on parse failure.
+
 ## [0.15.31.1] - 2026-07-01
 
 ### Fixed

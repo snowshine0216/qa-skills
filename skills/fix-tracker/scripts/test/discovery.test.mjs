@@ -102,6 +102,18 @@ describe('parseDockerTag (§13 open item — resolved against live mstr_internal
     const b = { number: 511, result: 'SUCCESS', displayName: '#511 web-dossier:m2021-11.6.0700.12345' }
     expect(parseDockerTag(JSON.stringify(b))).toBe('m2021-11.6.0700.12345')
   })
+  it('extracts DOCKER_BUILD_TAG even when METRICS_DOCKER carries ANSI escape residue that breaks JSON.parse', () => {
+    // Live mstr_internal image builds ship METRICS_DOCKER with a trailing ANSI reset
+    // (\x1b[0m) before the closing ] — valid-looking but unparseable JSON. The tag must
+    // still be recovered rather than silently lost (which would leave a Built fix stuck).
+    const b = {
+      number: 26567, result: 'SUCCESS',
+      actions: [{ _class: 'hudson.model.ParametersAction', parameters: [
+        { name: 'METRICS_DOCKER', value: '[{"DOCKER_BUILD_REPOSITORY":"web-dossier","DOCKER_BUILD_TAG":"m2021-.-11.6.0700.01415","DOCKER_BUILD_STATUS":"PASS"}[0m]' },
+      ] }],
+    }
+    expect(parseDockerTag(JSON.stringify(b))).toBe('m2021-.-11.6.0700.01415')
+  })
   it('returns null when no tag is discoverable', () => {
     expect(parseDockerTag(JSON.stringify({ number: 1, result: 'SUCCESS' }))).toBeNull()
   })

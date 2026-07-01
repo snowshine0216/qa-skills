@@ -44,9 +44,15 @@ the original placeholder shape: `APPLICATION_VERSION` and the docker tag
 (no EnvInject `injectedEnvVars` sub-API on these jobs — it 404s). Both parsers in
 `discovery.mjs` read the real shape first and keep the legacy `envMap`/`displayName`
 shapes as a documented fallback. `WINDOW_DEFAULT = 60` was confirmed generous against
-observed build-batching (~1-9 commits/build) and left unchanged. Extending the shared
-`skills/jenkins/scripts/jenkins.mjs` CLI with a `--tree` passthrough remains a documented
-live-wiring follow-up, not a blocker.
+observed build-batching (~1-9 commits/build) and left unchanged.
+
+The first live run (BCIN-8897) wired and corrected the terminal reader — see
+[ADR 0011 → *Correction*](../../docs/adr/0011-fix-tracker-terminal-versions-from-build-env-not-artifacts.md):
+the shared `jenkins.mjs` CLI now supports the `--tree` passthrough (was silently dropped,
+so no builds were ever fetched); the **image** build is correlated by `APPLICATION_VERSION`
+equality-match against the war version (its `changeSet` tracks `artifacts_info`, not
+web-dossier, so commit-correlation is impossible); and `parseDockerTag` tolerates the
+ANSI-escape residue in the live `METRICS_DOCKER` value.
 
 ## Telemetry (run last)
 

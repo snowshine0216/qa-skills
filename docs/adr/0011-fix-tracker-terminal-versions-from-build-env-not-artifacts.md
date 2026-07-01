@@ -76,3 +76,39 @@ verified against the live `web-dossier-.-m2021-.-stage-1-dev` job and
 - **"Built" is deliberately conjunctive.** A fix whose war built but whose image
   has not is **Building**, not Built — because the shippable unit is the image.
   Gating on the war alone was considered and rejected for that reason.
+
+## Correction (2026-07-01, first live run against `mstr_internal`)
+
+Tracking `BCIN-8897` end-to-end exposed three defects in the terminal reader. The
+war-side model above holds; the **image-side correlation assumption did not**, and two
+plumbing bugs blocked correlation entirely. Fixed together:
+
+- **`--tree` was silently dropped.** The shared `skills/jenkins/scripts/jenkins.mjs` CLI
+  had no `--tree` flag, so `status --job … --tree 'builds[…]'` fell through to the
+  hardcoded job-summary tree (`lastBuild` only, no `builds` array). `correlateBuild` thus
+  always saw an empty list → war/image **always** `null`, even when the build existed
+  (the war build for `BCIN-8897` was `#33951 SUCCESS`, version `11.6.0700.01415`, present
+  the whole time). Fixed by adding a `--tree` passthrough to the shared CLI's job-level
+  `status`. This resolves the spec-§13 "`--tree` passthrough" follow-up.
+- **The image job cannot be correlated by the web-dossier commit.** Contrary to the
+  decision above, the `container-web-dossier-.-<release>-.-stage-1-docker` job's
+  `changeSet` tracks its *own* SCM (`update artifacts_info.json file …` commits), **not**
+  web-dossier source — the web-dossier merge commit appears in neither its `changeSet`
+  nor its `COMMIT_IDS`/`APPLICATION_COMMIT_HASH` params. It **cannot** be found by commit.
+  It **can** be found by version: the war and image builds of the same web-dossier build
+  share `APPLICATION_VERSION`. So the image is now located by **`APPLICATION_VERSION`
+  equality-match against the war build's version** (`correlateBuildByVersion` /
+  `findImageBuildByVersion`) — the same version-equality-match used across the fix chain,
+  and consistent with this skill's "never parse/order versions" rule. Consequence: image
+  resolution now **depends on** the war build resolving first (no war version → no image
+  lookup). The war side is unchanged (still merge-commit-in-`changeSet`, confirmed
+  working). For `BCIN-8897`: war `11.6.0700.01415` → image `#26567 SUCCESS`, docker tag
+  `m2021-.-11.6.0700.01415`.
+- **The docker tag resolves the §13 open item, but the value is ANSI-polluted.**
+  `METRICS_DOCKER[0].DOCKER_BUILD_TAG` is the tag (e.g. `m2021-.-11.6.0700.01415`), but the
+  live `METRICS_DOCKER` JSON string ships with a trailing ANSI reset (`\x1b[0m`) before the
+  closing `]`, so `JSON.parse` throws and the tag was silently lost. `parseDockerTag` now
+  prefers a clean parse and falls back to a regex extraction of the first
+  `DOCKER_BUILD_TAG`, tolerant of that pollution. The war-side `APPLICATION_VERSION` comes
+  from the build's `ParametersAction` (not `injectedEnvVars`, which 404s), closing the
+  other §13 open item.

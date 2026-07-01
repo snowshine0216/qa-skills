@@ -98,7 +98,13 @@ function resolveTerminal(hops, topology, releaseLine, jenkins) {
   if (!term || !wdHop || !wdHop.merged) return empty
   const commit = wdHop.downstream_change.ref
   const war = jenkins.findWarBuild(term.war_job, commit)
-  const image = jenkins.findImageBuild(term.image_job, commit)
+  // The image job's changeSet tracks artifacts_info, not web-dossier source, so it can't
+  // be correlated by the web-dossier commit. Its APPLICATION_VERSION matches the war's, so
+  // once the war build (and its version) is known, the image is found by that version. No
+  // war → no known version → no image to look for yet.
+  const image = war?.warVersion
+    ? jenkins.findImageBuildByVersion(term.image_job, war.warVersion)
+    : null
   // B6: `since` = the web-dossier bump's merged_at, so model.mjs can tell a stuck
   // build (bumped, no war/image result within autoStallHours) from one that's
   // simply still within its normal build window.

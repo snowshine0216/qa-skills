@@ -50,7 +50,9 @@ function fakeGithub(overrides = {}) {
 function fakeJenkins(built = false) {
   return {
     findWarBuild: () => built ? { number: 842, result: 'SUCCESS', warVersion: '11.6.0700.12345' } : null,
-    findImageBuild: () => built ? { number: 842, result: 'SUCCESS', dockerTag: 'm2021-11.6.0700.12345' } : null,
+    // image is located by the war's version (not a commit); assert the resolver forwards it
+    findImageBuildByVersion: (job, version) =>
+      built && version === '11.6.0700.12345' ? { number: 843, result: 'SUCCESS', dockerTag: 'm2021-11.6.0700.12345' } : null,
   }
 }
 

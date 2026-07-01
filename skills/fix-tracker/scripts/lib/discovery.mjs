@@ -93,11 +93,16 @@ export function parseDockerTag(dockerBuildJson) {
   const b = typeof dockerBuildJson === 'string' ? JSON.parse(dockerBuildJson) : dockerBuildJson
   const metricsDocker = buildParameters(b).METRICS_DOCKER
   if (metricsDocker) {
+    // METRICS_DOCKER is a JSON array string, but live image builds ship it with ANSI
+    // escape residue (a trailing `\x1b[0m` before the closing `]`) that makes JSON.parse
+    // throw. Prefer a clean parse (exact entries[0]); on failure, extract the first
+    // DOCKER_BUILD_TAG directly with a regex, which is tolerant of that pollution.
     try {
-      const entries = JSON.parse(metricsDocker)
-      const tag = entries[0]?.DOCKER_BUILD_TAG
+      const tag = JSON.parse(metricsDocker)[0]?.DOCKER_BUILD_TAG
       if (tag) return tag
-    } catch { /* fall through to legacy shapes */ }
+    } catch { /* polluted JSON — fall through to regex extraction */ }
+    const m = metricsDocker.match(/"DOCKER_BUILD_TAG"\s*:\s*"([^"]+)"/)
+    if (m) return m[1]
   }
   const fromDesc = b.description?.match(/tag:\s*\S+:(\S+)/)
   if (fromDesc) return fromDesc[1]

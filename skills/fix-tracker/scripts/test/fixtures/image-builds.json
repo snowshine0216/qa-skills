@@ -1,0 +1,7 @@
+{
+  "builds": [
+    { "number": 26567, "result": "SUCCESS", "actions": [{ "_class": "hudson.model.ParametersAction", "parameters": [{ "name": "APPLICATION_VERSION", "value": "11.6.0700.01415" }] }] },
+    { "number": 26566, "result": "SUCCESS", "actions": [{ "_class": "hudson.model.ParametersAction", "parameters": [{ "name": "APPLICATION_VERSION", "value": "11.6.0700.01414" }] }] },
+    { "number": 26565, "result": "SUCCESS", "actions": [{ "_class": "hudson.model.ParametersAction", "parameters": [{ "name": "APPLICATION_VERSION", "value": "11.6.0700.01413" }] }] }
+  ]
+}
