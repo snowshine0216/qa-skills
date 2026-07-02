@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.31.4] - 2026-07-02
+
+### Fixed
+- **`fix-tracker` — a genuinely-merged hop could still misresolve as unmerged on a hot terminal repo.** `commitsForPath` (`skills/fix-tracker/scripts/lib/github.mjs`) called `gh api repos/.../commits?path=...&sha=...` with no `per_page`, silently defaulting to GitHub's 30-result page with no pagination. `web-dossier`'s `production/src/react/package.json` is bumped by many unrelated upstream packages, so an older-but-still-valid auto-bump commit can scroll past page 1 before a hop is ever checked. Found re-verifying the 0.15.31.3 fix live against `BCIN-8897`: the `web-dossier` hop flipped between merged/unmerged across two runs minutes apart, and the target commit was confirmed present at `per_page=100` but absent from the default 30-result page. Requests `per_page=100` explicitly.
+
 ## [0.15.31.3] - 2026-07-01
 
 ### Fixed

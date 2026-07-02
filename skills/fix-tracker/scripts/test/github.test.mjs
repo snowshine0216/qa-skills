@@ -188,6 +188,18 @@ describe('commitsForPath', () => {
     }
     expect(() => commitsForPath('mstr-modules/react-report-editor', 'production/package.json', 'fix-(HTTP 404)-x', run)).toThrow('Command failed')
   })
+
+  // Live regression: `gh api` defaults to 30 results/page with no pagination. web-dossier's
+  // production/src/react/package.json is bumped by many unrelated upstream packages, so an
+  // older-but-still-valid bump commit can scroll past page 1 before this hop is ever
+  // checked, misclassifying a genuinely-merged hop as unmerged (confirmed live: BCIN-8897's
+  // report-editor->web-dossier bump commit was absent from the default 30-result page but
+  // present at per_page=100). Request a larger page explicitly.
+  it('requests a page larger than gh\'s 30-result default (per_page=100)', () => {
+    const run = fakeRunner({ 'commits?path': '[]' })
+    commitsForPath('mstr-kiai/web-dossier', 'production/src/react/package.json', 'm2021', run)
+    expect(run.calls[0].args.join(' ')).toContain('per_page=100')
+  })
 })
 
 describe('commitDiff (B2 — Option A: version-match commit-history walk, no hardcoded PR number)', () => {

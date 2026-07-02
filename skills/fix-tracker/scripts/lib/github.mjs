@@ -73,7 +73,11 @@ function repoIsAccessible(repo, run) {
 export function commitsForPath(repo, path, sha, run = defaultRunner) {
   let out
   try {
-    out = run('gh', ['api', `repos/${repo}/commits?path=${encodeURIComponent(path)}&sha=${sha}`])
+    // gh api defaults to 30 results/page with no pagination. A hot terminal repo (many
+    // unrelated upstream packages bumping the same manifest) can scroll an
+    // older-but-still-valid bump commit past page 1 before this hop is ever checked —
+    // request a larger page explicitly rather than paginate.
+    out = run('gh', ['api', `repos/${repo}/commits?path=${encodeURIComponent(path)}&sha=${sha}&per_page=100`])
   } catch (err) {
     if (isNotFound(err) && repoIsAccessible(repo, run)) return []
     throw err
