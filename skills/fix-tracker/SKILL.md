@@ -35,6 +35,18 @@ war + image versions come from **Jenkins build env across two correlated jobs** 
 when both the war job (`APPLICATION_VERSION`, fallback `BUILD_TAG`) and the x86 image job
 (docker tag) whose `changeSet` contains the web-dossier merge commit report `SUCCESS`.
 
+Jenkins keeps only ~30 recent builds per job, so the build that first carried a fix is often
+already discarded when a sweep runs. When war changeSet-correlation misses, `resolveTerminal`
+falls back to **git ancestry** — the earliest surviving build whose `lastBuiltRevision`
+descends from the merge commit (`gh compare … behind_by == 0`), marked
+`warCorrelation: 'ancestry'`. The image job checks out `container-web-dossier` (no web-dossier
+revision to ancestry-test), so the image is bridged **version→version**: the earliest surviving
+image whose `APPLICATION_VERSION` equals a fix-containing surviving war build
+(`imageCorrelation: 'ancestry'`). `commitContains` retries transient compare 404s (secondary
+rate limiting) so the ancestry scan doesn't false-negative. `stickyTerminal` keeps an
+already-seen war/image from regressing to `null` on a later sweep. See
+[ADR 0011 → Correction 2026-07-02](../../docs/adr/0011-fix-tracker-terminal-versions-from-build-env-not-artifacts.md).
+
 ## Open items (§13)
 
 Live capture against `mstr_internal` (Task 12, see

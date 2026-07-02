@@ -56,6 +56,55 @@ export function findWarBuild(job, commitSha, windowN = WINDOW_DEFAULT, run = def
   return { ...matched, warVersion: value, warVersionSource: source }
 }
 
+// Pure: flatten surviving builds into ancestry-correlation rows, sorted lowest-number
+// first (the earliest surviving build that contains a fix is the one to report). gitSha is
+// the built web-dossier revision (hudson.plugins.git.util.BuildData.lastBuiltRevision.SHA1);
+// warVersion/warVersionSource reuse parseApplicationVersion so the version's real provenance
+// (params/envMap/build_tag) is preserved even when the build is located by ancestry.
+export function warBuildRows(buildsJson) {
+  const builds = [...(buildsJson.builds ?? [])].sort((a, b) => a.number - b.number)
+  return builds.map((b) => {
+    const { value, source } = parseApplicationVersion(JSON.stringify(b))
+    return {
+      number: b.number,
+      result: b.result ?? null,
+      gitSha: (b.actions ?? []).find((a) => a?.lastBuiltRevision?.SHA1)?.lastBuiltRevision?.SHA1 ?? null,
+      warVersion: value,
+      warVersionSource: source,
+    }
+  })
+}
+
+// Effect: fetch the surviving war builds with their built revision + version, so resolve.mjs
+// can git-ancestry-correlate a fix whose exact build has been discarded (BCIN-8897). Jenkins'
+// lazy build list caps this at ~the retained recent builds regardless of windowN — that is
+// exactly the surviving set we can still test for ancestry.
+export function listWarBuilds(job, windowN = WINDOW_DEFAULT, run = defaultJenkinsRunner) {
+  const buildsJson = JSON.parse(run(['status', '--job', job,
+    '--tree', `builds[number,result,actions[lastBuiltRevision[SHA1],parameters[name,value]]]{0,${windowN}}`]))
+  return warBuildRows(buildsJson)
+}
+
+// Pure: surviving image builds as {number, result, version}, lowest-number first. The image
+// job has no usable web-dossier revision (it checks out container-web-dossier), so ancestry
+// is bridged version→version: an image "contains the fix" iff its APPLICATION_VERSION equals
+// a surviving war build that ancestry-confirms the fix (see resolve.mjs).
+export function imageBuildRows(buildsJson) {
+  const builds = [...(buildsJson.builds ?? [])].sort((a, b) => a.number - b.number)
+  return builds.map((b) => ({
+    number: b.number,
+    result: b.result ?? null,
+    version: parseApplicationVersion(JSON.stringify(b)).value,
+  }))
+}
+
+// Effect: fetch the surviving image builds with their version for the war-version bridge.
+export function listImageBuilds(job, windowN = WINDOW_DEFAULT, run = defaultJenkinsRunner) {
+  const buildsJson = JSON.parse(run(['status', '--job', job,
+    '--tree', `builds[number,result,actions[parameters[name,value]]]{0,${windowN}}`]))
+  return imageBuildRows(buildsJson)
+}
+
 // Effect: locate the image build by APPLICATION_VERSION match (see correlateBuildByVersion
 // for why version, not commit), then read its docker tag. Pull each build's parameters so
 // the version is available for matching.

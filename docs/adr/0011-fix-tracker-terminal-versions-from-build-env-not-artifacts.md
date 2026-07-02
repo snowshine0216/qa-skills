@@ -112,3 +112,55 @@ plumbing bugs blocked correlation entirely. Fixed together:
   `DOCKER_BUILD_TAG`, tolerant of that pollution. The war-side `APPLICATION_VERSION` comes
   from the build's `ParametersAction` (not `injectedEnvVars`, which 404s), closing the
   other §13 open item.
+
+## Correction (2026-07-02, second live run against `mstr_internal` — build retention)
+
+Re-tracking `BCIN-8897` a day later exposed that the war-side model — "the first build
+whose `changeSet` contains the web-dossier merge commit" — is **not durable against
+Jenkins' build-discarder**, and that the `WINDOW_DEFAULT` window is a red herring:
+
+- **The war job keeps only ~30 recent builds + `firstBuild`.** `web-dossier-.-m2021-.-stage-1-dev`
+  reports `firstBuild: 6054`, `lastBuild: 33970`, but every build between `firstBuild` and the
+  most recent ~30 is `404` — discarded. The build that first carried `BCIN-8897` (`#33929`,
+  `APPLICATION_VERSION 11.6.0700.01312`) had aged out, and a discarded build's `changeSet` does
+  **not** migrate to a surviving build, so `findWarBuild` returned `null` permanently.
+- **`WINDOW_DEFAULT` cannot help.** `builds[…]{0,N}` is served from Jenkins' *lazy* build list,
+  which exposes only ~30 recent records plus `firstBuild` regardless of `N` — measured: `{0,30}`
+  returns 30 builds, `{0,60}`/`{0,100}`/`{0,200}` all return the same 31 (the newest 30 +
+  `firstBuild`). The earlier "`{0,60}` returned builds spanning the whole history" observation was
+  this lazy head+tail behavior, not a `--tree` range bug. No window value reaches a discarded build.
+- **Fix (war): a git-ancestry fallback.** Because the merge commit lives permanently in the
+  branch, any surviving build whose built revision (`lastBuiltRevision.SHA1`) descends from it
+  still contains the fix. When `findWarBuild` (changeSet) misses, `resolveTerminal` reads each
+  surviving build's `{gitSha, result, warVersion}` via `listWarBuilds` (`jenkins.mjs`) and uses
+  `commitContains` (`github.mjs`, `gh compare base…head → behind_by == 0`) to pick the **earliest
+  surviving build that contains the merge commit**. Self-healing — as builds age out it reports
+  the next surviving one — and marked `warCorrelation: 'ancestry'` (the version stays a real
+  `APPLICATION_VERSION`, so `warVersionSource` keeps its true `params` provenance). For
+  `BCIN-8897`/object-browser#457: war recovered as `#33942 11.6.0700.01379 SUCCESS`.
+- **Fix (image): a version→version ancestry bridge.** The
+  `container-web-dossier-.-<release>-.-stage-1-docker` job checks out `container-web-dossier`
+  (confirmed via `remoteUrls`), so its `lastBuiltRevision` / `APPLICATION_COMMIT_HASH` /
+  `COMMIT_IDS` are container-repo commits — there is **no** web-dossier revision to ancestry-test
+  directly. But an image build's `APPLICATION_VERSION` equals the war version it packaged, so an
+  image "contains the fix" iff its version equals a surviving war build that ancestry-confirms the
+  fix. When the exact war-version image has aged out, `resolveTerminal` bridges: the earliest
+  surviving image (`listImageBuilds`) whose version matches a fix-containing war build, marked
+  `imageCorrelation: 'ancestry'`. For `BCIN-8897`/object-browser#457: image recovered as
+  `#26596 11.6.0700.01444 SUCCESS` → card is **Built**, not Stalled. (Supersedes the earlier
+  "image is genuinely retention-limited — no code fix" note: it *is* recoverable via the war
+  bridge, as long as some surviving image maps to a fix-containing surviving war.)
+- **Fix (correctness of the ancestry check itself): retry transient compare 404s.** GitHub's
+  `compare` endpoint intermittently returns `404` under secondary rate limiting even when both
+  commits exist and the base IS an ancestor (the identical call alternately 404'd and returned
+  `behind_by: 0` in live testing). A genuine "not contained" is a `200` with `behind_by > 0`,
+  never a 404 — so `commitContains` now **retries a not-found with backoff** and only concludes
+  `false` on a persistent 404 in an accessible repo. Without this the ancestry scan produced
+  false negatives (it reported newer builds as *not* containing the fix, which is what first made
+  object-browser#457 look un-buildable even though the merge commit is an ancestor of `m2021`
+  HEAD, `behind_by 0`).
+- **Fix (defense-in-depth): sticky terminal.** A non-Built fix is re-resolved every sweep, and a
+  build can be discarded *between* sweeps, so a war/image already seen could flip back to `null`.
+  `stickyTerminal` (`sweep.mjs`) carries a cached non-null war/image across a re-resolve — a
+  cached value wins, both preventing null-erasure and keeping the reported (first-seen) version
+  stable as builds age out.

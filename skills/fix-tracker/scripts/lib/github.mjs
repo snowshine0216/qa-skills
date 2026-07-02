@@ -95,3 +95,43 @@ export function commitDiff(repo, sha, run = defaultRunner) {
   return run('gh', ['api', `repos/${repo}/commits/${sha}`,
     '-H', 'Accept: application/vnd.github.v3.diff'])
 }
+
+// Synchronous sleep for the retry backoff below (execFileSync is sync). Default to a real
+// spin-free wait; tests inject a no-op to stay instant.
+function defaultSleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+// Effect: is `ancestor` contained in `descendant`'s history (i.e. an ancestor of it)?
+// Powers the retention-robust terminal fallback (BCIN-8897): Jenkins discards the build that
+// first carried a fix, so commit-in-changeSet correlation misses it — but the merge commit
+// lives forever in the branch, so any surviving build whose built revision descends from it
+// still contains the fix. The compare API's `base...head` reports `behind_by` = commits the
+// base has that head lacks; behind_by === 0 means head contains everything in base, i.e.
+// base is an ancestor of (or identical to) head.
+//
+// CRITICAL: a genuine "not contained" is a 200 with behind_by > 0, NOT a 404 — the compare
+// endpoint returns 200 even for fully-diverged histories. A 404 therefore means either a
+// truly-absent revision (rare for a real build SHA) OR a TRANSIENT secondary-rate-limit hit,
+// which GitHub returns intermittently under rapid calls (confirmed live: the same
+// `base...head` alternately 404'd and returned behind_by:0). Swallowing that transient 404 as
+// "not contained" would make the ancestry correlation miss builds that DO carry the fix, so
+// we RETRY a not-found with backoff before concluding false; only a persistent 404 in an
+// accessible repo (revision genuinely gone) resolves to false.
+export function commitContains(repo, ancestor, descendant, run = defaultRunner, sleep = defaultSleep) {
+  if (ancestor === descendant) return true
+  const attempts = 3
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return JSON.parse(run('gh', ['api', `repos/${repo}/compare/${ancestor}...${descendant}`])).behind_by === 0
+    } catch (err) {
+      if (!isNotFound(err)) throw err
+      if (i < attempts - 1) { sleep(500 * (i + 1)); continue }
+      // Retries exhausted: a persistent not-found in an accessible repo means the revision is
+      // genuinely gone (unverifiable → false); an inaccessible repo is a real access failure.
+      if (repoIsAccessible(repo, run)) return false
+      throw err
+    }
+  }
+  return false
+}

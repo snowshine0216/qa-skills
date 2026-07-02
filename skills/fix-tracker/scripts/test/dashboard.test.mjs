@@ -121,4 +121,37 @@ describe('dashboard.html inline script — HTML escaping', () => {
     const { elements } = await runDashboardScript(snapshot)
     expect(elements['shipped-body'].innerHTML).toContain('none')
   })
+
+  // The terminal war/image build number + version are the whole point of the tracker but
+  // card() never printed them — only the hop trail. Surface them on the card.
+  it('renders the terminal war + image build numbers and versions', async () => {
+    const snapshot = {
+      fixes: [{
+        key: 'BCIN-8897',
+        column: 'built',
+        hops: [{ repo: 'mstr-modules/react-object-browser', published_version: '3.16.73' }],
+        terminal: {
+          war: { number: 33942, result: 'SUCCESS', warVersion: '11.6.0700.01379', warCorrelation: 'ancestry' },
+          image: { number: 26596, result: 'SUCCESS', dockerTag: 'm2021-.-11.6.0700.01444', imageCorrelation: 'ancestry' },
+        },
+      }],
+    }
+    const { elements } = await runDashboardScript(snapshot)
+    const html = elements.board.innerHTML
+    expect(html).toContain('33942')
+    expect(html).toContain('11.6.0700.01379')
+    expect(html).toContain('26596')
+    expect(html).toContain('m2021-.-11.6.0700.01444')
+  })
+
+  it('escapes terminal version/tag strings (defense in depth)', async () => {
+    const snapshot = {
+      fixes: [{
+        key: 'BCIN-1', column: 'built', hops: [],
+        terminal: { war: { number: 1, result: 'SUCCESS', warVersion: '<b>v</b>' }, image: null },
+      }],
+    }
+    const { elements } = await runDashboardScript(snapshot)
+    expect(elements.board.innerHTML).not.toContain('<b>v</b>')
+  })
 })

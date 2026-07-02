@@ -36,7 +36,7 @@ export function resolveFix({ rootPr, topology, deps }) {
     cursor = downstreamOf(topology, cursor.repo)
   }
 
-  const terminal = resolveTerminal(hops, topology, releaseLine, jenkins)
+  const terminal = resolveTerminal(hops, topology, releaseLine, jenkins, github)
   return { rootPr, release_line: releaseLine, hops, terminal, resolved_at: new Date().toISOString() }
 }
 
@@ -95,22 +95,55 @@ function terminalHop(cursor, upstreamPkg, upstreamVersion, releaseLine, github, 
   }
 }
 
-function resolveTerminal(hops, topology, releaseLine, jenkins) {
+function resolveTerminal(hops, topology, releaseLine, jenkins, github) {
   const wdHop = hops.find((h) => h.repo === topology.terminal.repo)
   const term = terminalFor(topology, releaseLine)
   const empty = { war: null, image: null, seen: false, since: null }
   if (!term || !wdHop || !wdHop.merged) return empty
   const commit = wdHop.downstream_change.ref
-  const war = jenkins.findWarBuild(term.war_job, commit)
-  // The image job's changeSet tracks artifacts_info, not web-dossier source, so it can't
-  // be correlated by the web-dossier commit. Its APPLICATION_VERSION matches the war's, so
-  // once the war build (and its version) is known, the image is found by that version. No
-  // war → no known version → no image to look for yet.
-  const image = war?.warVersion
-    ? jenkins.findImageBuildByVersion(term.image_job, war.warVersion)
-    : null
-  // B6: `since` = the web-dossier bump's merged_at, so model.mjs can tell a stuck
-  // build (bumped, no war/image result within autoStallHours) from one that's
-  // simply still within its normal build window.
-  return { war, image, seen: true, since: wdHop.merged_at }
+
+  // Retention fallback (BCIN-8897): Jenkins' build-discarder keeps only ~30 recent builds, so
+  // the build that first carried the fix is often already gone when a sweep runs and changeSet
+  // correlation misses it. The merge commit lives permanently in the branch, so a surviving
+  // build whose built revision descends from it still contains the fix. `contains` is memoized
+  // (compare calls are the expensive part, shared between the war and image scans) and the war
+  // rows are fetched lazily so the primary changeSet/version path pays nothing.
+  const canFallback = Boolean(jenkins.listWarBuilds && github?.commitContains)
+  const containsCache = new Map()
+  const contains = (sha) => {
+    if (!sha || !canFallback) return false
+    if (!containsCache.has(sha)) containsCache.set(sha, github.commitContains(topology.terminal.repo, commit, sha))
+    return containsCache.get(sha)
+  }
+  let warRows = null
+  const getWarRows = () => (warRows ??= (canFallback ? jenkins.listWarBuilds(term.war_job) : []))
+
+  // War: precise changeSet match first; else the earliest SURVIVING build that contains the
+  // merge commit by ancestry. warVersionSource stays the real version provenance; a separate
+  // warCorrelation:'ancestry' marks that the build was located by descent, not changeSet.
+  let war = jenkins.findWarBuild(term.war_job, commit)
+  if (!war && canFallback) {
+    const hit = getWarRows().find((r) => contains(r.gitSha))
+    if (hit) war = { number: hit.number, result: hit.result, warVersion: hit.warVersion, warVersionSource: hit.warVersionSource, warCorrelation: 'ancestry' }
+  }
+
+  // Image: exact APPLICATION_VERSION match to the war's version first (the image job checks
+  // out container-web-dossier, so it can't be correlated by the web-dossier commit at all).
+  // If that image aged out, bridge version→version: the earliest surviving image whose version
+  // equals a surviving war build that ancestry-confirms the fix still contains it.
+  let image = war?.warVersion ? jenkins.findImageBuildByVersion(term.image_job, war.warVersion) : null
+  if (!image && canFallback && jenkins.listImageBuilds) {
+    const imgHit = jenkins.listImageBuilds(term.image_job).find((img) => {
+      const w = getWarRows().find((r) => r.warVersion && r.warVersion === img.version)
+      return w && contains(w.gitSha)
+    })
+    if (imgHit) {
+      const detail = jenkins.findImageBuildByVersion(term.image_job, imgHit.version)
+      if (detail) image = { ...detail, imageCorrelation: 'ancestry' }
+    }
+  }
+
+  // B6: `since` = the web-dossier bump's merged_at, so model.mjs can tell a stuck build
+  // (bumped, no war/image result within autoStallHours) from one still within its window.
+  return { war: war ?? null, image: image ?? null, seen: true, since: wdHop.merged_at }
 }

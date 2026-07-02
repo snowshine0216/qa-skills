@@ -1,6 +1,6 @@
 // skills/fix-tracker/scripts/test/github.test.mjs
 import { describe, it, expect, vi } from 'vitest'
-import { prView, prDiff, fileAtRef, commitsForPath, commitDiff } from '../lib/github.mjs'
+import { prView, prDiff, fileAtRef, commitsForPath, commitDiff, commitContains } from '../lib/github.mjs'
 
 // A fake runner records the args and returns canned stdout per gh sub-invocation.
 function fakeRunner(responses) {
@@ -199,6 +199,93 @@ describe('commitsForPath', () => {
     const run = fakeRunner({ 'commits?path': '[]' })
     commitsForPath('mstr-kiai/web-dossier', 'production/src/react/package.json', 'm2021', run)
     expect(run.calls[0].args.join(' ')).toContain('per_page=100')
+  })
+})
+
+// Retention-robust war correlation (BCIN-8897): a war build carrying a fix can be
+// discarded by Jenkins' build-discarder before a sweep correlates it, so
+// commit-in-changeSet correlation permanently misses it. Because the merge commit lives
+// forever in the branch, ANY surviving successful build whose built revision descends
+// from the merge commit still contains the fix. commitContains answers "is `ancestor`
+// contained in `descendant`?" via the compare API's `behind_by === 0`.
+describe('commitContains (git ancestry via the compare API)', () => {
+  it('true when the ancestor commit is contained in the descendant (behind_by 0, status ahead)', () => {
+    const run = fakeRunner({ 'compare/mergeSha...buildSha': JSON.stringify({ status: 'ahead', ahead_by: 67, behind_by: 0 }) })
+    expect(commitContains('mstr-kiai/web-dossier', 'mergeSha', 'buildSha', run)).toBe(true)
+    // base...head order: the merge commit is base, the build revision is head.
+    expect(run.calls[0].args.join(' ')).toContain('repos/mstr-kiai/web-dossier/compare/mergeSha...buildSha')
+  })
+
+  it('true when the two commits are identical (status identical, behind_by 0)', () => {
+    const run = fakeRunner({ 'compare/x...x': JSON.stringify({ status: 'identical', ahead_by: 0, behind_by: 0 }) })
+    expect(commitContains('mstr-kiai/web-dossier', 'x', 'x', run)).toBe(true)
+  })
+
+  it('false when the descendant does NOT contain the ancestor (behind_by > 0)', () => {
+    const run = fakeRunner({ 'compare/newer...older': JSON.stringify({ status: 'behind', ahead_by: 0, behind_by: 5 }) })
+    expect(commitContains('mstr-kiai/web-dossier', 'newer', 'older', run)).toBe(false)
+  })
+
+  it('false when a diverged history leaves the ancestor uncontained (behind_by > 0)', () => {
+    const run = fakeRunner({ 'compare/a...b': JSON.stringify({ status: 'diverged', ahead_by: 3, behind_by: 2 }) })
+    expect(commitContains('mstr-kiai/web-dossier', 'a', 'b', run)).toBe(false)
+  })
+
+  // A build's revision can be force-pushed away / GC'd from the repo, so compare 404s.
+  // In an accessible repo that means "cannot confirm containment" -> false, never a crash.
+  it('false on a 404 when the repo is accessible (a build revision absent from the repo)', () => {
+    const run = (cmd, args) => {
+      const key = args.join(' ')
+      if (key.includes('compare/')) {
+        const e = new Error('Command failed: gh api repos/x/compare/a...b')
+        e.stderr = 'gh: Not Found (HTTP 404)\n'
+        throw e
+      }
+      if (/api repos\/[^/]+\/[^/]+$/.test(key)) return '{"full_name":"repo"}'
+      throw new Error(`unexpected gh call: ${key}`)
+    }
+    expect(commitContains('mstr-kiai/web-dossier', 'a', 'b', run)).toBe(false)
+  })
+
+  it('re-throws non-404 errors (auth) so real failures still surface', () => {
+    const run = () => {
+      const e = new Error('Command failed: gh api ...')
+      e.stderr = 'gh: Bad credentials (HTTP 401)\n'
+      throw e
+    }
+    expect(() => commitContains('mstr-kiai/web-dossier', 'a', 'b', run)).toThrow('Command failed')
+  })
+
+  // Live regression: GitHub's compare endpoint intermittently 404s under rapid/secondary
+  // rate limiting even though BOTH commits exist and the base IS an ancestor (retrying the
+  // exact call returns behind_by:0). Swallowing that transient 404 as "not contained" gives
+  // a FALSE NEGATIVE — the whole ancestry correlation would miss builds that do carry the
+  // fix. commitContains must RETRY a not-found before concluding false.
+  it('retries a transient 404 and returns the real answer on retry (not a false negative)', () => {
+    let n = 0
+    const run = (cmd, args) => {
+      if (args.join(' ').includes('compare/')) {
+        n += 1
+        if (n === 1) { const e = new Error('gh: Not Found (HTTP 404)'); e.stderr = 'gh: Not Found (HTTP 404)\n'; throw e }
+        return JSON.stringify({ status: 'ahead', ahead_by: 192, behind_by: 0 })
+      }
+      throw new Error(`unexpected: ${args.join(' ')}`)
+    }
+    // sleep injected as a no-op so the test is instant
+    expect(commitContains('mstr-kiai/web-dossier', 'merge', 'buildSha', run, () => {})).toBe(true)
+    expect(n).toBeGreaterThanOrEqual(2)
+  })
+
+  it('concludes false only after retries are exhausted on a persistent 404 (repo accessible)', () => {
+    let compares = 0
+    const run = (cmd, args) => {
+      const key = args.join(' ')
+      if (key.includes('compare/')) { compares += 1; const e = new Error('404'); e.stderr = 'gh: Not Found (HTTP 404)\n'; throw e }
+      if (/api repos\/[^/]+\/[^/]+$/.test(key)) return '{"full_name":"repo"}'
+      throw new Error(`unexpected: ${key}`)
+    }
+    expect(commitContains('mstr-kiai/web-dossier', 'a', 'b', run, () => {})).toBe(false)
+    expect(compares).toBeGreaterThan(1) // retried before giving up
   })
 })
 

@@ -18,6 +18,26 @@ function isBuiltState(state) {
   return state?.column === 'built'
 }
 
+// Pure: carry a previously-seen terminal war/image across a re-resolve. A non-Built fix is
+// re-resolved every sweep, and Jenkins can discard the war/image build between sweeps
+// (BCIN-8897 retention race), so the fresh resolve may return a null terminal for a build we
+// already saw. A cached non-null war/image wins — this both prevents null-erasure and keeps
+// the reported version stable (the first-seen build is canonical; no drift as builds age
+// out). Fresh non-terminal fields (hops) and the fresh seen/since are kept as-is.
+export function stickyTerminal(fresh, cached) {
+  const cw = cached?.terminal?.war ?? null
+  const ci = cached?.terminal?.image ?? null
+  if (!cw && !ci) return fresh
+  return {
+    ...fresh,
+    terminal: {
+      ...fresh.terminal,
+      war: cw ?? fresh.terminal?.war ?? null,
+      image: ci ?? fresh.terminal?.image ?? null,
+    },
+  }
+}
+
 // Effect: resolve or reuse-cache one fix, then classify
 function processFix(entry, { repoRoot, topology, config, deps, now }) {
   const resolveFn = deps.resolveFn ?? ((args) => resolveFix(args))
@@ -25,7 +45,7 @@ function processFix(entry, { repoRoot, topology, config, deps, now }) {
     const cached = readState(repoRoot, entry.root_pr)
     const fix = isBuiltState(cached)
       ? cached
-      : resolveFn({ rootPr: entry.root_pr, topology, deps, releaseLine: entry.release_line })
+      : stickyTerminal(resolveFn({ rootPr: entry.root_pr, topology, deps, releaseLine: entry.release_line }), cached)
     const cls = classifyFix(fix, now, config.thresholds)
     const card = { key: entry.key ?? null, ...fix, ...cls }
     writeState(repoRoot, entry.root_pr, card)

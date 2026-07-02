@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runSweep } from '../lib/sweep.mjs'
+import { runSweep, stickyTerminal } from '../lib/sweep.mjs'
 import { addEntry, writeState } from '../lib/registry.mjs'
 import { snapshotPath } from '../lib/paths.mjs'
 
@@ -152,5 +152,51 @@ describe('runSweep', () => {
     const snap = runSweep({ repoRoot: ROOT, topology: TOPO, config: CFG, deps: { resolveFn }, now: NOW })
     expect(snap.fixes.some((f) => f.key === 'BCIN-8897' && f.column === 'built')).toBe(true)
     expect(snap.archived.some((f) => f.key === 'BCIN-8897')).toBe(false)
+  })
+
+  // BCIN-8897 retention race: a terminal war/image seen in an earlier sweep gets discarded
+  // by Jenkins before this sweep runs, so the fresh resolve returns a null terminal. A
+  // non-Built cached fix is re-resolved every sweep (only Built short-circuits), so without
+  // stickiness a known-good war/image would flip back to null. stickyTerminal preserves it.
+  it('sticky terminal: a re-resolve that loses a discarded build keeps the previously-seen war', () => {
+    addEntry(ROOT, { key: 'BCIN-8897', root_pr: PR, release_line: 'm2021', source: 'add' })
+    const prior = { ...builtFix(), column: 'building',
+      terminal: { war: { number: 33951, result: 'SUCCESS', warVersion: '11.6.0700.01415' }, image: null, seen: true, since: '2026-06-30T12:00:00Z' } }
+    writeState(ROOT, PR, prior)
+    const freshNull = { ...builtFix(), terminal: { war: null, image: null, seen: true, since: '2026-06-30T12:00:00Z' } }
+    const snap = runSweep({ repoRoot: ROOT, topology: TOPO, config: CFG, deps: { resolveFn: () => freshNull }, now: NOW })
+    expect(snap.fixes[0].terminal.war).toEqual({ number: 33951, result: 'SUCCESS', warVersion: '11.6.0700.01415' })
+  })
+})
+
+describe('stickyTerminal (pure: a cached non-null war/image survives a null re-resolve)', () => {
+  const withTerm = (t) => ({ terminal: t })
+
+  it('backfills war/image from cache when the fresh resolve lost them (build aged out)', () => {
+    const fresh = withTerm({ war: null, image: null, seen: true, since: 'S' })
+    const cached = withTerm({ war: { number: 1, result: 'SUCCESS', warVersion: 'V' }, image: { number: 2, result: 'SUCCESS', dockerTag: 'T' } })
+    const out = stickyTerminal(fresh, cached)
+    expect(out.terminal.war).toEqual({ number: 1, result: 'SUCCESS', warVersion: 'V' })
+    expect(out.terminal.image).toEqual({ number: 2, result: 'SUCCESS', dockerTag: 'T' })
+  })
+
+  it('a cached non-null war wins over a fresh one (stable first-seen version, no drift as builds age out)', () => {
+    const fresh = withTerm({ war: { number: 99, result: 'SUCCESS', warVersion: 'NEWER' }, image: null })
+    const cached = withTerm({ war: { number: 1, result: 'SUCCESS', warVersion: 'ORIGINAL' }, image: null })
+    expect(stickyTerminal(fresh, cached).terminal.war.warVersion).toBe('ORIGINAL')
+  })
+
+  it('uses the fresh terminal when there is no cached state (first resolve)', () => {
+    const fresh = withTerm({ war: { number: 5, result: 'SUCCESS', warVersion: 'V' }, image: null, seen: true })
+    expect(stickyTerminal(fresh, null).terminal.war.warVersion).toBe('V')
+  })
+
+  it('preserves fresh non-terminal fields (hops) and the fresh seen/since', () => {
+    const fresh = { hops: [1, 2], terminal: { war: null, image: null, seen: true, since: 'S' } }
+    const cached = { terminal: { war: { warVersion: 'V' }, image: null } }
+    const out = stickyTerminal(fresh, cached)
+    expect(out.hops).toEqual([1, 2])
+    expect(out.terminal.seen).toBe(true)
+    expect(out.terminal.since).toBe('S')
   })
 })

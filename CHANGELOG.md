@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.31.5] - 2026-07-02
+
+### Fixed
+- **`fix-tracker` — terminal war/image resolved to `null` (card stuck Stalled) once Jenkins discarded the build that carried the fix.** The war/image jobs keep only ~30 recent builds; the build whose `changeSet` first held the web-dossier merge commit ages out, and a discarded build's `changeSet` doesn't migrate to a survivor, so `findWarBuild` returned `null` permanently (confirmed live on `BCIN-8897`: build `#33929`/`11.6.0700.01312` was `404`). Raising `WINDOW_DEFAULT` cannot help — Jenkins serves `builds[…]{0,N}` from a lazy list that exposes only ~30 recent records regardless of `N` (measured: `{0,30}`→30, `{0,60}`/`{0,200}`→31 = newest 30 + `firstBuild`). Added a **git-ancestry fallback** in `resolveTerminal` (since the merge commit lives permanently in the branch, any surviving build whose revision descends from it still contains the fix — self-healing):
+  - **War**: `listWarBuilds` (`scripts/lib/jenkins.mjs`) reads each surviving build's `lastBuiltRevision.SHA1` + version + result; `commitContains` (`scripts/lib/github.mjs`) uses `gh compare base…head → behind_by == 0` to pick the earliest surviving build whose revision descends from the merge commit. Marked `warCorrelation: 'ancestry'` (the version stays a real `APPLICATION_VERSION`, so `warVersionSource` keeps its true `params` provenance and does not trip the config-drift warning).
+  - **Image**: the docker job checks out `container-web-dossier` (no web-dossier revision to ancestry-test), so the image is bridged **version→version** — the earliest surviving image whose `APPLICATION_VERSION` equals a surviving war build that ancestry-confirms the fix (`listImageBuilds` + the shared ancestry check), marked `imageCorrelation: 'ancestry'`.
+  - For `BCIN-8897`/object-browser#457 the card now resolves **Built** (war `#33942`/`.01379`, image `#26596`/`.01444`) instead of Stalled.
+- **`fix-tracker` — `commitContains` swallowed a transient GitHub 404 as "not contained" (false negative).** The compare endpoint intermittently 404s under secondary rate limiting even when both commits exist and the base IS an ancestor (retrying returns `behind_by: 0`); a genuine "not contained" is a `200` with `behind_by > 0`, never a 404. So `commitContains` now **retries a not-found with backoff** and only concludes `false` on a persistent 404 in an accessible repo — without this the ancestry correlation dropped builds that do carry the fix.
+- **`fix-tracker` — a war/image already seen could regress to `null` on a later sweep.** A non-Built fix is re-resolved every sweep and a build can be discarded between sweeps. Added `stickyTerminal` (`scripts/lib/sweep.mjs`): a cached non-null war/image wins over a fresh re-resolve, preventing null-erasure and keeping the first-seen version stable as builds age out. See [ADR 0011 → Correction 2026-07-02](docs/adr/0011-fix-tracker-terminal-versions-from-build-env-not-artifacts.md).
+
+### Changed
+- **`fix-tracker` dashboard now prints the resolved terminal build on each card.** `card()` (`static/dashboard.html`) only rendered the hop version-trail; the war/image build number + version/tag were resolved but never shown. Each card now shows e.g. `war ✓ #33942 · 11.6.0700.01379   image ✓ #26596 · m2021-.-11.6.0700.01444` (result glyph ✓/✗/⋯, all strings HTML-escaped), plus a neutral "located via git-ancestry" note when a build was found by descent.
+
 ## [0.15.31.4] - 2026-07-02
 
 ### Fixed

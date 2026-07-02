@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { correlateBuild, correlateBuildByVersion, findWarBuild, findImageBuildByVersion } from '../lib/jenkins.mjs'
+import { correlateBuild, correlateBuildByVersion, findWarBuild, findImageBuildByVersion, warBuildRows, listWarBuilds, imageBuildRows, listImageBuilds } from '../lib/jenkins.mjs'
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const read = (f) => readFileSync(join(FIX, f), 'utf8')
@@ -70,6 +70,93 @@ describe('correlateBuildByVersion (image job — matched by APPLICATION_VERSION,
       { number: 105, result: 'SUCCESS', actions: av('11.6.0700.01500') },
     ] }
     expect(correlateBuildByVersion(builds, '11.6.0700.01500')).toEqual({ number: 105, result: 'SUCCESS' })
+  })
+})
+
+// Retention-robust war correlation (BCIN-8897): once Jenkins discards the build that
+// first carried the fix, changeSet correlation can never find it. warBuildRows exposes
+// each surviving build's built git revision (lastBuiltRevision.SHA1) + version + result so
+// resolve.mjs can fall back to git-ancestry (earliest surviving build whose revision
+// descends from the merge commit).
+describe('warBuildRows (pure: surviving builds -> {number, result, gitSha, warVersion}, ascending)', () => {
+  const rev = (sha) => ({ _class: 'hudson.plugins.git.util.BuildData', lastBuiltRevision: { SHA1: sha } })
+  const av = (v) => ({ _class: 'hudson.model.ParametersAction', parameters: [{ name: 'APPLICATION_VERSION', value: v }] })
+
+  it('parses the built git sha + APPLICATION_VERSION (+ its provenance) per build, sorted lowest-number first', () => {
+    const buildsJson = { builds: [
+      { number: 33970, result: 'SUCCESS', actions: [rev('260b8030'), av('11.6.0800.00023')] },
+      { number: 33941, result: 'SUCCESS', actions: [rev('00ccc840'), av('11.6.0700.01378')] },
+    ] }
+    expect(warBuildRows(buildsJson)).toEqual([
+      { number: 33941, result: 'SUCCESS', gitSha: '00ccc840', warVersion: '11.6.0700.01378', warVersionSource: 'params' },
+      { number: 33970, result: 'SUCCESS', gitSha: '260b8030', warVersion: '11.6.0800.00023', warVersionSource: 'params' },
+    ])
+  })
+
+  it('tolerates a build missing git BuildData (gitSha null) and missing version (warVersion null, source build_tag)', () => {
+    const buildsJson = { builds: [{ number: 5, result: 'FAILURE', actions: [] }] }
+    expect(warBuildRows(buildsJson)).toEqual([{ number: 5, result: 'FAILURE', gitSha: null, warVersion: null, warVersionSource: 'build_tag' }])
+  })
+
+  it('returns [] for an empty builds list', () => {
+    expect(warBuildRows({})).toEqual([])
+  })
+})
+
+// Retention-robust IMAGE correlation: the image job checks out container-web-dossier (no
+// web-dossier revision to ancestry-test), so an image "contains the fix" iff its
+// APPLICATION_VERSION equals a surviving WAR build that ancestry-confirms the fix. These
+// rows expose {number, result, version} for that version bridge in resolve.mjs.
+describe('imageBuildRows (pure: surviving image builds -> {number, result, version}, ascending)', () => {
+  const av = (v) => ({ _class: 'hudson.model.ParametersAction', parameters: [{ name: 'APPLICATION_VERSION', value: v }] })
+  it('parses APPLICATION_VERSION per build, lowest-number first', () => {
+    const buildsJson = { builds: [
+      { number: 26616, result: 'SUCCESS', actions: [av('11.6.0800.00008')] },
+      { number: 26600, result: 'FAILURE', actions: [av('11.6.0700.01450')] },
+    ] }
+    expect(imageBuildRows(buildsJson)).toEqual([
+      { number: 26600, result: 'FAILURE', version: '11.6.0700.01450' },
+      { number: 26616, result: 'SUCCESS', version: '11.6.0800.00008' },
+    ])
+  })
+  it('returns [] for an empty builds list', () => {
+    expect(imageBuildRows({})).toEqual([])
+  })
+})
+
+describe('listImageBuilds (effect: fetch surviving image builds with version for the war-version bridge)', () => {
+  it('requests parameters in the tree and returns parsed rows', () => {
+    const calls = []
+    const run = (args) => {
+      calls.push(args.join(' '))
+      return JSON.stringify({ builds: [
+        { number: 26616, result: 'SUCCESS', actions: [{ _class: 'hudson.model.ParametersAction', parameters: [{ name: 'APPLICATION_VERSION', value: '11.6.0800.00008' }] }] },
+      ] })
+    }
+    const rows = listImageBuilds('container-web-dossier-.-m2021-.-stage-1-docker', 60, run)
+    expect(rows).toEqual([{ number: 26616, result: 'SUCCESS', version: '11.6.0800.00008' }])
+    expect(calls[0]).toContain('parameters[name,value]')
+    expect(calls[0]).toContain('{0,60}')
+  })
+})
+
+describe('listWarBuilds (effect: fetch survivors with revision + version for ancestry)', () => {
+  it('requests lastBuiltRevision + parameters in the tree and returns parsed rows', () => {
+    const calls = []
+    const run = (args) => {
+      calls.push(args.join(' '))
+      return JSON.stringify({ builds: [
+        { number: 842, result: 'SUCCESS', actions: [
+          { _class: 'hudson.plugins.git.util.BuildData', lastBuiltRevision: { SHA1: 'deadbeef' } },
+          { _class: 'hudson.model.ParametersAction', parameters: [{ name: 'APPLICATION_VERSION', value: '11.6.0700.01378' }] },
+        ] },
+      ] })
+    }
+    const rows = listWarBuilds('web-dossier-.-m2021-.-stage-1-dev', 60, run)
+    expect(rows).toEqual([{ number: 842, result: 'SUCCESS', gitSha: 'deadbeef', warVersion: '11.6.0700.01378', warVersionSource: 'params' }])
+    expect(calls[0]).toContain('lastBuiltRevision[SHA1]')
+    expect(calls[0]).toContain('parameters[name,value]')
+    expect(calls[0]).toContain('{0,60}')
   })
 })
 

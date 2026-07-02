@@ -45,14 +45,23 @@ function fakeGithub(overrides = {}) {
       if (repo.endsWith('react-report-editor') && sha === 're1584') return read('report-editor-1584.diff')
       return ''
     },
+    // Ancestry probe used only by the retention-robust war fallback; default: contains nothing.
+    commitContains: overrides.commitContains ?? (() => false),
   }
 }
-function fakeJenkins(built = false) {
+function fakeJenkins(built = false, extra = {}) {
   return {
     findWarBuild: () => built ? { number: 842, result: 'SUCCESS', warVersion: '11.6.0700.12345' } : null,
-    // image is located by the war's version (not a commit); assert the resolver forwards it
-    findImageBuildByVersion: (job, version) =>
-      built && version === '11.6.0700.12345' ? { number: 843, result: 'SUCCESS', dockerTag: 'm2021-11.6.0700.12345' } : null,
+    // image is located by the war's version (not a commit); assert the resolver forwards it.
+    // extra.imageVersions restricts which versions still have a retained image (default: the
+    // happy-path versions), so a test can model an image whose exact war version aged out.
+    findImageBuildByVersion: (job, version) => {
+      const ok = extra.imageVersions ?? ['11.6.0700.12345', '11.6.0700.01378']
+      return ok.includes(version) ? { number: 843, result: 'SUCCESS', dockerTag: `m2021-${version}` } : null
+    },
+    // Surviving builds for the git-ancestry fallback; default: none.
+    listWarBuilds: extra.listWarBuilds ?? (() => []),
+    listImageBuilds: extra.listImageBuilds ?? (() => []),
   }
 }
 
@@ -172,5 +181,91 @@ describe('resolveFix', () => {
     expect(fix.hops[1].merged).toBe(true)
     expect(fix.hops[2].merged).toBe(true)
     expect(fix.terminal.war).not.toBeNull()
+  })
+
+  // BCIN-8897 live regression: Jenkins' build-discarder keeps only ~30 recent war builds,
+  // so the build that first carried the fix (its changeSet holding the web-dossier merge
+  // commit) is discarded before the sweep correlates it -> findWarBuild returns null
+  // forever. Because the merge commit lives permanently in the branch, the earliest
+  // SURVIVING build whose built revision descends from it still contains the fix. The war
+  // falls back to that build (version via ancestry), and the image is then located by that
+  // war version as usual.
+  describe('retention-robust war via git-ancestry fallback', () => {
+    it('changeSet misses (build discarded); git-ancestry picks the earliest surviving build containing the merge commit', () => {
+      const jenkins = fakeJenkins(false, {
+        listWarBuilds: () => [
+          { number: 33940, result: 'SUCCESS', gitSha: 'predates-fix', warVersion: '11.6.0700.01300', warVersionSource: 'params' },
+          { number: 33941, result: 'SUCCESS', gitSha: 'contains-fix', warVersion: '11.6.0700.01378', warVersionSource: 'params' },
+          { number: 33970, result: 'SUCCESS', gitSha: 'also-contains', warVersion: '11.6.0800.00023', warVersionSource: 'params' },
+        ],
+      })
+      const github = fakeGithub({
+        commitContains: (repo, ancestor, descendant) =>
+          repo === 'mstr-kiai/web-dossier' && ancestor === '6be12ea0'
+          && (descendant === 'contains-fix' || descendant === 'also-contains'),
+      })
+      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins } })
+      // earliest surviving build that actually contains the fix (33940 predates it -> skipped).
+      // warVersionSource stays the REAL version provenance ('params') — the version IS a real
+      // APPLICATION_VERSION; warCorrelation:'ancestry' records that the BUILD was located by descent.
+      expect(fix.terminal.war).toEqual({ number: 33941, result: 'SUCCESS', warVersion: '11.6.0700.01378', warVersionSource: 'params', warCorrelation: 'ancestry' })
+      // image located by the ancestry-resolved war version, exact-match mechanism
+      expect(fix.terminal.image).toEqual({ number: 843, result: 'SUCCESS', dockerTag: 'm2021-11.6.0700.01378' })
+      expect(fix.terminal.seen).toBe(true)
+    })
+
+    it('war stays null when no surviving build descends from the merge commit', () => {
+      const jenkins = fakeJenkins(false, {
+        listWarBuilds: () => [{ number: 33941, result: 'SUCCESS', gitSha: 'unrelated', warVersion: '11.6.0700.01378', warVersionSource: 'params' }],
+      })
+      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub(), jenkins } })
+      expect(fix.terminal.war).toBeNull()
+      expect(fix.terminal.image).toBeNull()
+    })
+
+    // BCIN-8897 image case: the exact war version's image is also discarded, but the fix lives
+    // permanently in the branch, so a LATER retained image (whose APPLICATION_VERSION equals a
+    // surviving war build that ancestry-confirms the fix) still contains it. Image is bridged
+    // war-version → image-version and marked imageCorrelation:'ancestry'.
+    it('image git-ancestry bridge: exact image aged out, but a retained image of a fix-containing war version is found', () => {
+      const jenkins = fakeJenkins(false, {
+        listWarBuilds: () => [
+          { number: 33941, result: 'SUCCESS', gitSha: 'contains-a', warVersion: '11.6.0700.01378', warVersionSource: 'params' },
+          { number: 33960, result: 'SUCCESS', gitSha: 'contains-b', warVersion: '11.6.0700.01444', warVersionSource: 'params' },
+        ],
+        // only .01444 still has a retained image (exact .01378 image aged out)
+        imageVersions: ['11.6.0700.01444'],
+        listImageBuilds: () => [
+          { number: 26590, result: 'SUCCESS', version: '11.6.0700.01444' },
+        ],
+      })
+      const github = fakeGithub({
+        commitContains: (repo, ancestor, descendant) =>
+          ancestor === '6be12ea0' && (descendant === 'contains-a' || descendant === 'contains-b'),
+      })
+      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins } })
+      // war = earliest containing (.01378 via ancestry); its exact image aged out
+      expect(fix.terminal.war.warVersion).toBe('11.6.0700.01378')
+      // image bridged to .01444 (a retained image whose war contains the fix)
+      expect(fix.terminal.image).toEqual({ number: 843, result: 'SUCCESS', dockerTag: 'm2021-11.6.0700.01444', imageCorrelation: 'ancestry' })
+    })
+
+    it('image bridge skips an image whose matching war does NOT contain the fix', () => {
+      const jenkins = fakeJenkins(false, {
+        listWarBuilds: () => [
+          { number: 33941, result: 'SUCCESS', gitSha: 'contains-a', warVersion: '11.6.0700.01378', warVersionSource: 'params' },
+          { number: 33930, result: 'SUCCESS', gitSha: 'predates', warVersion: '11.6.0700.01310', warVersionSource: 'params' },
+        ],
+        imageVersions: ['11.6.0700.01310'],
+        // the only retained image is for .01310, whose war predates the fix -> not a match
+        listImageBuilds: () => [{ number: 26500, result: 'SUCCESS', version: '11.6.0700.01310' }],
+      })
+      const github = fakeGithub({
+        commitContains: (repo, ancestor, descendant) => ancestor === '6be12ea0' && descendant === 'contains-a',
+      })
+      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins } })
+      expect(fix.terminal.war.warVersion).toBe('11.6.0700.01378')
+      expect(fix.terminal.image).toBeNull()
+    })
   })
 })

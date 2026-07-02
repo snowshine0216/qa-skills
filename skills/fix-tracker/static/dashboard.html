@@ -11,7 +11,12 @@
     .col h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: #9aa4b2; margin: .25rem .25rem .5rem; }
     .card { background: #1e2531; border-radius: 6px; padding: .5rem; margin-bottom: .5rem; font-size: .82rem; }
     .card .trail { color: #8fb4ff; font-family: ui-monospace, monospace; font-size: .72rem; }
+    .card .terminal { color: #cbd5e1; font-family: ui-monospace, monospace; font-size: .72rem; margin-top: .25rem; }
+    .card .terminal .ok { color: #3ddc84; }
+    .card .terminal .bad { color: #ff5c5c; }
+    .card .terminal .pend { color: #f0b45a; }
     .card .waiting { color: #f0b45a; }
+    .card .note { color: #9aa4b2; font-size: .72rem; }
     .flash-advanced { outline: 2px solid #3ddc84; }
     .stall-needs-push { outline: 2px solid #f0b45a; }
     .stall-broken { outline: 2px solid #ff5c5c; }
@@ -54,7 +59,27 @@
       const warSource = f.terminal?.war?.warVersionSource;
       const warDrift = warSource && warSource !== 'params'
         ? `<div class="waiting">⚠ war version from ${escapeHtml(warSource)} (not APPLICATION_VERSION)</div>` : '';
-      return `<div class="card ${stallClass}">${key}<div class="trail">${trail || '—'}</div>${waiting}${warDrift}</div>`;
+      // A build located by git-ancestry (its exact changeSet/version build was discarded by
+      // Jenkins retention) is a neutral, informational fact — the version is still a real
+      // APPLICATION_VERSION — so it's a gray note, NOT the amber config-drift warning above.
+      const anc = [];
+      if (f.terminal?.war?.warCorrelation === 'ancestry') anc.push('war');
+      if (f.terminal?.image?.imageCorrelation === 'ancestry') anc.push('image');
+      const ancestry = anc.length ? `<div class="note">↳ ${anc.join(' + ')} located via git-ancestry (exact build aged out of Jenkins retention)</div>` : '';
+      // The resolved terminal war + image are the whole point of the tracker — show the
+      // build number and version/tag, with a result glyph (✓ SUCCESS, ✗ failed, ⋯ pending).
+      const buildBit = (label, b, ver) => {
+        if (!b) return '';
+        const cls = b.result === 'SUCCESS' ? 'ok' : b.result ? 'bad' : 'pend';
+        const glyph = b.result === 'SUCCESS' ? '✓' : b.result ? '✗' : '⋯';
+        const v = ver ? ` · ${escapeHtml(ver)}` : '';
+        return `${escapeHtml(label)} <span class="${cls}">${glyph}</span> #${escapeHtml(b.number)}${v}`;
+      };
+      const warBit = f.terminal?.war ? buildBit('war', f.terminal.war, f.terminal.war.warVersion) : '';
+      const imageBit = f.terminal?.image ? buildBit('image', f.terminal.image, f.terminal.image.dockerTag) : '';
+      const terminalLine = (warBit || imageBit)
+        ? `<div class="terminal">${[warBit, imageBit].filter(Boolean).join('&nbsp;&nbsp;')}</div>` : '';
+      return `<div class="card ${stallClass}">${key}<div class="trail">${trail || '—'}</div>${terminalLine}${waiting}${warDrift}${ancestry}</div>`;
     }
     async function refresh() {
       const snap = await (await fetch('/api/snapshot')).json();
