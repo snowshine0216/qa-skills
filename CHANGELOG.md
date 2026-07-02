@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.31.6] - 2026-07-02
+
+### Changed
+- **`fix-tracker` — added the resolution-path architecture diagram under the skill and linked the skill for Claude Code discovery.** Moved `fix-tracker-resolution-path.html` into `skills/fix-tracker/docs/` (was a gitignored `output/` artifact) so the diagram of the fetch/correlation path ships with the skill, and added the `.claude/skills/fix-tracker → ../../skills/fix-tracker` symlink (matching the other skills' convention) so the skill is discoverable via the Skill tool.
+
 ## [0.15.31.5] - 2026-07-02
 
 ### Fixed

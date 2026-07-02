@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>fix-tracker Resolution Path</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'JetBrains Mono', monospace; background: #020617; min-height: 100vh; padding: 2rem; color: white; }
+    .container { max-width: 1320px; margin: 0 auto; }
+    .header { margin-bottom: 2rem; }
+    .header-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+    .pulse-dot { width: 12px; height: 12px; background: #34d399; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
+    .subtitle { color: #94a3b8; font-size: 0.875rem; margin-left: 1.75rem; }
+    .diagram-container { background: rgba(15, 23, 42, 0.5); border-radius: 1rem; border: 1px solid #1e293b; padding: 1.5rem; overflow-x: auto; }
+    svg { width: 100%; min-width: 1100px; display: block; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .card { background: rgba(15, 23, 42, 0.5); border-radius: 0.75rem; border: 1px solid #1e293b; padding: 1.25rem; }
+    .card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; }
+    .card h3 { font-size: 0.875rem; font-weight: 600; }
+    .card ul { list-style: none; color: #94a3b8; font-size: 0.75rem; }
+    .card li { margin-bottom: 0.375rem; }
+    .card code { color: #cbd5e1; background: rgba(2,6,23,0.6); padding: 0 3px; border-radius: 3px; }
+    .footer { text-align: center; margin-top: 1.5rem; color: #475569; font-size: 0.75rem; }
+    .toolbar { display: flex; gap: 0.5rem; margin-left: auto; flex-shrink: 0; align-items: center; }
+    .toolbar-toggle { background: transparent; border: none; color: #475569; cursor: pointer; font-size: 1.25rem; line-height: 1; padding: 0.25rem 0.5rem; border-radius: 0.375rem; transition: color 0.2s, background 0.2s; }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions { display: none; gap: 0.5rem; }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button { background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; color: #94a3b8; padding: 0.375rem 0.75rem; border-radius: 0.375rem; font-family: inherit; font-size: 0.75rem; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+    .toolbar-actions button:hover { background: rgba(51, 65, 85, 0.8); color: white; border-color: #475569; }
+    @media print { body { background: #020617; padding: 1rem; } .toolbar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>fix-tracker — Fix Resolution &amp; Terminal Correlation Path</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">How resolveFix() walks a fix from root PR → aggregator → web-dossier → the terminal war + image build (with the git-ancestry retention fallback ★)</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 800">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <marker id="arrowrose" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#fb7185" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- ============ PHASE LABELS ============ -->
+        <text x="24" y="78" fill="#64748b" font-size="10" font-weight="600">1 · DISCOVER PROPAGATION CHAIN  (gh CLI + jira-cli)</text>
+        <text x="24" y="262" fill="#64748b" font-size="10" font-weight="600">2 · CORRELATE TERMINAL BUILDS  (Jenkins: mstr_internal  +  gh compare)</text>
+        <text x="24" y="622" fill="#64748b" font-size="10" font-weight="600">3 · CLASSIFY &amp; SERVE</text>
+
+        <!-- ============ ROW 1: DISCOVERY ============ -->
+        <!-- Input -->
+        <rect x="24" y="92" width="150" height="72" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="99" y="120" fill="white" font-size="11" font-weight="600" text-anchor="middle">Input</text>
+        <text x="99" y="137" fill="#94a3b8" font-size="9" text-anchor="middle">Jira KEY</text>
+        <text x="99" y="151" fill="#94a3b8" font-size="9" text-anchor="middle">or PR URL</text>
+
+        <!-- jira bot -->
+        <rect x="194" y="92" width="156" height="72" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="272" y="118" fill="white" font-size="11" font-weight="600" text-anchor="middle">jira.botComments</text>
+        <text x="272" y="135" fill="#94a3b8" font-size="9" text-anchor="middle">KEY → root PR(s)</text>
+        <text x="272" y="152" fill="#fb7185" font-size="8" text-anchor="middle">svc-corp-jira-reader</text>
+
+        <!-- Root hop -->
+        <rect x="370" y="92" width="182" height="72" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="461" y="115" fill="white" font-size="11" font-weight="600" text-anchor="middle">Root hop</text>
+        <text x="461" y="131" fill="#94a3b8" font-size="9" text-anchor="middle">react-object-browser</text>
+        <text x="461" y="147" fill="#94a3b8" font-size="8" text-anchor="middle">prView → mergeCommit,</text>
+        <text x="461" y="158" fill="#94a3b8" font-size="8" text-anchor="middle">baseRef, published ver</text>
+
+        <!-- Aggregator hop -->
+        <rect x="572" y="92" width="188" height="72" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="666" y="115" fill="white" font-size="11" font-weight="600" text-anchor="middle">Aggregator hop</text>
+        <text x="666" y="131" fill="#94a3b8" font-size="9" text-anchor="middle">react-report-editor</text>
+        <text x="666" y="147" fill="#94a3b8" font-size="8" text-anchor="middle">commitsForPath + commitDiff</text>
+        <text x="666" y="158" fill="#94a3b8" font-size="8" text-anchor="middle">(version-match bump)</text>
+
+        <!-- Terminal hop -->
+        <rect x="780" y="92" width="188" height="72" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="874" y="115" fill="white" font-size="11" font-weight="600" text-anchor="middle">Terminal hop</text>
+        <text x="874" y="131" fill="#94a3b8" font-size="9" text-anchor="middle">web-dossier (automated)</text>
+        <text x="874" y="147" fill="#94a3b8" font-size="8" text-anchor="middle">commitsForPath auto-bump</text>
+        <text x="874" y="158" fill="#fbbf24" font-size="8" text-anchor="middle">→ merge commit C</text>
+
+        <!-- topology config feeding branch names -->
+        <rect x="994" y="92" width="262" height="72" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="1125" y="116" fill="white" font-size="11" font-weight="600" text-anchor="middle">topology.json (pure)</text>
+        <text x="1125" y="133" fill="#94a3b8" font-size="8" text-anchor="middle">canonicalReleaseLine · branchFor</text>
+        <text x="1125" y="146" fill="#94a3b8" font-size="8" text-anchor="middle">downstreamOf · terminalFor</text>
+        <text x="1125" y="159" fill="#a78bfa" font-size="8" text-anchor="middle">release-line aliasing (next↔m2021)</text>
+
+        <!-- row1 arrows (in gaps) -->
+        <line x1="174" y1="128" x2="192" y2="128" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="350" y1="128" x2="368" y2="128" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="552" y1="128" x2="570" y2="128" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="562" y="121" fill="#64748b" font-size="7" text-anchor="middle">merged?</text>
+        <line x1="760" y1="128" x2="778" y2="128" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="770" y="121" fill="#64748b" font-size="7" text-anchor="middle">merged?</text>
+        <!-- topology feeds every downstream hop (dashed) -->
+        <path d="M 994 140 L 980 140" fill="none" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrowhead)"/>
+        <text x="982" y="180" fill="#a78bfa" font-size="7" text-anchor="end">branch per repo</text>
+
+        <!-- ============ ROW 2: TERMINAL CORRELATION ============ -->
+        <!-- boundary -->
+        <rect x="180" y="278" width="1076" height="316" rx="12" fill="rgba(251, 191, 36, 0.05)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+        <text x="196" y="298" fill="#fbbf24" font-size="10" font-weight="600">resolveTerminal( )  ·  jenkins.internal.microstrategy.com  ·  build-discarder keeps only ~30 recent builds + firstBuild</text>
+
+        <!-- WAR lane label -->
+        <text x="210" y="322" fill="#e2e8f0" font-size="9" font-weight="600">WAR</text>
+
+        <!-- findWarBuild -->
+        <rect x="210" y="330" width="214" height="86" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="317" y="352" fill="white" font-size="11" font-weight="600" text-anchor="middle">findWarBuild</text>
+        <text x="317" y="369" fill="#94a3b8" font-size="8" text-anchor="middle">tree builds[…changeSet…]{0,60}</text>
+        <text x="317" y="382" fill="#94a3b8" font-size="8" text-anchor="middle">correlate: commit C ∈ changeSet</text>
+        <text x="317" y="401" fill="#fbbf24" font-size="8" text-anchor="middle">precise — when build survives</text>
+
+        <!-- warByAncestry (THE FIX) -->
+        <rect x="470" y="318" width="316" height="112" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fb7185" stroke-width="2"/>
+        <text x="628" y="339" fill="white" font-size="11" font-weight="700" text-anchor="middle">★ warByAncestry  (retention fallback)</text>
+        <text x="628" y="357" fill="#94a3b8" font-size="8" text-anchor="middle">listWarBuilds → {gitSha, version, result}</text>
+        <text x="628" y="370" fill="#94a3b8" font-size="8" text-anchor="middle">github.commitContains(C, buildSha)</text>
+        <text x="628" y="383" fill="#94a3b8" font-size="8" text-anchor="middle">gh compare  base…head → behind_by == 0</text>
+        <text x="628" y="401" fill="#fb7185" font-size="8" text-anchor="middle">earliest SURVIVING build containing the fix</text>
+        <text x="628" y="416" fill="#fb7185" font-size="8" text-anchor="middle">self-healing: commit lives forever in branch</text>
+
+        <!-- war result -->
+        <rect x="832" y="336" width="180" height="72" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="922" y="360" fill="white" font-size="11" font-weight="600" text-anchor="middle">war</text>
+        <text x="922" y="377" fill="#94a3b8" font-size="8" text-anchor="middle">{ version, result,</text>
+        <text x="922" y="390" fill="#94a3b8" font-size="8" text-anchor="middle">source: changeSet</text>
+        <text x="922" y="401" fill="#94a3b8" font-size="8" text-anchor="middle">| ancestry }</text>
+
+        <!-- IMAGE lane label -->
+        <text x="470" y="472" fill="#e2e8f0" font-size="9" font-weight="600">IMAGE</text>
+
+        <!-- findImageBuildByVersion + ancestry bridge -->
+        <rect x="470" y="480" width="316" height="100" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fb7185" stroke-width="2"/>
+        <text x="628" y="500" fill="white" font-size="11" font-weight="600" text-anchor="middle">findImageBuildByVersion</text>
+        <text x="628" y="516" fill="#94a3b8" font-size="8" text-anchor="middle">exact: APPLICATION_VERSION == war.version → tag</text>
+        <text x="628" y="533" fill="white" font-size="10" font-weight="700" text-anchor="middle">★ else version→version bridge</text>
+        <text x="628" y="548" fill="#94a3b8" font-size="8" text-anchor="middle">earliest surviving image whose version ==</text>
+        <text x="628" y="560" fill="#94a3b8" font-size="8" text-anchor="middle">a fix-containing war build (no git on image job)</text>
+        <text x="628" y="573" fill="#fb7185" font-size="8" text-anchor="middle">imageCorrelation: ancestry</text>
+
+        <!-- image result -->
+        <rect x="832" y="496" width="180" height="66" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="922" y="520" fill="white" font-size="11" font-weight="600" text-anchor="middle">image</text>
+        <text x="922" y="537" fill="#94a3b8" font-size="8" text-anchor="middle">{ dockerTag, result,</text>
+        <text x="922" y="550" fill="#94a3b8" font-size="8" text-anchor="middle">imageCorrelation }</text>
+
+        <!-- retention note panel -->
+        <rect x="1040" y="336" width="196" height="230" rx="6" fill="rgba(15,23,42,0.6)" stroke="#334155" stroke-width="1"/>
+        <text x="1138" y="356" fill="#e2e8f0" font-size="9" font-weight="600" text-anchor="middle">Why the fallback exists</text>
+        <text x="1052" y="375" fill="#94a3b8" font-size="8">BCIN-8897: war #33929</text>
+        <text x="1052" y="387" fill="#94a3b8" font-size="8">(v…01312) + its image</text>
+        <text x="1052" y="399" fill="#94a3b8" font-size="8">discarded (404) before</text>
+        <text x="1052" y="411" fill="#94a3b8" font-size="8">the sweep saw them →</text>
+        <text x="1052" y="423" fill="#94a3b8" font-size="8">changeSet null forever.</text>
+        <text x="1052" y="441" fill="#34d399" font-size="8">ancestry recovers both:</text>
+        <text x="1052" y="453" fill="#34d399" font-size="8">war #33942 v…01379,</text>
+        <text x="1052" y="465" fill="#34d399" font-size="8">image #26596 v…01444.</text>
+        <text x="1052" y="483" fill="#fbbf24" font-size="8">⚠ compare 404s are</text>
+        <text x="1052" y="495" fill="#fbbf24" font-size="8">TRANSIENT (rate limit)</text>
+        <text x="1052" y="507" fill="#fbbf24" font-size="8">→ retry, don't treat as</text>
+        <text x="1052" y="519" fill="#fbbf24" font-size="8">"not contained".</text>
+        <text x="1052" y="537" fill="#94a3b8" font-size="8">{0,60} window is NOT the</text>
+        <text x="1052" y="549" fill="#94a3b8" font-size="8">bug — Jenkins caps the</text>
+        <text x="1052" y="561" fill="#94a3b8" font-size="8">lazy builds[] at ~30.</text>
+
+        <!-- row2 internal arrows -->
+        <!-- C flows into findWarBuild -->
+        <path d="M 874 164 L 874 250 L 317 250 L 317 328" fill="none" stroke="#fbbf24" stroke-width="1.3" marker-end="url(#arrowhead)"/>
+        <text x="330" y="244" fill="#fbbf24" font-size="8">commit C</text>
+        <!-- findWarBuild miss → ancestry -->
+        <line x1="424" y1="373" x2="468" y2="373" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowrose)"/>
+        <text x="446" y="366" fill="#fb7185" font-size="7" text-anchor="middle">null?</text>
+        <!-- ancestry needs C too -->
+        <path d="M 628 250 L 628 316" fill="none" stroke="#fbbf24" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#arrowhead)"/>
+        <!-- war out -->
+        <line x1="786" y1="373" x2="830" y2="372" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <!-- war.version feeds image lookup -->
+        <path d="M 922 408 L 922 452 L 700 452 L 700 478" fill="none" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arrowhead)"/>
+        <text x="812" y="446" fill="#64748b" font-size="7" text-anchor="middle">war.version</text>
+        <!-- image out -->
+        <line x1="786" y1="523" x2="830" y2="523" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- ============ ROW 3: CLASSIFY & SERVE ============ -->
+        <!-- classifyFix -->
+        <rect x="210" y="636" width="224" height="86" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="322" y="662" fill="white" font-size="11" font-weight="600" text-anchor="middle">classifyFix (pure)</text>
+        <text x="322" y="680" fill="#94a3b8" font-size="8" text-anchor="middle">hops + war + image → column</text>
+        <text x="322" y="696" fill="#94a3b8" font-size="8" text-anchor="middle">source_fixed · propagating ·</text>
+        <text x="322" y="708" fill="#94a3b8" font-size="8" text-anchor="middle">building · built · stalled</text>
+
+        <!-- sweep -->
+        <rect x="486" y="636" width="256" height="86" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="614" y="662" fill="white" font-size="11" font-weight="600" text-anchor="middle">sweep → snapshot.json</text>
+        <text x="614" y="680" fill="#94a3b8" font-size="8" text-anchor="middle">cron pass · atomic write · archive</text>
+        <text x="614" y="698" fill="#fb7185" font-size="8" text-anchor="middle">★ stickyTerminal: keep seen war/image</text>
+        <text x="614" y="710" fill="#94a3b8" font-size="8" text-anchor="middle">(don't regress to null on re-resolve)</text>
+
+        <!-- serve -->
+        <rect x="794" y="636" width="256" height="86" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="922" y="662" fill="white" font-size="11" font-weight="600" text-anchor="middle">serve → dashboard.html</text>
+        <text x="922" y="680" fill="#94a3b8" font-size="8" text-anchor="middle">GET /  ·  /api/snapshot  ·  /api/fix/:key</text>
+        <text x="922" y="698" fill="#94a3b8" font-size="8" text-anchor="middle">auto-refresh board (columns)</text>
+        <text x="922" y="710" fill="#22d3ee" font-size="8" text-anchor="middle">port FIX_TRACKER_PORT (8787)</text>
+
+        <!-- row3 arrows -->
+        <path d="M 596 594 L 596 610 L 322 610 L 322 634" fill="none" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arrowhead)"/>
+        <text x="360" y="604" fill="#64748b" font-size="7" text-anchor="middle">war + image + hops</text>
+        <line x1="434" y1="679" x2="484" y2="679" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="459" y="672" fill="#64748b" font-size="7" text-anchor="middle">card</text>
+        <line x1="742" y1="679" x2="792" y2="679" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="767" y="672" fill="#64748b" font-size="7" text-anchor="middle">reads</text>
+
+        <!-- ============ LEGEND ============ -->
+        <text x="24" y="758" fill="white" font-size="9" font-weight="600">Legend</text>
+        <rect x="80" y="750" width="14" height="9" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="100" y="758" fill="#94a3b8" font-size="8">GitHub (gh)</text>
+        <rect x="190" y="750" width="14" height="9" rx="2" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1"/>
+        <text x="210" y="758" fill="#94a3b8" font-size="8">Jenkins (mstr_internal)</text>
+        <rect x="360" y="750" width="14" height="9" rx="2" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+        <text x="380" y="758" fill="#94a3b8" font-size="8">Pure core (topology/model)</text>
+        <rect x="560" y="750" width="14" height="9" rx="2" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+        <text x="580" y="758" fill="#94a3b8" font-size="8">Jira</text>
+        <rect x="630" y="750" width="14" height="9" rx="2" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+        <text x="650" y="758" fill="#94a3b8" font-size="8">Viewer</text>
+        <line x1="720" y1="755" x2="738" y2="755" stroke="#fb7185" stroke-width="2"/>
+        <text x="744" y="758" fill="#94a3b8" font-size="8">★ this session's fix (ancestry + sticky)</text>
+      </svg>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>Phase 1 — Discover (pure + gh/jira)</h3></div>
+        <ul>
+          <li>• <code>add KEY</code> parses <code>svc-corp-jira-reader</code> comments → root PR(s)</li>
+          <li>• Root hop: <code>prView</code> → mergeCommit, baseRef, published version</li>
+          <li>• Aggregator + terminal hops walk <code>commitsForPath</code> and match the dependency bump by version — never by a hardcoded PR#</li>
+          <li>• <code>topology.json</code> translates the release line to each repo's own branch (next ↔ m2021)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot amber"></div><h3>Phase 2 — Terminal (Jenkins + ★ancestry)</h3></div>
+        <ul>
+          <li>• War: <code>findWarBuild</code> correlates commit C in a build's <code>changeSet</code>; ★ ancestry fallback (<code>gh compare</code> → <code>behind_by==0</code>) on the earliest surviving build when it was discarded</li>
+          <li>• Image: exact <code>APPLICATION_VERSION</code> match, ★ else a version→version bridge to a fix-containing surviving war (the image job has no web-dossier revision)</li>
+          <li>• ★ <code>commitContains</code> retries transient compare 404s (secondary rate limiting) so ancestry doesn't false-negative</li>
+          <li>• The <code>{0,60}</code> window was a red herring — Jenkins caps the lazy <code>builds[]</code> list at ~30</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot violet"></div><h3>Phase 3 — Classify &amp; serve</h3></div>
+        <ul>
+          <li>• <code>classifyFix</code> → column (built only when war &amp; image both SUCCESS + all hops merged)</li>
+          <li>• <code>sweep</code> writes <code>output/fix-tracker/snapshot.json</code> atomically</li>
+          <li>• ★ <code>stickyTerminal</code> keeps a war/image already seen from regressing to null</li>
+          <li>• <code>serve</code> renders the board from the snapshot at <code>:8787</code></li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="footer">fix-tracker · resolution path · BCIN-8897 terminal correlation · git-ancestry retention fallback</p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+    async function downloadPNG(btn) {
+      const orig = btn.textContent; btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a'); link.download = 'fix-tracker-resolution-path.png'; link.href = canvas.toDataURL('image/png'); link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+    async function downloadPDF(btn) {
+      const orig = btn.textContent; btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save('fix-tracker-resolution-path.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>
