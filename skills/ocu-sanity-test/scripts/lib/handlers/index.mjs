@@ -17,4 +17,5 @@ export const KNOWN_HANDLERS = new Set([
   'biWebLogin',
   'biWebOpenObject',
   'mobileAdminCheck',
+  'detectCatchErrorIntake',
 ])

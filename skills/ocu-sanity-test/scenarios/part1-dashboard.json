@@ -19,7 +19,7 @@
     { "id": "p1-s12", "handler": "dragToVisualization", "args": { "field": "Flights Cancelled", "zone": "Metrics" }, "screenshot": "p1-12-metric.png" },
     { "id": "p1-s13", "handler": "addAutoNarratives", "args": { "instruction": "What is the trend of flight cancellation for each airline?" }, "assert": { "textPresent": "airline" }, "screenshot": "p1-13-narratives.png" },
     { "id": "p1-s14", "handler": "dashboardFilter", "args": { "action": "add", "field": "Airline Name" }, "screenshot": "p1-14-filter.png" },
-    { "id": "p1-s15", "handler": "saveObject", "args": { "name": "$D01" }, "screenshot": "p1-19-saved.png" },
+    { "id": "p1-s15", "handler": "saveObject", "args": { "name": "$D01", "folder": "My Reports" }, "screenshot": "p1-19-saved.png" },
     { "id": "p1-s16", "action": "wait", "wait": { "fn": "!!document.querySelector('.item.btn.library')" } },
     { "id": "p1-s20", "action": "click", "target": { "css": ".item.btn.library" } },
     { "id": "p1-s21", "handler": "reopenObject", "args": { "name": "$D01" }, "screenshot": "p1-22-reopened.png" },
@@ -27,6 +27,7 @@
     { "id": "p1-s25", "handler": "verifyExport", "args": { "format": "pdf", "menu": "Export to PDF" }, "assert": { "downloadExists": true }, "screenshot": "p1-25-pdf.png" },
     { "id": "p1-s26", "handler": "dashboardFilter", "args": { "action": "unselectFirstElement", "field": "Airline Name" }, "screenshot": "p1-26-filtered.png" },
     { "id": "p1-s27", "handler": "createBookmark", "args": { "name": "$BM02" }, "assert": { "textPresent": "$BM02" }, "screenshot": "p1-30-bookmark.png" },
-    { "id": "p1-s31", "action": "click", "target": { "css": ".mstr-nav-icon.icon-library" }, "screenshot": "p1-31-home.png" }
+    { "id": "p1-s31", "action": "click", "target": { "css": ".mstr-nav-icon.icon-library" }, "screenshot": "p1-31-home.png" },
+    { "id": "p1-s32", "handler": "detectCatchErrorIntake", "args": { "label": "P1", "required": false } }
   ]
 }

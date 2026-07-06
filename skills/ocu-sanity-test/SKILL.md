@@ -15,12 +15,22 @@ Before running, confirm these are set (skill-local `.env` or exported):
 - **URLs:** `LIBRARY_URL`, `WEB_URL`, `MOBILE_URL`
 - **Primary account (Parts 1-3):** `OCU_USER`, `OCU_PASSWORD`
 - **Mobile account (Part 4):** `OCU_MOBILE_USER`, `OCU_MOBILE_PASSWORD`
+- **Optional flag:** `CATCH_ERROR_DETECT=1` or `--CatchErrorDetect` appends P5
+  `UnpublishCubeError`, requires `OCU_P5_DASHBOARD_URL` or `--p5-dashboard-url`, and reports
+  intake detection for P1/P2/P5. P1/P2 are informational; P5 must capture
+  `POST /api/autoExpert/intake`.
 
 If any are missing, `run.sh` exits with a reminder listing them — relay it and ask the user.
 
 ## Run
 
 1. Run `bash skills/ocu-sanity-test/scripts/run.sh`.
+   - For tec-l-1265449 validation, set `LIBRARY_URL` to
+     `https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app` and `OCU_USER=aexpm`
+     in the local `.env`; set `OCU_WEB_PROJECT=Platform Analysis` (the live picker displays
+     `Platform Analytics`); keep the password only in `.env`.
+   - When `CatchErrorDetect` is on, also provide `OCU_P5_DASHBOARD_URL` or
+     `--p5-dashboard-url <dashboard-url>`.
 2. **Exit 0** → all steps passed. Read `output/ocu-sanity-test/<runId>/report.md` and present the
    pass/fail matrix + screenshot evidence index. Remind the user to eyeball the narrative/data
    screenshots (quality is not judged in-script).

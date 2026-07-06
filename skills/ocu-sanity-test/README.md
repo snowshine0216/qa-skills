@@ -14,11 +14,27 @@ failure (classify script-bug vs product-issue; self-heal selector drift).
 - Exit 2 → a step failed; the skill orchestrator runs the self-heal loop.
 - Exit 1 → missing run inputs (the error lists them).
 
+For the tec-l-1265449 validation environment, use:
+- `LIBRARY_URL=https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app`
+- `OCU_USER=aexpm`
+- `OCU_WEB_PROJECT=Platform Analysis` (the live picker displays this as `Platform Analytics`)
+- keep passwords in the local gitignored `.env`, not in committed files.
+
+Created Library dashboard/report objects are saved under `My Reports`.
+
+To validate Catch Error traffic, set `CATCH_ERROR_DETECT=1` or pass
+`--CatchErrorDetect --p5-dashboard-url <dashboard-url>`. This appends P5
+`UnpublishCubeError`, opens the supplied dashboard, waits for the server-error dialog, then
+checks 5s later for `POST /api/autoExpert/intake`. The report includes detection status for
+P1, P2, and P5; P1/P2 are informational and P5 is required.
+
 ## Resume after a heal
 `bash scripts/run.sh --resume --run-id <runId> --part <part> --from-step <stepId>`
 
 ## Journey
-Part 1 Library dashboard · Part 2 Library report · Part 3 BI Web verify · Part 4 Mobile Server.
+Default run: Part 1 Library dashboard · Part 2 Library report · Part 3 BI Web verify · Part 4
+Mobile Server.
+With `CatchErrorDetect` on, Part 5 `UnpublishCubeError` is also executed.
 Object names are suffixed per run (`D01_Lizhu_<runid>`) and cleaned up at the end.
 
 ## Dev

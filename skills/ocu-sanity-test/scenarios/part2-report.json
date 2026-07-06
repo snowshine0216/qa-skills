@@ -7,11 +7,12 @@
     { "id": "p2-s06b", "handler": "addObjectToRows", "args": { "field": "Actions", "kind": "Metric" }, "screenshot": "p2-06b-actions.png" },
     { "id": "p2-s07", "handler": "resumeDataRetrieval", "args": {} },
     { "id": "p2-s08", "action": "wait", "wait": { "text": "Year" }, "screenshot": "p2-08-data.png" },
-    { "id": "p2-s09", "handler": "saveObject", "args": { "name": "$R01" }, "screenshot": "p2-09-saved.png" },
+    { "id": "p2-s09", "handler": "saveObject", "args": { "name": "$R01", "folder": "My Reports" }, "screenshot": "p2-09-saved.png" },
     { "id": "p2-s13", "action": "click", "target": { "css": ".mstrd-LibraryNavItem-link" } },
     { "id": "p2-s14", "handler": "reopenObject", "args": { "name": "$R01" }, "screenshot": "p2-15-reopened.png" },
     { "id": "p2-s17", "handler": "verifyExport", "args": { "format": "xlsx", "menu": "Export to Excel" }, "assert": { "downloadExists": true }, "screenshot": "p2-17-excel.png" },
     { "id": "p2-s18", "handler": "verifyExport", "args": { "format": "pdf", "menu": "Export to PDF" }, "assert": { "downloadExists": true }, "screenshot": "p2-18-pdf.png" },
-    { "id": "p2-s19", "action": "click", "target": { "css": ".mstr-nav-icon.icon-library" }, "screenshot": "p2-19-home.png" }
+    { "id": "p2-s19", "action": "click", "target": { "css": ".mstr-nav-icon.icon-library" }, "screenshot": "p2-19-home.png" },
+    { "id": "p2-s20", "handler": "detectCatchErrorIntake", "args": { "label": "P2", "required": false } }
   ]
 }

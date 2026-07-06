@@ -11,9 +11,34 @@ const full = {
 describe('validateConfig', () => {
   it('returns a structured config when all inputs present', () => {
     const c = validateConfig(full)
-    expect(c.urls).toEqual({ library: 'https://lib.example.com', web: 'https://web.example.com', mobile: 'https://mob.example.com' })
+    expect(c.urls).toMatchObject({ library: 'https://lib.example.com', web: 'https://web.example.com', mobile: 'https://mob.example.com' })
     expect(c.primary).toEqual({ user: 'u1', password: 'p1' })
     expect(c.mobile).toEqual({ user: 'u2', password: 'p2' })
+    expect(c.flags.CatchErrorDetect).toBe(false)
+    expect(c.urls.autoExpertIntake).toBe('https://lib.example.com/api/autoExpert/intake')
+  })
+
+  it('enables CatchErrorDetect from either flag spelling', () => {
+    expect(validateConfig({ ...full, CatchErrorDetect: '1', OCU_P5_DASHBOARD_URL: 'https://lib/p5' }).flags.CatchErrorDetect).toBe(true)
+    expect(validateConfig({ ...full, CATCH_ERROR_DETECT: 'true', OCU_P5_DASHBOARD_URL: 'https://lib/p5' }).flags.CatchErrorDetect).toBe(true)
+    expect(validateConfig({ ...full, CATCH_ERROR_DETECT: '0' }).flags.CatchErrorDetect).toBe(false)
+  })
+
+  it('requires the P5 dashboard URL when CatchErrorDetect is enabled', () => {
+    expect(() => validateConfig({ ...full, CATCH_ERROR_DETECT: '1' })).toThrow(/OCU_P5_DASHBOARD_URL/)
+  })
+
+  it('carries the P5 dashboard URL when CatchErrorDetect is enabled', () => {
+    const c = validateConfig({ ...full, CATCH_ERROR_DETECT: '1', OCU_P5_DASHBOARD_URL: 'https://lib/p5' })
+    expect(c.urls.p5Dashboard).toBe('https://lib/p5')
+  })
+
+  it('derives autoExpert intake from a Library app URL without keeping /app', () => {
+    const c = validateConfig({
+      ...full,
+      LIBRARY_URL: 'https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app',
+    })
+    expect(c.urls.autoExpertIntake).toBe('https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/api/autoExpert/intake')
   })
 
   it('throws listing every missing key', () => {

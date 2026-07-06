@@ -1,4 +1,4 @@
-// BI Web: from the welcome page, enter a project, browse Shared Reports, open an object by name,
+// BI Web: from the welcome page, enter a project, browse a folder, open an object by name,
 // and verify expected content text. Live-walked on stg-env-58397:
 //   - all navigation is DOM-clicks on EXACT-text anchors (`find text` can hit tile descriptions).
 //   - first project entry may show an interstitial login page that is submit-only (session carries
@@ -18,11 +18,23 @@ function clickAnchorExpr(text) {
 
 const INTERSTITIAL = `(!!document.querySelector('input[type=submit]') && !document.querySelector('#Uid') && /Login/.test(document.title))`
 const FULL_LOGIN = `(!!document.querySelector('#Uid') && /Login/.test(document.title))`
+const PROJECT_ALIASES = {
+  'Platform Analysis': 'Platform Analytics',
+}
+
+export function resolveBiWebProjectName(name) {
+  return PROJECT_ALIASES[name] || name
+}
+
+export function resolveBiWebFolderName(name) {
+  return name ?? 'Shared Reports'
+}
 
 export async function biWebOpenObject(args, ctx) {
   const run = (a) => ctx.runCommand(a.map(String), { cwd: ctx.runDir })
   const fail = (where) => ({ status: 'fail', actual: `biWebOpenObject failed at ${where}` })
-  const project = args.project ?? 'Consolidated Education Project'
+  const project = resolveBiWebProjectName(args.project ?? 'Consolidated Education Project')
+  const folder = resolveBiWebFolderName(args.folder)
 
   // 1. start from the welcome page (re-open; session held; back-nav is unsafe in BI Web).
   run(['open', args.url, ...(ctx.headed ? ['--headed'] : [])])
@@ -48,8 +60,8 @@ export async function biWebOpenObject(args, ctx) {
     run(['wait', '2000'])
   }
 
-  // 3. Shared Reports folder.
-  if (evalValue(ctx, clickAnchorExpr('Shared Reports')) !== true) return fail('Shared Reports link')
+  // 3. Target folder.
+  if (evalValue(ctx, clickAnchorExpr(folder)) !== true) return fail(`${folder} link`)
   run(['wait', '--load', 'networkidle'])
   run(['wait', '2000'])
 

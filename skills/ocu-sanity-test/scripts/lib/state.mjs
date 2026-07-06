@@ -32,6 +32,7 @@ export function withConfigVars(state, config) {
       MOBILE_LOGIN_USER: config.mobile.user,
       MOBILE_LOGIN_PASS: config.mobile.password,
       WEB_PROJECT: config.webProject,
+      P5_DASHBOARD_URL: config.urls.p5Dashboard ?? '',
     },
   }
 }
