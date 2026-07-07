@@ -166,18 +166,27 @@ done
 # --- 3) spawn read-only helper pod ------------------------------------------
 BACKUP_POD=$(kc get pods -o name 2>/dev/null | sed 's#pod/##' | grep -E "^${RELEASE}-backup-" | head -1)
 IMAGE="$IMAGE_OVERRIDE"
-PULL_SECRET=""
+PULL_SECRETS=""
 if [[ -n "$BACKUP_POD" ]]; then
   [[ -n "$IMAGE" ]] || IMAGE=$(kc get pod "$BACKUP_POD" -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
-  PULL_SECRET=$(kc get pod "$BACKUP_POD" -o jsonpath='{.spec.imagePullSecrets[0].name}' 2>/dev/null)
+  # Copy ALL imagePullSecrets, not just [0]: the mstrbak-service image lives on
+  # JFrog, whose creds are typically the 2nd secret (the 1st auths only to ACR).
+  # Copying only [0] gets a 401 Unauthorized when the helper lands on a node that
+  # doesn't already have the image cached (anonymous JFrog pull -> 401).
+  PULL_SECRETS=$(kc get pod "$BACKUP_POD" -o jsonpath='{range .spec.imagePullSecrets[*]}{.name}{"\n"}{end}' 2>/dev/null)
 fi
 [[ -n "$IMAGE" ]] || die "Could not resolve a helper image; pass --image <mstrbak-service image>"
-log "helper image=$IMAGE  pullSecret=${PULL_SECRET:-<none>}"
+log "helper image=$IMAGE  pullSecrets=$(printf '%s' "${PULL_SECRETS:-<none>}" | tr '\n' ',' | sed 's/,$//')"
 
 HELPER="mstrbak-fetch-${RELEASE}"
 kc delete pod "$HELPER" --ignore-not-found --grace-period=0 --force >/dev/null 2>&1 || true
 PULL_BLOCK=""
-[[ -n "$PULL_SECRET" ]] && PULL_BLOCK=$'  imagePullSecrets:\n    - name: '"$PULL_SECRET"
+if [[ -n "$PULL_SECRETS" ]]; then
+  PULL_BLOCK="  imagePullSecrets:"
+  while IFS= read -r ps; do
+    [[ -n "$ps" ]] && PULL_BLOCK+=$'\n    - name: '"$ps"
+  done <<< "$PULL_SECRETS"
+fi
 kc apply -f - >/dev/null <<EOF
 apiVersion: v1
 kind: Pod
@@ -206,8 +215,11 @@ ${PULL_BLOCK}
         claimName: ${PVC_CLAIM}
 EOF
 log "Waiting for helper pod $HELPER ..."
-kc wait --for=condition=Ready "pod/$HELPER" --timeout=120s >/dev/null \
-  || die "Helper pod did not become Ready"
+# 300s (not 120s): on a cold node the large mstrbak-service image must be pulled
+# from JFrog before the pod goes Ready, which can exceed 2 min under registry load.
+kc wait --for=condition=Ready "pod/$HELPER" --timeout=300s >/dev/null \
+  || { kc describe pod "$HELPER" 2>/dev/null | sed -n '/Events:/,$p' | head -20 >&2; \
+       die "Helper pod did not become Ready (see events above)"; }
 
 # --- 4) locate archive, verify freshness, read env_name, integrity ----------
 LOGS_DIR="/pvc/${RELEASE}/logs/mstrbak-service"
