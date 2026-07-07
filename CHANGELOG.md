@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.31.7] - 2026-07-07
+
+### Added
+- **`eks-env` `migrate-nfs` — capture and restore Web/Library visualization plugins across an NFS storage-class migration.** The mstrbak backup does not repopulate the viz-plugin PVC subtrees onto the new storage class, so a recreated env silently came up with only image-default plugins, dropping every custom/community viz (Sankey, GanttChart, AutoNarratives, D3WordCloud, …). `migrate-nfs.sh` now tars each web tier's plugins during its capture phase — library (`<REL>/library/webapps/library-wa-default/plugins`) and biweb (`<REL>/web/webapps/web-wa-default/plugins`), both bind-mounted to `/usr/local/tomcat/webapps/0/plugins` — into `$EKS_DIR/<ns>-nfs-migrate/plugins-capture/`, and the post-restore checklist prints the verify + `tar xzf` re-deploy commands. New `migrate_nfs_plugins_capture_test.sh` exercises the capture path via a stubbed `--dry-run` and asserts both tarballs are written as valid gzip; `references/migrate-nfs.md` documents the gap and the capture/restore flow.
+
 ## [0.15.31.6] - 2026-07-02
 
 ### Changed
