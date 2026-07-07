@@ -90,8 +90,12 @@ For phases `0..3` and `5..6`:
 | `CONFLUENCE_PARENT_URL` | Yes* | URL of parent Confluence page under which to create a new page (sets `publish_mode=create_new`) |
 | `PARENT_PAGE_ID` | Yes* | ID of parent Confluence page under which to create a new page (sets `publish_mode=create_new`) |
 | `PLANNER_PLAN_PATH` | No | Override path to `qa_plan_final.md` (skips default lookup under `output/qa-plan-orchestrator/`) |
+| `NOTIFICATION_TARGET` | No | Feishu chat/group ID to notify for this run, overriding `FEISHU_CHAT_ID` (persisted as `task.notification_target`; honored end-to-end through phase 6 into the notify child) |
+| `FORCE_NOTIFICATION` | No | Set to `1` to resend the Feishu card on a phase-6 re-run that already completed (`notification_status=sent`); without it, phase 6 skips with an "already sent" message |
 
 > **Confluence page title:** Always set to `<ISSUE_KEY>: <Jira summary>` (e.g. `FEAT-123: Add dark mode support`), derived from the Jira issue. The title is resolved from the cached `context/jira_feature_meta.json` written by phase 1, with a live Jira fallback. When Jira returns no summary, phase 1 parses the QA plan's H1 heading and the descriptive `**Feature:**` line to populate the cache. Fallback if all sources fail: `QA Summary — <ISSUE_KEY>`.
+
+> **Phase 6 Feishu creds and re-run safety:** `FEISHU_APP_ID`/`FEISHU_APP_SECRET`/`FEISHU_CHAT_ID` are loaded from the repo-root `.env` first (resolved from the run dir, independent of the child process's cwd), falling back to `${QA_SKILLS_HOME:-~/.qa-skills}/.env`. Once a notification is sent, phase 6 is idempotent on resume — re-running `orchestrate.sh` will NOT re-send unless `FORCE_NOTIFICATION=1` is set.
 
 \* At least one Confluence env var must be provided on a fresh run (`FRESH` report state). Phase 0 will BLOCK with an actionable message if none are set. `publish_mode` is auto-inferred from which variable is supplied — no need to set it manually.
 

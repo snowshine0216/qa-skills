@@ -48,148 +48,24 @@ bash eks-backup-to-s3.sh o2fz9
   ```
 - You can override credentials by providing new ones (checks will detect the difference and update the secret)
 
-## Script: eks-backup-to-s3.sh
+## Script: scripts/backup-to-s3.sh
 
-Save as `skills/eks-env/scripts/backup-to-s3.sh`:
+The script ships in the repo at **`skills/eks-env/scripts/backup-to-s3.sh`** — run
+it there, do not re-embed a copy here. It resolves aliases through the shared
+`scripts/resolve-ns.sh` (all 22 aliases) and reads kubeconfigs from `EKS_DIR`
+(default `/Users/xuyin/Documents/Repository/eks`; override with the env var).
 
 **Key behavior:**
-- **First run:** Checks if secret exists; if not, requires `BACKUP_ACCESS_KEY` and `BACKUP_SECRET_KEY` to create it
-- **Subsequent runs:** If secret exists, credentials can be omitted—script reuses the existing secret
-- **Credential override:** Providing new credentials will detect the difference and update the secret
-- Generates a unique backup YAML with timestamp
-- Applies the MstrBackup custom resource
+- **First run:** Checks if the `s3-credentials` secret exists; if not, requires `BACKUP_ACCESS_KEY` and `BACKUP_SECRET_KEY` to create it
+- **Subsequent runs:** If the secret exists, credentials can be omitted — the script reuses the existing secret
+- **Credential override:** Providing new credentials detects the difference and updates the secret
+- Generates a unique backup YAML with timestamp and applies the `MstrBackup` custom resource
+
+Check progress after submitting:
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-# Usage:
-#   BACKUP_ACCESS_KEY=... BACKUP_SECRET_KEY=... BACKUP_S3_ENDPOINT=... BACKUP_S3_BUCKET=... \
-#   bash eks-backup-to-s3.sh <alias-or-namespace>
-#
-# Example:
-#   BACKUP_ACCESS_KEY='AKIAXXX' \
-#   BACKUP_SECRET_KEY='XXXX' \
-#   BACKUP_S3_ENDPOINT='https://s3.us-east-1.amazonaws.com' \
-#   BACKUP_S3_BUCKET='mci-dev-backups' \
-#   bash eks-backup-to-s3.sh o2fz9
-
-if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 <alias-or-namespace>"
-  exit 1
-fi
-
-TARGET="$1"
-
-# Update if your local path differs
-EKS_DIR="${EKS_DIR:-/Users/xuezhang/Documents/Repository/eks}"
-
-# Default S3 config; override via env vars when needed.
-BACKUP_S3_ENDPOINT="${BACKUP_S3_ENDPOINT:-https://s3.us-east-1.amazonaws.com}"
-BACKUP_S3_BUCKET="${BACKUP_S3_BUCKET:-mci-dev-backups}"
-
-# Alias -> namespace mapping
-to_namespace() {
-  case "$1" in
-    u6btx) echo "env-ar1sr7v6ys5jhq96" ;;
-    pq2sm) echo "env-h3j8i7mvvjo85j7g" ;;
-    v85h4) echo "env-mdhjqg9uxfde763c" ;;
-    wix8a) echo "env-6gkvdnj2qdswsvp4" ;;
-    o2fz9) echo "env-bbgp86oxt9myb7h9" ;;
-    jlonq) echo "env-o0glv9rywnajqv7i" ;;
-    pkb3f) echo "env-8s08da361qq2jqje" ;;
-    3mfe8) echo "env-5lih6wl7pvpnrygl" ;;
-    9ahb2) echo "env-xt7onwm5e9yt8dwa" ;;
-    cainb) echo "env-fa80od80v0elfksv" ;;
-    lod74) echo "env-kozcqnp2we5nr1uk" ;;
-    env-*) echo "$1" ;;
-    *) echo "Unknown alias: $1"; exit 1 ;;
-  esac
-}
-
-NS="$(to_namespace "$TARGET")"
-KUBECONFIG_PATH="${EKS_DIR}/${NS}.kubeconfig"
-[[ -f "$KUBECONFIG_PATH" ]] || { echo "kubeconfig not found: $KUBECONFIG_PATH"; exit 1; }
-export KUBECONFIG="$KUBECONFIG_PATH"
-
-SECRET_NAME="s3-credentials"
-BACKUP_NAME="backup-${NS}-$(date +%Y%m%d%H%M%S)"
-YAML_PATH="${EKS_DIR}/${BACKUP_NAME}.yaml"
-S3_URL="s3://${BACKUP_S3_BUCKET}/${NS}/"
-
-echo "Namespace: $NS"
-echo "Kubeconfig: $KUBECONFIG"
-echo "S3 URL: $S3_URL"
-
-# 1) Check if secret exists; create only if missing or credentials differ
-secret_exists() {
-  kubectl get secret "$SECRET_NAME" -n "$NS" &>/dev/null
-}
-
-secret_matches_credentials() {
-  local ak=$(kubectl get secret "$SECRET_NAME" -n "$NS" -o jsonpath='{.data.accessKeyId}' | base64 -d)
-  local sk=$(kubectl get secret "$SECRET_NAME" -n "$NS" -o jsonpath='{.data.secretAccessKey}' | base64 -d)
-  [[ "$ak" == "$BACKUP_ACCESS_KEY" ]] && [[ "$sk" == "$BACKUP_SECRET_KEY" ]]
-}
-
-if secret_exists; then
-  if [[ -n "${BACKUP_ACCESS_KEY:-}" ]] && [[ -n "${BACKUP_SECRET_KEY:-}" ]]; then
-    # Both credentials provided - check if they match
-    if secret_matches_credentials; then
-      echo "Secret '$SECRET_NAME' already exists and matches credentials. Skipping."
-    else
-      echo "Secret '$SECRET_NAME' exists but credentials differ. Updating..."
-      kubectl create secret generic "$SECRET_NAME" \
-        -n "$NS" \
-        --from-literal=ACCESS_KEY="$BACKUP_ACCESS_KEY" \
-        --from-literal=SECRET_KEY="$BACKUP_SECRET_KEY"
-    fi
-  else
-    # No credentials provided - use existing secret
-    echo "Secret '$SECRET_NAME' already exists and credentials not provided. Using existing secret."
-  fi
-else
-  # Secret does not exist - credentials are required
-  : "${BACKUP_ACCESS_KEY:?BACKUP_ACCESS_KEY is required (secret does not exist)}"
-  : "${BACKUP_SECRET_KEY:?BACKUP_SECRET_KEY is required (secret does not exist)}"
-  echo "Creating new secret '$SECRET_NAME'..."
-  kubectl create secret generic "$SECRET_NAME" \
-    -n "$NS" \
-    --from-literal=ACCESS_KEY="$BACKUP_ACCESS_KEY" \
-    --from-literal=SECRET_KEY=="$BACKUP_SECRET_KEY"
-fi
-
-# 2) Generate backup yaml
-cat > "$YAML_PATH" <<EOF
-apiVersion: cloud.microstrategy.com/v1
-kind: MstrBackup
-metadata:
-  name: ${BACKUP_NAME}
-  namespace: ${NS}
-spec:
-  backupTemplate:
-    fileHandler:
-      preset: s3_compatible
-      maxRetries: 3
-      presetSettings:
-        endpoint: ${BACKUP_S3_ENDPOINT}
-        url: ${S3_URL}
-        secretName: ${SECRET_NAME}
-        forcePathStyle: true
-        useHttps: true
-EOF
-
-echo "Generated: $YAML_PATH"
-
-# 3) Apply backup yaml
-kubectl apply -f "$YAML_PATH"
-
-echo
-echo "Submitted backup: $BACKUP_NAME"
-echo "Check progress with:"
-echo "  kubectl get mstrbackup -n $NS"
-echo "  kubectl get mstrbackup $BACKUP_NAME -n $NS -o yaml | grep -E 'backupStatus|handlerJobName|backupJobName' -A 2"
-echo "  kubectl get events -n $NS --sort-by=.lastTimestamp | tail -n 40"
+kubectl get mstrbackup -n <namespace>
+kubectl describe mstrbackup <backup-name> -n <namespace> | grep -E 'Backup Status|Handler Job Name|Backup Job Name:' -A 2
 ```
 
 ## Usage
@@ -254,7 +130,7 @@ bash skills/eks-env/scripts/backup-to-s3.sh o2fz9
 After submitting the backup, watch its status:
 
 ```bash
-export KUBECONFIG=/Users/xuezhang/Documents/Repository/eks/env-bbgp86oxt9myb7h9.kubeconfig
+export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/env-bbgp86oxt9myb7h9.kubeconfig
 
 # List all backups in namespace
 kubectl get mstrbackup -n env-bbgp86oxt9myb7h9
@@ -317,7 +193,7 @@ kubectl delete mstrbackup <name> -n <namespace> --wait=true
 **Fix:** Check backup pod logs:
 
 ```bash
-export KUBECONFIG=/Users/xuezhang/Documents/Repository/eks/<namespace>.kubeconfig
+export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
 kubectl logs -n <namespace> -l app.kubernetes.io/name=mstrbak-service -f --tail=100
 ```
 

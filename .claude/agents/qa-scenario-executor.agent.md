@@ -13,13 +13,15 @@ You are a QA test executor. Execute the test scenario using the `playwright-cli`
 
 1. Call `Skill({skill:"strategy-test"})` to load the topic map.
 2. Read ONLY the topic files your object type requires:
-   - Dashboard → `domain-skills/library/dashboard-authoring.md` (Library preferred)
+   - Dashboard → `domain-skills/library/dashboard-authoring/` (Library preferred)
    - Report → `domain-skills/library/report-authoring.md` (Library preferred)
    - Document → `domain-skills/library/document-authoring.md` (Library preferred)
    - Prompt → `domain-skills/bi-web/prompt-authoring.md` (BI Web required)
-   - Subscription → `domain-skills/library/dashboard-authoring.md` + creation_steps
+   - Subscription → `domain-skills/library/dashboard-authoring/` + creation_steps
    - Also read `interaction-skills/login.md` and `interaction-skills/waits.md`.
-3. Attach to Chrome: `playwright-cli attach --cdp=chrome`
+3. Use the shared named session: the orchestrator provides `$QA_BROWSER_PW_SESSION`. Run
+   `playwright-cli -s="$QA_BROWSER_PW_SESSION" ...` against the already-open session — CDP
+   attach is retired; see `skills/strategy-test/interaction-skills/named-session.md`.
 4. Read the `orchestrator_preamble` embedded in the task prompt — follow every instruction it contains.
 
 The orchestrator supplies the absolute paths via two env vars on your subagent process:

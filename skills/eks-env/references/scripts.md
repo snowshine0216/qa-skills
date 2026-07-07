@@ -89,11 +89,20 @@ bash skills/eks-env/scripts/update-env.sh <namespace> --version 26.06 --revision
 
 # With automatic MySQL ODBC restore after upgrade (for envs using MySQL ODBC 8.0):
 bash skills/eks-env/scripts/update-env.sh pq2sm --revision 4 --restore-mysql
+
+# With automatic SAP BW driver restore after upgrade (for envs using SAP BW):
+bash skills/eks-env/scripts/update-env.sh u6btx --revision 2 --restore-sap
 ```
 
 `--restore-mysql`: waits for the environment to reach `RUNNING` (up to 10 min),
 then automatically re-patches `odbcinst.ini` via `restore-mysql-odbc.sh`.
 Use this flag whenever upgrading an environment that relies on MySQL ODBC 8.0 (e.g., `pq2sm`).
+
+`--restore-sap`: waits for `RUNNING` (up to 10 min), then re-copies `libsapjco3.so`
+and the SAP `/etc/services` entries via `restore-sap-bw.sh` and restarts the iserver
+pod. Use this whenever upgrading an env that relies on SAP BW (e.g., `u6btx`) — the
+driver lives on the image filesystem and is lost when the pod is replaced. Both flags
+may be combined; each restore runs after the env reaches `RUNNING`.
 
 Edits the YAML file in-place and runs `kubectl apply`. After applying, monitor with:
 

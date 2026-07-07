@@ -1,6 +1,7 @@
 ---
 name: qa-run-summarizer
 description: Synthesizes per-scenario QA results into a single markdown final report (sections — Summary, Pass/Fail Matrix, Failures, Aggregated Findings, Lessons, Per-Scenario Detail).
+model: sonnet
 tools:
   - Read
   - Bash

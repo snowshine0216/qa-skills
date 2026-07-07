@@ -561,6 +561,22 @@ function resolvePhaseOutputFile(phaseId, runDir, task = {}, kind = 'agent') {
   return join(runDir, `${phaseId}_${suffix}_r${round}.md`)
 }
 
+// Pure: the agent output file(s) a phase's spawn would write, without building
+// the agent (so it works even when phase prerequisites are absent). Single
+// source of truth for cached-output detection in the max-attempts guardrail —
+// keeps naming in lock-step with buildPhase1Agents / resolvePhaseOutputFile.
+export function resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task = {}) {
+  if (phaseId === 'phase1') {
+    const requestedSources = normalizeRequestedSourceFamilies(task.requested_source_families)
+    const families = requestedSources.map((sourceFamily) => join(runDir, `phase1_${sourceFamily}_output.md`))
+    const supporting = normalizeIssueKeys(task.supporting_issue_keys)
+      .map((key) => join(runDir, `phase1_supporting_${key}_output.md`))
+    return [...families, ...supporting]
+  }
+  const kind = phaseId === 'phase5a' || phaseId === 'phase5b' ? 'review' : 'agent'
+  return [resolvePhaseOutputFile(phaseId, runDir, task, kind)]
+}
+
 function resolvePhasePaths(phaseId, featureId, runDir, task = {}) {
   const currentDraft = resolveLatestDraftPath(task, runDir)
   const outputDrafts = {

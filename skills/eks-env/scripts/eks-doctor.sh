@@ -8,7 +8,9 @@
 #        - recurring `NoUpdate ... can not be recovered` events
 #        - generation gap (metadata.generation > installed/preChecked)
 #        - operator hasn't written status in many minutes
-#      Fix: cluster-admin must restart the mstr-operator pod.
+#      Fix: `eks-resume <alias>` (CR-side env-resume-monitoring recovery, no
+#      cluster-admin needed); if that is rejected, fall back to a cluster-admin
+#      clear-status-then-restart of the mstr-operator pod.
 #      See: references/debug.md#operator-stuck-in-unrecoverable-cache
 #
 #   2. Pod images don't match spec.imageRegistry / spec.imageTags.

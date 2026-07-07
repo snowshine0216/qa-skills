@@ -23,33 +23,19 @@ TARGET="$1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../" && pwd)"
 
+# Shared alias -> namespace resolver (all 22 aliases). Keeps this script in sync
+# with the rest of eks-env instead of carrying a private partial map.
+# shellcheck source=resolve-ns.sh
+source "$SCRIPT_DIR/resolve-ns.sh"
+
 # Update if your local path differs
-EKS_DIR="${EKS_DIR:-/Users/xuezhang/Documents/Repository/eks}"
+EKS_DIR="${EKS_DIR:-/Users/xuyin/Documents/Repository/eks}"
 
 # Default S3 config; override via env vars when needed.
 BACKUP_S3_ENDPOINT="${BACKUP_S3_ENDPOINT:-https://s3.us-east-1.amazonaws.com}"
 BACKUP_S3_BUCKET="${BACKUP_S3_BUCKET:-mci-dev-backups}"
 
-# Alias -> namespace mapping
-to_namespace() {
-  case "$1" in
-    u6btx) echo "env-ar1sr7v6ys5jhq96" ;;
-    pq2sm) echo "env-h3j8i7mvvjo85j7g" ;;
-    v85h4) echo "env-mdhjqg9uxfde763c" ;;
-    wix8a) echo "env-6gkvdnj2qdswsvp4" ;;
-    o2fz9) echo "env-bbgp86oxt9myb7h9" ;;
-    jlonq) echo "env-o0glv9rywnajqv7i" ;;
-    pkb3f) echo "env-8s08da361qq2jqje" ;;
-    3mfe8) echo "env-5lih6wl7pvpnrygl" ;;
-    9ahb2) echo "env-xt7onwm5e9yt8dwa" ;;
-    cainb) echo "env-fa80od80v0elfksv" ;;
-    lod74) echo "env-kozcqnp2we5nr1uk" ;;
-    env-*) echo "$1" ;;
-    *) echo "Unknown alias: $1"; exit 1 ;;
-  esac
-}
-
-NS="$(to_namespace "$TARGET")"
+NS="$(resolve_ns "$TARGET")" || exit 1
 KUBECONFIG_PATH="${EKS_DIR}/${NS}.kubeconfig"
 [[ -f "$KUBECONFIG_PATH" ]] || { echo "kubeconfig not found: $KUBECONFIG_PATH"; exit 1; }
 export KUBECONFIG="$KUBECONFIG_PATH"

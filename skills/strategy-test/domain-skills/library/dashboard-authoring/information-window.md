@@ -13,9 +13,10 @@ sleep 1
 # Options are .mtxt divs, not MenuButton/Menu-item:
 playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mtxt")).filter(e=>e.offsetHeight>0 && /^(Information Window|Selector Window)$/.test(e.textContent.trim())).map(e=>e.textContent.trim())'
 # -> ["Information Window", "Selector Window"]
-# Get the option's center and pixel-click it:
+# Get the option's center and pixel-click it via the mousemove/mousedown/mouseup sequence
+# (raw `click <x> <y>` is invalid and crashes the CLI — see ../../../interaction-skills/waits.md):
 playwright-cli --raw eval '() => { const e=Array.from(document.querySelectorAll(".mtxt")).find(x=>x.offsetHeight>0&&x.textContent.trim()==="Information Window"); const r=e.getBoundingClientRect(); return Math.round(r.x+r.width/2)+","+Math.round(r.y+r.height/2); }'
-# playwright-cli click <x> <y>; sleep 2
+# playwright-cli mousemove <x> <y>; playwright-cli mousedown; playwright-cli mouseup; sleep 2
 ```
 
 ## The two kinds

@@ -19,7 +19,7 @@ Your task prompt names absolute paths for:
 - `review_notes_path` — `context/review_notes_<feature-id>.md` for phase 5a, or `context/checkpoint_audit_<feature-id>.md` for phase 5b.
 - `review_delta_path` — `context/review_delta_<feature-id>.md` or `context/checkpoint_delta_<feature-id>.md`. Contains the verdict (must be `- return phase5a` or `- return phase5b`).
 - `output_draft_path` — where to write the revised draft.
-- `output_file` — where to write the short `## Refactor Summary` confirming which fixes were applied.
+- `output_file` — where to write the short `## Refactor Summary` consumed by the orchestrator to confirm completion.
 - `journey_synthesis_contract` (optional) — `references/journey-synthesis-contract.md` for chain-segment rules when rewriting Journey Synthesis Table rows.
 
 # What to do

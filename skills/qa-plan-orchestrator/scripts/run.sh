@@ -14,15 +14,17 @@ usage() {
 Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--no-xf-audit] [--confluence-url <url>] [--figma-url <url>]
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
-  --dry-run              Skip Teams notification in Phase 7
+  --dry-run              Skip the Phase 7 notification (Feishu + Teams)
   --resume               Continue from last completed phase (phases handle their own idempotency)
   --no-xf-audit          One-shot opt-out of Phase 4.5 (overrides FQPO_XF_AUDIT_ENABLED for this run).
   --confluence-url <url> Seed Confluence page URL for Phase 0. Sets seed_confluence_url in
                          task.json, which triggers the confluence source-family agent in Phase 1.
   --figma-url <url>      Seed Figma design URL. Sets seed_figma_url in task.json.
 
-Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN, TEAMS_WEBHOOK_URL
-Optional env vars: SPAWN_BRIDGE (auto|claude|codex|api|copilot|stub)
+Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
+                   FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
+Optional env vars: SPAWN_BRIDGE (auto|orchestrator|claude|codex|stub) — use orchestrator for real runs
+                   NOTIFY_TEAMS=true + TEAMS_WEBHOOK_URL (opt-in Teams notification)
 EOF
 }
 

@@ -240,6 +240,20 @@ same race (restart again); expect an OOM (exit137) on the first new leader as th
 backlog drains; envs still showing a build/gen gap afterward need a
 `spec.internalRevision` (STRING) bump.
 
+**Before you restart, two hard-won guards** (details in
+[references/known-issues.md](references/known-issues.md)):
+
+- **Check ACR reachability first** — `nc -vz 20.49.102.149 443` (or scan for any
+  cluster-wide `ImagePullBackOff`). If the ACR blob endpoint is down, NO new operator
+  pod can pull/boot, so a restart converts a recoverable single-pod wedge into a
+  stuck-with-no-escape wedge. Hold all operator actions until ACR recovers, and do
+  NOT `kubectl delete` the surviving leader (you'd drop to zero operator pods).
+- **Cap at ~2 restarts.** If a fresh leader logs `Couldn't start informer` 100+ times
+  then goes silent with zero `all event sources are healthy`, the informer race is
+  **persistent** (namespace churn wins every boot), not stochastic — more restarts and
+  leadership-failover roulette will not converge. Restart into a churn-quiet window or
+  escalate to the platform/operator team.
+
 **Run it automatically on your Mac** (launchd LaunchAgent — modern macOS "cron"; only
 fires while the Mac is awake, so an overnight stall is caught on next wake):
 
@@ -256,6 +270,21 @@ export TEAMS_WEBHOOK_URL=...                   # (optional) also POST a Teams ca
 kubectl delete mstrenvironment <namespace> -n <namespace>
 ```
 
+**Caveats — the finalizer does not clean up everything:**
+
+- The shared `<release>-persistent-storage` PVC is **NOT** auto-deleted; the
+  finalizer leaves it behind. Reusing the namespace keeps the old PVC (and its old
+  NFS). Delete it explicitly if you want a clean recreate:
+  `kubectl delete pvc <release>-persistent-storage -n <namespace>`.
+- A `MstrEnvironmentRecord` CR **survives** the delete (its `TERMINATED` printer
+  column is not a real deletion — `deletionTimestamp` stays empty). The admission
+  webhook then blocks recreate with "Environment record already exists, clean it
+  first" until you `kubectl delete mstrenvironmentrecord <namespace>`.
+
+See [references/migrate-nfs.md](references/migrate-nfs.md#gotchas) for the full
+delete-and-recreate sequence (set the old PV to `Retain` first, DNS/LB-IP
+re-assignment, post-recreate reapply of MySQL/SAP/configOverride).
+
 ## DNS record
 
 After the environment reaches `RUNNING`, contact the EKS cluster admin to add the DNS record for `<namespace>.hypernow.microstrategy.com`.
@@ -270,6 +299,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Apply config overrides (replicas, memory) | [references/config.md](references/config.md) |
 | Get passwords | [references/passwords.md](references/passwords.md) |
 | Debug OUTAGE / common failures | [references/debug.md](references/debug.md) |
+| Symptom-indexed runbook for field incidents (ACR-outage restart trap, collab CrashLoop triad, nightly-revert traps, NFS wedges, cgr-family image breaks, upgrade wedges, login-hang I/O starvation) | [references/known-issues.md](references/known-issues.md) |
 | Backup environment to S3 — static-secret handler (`eks-backup`) and local AWS-SSO upload (`eks-backup-sso`) | [references/backup.md](references/backup.md) |
 | Script reference (get-version, use-ns, update-env, gen-kubeconfig) | [references/scripts.md](references/scripts.md) |
 | Enable MySQL ODBC 8.0 driver (install + odbc.ini + odbcinst.ini) | [references/mysql-odbc.md](references/mysql-odbc.md) |

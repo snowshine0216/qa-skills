@@ -1,6 +1,8 @@
 **Purpose:** Use a single `playwright-cli` named session for a whole qa-browser-test run — first unit launches the browser, every later unit reuses it.
 **Related:** [../SKILL.md](../SKILL.md), [./login.md](./login.md), [./session-handling.md](./session-handling.md)
 
+> **Non-negotiables:** No REST/`fetch()` without explicit user confirmation. Never `click <x> <y>` (raw-coordinate click crashes the CLI). Pace browser actions 2–4s apart.
+
 ## Bootstrap (every unit)
 
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:

@@ -2,7 +2,7 @@
 name: qa-plan-orchestrator
 description: >
   7-phase QA test plan generator for Jira feature tickets — source-family analysis,
-  coverage ledger, scenario drafting, review, and Teams notification.
+  coverage ledger, scenario drafting, review, and Feishu notification.
 command: bash skills/qa-plan-orchestrator/scripts/run.sh
 ---
 
@@ -33,7 +33,8 @@ Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases
 | 5a | Review & Refactor | Audit context artifacts, refactor draft, produce review notes |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 6 | Quality Refactor | Final layering, few-shot cleanup, promotion-readiness |
-| 7 | Finalization | Promote best draft to `qa_plan_final.md`, send Teams notification |
+| 4.5 | XF Audit | Audit the draft against the retrieved cross-functional pattern reservoir (`qa-xf-auditor`); default-on, runs between 4b and 5a |
+| 7 | Finalization | Promote best draft to `qa_plan_final.md`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 
 ## Usage
 
@@ -44,7 +45,7 @@ bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resum
 ### Arguments
 
 - `ISSUE_KEY` — Jira issue key (e.g. `BCIN-1234`) — **required**
-- `--dry-run` — Run phases but skip Teams notification
+- `--dry-run` — Run phases but skip the Phase 7 notification (both Feishu and Teams)
 - `--resume` — Resume from last completed phase (skips phases already in `task.json`)
 - `--confluence-url <url>` — Seed Confluence page URL for Phase 0. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run.
 - `--figma-url <url>` — Seed Figma URL captured into `task.json` as `seed_figma_url`. Surfaces in the metadata header of `qa_plan_final.md` as the UX/Figma row. Ignored if `task.json` already has `seed_figma_url` from a prior run.
@@ -55,7 +56,7 @@ bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resum
 # Full run
 bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234
 
-# Dry run (no Teams notification)
+# Dry run (no Phase 7 notification)
 bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --dry-run
 
 # Resume after interruption
@@ -85,6 +86,7 @@ output/qa-plan-orchestrator/BCIN-1234/
 └── drafts/                           ← versioned draft files
     ├── qa_plan_phase4a_r1.md
     ├── qa_plan_phase4b_r1.md
+    ├── qa_plan_phase4_5_r1.md        ← post-XF-audit draft (Phase 4.5)
     ├── qa_plan_phase5a_r1.md
     ├── qa_plan_phase5b_r1.md
     └── qa_plan_phase6_r1.md
@@ -248,13 +250,18 @@ that fed the deterministic token-bag retrieval.
 | `JIRA_BASE_URL` | Jira instance base URL (e.g. `https://org.atlassian.net`) |
 | `JIRA_EMAIL` | Jira account email |
 | `JIRA_API_TOKEN` | Jira API token |
-| `TEAMS_WEBHOOK_URL` | Microsoft Teams incoming webhook URL for Phase 7 notification |
-| `SPAWN_BRIDGE` | Agent bridge: `copilot`, `api`, `claude`, `codex`, `stub`, or `auto` (default: `auto`). Auto-detect order: `GITHUB_TOKEN` → API keys → `claude` CLI → `codex` CLI → `stub`. |
+| `FEISHU_APP_ID` | Feishu app ID — the Phase 7 notification goes to Feishu **by default** |
+| `FEISHU_APP_SECRET` | Feishu app secret |
+| `FEISHU_CHAT_ID` | Feishu chat ID the completed-plan card is posted to (Phase 7 fails the notification if unset) |
+| `SPAWN_BRIDGE` | Agent bridge: `orchestrator`, `claude`, `codex`, `stub`, or `auto` (default: `auto`). Auto-detect order: `claude` CLI → `codex` CLI → `stub`. **Use `orchestrator` for any real run** (see Orchestrator Loop) — it is mandatory for phases 5a/5b and required for true Phase 1 parallelism. The `copilot` and `api` bridges have been removed and throw an error. |
 
 ### Optional
 
 | Variable | Description |
 |----------|-------------|
+| `NOTIFY_TEAMS` | Set to `true` to also send the Phase 7 notification to Microsoft Teams (off by default; Feishu is the default channel) |
+| `TEAMS_WEBHOOK_URL` | Microsoft Teams incoming webhook URL — only consulted when `NOTIFY_TEAMS=true` |
+| `FQPO_PHASE_MAX_ATTEMPTS` | Per-phase max-attempts guardrail ceiling (default `5`). Counts one attempt per *fresh* spawn of a phase across `--resume` cycles; cached-output resume entries that only re-validate do not count (so a full 3-round 5a/5b review loop stays within the default). Set `0` to disable; empty/invalid falls back to `5`. Exceeding the ceiling throws `OrchestratorMaxAttemptsError`. |
 | `FQPO_RUN_DIR` | Override the default output directory |
 | `FQPO_RUN_KEY` | Explicit run key (UUID) |
 | `FQPO_CANONICAL_SKILL_ROOT` | Override skill root for snapshot runs |
@@ -275,6 +282,37 @@ For each spawn point:
 3. Wait for all subagents to complete.
 4. Re-run `bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --resume` to continue to the next spawn point or completion.
 5. Repeat until no more `SPAWN_MANIFEST:` signals are emitted.
+
+### Resume / re-emit handshake
+
+The phase advances on `--resume` only because the previous spawn's output is now
+present at `entry.openclaw.args.output_file`. The re-run detects that cached output
+and proceeds to post-validation instead of re-spawning.
+
+- **If you dispatched a subagent and the same `SPAWN_MANIFEST` re-appears on `--resume`**,
+  you did **not** write `entry.openclaw.args.output_file`. The orchestrator saw no
+  cached output, so it re-emitted the identical manifest. Fix: write the subagent's
+  response to the exact `output_file` path from the manifest, then `--resume` again.
+  (For phases 5a/5b the manifest's `output_file` is the *review log*, and
+  `output_draft_path` is the draft — write each to its own path; see the review loop below.)
+- A cached-output `--resume` that only re-validates does **not** consume a
+  `FQPO_PHASE_MAX_ATTEMPTS` attempt; only a fresh spawn does.
+
+### Validation-failure repair protocol (BLOCKED)
+
+When a phase's post-validation fails, the run halts with a `HALT_REASON: validation-failed`
+block and writes, under the run dir:
+- `context/validator_feedback_<phase>_<ISSUE_KEY>.md` — the per-check failure list,
+- `context/<phase>_round_feedback.md` — the same failures, injected as a
+  `PRIOR ROUND FEEDBACK — FIX THESE FIRST` preamble into the next spawn's prompt, and
+- `halt_<phase>.md` — the operator-readable halt record.
+
+The failed round's cached agent output is **archived to a `.rejected-<timestamp>` sibling**,
+so the next `bash …/run.sh <ISSUE_KEY> --resume` finds no cached output and **re-spawns**
+the phase (with the round feedback visible) rather than re-validating the identical
+rejected content. You do **not** need to delete anything by hand — just read the feedback,
+let the re-spawn address it, and `--resume`. The guardrail counts each genuine re-spawn as
+one attempt, so a full 3-round loop stays within the default ceiling of 5.
 
 ### Phase 5a/5b Review Loop (max 3 rounds each)
 
@@ -325,7 +363,11 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
       The agent reads the rewrite requests, the current draft, and any relevant contract references, then writes the next-round draft. It is **edit-only** — does NOT re-judge findings or modify review notes.
    c. (Legacy fallback — only when qa-refactor cannot be dispatched) Apply fixes directly to the current draft as the orchestrator and write the revised draft to `entry.openclaw.args.output_draft_path`.
    d. Re-run `--resume` for post-validation and loop back to step 1.
-6. If 3 rounds exhausted without `accept`: surface remaining issues to user and halt.
+6. The per-phase `FQPO_PHASE_MAX_ATTEMPTS` guardrail (default `5`) bounds the loop:
+   each fresh review round costs one attempt, so ~3 rounds are reachable before
+   `OrchestratorMaxAttemptsError` halts the run. If the loop exhausts without an
+   `accept` verdict, surface the remaining `return phase5a`/`return phase5b` findings
+   to the user and halt.
 
 ## Parallelism Note
 

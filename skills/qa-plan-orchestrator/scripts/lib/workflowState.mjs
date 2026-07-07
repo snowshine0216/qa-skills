@@ -309,7 +309,7 @@ export async function classifyReportState(runDir) {
   if (finalExists) return 'FINAL_EXISTS';
 
   const draftFiles = await safeReadDir(draftsDir);
-  if (draftFiles.some((name) => /^qa_plan_v\d+\.md$/.test(name) || /^qa_plan_(subcategory|phase\d+[ab]?_r\d+)\.md$/.test(name) || /^qa_plan_phase[456][ab]?_r\d+\.md$/.test(name) || /^qa_plan_subcategory_/.test(name))) {
+  if (draftFiles.some((name) => /^qa_plan_v\d+\.md$/.test(name) || /^qa_plan_(subcategory|phase\d+(?:_\d+)?[ab]?_r\d+)\.md$/.test(name) || /^qa_plan_phase[456](?:_\d+)?[ab]?_r\d+\.md$/.test(name) || /^qa_plan_subcategory_/.test(name))) {
     return 'DRAFT_EXISTS';
   }
 
@@ -348,7 +348,7 @@ export function updateLatestDraftMetadata(task, filename, phaseId = null) {
     task.latest_draft_version = Number(versionMatch[1]);
   }
 
-  const phaseMatch = basenameValue.match(/^qa_plan_(phase\d+[ab]?|subcategory)_r(\d+)\.md$/);
+  const phaseMatch = basenameValue.match(/^qa_plan_(phase\d+(?:_\d+)?[ab]?|subcategory)_r(\d+)\.md$/);
   if (phaseMatch) {
     const normalizedPhase = phaseId || phaseMatch[1];
     task.latest_draft_phase = normalizedPhase;
@@ -820,7 +820,7 @@ async function listLatestDraftsByPhase(runDir) {
   const latest = new Map();
 
   for (const name of entries) {
-    const match = name.match(/^qa_plan_(phase\d+[ab]?|subcategory)_r(\d+)\.md$/);
+    const match = name.match(/^qa_plan_(phase\d+(?:_\d+)?[ab]?|subcategory)_r(\d+)\.md$/);
     if (!match) continue;
     const phaseId = normalizeDraftPhase(match[1]);
     const round = Number(match[2]);
@@ -846,9 +846,16 @@ function parseRoundFromDraftName(name) {
   return match ? Number(match[1]) : 0;
 }
 
+// Pipeline order for latest-draft discovery (lost-task.json recovery). Includes
+// phase4_5 (XF audit) between phase4b and phase5a so a post-XF draft is not
+// silently passed over in favor of the older phase4b draft. Distinct from
+// ROUND_TRACKED_PHASES, which drives *_disk_round bookkeeping (phase4_5 has no
+// disk-round counter and is intentionally excluded there).
+const DRAFT_DISCOVERY_ORDER = ['phase4a', 'phase4b', 'phase4_5', 'phase5a', 'phase5b', 'phase6'];
+
 function findLatestDiscoveredDraft(draftsByPhase) {
   let latest = null;
-  for (const phaseId of ROUND_TRACKED_PHASES) {
+  for (const phaseId of DRAFT_DISCOVERY_ORDER) {
     const draft = draftsByPhase.get(phaseId);
     if (!draft) continue;
     latest = draft;
