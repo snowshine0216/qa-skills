@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.31.9] - 2026-07-07
+
+### Fixed
+- **`fix-script-failure` test isolation — full vitest runs no longer mutate the tracked learnings corpus.** Three test files drove the real `phase2.sh`/`phase4.sh`/`learnings-replay` with `SKILL_ROOT`/`--root` pointed at the actual `skills/fix-script-failure/learnings/` directory, so every full suite run bumped the `hits` counter and `updated_at` on `patterns/unsorted/xpath-text-mismatch.md` and rewrote `index.json`'s `generated_at` (`learnings-save` rebuilds the index unconditionally; `learnings-search`'s `readIndexLazy` rebuilds on mtime drift). Fixed in tests only — the CLIs were already parameterized by `--root`/`rootDir`, no production change:
+  - `iteration-loop.test.mjs` and `phase4.test.mjs` now use a scratch `SKILL_ROOT` (new shared helper `scripts/test/helpers/temp-skill-root.mjs`: symlinked real `bin`/`lib`/`references` + fresh empty `learnings/`), with seeded fixture patterns asserted in the scratch corpus.
+  - `learnings-replay.test.mjs` copies the real corpus into a `mkdtempSync` dir per test.
+  - Verified over 4 repeated suite runs: 19 files / 127 tests green, `git status` clean under `learnings/` after each.
+
 ## [0.15.31.8] - 2026-07-07
 
 Fixes from the 2026-07-07 five-skill review.

@@ -1,13 +1,27 @@
-import { it, expect } from 'vitest'
+import { it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
-import { symlinkSync, readdirSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { makeTempSkillRoot } from './helpers/temp-skill-root.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../phase4.sh', import.meta.url))
-const SKILL_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+// Scratch SKILL_ROOT per test: real bin/lib symlinked (so phase4.sh's
+// learnings-save/learnings-search calls run unmodified) with its own empty
+// learnings/ directory, keeping hit-recording + index-rebuild side effects out
+// of the tracked skills/fix-script-failure/learnings/ corpus.
+let SKILL_ROOT
+
+beforeEach(() => {
+  ;({ skillRoot: SKILL_ROOT } = makeTempSkillRoot())
+})
+
+afterEach(async () => {
+  await rm(SKILL_ROOT, { recursive: true, force: true })
+})
 
 async function makeRunDir({ iteration = 0, maxIter = 3, history = [] } = {}) {
   const runDir = await mkdtemp(join(tmpdir(), 'fix-phase4-'))
@@ -501,21 +515,8 @@ it('--post PASS: gh not installed → skipped silently', async () => {
 // causing parseArgs strict mode to throw immediately. All four save triggers were
 // silently dead code. This test verifies a case file is actually written on PASS.
 it('--post PASS iter>0: writes a case file to learnings/cases/', async () => {
-  // Build a minimal temp SKILL_ROOT with real bin/lib (symlinked) and temp learnings/
-  const REAL_SKILL_ROOT = fileURLToPath(new URL('../..', import.meta.url))
-  const tmpSkillRoot = await mkdtemp(join(tmpdir(), 'fix-phase4-sroot-'))
-  const learningsDir = join(tmpSkillRoot, 'learnings')
-  await mkdir(join(learningsDir, 'patterns', 'unsorted'), { recursive: true })
-  await mkdir(join(learningsDir, 'cases'), { recursive: true })
-  await writeFile(
-    join(learningsDir, 'config.json'),
-    JSON.stringify({
-      retrieval: { top_k: 5, min_score: 0.2, spec_glob_bonus: 0.15 },
-      dedup: { pattern_match_threshold: 0.6, compaction_merge_threshold: 0.8 },
-    }),
-  )
-  symlinkSync(join(REAL_SKILL_ROOT, 'bin'), join(tmpSkillRoot, 'bin'))
-  symlinkSync(join(REAL_SKILL_ROOT, 'lib'), join(tmpSkillRoot, 'lib'))
+  // SKILL_ROOT (from beforeEach) already has real bin/lib symlinked + a fresh learnings/.
+  const learningsDir = join(SKILL_ROOT, 'learnings')
 
   const runDir = await makeRunDir({
     iteration: 1,
@@ -525,17 +526,14 @@ it('--post PASS iter>0: writes a case file to learnings/cases/', async () => {
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
     encoding: 'utf8',
-    env: { ...process.env, SKILL_ROOT: tmpSkillRoot, TEST_NO_GIT: 'true' },
+    env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
 
-  try {
-    expect(result.status).toBe(0)
-    expect(result.stdout).toContain('PASS')
+  expect(result.status).toBe(0)
+  expect(result.stdout).toContain('PASS')
 
-    const caseFiles = readdirSync(join(learningsDir, 'cases')).filter((f) => f.endsWith('.md'))
-    expect(caseFiles).toHaveLength(1)
-  } finally {
-    await rm(runDir, { recursive: true, force: true })
-    await rm(tmpSkillRoot, { recursive: true, force: true })
-  }
+  const caseFiles = readdirSync(join(learningsDir, 'cases')).filter((f) => f.endsWith('.md'))
+  expect(caseFiles).toHaveLength(1)
+
+  await rm(runDir, { recursive: true, force: true })
 })
