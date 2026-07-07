@@ -71,6 +71,76 @@ describe('reconcileFromDisk', () => {
     expect(endS.reconciled).toBe(true)
   })
 
+  // D1: a scenario result.json lacking status must NOT default to 'pass'.
+  it('D1: scenario result.json with no status synthesizes scenario_end status=blocked (not pass)', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
+    await writeJson(join(runDir, 'scenarios/scenario-01/result.json'), {
+      scenario_id: 'scenario-01', steps_pass: 0,
+    })
+    await reconcileFromDisk(runDir)
+    const events = await readEvents(runDir)
+    const endS = events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')
+    expect(endS).toBeDefined()
+    expect(endS.status).toBe('blocked')
+    expect(endS.status_reason).toMatch(/missing/i)
+    // task.json scenario status must also be blocked, not pass
+    const task = await readJson(join(runDir, 'task.json'))
+    expect(task.scenarios.find(s => s.id === 'scenario-01').status).toBe('blocked')
+  })
+
+  // D1: an off-enum scenario status (e.g. 'error') must resolve to blocked, original preserved.
+  it('D1: scenario result.json with off-enum status=error resolves to blocked and preserves original', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
+    await writeJson(join(runDir, 'scenarios/scenario-01/result.json'), {
+      scenario_id: 'scenario-01', status: 'error', steps_pass: 0,
+    })
+    await reconcileFromDisk(runDir)
+    const events = await readEvents(runDir)
+    const endS = events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')
+    expect(endS.status).toBe('blocked')
+    expect(endS.status_reason).toContain('error')
+    const task = await readJson(join(runDir, 'task.json'))
+    expect(task.scenarios.find(s => s.id === 'scenario-01').status).toBe('blocked')
+  })
+
+  // D4 (legacy path): an INVALID object status must NOT become created:true.
+  // Mirror the matrix-path behavior (created only when status === 'created').
+  it('D4: legacy object result with off-enum status does not become created:true', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'bogus' })
+    await reconcileFromDisk(runDir)
+    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const a = manifest.strategy_objects.find(o => o.name === 'A')
+    // invalid status must not be reconciled as a success
+    expect(a.status).not.toBe('created')
+    expect(a.created).not.toBe(true)
+  })
+
+  it('D4: legacy object result with valid status=created is marked created:true', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
+    await reconcileFromDisk(runDir)
+    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const a = manifest.strategy_objects.find(o => o.name === 'A')
+    expect(a.status).toBe('created')
+    expect(a.created).toBe(true)
+  })
+
+  it('D4: legacy object result with valid status=partial keeps created:false', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'partial' })
+    await reconcileFromDisk(runDir)
+    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const a = manifest.strategy_objects.find(o => o.name === 'A')
+    expect(a.status).toBe('partial')
+    expect(a.created).toBe(false)
+  })
+
   it('mirrors errors[] from result.json into objects_to_create.json[].errors', async () => {
     await seedRun(runDir)
     mkdirSync(join(runDir, 'objects/A'), { recursive: true })

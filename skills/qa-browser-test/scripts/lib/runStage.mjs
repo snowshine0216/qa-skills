@@ -52,6 +52,7 @@ import { resolveRepoRoot } from './repoRoot.mjs'
 import { normalizeSeed } from './seedNormalizer.mjs'
 import { buildAuditReport } from './auditReportBuilder.mjs'
 import { incompleteObjectsAtHandoff } from './objectsManifest.mjs'
+import { resolveScenarioStatus } from './scenarioStatus.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -1236,7 +1237,10 @@ async function runExecution(state, opts) {
     const fallbackUsed = !!meta?.fallback_used
     const allowFallback = process.env.ALLOW_FALLBACK === '1'
     const degraded = fallbackUsed && !allowFallback
-    const resolvedStatus = degraded ? 'degraded' : (result.status || 'pass')
+    // D2: a missing / off-enum result.status must resolve to 'blocked', never silently 'pass'.
+    // 'degraded' is derived from meta (not result.status) and takes precedence.
+    const { status: normalizedStatus, reason: statusReason } = resolveScenarioStatus(result.status)
+    const resolvedStatus = degraded ? 'degraded' : normalizedStatus
 
     if (degraded) {
       console.error(
@@ -1255,6 +1259,7 @@ async function runExecution(state, opts) {
       lessons: result.lessons || [],
       screenshots: result.screenshots || [],
       observations: result.observations || [],
+      ...(statusReason && !degraded ? { status_reason: statusReason } : {}),
     })
 
     await appendScenarioEndEvent(opts.runDir, {
@@ -1262,6 +1267,7 @@ async function runExecution(state, opts) {
       attempt: 1,
       scenario_id: scenario.id,
       status: resolvedStatus,
+      ...(statusReason && !degraded ? { status_reason: statusReason } : {}),
       timestamp: nowIso(),
     })
 
@@ -1278,7 +1284,7 @@ async function runExecution(state, opts) {
         id: scenario.id,
         title: scenario.title,
         priority: scenario.priority,
-        status: result.status || 'pass',
+        status: resolvedStatus,
         steps: result.steps || [],
         observations: result.observations || [],
         notes: result.notes || '',
@@ -1289,7 +1295,7 @@ async function runExecution(state, opts) {
     if (await fileExists(progressPath)) {
       const { updateScenarioStepBoxesInFile, updateStatusSummaryInFile } = await import('./progressMdWriter.mjs')
       await updateScenarioStepBoxesInFile(progressPath, scenario.id, {
-        status: result.status || 'pass',
+        status: resolvedStatus,
         stepsTotal: result.steps_total ?? scenario.steps_total ?? 0,
         stepsPass: result.steps_pass ?? 0,
       })
@@ -1618,9 +1624,28 @@ async function runFinalReport(state, opts) {
     const r = await readJson(unitResultPath(scenarioContainerDir(opts.runDir, id)), null)
     if (r) scenarioResults.push(r)
   }
-  const counts = scenarioResults.reduce((acc, r) => {
-    const k = ['pass', 'fail', 'blocked'].includes(r.status) ? r.status : 'pass'
-    acc[k] = (acc[k] || 0) + 1
+  // D3: the Total must reflect ALL planned scenarios — not just those with a result.json.
+  // A scenario that never completed (executor crash, MAX_SPAWN_ATTEMPTS exhausted, or a
+  // dependent stranded by a failed dependency) would otherwise vanish from Total entirely,
+  // making a partially-broken run look clean. Synthesize a blocked entry for each planned
+  // scenario that produced no result, with an explicit reason surfaced in the report.
+  const resultIds = new Set(scenarioResults.map(r => r.scenario_id))
+  const plannedScenarios = task.scenarios || []
+  const missingResultScenarios = plannedScenarios
+    .filter(s => !resultIds.has(s.id))
+    .map(s => ({
+      scenario_id: s.id,
+      status: 'blocked',
+      status_reason: 'no result.json produced',
+      steps_pass: 0,
+      steps_total: s.steps_total ?? 0,
+      observations: ['Scenario produced no result.json (executor crash, retry-cap exhausted, or stranded dependency) — counted as blocked.'],
+    }))
+  const allScenarioResults = [...scenarioResults, ...missingResultScenarios]
+  // D3: coerce a missing / off-enum status to 'blocked' (never silently 'pass').
+  const counts = allScenarioResults.reduce((acc, r) => {
+    const { status } = resolveScenarioStatus(r.status)
+    acc[status] = (acc[status] || 0) + 1
     return acc
   }, { pass: 0, fail: 0, blocked: 0 })
 
@@ -1630,8 +1655,9 @@ async function runFinalReport(state, opts) {
   const prompt = buildFinalReportPrompt({
     runId: task.run_id,
     runDir: opts.runDir,
-    summary: { total: scenarioResults.length, ...counts },
-    scenarioResults,
+    // D3: total counts every planned scenario, including those with no result.json.
+    summary: { total: allScenarioResults.length, ...counts },
+    scenarioResults: allScenarioResults,
     outputFile: reportPath,
     strategyTestRunDir,
     costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),

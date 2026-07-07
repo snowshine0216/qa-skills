@@ -71,6 +71,66 @@ describe('runStage — final_report', () => {
   })
 })
 
+describe('runStage — final_report — D3 total + status coercion', () => {
+  function readFinalReportPrompt(runDir) {
+    const manifestPath = join(runDir, 'spawn_manifest_final_report.json')
+    expect(existsSync(manifestPath)).toBe(true)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    return manifest.requests[0]?.openclaw?.args?.task ?? ''
+  }
+
+  // D3: a scenario that never produced a result.json must appear in Total as blocked.
+  it('counts a planned scenario with no result.json in Total as blocked (never vanishes)', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'fr-d3-noresult-'))
+    try {
+      setupReadyForFinalReport(runDir)
+      // Add a THIRD planned scenario to task.json with NO result.json on disk
+      // (executor crash / MAX_SPAWN_ATTEMPTS exhausted / stranded dependent).
+      const t = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      t.scenarios.push({ id: 'scenario-03', title: 'C', priority: 'P3', status: 'pending', steps_total: 4, steps_pass: 0 })
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+
+      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+        env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
+      })
+      const prompt = readFinalReportPrompt(runDir)
+      // Total must be 3 (2 with result + 1 missing), not 2.
+      expect(prompt).toMatch(/Total:\s*3/)
+      // Pass 1 (scenario-01), Fail 1 (scenario-02), Blocked 1 (scenario-03 missing result).
+      expect(prompt).toMatch(/Pass:\s*1/)
+      expect(prompt).toMatch(/Fail:\s*1/)
+      expect(prompt).toMatch(/Blocked:\s*1/)
+      // The missing scenario is surfaced with an explicit reason.
+      expect(prompt).toContain('scenario-03')
+      expect(prompt.toLowerCase()).toContain('no result.json')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  // D3: an off-enum result.status must count as blocked, not pass.
+  it('coerces an off-enum result.status to blocked (not pass) in the summary counts', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'fr-d3-offenum-'))
+    try {
+      setupReadyForFinalReport(runDir)
+      // Overwrite scenario-02 result with an off-enum status.
+      writeFileSync(join(runDir, 'scenarios', 'scenario-02', 'result.json'),
+        JSON.stringify({ scenario_id: 'scenario-02', status: 'error', steps_total: 3, steps_pass: 1 }))
+      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+        env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
+      })
+      const prompt = readFinalReportPrompt(runDir)
+      // scenario-01 pass, scenario-02 off-enum → blocked. Fail must be 0, Blocked 1.
+      expect(prompt).toMatch(/Total:\s*2/)
+      expect(prompt).toMatch(/Pass:\s*1/)
+      expect(prompt).toMatch(/Fail:\s*0/)
+      expect(prompt).toMatch(/Blocked:\s*1/)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('runStage — final_report — D4-a aggregator', () => {
   
   it('writes derived run_usage.json with source subagent_aggregate before dispatching the summarizer', () => {

@@ -64,6 +64,59 @@ describe('runExecution — D3 events', () => {
     expect(endEv.status).toBe('pass')
   })
 
+  // D2: runExecution must NOT default a missing result.status to 'pass'.
+  it('D2: scenario result.json with no status resolves to blocked (not pass) in event + progress', () => {
+    setupExecutionRun(runDir)
+    const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
+    let events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    const scenarioId = events.find(e => e.kind === 'scenario_start').scenario_id
+
+    // result.json with NO status field — the pass-bias bug would mark this 'pass'.
+    writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, steps_total: 1, steps_pass: 0 })
+    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+    })
+
+    events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    const endEv = events.find(e => e.kind === 'scenario_end' && e.scenario_id === scenarioId)
+    expect(endEv.status).toBe('blocked')
+
+    // task.json scenario status must be blocked, not pass
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.scenarios.find(s => s.id === scenarioId).status).toBe('blocked')
+
+    // test_progress.md (written exclusively by runExecution) must show blocked, not pass.
+    const progress = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+    expect(progress).toMatch(/BLOCKED/i)
+    expect(progress).not.toMatch(/✅\s*Pass/)
+  })
+
+  // D2: an off-enum result.status (e.g. 'error') must resolve to blocked, not pass through.
+  it('D2: off-enum result.status=error resolves to blocked', () => {
+    setupExecutionRun(runDir)
+    const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    let events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    const scenarioId = events.find(e => e.kind === 'scenario_start').scenario_id
+    writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'error', steps_total: 1, steps_pass: 0 })
+    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    const endEv = events.find(e => e.kind === 'scenario_end' && e.scenario_id === scenarioId)
+    expect(endEv.status).toBe('blocked')
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.scenarios.find(s => s.id === scenarioId).status).toBe('blocked')
+  })
+
   it('emits a progress event on each resume that has at least one completed scenario', () => {
     setupExecutionRun(runDir)
     spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {

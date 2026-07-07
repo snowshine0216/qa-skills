@@ -59,16 +59,19 @@ For phases `0..3` and `5..6`:
 4. If stdout includes `BLOCKED:` or `Awaiting APPROVE`: stop and surface the block to the user.
 5. Stop immediately on non-zero exit.
 
-**Phase 4 review loop (max 3 rounds):**
+**Phase 2 defect-analysis artifact gate:** When no prior defects-analysis run exists, phase 2 auto-invokes the `defects-analysis` skill. Under `SPAWN_BRIDGE=orchestrator` that child exits at its first `SPAWN_MANIFEST` without producing artifacts, so phase 2 verifies the consumable artifacts (`<KEY>_REPORT_FINAL.md`/`_REPORT_DRAFT.md`, or `context/defect_index.json`/`jira_raw.json`) exist before continuing. If they are missing it BLOCKs (exit 2) — run the `defects-analysis` skill separately to completion, or point `DEFECTS_RUN_ROOT` at an existing run, then re-run phase 2 (this prevents a false "no defects found" summary).
+
+**Phase 4 review + approval gate (automated review max 3 rounds, then a mandatory human approval handshake):**
 1. Run `scripts/phase4.sh <feature_key> <run_dir>` → emits `SPAWN_MANIFEST: <path>`.
 2. Spawn review subagent via `runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })`. Subagent is **report-only** — it writes findings but does NOT edit the draft.
-3. Read `context/phase4_review_delta.md` for the verdict.
-4. If verdict is `accept`: proceed to phase 5.
-5. If verdict is `return phase4`:
-   a. Read `context/phase4_review_notes.md` for specific failing criteria.
-   b. **YOU (the orchestrator) apply fixes** directly to `drafts/<KEY>_QA_SUMMARY_DRAFT.md`.
-   c. Loop back to step 1.
-6. If 3 rounds exhausted without `accept`: surface remaining issues to user and halt.
+3. Re-run `scripts/phase4.sh <feature_key> <run_dir> --post`, which reads `context/phase4_review_delta.md` for the verdict.
+4. If verdict is `return phase4`: phase 4 advances a review round (`MAX_ROUNDS=3`) and re-emits the review manifest. Loop back to step 2. After 3 rounds without `accept`, phase 4 BLOCKs (exit 2).
+5. If verdict is `accept`: phase 4 sets `overall_status=awaiting_approval`, prints the draft plus `Awaiting APPROVE or revision feedback`, and **exits 2** — it does NOT proceed automatically.
+6. **Human approval handshake (required before publish):**
+   a. The operator reviews the rendered draft.
+   b. To approve: `QA_SUMMARY_APPROVAL_DECISION=APPROVE bash scripts/phase4.sh <feature_key> <run_dir> --post`. This advances `overall_status` to `approved`.
+   c. To request changes instead: `QA_SUMMARY_APPROVAL_FEEDBACK=<feedback> bash scripts/phase4.sh <feature_key> <run_dir> --post` (optionally with `QA_SUMMARY_APPROVAL_DECISION=REVISE`). This regenerates the draft (Phase 3 spawn) and re-enters review. Review rounds advance only via `--post`.
+7. **Phase 5 refuses to run unless `overall_status` is `approved`.** If the task is still in a non-approved review state (`awaiting_approval` or `review_in_progress`), phase 5 BLOCKs (exit 2) rather than publishing — publishing replaces the whole Confluence QA Summary section, so it must never happen without the explicit APPROVE handshake above.
 
 ## Inputs
 

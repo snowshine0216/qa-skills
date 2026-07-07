@@ -84,6 +84,9 @@ async function hasDefectArtifacts(defectsRunDir, featureKey) {
   return [
     join(defectsRunDir, `${featureKey}_REPORT_FINAL.md`),
     join(defectsRunDir, `${featureKey}_REPORT_DRAFT.md`),
+    // Artifacts the downstream defect-summary subagent reads (priority order):
+    // context/defect_index.json (primary), context/jira_raw.json (fallback).
+    join(defectsRunDir, 'context', 'defect_index.json'),
     join(defectsRunDir, 'context', 'jira_raw.json'),
   ].some((path) => existsSync(path));
 }
@@ -154,7 +157,7 @@ export function filterFeatureKeyFromSummary(summary, featureKey) {
   };
 }
 
-export async function runPhase2(featureKey, runDir, mode = 'main') {
+export async function runPhase2(featureKey, runDir, mode = 'main', deps = {}) {
   const taskPath = join(runDir, 'task.json');
   let task = {};
   try {
@@ -291,11 +294,15 @@ export async function runPhase2(featureKey, runDir, mode = 'main') {
         return 2;
       }
       console.log(`[phase2] Invoking defects-analysis for ${featureKey}...`);
-      const result = spawnSync('bash', [defectsOrchestratorPath, featureKey], {
-        stdio: 'inherit',
-        cwd: repoRoot,
-        timeout: 300_000, // 5-minute watchdog
-      });
+      const runDefectsAnalysis =
+        deps.runDefectsAnalysis ||
+        (() =>
+          spawnSync('bash', [defectsOrchestratorPath, featureKey], {
+            stdio: 'inherit',
+            cwd: repoRoot,
+            timeout: 300_000, // 5-minute watchdog
+          }));
+      const result = runDefectsAnalysis({ featureKey, defectsOrchestratorPath, repoRoot });
       if (result.error) {
         console.error(
           `BLOCKED: defects-analysis failed to spawn: ${result.error.message}`
@@ -305,6 +312,30 @@ export async function runPhase2(featureKey, runDir, mode = 'main') {
       if (result.status !== 0) {
         console.error(
           `BLOCKED: defects-analysis failed (exit ${result.status}). Fix defects-analysis run then retry.`
+        );
+        return 2;
+      }
+
+      // Artifact-existence gate.
+      //
+      // Under the mandated SPAWN_BRIDGE=orchestrator, defects-analysis exits 0 at
+      // its FIRST SPAWN_MANIFEST (see skills/defects-analysis/scripts/orchestrate.sh)
+      // WITHOUT producing any artifacts — nobody dispatches the child's manifest in
+      // this synchronous invoke. A status-0 return therefore does NOT imply the
+      // defect run actually completed. Without this gate, phase 2 would proceed to
+      // the defect-summary subagent, which reads an empty dir and emits a
+      // plausible-but-wrong "no defects found" summary.
+      //
+      // Require the artifacts the downstream defect-summary subagent actually reads
+      // (context/defect_index.json or context/jira_raw.json) or a produced report
+      // (<KEY>_REPORT_FINAL.md / <KEY>_REPORT_DRAFT.md), matching hasDefectArtifacts.
+      if (!(await hasDefectArtifacts(defectsRunDir, featureKey))) {
+        console.error(
+          `BLOCKED: defects-analysis produced no consumable artifacts for ${featureKey} under ${defectsRunDir}.\n` +
+          '  Under SPAWN_BRIDGE=orchestrator, defects-analysis cannot be auto-run to completion here\n' +
+          '  (it exits at its first SPAWN_MANIFEST with no artifacts). Run the defects-analysis skill\n' +
+          `  separately to completion for ${featureKey}, or point DEFECTS_RUN_ROOT at an existing\n` +
+          '  defects-analysis run, then re-run phase 2.'
         );
         return 2;
       }

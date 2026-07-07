@@ -72,6 +72,8 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 
 `<ROLE>` ∈ `LIBRARY` | `WEBSTATION` | `BI`. `<SLOT>` is caller-defined (`DEFAULT`, `ADMIN`, `TESTUSER`, etc.). This skill never prompts for or persists credentials. Missing env vars → stop and escalate to the user.
 
+`env.json` (gitignored, local-only) is a scratch registry for env URLs and folder IDs discovered during runs — see `env.json.example` for the template. It must never contain real credentials; those always come from the `QA_<ROLE>_<SLOT>_*` env vars above.
+
 ## Topic map (read lazily — only what the scenario touches)
 
 ### By workflow (cross-surface — read the workflow FIRST, then its linked files)
