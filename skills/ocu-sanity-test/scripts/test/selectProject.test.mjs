@@ -50,6 +50,13 @@ describe('selectProject', () => {
     expect(ctx.calls.some((c) => c[0] === 'eval' && c[1].includes('ant-select-item-option'))).toBe(true)
   })
 
+  it('accepts Platform Analysis as an alias for the live Platform Analytics option', async () => {
+    const ctx = mockCtx({ initial: 'MicroStrategy Tutorial' })
+    const r = await selectProject({ name: 'Platform Analysis' }, ctx)
+    expect(r.status).toBe('ok')
+    expect(ctx.calls.some((c) => c[0] === 'eval' && c[1].includes('Platform Analytics'))).toBe(true)
+  })
+
   it('fails when the picker cannot be clicked', async () => {
     const ctx = mockCtx({ initial: 'MicroStrategy Tutorial', selectorFails: true })
     const r = await selectProject({ name: 'Platform Analytics' }, ctx)

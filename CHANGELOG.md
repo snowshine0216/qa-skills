@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.31.11] - 2026-07-07
+
+### Added
+- **`ocu-sanity-test` — can optionally validate Catch Error intake traffic.** Added the default-off `CatchErrorDetect` workflow flag, the P5 `UnpublishCubeError` scenario, required P5 dashboard URL input, and final-report detection rows for P1/P2/P5. When the flag is off the run stays P1-P4; when it is on the run appends P5 and requires the intake POST for P5.
+
+### Changed
+- **`ocu-sanity-test` — created dashboard/report objects now save and verify from `My Reports`.** The save handler waits for the SaveAs dialog and folder browser before choosing `My Reports`, BI Web opens the created objects from that folder, and the tec-l validation environment accepts the user-facing `Platform Analysis` project name even when the UI displays `Platform Analytics`.
+
 ## [0.15.31.10] - 2026-07-07
 
 P1 batch from the 2026-07-07 five-skill review.

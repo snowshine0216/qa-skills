@@ -17,6 +17,7 @@
       "args": {
         "url": "$WEB_URL",
         "project": "$WEB_PROJECT",
+        "folder": "My Reports",
         "name": "$D01",
         "expectText": "Airline",
         "user": "$LOGIN_USER",
@@ -33,6 +34,7 @@
       "args": {
         "url": "$WEB_URL",
         "project": "$WEB_PROJECT",
+        "folder": "My Reports",
         "name": "$R01",
         "expectText": "Year",
         "user": "$LOGIN_USER",

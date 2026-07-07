@@ -12,22 +12,41 @@ import { HANDLERS } from './lib/handlers/registry.mjs'
 
 const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUTPUT_ROOT = join(SKILL_DIR, '..', '..', 'output', 'ocu-sanity-test')
-const PARTS = ['part1-dashboard', 'part2-report', 'part3-web', 'part4-mobile']
+const BASE_PARTS = ['part1-dashboard', 'part2-report', 'part3-web', 'part4-mobile']
+const CATCH_ERROR_PART = 'part5-unpublish-cube-error'
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const out = {}
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--resume') out.resume = true
     else if (argv[i] === '--part') out.part = argv[++i]
     else if (argv[i] === '--from-step') out.fromStep = argv[++i]
     else if (argv[i] === '--run-id') out.runId = argv[++i]
+    else if (argv[i] === '--CatchErrorDetect' || argv[i] === '--catch-error-detect') out.CatchErrorDetect = true
+    else if (argv[i] === '--p5-dashboard-url') out.p5DashboardUrl = argv[++i]
   }
   return out
 }
 
+export function resolvePartsToRun(opts) {
+  const partsToRun = opts.part ? opts.part.split(',') : [...BASE_PARTS]
+  if (opts.CatchErrorDetect && !opts.resume && !partsToRun.includes(CATCH_ERROR_PART)) {
+    partsToRun.push(CATCH_ERROR_PART)
+  }
+  return { partsToRun, resumePart: opts.fromStep ? partsToRun[0] : null }
+}
+
+function shouldSkipStep(step, config) {
+  return step.handler === 'detectCatchErrorIntake' && !config.flags.CatchErrorDetect
+}
+
 async function main() {
-  const config = validateConfig(process.env) // throws the reminder if anything missing
   const opts = parseArgs(process.argv.slice(2))
+  const config = validateConfig({
+    ...process.env,
+    ...(opts.CatchErrorDetect ? { CatchErrorDetect: '1' } : {}),
+    ...(opts.p5DashboardUrl ? { OCU_P5_DASHBOARD_URL: opts.p5DashboardUrl } : {}),
+  }) // throws the reminder if anything missing
 
   if (opts.fromStep && !opts.part) throw new Error('--from-step requires --part')
   if (opts.resume && !opts.runId) throw new Error('--resume requires --run-id <id>')
@@ -54,15 +73,16 @@ async function main() {
   // first `open` launches in the requested headed/headless mode.
   if (!opts.resume) runCommand(['close', '--all'])
 
-  const partsToRun = opts.part ? opts.part.split(',') : PARTS
+  const { partsToRun, resumePart } = resolvePartsToRun(opts)
   const results = []
 
   for (const part of partsToRun) {
+    if (config.flags.CatchErrorDetect) runCommand(['network', 'requests', '--clear'])
     const manifestPath = join(SKILL_DIR, 'scenarios', `${part}.json`)
     const manifest = validateManifest(JSON.parse(readFileSync(manifestPath, 'utf8')), KNOWN_HANDLERS)
     mkdirSync(join(runDir, 'parts', part, 'screenshots'), { recursive: true })
 
-    let skipping = opts.resume && opts.fromStep && part === opts.part
+    let skipping = opts.resume && opts.fromStep && part === resumePart
     const ctx = { state, part, runDir, downloadDir, config, handlers: HANDLERS, runCommand, headed }
 
     for (const step of manifest.steps) {
@@ -70,6 +90,7 @@ async function main() {
         if (step.id === opts.fromStep) skipping = false
         else continue
       }
+      if (shouldSkipStep(step, config)) continue
       const r = await executeStep(step, ctx)
       results.push({ part, ...r })
       if (r.status === 'fail') {
@@ -95,15 +116,22 @@ async function main() {
 
 function renderReport(state, results) {
   const rows = results.map((r) => `| ${r.part} | ${r.stepId} | ${r.status} |`).join('\n')
+  const detections = results
+    .filter((r) => r.detection)
+    .map((r) => `| ${r.part} | ${r.detection.label} | ${r.detection.detected ? 'detected' : 'not detected'} | ${r.detection.statusCode ?? ''} |`)
+    .join('\n')
+  const detectionSection = detections ? `\n## CatchErrorDetect\n\n| Part | Label | Intake | Status |\n|---|---|---|---|\n${detections}\n` : ''
   const evidence = results
     .filter((r) => r.screenshot)
     .map((r) => `- ${r.part}/${r.stepId}: parts/${r.part}/screenshots/${r.screenshot}`)
     .join('\n')
   const evidenceSection = evidence ? `\n## Evidence\n\n${evidence}\n` : ''
-  return `# OCU Sanity Test — ${state.runId}\n\n| Part | Step | Status |\n|---|---|---|\n${rows}\n${evidenceSection}`
+  return `# OCU Sanity Test — ${state.runId}\n\n| Part | Step | Status |\n|---|---|---|\n${rows}\n${detectionSection}${evidenceSection}`
 }
 
-main().catch((err) => {
-  console.error(err.message)
-  process.exit(1)
-})
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err.message)
+    process.exit(1)
+  })
+}

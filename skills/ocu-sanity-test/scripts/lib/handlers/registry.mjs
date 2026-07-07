@@ -15,6 +15,7 @@ import { resumeDataRetrieval } from './resumeDataRetrieval.mjs'
 import { biWebLogin } from './biWebLogin.mjs'
 import { biWebOpenObject } from './biWebOpenObject.mjs'
 import { mobileAdminCheck } from './mobileAdminCheck.mjs'
+import { detectCatchErrorIntake } from './detectCatchErrorIntake.mjs'
 
 export const HANDLERS = {
   importAirlineSampleData,
@@ -34,4 +35,5 @@ export const HANDLERS = {
   biWebLogin,
   biWebOpenObject,
   mobileAdminCheck,
+  detectCatchErrorIntake,
 }

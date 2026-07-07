@@ -1,0 +1,10 @@
+{
+  "part": "part5-unpublish-cube-error",
+  "name": "P5-UnpublishCubeError",
+  "steps": [
+    { "id": "p5-s00", "handler": "ensureLoggedIn", "args": { "url": "$LIBRARY_URL", "user": "$LOGIN_USER", "pass": "$LOGIN_PASS" }, "screenshot": "p5-00-home.png" },
+    { "id": "p5-s01", "action": "open", "value": "$P5_DASHBOARD_URL", "screenshot": "p5-01-dashboard.png" },
+    { "id": "p5-s02", "action": "wait", "wait": { "text": "Show details" }, "screenshot": "p5-02-server-error.png" },
+    { "id": "p5-s03", "handler": "detectCatchErrorIntake", "args": { "label": "P5-UnpublishCubeError", "required": true } }
+  ]
+}

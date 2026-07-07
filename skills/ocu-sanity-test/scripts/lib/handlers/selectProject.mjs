@@ -8,6 +8,9 @@
 import { evalValue } from './domHelpers.mjs'
 
 const PICKER = '.ant-select.project-selector'
+const PROJECT_ALIASES = {
+  'Platform Analysis': 'Platform Analytics',
+}
 // Normalize NBSP + collapse whitespace (MSTR labels use  ), matching domHelpers' __norm — an
 // exact `=== name` against a raw trim() can miss when the selection item carries an NBSP or badge.
 const SELECTED = `(() => { const e = document.querySelector('${PICKER} .ant-select-selection-item'); return e ? e.textContent.replace(/\\u00a0/g,' ').replace(/\\s+/g,' ').trim() : null; })()`
@@ -25,9 +28,10 @@ export async function selectProject(args, ctx) {
   const run = (a) => ctx.runCommand(a.map(String), { cwd: ctx.runDir })
   const name = args.name
   if (!name) return { status: 'fail', actual: 'selectProject: no project name given' }
+  const targetName = PROJECT_ALIASES[name] || name
 
   // Already on the target project — nothing to do.
-  if (evalValue(ctx, SELECTED) === name) return { status: 'ok' }
+  if (evalValue(ctx, SELECTED) === targetName) return { status: 'ok' }
 
   if (run(['click', `${PICKER} .ant-select-selector`]).status !== 0) {
     return { status: 'fail', actual: 'project picker not found' }
@@ -43,17 +47,17 @@ export async function selectProject(args, ctx) {
   // Options can render a beat after the dropdown container opens — retry the click, don't single-shot.
   let clicked = false
   for (let i = 0; i < 8 && !clicked; i++) {
-    clicked = evalValue(ctx, clickOptionExpr(name)) === 'ok'
+    clicked = evalValue(ctx, clickOptionExpr(targetName)) === 'ok'
     if (!clicked) run(['wait', '300'])
   }
-  if (!clicked) return { status: 'fail', actual: `project option "${name}" not found` }
+  if (!clicked) return { status: 'fail', actual: `project option "${targetName}" not found` }
 
   let ok = false
   for (let i = 0; i < 8 && !ok; i++) {
-    ok = evalValue(ctx, SELECTED) === name
+    ok = evalValue(ctx, SELECTED) === targetName
     if (!ok) run(['wait', '300'])
   }
-  if (!ok) return { status: 'fail', actual: `project did not switch to "${name}"` }
+  if (!ok) return { status: 'fail', actual: `project did not switch to "${targetName}"` }
 
   run(['wait', '1000']) // the dialog reloads its dataset list for the newly selected project
   return { status: 'ok' }
