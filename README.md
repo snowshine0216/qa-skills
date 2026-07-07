@@ -28,6 +28,7 @@ skills/jira-cli/             Jira CLI integration
 skills/confluence/           Confluence page publish/update
 skills/github/               GitHub PR and issue integration
 skills/daily-update/         Daily activity update — fetches Jira, Confluence, and GitHub data and generates a stats-driven Markdown report
+skills/mdx-report-benchmark/ Benchmarks LLM browser agents against the SAPBW MDX report creation flow — login, MDX Source selection, object placement, prompt answering, save
 AGENTS.md                    AI tool configuration for Claude Code, Codex, and Copilot (rules, quality gates, library conventions)
 Jenkinsfile                  Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
 ```
