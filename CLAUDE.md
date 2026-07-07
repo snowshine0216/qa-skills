@@ -269,13 +269,13 @@ The skill has specialized workflows that produce better results than ad-hoc answ
 
 Key routing rules:
 
-- Product ideas, "is this worth building", brainstorming → invoke office-hours
-- Bugs, errors, "why is this broken", 500 errors → invoke investigate
+- Generate a QA test plan for a Jira feature/ticket → invoke qa-plan-orchestrator
+- Execute a QA plan in the browser, browser-test a MicroStrategy feature, "qa BCIN-XXXX" → invoke qa-browser-test
+- Defect/risk analysis for a feature, epic, or release → invoke defects-analysis; single-defect FC score/testing plan → invoke single-defects-analysis
+- Per-feature QA summary report (Confluence + Feishu) → invoke qa-summary
+- Root cause analysis for a Jira defect → invoke rca
+- Failing WDIO spec, "fix the failing test" → invoke fix-script-failure; batch pending failures from progress.json → invoke fix-batch
+- EKS environment create/monitor/debug → invoke eks-env
+- Jira operations → invoke jira-cli; Confluence publishing → invoke confluence; GitHub operations → invoke github
+- Track a fix through the build chain → invoke fix-tracker
 - Ship, deploy, push, create PR → invoke ship
-- QA, test the site, find bugs → invoke qa
-- Code review, check my diff → invoke review
-- Update docs after shipping → invoke document-release
-- Weekly retro → invoke retro
-- Design system, brand → invoke design-consultation
-- Visual audit, design polish → invoke design-review
-- Architecture review → invoke plan-eng-review

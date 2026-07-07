@@ -1,5 +1,7 @@
 **Purpose:** End-to-end recipe for creating report-based dashboards and report-based documents in BI Web. Covers 4 variants: simple (no prompt) and prompted, for both dashboard and document. Read the linked domain skills — do not duplicate their content here.
 
+> **Non-negotiables:** No REST/`fetch()` without explicit user confirmation. Never `click <x> <y>` (raw-coordinate click crashes the CLI). Pace browser actions 2–4s apart.
+
 **Read before starting:**
 - [../interaction-skills/named-session.md](../interaction-skills/named-session.md) — shared session bootstrap + session-loss warning
 - [../interaction-skills/login.md](../interaction-skills/login.md) — BI Web login
@@ -177,7 +179,9 @@ Does a suitable report already exist?
 
 Does a suitable prompt already exist?
 ├── Yes → re-use it (check prompt folder first)
-└── No  → create it via task API (fastest)
+└── No  → create it via the UI flow (see ../domain-skills/bi-web/prompt-authoring.md
+          § Create prompt — UI flow). The task API is last resort only, and only
+          with explicit user confirmation (see ../SKILL.md § Non-negotiables).
 ```
 
 ---
@@ -189,7 +193,7 @@ Does a suitable prompt already exist?
 | `Shared Reports > _strategy-test > report` | `60723D5F6B43E7B183529B91268C29A9` |
 | `Shared Reports > _strategy-test > dashboard` | `06CCA1233543F4FA6F3CDA96157BBBD1` |
 | `Shared Reports > _strategy-test > prompt` | `6E677589CC42E49F55AEBF90AF9129B4` |
-| `Shared Reports > _strategy-test > document` | not yet discovered — add to env.json after first run |
+| `Shared Reports > _strategy-test > document` | `5AE4FB0CF5477B83C0FB6A80D868CB8C` (see [../domain-skills/bi-web/document-authoring.md](../domain-skills/bi-web/document-authoring.md)) |
 
 ## Capture anything new
 

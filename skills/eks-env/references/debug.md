@@ -1,5 +1,40 @@
 # Debug OUTAGE
 
+## Triage order
+
+Work top-down; do not skip to a fix until diagnosis points there.
+
+1. `bash skills/eks-env/scripts/eks-doctor.sh <alias>` FIRST — one-shot health
+   snapshot (controllerState/environmentStatus, generation alignment,
+   unrecoverable-cache event counter, webhook readiness, service statuses).
+2. If doctor is clean but an upgrade/build looks frozen, run
+   `bash skills/eks-env/scripts/eks-operator-watch.sh` — it reads the operator's
+   real last-reconcile time (via `--show-managed-fields`) and flags a WEDGED
+   operator that a status snapshot hides.
+3. Match the symptom in `references/known-issues.md` (symptom→section index) and
+   follow that section. Most non-obvious OUTAGE/CrashLoop causes documented from
+   field incidents live there; the sections below cover the recurring
+   provisioning/data failures.
+
+**Do NOT (learned the hard way — see known-issues.md for the full context):**
+
+- Do NOT `rollout restart` the mstr-operator without first checking ACR
+  blob-endpoint reachability (`nc -vz 20.49.102.149 443` or any cluster-wide
+  `ImagePullBackOff`). Restarting during an ACR outage converts a recoverable
+  single-pod wedge into a stuck-with-no-escape wedge (new pods can't pull).
+- Do NOT keep restarting the operator to clear the boot informer race — cap at
+  **~2 attempts**. 100+ `Couldn't start informer` boot lines then silence = a
+  persistent race that blind restarts will not converge; escalate.
+- Do NOT delete the repository pod on a transient post-upgrade "Database error"
+  OUTAGE — it self-heals (PG-on-NFS startup fsync) and a delete re-triggers the
+  slow window.
+- Do NOT delete the USL Trino coordinator pod to fix a config-poison CrashLoop —
+  fix the persisted `/etc/trino/config.properties` on the PVC in place.
+
+See `references/known-issues.md` for the symptom-indexed runbook.
+
+---
+
 ```bash
 export KUBECONFIG=...
 
@@ -36,81 +71,6 @@ print(json.dumps(s))
 # Then re-apply the environment YAML to trigger reconciliation
 kubectl apply -f /Users/xuyin/Documents/Repository/eks/<namespace>.yaml
 ```
-
----
-
-## Common failure: Elasticsearch `CrashLoopBackOff` (corrupt or incompatible data)
-
-Symptoms
-
-- `mstr-env-<id>-elasticsearch-service-0` stuck at `1/2 CrashLoopBackOff` with
-  many restarts (the `1/2` indicates istio-proxy is alive but the ES container
-  keeps dying).
-- Direct `kubectl exec` into the ES container fails with `container not found`
-  because the container crashes before exec can attach.
-- ES logs (via `kubectl logs <pod> -n <ns> --previous`) may show errors like
-  `exception during geoip databases update`, `IllegalStateException`, or
-  version-incompatible index metadata after an upgrade.
-
-Root cause
-
-Elasticsearch stores per-node data under the PVC at a subpath keyed by the
-**pod name** (e.g. `mstr-env-<id>/elasticsearch/mstr-env-<id>-elasticsearch-service-0/data`).
-After a version upgrade the on-disk index format can be incompatible with the
-new ES version, causing a boot-time crash loop. Clearing the data directory
-lets ES initialize a fresh index on startup (search content will be re-indexed
-by the application).
-
-Important: the `$(node.name)` variable in the pod's `subPathExpr` resolves to
-the **StatefulSet pod name** (`mstr-env-<id>-elasticsearch-service-0`), not the
-Kubernetes node hostname.
-
-Find the actual data path
-
-```bash
-export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
-NS=<namespace>
-POD=mstr-env-<id>-elasticsearch-service-0
-PVC=$(kubectl get pod $POD -n $NS -o jsonpath='{.spec.volumes[?(@.name=="localstoragevolume")].persistentVolumeClaim.claimName}')
-echo "PVC: $PVC"
-
-# Spin up a one-off pod to explore the directory tree
-kubectl run es-explorer -n $NS --restart=Never --image=busybox \
-  --overrides="{\"spec\":{\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"$PVC\"}}],\"containers\":[{\"name\":\"e\",\"image\":\"busybox\",\"command\":[\"/bin/sh\",\"-c\",\"find /data/mstr-env-<id>/elasticsearch -maxdepth 3 -type d && du -sh /data/mstr-env-<id>/elasticsearch/\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/data\"}]}]}}" \
-  && kubectl wait pod/es-explorer -n $NS --for=jsonpath='{.status.phase}'=Succeeded --timeout=60s \
-  && kubectl logs -n $NS es-explorer \
-  && kubectl delete pod es-explorer -n $NS
-```
-
-Fix — clear the data directory via a one-off busybox pod
-
-```bash
-export KUBECONFIG=/Users/xuyin/Documents/Repository/eks/<namespace>.kubeconfig
-NS=<namespace>
-ID=<env-id>          # e.g. 0gcea for pq2sm, rtbin for u6btx
-PVC=mstr-env-${ID}-persistent-storage
-
-kubectl run es-cleaner -n $NS --restart=Never --image=busybox \
-  --overrides="{\"spec\":{\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"$PVC\"}}],\"containers\":[{\"name\":\"c\",\"image\":\"busybox\",\"command\":[\"/bin/sh\",\"-c\",\"echo before: && du -sh /data/mstr-env-${ID}/elasticsearch/mstr-env-${ID}-elasticsearch-service-0/data && rm -rf /data/mstr-env-${ID}/elasticsearch/mstr-env-${ID}-elasticsearch-service-0/data/* && echo done && ls /data/mstr-env-${ID}/elasticsearch/mstr-env-${ID}-elasticsearch-service-0/data\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/data\"}]}]}}" \
-  && kubectl wait pod/es-cleaner -n $NS --for=jsonpath='{.status.phase}'=Succeeded --timeout=120s \
-  && kubectl logs -n $NS es-cleaner \
-  && kubectl delete pod es-cleaner -n $NS
-```
-
-Then delete the ES pod so the StatefulSet recreates it with a clean data dir:
-
-```bash
-kubectl delete pod mstr-env-${ID}-elasticsearch-service-0 -n $NS
-kubectl get pod mstr-env-${ID}-elasticsearch-service-0 -n $NS -w
-# Expected: ContainerCreating -> Running 2/2, RESTARTS=0
-```
-
-Known env IDs
-
-| Alias | Env ID |
-|---|---|
-| `pq2sm` | `0gcea` |
-| `u6btx` | `rtbin` |
 
 ---
 

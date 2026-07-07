@@ -1,12 +1,26 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const SKILL_ROOT = new URL('../../', import.meta.url).pathname;
 const CLI = join(SKILL_ROOT, 'bin', 'learnings-replay');
-const LEARNINGS_ROOT = join(SKILL_ROOT, 'learnings');
+const REAL_LEARNINGS_ROOT = join(SKILL_ROOT, 'learnings');
+
+// The seed corpus (patterns/ + config.json + replay-expectations.json) is real,
+// tracked fixture data — copy it into a scratch dir so learnings-replay's
+// index.json rebuild never touches the tracked learnings/ directory.
+let LEARNINGS_ROOT;
+
+beforeEach(() => {
+  LEARNINGS_ROOT = mkdtempSync(join(tmpdir(), 'replay-corpus-'));
+  cpSync(REAL_LEARNINGS_ROOT, LEARNINGS_ROOT, { recursive: true });
+});
+
+afterEach(() => {
+  rmSync(LEARNINGS_ROOT, { recursive: true, force: true });
+});
 
 describe('bin/learnings-replay against the seed corpus', () => {
   it('every TC in the bundled progress fixture surfaces the expected pattern', () => {

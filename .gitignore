@@ -25,6 +25,7 @@ config/settings.json
 # Skill user-local config (copy from *.example.json, never commit real URLs/jobs)
 skills/**/jobs.json
 skills/**/jobs.all.json
+skills/strategy-test/env.json
 # Telemetry append-only log (generated at ~/.qa-skills/telemetry.jsonl, safety gitignore)
 telemetry.jsonl
 # Wiki retrieval telemetry log (runtime append-only, not shared)

@@ -13,6 +13,7 @@ import {
   getNextPhaseRound,
   applyFigmaUrlSeed,
   createInitialTaskState,
+  updateLatestDraftMetadata,
 } from '../lib/workflowState.mjs'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -349,6 +350,42 @@ describe('classifyReportState', () => {
 
   it('returns FRESH when runDir is empty (no final, no drafts, no context files)', async () => {
     expect(await classifyReportState(runDir)).toBe('FRESH')
+  })
+
+  // Defect C: a phase4.5 draft is a real draft and must be visible to recovery.
+  it('returns DRAFT_EXISTS when only a phase4_5 draft exists', async () => {
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# Phase 4.5 draft', 'utf8')
+    expect(await classifyReportState(runDir)).toBe('DRAFT_EXISTS')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Defect C — phase4_5 drafts are visible to draft-discovery + recovery
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('updateLatestDraftMetadata — phase4_5 (Defect C)', () => {
+  it('records phase4_5 round + latest_draft_phase from a phase4_5 draft name', () => {
+    const task = {}
+    updateLatestDraftMetadata(task, join('drafts', 'qa_plan_phase4_5_r2.md'))
+    expect(task.latest_draft_phase).toBe('phase4_5')
+    expect(task.phase4_5_round).toBe(2)
+    expect(task.latest_draft_path).toBe(join('drafts', 'qa_plan_phase4_5_r2.md'))
+  })
+})
+
+describe('syncTaskDraftState — phase4_5 recovery (Defect C)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeTempRunDir() })
+  afterEach(() => { try { rmSync(runDir, { recursive: true, force: true }) } catch { /* ignore */ } })
+
+  it('recovers a phase4_5 draft (newer than phase4b) when task.json has no latest_draft_path', async () => {
+    // Simulate a lost task.json: phase4b and the newer phase4_5 draft both on disk.
+    writeDraftFile(runDir, 'phase4b', 1)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# Phase 4.5 draft', 'utf8')
+    const task = {}
+    await syncTaskDraftState(task, runDir)
+    expect(task.latest_draft_phase).toBe('phase4_5')
+    expect(task.latest_draft_path).toBe(join('drafts', 'qa_plan_phase4_5_r1.md'))
   })
 })
 

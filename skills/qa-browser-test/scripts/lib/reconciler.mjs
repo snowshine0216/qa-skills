@@ -5,6 +5,7 @@ import { readEvents, appendEvent } from './eventsLogger.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from './objectsManifest.mjs'
 import { assertSafeUnitName } from './unitContainer.mjs'
 import { isSubObjectV1 } from './subObjectV1.mjs'
+import { resolveScenarioStatus } from './scenarioStatus.mjs'
 
 const LEGACY_LAYOUT = /^(object_result_|object_meta_|scenario_result_|scenario_meta_).+\.json$/
 
@@ -100,13 +101,16 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
   } else if (manifest) {
     const standaloneResults = await listStandaloneResults(runDir, manifest)
     for (const { name, result } of objectResults) {
-      const status = isValidStatus(result.status) ? result.status : 'created'
+      // D4: mirror the matrix-path fix — an invalid status must NOT be reconciled as a
+      // success. Fall back to 'partial' (a legal terminal-but-incomplete status) rather
+      // than 'created', so garbage never counts as "created cleanly".
+      const status = isValidStatus(result.status) ? result.status : 'partial'
       const endEvent = events.find(e => e.kind === 'object_end' && e.id === name)
       manifest = updateEntryStatus(manifest, name, {
         status,
-        // Mark as created (boolean flag used by runObjectCreation handler to
-        // exclude already-completed items from re-dispatch).
-        created: true,
+        // Only status==='created' means the object is done; partial/failed/invalid keep
+        // created:false so the item is re-dispatched on resume (mirrors the matrix path).
+        created: status === 'created',
         errors: result.errors || [],
         result_path: `objects/${name}/result.json`,
         last_attempt_at: result.completed_at ?? result.started_at ?? null,
@@ -169,13 +173,16 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
 
   for (const { id, result } of scenarioResults) {
     if (eventExists(events, 'scenario_end', id)) continue
+    // D1: a missing / off-enum scenario status must resolve to 'blocked', never 'pass'.
+    const { status, reason } = resolveScenarioStatus(result.status)
     await appendEvent(runDir, {
       kind: 'scenario_end',
       stage: 'execution',
       attempt: 1,
       id,
       scenario_id: id,
-      status: result.status || 'pass',
+      status,
+      ...(reason ? { status_reason: reason } : {}),
       timestamp: result.completed_at ?? nowIso(),
       reconciled: true,
     }, { locked })
@@ -205,9 +212,12 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     const scenarios = (task.scenarios || []).map((s) => {
       const r = scenarioResults.find(x => x.id === s.id)
       if (!r) return s
+      // D1: resolve missing/off-enum result status to 'blocked' (never silently 'pass').
+      const { status, reason } = resolveScenarioStatus(r.result.status)
       return {
         ...s,
-        status: r.result.status || s.status,
+        status,
+        ...(reason ? { status_reason: reason } : {}),
         steps_pass: r.result.steps_pass ?? s.steps_pass ?? 0,
         steps_total: r.result.steps_total ?? s.steps_total ?? 0,
       }

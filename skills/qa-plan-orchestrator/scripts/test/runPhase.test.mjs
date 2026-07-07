@@ -8,12 +8,15 @@ import {
   isPhase3ResumeAfterDispatch,
   logBypassEntries,
   OrchestratorMaxAttemptsError,
+  resolveMaxAttemptsCeiling,
   runSpawnPhase,
   runValidations,
   seedOutputDraftCopy,
+  selectPromotionSource,
   writePhase4aBreakdown,
   writeXmindmarkCompanion,
 } from '../lib/runPhase.mjs'
+import { readdirSync } from 'node:fs'
 import { defaultRun } from '../lib/workflowState.mjs'
 import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 
@@ -302,6 +305,24 @@ describe('writeXmindmarkCompanion', () => {
   })
 })
 
+describe('resolveMaxAttemptsCeiling', () => {
+  it('defaults to 5 when unset', () => {
+    expect(resolveMaxAttemptsCeiling({})).toBe(5)
+  })
+  it('parses a numeric value', () => {
+    expect(resolveMaxAttemptsCeiling({ FQPO_PHASE_MAX_ATTEMPTS: '2' })).toBe(2)
+  })
+  it('returns 0 to disable the guard', () => {
+    expect(resolveMaxAttemptsCeiling({ FQPO_PHASE_MAX_ATTEMPTS: '0' })).toBe(0)
+  })
+  it('falls back to 5 on empty string', () => {
+    expect(resolveMaxAttemptsCeiling({ FQPO_PHASE_MAX_ATTEMPTS: '   ' })).toBe(5)
+  })
+  it('falls back to 5 on a non-numeric value', () => {
+    expect(resolveMaxAttemptsCeiling({ FQPO_PHASE_MAX_ATTEMPTS: 'notanumber' })).toBe(5)
+  })
+})
+
 describe('OrchestratorMaxAttemptsError', () => {
   it('exposes phaseId, ceiling, featureId and includes dynamic run-dir pointer in message', () => {
     const err = new OrchestratorMaxAttemptsError('phase4a', 5, 'TEST-999')
@@ -523,6 +544,37 @@ describe('runSpawnPhase — max-attempts guardrail', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  // Defect A: a cached-output resume entry (post-validation, no real spawn) must
+  // NOT consume an attempt — otherwise every completed round costs 2 attempts and
+  // a 3-round loop is unreachable under the default ceiling of 5.
+  it('does not increment attempts when the round output is already cached (no real spawn)', async () => {
+    const runDir = buildSpawnPhaseFixture('phase4a', { phase4a_attempts: 2 })
+    try {
+      // Pre-seed the round-1 agent output so runSingleAgent returns cached (no OrchestratorSpawnSignal).
+      writeFileSync(join(runDir, 'phase4a_output_r1.md'), '# cached round-1 output', 'utf8')
+      await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator', FQPO_PHASE_MAX_ATTEMPTS: undefined }, async () => {
+        await callSpawnPhase(runDir, 'phase4a')
+      })
+      const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(taskAfter.phase4a_attempts).toBe(2)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('increments attempts on a real spawn entry (no cached output present)', async () => {
+    const runDir = buildSpawnPhaseFixture('phase4a', { phase4a_attempts: 2 })
+    try {
+      await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator', FQPO_PHASE_MAX_ATTEMPTS: undefined }, async () => {
+        await callSpawnPhase(runDir, 'phase4a')
+      })
+      const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(taskAfter.phase4a_attempts).toBe(3)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('writePhase4aBreakdown', () => {
@@ -587,6 +639,97 @@ describe('writePhase4aBreakdown', () => {
       // No drafts directory — no draft file
       await writePhase4aBreakdown('FEAT-TEST', runDir, 60000)
       expect(existsSync(join(runDir, 'phase4a_subcategory_breakdown.json'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Defect B — validation failure re-spawns instead of re-validating cached output
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('runValidations — validation-failure repair protocol (Defect B)', () => {
+  function makeRunDir() {
+    const runDir = mkdtempSync(join(tmpdir(), 'runvalidations-defectb-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'FEAT-B', phase5a_round: 0 }), 'utf8')
+    return runDir
+  }
+
+  it('archives the failed round output file to a .rejected suffix so the next resume re-spawns', async () => {
+    const runDir = makeRunDir()
+    try {
+      // The round-numbered agent output produced by the just-completed (failed) spawn.
+      const outputFile = join(runDir, 'phase5a_review_output_r1.md')
+      writeFileSync(outputFile, '# stale review output', 'utf8')
+
+      let threw = false
+      try {
+        await runValidations('phase5a', runDir, [
+          { label: 'always fails', result: { ok: false, failures: ['boom'] } },
+        ], { failedOutputFile: outputFile })
+      } catch { threw = true }
+
+      expect(threw).toBe(true)
+      // Original cached output is gone (renamed), so readExistingOutputIfReady returns null next resume.
+      expect(existsSync(outputFile)).toBe(false)
+      const rejected = readdirSync(runDir).filter((n) => n.startsWith('phase5a_review_output_r1.md.rejected'))
+      expect(rejected.length).toBe(1)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('writes <phaseId>_round_feedback.md that prependRoundFeedback consumes on the next spawn', async () => {
+    const runDir = makeRunDir()
+    try {
+      const outputFile = join(runDir, 'phase5a_review_output_r1.md')
+      writeFileSync(outputFile, '# stale', 'utf8')
+      try {
+        await runValidations('phase5a', runDir, [
+          { label: 'missing section', result: { ok: false, failures: ['section X absent'] } },
+        ], { failedOutputFile: outputFile })
+      } catch { /* expected halt */ }
+      const feedbackPath = join(runDir, 'context', 'phase5a_round_feedback.md')
+      expect(existsSync(feedbackPath)).toBe(true)
+      expect(readFileSync(feedbackPath, 'utf8')).toContain('section X absent')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('still throws and writes validator feedback when no failedOutputFile is supplied (back-compat)', async () => {
+    const runDir = makeRunDir()
+    try {
+      let threw = false
+      try {
+        await runValidations('phase4a', runDir, [
+          { label: 'always fails', result: { ok: false, failures: ['boom'] } },
+        ])
+      } catch { threw = true }
+      expect(threw).toBe(true)
+      expect(existsSync(join(runDir, 'halt_phase4a.md'))).toBe(true)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Defect C — selectPromotionSource fallback recovers the phase4_5 draft
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('selectPromotionSource — phase4_5 fallback (Defect C)', () => {
+  it('promotes the phase4_5 draft (not the older phase4b draft) when task.json is lost', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'select-promo-phase45-'))
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    try {
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), '# 4b', 'utf8')
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# 4.5', 'utf8')
+      // task=null forces the phase-scan fallback (task.json lost).
+      const source = await selectPromotionSource(runDir, null)
+      expect(source).toBe(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'))
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

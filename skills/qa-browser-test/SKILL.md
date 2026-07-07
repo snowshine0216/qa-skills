@@ -45,6 +45,8 @@ subagents load only the topic files they need (lazy retrieval).
 | 8.5 | Suggestion Generation | `improvement-suggester` reads `cost_report.json` → `improvement_suggestions.md` | `improvement_suggestions.md` |
 | 9 | GitHub Issues | Files issues via `gh issue create` | `github_issues_filed.json` |
 
+> Status resolution (Stages 6 & 8): a scenario with a missing or off-enum `result.status`, or one that produced no `result.json` at all, counts as **blocked** (never `pass`) — the Final Report Total spans every planned scenario, so a partially-broken run cannot silently shrink.
+
 ## Filesystem Layout
 
 Each Stage 5 object is contained under `objects/<name>/`:

@@ -1,16 +1,20 @@
 **Purpose:** Waits that `playwright-cli`'s built-in navigation wait misses — async post-mount state, virtualized list hydration, progress indicators.
 **Related:** [./screenshots.md](./screenshots.md), [./dropdowns.md](./dropdowns.md), [./uploads.md](./uploads.md)
 
+> **Non-negotiables:** No REST/`fetch()` without explicit user confirmation. Never `click <x> <y>` (raw-coordinate click crashes the CLI). Pace browser actions 2–4s apart.
+
 ## Session setup — viewport resize
 
-When attaching to Chrome via CDP on a headless or minimised display, the viewport height may be as low as 44 px. Every `click` will fail with "element intercepts pointer events" from the navbar because all elements cluster at y < 50. Run this immediately after `attach`:
+On a headless or minimised display, the shared session's viewport height may be as low as 44 px. Every `click` will fail with "element intercepts pointer events" from the navbar because all elements cluster at y < 50. Run this immediately after the [named-session](./named-session.md) bootstrap:
 
-```python
-pc('resize', '1400', '900')
-time.sleep(0.5)
+```bash
+playwright-cli resize 1400 900
+sleep 0.5
 ```
 
-**Gotcha:** The attach output and page title look normal — the symptom is a flood of "intercepts pointer events" errors, not a load failure.
+**Gotcha:** The bootstrap output and page title look normal — the symptom is a flood of "intercepts pointer events" errors, not a load failure.
+
+**Library authoring requires 1680×1050** (confirmed: report-editor and dashboard-editor panel-width math is conserved against a 1680px-wide viewport — see [`../domain-skills/library/report-editor.md`](../domain-skills/library/report-editor.md)). Use `playwright-cli resize 1680 1050` before any Library authoring scenario.
 
 ## Default wait
 

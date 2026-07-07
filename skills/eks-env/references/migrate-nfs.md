@@ -35,9 +35,10 @@ by a different NFS server. `kubectl get sc` to list. The default's NFS server
 ## Pre-flight (capture what the backup does NOT restore)
 
 The mstrbak backup contains the metadata DB, repository DBs, cubes, caches,
-inbox, web_apps, usl_service. It does **not** restore image-FS files or
-user-added PVC files such as the custom MySQL driver dir, the warehouse DSN, or
-the Library `configOverride.properties`. Capture these first:
+inbox, web_apps, usl_service. It does **not** reliably restore image-FS files or
+certain user-added PVC subtrees such as the custom MySQL driver dir, the
+warehouse DSN, the Library `configOverride.properties`, or the **Web/Library
+visualization plugins**. Capture these first:
 
 ```bash
 export KUBECONFIG=$EKS_DIR/<namespace>.kubeconfig
@@ -47,13 +48,27 @@ kubectl exec deploy/${REL}-library -n $NS -- \
   cat /usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties > configOverride.current
 # odbc.ini + custom MySQL driver dir (PVC, but NOT in the backup manifest)
 kubectl exec ${REL}-iserver-0 -n $NS -c ${REL}-iserver -- cat /opt/mstr/ContainerState/odbc.ini > odbc.ini.current
+# Web/Library viz plugins — live on the PVC (bind-mounted to webapps/0/plugins)
+# but the mstrbak restore may not repopulate them onto the new PVC. Capture from
+# each web tier (library serves library-wa-default, biweb serves web-wa-default):
+kubectl exec deploy/${REL}-library -n $NS -- tar czf - -C /usr/local/tomcat/webapps/0 plugins > library-webapps0-plugins.tgz
+kubectl exec deploy/${REL}-biweb   -n $NS -- tar czf - -C /usr/local/tomcat/webapps/0 plugins > biweb-webapps0-plugins.tgz
 # Unowned secrets survive CR deletion, but export as a safety net
 for s in jfrog-secret hypernow-certificate-secret image-pull-secret; do
   kubectl get secret $s -n $NS -o yaml > secret-$s.yaml; done
 ```
 
 `migrate-nfs.sh` does all of the above automatically into
-`$EKS_DIR/<namespace>-nfs-migrate/`.
+`$EKS_DIR/<namespace>-nfs-migrate/` (plugin tarballs land under
+`plugins-capture/`).
+
+> **Why plugins need explicit handling.** The viz plugins (Sankey, GanttChart,
+> Gauge, AutoNarratives, D3WordCloud, …) live on the persistent-storage PVC at
+> `<REL>/library/webapps/library-wa-default/plugins` and
+> `<REL>/web/webapps/web-wa-default/plugins`, each bind-mounted to that pod's
+> `/usr/local/tomcat/webapps/0/plugins`. Because they are not in the mstrbak
+> restore set, a fresh env on the new NFS comes up with only the image-default
+> plugins — any custom/community viz is gone until re-deployed from the capture.
 
 ---
 
@@ -148,6 +163,20 @@ field, so the IP cannot be pinned via the CR.
   reapply custom deltas, then
   `kubectl rollout restart deployment/${REL}-library -n $NS`. See
   [library-config-override.md](library-config-override.md).
+- **Web/Library viz plugins**: after RUNNING, check whether the custom plugins
+  survived the restore, and re-deploy from the capture if not. They land on the
+  PVC (bind-mounted to `webapps/0/plugins`), so untarring once through the pod
+  persists them:
+  ```bash
+  # Verify — does the new env still have the custom viz?
+  kubectl exec deploy/${REL}-library -n $NS -- ls /usr/local/tomcat/webapps/0/plugins
+  # If missing, restore each tier from its captured tarball, then restart:
+  kubectl exec -i deploy/${REL}-library -n $NS -- tar xzf - -C /usr/local/tomcat/webapps/0 \
+    < $EKS_DIR/<namespace>-nfs-migrate/plugins-capture/library-webapps0-plugins.tgz
+  kubectl exec -i deploy/${REL}-biweb   -n $NS -- tar xzf - -C /usr/local/tomcat/webapps/0 \
+    < $EKS_DIR/<namespace>-nfs-migrate/plugins-capture/biweb-webapps0-plugins.tgz
+  kubectl rollout restart deployment/${REL}-library deployment/${REL}-biweb -n $NS
+  ```
 - **NodePorts** (don't survive recreation): `expose-nodeport.sh <alias>`.
 - **SAP BW** (if enabled): `restore-sap-bw.sh <alias>`.
 

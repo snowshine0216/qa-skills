@@ -1,4 +1,5 @@
-# Known MicroStrategy 26.07 Product Gaps
+**Purpose:** Known MicroStrategy 26.07 product gaps — the executor contract for a scenario that hits one (confirm hint only, then stop), so a real product limit is never misreported as a test defect.
+**Related:** [./selector-catalog.md](./selector-catalog.md), [../../SKILL.md](../../SKILL.md)
 
 > **Paired source (structured catalog):** `skills/qa-browser-test/scripts/lib/knownProductGaps.mjs`
 > Keep gap `id` values identical in both files to prevent drift.

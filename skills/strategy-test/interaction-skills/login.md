@@ -1,6 +1,8 @@
 **Purpose:** Logging into MicroStrategy Library / Webstation / BI Web via the login page, using slot-based env credentials from the SKILL.md credential contract.
 **Related:** [../SKILL.md](../SKILL.md), [./named-session.md](./named-session.md), [./session-handling.md](./session-handling.md), [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md)
 
+> **Non-negotiables:** No REST/`fetch()` without explicit user confirmation. Never `click <x> <y>` (raw-coordinate click crashes the CLI). Pace browser actions 2–4s apart.
+
 ## Slot-based credentials
 
 Read from env (see SKILL.md § Credential contract). The pattern is the same across all three surfaces — substitute the appropriate prefix:
@@ -64,6 +66,7 @@ The Library home can take 10–20s to become interactive, and nav controls (e.g.
 
 ## TODO
 
-- [ ] Login API fallback (POST /api/auth/login) when the UI is not reachable — see [../domain-skills/library/api-patterns.md](../domain-skills/library/api-patterns.md).
 - [ ] SSO flows (SAML / OIDC) — not yet exercised in this lab.
 - [ ] MFA handling — escalate to the user; never guess TOTP codes.
+
+> **Rejected:** a POST `/api/auth/login` fallback for when the UI is unreachable was proposed here and removed — it would bypass the UI-first rule. If the UI login is genuinely broken, escalate; an API-based re-auth is last-resort only and requires explicit user confirmation (see [../SKILL.md](../SKILL.md) § Non-negotiables).

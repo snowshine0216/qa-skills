@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { buildSinglePhaseReviewAgent, buildSinglePhaseAgent } from '../lib/promptBuilders.mjs'
+import { buildSinglePhaseReviewAgent, buildSinglePhaseAgent, resolvePhaseSpawnOutputFiles } from '../lib/promptBuilders.mjs'
 import { makeTaskTmpRunDir, makeReviewTmpRunDir } from './fixtures/promptRunDirs.mjs'
 
 async function makeRunDir(featureId) {
@@ -18,6 +18,37 @@ async function makeRunDir(featureId) {
   await writeFile(join(dir, 'task.json'), JSON.stringify({ feature_id: featureId, current_phase: '' }))
   return dir
 }
+
+describe('resolvePhaseSpawnOutputFiles', () => {
+  const runDir = '/run'
+  it('returns the round-numbered agent output for a round-tracked authoring phase', () => {
+    // getNextPhaseRound with phase4a_round=0 → r1
+    expect(resolvePhaseSpawnOutputFiles('phase4a', 'F-1', runDir, {})).toEqual([
+      join(runDir, 'phase4a_output_r1.md'),
+    ])
+  })
+  it('uses the review_output suffix for phase5a/phase5b', () => {
+    expect(resolvePhaseSpawnOutputFiles('phase5a', 'F-1', runDir, { phase5a_round: 2 })).toEqual([
+      join(runDir, 'phase5a_review_output_r3.md'),
+    ])
+  })
+  it('returns one file per requested source family (plus supporting) for phase1', () => {
+    const files = resolvePhaseSpawnOutputFiles('phase1', 'F-1', runDir, {
+      requested_source_families: ['jira', 'confluence'],
+      supporting_issue_keys: ['ABC-9'],
+    })
+    expect(files).toEqual([
+      join(runDir, 'phase1_jira_output.md'),
+      join(runDir, 'phase1_confluence_output.md'),
+      join(runDir, 'phase1_supporting_ABC-9_output.md'),
+    ])
+  })
+  it('returns the flat output name for a non-round-tracked phase (phase3)', () => {
+    expect(resolvePhaseSpawnOutputFiles('phase3', 'F-1', runDir, {})).toEqual([
+      join(runDir, 'phase3_output.md'),
+    ])
+  })
+})
 
 describe('buildSinglePhaseReviewAgent', () => {
   it('returns agentId matching phaseId for phase5a', async () => {

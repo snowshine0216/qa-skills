@@ -284,9 +284,49 @@ async function resolvePublishedTarget({
   };
 }
 
+// Terminal review states that mean the draft was shown but NOT yet approved by a
+// human. Phase 4's --post accept path sets `awaiting_approval`; a revision round
+// sets `review_in_progress`. Only the explicit APPROVE handshake
+// (QA_SUMMARY_APPROVAL_DECISION=APPROVE via phase4.sh --post) advances the task to
+// `approved`. See phase4.mjs markApproved().
+const UNAPPROVED_REVIEW_STATES = new Set(['awaiting_approval', 'review_in_progress']);
+
+// Enforce the human-approval handshake before any publish work.
+//
+// Constraint (publish-and-notification.md:26): "Never publish without explicit
+// user confirmation after the reviewed draft is shown." Publishing REPLACES the
+// entire Confluence QA Summary section, so it must be gated on the approved state.
+//
+// Gate rule: block iff the task is sitting in a non-approved review state
+// (awaiting_approval | review_in_progress). We deliberately do NOT hard-require
+// `overall_status === 'approved'` because legitimate run modes can reach phase 5
+// without the review phase having executed in THIS resume — e.g. a use_existing /
+// cached resume, or an isolated direct call in tests. Those tasks never entered a
+// review state, so they are exempt. The only way to be in an unapproved review
+// state is to have run phase 4 and stopped at the approval gate, which is exactly
+// what we must block. This also blocks the local-only `skip` publish path when
+// unapproved, since skip still finalizes and stamps `approved` on the task.
+function approvalGateBlocked(task) {
+  return UNAPPROVED_REVIEW_STATES.has(task?.overall_status);
+}
+
 export async function runPhase5(featureKey, runDir, input = {}, deps = {}) {
   const taskPath = join(runDir, 'task.json');
   const task = await readTask(taskPath);
+
+  if (approvalGateBlocked(task)) {
+    console.error(
+      'BLOCKED: QA Summary draft is not approved — refusing to publish.\n' +
+      '  The review phase left the task in a non-approved state ' +
+      `(overall_status=${task.overall_status}).\n` +
+      '  Review the draft, then complete the approval handshake:\n' +
+      '    QA_SUMMARY_APPROVAL_DECISION=APPROVE bash scripts/phase4.sh <feature-key> <run-dir> --post\n' +
+      '  (or request another round with QA_SUMMARY_APPROVAL_FEEDBACK=<feedback>).\n' +
+      '  Phase 5 will only run once overall_status is "approved".'
+    );
+    return 2;
+  }
+
   const persistedTarget = await readPersistedTarget(runDir, task);
   const publishMode =
     normalizePublishMode(input.publish_mode) ||

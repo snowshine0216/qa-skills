@@ -80,6 +80,7 @@ import {
   getSourceFamilyArtifactPaths,
   getApprovedSkillForFamily,
   getDisallowedToolsForFamily,
+  resolvePhaseSpawnOutputFiles,
 } from './promptBuilders.mjs'
 import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
 import { resolveBridge } from '../../../../lib/spawn-bridge.mjs'
@@ -738,20 +739,24 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
     }
   }
 
-  // Per-phase max-attempts guardrail. Counts every real spawn entry into
-  // runSpawnPhase across --resume cycles. A diverging resume loop will
-  // increment without bound; this stops it after `ceiling` attempts.
+  // Per-phase max-attempts guardrail. Counts a *fresh attempt* to run the phase
+  // across --resume cycles. A cached-output resume — the post-validation re-entry
+  // that runs only to re-validate an already-produced agent output, or a
+  // validation-only re-run of identical content — does NOT consume an attempt.
+  // Otherwise every completed review round would cost 2 attempts (spawn entry +
+  // validation entry) and a 3-round loop would be unreachable under the default
+  // ceiling of 5 (Defect A). A diverging loop that keeps producing fresh output
+  // still increments without bound and is stopped after `ceiling` attempts.
   // Reset to 0 on phase advance (above). Default ceiling 5; override via
-  // FQPO_PHASE_MAX_ATTEMPTS=N (use 0 to disable, empty/invalid → default).
-  const _rawMaxAttempts = process.env.FQPO_PHASE_MAX_ATTEMPTS
-  const _parsedMaxAttempts = _rawMaxAttempts !== undefined && _rawMaxAttempts.trim() !== ''
-    ? parseInt(_rawMaxAttempts.trim(), 10)
-    : NaN
-  const ceiling = Number.isFinite(_parsedMaxAttempts) ? _parsedMaxAttempts : 5
-  state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
-  await saveState(state)
-  if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
-    throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
+  // FQPO_PHASE_MAX_ATTEMPTS=N (0 to disable, empty/invalid → default).
+  const ceiling = resolveMaxAttemptsCeiling(process.env)
+  const cachedResume = await isCachedOutputResume(phaseId, featureId, runDir, state.task)
+  if (!cachedResume) {
+    state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
+    await saveState(state)
+    if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
+      throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
+    }
   }
 
   let phaseDurationMs = 0
@@ -785,6 +790,37 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
 
   // Post-validation (replaces --post callback in source)
   await runPostValidation(featureId, runDir, phaseId, phaseDurationMs)
+}
+
+// Pure: parse the max-attempts ceiling from env. Default 5; 0 disables the guard;
+// empty/invalid falls back to the default.
+export function resolveMaxAttemptsCeiling(env = process.env) {
+  const raw = env.FQPO_PHASE_MAX_ATTEMPTS
+  const parsed = raw !== undefined && String(raw).trim() !== ''
+    ? parseInt(String(raw).trim(), 10)
+    : NaN
+  return Number.isFinite(parsed) ? parsed : 5
+}
+
+// I/O: true when this entry is a resume that will short-circuit on already-cached
+// agent output (runSingleAgent/runSourceFamilyAgents return the cached content
+// without re-spawning). Such entries re-run only for post-validation and must not
+// consume a guardrail attempt. Only meaningful under the orchestrator bridge —
+// other bridges run agents inline every time, so every entry is a fresh attempt.
+export async function isCachedOutputResume(phaseId, featureId, runDir, task = {}) {
+  if (resolveBridge() !== 'orchestrator') return false
+  const outputFiles = resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task)
+  if (outputFiles.length === 0) return false
+  for (const outputFile of outputFiles) {
+    let content
+    try {
+      content = await readFile(outputFile, 'utf8')
+    } catch {
+      return false
+    }
+    if (content.trim().length === 0) return false
+  }
+  return true
 }
 
 async function spawnPhase1Agents(featureId, runDir, state) {
@@ -1247,13 +1283,57 @@ export function formatStructuredHalt({ phaseId, reason, expectedInput, expectedO
   return lines.join('\n')
 }
 
-async function safeReadFeatureId(runDir) {
+async function safeReadTask(runDir) {
   try {
-    const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
-    return String(task?.feature_id || '').trim()
+    return JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
   } catch {
-    return ''
+    return null
   }
+}
+
+async function safeReadFeatureId(runDir) {
+  const task = await safeReadTask(runDir)
+  return String(task?.feature_id || '').trim()
+}
+
+// I/O: archive each failed round output file to a `.rejected-<timestamp>` sibling.
+// Removing the round-numbered agent output is what forces the next --resume to
+// re-spawn (readExistingOutputIfReady no longer finds cached content) instead of
+// re-validating the identical rejected content (Defect B). Best-effort per file.
+async function archiveFailedRoundOutputs(outputFiles, timestamp) {
+  const archived = []
+  for (const outputFile of outputFiles) {
+    if (!outputFile || !(await fileExists(outputFile))) continue
+    const target = `${outputFile}.rejected-${timestamp}`
+    try {
+      await rename(outputFile, target)
+      archived.push(target)
+    } catch { /* archiving is best-effort — never mask the underlying halt */ }
+  }
+  return archived
+}
+
+// I/O: write the round-feedback artifact that prependRoundFeedback consumes on
+// the re-spawn (context/<phaseId>_round_feedback.md). Pairs with the output
+// archival above so the re-spawned agent sees the prior failures instead of
+// silently reproducing them (Defect B). This activates the previously-dead
+// in-prompt "read validator feedback on the next attempt" path.
+async function writeRoundFeedbackArtifact({ runDir, phaseId, failures }) {
+  const contextDir = join(runDir, 'context')
+  await mkdir(contextDir, { recursive: true })
+  const path = join(contextDir, `${phaseId}_round_feedback.md`)
+  const body = [
+    `# Round feedback — ${phaseId}`,
+    '',
+    `The previous ${phaseId} round failed post-validation at \`${new Date().toISOString()}\`. Its output was archived (\`.rejected-*\`). Fix every item below on this round before writing your output.`,
+    '',
+    '## Failures',
+    '',
+    ...failures.map((failure) => `- ${failure}`),
+    '',
+  ].join('\n')
+  await writeFile(path, body, 'utf8')
+  return path
 }
 
 async function writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures }) {
@@ -1287,7 +1367,7 @@ async function writeHaltArtifact({ runDir, phaseId, structuredHalt }) {
 // warnings, throws first failure) but also writes a structured post-validation
 // record under <runDir>/eval/<phaseId>_post_validation.json so the eval harness
 // can seed round feedback.
-export async function runValidations(phaseId, runDir, checks) {
+export async function runValidations(phaseId, runDir, checks, options = {}) {
   const validators = checks.map(({ label, result }) => ({
     name: toSnakeCase(label),
     ok: Boolean(result.ok),
@@ -1312,12 +1392,30 @@ export async function runValidations(phaseId, runDir, checks) {
   const labelledFailures = failedChecks.flatMap(({ label, result }) =>
     (result.failures || []).map((failure) => `${label}: ${failure}`),
   )
-  const featureId = await safeReadFeatureId(runDir)
+  const task = await safeReadTask(runDir)
+  const featureId = String(task?.feature_id || '').trim()
+
+  // Defect B — validation-failure repair protocol. The just-failed round's agent
+  // output is cached and would short-circuit the next --resume, re-validating the
+  // identical rejected content and burning attempts to the cap. Archive it (so the
+  // resume re-spawns) and write <phaseId>_round_feedback.md (so the re-spawn prompt
+  // carries the failures). Explicit failedOutputFile(s) override the resolved set
+  // (used by tests / callers that already know the path).
+  const explicitOutputs = [options.failedOutputFile, ...(options.failedOutputFiles || [])].filter(Boolean)
+  const outputFiles = explicitOutputs.length > 0
+    ? explicitOutputs
+    : (featureId ? resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task || {}) : [])
+  const archived = await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp())
+  const roundFeedbackPath = await writeRoundFeedbackArtifact({ runDir, phaseId, failures: labelledFailures })
+
   const feedbackPath = await writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures: labelledFailures })
+  const nextAction = archived.length > 0
+    ? `Read ${feedbackPath} (and ${roundFeedbackPath}) for the per-check failure list. The failed round output was archived (${archived.join(', ')}), so --resume will re-spawn — address every item on the next round.`
+    : `Read ${feedbackPath} (and ${roundFeedbackPath}) for the per-check failure list, address every item, then re-run with --resume.`
   const structuredHalt = formatStructuredHalt({
     phaseId,
     reason: 'validation-failed',
-    nextAction: `Read ${feedbackPath} for the per-check failure list, address every item, then re-run with --resume.`,
+    nextAction,
     failures: labelledFailures,
   })
   await writeHaltArtifact({ runDir, phaseId, structuredHalt })
@@ -1378,11 +1476,14 @@ async function readRequiredText(path) {
   return readFile(path, 'utf8')
 }
 
-async function selectPromotionSource(runDir, task = null) {
+export async function selectPromotionSource(runDir, task = null) {
   const taskDraftPath = normalizeDraftPath(runDir, task?.latest_draft_path)
   if (taskDraftPath && await fileExists(taskDraftPath)) return taskDraftPath
 
-  const phases = ['phase6', 'phase5b', 'phase5a', 'phase4b', 'phase4a']
+  // Newest-phase-first scan. phase4_5 (XF audit) sits between phase5a and phase4b
+  // in the pipeline, so it is scanned ahead of phase4b — otherwise a lost task.json
+  // would silently promote the pre-XF phase4b draft (Defect C).
+  const phases = ['phase6', 'phase5b', 'phase5a', 'phase4_5', 'phase4b', 'phase4a']
   for (const phaseId of phases) {
     const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, phaseId)
     if (latestPhaseDraft) return latestPhaseDraft

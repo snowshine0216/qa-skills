@@ -3,16 +3,32 @@
  * Uses TEST_SPAWN_OUTPUT_MODE=materialize to stub spawned agents.
  * Tests 3-iteration max cycle: phase2 → phase4 → (FAIL) → phase2 again.
  */
-import { it, expect } from 'vitest'
+import { it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { makeTempSkillRoot, seedPattern } from './helpers/temp-skill-root.mjs'
 
 const PHASE2 = fileURLToPath(new URL('../phase2.sh', import.meta.url))
 const PHASE4 = fileURLToPath(new URL('../phase4.sh', import.meta.url))
-const SKILL_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+// Scratch SKILL_ROOT per test: real bin/lib/references symlinked (so the
+// scripts under test run unmodified) with its own empty learnings/ directory.
+// This keeps phase2.sh/phase4.sh's hit-recording + index-rebuild side effects out
+// of the tracked skills/fix-script-failure/learnings/ corpus.
+let SKILL_ROOT
+let learningsDir
+
+beforeEach(() => {
+  ;({ skillRoot: SKILL_ROOT, learningsDir } = makeTempSkillRoot())
+})
+
+afterEach(async () => {
+  await rm(SKILL_ROOT, { recursive: true, force: true })
+})
 
 const VALID_PLAN = {
   errorType: 'xpath_text_mismatch',
@@ -142,9 +158,25 @@ assertion error at line 45
   await rm(runDir, { recursive: true, force: true })
 }, 120_000)
 
-// --- 2 FAILs then PASS → completed, iteration count = 2 ---
+// --- 2 FAILs then PASS → completed, iteration count = 2, hits recorded ---
 it('2 FAILs then PASS → PASS output, iteration count reflects 2 cycles', async () => {
   const runDir = await makeRunDir({ iteration: 0, maxIter: 3 })
+
+  // Seed a pattern whose signature matches VALID_PLAN.errorType so the
+  // PASS-with-iterations save path (pass-iter-gt-0 → dedup) records a hit
+  // in the scratch learnings/ instead of auto-drafting a new pattern.
+  const seededPattern = seedPattern(learningsDir, 'unsorted/xpath-text-mismatch', {
+    category: 'unsorted',
+    layer: 'planner-heuristic',
+    error_signatures: ['xpath_text_mismatch'],
+    spec_globs: [],
+    severity: 'spec-fixable',
+    confidence: 0.5,
+    hits: 1,
+    linked_cases: [],
+    created_at: '2026-01-01',
+    updated_at: '2026-01-01',
+  })
 
   const failOutput = `--- Failed Summary ---
 TC-101: element not displayed
@@ -173,6 +205,17 @@ assertion error
   // Verify iteration state shows 2 cycles (phase2 appended 2 history entries)
   const iterFinal = JSON.parse(await readFile(join(runDir, 'context', 'iteration.json'), 'utf8'))
   expect(iterFinal.history.length).toBeGreaterThanOrEqual(2)
+
+  // PASS with iterations > 0 must record the hit on the seeded pattern
+  // (frontmatter hits++ and updated_at rewritten) and rebuild index.json —
+  // all inside the scratch learnings/, never the tracked corpus.
+  const patternRaw = readFileSync(seededPattern, 'utf8')
+  expect(patternRaw).toContain('hits: 2')
+  expect(patternRaw).not.toContain('updated_at: 2026-01-01')
+
+  const index = JSON.parse(readFileSync(join(learningsDir, 'index.json'), 'utf8'))
+  const indexed = index.patterns.find((p) => p.id === 'unsorted/xpath-text-mismatch')
+  expect(indexed?.hits).toBe(2)
 
   await rm(runDir, { recursive: true, force: true })
 }, 120_000)

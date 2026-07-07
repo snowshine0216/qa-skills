@@ -1,6 +1,6 @@
 ---
 name: strategy-test
-description: Knowledge skill for driving playwright-cli against MicroStrategy Library, Webstation, and BI Web surfaces. Snippet-first markdown plus an optional shared cost-recording helper. Consumers (e.g. strategy-browser-test) invoke via Skill() and read topics lazily via the Topic Map below.
+description: Knowledge skill for driving playwright-cli against MicroStrategy Library, Webstation, and BI Web surfaces. Snippet-first markdown plus an optional shared cost-recording helper. Consumers (e.g. qa-browser-test) invoke via Skill() and read topics lazily via the Topic Map below.
 command: echo 'strategy-test is a knowledge skill — invoke via Skill({ skill:"strategy-test" }) to load context'
 ---
 
@@ -13,6 +13,7 @@ Pure knowledge skill. Teaches agents how to drive `playwright-cli` against Micro
 ```bash
 # 1. Bootstrap the shared playwright-cli session (the qa-browser-test orchestrator sets
 #    QA_BROWSER_PW_SESSION; standalone manual runs may set it to a fresh string).
+: "${QA_BROWSER_PW_SESSION:?set QA_BROWSER_PW_SESSION}"
 if ! playwright-cli list 2>/dev/null | grep -qw "$QA_BROWSER_PW_SESSION"; then
   playwright-cli -s="$QA_BROWSER_PW_SESSION" open
 fi
@@ -72,6 +73,8 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 
 `<ROLE>` ∈ `LIBRARY` | `WEBSTATION` | `BI`. `<SLOT>` is caller-defined (`DEFAULT`, `ADMIN`, `TESTUSER`, etc.). This skill never prompts for or persists credentials. Missing env vars → stop and escalate to the user.
 
+`env.json` (gitignored, local-only) is a scratch registry for env URLs and folder IDs discovered during runs — see `env.json.example` for the template. It must never contain real credentials; those always come from the `QA_<ROLE>_<SLOT>_*` env vars above.
+
 ## Topic map (read lazily — only what the scenario touches)
 
 ### By workflow (cross-surface — read the workflow FIRST, then its linked files)
@@ -93,6 +96,8 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/search-box-selector.md](domain-skills/library/search-box-selector.md) — create a Search Box selector widget (Element/Value Filter, Style=Search Box), bind attribute via drag-and-drop (incl. failure protocol: pause and ask user), configure Allow Multiple Selections / Allow Instant Search
 - [domain-skills/library/subscriptions.md](domain-skills/library/subscriptions.md) — My Subscriptions grid columns, 9-type filter (`Personal View · History List · Cache · Alert · Mobile · Email · File · FTP · Print`), Edit dialog field map, Bookmark vs Personal View
 - [domain-skills/library/personal-views.md](domain-skills/library/personal-views.md) — Library PV rows: pre-26.06 read-only (Unsubscribe only, cells non-clickable, browse via BI Web); 26.06+ name cell becomes navigable to the source object with PV state applied
+- [domain-skills/library/known-product-gaps.md](domain-skills/library/known-product-gaps.md) — **MUST consult before recording any fail as a product defect** in Library 26.07: on a gap match, run only the listed `confirm_hint`, record `status: blocked` / `PRODUCT_GAP`, and stop
+- [domain-skills/library/pin-filter-summary.md](domain-skills/library/pin-filter-summary.md) — consumption-mode filter-summary pin control: plain `<button aria-label="Pin">`, no privilege gate, no backend call
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/workstation` (app slug renamed from `admin-modeling`)
 - [domain-skills/webstation/metric-editor.md](domain-skills/webstation/metric-editor.md) — create/edit metrics: `metricEditorNew` iframe, Formula→Validate→OK gate that unlocks Breakdown/Formatting/Options, "Allow smart metric" toggle (not formula-validated — BCSM-6924), insert-fact-to-disambiguate, Save As folder picker
 - [domain-skills/webstation/user-authoring.md](domain-skills/webstation/user-authoring.md) — create users: iframe selectors, React input filling, ag-grid groups, Save modal
@@ -129,7 +134,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/_shared/visualization-catalog.md](domain-skills/_shared/visualization-catalog.md) — viz-type taxonomy, per-type data slots, and the double-click + re-find binding rule (BI Web + Library)
 
 ### Benchmarks (read when wiring to the eval harness)
-- [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring strategy-browser-test to the eval harness)
+- [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring qa-browser-test to the eval harness)
 
 ### By UI mechanic (read when a step hits it)
 - strategy-object-inventory `query` — resolve "an existing <type>" to a concrete object: run `bash skills/strategy-object-inventory/scripts/run.sh query --env-id <env> --type <type> [--keywords <k>] [--feature <issue-key>]` and pick a match by name/folder_path before creating a fresh object.
@@ -151,7 +156,6 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 ## Capture & consolidate (self-owned evolution)
 
 strategy-test owns its own evolution loop. Findings are captured here — not in any external consumer file.
-- `domain-skills/library/pin-filter-summary-bcda-9233.md` — pin filter summary bcda 9233
 
 ### Entry check (every session)
 
@@ -207,13 +211,13 @@ evidence: <ticket id / run id / 1-line context>
    - **Durable** — applies beyond this ticket / scenario / lab env.
    - **Non-obvious** — not derivable from existing files.
    - **Actionable** — includes a concrete snippet, not just prose.
-   - **Scoped** — maps to one file per the routing rules (§6 of the spec); cross-surface goes to `workflows/`.
+   - **Scoped** — maps to one file per the routing rules (§6 of the spec: `docs/superpowers/specs/2026-04-22-strategy-test-design.md`); cross-surface goes to `workflows/`.
 3. For qualifying entries:
    - Resolve the write path: `skills/strategy-test/<proposed_destination>`. Verify the prefix is one of `domain-skills/`, `interaction-skills/`, or `workflows/`. **Never write to `knowledge/`.**
    - Edit the real target file per the conventions below (snippet-first, `Related:` line, `Evidence:` block — no `Why:` line; the heading states the problem and the snippet states how).
    - Update `Related:` cross-links on every sibling file now connected.
    - Update the Topic Map in this file (`SKILL.md`) if a new workflow or top-level topic is added.
-   - If the edited file now exceeds ~200 lines, apply the Topic Growth Rule (promote to a sub-folder in the same diff — see §5 of the spec).
+   - If the edited file now exceeds ~200 lines, apply the Topic Growth Rule (promote to a sub-folder in the same diff — see §5 of the spec, `docs/superpowers/specs/2026-04-22-strategy-test-design.md`).
 4. Remove consolidated entries from `drafts/inbox.md`. Leftover below-bar entries stay for next-session triage OR are deleted after explicit review.
 5. Stage the edits for a PR. The PR contains **only real file edits** — never `drafts/inbox.md` (it's gitignored).
 

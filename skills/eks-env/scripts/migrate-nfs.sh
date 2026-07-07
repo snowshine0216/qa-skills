@@ -126,6 +126,33 @@ if [[ -n "$LIB_POD" ]]; then
   kc exec "$LIB_POD" -c "$LC" -- cat /usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties \
     > "$OUT_DIR/configOverride.properties.current" 2>/dev/null || true
 fi
+
+# Web/Library visualization plugins live on the PVC subtrees
+#   <REL>/library/webapps/library-wa-default/plugins   (library pod)
+#   <REL>/web/webapps/web-wa-default/plugins            (biweb pod)
+# each bind-mounted to /usr/local/tomcat/webapps/0/plugins. The mstrbak restore
+# does NOT repopulate them onto the new PVC, so a fresh env on the target NFS
+# would silently lose every custom/community viz (Sankey, GanttChart, ...).
+# Capture them here so they can be re-deployed after RUNNING (see checklist).
+mkdir -p "$OUT_DIR/plugins-capture"
+capture_plugins() {  # $1=pod  $2=label
+  local pod="$1" label="$2" cont tgz
+  [[ -n "$pod" ]] || return 0
+  cont=$(kc get pod "$pod" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)
+  # only capture when the plugins dir actually has entries
+  kc exec "$pod" -c "$cont" -- sh -c 'ls -A /usr/local/tomcat/webapps/0/plugins 2>/dev/null | head -1' 2>/dev/null | grep -q . || return 0
+  tgz="$OUT_DIR/plugins-capture/${label}-webapps0-plugins.tgz"
+  if kc exec "$pod" -c "$cont" -- tar czf - -C /usr/local/tomcat/webapps/0 plugins > "$tgz" 2>/dev/null \
+     && [[ -s "$tgz" ]]; then
+    log "Captured $label plugins -> plugins-capture/${label}-webapps0-plugins.tgz ($(wc -c < "$tgz" | tr -d ' ') bytes)"
+  else
+    log "WARN: could not capture $label plugins (pod $pod)"
+  fi
+}
+BIWEB_POD=$(kc get pods -o name 2>/dev/null | sed 's#pod/##' | grep -E -- "^${RELEASE}-biweb-" | grep -v -- '-init-' | head -1)
+capture_plugins "$LIB_POD" library
+capture_plugins "$BIWEB_POD" biweb
+
 for s in jfrog-secret hypernow-certificate-secret image-pull-secret; do
   kc get secret "$s" -o yaml > "$OUT_DIR/secret-$s.yaml" 2>/dev/null || true
 done
@@ -164,7 +191,7 @@ cat <<PLAN
   restore from  : $BACKUP_S3_URL  ($REMOTE_SIZE bytes)
   manifest      : $RECREATE_JSON
   artifacts     : $OUT_DIR
-  DOWNTIME      : env is deleted then recreated; pq2sm is OFFLINE during restore
+  DOWNTIME      : env is deleted then recreated; $NS_INPUT is OFFLINE during restore
 ===========================================================================
 PLAN
 
@@ -242,6 +269,14 @@ cat <<DONE
   - configOverride.properties: diff regenerated vs
       $OUT_DIR/configOverride.properties.current, reapply custom deltas, then
       kubectl rollout restart deployment/${RELEASE}-library -n $NS
+  - Web/Library viz plugins (NOT restored by mstrbak): verify, then re-deploy
+      from the capture if missing (untar writes through to the new PVC):
+        kubectl exec deploy/${RELEASE}-library -n $NS -- ls /usr/local/tomcat/webapps/0/plugins
+        kubectl exec -i deploy/${RELEASE}-library -n $NS -- tar xzf - -C /usr/local/tomcat/webapps/0 \\
+          < $OUT_DIR/plugins-capture/library-webapps0-plugins.tgz
+        kubectl exec -i deploy/${RELEASE}-biweb   -n $NS -- tar xzf - -C /usr/local/tomcat/webapps/0 \\
+          < $OUT_DIR/plugins-capture/biweb-webapps0-plugins.tgz
+        kubectl rollout restart deployment/${RELEASE}-library deployment/${RELEASE}-biweb -n $NS
   - NodePorts: bash $SCRIPT_DIR/expose-nodeport.sh $NS_INPUT
   - SAP BW (if enabled): bash $SCRIPT_DIR/restore-sap-bw.sh $NS_INPUT
 
