@@ -117,8 +117,23 @@ log "release=$RELEASE pvc=$PVC_CLAIM pv=$PV currentSC=$CUR_SC dns=$DNS lbIP=${LB
 ISERVER_POD=$(kc get pods -o name 2>/dev/null | sed 's#pod/##' | grep -E -- '-iserver-0$' | head -1)
 if [[ -n "$ISERVER_POD" ]]; then
   ISC=$(kc get pod "$ISERVER_POD" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)
-  kc exec "$ISERVER_POD" -c "$ISC" -- cat /opt/mstr/ContainerState/odbc.ini \
-    > "$OUT_DIR/odbc.ini.current" 2>/dev/null || true
+  # odbc.ini's real path is not fixed across envs/builds (e.g. lod74 2026-07-08 used
+  # /opt/mstr/ContainerState/iServer/odbc.ini, not .../ContainerState/odbc.ini) —
+  # resolve it from the live MSTRSvr process rather than assuming. -x (exact name
+  # match) avoids matching this very wrapper's own "pgrep -f MSTRSvr" argv text.
+  ODBCINI_PATH=$(kc exec "$ISERVER_POD" -c "$ISC" -- sh -c \
+    'PID=$(pgrep -x MSTRSvr | head -1); tr "\0" "\n" < /proc/$PID/environ | grep "^ODBCINI=" | cut -d= -f2-' \
+    2>/dev/null)
+  if [[ -n "$ODBCINI_PATH" ]]; then
+    if kc exec "$ISERVER_POD" -c "$ISC" -- cat "$ODBCINI_PATH" > "$OUT_DIR/odbc.ini.current" 2>/dev/null; then
+      echo "$ODBCINI_PATH" > "$OUT_DIR/odbc.ini.current.path"
+    else
+      log "WARN: resolved ODBCINI=$ODBCINI_PATH but could not read it — odbc.ini NOT captured, reapply the warehouse DSN manually after restore"
+      rm -f "$OUT_DIR/odbc.ini.current"
+    fi
+  else
+    log "WARN: could not resolve ODBCINI from the running MSTRSvr process — odbc.ini NOT captured, reapply the warehouse DSN manually after restore"
+  fi
 fi
 LIB_POD=$(kc get pods -o name 2>/dev/null | sed 's#pod/##' | grep -E -- "^${RELEASE}-library-" | grep -v -- '-init-' | head -1)
 if [[ -n "$LIB_POD" ]]; then
@@ -255,6 +270,12 @@ if [[ "$NO_WAIT" -ne 1 ]]; then
 fi
 NEW_LB_IP=$(kc get svc "${RELEASE}-istio-ingressgateway" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null)
 
+if [[ -s "$OUT_DIR/odbc.ini.current" ]]; then
+  ODBC_CAPTURE_NOTE="see $OUT_DIR/odbc.ini.current for the DSN content to re-add"
+else
+  ODBC_CAPTURE_NOTE="NOT CAPTURED this run (see WARN above) — find the DSN some other way (old backup, memory notes) before reapplying"
+fi
+
 cat <<DONE
 
 =========================== POST-RESTORE CHECKLIST ========================
@@ -263,8 +284,10 @@ cat <<DONE
 
  Reapply the env-specific bits that the backup does NOT restore:
   - MySQL ODBC driver + DSN (if used): copy the driver dir back into
-      /opt/mstr/ContainerState/mysql, re-add the warehouse DSN to
-      /opt/mstr/ContainerState/odbc.ini (see $OUT_DIR/odbc.ini.current),
+      /opt/mstr/ContainerState/mysql, re-add the warehouse DSN to the new pod's
+      REAL odbc.ini path (resolve via ODBCINI in /proc/<MSTRSvr-pid>/environ —
+      do NOT assume it's the same path captured in $OUT_DIR/odbc.ini.current.path;
+      $ODBC_CAPTURE_NOTE),
       then: bash $SCRIPT_DIR/restore-mysql-odbc.sh $NS_INPUT
   - configOverride.properties: diff regenerated vs
       $OUT_DIR/configOverride.properties.current, reapply custom deltas, then

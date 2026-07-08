@@ -850,3 +850,20 @@ merge; see `docs/2026-06-29-qa-reverification-report/items/001-review.md`):
       build with only `BUILD_TAG` (config drift, `warVersionSource==='build_tag'`) yields a
       non-real version; the image version-match then can't succeed and the drift signal is dropped.
       Surface the drift on the card rather than silently reporting `image: null`.
+
+## eks-env migrate-nfs.sh — adversarial review follow-up (v0.15.31.12)
+
+- [ ] **No timeout on the `kubectl exec` calls used for state capture (P1, pre-existing pattern).**
+      Neither the ODBCINI-resolution exec (`pgrep -x MSTRSvr` + `/proc/<pid>/environ` parse) nor any
+      of the sibling capture execs (configOverride, plugin tarballs) in `migrate-nfs.sh` set a
+      `--request-timeout` or wrap the call in a shell timeout. A degraded API server or a hung
+      container exec blocks the whole pre-flight capture phase indefinitely — not data loss (this
+      runs before the destructive delete+recreate), but it leaves an operator stuck with no bound.
+      Flagged by adversarial review during the ODBCINI-path-resolution fix; the same gap predates
+      that change across every `kc exec` call in the script. Fix: wrap capture-phase execs in
+      `timeout 30 kubectl exec ...` (or `kubectl --request-timeout=30s`), treating a timeout the
+      same as any other capture failure (log + skip, don't abort the whole migration).
+
+**Effort:** S
+**Priority:** P1
+**Depends on:** None

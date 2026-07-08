@@ -47,7 +47,12 @@ NS=<namespace>; REL=<mstr-env-xxxx>   # internal release name (PVC prefix)
 kubectl exec deploy/${REL}-library -n $NS -- \
   cat /usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties > configOverride.current
 # odbc.ini + custom MySQL driver dir (PVC, but NOT in the backup manifest)
-kubectl exec ${REL}-iserver-0 -n $NS -c ${REL}-iserver -- cat /opt/mstr/ContainerState/odbc.ini > odbc.ini.current
+# NOTE: the real odbc.ini path is not fixed (found /opt/mstr/ContainerState/odbc.ini
+# vs /opt/mstr/ContainerState/iServer/odbc.ini differing across envs, e.g. lod74
+# 2026-07-08) — resolve it from the live process instead of assuming:
+ODBCINI=$(kubectl exec ${REL}-iserver-0 -n $NS -c ${REL}-iserver -- sh -c \
+  'PID=$(pgrep -x MSTRSvr | head -1); tr "\0" "\n" < /proc/$PID/environ | grep "^ODBCINI=" | cut -d= -f2-')
+kubectl exec ${REL}-iserver-0 -n $NS -c ${REL}-iserver -- cat "$ODBCINI" > odbc.ini.current
 # Web/Library viz plugins — live on the PVC (bind-mounted to webapps/0/plugins)
 # but the mstrbak restore may not repopulate them onto the new PVC. Capture from
 # each web tier (library serves library-wa-default, biweb serves web-wa-default):
@@ -155,9 +160,11 @@ field, so the IP cannot be pinned via the CR.
 ### 6. Post-restore reapply (what the backup didn't carry)
 
 - **MySQL ODBC** (if used): copy the driver dir back to
-  `/opt/mstr/ContainerState/mysql`, re-add the warehouse DSN to
-  `/opt/mstr/ContainerState/odbc.ini` (from `odbc.ini.current`), then
-  `eks-msql`/`restore-mysql-odbc.sh <alias>` to patch `odbcinst.ini`. See
+  `/opt/mstr/ContainerState/mysql`, re-add the warehouse DSN to the **real**
+  `odbc.ini` (resolve the path from the new pod's `ODBCINI` env var — do not
+  assume it matches `odbc.ini.current`'s source path, see
+  [mysql-odbc.md#step-0b](mysql-odbc.md#step-0b-resolve-the-real-odbcini--odbcinst-paths)),
+  then `eks-msql`/`restore-mysql-odbc.sh <alias>` to patch `odbcinst.ini`. See
   [mysql-odbc.md](mysql-odbc.md).
 - **configOverride.properties**: diff regenerated vs `configOverride.current`,
   reapply custom deltas, then

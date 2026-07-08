@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.31.12] - 2026-07-08
+
+### Fixed
+- **`eks-env` — `migrate-nfs.sh` no longer hardcodes the `odbc.ini` path; resolves it from the live MSTRSvr process at runtime.** Found while fixing a "MySQL driver not loaded" error on `lod74`: the real DSN file's path is not fixed across envs/builds (`/opt/mstr/ContainerState/odbc.ini` vs `/opt/mstr/ContainerState/iServer/odbc.ini`), so the NFS-migration pre-flight capture could silently grab the wrong file (or nothing). `migrate-nfs.sh` now resolves the path via `kubectl exec ... pgrep -x MSTRSvr ... /proc/<pid>/environ` before capturing, logs a `WARN` and leaves no false-success marker file if resolution or the capture itself fails (previously a resolution failure was silently swallowed with no trace, and a `.path` marker could be written even when the capture failed), and uses `pgrep -x` (exact match) instead of `-f` to avoid the resolver matching its own wrapper process's argv. `references/mysql-odbc.md` gains a Step 0b resolving `ODBCINI`/`ODBCINST` from the live process instead of assuming a fixed path, plus an `ldd`-based driver-load verification recipe; `SKILL.md` and `references/migrate-nfs.md` are updated to match. New `scripts/test/migrate_nfs_odbcini_resolve_test.sh` (8/8 passing) regression-guards the resolution, the silent-failure fix, and the shipped `tr`/`grep`/`cut` parse pipeline itself (via a synthetic `/proc/<pid>/environ`-shaped fixture, not just a stubbed short-circuit).
+
 ## [0.15.31.11] - 2026-07-07
 
 ### Added

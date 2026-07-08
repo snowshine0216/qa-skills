@@ -14,9 +14,15 @@ you must download it manually and store it in `/opt/mstr/ContainerState/` (PVC-b
 
 | File | Location | Persists across restart? |
 |---|---|---|
-| `odbc.ini` | `/opt/mstr/ContainerState/odbc.ini` | ✅ Yes (PVC-mounted) |
+| `odbc.ini` | varies by env/build — **do not hardcode**, see Step 0b | ✅ Yes (PVC-mounted) |
 | `odbcinst.ini` | `/opt/mstr/MicroStrategy/odbcinst.ini` | ❌ No (image FS) — must re-patch after restart |
 | MySQL driver files | `/opt/mstr/ContainerState/mysql/mysqlODBC/` | ✅ Yes (PVC-mounted) |
+
+> **Gotcha (found on `lod74`, 2026-07-08):** the DSN file's path is **not fixed**. The
+> running MSTRSvr process may read `ODBCINI=/opt/mstr/ContainerState/iServer/odbc.ini`
+> instead of the `/opt/mstr/ContainerState/odbc.ini` this doc used to assume — two
+> different files with different content. Always resolve the real path per Step 0b
+> before editing anything; don't trust a hardcoded path from a previous run.
 
 ---
 
@@ -35,6 +41,33 @@ All `kubectl exec` commands below use:
 ```bash
 kubectl exec -n $NS $ISERVER_POD -c $ISERVER_CTR -- <command>
 ```
+
+---
+
+## Step 0b: Resolve the real ODBCINI / ODBCINST paths
+
+Don't assume the paths below — read them straight from the running MSTRSvr process's
+environment, since they can differ per env/build. Use `pgrep -x` (exact name), not
+`-f` — `-f` matches the full command line, which would also catch this very
+`sh -c 'PID=$(pgrep ... MSTRSvr ...)'` wrapper process (its argv literally contains
+the string "MSTRSvr"):
+
+```bash
+kubectl exec -n $NS $ISERVER_POD -c $ISERVER_CTR -- sh -c '
+  PID=$(pgrep -x MSTRSvr | head -1)
+  tr "\0" "\n" < /proc/$PID/environ | grep -E "^(ODBCINI|ODBCINST|LD_LIBRARY_PATH)="
+'
+```
+
+Export the result for the rest of this doc:
+
+```bash
+ODBCINI=/opt/mstr/ContainerState/iServer/odbc.ini    # <- use the value the command above printed
+ODBCINST=/opt/mstr/MicroStrategy/odbcinst.ini        # <- ditto
+```
+
+Every `odbc.ini` reference in Steps 1-4 below means "the file at `$ODBCINI`", not a
+fixed path.
 
 ---
 
@@ -91,20 +124,20 @@ Driver=/opt/mstr/ContainerState/mysql/mysqlODBC/lib/libmyodbc8w.so
 
 ## Step 3: Add a DSN to odbc.ini (if not already present)
 
-`odbc.ini` is PVC-mounted at `/opt/mstr/ContainerState/odbc.ini` — edits persist across restarts.
+`odbc.ini` is PVC-mounted at `$ODBCINI` (resolved in Step 0b) — edits persist across restarts.
 
 Check first:
 
 ```bash
 kubectl exec -n $NS $ISERVER_POD -c $ISERVER_CTR -- \
-  grep -A6 '\[tutorial_wh\]' /opt/mstr/ContainerState/odbc.ini
+  grep -A6 '\[tutorial_wh\]' $ODBCINI
 ```
 
 If missing, append the DSN:
 
 ```bash
-kubectl exec -n $NS $ISERVER_POD -c $ISERVER_CTR -- sh -c '
-cat >> /opt/mstr/ContainerState/odbc.ini << "EOF"
+kubectl exec -n $NS $ISERVER_POD -c $ISERVER_CTR -- sh -c "
+cat >> $ODBCINI << 'EOF'
 
 [ODBC Data Sources]
 # Add to existing [ODBC Data Sources] block if it exists; otherwise merge manually.
@@ -120,7 +153,7 @@ SERVER=<mysql-host>
 UID=<mysql-user>
 DriverUnicodeType=1
 EOF
-'
+"
 ```
 
 > **Note:** If `[ODBC Data Sources]` already exists in `odbc.ini`, add only the `tutorial_wh=MySQL ODBC 8.0 Unicode Driver` line to that section rather than appending a second `[ODBC Data Sources]` block.
@@ -143,10 +176,33 @@ kubectl get pods -n $NS -w
 ## Quick-check: current driver paths
 
 ```bash
+kubectl exec -n $NS $ISERVER_POD -c $ISERVER_CTR -- sh -c "
+  echo '=== odbcinst.ini MySQL 8.0 entry ==='
+  grep -A4 'MySQL ODBC 8.0' /opt/mstr/MicroStrategy/odbcinst.ini
+  echo '=== odbc.ini DSNs (\$ODBCINI resolved in Step 0b) ==='
+  grep -E '^\[|Driver=' $ODBCINI | head -40
+"
+```
+
+---
+
+## Verify the driver actually loads (no isql/python in this container)
+
+File presence and ini contents being correct doesn't guarantee the driver
+`dlopen()`s successfully — its shared-library dependencies (in particular
+`libodbcinst.so.2`, unixODBC's own lib) only resolve under the exact environment
+MSTRSvr itself runs with, not a bare `kubectl exec` shell. Check with `ldd` using
+that real environment:
+
+```bash
 kubectl exec -n $NS $ISERVER_POD -c $ISERVER_CTR -- sh -c '
-  echo "=== odbcinst.ini MySQL 8.0 entry ==="
-  grep -A4 "MySQL ODBC 8.0" /opt/mstr/MicroStrategy/odbcinst.ini
-  echo "=== odbc.ini DSNs ==="
-  grep -E "^\[|Driver=" /opt/mstr/ContainerState/odbc.ini | head -40
+  PID=$(pgrep -x MSTRSvr | head -1)
+  ENV_LDPATH=$(tr "\0" "\n" < /proc/$PID/environ | grep "^LD_LIBRARY_PATH=" | cut -d= -f2-)
+  LD_LIBRARY_PATH="$ENV_LDPATH" ldd /opt/mstr/ContainerState/mysql/mysqlODBC/lib/libmyodbc8w.so
 '
 ```
+
+Any `=> not found` line means the driver will fail to load at connection time even
+though the ini files look correct. A clean list (including `libodbcinst.so.2` and
+the driver's own bundled `libssl.so.1.1`/`libcrypto.so.1.1` from its `lib/private/`
+dir) is the strongest available load-check short of a live ODBC connection.

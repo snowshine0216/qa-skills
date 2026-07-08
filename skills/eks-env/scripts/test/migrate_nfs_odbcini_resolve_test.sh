@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Regression test: migrate-nfs.sh must resolve the REAL odbc.ini path from the
+# live MSTRSvr process's ODBCINI env var instead of assuming a fixed path.
+#
+# Found on lod74 (2026-07-08): the running iserver read
+# ODBCINI=/opt/mstr/ContainerState/iServer/odbc.ini, not the
+# /opt/mstr/ContainerState/odbc.ini this script used to hardcode. A migration
+# captured from the wrong path would silently miss the real warehouse DSN.
+#
+# Runs migrate-nfs.sh --dry-run with a kubectl stub that answers the
+# /proc/<pid>/environ lookup with a non-default ODBCINI path, then asserts:
+#   1. the captured odbc.ini.current content came from THAT resolved path
+#      (not a hardcoded one)
+#   2. the resolved path itself is recorded alongside the capture
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPTS="$(cd "$HERE/.." && pwd)"
+ENTRY="$SCRIPTS/migrate-nfs.sh"
+
+pass=0
+fail=0
+note() { echo "$1"; if [[ "$1" == PASS* ]]; then pass=$((pass+1)); else fail=$((fail+1)); fi; }
+
+ALIAS="pq2sm"                       # resolve-ns maps this to a known namespace
+NS="env-h3j8i7mvvjo85j7g"           # pq2sm's namespace
+TO_SC="nfs-client-provisioner-storage-class-105"
+REAL_ODBCINI="/opt/mstr/ContainerState/iServer/odbc.ini"   # non-default, per-pod path
+DSN_MARKER="[tutorial_wh_from_real_odbcini_path]"
+
+TMP=$(mktemp -d)
+EKS_DIR="$TMP/eks"
+mkdir -p "$EKS_DIR"
+: > "$EKS_DIR/$NS.kubeconfig"       # existence check only
+
+# ---- stub kubectl -----------------------------------------------------------
+STUB="$TMP/bin"
+mkdir -p "$STUB"
+cat > "$STUB/kubectl" <<EOF
+#!/usr/bin/env bash
+case "\$*" in
+  *"get mstrenvironment"*"-o json"*)
+    cat <<'JSON'
+{"apiVersion":"cloud.microstrategy.com/v1","kind":"MstrEnvironment",
+ "metadata":{"name":"env-h3j8i7mvvjo85j7g","namespace":"env-h3j8i7mvvjo85j7g"},
+ "spec":{"microstrategyVersion":"26.07","dnsEntry":"mci-pq2sm-dev.example",
+   "persistentVolumeClaimSpecOverrides":{"storageClassName":"nfs-client-provisioner-storage-class",
+     "resources":{"requests":{"storage":100}}}},
+ "status":{"environmentStatus":"RUNNING"}}
+JSON
+    exit 0 ;;
+  *"get mstrenvironment"*"dnsEntry"*)   echo "mci-pq2sm-dev.example"; exit 0 ;;
+  *"get pvc -o name"*)
+    echo "persistentvolumeclaim/mstr-env-test-persistent-storage"
+    echo "persistentvolumeclaim/mstr-env-test-worker-node-persistent-storage"
+    exit 0 ;;
+  *"get pvc"*"storageClassName"*)       echo "nfs-client-provisioner-storage-class"; exit 0 ;;
+  *"get pvc"*"volumeName"*)             echo "pvc-testvol-0001"; exit 0 ;;
+  *"get svc"*"ingressgateway"*)         echo "10.16.34.25"; exit 0 ;;
+  *"get pods -o name"*)
+    echo "pod/mstr-env-test-iserver-0"
+    echo "pod/mstr-env-test-library-58b54cb6bc-smtm6"
+    echo "pod/mstr-env-test-biweb-86b8c5dd47-5nm88"
+    exit 0 ;;
+  *"containers[0].name"*)               echo "ctr"; exit 0 ;;
+  *"tar czf -"*"plugins"*)              printf 'PLUGINDATA' | gzip -c; exit 0 ;;
+  *"ls -A"*"plugins"*)                  echo "Sankey"; exit 0 ;;
+  *"pgrep -x MSTRSvr"*)                 echo "$REAL_ODBCINI"; exit 0 ;;
+  *"exec"*"cat $REAL_ODBCINI"*)         echo "$DSN_MARKER"; exit 0 ;;
+  *"exec"*"configOverride.properties"*) echo "iserver.default.hostname=x"; exit 0 ;;
+  *"get secret"*)                       echo "apiVersion: v1"; exit 0 ;;
+  *"get mstrenvironmentrecord"*)        exit 1 ;;
+  *)                                    exit 0 ;;
+esac
+EOF
+chmod +x "$STUB/kubectl"
+
+# ---- stub aws + curl --------------------------------------------------------
+cat > "$STUB/aws" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *"head-object"*) echo "123456"; exit 0 ;;
+  *"presign"*)     echo "https://example.invalid/presigned"; exit 0 ;;
+  *)               exit 0 ;;
+esac
+EOF
+chmod +x "$STUB/aws"
+cat > "$STUB/curl" <<'EOF'
+#!/usr/bin/env bash
+echo "206"
+EOF
+chmod +x "$STUB/curl"
+
+# ---- run the dry-run --------------------------------------------------------
+OUT_DIR="$EKS_DIR/${NS}-nfs-migrate"
+run_out=$(EKS_DIR="$EKS_DIR" PATH="$STUB:$PATH" \
+  "$ENTRY" "$ALIAS" --to-sc "$TO_SC" \
+  --backup-s3 "s3://mci-dev-mstrbak/mci-pq2sm-dev/obj.tar.gz" --dry-run 2>&1)
+rc=$?
+[[ $rc -eq 0 ]] && note "PASS dry-run exits 0" || { note "FAIL dry-run rc=$rc"; echo "$run_out" | tail -20; }
+
+ODBC_CURRENT="$OUT_DIR/odbc.ini.current"
+ODBC_CURRENT_PATH="$OUT_DIR/odbc.ini.current.path"
+
+# Test: odbc.ini.current was captured from the RESOLVED path, not a hardcoded default
+if [[ -f "$ODBC_CURRENT" ]] && grep -qF "$DSN_MARKER" "$ODBC_CURRENT"; then
+  note "PASS odbc.ini.current captured from the resolved ODBCINI path"
+else
+  note "FAIL odbc.ini.current missing or did not come from the resolved path"
+fi
+
+# Test: the resolved path itself is recorded, and it is the non-default per-pod path
+if [[ -f "$ODBC_CURRENT_PATH" ]] && grep -qF "$REAL_ODBCINI" "$ODBC_CURRENT_PATH"; then
+  note "PASS resolved ODBCINI path recorded alongside the capture"
+else
+  note "FAIL resolved ODBCINI path not recorded ($ODBC_CURRENT_PATH)"
+fi
+
+# Test: script does not hardcode the old default path anywhere it still executes
+if grep -qE 'cat /opt/mstr/ContainerState/odbc\.ini[^.]' "$ENTRY"; then
+  note "FAIL script still hardcodes the old default odbc.ini path in an executed command"
+else
+  note "PASS no hardcoded default odbc.ini path remains in an executed command"
+fi
+
+# Test: the SHIPPED tr/grep/cut parse pipeline (not a hand-copied stand-in) really
+# extracts ODBCINI from a NUL-delimited blob shaped like /proc/<pid>/environ. The
+# kubectl stub above short-circuits the whole "pgrep|tr|grep|cut" chain (it can't
+# reach into a real container's /proc), so it never actually exercises this parsing
+# logic — a broken grep/cut would still pass the tests above. Pull the exact line
+# out of the script and eval it against a synthetic fixture instead of /proc.
+RAW_LINE=$(grep -F 'cut -d= -f2-' "$ENTRY" | head -1)
+PIPE_CMD="${RAW_LINE#*; }"          # drop the "PID=$(pgrep ...); " prefix
+PIPE_CMD="${PIPE_CMD%\'*}"          # drop the trailing "' \" line-continuation
+PIPE_CMD="${PIPE_CMD%\\}"
+ENVIRON_FIXTURE="$TMP/fake-environ"
+printf 'PATH=/usr/bin\0ODBCINI=%s\0HOME=/root\0' "$REAL_ODBCINI" > "$ENVIRON_FIXTURE"
+PIPE_CMD="${PIPE_CMD//\/proc\/\$PID\/environ/$ENVIRON_FIXTURE}"
+EXTRACTED=$(eval "$PIPE_CMD" 2>/dev/null)
+if [[ "$EXTRACTED" == "$REAL_ODBCINI" ]]; then
+  note "PASS shipped tr/grep/cut pipeline extracts ODBCINI from a NUL-delimited environ fixture"
+else
+  note "FAIL shipped pipeline extracted '$EXTRACTED', expected '$REAL_ODBCINI'"
+fi
+
+# Test: same pipeline correctly yields empty when ODBCINI is absent (the case that
+# must trigger the "could not resolve" WARN log, not a silent empty-string success).
+printf 'PATH=/usr/bin\0HOME=/root\0' > "$ENVIRON_FIXTURE"
+EXTRACTED_ABSENT=$(eval "$PIPE_CMD" 2>/dev/null)
+if [[ -z "$EXTRACTED_ABSENT" ]]; then
+  note "PASS pipeline yields empty (not a false path) when ODBCINI is absent from environ"
+else
+  note "FAIL pipeline yielded '$EXTRACTED_ABSENT' for an environ with no ODBCINI entry"
+fi
+
+# Test: resolution failure is logged, not silently swallowed (the P0 both reviewers flagged)
+if grep -q "could not resolve ODBCINI" "$ENTRY"; then
+  note "PASS script logs a WARN when ODBCINI cannot be resolved"
+else
+  note "FAIL script has no WARN log for unresolved ODBCINI (silent failure)"
+fi
+
+# Test: a resolved-but-unreadable path does not leave a false-success .path marker
+if grep -q 'rm -f "\$OUT_DIR/odbc.ini.current"' "$ENTRY" && grep -q "could not read it" "$ENTRY"; then
+  note "PASS a failed cat on the resolved path is logged and does not leave a false-success marker"
+else
+  note "FAIL a failed cat on the resolved path could still leave a misleading odbc.ini.current.path"
+fi
+
+rm -rf "$TMP"
+echo
+echo "summary: $pass passed, $fail failed"
+exit $fail
