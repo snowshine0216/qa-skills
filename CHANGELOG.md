@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.31.13] - 2026-07-08
+
+### Fixed
+- **`ocu-sanity-test` — no longer stalls creating a blank dashboard on short viewports.** Fresh runs now launch the browser daemon and force a `1440x1000` viewport before executing steps. The previous default viewport (`1280x577`) clipped modal dialog footers below the fold, so the "Blank Dashboard" button in the New Dashboard dialog sat outside the visible area and clicks never landed — every fresh run hung at `part1-dashboard/p1-s09` waiting for the editor. Verified end-to-end against a cloud Library environment: all 43 steps across Library dashboard/report, BI Web, and Mobile Server pass on a clean run.
+
 ## [0.15.31.12] - 2026-07-08
 
 ### Fixed

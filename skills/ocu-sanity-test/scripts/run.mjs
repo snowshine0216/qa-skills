@@ -70,8 +70,15 @@ async function main() {
   mkdirSync(downloadDir, { recursive: true })
 
   // A fresh (non-resume) run owns the browser: close any stale daemon so the
-  // first `open` launches in the requested headed/headless mode.
-  if (!opts.resume) runCommand(['close', '--all'])
+  // first `open` launches in the requested headed/headless mode. The default
+  // viewport (1280x577) clips modal dialog footers below the fold — e.g. the
+  // "Blank Dashboard" button in the New Dashboard dialog — so pre-launch the
+  // daemon and force a taller viewport that the whole run inherits.
+  if (!opts.resume) {
+    runCommand(['close', '--all'])
+    runCommand(['open', 'about:blank', ...(headed ? ['--headed'] : [])])
+    runCommand(['set', 'viewport', '1440', '1000'])
+  }
 
   const { partsToRun, resumePart } = resolvePartsToRun(opts)
   const results = []
