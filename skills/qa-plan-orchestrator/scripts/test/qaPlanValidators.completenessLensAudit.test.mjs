@@ -36,7 +36,7 @@ describe('validateCoverageCompletenessLensAudit', () => {
     ])
   })
 
-  it('accepts a valid table with all 7 lenses passing', () => {
+  it('accepts a valid table with all 9 lenses passing', () => {
     const result = validateCoverageCompletenessLensAudit(validSection)
     expect(result.failures).toEqual([])
     expect(result.ok).toBe(true)
@@ -178,6 +178,69 @@ describe('validateCoverageCompletenessLensAudit', () => {
 `
     const result = validateCoverageCompletenessLensAudit(failingWithBf)
     expect(result.ok).toBe(true)
+  })
+
+  // Task 2.5b: spec §3 "the 9 lenses may emit at most advisory (non-blocking)
+  // findings once the [priority] budget is reached" — the pairing-with-
+  // Blocking-Findings requirement is the enforcement that gets demoted.
+  // Both branches pinned: below budget stays blocking (unchanged); at/over
+  // budget the identical row becomes an advisory (non-blocking) warning.
+  describe('budget-aware demotion (options.overBudget)', () => {
+    const failingNoBf = validSection.replace(
+      /\| PATH_PARITY \| Path parity \| yes \| jira.md AC8 lists undo paths \| none \| pass \|/,
+      '| PATH_PARITY | Path parity | yes | jira.md AC8 lists undo paths | Missing undo on duplicate path | fail |',
+    )
+
+    it('below budget (overBudget: false): status=fail without a paired BF-LENS row is still blocking', () => {
+      const result = validateCoverageCompletenessLensAudit(failingNoBf, { overBudget: false })
+      expect(result.ok).toBe(false)
+      expect(
+        result.failures.some((f) => f.includes('PATH_PARITY') && f.includes('BF-LENS-PATH_PARITY')),
+      ).toBe(true)
+      expect(result.warnings).toEqual([])
+    })
+
+    it('no options argument at all: identical to overBudget: false (back-compat, pinned)', () => {
+      const withOptions = validateCoverageCompletenessLensAudit(failingNoBf, { overBudget: false })
+      const withoutOptions = validateCoverageCompletenessLensAudit(failingNoBf)
+      expect(withoutOptions).toEqual(withOptions)
+    })
+
+    it('at/over budget (overBudget: true): status=fail without a paired BF-LENS row is ADVISORY, not blocking', () => {
+      const result = validateCoverageCompletenessLensAudit(failingNoBf, { overBudget: true })
+      expect(result.ok).toBe(true)
+      expect(
+        result.failures.some((f) => f.includes('PATH_PARITY') && f.includes('BF-LENS-PATH_PARITY')),
+      ).toBe(false)
+      expect(
+        result.warnings.some((w) => w.includes('PATH_PARITY') && w.includes('BF-LENS-PATH_PARITY')),
+      ).toBe(true)
+    })
+
+    it('at/over budget: unrelated schema failures (e.g. missing gap_summary) stay blocking', () => {
+      const failingEmptyGapSummary = validSection.replace(
+        /\| PATH_PARITY \| Path parity \| yes \| jira.md AC8 lists undo paths \| none \| pass \|/,
+        '| PATH_PARITY | Path parity | yes | jira.md AC8 lists undo paths | none | fail |',
+      )
+      const result = validateCoverageCompletenessLensAudit(failingEmptyGapSummary, { overBudget: true })
+      expect(result.ok).toBe(false)
+      expect(
+        result.failures.some((f) => f.includes('PATH_PARITY') && f.includes('gap_summary')),
+      ).toBe(true)
+    })
+
+    it('at/over budget: a properly paired BF-LENS row still passes cleanly (no spurious warning)', () => {
+      const failingWithBf = `${failingNoBf}
+## Blocking Findings
+
+| finding_id | section | issue | why_blocking | required_action |
+| --- | --- | --- | --- | --- |
+| BF-LENS-PATH_PARITY | Core Functional Flows | undo coverage gap | lens audit failed | Add undo scenario for the duplicate path |
+`
+      const result = validateCoverageCompletenessLensAudit(failingWithBf, { overBudget: true })
+      expect(result.ok).toBe(true)
+      expect(result.warnings).toEqual([])
+    })
   })
 
   it('rejects applicable=yes with empty evidence', () => {

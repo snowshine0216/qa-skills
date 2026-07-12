@@ -254,6 +254,52 @@ The validator does not enforce tiering — this is editorial guidance for review
 
 When in doubt on round 1, prefer Advisory — the round-2/round-3 promotion paths exist to escalate persistent issues.
 
+## Duplicate Candidate Gate (BLOCKING)
+
+Spec §4 duplicate gate (Task 3.4): a mechanical token-overlap pre-pass —
+`findDuplicateCandidates` in `scripts/lib/duplicateGate.mjs`, reusing
+`overlapRatio` from `qaPlanValidators.mjs`, threshold `0.6` — runs over the
+input draft's scenarios before this phase and lists same-behavior-different-title
+candidate pairs directly in the task prompt under `DUPLICATE CANDIDATE
+PRE-PASS`. The pre-pass is hints only, tuned loose: it does not remove or
+merge anything itself, and a flagged pair is not automatically a real
+duplicate.
+
+Same-behavior-different-title pairs (candidates listed in the prompt) MUST be
+resolved by qa-refactor via a merge disposition (`merged-into`/`superseded-by`)
+recorded in the audit sidecar — an un-merged flagged pair is a blocking
+finding. As with the other BLOCKING dimensions in this rubric (`BF-FEAT-<n>`,
+`BF-LENS-<lens_id>`), a pair still unresolved by the end of the round MUST be
+paired with a `BF-DUP-<n>` row in `## Blocking Findings` and a matching
+rewrite-request row (same `BF-DUP-<n>` id as the first cell, per "Blocking
+Findings + Rewrite Requests Pairing" above) so `validateSectionReviewChecklist`
+and `validateReviewDelta` enforce the merge before `accept`.
+
+- **Real duplicate** — merge the redundant scenario into the survivor, remove
+  it from the draft, and record it in the round's
+  `coverage_preservation_audit_phase5a_r<round>.json` sidecar (Task 3.1–3.3)
+  with `disposition: merged-into` (or `superseded-by`) and a `target_title`
+  pointing at the surviving scenario. Note the merge in `## Rewrite Requests`.
+  When the merge lands within the same round before `review_notes_<feature-id>.md`
+  is finalized, no `BF-DUP-<n>` row is required — the sidecar disposition and
+  the `## Rewrite Requests` row are sufficient.
+- **False positive** — when closer review shows the trigger, risk, or
+  observable outcome genuinely differ, keep both scenarios and record the
+  pair in `## Advisory Findings` with an `AF-DUP-<n>` id and a one-line reason
+  the pair is not a true duplicate. Do not silently ignore a flagged pair
+  without a recorded disposition either way.
+- **Unresolved by round's end** — when a flagged pair has neither a merge
+  disposition in the sidecar nor an `AF-DUP-<n>` false-positive entry by the
+  time `review_notes_<feature-id>.md` is finalized, add a `BF-DUP-<n>` row to
+  `## Blocking Findings` (issue: the two scenario titles and their overlap
+  ratio; why_blocking: un-merged same-behavior-different-title duplicate per
+  spec §4; required_action: merge via `merged-into`/`superseded-by` and
+  record the sidecar disposition, or determine false-positive and record
+  `AF-DUP-<n>` instead) and a matching `## Rewrite Requests` row using the
+  same `BF-DUP-<n>` id. `review_delta_<feature-id>.md`'s
+  `## Blocking Findings Resolution` must then close it `resolved` (merge or
+  false-positive disposition landed) or `blocked` before `accept`.
+
 ## Request Fulfillment Gate
 
 - `accept` is forbidden while `request_fulfillment_<feature-id>.json` still contains unsatisfied blocking requirements.
@@ -337,7 +383,7 @@ Allowed `disposition` values: `mapped`, `unmapped`, `out_of_scope`.
 
 ## Coverage Completeness Lens Audit (REQUIRED FORMAT)
 
-The `## Coverage Completeness Lens Audit` table enumerates the seven feature-agnostic
+The `## Coverage Completeness Lens Audit` table enumerates the nine feature-agnostic
 completeness lenses defined in `references/coverage-completeness-lenses.md`. The reviewer
 applies each lens to the draft and the available evidence; the validator
 `validateCoverageCompletenessLensAudit` enforces presence, schema, and disposition
@@ -363,10 +409,12 @@ Column header (must match exactly):
     apply to this feature, AND `status` MUST be `n/a`.
 - `status` ∈ `pass` / `fail` / `n/a`.
   - `status = fail` requires a non-empty `gap_summary` listing the specific
-    missing scenarios. Each `fail` row MUST be paired with a
-    `BF-LENS-<lens_id>` row in `## Blocking Findings` and a matching
-    rewrite-request row so the refactor pass adds the missing scenarios
-    before `accept`.
+    missing scenarios. Below the priority budget (spec §3), each `fail` row
+    MUST be paired with a `BF-LENS-<lens_id>` row in `## Blocking Findings`
+    and a matching rewrite-request row so the refactor pass adds the missing
+    scenarios before `accept`. Once the priority budget is reached, an
+    unpaired `fail` row is advisory (non-blocking) instead — see
+    `references/coverage-completeness-lenses.md#pairing-failed-lenses-with-blocking-findings`.
 - `status = pass` means the draft already covers the lens.
 - `status = n/a` is only valid when `applicable = no`.
 

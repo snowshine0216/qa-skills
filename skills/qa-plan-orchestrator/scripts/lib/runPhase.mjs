@@ -22,6 +22,7 @@ import {
   parseExcludedIssueTypes,
   normalizeRequestedSourceFamilies,
   nowCompactTimestamp,
+  readJson,
   resolveDefaultRunDir,
   saveState,
   updateLatestDraftMetadata,
@@ -71,6 +72,7 @@ import {
   validateAcceptanceCriteriaCoverageAudit,
   validateCoverageCompletenessLensAudit,
   validateInternalStateInvariants,
+  parseRoundFromDraftPath,
 } from './qaPlanValidators.mjs'
 import { loadDesignVocabulary } from './designVocabulary.mjs'
 import {
@@ -90,6 +92,13 @@ import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
 import { toSnakeCase } from './validatorLabels.mjs'
 import { runPhase5bReconciliation } from './runPhase5bReconciliation.mjs'
+import { computePriorityBudget, validateBudgetBandForPhase6, isDraftOverPriorityBudget } from './priorityBudget.mjs'
+import { validateAuditSidecar } from './coveragePreservationAudit.mjs'
+import { validateVocabulary, validateSpineCoverage } from './spineCoverageValidator.mjs'
+import { parseQaPlan } from '../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
+import { seedLedgerFromSpine, countSpineDimensionValues } from './coverageSpine.mjs'
+import { upsertParityMap } from './featureTypeRouting.mjs'
+import { buildEvidenceManifest } from './refine.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
   constructor(phaseId, ceiling, featureId) {
@@ -255,10 +264,16 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
   try {
     if (phaseId === 'phase0') {
       await runPhase0(featureId, runDir)
+    } else if (phaseId === 'phase0_5') {
+      const { runPhase0_5 } = await import('./runPhase0_5.mjs')
+      await runPhase0_5(featureId, runDir)
     } else if (phaseId === 'phase1') {
       await runSpawnPhase(featureId, runDir, 'phase1')
     } else if (phaseId === 'phase2') {
       await runPhase2(featureId, runDir)
+    } else if (phaseId === 'phase2_5') {
+      const { runPhase2_5 } = await import('./runPhase2_5.mjs')
+      await runPhase2_5(featureId, runDir)
     } else if (phaseId === 'phase3') {
       await runSpawnPhase(featureId, runDir, 'phase3')
     } else if (phaseId === 'phase4a') {
@@ -601,6 +616,95 @@ async function runPhase2(featureId, runDir) {
   console.log(`PHASE_2_COMPLETE: ${join(runDir, 'context', `artifact_lookup_${featureId}.md`)}`)
 }
 
+// Pure: gate for parity-map accretion (spec §2 back-test corpus, ADR 0014).
+// Only a T0/T1/T2-decided resolution, or a T3 resolution an interactive
+// session already confirmed (type_unconfirmed:false), may accrete — a bare
+// T3 nag or a run with no routing at all (pre-Milestone-④, feature_type
+// unset) must never silently promote an unverified guess into a future T1
+// auto-decide.
+export function isFeatureTypeResolutionPersistable(task) {
+  return Boolean(task && task.feature_type && !task.type_unconfirmed)
+}
+
+// I/O: accrete this run's feature-type resolution into parity-map.json at
+// `mapPath`. Absent file -> fresh `{features:{}}` base (expected common case
+// — most features are not yet in the map). Malformed JSON -> same
+// degrade-not-crash guard as loadCoverageSpine/readParityMapEntry (warn,
+// treat as fresh) rather than losing the write. Idempotent: re-persisting the
+// same resolution is a no-op write; upsertParityMap always preserves every
+// other feature's existing entry (accretion, never a wholesale rewrite).
+export async function persistFeatureTypeResolution(mapPath, featureId, resolution) {
+  let existing = { features: {} }
+  if (await fileExists(mapPath)) {
+    try {
+      existing = JSON.parse(await readFile(mapPath, 'utf8'))
+    } catch (err) {
+      console.warn(`[phase7] ${mapPath} is not valid JSON (${err.message}); starting a fresh accretion base.`)
+    }
+  }
+  await writeJson(mapPath, upsertParityMap(existing, featureId, resolution))
+}
+
+// I/O: refine-evidence-manifest (spec §5 step 6) — hashes of every context/
+// file plus coverage_spine.json, delegated to Task 5.2's pure
+// buildEvidenceManifest for the actual hashing so both callers (this phase-7
+// write and the future --refine comparison) share one hash primitive.
+// qa_plan_final.md is deliberately excluded — the hand-edited baseline is
+// never evidence (spec §5).
+//
+// Hardening (Task 5.2, fixing a Task 4.6 reviewer finding — progress.md):
+// reads RAW BYTES (no 'utf8' decode) since figma capture outputs and other
+// evidence may be binary — a utf8 round-trip would silently corrupt the hash
+// for non-utf8 content. Also guards non-file entries: readdir's
+// { withFileTypes: true } + an isFile() check skips subdirectories instead
+// of crashing on EISDIR from a bare readFile.
+//
+// Hardening (Task 5.2 review, round 1): Dirent.isFile() is also false for
+// symlinks even when they resolve to a regular file, so a symlinked
+// evidence file would previously be dropped from the manifest with the same
+// silent skip as a directory — a change to only that file would then yield
+// a FALSE REFINE_NOOP. Directories remain the guard's intended silent case;
+// any other non-file entry (symlinks) now logs a console.warn instead.
+//
+// Hardening (P1c pre-landing finding): the readdir catch used to blanket-swallow
+// EVERY error (`.catch(() => [])`), treating an unreadable context/ dir (EACCES)
+// identically to an absent one (ENOENT) — both silently produced an empty evidence
+// set, and an unreadable-but-populated context/ would false-REFINE_NOOP (--refine
+// believes nothing changed and leaves the baseline untouched). ENOENT (context/
+// genuinely does not exist yet) still resolves to [] silently; any other error is
+// loud (console.warn) AND rethrown — runRefine's main guard already surfaces a
+// thrown error visibly with a non-zero exit, so propagating here trades a silent
+// false-negative for a visible, actionable failure.
+export async function buildRefineEvidenceManifest(runDir) {
+  const contextDir = join(runDir, 'context')
+  const contextEntries = await readdir(contextDir, { withFileTypes: true }).catch((err) => {
+    if (err && err.code === 'ENOENT') return []
+    console.warn(`evidence manifest: failed to read context/ (${err?.code || 'unknown error'}): ${err?.message || err}`)
+    throw err
+  })
+  const fileHashPairs = []
+  for (const entry of [...contextEntries].sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isFile()) {
+      // Directories are the guard's intended, silent skip case. Anything
+      // else (symlinks — Dirent.isFile() is false even when the symlink
+      // resolves to a regular file) is surfaced instead of silently
+      // dropped, since a change to only that entry would otherwise yield a
+      // false REFINE_NOOP.
+      if (!entry.isDirectory()) {
+        console.warn(`evidence manifest: skipping non-regular entry context/${entry.name} (symlinks are not hashed)`)
+      }
+      continue
+    }
+    const content = await readFile(join(contextDir, entry.name))
+    fileHashPairs.push({ path: join('context', entry.name), content })
+  }
+  const spinePath = join(runDir, 'coverage_spine.json')
+  if (await fileExists(spinePath)) {
+    fileHashPairs.push({ path: 'coverage_spine.json', content: await readFile(spinePath) })
+  }
+  return buildEvidenceManifest(fileHashPairs)
+}
+
 async function runPhase7(featureId, runDir, dryRun = false) {
   const state = await loadState(featureId, runDir)
   await assertRequestFulfillmentReady(featureId, runDir, state.run)
@@ -668,6 +772,26 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 
   state.task.current_phase = 'phase_7_finalization'
   state.task.overall_status = 'completed'
+
+  // Task 4.6 (spec §2, §8.1): persist every T0/T3-answered feature-type
+  // resolution into parity-map.json — the accretion that makes a T3 answer
+  // today a T1 auto-decide tomorrow. A bare unconfirmed T3 default (or a
+  // pre-Milestone-④ run with no routing evidence at all) is deliberately
+  // excluded (isFeatureTypeResolutionPersistable).
+  if (isFeatureTypeResolutionPersistable(state.task)) {
+    const parityMapPath = join(getSkillRoot(), 'references', 'parity-map.json')
+    await persistFeatureTypeResolution(parityMapPath, featureId, {
+      feature_type: state.task.feature_type,
+      legacy_reference: state.task.legacy_reference ?? null,
+    })
+    console.log(`PHASE_7_PARITY_MAP_PERSISTED: ${parityMapPath}`)
+  }
+
+  // refine-evidence-manifest (spec §5 step 6) — hashes of context/ +
+  // coverage_spine.json; --refine's own no-op comparison (isRefineNoop) is
+  // wired at the --refine call site, not here (phase 7 only records this
+  // run's manifest as the baseline for the next refine).
+  await writeJson(join(runDir, 'refine_evidence_manifest.json'), await buildRefineEvidenceManifest(runDir))
 
   let notifyWarning = ''
   try {
@@ -939,6 +1063,127 @@ async function postValidatePhase1(state) {
   console.log('PHASE_1_COMPLETE')
 }
 
+// Pure: rough per-run evidence-size signal feeding the priority budget (Task
+// 2.3, spec §3). Counts populated rows under `## Scenario Mapping Table` —
+// the same section validateCoverageLedger inspects — mirroring the FULL
+// extractScenarioRows rule from qaPlanValidators.mjs: header/separator skip
+// PLUS the >= 5 cells (minCells) filter that drops stray short lines (e.g. a
+// bare `- note` bullet or a truncated 2-cell `| a | b |` row) so they are not
+// miscounted as scenario rows (not exported from there, so reimplemented
+// locally rather than widening that module's surface for this placeholder
+// metric).
+export function countLedgerRows(content) {
+  const MIN_CELLS = 5
+  const heading = '## Scenario Mapping Table'
+  const text = String(content || '')
+  const start = text.indexOf(`${heading}\n`)
+  if (start === -1) return 0
+  const rest = text.slice(start + heading.length + 1)
+  const nextHeadingOffset = rest.search(/\n##\s+/)
+  const section = (nextHeadingOffset === -1 ? rest : rest.slice(0, nextHeadingOffset)).trim()
+  if (!section || /^-?\s*none\s*$/i.test(section)) return 0
+  const lines = section.split('\n').map((line) => line.trim())
+  const skipIndices = new Set()
+  lines.forEach((line, index) => {
+    if (!/^\|[\s\-:|]+\|$/.test(line)) return
+    skipIndices.add(index)
+    if (index > 0) skipIndices.add(index - 1)
+  })
+  return lines
+    .filter((line, index) => !skipIndices.has(index) && (line.startsWith('- ') || line.startsWith('|')))
+    .map((line) => (line.startsWith('- ')
+      ? line.slice(2).split('|').map((cell) => cell.trim())
+      : line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim())))
+    .filter((cells) => cells.length >= MIN_CELLS).length
+}
+
+// I/O: load coverage_spine.json — used by the phase-6
+// vocabulary/spine-coverage validators (Task 3.5, spec §3-§4). Run-dir root,
+// not context/ — matches the phase 2.5 writer's contract
+// (docs/2026-07-11-qa-plan-structural-coverage/items/001-plan.md:2340, Task
+// 4.5: `const spinePath = join(runDir, 'coverage_spine.json')`). Absent file
+// -> {} (pre-Milestone-④ runs have no spine at all, and postValidatePhase6
+// skips its validators entirely when `{}.platform_matrix` is undefined;
+// countSpineDimensionValues({}) is 0). Malformed JSON -> {} too, same
+// degrade-not-crash policy as loadAuditSidecar. NOTE: phase-3 call sites
+// (postValidatePhase3, preparePhase3Artifacts) do NOT use this — they use
+// the strict loadCoverageSpineOrThrow below (Task 4.6 review fix, spec §2).
+// By the time phase 6 runs, a malformed spine would already have hard-failed
+// phase 3, so this permissive loader never actually masks a corrupted spine
+// in practice; it stays permissive here to keep pre-Milestone-④ (no phase
+// 2.5 at all) runs green.
+export async function loadCoverageSpine(runDir, featureId) {
+  const spinePath = join(runDir, 'coverage_spine.json')
+  if (!(await fileExists(spinePath))) return {}
+  try {
+    return await readJson(spinePath, {})
+  } catch (err) {
+    console.warn(`coverage_spine.json at ${spinePath} is not valid JSON (${err.message}); treating as absent.`)
+    return {}
+  }
+}
+
+// I/O: strict variant of loadCoverageSpine for the two phase-3 call sites
+// (Task 4.6 review fix, controller decision, spec §2). Absent file -> {}
+// (same back-compat degrade as loadCoverageSpine — pre-Milestone-④ runs have
+// no spine at all). MALFORMED-but-present file -> throws
+// PHASE_3_MALFORMED_SPINE rather than degrading: a malformed spine is a
+// corrupted run artifact, not an unreachable source, so silently seeding
+// zero rows would be the exact silent-drop failure mode spec §2 exists to
+// prevent. Mirrors runPhase2_5.mjs's loadExistingSpineOrThrow contract
+// (same distinguish-ENOENT-from-parse-error shape, same "regenerate or fix"
+// remediation), keyed to a phase-3-specific marker so the two phases' failure
+// modes are independently greppable.
+export async function loadCoverageSpineOrThrow(runDir, featureId) {
+  const spinePath = join(runDir, 'coverage_spine.json')
+  if (!(await fileExists(spinePath))) return {}
+  try {
+    return await readJson(spinePath, {})
+  } catch (err) {
+    throw new Error(
+      `PHASE_3_MALFORMED_SPINE: ${spinePath} (feature ${featureId}) is not valid JSON: ${err.message}. ` +
+      'Regenerate via phase2_5 or fix the file, then re-run with --resume.'
+    )
+  }
+}
+
+// Pure: normalize one seedLedgerFromSpine row into the ledger-candidate shape
+// coverageLedger.mjs's normalizeCandidate expects. The id-chain contract
+// (expandSpineToLedgerRows -> validateSpineCoverage -> buildLedgerMappingTable)
+// requires knowledge_pack_row_id to be set to EXACTLY the spine row's `id`
+// string (`${dimensionId}:${value}` or the interaction id) — no renaming, no
+// similarity matching. `title` seeds a human-readable placeholder (the id
+// itself); the phase-3 agent that rewrites the ledger is expected to replace
+// it with a real scenario title where one exists. Non-spine rows (analog-gate
+// candidates already ledger-shaped) pass through unchanged.
+function toLedgerCandidate(row) {
+  if (row.origin !== 'spine') return row
+  return {
+    knowledge_pack_row_id: row.id,
+    row_type: row.kind,
+    title: row.id,
+    status: row.status,
+    match_method: 'spine',
+    query_source: row.source,
+  }
+}
+
+// Pure: ledger candidates -> {row_id: title}, the "resolves to a live
+// scenario title" mapping validateSpineCoverage checks a spine row id
+// against (spec §4). knowledge_pack_row_id is the id column of the ledger's
+// Scenario Mapping Table; Milestone ④'s spine resolver (phase 2.5) is
+// expected to populate it with the same dimensionId:value / interaction-id
+// strings the spine uses, so a spine row and a ledger row line up by exact
+// id — no similarity matching.
+export function buildLedgerMappingTable(coverageLedgerDocument) {
+  const candidates = Array.isArray(coverageLedgerDocument?.candidates) ? coverageLedgerDocument.candidates : []
+  return Object.fromEntries(
+    candidates
+      .filter((candidate) => candidate.knowledge_pack_row_id && candidate.title)
+      .map((candidate) => [candidate.knowledge_pack_row_id, candidate.title]),
+  )
+}
+
 async function postValidatePhase3(featureId, runDir, state) {
   const ledgerPath = join(runDir, 'context', `coverage_ledger_${featureId}.md`)
   const content = await readRequiredText(ledgerPath)
@@ -953,6 +1198,15 @@ async function postValidatePhase3(featureId, runDir, state) {
     throw new Error(researchValidation.failures.join('; '))
   }
   await writeArtifactLookup(featureId, runDir)
+
+  // Priority budget (spec §3): computed deterministically once the ledger is
+  // finished, written to task.json, and injected into the 4a/4b prompts.
+  // Enforcement is tolerance-banded at phase 6 (Task 2.3).
+  const ledgerRows = countLedgerRows(content)
+  const spineDimensionValues = countSpineDimensionValues(await loadCoverageSpineOrThrow(runDir, featureId))
+  const priorityBudget = computePriorityBudget({ ledgerRows, spineDimensionValues })
+  state.task.priority_budget = { ...priorityBudget, count_at_phase3: ledgerRows }
+
   state.task.current_phase = 'phase_3_coverage_mapping'
   state.run.coverage_ledger_generated_at = new Date().toISOString()
   state.run.deep_research_generated_at = new Date().toISOString()
@@ -1080,6 +1334,18 @@ export async function emitGestureLintArtifact(featureId, runDir, draftPath) {
   await writeFile(outPath, body, 'utf8')
 }
 
+// Pure: build zero or one runValidations check entry that schema-validates
+// the round's audit sidecar via validateAuditSidecar (Task 3.1). Task 3.2
+// only wired auditedRemovals() into the preservation validators — that
+// helper accepts any row with a truthy removed_title, so a malformed
+// disposition/reason/target_title silently suppressed a real regression
+// (Task 3.3 mandated obligation #2). Skips the check when the sidecar is
+// absent ({} from loadAuditSidecar) so runs with no removals stay silent.
+function buildAuditSidecarShapeCheck(label, sidecar, advisoryContext) {
+  if (!sidecar || Object.keys(sidecar).length === 0) return []
+  return [{ label, result: validateAuditSidecar(sidecar), advisoryContext }]
+}
+
 async function postValidatePhase5a(featureId, runDir, state) {
   const reviewNotesPath = join(runDir, 'context', `review_notes_${featureId}.md`)
   const reviewDeltaPath = join(runDir, 'context', `review_delta_${featureId}.md`)
@@ -1107,6 +1373,14 @@ async function postValidatePhase5a(featureId, runDir, state) {
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const acAudit = validateAcceptanceCriteriaCoverageAudit(reviewNotesContent)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
+  // spec §3 (Task 2.5b): once the priority budget is reached, the coverage
+  // completeness lens audit's pairing requirement (status=fail lens rows
+  // MUST be paired with a BF-LENS-<id> Blocking Finding) demotes to advisory
+  // — a lens gap past budget is advice, not a forced add-scenario finding.
+  // No priority_budget on task.json (older runs / no ledger) -> false, so
+  // the gate stays blocking — byte-identical back-compat.
+  const overLensBudget = isDraftOverPriorityBudget(afterContent, state.task?.priority_budget)
+  const phase5aAuditSidecar = await loadAuditSidecar(runDir, 'phase5a', parseRoundFromDraftPath(afterPath))
   await runValidations('phase5a', runDir, [
     { label: 'phase5a context coverage audit', result: validateContextCoverageAudit(reviewNotesContent, auditReqs, {
       requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
@@ -1115,7 +1389,7 @@ async function postValidatePhase5a(featureId, runDir, state) {
     { label: 'phase5a coverage preservation audit', result: validateCoveragePreservationAudit(reviewNotesContent, beforeContent, afterContent) },
     { label: 'phase5a section review checklist', result: validateSectionReviewChecklist(reviewNotesContent) },
     { label: 'phase5a artifact inventory coverage', result: validateArtifactInventoryCoverage(reviewNotesContent) },
-    { label: 'phase5a journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent) },
+    { label: 'phase5a journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent, { auditSidecar: phase5aAuditSidecar }) },
     { label: 'phase5a review delta', result: validateReviewDelta(reviewDeltaContent) },
     { label: 'phase5a executable steps', result: validateExecutableSteps(afterContent, { designVocab }) },
     { label: 'phase5a internal state invariants', result: validateInternalStateInvariants(afterContent, { designVocab }) },
@@ -1126,8 +1400,9 @@ async function postValidatePhase5a(featureId, runDir, state) {
       unmappedAcIds: acAudit.unmappedAcIds,
     }) },
     { label: 'phase5a AC coverage audit', result: acAudit },
-    { label: 'phase5a coverage completeness lens audit', result: validateCoverageCompletenessLensAudit(reviewNotesContent) },
+    { label: 'phase5a coverage completeness lens audit', result: validateCoverageCompletenessLensAudit(reviewNotesContent, { overBudget: overLensBudget }), advisoryContext: { run: state.run, phaseId: 'phase5a' } },
     { label: 'phase5a draft usage section', result: validateNoDraftUsageSection(afterContent) },
+    ...buildAuditSidecarShapeCheck('phase5a audit sidecar shape', phase5aAuditSidecar),
   ])
 
   logBypassEntries(state.run, 'phase5a', reviewDeltaContent)
@@ -1165,17 +1440,19 @@ async function postValidatePhase5b(featureId, runDir, state) {
 
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
+  const phase5bAuditSidecar = await loadAuditSidecar(runDir, 'phase5b', parseRoundFromDraftPath(draftPath))
   await runValidations('phase5b', runDir, [
     { label: 'phase5b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
     { label: 'phase5b executable steps', result: validateExecutableSteps(afterContent, { designVocab }) },
-    { label: 'phase5b reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, afterContent) },
-    { label: 'phase5b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent) },
+    { label: 'phase5b reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, afterContent, { auditSidecar: phase5bAuditSidecar }) },
+    { label: 'phase5b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent, { auditSidecar: phase5bAuditSidecar }) },
     { label: 'phase5b checkpoint audit', result: validateCheckpointAudit(checkpointAuditContent, {
       requiredAnalogRowIds: collectRequiredAnalogRowIds(coverageLedger?.candidates || []),
       unresolvedBlockingAnalogRowIds: collectUnresolvedBlockingAnalogRowIds(coverageLedger?.candidates || []),
     }) },
     { label: 'phase5b checkpoint delta', result: validateCheckpointDelta(checkpointDeltaContent) },
     { label: 'phase5b draft usage section', result: validateNoDraftUsageSection(afterContent) },
+    ...buildAuditSidecarShapeCheck('phase5b audit sidecar shape', phase5bAuditSidecar),
   ])
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const unsatisfiedBlockingRequirements = collectUnsatisfiedBlockingRequirements(requestFulfillment)
@@ -1183,9 +1460,42 @@ async function postValidatePhase5b(featureId, runDir, state) {
     throw new Error(`phase5b cannot recommend shipment while blocking request requirements remain unsatisfied: ${unsatisfiedBlockingRequirements.join(', ')}`)
   }
 
+  // Task 3.4b: "phase 5b reconciliation surfaces the round's merges to the
+  // operator" (spec §4). The merges are the phase5a round's own
+  // coverage-preservation audit sidecar — the review/refactor loop that just
+  // ran, immediately upstream of this checkpoint.
+  //
+  // Task 3.4b fix-round-1 (Critical review finding): this round is resolved
+  // INDEPENDENTLY of `beforePath`, not from it. `beforePath` comes from
+  // resolvePreviousDraftPath, which special-cases task.return_to_phase ===
+  // 'phase5b' (the state set after every "return phase5b" checkpoint
+  // verdict — references/review-rubric-phase5b.md:46, gated by the
+  // `rerunRequested` check above) to return task.latest_draft_path — the
+  // PREVIOUS phase5b draft (e.g. qa_plan_phase5b_r1.md, or a
+  // _r1_reconciled.md sibling), not a phase5a draft at all. Parsing "the
+  // phase5a round" out of that path on a phase5b self-loop (round 2+)
+  // silently extracted a phase5b round number instead (or 0 for the
+  // _reconciled.md case, which parseRoundFromDraftPath's `_r(\d+)\.md$`
+  // pattern does not match), surfacing a stale/wrong phase5a sidecar.
+  // findLatestPhaseDraftPath(runDir, 'phase5a') is the same loop-independent
+  // primitive resolvePreviousDraftPath itself falls back to on a first
+  // phase5b round (previousMap.phase5b === 'phase5a') — reusing it directly
+  // here removes the self-loop special case from the picture entirely, so
+  // "the phase5a round that fed this phase5b sequence" is correct whether
+  // this is the first phase5b round or a self-loop round N.
+  // Precomputed into named variables (not inlined) so this read stays
+  // distinct, by inspection, from this phase's own
+  // loadAuditSidecar(runDir, 'phase5b', ...) call above, and so it does not
+  // collide with runPhase.auditSidecar.test.mjs's source-pin test asserting
+  // exactly 3 inline loadAuditSidecar(runDir, '<phase>', parseRoundFromDraftPath(...))
+  // call sites.
+  const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
+  const phase5aMergesRound = parseRoundFromDraftPath(phase5aDraftPath)
+  const phase5aMergesSidecar = await loadAuditSidecar(runDir, 'phase5a', phase5aMergesRound)
+
   // Item 005 (AC-WIRE-4): non-fatal reconciliation pass. Failure logs but proceeds.
   try {
-    await runPhase5bReconciliation(featureId, runDir, { draftPath, state })
+    await runPhase5bReconciliation(featureId, runDir, { draftPath, state, phase5aMergesSidecar })
   } catch (err) {
     console.warn(`[phase5b-reconcile] non-fatal error: ${err && err.message ? err.message : err}; proceeding with un-reconciled draft.`)
   }
@@ -1200,6 +1510,22 @@ async function postValidatePhase5b(featureId, runDir, state) {
   console.log('PHASE_5B_COMPLETE')
 }
 
+// Pure: build zero or two runValidations check entries for the phase6
+// spine-coverage/vocabulary validators (Task 3.5, spec §3-§4, ADR 0012/0015).
+// Mirrors buildAuditSidecarShapeCheck's zero-or-N pattern: skipped entirely
+// (no entries) when spine.platform_matrix is absent — pre-Milestone-④ runs
+// have no coverage_spine.json (loadCoverageSpine returns {}), keeping the
+// pipeline green. Extracted (rather than left as an inline ternary spread)
+// so "spine absent -> contributes nothing" is directly testable without a
+// heavy phase6 fixture.
+export function buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryContext) {
+  if (!spine?.platform_matrix) return []
+  return [
+    { label: 'phase6 vocabulary tuple membership', result: validateVocabulary(parsedScenarios, spine.platform_matrix), advisoryContext },
+    { label: 'phase6 spine coverage', result: validateSpineCoverage(spine, parsedScenarios, spineMappingTable), advisoryContext },
+  ]
+}
+
 async function postValidatePhase6(runDir, state) {
   const featureId = state.task.feature_id
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase6')
@@ -1211,13 +1537,32 @@ async function postValidatePhase6(runDir, state) {
   const qualityDeltaContent = await readRequiredText(qualityDeltaPath)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
+  const phase6AuditSidecar = await loadAuditSidecar(runDir, 'phase6', parseRoundFromDraftPath(draftPath))
+  // Task 3.5 (spec §3-§4): spine-coverage + off-menu vocabulary validators.
+  // coverage_spine.json is written by phase 2.5 (Milestone ④, not yet built),
+  // so `spine` is routinely `{}` pre-Milestone-④ — the validators below are
+  // only appended to runValidations when `spine.platform_matrix` exists.
+  const spine = await loadCoverageSpine(runDir, featureId)
+  const spineMappingTable = buildLedgerMappingTable(coverageLedger)
+  const { scenarios: parsedScenarios } = parseQaPlan(draftContent)
 
   const advisoryCtx6 = { run: state.run, phaseId: 'phase6' }
   await runValidations('phase6', runDir, [
     { label: 'phase6 round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, draftContent), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, draftContent), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 final layering', result: validateFinalLayering(draftContent, { minScenariosPerCanonical: 2, coverageLedger }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, draftContent, { auditSidecar: phase6AuditSidecar }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, draftContent, { auditSidecar: phase6AuditSidecar }), advisoryContext: advisoryCtx6 },
+    // spec §3 (Task 2.4): minScenariosPerCanonical drops to 1-with-justification —
+    // the priority budget, not a fixed per-layer floor, is what bounds volume now.
+    { label: 'phase6 final layering', result: validateFinalLayering(draftContent, { minScenariosPerCanonical: 1, coverageLedger }), advisoryContext: advisoryCtx6 },
+    // spec §3 tolerance band: <= budget passes; <= 1.25x budget is a visible
+    // non-blocking warning; > 1.25x hard-fails into the standard rerun loop.
+    // No priority_budget on task.json (older runs / no ledger) -> silent
+    // no-op pass. budget === 0 IS reachable (explicit-"none" ledger ->
+    // ledgerRows 0; spine resolver unbuilt -> spineDimensionValues 0) and is
+    // handled distinctly from "absent" by validateBudgetBandForPhase6: band
+    // enforcement is waived (placeholder §8.1 formula) but that waiver is a
+    // visible, non-blocking warning rather than a silent Infinity fallback.
+    { label: 'phase6 priority budget band', result: validateBudgetBandForPhase6(draftContent, state.task?.priority_budget), advisoryContext: advisoryCtx6 },
     { label: 'phase6 executable steps', result: validateExecutableSteps(draftContent, { designVocab }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 internal state invariants', result: validateInternalStateInvariants(draftContent, { designVocab }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 hierarchy', result: validateXMindMarkHierarchy(draftContent), advisoryContext: advisoryCtx6 },
@@ -1234,6 +1579,14 @@ async function postValidatePhase6(runDir, state) {
     }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 draft usage section', result: validateNoDraftUsageSection(draftContent), advisoryContext: advisoryCtx6 },
     { label: 'phase6 pre-requisites', result: validatePreRequisitesPlan(draftContent), advisoryContext: advisoryCtx6 },
+    ...buildAuditSidecarShapeCheck('phase6 audit sidecar shape', phase6AuditSidecar, advisoryCtx6),
+    // Task 3.5 (spec §3-§4, ADR 0012/0015): deterministic, never-by-similarity.
+    // Skipped entirely (no entries) when spine.platform_matrix is absent —
+    // pre-Milestone-④ runs have no coverage_spine.json, keeping the pipeline
+    // green. Case A/B off-menu escalation is reviewer guidance
+    // (references/review-rubric-phase6.md); this validator only reports the
+    // offending pair/row.
+    ...buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryCtx6),
   ])
 
   state.task.current_phase = 'phase_6_quality_refactor'
@@ -1460,6 +1813,17 @@ async function preparePhase3Artifacts(featureId, runDir, state) {
     candidates = extractAnalogGateCandidates(jiraRelatedContent)
   }
 
+  // Task 4.6 (spec §2): coverage_spine.json rows (phase 2.5) become ledger
+  // candidate rows here, so missing dimensions are visible, auditable rows
+  // rather than silently absent. Absent spine (pre-Milestone-④ runs, or a
+  // run with no routing evidence) -> loadCoverageSpineOrThrow returns {} ->
+  // seedLedgerFromSpine adds zero rows (inert, not a failure). MALFORMED
+  // spine -> throws PHASE_3_MALFORMED_SPINE (review fix) rather than
+  // silently seeding zero rows, agreeing with postValidatePhase3's budget
+  // read on the same failure mode — no half-seeded state.
+  const spine = await loadCoverageSpineOrThrow(runDir, featureId)
+  candidates = seedLedgerFromSpine(spine, candidates).map(toLedgerCandidate)
+
   const ledger = buildCoverageLedgerArtifacts({ featureId, candidates })
   await writeFile(coverageLedgerPath, ledger.markdown, 'utf8')
   await writeJson(coverageLedgerJsonPath, ledger.json)
@@ -1469,6 +1833,34 @@ async function loadCoverageLedgerDocument(featureId, runDir) {
   const jsonPath = join(runDir, 'context', `coverage_ledger_${featureId}.json`)
   if (!(await fileExists(jsonPath))) return null
   return JSON.parse(await readFile(jsonPath, 'utf8'))
+}
+
+// Coverage-preservation audit sidecar (spec §4, CONTEXT.md term): the
+// per-round JSON qa-refactor (phase5a/5b) or the phase6 draft agent emits
+// when a round removes scenarios
+// (`{round, removed: [{removed_title, disposition, target_title, reason}]}`).
+// Absent file -> {} (back-compat with runs that predate Task 3.1/3.3, and
+// with rounds that removed nothing). Unparseable file -> {} rather than a
+// thrown SyntaxError: auditedRemovals({}) resolves to an empty audited set,
+// so any real removal still surfaces as a "silent coverage regression"
+// validation failure instead of crashing post-validation.
+//
+// Filename is phase-qualified (coverage_preservation_audit_<phaseId>_r<N>.json),
+// deliberately DIVERGING from the bare coverage_preservation_audit_r<N>.json
+// pinned in spec/CONTEXT.md: round counters are per-phase (task[phaseId +
+// '_round'], workflowState.mjs getNextPhaseRound), so a single run dir can
+// hold a round-1 draft for phase5a AND phase6 (and phase5b) at once — the
+// bare filename would let a later phase's round-N write silently clobber an
+// earlier phase's round-N sidecar. See Task 3.3 report for the writeup.
+export async function loadAuditSidecar(runDir, phaseId, round) {
+  const sidecarPath = join(runDir, `coverage_preservation_audit_${phaseId}_r${round}.json`)
+  if (!(await fileExists(sidecarPath))) return {}
+  try {
+    return JSON.parse(await readFile(sidecarPath, 'utf8'))
+  } catch (err) {
+    console.warn(`[${phaseId}] coverage-preservation audit sidecar at ${sidecarPath} is not valid JSON (${err.message}); treating as absent.`)
+    return {}
+  }
 }
 
 async function readRequiredText(path) {
@@ -1497,7 +1889,7 @@ export async function selectPromotionSource(runDir, task = null) {
   throw new Error('No draft artifact available for promotion.')
 }
 
-async function resolveDraftPath(task, runDir, phaseId) {
+export async function resolveDraftPath(task, runDir, phaseId) {
   const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, phaseId)
   if (latestPhaseDraft) return latestPhaseDraft
 
@@ -1544,7 +1936,7 @@ function normalizeDraftPath(runDir, draftPath) {
   return normalized.startsWith(runDir) ? normalized : join(runDir, normalized)
 }
 
-async function findLatestPhaseDraftPath(runDir, phaseId) {
+export async function findLatestPhaseDraftPath(runDir, phaseId) {
   const draftsDir = join(runDir, 'drafts')
   const entries = await readdir(draftsDir).catch(() => [])
   const prefix = `qa_plan_${phaseId}_r`

@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { cp, mkdir, readdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs';
+import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../lib/json-io.mjs';
 
 export const PHASE_ORDER = [
   'phase_0_runtime_setup',
+  'phase_0_5_ux_preflight',
   'phase_1_evidence_gathering',
   'phase_2_artifact_index',
+  'phase_2_5_coverage_spine',
   'phase_3_coverage_mapping',
   'phase_4a_subcategory_draft',
   'phase_4b_top_category_draft',
@@ -27,7 +29,7 @@ const REPO_ROOT = resolve(SKILL_ROOT, '..', '..');
 export const DEFAULT_SUPPORTING_ISSUE_POLICY = 'context_only_no_defect_analysis';
 export const DEFAULT_DEEP_RESEARCH_POLICY = 'tavily_first_confluence_second';
 export const DEFAULT_DEEP_RESEARCH_TOPICS = [];
-const REQUEST_PHASES = new Set(['phase0', 'phase1', 'phase2', 'phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6', 'phase7']);
+const REQUEST_PHASES = new Set(['phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase3', 'phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6', 'phase7']);
 const GENERATED_REQUEST_COMMAND_IDS = new Set([
   'cmd-research-tool-order',
   'cmd-support-mode-guardrail',
@@ -142,6 +144,7 @@ export function defaultTask(featureId, runKey) {
     primary_feature_id: featureId,
     seed_confluence_url: null,
     seed_figma_url: null,
+    provisional: [],
     feature_summary: null,
     confluence_page_title: null,
     supporting_issue_keys: [],
@@ -290,6 +293,15 @@ export async function loadState(featureId, runDir, options = {}) {
   return { taskPath, runPath, task, run, persistedTask };
 }
 
+// P0-2 (adversarial review): task.json/run.json MUST be written via the atomic
+// (temp-file + fsync + rename) path, not the bare writeJson. A crash mid-write of a
+// plain writeFile truncates task.json in place; every subsequent loadState throws on
+// the truncated JSON (readJson only swallows ENOENT, not a parse error), permanently
+// bricking the run. writeJsonAtomic (lib/json-io.mjs, the same helper runPhase2_5.mjs
+// already uses for coverage_spine.json) never exposes a partially-written target — the
+// old content stays at taskPath/runPath until the new content is fully durable and
+// rename(2) swaps it in atomically. Mutation semantics (task.updated_at set in place)
+// are intentionally UNCHANGED by this fix — only the write mechanism moved.
 export async function saveState({ taskPath, runPath, task, run }) {
   const timestamp = nowIso();
   task.updated_at = timestamp;
@@ -298,8 +310,8 @@ export async function saveState({ taskPath, runPath, task, run }) {
   if (!Array.isArray(run.advisories)) run.advisories = [];
   if (!Array.isArray(run.bypass_audit_log)) run.bypass_audit_log = [];
   run.eval_fixture_provenance = buildEvalFixtureProvenance(task, process.env, run.eval_fixture_provenance);
-  await writeJson(taskPath, task);
-  await writeJson(runPath, run);
+  await writeJsonAtomic(taskPath, task);
+  await writeJsonAtomic(runPath, run);
 }
 
 export async function classifyReportState(runDir) {

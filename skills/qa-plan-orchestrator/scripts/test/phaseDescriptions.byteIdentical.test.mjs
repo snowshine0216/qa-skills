@@ -81,3 +81,22 @@ describe('Fix 2: wiki knowledge consumption is wired into phase 3/4a/4b prompts'
     expect(agent.prompt).toContain('context/wiki_knowledge_FEAT-W.md (if present')
   })
 })
+
+// Task 3.3: phase6 has no separate qa-refactor dispatch (buildSinglePhaseAgent,
+// not buildSinglePhaseReviewAgent — see promptBuilders.mjs) — the single
+// phase6 agent both reviews and writes the final draft, so the
+// coverage-preservation audit sidecar obligation (spec §4's "5a/6 refactor
+// contract") has to live in phase6's own task description, not in the
+// qa-refactor agent contract (which only phase5a/5b dispatch).
+describe('Task 3.3: phase6 prompt carries the coverage-preservation audit sidecar obligation', () => {
+  it('pins the phase-qualified sidecar filename and the removal-audit shape', async () => {
+    const runDir = makeRunDir('FEAT-SC')
+    const agent = await buildSinglePhaseAgent('phase6', 'FEAT-SC', runDir, { feature_id: 'FEAT-SC' })
+    expect(agent.prompt).toContain('coverage_preservation_audit_phase6_r')
+    expect(agent.prompt).toContain('removed_title')
+    expect(agent.prompt).toContain('merged-into')
+    expect(agent.prompt).toContain('superseded-by')
+    expect(agent.prompt).toContain('out-of-scope')
+    expect(agent.prompt).toContain('Silent removal')
+  })
+})

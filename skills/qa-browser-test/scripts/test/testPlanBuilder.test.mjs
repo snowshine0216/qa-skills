@@ -349,3 +349,156 @@ describe('formatObjectsContext — matrix branch (via buildTestPlanPrompt)', () 
     expect(prompt).toContain('| A | dashboard | x |')
   })
 })
+
+describe('buildTestPlanPrompt — matrix expansion wiring (Task 2.2)', () => {
+  const MATRIX_SCENARIO = {
+    id: 'scenario-01',
+    title: 'Sort a metric on the column axis',
+    category: 'Core Functional Flows',
+    subcategory: 'Column-axis metric sort',
+    priority: 'P1',
+    steps: [{ action: 'Open the sort editor', expected: 'Dialog opens' }],
+    matrix: [
+      { surface: 'Library-Report', mode: 'authoring' },
+      { surface: 'Workstation-Report', mode: 'authoring' },
+      { surface: 'iOS-Dashboard', mode: 'consumption' },
+    ],
+    rawText: '',
+  }
+  const PARSED_WITH_MATRIX = { title: 'Advanced Sort', scenarios: [MATRIX_SCENARIO] }
+
+  it('emits a Manual Execution section listing non-browser matrix units, marked execution: manual', () => {
+    const prompt = buildTestPlanPrompt(PARSED_WITH_MATRIX, ENV_INFO, OPTS, null)
+    expect(prompt).toContain('## Manual Execution')
+    expect(prompt).toContain('Workstation-Report')
+    expect(prompt).toContain('iOS-Dashboard')
+    expect(prompt).toContain('execution: manual')
+  })
+
+  it('does not list browser-executable surfaces in the Manual Execution table', () => {
+    const prompt = buildTestPlanPrompt(PARSED_WITH_MATRIX, ENV_INFO, OPTS, null)
+    const start = prompt.indexOf('## Manual Execution')
+    const section = prompt.slice(start, start + 500)
+    expect(section).not.toContain('Library-Report')
+  })
+
+  it('instructs the planner to never dispatch manual units to a browser lane', () => {
+    const prompt = buildTestPlanPrompt(PARSED_WITH_MATRIX, ENV_INFO, OPTS, null)
+    expect(prompt).toMatch(/never.*dispatch(ed)?.*browser lane/i)
+  })
+
+  it('a scenario with no matrix produces an empty (none) Manual Execution section (backward compatible)', () => {
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
+    expect(prompt).toContain('## Manual Execution')
+    expect(prompt).toContain('(none)')
+  })
+
+  it('keeps the "exactly N scenario sections" mandate scoped to QA-plan scenarios, unaffected by matrix expansion', () => {
+    const prompt = buildTestPlanPrompt(PARSED_WITH_MATRIX, ENV_INFO, OPTS, null)
+    expect(prompt).toContain('exactly 1')
+  })
+
+  it('surfaces the per-surface execution-unit breakdown inline in the scenario summary context', () => {
+    const prompt = buildTestPlanPrompt(PARSED_WITH_MATRIX, ENV_INFO, OPTS, null)
+    expect(prompt).toContain('Library-Report/authoring → browser')
+    expect(prompt).toContain('Workstation-Report/authoring → manual')
+  })
+})
+
+describe('buildRewritePrompt — matrix expansion wiring (Task 2.2)', () => {
+  const MATRIX_SCENARIO = {
+    id: 'scenario-01', title: 'X', category: 'C', subcategory: 'S', priority: 'P1',
+    steps: [{ action: 'a', expected: 'e' }],
+    matrix: [{ surface: 'Android-Dashboard', mode: 'consumption' }],
+  }
+  const PARSED = { title: 'Plan', scenarios: [MATRIX_SCENARIO] }
+
+  it('also emits the Manual Execution section on rewrite', () => {
+    const prompt = buildRewritePrompt(PARSED, ENV_INFO, 'feedback', OPTS)
+    expect(prompt).toContain('## Manual Execution')
+    expect(prompt).toContain('Android-Dashboard')
+  })
+})
+
+// Task 2.2b (plan amendment): Common Setup refs are resolved to concrete
+// steps before the prompt template renders, so the qa-test-planner subagent
+// never sees an unresolved `From Common Setup CS-N …` reference.
+describe('buildTestPlanPrompt — Common Setup resolution (Task 2.2b)', () => {
+  const COMMON_SETUP = [
+    {
+      id: 'CS-1',
+      steps: [
+        { action: 'Sign in as {library.default.user}', expected: '' },
+        { action: 'Navigate to {library.default.url}', expected: '' },
+      ],
+    },
+  ]
+  const SCENARIO_WITH_REF = {
+    id: 'scenario-01', title: 'Sort a column', category: 'C', subcategory: 'S', priority: 'P1',
+    steps: [
+      { action: 'From Common Setup CS-1', expected: '' },
+      { action: 'Click the sort icon', expected: 'Sort menu opens' },
+    ],
+  }
+  const SCENARIO_WITH_UNKNOWN_REF = {
+    id: 'scenario-02', title: 'Unresolvable', category: 'C', subcategory: 'S', priority: 'P1',
+    steps: [{ action: 'From Common Setup CS-9', expected: '' }],
+  }
+  const SCENARIO_NO_REF = {
+    id: 'scenario-01', title: 'Sort a column', category: 'C', subcategory: 'S', priority: 'P1',
+    steps: [{ action: 'Open the report', expected: 'Report opens' }],
+  }
+  const COMMON_SETUP_WITH_EMPTY_BLOCK = [...COMMON_SETUP, { id: 'CS-3', steps: [] }]
+  const SCENARIO_WITH_EMPTY_BLOCK_REF = {
+    id: 'scenario-03', title: 'Empty block ref', category: 'C', subcategory: 'S', priority: 'P1',
+    steps: [{ action: 'From Common Setup CS-3', expected: 'Ready to proceed' }],
+  }
+
+  it('inlines the referenced Common Setup steps into the scenario summary instead of the raw reference', () => {
+    const parsedPlan = { title: 'Plan', scenarios: [SCENARIO_WITH_REF], commonSetup: COMMON_SETUP }
+    const prompt = buildTestPlanPrompt(parsedPlan, ENV_INFO, OPTS, null)
+    expect(prompt).toContain('Sign in as {library.default.user}')
+    expect(prompt).toContain('Navigate to {library.default.url}')
+    expect(prompt).not.toContain('From Common Setup CS-1')
+  })
+
+  it('surfaces a visible warning for an unknown Common Setup ref and keeps the step verbatim (never dropped, never a crash)', () => {
+    const parsedPlan = { title: 'Plan', scenarios: [SCENARIO_WITH_UNKNOWN_REF], commonSetup: COMMON_SETUP }
+    expect(() => buildTestPlanPrompt(parsedPlan, ENV_INFO, OPTS, null)).not.toThrow()
+    const prompt = buildTestPlanPrompt(parsedPlan, ENV_INFO, OPTS, null)
+    expect(prompt).toContain('From Common Setup CS-9')
+    expect(prompt).toMatch(/CS-9/)
+    expect(prompt.toLowerCase()).toContain('unresolved')
+  })
+
+  it('surfaces a visible warning for a ref to an existing-but-empty Common Setup block and keeps the step + its expected text verbatim (PR #317 review finding — never a silent zero-step resolution)', () => {
+    const parsedPlan = { title: 'Plan', scenarios: [SCENARIO_WITH_EMPTY_BLOCK_REF], commonSetup: COMMON_SETUP_WITH_EMPTY_BLOCK }
+    expect(() => buildTestPlanPrompt(parsedPlan, ENV_INFO, OPTS, null)).not.toThrow()
+    const prompt = buildTestPlanPrompt(parsedPlan, ENV_INFO, OPTS, null)
+    expect(prompt).toContain('From Common Setup CS-3')
+    expect(prompt).toContain('Ready to proceed')
+    expect(prompt.toLowerCase()).toContain('unresolved')
+  })
+
+  it('is byte-identical for a scenario with no Common Setup refs, whether or not commonSetup is present (back-compat)', () => {
+    const withoutBlocks = { title: 'Plan', scenarios: [SCENARIO_NO_REF] }
+    const withBlocks = { title: 'Plan', scenarios: [SCENARIO_NO_REF], commonSetup: COMMON_SETUP }
+    expect(buildTestPlanPrompt(withoutBlocks, ENV_INFO, OPTS, null))
+      .toBe(buildTestPlanPrompt(withBlocks, ENV_INFO, OPTS, null))
+  })
+
+  it('renders identically to before this feature existed when parsedPlan.commonSetup is absent (legacy fixtures)', () => {
+    // PARSED_PLAN has no `commonSetup` field at all — exercises every existing
+    // caller/fixture that predates Task 2.2b.
+    const prompt = buildTestPlanPrompt(PARSED_PLAN, ENV_INFO, OPTS, null)
+    expect(prompt).toContain('Login as admin')
+    expect(prompt).not.toContain('Unresolved Common Setup')
+  })
+
+  it('also resolves Common Setup refs on rewrite prompts', () => {
+    const parsedPlan = { title: 'Plan', scenarios: [SCENARIO_WITH_REF], commonSetup: COMMON_SETUP }
+    const prompt = buildRewritePrompt(parsedPlan, ENV_INFO, 'feedback', OPTS)
+    expect(prompt).toContain('Sign in as {library.default.user}')
+    expect(prompt).not.toContain('From Common Setup CS-1')
+  })
+})

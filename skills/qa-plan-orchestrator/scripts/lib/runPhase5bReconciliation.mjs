@@ -10,6 +10,7 @@ import { isXfAuditEnabled, isXfAuditDisabledByCli } from './xfAuditEnv.mjs'
 import { reconcileXfAudit, parseRemovedInjectionsHints, composeFeedbackRows } from './xfReconciliation.mjs'
 import { applyXfAudit, summarizeAudit } from './xfAuditTransformer.mjs'
 import { pruneInvariantsByPattern } from './xfInvariants.mjs'
+import { formatMergesThisRoundSection } from './coveragePreservationAudit.mjs'
 
 const LOG_TAG = '[phase5b-reconcile]'
 
@@ -18,10 +19,20 @@ const LOG_TAG = '[phase5b-reconcile]'
  *
  * @param {string} featureId
  * @param {string} runDir
- * @param {{ draftPath: string, state: object, reservoir?: object[] }} ctx
+ * @param {{ draftPath: string, state: object, reservoir?: object[], phase5aMergesSidecar?: object }} ctx
  * @returns {Promise<{skipped: true, reason: string} | {overriddenCount: number, reconciledDraftPath: string|null}>}
  */
 export async function runPhase5bReconciliation(featureId, runDir, ctx) {
+  // Task 3.4b: surfaces the phase5a round's coverage-preservation merges to
+  // the operator (spec §4). Independent of the XF-pattern-audit machinery
+  // below (a different, unrelated concern) — always runs first, regardless
+  // of FQPO_XF_AUDIT_ENABLED / xf_audit.json, so it must not read from or
+  // write to any state the XF gates below depend on. ctx.phase5aMergesSidecar
+  // is read by the caller (runPhase.mjs postValidatePhase5b, the runPhase
+  // edge) via the existing loadAuditSidecar + parseRoundFromDraftPath; when
+  // absent (every pre-existing call site) this is a no-op.
+  surfaceRoundMerges(ctx.phase5aMergesSidecar)
+
   if (!isXfAuditEnabled(process.env)) {
     console.log(`${LOG_TAG} FQPO_XF_AUDIT_ENABLED is false; skipping`)
     return { skipped: true, reason: 'disabled-by-env' }
@@ -105,6 +116,20 @@ export async function runPhase5bReconciliation(featureId, runDir, ctx) {
 
   console.log(`${LOG_TAG} ${reconciliation.overriddenPatterns.length} pattern(s) overridden by review; appended to ${join(outputDir, 'xf_audit_feedback.jsonl')}`)
   return { overriddenCount: reconciliation.overriddenPatterns.length, reconciledDraftPath }
+}
+
+/**
+ * Task 3.4b: console.log the phase5a round's "Merges this round" section
+ * (pure-rendered by formatMergesThisRoundSection) so the operator reading
+ * the CLI output — the same channel PHASE_5B_COMPLETE and every other
+ * [phase5b-reconcile] line already use — sees what the just-run phase5a
+ * review/refactor loop merged, superseded, or ruled out-of-scope. No-op
+ * (prints nothing) when there is nothing to report, which is what keeps a
+ * no-sidecar/no-removals run's output byte-identical to today.
+ */
+function surfaceRoundMerges(sidecar) {
+  const section = formatMergesThisRoundSection(sidecar)
+  if (section) console.log(`${LOG_TAG} round merges:\n${section}`)
 }
 
 /**

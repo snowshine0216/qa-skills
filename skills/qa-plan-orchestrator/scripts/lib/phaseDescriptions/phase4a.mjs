@@ -4,6 +4,16 @@
 // scripts/test/phaseDescriptions.byteIdentical.test.mjs guards against
 // any whitespace drift introduced by this move.
 
+// Priority budget directive (spec §3): only renders once phase 3 has computed
+// task.priority_budget (postValidatePhase3, Task 2.3). Absent in earlier phases
+// or fixtures that predate the ledger — inert (empty string) in that case so
+// this addition stays surgical and never injects an "aim for ≤ undefined" line.
+function buildPriorityBudgetDirective(task) {
+  const budget = task?.priority_budget?.budget
+  if (!Number.isFinite(budget)) return ''
+  return `\n\nPRIORITY BUDGET: aim for ≤ ${budget} scenarios total (N = task.priority_budget.budget). Rank P1/P2/P3; cut below the line with a recorded disposition — \`covered-by: <survivor>\` (subsumed) or \`deferred: below-budget\` (real coverage not taken). Amplifiers propose; the budget decides what is kept.`
+}
+
 export function buildPhase4aDescription({ featureId, runDir, paths, task, featureTokenBlock }) {
   return `Read the following source evidence artifacts completely before drafting — these are your primary coverage inputs:
 - ${runDir}/context/confluence_design_${featureId}.md (if present)
@@ -65,7 +75,7 @@ Pick exactly one form. Do not omit the section.
 Coverage mandate:
 - Extract EVERY distinct user-facing behavior from every source artifact, no matter how minor.
 - For each behavior: cover all entry points, all user types, all data variants, all error/recovery paths.
-- If confluence_design describes 20 behaviors, produce at least 20 scenario chains in the draft.
+- The coverage ledger is the floor, subject to the priority budget — it is not an unbounded ceiling. Produce scenarios up to the priority budget, ranked; cut below the line with a recorded disposition — \`covered-by: <survivor>\` (subsumed) or \`deferred: below-budget\` (real coverage not taken).
 - Cover i18n: locale-aware verification for each dialog string added/changed in this release.
 - Cover privilege boundaries: include scenarios for users with and without required privileges.
 - Cover version/compatibility gates: scenarios for each version path mentioned in evidence.
@@ -126,6 +136,29 @@ Scenario syntax (MANDATORY): Every scenario bullet MUST be prefixed with a prior
             * <P2> open a saved report with a stale data source, see a clear "refresh needed" banner
             * <P3> open a saved report with an experimental layout toggle and note any rendering differences
 
+## Surface×mode matrix (mandatory)
+
+Each scenario states its behavior ONCE — never author a separate scenario per surface for the same behavior. Declare where the scenario must pass with a FIRST leaf line immediately under the scenario bullet, before the atomic action chain: \`- Applies to: <Surface-coordinate>/<mode>; <Surface-coordinate>/<mode>; …\` (one or more coordinate/mode pairs, semicolon-separated). Every pair MUST be selected VERBATIM from this run's \`${runDir}/coverage_spine.json\` \`platform_matrix\` array (\`{token, modes, def}\` entries) — never invent a token or a mode; read the entry's \`def\` to confirm the coordinate matches the scenario's intent. When \`${runDir}/coverage_spine.json\` does not yet exist for this run, describe the surface in the scenario title and steps using the most specific language the evidence supports, and omit the Applies-to line rather than fabricate a coordinate-shaped token.
+
+ROLL-UP BAN: the Applies-to matrix line IS the roll-up mechanism — a scenario listing three coordinates on one Applies-to line already covers all three. Do NOT additionally write a scenario that claims the feature is consistent across surfaces or otherwise summarizes cross-surface behavior in prose instead of a concrete matrix line (banned shapes include "behaves consistently across surfaces" and "renders on every surface it was saved on"). Delete any such scenario and fold its coordinates into the Applies-to line of the scenario(s) it was summarizing.
+
+## Common Setup (mandatory when preambles repeat)
+
+When two or more scenarios share an identical sign-in / open / navigate-to preamble, factor it into a \`## Common Setup\` section — its own top-level heading placed immediately after \`## Pre-Requisites\`, before the first canonical/subcategory bullet — instead of restating the preamble per scenario. Grammar (parsed verbatim by \`skills/qa-browser-test/scripts/lib/commonSetup.mjs\`):
+
+    ## Common Setup
+
+    ### CS-1
+        - Sign in as USR_Author with ENV_Default
+        - Navigate to the target dashboard
+    ### CS-2
+        - Open the target dashboard in edit mode
+
+- Each \`### CS-N\` sub-heading is followed by one or more INDENTED bullet steps (at least one leading space) — a flush-left bullet ends the Common Setup section.
+- CS steps carry ACTION TEXT ONLY — there is no per-step expected-result slot; do not add an "Expected:" line under a CS step.
+- An empty CS block (a \`### CS-N\` heading with zero indented steps beneath it) is FORBIDDEN — the resolver silently drops every scenario step that references it, and the missing setup never runs. Every \`CS-N\` you declare MUST carry at least one step.
+- A scenario step references a block instead of restating it: \`- From Common Setup CS-1\` (optionally followed by trailing action text on the same step, e.g. \`- From Common Setup CS-1, then click Edit\`).
+
 Stay below canonical top-layer grouping (subcategory-first). You may do one bounded supplemental research pass with shared skills when evidence is insufficient, save any new artifact under ${runDir}/context, and update artifact lookup references before finishing.${featureTokenBlock}${String(task?.feature_classification || '').trim().toLowerCase() !== 'non_user_facing' ? `
 
 ACCEPTANCE CRITERIA TAGGING (user-facing features only): for every \`AC<N>\` row in \`${runDir}/context/coverage_ledger_${featureId}.md\`'s \`## Acceptance Criteria Traceability\` section, emit ONE EndToEnd-bound scenario whose title is prefixed inline with \`[AC<N>]\` after the priority tag — for example: \`* <P1> [AC1] Free-form Copy Group from canvas group header to a different page lands the entire group on the destination\`. The scenario chain MUST end at an observable outcome that matches the AC's outcome. EndToEnd scenarios that do NOT carry an \`[AC<N>]\` tag MUST be justified in the \`## Journey Synthesis Table\`'s \`na_justification\` column as a "synthesis journey" with an explicit evidence pointer. When the coverage ledger says \`_no acceptance criteria found_\`, this rule does not apply.
@@ -153,5 +186,6 @@ MANDATORY FINAL CHECKLIST before writing ${paths.outputDraftPath}:
 - [ ] Every journey identified in the draft appears as its own row; if a journey has no interruption or recovery path, fill the column with an N/A justification rather than leaving the row out.
 - [ ] The draft contains zero occurrences of the ASCII "->" digraph (grep for it in the finished file); every chain arrow uses "→" or "then".
 - [ ] Every subcategory bullet (indent 2) MUST be followed by at least one scenario bullet (\`* <P?>\`) before the next subcategory or end-of-file. \`validatePhase4aSubcategoryDraft\` iterates each block and fails if a block has zero scenario bullets. Commentary-only subcategories (deferred / out-of-scope / "operational concern") are not allowed — either add a \`<P3>\` scenario bullet or move the text into \`## Explicit Exclusions\` at the end of the draft.
-Do not report completion until every box is checked — the retry loop will fail this phase otherwise.` : ''}`
+- [ ] Every scenario's first leaf line is an \`Applies to:\` line naming coordinates VERBATIM from \`platform_matrix\`, and no scenario summarizes cross-surface behavior in prose instead of a matrix line. Every \`### CS-N\` under \`## Common Setup\` has at least one indented step.
+Do not report completion until every box is checked — the retry loop will fail this phase otherwise.` : ''}${buildPriorityBudgetDirective(task)}`
 }

@@ -34,19 +34,19 @@ Produce the final layered QA plan after Phase 5b and enforce final-quality struc
 
 ## Minimum Scenario Count per Canonical Top Layer
 
-The validator enforces `minScenariosPerCanonical = 2`. Every canonical top-layer block that
-appears in the final draft **must contain at least 2 executable scenario lines** (lines matching
-`* <P` at indent 8). If a top layer has only 1 scenario after the Phase 5b draft, you must:
-
-1. Add a second scenario in the same top layer (additive — no removal).
-2. If no second scenario is evidenced, consider merging the single scenario into a closely
-   related top layer and removing the sparse layer from the final draft entirely.
-3. **Do not leave a canonical top layer with exactly 1 scenario** — the validation gate will
-   reject the draft.
+The validator enforces `minScenariosPerCanonical = 1` (spec §3 / Task 2.4 — the priority budget,
+not a fixed per-layer floor, is what bounds volume now). Every canonical top-layer block that
+appears in the final draft **must contain at least 1 executable scenario line** (a line matching
+`* <P` at indent 8) — an empty canonical layer is still rejected. A layer with exactly 1 scenario
+is allowed, but only when that scenario is evidence-backed and its coverage choice is justified
+(why the layer needs no second scenario, or why a related scenario was cut below the priority
+budget line). Do not manufacture a second scenario just to hit a count. If a layer has one
+scenario with no justification, either add the justification or merge it into a closely related
+top layer and remove the sparse layer from the final draft entirely.
 
 Example failure message (so you can self-detect before writing):
 ```
-Final draft top layer "Performance / Resilience" has 1 scenario line(s) but requires at least 2.
+Final draft top layer "Performance / Resilience" has 0 scenario line(s) but requires at least 1.
 ```
 
 ## E2E Sizing Rule (per feature surface)
@@ -74,6 +74,44 @@ Core Functional Flows is where detail lives. For each feature surface enumerated
 - Edge cases noted in confluence_design "Edge Cases and Risk Notes" that are not already in Error Handling / Recovery
 
 If a feature surface has fewer than 4 Core Functional Flows scenarios while the design enumerates more than 4 components, REFACTOR by adding scenarios derived from design §3 and §5.1 — do not shrink the feature surface. Record additions in `## Few-Shot Rewrite Applications`.
+
+## Off-Menu Vocabulary — Case A vs Case B (spec §3, ADR 0012/0015)
+
+The phase-6 vocabulary validator hard-fails any `Applies to:` pair `(token, mode)` that
+is not a tuple present in the spine's `platform_matrix` menu — the token missing
+entirely, OR the mode absent from that token's `modes` (this is what forbids phantom
+pairs like `Workstation-Report/consumption`). The validator itself only reports the
+offending pair; it does not decide why the pair is off-menu. That decision is reviewer
+judgment, split into two cases:
+
+- **Case A — drafter deviated from the menu** (typo, casing, or a mode not in the
+  token's set, but the *behavior* is legitimately covered by an existing menu entry):
+  self-heals in the phase-6 refactor → re-validate loop. qa-refactor rewrites the pair
+  to the correct legal menu entry, bounded by the existing attempts cap. If still
+  unresolved after the cap, halt and hand off to the operator (manual-resume
+  handshake) rather than looping indefinitely.
+- **Case B — the behavior genuinely needs a coordinate not on the menu** (a "spine too
+  narrow" signal): the refactor loop cannot self-heal this — phase 6 never mutates the
+  phase-3-owned spine. It escalates via a three-way prompt naming the wanted
+  `(token, mode)`:
+  - **ADD** — widen the vocabulary: record the addition in
+    `coverage_spine.json.operator_overrides.added` and promote a genuinely-new surface
+    into `references/surface-coordinates.md`; re-run phases 2.5/3 with the widened
+    matrix so the widening is permanent.
+  - **REJECT** — the vocabulary stands; strip the coordinate from the scenario's
+    `Applies to:` line (or drop the whole scenario if it was the only coordinate),
+    surfacing the decision in Out of Scope / Assumptions and the spine row's
+    `out-of-scope` disposition. Re-runs auto-strip without re-prompting.
+  - **DEFER** — record the coordinate `unconfirmed` with a PROVISIONAL nag; the plan
+    proceeds and the decision is resolvable later via `--refine`. Nothing is dropped,
+    nothing is wrongly committed.
+
+  **Non-interactive runs take the DEFER path automatically** — never a silent drop.
+
+The `operator_overrides` ADD/REJECT/DEFER recording machinery itself is Milestone ④
+scope (the coverage-spine resolver); the phase-6 validator built in Task 3.5 only
+detects and reports the offending `(token, mode)` pair or uncovered spine row —
+resolving it via Case A/B is reviewer + refactor-loop responsibility.
 
 ## Required `quality_delta_<feature-id>.md` Sections
 

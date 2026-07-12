@@ -33,4 +33,32 @@ describe('qa-plan-orchestrator SKILL.md – Pre-flight section', () => {
     expect(content).not.toContain('mcp__computer-use')
   })
 
+  it('documents the phase 0.5 gate as scoped to --figma-url (no link → no gate)', () => {
+    expect(content).toContain('--figma-url')
+  })
+
+  it('documents the visible halt marker for an unauthenticated session', () => {
+    expect(content).toContain('HALT_UX_PREFLIGHT')
+  })
+
+  it('documents --allow-provisional-ux as the explicit escape hatch', () => {
+    expect(content).toContain('--allow-provisional-ux')
+  })
+
+  it('documents the figma-pending provisional marker stamped by the escape hatch', () => {
+    expect(content).toContain('figma-pending')
+  })
+
+  it('documents the PROVISIONAL banner rendered on the final plan header', () => {
+    expect(content).toMatch(/PROVISIONAL/)
+  })
+
+  it('does not document the retired silent BROWSER_CAPTURE_UNAVAILABLE-and-continue path', () => {
+    expect(content).not.toContain('BROWSER_CAPTURE_UNAVAILABLE')
+  })
+
+  it('points to references/ux-evidence-preflight.md for the full marker/flow detail', () => {
+    expect(content).toContain('references/ux-evidence-preflight.md')
+  })
+
 })

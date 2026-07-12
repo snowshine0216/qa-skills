@@ -24,6 +24,7 @@ import {
 } from '../../scripts/lib/qaPlanValidators.mjs'
 import { renderFailureReport } from './lib/failureReport.mjs'
 import { deleteFeedbackFile, writeFeedbackFile } from './lib/feedbackFile.mjs'
+import { scoreGoldenOracle } from './lib/goldenOracle.mjs'
 import { evaluatePhase, finalizeLlmGrades } from './lib/perPhaseEval.mjs'
 import { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds, getEffectiveMaxRounds } from './lib/retryConfig.mjs'
 import { runPhaseWithRetries } from './lib/roundLoop.mjs'
@@ -117,7 +118,9 @@ const FINAL_VALIDATORS = [
   { name: 'xmind_hierarchy', fn: (content) => validateXMindMarkHierarchy(content) },
   { name: 'executable_steps', fn: (content) => validateExecutableSteps(content) },
   { name: 'final_layering', fn: (content, _task, ctx) => validateFinalLayering(content, {
-    minScenariosPerCanonical: 2,
+    // spec §3 (Task 2.4): minScenariosPerCanonical dropped to 1 — the
+    // priority budget, not a fixed per-layer floor, bounds volume now.
+    minScenariosPerCanonical: 1,
     coverageLedger: ctx?.coverageLedger || null,
   }) },
   { name: 'e2e_minimum', fn: (content, task) => {
@@ -211,6 +214,31 @@ async function runValidatorsOnly(runDir, caseOverride) {
   }
 
   process.exit(allPassed ? 0 : exitCode)
+}
+
+// I/O: --golden-oracle <KEY> early-exit — resolves the plan (latest phase6
+// draft in --run-dir) + the golden (resolved inside scoreGoldenOracle from
+// featureId), scores it, and writes eval/golden_oracle_<KEY>.json. Errors from
+// scoreGoldenOracle (e.g. GOLDEN_ORACLE_MISSING_EVIDENCE) are intentionally
+// not caught here — they propagate to main()'s top-level catch.
+async function runGoldenOracleOnly(runDir, featureId) {
+  let planMarkdown
+  try {
+    planMarkdown = await loadFinalDraft(runDir)
+  } catch (err) {
+    console.error(`[golden-oracle] ERROR: ${err.message}`)
+    process.exit(1)
+  }
+
+  const score = await scoreGoldenOracle({ featureId, planMarkdown, runDir })
+  const evalDir = join(runDir, 'eval')
+  await mkdir(evalDir, { recursive: true })
+  const outPath = join(evalDir, `golden_oracle_${featureId}.json`)
+  await writeFile(outPath, JSON.stringify(score, null, 2) + '\n', 'utf8')
+
+  console.log(JSON.stringify(score, null, 2))
+  console.error(`[golden-oracle] wrote ${outPath}`)
+  process.exit(0)
 }
 
 // Pure: extract the output_file path from a SPAWN_MANIFEST manifest file
@@ -518,6 +546,7 @@ async function main() {
   const validatorsOnly = args.includes('--validators-only')
   const runDirArg = args.includes('--run-dir') ? args[args.indexOf('--run-dir') + 1] : null
   const caseFilter = args.includes('--case') ? args[args.indexOf('--case') + 1] : null
+  const goldenOracleKey = args.includes('--golden-oracle') ? args[args.indexOf('--golden-oracle') + 1] : null
 
   if (validatorsOnly) {
     if (!runDirArg) {
@@ -525,6 +554,15 @@ async function main() {
       process.exit(1)
     }
     await runValidatorsOnly(runDirArg, caseFilter)
+    return
+  }
+
+  if (goldenOracleKey) {
+    if (!runDirArg) {
+      console.error('[golden-oracle] ERROR: --golden-oracle requires --run-dir <path>')
+      process.exit(1)
+    }
+    await runGoldenOracleOnly(runDirArg, goldenOracleKey)
     return
   }
 

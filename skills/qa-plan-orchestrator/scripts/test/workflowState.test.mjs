@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
@@ -310,6 +311,73 @@ describe('saveState — eval fixture provenance', () => {
       excluded_issue_types: ['Defect', 'Spike'],
       supporting_issue_policy: 'context_only_no_defect_analysis',
     })
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// saveState — atomic write path (P0-2 adversarial-review fix)
+// ─────────────────────────────────────────────────────────────────────────────
+// A crash mid-write of a plain writeFile truncates task.json/run.json in place;
+// every subsequent loadState throws on the truncated JSON (readJson only swallows
+// ENOENT, not a parse error), permanently bricking the run. A real SIGKILL
+// mid-write is not practically simulable from a test, so this is pinned two ways:
+// (1) a source-pin that saveState's body actually calls writeJsonAtomic (the
+// same temp-file+fsync+rename helper runPhase2_5.mjs already uses), never the
+// bare writeJson, for both taskPath and runPath; and (2) a behavioral check that
+// a completed save leaves no stray atomic-writer temp file behind and produces
+// valid, re-readable JSON — consistent with the atomic path having actually run.
+
+describe('saveState — atomic write path (P0-2)', () => {
+  let runDir
+
+  beforeEach(() => { runDir = makeTempRunDir() })
+  afterEach(() => { try { rmSync(runDir, { recursive: true, force: true }) } catch { /* ignore */ } })
+
+  it('source-pins saveState to write taskPath/runPath via writeJsonAtomic, not the bare writeJson', () => {
+    const src = readFileSync(fileURLToPath(new URL('../lib/workflowState.mjs', import.meta.url)), 'utf8')
+    const fnMatch = src.match(/export async function saveState\([^)]*\)\s*{\n([\s\S]*?)\n}/)
+    expect(fnMatch, 'saveState function body not found in workflowState.mjs').toBeTruthy()
+    const body = fnMatch[1]
+    expect(body).toMatch(/writeJsonAtomic\(taskPath, task\)/)
+    expect(body).toMatch(/writeJsonAtomic\(runPath, run\)/)
+    // Bare writeJson(taskPath / writeJson(runPath (no "Atomic" between name and paren)
+    // must NOT appear — that's the plain-writeFile writer this fix removed.
+    expect(body).not.toMatch(/writeJson\(taskPath/)
+    expect(body).not.toMatch(/writeJson\(runPath/)
+  })
+
+  it('leaves no atomic-writer temp file behind and produces valid, re-readable JSON for both task.json and run.json', async () => {
+    const task = defaultTask('FEAT-2', 'run-2')
+    const run = defaultRun('run-2')
+
+    await saveState({
+      taskPath: join(runDir, 'task.json'),
+      runPath: join(runDir, 'run.json'),
+      task,
+      run,
+    })
+
+    const entries = readdirSync(runDir)
+    expect(entries.some((f) => f.endsWith('.tmp'))).toBe(false)
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).feature_id).toBe('FEAT-2')
+    expect(JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')).run_key).toBe('run-2')
+  })
+
+  it('a second save overwrites cleanly via atomic rename — no corruption, no leftover temp files', async () => {
+    const taskPath = join(runDir, 'task.json')
+    const runPath = join(runDir, 'run.json')
+    const task1 = defaultTask('FEAT-3', 'run-3')
+    const run1 = defaultRun('run-3')
+    await saveState({ taskPath, runPath, task: task1, run: run1 })
+
+    const task2 = { ...defaultTask('FEAT-3', 'run-3'), current_phase: 'phase3' }
+    const run2 = { ...defaultRun('run-3'), data_fetched_at: '2026-01-01T00:00:00.000Z' }
+    await saveState({ taskPath, runPath, task: task2, run: run2 })
+
+    const entries = readdirSync(runDir)
+    expect(entries.some((f) => f.endsWith('.tmp'))).toBe(false)
+    expect(JSON.parse(readFileSync(taskPath, 'utf8')).current_phase).toBe('phase3')
+    expect(JSON.parse(readFileSync(runPath, 'utf8')).data_fetched_at).toBe('2026-01-01T00:00:00.000Z')
   })
 })
 

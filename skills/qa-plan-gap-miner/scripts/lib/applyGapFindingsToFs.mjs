@@ -5,6 +5,7 @@ import { readFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
 import { writeFileAtomicSync } from '../../../../lib/json-io.mjs'
 import { join, dirname, resolve, sep } from 'node:path'
 import { parse, serialize } from '../../../strategy-knowledge/scripts/lib/articleFrontmatter.mjs'
+import { normalizeTargetCategory } from '../../../strategy-knowledge/scripts/lib/xfArticleFrontmatter.mjs'
 import { applyGapFindings } from './phase2Transformer.mjs'
 import { buildSummary } from './summaryBuilder.mjs'
 
@@ -19,6 +20,15 @@ export function assertPathWithinKnowledgeBase(absPath, knowledgeBaseAbs) {
   if (!resolvedTarget.startsWith(baseWithSep)) {
     throw new Error(`refusing to write outside knowledge base: ${absPath} (base=${knowledgeBaseAbs})`)
   }
+}
+
+// Authoring-time guard (spec §2 bugfix 2): reject an article whose target_category
+// is not on the canonical list BEFORE it is written, so a poisoned article never
+// reaches the reservoir. Reuses the one source of truth in xfArticleFrontmatter.
+export function validateWriteTargetCategory(content) {
+  const { frontmatter } = parse(content)
+  if (!frontmatter) return 'could not parse frontmatter'
+  return normalizeTargetCategory(frontmatter.target_category).error
 }
 
 // --- Source-evidence dedup (AC-1', AC-4', AC-5') ---
@@ -88,12 +98,26 @@ export async function applyGapFindingsToFs({ findingsPath, paths, existing, repo
     return
   }
 
+  // Authoring-time guard (spec §2 bugfix 2, continued): annotate refuseReason for
+  // any write_new entry whose target_category fails validateWriteTargetCategory,
+  // so the refusal is visible to summaryBuilder.mjs — which classifies
+  // emitted-vs-refused purely off w.refuseReason (null = emitted) — instead of
+  // being a silent `continue` that leaves refuseReason: null and gets counted
+  // as emitted. Non-mutating: phase2Transformer.mjs owns plan.writes and this
+  // file must not mutate its output, so this maps to a new array instead of
+  // assigning onto the existing entries.
+  const writesWithTargetCategoryRefusals = plan.writes.map((w) => {
+    if (w.refuseReason !== null) return w
+    const tcError = validateWriteTargetCategory(w.content)
+    return tcError ? { ...w, refuseReason: `target_category: ${tcError}` } : w
+  })
+
   let successCount = 0
   const skippedUnparseable = []
   const knowledgeBaseAbs = join(repoRoot, 'knowledge', 'cross_functional')
 
   // Apply write_new entries
-  for (const w of plan.writes) {
+  for (const w of writesWithTargetCategoryRefusals) {
     if (w.refuseReason !== null) {
       console.warn(`Refused write for '${w.patternId}': ${w.refuseReason}`)
       continue
@@ -162,14 +186,14 @@ export async function applyGapFindingsToFs({ findingsPath, paths, existing, repo
   // Build and write summary
   const summary = buildSummary({
     issueKey: paths.issueKey,
-    plan,
+    plan: { ...plan, writes: writesWithTargetCategoryRefusals },
     nonGaps: rawFindings.non_gaps || [],
     dissentAggregate,
     skippedUnparseable,
   })
   writeFileAtomicSync(join(paths.runDir, 'summary.md'), summary)
 
-  const totalEntries = plan.writes.length + plan.appends.length
+  const totalEntries = writesWithTargetCategoryRefusals.length + plan.appends.length
   if (totalEntries > 0 && successCount === 0) {
     console.error('Phase 2: every plan entry was refused')
     process.exitCode = 1

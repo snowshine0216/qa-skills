@@ -94,17 +94,23 @@ describe('run-eval.mjs --validators-only mode', () => {
   })
 
   // Regression: eval harness must run validateFinalLayering with the same
-  // options production phase6 uses (minScenariosPerCanonical: 2 + coverage
-  // ledger) so a "pass" in eval matches a "pass" in production.
-  it('enforces minScenariosPerCanonical: 2 (matches production phase6 call)', () => {
+  // options production phase6 uses (minScenariosPerCanonical: 1 + coverage
+  // ledger — spec §3 / Task 2.4 dropped the floor from 2 to 1-with-
+  // justification; Task 2.5b reconciled the eval harness to match) so a
+  // "pass" in eval matches a "pass" in production.
+  it('enforces minScenariosPerCanonical: 1 (matches production phase6 call)', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'min-scenarios-test-'))
     try {
       mkdirSync(join(runDir, 'drafts'), { recursive: true })
-      // A plan that has only 1 scenario per canonical layer. Without the
-      // minScenariosPerCanonical option this passes validateFinalLayering.
-      // With minScenariosPerCanonical: 2 it must fail.
+      // A well-formed plan with exactly 1 scenario per canonical layer.
+      // Under minScenariosPerCanonical: 2 this fails validateFinalLayering
+      // (`requires at least 2`); under the current production value of 1 it
+      // must pass — proving eval didn't silently keep enforcing the stale
+      // "2" floor after production moved to 1.
       const plan = [
-        '- Functional',
+        '# Central Topic',
+        '',
+        '- Core Functional Flows',
         '    - Sub',
         '        * <P1> Only one scenario',
         '            - Action',
@@ -121,7 +127,35 @@ describe('run-eval.mjs --validators-only mode', () => {
         feature_classification: 'user_facing',
       }))
       const r = runEval(['--validators-only', '--run-dir', runDir, '--case', 'MIN-1'])
-      // Eval should fail because minScenariosPerCanonical: 2 is now enforced.
+      expect(r.status, `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`).toBe(0)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  // Companion case: a canonical layer with ZERO scenario lines must still
+  // fail — minScenariosPerCanonical: 1 is a real floor, not a no-op.
+  it('still rejects a canonical top layer with zero scenario lines', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'zero-scenarios-test-'))
+    try {
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      const plan = [
+        '# Central Topic',
+        '',
+        '- Core Functional Flows',
+        '    - Sub',
+        '        * <P1> Has a scenario',
+        '            - Action',
+        '                - Expected',
+        '- Compatibility',
+        '    - Sub with no scenario line',
+      ].join('\n') + '\n'
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), plan)
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+        feature_id: 'ZERO-1',
+        feature_classification: 'user_facing',
+      }))
+      const r = runEval(['--validators-only', '--run-dir', runDir, '--case', 'ZERO-1'])
       expect(r.status).not.toBe(0)
       expect(r.stdout + r.stderr).toMatch(/final_layering|scenario/i)
     } finally {

@@ -229,6 +229,52 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     }
   })
 
+  it('phase4a prompt injects the priority budget directive when task.priority_budget is present', async () => {
+    const dir = await makeFullRunDir('FEAT-BUDGET-4A')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-BUDGET-4A', dir, {
+        priority_budget: { budget: 42, formula: 'f = ledgerRows + spineDimensionValues (placeholder, §8.1)' },
+      })
+      expect(agent.prompt).toContain('PRIORITY BUDGET: aim for ≤ 42 scenarios total')
+      expect(agent.prompt).toContain('covered-by: <survivor>')
+      expect(agent.prompt).toContain('deferred: below-budget')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4a prompt omits the priority budget directive when task.priority_budget is absent', async () => {
+    const dir = await makeFullRunDir('FEAT-BUDGET-4A-ABSENT')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4a', 'FEAT-BUDGET-4A-ABSENT', dir, {})
+      expect(agent.prompt).not.toContain('PRIORITY BUDGET')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4b prompt injects the priority budget directive when task.priority_budget is present', async () => {
+    const dir = await makeFullRunDir('FEAT-BUDGET-4B')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-BUDGET-4B', dir, {
+        priority_budget: { budget: 17, formula: 'f = ledgerRows + spineDimensionValues (placeholder, §8.1)' },
+      })
+      expect(agent.prompt).toContain('PRIORITY BUDGET: aim for ≤ 17 scenarios total')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase4b prompt omits the priority budget directive when task.priority_budget is absent', async () => {
+    const dir = await makeFullRunDir('FEAT-BUDGET-4B-ABSENT')
+    try {
+      const agent = await buildSinglePhaseAgent('phase4b', 'FEAT-BUDGET-4B-ABSENT', dir, {})
+      expect(agent.prompt).not.toContain('PRIORITY BUDGET')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('phase4b prompt contains a 3-level Out of Scope / Assumptions example', async () => {
     const dir = await makeFullRunDir('FEAT-13')
     try {
@@ -651,13 +697,20 @@ describe('buildSinglePhaseAgent — phase4b Journey Synthesis and draft Usage co
     }
   })
 
-  it('phase6 prompt mentions the two-scenario canonical minimum', async () => {
+  // Task 2.5b: spec §3 dropped minScenariosPerCanonical to 1-with-justification
+  // (runPhase.mjs postValidatePhase6 call site, Task 2.4) — the priority
+  // budget, not a fixed per-layer floor, now bounds volume. The prompt must
+  // no longer instruct agents toward the stale "= 2" / "split it, add a
+  // second scenario" amplifier and must instead state the 1-with-justification
+  // rule.
+  it('phase6 prompt states the 1-with-justification canonical minimum, not the stale two-scenario rule', async () => {
     const dir = await makeFullRunDir('FEAT-PHASE6')
     try {
       await writeFile(join(dir, 'drafts', 'qa_plan_phase5b_r1.md'), '# draft\n')
       const agent = await buildSinglePhaseAgent('phase6', 'FEAT-PHASE6', dir, {})
-      expect(agent.prompt).toContain('minScenariosPerCanonical = 2')
-      expect(agent.prompt).toContain('at least two scenario lines')
+      expect(agent.prompt).not.toContain('minScenariosPerCanonical = 2')
+      expect(agent.prompt).toContain('minScenariosPerCanonical = 1')
+      expect(agent.prompt).toMatch(/justif/i)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

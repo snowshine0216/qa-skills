@@ -12,8 +12,18 @@
 //           - Scenario title <P1> (12-space indent level 2)
 //               - Step action (16-space indent level 3)
 //                   - Expected result (20-space indent level 4)
+//
+// The <P#> priority tag is position-agnostic: real production drafts (e.g.
+// output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md) put it LEADING the scenario/
+// subcategory text (`<P1> Scenario title`); older fixtures put it trailing (`Scenario title
+// <P1>`). Both are recognized (task 5.4b).
 
-const PRIORITY_RE = /<(P[123])>\s*$/
+import { parseCommonSetup } from './commonSetup.mjs'
+
+// Position-agnostic: matches a <P#> tag (any digit count, so <P0> is included) either
+// LEADING or TRAILING the text, capturing the digits in whichever alternative matched.
+// leading wins if both present; trailing tag left in title — pinned by test
+const PRIORITY_RE = /^<(P\d+)>\s*|\s*<(P\d+)>\s*$/
 const INDENT_UNIT = 4
 const BULLET_RE = /^(\s*)[-*] /
 
@@ -30,13 +40,30 @@ function stripBullet(line) {
   return line.replace(/^\s*[-*] /, '').trim()
 }
 
-// Pure: extract priority tag from a scenario title line
+// Pure: extract priority tag from a scenario title line — LEADING (match[1]) or TRAILING
+// (match[2]) tag, whichever the line actually carries.
 function extractPriority(text) {
   const match = text.match(PRIORITY_RE)
   if (match) {
-    return { title: text.replace(PRIORITY_RE, '').trim(), priority: match[1] }
+    return { title: text.replace(PRIORITY_RE, '').trim(), priority: match[1] || match[2] }
   }
   return { title: text.trim(), priority: 'P2' }
+}
+
+const APPLIES_TO_RE = /^Applies to:\s*/
+
+// Pure: parse "Library-Report/authoring; X/consumption" into [{surface, mode}].
+// The surface is an opaque blob — split only on the single "/", never the "-".
+function parseMatrixLine(text) {
+  return text.replace(APPLIES_TO_RE, '')
+    .split(';')
+    .map((pair) => pair.trim())
+    .filter(Boolean)
+    .map((pair) => {
+      const slash = pair.indexOf('/')
+      if (slash === -1) return { surface: pair, mode: '' }
+      return { surface: pair.slice(0, slash).trim(), mode: pair.slice(slash + 1).trim() }
+    })
 }
 
 // Pure: parse step pairs (action line + expected result child)
@@ -63,7 +90,7 @@ function parseSteps(lines, startIdx) {
 export function parseQaPlan(markdownText) {
   const text = (markdownText || '').trim()
   if (!text) {
-    return { title: '', categories: [], scenarios: [] }
+    return { title: '', categories: [], scenarios: [], commonSetup: [] }
   }
 
   const lines = text.split('\n')
@@ -104,7 +131,17 @@ export function parseQaPlan(markdownText) {
       const priority = (scenarioPriority !== 'P2' || rawTitle.match(PRIORITY_RE))
         ? scenarioPriority
         : (subcategoryPriority || 'P2')
-      const steps = parseSteps(lines, i + 1)
+      // A leading level-3 "Applies to:" line is the surface×mode matrix, not a step.
+      let stepStart = i + 1
+      let matrix = []
+      if (stepStart < lines.length && indentLevel(lines[stepStart]) === 3) {
+        const firstLeaf = stripBullet(lines[stepStart])
+        if (APPLIES_TO_RE.test(firstLeaf)) {
+          matrix = parseMatrixLine(firstLeaf)
+          stepStart += 1
+        }
+      }
+      const steps = parseSteps(lines, stepStart)
 
       // Collect rawText: everything from this line until next level <= 2
       const rawLines = [line]
@@ -121,11 +158,12 @@ export function parseQaPlan(markdownText) {
         subcategory: currentSubcategory,
         priority,
         steps,
+        matrix,
         rawText: rawLines.map((l) => l.trimStart()).join('\n'),
       })
     }
     // levels 3+ are handled inside parseSteps
   }
 
-  return { title: titleLine, categories, scenarios }
+  return { title: titleLine, categories, scenarios, commonSetup: parseCommonSetup(text) }
 }

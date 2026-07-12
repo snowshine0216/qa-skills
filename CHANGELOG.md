@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.15.32.0] - 2026-07-12
+
+### Added
+- **`qa-plan-orchestrator` — structural coverage, dedup, and refine pipeline (spec 2026-07-10, rollout ①–⑥).** Six independently-shippable pieces landed as one feature branch: **phase 0.5 UX-evidence preflight gate** (`--figma-url` either captures from an authenticated session or halts visibly with `HALT_UX_PREFLIGHT`; `--allow-provisional-ux` stamps a `figma-pending` marker rendered as a PROVISIONAL banner; the agent-time `BROWSER_CAPTURE_UNAVAILABLE`-and-continue silent degrade is removed); **phase 2.5 coverage spine resolver** (T0–T3 reliability-tier feature-type routing with no silent `net-new` default, `qa-spine-resolver` agent selecting Surface coordinates verbatim from the registry, per-value + declared-interaction ledger expansion per ADR 0013, `parity-map.json` accretion at phase 7); **matrix scenarios + priority budget** (`Applies to:` first-leaf grammar parsed by `parseQaPlan.mjs` and expanded into per-surface browser + manual execution units, Common Setup CS-n resolution at expansion time, deterministic budget with tolerance-banded phase-6 enforcement and budget-aware lens demotion); **validator rework** (merge-aware preservation via phase-qualified `coverage_preservation_audit_<phase>_r<N>.json` sidecars, duplicate gate with BF-DUP blocking rows, deterministic spine-coverage + `(token, mode)` tuple-membership vocabulary validators); **`run.sh --refine` verb** (strict-grammar parse-lint gate, evidence-hash `REFINE_NOOP` idempotency, `qa-refine-diff` dispositions applied under the §4 validators with crash-safe plan commits, spine re-resolution on new evidence); **golden-oracle benchmark** (raw BCIN-8337 xmind fixture, 96-leaf path-qualified universe, versioned v2 judge rubric with mandatory quoted evidence, 19-row hand-labeled calibration trust gate at ≥90% agreement).
+
+### Fixed
+- **`qa-browser-test` — `parseQaPlan.mjs` now recognizes leading `<P#>` priority tags (incl. `<P0>`).** Real production plans tag scenarios leading (76/76 in the BCIN-8337 final plan); the trailing-only regex silently defaulted every real scenario to P2 and left the tag embedded in the title. Detection is now position-agnostic, matching the validators' convention.
+- **`qa-plan-orchestrator` — XF retrieval no longer wipes the whole reservoir on one bad article** (per-article skip + visible end-of-phase warning; gap-miner refuses non-canonical `target_category` at authoring time and refusals are reported, not listed as emitted); keyword bag drops bare numerics and stopwords before retrieval.
+- **Crash-safety:** `task.json`/`run.json` writes are atomic, and `--refine`'s plan commit never leaves `qa_plan_final.md` absent at any kill point.
+
+## [0.15.31.14] - 2026-07-11
+
+### Docs
+- **`qa-plan-orchestrator` — redesigned the coverage-spine platform vocabulary into an enumerated Surface-coordinate registry (design/docs only; ADR 0015).** `platform_matrix` moves from two independent `{surfaces, modes}` axes — which conflated delivery platform (BI-Web) with object type (Report) and made the phase-6 validator reject correct-but-unexpressible coordinates — to an enumerated `[{token, modes, def}]` menu of fully-qualified **Surface coordinates** (`<Platform>-<Object>[-<SubObject>[-Variant]]`, hyphenless segments, `/` reserved for the mode), validated by exact `(token, mode)` tuple membership with `mode` a frozen `authoring|consumption` binary. Adds a selected-from registry (`skills/qa-plan-orchestrator/references/surface-coordinates.md`, seeded with 14 recurring-core tokens for Library/BIWeb/Workstation/Developer/iOS/Android), a three-way off-menu Case-B flow (ADD/REJECT/DEFER) persisted via `operator_overrides` (merged forward by phase 2.5; `added`/`excluded` disjoint, later decision wins), and a workflow-doc panel. Captured across ADR 0015 (+ amended 0012/0013), `CONTEXT.md`, and the structural-coverage design spec §2–§3/§5. No runtime code yet — spec and docs only.
+
 ## [0.15.31.13] - 2026-07-08
 
 ### Fixed

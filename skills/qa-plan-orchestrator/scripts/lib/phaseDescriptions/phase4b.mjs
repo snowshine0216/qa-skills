@@ -4,6 +4,16 @@
 // scripts/test/phaseDescriptions.byteIdentical.test.mjs guards against
 // any whitespace drift introduced by this move.
 
+// Priority budget directive (spec §3): only renders once phase 3 has computed
+// task.priority_budget (postValidatePhase3, Task 2.3). Absent in earlier phases
+// or fixtures that predate the ledger — inert (empty string) in that case so
+// this addition stays surgical and never injects an "aim for ≤ undefined" line.
+function buildPriorityBudgetDirective(task) {
+  const budget = task?.priority_budget?.budget
+  if (!Number.isFinite(budget)) return ''
+  return `\n\nPRIORITY BUDGET: aim for ≤ ${budget} scenarios total (N = task.priority_budget.budget). Rank P1/P2/P3; cut below the line with a recorded disposition — \`covered-by: <survivor>\` (subsumed) or \`deferred: below-budget\` (real coverage not taken). Amplifiers propose; the budget decides what is kept.`
+}
+
 export function buildPhase4bDescription({ featureId, runDir, paths, task, featureTokenBlock }) {
   return `If ${runDir}/context/validator_feedback_phase4b_${featureId}.md exists, the previous attempt of this phase failed post-validation; read it in full and address every listed failure before authoring this round's draft. The file lists the exact validator labels and per-check failure messages from the prior attempt.
 
@@ -11,7 +21,15 @@ Read ${paths.inputDraftPath}, group Phase 4a output into canonical top-layer lab
 
 Subcategory cohesion rule: when a Phase 4a subcategory has scenarios touching multiple concerns (e.g., happy path + error states), keep the entire subcategory under ONE canonical top layer based on its primary concern. Do not split a Phase 4a subcategory across multiple top layers. Exception: em-dash variant subcategories (e.g., "File Type Validation — Supported Types" vs "File Type Validation — Unsupported Extensions") are distinct subcategories and may go to different top layers. Read the subcategory cohesion rule in references/phase4b-contract.md.
 
-Standard QA checklist: after grouping all Phase 4a scenarios, append the following stub sections if not already covered by evidence-derived content: Platform (with Workstation sub-item at minimum; add mobile app clients and Android when mobile-applicable), Upgrade (with version-range stub referencing the release version), UI Responsive (with Mobile View and Tablet View, when the feature has UI), and Pendo (with Analytics Tracking Verification). Read references/standard-qa-checklist.md for required structure. These stubs ensure the QA team knows to test these standard areas regardless of evidence depth.
+Standard QA checklist: after grouping all Phase 4a scenarios, append the following stub sections if not already covered by evidence-derived content: Platform (with Workstation sub-item at minimum; add mobile app clients and Android when mobile-applicable), Upgrade (with version-range stub referencing the release version), UI Responsive (with Mobile View and Tablet View, when the feature has UI), and Pendo (with Analytics Tracking Verification). Read references/standard-qa-checklist.md for required structure. These stubs ensure the QA team knows to test these standard areas regardless of evidence depth. When evidence does not cover a checklist area, collapse the stub to a single \`not applicable — <reason>\` line rather than an empty scenario stub.
+
+## Surface×mode matrix (mandatory)
+
+Preserve every scenario's \`- Applies to: <Surface-coordinate>/<mode>; …\` first leaf line VERBATIM while grouping — do not rewrite, drop, or merge it into prose. A scenario listing multiple coordinates on one \`Applies to:\` line already covers all of them; never split it into a separate roll-up scenario. The matrix IS the roll-up: fold in or reject any scenario that claims the feature is consistent across surfaces instead of stating a concrete matrix line (banned shapes: "behaves consistently across surfaces", "renders on every surface it was saved on"). New stub scenarios you add for the Standard QA checklist (Platform, Upgrade, UI Responsive, Pendo) follow the same rule — give each a concrete \`Applies to:\` line selected verbatim from \`${runDir}/coverage_spine.json\`'s \`platform_matrix\`, never cross-surface prose.
+
+## Common Setup preservation (mandatory)
+
+If ${paths.inputDraftPath} contains a \`## Common Setup\` section (\`### CS-1\`, \`### CS-2\`, … immediately after \`## Pre-Requisites\`), copy it into ${paths.outputDraftPath} verbatim, in the same position. Do not merge, rename, renumber, or empty a \`CS-N\` entry — an empty CS block (a \`### CS-N\` heading with zero indented steps) is FORBIDDEN and silently drops every scenario step that references it. Preserve every \`From Common Setup CS-N …\` reference in scenario steps unchanged unless the JOURNEY SYNTHESIS TABLE SYNC rule below requires updating a renamed scenario title around it.
 
 CRITICAL — language at leaf level (indent ≥ 8 spaces): use plain user-observable language only. Never use camelCase identifiers, SDK class names, or internal API tokens at leaf depth. When retitling scenarios during grouping, keep title token overlap with the Phase 4a entry above 50% to preserve coverage traceability.
 
@@ -48,5 +66,5 @@ Top-layer bullet, subcategory bullet, scenario bullet (with <P?> tag), then atom
 
 Journey Synthesis Table preservation: if ${paths.inputDraftPath} contains \`## Journey Synthesis Table\`, copy that section heading and table rows copied verbatim into ${paths.outputDraftPath}. Do not delete or reduce data rows — row-count preservation is validator-enforced. Do not write \`## Usage\` inside the draft markdown file. Usage reporting belongs only in the phase output summary file, not in the draft.
 
-JOURNEY SYNTHESIS TABLE SYNC: when you rename or retitle any scenario during canonical top-layer grouping, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell and replace any renamed title with its new title before writing ${paths.outputDraftPath}.${featureTokenBlock}`
+JOURNEY SYNTHESIS TABLE SYNC: when you rename or retitle any scenario during canonical top-layer grouping, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell and replace any renamed title with its new title before writing ${paths.outputDraftPath}.${featureTokenBlock}${buildPriorityBudgetDirective(task)}`
 }

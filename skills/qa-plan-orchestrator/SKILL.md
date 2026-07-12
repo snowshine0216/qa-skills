@@ -141,16 +141,27 @@ A warn-only validator (`preRequisitesValidator.mjs`) checks for missing section,
 
 ## Pre-flight
 
-Before Phase 1 spawns UX/browser evidence agents, use `playwright-cli` CDP attach
-as the **sole** browser capture method. Do **not** use MCP Chrome extension tools
-— they block for 300 s when the daemon is absent.
+A Phase 0.5 gate runs **only when `--figma-url` is supplied** — no link, no gate, no
+halt. When a link is given, Phase 0.5 tries an authenticated Figma session (reused
+Chrome first, then `playwright-cli` CDP attach). Do **not** use MCP Chrome
+extension tools for this — they block for 300 s when the daemon is absent. One of
+two outcomes follows, both visible — **there is no silent degrade**:
+
+- **Authenticated** — Phase 1's figma agent proceeds to capture frames normally.
+- **Not authenticated** — the run halts with `HALT_UX_PREFLIGHT` (non-zero exit) and
+  prints remediation: log into Figma in the reused/CDP Chrome, then re-run with
+  `--resume`.
+
+`--allow-provisional-ux` is the explicit escape hatch: re-running with that flag
+lets the halt stand down, stamps a `figma-pending` marker into `task.json`'s
+`provisional` array, and lets the run proceed. Phase 1's figma agent is told
+evidence is pending and to record that explicitly instead of attempting capture;
+the finalized plan renders a **PROVISIONAL** banner in `qa_plan_final.md` until a
+later `--refine` run supplies real evidence.
 
 See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
-for the full decision matrix. Summary:
-
-| Tool | Budget | On failure |
-|------|--------|------------|
-| `playwright-cli attach --cdp=chrome` | 10 s | log `BROWSER_CAPTURE_UNAVAILABLE` |
+for the full marker/flow detail (tiered access, login-wall predicates, capture
+sequence).
 
 ## Wiki Knowledge Integration (bidirectional)
 

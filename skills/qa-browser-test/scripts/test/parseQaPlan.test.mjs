@@ -163,3 +163,77 @@ describe('parseQaPlan', () => {
     expect(result.scenarios[1].priority).toBe('P3')
   })
 })
+
+describe('Applies to: matrix line', () => {
+  // NOTE: indentation corrected vs. task-2.1-brief.md's pasted snippet, which
+  // over-indents every line by one 4-space level (Category at level 1 instead
+  // of level 0). That shift pushes the whole tree down a level, landing
+  // "Applies to:" on the level-4 "expected" line instead of the level-3 step
+  // line ADR 0012 requires ("scenario's FIRST level-3 line"), and it contradicts
+  // this same file's established convention (see MINIMAL_PLAN above: category=0
+  // spaces, subcategory=4, scenario=8, step=12, expected=16). Corrected here so
+  // the fixture actually exercises the grammar under test; see task-2.1-report.md.
+  const plan = [
+    'Plan',
+    '- Category',
+    '    - Sub',
+    '        - Metric sort applies everywhere <P1>',
+    '            - Applies to: Library-Report/authoring; Library-Report/consumption; Library-Dashboard-ModernGridViz/authoring',
+    '            - Open the column axis sort dialog',
+    '                - The sort applies to the metric column',
+  ].join('\n')
+
+  it('pops the Applies to line into matrix and leaves steps intact', () => {
+    const { scenarios } = parseQaPlan(plan)
+    expect(scenarios[0].matrix).toEqual([
+      { surface: 'Library-Report', mode: 'authoring' },
+      { surface: 'Library-Report', mode: 'consumption' },
+      { surface: 'Library-Dashboard-ModernGridViz', mode: 'authoring' },
+    ])
+    expect(scenarios[0].steps.map(s => s.action)).toEqual(['Open the column axis sort dialog'])
+    expect(scenarios[0].steps[0].expected).toBe('The sort applies to the metric column')
+  })
+
+  it('treats the surface as an opaque blob (does not parse internal dashes) and defaults matrix to [] without the line', () => {
+    const noMatrix = ['Plan', '- C', '    - S', '        - t <P2>', '            - do it', '                - ok'].join('\n')
+    expect(parseQaPlan(noMatrix).scenarios[0].matrix).toEqual([])
+  })
+})
+
+// Task 2.2b: parseQaPlan attaches the raw plan's `## Common Setup` block
+// (Task 2.4 authoring grammar) to the returned object, mirroring how Task 2.1
+// attached `matrix` onto each scenario — one markdown parse, one structured
+// result, no separate raw-text plumbing into testPlanBuilder.
+describe('parseQaPlan — Common Setup', () => {
+  it('attaches parsed Common Setup blocks when the plan has a `## Common Setup` section', () => {
+    const plan = [
+      'Plan',
+      '',
+      '## Common Setup',
+      '',
+      '### CS-1',
+      '  - Sign in as admin',
+      '',
+      '- Category',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Step',
+      '                - Result',
+    ].join('\n')
+    const result = parseQaPlan(plan)
+    expect(result.commonSetup).toEqual([
+      { id: 'CS-1', steps: [{ action: 'Sign in as admin', expected: '' }] },
+    ])
+    // Common Setup lines never leak into category/scenario parsing
+    expect(result.scenarios).toHaveLength(1)
+    expect(result.categories).toEqual(['Category'])
+  })
+
+  it('defaults commonSetup to [] when the plan has no Common Setup section', () => {
+    expect(parseQaPlan(MINIMAL_PLAN).commonSetup).toEqual([])
+  })
+
+  it('defaults commonSetup to [] for empty input', () => {
+    expect(parseQaPlan('').commonSetup).toEqual([])
+  })
+})

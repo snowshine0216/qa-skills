@@ -1915,6 +1915,52 @@ describe('validateJourneySynthesisTablePreservation', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
+// P1b pre-landing finding — stripPriorityTag was trailing-only while production
+// plans (5.4b) put the <P#> tag LEADING the scenario text. parseDraftScenarioEntries
+// then kept "<P1> " embedded in `.title`/`.path`, so a P1→P2 re-prioritization with no
+// other rename changed the tag-stripped comparison key and could false-fail
+// validateDraftCoveragePreservation as a "silent coverage regression" even though the
+// scenario is still there, just re-prioritized. Repro requires a title whose non-tag
+// words are all short/stopwords (tokenizeReference filters tokens < 4 chars), so the
+// title-equivalence fallback's token-overlap check also has nothing to match on.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('validateDraftCoveragePreservation — LEADING <P#> tag survives re-prioritization (P1b)', () => {
+  it('does not false-fail a P1→P2 re-prioritization of a LEADING-tag scenario as a silent coverage regression', () => {
+    const before = [
+      '- EndToEnd',
+      '    - Sub',
+      '        * <P1> Go Up',
+      '            - Do it',
+      '                - Works',
+    ].join('\n')
+    const after = [
+      '- EndToEnd',
+      '    - Sub',
+      '        * <P2> Go Up',
+      '            - Do it',
+      '                - Works',
+    ].join('\n')
+    const result = validateDraftCoveragePreservation(before, after)
+    expect(result.ok).toBe(true)
+    expect(result.failures).toEqual([])
+  })
+
+  it('parseDraftScenarioEntries strips a LEADING tag from title/path just like a trailing one', () => {
+    const leading = allValidators.parseDraftScenarioEntries(
+      '- EndToEnd\n    - Sub\n        * <P1> Go Up\n            - Do it\n'
+    )[0]
+    const trailing = allValidators.parseDraftScenarioEntries(
+      '- EndToEnd\n    - Sub\n        * Go Up <P1>\n            - Do it\n'
+    )[0]
+    expect(leading.title).toBe('Go Up')
+    expect(leading.path).toBe('EndToEnd > Sub > Go Up')
+    expect(trailing.title).toBe('Go Up')
+    expect(trailing.path).toBe('EndToEnd > Sub > Go Up')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
 // G6 — parseJourneySynthesisTableRows helper
 // ─────────────────────────────────────────────────────────────────────────────
 

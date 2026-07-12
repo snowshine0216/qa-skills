@@ -1,0 +1,300 @@
+// Subprocess smoke coverage for runRefine (Task 5.5 Global constraints): the
+// halt path (HALT_REFINE_PARSE) and the dispatch/apply path (add + merge-into
+// on a synthetic late-Figma evidence supplement, spec §5 steps 2-6). The pure
+// no-op path lives in refine.runNoop.test.mjs per the brief's Step 5 naming.
+import { describe, it, expect, afterEach } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+const REFINE_BIN = resolve('skills/qa-plan-orchestrator/scripts/lib/refine.mjs')
+const FEATURE_ID = 'BCIN-9102'
+
+const BASELINE_PLAN = [
+  'Plan',
+  '- Cat',
+  '    - Sub',
+  '        - <P1> Existing scenario A',
+  '            - step one',
+  '        - <P2> Existing scenario B',
+  '            - step one',
+].join('\n')
+
+function hashOf(content) {
+  return createHash('sha256').update(Buffer.from(content)).digest('hex')
+}
+
+describe('runRefine — HALT_REFINE_PARSE subprocess smoke', () => {
+  let runDir
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('exits 4 and prints HALT_REFINE_PARSE with the broken line number when a hand-edit broke the 4-space grammar', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-halt-'))
+    const broken = ['Plan', '- Cat', '  - Sub (3-space, broken)', '        - <P1> t'].join('\n')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), broken)
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], { encoding: 'utf8' })
+
+    expect(result.status).toBe(4)
+    const combined = `${result.stdout}${result.stderr}`
+    expect(combined).toMatch(/HALT_REFINE_PARSE/)
+    expect(combined).toMatch(/line 3/)
+  })
+})
+
+describe('runRefine — dispatch subprocess smoke (no cached disposition output)', () => {
+  let runDir
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('emits SPAWN_MANIFEST for the qa-refine-diff agent when evidence changed and no dispositions file exists yet', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-dispatch-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+
+    const jiraContent = '# Jira Issue\n\nsummary'
+    writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`), jiraContent)
+    writeFileSync(join(runDir, 'context', `figma_capture_late_${FEATURE_ID}.md`), 'late figma capture body')
+
+    writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FEATURE_ID }, null, 2))
+    // Prior manifest only knows about the jira file — the figma capture is new evidence.
+    writeFileSync(
+      join(runDir, 'refine_evidence_manifest.json'),
+      JSON.stringify({ hashes: { [`context/jira_issue_${FEATURE_ID}.md`]: hashOf(jiraContent) } }, null, 2),
+    )
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+    })
+
+    expect(result.status).toBe(0)
+    expect(result.stdout).toMatch(/^SPAWN_MANIFEST:/m)
+    const manifestPath = result.stdout.match(/^SPAWN_MANIFEST:\s*(.+)$/m)[1].trim()
+    expect(existsSync(manifestPath)).toBe(true)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(manifest.requests[0].openclaw.agentName).toBe('qa-refine-diff')
+    expect(manifest.requests[0].openclaw.args.task).toContain(join(runDir, 'qa_plan_final.md'))
+    expect(manifest.requests[0].openclaw.args.output_file).toBe(join(runDir, 'refine_dispositions.json'))
+  })
+})
+
+describe('runRefine — add + merge-into apply subprocess smoke (synthetic late-Figma supplement)', () => {
+  let runDir
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('applies a pre-resolved add + merge-into disposition set, archives the baseline, clears figma-pending, and rewrites the evidence manifest', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-apply-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+
+    const jiraContent = '# Jira Issue\n\nsummary'
+    const figmaContent = 'late figma capture: scenario B folds into scenario A; introduces a new sort-reset flow'
+    writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`), jiraContent)
+    writeFileSync(join(runDir, 'context', `figma_capture_late_${FEATURE_ID}.md`), figmaContent)
+
+    writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: FEATURE_ID,
+      provisional: [{ kind: 'figma-pending', created_at: '2026-01-01T00:00:00.000Z' }],
+    }, null, 2))
+    writeFileSync(
+      join(runDir, 'refine_evidence_manifest.json'),
+      JSON.stringify({ hashes: { [`context/jira_issue_${FEATURE_ID}.md`]: hashOf(jiraContent) } }, null, 2),
+    )
+    // Pre-resolved dispositions (as if qa-refine-diff already ran) — resume path,
+    // no dispatch needed. Verbatim baseline titles including the leading <P#> tag
+    // (Task 5.4b convention) per the diff-agent's own verbatim-title contract.
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [
+        { scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'evidence does not touch it' },
+        {
+          scenario_title: '<P2> Existing scenario B',
+          disposition: 'merge-into',
+          target_title: '<P1> Existing scenario A',
+          reason: 'late figma capture shows B folded into A',
+        },
+        {
+          scenario_title: '<P3> New sort-reset scenario from late figma',
+          disposition: 'add',
+          reason: 'new evidence introduces this flow via the late figma capture',
+          category: 'Cat',
+          subcategory: 'Sub',
+          new_matrix: ['Library-Report/authoring'],
+        },
+      ],
+    }, null, 2))
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+    })
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(result.stdout).toMatch(/REFINE_APPLIED/)
+
+    const mergedPlan = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
+    expect(mergedPlan).toContain('<P3> New sort-reset scenario from late figma')
+    expect(mergedPlan).toContain('Applies to: Library-Report/authoring')
+    expect(mergedPlan).not.toContain('<P2> Existing scenario B')
+    expect(mergedPlan).toContain('<P1> Existing scenario A')
+
+    const entries = readdirSync(runDir)
+    expect(entries.some((f) => /^qa_plan_final_pre-refine_.+\.md$/.test(f))).toBe(true)
+    const archivedPlan = readFileSync(join(runDir, entries.find((f) => /^qa_plan_final_pre-refine_.+\.md$/.test(f))), 'utf8')
+    expect(archivedPlan).toBe(BASELINE_PLAN)
+
+    expect(existsSync(join(runDir, 'refine_dispositions.json'))).toBe(false)
+    expect(entries.some((f) => /^refine_dispositions_pre-refine_.+\.json$/.test(f))).toBe(true)
+
+    const manifest = JSON.parse(readFileSync(join(runDir, 'refine_evidence_manifest.json'), 'utf8'))
+    expect(Object.keys(manifest.hashes)).toContain(`context/figma_capture_late_${FEATURE_ID}.md`)
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.provisional).toEqual([])
+
+    expect(existsSync(join(runDir, 'qa_plan_final.xmindmark'))).toBe(true)
+    expect(readFileSync(join(runDir, 'qa_plan_final.xmindmark'), 'utf8').length).toBeGreaterThan(0)
+  })
+})
+
+// Fix round 1, Finding 2: runRefine's apply gate called validateDraftCoveragePreservation
+// but never validateJourneySynthesisTablePreservation, which spec §4 explicitly pairs with
+// it (both accept the auditSidecar since Task 3.2, mirroring postValidatePhase5a/5b/6). A
+// supersede on a scenario a Journey Synthesis Table chain references verbatim left a stale
+// chain reference silently on disk — editScenarioBlocks never touches the JST section text.
+describe('runRefine — journey synthesis table preservation gate (Finding 2)', () => {
+  let runDir
+  const JST_FEATURE_ID = 'BCIN-9210'
+  const BASELINE_WITH_JST = [
+    'Plan',
+    '',
+    '- Cat',
+    '    - Sub',
+    '        * <P1> Scenario A',
+    '            - step one',
+    '        * <P2> Scenario B',
+    '            - step one',
+    '',
+    '- Platform',
+    '    * Workstation',
+    '',
+    '## Journey Synthesis Table',
+    '',
+    '| journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| Sample journey | Scenario A → Scenario B | — | — | jira.md | — |',
+  ].join('\n')
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('fails the refine apply gate when a supersede leaves a stale Journey Synthesis Table chain reference', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-jst-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+
+    writeFileSync(join(runDir, 'context', `jira_issue_${JST_FEATURE_ID}.md`), '# Jira Issue\n\nsummary')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_WITH_JST)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: JST_FEATURE_ID }, null, 2))
+    // No refine_evidence_manifest.json — prevManifest defaults to {hashes:{}}, so the new
+    // jira context file counts as changed evidence and the run is never treated as a no-op.
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [
+        { scenario_title: '<P1> Scenario A', disposition: 'no-change', reason: 'evidence does not touch it' },
+        {
+          scenario_title: '<P2> Scenario B',
+          disposition: 'supersede',
+          target_title: '<P1> Scenario A',
+          reason: 'differently scoped now per new evidence',
+        },
+      ],
+    }, null, 2))
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, JST_FEATURE_ID, runDir], {
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+    })
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).not.toBe(0)
+    const combined = `${result.stdout}${result.stderr}`
+    expect(combined).toMatch(/REFINE_VALIDATION_FAILED/)
+    expect(combined).toMatch(/stale chain reference/)
+    // The journey check runs before the commit phase (archive/rewrite) — the baseline must
+    // be left untouched on disk when the gate fails.
+    expect(readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')).toBe(BASELINE_WITH_JST)
+  })
+})
+
+// Fix round 1, Finding 3(a) / superseded by Task 5.5b: the spine-refresh leg is now
+// built (refine.spineResolve.test.mjs covers dispatch/resume/degraded/no-op), but
+// when there is NO prior coverage_spine.json to refresh (phase 2.5 never ran for
+// this run dir — the case this fixture exercises), resolveRefineSpine has nothing to
+// resolve and refine still surfaces the stale-spine warning rather than silently
+// proceeding on an undefined spine.
+//
+// Fix round 1, Finding 2: this is the BOOTSTRAP case — no coverage_spine.json has EVER
+// existed for this run dir. The message used to reuse the degraded-case wording ("check
+// coverage_spine.json / refine_spine_resolution.json and re-run --refine"), which loops
+// forever since --refine never bootstraps a spine. Pinned here to the corrected,
+// bootstrap-specific remediation (buildRefineSpineStaleMessage('absent') — unit-pinned
+// directly in refine.spineStaleMessage.test.mjs); the degraded-case wording is pinned
+// separately in refine.spineResolve.test.mjs's "degraded" subprocess test.
+describe('runRefine — spine-refresh warning when no prior spine exists to refresh (Finding 3a / Task 5.5b; message split by Finding 2)', () => {
+  let runDir
+  const SPINE_FEATURE_ID = 'BCIN-9311'
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('prints the bootstrap-specific REFINE_SPINE_STALE (never "re-run --refine") once new evidence is confirmed, ahead of applying dispositions', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-spine-stale-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+
+    writeFileSync(join(runDir, 'context', `jira_issue_${SPINE_FEATURE_ID}.md`), '# Jira Issue\n\nsummary')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: SPINE_FEATURE_ID }, null, 2))
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [
+        { scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'evidence does not touch it' },
+        { scenario_title: '<P2> Existing scenario B', disposition: 'no-change', reason: 'evidence does not touch it' },
+      ],
+    }, null, 2))
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, SPINE_FEATURE_ID, runDir], {
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+    })
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(result.stdout).toMatch(
+      /REFINE_SPINE_STALE: no coverage_spine\.json exists for this run — refine proceeds without spine dimensions; to add them, run the phase pipeline \(phase 2\.5\) for this feature first/,
+    )
+    expect(result.stdout).not.toMatch(/re-run --refine/)
+  })
+})

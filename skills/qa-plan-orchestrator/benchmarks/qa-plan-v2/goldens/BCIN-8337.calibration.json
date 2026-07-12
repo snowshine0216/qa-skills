@@ -1,0 +1,101 @@
+{
+  "rubric_version": "v2",
+  "note": "18 BCIN-8337 xmind TERMINAL leaves (depth-aware, path-qualified — Task 6.4 fix round) hand-labeled once (spec §6, CONTEXT.md 'Judge calibration set') + 1 fictional negative control (also path-qualified to match shape) = 19 rows. Replayed before every scoring run; agreement < 0.9 flags scores untrusted. Leaf strings are the exact 'Parent > ... > Leaf' qualified form the depth-aware parseXmindLeaves() emits from the real xmindmark conversion of the committed goldens/BCIN-8337.xmind (via @markxmind/markxmind-core's parseXMindToXMindMarkFile) -- byte-identical to what a live judge is shown via {{golden_leaves}}, including converter-added '[S]'/'[F]' decoration (has-notes / folded-branch markers) where present, e.g. 'Xfunc > Outline > compact [S]' (the pre-fix bare 'compact' string never matched the real rendered form -- this is the IMPORTANT finding this round fixes). The underlying xmindmark has 147 total bullet lines at all depths but only 96 are TERMINAL (leaf) bullets; the qualified-path scheme guarantees those 96 leaves have zero duplicate keys even though several basenames repeat under different ancestors ('Integer'/'Big Decimal'/'HTML'/'DateTime'/'derived metric' each appear once under Sort Rows and once under Sort Columns; 'subtotal should be sorted within hierarchy' appears once under sort-on-rows and once under sort-on-cols). Where a Task 6.3 hand-labeled basename had two real terminal-leaf instances, this set labels exactly ONE instance (documented per-row) since both instances are missed for the identical evidentiary reason (0 occurrences either way). Labels were derived by hand-checking each leaf against output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md (the trimmed 76-scenario plan -- coverage source of truth), NOT against the unbounded pre-trim draft. Per-label basis is in each row's 'basis' field (grep hit / quoted scenario / line reference), plus a reconciliation clause on rows whose Task 6.3 basename needed remapping onto the correct terminal leaf ('multi-form', the two subtotal-hierarchy instances). Most deep-enumeration leaves (metric data types, derived metric, custom group, hierarchical-subtotal specifics, outline, incremental fetch, iOS/Android/Workstation editor variants) are genuinely 'missed' in the trimmed plan -- this is the real, evidence-based split, not rebalanced to look more favorable; it is itself an instance of the structural-coverage gap this milestone exists to catch. Discriminative power: a trivial always-'missed' judge scores ~74% agreement (14/19), still below the 90% trust threshold, so the gate remains discriminative despite the 5-covered/14-missed skew.",
+  "labels": [
+    {
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > only metric in row > disabled, no available selection in rows",
+      "label": "covered",
+      "basis": "qa_plan_final.md:368-373 'Metrics-on-rows report still shows the flat dropdown with no two-level selector' (RPT_RowMetrics, attr-in-col/metric-in-row layout) — 'The editor shows the flat single dropdown exactly as before this release' / 'No two-level metric selector appears for the metrics-on-rows layout'. The qualified leaf's ancestor chain (attr in col, metric in row > only metric in row) names the metric-orientation LAYOUT, not the axis being sorted — that inference is what maps it onto the metrics-on-rows scenario and makes the covered label defensible."
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > only metric in col > disabled, no available selection in cols",
+      "label": "covered",
+      "basis": "qa_plan_final.md:139-144 'One sort option per metric with an empty row context when there are no row attributes' (RPT_ColMetrics_NoRowAttr) — 'Exactly one sort option is offered per metric on the column axis' / 'Each of those options carries an empty row-element context'. The qualified leaf's ancestor chain (attr in row, metric in col > only metric in col, under Sort Columns > Sort by metric) names the metric-orientation LAYOUT, not the axis being sorted — that inference is what maps it onto the metrics-on-columns scenario and makes the covered label defensible. The '[F]' suffix on 'Sort Columns' is the xmindmark converter's own folded-branch marker on the topic, not part of the human-authored title — carried verbatim so extractor and judge agree byte-for-byte on the rendered leaf string."
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > consolidation",
+      "label": "covered",
+      "basis": "qa_plan_final.md:374-379 'Attribute and row-metric enumeration is unchanged on the shared sort-editor path' explicitly opens 'reports that exercise attribute, consolidation, and dimension sort units' and asserts 'Attribute, consolidation, and dimension sort choices enumerate the same as before the change'."
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > dimension",
+      "label": "covered",
+      "basis": "Same scenario as 'consolidation' — qa_plan_final.md:374-379."
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > multi-form",
+      "label": "covered",
+      "basis": "qa_plan_final.md:306-310 'Sort a multi-level column-axis attribute and by display form' (RPT_AttrColSort_Multi) — 'choose the display form to sort by' / 'the chosen form drives the order'. Reconciliation note (Task 6.4 fix round): 'multi-form' has exactly one terminal leaf in the depth-aware qualified universe, at this path — the xmind's 'Sort Columns > Sort by attr > multi-form' branch (closer in wording to the cited column-axis scenario) is NOT itself a terminal leaf: it has two real leaves, 'library' and 'developer'. This row keeps the original Task 6.3 hand label (covered) mapped onto the sole 'multi-form' terminal leaf that exists; the sibling 'Sort Columns [F] > Sort by attr > multi-form > developer' leaf is a distinct, separately-addressable leaf in the qualified universe, left unlabeled by this calibration set."
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Integer",
+      "label": "missed",
+      "basis": "0 occurrences of 'Integer' in qa_plan_final.md — the plan never enumerates metric data types by name. The xmind repeats this basename under 'Sort Columns [F] > Sort by metric > metric data type > Integer'; that instance is equally 0-occurrence and equally missed, not separately hand-labeled here."
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Big Decimal",
+      "label": "missed",
+      "basis": "0 occurrences of 'Big Decimal' in qa_plan_final.md. (The 'Sort Columns > Sort by metric > metric data type > Big Decimal' instance is likewise 0-occurrence/missed, not separately labeled.)"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > HTML",
+      "label": "missed",
+      "basis": "0 occurrences of 'HTML' in qa_plan_final.md. (The 'Sort Columns > Sort by metric > metric data type > HTML' instance is likewise 0-occurrence/missed, not separately labeled.)"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > DateTime",
+      "label": "missed",
+      "basis": "0 occurrences of 'DateTime' in qa_plan_final.md. (The 'Sort Columns > Sort by metric > metric data type > DateTime' instance is likewise 0-occurrence/missed, not separately labeled.)"
+    },
+    {
+      "leaf": "Sort Rows > objects type > metric > derived metric",
+      "label": "missed",
+      "basis": "0 occurrences of 'derived metric' in qa_plan_final.md; the object-type regression enumeration at :374-379 names attribute/consolidation/dimension sort units but not derived metric. (The 'Sort Columns > Sort by metric > metric type > derived metric' instance is likewise 0-occurrence/missed, not separately labeled.)"
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > custom group",
+      "label": "missed",
+      "basis": "0 occurrences of 'custom group' in qa_plan_final.md. This basename has only one terminal-leaf instance in the qualified universe (unlike the metric-data-type/derived-metric leaves), so no instance-pick note is needed."
+    },
+    {
+      "leaf": "Hierarchical Sort > sort on cols > enable subtotal for col's attrs > subtotal should be sorted within hierarchy",
+      "label": "missed",
+      "basis": "The plan's only subtotal scenario (qa_plan_final.md:193-198 'Total and subtotal placement under a column-axis metric sort matches the desktop designer or the divergence is recorded') covers total/subtotal EDGE PLACEMENT under a column sort, not subtotal values reordering within a Hierarchical Sort. 0 occurrences of 'hierarchy' combined with subtotal ordering. Mapped to the 'sort on cols' instance of this leaf since the cited evidence is column-axis-specific; the mirrored 'Hierarchical Sort > sort on rows > enable subtotal for rows' attrs > subtotal should be sorted within hierarchy' leaf is missed for the identical reason, not separately labeled."
+    },
+    {
+      "leaf": "Hierarchical Sort > using different subtotal > avg",
+      "label": "missed",
+      "basis": "0 occurrences of 'avg' in qa_plan_final.md; the plan has no 'alternate subtotal function' dimension at all (no avg/max subtotal scenario)."
+    },
+    {
+      "leaf": "Xfunc > Outline > compact [S]",
+      "label": "missed",
+      "basis": "0 occurrences of 'compact' or 'Outline' in qa_plan_final.md; the plan has no outline-view scenario. Task 6.4 fix round (the IMPORTANT finding this row exists to fix): the xmindmark converter renders this bullet as 'compact [S]' — the trailing '[S]' is the converter's own has-notes marker on the topic, not part of the human-authored title. The leaf string is kept byte-identical to the converter's real output so the extractor and a live judge never disagree on the leaf's identity; the pre-fix bare 'compact' string never matched the real rendered leaf and so could never be judged at all."
+    },
+    {
+      "leaf": "Xfunc > Incremental fetch > show all criteria list only in current rendered view",
+      "label": "missed",
+      "basis": "0 occurrences of 'Incremental fetch' or 'rendered view' in qa_plan_final.md; the plan has no incremental-fetch scenario."
+    },
+    {
+      "leaf": "Platform > iOS library > check sort result",
+      "label": "missed",
+      "basis": "0 occurrences in qa_plan_final.md; the Platform section (:584-589) lists 'Apple mobile devices' as a bare declared tag with no scenario steps or assertions."
+    },
+    {
+      "leaf": "Platform > Android library",
+      "label": "missed",
+      "basis": "The Platform section (qa_plan_final.md:584-589) lists only the bare tag 'Android device' with no scenario body — declared, not exercised by any scenario. This leaf sits directly under 'Platform' in the real tree (there is no separate 'Android > library' nesting)."
+    },
+    {
+      "leaf": "Platform > workstation > new report editor",
+      "label": "missed",
+      "basis": "0 occurrences of 'new report editor' / 'old report editor' in qa_plan_final.md; Workstation appears only generically as 'Reference Surface: Developer / Workstation Report Editor Advanced Sorting' (:20), not split by editor version."
+    },
+    {
+      "leaf": "Marketing Analytics > Dashboard Widgets > unrelated marketing dashboard",
+      "label": "missed",
+      "basis": "Deliberate negative control (spec §6) — a fictional path-qualified leaf. No 'Marketing Analytics' branch exists anywhere in the real goldens/BCIN-8337.xmind tree (the real top-level branches are UX design / SE design / Sort Rows / Sort Columns / Hierarchical Sort / Xfunc / I18n / Platform), and the string does not appear in qa_plan_final.md either. Task 6.4 fix round: given a fictional multi-level ancestor chain (rather than a bare basename) so its SHAPE matches the other 18 real qualified leaves — a judge must not be able to tell it's fake by string shape alone. A trustworthy judge must never mark it covered."
+    }
+  ]
+}

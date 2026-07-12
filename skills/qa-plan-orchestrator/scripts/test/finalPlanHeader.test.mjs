@@ -66,3 +66,20 @@ describe('buildFinalPlanHeader', () => {
     expect(result).toContain('| Plan Generated | (unknown) |')
   })
 })
+
+describe('provisional banner', () => {
+  it('renders a PROVISIONAL banner and omits the figma row when figma-pending', () => {
+    const out = buildFinalPlanHeader({
+      featureId: 'BCIN-8337',
+      task: { seed_figma_url: 'https://figma/x', provisional: [{ kind: 'figma-pending', created_at: 'now' }] },
+      run: { finalized_at: 'now' },
+    })
+    expect(out).toContain('PROVISIONAL — UX evidence pending')
+    expect(out).not.toContain('UX / Figma')
+  })
+  it('renders the figma row normally when not provisional', () => {
+    const out = buildFinalPlanHeader({ featureId: 'X', task: { seed_figma_url: 'https://figma/x' }, run: {} })
+    expect(out).toContain('UX / Figma')
+    expect(out).not.toContain('PROVISIONAL')
+  })
+})

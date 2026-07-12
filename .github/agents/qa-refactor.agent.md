@@ -35,7 +35,8 @@ Your task prompt names absolute paths for:
    - Missing Out-of-Scope rationale: add a row to `## Out of Scope / Assumptions`.
 5. Self-check: every rewrite request listed in the review notes is reflected in the new draft.
 6. Write the revised draft to `output_draft_path`. Do NOT modify any other artifact (review_notes, review_delta, coverage ledger, etc.) — those are owned by the reviewer / orchestrator.
-7. Emit a short `## Refactor Summary` (one bullet per applied fix) to your output_file so the orchestrator can confirm the round completed.
+7. **Coverage-preservation audit sidecar**: if your rewrite REMOVES any prior scenario (present in `current_draft_path`, absent from `output_draft_path`), you MUST also write `coverage_preservation_audit_<phase>_r<N>.json` in the run directory (the directory containing `drafts/` — NOT inside `drafts/`) with `{ round: N, removed: [{ removed_title, disposition, target_title, reason }] }`. Derive `<phase>` and `<N>` from `output_draft_path` — e.g. `drafts/qa_plan_phase5a_r2.md` → `coverage_preservation_audit_phase5a_r2.json`. `disposition ∈ {merged-into, superseded-by, out-of-scope}`; `target_title` is the surviving scenario's title for `merged-into`/`superseded-by` and MUST be `null` for `out-of-scope`. Every removed scenario gets its own entry with a non-empty `reason`. Silent removal (no audit entry, or a malformed entry) fails validation.
+8. Emit a short `## Refactor Summary` (one bullet per applied fix) to your output_file so the orchestrator can confirm the round completed.
 
 # What NOT to do
 
@@ -47,6 +48,7 @@ Your task prompt names absolute paths for:
 # Output contract
 
 - Write the revised draft to `output_draft_path` (UTF-8 markdown).
+- When the rewrite removes any prior scenario, write `coverage_preservation_audit_<phase>_r<N>.json` in the run directory (see step 7 above). Omit this file entirely when no scenario was removed.
 - Write a short refactor summary to `output_file`:
 
   ```

@@ -25,6 +25,9 @@ Stub sections may contain only sub-item labels without `<P1>/<P2>` scenario chai
 Evidence-backed expansion into full scenarios is preferred when evidence is available,
 but a stub is sufficient when evidence does not cover the area.
 
+When evidence does not cover a checklist area, collapse the stub to a single
+`not applicable — <reason>` line rather than an empty scenario stub.
+
 ```
 - Platform
     * Workstation

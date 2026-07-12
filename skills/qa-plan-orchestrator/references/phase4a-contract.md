@@ -24,9 +24,11 @@ Do not introduce canonical top-layer grouping in this phase.
 
 - H1 title plus `| Field | Value |` metadata table (NOT a bulleted header — bullets are parsed as orphan subcategories and fail validation)
 - `## Pre-Requisites` section with each `### …` subsection containing a markdown table (NOT a bulleted list)
+- `## Common Setup` section (own top-level heading, immediately after `## Pre-Requisites`) when two or more scenarios share an identical preamble — see [Common Setup Grammar](#common-setup-grammar) below
 - central topic
 - subcategory
 - scenario
+- an `Applies to:` first leaf line per scenario, selecting Surface-coordinate/mode pairs VERBATIM from `platform_matrix` — see [Surface×mode Matrix](#surfacexmode-matrix-and-roll-up-ban) below
 - atomic action chain
 - observable verification leaves
 
@@ -39,6 +41,47 @@ Do not introduce canonical top-layer grouping in this phase.
 - bulleted metadata header (`- Feature: …`) — must be a `| Field | Value |` table
 - bulleted Pre-Requisites entries — each subsection must contain a markdown table
 - trailing `## Final Self-Check` / `## Self-Check` / `## Pre-Flight Check` sections leaked from the agent's pre-flight checklist — the validator strips them, but the canonical draft contains only QA plan content
+- roll-up scenarios that summarize cross-surface behavior in prose instead of an `Applies to:` matrix line (e.g. "behaves consistently across surfaces", "renders on every surface it was saved on") — see [Surface×mode Matrix](#surfacexmode-matrix-and-roll-up-ban) below
+- an empty `## Common Setup` block — a `### CS-N` heading with zero indented steps beneath it
+
+## Surface×mode Matrix and Roll-Up Ban
+
+Every scenario states its behavior ONCE. The scenario's first leaf line — immediately under the scenario bullet, before the atomic action chain — declares where it must pass:
+
+```
+* <P1> Sort control renders the selected column indicator
+    - Applies to: Library-Report/authoring; Workstation-Report/authoring
+        - Open a report with an active sort and inspect the column header
+            - The sort indicator icon matches the active sort direction
+```
+
+Each `<Surface-coordinate>/<mode>` pair on the `Applies to:` line MUST be copied VERBATIM from this run's `coverage_spine.json` `platform_matrix` array (`{token, modes, def}` entries, sourced from `references/surface-coordinates.md` by the Phase 2.5 spine resolver) — the drafter SELECTS from the per-run menu, never invents a token or a mode. See `references/surface-coordinates.md` for the token grammar and the seeded registry.
+
+**The matrix IS the roll-up.** A scenario that lists `Library-Report/authoring; Workstation-Report/authoring; iOS-Dashboard/consumption` on one `Applies to:` line already asserts the behavior across all three coordinates — a *separate* scenario summarizing that same claim in prose ("behaves consistently across surfaces", "renders on every surface it was saved on") is redundant and BANNED. Fold any such roll-up scenario's coordinates into the `Applies to:` line of the scenario(s) it was summarizing, then delete it.
+
+## Common Setup Grammar
+
+When two or more scenarios share an identical sign-in / open / navigate-to preamble, factor it into a `## Common Setup` section rather than restating it per scenario. This grammar is parsed verbatim by `skills/qa-browser-test/scripts/lib/commonSetup.mjs` (Task 2.2b) — the authoring contract and the consumer parser are the same source of truth:
+
+```
+## Pre-Requisites
+
+...
+
+## Common Setup
+
+### CS-1
+    - Sign in as USR_Author with ENV_Default
+    - Navigate to the target dashboard
+### CS-2
+    - Open the target dashboard in edit mode
+```
+
+- `## Common Setup` is its own top-level heading, placed immediately after `## Pre-Requisites` and before the first canonical/subcategory bullet.
+- Each `### CS-N` sub-heading is followed by one or more INDENTED bullet steps (at least one leading space — a flush-left bullet ends the section).
+- CS steps carry **action text only** — the grammar has no per-step expected-result slot. Do not add an "Expected:" line under a CS step.
+- **An empty CS block is FORBIDDEN.** A `### CS-N` heading with zero indented steps beneath it is an authoring error: the resolver silently drops every scenario step that references it, so the setup never runs and the failure is invisible downstream. Every declared `CS-N` MUST carry at least one step.
+- A scenario step references a block instead of restating it: `- From Common Setup CS-1` (optionally with trailing action text on the same step, e.g. `- From Common Setup CS-1, then click Edit`).
 
 ## Implementation-Heavy Wording Rules
 

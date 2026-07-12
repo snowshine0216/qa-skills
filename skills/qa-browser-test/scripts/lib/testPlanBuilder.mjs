@@ -10,18 +10,72 @@
 import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { isSubObjectV1, parseMatrix } from './subObjectV1.mjs'
+import { expandMatrix } from './matrixExpansion.mjs'
+import { resolveCommonSetupRefs } from './commonSetup.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
-// Pure: format scenario summary for the prompt
-function formatScenarioSummary(scenario) {
-  const stepsText = scenario.steps
+// Pure: render a scenario's `Applies to:` matrix, expanded into per-surface
+// execution units, as context lines. Returns '' for scenarios with no matrix
+// (expandMatrix's single default unit has surface: null) — additive, no change
+// to legacy scenario summaries.
+function formatExecutionUnitsLine(scenario) {
+  const units = expandMatrix(scenario)
+  if (units.length === 1 && units[0].surface === null) return ''
+  const rows = units.map((u) => `  - ${u.surface}/${u.mode} → ${u.execution}`).join('\n')
+  return `\nExecution units (Applies to: matrix, expanded):\n${rows}`
+}
+
+// Pure: render unresolved Common Setup reference warnings (Task 2.2b — no
+// silent degrade: an unknown `From Common Setup CS-N` ref keeps its step
+// verbatim in the Steps list above AND must surface here, visibly, so the
+// planner and reviewers see it instead of silently losing the reference).
+function formatCommonSetupWarnings(warnings) {
+  if (!warnings || warnings.length === 0) return ''
+  const lines = warnings
+    .map((w) => `  ⚠️ Unresolved Common Setup reference ${w.ref} — step kept verbatim: "${w.action}"`)
+    .join('\n')
+  return `\n${lines}`
+}
+
+// Pure: format scenario summary for the prompt. Common Setup refs
+// (`From Common Setup CS-1 …`) are resolved to their concrete steps here —
+// at expansion time, before the prompt template renders — so the
+// qa-test-planner subagent never sees an unresolved reference (Task 2.2b).
+function formatScenarioSummary(scenario, commonSetupBlocks) {
+  const { steps, warnings } = resolveCommonSetupRefs(scenario.steps, commonSetupBlocks)
+  const stepsText = steps
     .map((s, i) => `  ${i + 1}. ${s.action}${s.expected ? ` → ${s.expected}` : ''}`)
     .join('\n')
   return `### ${scenario.id}: ${scenario.title} (${scenario.priority})
 Category: ${scenario.category} > ${scenario.subcategory}
 Steps:
-${stepsText}`
+${stepsText}${formatCommonSetupWarnings(warnings)}${formatExecutionUnitsLine(scenario)}`
+}
+
+// Pure: collect every manual execution unit across all scenarios (ADR 0015 /
+// CONTEXT.md "Manual execution unit") — one row per {scenario, surface, mode}
+// whose platform is outside the browser-executable allowlist.
+function collectManualUnits(scenarios) {
+  return scenarios.flatMap((scenario) => expandMatrix(scenario)
+    .filter((unit) => unit.execution === 'manual')
+    .map((unit) => ({ scenarioId: scenario.id, scenarioTitle: scenario.title, surface: unit.surface, mode: unit.mode })))
+}
+
+// Pure: render the `## Manual Execution` section for test_progress.md. Always
+// present (mirrors the Standalone Files / Strategy Objects empty-state
+// pattern) so manual units are visible and counted even when there are none.
+// These rows are deliberately NOT `### scenario-NN` blocks — the planner must
+// never dispatch them to a browser lane (spec §3, CONTEXT.md "Manual execution unit").
+function formatManualExecutionSection(scenarios) {
+  const rows = collectManualUnits(scenarios)
+  if (rows.length === 0) return '## Manual Execution\n\n(none)\n'
+  const tableRows = rows.map((r) => `| ${r.scenarioId} — ${r.scenarioTitle} | ${r.surface} | ${r.mode} | execution: manual |`)
+  const note = '*These units are outside the browser-executable platform allowlist. They are ' +
+    'visible and counted in coverage accounting but must never be written as `### scenario-NN` ' +
+    'entries or dispatched to a browser lane — they are tested manually.*'
+  return ['## Manual Execution', '', '| Scenario | Surface | Mode | Execution |', '| --- | --- | --- | --- |',
+    ...tableRows, '', note].join('\n')
 }
 
 // Pure: format a matrix (sub-object-v1) objects_to_create as a DB1 build inventory.
@@ -197,9 +251,9 @@ function scenarioTemplate(envInfo) {
 // Pure: build the mandatory-rule text about env slot references.
 function envSlotRule(envInfo) {
   if (!envInfo?.envs) {
-    return '6. The **Uses:** line after each **Status:** lists which prerequisite names that scenario needs.'
+    return '7. The **Uses:** line after each **Status:** lists which prerequisite names that scenario needs.'
   }
-  return `6. The **Uses:** block after each **Status:** lists every \`(role, url_slot, user_slot)\` pair that scenario touches.
+  return `7. The **Uses:** block after each **Status:** lists every \`(role, url_slot, user_slot)\` pair that scenario touches.
    - One bullet per triple: \`- <role>.<url_slot> + <role>.<user_slot>    (reason)\`.
    - Every step that opens a URL must use \`{role.slot.url}\` placeholder (e.g. \`{library.default.url}\`).
    - Every step that logs in as a specific user must use \`{role.slot.user}\` placeholder (e.g. \`{library.admin.user}\`).
@@ -239,7 +293,7 @@ export function buildTestPlanPrompt(parsedPlan, envInfo, opts = {}, objectsToCre
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
 
-  const scenarioSummaries = parsedPlan.scenarios.map(formatScenarioSummary).join('\n\n')
+  const scenarioSummaries = parsedPlan.scenarios.map((s) => formatScenarioSummary(s, parsedPlan.commonSetup)).join('\n\n')
   const scenarioCount = parsedPlan.scenarios.length
   const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
 
@@ -260,6 +314,7 @@ export function buildTestPlanPrompt(parsedPlan, envInfo, opts = {}, objectsToCre
    ### Strategy Objects
    (none)
    \`\`\``
+  const manualExecutionSection = formatManualExecutionSection(parsedPlan.scenarios)
 
   return `You are a QA test plan builder. Convert the QA plan below into a browser-executable test plan written as test_progress.md.
 
@@ -293,6 +348,8 @@ ${prerequisitesTemplate}
 ## Scenarios
 
 ${scenarioTemplate(envInfo)}
+
+${manualExecutionSection}
 \`\`\`
 
 ## MANDATORY RULES
@@ -302,6 +359,7 @@ ${mandatoryPrereqRule}
 3. **Section anchors** must be present and stable. The \`<!-- sid: scenario-NN -->\` comment placed immediately above each scenario header is the stable machine key — do not change its value once set. The \`### scenario-NN —\`, \`**Status:**\`, and \`| Name |\` patterns are also load-bearing and must not change format.
 4. **Scenario count**: you MUST write exactly ${scenarioCount} scenario sections.
 5. **Natural language steps**: write each step as a human instruction, not a CLI command.
+6. **Manual Execution section** — copy the \`## Manual Execution\` block from the template above verbatim (unchanged) into your output. Its rows are non-browser-platform execution units (\`execution: manual\`, expanded from each scenario's \`Applies to:\` matrix — see "Execution units" under the scenarios above). They must NEVER be written as \`### scenario-NN\` dispatchable entries and must never be dispatched to a browser lane.
 ${envSlotRule(envInfo)}
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
@@ -334,13 +392,14 @@ export function buildRewritePrompt(parsedPlan, envInfo, feedback, opts = {}, obj
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
 
-  const scenarioSummaries = parsedPlan.scenarios.map(formatScenarioSummary).join('\n\n')
+  const scenarioSummaries = parsedPlan.scenarios.map((s) => formatScenarioSummary(s, parsedPlan.commonSetup)).join('\n\n')
   const scenarioCount = parsedPlan.scenarios.length
   const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
 
   const objectsSection = objectsToCreate ? `\n${formatObjectsContext(objectsToCreate)}\n` : ''
   const envBlock = envInfo?.envs ? formatEnvPoolContext(envInfo) : formatLegacyEnvBlock(envInfo)
   const projectLine = envInfo?.project ? `\n- Project: ${envInfo.project}` : ''
+  const manualExecutionSection = formatManualExecutionSection(parsedPlan.scenarios)
 
   return `You are REWRITING a QA test plan that failed review. Fix the issues identified below.
 
@@ -360,11 +419,13 @@ ${objectsSection}## Previous Review Feedback
 
 ${feedback}
 
+${manualExecutionSection}
+
 ## Instructions
 
 Address every failing criterion from the review feedback above. You MUST write exactly ${scenarioCount} scenario sections.
 
-Use the same test_progress.md structure as the original request. Every step that references a file/object must use the EXACT name from the Dependencies section.
+Use the same test_progress.md structure as the original request. Every step that references a file/object must use the EXACT name from the Dependencies section. Copy the \`## Manual Execution\` block above verbatim — its rows (\`execution: manual\`) must never be written as \`### scenario-NN\` entries or dispatched to a browser lane.
 ${envInfo?.envs ? `\n${envSlotRule(envInfo)}\n` : ''}
 Write your output to ${outputFile}. The directory already exists; do not create it.
 `

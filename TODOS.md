@@ -1,5 +1,9 @@
 # TODOS
 
+## Followups
+
+- [ ] **qa-plan-orchestrator structural-coverage: run the live golden-oracle acceptance evaluation (spec §6).** Regenerate the BCIN-8337 plan through the new pipeline with live agents, then run the eval harness's `--golden-oracle BCIN-8337` scoring with a real judge (not `LLM_GRADER_BRIDGE=stub`) to fill the pending acceptance numbers in `docs/2026-07-11-qa-plan-structural-coverage/items/001-implementation-summary.md`: spine-dimension recall on the previously-missing branches, duplicate rate < 5% (was ~25%), comparable-or-smaller size, and `--refine`-with-late-Figma producing zero new duplicates. (v0.15.32.0; tracked from Task 6.5's review.)
+
 ## fix-tracker — release-line alias table follow-ups (v0.15.31.3)
 
 ### Guard against ambiguous reverse-alias lookups
@@ -867,3 +871,27 @@ merge; see `docs/2026-06-29-qa-reverification-report/items/001-review.md`):
 **Effort:** S
 **Priority:** P1
 **Depends on:** None
+
+## qa-plan-orchestrator Surface-coordinate vocabulary — adversarial review follow-up (v0.15.31.14, design-only)
+
+### Guard stray-`/` in Surface-coordinate tokens outside the phase-6 gate
+
+**What:** The phase-6 QPO validator is the only place that checks `Applies to:` tokens against the
+`platform_matrix` menu. `parseQaPlan.mjs` is deliberately vocabulary-agnostic and splits each pair on
+the single `/`. A hand-edited `qa_plan_final.md`, a `--refine` path, or a novel/provisional token that
+smuggles a stray `/` inside the surface segment would mis-split (`{surface, mode}` lands wrong) and
+reach qa-test-planner without ever passing the phase-6 guard.
+
+**Why:** Adversarial review of the Surface-coordinate vocabulary redesign (ADR 0015 ship, v0.15.31.14,
+verdict RISKS). The token grammar reserves `/` for the mode separator and forbids it inside a token, but
+nothing *enforces* that on the parse/expansion path outside QPO. Currently design-only (no runtime code),
+so this is a build-time contract to honor when the parser/planner extension is implemented.
+
+**Fix:** When `parseQaPlan.mjs` gains the `Applies to:` matrix extension, reject or flag a pair whose
+surface segment still contains `/` (more than one `/` in the pair), and have qa-test-planner treat a
+malformed token as a hard error rather than silently mis-expanding. Add a parser test for the stray-`/`
+case.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** Surface-coordinate vocabulary implemented (spec §2–§3; ADR 0015) — currently design-only

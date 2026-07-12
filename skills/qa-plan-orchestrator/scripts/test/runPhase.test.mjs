@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   applyEvalFixtureIssueFilter,
+  countLedgerRows,
   handleWikiInjectionResult,
   isPhase3ResumeAfterDispatch,
   logBypassEntries,
@@ -302,6 +303,29 @@ describe('writeXmindmarkCompanion', () => {
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('countLedgerRows', () => {
+  it('counts only real 5-cell scenario rows, excluding stray short lines (mirrors extractScenarioRows minCells=5)', () => {
+    const content = `# Coverage Ledger
+
+## Scenario Mapping Table
+| scenario id | mapped candidate | mapped capability | recommended section | priority |
+| --- | --- | --- | --- | --- |
+| S1 | C1 | Open dashboard | EndToEnd | P1 |
+| S2 | C2 | Save draft | EndToEnd | P1 |
+- note
+| stray | short |
+
+## Coverage Distribution Summary
+- candidate_count: 2
+`
+    // Only S1 and S2 have >= 5 cells; the "- note" bullet (1 cell) and the
+    // 2-cell "| stray | short |" row are stray malformed lines that must
+    // NOT be counted, per extractScenarioRows' minCells=5 filter
+    // (qaPlanValidators.mjs:228-254).
+    expect(countLedgerRows(content)).toBe(2)
   })
 })
 

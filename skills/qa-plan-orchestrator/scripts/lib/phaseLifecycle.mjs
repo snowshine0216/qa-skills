@@ -5,8 +5,10 @@ import { isPhasePast, getNextPhaseRound } from './workflowState.mjs'
 
 const PHASE_TO_GATE = {
   phase0: 'phase_0_runtime_setup',
+  phase0_5: 'phase_0_5_ux_preflight',
   phase1: 'phase_1_evidence_gathering',
   phase2: 'phase_2_artifact_index',
+  phase2_5: 'phase_2_5_coverage_spine',
   phase3: 'phase_3_coverage_mapping',
   phase4a: 'phase_4a_subcategory_draft',
   phase4b: 'phase_4b_top_category_draft',

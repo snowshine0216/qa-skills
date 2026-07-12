@@ -11,7 +11,7 @@ export NVM_DIR="$HOME/.nvm"
 
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--no-xf-audit] [--confluence-url <url>] [--figma-url <url>]
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--no-xf-audit] [--confluence-url <url>] [--figma-url <url>] [--feature-type <type>]
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -20,6 +20,14 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
   --confluence-url <url> Seed Confluence page URL for Phase 0. Sets seed_confluence_url in
                          task.json, which triggers the confluence source-family agent in Phase 1.
   --figma-url <url>      Seed Figma design URL. Sets seed_figma_url in task.json.
+  --allow-provisional-ux Finalize a PROVISIONAL plan when Figma access fails at phase 0.5 (escape hatch).
+  --feature-type <type>  Explicit T0 feature-type declaration for Phase 2.5, e.g. "parity of
+                         Workstation", "enhancement", "new feature". Sets FQPO_FEATURE_TYPE;
+                         auto-decides feature_type and suppresses the T3 nag (ADR 0014).
+
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY>
+
+  --refine <ISSUE_KEY>   Diff the hand-edited qa_plan_final.md against new evidence and merge (idempotent).
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
                    FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
@@ -31,6 +39,25 @@ EOF
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   usage
   exit 0
+fi
+
+# --refine is a VERB, mutually exclusive with the phase pipeline below (spec §5).
+if [[ "${1:-}" == "--refine" ]]; then
+  REFINE_KEY="${2:-}"
+  if [[ -z "${REFINE_KEY}" ]]; then printf 'Error: --refine requires an ISSUE_KEY\n\n' >&2; usage >&2; exit 1; fi
+  REFINE_DIR="${FQPO_RUN_DIR:-$(run_dir "${REFINE_KEY}")}"
+  # Bracket the capture with set +e/-e (mirrors run_phase()'s own convention below):
+  # under `set -Eeuo pipefail`, `out=$(cmd); rc=$?` trips errexit on the ASSIGNMENT
+  # itself when cmd exits non-zero, so bash never reaches `rc=$?` or the `printf` —
+  # HALT_REFINE_PARSE / REFINE_DISPOSITIONS_INVALID / REFINE_APPLY_* would all exit
+  # non-zero with zero output. Always print the captured output before exiting.
+  set +e
+  out=$(node "${SCRIPT_DIR}/lib/refine.mjs" "${REFINE_KEY}" "${REFINE_DIR}" 2>&1)
+  rc=$?
+  set -e
+  printf '%s\n' "${out}"
+  if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then exit 0; fi
+  exit ${rc}
 fi
 
 # Parse args
@@ -62,6 +89,11 @@ while [[ $# -gt 0 ]]; do
         usage >&2
         exit 1
       fi
+      ;;
+    --allow-provisional-ux) export FQPO_ALLOW_PROVISIONAL_UX="true" ;;
+    --feature-type)
+      shift; export FQPO_FEATURE_TYPE="${1:-}"
+      if [[ -z "${FQPO_FEATURE_TYPE}" ]]; then printf 'Error: --feature-type requires a value\n\n' >&2; usage >&2; exit 1; fi
       ;;
     --*)
       printf 'Unknown option: %s\n\n' "${1}" >&2
@@ -145,11 +177,17 @@ run_phase() {
 log_info "--- Phase 0: Runtime Setup ---"
 run_phase phase0
 
+log_info "--- Phase 0.5: UX Evidence Preflight Gate ---"
+run_phase phase0_5
+
 log_info "--- Phase 1: Evidence Gathering ---"
 run_phase phase1
 
 log_info "--- Phase 2: Artifact Index ---"
 run_phase phase2
+
+log_info "--- Phase 2.5: Coverage Spine Resolver ---"
+run_phase phase2_5
 
 log_info "--- Phase 3: Coverage Mapping ---"
 run_phase phase3

@@ -77,3 +77,15 @@ two flat prerequisite tables, the run is a matrix run. In that case:
   `c1p2-copy-to`, `c7p1-copy-group`).
 - The **Uses:** line references the page's object ids and names.
 - Keep `### scenario-…`/`**Status:**`/`**Uses:**`/`**Steps:**` anchors stable.
+
+## Manual Execution awareness
+
+The prompt's `## Manual Execution` block (rows marked `execution: manual`) lists scenario ×
+surface/mode combinations outside the browser-executable platform allowlist (ADR 0015). Copy that
+block into `test_progress.md` **verbatim, unchanged**. These rows describe execution units that
+must NEVER become `### scenario-NN` entries and must NEVER be dispatched to a browser lane — they
+are tested manually, outside this pipeline. They still count toward coverage but are not part of
+the `## Scenarios` section.
+
+Common Setup references (`From Common Setup CS-1 …`) in scenario steps are already resolved to
+their concrete steps before you receive this prompt — you will never see an unresolved reference.

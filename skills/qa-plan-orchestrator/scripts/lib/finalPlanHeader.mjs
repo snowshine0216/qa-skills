@@ -34,7 +34,10 @@ export function buildFinalPlanHeader({ featureId, task, run, jiraBaseUrl, jiraIs
     rows.push(['Design Document', `[${escapePipes(linkText)}](${task.seed_confluence_url})`])
   }
 
-  if (task?.seed_figma_url) {
+  const figmaPending = Array.isArray(task?.provisional)
+    && task.provisional.some((m) => m && m.kind === 'figma-pending')
+
+  if (task?.seed_figma_url && !figmaPending) {
     rows.push(['UX / Figma', task.seed_figma_url])
   }
 
@@ -45,9 +48,14 @@ export function buildFinalPlanHeader({ featureId, task, run, jiraBaseUrl, jiraIs
     rows.push(['Source Draft', rel])
   }
 
+  const banner = figmaPending
+    ? ['> **PROVISIONAL — UX evidence pending.** Figma access failed at preflight; resolve with `--refine` once evidence arrives.', '']
+    : []
+
   const lines = [
     `# Feature QA Plan — ${featureId}`,
     '',
+    ...banner,
     '| Field | Value |',
     '| --- | --- |',
     ...rows.map(([k, v]) => `| ${k} | ${v} |`),

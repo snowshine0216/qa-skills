@@ -20,11 +20,21 @@ Group the Phase 4a draft into the canonical top-layer taxonomy without merging a
 - group scenarios under canonical top-layer categories
 - preserve the subcategory layer between top layer and scenario
 - preserve scenario nodes, atomic action chains, and observable verification leaves
+- **preserve every scenario's `Applies to:` first leaf line verbatim** — see [Surface×mode Matrix Preservation](#surfacexmode-matrix-preservation) below
+- **preserve the `## Common Setup` section verbatim** (if present in the Phase 4a draft) — see [Common Setup Preservation](#common-setup-preservation) below
 - **preserve the `## Journey Synthesis Table` verbatim** — copy it from the Phase 4a draft as-is; do not drop or truncate it (validator enforces row count ≥ Phase 4a row count)
 - grouping and refactor may not silently shrink coverage
 - when `coverage_ledger_<feature-id>.json` contains pack-backed candidates, grouping must not drop or merge scenarios that trace to those candidates
 - do not apply few-shot cleanup in this phase; Phase 6 owns the final few-shot rewrite pass
 - **do not append `## Usage` inside the draft artifact file** — Usage reporting belongs only in the agent's return message, not in the `.md` file written to disk
+
+## Surface×mode Matrix Preservation
+
+Every scenario's `- Applies to: <Surface-coordinate>/<mode>; …` first leaf line (selected verbatim from `platform_matrix` in Phase 4a — see `phase4a-contract.md`) MUST survive canonical grouping unchanged — do not rewrite, drop, or merge it into prose. A scenario listing multiple coordinates on one `Applies to:` line already covers all of them; grouping must never split it into a separate roll-up scenario. The matrix IS the roll-up: reject or fold in any scenario that claims the feature is consistent across surfaces instead of stating a concrete matrix line (banned shapes: "behaves consistently across surfaces", "renders on every surface it was saved on"). New Standard QA Checklist stub scenarios (Platform, Upgrade, UI Responsive, Pendo) follow the same rule — give each a concrete `Applies to:` line, never cross-surface prose.
+
+## Common Setup Preservation
+
+If the Phase 4a draft contains a `## Common Setup` section (`### CS-1`, `### CS-2`, … immediately after `## Pre-Requisites` — grammar defined in `phase4a-contract.md`), copy it into the Phase 4b draft verbatim, in the same position. Do not merge, rename, renumber, or empty a `CS-N` entry — an empty CS block (a `### CS-N` heading with zero indented steps) is FORBIDDEN and silently drops every scenario step that references it. Preserve every `From Common Setup CS-N …` reference in scenario steps unchanged unless a scenario rename requires updating the reference alongside it.
 
 ## Canonical Top Layer
 
@@ -123,4 +133,6 @@ Required for `user_facing` features:
 
 These sections use stub format (subcategory labels only, no `<P1>/<P2>` scenarios required)
 unless source evidence warrants full scenario chains. Stubs do not require exception
-comments — they are allowed top-layer labels alongside the canonical set.
+comments — they are allowed top-layer labels alongside the canonical set. When evidence
+does not cover a checklist area, collapse the stub to a single `not applicable — <reason>`
+line rather than an empty scenario stub (`references/standard-qa-checklist.md`).

@@ -2,7 +2,9 @@
 
 ## Purpose
 
-Seven feature-agnostic lenses applied during Phase 5a review to catch recurring planner blind spots. The planner reliably covers happy-path destinations and golden-journey shapes but misses the **completeness** dimensions below. Each lens is a question, not a checklist of scenarios — the lens applies whether the feature is a copy operation, a form submission, a navigation flow, an export pipeline, or anything else that exhibits the lens's structural shape.
+Nine feature-agnostic lenses applied during Phase 5a review to catch recurring planner blind spots. The planner reliably covers happy-path destinations and golden-journey shapes but misses the **completeness** dimensions below. Each lens is a question, not a checklist of scenarios — the lens applies whether the feature is a copy operation, a form submission, a navigation flow, an export pipeline, or anything else that exhibits the lens's structural shape.
+
+Once the priority budget (spec §3) is reached, the 9 lenses emit at most **advisory (non-blocking)** findings — a lens gap past budget is advice, not a blocking add-scenario finding. This caps the lens audit as a volume amplifier: it may still surface missing structural coverage, but it no longer forces new scenarios past the point where the budget has already made a ranked cut.
 
 ## When to apply
 
@@ -24,13 +26,13 @@ Every Phase 5a round produces a `## Coverage Completeness Lens Audit` table in `
 
 Rules enforced by the validator:
 
-- All 7 lens rows must be present.
+- All 9 lens rows must be present.
 - `applicable=no` requires an explicit reason in `evidence` and `status=n/a`.
 - `applicable=yes` requires a non-empty `evidence` citation.
 - `status=fail` requires a non-empty `gap_summary`.
-- `status=fail` lenses MUST be paired with `BF-LENS-<id>` Blocking Findings + Rewrite Requests so the refactor pass adds the missing scenarios before `accept`.
+- `status=fail` lenses MUST be paired with `BF-LENS-<id>` Blocking Findings + Rewrite Requests — **below the priority budget**. Once the priority budget (spec §3) is reached, this pairing requirement demotes to an advisory (non-blocking) finding — see [Pairing failed lenses with Blocking Findings](#pairing-failed-lenses-with-blocking-findings).
 
-## The seven lenses
+## The nine lenses
 
 ### 1. SET_MEMBERSHIP — Set-membership completeness
 
@@ -169,11 +171,11 @@ For a hypothetical "copy widget to another dashboard" feature:
 | CROSS_BOUNDARY_REF_CLEARING | Cross-boundary reference clearing | yes | confluence_design_FOO.md §3.5 names cross-dashboard references | none | pass |
 ```
 
-Each `fail` row is paired with a `BF-LENS-<lens_id>` row in `## Blocking Findings` and a matching `## Rewrite Requests` row that names the specific scenarios to add. The acceptance gate blocks `accept` until every `fail` row has been resolved.
+Each `fail` row is paired with a `BF-LENS-<lens_id>` row in `## Blocking Findings` and a matching `## Rewrite Requests` row that names the specific scenarios to add. Below the priority budget, the acceptance gate blocks `accept` until every `fail` row has been resolved this way; once the priority budget is reached, an unpaired `fail` row surfaces as an advisory instead (see below).
 
 ## Pairing failed lenses with Blocking Findings
 
-The reviewer pairs each `status=fail` row with a Blocking Finding using the canonical id `BF-LENS-<lens_id>`:
+Below the priority budget (spec §3), the reviewer pairs each `status=fail` row with a Blocking Finding using the canonical id `BF-LENS-<lens_id>`:
 
 ```
 ## Blocking Findings
@@ -191,9 +193,12 @@ The reviewer pairs each `status=fail` row with a Blocking Finding using the cano
 | BF-LENS-COMPOSITION_MATRIX | Add scenario: copy a widget that contains filters only (no chart member); assert destination still initializes correctly |
 ```
 
+**Once the priority budget is reached**, this pairing is no longer required to unblock `accept`: an unpaired `status=fail` row is surfaced as an advisory (non-blocking) finding instead of a `Coverage Completeness Lens Audit` failure. This is the spec §3 volume-amplifier cap — the lens audit may still name a structural gap past budget, but it no longer forces a new scenario past the point where the budget has already made a ranked cut. A `status=fail` row that IS paired with a `BF-LENS-<lens_id>` Blocking Finding continues to pass cleanly regardless of budget.
+
 ## Implementation
 
-- Validator: `validateCoverageCompletenessLensAudit` in `scripts/lib/qaPlanValidators.mjs`
-- Canonical lens list exported as `COVERAGE_COMPLETENESS_LENSES` from the same module
+- Validator: `validateCoverageCompletenessLensAudit(content, { overBudget })` in `scripts/lib/qaPlanValidators.mjs` — `overBudget` demotes only the pairing-with-Blocking-Findings rule above; every other rule (schema, evidence, gap_summary) stays blocking regardless of budget.
+- Canonical lens list exported as `COVERAGE_COMPLETENESS_LENSES` (9 entries) from the same module
+- `overBudget` is computed by the caller via `isDraftOverPriorityBudget(draftContent, task.priority_budget)` in `scripts/lib/priorityBudget.mjs` — absent `priority_budget` (older runs / no ledger) always evaluates to `false`, so the gate stays blocking (back-compat).
 - Wired into `runValidations('phase5a', ...)` in `scripts/lib/runPhase.mjs`
-- Tests: `scripts/test/qaPlanValidators.completenessLensAudit.test.mjs`
+- Tests: `scripts/test/qaPlanValidators.completenessLensAudit.test.mjs`, `scripts/test/priorityBudget.test.mjs`

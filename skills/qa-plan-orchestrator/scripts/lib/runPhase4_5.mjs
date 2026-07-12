@@ -8,6 +8,7 @@ import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectXfReservoirArticles } from '../../../strategy-knowledge/scripts/lib/xfReservoirProjection.mjs'
+import { partitionReservoirProjection } from './reservoirPartition.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { loadState, saveState, fileExists, isPhasePast, getNextPhaseRound } from './workflowState.mjs'
 import { resolvePreviousDraftPath } from './runPhase.mjs'
@@ -97,23 +98,21 @@ export async function runPhase4_5(featureId, runDir) {
   }
 
   const projection = projectXfReservoirArticles(reservoirResult.articles)
-  if (projection.errors.length > 0) {
-    // FQPO_XF_RESERVOIR_OPTIONAL must NOT downgrade projection-invalid (ADR-0006).
-    const message = `selected XF article ${projection.errors.join('; ')}`
-    const failure = {
-      category: 'PARSE_ERROR',
-      message,
-      source: 'reservoir_projection_invalid',
-    }
+  const partitioned = partitionReservoirProjection(projection)
+  for (const w of partitioned.skippedWarnings) {
+    console.log(`[phase4.5] XF article skipped (kept ${partitioned.entries.length} valid): ${w}`)
+  }
+  if (partitioned.status === 'failed') {
+    const message = `all selected XF articles invalid: ${partitioned.skippedWarnings.join('; ')}`
     return await emitEmptyReservoir({
       featureId, runDir, draftMarkdown, state,
       reservoirStatus: 'failed',
-      reservoirFailure: failure,
+      reservoirFailure: { category: 'PARSE_ERROR', message, source: 'reservoir_projection_invalid' },
       warnings: [message],
       startedAt,
     })
   }
-  const projectedReservoir = projection.entries
+  const projectedReservoir = partitioned.entries
 
   // --resume detection: if xf_audit.json already exists & valid, skip dispatch.
   // A *corrupt* audit must NOT silently re-dispatch (the previous behavior would

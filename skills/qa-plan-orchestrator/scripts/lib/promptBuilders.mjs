@@ -16,6 +16,9 @@ import {
 } from './workflowState.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 import { extractDesignVocabulary } from './designVocabulary.mjs'
+import { parseDraftScenarioEntries } from './qaPlanValidators.mjs'
+import { findDuplicateCandidates } from './duplicateGate.mjs'
+import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD } from './phaseDescriptions/phase5a.mjs'
 
 export { USAGE_REPORTING_INSTRUCTION }
 
@@ -202,7 +205,7 @@ function buildKnowledgePackSource(task = {}, featureId) {
   }
 }
 
-function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts) {
+function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional = false) {
   const ctx = (name) => `${runDir}/context/${name}`
   const normalized = String(sourceFamily || '').trim().toLowerCase()
   if (normalized === 'jira') {
@@ -296,22 +299,17 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
     return `Required: ${ctx(`github_diff_${featureId}.md`)} and ${ctx(`github_traceability_${featureId}.md`)}`
   }
   if (normalized === 'figma') {
+    if (isFigmaProvisional) {
+      return `Required: ${ctx(`figma_metadata_${featureId}.md`)}
+   — UX evidence is PENDING: phase 0.5 could not reach an authenticated Figma session, and the operator explicitly overrode the halt with \`--allow-provisional-ux\`. Do NOT attempt browser capture — do not run \`playwright-cli\` attach/goto/screenshot against Figma at all.
+   — Write the file using only the non-visual context already available (Figma URL, feature summary, any Jira/Confluence description of the UX). Do not fabricate frames, screenshots, or interaction descriptions you did not capture.
+   — The file MUST include one explicit line, visible in the output (not silent), stating that figma evidence is deferred to \`--refine\` pending an authenticated Figma session.
+   — Include in the file: Figma file name (if known from context), URL, feature summary, and the deferred-evidence line above.
+   — After writing, verify the file exists before returning.`
+    }
     return `Required: ${ctx(`figma_metadata_${featureId}.md`)}
    — Read ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} for the exact playwright-cli capture flow.
-   — Step 1: attempt \`playwright-cli attach --cdp http://localhost:9222\` (10 s budget). This reuses the user's already-running Chrome and its Figma session cookies. If successful, goto the Figma URL, run \`playwright-cli snapshot\` and \`playwright-cli screenshot\` for each major frame/flow.
-   — Step 2 (attach failure — Chrome not running with --remote-debugging-port=9222, CDP not approved, or page not logged in): do NOT fall back to \`playwright-cli open <figma_url>\`. Figma is authentication-gated and the anonymous browser is blocked by CloudFront with HTTP 403, so the open fallback is forbidden for Figma URLs. Instead, write \`${ctx(`figma_metadata_${featureId}.md`)}\` with the BROWSER_CAPTURE_UNAVAILABLE notification block below and stop:
-
-       ## Screenshot Frames
-
-       *No screenshots captured — BROWSER_CAPTURE_UNAVAILABLE.*
-
-       Reason: <one-line cause from the attach error>.
-
-       To enable capture in a future run:
-       1. Quit Chrome, then relaunch with remote debugging enabled:
-          /Applications/Google\\ Chrome.app/Contents/MacOS/Google\\ Chrome --remote-debugging-port=9222 --no-first-run
-       2. Sign in to Figma in that Chrome window and open the target URL once.
-       3. Re-run the orchestrator; the figma evidence agent will attach via CDP and capture frames.
+   — Figma access is gated at phase 0.5 (\`references/ux-evidence-preflight.md\`); if you reach Phase 1 the session is already authenticated. Do not write a capture-unavailable placeholder block — capture the frames. Do NOT fall back to \`playwright-cli open <figma_url>\` — Figma is authentication-gated and the anonymous browser is blocked by CloudFront with HTTP 403, so the open fallback is forbidden for Figma URLs.
    — Include in the file: Figma file name, URL, feature summary, UX flows with descriptions, interaction patterns, and — when captured — embedded textual descriptions of each screenshot frame.
    — In addition, emit a mandatory \`## Trigger Gestures\` section with one row per UI element whose menu trigger appears in the captured frames. Schema:
 
@@ -326,15 +324,19 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
      Rules:
      - \`actual_gesture\` MUST describe the literal pointer/keyboard sequence that fires the menu, using arrows ("→") between steps.
      - \`misleading_shorthand\` MUST contain the one or two-word phrase a careless reviewer would write instead (e.g., "right-click" when the real gesture is hover+kebab).
-     - When the capture step did not surface trigger gestures (BROWSER_CAPTURE_UNAVAILABLE or no menus captured), emit the section heading followed by the single line \`_no trigger gestures captured_\` and zero rows.
+     - When the capture step did not surface trigger gestures (no menus captured), emit the section heading followed by the single line \`_no trigger gestures captured_\` and zero rows.
    — After writing, verify the file exists before returning.`
   }
   return 'Save required artifacts under context/ per the context-coverage-contract.'
 }
 
+function isFigmaProvisional(task) {
+  return Array.isArray(task?.provisional) && task.provisional.some((m) => m && m.kind === 'figma-pending')
+}
+
 function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts, task = {}) {
   const refBlock = getPhaseReferenceInstructions('phase1', SKILL_ROOT)
-  const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts)
+  const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional(task))
   const normalized = String(sourceFamily || '').trim().toLowerCase()
   const rawFigmaUrl = task.seed_figma_url
   const validFigmaUrl = rawFigmaUrl && /^https?:\/\/.+/.test(rawFigmaUrl) ? rawFigmaUrl : null
@@ -454,6 +456,26 @@ function collectDesignInvariants(featureId, runDir) {
   }
 }
 
+// I/O: read and parse the input draft's scenario title/block pairs so
+// buildPhase5aDescription (Task 3.4, spec §4 duplicate gate) can run the
+// mechanical overlapRatio pre-pass over real scenarios without doing file
+// I/O itself — mirrors the collectDesignInvariants I/O-at-the-edge pattern.
+// Best-effort — a missing/unreadable/unparsed draft yields [].
+// parseDraftScenarioEntries only strips a *trailing* <P\d+> tag (see
+// stripPriorityTag in qaPlanValidators.mjs); scenario titles carry the tag
+// as a *leading* token (`* <P1> Title`), so it survives into entry.title.
+// Stripped here (display-only, for the duplicate-candidate prompt block)
+// rather than in the shared parser, which other callers depend on as-is.
+function collectDraftScenariosForDuplicateGate(inputDraftPath) {
+  if (!inputDraftPath || !existsSync(inputDraftPath)) return []
+  try {
+    const entries = parseDraftScenarioEntries(readFileSync(inputDraftPath, 'utf8'))
+    return entries.map((entry) => ({ ...entry, title: entry.title.replace(/^<P\d+>\s*/i, '') }))
+  } catch {
+    return []
+  }
+}
+
 // Positive counterpart to the banned-token block: the design-vocabulary exemption
 // guidance tells the agent these tokens are permitted, but the recurring
 // "Internal-state invariants missing from draft" advisory (BCVE-8234 #6 — e.g.
@@ -510,12 +532,15 @@ async function buildPhaseTaskText(phaseId, featureId, runDir, task) {
     ? formatInvariantAssertionBlock(collectDesignInvariants(featureId, runDir))
     : ''
   const fixtureNamingBlock = isAuthoringPhase ? FIXTURE_NAMING_BLOCK : ''
+  const draftScenarios = phaseId === 'phase5a'
+    ? collectDraftScenariosForDuplicateGate(paths.inputDraftPath)
+    : []
   const descriptions = {
     phase3: buildPhase3Description(featureId, runDir, task),
   }
   const builder = PHASE_DESCRIPTION_BUILDERS[phaseId]
   if (builder) {
-    descriptions[phaseId] = builder({ featureId, runDir, paths, task, featureTokenBlock })
+    descriptions[phaseId] = builder({ featureId, runDir, paths, task, featureTokenBlock, draftScenarios })
   }
 
   const description = descriptions[phaseId]
@@ -725,7 +750,14 @@ export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, ta
 
   let description
   if (phaseId === 'phase5a') {
-    description = `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${runDir}/context/review_notes_${featureId}.md and ${runDir}/context/review_delta_${featureId}.md. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.`
+    // Task 3.4 (spec §4 duplicate gate): mechanical overlapRatio pre-pass over
+    // the input draft's real scenarios, rendered with the same formatter
+    // phaseDescriptions/phase5a.mjs uses so both prompt-building paths stay
+    // byte-identical in shape.
+    const duplicateCandidatesBlock = formatDuplicateCandidatesBlock(
+      findDuplicateCandidates(collectDraftScenariosForDuplicateGate(paths.inputDraftPath), DUPLICATE_GATE_THRESHOLD),
+    )
+    description = `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${runDir}/context/review_notes_${featureId}.md and ${runDir}/context/review_delta_${featureId}.md. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}`
   } else {
     description = `Read ${paths.inputDraftPath}, ${runDir}/context/review_notes_${featureId}.md, and ${runDir}/context/review_delta_${featureId}.md. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${runDir}/context/checkpoint_audit_${featureId}.md and ${runDir}/context/checkpoint_delta_${featureId}.md. Do NOT write or modify the draft — findings only. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`
   }

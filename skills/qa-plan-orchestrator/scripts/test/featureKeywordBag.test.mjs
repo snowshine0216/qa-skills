@@ -124,8 +124,10 @@ describe('buildFeatureKeywordBagReport — enriched sources, caps, sorted output
   })
 
   it('legacy buildFeatureKeywordBag stays Set-shaped for back-compat', () => {
-    const bag = buildFeatureKeywordBag({ jiraLabels: ['a'], jiraComponents: ['b'], phase1Keywords: 'c' })
+    // Uses multi-letter placeholders (not single-letter 'a'/'b'/'c') because
+    // single-letter tokens like 'a' collide with the keyword-hygiene stopword set.
+    const bag = buildFeatureKeywordBag({ jiraLabels: ['aa'], jiraComponents: ['bb'], phase1Keywords: 'cc' })
     expect(bag).toBeInstanceOf(Set)
-    expect([...bag].sort()).toEqual(['a', 'b', 'c'])
+    expect([...bag].sort()).toEqual(['aa', 'bb', 'cc'])
   })
 })

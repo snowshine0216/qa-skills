@@ -1,0 +1,4 @@
+{
+  "_comment": "feature_key -> {feature_type, legacy_reference}; written only by the phase-2.5 spine resolver at finalize (ADR 0014). Seeded by operator T0 declarations and T3 prompt answers; the durable T1 auto-decide source and the feature-type back-test corpus.",
+  "features": {}
+}

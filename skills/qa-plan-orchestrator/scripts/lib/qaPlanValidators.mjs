@@ -2,6 +2,7 @@ import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
 import { groupStaleChainTitlesByRow, detectScenarioTableColumnMismatch } from './journeySync.mjs';
 import { validatePreRequisites } from './preRequisitesValidator.mjs';
 import { isDesignVocabularyMatch } from './designVocabulary.mjs';
+import { auditedRemovals } from './coveragePreservationAudit.mjs';
 
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
@@ -479,11 +480,21 @@ function extractRowsForSection(content, heading, minCells) {
   return extractTableRows(getSection(content, heading), minCells);
 }
 
+// P1b pre-landing fix: was trailing-only (`/\s*<P\d+>\s*$/i`), but production plans
+// (task 5.4b) put the <P#> tag LEADING the scenario text — a title's tag survived
+// into parseDraftScenarioEntries' `.title`/`.path`, so a P1→P2 re-prioritization with
+// no other rename changed the comparison key and could false-fail
+// validateDraftCoveragePreservation as a "silent coverage regression". Position-
+// agnostic now (mirrors refine.mjs's PRIORITY_TAG_RE) — anchored at either end (a
+// mid-string "<P1>" inside prose is never a tag); leading wins if a line somehow
+// carries both, trailing left in place (same precedent as refine.mjs).
+const PRIORITY_TAG_RE = /^\s*<P\d+>\s*|\s*<P\d+>\s*$/i;
+
 function stripPriorityTag(text) {
-  return String(text || '').replace(/\s*<P\d+>\s*$/i, '').trim();
+  return String(text || '').replace(PRIORITY_TAG_RE, '').trim();
 }
 
-function parseDraftScenarioEntries(content) {
+export function parseDraftScenarioEntries(content) {
   const lines = normalizeContent(content).split('\n');
   const entries = [];
   const ancestorStack = [];
@@ -561,12 +572,12 @@ function hasScopeReductionJustification(text) {
     .test(String(text || ''));
 }
 
-function parseRoundFromDraftPath(path) {
+export function parseRoundFromDraftPath(path) {
   const match = String(path || '').match(/_r(\d+)\.md$/);
   return match ? Number(match[1]) : 0;
 }
 
-function overlapRatio(leftTokens, rightTokens) {
+export function overlapRatio(leftTokens, rightTokens) {
   if (leftTokens.length === 0 || rightTokens.length === 0) return 0;
   const right = new Set(rightTokens);
   const overlap = leftTokens.filter((token) => right.has(token)).length;
@@ -1626,6 +1637,7 @@ export function validateDraftCoveragePreservation(beforeDraftContent, afterDraft
   const afterPaths = new Set(afterEntries.map((entry) => entry.path));
   const afterByTitle = new Map(afterEntries.map((entry) => [entry.title, entry]));
   const allowTopLayerChange = Boolean(options.allowTopLayerChange);
+  const audited = auditedRemovals(options.auditSidecar);
 
   for (const beforeEntry of beforeEntries) {
     if (afterPaths.has(beforeEntry.path)) continue;
@@ -1646,6 +1658,7 @@ export function validateDraftCoveragePreservation(beforeDraftContent, afterDraft
     const justifiedOutOfScope = (movedEntry?.topLayer === 'Out of Scope / Assumptions'
       || relatedOutOfScopeEntry?.topLayer === 'Out of Scope / Assumptions')
       && hasScopeReductionJustification(movedBlock);
+    if (audited.has(beforeEntry.title)) continue;
     if (!justifiedOutOfScope) {
       failures.push(`silent coverage regression detected for prior reviewed scenario: ${beforeEntry.path}`);
     }
@@ -2221,7 +2234,7 @@ export function validateJourneySynthesisTablePresent(content, { featureClassific
   return { ok: true, failures: [], warnings: [] };
 }
 
-export function validateJourneySynthesisTablePreservation(beforeContent, afterContent) {
+export function validateJourneySynthesisTablePreservation(beforeContent, afterContent, options = {}) {
   const failures = [];
   const warnings = [];
   const beforeSection = getSection(beforeContent, '## Journey Synthesis Table');
@@ -2237,7 +2250,8 @@ export function validateJourneySynthesisTablePreservation(beforeContent, afterCo
 
   const beforeRows = parseJourneySynthesisTableRows(beforeSection);
   const afterRows = parseJourneySynthesisTableRows(afterSection);
-  if (afterRows.length < beforeRows.length) {
+  const audited = auditedRemovals(options.auditSidecar);
+  if (afterRows.length < beforeRows.length && audited.size === 0) {
     failures.push(`Journey Synthesis Table row count decreased from ${beforeRows.length} to ${afterRows.length} — rows must not be deleted.`);
     return { ok: false, failures, warnings };
   }
@@ -2443,7 +2457,7 @@ export function validateAcceptanceCriteriaCoverageAudit(reviewNotesContent) {
 }
 
 /**
- * The seven coverage-completeness lenses applied during Phase 5a review.
+ * The nine coverage-completeness lenses applied during Phase 5a review.
  * Each lens is a feature-agnostic completeness question that catches a
  * recurring planner blind spot. See references/coverage-completeness-lenses.md
  * for the full explanation and a worked example per lens.
@@ -2521,7 +2535,7 @@ function isEmptyCell(value) {
  *   | lens_id | lens_name | applicable | evidence | gap_summary | status |
  *
  * Rules (feature-agnostic):
- *   - All 7 lens rows must be present. No skipping silently.
+ *   - All 9 lens rows must be present. No skipping silently.
  *   - applicable ∈ {yes, no}.
  *   - applicable=no requires evidence cell to explain why the lens does not
  *     apply, and status MUST be n/a.
@@ -2532,11 +2546,23 @@ function isEmptyCell(value) {
  *     missing scenarios — those scenarios MUST be added in the refactor
  *     pass (or surfaced as Blocking Findings with matching Rewrite Requests).
  *
+ * Task 2.5b / spec §3: once the priority budget is reached, the pairing
+ * requirement below (status=fail lenses MUST be paired with a `BF-LENS-<id>`
+ * Blocking Finding) is demoted to an advisory (non-blocking) warning — a
+ * lens gap past budget is advice, not a forced add-scenario finding. Pass
+ * `options.overBudget: true` (computed by the caller from `task.priority_budget`
+ * and the draft's scenario count via `isDraftOverPriorityBudget`) to enable
+ * the demotion. Every other rule (schema, evidence, gap_summary) stays
+ * blocking regardless of budget.
+ *
  * @param {string} content review_notes_<feature-id>.md content
+ * @param {{overBudget?: boolean}} [options]
  * @returns {{ok: boolean, failures: string[], warnings: string[]}}
  */
-export function validateCoverageCompletenessLensAudit(content) {
+export function validateCoverageCompletenessLensAudit(content, options = {}) {
+  const { overBudget = false } = options;
   const failures = [];
+  const warnings = [];
   const rows = extractRowsForSection(content, '## Coverage Completeness Lens Audit', 6).map(
     (cells) => ({
       lensId: String(cells[0] || '').trim().toUpperCase(),
@@ -2554,7 +2580,7 @@ export function validateCoverageCompletenessLensAudit(content) {
   for (const lens of COVERAGE_COMPLETENESS_LENSES) {
     if (!seenIds.has(lens.id)) {
       failures.push(
-        `Coverage Completeness Lens Audit is missing required row for lens ${lens.id} (${lens.name}). All 7 lenses must be assessed — see references/coverage-completeness-lenses.md.`,
+        `Coverage Completeness Lens Audit is missing required row for lens ${lens.id} (${lens.name}). All 9 lenses must be assessed — see references/coverage-completeness-lenses.md.`,
       );
     }
   }
@@ -2614,12 +2640,15 @@ export function validateCoverageCompletenessLensAudit(content) {
     for (const lensId of failingLensIds) {
       const expectedBfId = `BF-LENS-${lensId}`;
       if (!blockingIds.has(expectedBfId)) {
-        failures.push(
-          `Coverage Completeness Lens Audit row for ${lensId} has status=fail but no matching \`${expectedBfId}\` row in \`## Blocking Findings\`. Add the Blocking Finding + a matching Rewrite Request so the refactor pass adds the missing scenarios before \`accept\`.`,
-        );
+        const message = `Coverage Completeness Lens Audit row for ${lensId} has status=fail but no matching \`${expectedBfId}\` row in \`## Blocking Findings\`. Add the Blocking Finding + a matching Rewrite Request so the refactor pass adds the missing scenarios before \`accept\`.`;
+        if (overBudget) {
+          warnings.push(`${message} (advisory — priority budget reached, spec §3: lens gaps past budget are advice, not a forced add-scenario finding)`);
+        } else {
+          failures.push(message);
+        }
       }
     }
   }
 
-  return { ok: failures.length === 0, failures, warnings: [] };
+  return { ok: failures.length === 0, failures, warnings };
 }

@@ -587,8 +587,133 @@
     </ul>
   </div>
 
+  <div class="diagram-card" style="margin-top:16px;">
+    <div class="card-header">
+      <div class="card-dot cyan"></div>
+      <h3>Surface-coordinate vocabulary &amp; the <code>Applies&nbsp;to:</code> menu
+        <span style="color:#22d3ee; font-size:9px; border:1px solid #22d3ee; border-radius:4px; padding:1px 5px; margin-left:8px; vertical-align:middle;">NEW · ADR 0015</span>
+      </h3>
+    </div>
+    <p style="color:#94a3b8; font-size:10px; line-height:1.7; margin:6px 0 12px;">
+      Layers on the structural-coverage design's <strong style="color:#cbd5e1;">phase&nbsp;2.5 spine resolver</strong>
+      (not yet drawn in the pipeline above). Replaces the old two-axis <code>{surfaces, modes}</code>
+      vocabulary — which conflated delivery platform (BI-Web) with object type (Report) — with an
+      enumerated menu of fully-qualified <strong style="color:#cbd5e1;">Surface coordinates</strong>.
+    </p>
+    <svg viewBox="0 0 1200 380" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto;">
+      <!-- pipeline row -->
+      <line x1="212" y1="64" x2="248" y2="64" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="446" y1="64" x2="482" y2="64" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="680" y1="64" x2="716" y2="64" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="868" y1="64" x2="904" y2="64" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+      <!-- registry -->
+      <rect x="16" y="36" width="196" height="56" rx="6" fill="#0f172a"/>
+      <rect x="16" y="36" width="196" height="56" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="114" y="58" fill="white" font-size="11" font-weight="600" text-anchor="middle">surface-coordinates.md</text>
+      <text x="114" y="73" fill="#94a3b8" font-size="8.5" text-anchor="middle">canonical {token, modes, def}</text>
+      <text x="114" y="85" fill="#64748b" font-size="8" text-anchor="middle">registry · guard-exempt</text>
+
+      <!-- phase 2.5 -->
+      <rect x="250" y="36" width="196" height="56" rx="6" fill="#0f172a"/>
+      <rect x="250" y="36" width="196" height="56" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="348" y="58" fill="white" font-size="11" font-weight="600" text-anchor="middle">Phase 2.5 · resolver</text>
+      <text x="348" y="73" fill="#94a3b8" font-size="8.5" text-anchor="middle">SELECTS by evidence →</text>
+      <text x="348" y="85" fill="#94a3b8" font-size="8.5" text-anchor="middle">platform_matrix menu</text>
+
+      <!-- phase 4a/4b -->
+      <rect x="484" y="36" width="196" height="56" rx="6" fill="#0f172a"/>
+      <rect x="484" y="36" width="196" height="56" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="582" y="58" fill="white" font-size="11" font-weight="600" text-anchor="middle">Phase 4a/4b · draft</text>
+      <text x="582" y="73" fill="#94a3b8" font-size="8.5" text-anchor="middle">SELECTS from menu →</text>
+      <text x="582" y="85" fill="#94a3b8" font-size="8.5" text-anchor="middle">Applies to: line</text>
+
+      <!-- phase 5a/5b -->
+      <rect x="718" y="36" width="150" height="56" rx="6" fill="#0f172a"/>
+      <rect x="718" y="36" width="150" height="56" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="793" y="58" fill="white" font-size="11" font-weight="600" text-anchor="middle">Phase 5a/5b</text>
+      <text x="793" y="73" fill="#94a3b8" font-size="8.5" text-anchor="middle">review · refactor</text>
+      <text x="793" y="85" fill="#64748b" font-size="8" text-anchor="middle">stay within menu</text>
+
+      <!-- phase 6 -->
+      <rect x="904" y="36" width="196" height="56" rx="6" fill="#0f172a"/>
+      <rect x="904" y="36" width="196" height="56" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="2"/>
+      <text x="1002" y="58" fill="white" font-size="11" font-weight="600" text-anchor="middle">Phase 6 · validate</text>
+      <text x="1002" y="73" fill="#94a3b8" font-size="8.5" text-anchor="middle">(token, mode) tuple check</text>
+      <text x="1002" y="85" fill="#64748b" font-size="8" text-anchor="middle">deterministic · no fuzzy</text>
+
+      <!-- P6 hard-fail bus down to the two cases -->
+      <line x1="1002" y1="92" x2="1002" y2="128" stroke="#fb7185" stroke-width="1.5"/>
+      <line x1="430" y1="128" x2="1002" y2="128" stroke="#fb7185" stroke-width="1.5"/>
+      <line x1="430" y1="128" x2="430" y2="166" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+      <line x1="820" y1="128" x2="820" y2="166" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
+      <text x="1010" y="112" fill="#fb7185" font-size="8.5" text-anchor="start">hard-fail</text>
+
+      <!-- Case A -->
+      <rect x="250" y="170" width="360" height="52" rx="6" fill="#0f172a"/>
+      <rect x="250" y="170" width="360" height="52" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+      <text x="430" y="190" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">Case A · off-menu deviation</text>
+      <text x="430" y="204" fill="#94a3b8" font-size="8.5" text-anchor="middle">typo / casing / mode not in token's set →</text>
+      <text x="430" y="215" fill="#94a3b8" font-size="8.5" text-anchor="middle">qa-refactor rewrites → re-validate (attempts cap)</text>
+      <!-- Case A self-heal loop back to P6 (routed above Case B, offset from the rose hard-fail line) -->
+      <line x1="610" y1="196" x2="628" y2="196" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <line x1="628" y1="196" x2="628" y2="150" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <line x1="628" y1="150" x2="960" y2="150" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4,3"/>
+      <line x1="960" y1="150" x2="960" y2="92" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrowhead-emerald)"/>
+      <text x="794" y="145" fill="#34d399" font-size="8" text-anchor="middle">self-heal → re-validate</text>
+
+      <!-- Case B -->
+      <rect x="640" y="170" width="360" height="52" rx="6" fill="#0f172a"/>
+      <rect x="640" y="170" width="360" height="52" rx="6" fill="rgba(120,53,15,0.35)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="820" y="190" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">Case B · "spine too narrow"</text>
+      <text x="820" y="204" fill="#94a3b8" font-size="8.5" text-anchor="middle">menu genuinely missing a coordinate — phase 6</text>
+      <text x="820" y="215" fill="#94a3b8" font-size="8.5" text-anchor="middle">can't mutate the spine → 3-way interactive prompt</text>
+
+      <!-- Case B → three outcomes -->
+      <line x1="820" y1="222" x2="820" y2="252" stroke="#fbbf24" stroke-width="1.5"/>
+      <line x1="697" y1="252" x2="943" y2="252" stroke="#fbbf24" stroke-width="1.5"/>
+      <line x1="697" y1="252" x2="697" y2="286" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead-amber)"/>
+      <line x1="820" y1="252" x2="820" y2="286" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead-amber)"/>
+      <line x1="943" y1="252" x2="943" y2="286" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead-amber)"/>
+
+      <!-- ADD -->
+      <rect x="639" y="290" width="116" height="70" rx="6" fill="#0f172a"/>
+      <rect x="639" y="290" width="116" height="70" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="697" y="308" fill="#34d399" font-size="10" font-weight="700" text-anchor="middle">ADD</text>
+      <text x="697" y="323" fill="#94a3b8" font-size="8" text-anchor="middle">widen matrix +</text>
+      <text x="697" y="334" fill="#94a3b8" font-size="8" text-anchor="middle">overrides.added</text>
+      <text x="697" y="345" fill="#94a3b8" font-size="8" text-anchor="middle">→ re-run 2.5/3</text>
+      <text x="697" y="356" fill="#64748b" font-size="7.5" text-anchor="middle">+ promote to registry</text>
+
+      <!-- REJECT -->
+      <rect x="762" y="290" width="116" height="70" rx="6" fill="#0f172a"/>
+      <rect x="762" y="290" width="116" height="70" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="820" y="308" fill="#fb7185" font-size="10" font-weight="700" text-anchor="middle">REJECT</text>
+      <text x="820" y="323" fill="#94a3b8" font-size="8" text-anchor="middle">strip / dispose</text>
+      <text x="820" y="334" fill="#94a3b8" font-size="8" text-anchor="middle">out-of-scope +</text>
+      <text x="820" y="345" fill="#94a3b8" font-size="8" text-anchor="middle">overrides.excluded</text>
+      <text x="820" y="356" fill="#64748b" font-size="7.5" text-anchor="middle">no re-run</text>
+
+      <!-- DEFER -->
+      <rect x="885" y="290" width="116" height="70" rx="6" fill="#0f172a"/>
+      <rect x="885" y="290" width="116" height="70" rx="6" fill="rgba(120,53,15,0.35)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="943" y="308" fill="#fbbf24" font-size="10" font-weight="700" text-anchor="middle">DEFER</text>
+      <text x="943" y="323" fill="#94a3b8" font-size="8" text-anchor="middle">unconfirmed +</text>
+      <text x="943" y="334" fill="#94a3b8" font-size="8" text-anchor="middle">PROVISIONAL nag</text>
+      <text x="943" y="345" fill="#94a3b8" font-size="8" text-anchor="middle">→ --refine later</text>
+      <text x="943" y="356" fill="#64748b" font-size="7.5" text-anchor="middle">non-interactive default</text>
+    </svg>
+    <ul style="list-style:none; margin-top:10px;">
+      <li style="color:#94a3b8; font-size:11px; line-height:1.9;">• <strong style="color:#cbd5e1;">Token grammar</strong> — <code>&lt;Platform&gt;-&lt;Object&gt;[-&lt;SubObject&gt;[-Variant]]</code>, PascalCase, <code>-</code>-joined, open-ended depth. Platform + object + render-variant (ModernGridViz vs ClassicGridViz) all live in the token path; <code>mode</code> is a frozen <code>authoring | consumption</code> binary declared per-token. <code>/</code> is reserved as the surface↔mode separator: <code>Library-Report/authoring</code>.</li>
+      <li style="color:#94a3b8; font-size:11px; line-height:1.9;">• <strong style="color:#cbd5e1;">Selected-from, never invented</strong> — canonical tokens live in <code>references/surface-coordinates.md</code>. Phase 2.5 selects the feature's subset by evidence; the 4a/4b drafter selects from that per-run menu. Two selections, zero inventions → no token drift, and the LLM never guesses grammar (it reads the <code>def</code>).</li>
+      <li style="color:#94a3b8; font-size:11px; line-height:1.9;">• <strong style="color:#cbd5e1;">Tuple validation &amp; decoupling</strong> — phase 6 hard-fails a pair unless <code>(token, mode)</code> is on the menu with <code>mode ∈ token.modes</code> (kills phantoms like <code>Workstation-Report/consumption</code>). <code>parseQaPlan.mjs</code> stays opaque — splits on the single <code>/</code>, never parses the internal <code>-</code>; qa-test-planner routes manual vs browser off the token's <strong>first segment</strong> (Library + BIWeb browser; Workstation/Developer/iOS/Android manual — segments are hyphenless, so "BI-Web" → <code>BIWeb</code>).</li>
+      <li style="color:#94a3b8; font-size:11px; line-height:1.9;">• <strong style="color:#cbd5e1;">Persistence</strong> — ADD/REJECT decisions land in <code>coverage_spine.json.operator_overrides</code> {added, excluded}, which phase 2.5 <strong>merges forward on every regen</strong>, so re-runs never re-prompt a settled coordinate. DEFER stays <code>unconfirmed</code> until <code>--refine</code>.</li>
+      <li style="color:#94a3b8; font-size:11px; line-height:1.9;">• <strong style="color:#cbd5e1;">Docs</strong> — <code>CONTEXT.md</code> ("Surface coordinate", "Scenario matrix", "Manual execution unit") · ADR 0015 (amends 0012) · spec §2–§3, §5.</li>
+    </ul>
+  </div>
+
   <div class="footer">
-    qa-plan-orchestrator v2 · 11 phases (0 → 7 + 4.5) · P0 reindex+promote · P3 wiki gate · cost-tracker hooks · output under output/qa-plan-orchestrator/&lt;ISSUE_KEY&gt;/
+    qa-plan-orchestrator v2 · 11 phases (0 → 7 + 4.5) · P0 reindex+promote · P3 wiki gate · cost-tracker hooks · Surface-coordinate vocabulary (ADR 0015) · output under output/qa-plan-orchestrator/&lt;ISSUE_KEY&gt;/
   </div>
 </div>
 

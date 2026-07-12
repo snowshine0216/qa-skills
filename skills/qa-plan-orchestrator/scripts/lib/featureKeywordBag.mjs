@@ -4,6 +4,21 @@
 
 import { tokenize } from '../../../strategy-knowledge/scripts/lib/tokenBagOverlap.mjs'
 
+const KEYWORD_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'when', 'then',
+  'a', 'an', 'of', 'to', 'in', 'on', 'is', 'are', 'be', 'as', 'or', 'by', 'it',
+])
+
+// Pure: drop all-digit tokens (bare numerics like Jira ids / row counts) and
+// generic stopwords. A token with at least one letter is kept (e.g. "v26").
+export function applyKeywordHygiene(tokens) {
+  return (tokens || []).filter((t) => {
+    if (/^\d+$/.test(t)) return false
+    if (KEYWORD_STOPWORDS.has(t)) return false
+    return true
+  })
+}
+
 export const FEATURE_KEYWORD_SOURCE_CAPS = Object.freeze({
   source_family_analysis: 20_000,
   feature_summary: 2_000,
@@ -73,7 +88,7 @@ export function buildFeatureKeywordBagReport(ctx = {}) {
     for (const tok of tokens) allTokens.add(tok)
   }
 
-  const sorted = [...allTokens].sort()
+  const sorted = applyKeywordHygiene([...allTokens]).sort()
   const capped = sorted.slice(0, FEATURE_KEYWORD_FINAL_CAP)
 
   return {
