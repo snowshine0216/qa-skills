@@ -19,6 +19,8 @@ import { extractDesignVocabulary } from './designVocabulary.mjs'
 import { parseDraftScenarioEntries } from './qaPlanValidators.mjs'
 import { findDuplicateCandidates } from './duplicateGate.mjs'
 import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD } from './phaseDescriptions/phase5a.mjs'
+import { DEFERRED_EVIDENCE_SENTINEL } from './uxEvidenceSentinel.mjs'
+import { hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
 
 export { USAGE_REPORTING_INSTRUCTION }
 
@@ -303,7 +305,7 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
       return `Required: ${ctx(`figma_metadata_${featureId}.md`)}
    — UX evidence is PENDING: phase 0.5 could not reach an authenticated Figma session, and the operator explicitly overrode the halt with \`--allow-provisional-ux\`. Do NOT attempt browser capture — do not run \`playwright-cli\` attach/goto/screenshot against Figma at all.
    — Write the file using only the non-visual context already available (Figma URL, feature summary, any Jira/Confluence description of the UX). Do not fabricate frames, screenshots, or interaction descriptions you did not capture.
-   — The file MUST include one explicit line, visible in the output (not silent), stating that figma evidence is deferred to \`--refine\` pending an authenticated Figma session.
+   — The file MUST include one explicit line, visible in the output (not silent), that begins with the exact token \`${DEFERRED_EVIDENCE_SENTINEL}\` (verbatim, uppercase) and states that figma evidence is deferred to \`--refine\` pending an authenticated Figma session. This \`${DEFERRED_EVIDENCE_SENTINEL}\` token is load-bearing: the --refine capture-arrival recognizer keys on it to tell a still-provisional metadata file apart from a real capture, so it MUST appear verbatim.
    — Include in the file: Figma file name (if known from context), URL, feature summary, and the deferred-evidence line above.
    — After writing, verify the file exists before returning.`
     }
@@ -330,13 +332,19 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
   return 'Save required artifacts under context/ per the context-coverage-contract.'
 }
 
-function isFigmaProvisional(task) {
-  return Array.isArray(task?.provisional) && task.provisional.some((m) => m && m.kind === 'figma-pending')
+// Non-provisional phase-1 Figma capture prompt for the --refine probe-pass re-dispatch
+// (ADR-0016 / open-question b). Reuses buildPhase1Task's figma branch with the
+// figma-pending marker filtered out so hasFigmaPendingMarker() is false → the real-capture
+// prompt ("capture the frames"), NOT the provisional deferral. Pure (no I/O of its own).
+export function buildFigmaRecapturePrompt(featureId, runDir, task = {}, run = {}) {
+  const provisional = Array.isArray(task.provisional) ? task.provisional : []
+  const nonProvisional = { ...task, provisional: provisional.filter((m) => m && m.kind !== 'figma-pending') }
+  return buildPhase1Task('figma', featureId, runDir, Boolean(run.has_supporting_artifacts), nonProvisional)
 }
 
 function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts, task = {}) {
   const refBlock = getPhaseReferenceInstructions('phase1', SKILL_ROOT)
-  const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional(task))
+  const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, hasFigmaPendingMarker(task))
   const normalized = String(sourceFamily || '').trim().toLowerCase()
   const rawFigmaUrl = task.seed_figma_url
   const validFigmaUrl = rawFigmaUrl && /^https?:\/\/.+/.test(rawFigmaUrl) ? rawFigmaUrl : null

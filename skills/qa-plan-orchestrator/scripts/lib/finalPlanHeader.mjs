@@ -1,3 +1,5 @@
+import { hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
+
 /**
  * Build the deterministic metadata header markdown that is prepended to qa_plan_final.md.
  *
@@ -34,8 +36,7 @@ export function buildFinalPlanHeader({ featureId, task, run, jiraBaseUrl, jiraIs
     rows.push(['Design Document', `[${escapePipes(linkText)}](${task.seed_confluence_url})`])
   }
 
-  const figmaPending = Array.isArray(task?.provisional)
-    && task.provisional.some((m) => m && m.kind === 'figma-pending')
+  const figmaPending = hasFigmaPendingMarker(task)
 
   if (task?.seed_figma_url && !figmaPending) {
     rows.push(['UX / Figma', task.seed_figma_url])

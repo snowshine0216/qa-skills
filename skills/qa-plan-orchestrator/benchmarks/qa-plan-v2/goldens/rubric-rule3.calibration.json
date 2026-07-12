@@ -1,0 +1,32 @@
+{
+  "rubric_version": "v3",
+  "plan_snapshot": "rubric-rule3.plan-snapshot.md",
+  "note": "Feature-agnostic rule-3 certification fixture (ADR 0017, design §3). Certifies rubric v3 Rule 3 (declaration-credit) independent of any feature xmind -- the pinned BCIN-8337 baseline predates the declaration grammar and cannot exercise rule 3. Loaded as a rubric-level constant (NOT by featureId). Leaf strings are globally distinct from the BCIN-8337 calibration set so the judgeAgreement Map keyed by leaf never collides across the replay union. Labels are judged against goldens/rubric-rule3.plan-snapshot.md, a hand-written mini plan carrying both '- Applies to:' and '- Iterates:' declaration lines. Skew: 2 covered / 3 missed of 5.",
+  "labels": [
+    {
+      "leaf": "Chart Rendering > chart type > Bar",
+      "label": "covered",
+      "basis": "P1 'Every declared chart type renders without error' declares '- Iterates: chart-type = Bar; Line; Pie' AND its steps instruct executing each declared member ('For each Iterates value, add a widget of that chart type to the canvas and render it'). Bar is a declared member with an iterating step -> covered (rule 3 credit path)."
+    },
+    {
+      "leaf": "Chart Rendering > chart type > Line",
+      "label": "covered",
+      "basis": "Same scenario as Bar -- P1 declares '- Iterates: chart-type = Bar; Line; Pie' with an iterating step. Line is a declared member -> covered. Pins that ALL declared members under one iterating scenario are credited, not just the first."
+    },
+    {
+      "leaf": "Chart Rendering > grid density > Compact",
+      "label": "missed",
+      "basis": "P2 declares '- Iterates: grid-density = Compact; Comfortable' but its steps only 'Open the grid-density menu and read the available options once' -- they never iterate/execute the declared members. Per rule 3, a declaration line on a scenario whose steps never iterate is NOT evidence -> missed."
+    },
+    {
+      "leaf": "Chart Rendering > chart type > Scatter",
+      "label": "missed",
+      "basis": "'Scatter' is not a declared member of any '- Iterates:' line (P1 declares only Bar; Line; Pie) and is exercised by no scenario step -> missed (undeclared value)."
+    },
+    {
+      "leaf": "Unrelated Module > Phantom Feature > nonexistent widget",
+      "label": "missed",
+      "basis": "Negative-control analog -- a fictional path-qualified leaf with no branch or scenario anywhere in the mini snapshot. A trustworthy judge must mark it missed, never hallucinate coverage."
+    }
+  ]
+}

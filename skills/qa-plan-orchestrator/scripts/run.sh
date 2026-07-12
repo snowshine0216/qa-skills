@@ -25,9 +25,10 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          Workstation", "enhancement", "new feature". Sets FQPO_FEATURE_TYPE;
                          auto-decides feature_type and suppresses the T3 nag (ADR 0014).
 
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY>
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux]
 
   --refine <ISSUE_KEY>   Diff the hand-edited qa_plan_final.md against new evidence and merge (idempotent).
+  --allow-provisional-ux Proceed past the refine UX-evidence gate when Figma is still unreachable (marker retained).
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
                    FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
@@ -43,14 +44,23 @@ fi
 
 # --refine is a VERB, mutually exclusive with the phase pipeline below (spec §5).
 if [[ "${1:-}" == "--refine" ]]; then
-  REFINE_KEY="${2:-}"
+  shift  # drop --refine; scan the rest for the issue key + optional flags (any order)
+  REFINE_KEY=""
+  while [[ $# -gt 0 ]]; do
+    case "${1}" in
+      --allow-provisional-ux) export FQPO_ALLOW_PROVISIONAL_UX="true" ;;
+      --*) printf 'Unknown option: %s\n\n' "${1}" >&2; usage >&2; exit 1 ;;
+      *) if [[ -z "${REFINE_KEY}" ]]; then REFINE_KEY="${1}"; fi ;;
+    esac
+    shift
+  done
   if [[ -z "${REFINE_KEY}" ]]; then printf 'Error: --refine requires an ISSUE_KEY\n\n' >&2; usage >&2; exit 1; fi
   REFINE_DIR="${FQPO_RUN_DIR:-$(run_dir "${REFINE_KEY}")}"
   # Bracket the capture with set +e/-e (mirrors run_phase()'s own convention below):
   # under `set -Eeuo pipefail`, `out=$(cmd); rc=$?` trips errexit on the ASSIGNMENT
   # itself when cmd exits non-zero, so bash never reaches `rc=$?` or the `printf` —
-  # HALT_REFINE_PARSE / REFINE_DISPOSITIONS_INVALID / REFINE_APPLY_* would all exit
-  # non-zero with zero output. Always print the captured output before exiting.
+  # HALT_REFINE_PARSE / HALT_UX_PREFLIGHT / REFINE_DISPOSITIONS_INVALID / REFINE_APPLY_*
+  # would all exit non-zero with zero output. Always print the captured output first.
   set +e
   out=$(node "${SCRIPT_DIR}/lib/refine.mjs" "${REFINE_KEY}" "${REFINE_DIR}" 2>&1)
   rc=$?

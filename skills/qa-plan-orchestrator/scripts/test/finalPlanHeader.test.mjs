@@ -82,4 +82,20 @@ describe('provisional banner', () => {
     expect(out).toContain('UX / Figma')
     expect(out).not.toContain('PROVISIONAL')
   })
+
+  it('renders the figma row normally when provisional array holds a non-figma marker (delegates to hasFigmaPendingMarker)', () => {
+    const out = buildFinalPlanHeader({
+      featureId: 'X',
+      task: { seed_figma_url: 'https://figma/x', provisional: [{ kind: 'confluence-pending', created_at: 'now' }] },
+      run: {},
+    })
+    expect(out).toContain('UX / Figma')
+    expect(out).not.toContain('PROVISIONAL')
+  })
+
+  it('does not throw and omits the figma row when task is undefined', () => {
+    const out = buildFinalPlanHeader({ featureId: 'X', task: undefined, run: {} })
+    expect(out).not.toContain('UX / Figma')
+    expect(out).not.toContain('PROVISIONAL')
+  })
 })

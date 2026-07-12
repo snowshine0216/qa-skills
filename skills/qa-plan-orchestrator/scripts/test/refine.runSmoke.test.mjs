@@ -298,3 +298,152 @@ describe('runRefine — spine-refresh warning when no prior spine exists to refr
     expect(result.stdout).not.toMatch(/re-run --refine/)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Item 001 (ADR-0016): the UX-evidence gate — four concrete subprocess smokes.
+// FQPO_CDP_URL points at a closed port so the probe deterministically resolves to
+// cdp-unreachable (same technique as runPhase0_5.smoke.test.mjs) — no live browser.
+// ---------------------------------------------------------------------------
+const CLOSED_CDP = 'http://127.0.0.1:19222'
+
+describe('runRefine — UX gate smoke (a): hard halt (AC-13)', () => {
+  let runDir
+  const FID = 'BCIN-9401'
+  afterEach(() => { if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined } })
+
+  it('marker + no arrival + probe unreachable + no flag → exit 3, plan untouched, marker retained', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-a-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), '# Jira Issue\n\nsummary')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: FID,
+      seed_figma_url: 'https://www.figma.com/design/x/Y',
+      provisional: [{ kind: 'figma-pending', created_at: '2026-01-01T00:00:00.000Z' }],
+    }, null, 2))
+    // No refine_evidence_manifest.json → prevManifest {} → jira counts as changed evidence,
+    // but the gate (before the no-op gate) halts first because no /figma/i file arrived.
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP },
+    })
+
+    expect(result.status).toBe(3)
+    expect(`${result.stdout}${result.stderr}`).toMatch(/HALT_UX_PREFLIGHT/)
+    expect(readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')).toBe(BASELINE_PLAN)
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.provisional.some((m) => m.kind === 'figma-pending')).toBe(true)
+  })
+})
+
+describe('runRefine — UX gate smoke (b): provisional proceed (AC-14)', () => {
+  let runDir
+  const FID = 'BCIN-9402'
+  const BANNER = '> **PROVISIONAL — UX evidence pending.** Figma access failed at preflight; resolve with `--refine` once evidence arrives.'
+  const BASELINE_WITH_BANNER = [BANNER, '', ...BASELINE_PLAN.split('\n')].join('\n')
+  afterEach(() => { if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined } })
+
+  it('marker + unreachable + --allow-provisional-ux + changed non-figma evidence → REFINE_APPLIED, marker retained, banner preserved', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-b-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), '# Jira Issue\n\noperator supplement')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_WITH_BANNER)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: FID,
+      seed_figma_url: 'https://www.figma.com/design/x/Y',
+      provisional: [{ kind: 'figma-pending', created_at: '2026-01-01T00:00:00.000Z' }],
+    }, null, 2))
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [
+        { scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'unchanged' },
+        { scenario_title: '<P2> Existing scenario B', disposition: 'no-change', reason: 'unchanged' },
+      ],
+    }, null, 2))
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, FQPO_ALLOW_PROVISIONAL_UX: 'true' },
+    })
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(result.stdout).toMatch(/REFINE_APPLIED/)
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.provisional.some((m) => m.kind === 'figma-pending')).toBe(true)
+    expect(readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')).toContain('PROVISIONAL — UX evidence pending')
+  })
+})
+
+describe('runRefine — UX gate smoke (c): arrival clears (AC-15)', () => {
+  let runDir
+  const FID = 'BCIN-9403'
+  afterEach(() => { if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined } })
+
+  it('marker + a recognizer-conformant /figma/i capture in context/ → REFINE_APPLIED, marker cleared', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-c-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const jira = '# Jira Issue\n\nsummary'
+    writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jira)
+    // A late Figma capture (basename matches /figma/i, distinct from the metadata file).
+    writeFileSync(join(runDir, 'context', `figma_capture_late_${FID}.md`), 'late figma capture body')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: FID,
+      seed_figma_url: 'https://www.figma.com/design/x/Y',
+      provisional: [{ kind: 'figma-pending', created_at: '2026-01-01T00:00:00.000Z' }],
+    }, null, 2))
+    // prevManifest knows only the jira file → the figma capture is new /figma/i evidence.
+    writeFileSync(join(runDir, 'refine_evidence_manifest.json'),
+      JSON.stringify({ hashes: { [`context/jira_issue_${FID}.md`]: hashOf(jira) } }, null, 2))
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [
+        { scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'unchanged' },
+        { scenario_title: '<P2> Existing scenario B', disposition: 'no-change', reason: 'unchanged' },
+      ],
+    }, null, 2))
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP },
+    })
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(result.stdout).toMatch(/REFINE_APPLIED/)
+    // Arrival satisfied WITHOUT a probe — the closed CDP port was never contacted.
+    expect(`${result.stdout}${result.stderr}`).not.toMatch(/\[figmaCapture\]/)
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.provisional).toEqual([])
+  })
+})
+
+describe('runRefine — UX gate smoke (d): no marker skips (AC-16)', () => {
+  let runDir
+  const FID = 'BCIN-9404'
+  afterEach(() => { if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined } })
+
+  it('no figma-pending marker → gate skipped (no probe), refine applies as before', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-d-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), '# Jira Issue\n\nsummary')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID }, null, 2))
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [
+        { scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'unchanged' },
+        { scenario_title: '<P2> Existing scenario B', disposition: 'no-change', reason: 'unchanged' },
+      ],
+    }, null, 2))
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP },
+    })
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(result.stdout).toMatch(/REFINE_APPLIED/)
+    expect(`${result.stdout}${result.stderr}`).not.toMatch(/HALT_UX_PREFLIGHT/)
+    expect(`${result.stdout}${result.stderr}`).not.toMatch(/\[figmaCapture\]/) // probe never attempted
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect((task.provisional || []).some((m) => m.kind === 'figma-pending')).toBe(false)
+  })
+})

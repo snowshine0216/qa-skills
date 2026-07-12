@@ -82,6 +82,90 @@ Verified two-state evidence:
 
 ---
 
+## Refine leg (--refine mirrors the phase-0.5 gate)
+
+> ADR-0016: `docs/adr/0016-refine-mirrors-phase-0-5-ux-gate-figma-pending-cleared-on-arrival.md`.
+> Item spec: `docs/2026-07-12-oracle-recall-refine-gate/items/001-spec.md`.
+
+`--refine` (`skills/qa-plan-orchestrator/scripts/lib/refine.mjs`, `runRefine`) gains its own
+**step 0.5 UX-evidence gate** (`refineUxGate.mjs`, `runRefineUxGate`) — placed strictly after the
+parse-lint gate (`parseLintBaseline` → `HALT_REFINE_PARSE`, exit 4) and strictly before the
+evidence-hash no-op gate (`isRefineNoop` → `REFINE_NOOP`, exit 0). It reuses the exact phase-0.5
+practice above rather than a bespoke refine-only check: the same `captureFigmaProbe` /
+`decidePreflight` / `FQPO_ALLOW_PROVISIONAL_UX` escape and the same `HALT_UX_PREFLIGHT` renderer
+(`uxPreflightHalt.mjs`), parameterized to `PHASE: refine`.
+
+### Skip
+
+No `figma-pending` marker in `task.provisional` → the gate is a no-op: no probe is attempted, no
+state changes, and refine proceeds exactly as pre-item-001 behavior (parity with phase 0.5's skip
+when `--figma-url`/`seed_figma_url` is absent).
+
+### Capture-arrival recognizer (pure, browser-free — runs BEFORE the probe)
+
+When a marker is present, the gate first asks a deterministic, browser-free question: has real
+Figma evidence already landed as a `context/` file, without needing a live session? The recognizer
+(`captureArrivalRecognizer.mjs`, `recognizeCaptureArrival`) diffs the persisted
+`refine_evidence_manifest.json` against a freshly-built manifest and answers TRUE iff some
+new-or-changed `context/` file's basename matches `/figma/i` — EXCLUDING
+`context/figma_metadata_<featureId>.md` while it still carries the verbatim `DEFERRED EVIDENCE`
+sentinel (the shared constant in `uxEvidenceSentinel.mjs`, matched case-insensitively; also the
+single token the phase-1 provisional Figma writer prompt in `promptBuilders.mjs` is instructed to
+emit). Concretely: a new `figma_capture_late_<KEY>.md` dropped into `context/`, or a
+`figma_metadata_<KEY>.md` rewrite with the sentinel removed, both count as arrival; a metadata
+file that still carries the sentinel (new or changed), or any changed/new non-`/figma/i` `context/`
+file, does not. This is why arrival is checked before the probe — a capture the operator made
+themselves in their own already-authenticated Chrome satisfies the gate with zero live CDP session.
+
+### No arrival → falls back to the phase-0.5 practice above
+
+On no arrival, the gate calls `captureFigmaProbe(task.seed_figma_url, runDir)` then
+`decidePreflight` exactly as phase 0.5 does, with three outcomes:
+
+- **pass** (an authenticated session was reached) — re-dispatches the phase-1 Figma evidence leg
+  (`buildFigmaRecapturePrompt` + `runSingleAgent`) rather than trusting the probe alone; refine then
+  proceeds with `captureArrived: true`. A re-dispatch whose capture doesn't land (the metadata file
+  is still provisional after the recapture) is rendered as a **halt** — never a silent proceed —
+  with a `capture-failed` reason, so a passing probe followed by a failing capture never clears the
+  marker.
+- **halt** (unreachable, no flag) — prints `HALT_UX_PREFLIGHT` (same renderer and remediation text
+  as phase 0.5, `PHASE: refine`) with an added `EXPECTED_CAPTURE:` line naming the `/figma/i`
+  `context/` pattern so a misnamed capture is self-diagnosable, exits 3, and modifies nothing on
+  disk — `qa_plan_final.md` and `task.json` are byte-identical to before the halt, and the
+  `figma-pending` marker is retained.
+- **provisional** (`--allow-provisional-ux` passed, still unreachable) — proceeds with the rest of
+  the evidence, retains `figma-pending`, and leaves the PROVISIONAL banner intact; the evidence-hash
+  no-op gate still runs afterward (a flag-escaped refine with no changed evidence still yields
+  `REFINE_NOOP`, marker retained).
+
+### Conditional clear — figma-pending cleared IFF capture arrived
+
+The commit-phase marker clear in `refine.mjs` no longer fires unconditionally after a successful
+refine. It routes through the pure predicate `shouldClearFigmaPending({ markerPresent,
+captureArrived })` (`captureArrivalRecognizer.mjs`) — TRUE only when both hold. `captureArrived` is
+set solely by the recognizer or a successful pass-path re-dispatch; an operator supplement alone (a
+changed non-Figma `context/` file) is enough to pass the no-op gate but leaves `captureArrived`
+false, so the marker — and the PROVISIONAL banner — survive the refine.
+
+### Exit codes stay distinct
+
+3 = UX halt (this gate, parity with phase 0.5's `HALT_UX_PREFLIGHT`); 4 = parse-lint
+(`HALT_REFINE_PARSE`, unrelated, pre-existing). Because the gate runs strictly before the no-op
+gate, a marker + unreachable + no-flag refine halts (exit 3) even when the surrounding evidence set
+is otherwise unchanged — a pending marker means the plan still owes evidence, and a bare re-run
+should surface that rather than silently re-committing an unchanged baseline.
+
+### CLI
+
+```
+bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux]
+```
+
+`--allow-provisional-ux` is accepted in either position relative to the issue key and exports
+`FQPO_ALLOW_PROVISIONAL_UX=true`, exactly mirroring the phase-0.5 pipeline arm.
+
+---
+
 ## Agent-time capture flow (pre-spec — superseded by the phase-0.5 gate above)
 
 When Phase 1 of `qa-plan-orchestrator` needs to gather browser-based UX evidence,

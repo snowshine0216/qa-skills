@@ -99,6 +99,13 @@ export function validateSpineShape(spine) {
   const errors = []
   if (spine.dimensions !== undefined && !Array.isArray(spine.dimensions)) errors.push('dimensions must be an array')
   if (spine.platform_matrix !== undefined && !Array.isArray(spine.platform_matrix)) errors.push('platform_matrix must be an array')
+  for (const dim of Array.isArray(spine.dimensions) ? spine.dimensions : []) {
+    for (const value of Array.isArray(dim?.values) ? dim.values : []) {
+      if (typeof value === 'string' && value.includes(';')) {
+        errors.push(`dimension "${dim?.id ?? '(missing id)'}" value "${value}" contains ";" which is unrepresentable in the Iterates: grammar`)
+      }
+    }
+  }
   for (const key of SPINE_DISPOSITION_KEYS) {
     const rows = spine[key]
     if (rows === undefined) continue

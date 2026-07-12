@@ -1521,7 +1521,7 @@ async function postValidatePhase5b(featureId, runDir, state) {
 export function buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryContext) {
   if (!spine?.platform_matrix) return []
   return [
-    { label: 'phase6 vocabulary tuple membership', result: validateVocabulary(parsedScenarios, spine.platform_matrix), advisoryContext },
+    { label: 'phase6 vocabulary tuple membership', result: validateVocabulary(parsedScenarios, spine.platform_matrix, spine.dimensions), advisoryContext },
     { label: 'phase6 spine coverage', result: validateSpineCoverage(spine, parsedScenarios, spineMappingTable), advisoryContext },
   ]
 }

@@ -447,6 +447,10 @@ applicable=no` with the absence of design_contracts as the cited evidence.
 See `references/coverage-completeness-lenses.md` for the full lens definitions,
 applicability heuristics, and a worked audit example.
 
+### Enumerate-vs-iterate guard (dimension iteration)
+
+- Challenge any `Iterates:` declaration on a spine dimension whose `rationale` / design evidence shows per-value behavioral differences; demand enumeration (per-value scenarios) or a written justification for collapsing the dimension onto one iterated scenario. This is human-judgment guidance — the reviewer is the layer that reads the evidence — not a mechanical validator gate.
+
 ## Required Final Step — output_file
 
 After writing all context artifacts (`review_notes_<feature-id>.md`, `review_delta_<feature-id>.md`,

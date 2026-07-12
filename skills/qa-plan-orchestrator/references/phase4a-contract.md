@@ -42,6 +42,7 @@ Do not introduce canonical top-layer grouping in this phase.
 - bulleted Pre-Requisites entries — each subsection must contain a markdown table
 - trailing `## Final Self-Check` / `## Self-Check` / `## Pre-Flight Check` sections leaked from the agent's pre-flight checklist — the validator strips them, but the canonical draft contains only QA plan content
 - roll-up scenarios that summarize cross-surface behavior in prose instead of an `Applies to:` matrix line (e.g. "behaves consistently across surfaces", "renders on every surface it was saved on") — see [Surface×mode Matrix](#surfacexmode-matrix-and-roll-up-ban) below
+- a spine dimension exercised by bare representative sampling — steps touching one value while the mapping table claims the whole row — or prose like "repeat for all data types" / "for every object type" without an `Iterates:` declaration line — see [Dimension Iteration](#dimension-iteration) below
 - an empty `## Common Setup` block — a `### CS-N` heading with zero indented steps beneath it
 
 ## Surface×mode Matrix and Roll-Up Ban
@@ -58,6 +59,20 @@ Every scenario states its behavior ONCE. The scenario's first leaf line — imme
 Each `<Surface-coordinate>/<mode>` pair on the `Applies to:` line MUST be copied VERBATIM from this run's `coverage_spine.json` `platform_matrix` array (`{token, modes, def}` entries, sourced from `references/surface-coordinates.md` by the Phase 2.5 spine resolver) — the drafter SELECTS from the per-run menu, never invents a token or a mode. See `references/surface-coordinates.md` for the token grammar and the seeded registry.
 
 **The matrix IS the roll-up.** A scenario that lists `Library-Report/authoring; Workstation-Report/authoring; iOS-Dashboard/consumption` on one `Applies to:` line already asserts the behavior across all three coordinates — a *separate* scenario summarizing that same claim in prose ("behaves consistently across surfaces", "renders on every surface it was saved on") is redundant and BANNED. Fold any such roll-up scenario's coordinates into the `Applies to:` line of the scenario(s) it was summarizing, then delete it.
+
+## Dimension Iteration
+
+Content dimensions (`coverage_spine.json` `dimensions[]`, each `{id, values[]}`) are declared with a sibling first-leaf line placed with (after) the `Applies to:` line:
+
+```
+* <P2> Column-axis sort orders correctly for every sortable object type
+    - Applies to: Library-Report/authoring
+    - Iterates: <dimension-id> = <value>; <value>; …
+        - For each declared value, add a column-axis sort keyed on an object of that type
+            - Rows reorder by the sorted metric under every declared object type
+```
+
+One dimension per line, repeatable; `<dimension-id>` and every `<value>` selected VERBATIM from this run's `coverage_spine.json` `dimensions[]` — never invented, exactly as the `Applies to:` line selects from `platform_matrix`. For every spine dimension the draft does exactly one of **enumerate** (per-value scenarios when behavior differs), **iterate** (one scenario whose steps execute each declared value), or **disposition** (a justified `unconfirmed` / `out-of-scope` / `deferred: below-budget` ledger row). Bare representative sampling is a contract violation; the phase-6 validator proves each value row per-value (enumerated substring or a matching `Iterates:` declaration).
 
 ## Common Setup Grammar
 

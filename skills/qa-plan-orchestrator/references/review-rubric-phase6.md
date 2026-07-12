@@ -113,6 +113,8 @@ scope (the coverage-spine resolver); the phase-6 validator built in Task 3.5 onl
 detects and reports the offending `(token, mode)` pair or uncovered spine row —
 resolving it via Case A/B is reviewer + refactor-loop responsibility.
 
+The vocabulary validator applies the SAME hard-fail symmetrically to `Iterates:` declaration lines: an `Iterates: <dimension-id> = <value>; …` whose `dimension-id` is not a `coverage_spine.json` `dimensions[].id`, or any `<value>` not verbatim in that dimension's `values[]`, is an off-menu failure in the same `failures[]` and at the same severity as an off-menu `(token, mode)` pair — resolved by the same Case A (drafter deviated: self-heal in the refactor loop) vs Case B (spine too narrow: escalate) reviewer judgment. Separately, the spine-coverage validator now proves each dimension-value row per-value: a row mapped to a live scenario that neither names the value (enumerated substring) nor declares it on a matching `Iterates:` line fails unless it carries a justified disposition.
+
 ## Required `quality_delta_<feature-id>.md` Sections
 
 - `## Final Layer Audit`

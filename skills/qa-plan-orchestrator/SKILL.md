@@ -156,12 +156,23 @@ two outcomes follows, both visible — **there is no silent degrade**:
 lets the halt stand down, stamps a `figma-pending` marker into `task.json`'s
 `provisional` array, and lets the run proceed. Phase 1's figma agent is told
 evidence is pending and to record that explicitly instead of attempting capture;
-the finalized plan renders a **PROVISIONAL** banner in `qa_plan_final.md` until a
-later `--refine` run supplies real evidence.
+the finalized plan renders a **PROVISIONAL** banner in `qa_plan_final.md`.
+
+`--refine` (ADR-0016) **mirrors this same gate** rather than clearing the marker
+unconditionally. A step-0.5 UX-evidence gate runs after the parse-lint gate (exit
+4) and before the evidence-hash no-op gate: a pure, browser-free capture-arrival
+recognizer first checks whether real Figma evidence has already landed as a
+`context/` file; only on no arrival does it fall back to the same probe +
+`--allow-provisional-ux` escape as Phase 0.5 — `halt` prints `HALT_UX_PREFLIGHT`
+and exits 3 with nothing written and the marker retained; the flag proceeds with
+the marker retained and the PROVISIONAL banner persisting. The `figma-pending`
+marker is cleared **only** when capture arrival was actually observed (the
+recognizer or a successful re-dispatched capture) — an operator supplement alone
+is not enough to strip the PROVISIONAL banner.
 
 See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
 for the full marker/flow detail (tiered access, login-wall predicates, capture
-sequence).
+sequence, and the `--refine` leg).
 
 ## Wiki Knowledge Integration (bidirectional)
 

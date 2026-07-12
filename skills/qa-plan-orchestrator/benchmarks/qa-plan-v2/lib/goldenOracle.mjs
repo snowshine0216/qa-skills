@@ -12,6 +12,8 @@ const RUBRIC_PATH = resolve(__dirname, '..', 'perPhase', 'graderPrompts', 'golde
 const GOLDENS_DIR = resolve(__dirname, '..', 'goldens')
 const goldenXmindPath = (featureId) => join(GOLDENS_DIR, `${featureId}.xmind`)
 const goldenCalibrationPath = (featureId) => join(GOLDENS_DIR, `${featureId}.calibration.json`)
+const RULE3_CALIBRATION_PATH = join(GOLDENS_DIR, 'rubric-rule3.calibration.json')
+const goldenSnapshotPath = (name) => join(GOLDENS_DIR, name)
 
 // Pure: a bullet is terminal (a leaf) iff no deeper-indented bullet immediately
 // follows it in document order — a same-or-shallower next bullet means it's a
@@ -144,8 +146,10 @@ export function parseJudgeVerdicts(resultJson, { totalScenarios = 0 } = {}) {
 }
 
 // Pure: judge calibration + trust gate (spec §6). Replays the judge's covered|missed
-// verdicts against the ~15-20 hand-labeled BCIN-8337.calibration.json leaves — agreement
-// below 90% flags the run's scores untrusted (drift control on the LLM judge itself).
+// verdicts against the UNION of hand-labeled leaves — 19 from BCIN-8337.calibration.json
+// + 5 from rubric-rule3.calibration.json, 24 labels across the two calibration sets —
+// agreement below 90% flags the run's scores untrusted (drift control on the LLM judge
+// itself).
 const AGREEMENT_THRESHOLD = 0.9
 
 export function judgeAgreement(judgeVerdicts, calibrationLabels) {
@@ -188,6 +192,93 @@ async function loadCalibrationSet(featureId) {
   }
 }
 
+// I/O: read a committed plan-snapshot fixture (the frozen plan the human
+// calibration labels were made against) by its basename under goldens/.
+async function loadPlanSnapshot(snapshotName) {
+  return readFile(goldenSnapshotPath(snapshotName), 'utf8')
+}
+
+// I/O: the rubric-level rule-3 certification calibration set — feature-agnostic,
+// certifies the declaration-credit rule independent of any featureId (ADR 0017),
+// or null if the fixture is absent.
+async function loadRule3CalibrationSet() {
+  try {
+    return JSON.parse(await readFile(RULE3_CALIBRATION_PATH, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+// I/O: compose the replay calibration sets — the feature's own set (loaded by
+// featureId) plus the rubric-level rule-3 set. Returns null when the feature has
+// no calibration set, preserving the pre-v3 "no calibration set -> calibration
+// null" behavior (calibration stays a feature opt-in). Exported for tests.
+export async function loadCalibrationReplaySets(featureId) {
+  const featureSet = await loadCalibrationSet(featureId)
+  if (!featureSet) return null
+  const rule3Set = await loadRule3CalibrationSet()
+  return [
+    { key: 'feature', ...featureSet },
+    ...(rule3Set ? [{ key: 'rule3', ...rule3Set }] : []),
+  ]
+}
+
+// I/O: builds the calibration-replay manifest — a SEPARATE judge invocation,
+// distinct from buildRecallManifest, with one request per pinned snapshot. Each
+// request pairs a frozen plan-snapshot with its FULL labeled-leaf set (including
+// the injected negative control) and its own output_file; neither request carries
+// the current plan or the 96 real golden leaves (ADR 0017, design §3). Returns
+// the manifest path + per-request {key, leaves, outputFile} so scoreCalibrationReplay
+// knows which result files to union.
+export async function buildCalibrationReplayManifest({ runDir, rubricVersion, judgeModel, rubricTemplate, calibrationSets }) {
+  if (!calibrationSets || calibrationSets.length === 0) return { manifestPath: null, requests: [] }
+  const evalDir = join(runDir, 'eval')
+  await mkdir(evalDir, { recursive: true }).catch(() => {})
+
+  const requests = await Promise.all(calibrationSets.map(async (set) => {
+    const snapshotMarkdown = await loadPlanSnapshot(set.plan_snapshot)
+    const leaves = set.labels.map((l) => l.leaf)
+    const task = fillRubric(rubricTemplate, { goldenLeaves: leaves, planMarkdown: snapshotMarkdown, dupCandidates: [] })
+    const outputFile = join(evalDir, `golden_oracle_calibration_replay_${set.key}_result.json`)
+    return { key: set.key, leaves, outputFile, openclaw: { agentName: 'general-purpose', args: { task, output_file: outputFile } } }
+  }))
+
+  const manifest = {
+    schema_version: 1,
+    judge_model_id: judgeModel,
+    rubric_version: rubricVersion,
+    requests: requests.map((r) => ({ openclaw: r.openclaw })),
+  }
+  const manifestPath = join(evalDir, 'golden_oracle_calibration_replay_manifest.json')
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+  return { manifestPath, requests: requests.map(({ key, leaves, outputFile }) => ({ key, leaves, outputFile })) }
+}
+
+// I/O: reads the replay result file(s) and computes agreement over the UNION of
+// returned verdicts vs the union of labels (judgeAgreement, threshold 0.9),
+// independently of the main-recall verdicts (ADR 0017). Returns null (pending) in
+// stub mode, when no feature calibration set exists, or when any replay result
+// file is absent — matching the recall-result "pending" semantics. A result file
+// that is PRESENT but omits a labeled leaf still scores that leaf as disagreement
+// (judgeAgreement's Map.get(leaf) !== label semantics).
+//
+// Evidence enforcement: the replay judge is the SAME judge the main-recall path
+// uses, so it is held to the same invariant — every 'covered' verdict routes
+// through assertLeafHasEvidence before it can move the agreement score. Without
+// this, an evidence-less 'covered' replay verdict was silently counted, letting
+// a hallucinating judge pass the trust gate (ADR-0017's premise: the gate
+// measures judge quality, which requires the judge's evidence to be real).
+async function scoreCalibrationReplay({ mode, replay, calibrationSets }) {
+  if (mode === 'stub' || !calibrationSets) return null
+  const unionLabels = calibrationSets.flatMap((s) => s.labels)
+  if (unionLabels.length === 0) return null
+  const results = await Promise.all(replay.requests.map((r) => tryReadJudgeResult(r.outputFile)))
+  if (results.some((r) => !r)) return null
+  const unionVerdicts = results.flatMap((r) => (r && r.per_leaf) || [])
+  unionVerdicts.forEach(assertLeafHasEvidence)
+  return judgeAgreement(unionVerdicts, unionLabels)
+}
+
 // I/O: a judge result may not exist yet (LLM_GRADER_BRIDGE=stub, or manifest
 // mode before the outer orchestrator dispatches the judge). Absence is
 // "pending", not an error.
@@ -211,59 +302,80 @@ function recallOverGoldenLeaves(perLeaf, goldenLeafCount) {
   }
 }
 
-// Shared by "no judge ran yet" (stub mode) and "manifest mode, result not
-// written yet" — recall/duplicateRate/calibration stay honestly unknown,
-// never fabricated as pass or fail.
-function pendingScoreBundle({ size, manifestPath, rubricVersion, judgeModel }) {
+// Shared by "no judge ran yet" (stub mode) and "manifest mode, recall result not
+// written yet" — recall/duplicateRate stay honestly unknown. calibration/untrusted
+// are threaded in: the replay is computed independently of the recall result, so a
+// pending recall does not force calibration to null when a replay result exists.
+function pendingScoreBundle({ size, manifestPath, replayManifestPath = null, rubricVersion, judgeModel, calibration = null, untrusted = null }) {
   return {
     size,
     recallManifestPath: manifestPath,
+    replayManifestPath,
     recall: null,
     duplicateRate: null,
     perLeaf: null,
     leafCountMismatch: null,
-    calibration: null,
-    untrusted: null,
+    calibration,
+    untrusted,
     rubric_version: rubricVersion,
     judge_model_id: judgeModel,
   }
 }
 
 // I/O: composes scorePlanSize + parseXmindLeaves(golden) + buildRecallManifest +
-// judgeAgreement calibration replay into one golden-oracle score bundle (spec
-// §6). Calibration replay runs first — a judge whose verdicts on the
-// hand-labeled calibration leaves fall below the 90% agreement threshold
-// taints the whole bundle with a visible `untrusted` flag rather than a
-// silently-wrong recall. parseJudgeVerdicts's GOLDEN_ORACLE_MISSING_EVIDENCE
-// is never caught here — it surfaces to the caller.
+// a SEPARATE buildCalibrationReplayManifest into one golden-oracle score bundle
+// (spec §6, ADR 0017). The trust gate (`untrusted`) is sourced from the calibration
+// REPLAY — a distinct judge invocation over ALL labeled rows (incl. the injected
+// negative control) × the pinned plan-snapshot(s) — never from the main-recall
+// verdicts, so regenerating the current plan can no longer rot the calibration set.
+// The recall manifest still targets the CURRENT plan with the real golden leaves
+// only. parseJudgeVerdicts's GOLDEN_ORACLE_MISSING_EVIDENCE is never caught here —
+// it surfaces to the caller.
 export async function scoreGoldenOracle({ featureId, planMarkdown, runDir }) {
   const size = scorePlanSize(planMarkdown)
   const goldenLeaves = await loadGoldenLeaves(featureId)
-  const rubricVersion = extractRubricVersion(await readFile(RUBRIC_PATH, 'utf8'))
+  const rubricTemplate = await readFile(RUBRIC_PATH, 'utf8')
+  const rubricVersion = extractRubricVersion(rubricTemplate)
   const judgeModel = process.env.GOLDEN_ORACLE_JUDGE_MODEL || null
 
+  // Main recall manifest — UNCHANGED: the CURRENT plan × the real golden leaves only.
   const { manifestPath, outputPath } = await buildRecallManifest({
     goldenLeaves, planMarkdown, runDir, rubricVersion, judgeModel,
   })
 
+  // Calibration replay — a SEPARATE judge invocation over ALL labeled rows
+  // (incl. the injected negative control) × the pinned snapshot(s). untrusted is
+  // sourced from this replay, computed independently of the main-recall verdicts.
+  const calibrationSets = await loadCalibrationReplaySets(featureId)
+  const replay = await buildCalibrationReplayManifest({
+    runDir, rubricVersion, judgeModel, rubricTemplate, calibrationSets,
+  })
+
   const mode = process.env.LLM_GRADER_BRIDGE || 'manifest'
+  const calibration = await scoreCalibrationReplay({ mode, replay, calibrationSets })
+  const untrusted = calibration ? !calibration.trusted : null
+
   const resultJson = mode === 'stub' ? null : await tryReadJudgeResult(outputPath)
-  if (!resultJson) return pendingScoreBundle({ size, manifestPath, rubricVersion, judgeModel })
+  if (!resultJson) {
+    return pendingScoreBundle({
+      size, manifestPath, replayManifestPath: replay.manifestPath,
+      rubricVersion, judgeModel, calibration, untrusted,
+    })
+  }
 
   const parsed = parseJudgeVerdicts(resultJson, { totalScenarios: size.scenarioCount })
-  const calibrationSet = await loadCalibrationSet(featureId)
-  const calibration = calibrationSet ? judgeAgreement(parsed.perLeaf, calibrationSet.labels) : null
   const { recall, leafCountMismatch } = recallOverGoldenLeaves(parsed.perLeaf, goldenLeaves.length)
 
   return {
     size,
     recallManifestPath: manifestPath,
+    replayManifestPath: replay.manifestPath,
     recall,
     duplicateRate: parsed.duplicateRate,
     perLeaf: parsed.perLeaf,
     leafCountMismatch,
     calibration,
-    untrusted: calibration ? !calibration.trusted : null,
+    untrusted,
     rubric_version: rubricVersion,
     judge_model_id: judgeModel,
   }

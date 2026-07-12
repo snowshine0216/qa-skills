@@ -142,6 +142,22 @@ Each scenario states its behavior ONCE — never author a separate scenario per 
 
 ROLL-UP BAN: the Applies-to matrix line IS the roll-up mechanism — a scenario listing three coordinates on one Applies-to line already covers all three. Do NOT additionally write a scenario that claims the feature is consistent across surfaces or otherwise summarizes cross-surface behavior in prose instead of a concrete matrix line (banned shapes include "behaves consistently across surfaces" and "renders on every surface it was saved on"). Delete any such scenario and fold its coordinates into the Applies-to line of the scenario(s) it was summarizing.
 
+## Dimension iteration (mandatory when the spine surfaces content dimensions)
+
+Content dimensions — \`${runDir}/coverage_spine.json\` \`dimensions[]\` (each \`{id, values[]}\`, e.g. metric data types, sortable object types, render modes) — are declared with a sibling first-leaf line placed with (after) the \`Applies to:\` line, before the atomic action chain:
+
+    - Iterates: <dimension-id> = <value>; <value>; …
+
+One dimension per line, repeatable (author one \`Iterates:\` line per dimension the scenario exercises). Every \`<dimension-id>\` and every \`<value>\` MUST be selected VERBATIM from this run's \`${runDir}/coverage_spine.json\` \`dimensions[]\` — never invent a dimension id or a value, exactly as the Applies-to line selects tokens from \`platform_matrix\`. When \`${runDir}/coverage_spine.json\` does not yet exist for this run, describe the dimension in the scenario title/steps and OMIT the \`Iterates:\` line rather than fabricate a dimension-shaped token.
+
+For EVERY spine dimension the draft MUST do exactly ONE of:
+
+- **enumerate** — author a separate per-value scenario, when behavior materially differs per value;
+- **iterate** — author ONE scenario carrying an \`Iterates:\` line whose steps instruct executing each declared value (e.g. a "for each declared value, …" step), when behavior is uniform across values;
+- **disposition** — record a justified \`unconfirmed\` / \`out-of-scope\` / \`deferred: below-budget\` ledger row.
+
+BARE-SAMPLING BAN: exercising ONE value in the steps while the Scenario Mapping Table claims the whole dimension row is a CONTRACT VIOLATION — the phase-6 spine-coverage validator rejects the unproven value rows. The roll-up ban extends here: the \`Iterates:\` line IS the iteration mechanism, so prose like "repeat for all data types" or "for every object type" WITHOUT an \`Iterates:\` declaration line is BANNED (parallel to the Applies-to prose-roll-up ban).
+
 ## Common Setup (mandatory when preambles repeat)
 
 When two or more scenarios share an identical sign-in / open / navigate-to preamble, factor it into a \`## Common Setup\` section — its own top-level heading placed immediately after \`## Pre-Requisites\`, before the first canonical/subcategory bullet — instead of restating the preamble per scenario. Grammar (parsed verbatim by \`skills/qa-browser-test/scripts/lib/commonSetup.mjs\`):

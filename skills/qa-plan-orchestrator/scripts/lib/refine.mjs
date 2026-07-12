@@ -15,6 +15,8 @@ import { parseDraftScenarioEntries, validateDraftCoveragePreservation, validateJ
 import { findDuplicateCandidates } from './duplicateGate.mjs'
 import { mergeOperatorOverrides } from './coverageSpine.mjs'
 import { validateSpineShape } from './runPhase2_5.mjs'
+import { runRefineUxGate } from './refineUxGate.mjs'
+import { shouldClearFigmaPending, hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
 
 const BULLET_RE = /^(\s*)[-*] /
 
@@ -586,14 +588,46 @@ export async function runRefine(featureId, runDir) {
   const manifestPath = join(runDir, 'refine_evidence_manifest.json')
   const prevManifest = (await readJson(manifestPath, null)) || { hashes: {} }
   const currManifest = await buildRefineEvidenceManifest(runDir)
-  if (isRefineNoop(prevManifest, currManifest)) {
+
+  // Loaded once, reused by the UX-evidence gate below, the spine-resolve prompt, and the
+  // provisional-marker clear in the commit phase (task.json does not change in between).
+  // Moved ABOVE the no-op gate (ADR-0016 / AC-1): the step-0.5 UX gate needs task.provisional
+  // + seed_figma_url and MUST run before the no-op gate so a marker+unreachable case halts
+  // even on a no-op evidence set. loadState is a pure snapshot read (defaults a missing
+  // run.json) — the move is side-effect-free.
+  const state = await loadState(featureId, runDir)
+
+  // Step 0.5 (ADR-0016): UX-evidence gate — strictly after parse-lint (exit 4), strictly
+  // before the evidence-hash no-op gate. A pure capture-arrival recognizer satisfies the
+  // gate when real Figma evidence has landed; otherwise it reuses the phase-0.5 practice
+  // (captureFigmaProbe + decidePreflight + FQPO_ALLOW_PROVISIONAL_UX). 'halt' exits 3 with
+  // nothing modified and the marker retained; 'proceed' carries captureArrived to the clear.
+  // A pass-path re-dispatch throws OrchestratorSpawnSignal (relayed as SPAWN_MANIFEST).
+  const gate = await runRefineUxGate({
+    featureId, runDir, task: state.task, run: state.run, prevManifest, currManifest,
+  })
+  if (gate.action === 'halt') {
+    console.log(gate.haltText)
+    process.exit(3)
+    return
+  }
+  const captureArrived = gate.captureArrived
+
+  // Re-read the manifest from disk (review Finding 1 / AC-5): the gate's pass branch may
+  // have performed a SYNCHRONOUS in-process capture (reachable under any non-orchestrator
+  // SPAWN_BRIDGE — e.g. `claude`/`codex`/`stub` — where the recapture dispatch resolves
+  // and writes a fresh, sentinel-free context/figma_metadata_<KEY>.md before returning,
+  // rather than throwing OrchestratorSpawnSignal). The `currManifest` snapshot taken above
+  // was built BEFORE the gate ran and cannot see that write. Reusing it here would make
+  // the no-op check below see the OLD hash set, wrongly report REFINE_NOOP, and return
+  // before the marker-clear code — leaving figma-pending in place on the exact round
+  // Figma evidence arrived. Recomputing fresh means the write is always counted.
+  const postGateManifest = await buildRefineEvidenceManifest(runDir)
+
+  if (isRefineNoop(prevManifest, postGateManifest)) {
     console.log(`REFINE_NOOP: evidence hash set unchanged since the last refine/finalization for ${featureId}; baseline untouched`)
     return
   }
-
-  // Loaded once, reused for the spine-resolve prompt below AND the provisional-marker
-  // clear in the commit phase further down (task.json does not change in between).
-  const state = await loadState(featureId, runDir)
 
   // Task 5.5b (spec §5 step 2): rerun the spine resolver on new evidence only, before
   // the diff-agent leg — resolveRefineSpine dispatches under runPhase2_5.mjs's own
@@ -689,11 +723,15 @@ export async function runRefine(featureId, runDir) {
     await rename(spineResolutionPath, join(runDir, `refine_spine_resolution_pre-refine_${ts}.json`))
   }
 
-  // Clear any figma-pending provisional marker unconditionally: a successful refine
-  // (past the no-op gate) means evidence changed and was actioned, so a leftover
-  // figma-pending flag is stale regardless of whether THIS evidence was the figma
-  // capture — clearMatchingProvisional is a no-op when the marker is absent.
-  state.task = clearMatchingProvisional(state.task, ['figma-pending'])
+  // Clear-on-arrival contract (ADR-0016 / G4): the figma-pending marker is cleared ONLY
+  // when it is present AND capture arrival was observed by the step-0.5 gate (recognizer
+  // or a successful pass-path re-dispatch). An operator supplement alone passes the no-op
+  // gate while Figma is still unreachable, so an unconditional clear would drop the
+  // PROVISIONAL banner with no evidence behind it. Every clear routes through
+  // shouldClearFigmaPending, making G4 structural rather than a comment.
+  if (shouldClearFigmaPending({ markerPresent: hasFigmaPendingMarker(state.task), captureArrived })) {
+    state.task = clearMatchingProvisional(state.task, ['figma-pending'])
+  }
   await saveState(state)
 
   const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')

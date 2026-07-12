@@ -17,6 +17,15 @@
 // output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md) put it LEADING the scenario/
 // subcategory text (`<P1> Scenario title`); older fixtures put it trailing (`Scenario title
 // <P1>`). Both are recognized (task 5.4b).
+//
+// Scenario `iterates` field (item 003): alongside `matrix` (surface×mode), each
+// scenario carries `iterates: [{dimension, values[]}]` (empty [] when none), parsed
+// from leading level-3 `- Iterates: <dimension-id> = <value>; <value>; …` declaration
+// lines placed with (after) any `Applies to:` line. Lenient (ADR 0012): a malformed
+// Iterates leaf (no `=`, empty dimension, zero non-empty values) is NOT emitted — it
+// falls through as an ordinary step.
+// NON-GOAL: executor-side per-value expansion (turning one `Iterates:` scenario into
+// per-value executions) is a documented CONSUMER responsibility, NOT implemented here.
 
 import { parseCommonSetup } from './commonSetup.mjs'
 
@@ -51,6 +60,7 @@ function extractPriority(text) {
 }
 
 const APPLIES_TO_RE = /^Applies to:\s*/
+const ITERATES_RE = /^Iterates:\s*/
 
 // Pure: parse "Library-Report/authoring; X/consumption" into [{surface, mode}].
 // The surface is an opaque blob — split only on the single "/", never the "-".
@@ -64,6 +74,22 @@ function parseMatrixLine(text) {
       if (slash === -1) return { surface: pair, mode: '' }
       return { surface: pair.slice(0, slash).trim(), mode: pair.slice(slash + 1).trim() }
     })
+}
+
+// Pure: parse "column-axis-sortable-object-type = Metric (new capability); Attribute"
+// into { dimension, values[] }. Split on the FIRST "=" (dimension ids never contain
+// "="); values split on ";". Inner chars (parens, spaces, "/") preserved verbatim.
+// Malformed (no "=", empty dimension, or zero non-empty values) → null; the caller
+// then degrades the leaf to a plain step (parser lenient, ADR 0012).
+function parseIteratesLine(text) {
+  const body = text.replace(ITERATES_RE, '')
+  const eq = body.indexOf('=')
+  if (eq === -1) return null
+  const dimension = body.slice(0, eq).trim()
+  if (!dimension) return null
+  const values = body.slice(eq + 1).split(';').map((v) => v.trim()).filter(Boolean)
+  if (values.length === 0) return null
+  return { dimension, values }
 }
 
 // Pure: parse step pairs (action line + expected result child)
@@ -141,6 +167,18 @@ export function parseQaPlan(markdownText) {
           stepStart += 1
         }
       }
+      // Then a contiguous run of leading level-3 "Iterates:" declaration lines, with
+      // or without a preceding Applies-to line. A malformed Iterates leaf (parses to
+      // null) stops the run and is handed to parseSteps as an ordinary step (lenient).
+      const iterates = []
+      while (stepStart < lines.length && indentLevel(lines[stepStart]) === 3) {
+        const leaf = stripBullet(lines[stepStart])
+        if (!ITERATES_RE.test(leaf)) break
+        const parsed = parseIteratesLine(leaf)
+        if (!parsed) break
+        iterates.push(parsed)
+        stepStart += 1
+      }
       const steps = parseSteps(lines, stepStart)
 
       // Collect rawText: everything from this line until next level <= 2
@@ -159,6 +197,7 @@ export function parseQaPlan(markdownText) {
         priority,
         steps,
         matrix,
+        iterates,
         rawText: rawLines.map((l) => l.trimStart()).join('\n'),
       })
     }
