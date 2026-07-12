@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.32.3] - 2026-07-12
+
+### Docs
+- **`qa-plan-orchestrator` structural-coverage — filled the spec §6 acceptance numbers from the live golden-oracle run (2026-07-12).** Regenerated BCIN-8337 end-to-end through the post-fix pipeline (`SPAWN_BRIDGE=orchestrator`, real spine-resolver + drafting + review + XF-audit) and scored it against `goldens/BCIN-8337.xmind` with a **real judge** (`claude-opus-4-8`, rubric v2 — not `LLM_GRADER_BRIDGE=stub`). Results recorded in `docs/2026-07-11-qa-plan-structural-coverage/items/001-implementation-summary.md` §6 and `output/qa-plan-orchestrator/BCIN-8337/eval/ACCEPTANCE-RUN-2026-07-12.md`: **duplicate rate 0%** (judge-confirmed 0/6 candidate pairs; baseline ~25%) and **size 56 scenarios / 48,728 B vs baseline 76 / 60,667** both PASS; **spine recall 8/96 = 8.3% but `untrusted`** (judge↔calibration agreement 68.4% < 90% — the trust gate correctly refused to certify it). Root finding (judge + human calibration agree): the golden decomposes the feature as an enumerated ~96-cell input matrix while the plan decomposes behaviorally (56 sampled scenarios), so the metric-data-type / grid-position / object-type / Xfunc / platform-leg branches are genuinely missed — a recall-vs-size methodology tension logged for a later spec/rubric decision. The `--refine` late-Figma leg remains PENDING (blocked on the Figma deep-link auth wall; authenticated-capture how-to logged). `TODOS.md` item updated with both follow-ups; findings captured in `drafts/inbox.md`. Documentation/record-keeping only — no source code touched.
+
 ## [0.15.32.2] - 2026-07-12
 
 ### Fixed

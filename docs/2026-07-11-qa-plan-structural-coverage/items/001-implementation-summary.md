@@ -71,48 +71,61 @@ metric data types / settings).
 ## Acceptance (spec §6) — evidence
 
 Both §8.2 one-time decisions above are concluded per spec §8.2's completion gate (Milestone
-⑥: "confirm the implementation summary's §8.2(a) and §8.2(b) are BOTH concluded with
-evidence — no unfilled `<…>`"). The four bullets below are the spec §6 *acceptance*
-criteria for a live regenerated-BCIN-8337-plan run, which is a **post-merge operational
-step requiring live agent dispatch** (real spine-resolver + drafting + judge model calls)
-and was not executed as part of this implementation task — the machinery that would produce
-these numbers is built and green, but no live run has been performed yet in this
-environment. Recording status honestly rather than inventing figures:
+⑥). The spec §6 *acceptance* criteria were **executed live on 2026-07-12**: BCIN-8337 was
+regenerated end-to-end through the post-fix pipeline (`SPAWN_BRIDGE=orchestrator`, real
+spine-resolver + drafting + review + XF-audit) and scored with a **real judge**
+(`LLM_GRADER_BRIDGE` unset = manifest mode; general-purpose judge subagent,
+`judge_model_id: claude-opus-4-8`, `rubric_version: v2`). Inputs were held input-equivalent to
+the pre-fix baseline (same Confluence design doc 6441893983, same Jira ticket + children, Figma
+held PROVISIONAL via `--allow-provisional-ux`). The pre-fix baseline was preserved at
+`output/qa-plan-orchestrator/BCIN-8337-prefix-baseline-20260712/`. Full run record:
+`output/qa-plan-orchestrator/BCIN-8337/eval/ACCEPTANCE-RUN-2026-07-12.md`; score bundle:
+`eval/golden_oracle_BCIN-8337.json`; judge verdicts: `eval/golden_oracle_recall_result.json`.
 
-- **Regenerated BCIN-8337 plan / golden-oracle recall:** not yet run. The scoring pipeline
-  (`skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/lib/goldenOracle.mjs`,
-  `scoreGoldenOracle()`) is wired and tested — under `LLM_GRADER_BRIDGE=stub`
-  (`goldenOracle.wiring.test.mjs`) it writes the recall manifest and mechanical size but
-  leaves `recall`/`calibration` `null` (pending a live judge). No
-  `eval/golden_oracle_BCIN-8337.json` exists yet because no live-judged scoring run has been
-  performed. The Task 6.3 calibration hand-check (`goldens/BCIN-8337.calibration.json`,
-  test-pinned in `goldenOracle.calibration.test.mjs`) empirically confirms the coverage gap
-  this milestone targets: of 18 real depth-aware, path-qualified BCIN-8337 xmind terminal
-  leaves, the existing trimmed 76-scenario plan covers 5 and misses 13 (missed:
-  metric data types Integer/Big Decimal/HTML/DateTime, derived metric, custom group,
-  hierarchical-subtotal-within-hierarchy, alternate subtotal function (avg), Xfunc
-  outline/incremental-fetch, and the iOS/Android/Workstation platform legs) — plus one
-  fictional negative-control leaf, also correctly labeled missed. This is the real,
-  evidence-based split (not rebalanced): a trivial always-"missed" judge scores ~74%
-  agreement (14/19), still below the 90% trust threshold, so the calibration gate stays
-  discriminative.
-- **Duplicate rate < 5% (was ~25%):** not yet judged — requires the same live scoring run
-  as above (`goldenOracle.mjs`'s LLM-judged duplicate-rate path, prefiltered by
-  `overlapRatio` from `duplicateGate.mjs`). No score record exists yet.
-- **Comparable or smaller total size:** the current baseline (`output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md`,
-  pre-fix) mechanically measures **76 scenarios (`<P\d+>` count) / 60,667 bytes**
-  (`scorePlanSize()` — Task 6.1). No post-fix regenerated plan has been produced yet to
-  compare against; the mechanical scorer is built and tested
-  (`goldenOracle.test.mjs`), the comparison itself is pending the live run.
-- **`--refine` with a late Figma supplement produces zero new duplicates:** not yet run
-  live. The `--refine` verb (Milestone ⑤: parse-lint gate, evidence-hash idempotency, diff
-  agent, apply under the §4 validators + duplicate gate, provisional-marker clearing,
-  archive) is implemented and covered by its own test suite plus `tests/qpo_refine.sh`
-  (all green at merge — see Milestone ⑤ evidence in `items/001-plan.md`), but no live
-  `--refine` run against a real late-Figma-supplement scenario on the regenerated BCIN-8337
-  plan has been performed as part of this task.
+Summary: **duplicate-rate and size criteria PASS cleanly; the recall criterion is NOT
+certified (judge came back `untrusted`); the `--refine` leg remains PENDING (blocked on Figma
+auth for a real late-capture).** Reported honestly rather than as an all-green.
 
-**Follow-up:** the live regenerated-BCIN-8337-plan acceptance run (spec §6, all four
-bullets above) is tracked as a post-merge operational step, not a gap in this
-implementation — consistent with spec §8.1's framing of "ongoing calibration" as
-post-rollout ops.
+- **Duplicate rate < 5% (was ~25%): PASS (trusted).** The regenerated plan measures **0%** —
+  the mechanical `duplicateGate.mjs` (`overlapRatio ≥ 0.6`) flagged only **6 candidate pairs**
+  (10.7% pair-pressure, down from the baseline's 11 pairs / 14.5%), and the LLM judge
+  dispositioned **all 6 as genuinely distinct** (0 real duplicates). The phase-5a reviewer
+  independently reached the same 0-merge verdict. This is the milestone's clearest, trusted win:
+  the `Applies to:` matrix grammar collapsed the per-surface duplication that inflated the
+  pre-fix plan.
+- **Comparable or smaller total size: PASS.** Regenerated **56 scenarios / 48,728 bytes**
+  (`scorePlanSize`) vs the pre-fix baseline **76 scenarios / 60,667 bytes** — 26% fewer
+  scenarios and ~20% fewer bytes while carrying **52 `Applies to:` matrix lines** the baseline
+  entirely lacked.
+- **Spine-dimension recall on previously-missing branches: NOT CERTIFIED (`untrusted`).** The
+  judge scored **8/96 golden leaves covered (8.3%)**, but the **calibration trust gate FAILED**:
+  judge/human agreement on the 19-leaf hand-labeled calibration set was **68.4%** (< 90%
+  threshold), so `untrusted: true` — the recall figure is not authoritative. The gate worked as
+  designed. The 6 disagreements are 5× "human=covered / judge=missed" (object-type +
+  disabled-state leaves the plan exercises on the **column-axis** path while the golden files
+  them under the **`Sort Rows`** ancestor — path-strictness, not a coverage defect) plus the
+  fictional negative-control leaf the judge left unscored. **The trustworthy part (judge and
+  human AGREE):** the plan genuinely **misses** most of the golden's exhaustive input-space
+  matrix — the metric-data-type matrix (Integer…HTML ×2 axes), grid-structure position matrix
+  (metric top/middle/bottom, attr/metric counts), derived metric, custom group, hierarchical
+  subtotal-on-cols / outline / alternate-subtotal, Xfunc, and mobile/Workstation legs. Root
+  cause: the golden decomposes as an **enumerated input matrix** (96 cells) while the plan
+  decomposes **behaviorally** (56 sampled scenarios). The 43-row spine *surfaced* these
+  dimensions but phase-4a drafting did not expand them into per-value scenarios. This exposes an
+  inherent tension in the criteria as written — high recall vs an enumerated golden and
+  "smaller size" cannot both hold unless the golden is sampled or the recall rubric credits one
+  scenario for a whole dimension. **This is a calibration/methodology gap to resolve, not a
+  clean pass.**
+- **`--refine` with a late Figma supplement produces zero new duplicates: PENDING.** The regen
+  finalized with the PROVISIONAL (`figma-pending`) banner as intended, so the refine target
+  exists. Executing the leg faithfully needs a **real** late Figma capture, which is blocked by
+  the Figma deep-link auth wall in this headless environment (phase 0.5 `cdp-unreachable`). Not
+  run rather than run with fabricated evidence.
+
+**Follow-up:** two items remain from this acceptance run — (1) the `--refine` zero-new-dupes
+leg, once a real Figma capture (or CDP-logged-in Chrome) is available; (2) resolve the
+recall methodology gap — either teach phase-4a to expand enumerable dimensions (metric data
+type, object type, grid-structure position) into per-value scenarios (raising recall at a size
+cost), or align the recall rubric/golden so a dimension-level sampling scenario credits its
+member leaves, then re-run the judge to a trusted (`≥90%` calibration) verdict. Duplicate-rate
+and size are considered **met**.
