@@ -6,7 +6,7 @@ skip_if: every object in the listing is always enabled and expandable OR the fea
 scenario_template: "Browse to <listing_surface> in a configuration that contains <disabled_object_class> (e.g. sibling hierarchies under a SAP MDX dimension, non-loadable objects). For each disabled object inspect its rendered state. Expectation: disabled text uses the muted/disabled color token (not the enabled color), the cursor over it shows the not-allowed/blocked affordance, and a non-expandable disabled object renders as a leaf (no expand arrow) and cannot be expanded by click or keyboard."
 placeholders: [listing_surface, disabled_object_class]
 acceptance_invariants: [Disabled object text renders with the muted/disabled color token, visibly distinct from enabled siblings, The pointer cursor over a disabled object shows the not-allowed / blocked affordance, A disabled non-loadable object renders as a leaf node — no expand arrow / caret is shown, Attempting to expand a disabled object (click or keyboard) is a clean no-op with no error, spinner, or broken tree, Enabled siblings in the same listing are unaffected and keep their normal styling and expand behavior]
-target_category: Disabled Object Rendering
+target_category: Core Functional Flows
 applies_to_scenario_keywords: [disabled, not-allowed, cursor, leaf, expand arrow, gray, muted, mdx, sap]
 applies_to_feature_keywords: [object browser, tree view, mdx, hierarchy, report editor]
 tier: edge

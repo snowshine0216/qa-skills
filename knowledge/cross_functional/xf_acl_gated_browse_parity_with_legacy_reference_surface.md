@@ -6,7 +6,7 @@ skip_if: feature has no permission/ACL-gated browse OR there is no legacy/refere
 scenario_template: "As a user with <restricted_acl_configuration> (e.g. browse permission on a shortcut/object but not on its parent container), browse to <gated_target> on the new surface. Compare the outcome against the legacy/reference surface for the identical user and target. Expectation: the new surface lets the user reach the object exactly as the reference surface does — a permission the user holds on the object is not blocked merely because they lack permission on an ancestor the reference surface does not require."
 placeholders: [restricted_acl_configuration, gated_target]
 acceptance_invariants: [A user who can access an object on the reference surface can access it identically on the new surface, Lacking browse permission on a parent container does not block access to a shortcut/object the user is independently permitted to browse, when the reference surface allows it, Permission-denied outcomes match the reference surface exactly — neither more nor less restrictive, The partial-permission (object-yes / parent-no) case is exercised, not only the full-permission and full-deny cases]
-target_category: Shortcut Folder / ACL Browse Parity
+target_category: Security
 applies_to_scenario_keywords: [acl, permission, shortcut, browse, parent folder, restricted, parity]
 applies_to_feature_keywords: [object browser, tree view, folder, shortcut, bi web, report editor]
 tier: domain_tagged

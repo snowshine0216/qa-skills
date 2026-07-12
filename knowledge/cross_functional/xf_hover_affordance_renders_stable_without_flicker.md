@@ -6,7 +6,7 @@ skip_if: feature adds no hover-triggered transient affordance OR the affordance 
 scenario_template: "Hover the pointer over <hovered_target> so its <transient_affordance> appears, then move across several adjacent rows. Expectation: the affordance fades in directly at its final position and stays stable — no twinkle/flicker, no first-paint at a wrong position followed by a visible jump to the correct one, and no flashing as the pointer moves between adjacent rows."
 placeholders: [hovered_target, transient_affordance]
 acceptance_invariants: [The hover affordance appears directly at its final position with no visible reposition jump, There is no flicker / twinkle on first appearance or while the affordance is shown, Moving the pointer across adjacent rows does not cause the affordance to flash or rebuild jarringly, The affordance dismisses cleanly when the pointer leaves, with no residual ghost]
-target_category: Tree View UI Consistency and Icon Behavior
+target_category: Core Functional Flows
 applies_to_scenario_keywords: [tooltip, hover, flicker, twinkle, popover, reposition, stable]
 applies_to_feature_keywords: [object browser, tree view, tooltip, report editor]
 tier: edge

@@ -6,7 +6,7 @@ skip_if: feature has no asynchronous load that can fail OR a documented decision
 scenario_template: "Force <async_load> on <load_surface> to fail. Inspect the resulting error state. Expectation: the failure surface presents actionable detail — a meaningful message describing what failed (not an empty panel and not a bare generic string) and a way to recover (retry control or a clear next step) — rather than a blank or silent error that leaves the user unable to tell what happened or how to proceed."
 placeholders: [async_load, load_surface]
 acceptance_invariants: [A failed async load shows a meaningful message identifying what failed, not an empty/blank panel, The error surface offers a recovery path (retry control or clear next step), not a dead end, The error detail is specific enough to distinguish failure causes where the feature can produce more than one, The error state does not leave the surface looking like an empty/zero-result success state]
-target_category: Error State and Load Failure Feedback
+target_category: Error Handling / Recovery
 applies_to_scenario_keywords: [load failure, error, detail, message, retry, blank, empty panel]
 applies_to_feature_keywords: [object browser, tree view, data explorer, fetch, report editor]
 tier: edge

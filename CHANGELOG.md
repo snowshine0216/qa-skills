@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.32.2] - 2026-07-12
+
+### Fixed
+- **`knowledge/cross_functional` — remapped 8 XF articles from free-text `target_category` values to canonical categories, restoring a green `xfCorpusHealth` suite.** The PR #292 batch import predated the authoring-time canonical guard (added in v0.15.32.0), so 8 articles carried mined defect-cluster names ("Drag-and-Drop in Object Browser Tree", "Tree View UI Consistency and Icon Behavior", …) that `normalizeTargetCategory` rejects, failing corpus-health red #16/#18 on main and silently excluding those patterns from phase-4.5 reservoir projection. Remapped by scenario content: ACL-gated browse parity → **Security**; load-failure actionable detail → **Error Handling / Recovery**; the six tree-view interaction/rendering patterns (container-context sync, disabled-object rendering, display-mode persistence, drag lifecycle, hover stability, set-membership parity) → **Core Functional Flows**. Frontmatter-only change; no test or code touched.
+
 ## [0.15.32.1] - 2026-07-12
 
 ### Docs

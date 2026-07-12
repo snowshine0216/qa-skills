@@ -6,7 +6,7 @@ skip_if: the surface offers no display-mode toggle OR no secondary editor / sub-
 scenario_template: "On <toggle_surface>, set the display-mode toggle to <chosen_mode> and confirm its control reflects that mode (correct icon/label/state). Open <secondary_editor> from within the surface, then close it. Expectation: on return, the display-mode toggle still reflects <chosen_mode> — the control's icon/label has not reverted, and the surface still renders in the chosen mode."
 placeholders: [toggle_surface, chosen_mode, secondary_editor]
 acceptance_invariants: [The display-mode toggle control shows the same icon/label/state after the secondary editor closes as before it opened, The surface continues rendering in the chosen display mode after the secondary editor closes, No transient flip of the toggle icon occurs while the secondary editor is open or on its close, Reopening and re-closing the secondary editor repeatedly does not accumulate drift in the toggle state]
-target_category: Tree View UI Consistency and Icon Behavior
+target_category: Core Functional Flows
 applies_to_scenario_keywords: [toggle, icon, display mode, tree, list, prompt editor, reset, preserve]
 applies_to_feature_keywords: [object browser, tree view, toggle, report editor, prompt]
 tier: edge

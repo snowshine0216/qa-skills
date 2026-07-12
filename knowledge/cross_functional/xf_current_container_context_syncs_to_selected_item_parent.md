@@ -6,7 +6,7 @@ skip_if: feature has no separate current-container concept OR selection is alway
 scenario_template: "With <container_a> currently highlighted as the current container, select <item_in_container_b> whose parent is a different container. Expectation: the current-container context updates to <container_b> (the selected item's parent) — matching the legacy/reference surface — so the highlighted folder, breadcrumb, and any container-scoped actions reflect where the selected item actually lives, with no spurious scroll jump from the sync."
 placeholders: [container_a, item_in_container_b]
 acceptance_invariants: [Selecting an item whose parent differs from the current container updates the current-container context to that item's parent, The synced current-container matches the legacy/reference surface behavior for the same selection, Container-scoped UI (highlighted folder, breadcrumb, container-scoped menu actions) reflects the selected item's parent after the sync, The context sync does not produce a spurious scroll jump or move the viewport away from the selected item, Multi-select and same-container selection paths are unaffected by the cross-container sync change]
-target_category: Folder Navigation and Selection State
+target_category: Core Functional Flows
 applies_to_scenario_keywords: [current folder, selected folder, parent, cross-folder, select, sync, scroll]
 applies_to_feature_keywords: [object browser, tree view, folder, report editor, selection]
 tier: domain_tagged
