@@ -46,3 +46,5 @@ Legend: ⏳ pending · 🔄 in progress · ✅ done (with evidence) · ⚠️ so
 Feature branch: spec/qa-plan-orchestrator-structural-coverage
 Feature-branch PR: https://github.com/xuyin_mstr/qa-skills/pull/316 (pre-existing docs PR for this branch, updated to the roll-up per idempotent close-out)
 Merged into protected branch: no (PR left open for user review)
+
+**Feature-branch PR #316 MERGED into main** (explicit user opt-in "merge to main") — squash commit `38b9c8732b66fc6127fc49d3550a68293a4e762b`. Feature branch `spec/qa-plan-orchestrator-structural-coverage` deleted on remote.
