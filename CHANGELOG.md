@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.32.1] - 2026-07-12
+
+### Docs
+- **`qa-plan-orchestrator` — workflow diagram synced with the shipped v0.15.32.0 implementation.** The main pipeline SVG in `docs/qa-plan-orchestrator-workflow.html` now draws all 13 steps in actual `run.sh` order, adding the two missing phases: **Phase 0.5 UX Evidence Preflight** (Figma CDP probe, `HALT_UX_PREFLIGHT` exit 3, `--allow-provisional-ux` → PROVISIONAL banner) and **Phase 2.5 Coverage Spine Resolver** (T0–T3 feature-type routing, `qa-spine-resolver` → `coverage_spine.json`, registry reads, `operator_overrides` merged forward). Fixed three diagram-vs-code mismatches: Phase 7 notification is **Feishu by default with Teams opt-in via `NOTIFY_TEAMS=true`** (was drawn Teams-only), the 5a/5b review loop is bounded by the **fresh-spawn attempts cap 5** (`FQPO_PHASE_MAX_ATTEMPTS`; was "max 3 rounds"), and the phase-5b verdict set includes **`return phase5a`**. Phase boxes now carry the structural-coverage machinery at the phase where it runs (spine seeding + priority budget at P3, spine `platform_matrix` Applies-to + budget directive at P4a, duplicate gate ≥0.6 + preservation sidecars at 5a/5b, XF reconciliation at 5b, spine vocabulary/coverage gate + 1.25× budget band at P6, `reservoirPartition` skip-not-wipe at 4.5), and a new **`--refine` pipeline card** documents the out-of-band verb (no-op guard → parse-lint → spine re-resolve → `qa-refine-diff` dispositions → `applyRefine` + preservation gates → duplicate hints → atomic commit). Subagent/truth-table cards updated (`qa-spine-resolver`, `qa-refine-diff` added); rendering verified in-browser with zero text-overflow findings.
+
 ## [0.15.32.0] - 2026-07-12
 
 ### Added
