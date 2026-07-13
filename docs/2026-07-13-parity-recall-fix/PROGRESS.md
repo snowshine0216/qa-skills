@@ -4,7 +4,9 @@ Legend: ⏳ pending · 🔄 in progress · ✅ done (with evidence) · ⚠️ so
 
 | id  | spec | grill | plan | branch | impl | drift | PR | QA | verify | review | pr-review | fix | merge |
 |-----|------|-------|------|--------|------|-------|----|----|--------|--------|-----------|-----|-------|
-| 001 | ✅ | ✅ | ✅ | 🔄 | ⏳ | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 001 | ✅ | ✅ | ✅ | ✅ claude/parity-recall-fix-001 | ✅ e3d157a4 | ✅ | ✅ #326 | ⏭️ | 🔄 | ✅ | 🔄 | ⏳ | ⏳ |
+
+<!-- 001 post-ship evidence: PR https://github.com/xuyin_mstr/qa-skills/pull/326 (items/001-ship.md) · review PASS-WITH-NITS from /ship steps 8+9, 3 rounds, 16 findings fixed/recorded (items/001-review.md, 255248a1) · drift PASS c3a426da -->
 
 <!-- 001 evidence: spec items/001-spec.md (4415b7d3) · grill items/001-grill.md PASS (82b0b336+b678ca60, ADR 0019) · plan items/001-plan.md (58a0fb17, NUL-byte stripped by orchestrator) -->
 | 002 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
