@@ -2,6 +2,7 @@
 import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { buildPhase4aBreakdown } from './phase4aBreakdown.mjs'
 import { stripDeadFixtures } from './stripDeadFixtures.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
@@ -85,6 +86,7 @@ import {
   resolvePhaseSpawnOutputFiles,
 } from './promptBuilders.mjs'
 import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
+import { fetchSiblingPlans } from './siblingPlanFetch.mjs'
 import { resolveBridge } from '../../../../lib/spawn-bridge.mjs'
 import { isKnowledgePromoteEnabled } from './knowledgePromoteEnv.mjs'
 import { copyFixtures, loadManifest, validateManifest } from './evalFixtures.mjs'
@@ -633,16 +635,27 @@ export function isFeatureTypeResolutionPersistable(task) {
 // treat as fresh) rather than losing the write. Idempotent: re-persisting the
 // same resolution is a no-op write; upsertParityMap always preserves every
 // other feature's existing entry (accretion, never a wholesale rewrite).
+//
+// Mitigation (Fix round 1, Finding 10): this is a read-modify-write against a
+// file shared across potentially-concurrent orchestrator runs. Two changes
+// shrink (but do NOT eliminate — true cross-process locking is a named
+// follow-up, see docs/2026-07-13-parity-recall-fix/items/001-notes.md
+// "## Follow-ups") the race window: (1) the existing map is read fresh,
+// immediately before the write, in a single read attempt (folding the ENOENT
+// check into the same read rather than a separate fileExists() pre-check —
+// one less round-trip between "decide to persist" and "actually write");
+// (2) the write goes through writeJsonAtomic (temp-file + rename) so a crash
+// mid-write can never corrupt the file, only lose this run's update.
 export async function persistFeatureTypeResolution(mapPath, featureId, resolution) {
   let existing = { features: {} }
-  if (await fileExists(mapPath)) {
-    try {
-      existing = JSON.parse(await readFile(mapPath, 'utf8'))
-    } catch (err) {
+  try {
+    existing = JSON.parse(await readFile(mapPath, 'utf8'))
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
       console.warn(`[phase7] ${mapPath} is not valid JSON (${err.message}); starting a fresh accretion base.`)
     }
   }
-  await writeJson(mapPath, upsertParityMap(existing, featureId, resolution))
+  await writeJsonAtomic(mapPath, upsertParityMap(existing, featureId, resolution))
 }
 
 // I/O: refine-evidence-manifest (spec §5 step 6) — hashes of every context/
@@ -947,6 +960,17 @@ export async function isCachedOutputResume(phaseId, featureId, runDir, task = {}
   return true
 }
 
+// Pure: derive sibling-plan match terms (component/surface family, D5) from the
+// task — jira_labels + feature_summary words >= 4 chars, lower-cased, deduped.
+export function deriveSiblingMatchTerms(task = {}) {
+  const labels = (Array.isArray(task.jira_labels) ? task.jira_labels : []).map((l) => String(l).toLowerCase())
+  const words = String(task.feature_summary || '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 4)
+  return [...new Set([...labels, ...words])]
+}
+
 async function spawnPhase1Agents(featureId, runDir, state) {
   const agents = await buildPhase1Agents(featureId, runDir, state.run, state.task)
   const results = await runSourceFamilyAgents(agents)
@@ -975,6 +999,22 @@ async function spawnPhase1Agents(featureId, runDir, state) {
   const freshState = await loadState(featureId, runDir)
   freshState.run.spawn_history = spawnHistory
   await rewritePhase1JiraRelatedIssuesArtifact(featureId, runDir)
+
+  // Sibling-plan lane (D5) — LOCAL fetch of sibling QA plans into
+  // context/sibling_plans_<KEY>/. Best-effort: any failure lands in the fetch
+  // manifest (outcome: unreachable) rather than failing phase 1. Skipped in eval.
+  if (!process.env.EVAL_FIXTURES_DIR) {
+    try {
+      const manifest = await fetchSiblingPlans({
+        featureId,
+        runDir,
+        matchTerms: deriveSiblingMatchTerms(freshState.task),
+      })
+      console.log(`PHASE_1_SIBLING_PLANS: ${manifest.outcome} (count ${manifest.count})`)
+    } catch (err) {
+      console.warn(`[phase1] sibling-plan fetch skipped: ${err?.message || err}`)
+    }
+  }
 
   // Warn (non-blocking) when expected artifacts were not written by phase1 agents
   const missingArtifacts = []

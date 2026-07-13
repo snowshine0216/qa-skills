@@ -186,6 +186,45 @@ describe('runRefine — spine-resolver dispatch leg (Task 5.5b, spec §5 step 2)
   })
 })
 
+// Fix round 1, Finding 4: an operator-override-added platform_matrix token
+// bypasses applySpineValueSanitizer (which only ever covered
+// dimensions[].values[]) — a ";" in the token corrupts the "Applies to:
+// <token>/<mode>; …" grammar's own item separator. The --refine
+// re-resolution leg (resolveRefineSpine) must sanitize platform_matrix
+// tokens too, same as the phase-2.5 leg (runPhase2_5.mjs).
+describe('runRefine — spine-resolver leg sanitizes platform_matrix tokens (Finding 4)', () => {
+  let runDir
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('strips ";" from an operator-override-added platform_matrix token AND its modes[] carried forward from the stale spine (round 2 extends to modes)', () => {
+    runDir = seedRunDir(FEATURE_ID)
+    const staleSpineWithDirtyToken = {
+      ...STALE_SPINE,
+      operator_overrides: {
+        added: [{ token: 'Workstation; DROP-Report', modes: ['authoring; DROP'], def: 'legacy desktop report' }],
+        excluded: [],
+      },
+    }
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(staleSpineWithDirtyToken, null, 2))
+    writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify(FRESH_RESOLVED_SPINE, null, 2))
+
+    const result = run(runDir)
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    const onDisk = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
+    expect(onDisk.platform_matrix.some((e) => e.token.includes(';'))).toBe(false)
+    expect(onDisk.platform_matrix.map((e) => e.token)).toContain('Workstation DROP-Report')
+    const added = onDisk.platform_matrix.find((e) => e.token === 'Workstation DROP-Report')
+    expect(added.modes).toEqual(['authoring DROP'])
+  })
+})
+
 // Fix round 1, Minor 3 fold-in (reviewer-described regression): the evidence manifest
 // written at the end of a successful refine round must reflect the spine's REFRESHED
 // content, not a pre-refresh snapshot — runRefine deliberately recomputes

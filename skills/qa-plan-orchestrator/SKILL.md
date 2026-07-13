@@ -174,6 +174,32 @@ See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
 for the full marker/flow detail (tiered access, login-wall predicates, capture
 sequence, and the `--refine` leg).
 
+## Routing gate (G4)
+
+Phase 2.5 gates the coverage-spine resolver dispatch behind a parity-signal
+check — no feature ever gets routed as a silent, unverified guess when the
+evidence hints it is actually a parity-port of a legacy surface. One of two
+outcomes follows, both visible — **there is no silent misroute**:
+
+- **Routing confirmed (T0/T1/T2)**, or **no parity signal in the evidence** —
+  Phase 2.5 proceeds to dispatch the spine resolver normally.
+- **Routing is an unconfirmed T3 guess AND parity signals** (`parity`, `port`,
+  `replicat*`, `developer`, `workstation`, `old-web`, `legacy`) **appear in the
+  feature evidence** — the run halts with `HALT_ROUTING_UNCONFIRMED` (exit code
+  **5**, distinct from exit 3's `HALT_UX_PREFLIGHT` and exit 4's parse-lint
+  halt) and prints remediation: re-run with `--feature-type "parity of
+  <surface>"` (or export `FQPO_FEATURE_TYPE`), then re-run with `--resume`. The
+  operator's answer is persisted to `references/parity-map.json` at finalize,
+  so a given feature is asked **at most once ever** — the next run finds a T1
+  entry and never halts again.
+
+`--refine` re-entry into an **already-finalized** plan (`task.return_to_phase
+=== 'phase2_5'` bypassing the phase-completeness short-circuit) is the one
+exception: hard-halting a plan that is already done elsewhere in the pipeline
+would be disruptive, so the gate degrades to a loud `console.warn` instead of
+`process.exit(5)` in that case only. A fresh (never-finalized) run always
+halts as above.
+
 ## Wiki Knowledge Integration (bidirectional)
 
 The orchestrator reads from and writes to the `strategy-knowledge` wiki. See

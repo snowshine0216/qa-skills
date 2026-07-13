@@ -15,6 +15,7 @@ import { parseDraftScenarioEntries, validateDraftCoveragePreservation, validateJ
 import { findDuplicateCandidates } from './duplicateGate.mjs'
 import { mergeOperatorOverrides } from './coverageSpine.mjs'
 import { validateSpineShape } from './runPhase2_5.mjs'
+import { applySpineValueSanitizer, sanitizePlatformMatrixTokens } from './spineResolverInputs.mjs'
 import { runRefineUxGate } from './refineUxGate.mjs'
 import { shouldClearFigmaPending, hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
 
@@ -509,10 +510,17 @@ async function resolveRefineSpine(featureId, runDir, task) {
     // --resume, once resolutionPath exists.
     resolved = await loadJsonOrNull(resolutionPath)
   }
-  if (!resolved || !validateSpineShape(resolved).ok) return { refreshed: false, status: 'stale' }
+  if (!resolved) return { refreshed: false, status: 'stale' }
+  const sanitized = applySpineValueSanitizer(resolved)
+  if (!validateSpineShape(sanitized).ok) return { refreshed: false, status: 'stale' }
 
-  const merged = mergeOperatorOverrides(resolved, staleSpine.operator_overrides || { added: [], excluded: [] })
-  await writeJson(spinePath, merged)
+  const merged = mergeOperatorOverrides(sanitized, staleSpine.operator_overrides || { added: [], excluded: [] })
+  // Fix round 1, Finding 4: sanitize platform_matrix[].token AFTER the merge —
+  // an operator-override-added token (carried forward from the stale spine)
+  // enters here and bypasses applySpineValueSanitizer entirely (dimensions
+  // values only), same as the phase-2.5 leg (runPhase2_5.mjs).
+  const fullySanitized = sanitizePlatformMatrixTokens(merged)
+  await writeJson(spinePath, fullySanitized)
   return { refreshed: true, status: 'refreshed' }
 }
 

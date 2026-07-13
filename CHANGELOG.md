@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.15.33.0] - 2026-07-13
+
+### Added
+- **`qa-plan-orchestrator` — parity capability-matrix knowledge lane (item 001 of the 2026-07-13 recall-fix plan).** Closes the dominant golden-oracle recall loss (spine under-population): the legacy capability matrix is now a **local, trusted-for-enumeration** input to phase 2.5 instead of a remote degraded-optional fetch. New `knowledge/domain/capability-matrix-advanced-sort.md` authored exclusively from legacy sources (KB236004/KB8453/KB220151, producthelp, Developer docs — never the golden xmind), with a machine-liftable fenced `## Capability matrix` stanza block (`|`-separated values; per-dimension `axes:` field driving per-axis dimension-id expansion, G3). `references/parity-map.json` maps BCIN-8337 → the article (parity-port, real `legacy_reference`); `upsertParityMap` is now **merge-on-upsert** (ADR 0019) so phase-7 routing persistence can't drop hand-authored fields, and `persistFeatureTypeResolution` re-reads fresh + writes via atomic temp-rename (cross-process locking recorded as follow-up). `spineResolverInputs.mjs` passes phase-0 wiki knowledge, capability-matrix articles, and local sibling plans into the resolver prompt; the agent contract makes the local article source #1 and demotes the remote fetch to fallback.
+- **Sibling-plan lane made local (D5).** Phase 1 fetches sibling QA plans from the 0_Feature Confluence index via a two-level traversal (index → month folders → plan pages, newest-first, cap 5; per-folder failure tolerance, newest-12 folder cap, 60s per-call timeouts, partial-failure accounting in `selected/exported/failed[]/failedFolders[]`, idempotent across `--resume` with `unreachable` retried and `FQPO_FORCE_SIBLING_FETCH` override) into `context/sibling_plans_<KEY>/`; phase 2.5 consumes local files only.
+- **Routing gate G4.** T3/`type_unconfirmed` routing + word-bounded parity signals in local evidence → `HALT_ROUTING_UNCONFIRMED` (exit 5, manual-resume handshake documented in SKILL.md next to HALT_UX_PREFLIGHT); the operator's answer is written back to parity-map.json so each feature asks at most once. Refine re-entries never halt and never adopt a strictly-worse re-resolution over confirmed routing (`preserveConfirmedRouting`).
+- **Spine-value sanitization for the byte-pinned `Iterates:`/`Applies to:` grammar (ADR 0018).** `sanitizeSpineValue` strips `;` from dimension values, dimension ids, platform tokens, and modes in both the phase-2.5 and `--refine` legs, upstream of the untouched hard lint.
+
+### Fixed
+- `readOptional` evidence reads feeding the G4 gate now warn loudly on non-ENOENT failures instead of silently returning null (silent parity-evidence loss).
+
 ## [0.15.32.8] - 2026-07-13
 
 ### Fixed

@@ -6,6 +6,19 @@
   - [ ] **`--refine`-with-late-Figma → zero new duplicates:** not run — blocked on the Figma deep-link auth wall (phase 0.5 `cdp-unreachable`; in-app browser + an unauthenticated `/design/…` URL redirect to `/email_only` "Log in to Figma"). The regen finalized with the PROVISIONAL `figma-pending` banner so the refine target is ready in `output/qa-plan-orchestrator/BCIN-8337/`. **How to handle the Figma URL in the future refine session** (per `skills/qa-plan-orchestrator/references/ux-evidence-preflight.md`, and [[reference_figma_design_link_auth_wall]]): the URL alone is not capturable headlessly — go through an *authenticated* mechanism first, then drop the capture into the run dir's `context/` and run `bash skills/qa-plan-orchestrator/scripts/run.sh --refine BCIN-8337`. Two tiers: (1) `claude-in-chrome` extension attached to a Chrome already logged into Figma (drive it directly, skip CDP); or (2) launch Chrome with `--remote-debugging-port=9222`, log into Figma in that window, `playwright-cli attach --cdp=http://127.0.0.1:9222` + `goto <figma-url>` + capture frames. Figma URL to use: `https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=150-1553`. Then assert `REFINE_DUPLICATE_CANDIDATES` is empty (zero new dups) and that the `figma-pending` provisional marker is cleared.
   - [ ] **Recall methodology gap:** golden decomposes as an enumerated 96-cell input matrix (metric data types, grid-structure positions, object types) while the plan decomposes behaviorally (56 sampled scenarios); judge+human AGREE those matrix branches are genuinely missed. Either teach phase-4a to expand enumerable dimensions into per-value scenarios (recall↑ at size cost) OR align the recall rubric/golden so a dimension-sampling scenario credits its member leaves, then re-run the judge to a trusted (≥90% calibration) verdict. (v0.15.32.0; tracked from Task 6.5's review.)
 
+## parity capability-matrix lane — accepted review residuals (v0.15.33.0)
+
+- [ ] **parity-map.json cross-process locking.** `persistFeatureTypeResolution` now re-reads fresh
+  and writes via atomic temp-rename, but two orchestrator runs finishing phase 7 in the same
+  instant can still lose one key (TOCTOU window shrunk, not closed). Proper fix: lockfile or
+  per-feature map shards. (001-notes.md Follow-ups; adversarial review finding 1.)
+- [ ] **Sibling fetch: retry only failed pages.** A `used` manifest with non-empty `failed[]`
+  skips on `--resume`; failed pages never retry without `FQPO_FORCE_SIBLING_FETCH=1` (which
+  refetches everything). Add per-page retry of `failed[]` on resume.
+- [ ] **Newest-12 month-folder cap assumes lexically-chronological folder titles** (holds for
+  current `25_04`…`25.12` naming; breaks if the index adopts non-sortable names). Consider
+  parsing folder names to (year, month) tuples.
+
 ## fix-tracker — release-line alias table follow-ups (v0.15.31.3)
 
 ### Guard against ambiguous reverse-alias lookups

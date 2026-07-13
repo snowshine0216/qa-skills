@@ -30,6 +30,7 @@ BCIN-8337 ("Advanced Sort Editor — Column-Axis Metric Sort") brings to the Mic
 
 ## Related
 
+- [[capability-matrix-advanced-sort]]
 - [[report-editor-selectors]]
 - [[sortable-element-list-in-the-report-view-filter-editor-bcin-8211-BCIN-8211]]
 - [[language-preference-requires-relogin]]

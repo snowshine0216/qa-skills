@@ -1,6 +1,6 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,6 +18,47 @@ describe('upsertParityMap', () => {
     const m1 = upsertParityMap(m0, 'BCIN-8337', { feature_type: 'parity-port', legacy_reference: 'Developer/old Web' })
     expect(m1.features['BCIN-8337']).toEqual({ feature_type: 'parity-port', legacy_reference: 'Developer/old Web' })
     expect(m0.features['BCIN-8337']).toBeUndefined() // no mutation
+  })
+})
+
+describe('upsertParityMap — additive-field merge (ADR 0019, item 001 criterion 7)', () => {
+  it('preserves hand-authored capability_matrix/sources when re-persisting only routing fields', () => {
+    const seeded = {
+      features: {
+        'BCIN-8337': {
+          feature_type: 'parity-port',
+          legacy_reference: 'Developer / old Web',
+          capability_matrix: 'capability-matrix-advanced-sort',
+          sources: ['kb:KB236004'],
+        },
+      },
+    }
+    const rePersisted = upsertParityMap(seeded, 'BCIN-8337', {
+      feature_type: 'parity-port',
+      legacy_reference: 'Developer / old Web',
+    })
+    expect(rePersisted.features['BCIN-8337']).toEqual({
+      feature_type: 'parity-port',
+      legacy_reference: 'Developer / old Web',
+      capability_matrix: 'capability-matrix-advanced-sort',
+      sources: ['kb:KB236004'],
+    })
+  })
+
+  it('overwrites routing fields (T0 correction) while retaining omitted additive fields', () => {
+    const seeded = {
+      features: { 'BCIN-8337': { feature_type: 'enhancement', legacy_reference: null, capability_matrix: 'capability-matrix-advanced-sort' } },
+    }
+    const corrected = upsertParityMap(seeded, 'BCIN-8337', { feature_type: 'parity-port', legacy_reference: 'Workstation' })
+    expect(corrected.features['BCIN-8337'].feature_type).toBe('parity-port')
+    expect(corrected.features['BCIN-8337'].legacy_reference).toBe('Workstation')
+    expect(corrected.features['BCIN-8337'].capability_matrix).toBe('capability-matrix-advanced-sort')
+  })
+
+  it('does not mutate the input map', () => {
+    const m0 = { features: { 'BCIN-8337': { feature_type: 'parity-port', capability_matrix: 'x' } } }
+    upsertParityMap(m0, 'BCIN-8337', { feature_type: 'parity-port' })
+    expect(m0.features['BCIN-8337']).toEqual({ feature_type: 'parity-port', capability_matrix: 'x' })
   })
 })
 
@@ -104,6 +145,49 @@ describe('persistFeatureTypeResolution (I/O against a temp parity-map.json)', ()
 
     const written = JSON.parse(readFileSync(mapPath, 'utf8'))
     expect(written.features['BCIN-8337']).toEqual({ feature_type: 'parity-port', legacy_reference: 'Developer/old Web' })
+  })
+
+  // Fix round 1, Finding 10 (mitigation, not a full fix — true cross-process
+  // locking is a named follow-up, see 001-notes.md "## Follow-ups"): re-read
+  // the file immediately before writing (folds the ENOENT check into the same
+  // read attempt rather than a separate fileExists() pre-check, shrinking the
+  // read-write gap), and write via temp-file + atomic rename so a crash
+  // mid-write never corrupts the file.
+  describe('mitigation: fresh re-read + atomic write', () => {
+    it('a simply-absent map file logs NO warning (ENOENT is the expected common case, stays silent)', async () => {
+      dir = mkdtempSync(join(tmpdir(), 'parity-map-persist-'))
+      const mapPath = join(dir, 'parity-map.json')
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      await persistFeatureTypeResolution(mapPath, 'BCIN-8337', { feature_type: 'parity-port', legacy_reference: 'X' })
+
+      expect(warnSpy).not.toHaveBeenCalled()
+      warnSpy.mockRestore()
+    })
+
+    it('a malformed existing map file still logs the "not valid JSON" warning (loud degrade preserved)', async () => {
+      dir = mkdtempSync(join(tmpdir(), 'parity-map-persist-'))
+      const mapPath = join(dir, 'parity-map.json')
+      writeFileSync(mapPath, '{ not valid json')
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      await persistFeatureTypeResolution(mapPath, 'BCIN-8337', { feature_type: 'parity-port', legacy_reference: 'X' })
+
+      expect(warnSpy).toHaveBeenCalled()
+      expect(warnSpy.mock.calls.some(([msg]) => /not valid JSON/i.test(String(msg)))).toBe(true)
+      warnSpy.mockRestore()
+    })
+
+    it('leaves no *.tmp residue in the directory after a successful write (atomic temp-file + rename)', async () => {
+      dir = mkdtempSync(join(tmpdir(), 'parity-map-persist-'))
+      const mapPath = join(dir, 'parity-map.json')
+
+      await persistFeatureTypeResolution(mapPath, 'BCIN-8337', { feature_type: 'parity-port', legacy_reference: 'X' })
+
+      const files = readdirSync(dir)
+      expect(files).toEqual(['parity-map.json'])
+      expect(files.some((f) => f.includes('.tmp'))).toBe(false)
+    })
   })
 })
 

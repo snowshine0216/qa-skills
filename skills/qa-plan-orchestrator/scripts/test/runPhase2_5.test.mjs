@@ -149,4 +149,85 @@ describe('runPhase2_5 operator_overrides merge-forward accumulation (two sequent
     expect(afterRegen2.operator_overrides.added.map((a) => a.token)).toContain('Workstation-Report')
     expect(afterRegen2.platform_matrix.map((t) => t.token)).toContain('Workstation-Report')
   })
+
+  // Fix round 1, Finding 4: an operator-override-added platform_matrix token
+  // bypasses applySpineValueSanitizer (which only ever touched
+  // dimensions[].values[]) — a ";" in the token corrupts the "Applies to:
+  // <token>/<mode>; …" grammar's own item separator. The merged spine must
+  // never carry a ";" in any platform_matrix token, regardless of source.
+  it('sanitizes ";" out of an operator-override-added platform_matrix token AND its modes[] (same bug class as dimension values; round 2 extends to modes)', async () => {
+    const runDir = makeRunDir(base, 'BCIN-U6B')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
+
+    await runPhase2_5('BCIN-U6B', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+    const afterRegen1 = readSpine(runDir)
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      ...afterRegen1,
+      operator_overrides: { added: [{ token: 'Workstation; DROP-Report', modes: ['authoring; DROP'], def: 'legacy desktop report' }], excluded: [] },
+    }))
+
+    await runPhase2_5('BCIN-U6B', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+
+    const afterRegen2 = readSpine(runDir)
+    expect(afterRegen2.platform_matrix.some((t) => t.token.includes(';'))).toBe(false)
+    expect(afterRegen2.platform_matrix.map((t) => t.token)).toContain('Workstation DROP-Report')
+    const added = afterRegen2.platform_matrix.find((t) => t.token === 'Workstation DROP-Report')
+    expect(added.modes).toEqual(['authoring DROP'])
+  })
+})
+
+// Fix round 4, Finding 1 (G3): the per-axis expansion must be a MECHANICAL
+// post-pass in runPhase2_5 (resume path: spine already on disk), driven by
+// the REAL committed parity-map entry for BCIN-8337 and the REAL
+// capability-matrix article — exactly the shape the live verify run caught
+// (a single metric-data-type dim with axes:null despite axes: rows|columns
+// in the article).
+describe('runPhase2_5 mechanical per-axis expansion (round 4, finding 1)', () => {
+  let base
+  beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'p25-axes-')) })
+  afterEach(() => { rmSync(base, { recursive: true, force: true }) })
+
+  const TEN_VALUES = ['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML']
+
+  it('expands metric-data-type into -rows/-columns in the persisted spine (real parity-map entry + real article), leaving non-article dims untouched', async () => {
+    // BCIN-8337 resolves T1 from the COMMITTED references/parity-map.json,
+    // whose capability_matrix slug points at the committed knowledge article.
+    const runDir = makeRunDir(base, 'BCIN-8337')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      feature_key: 'BCIN-8337',
+      dimensions: [
+        { id: 'metric-data-type', values: TEN_VALUES, source: 'kb:x', status: 'confirmed', rationale: 'r', axes: null },
+        { id: 'sort-reset-flow', values: ['enabled', 'disabled'], source: 'figma', status: 'confirmed' },
+      ],
+      platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+    }))
+
+    await runPhase2_5('BCIN-8337', runDir, {})
+
+    const spine = readSpine(runDir)
+    const ids = spine.dimensions.map((d) => d.id)
+    expect(ids).toContain('metric-data-type-rows')
+    expect(ids).toContain('metric-data-type-columns')
+    expect(ids).not.toContain('metric-data-type')
+    expect(ids).toContain('sort-reset-flow')
+    for (const id of ['metric-data-type-rows', 'metric-data-type-columns']) {
+      const dim = spine.dimensions.find((d) => d.id === id)
+      expect(dim.values).toEqual(TEN_VALUES)
+      expect(dim.source).toBe('kb:x')
+    }
+  })
+
+  it('is idempotent across a second run over the already-expanded spine', async () => {
+    const runDir = makeRunDir(base, 'BCIN-8337')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      feature_key: 'BCIN-8337',
+      dimensions: [{ id: 'metric-data-type', values: TEN_VALUES, source: 'kb:x', status: 'confirmed' }],
+      platform_matrix: [],
+    }))
+    await runPhase2_5('BCIN-8337', runDir, {})
+    const once = readSpine(runDir).dimensions
+    // current_phase now sits AT the gate, so a second invocation re-runs in full.
+    await runPhase2_5('BCIN-8337', runDir, {})
+    expect(readSpine(runDir).dimensions).toEqual(once)
+  })
 })
