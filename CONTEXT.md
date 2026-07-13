@@ -411,6 +411,32 @@ _Avoid_: value sanitizer (the lint rejects, never rewrites — the sanitizer is 
 The pure helper that strips `;` from a single emitted spine value (`/;\s*/g` → single space, then trim + collapse whitespace) applied as a mechanical pass over the resolver's `dimensions[].values` **before** the [[Spine `;`-in-value lint]] runs — the upstream belt to the lint's suspenders, closing the filed `REFINE_SPINE_STALE` follow-up. Space-replacement (not split, not `|`) is correct because it runs AFTER the capability-matrix article's `|`-split, so each value is already an atomic enumeration token and a stray `;` is intra-token noise. It rewrites; it does not reject. Distinct from the lint, which rejects and never rewrites.
 _Avoid_: the `;`-in-value lint (that one rejects), splitting on `;` (values are already atomic at sanitize time).
 
+### Spine completeness contract (item 002)
+
+**Spine completeness contract**:
+The v2 regime `validateSpineShape` enforces on a freshly-authored [[Coverage spine]]: every interrogation-taxonomy axis is accounted for ([[Taxonomy disposition]]), every contract source has an honest outcome ([[Source accounting]]), and a parity-port routing that consumed no capability evidence is caught ([[Parity evidence gate]]). Turns a silently-skipped contract source or an unaccounted taxonomy axis into a validation error instead of an invisible recall gap (the BCIN-8337 failure — the sibling miner never ran, no source recorded it, a thin spine passed shape-validation silently). Gated by [[Spine contract version]] `>= 2`, so pre-002 spines are grandfathered.
+_Avoid_: Spine shape check (the v1 structural-only lint this supersets), spine coverage validation (overloaded with the phase-6 `validateSpineCoverage`).
+
+**Taxonomy axis coverage**:
+The MECHANICAL, orchestrator-computed decision that a fixed [[Interrogation taxonomy]] axis is exercised: ≥1 normalized value-overlap between that axis's product-specific values and the spine's value pool — the union of `dimensions[].values` AND the `-`-split segments of `platform_matrix[].token` (so the `platform-leg` axis is covered by the Library/BIWeb/Workstation platform segments of the surface tokens, never by a content dimension). Normalized comparison = lowercase, strip non-alphanumeric. Authoritative over any agent declaration: a resolver cannot HIDE an uncovered axis, only disposition it.
+_Avoid_: Declared coverage (coverage is computed, never declared by the resolver), dimension-only overlap (platform legs live in `platform_matrix`, not `dimensions`).
+
+**Taxonomy disposition**:
+An AXIS-granularity accounting row in the spine's `taxonomy_dispositions[]` (≤6 rows, one per [[Interrogation taxonomy]] axis). Every axis is either [[Taxonomy axis coverage|mechanically covered]] OR carries a row whose `disposition ∈ {covered, not-applicable, deferred}` (`TAXONOMY_DISPOSITION_VALUES`), with a non-empty `reason` on the non-`covered` values — the resolver authors only those reasons (the one semantic bit; coverage itself is mechanical). Complementary to the row-granularity dispositions (`SPINE_DISPOSITION_KEYS` = `unconfirmed`/`out-of-scope`/`deferred`, at `dimension:value` / interaction granularity), never an alternative to them.
+_Avoid_: Coverage declaration (the orchestrator computes coverage; the resolver only reasons about uncovered axes), taxonomy row (say axis disposition — it is per-axis, not per value-row).
+
+**Source accounting**:
+The spine's `source_accounting[]` block: exactly one entry per contract source (`CONTRACT_SOURCES` = `capability_matrix`, `sibling_plans`, `taxonomy_backstop`) — no missing, no duplicate — each `{source, outcome, evidence, reason?}` with `outcome ∈ {used, empty, unreachable, not-applicable}` (`SOURCE_ACCOUNTING_OUTCOMES`) and a non-empty repo-relative `evidence` pointer, MECHANICALLY derived by the orchestrator from data it already holds (the sibling `_fetch.json` manifest, the resolved [[Capability-matrix article]] + stanza-id overlap, the taxonomy reference). `validateSpineShape` REQUIRES the block, so a silently-skipped source (the exact BCIN-8337 sibling-miner failure) becomes a validation error rather than an invisible gap.
+_Avoid_: Source ledger (overloaded with the coverage ledger), attempt log, agent-authored accounting (it is derived, never asked of the resolver).
+
+**Parity evidence gate** (`SPINE_PARITY_EVIDENCE_MISSING`):
+The P-lane check inside v2 `validateSpineShape`: when routing is `parity-port` and no capability evidence was consumed (`source_accounting.capability_matrix.outcome !== 'used'` — the same [[Capability-matrix article|capability-evidence-consumed]] signal that drives the accounting entry), it emits `SPINE_PARITY_EVIDENCE_MISSING` — a WARNING (carried in the additive `warnings[]`, `ok` stays true) when the spine has ≥1 `unconfirmed` disposition row admitting the gap, escalating to an ERROR (`ok:false`) when `unconfirmed[]` is empty. A warning-plus-required-rows gate that never `process.exit`s — distinct from the pre-dispatch [[Routing-unconfirmed halt]] (G4, exit 5); this fires AFTER the resolver, at the validation site, and the caller already turns `!ok` into `PHASE_2_5_INVALID_SPINE`.
+_Avoid_: Parity halt (it never exits — the G4 halt does), evidence check as a pure hard gate (a documented `unconfirmed` gap is acceptable; an undocumented one is not).
+
+**Spine contract version**:
+The self-describing `spine_contract_version` integer stamped onto `coverage_spine.json` (`SPINE_CONTRACT_VERSION = 2`) by phase 2.5's FRESH-authoring path only — keyed on the phase-2.5 finalize gate not yet crossed (`!wasFinalized`), so a first run and a `--resume` both stamp, but a re-entry into an ALREADY-FINALIZED plan (a `return_to_phase=phase2_5` regen, or `refine.mjs`'s separate spine re-resolution leg) never does. `validateSpineShape` hard-enforces the [[Spine completeness contract]] only at `>= 2`; a spine with no stamp is grandfathered with a loud `SPINE_CONTRACT_PRE_002` warning and its `ok` stays governed solely by the pre-existing v1 checks, so no pre-002 `--refine`/resume newly hard-fails (mirrors item 001's degrade-a-halt-to-a-warning-on-refine pattern). See ADR 0020.
+_Avoid_: Schema version (overloaded with the xf-audit schema version), stamping on the resolver-dispatch branch (the dominant `--resume` flow reloads the written spine and skips that branch — the stamp keys on finalize-state, not on whether the resolver was dispatched this invocation).
+
 ## Flagged ambiguities
 
 None yet. Future ones go here with a resolution.

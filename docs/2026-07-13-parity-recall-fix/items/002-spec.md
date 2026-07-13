@@ -45,9 +45,12 @@ kebab-case, consistent with the existing `SPINE_DISPOSITION_KEYS`.
    the axis to be EITHER mechanically covered (criterion 3) OR named by a `taxonomy_dispositions[]` row with a
    non-`covered` disposition and a non-empty `reason`. An axis that is neither covered nor disposed → `ok:false`
    with an error naming that axis. (vitest — the plan's headline Item-2 assertion.)
-3. **Mechanical coverage (authoritative):** an axis counts as covered when ≥1 spine dimension shares at least one
-   value with that axis's interrogation-taxonomy values under normalized comparison (lowercase, strip
-   non-alphanumeric). Proven by a fixture where `metric-data-type` (Integer…HTML) covers `data-type` and
+3. **Mechanical coverage (authoritative):** an axis counts as covered when ~~≥1 spine dimension shares at least one
+   value with~~ the spine's **value pool** — the union of `dimensions[].values` AND the `-`-split segments of
+   `platform_matrix[].token` (**refined, RD-Q2**: platform legs live in `platform_matrix`, not `dimensions`, so the
+   original dimension-only wording could never cover the `platform-leg` axis, contradicting the Non-goal that it is
+   "covered by the Library/Web/Workstation values") — shares at least one value with that axis's
+   interrogation-taxonomy values under normalized comparison (lowercase, strip non-alphanumeric). Proven by a fixture where `metric-data-type` (Integer…HTML) covers `data-type` and
    `hierarchical-variant` (…cross-tab, subtotaled…) covers `structure-permutation` with NO disposition row, while
    `render-mode`/`settings-persistence` (no overlapping dimension) require rows. Extra feature-specific
    dimensions (`xfunc-mode`, `grid-*`) never need an axis row. (vitest against the real
@@ -86,7 +89,9 @@ kebab-case, consistent with the existing `SPINE_DISPOSITION_KEYS`.
      path); unreadable → `unreachable` + reason. It is the universal backstop, so it is never
      `not-applicable`.
    (vitest on the pure helper across every branch.)
-8. **Wiring + no silent skip:** the orchestrator, on a FRESH spine authoring (the resolver-dispatch branch),
+8. **Wiring + no silent skip:** the orchestrator, on a FRESH spine authoring ~~(the resolver-dispatch branch)~~
+   (**refined, RD-Q5**: keyed on `!wasFinalized`, NOT on the dispatch sub-branch — the dominant `--resume` flow
+   reloads the written spine and skips that branch),
    injects the derived `source_accounting[]` into `coverage_spine.json` before `validateSpineShape` runs, so
    every source always has an honest entry and a silently-skipped source is structurally impossible. Proven by a
    subprocess/integration test: a run whose sibling `_fetch.json` records `outcome:"empty"` produces a spine
@@ -107,8 +112,11 @@ kebab-case, consistent with the existing `SPINE_DISPOSITION_KEYS`.
 **Backward compatibility (B-lane) — pre-002 spines**
 
 11. A new exported `SPINE_CONTRACT_VERSION = 2` is stamped onto `coverage_spine.json` as
-    `spine_contract_version` by the orchestrator's FRESH-authoring branch only (never onto a loaded existing
-    spine). `validateSpineShape` hard-enforces the T-lane, S-lane and P-lane requirements ONLY when
+    `spine_contract_version` by the orchestrator's FRESH-authoring branch only ~~(never onto a loaded existing
+    spine)~~ (**refined, RD-Q5**: the FRESH-authoring path is defined by `!wasFinalized` — a `--resume` DOES load an
+    existing on-disk spine and MUST still stamp it, because that spine is the resolver's just-written fresh output;
+    only a `wasFinalized && rerunRequested` re-entry loads a genuinely pre-002 spine and grandfathers it).
+    `validateSpineShape` hard-enforces the T-lane, S-lane and P-lane requirements ONLY when
     `spine.spine_contract_version >= 2`. (vitest + integration)
 12. **Grandfather:** a spine with no `spine_contract_version` (produced before item 002, e.g. a `--refine`
     re-entry of an old run, or a resume that loads a pre-002 `coverage_spine.json`) does NOT hard-fail on the
@@ -273,3 +281,96 @@ and grounded in the item-001 code that is already merged into the feature branch
   capabilityEvidenceConsumed, taxonomyAxisValues }`, prints `warnings[]` loudly, and throws
   `PHASE_2_5_INVALID_SPINE` on `!ok` (unchanged). *Rationale:* reuses the one existing enforcement chokepoint;
   keeps `validateSpineShape` pure by injecting all context as data.
+
+## Resolved decisions
+
+Grill pass 2026-07-13 (subagent: opus; autonomous, no user in the loop — recommended answers auto-accepted).
+Scope = the spec's own residual/implicit decisions, hardened against the live domain model (CONTEXT.md,
+ADRs 0009/0012/0013/0014/0018/0019) and the cited code (`runPhase2_5.mjs`, `refine.mjs:515`,
+`siblingPlanFetch.mjs`, `spineResolverInputs.mjs`, `coverageSpine.mjs`). All OQ-1…OQ-9 stand as written;
+the entries below sharpen the IMPLICIT edges the plan phase would otherwise guess. Source-plan G/D/Q
+resolutions are OPERATOR-FIXED and were not reopened.
+
+**Verified against live code (spec line-number claims all confirmed):** `validateSpineShape` call site
+`runPhase2_5.mjs:112`, definition `:172`; `refine.mjs:515` = `if (!validateSpineShape(sanitized).ok) return
+{ refreshed:false, status:'stale' }`; sibling `_fetch.json` manifest shape
+`{ outcome: used|empty|unreachable, reason, filter, count, ... }` (`siblingPlanFetch.mjs`);
+`resolveCapabilityMatrixPaths` resolves the `capability_matrix` slug → `knowledge/domain/<slug>.md`;
+`SPINE_DISPOSITION_KEYS = ['unconfirmed','out-of-scope','deferred']`;
+`TAXONOMY_AXES = ['data-type','object-type','structure-permutation','render-mode','settings-persistence','platform-leg']`;
+agent mirrors byte-identical (5903 B); no existing consumer of `source_accounting`/`taxonomy_dispositions`.
+
+- **RD-Q1 — Where does the new pure logic live? (OQ-9 / H-lane).** *A:* a new pure sibling module
+  (`spineCompletenessContract.mjs`) holds `TAXONOMY_DISPOSITION_VALUES`, `CONTRACT_SOURCES`,
+  `SOURCE_ACCOUNTING_OUTCOMES`, `SPINE_CONTRACT_VERSION`, `deriveSourceAccounting`, the taxonomy-value parse,
+  the normalized-coverage computation, and the v2 completeness/parity checks; `validateSpineShape` STAYS
+  exported from `runPhase2_5.mjs` (refine.mjs imports it from there — that import path must not move) and
+  delegates the v2 checks to the sibling. *Rationale:* `runPhase2_5.mjs` is already 194 lines; §14's
+  <200-line / pure-helper rule + FP module boundaries. *Doc:* spec §Constraints (H-lane).
+
+- **RD-Q2 — How is the `platform-leg` axis mechanically covered? (criterion 3 vs Non-goal §162).** *Catch:*
+  criterion 3 literally said "≥1 spine **dimension** shares a value," but platform legs live in
+  `platform_matrix[].token` (`{token:"Library-Report",…}`), whose platform SEGMENT ("Library") is what matches
+  the `platform-leg` axis values — so the literal rule could never cover that axis, contradicting §162 ("the
+  `platform-leg` axis itself is covered by the Library/Web/Workstation values"). *A:* the coverage value pool
+  for every axis = normalized union of `dimensions[].values` AND the `-`-split segments of
+  `platform_matrix[].token`; ≥1 overlap covers the axis. No platform-specific branch; data-type/etc. stay
+  covered by dimension values (criterion-3 fixture unchanged). *Doc:* criterion 3 struck + corrected;
+  CONTEXT.md "Taxonomy axis coverage".
+
+- **RD-Q3 — How does the taxonomy-value parser join `TAXONOMY_AXES` kebab ids to the reference file?**
+  *Catch:* `references/interrogation-taxonomy.md` is a prose-heading table ("Data types", "Platform legs"),
+  no kebab ids, no existing parser; CONTEXT constrains the file to stay "editable without a code change." *A:*
+  parse the "## Axes and their MicroStrategy values" table into (heading, values[]) rows; join each
+  `TAXONOMY_AXES` id by normalized heading match (lowercase, strip non-alphanumeric, strip a single trailing
+  plural `s`); if any of the 6 axes fails to resolve to exactly one row → hard error (fail-loud, caught by the
+  criterion-3 vitest). Values stay freely editable; an incompatible heading rename fails loudly instead of
+  silently under-covering. *Rejected:* positional join (fragile to reorder), a hardcoded id→heading map in code
+  (rots, duplicates the file's knowledge). *Doc:* criterion 3 / §Constraints.
+
+- **RD-Q4 — Exact predicate for "spine dimension base id (axis suffix stripped) matches a stanza id."
+  (OQ-7 / criterion 7).** *Catch:* after `expandPerAxisDimensions`, ids are `<stanza.id>-<axis>` (e.g.
+  `metric-data-type-rows`); a naive "split on last hyphen" is wrong because base ids themselves contain
+  hyphens. *A:* a dimension matches a stanza iff `dim.id === stanza.id` OR `dim.id ∈ { \`${stanza.id}-${axis}\`
+  : axis ∈ stanza.axes }` — reconstruct the per-axis id set exactly as `expandPerAxisDimensions` builds
+  `perAxisIds`, avoiding false-positive prefix matches. *Doc:* criterion 7.
+
+- **RD-Q5 — When exactly is the v2 stamp applied — what is the "FRESH-authoring branch"? (OQ-5 / criteria
+  8, 11).** *Catch:* under `SPAWN_BRIDGE=orchestrator` the normal flow is dispatch → `OrchestratorSpawnSignal`
+  → `--resume`, and on resume `runPhase2_5` re-enters from the top and LOADS the resolver's just-written spine
+  (`loadExistingSpineOrThrow` at `:90`), so the `if (!spine)` dispatch sub-branch does NOT run that pass —
+  keying the stamp on "did dispatch run" misses the dominant path; meanwhile criterion 11's "(never onto a
+  loaded existing spine)" wrongly excludes that same resume spine. *A:* key `freshAuthoring` on `!wasFinalized`
+  (the phase-2.5 finalize gate not yet crossed): a first run and a `--resume` both stamp v2 + inject
+  `source_accounting`; a `wasFinalized && rerunRequested` re-entry into an already-finalized plan does NOT stamp
+  — the loaded pre-002 spine is grandfathered. Reuses the exact refine-safety boundary already coded at
+  `runPhase2_5.mjs:56-66`; `refine.mjs`'s separate leg never stamps (OQ-6). *Doc:* criteria 8/11 struck +
+  corrected; CONTEXT.md "Spine contract version"; **ADR 0020**.
+
+- **RD-Q6 — Which `unconfirmed[]` satisfies the parity gate, and must it be semantically about the gap?
+  (criterion 9).** *A:* the EXISTING spine disposition array `spine.unconfirmed` (a `SPINE_DISPOSITION_KEYS`
+  member, rows `{id, reason}`) — do NOT invent a new field; ANY non-empty `spine.unconfirmed` downgrades
+  `SPINE_PARITY_EVIDENCE_MISSING` from error to warning. Mechanical only — no "is this the right admission"
+  semantic check (that is the phase-5a/6 human backstop, §Non-goals "no taxonomy-correctness judging"). *Doc:*
+  criterion 9.
+
+- **RD-Q7 — Does the orchestrator synthesize `covered` taxonomy_disposition rows? (criteria 2, 5).** *A:* NO.
+  Completeness = (mechanical Taxonomy axis coverage) ∪ (resolver-authored `not-applicable`/`deferred` rows
+  with reasons). `covered` is a validation-legal value a resolver MAY emit to self-document (criterion 4 then
+  checks its named dimensions are real), but the orchestrator never writes `covered` rows the validator would
+  just re-derive — keeps the block minimal and the coverage decision single-sourced (mechanical). *Doc:*
+  criteria 2/5.
+
+- **RD-Q8 — Evidence-pointer path form (criteria 6, 7).** *Catch:* `resolveCapabilityMatrixPaths` and the
+  runDir-based sibling path are ABSOLUTE, which would leak `/Users/<homedir>` into `coverage_spine.json` — a
+  per-run artifact that gets diffed and committed as snapshots. *A:* store `evidence` pointers as
+  repo-root-relative POSIX strings (`knowledge/domain/<slug>.md`,
+  `output/.../context/sibling_plans_<KEY>/_fetch.json`,
+  `skills/qa-plan-orchestrator/references/interrogation-taxonomy.md`); relativize at the I/O edge. Portable,
+  non-leaking, stable across machines. *Doc:* criterion 7.
+
+- **RD-Q9 — `used`-with-`count:0` normalization for `sibling_plans` (criterion 7).** *Observation:* the live
+  manifest only ever emits `outcome:'used'` when `exported.length >= 1` (`siblingPlanFetch.mjs:259,265`), so
+  `used`+`count:0` is mechanically unreachable today; the spec's "normalize to `empty`" is a defensive guard.
+  *A:* keep the guard (robust against a future manifest producer or a hand-edited manifest) but note it is
+  currently vacuous. *Doc:* criterion 7 (no behaviour change).
