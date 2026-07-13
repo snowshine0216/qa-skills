@@ -40,8 +40,10 @@ function of how conservatively a subagent drafts:
    the **compressed** count only. Lens-amplifier demotion is removed from the exhaustive pipeline — the 9-lens audit is
    always blocking (D3; the budget kill-switch protected against an unbounded-growth risk the bounded 9-lens set never
    had).
-4. **A 5a defensive cap** on the inline duplicate-pair block (`promptBuilders.mjs`): pairs beyond a cap go to a sidecar
-   file referenced by path, so the O(n²) pre-pass block cannot explode a review prompt.
+4. **A 5a defensive cap** on the inline duplicate-pair block ~~(`promptBuilders.mjs`)~~ (the pure cap lives with
+   `formatDuplicateCandidatesBlock` in `phaseDescriptions/phase5a.mjs`; the sidecar WRITE is the I/O edge in
+   `promptBuilders.mjs` — see RD-Q2): pairs beyond a cap go to a sidecar file referenced by path, so the O(n²)
+   pre-pass block cannot explode a review prompt.
 5. **A new ADR** (0021) documents the inversion and supersedes the affected §3 clauses of the structural-coverage spec
    (the spec itself stays as history), per plan step 5 and the CLAUDE.md plan gate.
 
@@ -355,3 +357,67 @@ grounded in the live code merged into the feature branch (`phase4a.mjs`, `phase4
   `qa-compress` agent is authoritative on whether a group truly satisfies steps-identical (G2). Single-member groups are
   inert. *Rationale:* mirrors the established "duplicate gate = mechanical hints, agent/reviewer decides" contract; a
   higher threshold than 0.6 reflects that compress candidates differ only by the iterated value.
+
+## Resolved decisions
+
+Added by the grill-with-docs hardening pass (2026-07-13, no user in loop → recommended answers auto-accepted). Each is
+grounded in the live feature-branch code and consistent with the FIXED source-plan decisions (G1–G6/D1–D6/Q1–Q4). The
+existing spec text stands except where struck above; these RDs fill gaps the criteria left implicit and are the
+authoritative reading for the impl plan.
+
+- **RD-Q1 — Journey Synthesis Table presence is RELOCATED to 4b, not dropped (amends criterion 6).** *Catch:* criterion
+  6 has exhaustive 4a SKIP `validateJourneySynthesisTablePresent` and says the JST "is authored post-compress in 4b,"
+  but (a) `phase4b.mjs` today only PRESERVES a JST (copies it verbatim when the input already carries one — line 69), it
+  never AUTHORS one from scratch, and (b) phase-4b post-validation carries only `validateJourneySynthesisTablePreservation`
+  (`runPhase.mjs:1304`), never a presence check. That preservation validator returns `ok` when BOTH sides lack a JST
+  (`qaPlanValidators.mjs:2237` — `if (!beforeSection && !afterSection) return { ok: true }`). So the exhaustive path as
+  literally specified would ship a plan with NO Journey Synthesis Table and every validator passes — a silent regression
+  vs the legacy path, where 4a asserts presence (`runPhase.mjs:1268`). *Resolved:* the flag-on exhaustive 4b builder MUST
+  (1) instruct authoring the `## Journey Synthesis Table` from the compressed draft (post-compress titles are now final,
+  no longer transient), AND (2) phase-4b post-validation MUST add `validateJourneySynthesisTablePresent` **flag-on only**
+  (legacy 4b stays byte-identical per criterion 2b). Deferral MOVES the presence check from 4a to 4b; "nothing may be
+  dropped" (Constraints) forbids dropping it. *Doc:* CONTEXT.md "Exhaustive-mode phase sequence".
+
+- **RD-Q2 — the 5a cap logic lives in `phaseDescriptions/phase5a.mjs`; only its sidecar WRITE lives in
+  `promptBuilders.mjs` (corrects Goal §4 file attribution, struck above).** *Catch:* `formatDuplicateCandidatesBlock`
+  and `DUPLICATE_GATE_THRESHOLD` are DEFINED and exported in `phaseDescriptions/phase5a.mjs:20-27`; `promptBuilders.mjs`
+  only IMPORTS them and CALLS the block at line 765. *Resolved:* the pure cap+slice (returning `{ block, overflowPairs }`,
+  criterion 16) belongs with the function in `phase5a.mjs`; the overflow-sidecar file write (the I/O edge) belongs in
+  `promptBuilders.mjs` at the call site. Both files are touched; the pure/impure split follows the existing module
+  boundary. *Doc:* criterion 16 (clarified — no behaviour change).
+
+- **RD-Q3 — per-shard (4a) and per-group (4c) `output_file` ids are PERSISTED into `task` before
+  `resolvePhaseSpawnOutputFiles` runs (makes criteria 5/9 mechanically true).** *Catch:* `resolvePhaseSpawnOutputFiles`
+  is a PURE function of `(phaseId, featureId, runDir, task)` — phase-1's list is derived from
+  `task.requested_source_families` (`promptBuilders.mjs:602-607`), never from run artifacts. The 4a shard slugs (from
+  `planPhase4aShards(ledgerContent)`) and the 4c group ids (from `groupDuplicateCandidates(findDuplicateCandidates(…))`)
+  both derive from artifacts the resolver does not read. *Resolved:* the orchestrator computes shards (post-phase-3, from
+  the ledger) and groups (post-4a, from the assembled candidate draft) and writes their ids into `task` (e.g.
+  `task.phase4a_shards[]`, `task.compress_groups[]`), mirroring `requested_source_families`, so
+  `resolvePhaseSpawnOutputFiles` stays a pure function of `task` and the cached-output-resume / max-attempts guard works
+  exactly as phase-1's. *Doc:* criteria 5/9 (clarified — the enumeration source is stated).
+
+- **RD-Q4 — the exhaustive 4a builder is a NEW rendering site of the ADR-0018 byte-pinned grammar; it IMPORTS the shared
+  constant so the byte-pin test extends with no new literal (reinforces criterion 3 + Non-goals).** *Catch:* the grammar
+  is pinned byte-identical across five sites via `phase4Contract.matrix.test.mjs`'s `canonicalGrammarLine()`
+  (CONTEXT.md "`Iterates:` declaration"). *Resolved:* the exhaustive builder renders `Iterates:`/`Applies to:` from the
+  SAME shared constant (never a retyped literal), becoming a sixth rendering site that the byte-pin test's `toContain`
+  assertion must cover; a drift between exhaustive-drafter output and judge credit silently breaks the recall-credit loop
+  (ADR 0018 "zero drift tolerance"). *Doc:* CONTEXT.md "Exhaustive draft" + "`Iterates:` declaration".
+
+- **RD-Q5 — D3+Q4 adjudication: flag-gating the lens-demotion removal HONORS D3, it does not contradict it (the
+  explicitly-requested adjudication).** *Question:* the spec (OQ-3) flag-gates D3 — demotion removed on the exhaustive
+  path, legacy path unchanged for byte-equivalence — while the source plan's D3 says "removed entirely." Does flag-gating
+  honor D3+Q4 together or contradict D3? *Resolved: HONORS.* D3 and Q4 are BOTH FIXED and must be read jointly. Q4
+  mandates a flag-first rollout, and criteria 2/OQ-1/OQ-2 make flag-off byte-equivalence a load-bearing, testable
+  acceptance gate — criterion 2d specifically requires the legacy demotion to keep keying off `isDraftOverPriorityBudget`
+  while the flag is off. The ONLY implementation consistent with BOTH is: remove the demotion on the exhaustive path NOW
+  (the sole path that runs once the default flips — D3's "always blocking in the new pipeline" is fully realized there,
+  `overBudget` never computed/passed, `qaPlanValidators.mjs:2644`), and keep the legacy branch byte-identical until Item
+  005 flips `FQPO_EXHAUSTIVE_DRAFT` to default-on after one clean acceptance run. Reading D3 as "delete the legacy code
+  unconditionally NOW" would DIRECTLY contradict Q4 (flag-first) and criterion 2. So "removed entirely" is the END STATE
+  that lands at the default flip, not an instruction to break byte-equivalence in this item. **The one obligation this
+  adjudication rests on:** ADR 0021 MUST name the dead legacy-demotion (+`isDraftOverPriorityBudget`) removal as a bound
+  follow-up gated on the Item-005 default flip — otherwise D3's "removed entirely" is silently abandoned and the codebase
+  permanently retains a dead, contradictory demotion path. Non-goal §207-208 and OQ-3 already record this; ADR 0021 (impl
+  deliverable, plan step 5) must carry it forward. *Doc:* recorded here + belongs in ADR 0021, not a separate ADR.
