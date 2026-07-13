@@ -9,7 +9,9 @@ Legend: ⏳ pending · 🔄 in progress · ✅ done (with evidence) · ⚠️ so
 <!-- 001 post-ship evidence: PR https://github.com/xuyin_mstr/qa-skills/pull/326 MERGED squash 9efb2e0f (items/001-ship.md) · review PASS-WITH-NITS /ship steps 8+9, 4 fix rounds total incl. round-4 live-verify findings (items/001-review.md) · verify PASS live phase-1+2.5 + qa-spine-resolver spawn, per-axis dims proven (items/001-verify.md + addendum) · pr-review PASS-WITH-NITS comment 4955243964 (items/001-pr-review.md) · drift PASS (items/001-drift.md) · worktree + local branch removed -->
 
 <!-- 001 evidence: spec items/001-spec.md (4415b7d3) · grill items/001-grill.md PASS (82b0b336+b678ca60, ADR 0019) · plan items/001-plan.md (58a0fb17, NUL-byte stripped by orchestrator) -->
-| 002 | ✅ | ✅ | ✅ | ✅ claude/parity-recall-fix-002 | ✅ c7922a1d | ✅ | ✅ #327 | ⏭️ | 🔄 | ✅ | 🔄 | ⏳ | ⏳ |
+| 002 | ✅ | ✅ | ✅ | ✅ claude/parity-recall-fix-002 | ✅ c7922a1d | ✅ | ✅ #327 | ⏭️ | ✅ | ✅ | ✅ | ✅ 2 rounds | ✅ 660b0fe5 |
+
+<!-- 002 post-ship evidence: PR https://github.com/xuyin_mstr/qa-skills/pull/327 MERGED squash 660b0fe5 (items/002-ship.md) · review PASS-WITH-NITS 2 fix rounds, final adversarial CLEAN (items/002-review.md) · verify PASS 15/15 live phase-2.5 legs: v2 stamp+accounting, parity-gate hard error, grandfather (items/002-verify.md) · pr-review PASS-WITH-NITS comment 4956717565, 2 doc nits fixed in 39c492cc (items/002-pr-review.md) · drift PASS 57/57 (items/002-drift.md) · worktree + local branch removed -->
 
 <!-- 002 evidence: spec items/002-spec.md (1c185cab) · grill PASS items/002-grill.md (1a0c2e69, ADR 0020, +6 CONTEXT terms) · plan items/002-plan.md (6a06902f, 8 tasks / 49 TDD steps) -->
 | 003 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
