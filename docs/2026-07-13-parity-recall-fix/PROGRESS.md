@@ -19,7 +19,9 @@ Legend: ⏳ pending · 🔄 in progress · ✅ done (with evidence) · ⚠️ so
 <!-- 003 post-ship evidence: PR https://github.com/xuyin_mstr/qa-skills/pull/328 MERGED squash 86f4dd99 (items/003-ship.md) · review PASS-WITH-NITS 2 in-flow rounds, final adversarial CLEAN (items/003-review.md) · verify PASS 18/18 checkable + crit-19 deferred-to-005 per spec, live flag-ON/OFF runner legs (items/003-verify.md, 913a8b3b) · pr-review FAIL→PASS-WITH-NITS after round 3 (2 latent bugs: phase4c registries + blind retries; comments 4958418905, 4958580642; items/003-pr-review.md af5363ef) · drift PASS 13/92 +1 amendment (items/003-drift.md) · worktree + local branch removed -->
 
 <!-- 003 evidence: spec items/003-spec.md (496ed018, 19 criteria) · grill PASS items/003-grill.md (4adefa55, JST-relocation catch, D3 flag-gating adjudicated, +8 CONTEXT terms) · plan items/003-plan.md (eab8ff74, 13 tasks / 92 TDD steps) -->
-| 004 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 004 | ✅ | ✅ | ✅ | ✅ claude/parity-recall-fix-004 | 🔄 | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+
+<!-- 004 evidence: spec items/004-spec.md (0bb6df55, 10 criteria + matcher design) · grill PASS items/004-grill.md (bfd519a4, ADR 0022, byte-pin adjudicated, +5 CONTEXT terms) · plan items/004-plan.md (53fdf8dd, 9 tasks / ~49 TDD steps; plan agent forgot the commit — orchestrator committed) -->
 | 005 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 QA column pre-filled ⏭️ for all rows: project type = non-web (MASTER-PLAN.md) → post-ship verifier
