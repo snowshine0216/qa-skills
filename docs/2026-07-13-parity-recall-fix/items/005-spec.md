@@ -53,8 +53,13 @@ Deliberately different (the whole point — this is **input**-equivalence, never
    the verdict is fed back via the output-file resume handshake. The subagent NEVER spawns further agents.
 4. **Record** the numbers in the committable acceptance doc + spec §6 + TODOS (see Acceptance criteria 8–9), and the
    working record + score bundle under the gitignored `output/` tree.
-5. **G6 gate.** If combined recall < 0.70, or dup ≥ 5%, or size > 60,667 B: run exactly ONE adjustment round (scope in
-   criterion 10) + one re-run of steps 1–4, then ship the honest number and file the residual.
+5. **G6 gate.** ~~If combined recall < 0.70, or dup ≥ 5%, or size > 60,667 B: run exactly ONE adjustment round (scope in
+   criterion 10) + one re-run of steps 1–4, then ship the honest number and file the residual.~~ **[refined — RD-1.]**
+   If **combined recall < 0.70**: run exactly ONE adjustment round (scope in criterion 10) + one re-run of steps 1–4,
+   then ship the honest number and file the residual. If the **only** miss is **dup ≥ 5%** or **size > 60,667 B**: none
+   of the three named G6 levers can move it (dedup is phase-4c's job; size is the post-compress budget diagnostic —
+   both explicit Non-goals to retune), so the adjustment round would be **vacuous** — skip it and go straight to
+   shipping the honest number + filing the residual. The re-run is spent only when there is a recall lever to pull.
 
 ## Acceptance criteria
 
@@ -62,7 +67,13 @@ Deliberately different (the whole point — this is **input**-equivalence, never
    `SPAWN_BRIDGE=orchestrator` with `FQPO_EXHAUSTIVE_DRAFT=1`, the 2026-07-12 inputs (page 6441893983, BCIN-8337 +
    children, `--allow-provisional-ux` when CDP unreachable, `STRATEGY_KNOWLEDGE_AUTO_PROMOTE=false`). The pre-fix
    baseline directory is untouched. The regenerated plan carries the exhaustive→compressed `Applies to:`/`Iterates:`
-   grammar and, when Figma stays unreachable, the PROVISIONAL banner.
+   grammar and, when Figma stays unreachable, the PROVISIONAL banner. **Precondition + verification (RD-2):** the regen
+   runs into a **fresh run dir with no pre-existing `task.json`** — `run.sh` stamps `task.drafting_mode = "exhaustive"`
+   once at phase-4a start and only runs phase 4c when that stamp is present; on an unstamped/stale `task.json` it
+   **silently downgrades to legacy and skips phase 4c** (`run.sh:225-226`), which would nullify the exhaustive→compress
+   premise while still emitting a plausible-looking plan. Criterion 1 is therefore satisfied only when
+   `task.json.drafting_mode == "exhaustive"` AND a `qa_plan_phase4c_r<n>.md` artifact exists — assert both, do not infer
+   exhaustive mode from the env var alone.
 2. **Combined recall ≥ 0.70 — reported split, recorded honestly.** The fresh
    `eval/golden_oracle_BCIN-8337.json` (`bundle_version: 2`) carries
    `recall.{total_golden_leaves, deterministic_covered, judge_covered, residual_count, deterministic, judge, combined}`.
@@ -96,12 +107,17 @@ Deliberately different (the whole point — this is **input**-equivalence, never
    gap" text with the post-fix result and its split/trust framing); the two `TODOS.md` structural-coverage follow-up
    entries — "Recall methodology gap" and "`--refine`-with-late-Figma → zero new duplicates" — are resolved or updated to
    this run's outcome (the methodology gap is what this whole run structurally closes).
-10. **G6 protocol honored.** On any missed target, exactly ONE adjustment round touching **only** naming alignment
+10. **G6 protocol honored.** On ~~any missed target~~ **a missed _recall_ target (RD-1)**, exactly ONE adjustment round touching **only** naming alignment
     (capability-matrix article / spine dimension-value spellings so declared values normalize-match golden leaf values),
     per-axis dimension ids (G3 `-rows`/`-columns`), or matcher normalization (`goldenOracle.mjs` normalize / axis-suffix)
     — then one re-run. If still below target: ship the improvements, record the honest number, file the residual as a
     named follow-up. The golden xmind, calibration JSONs, rubric prompt text (Rules 1/2/3), and the budget formula are
-    **never** touched.
+    **never** touched. **A dup-only or size-only miss has no in-scope lever here (RD-1):** the three levers all move
+    exact-match _recall_ credit; they do not merge duplicates (phase-4c) or shrink bytes (compress/budget diagnostic),
+    both of which are Non-goals to retune — so such a miss is filed as a residual without a (vacuous) adjustment re-run.
+    Matcher-normalization edits are safe to make in isolation: `normalize()` feeds only the deterministic-credit matcher,
+    never `judgeAgreement` (which compares exact leaf strings), so a G6 normalize change cannot rebase the calibration
+    trust gate (verified `goldenOracle.mjs:74` vs `:445`).
 11. **Hygiene.** Every authored/edited doc is NUL-clean (`tr -cd '\000' < <file> | wc -c` == 0) before commit; commit is
     by explicit path (this item's docs only); the working-tree operator edits to `drafts/inbox.md` and the workflow HTML
     are never staged; **do not push**.
@@ -173,3 +189,54 @@ Deliberately different (the whole point — this is **input**-equivalence, never
   (flag ON), then score that plan with the `benchmarks/qa-plan-v2` run-eval path from the repo root; the deterministic
   pre-passes credit first (trusted), the judge scores the residual in manifest mode, and the whole `bundle_version: 2`
   object is serialized to `eval/golden_oracle_BCIN-8337.json`. The pre-fix baseline is never re-derived.
+
+## Resolved decisions (grill 005 — autonomous, recommended answers auto-accepted 2026-07-13)
+
+- **RD-1 — G6 trigger vs lever scope (internal inconsistency, fixed).** The G6 gate (step 5) originally triggered "one
+  adjustment round" on **any** of {recall < 0.70, dup ≥ 5%, size > 60,667 B}, but all three named levers (naming
+  alignment / per-axis dimension ids / matcher normalization, criterion 10) move only **exact-match recall credit**.
+  Deduplication is phase-4c's job and plan size is the post-compress budget diagnostic — both explicit Non-goals to
+  retune — so a **dup-only or size-only** miss has **no in-scope G6 lever**, and the adjustment round + re-run would be
+  vacuous. RESOLVED: the adjustment round exists only for a **recall** miss; a dup-only/size-only miss skips straight to
+  ship-honest + file-residual. Step 5 and criterion 10 refined in place. (This does not weaken acceptance: criterion 2
+  already makes an honestly-recorded below-target combined + filed residual a PASS.)
+- **RD-2 — `drafting_mode` fresh-dir precondition (silent-legacy trap, guarded).** `run.sh` stamps
+  `task.drafting_mode = "exhaustive"` once at phase-4a start and gates phase 4c on that stamp; on an unstamped/stale
+  `task.json` it **silently downgrades to legacy and skips phase 4c** (`run.sh:225-226`), emitting a plausible plan that
+  never exercised the exhaustive→compress pipeline this whole run exists to prove. A fresh worktree with an empty
+  `output/` avoids the trap (phase 4a stamps before the phase-4c gate is evaluated; the `--resume` after the phase-0.5
+  halt is upstream of phase 4a, so it is safe). RESOLVED: criterion 1 now carries the precondition (fresh run dir, no
+  pre-existing `task.json`) and a positive verification (`task.json.drafting_mode == "exhaustive"` **and** a
+  `qa_plan_phase4c_r<n>.md` artifact present) — the exhaustive mode is asserted from the stamp/artifact, never inferred
+  from the env var alone.
+- **RD-3 — `;`-sanitize follow-up is CLOSED, not open (residual framing).** The 2026-07-12 refine leg's
+  `REFINE_SPINE_STALE` was caused by an unescapable `;` in a re-resolved spine value; that named follow-up is now
+  **shipped** — `sanitizeSpineValue` (`spineResolverInputs.mjs:28`) plus the resolver-agent "Sanitize `;` out of every
+  emitted spine value" contract (`qa-spine-resolver.agent.md:61-65`). RESOLVED: the criterion-8 acceptance doc and any
+  residual list must record this follow-up as **CLOSED** and must **not** re-file it; if the criterion-7 refine leg runs
+  with a real capture, the spine re-resolve is expected to complete cleanly (no `;`-driven `REFINE_SPINE_STALE`), which
+  is strictly better than the 2026-07-12 evidence — but the leg stays honest-conditional and PASS is still carried from
+  the 2026-07-12 authenticated capture when Figma is unreachable.
+- **RD-4 — "same input-equivalence protocol" is INPUT-equivalence only; the scorer deliberately differs (confirmed,
+  no change).** The Goal's phrase "same input-equivalence protocol the 2026-07-12 run used" is scoped by the
+  "What is input-equivalent, and what deliberately differs" section: the 2026-07-12 run scored with **rubric v2 / scalar
+  recall / judge-over-all-96-leaves**; 005 scores with **rubric v3 / `bundle_version: 2` / deterministic pre-pass +
+  residual-only judge** (Items 004). The judge **dispatch mechanism** is identical (manifest mode, `LLM_GRADER_BRIDGE`
+  unset, general-purpose subagent, `claude-opus-4-8`, output-file resume handshake); only the payload the judge sees
+  (residual, not all 96) and the rubric version differ, by design. No change — criterion 6 already pins v3 and the
+  divergence is the measured signal, not a protocol violation.
+- **RD-5 — Routing halt will not fire; parity-map is populated (confirmed).** `HALT_ROUTING_UNCONFIRMED` (exit 5) fires
+  only on tier-T3/`type_unconfirmed` routing with parity signals; `references/parity-map.json` now carries a BCIN-8337
+  entry (`feature_type: parity-port`, real `legacy_reference`, `capability_matrix: capability-matrix-advanced-sort`), so
+  routing resolves at tier T1 and suppresses the halt. Only `HALT_UX_PREFLIGHT` (exit 3, cleared by
+  `--allow-provisional-ux`) is expected in the autonomous run. No change.
+- **RD-6 — Telemetry field path matches code (confirmed).** Criterion 5's `task.json.priority_budget_diagnostic` +
+  `run.priority_budget_diagnostic` mirror are written by `runPhase.mjs:1610-1611`; field set
+  `{ candidate_count, compressed_count, band, budget, formula, computed_at }` matches ADR 0021 §3. No change.
+
+**ADR bar (three-of-three, applied honestly): NOT MET → no ADR.** This is a run-protocol/acceptance item. RD-1 and RD-2
+are spec-internal tightenings of the already-documented G6 protocol (source plan G6 + criterion 10) and of run.sh's
+already-shipped `drafting_mode` stamp (ADR 0021) — neither is a new hard-to-reverse architectural decision with a
+genuine unpicked alternative. **CONTEXT.md: no new term** — the item reuses existing vocabulary (Golden oracle, Split
+recall, Deterministic oracle credit, Feature-type routing, Provisional plan); "G6 protocol" and "acceptance run" are
+procedural, not glossary-worthy.
