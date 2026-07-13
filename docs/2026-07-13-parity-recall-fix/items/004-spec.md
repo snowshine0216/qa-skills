@@ -96,8 +96,9 @@ The result is injected into the recall manifest's filled prompt as a new data in
 additive line in its `## Inputs` section — `REPEATED_BRANCHES: {{repeated_branches}} — precomputed sibling-repeated
 sub-branch names (the Rule 2 binding constraints), supplied as data so you need not infer them` — and `fillRubric`
 replaces `{{repeated_branches}}` with the JSON list (default `[]`). Rules 1, 2, and 3 stay **byte-identical**;
-`rubric_version` stays `v3`; the ADR-0018 `canonicalGrammarLine()` drift guard, `goldenOracle.rubricV3.test.mjs`, and
-the byte-identical phase-description snapshot all stay green. This is a documented data input, not a crediting-rule
+`rubric_version` stays `v3`; the ADR-0018 `canonicalGrammarLine()` drift guard and `goldenOracle.rubricV3.test.mjs` ~~, and
+the byte-identical phase-description snapshot~~ all stay green (no test byte-pins the rubric **body** — the phase-description
+snapshot never reads this file; Rules 1/2/3 byte-identity is a diff-verified authoring discipline, see **RD-Q1**). This is a documented data input, not a crediting-rule
 edit — the argument for keeping `v3` is that the binding set is a pure function of the already-pinned golden, so
 supplying it precomputed is a reliability improvement, not a change to what "covered" means.
 
@@ -187,8 +188,11 @@ no harness change.
    scalar recall for the same judge verdicts. The only differences from the 2026-07-12 bundle are the object-shaped
    `recall`, `bundle_version: 2`, and the (empty-for-this-plan) `REPEATED_BRANCHES` data line.
 9. **Drift guards stay green.** `goldenOracle.rubricV3.test.mjs` (`rubric_version === "v3"`, heading `— v3`, Rules 1/2/3
-   verbatim), the `canonicalGrammarLine()` Iterates-grammar pin, and the byte-identical phase-description snapshot all
-   pass unchanged; the only rubric diff is the additive `## Inputs` `REPEATED_BRANCHES` line.
+   verbatim), the `canonicalGrammarLine()` Iterates-grammar pin, ~~and the byte-identical phase-description snapshot~~ all
+   pass unchanged; the only rubric diff is the additive `## Inputs` `REPEATED_BRANCHES` line. (Correction — RD-Q1: no
+   test byte-pins the whole rubric; the phase-description snapshot pins `phase4a.mjs`'s prompt and never reads this file.
+   The drift guards are all substring/single-line `toContain` checks, so Rules 1/2/3 + the Output block staying
+   byte-identical is verified by the git-diff review this criterion mandates, NOT mechanically by a test.)
 10. **`npm test` is green from the repo root.** The full suite passes when run as `npm test` from
     `/Users/xuyin/Documents/Repository/qa-skills` (golden-oracle tests resolve `goldens/` and the rubric via
     `import.meta.url` and break when run from a subdirectory).
@@ -262,3 +266,111 @@ no harness change.
 - **Rubric-version bump vs bundle-version bump** — RESOLVED: keep `rubric_version = v3` (crediting rules byte-identical,
   binding set is a pure function of the pinned golden); bump the score bundle only. Rejected `v4` to avoid breaking the
   `v3` drift guards for no semantic gain.
+
+## Resolved decisions
+
+Added by the grill-with-docs hardening pass (2026-07-13, no user in loop → recommended answers auto-accepted). Each is
+grounded in the live feature-branch code (`goldenOracle.mjs`, the golden-oracle test suite, the real
+`goldens/BCIN-8337.xmind` parse) and consistent with the FIXED source-plan decisions (G1–G6 / D1–D6 / Q1–Q4). The
+existing spec text stands except where struck above; these RDs fill gaps the criteria left implicit and are the
+authoritative reading for the impl plan. Where a load-bearing claim was verified, the evidence is cited.
+
+- **RD-Q1 — Byte-pin adjudication: the additive `## Inputs` line IS compatible; Rules 1/2/3 byte-identity is
+  diff-verified, not test-enforced (corrects criterion 9 / Design §binding-branch, struck above).** *Catch:* both the
+  Design section and criterion 9 listed "the byte-identical phase-description snapshot" as if it guarded this rubric — it
+  does not. Verified: **no** test byte-pins the rubric body. `goldenOracle.rubricV3.test.mjs` is `toContain`/`toMatch` on
+  the version literal, the `— v3` heading, and specific Rule 1/2/3 substrings; `canonicalGrammarLine()`
+  (`phase4Contract.matrix.test.mjs:29`) extracts only the single line containing `- Iterates: <dimension-id>` and asserts
+  `toContain`; `extractRubricVersion` matches the FIRST `"rubric_version": "…"`; the phase-4a description snapshot pins
+  `phase4a.mjs`'s prompt and never reads `goldenOracle.md`. *Resolved:* the additive line is safe — it deletes no pinned
+  phrase, adds no second version literal, and does not contain the grammar substring, so all three drift guards stay green
+  unchanged. The corollary the impl MUST honor: because every guard is lenient (substring/single-line), Rules 1/2/3 + the
+  Output block staying byte-identical is an **authoring discipline verified by the criterion-9 git-diff review + NUL-guard**,
+  not something a test will catch — a guard would flag a *deleted* pinned phrase but not an accidental reword elsewhere in
+  a Rule. *Doc:* CONTEXT.md "Binding-branch precompute"; ADR 0022.
+
+- **RD-Q2 — `{{repeated_branches}}` must be replaced in BOTH manifests; `fillRubric` defaults `repeatedBranches` to `[]`
+  (extends criterion 4).** *Catch:* the rubric file gains `{{repeated_branches}}` permanently, so EVERY `fillRubric`
+  caller must replace it — the recall manifest (`goldenOracle.mjs:98`, real computed set) AND the calibration-replay
+  manifest (`goldenOracle.mjs:241`, which passes no branches). *Resolved:* the new `repeatedBranches` param defaults to
+  `[]`; criterion 4's "`{{repeated_branches}}` never survives unreplaced" extends to the replay manifest's filled task.
+  The existing `fillRubric` unit test (`goldenOracle.recall.test.mjs:85`, a custom template without the token) still
+  passes — `String.replace` on an absent token is a no-op. *Doc:* criterion 4.
+
+- **RD-Q3 — Calibration replay: no test breaks; the replay prompt gains `REPEATED_BRANCHES: []`, a semantic no-op; the
+  pre-004 v3 83.3% is a pre-004 trend point (answers the assigned replay question).** *Catch (assigned):* does
+  `bundle_version: 2` / split-recall break the pinned 83.3% replay test or trend-comparability? Verified NO test pins
+  83.3% or any live agreement number — it lives only in `PROGRESS.md`/`QUIZ.md` prose; `goldenOracle.calibration.test.mjs`
+  and `goldenOracle.wiring.test.mjs` assert trust MATH on synthetic verdicts (agreement 0, 1, 15/19), and
+  `bundle_version`/split-recall touch only the recall bundle, never the replay path. *Trend:* because the rubric
+  permanently gains the `## Inputs` line and the replay `fillRubric` defaults `[]`, the replay judge's prompt now carries
+  a `REPEATED_BRANCHES: []` line while `rubric_version` stays `v3` (ADR-0017 keys agreement comparability on
+  `rubric_version`). *Resolved:* an empty `[]` list is a **semantic no-op** — it conveys "no binding constraints
+  supplied," so the replay judge still infers binding from the golden exactly as before; the v3 replay's meaning is
+  unchanged, and the pre-004 single-trial 83.3% is a pre-004 trend point (not to be diffed against post-004 numbers under
+  the `bundle_version` discipline). Feeding the replay its OWN computed `repeated_branches` (which WOULD materially change
+  the prompt and then demand its own version signal) stays deferred to Item 005 (Non-goal, unchanged). *Doc:* ADR 0022;
+  CONTEXT.md "Split recall".
+
+- **RD-Q4 — `recall` becomes an object; the four `out.recall` scalar assertions in `goldenOracle.wiring.test.mjs` MUST
+  migrate, preserving their numbers (makes criteria 8/10 mechanically enforced).** *Catch:* `goldenOracle.wiring.test.mjs`
+  asserts `out.recall` as a SCALAR in four places — `toBeNull()` (pending, line 67), `toBeCloseTo(1/goldenLeaves.length)`
+  (line 165), `toBe(0)` (lines 179, 210). Turning `recall` into `{deterministic, judge, combined, …}` breaks all four, so
+  `npm test` (criterion 10) fails unless they are edited. *Resolved:* migrate each numeric `out.recall` → `out.recall.combined`
+  preserving the same numeric expectation, and the pending `expect(out.recall).toBeNull()` →
+  `expect(out.recall.judge).toBeNull()` + `expect(out.recall.deterministic).toBe(0)` (the synthetic 2-scenario plan
+  declares no `Iterates:`/header rows). These are REQUIRED edits (in-scope per Constraints "extend the existing … wiring
+  tests") and are precisely what mechanically enforces criterion 8's `combined === judge === pre-004 scalar`; they must
+  not be weakened or deleted. *Doc:* criteria 8, 10.
+
+- **RD-Q5 — the pending bundle's `recall` is a partially-filled OBJECT, not `null` (sharpens criterion 7).** *Catch:*
+  today `pendingScoreBundle` returns `recall: null`; the spec says the pending bundle populates `recall.deterministic`
+  (the pre-passes are pure and need no judge). *Resolved:* the pending `recall` becomes
+  `{ total_golden_leaves, deterministic_covered, residual_count, deterministic, judge: null, judge_covered: null, combined: null }`,
+  and the pending bundle also carries `bundle_version: 2` and `deterministicCredits[]`. `pendingScoreBundle`'s signature
+  gains the deterministic pre-pass result so it can fill those counts before any judge runs. *Doc:* criterion 7.
+
+- **RD-Q6 — two distinct verdict sets: `judgeVerdicts` (residual-scored) vs the union `perLeaf` (full golden);
+  `leafCountMismatch` re-bases to `residual_count` (pins the naming behind line 149).** *Catch:* today
+  `leafCountMismatch = perLeaf.length !== goldenLeafCount(96)`; post-004 the judge returns residual-sized verdicts, so a
+  naïve compare to 96 mismatches whenever any leaf is credited. *Resolved:* name the two sets distinctly so the impl never
+  conflates them — `judgeVerdicts` = the judge's residual verdicts (drives `leafCountMismatch = judgeVerdicts.length !==
+  residual_count` AND `judge_covered`); `perLeaf` = `union(deterministicCredits, judgeVerdicts)` (length 96 when the judge
+  is complete), the set serialized in the bundle and counted for `combined`. *Doc:* line 149; criterion 6.
+
+- **RD-Q7 — disjointness invariant: `credited ∩ residual = ∅`; `combined` reuses `recallOverGoldenLeaves` over the union,
+  `judge` counts residual only — no double-count.** *Resolved:* `residual = goldenLeaves \ credited` is a set difference
+  on the exact path-qualified string, so each leaf is scored by exactly one lane; `deterministic = deterministic_covered
+  / total`, `judge = judge_covered / total` (`judge_covered` counted over `judgeVerdicts` only), `combined =
+  (deterministic_covered + judge_covered) / total = recallOverGoldenLeaves(perLeaf_union, total).recall`. A zero-credit
+  plan ⇒ residual = full golden ⇒ `judge === combined === the pre-004 scalar` (criterion 8, verified: pre-004 recall =
+  covered/96 over the full `perLeaf`). *Doc:* Design §residual-routing (lines 120-127); criterion 8.
+
+- **RD-Q8 — `computeRepeatedBranches` ranges over EVERY segment (terminal values included); the binding gate reads
+  `L.dimSeg`; a spurious binding flag is a safe refuse-to-credit, never a false credit (reinforces criterion 4).**
+  *Catch:* keying by normalized segment across all leaves means a name that is a terminal VALUE on one branch and a
+  dimension SEGMENT on another collects ≥2 parents and is flagged binding. Verified against the real golden: `multi-form`
+  is a value under `Sort Rows > objects type > attribute` and a segment under `Sort Columns [F] > Sort by attr` → parents
+  `{attribute, sort by attr}` → binding; the full binding set is exactly `{metric data type, multi-form}` as the spec
+  claims (96-leaf parse confirmed). *Resolved:* this is correct and intended — the credit rule gates only on
+  `normalize(L.dimSeg) ∈ bindingSet`, so a binding name matters only when it serves as a leaf's dimSeg; a spurious
+  binding flag can only push a leaf TO THE JUDGE (never mint a false credit), which is the D4-safe direction. *Doc:*
+  criterion 4; CONTEXT.md "Binding-branch precompute".
+
+- **RD-Q9 — axis-suffix stripping is bounded to the recognized `-rows`/`-columns` tokens; a mis-suffixed base fails
+  clause 2 and falls to the judge (reinforces Design §leaf↔declaration).** *Catch:* greedy `-rows`/`-columns` stripping
+  would mis-parse a hypothetical dimension id whose base naturally ends in those tokens. *Resolved:* the id space is
+  controlled — Item 001's capability-matrix `axes:` field emits only `rows|columns` (verified in
+  `knowledge/domain/capability-matrix-advanced-sort.md:24`) and the resolver builds ids by appending those suffixes
+  (verified: Item-003 shipped fixtures emit `- Iterates: metric-data-type-rows = …`), so no collision exists today; and
+  even if one arose, a wrong `base` fails the exact clause-2 `normalize(D.base) === normalize(L.dimSeg)` test and the leaf
+  falls to the judge (D4 exact-normalized, no fuzzy). *Doc:* Design §golden-leaf↔plan-declaration (lines 58-60).
+
+- **RD-Q10 — D6 host extraction is pure and NON-throwing; absent/non-URL/host-mismatch → residual, never an exception;
+  deterministic credit records always carry non-empty evidence (reinforces criterion 5).** *Catch:* a header value that
+  is not an `http(s)` URL must not throw during host extraction. *Resolved:* `extractPlanHeaderFields` + the host
+  comparison degrade to "no credit → residual → judge" on any absent row, non-URL value, or host mismatch; URL host
+  parsing (`new URL(...).host` or an equivalent regex) is deterministic / no-I/O and stays pure, wrapped so a parse
+  failure yields no-credit rather than an error. Both deterministic pre-passes emit credit records whose `evidence` is a
+  verbatim declaration/header line (always non-empty), so the union `perLeaf` satisfies `assertLeafHasEvidence` if it is
+  ever re-validated. *Doc:* criterion 5; Design §D6.
