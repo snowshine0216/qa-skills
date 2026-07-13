@@ -208,3 +208,89 @@ Resolved by me (no user in the loop), each consistent with the fixed source-plan
   HALT_* manual-resume handshake reuses the mechanism already handled in `run.sh`/SKILL.md for
   HALT_UX_PREFLIGHT. *Rationale:* keeps new logic small, isolated, and unit-testable without touching the
   byte-pinned drafting phases.
+
+## Resolved decisions
+
+Grill pass (grill-with-docs, opus, no user in loop — recommended answers auto-accepted), 2026-07-13.
+Every OQ-A…OQ-H and each implicit gap was cross-referenced against the actual code and the load-bearing
+ADRs (0009/0012/0013/0014/0018). **No original spec line was found factually wrong** — the grill
+*sharpened and filled gaps* rather than corrected, so no strike-throughs were needed; all provenance above
+is preserved verbatim. The G1–G6 / D1–D6 / Q1–Q4 source-plan decisions were treated as FIXED and not
+reopened. Verdict: PASS (no unresolvable contradiction with any load-bearing ADR or current code).
+
+- **Q1 — parity-map entry extension + upsert merge vs ADR 0014's "rewrites a stale entry" (OQ-C, item 7).**
+  A: Adopt the additive entry `{feature_type, legacy_reference, capability_matrix?, sources?}` and make
+  `upsertParityMap` **merge** (spread existing under incoming). Verified real drop risk: current
+  `upsertParityMap` (`featureTypeRouting.mjs:79-82`) wholesale-replaces the target entry, and phase-7
+  persists only `{feature_type, legacy_reference}` (`runPhase.mjs:783-786`) — so a re-run would silently
+  drop the hand-authored `capability_matrix`. Merge does NOT contradict ADR 0014: `feature_type`/
+  `legacy_reference` are always present in the incoming entry and thus always overwrite (the "cache can
+  never trap a wrong value" guarantee is about those two fields); only omitted additive fields survive.
+  Rationale: makes the hand-authored pointer durable across finalize without coupling phase-7 to
+  capability authoring it has no legacy provenance for. Doc impact: **ADR-0019** + CONTEXT.md "Parity-map".
+
+- **Q2 — Exit code + control flow for `HALT_ROUTING_UNCONFIRMED` (items 15/OQ-H, spec left implicit).**
+  A: Render the block via a pure `routingHalt.mjs` renderer mirroring `uxPreflightHalt.mjs`
+  (`HALT_ROUTING_UNCONFIRMED` / `PHASE: phase2_5` / `FEATURE: <key>` / `REASON` / `NEXT_ACTION`); fire it
+  in `runPhase2_5` **before** the resolver dispatch (before `runPhase2_5.mjs:35`), modify nothing, and
+  exit with a NEW distinct code **5**, kept distinct from exit 3 (UX halt, `runPhase0_5.mjs:35`) and exit 4
+  (parse-lint halt, `refine.mjs:577`). Rationale: reuses the established halt pattern so run.sh/resume
+  tooling can tell the three halts apart; a natural extension, not a new architecture. Doc impact:
+  CONTEXT.md "Routing-unconfirmed halt".
+
+- **Q3 — Where the resumed operator answer is written back to parity-map (item 16).**
+  A: No new persist site is needed. After a halt, re-running with `FQPO_FEATURE_TYPE` resolves as T0
+  (`type_unconfirmed:false`, `isFeatureTypeResolutionPersistable`=true), the run reaches phase-7 finalize,
+  and the existing `persistFeatureTypeResolution` writes the T1 entry that suppresses the next run's halt.
+  "Asked at most once per feature ever" holds because the halt only fires on a T3/no-map-entry state that
+  the phase-7 write eliminates. Doc impact: none (confirms existing mechanism satisfies item 16).
+
+- **Q4 — `sanitizeSpineValue` vs the existing ADR-0018 `;`-in-value lint (item 12/OQ-D).**
+  A: Layer them — apply `sanitizeSpineValue` as a pure mechanical pass over the resolver's emitted
+  `dimensions[].values` **before** `validateSpineShape` runs (and in the refine spine leg). Verified the
+  lint already hard-fails a `;`-bearing value (`runPhase2_5.mjs:104-106`); the sanitizer is a NEW upstream
+  layer, the lint is UNCHANGED and becomes the hard backstop for hand-edited/off-pipeline spines — so
+  ADR 0018 stays byte-intact. Space-replacement (not split) is correct because sanitize runs after the
+  article's `|`-split, so each value is already atomic. Doc impact: CONTEXT.md "Spine value sanitizer"
+  (+ note on "Spine `;`-in-value lint"). Not an ADR (ADR 0018 untouched; low reversal).
+
+- **Q5 — Machine-liftable section format (OQ-B).** A: Confirm the fenced stanza block (one dimension per
+  stanza: `id` / `values` `|`-sep / `axes` `|`-sep or `-` / `source`), values `|`-separated, `;`-forbidden,
+  uncited values in a separate `unconfirmed` block. Rationale: a markdown table can't hold `|`-separated
+  values (pipe collides with the column delimiter); a fenced block is deterministically liftable by the
+  Read-only resolver. Doc impact: CONTEXT.md "Capability-matrix article".
+
+- **Q6 — New sibling article vs extend the feature-keyed one (OQ-A).** A: New article
+  `knowledge/domain/capability-matrix-advanced-sort.md` with legacy-source-only provenance; the
+  feature-keyed `…BCIN-8337.md` stays as run-history and gains a `[[capability-matrix-advanced-sort]]`
+  backlink (verified it already has a `## Related` wikilink section). Rationale: the feature-keyed
+  article's `source: qa-plan-orchestrator/BCIN-8337` provenance is golden-adjacent; scoped trust +
+  benchmark integrity require clean legacy-only provenance. Doc impact: CONTEXT.md "Capability-matrix
+  article".
+
+- **Q7 — Scoped trust of the capability-matrix article (item 10).** A: Pin the term — the
+  `## Capability matrix` section is trusted for phase-2.5 dimension/value **enumeration only**, never as
+  scenario content; the rest of the article and all `wiki_knowledge` stay UNTRUSTED. This is source-plan
+  FIXED (Decisions table), so glossary-pinned, not re-decided. Doc impact: CONTEXT.md "Scoped trust". Not
+  an ADR (source-plan-fixed).
+
+- **Q8 — Sibling-plan fetch feasibility + outcome recording (items 13-14/OQ-F).** A: Accept the local
+  lane. Verified `confluence children <page-id>` exists (`skills/confluence/SKILL.md:83-86`), so
+  `confluence children 4895441192` is feasible; pure selection (component/surface-family filter, cap 5,
+  newest-first) separated from the confluence I/O edge; outcome recorded at
+  `context/sibling_plans_<KEY>/_fetch.json` even on `empty`/`unreachable` so criterion 19 is item-1
+  verifiable. Doc impact: CONTEXT.md "Sibling-plan lane".
+
+- **Q9 — Knowledge-dir resolution (OQ-G).** A: Accept `process.env.KNOWLEDGE_DIR || join(repoRoot,
+  'knowledge')`, `repoRoot = join(getSkillRoot(),'..','..')`. Verified it matches strategy-knowledge's own
+  default (`run.sh:9`, `${REPO_ROOT}/knowledge`) and `getSkillRoot` resolves to `skills/qa-plan-orchestrator`
+  so `../../` is repo root; pure resolver degrades to `[]` (never throws) when entry/file absent (item 9).
+  Doc impact: none (matches existing convention).
+
+- **Q10 — Per-axis dimension-id expansion vs ADR 0018 grammar (item 11, G3).** A: Confirm — per-axis ids
+  (`metric-data-type-rows`/`-columns`) are just different `<dimension-id>` strings in the unchanged
+  `- Iterates: <dimension-id> = <value>; …` grammar; only the id token differs, the byte-pinned grammar
+  string is untouched. Each per-axis dimension then follows ADR 0013 per-value expansion (10 values × 2
+  axes = 20 rows, matching the golden's metric-data-type leaves; taxonomy values verified verbatim in
+  `references/interrogation-taxonomy.md`). Source-plan FIXED (G3) — confirmation only. Doc impact: none
+  (covered by existing CONTEXT "Coverage spine"/"Dimension iteration").
