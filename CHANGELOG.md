@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.33.2] - 2026-07-13
+
+### Added
+- **`qa-plan-orchestrator` — generate-all-then-compress pipeline inversion behind `FQPO_EXHAUSTIVE_DRAFT=1` (item 003 of the 2026-07-13 recall-fix plan; ADR 0021).** Exhaustive phase 4a: one candidate scenario per ledger row per value (value-only, per repeated axis G3, each candidate carrying its `Applies to:` line — no value×surface cross-product), sharded by coverage-ledger section into parallel drafting agents with mechanical assembly (Common-Setup dedup-or-halt, Pre-Requisites fixture-row union, cross-shard title disambiguation with a global uniqueness registry, failed shards hard-error by name — never folded in empty). New phase **4c compress** between 4a and 4b: mechanical grouping (`findDuplicateCandidates`) → new `qa-compress` agent (qa-refine-diff pattern, JSON-validated dispositions incl. group-membership validation, one group per call) merging ONLY under the steps-identical rule (G2) → assembly via the extracted `scenarioBlockEngine`/`compressEngine` (survivor `Iterates:`/`Applies to:` rewrites, one audit-sidecar row per merged candidate, tag-stripped titles) with `validateDraftCoveragePreservation` spanning 4a→4c, per-value spine proof, JST-presence relocated to the exhaustive 4b contract, parse-lint. Priority budget removed from exhaustive prompts entirely — recomputed post-4c as diagnostic telemetry `{candidate_count, compressed_count, band}` in task.json (the §8.1 calibration data collection); phase-6 band applies to the compressed count; lens demotion removed on the exhaustive path (always-blocking 9-lens audit, D3). Drafting mode is stamped per-run (`task.drafting_mode`) — mid-run flag flips warn and honor the stamp; unstamped runs are legacy everywhere; flag-off legacy prompts are byte-identical (snapshot-proven; `phase4a.mjs`/`phase4b.mjs` untouched). Poisoned cached agent outputs are archived + attempt-bounded instead of wedging resume. 5a duplicate-pair inline block capped with sidecar overflow.
+
 ## [0.15.33.1] - 2026-07-13
 
 ### Added

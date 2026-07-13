@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeSpawnInput } from './normalizeSpawnInput.mjs'
@@ -18,9 +18,10 @@ import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageR
 import { extractDesignVocabulary } from './designVocabulary.mjs'
 import { parseDraftScenarioEntries } from './qaPlanValidators.mjs'
 import { findDuplicateCandidates } from './duplicateGate.mjs'
-import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD } from './phaseDescriptions/phase5a.mjs'
+import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD, DUPLICATE_PAIR_INLINE_CAP, formatOverflowSidecar } from './phaseDescriptions/phase5a.mjs'
 import { DEFERRED_EVIDENCE_SENTINEL } from './uxEvidenceSentinel.mjs'
 import { hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
+import { buildPhase4bExhaustiveDescription } from './phaseDescriptions/phase4bExhaustive.mjs'
 
 export { USAGE_REPORTING_INSTRUCTION }
 
@@ -79,9 +80,9 @@ export function buildPhase1Request(sourceFamily, featureId, runDir, run, task) {
   return request.requests[0]
 }
 
-export async function buildSingleRequest(phaseId, featureId, runDir, task) {
+export async function buildSingleRequest(phaseId, featureId, runDir, task, exhaustiveDraft = false) {
   const label = `${phaseId}-${featureId}`
-  const taskText = await buildPhaseTaskText(phaseId, featureId, runDir, task)
+  const taskText = await buildPhaseTaskText(phaseId, featureId, runDir, task, exhaustiveDraft)
   const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
   const request = normalizeSpawnInput({
     agent_id: DEFAULT_AGENT_ID,
@@ -529,7 +530,7 @@ async function prependRoundFeedback(base, runDir, phaseId, task) {
   return `PRIOR ROUND FEEDBACK — FIX THESE FIRST\n\n${feedback}\n\n---\n\n${base}`
 }
 
-async function buildPhaseTaskText(phaseId, featureId, runDir, task) {
+async function buildPhaseTaskText(phaseId, featureId, runDir, task, exhaustiveDraft = false) {
   const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
   const isAuthoringPhase = phaseId === 'phase4a' || phaseId === 'phase4b'
@@ -543,12 +544,30 @@ async function buildPhaseTaskText(phaseId, featureId, runDir, task) {
   const draftScenarios = phaseId === 'phase5a'
     ? collectDraftScenariosForDuplicateGate(paths.inputDraftPath)
     : []
+  // Item 003 fix round 1 (finding 7) + fix round 2 (finding 5): thread the same
+  // overflow-sidecar path the LIVE phase5a dispatch path (buildSinglePhaseReviewAgent, below)
+  // already computes, so this description builder's inline duplicate-pair cap can activate
+  // here too — but ONLY when the sidecar file actually EXISTS on disk. Nothing on this (dead)
+  // description-builder path writes the sidecar (the live path is its writer), so
+  // unconditionally threading the path made the prompt reference a file the agent could never
+  // read. With no existing sidecar, the cap stays inert and every pair renders inline — the
+  // alternative would be silently dropping pairs, which "nothing may be dropped" forbids.
+  const overflowSidecarCandidate = phaseId === 'phase5a'
+    ? join(runDir, 'context', `duplicate_candidates_${featureId}_r${getNextPhaseRound(task, 'phase5a')}.md`)
+    : ''
+  const overflowSidecarPath = overflowSidecarCandidate && existsSync(overflowSidecarCandidate)
+    ? overflowSidecarCandidate
+    : undefined
   const descriptions = {
     phase3: buildPhase3Description(featureId, runDir, task),
   }
   const builder = PHASE_DESCRIPTION_BUILDERS[phaseId]
-  if (builder) {
-    descriptions[phaseId] = builder({ featureId, runDir, paths, task, featureTokenBlock, draftScenarios })
+  // Item 003: flag-on 4b is a SEPARATE builder (legacy phase4b.mjs stays byte-untouched, so
+  // flag-off keeps rendering the legacy branch below unconditionally — the byte-identity guard).
+  if (phaseId === 'phase4b' && exhaustiveDraft) {
+    descriptions.phase4b = buildPhase4bExhaustiveDescription({ featureId, runDir, paths, task, featureTokenBlock })
+  } else if (builder) {
+    descriptions[phaseId] = builder({ featureId, runDir, paths, task, featureTokenBlock, draftScenarios, overflowSidecarPath })
   }
 
   const description = descriptions[phaseId]
@@ -605,6 +624,30 @@ export function resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task = 
     const supporting = normalizeIssueKeys(task.supporting_issue_keys)
       .map((key) => join(runDir, `phase1_supporting_${key}_output.md`))
     return [...families, ...supporting]
+  }
+  // Item 003 (RD-Q3): exhaustive-4a shard slugs are persisted into task
+  // (postValidatePhase3) so this stays a pure fn of task, mirroring phase1's
+  // requested_source_families enumeration.
+  if (phaseId === 'phase4a' && Array.isArray(task.phase4a_shards) && task.phase4a_shards.length > 0) {
+    const round = getNextPhaseRound(task, 'phase4a')
+    return task.phase4a_shards.map((slug) => join(runDir, 'drafts', `qa_plan_phase4a_shard_${slug}_r${round}.md`))
+  }
+  // Item 003: per-group phase4c compress output files (task.compress_groups persisted
+  // post-4a by spawnPhase4cAgents), mirroring the phase4a shard branch above.
+  if (phaseId === 'phase4c' && Array.isArray(task.compress_groups) && task.compress_groups.length > 0) {
+    const round = getNextPhaseRound(task, 'phase4c')
+    return task.compress_groups.map((g) => join(runDir, `compress_group_${g.gid}_r${round}.json`))
+  }
+  // Item 003 fix round 1 (finding 6): the ZERO-groups 4c path never dispatches a per-group
+  // agent — spawnPhase4cAgents writes the candidate draft verbatim to
+  // drafts/qa_plan_phase4c_r<round>.md and returns. Falling through to the generic
+  // single-output resolver below would guess `phase4c_output.md`, a file NEITHER 4c path ever
+  // writes — making isCachedOutputResume permanently report "not cached" (every resume of an
+  // already-complete zero-groups round would count as a fresh guardrail attempt) and
+  // archiveFailedRoundOutputs silently archive nothing on a real post-validation failure.
+  if (phaseId === 'phase4c' && Array.isArray(task.compress_groups) && task.compress_groups.length === 0) {
+    const round = getNextPhaseRound(task, 'phase4c')
+    return [join(runDir, 'drafts', `qa_plan_phase4c_r${round}.md`)]
   }
   const kind = phaseId === 'phase5a' || phaseId === 'phase5b' ? 'review' : 'agent'
   return [resolvePhaseOutputFile(phaseId, runDir, task, kind)]
@@ -732,9 +775,16 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
 }
 
 // Build an agent descriptor for a single-agent phase (3, 4a, 4b, 5a, 5b, 6)
-export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task) {
+export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task, options = {}) {
+  // Item 003 fix round 2 (finding 4): options.exhaustiveDraft defaults to LEGACY (false) —
+  // never to live env. The old `?? resolveExhaustiveDraft(process.env)` default was the exact
+  // live-env leak class fix round 1 eliminated everywhere else: any caller omitting the option
+  // would silently key the prompt off the CURRENT env value instead of the task's sticky
+  // drafting_mode stamp. Callers that want the exhaustive builder must pass the stamp
+  // explicitly (runPhase.mjs passes { exhaustiveDraft: isExhaustiveMode(state.task) }).
+  const exhaustiveDraft = options.exhaustiveDraft ?? false
   await assertPhasePrerequisites(phaseId, featureId, runDir)
-  const request = await buildSingleRequest(phaseId, featureId, runDir, task)
+  const request = await buildSingleRequest(phaseId, featureId, runDir, task, exhaustiveDraft)
   return {
     agentId: phaseId,
     prompt: getNormalizedTaskText(request),
@@ -761,10 +811,17 @@ export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, ta
     // Task 3.4 (spec §4 duplicate gate): mechanical overlapRatio pre-pass over
     // the input draft's real scenarios, rendered with the same formatter
     // phaseDescriptions/phase5a.mjs uses so both prompt-building paths stay
-    // byte-identical in shape.
-    const duplicateCandidatesBlock = formatDuplicateCandidatesBlock(
+    // byte-identical in shape. Item 003 (criterion 16 / RD-Q2): the pure cap+slice
+    // lives in phase5a.mjs; the overflow-sidecar WRITE is the I/O edge, here.
+    const round = getNextPhaseRound(task, 'phase5a')
+    const overflowSidecarPath = join(runDir, 'context', `duplicate_candidates_${featureId}_r${round}.md`)
+    const { block: duplicateCandidatesBlock, overflowPairs } = formatDuplicateCandidatesBlock(
       findDuplicateCandidates(collectDraftScenariosForDuplicateGate(paths.inputDraftPath), DUPLICATE_GATE_THRESHOLD),
+      { overflowSidecarPath },
     )
+    if (overflowPairs.length > 0) {
+      await writeFile(overflowSidecarPath, formatOverflowSidecar(overflowPairs), 'utf8')
+    }
     description = `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${runDir}/context/review_notes_${featureId}.md and ${runDir}/context/review_delta_${featureId}.md. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}`
   } else {
     description = `Read ${paths.inputDraftPath}, ${runDir}/context/review_notes_${featureId}.md, and ${runDir}/context/review_delta_${featureId}.md. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${runDir}/context/checkpoint_audit_${featureId}.md and ${runDir}/context/checkpoint_delta_${featureId}.md. Do NOT write or modify the draft — findings only. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`

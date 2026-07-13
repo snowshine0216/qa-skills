@@ -59,4 +59,9 @@ describe('phase 4a Dimension iteration mandate (item 003)', () => {
     expect(p).toContain(grammar)
     expect(p).toMatch(/preserve[^\n]*Iterates:/i)
   })
+
+  it('the shared ITERATES_GRAMMAR_LINE constant is byte-identical to the rubric (RD-Q4)', async () => {
+    const { ITERATES_GRAMMAR_LINE } = await import('../lib/phaseDescriptions/iteratesGrammar.mjs')
+    expect(ITERATES_GRAMMAR_LINE).toBe(canonicalGrammarLine())
+  })
 })

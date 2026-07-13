@@ -29,6 +29,7 @@ Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases
 | 2 | Artifact Index | Build artifact lookup table from context directory |
 | 3 | Coverage Mapping | Generate coverage ledger from evidence artifacts |
 | 4a | Subcategory Draft | Produce subcategory-only QA plan draft |
+| 4c | Compress (exhaustive draft only) | Mechanically group same-behavior exhaustive-4a candidates and merge them via the `qa-compress` agent; audited, flag-gated (`FQPO_EXHAUSTIVE_DRAFT=1`), runs between 4a and 4b |
 | 4b | Top-Category Draft | Group Phase 4a output into canonical top-layer labels |
 | 5a | Review & Refactor | Audit context artifacts, refactor draft, produce review notes |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
@@ -290,6 +291,21 @@ Phase 4.5 (cross-functional audit) runs by default for every QA plan run:
 Each enabled run writes the debug artifact `xf_feature_keyword_bag.json` to
 the run directory, listing the per-source character counts and token counts
 that fed the deterministic token-bag retrieval.
+
+## Exhaustive Draft Mode (`FQPO_EXHAUSTIVE_DRAFT`)
+
+- **Default off.** Unset / empty / any value other than `1` runs the legacy `4a → 4b → 4.5 → 5a → 5b → 6`
+  pipeline, byte-for-byte identical to pre-003.
+- **`FQPO_EXHAUSTIVE_DRAFT=1`** inverts phase 4: 4a drafts one candidate per spine value (sharded by
+  coverage-ledger section, no priority-budget suppressor), a new **phase 4c** mechanically compresses
+  same-behavior candidates (audited — nothing is dropped, only merged or moved out-of-scope), and the
+  priority budget becomes post-compress diagnostic telemetry (`task.priority_budget_diagnostic`). The
+  9-lens coverage-completeness audit is always blocking on this path.
+- **Exit codes / signals** are unchanged: `SPAWN_MANIFEST:` on dispatch (relayed by `run.sh`),
+  `PHASE_4C_COMPLETE` on success, `HALT_PHASE4A_SHARD_COLLISION` / `HALT_PHASE4C_SURVIVOR_NOT_FOUND` /
+  `PHASE_4C_INVALID_DISPOSITION` on the corresponding fatal conditions. Attempts cap
+  `FQPO_PHASE_MAX_ATTEMPTS=5` applies per phase; sharded 4a and per-group 4c each count one
+  phase-level attempt. See `docs/adr/0021-generate-all-then-compress-pipeline-inversion.md`.
 
 ## Required Environment Variables
 

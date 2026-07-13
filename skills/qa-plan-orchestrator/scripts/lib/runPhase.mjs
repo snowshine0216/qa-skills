@@ -101,6 +101,22 @@ import { parseQaPlan } from '../../../qa-browser-test/scripts/lib/parseQaPlan.mj
 import { seedLedgerFromSpine, countSpineDimensionValues } from './coverageSpine.mjs'
 import { upsertParityMap } from './featureTypeRouting.mjs'
 import { buildEvidenceManifest } from './refine.mjs'
+import {
+  isExhaustiveMode,
+  nextDraftingModeStamp,
+  draftingModeContradictsEnv,
+} from './exhaustiveDraftEnv.mjs'
+import {
+  planPhase4aShards,
+  assemblePhase4aCandidateDraft,
+  validateShardResults,
+  estimateShardCandidateCount,
+  SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD,
+} from './phase4aShards.mjs'
+import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, buildPriorityBudgetDiagnostic, COMPRESS_GROUP_THRESHOLD } from './compressEngine.mjs'
+import { findDuplicateCandidates } from './duplicateGate.mjs'
+import { parseLintBaseline } from './refine.mjs'
+import { parseDraftScenarioEntries } from './qaPlanValidators.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
   constructor(phaseId, ceiling, featureId) {
@@ -189,6 +205,7 @@ const PHASE_TO_GATE = {
   phase1: 'phase_1_evidence_gathering',
   phase3: 'phase_3_coverage_mapping',
   phase4a: 'phase_4a_subcategory_draft',
+  phase4c: 'phase_4c_compress',
   phase4b: 'phase_4b_top_category_draft',
   phase4_5: 'phase_4_5_xf_audit',
   phase5a: 'phase_5a_review_refactor',
@@ -280,6 +297,8 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       await runSpawnPhase(featureId, runDir, 'phase3')
     } else if (phaseId === 'phase4a') {
       await runSpawnPhase(featureId, runDir, 'phase4a')
+    } else if (phaseId === 'phase4c') {
+      await runSpawnPhase(featureId, runDir, 'phase4c')
     } else if (phaseId === 'phase4b') {
       await runSpawnPhase(featureId, runDir, 'phase4b')
     } else if (phaseId === 'phase4_5') {
@@ -852,6 +871,13 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
   const rerunRequested = String(state.task.return_to_phase || '').trim().toLowerCase() === phaseId
   const attemptsKey = `${phaseId}_attempts`
 
+  // Item 003 fix round 1 (finding 1): task.drafting_mode is stamped ONCE (postValidatePhase3)
+  // and read everywhere mode matters — never live env. A resume whose live env contradicts an
+  // already-stamped mode is a loud, non-fatal warning; the stamp always wins.
+  if (draftingModeContradictsEnv(state.task, process.env)) {
+    console.warn(`[${phaseId}] drafting_mode stamp ("${state.task.drafting_mode}") contradicts the current FQPO_EXHAUSTIVE_DRAFT env value — honoring the stamp for the remainder of this run.`)
+  }
+
   if (isPhasePast(state.task.current_phase, gate) && !rerunRequested) {
     if (Number(state.task[attemptsKey] || 0) > 0) {
       state.task[attemptsKey] = 0
@@ -899,6 +925,10 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
   let phaseDurationMs = 0
   if (phaseId === 'phase1') {
     await spawnPhase1Agents(featureId, runDir, state)
+  } else if (phaseId === 'phase4a' && isExhaustiveMode(state.task)) {
+    await repairPoisonedCacheOnError(() => spawnPhase4aShards(featureId, runDir, state), { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume })
+  } else if (phaseId === 'phase4c') {
+    await repairPoisonedCacheOnError(() => spawnPhase4cAgents(featureId, runDir, state), { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume })
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
     requireOrchestratorBridge(phaseId)
     if (phaseId === 'phase5a') {
@@ -915,7 +945,7 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
     })
     await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, agentName: agent.agentName, outputDraftPath: agent.outputDraftPath })
   } else {
-    const agent = await buildSinglePhaseAgent(phaseId, featureId, runDir, state.task)
+    const agent = await buildSinglePhaseAgent(phaseId, featureId, runDir, state.task, { exhaustiveDraft: isExhaustiveMode(state.task) })
     await seedOutputDraftCopy({
       inputDraftPath: agent.inputDraftPath,
       outputDraftPath: agent.outputDraftPath,
@@ -927,6 +957,36 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
 
   // Post-validation (replaces --post callback in source)
   await runPostValidation(featureId, runDir, phaseId, phaseDurationMs)
+}
+
+// Item 003 fix round 2 (finding 1 — poison-cache wedge): every hard error thrown from
+// spawnPhase4aShards/spawnPhase4cAgents over CACHED spawn results (PHASE_4C_AGENT_FAILED,
+// PHASE_4C_INVALID_DISPOSITION, membership errors, HALT_PHASE4A_SHARD_COLLISION,
+// HALT_PHASE4C_SURVIVOR_NOT_FOUND, PHASE_4A_SHARD_FAILED, ...) previously bypassed the repair
+// protocol: isCachedOutputResume was true so no attempt was consumed, and the throw happened
+// BEFORE runValidations so archiveFailedRoundOutputs never ran and no round feedback was
+// written — every --resume re-read the same poison file and threw identically, forever. This
+// wrapper applies the same repair runValidations does: archive the offending cached output
+// file(s) (so the next resume re-dispatches), consume an attempt (bounded by
+// FQPO_PHASE_MAX_ATTEMPTS), and write round feedback for the re-dispatched agent. Scoped to
+// cachedResume entries only — a fresh dispatch has nothing cached to poison, and its
+// OrchestratorSpawnSignal must pass through untouched.
+async function repairPoisonedCacheOnError(spawnFn, { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume }) {
+  try {
+    return await spawnFn()
+  } catch (err) {
+    if (err instanceof OrchestratorSpawnSignal || err instanceof OrchestratorMaxAttemptsError || !cachedResume) throw err
+    const outputFiles = resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, state.task)
+    const archived = await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp())
+    state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
+    await saveState(state)
+    await writeRoundFeedbackArtifact({ runDir, phaseId, failures: [err.message] })
+    console.warn(`[${phaseId}] poisoned cached spawn output: ${err.message} — archived ${archived.length} file(s); --resume will re-dispatch.`)
+    if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
+      throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
+    }
+    throw err
+  }
 }
 
 // Pure: parse the max-attempts ceiling from env. Default 5; 0 disables the guard;
@@ -1034,6 +1094,204 @@ async function spawnPhase1Agents(featureId, runDir, state) {
   await saveState(freshState)
 }
 
+// Item 003 (E-lane): exhaustive-4a sharded dispatch + mechanical assembly. Mirrors
+// spawnPhase1Agents' fan-out: one drafting agent per ledger section (phase4a_shards persisted
+// in postValidatePhase3), each writing its own non-empty fragment output_file. runSourceFamilyAgents
+// emits ONE manifest for all shards (single phase-level attempt) and throws OrchestratorSpawnSignal
+// on first dispatch; on --resume all fragments exist -> precomputed -> assemble mechanically.
+async function spawnPhase4aShards(featureId, runDir, state) {
+  const { buildPhase4aShardDescription } = await import('./phaseDescriptions/phase4aExhaustive.mjs')
+  const ledgerPath = join(runDir, 'context', `coverage_ledger_${featureId}.md`)
+  const ledgerContent = await readRequiredText(ledgerPath)
+  const shards = planPhase4aShards(ledgerContent)
+  if (shards.length === 0) throw new Error('HALT_PHASE4A_NO_SHARDS: coverage ledger has no ## sections to shard')
+  const round = getNextPhaseRound(state.task, 'phase4a')
+  // Item 003 fix round 1 (finding 9): defensive per-shard candidate-count ceiling. Per-axis
+  // expansion (e.g. 10 values x 2 axes per row) can explode a single shard's drafting workload;
+  // this is a loud warning + telemetry note ONLY — never a truncation ("nothing may be dropped").
+  // Computed here (before dispatch, where the plan is fully known) but LOGGED once at the end
+  // alongside the assembler's cross-shard renames, so the two warning sources share one
+  // assembly-log write rather than one clobbering the other.
+  const spineForEstimate = await loadCoverageSpine(runDir, featureId)
+  const shardCeilingWarnings = shards
+    .map((shard) => ({ shard, estimate: estimateShardCandidateCount(shard.sectionContent, spineForEstimate?.dimensions) }))
+    .filter(({ estimate }) => estimate > SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD)
+    .map(({ shard, estimate }) => `shard "${shard.slug}" estimates ~${estimate} candidate scenarios (threshold ${SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD})`)
+  for (const w of shardCeilingWarnings) {
+    console.warn(`[phase4a-shard-ceiling] ${w} — no truncation, drafting proceeds; consider a finer ledger split if this shard becomes unwieldy.`)
+  }
+  // Item 003 fix round 3 (finding 2): thread the round-feedback artifact (written by
+  // repairPoisonedCacheOnError / runValidations) into every shard prompt, mirroring the legacy
+  // prependRoundFeedback pattern — a re-dispatched agent must see WHY the prior round failed,
+  // not retry blind toward the attempts ceiling.
+  const shardRoundFeedback = await loadSpawnRoundFeedback(runDir, 'phase4a')
+  const agents = shards.map((shard) => {
+    const outputFragmentPath = join(runDir, 'drafts', `qa_plan_phase4a_shard_${shard.slug}_r${round}.md`)
+    return {
+      agentId: `phase4a-shard-${shard.slug}`,
+      agentName: 'qa-plan-orchestrator',
+      prompt: prependSpawnRoundFeedback(buildPhase4aShardDescription({ featureId, runDir, shard, outputFragmentPath }), shardRoundFeedback),
+      outputFile: outputFragmentPath,
+    }
+  })
+  const results = await runSourceFamilyAgents(agents)   // throws on first dispatch; precomputed on resume
+  // Item 003 fix round 1 (finding 3): a failed/missing/empty shard must never fold into the
+  // assembled draft as a silent empty section — validate BEFORE building fragments.
+  const shardCheck = validateShardResults(results, shards)
+  if (!shardCheck.ok) throw new Error(shardCheck.error)
+  const fragments = results.map((r, i) => ({ slug: shards[i].slug, content: r.output }))
+  const header = buildPhase4aAssemblyHeader(featureId, state.task)
+  // Item 003 fix round 1 (finding 4): assemblePhase4aCandidateDraft now also returns every
+  // cross-shard title rename it performed — recorded to the assembly log alongside a console
+  // warning so a silent, deterministic rename is never truly silent. Item 003 fix round 1
+  // (finding 11): it also returns fixture header-consistency warnings (mergeFixtureGroup),
+  // combined below with the pre-dispatch shard-ceiling warnings into ONE log write.
+  const { markdown: assembled, renames, warnings: fixtureHeaderWarnings } = assemblePhase4aCandidateDraft(fragments, header)
+  for (const r of renames) {
+    console.warn(`[phase4a-assembly] renamed cross-shard duplicate title "${r.from}" -> "${r.to}" (shard ${r.shard})`)
+  }
+  for (const w of fixtureHeaderWarnings) console.warn(`[phase4a-assembly] ${w}`)
+  await writePhase4aAssemblyLog(featureId, runDir, round, { renames, warnings: [...shardCeilingWarnings, ...fixtureHeaderWarnings] })
+  const assembledPath = join(runDir, 'drafts', `qa_plan_phase4a_r${round}.md`)
+  await mkdir(join(runDir, 'drafts'), { recursive: true })
+  await writeFile(assembledPath, assembled, 'utf8')
+}
+
+// I/O: read the round-feedback artifact runValidations / repairPoisonedCacheOnError write
+// (context/<phaseId>_round_feedback.md); '' when absent. Item 003 fix round 3 (finding 2):
+// the exhaustive-4a shard and 4c compress-group dispatches consume this the same way legacy
+// phases consume round feedback (prependRoundFeedback in promptBuilders.mjs) — gated on file
+// PRESENCE rather than the legacy round counter, because these re-dispatches happen within
+// the SAME round after the poisoned/rejected output was archived.
+async function loadSpawnRoundFeedback(runDir, phaseId) {
+  try {
+    return await readFile(join(runDir, 'context', `${phaseId}_round_feedback.md`), 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+// Pure: mirrors prependRoundFeedback's preamble format exactly (promptBuilders.mjs) so the
+// re-dispatched agent sees the prior failures first. No-op when there is no feedback.
+function prependSpawnRoundFeedback(prompt, feedback) {
+  if (!feedback || !feedback.trim()) return prompt
+  return `PRIOR ROUND FEEDBACK — FIX THESE FIRST\n\n${feedback}\n\n---\n\n${prompt}`
+}
+
+// I/O: the phase4a assembly log — records cross-shard title renames (finding 4) and fixture
+// header-consistency warnings (finding 11) that the mechanical assembler performed/detected.
+// Additive audit trail only; never consulted by any validator (it does not gate anything).
+// Item 003 fix round 2 (finding 6): written atomically (temp-file + rename) so a crash
+// mid-write can never leave a truncated/half-written JSON artifact behind.
+async function writePhase4aAssemblyLog(featureId, runDir, round, { renames = [], warnings = [] }) {
+  if (renames.length === 0 && warnings.length === 0) return
+  await mkdir(join(runDir, 'context'), { recursive: true })
+  await writeJsonAtomic(join(runDir, 'context', `phase4a_assembly_log_${featureId}_r${round}.json`), { renames, warnings })
+}
+
+// Pure: the central H1 + metadata table the shards do not author.
+function buildPhase4aAssemblyHeader(featureId, task = {}) {
+  const title = String(task.feature_summary || featureId).trim()
+  const release = String(task.target_release || task.fix_version || 'TBD').trim()
+  return {
+    h1: `# Feature QA Plan (${featureId})`,
+    metadataTable: ['| Field | Value |', '| --- | --- |', `| Feature | ${title} |`, `| Target Release | ${release} |`].join('\n'),
+  }
+}
+
+// Item 003 (C-lane): phase-4c compress. Forms same-behavior candidate groups mechanically,
+// persists their ids into task (RD-Q3), dispatches one qa-compress agent per multi-member group
+// (single-member groups inert), and on --resume applies the dispositions with applyCompressGroups.
+// Routes through runSpawnPhase so the attempt/cached-resume guard is exactly phase-1's.
+async function spawnPhase4cAgents(featureId, runDir, state) {
+  const candidatePath = await resolveDraftPath(state.task, runDir, 'phase4a')
+  const candidateDraft = await readRequiredText(candidatePath)
+  const round = getNextPhaseRound(state.task, 'phase4c')
+
+  // Form groups once and persist their ids (idempotent across resume — the candidate draft
+  // is stable within a round).
+  const scenarios = parseDraftScenarioEntries(candidateDraft)
+  const groups = groupDuplicateCandidates(findDuplicateCandidates(scenarios, COMPRESS_GROUP_THRESHOLD))
+  const compressGroups = groups.map((members, i) => ({ gid: `g${i}`, members }))
+  state.task.compress_groups = compressGroups.map((g) => ({ gid: g.gid, members: g.members }))
+  await saveState(state)
+
+  if (compressGroups.length === 0) {
+    // No multi-member groups: nothing to compress. The 4c draft is the candidate draft verbatim.
+    await writeCompress4cDraft(runDir, round, candidateDraft)
+    await writeCompress4cAudit(runDir, featureId, round, { round: 'phase4c', removed: [] })
+    return
+  }
+
+  // Item 003 fix round 3 (finding 2): thread the round-feedback artifact into every
+  // compress-group prompt (see loadSpawnRoundFeedback) — a re-dispatched qa-compress agent
+  // must see the prior round's failure, not retry blind toward the attempts ceiling.
+  const compressRoundFeedback = await loadSpawnRoundFeedback(runDir, 'phase4c')
+  const agents = compressGroups.map((g) => ({
+    agentId: `phase4c-${g.gid}`,
+    agentName: 'qa-compress',
+    prompt: prependSpawnRoundFeedback(buildCompressGroupPrompt({ featureId, runDir, group: g, round, candidateDraft }), compressRoundFeedback),
+    outputFile: join(runDir, `compress_group_${g.gid}_r${round}.json`),
+  }))
+  const results = await runSourceFamilyAgents(agents)   // throws on first dispatch; precomputed on resume
+
+  const dispositions = results.map((r, i) => {
+    // Item 003 fix round 1 (finding 3): parse via parseCompressDispositionResult so an
+    // agent failure or a malformed-JSON output always surfaces r.agentId/r.error, never a
+    // bare JSON.parse SyntaxError with no way to tell which qa-compress agent produced it.
+    const parsed = parseCompressDispositionResult(r)
+    if (!parsed.ok) throw new Error(parsed.error)
+    const shape = validateCompressDispositionShape(parsed.json)
+    if (!shape.ok) throw new Error(`PHASE_4C_INVALID_DISPOSITION (${r.agentId}): ${shape.errors.join('; ')}`)
+    // Item 003 fix round 1 (finding 8): survivor_title/merged_titles must be actual members of
+    // THIS group — an agent naming a title from a different group must fail loud here, not
+    // silently target the wrong scenario block (or throw an unrelated ambiguous-title error
+    // deep inside applyCompressGroups).
+    const membership = validateCompressDispositionMembership(parsed.json, compressGroups[i])
+    if (!membership.ok) throw new Error(`PHASE_4C_INVALID_DISPOSITION (${r.agentId}): ${membership.errors.join('; ')}`)
+    return parsed.json
+  })
+
+  const { plan, auditSidecar } = applyCompressGroups(candidateDraft, dispositions)
+  await writeCompress4cDraft(runDir, round, plan)
+  await writeCompress4cAudit(runDir, featureId, round, auditSidecar)
+}
+
+async function writeCompress4cDraft(runDir, round, plan) {
+  await mkdir(join(runDir, 'drafts'), { recursive: true })
+  await writeFile(join(runDir, 'drafts', `qa_plan_phase4c_r${round}.md`), plan, 'utf8')
+}
+
+async function writeCompress4cAudit(runDir, featureId, round, auditSidecar) {
+  await mkdir(join(runDir, 'context'), { recursive: true })
+  await writeJson(join(runDir, 'context', `coverage_preservation_audit_phase4c_r${round}.json`), auditSidecar)
+}
+
+// Pure-ish: the qa-compress task prompt for ONE group. Names a non-empty per-group output_file
+// and forbids sub-spawning (the two spawn-bridge invariants).
+function buildCompressGroupPrompt({ featureId, runDir, group, round, candidateDraft }) {
+  const blocks = group.members.map((title) => findAndRenderBlock(candidateDraft, title)).join('\n\n')
+  const outputFile = join(runDir, `compress_group_${group.gid}_r${round}.json`)
+  return `Compress ONE candidate group for ${featureId}. Group id: ${group.gid}.
+
+Candidate scenario blocks in this group (verbatim from ${runDir}/drafts/qa_plan_phase4a_r${round}.md):
+
+${blocks}
+
+Read ${runDir}/coverage_spine.json \`dimensions[]\` for the iterated dimension context.
+
+Decide per the steps-identical merge licence (steps + expected results identical modulo the iterated value → \`merge\`; divergent expected results → \`keep-separate\`). Write ONE JSON group disposition (the schema is in your role definition) to: ${outputFile}
+
+Do NOT spawn or dispatch any subagents.`
+}
+
+// Pure: render a scenario block (title + its indented body) by exact title, for the group prompt.
+function findAndRenderBlock(draft, title) {
+  const entries = parseDraftScenarioEntries(draft)
+  const hit = entries.find((e) => e.title === title.replace(/^<P\d+>\s*/i, '').trim() || e.block.includes(title))
+  return hit ? hit.block : `(block for "${title}" not found)`
+}
+
 async function runPostValidation(featureId, runDir, phaseId, phaseDurationMs = 0) {
   const state = await loadState(featureId, runDir)
   if (phaseId === 'phase1') {
@@ -1042,6 +1300,8 @@ async function runPostValidation(featureId, runDir, phaseId, phaseDurationMs = 0
     await postValidatePhase3(featureId, runDir, state)
   } else if (phaseId === 'phase4a') {
     await postValidatePhase4a(featureId, runDir, state, phaseDurationMs)
+  } else if (phaseId === 'phase4c') {
+    await postValidatePhase4c(featureId, runDir, state)
   } else if (phaseId === 'phase4b') {
     await postValidatePhase4b(runDir, state)
   } else if (phaseId === 'phase5a') {
@@ -1247,6 +1507,23 @@ async function postValidatePhase3(featureId, runDir, state) {
   const priorityBudget = computePriorityBudget({ ledgerRows, spineDimensionValues })
   state.task.priority_budget = { ...priorityBudget, count_at_phase3: ledgerRows }
 
+  // Item 003 fix round 1 (finding 1): stamp task.drafting_mode ONCE — this is "phase-4a start"
+  // (phase 3 is the last thing to complete before phase 4a dispatches). An existing stamp wins
+  // unconditionally; env is consulted only to seed the very first stamp. Every other
+  // mode-sensitive site downstream reads this stamp, never process.env again.
+  if (draftingModeContradictsEnv(state.task, process.env)) {
+    console.warn(`[phase3] drafting_mode stamp ("${state.task.drafting_mode}") contradicts the current FQPO_EXHAUSTIVE_DRAFT env value — honoring the stamp for this run.`)
+  }
+  state.task.drafting_mode = nextDraftingModeStamp(state.task, process.env)
+
+  // Item 003 (RD-Q3): persist the exhaustive-4a shard slugs into task so
+  // resolvePhaseSpawnOutputFiles (a pure fn of task) can enumerate the per-shard
+  // output files — mirroring requested_source_families. Flag-gated: flag-off leaves
+  // task.json byte-identical (no phase4a_shards key).
+  if (isExhaustiveMode(state.task)) {
+    state.task.phase4a_shards = planPhase4aShards(content).map((s) => s.slug)
+  }
+
   state.task.current_phase = 'phase_3_coverage_mapping'
   state.run.coverage_ledger_generated_at = new Date().toISOString()
   state.run.deep_research_generated_at = new Date().toISOString()
@@ -1260,12 +1537,20 @@ async function postValidatePhase4a(featureId, runDir, state, phaseDurationMs = 0
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase4a')
   const content = await readRequiredText(draftPath)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
+  // Item 003 (criterion 6, RD-Q1): exhaustive-mode pre-compress titles are transient, so
+  // the JST-present check is deferred to phase4b (authored from the now-final compressed
+  // draft), not dropped. Legacy path is unchanged.
+  // Item 003 fix round 1 (finding 1): reads the STICKY task.drafting_mode stamp, never live env.
+  const exhaustive = isExhaustiveMode(state.task)
+  const jstCheck = exhaustive
+    ? []
+    : [{ label: 'phase4a journey synthesis table', result: validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }) }]
   await runValidations('phase4a', runDir, [
     { label: 'phase4a round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4a', producedDraftPath: draftPath, expectedDraftPath: '' }) },
     { label: 'phase4a subcategory draft', result: validatePhase4aSubcategoryDraft(content, buildDesignValidationContext(state.task)) },
     { label: 'phase4a draft', result: validateExecutableSteps(content, { designVocab }) },
     { label: 'phase4a internal state invariants', result: validateInternalStateInvariants(content, { designVocab }) },
-    { label: 'phase4a journey synthesis table', result: validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }) },
+    ...jstCheck,
     { label: 'phase4a draft usage section', result: validateNoDraftUsageSection(content) },
   ])
   state.task.current_phase = 'phase_4a_subcategory_draft'
@@ -1275,6 +1560,69 @@ async function postValidatePhase4a(featureId, runDir, state, phaseDurationMs = 0
   await saveState(state)
   await writePhase4aBreakdown(featureId, runDir, phaseDurationMs)
   console.log('PHASE_4A_COMPLETE')
+}
+
+// Item 003 (criteria 11, 12, 13, 14): 4c post-conditions. Re-prove coverage over the 4a→4c
+// boundary with the EXISTING validators (additive-only), then record the post-compress budget
+// diagnostic. Nothing may disappear from 4a→4c without a sidecar row.
+async function postValidatePhase4c(featureId, runDir, state) {
+  const round = getNextPhaseRound(state.task, 'phase4c')
+  // Item 003 fix round 1 (finding 2): the phase4a "before" is resolved via resolveDraftPath —
+  // the SAME resolver spawnPhase4cAgents used to build the candidate this round — never by
+  // reconstructing `qa_plan_phase4a_r<phase4c's own round>.md`. Phase4a's round counter and
+  // phase4c's round counter are independent (a multi-round 4a paired with a single-round 4c is
+  // the ordinary case, not an edge case); using phase4c's round to guess phase4a's path
+  // silently picks a stale/nonexistent candidate draft as soon as the two diverge.
+  const candidatePath = await resolveDraftPath(state.task, runDir, 'phase4a')
+  const compressedPath = join(runDir, 'drafts', `qa_plan_phase4c_r${round}.md`)
+  const candidateDraft = await readRequiredText(candidatePath)
+  const compressedDraft = await readRequiredText(compressedPath)
+  const auditSidecar = (await readJson(join(runDir, 'context', `coverage_preservation_audit_phase4c_r${round}.json`), {})) || {}
+
+  const spine = await loadCoverageSpine(runDir, featureId)
+  const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
+  const spineMappingTable = buildLedgerMappingTable(coverageLedger)
+  const compressedScenarios = spine?.platform_matrix ? parseQaPlan(compressedDraft).scenarios : []
+  const dupOnCompressed = findDuplicateCandidates(parseDraftScenarioEntries(compressedDraft), COMPRESS_GROUP_THRESHOLD)
+
+  const spineChecks = spine?.platform_matrix
+    ? [{ label: 'phase4c spine coverage per-value', result: validateSpineCoverage(spine, compressedScenarios, spineMappingTable) }]
+    : []
+
+  await runValidations('phase4c', runDir, [
+    { label: 'phase4c coverage preservation', result: validateDraftCoveragePreservation(candidateDraft, compressedDraft, { auditSidecar, allowTopLayerChange: false }) },
+    { label: 'phase4c audit sidecar shape', result: validateAuditSidecar(auditSidecar) },
+    { label: 'phase4c journey synthesis preservation', result: validateJourneySynthesisTablePreservation(candidateDraft, compressedDraft, { auditSidecar }) },
+    { label: 'phase4c parse-lint baseline', result: toParseLintValidation(parseLintBaseline(compressedDraft)) },
+    ...spineChecks,
+  ])
+
+  if (dupOnCompressed.length > 0) {
+    console.log(`PHASE_4C_DUPLICATE_CANDIDATES: ${dupOnCompressed.length} pair(s) still above threshold ${COMPRESS_GROUP_THRESHOLD} — reported (hints only)`)
+  }
+
+  // Budget-as-diagnostic (criterion 13): recompute AFTER 4c; feed NO prompt.
+  const ledgerContent = await readRequiredText(join(runDir, 'context', `coverage_ledger_${featureId}.md`))
+  const ledgerRows = countLedgerRows(ledgerContent)
+  const spineDimensionValues = countSpineDimensionValues(spine)
+  const { budget, formula } = computePriorityBudget({ ledgerRows, spineDimensionValues })
+  const diagnostic = buildPriorityBudgetDiagnostic({ candidateDraft, compressedDraft, budget, formula, now: new Date() })
+  state.task.priority_budget_diagnostic = diagnostic
+  state.run.priority_budget_diagnostic = diagnostic   // run telemetry
+
+  state.task.current_phase = 'phase_4c_compress'
+  updateLatestDraftMetadata(state.task, compressedPath, 'phase4c')
+  state.task.latest_draft_path = compressedPath
+  state.task.latest_draft_phase = 'phase4c'
+  state.task.phase4c_round = round
+  state.run.draft_generated_at = new Date().toISOString()
+  await saveState(state)
+  console.log('PHASE_4C_COMPLETE')
+}
+
+// Pure: adapt parseLintBaseline's { ok, regions } to the runValidations { ok, failures } shape.
+function toParseLintValidation(lint) {
+  return { ok: lint.ok, failures: lint.ok ? [] : lint.regions.map((r) => `parse-lint: line ${r.line} expected ${r.expectedIndent}, got ${r.got}`), warnings: [] }
 }
 
 // Auto-strip dead-fixture rows before validation so the dead-fixture advisory
@@ -1298,10 +1646,19 @@ async function postValidatePhase4b(runDir, state) {
   ])
   const content = await autoStripDeadFixtures(draftPath, rawContent, 'phase4b')
   const designVocab = await loadDesignVocabulary(runDir, featureId)
+  // Item 003 (RD-Q1): exhaustive mode defers the JST-present check from 4a to 4b — the
+  // compressed draft's titles are now final, so 4b is where a NEW JST must actually exist.
+  // Legacy path is unchanged (no presence check at 4b; 4a's check already ran).
+  // Item 003 fix round 1 (finding 1): reads the STICKY task.drafting_mode stamp, never live env.
+  const exhaustive = isExhaustiveMode(state.task)
+  const jstPresentCheck = exhaustive
+    ? [{ label: 'phase4b journey synthesis table', result: validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }) }]
+    : []
   await runValidations('phase4b', runDir, [
     { label: 'phase4b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
     { label: 'phase4b coverage preservation', result: validateDraftCoveragePreservation(beforeContent, content, { allowTopLayerChange: true }) },
     { label: 'phase4b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, content) },
+    ...jstPresentCheck,
     { label: 'phase4b category layering', result: validatePhase4bCategoryLayering(content, buildDesignValidationContext(state.task)) },
     { label: 'phase4b canonical layer completeness', result: validateCanonicalLayerCompleteness(content, buildCanonicalCompletenessContext(state.task)) },
     { label: 'phase4b hierarchy', result: validateXMindMarkHierarchy(content) },
@@ -1419,7 +1776,14 @@ async function postValidatePhase5a(featureId, runDir, state) {
   // — a lens gap past budget is advice, not a forced add-scenario finding.
   // No priority_budget on task.json (older runs / no ledger) -> false, so
   // the gate stays blocking — byte-identical back-compat.
-  const overLensBudget = isDraftOverPriorityBudget(afterContent, state.task?.priority_budget)
+  // Item 003 (RD-Q5): in the exhaustive path the 9-lens audit is ALWAYS blocking — never
+  // compute/pass overBudget. The legacy path keeps the isDraftOverPriorityBudget-keyed
+  // demotion for byte-equivalence (criterion 2d). The now-dead legacy demotion is a bound
+  // follow-up removed when item 005 flips the default (ADR 0021).
+  // Item 003 fix round 1 (finding 1): reads the STICKY task.drafting_mode stamp, never live env.
+  const overLensBudget = isExhaustiveMode(state.task)
+    ? false
+    : isDraftOverPriorityBudget(afterContent, state.task?.priority_budget)
   const phase5aAuditSidecar = await loadAuditSidecar(runDir, 'phase5a', parseRoundFromDraftPath(afterPath))
   await runValidations('phase5a', runDir, [
     { label: 'phase5a context coverage audit', result: validateContextCoverageAudit(reviewNotesContent, auditReqs, {
@@ -1949,13 +2313,20 @@ export async function resolvePreviousDraftPath(task, runDir, phaseId) {
   }
 
   const previousMap = {
+    phase4c: 'phase4a',
     phase4b: 'phase4a',
     phase4_5: 'phase4b',
     phase5a: 'phase4b',
     phase5b: 'phase5a',
     phase6: 'phase5b',
   }
-  const previousPhase = previousMap[phaseId]
+  // Item 003 fix round 1 (finding 1): when phase4c ran, phase4b's coverage-preservation
+  // "before" is the COMPRESSED draft, not the pre-compress 4a candidate draft — resolved via
+  // the ACTUAL artifact on disk (an empty-groups 4c still writes qa_plan_phase4c_r<round>.md),
+  // never via task.compress_groups field presence. A sticky/stale field (e.g. left over from a
+  // transient flag-ON round, or a corrupted resume) must never override reality.
+  const phase4cDraftOnDisk = phaseId === 'phase4b' ? await findLatestPhaseDraftPath(runDir, 'phase4c') : ''
+  const previousPhase = phase4cDraftOnDisk ? 'phase4c' : previousMap[phaseId]
   if (!previousPhase) throw new Error(`No previous draft mapping configured for ${phaseId}`)
 
   const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, previousPhase)

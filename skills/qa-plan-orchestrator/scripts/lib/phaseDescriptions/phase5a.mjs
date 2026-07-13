@@ -18,18 +18,41 @@
 import { findDuplicateCandidates } from '../duplicateGate.mjs'
 
 export const DUPLICATE_GATE_THRESHOLD = 0.6
+export const DUPLICATE_PAIR_INLINE_CAP = 50
 
-export function formatDuplicateCandidatesBlock(pairs) {
+// Pure cap+slice (item 003, criterion 16 / RD-Q2). Returns { block, overflowPairs }. At or below
+// the cap the block is BYTE-IDENTICAL to the pre-003 string (strict no-op) and overflowPairs is [].
+// Above the cap, the inline list is the first DUPLICATE_PAIR_INLINE_CAP pairs (current ordering
+// preserved) plus a "… and N more pairs in <path>" reference; overflowPairs carries the rest for
+// the caller (promptBuilders.mjs) to write to the sidecar. This cap is unconditional (not flag-gated).
+export function formatDuplicateCandidatesBlock(pairs, { overflowSidecarPath } = {}) {
   if (pairs.length === 0) {
-    return `\n\nDUPLICATE CANDIDATE PRE-PASS (mechanical, hints only — tuned loose, overlapRatio threshold ${DUPLICATE_GATE_THRESHOLD}): the token-overlap pre-pass flagged 0 candidate pairs this round.`
+    return { block: `\n\nDUPLICATE CANDIDATE PRE-PASS (mechanical, hints only — tuned loose, overlapRatio threshold ${DUPLICATE_GATE_THRESHOLD}): the token-overlap pre-pass flagged 0 candidate pairs this round.`, overflowPairs: [] }
   }
-  const rows = pairs.map((p) => `- "${p.a}" ~ "${p.b}" (overlap ${p.ratio.toFixed(2)})`).join('\n')
-  return `\n\nDUPLICATE CANDIDATE PRE-PASS (mechanical, hints only — tuned loose, overlapRatio threshold ${DUPLICATE_GATE_THRESHOLD}): the following scenario-title pairs scored above the overlap threshold and are flagged as likely same-behavior-different-title duplicates:\n${rows}\n\nBLOCKING (see references/review-rubric-phase5a.md "Duplicate Candidate Gate"): each flagged pair MUST be resolved by qa-refactor via a merge disposition (\`merged-into\`/\`superseded-by\`) recorded in the coverage-preservation audit sidecar — an un-merged flagged pair is a blocking finding.`
+  const overCap = pairs.length > DUPLICATE_PAIR_INLINE_CAP && overflowSidecarPath
+  const inlinePairs = overCap ? pairs.slice(0, DUPLICATE_PAIR_INLINE_CAP) : pairs
+  const overflowPairs = overCap ? pairs.slice(DUPLICATE_PAIR_INLINE_CAP) : []
+  const rows = inlinePairs.map((p) => `- "${p.a}" ~ "${p.b}" (overlap ${p.ratio.toFixed(2)})`).join('\n')
+  const overflowRef = overCap ? `\n… and ${overflowPairs.length} more pairs in ${overflowSidecarPath}` : ''
+  const block = `\n\nDUPLICATE CANDIDATE PRE-PASS (mechanical, hints only — tuned loose, overlapRatio threshold ${DUPLICATE_GATE_THRESHOLD}): the following scenario-title pairs scored above the overlap threshold and are flagged as likely same-behavior-different-title duplicates:\n${rows}${overflowRef}\n\nBLOCKING (see references/review-rubric-phase5a.md "Duplicate Candidate Gate"): each flagged pair MUST be resolved by qa-refactor via a merge disposition (\`merged-into\`/\`superseded-by\`) recorded in the coverage-preservation audit sidecar — an un-merged flagged pair is a blocking finding.`
+  return { block, overflowPairs }
 }
 
-export function buildPhase5aDescription({ featureId, runDir, paths, draftScenarios = [] }) {
-  const duplicateCandidatesBlock = formatDuplicateCandidatesBlock(
+// Pure: render the overflow sidecar body (same line format as the inline list).
+export function formatOverflowSidecar(overflowPairs) {
+  return (overflowPairs || []).map((p) => `- "${p.a}" ~ "${p.b}" (overlap ${p.ratio.toFixed(2)})`).join('\n') + '\n'
+}
+
+// Item 003 fix round 1 (finding 7): overflowSidecarPath is threaded through to
+// formatDuplicateCandidatesBlock so its cap can actually activate here too — without it,
+// `overCap` (pairs.length > CAP && overflowSidecarPath) is always false, so an arbitrarily large
+// candidate-pair list would render inline unbounded "if ever wired" onto the live dispatch path.
+// This function only needs the rendered block; the sidecar body WRITE stays the I/O edge's job
+// (promptBuilders.mjs, mirroring RD-Q2's existing pure/impure split).
+export function buildPhase5aDescription({ featureId, runDir, paths, draftScenarios = [], overflowSidecarPath } = {}) {
+  const { block: duplicateCandidatesBlock } = formatDuplicateCandidatesBlock(
     findDuplicateCandidates(draftScenarios, DUPLICATE_GATE_THRESHOLD),
+    { overflowSidecarPath },
   )
   return `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/design_contracts_${featureId}.md (when present), ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. If the current draft has materially fewer scenario chains than behaviors found in source artifacts, add the missing scenarios before proceeding with the section-by-section audit.
 
