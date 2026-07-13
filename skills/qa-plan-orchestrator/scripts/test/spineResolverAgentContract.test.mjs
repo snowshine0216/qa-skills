@@ -30,6 +30,11 @@ describe('qa-spine-resolver contract (criteria 10/11/12)', () => {
     expect(gh).toMatch(/;/)
     expect(gh).toMatch(/sanitiz/i)
   })
+  it('documents the taxonomy_dispositions[] schema + orchestrator-computed coverage (criterion 5)', () => {
+    expect(gh).toMatch(/taxonomy_dispositions/)
+    expect(gh).toMatch(/not-applicable/)
+    expect(gh).toMatch(/COVERAGE is computed/i)
+  })
   it('is byte-identical to the .claude mirror', () => {
     expect(readFileSync(CLAUDE, 'utf8')).toBe(gh)
   })

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,10 +20,26 @@ function readSpine(runDir) {
   return JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
 }
 
+// Item 002: on the FRESH path the orchestrator stamps v2, so a fixture that
+// reaches validation must carry a v2-complete shape. These fixtures represent the
+// resolver's post-002 output. Disposing all six axes trivially satisfies
+// completeness regardless of mechanical coverage; the unconfirmed row satisfies the
+// parity gate for parity-port fixtures with no capability evidence.
+const AXIS_DISPOSITIONS = [
+  { axis: 'data-type', disposition: 'not-applicable', reason: 'fixture' },
+  { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
+  { axis: 'structure-permutation', disposition: 'not-applicable', reason: 'fixture' },
+  { axis: 'render-mode', disposition: 'not-applicable', reason: 'fixture' },
+  { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
+  { axis: 'platform-leg', disposition: 'not-applicable', reason: 'fixture' },
+]
+
 const BASELINE_SPINE = {
   feature_key: 'X',
   dimensions: [],
   platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+  taxonomy_dispositions: AXIS_DISPOSITIONS,
+  unconfirmed: [{ id: 'parity-gap', reason: 'no capability evidence for this fixture' }],
 }
 
 describe('runPhase2_5 gate + state', () => {
@@ -200,6 +216,7 @@ describe('runPhase2_5 mechanical per-axis expansion (round 4, finding 1)', () =>
         { id: 'sort-reset-flow', values: ['enabled', 'disabled'], source: 'figma', status: 'confirmed' },
       ],
       platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+      taxonomy_dispositions: AXIS_DISPOSITIONS,
     }))
 
     await runPhase2_5('BCIN-8337', runDir, {})
@@ -223,11 +240,169 @@ describe('runPhase2_5 mechanical per-axis expansion (round 4, finding 1)', () =>
       feature_key: 'BCIN-8337',
       dimensions: [{ id: 'metric-data-type', values: TEN_VALUES, source: 'kb:x', status: 'confirmed' }],
       platform_matrix: [],
+      taxonomy_dispositions: AXIS_DISPOSITIONS,
     }))
     await runPhase2_5('BCIN-8337', runDir, {})
     const once = readSpine(runDir).dimensions
     // current_phase now sits AT the gate, so a second invocation re-runs in full.
     await runPhase2_5('BCIN-8337', runDir, {})
     expect(readSpine(runDir).dimensions).toEqual(once)
+  })
+})
+
+describe('runPhase2_5 item 002 — v2 stamp + source_accounting injection (criteria 8, 11)', () => {
+  let base
+  beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'p25-v2-')) })
+  afterEach(() => { rmSync(base, { recursive: true, force: true }) })
+
+  function seedSibling(runDir, featureId, manifest) {
+    const dir = join(runDir, 'context', `sibling_plans_${featureId}`)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, '_fetch.json'), JSON.stringify(manifest))
+  }
+
+  it('criterion 8/11: a fresh run stamps spine_contract_version 2 and injects a complete source_accounting; an empty sibling manifest becomes an "empty" (not absent) entry', async () => {
+    const runDir = makeRunDir(base, 'BCIN-V2A')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
+    seedSibling(runDir, 'BCIN-V2A', { outcome: 'empty', filter: [], selected: [], count: 0 })
+
+    await runPhase2_5('BCIN-V2A', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+
+    const spine = readSpine(runDir)
+    expect(spine.spine_contract_version).toBe(2)
+    expect(spine.source_accounting.map((e) => e.source).sort()).toEqual(['capability_matrix', 'sibling_plans', 'taxonomy_backstop'])
+    const sib = spine.source_accounting.find((e) => e.source === 'sibling_plans')
+    expect(sib.outcome).toBe('empty')
+    expect(sib.evidence).not.toMatch(/^\//) // repo-relative, never an absolute homedir path
+  })
+})
+
+// Ship-blocked fix round 1, P0-A: validationContext was only built on the
+// freshAuthoring (!wasFinalized) branch, but validateSpineShape's v2 gate keys
+// off the PERSISTED spine.spine_contract_version — a stale re-entry
+// (wasFinalized && rerunRequested) into an ALREADY-v2-stamped plan still hits
+// the v2 checks, with an empty {} context. Two reproduced effects: (1) a
+// mechanically-complete v2 spine false-fails every taxonomy axis (hard crash);
+// (2) the parity-evidence escalation vacuously no-ops
+// (context.featureType !== 'parity-port' is trivially true against {}).
+// Fix: build the full validation context on EVERY path that reaches
+// validateSpineShape, not just fresh authoring.
+describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every path reaching validateSpineShape', () => {
+  let base
+  beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'p25-p0a-')) })
+  afterEach(() => { rmSync(base, { recursive: true, force: true }) })
+
+  const TEN_VALUES = ['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML']
+
+  const mechanicallyCompleteV2Spine = (featureKey, extra = {}) => ({
+    feature_key: featureKey,
+    spine_contract_version: 2,
+    // metric-data-type covers `data-type`; the Library-Report token covers
+    // `platform-leg` — the other four axes are covered via explicit
+    // dispositions, so this spine is COMPLETE with no context needed to
+    // author it, only to VALIDATE it.
+    dimensions: [{ id: 'metric-data-type', values: TEN_VALUES, source: 'kb:x', status: 'confirmed' }],
+    platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+    taxonomy_dispositions: [
+      { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
+      { axis: 'structure-permutation', disposition: 'not-applicable', reason: 'fixture' },
+      { axis: 'render-mode', disposition: 'not-applicable', reason: 'fixture' },
+      { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
+    ],
+    source_accounting: [
+      { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map.json', reason: 'no capability_matrix slug' },
+      { source: 'sibling_plans', outcome: 'not-applicable', evidence: 'output/x/context/sibling_plans_X/_fetch.json', reason: 'phase-1 sibling fetch produced no manifest' },
+      { source: 'taxonomy_backstop', outcome: 'used', evidence: 'skills/qa-plan-orchestrator/references/interrogation-taxonomy.md' },
+    ],
+    ...extra,
+  })
+
+  it('(a) v2 spine + finalized re-entry + mechanically complete -> passes (would false-fail data-type/platform-leg with an empty context)', async () => {
+    const featureId = 'BCIN-P0A1'
+    const runDir = makeRunDir(base, featureId, {
+      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
+      feature_type: 'enhancement', legacy_reference: null, type_unconfirmed: false,
+    })
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId)))
+
+    await runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'enhancement in reporting' })
+
+    expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
+  })
+
+  // Fix round 2, Finding 1 (evidence-drift wedge): the round-1 version of this
+  // test pinned a HARD PHASE_2_5_INVALID_SPINE here — but a finalized v2
+  // parity-port plan whose capability evidence no longer resolves at re-entry
+  // (real precedent: 8 XF article remaps in v0.15.32.2) then hard-throws on
+  // EVERY refine retry; loadExistingSpineOrThrow never re-dispatches, so the
+  // thrown "re-run with --resume" remediation is unreachable — a permanent
+  // wedge. On the wasFinalized && rerunRequested path, v2 validation ERRORS
+  // now degrade to loud V2_ERRORS_DEGRADED warnings (mirroring item 001's G4
+  // refine-degrade); the escalation still fires VISIBLY, never silently.
+  it('(b) v2 spine + finalized re-entry + parity-port + no capability evidence + empty unconfirmed[] -> completes with a loud V2_ERRORS_DEGRADED warning naming SPINE_PARITY_EVIDENCE_MISSING (round 2: degrade, not wedge)', async () => {
+    const featureId = 'BCIN-P0A2'
+    const runDir = makeRunDir(base, featureId, {
+      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
+      feature_type: 'parity-port', legacy_reference: 'Workstation', type_unconfirmed: false,
+    })
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [] })))
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      // No FQPO_FEATURE_TYPE re-supplied: preserveConfirmedRouting keeps the
+      // task's previously-confirmed parity-port routing.
+      await runPhase2_5(featureId, runDir, {})
+    } finally {
+      logSpy.mockRestore()
+    }
+
+    expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
+    const degraded = warnSpy.mock.calls.map(([m]) => String(m)).filter((m) => m.includes('V2_ERRORS_DEGRADED'))
+    expect(degraded.length).toBeGreaterThan(0)
+    expect(degraded.some((m) => /finalized re-entry/.test(m))).toBe(true)
+    expect(degraded.some((m) => /SPINE_PARITY_EVIDENCE_MISSING/.test(m))).toBe(true)
+    warnSpy.mockRestore()
+  })
+
+  it('(b2) the IDENTICAL spine still hard-fails on fresh authoring (degrade is finalized-re-entry-only)', async () => {
+    const featureId = 'BCIN-P0A2F'
+    const runDir = makeRunDir(base, featureId)
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [] })))
+
+    await expect(runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' }))
+      .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*SPINE_PARITY_EVIDENCE_MISSING/)
+  })
+
+  it('(b3) a v1 error on a finalized re-entry still hard-fails (only the NEW v2 checks degrade; pre-002 behaviour byte-preserved)', async () => {
+    const featureId = 'BCIN-P0A2V1'
+    const runDir = makeRunDir(base, featureId, {
+      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
+      feature_type: 'parity-port', legacy_reference: 'Workstation', type_unconfirmed: false,
+    })
+    // unconfirmed row missing a reason = a v1 (pre-002) structural error.
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [{ id: 'parity-gap' }] })))
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await expect(runPhase2_5(featureId, runDir, {}))
+        .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*missing a justification reason/)
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  it('(c) existing grandfathered pre-002 fixture (no spine_contract_version) re-entering via refine stays warning-only, never a new hard-fail', async () => {
+    const featureId = 'BCIN-P0A3'
+    const runDir = makeRunDir(base, featureId, {
+      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
+      feature_type: 'enhancement', legacy_reference: null, type_unconfirmed: false,
+    })
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ feature_key: featureId, dimensions: [], platform_matrix: [] }))
+
+    await runPhase2_5(featureId, runDir, {})
+
+    expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
+    expect(readSpine(runDir).spine_contract_version).toBeUndefined()
   })
 })

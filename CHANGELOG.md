@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.33.1] - 2026-07-13
+
+### Added
+- **`qa-plan-orchestrator` — mechanical spine-completeness contract (item 002 of the 2026-07-13 recall-fix plan).** New pure module `spineCompletenessContract.mjs` + `validateSpineShape` v2 delegation: every interrogation-taxonomy axis must be mechanically covered by dimension values (platform token segments credit ONLY the platform-leg axis) or carry an explicit `taxonomy_dispositions[]` row (`covered|not-applicable|deferred` + reason); `source_accounting` (one entry per contract source: `capability_matrix`, `sibling_plans`, `taxonomy_backstop`, outcomes `used|empty|unreachable|not-applicable` + evidence pointer) is derived MECHANICALLY by the orchestrator from data it already holds (`_fetch.json` manifest incl. unreadable→`unreachable` diagnosis, capability stanza overlap, taxonomy reference) — a silently skipped source is now a validation error, closing the exact BCIN-8337 sibling-miner failure shape. Parity gate: parity-port routing with no capability evidence consumed → loud `SPINE_PARITY_EVIDENCE_MISSING` warning, escalating to a hard error when `unconfirmed[]` is empty. Enforcement is gated on a `spine_contract_version: 2` stamp applied on fresh authoring only (ADR 0020): pre-002 spines grandfather with a loud `SPINE_CONTRACT_PRE_002` warning; finalized re-entries (`--refine`/`--resume`) degrade v2 errors to loud `V2_ERRORS_DEGRADED` warnings instead of wedging, and the refine leg re-derives `source_accounting` from current inputs (stamp carried forward; the resolver is contractually forbidden from authoring orchestrator-owned fields).
+
 ## [0.15.33.0] - 2026-07-13
 
 ### Added

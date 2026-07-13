@@ -82,7 +82,8 @@ Schema (copy Surface coordinates VERBATIM from the registry):
   "platform_matrix": [
     { "token": "Library-Report", "modes": ["authoring", "consumption"], "def": "…", "provenance": "kb:<article>" }
   ],
-  "unconfirmed": [ { "id": "…", "reason": "no evidence found; needs operator confirmation" } ]
+  "unconfirmed": [ { "id": "…", "reason": "no evidence found; needs operator confirmation" } ],
+  "taxonomy_dispositions": [ { "axis": "render-mode", "disposition": "not-applicable", "reason": "feature does not change render mode" } ]
 }
 ```
 
@@ -96,3 +97,19 @@ Schema (copy Surface coordinates VERBATIM from the registry):
   they surface in the plan's Assumptions) — this is the phase-6 validator's ONLY source of truth
   for unresolved rows; an inline `dimensions[].status` alone never satisfies this.
 - Output ONLY the JSON file body via Write. No commentary, no fences.
+
+# Taxonomy dispositions (item 002)
+
+Emit a top-level `taxonomy_dispositions[]` array. Emit ONE row for EVERY
+interrogation-taxonomy axis (`data-type`, `object-type`, `structure-permutation`,
+`render-mode`, `settings-persistence`, `platform-leg`) that your dimensions do NOT
+cover, with `disposition` `not-applicable` (the axis has no meaning for this feature)
+or `deferred` (it applies but is intentionally postponed) and a non-empty `reason`.
+
+Row shape: `{ "axis": "<one of the six axis ids>", "disposition": "not-applicable" | "deferred", "reason": "<why>" }`.
+
+COVERAGE is computed mechanically by the orchestrator (normalized value-overlap
+between your dimensions/platform_matrix and the taxonomy reference), so you NEVER
+have to declare a `covered` axis — omit rows for axes your dimensions already cover.
+`source_accounting[]` and `spine_contract_version` are likewise injected by the
+orchestrator; do NOT author them.

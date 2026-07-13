@@ -2,8 +2,9 @@
 // (ADR 0014, Task 4.5). Pure helpers first, thin I/O edges last — each < 20 lines.
 
 import { readFile, access } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { getSkillRoot } from './workflowState.mjs'
+import { parseTaxonomyAxisValues } from './spineCompletenessContract.mjs'
 
 // Pure: title/label token scan -> a LOW-confidence T3 pre-filled default.
 // classifyFeatureType (featureTypeRouting.mjs) enforces this NEVER auto-decides
@@ -280,4 +281,63 @@ export function buildSpineResolverPrompt({ featureId, runDir, routing, capabilit
     '',
     `Write coverage_spine.json (the schema is in your role definition) to: ${join(runDir, 'coverage_spine.json')}`,
   ].join('\n')
+}
+
+// I/O edge (ship-blocked fix round 1, P1-D): read + JSON.parse, returning a
+// three-way diagnosis instead of collapsing ENOENT (legitimately nothing to
+// fetch) and a real read/parse error (evidence LOST) to the same null —
+// deriveSiblingAccounting needs to tell them apart so a lost sibling manifest
+// is recorded as `unreachable`, not misfiled as `not-applicable`. Mirrors
+// refine.mjs's loadSpineWithDiagnosis pattern.
+async function readJsonWithDiagnosis(path) {
+  let raw
+  try {
+    raw = await readFile(path, 'utf8')
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return { status: 'absent', value: null, error: null }
+    console.warn(`[phase2.5] ${path} unreadable (${err.message}) — sibling_plans source_accounting will be marked unreachable (degraded, not silent)`)
+    return { status: 'error', value: null, error: err.message }
+  }
+  try {
+    return { status: 'ok', value: JSON.parse(raw), error: null }
+  } catch (err) {
+    console.warn(`[phase2.5] ${path} is not valid JSON (${err.message}) — sibling_plans source_accounting will be marked unreachable (degraded, not silent)`)
+    return { status: 'error', value: null, error: `not valid JSON: ${err.message}` }
+  }
+}
+
+// I/O edge (item 002): assemble the inputs deriveSourceAccounting + the v2
+// validation context need — the sibling _fetch.json manifest, the taxonomy
+// reference (readability + parsed axis values), and the capability slug/paths.
+// Every evidence pointer is relativized to a repo-root-relative POSIX string
+// (RD-Q8: never leak an absolute homedir into the committed per-run spine).
+export async function readSpineContractInputs({ featureId, runDir, routing, parityMapEntry, capabilityMatrixPaths, stanzas, dimensions, env = process.env }) {
+  const repoRoot = join(getSkillRoot(), '..', '..')
+  const rel = (abs) => relative(repoRoot, abs).split(sep).join('/')
+
+  const manifestAbs = join(runDir, 'context', `sibling_plans_${featureId}`, '_fetch.json')
+  const manifestDiagnosis = await readJsonWithDiagnosis(manifestAbs)
+
+  const slug = (parityMapEntry && parityMapEntry.capability_matrix) || null
+  const resolvedAbs = Array.isArray(capabilityMatrixPaths) ? capabilityMatrixPaths[0] : null
+  const candidateAbs = capabilityArticleCandidatePath(slug, resolveKnowledgeDir(env))
+  const expectedPath = slug && candidateAbs ? rel(candidateAbs) : 'skills/qa-plan-orchestrator/references/parity-map.json'
+
+  const taxonomyAbs = join(getSkillRoot(), 'references', 'interrogation-taxonomy.md')
+  const taxonomyText = await readOptional(taxonomyAbs)
+  const taxonomyAxisValues = taxonomyText != null ? parseTaxonomyAxisValues(taxonomyText) : null
+
+  return {
+    sourceInputs: {
+      sibling: {
+        manifest: manifestDiagnosis.value,
+        manifestPath: rel(manifestAbs),
+        manifestError: manifestDiagnosis.status === 'error' ? manifestDiagnosis.error : null,
+      },
+      capability: { slug, resolvedPath: resolvedAbs ? rel(resolvedAbs) : null, expectedPath, dimensions, stanzas },
+      taxonomy: { readable: taxonomyText != null, path: rel(taxonomyAbs), reason: taxonomyText != null ? undefined : 'interrogation-taxonomy.md unreadable' },
+    },
+    taxonomyAxisValues,
+    featureType: routing?.feature_type ?? null,
+  }
 }

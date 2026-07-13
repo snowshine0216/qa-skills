@@ -214,7 +214,19 @@ describe('runPhase2_5 preserves confirmed routing on every refine re-entry (roun
     const featureId = 'BCIN-9994'
     seedRun(dir, featureId, { feature_summary: 'Some feature', jira_labels: [] })
     writeFileSync(join(dir, 'context', `jira_issue_${featureId}.md`), 'Adds a new column chooser to the grid editor.')
-    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify({ feature_key: featureId, dimensions: [], platform_matrix: [] }))
+    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify({
+      feature_key: featureId,
+      dimensions: [],
+      platform_matrix: [],
+      taxonomy_dispositions: [
+        { axis: 'data-type', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'structure-permutation', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'render-mode', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'platform-leg', disposition: 'not-applicable', reason: 'fixture' },
+      ],
+    }))
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})

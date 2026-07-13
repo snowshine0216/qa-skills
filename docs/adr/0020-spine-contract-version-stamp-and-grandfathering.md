@@ -30,8 +30,12 @@ safe resumption of old ones.
    `--resume` both stamp; a re-entry into an ALREADY-FINALIZED plan
    (`wasFinalized && rerunRequested`) does not — the loaded spine is grandfathered. This reuses the
    exact refine-safety boundary already coded at `runPhase2_5.mjs:56-66`. `refine.mjs`'s separate spine
-   re-resolution leg never stamps (its re-resolved spine carries no v2 stamp → grandfathered at
-   `refine.mjs:515` → `ok` unchanged), which is what makes item 002's "no refine regression" provable.
+   re-resolution leg never stamps a pre-002 spine — but (post ship-review fix round 1, P0-C) it DOES
+   carry an existing v2 stamp forward from the stale spine and re-derives `source_accounting` from
+   current inputs, because the original carry-nothing design let one `--refine` round silently strip
+   the stamp and permanently revert the plan to pre-002 enforcement. The resolver remains forbidden
+   from authoring either field; a genuinely pre-002 spine stays unstamped through refine (`ok`
+   unchanged), which is what keeps item 002's "no refine regression" provable.
 
 ## Considered alternatives
 

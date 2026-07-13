@@ -15,7 +15,15 @@ import { parseDraftScenarioEntries, validateDraftCoveragePreservation, validateJ
 import { findDuplicateCandidates } from './duplicateGate.mjs'
 import { mergeOperatorOverrides } from './coverageSpine.mjs'
 import { validateSpineShape } from './runPhase2_5.mjs'
-import { applySpineValueSanitizer, sanitizePlatformMatrixTokens } from './spineResolverInputs.mjs'
+import { carryForwardOrchestratorOwnedFields, deriveSourceAccounting } from './spineCompletenessContract.mjs'
+import {
+  applySpineValueSanitizer,
+  sanitizePlatformMatrixTokens,
+  readParityMapEntry,
+  resolveCapabilityMatrixPaths,
+  readCapabilityMatrixStanzas,
+  readSpineContractInputs,
+} from './spineResolverInputs.mjs'
 import { runRefineUxGate } from './refineUxGate.mjs'
 import { shouldClearFigmaPending, hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
 
@@ -487,8 +495,11 @@ export function buildRefineSpineResolvePrompt({ featureId, runDir, task, resolut
 // 'stale' — a prior (parseable) spine exists but this round's resolver output was missing
 // or failed schema validation, so the existing (possibly stale) spine is kept untouched.
 // Never throws for a spine failure; DOES propagate OrchestratorSpawnSignal (the dispatch
-// itself) to the caller unchanged.
-async function resolveRefineSpine(featureId, runDir, task) {
+// itself) to the caller unchanged. `contextBuilder` is injectable (round 2, F4 —
+// same injected-deps style as commitRefinedPlan's fsOps) so its failure path is
+// testable without corrupting the committed taxonomy reference; exported for the
+// same reason.
+export async function resolveRefineSpine(featureId, runDir, task, contextBuilder = buildRefineValidationContext) {
   const spinePath = join(runDir, 'coverage_spine.json')
   const spineDiagnosis = await loadSpineWithDiagnosis(spinePath)
   if (spineDiagnosis.status === 'absent') return { refreshed: false, status: 'absent' }
@@ -512,9 +523,61 @@ async function resolveRefineSpine(featureId, runDir, task) {
   }
   if (!resolved) return { refreshed: false, status: 'stale' }
   const sanitized = applySpineValueSanitizer(resolved)
-  if (!validateSpineShape(sanitized).ok) return { refreshed: false, status: 'stale' }
 
-  const merged = mergeOperatorOverrides(sanitized, staleSpine.operator_overrides || { added: [], excluded: [] })
+  // Ship-blocked fix round 1, P0-C: spine_contract_version / source_accounting
+  // are orchestrator-owned (RD-Q1/OQ-1) — the resolver's fresh re-resolution is
+  // contractually forbidden from authoring them (the helper strips both).
+  // Without carrying the v2 STAMP forward from the stale spine BEFORE
+  // validation/merge, mergeOperatorOverrides below spreads the resolver's
+  // fresh (unstamped) output and the plan silently reverts to pre-002 on every
+  // --refine. taxonomy_dispositions is carried forward only when the fresh
+  // output omits it entirely (a fresh re-resolution may legitimately update
+  // dispositions).
+  const carriedForward = carryForwardOrchestratorOwnedFields(sanitized, staleSpine)
+
+  // The v2 gate keys off the PERSISTED spine_contract_version, so this leg
+  // needs the same real validation context runPhase2_5.mjs builds (P0-A's bug
+  // class applies here too) — an empty {} context both false-fails a
+  // mechanically-complete v2 spine and vacuously no-ops the parity-evidence
+  // escalation. Warnings are logged, never discarded.
+  //
+  // Fix round 2, Finding 4 (contract breach): the context builder can THROW —
+  // parseTaxonomyAxisValues fail-louds with TAXONOMY_AXIS_UNRESOLVED on an
+  // incompatible taxonomy-heading rename (RD-Q3), which is by-design on the
+  // fresh-authoring path but violated this function's never-throw promise
+  // here. Degrade: log the reason loudly, keep the stale spine, never block
+  // --refine. (The builder performs no dispatch, so no OrchestratorSpawnSignal
+  // can be swallowed by this catch.)
+  let contextBundle
+  try {
+    contextBundle = await contextBuilder({ featureId, runDir, task, dimensions: carriedForward.dimensions })
+  } catch (err) {
+    console.warn(`[refine] REFINE_SPINE_CONTEXT_FAILED: ${err.message} — coverage spine kept stale this round (degraded, not silent)`)
+    return { refreshed: false, status: 'stale' }
+  }
+  const { context: validationContext, sourceAccounting } = contextBundle
+
+  // Fix round 2, Finding 2 (3-reviewer convergent): the stale source_accounting
+  // describes evidence as it stood at ORIGINAL authoring time — persisting it
+  // while gating on fresh evidence writes a lying block to disk (e.g. an
+  // article `unreachable` then but restored since stays "unreachable" forever).
+  // A v2-stamped spine gets the block RE-DERIVED from this round's inputs; a
+  // pre-002 spine stays grandfathered (no stamp, no block — never upgraded).
+  const refreshedSpine = carriedForward.spine_contract_version !== undefined
+    ? { ...carriedForward, source_accounting: sourceAccounting }
+    : carriedForward
+
+  const validation = validateSpineShape(refreshedSpine, validationContext)
+  for (const warning of validation.warnings || []) console.warn(`[refine] ${warning}`)
+  if (!validation.ok) {
+    // Fix round 2, Finding 3: the errors were silently discarded here,
+    // leaving a reason-less REFINE_SPINE_STALE — surface each rejection
+    // reason on the same warn channel before falling back to the stale spine.
+    for (const err of validation.errors) console.warn(`[refine] spine re-resolution rejected: ${err}`)
+    return { refreshed: false, status: 'stale' }
+  }
+
+  const merged = mergeOperatorOverrides(refreshedSpine, staleSpine.operator_overrides || { added: [], excluded: [] })
   // Fix round 1, Finding 4: sanitize platform_matrix[].token AFTER the merge —
   // an operator-override-added token (carried forward from the stale spine)
   // enters here and bypasses applySpineValueSanitizer entirely (dimensions
@@ -522,6 +585,36 @@ async function resolveRefineSpine(featureId, runDir, task) {
   const fullySanitized = sanitizePlatformMatrixTokens(merged)
   await writeJson(spinePath, fullySanitized)
   return { refreshed: true, status: 'refreshed' }
+}
+
+// I/O edge (ship-blocked fix round 1, P0-C; round 2, F2): assembles the refine
+// leg's validateSpineShape context the SAME way runPhase2_5.mjs does (reuses
+// readSpineContractInputs) — feature-type routing is already decided and
+// never re-resolved by refine, so `routing` is just the task's pinned
+// feature_type. Also returns the freshly-derived `sourceAccounting` so the
+// caller can attach THIS round's honest block to a v2-stamped spine (round 2,
+// F2) instead of persisting the stale one. `env` defaults to process.env
+// (refine.mjs already reaches for process.env directly elsewhere, e.g.
+// jiraBaseUrl below).
+async function buildRefineValidationContext({ featureId, runDir, task, dimensions }) {
+  const parityMapEntry = await readParityMapEntry(featureId)
+  const capabilityMatrixPaths = await resolveCapabilityMatrixPaths(parityMapEntry)
+  const stanzas = await readCapabilityMatrixStanzas(capabilityMatrixPaths)
+  const { sourceInputs, taxonomyAxisValues, featureType } = await readSpineContractInputs({
+    featureId,
+    runDir,
+    routing: { feature_type: task?.feature_type ?? null },
+    parityMapEntry,
+    capabilityMatrixPaths,
+    stanzas,
+    dimensions,
+  })
+  const sourceAccounting = deriveSourceAccounting(sourceInputs)
+  const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
+  return {
+    context: { featureType, capabilityEvidenceConsumed: capabilityEntry?.outcome === 'used', taxonomyAxisValues },
+    sourceAccounting,
+  }
 }
 
 // Pure: the REFINE_SPINE_STALE remediation text, split by resolveRefineSpine's real

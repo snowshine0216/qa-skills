@@ -12,6 +12,7 @@ import { runSingleAgent } from './spawnAgents.mjs'
 import { classifyFeatureType } from './featureTypeRouting.mjs'
 import { mergeOperatorOverrides } from './coverageSpine.mjs'
 import { SPINE_DISPOSITION_KEYS } from './spineCoverageValidator.mjs'
+import { SPINE_CONTRACT_VERSION, validateSpineV2, deriveSourceAccounting } from './spineCompletenessContract.mjs'
 import {
   buildSpineResolverPrompt,
   readRoutingEvidence,
@@ -21,6 +22,7 @@ import {
   readParityEvidenceText,
   readCapabilityMatrixStanzas,
   expandPerAxisDimensions,
+  readSpineContractInputs,
 } from './spineResolverInputs.mjs'
 import { shouldHaltRouting, renderRoutingHalt, matchedParitySignals, preserveConfirmedRouting } from './routingHalt.mjs'
 
@@ -107,14 +109,55 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   // spine is the expanded one even if validation then fails.
   const stanzas = await readCapabilityMatrixStanzas(capabilityMatrixPaths)
   const expandedSpine = expandPerAxisDimensions(sanitizedSpine, stanzas)
-  await writeJsonAtomic(spinePath, expandedSpine)
 
-  const validation = validateSpineShape(expandedSpine)
-  if (!validation.ok) {
-    throw new Error(`PHASE_2_5_INVALID_SPINE: ${validation.errors.join('; ')}\nExpected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`)
+  // Item 002 (ADR 0020, RD-Q5): on the FRESH-authoring path (!wasFinalized — a
+  // first run OR a --resume of the resolver's just-written spine), stamp the v2
+  // contract version and inject the mechanically-derived source_accounting so no
+  // contract source can be silently skipped; validateSpineShape then enforces the
+  // completeness/parity contract. A wasFinalized re-entry into an already-finalized
+  // plan loads a genuinely pre-002 spine and grandfathers it (no stamp, warning only).
+  const freshAuthoring = !wasFinalized
+  let finalizedSpine = expandedSpine
+  let validationContext = {}
+  // Fix round 1 (ship-blocked P0-A): the validation CONTEXT must be built on
+  // EVERY path that reaches validateSpineShape, not only the freshAuthoring
+  // one. validateSpineShape's v2 gate keys off the PERSISTED
+  // spine.spine_contract_version — a stale re-entry (wasFinalized &&
+  // rerunRequested) into an already-v2-stamped plan still hits the v2 checks,
+  // and an empty {} context there both false-fails every mechanically-complete
+  // taxonomy axis AND vacuously satisfies the parity gate
+  // (context.featureType !== 'parity-port' is trivially true against {}),
+  // silently no-oping the exact escalation item 002 exists to enforce.
+  // STAMPING (spine_contract_version + source_accounting injection) stays
+  // freshAuthoring-only (RD-Q5/ADR 0020) — only context-building is
+  // unconditional. Guard the null-spine case (a stub bridge can return with
+  // no file written) — leave it to validateSpineShape(null), which throws
+  // PHASE_2_5_INVALID_SPINE.
+  if (expandedSpine && typeof expandedSpine === 'object') {
+    const { sourceInputs, taxonomyAxisValues, featureType } = await readSpineContractInputs({
+      featureId,
+      runDir,
+      routing,
+      parityMapEntry: evidence.parityMapEntry,
+      capabilityMatrixPaths,
+      stanzas,
+      dimensions: expandedSpine.dimensions,
+      env,
+    })
+    const sourceAccounting = deriveSourceAccounting(sourceInputs)
+    const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
+    validationContext = { featureType, capabilityEvidenceConsumed: capabilityEntry?.outcome === 'used', taxonomyAxisValues }
+    if (freshAuthoring) {
+      finalizedSpine = { ...expandedSpine, spine_contract_version: SPINE_CONTRACT_VERSION, source_accounting: sourceAccounting }
+    }
   }
+  await writeJsonAtomic(spinePath, finalizedSpine)
 
-  const merged = mergeOperatorOverrides({ ...expandedSpine, ...routing }, expandedSpine.operator_overrides || { added: [], excluded: [] })
+  const validation = validateSpineShape(finalizedSpine, validationContext)
+  for (const warning of validation.warnings || []) console.warn(`[phase2.5] ${warning}`)
+  enforceSpineValidation(validation, { degradeV2: wasFinalized && rerunRequested, spinePath, featureId })
+
+  const merged = mergeOperatorOverrides({ ...finalizedSpine, ...routing }, finalizedSpine.operator_overrides || { added: [], excluded: [] })
   // Fix round 1, Finding 4: sanitize platform_matrix[].token AFTER the merge —
   // operator-override-added tokens enter the spine here and bypass
   // applySpineValueSanitizer entirely (which only ever covered
@@ -129,6 +172,27 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   await saveState(state)
   console.log('PHASE_2_5_COMPLETE')
   logTypeUnconfirmedNag(routing)
+}
+
+// Fix round 2, Finding 1 (evidence-drift wedge): a finalized v2 parity-port
+// plan whose capability evidence no longer resolves at re-entry (real
+// precedent: 8 XF article remaps in v0.15.32.2) with no unconfirmed[]
+// admission used to hard-throw PHASE_2_5_INVALID_SPINE on EVERY refine retry —
+// loadExistingSpineOrThrow never re-dispatches, so the thrown "re-run with
+// --resume" remediation was unreachable (permanent wedge). On the
+// wasFinalized && rerunRequested path (degradeV2), v2 validation ERRORS
+// degrade to loud V2_ERRORS_DEGRADED warnings, mirroring item 001's G4
+// refine-degrade design; v1 (pre-002) errors still hard-fail everywhere, and
+// the fresh-authoring path keeps the full hard-fail.
+function enforceSpineValidation(validation, { degradeV2, spinePath, featureId }) {
+  if (validation.ok) return
+  const v2Errors = validation.v2Errors || []
+  const v1Errors = validation.errors.filter((e) => !v2Errors.includes(e))
+  if (degradeV2 && v1Errors.length === 0) {
+    for (const err of v2Errors) console.warn(`[phase2.5] V2_ERRORS_DEGRADED (finalized re-entry): ${err}`)
+    return
+  }
+  throw new Error(`PHASE_2_5_INVALID_SPINE: ${validation.errors.join('; ')}\nExpected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`)
 }
 
 // Operator-visible signal for a T3-guessed (unconfirmed) feature_type — printed
@@ -163,14 +227,38 @@ async function loadExistingSpineOrThrow(spinePath, featureId) {
   }
 }
 
-// Structural-only validation of what the agent wrote (semantic correctness —
-// e.g. platform_matrix tokens being verbatim-from-registry — is the agent's
-// job, per Task 4.4). Dispositions must be kebab-case per SPINE_DISPOSITION_KEYS
-// with a non-empty `reason` (mirrors spineCoverageValidator.mjs's rule).
-// Exported (Task 5.5b) so refine.mjs's spine-resolver re-resolution leg reuses the
-// SAME schema-validation logic on resume rather than duplicating it.
-export function validateSpineShape(spine) {
-  if (!spine || typeof spine !== 'object') return { ok: false, errors: ['spine is not an object'] }
+// Structural + v2 completeness validation of what the agent wrote. The v1 checks
+// (dimensions/platform_matrix array shape, ";"-in-value lint, SPINE_DISPOSITION_KEYS
+// reason enforcement) are byte-preserved and run for every spine. The v2 checks
+// (taxonomy completeness, source_accounting, parity gate) run ONLY when
+// spine_contract_version >= 2; an unstamped spine is grandfathered with a loud
+// SPINE_CONTRACT_PRE_002 warning (ADR 0020). The return gains an additive
+// `warnings[]` array; existing `.ok`/`.errors` consumers (runPhase2_5.mjs,
+// refine.mjs:515) are unaffected. Exported for refine.mjs's re-resolution leg.
+// The additive `v2Errors` field (fix round 2, Finding 1) lists the subset of
+// `errors` contributed by the v2 checks, so callers with a degrade policy
+// (finalized re-entry) can tell them apart from the always-hard v1 errors.
+export function validateSpineShape(spine, context = {}) {
+  if (!spine || typeof spine !== 'object') return { ok: false, errors: ['spine is not an object'], warnings: [], v2Errors: [] }
+  const errors = [...validateSpineV1(spine)]
+  const warnings = []
+  const v2Errors = []
+  if ((Number(spine.spine_contract_version) || 0) >= SPINE_CONTRACT_VERSION) {
+    const v2 = validateSpineV2(spine, context)
+    v2Errors.push(...v2.errors)
+    errors.push(...v2.errors)
+    warnings.push(...v2.warnings)
+  } else {
+    warnings.push('SPINE_CONTRACT_PRE_002: no spine_contract_version stamp; v2 completeness/source/parity checks skipped (grandfathered)')
+  }
+  return { ok: errors.length === 0, errors, warnings, v2Errors }
+}
+
+// The pre-002 (v1) structural checks — dispositions kebab-case per
+// SPINE_DISPOSITION_KEYS with a non-empty `reason`, no ";" in a dimension value.
+// Unchanged from item 001; extracted so validateSpineShape can compose it with
+// the v2 checks additively.
+function validateSpineV1(spine) {
   const errors = []
   if (spine.dimensions !== undefined && !Array.isArray(spine.dimensions)) errors.push('dimensions must be an array')
   if (spine.platform_matrix !== undefined && !Array.isArray(spine.platform_matrix)) errors.push('platform_matrix must be an array')
@@ -189,5 +277,5 @@ export function validateSpineShape(spine) {
       if (!row || !row.reason) errors.push(`disposition "${key}" row ${row?.id ?? '(missing id)'} is missing a justification reason`)
     }
   }
-  return { ok: errors.length === 0, errors }
+  return errors
 }
