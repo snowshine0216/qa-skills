@@ -4,9 +4,9 @@ Legend: ⏳ pending · 🔄 in progress · ✅ done (with evidence) · ⚠️ so
 
 | id  | spec | grill | plan | branch | impl | drift | PR | QA | verify | review | pr-review | fix | merge |
 |-----|------|-------|------|--------|------|-------|----|----|--------|--------|-----------|-----|-------|
-| 001 | ✅ | ✅ | ✅ | ✅ claude/parity-recall-fix-001 | ✅ e3d157a4 | ✅ | ✅ #326 | ⏭️ | 🔄 | ✅ | 🔄 | ⏳ | ⏳ |
+| 001 | ✅ | ✅ | ✅ | ✅ claude/parity-recall-fix-001 | ✅ e3d157a4 | ✅ | ✅ #326 | ⏭️ | ✅ | ✅ | ✅ | ✅ 4 rounds | ✅ 9efb2e0f |
 
-<!-- 001 post-ship evidence: PR https://github.com/xuyin_mstr/qa-skills/pull/326 (items/001-ship.md) · review PASS-WITH-NITS from /ship steps 8+9, 3 rounds, 16 findings fixed/recorded (items/001-review.md, 255248a1) · drift PASS c3a426da -->
+<!-- 001 post-ship evidence: PR https://github.com/xuyin_mstr/qa-skills/pull/326 MERGED squash 9efb2e0f (items/001-ship.md) · review PASS-WITH-NITS /ship steps 8+9, 4 fix rounds total incl. round-4 live-verify findings (items/001-review.md) · verify PASS live phase-1+2.5 + qa-spine-resolver spawn, per-axis dims proven (items/001-verify.md + addendum) · pr-review PASS-WITH-NITS comment 4955243964 (items/001-pr-review.md) · drift PASS (items/001-drift.md) · worktree + local branch removed -->
 
 <!-- 001 evidence: spec items/001-spec.md (4415b7d3) · grill items/001-grill.md PASS (82b0b336+b678ca60, ADR 0019) · plan items/001-plan.md (58a0fb17, NUL-byte stripped by orchestrator) -->
 | 002 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
