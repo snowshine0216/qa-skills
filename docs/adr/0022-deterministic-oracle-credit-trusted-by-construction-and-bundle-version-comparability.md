@@ -51,3 +51,22 @@ Full design: source plan `docs/superpowers/specs/2026-07-13-parity-capability-ma
 Decisions table, D4/D6); item spec `docs/2026-07-13-parity-recall-fix/items/004-spec.md`;
 glossary: `CONTEXT.md` — "Deterministic oracle credit", "Declaration-expansion credit", "Header-evidence credit",
 "Binding-branch precompute", "Split recall".
+
+## Amendment (2026-07-13, ship review finding 7 — accepted by design): the `Iterates:` line is an execution contract, and crediting it without inspecting steps is the point
+
+The ship review's adversarial pass observed that the declaration-expansion pre-pass credits an `Iterates:` line
+without inspecting the surrounding scenario's steps — a plan could "game" recall by declaring values its steps never
+exercise. This is **accepted by design**, not an oversight. Under ADR 0018's byte-pinned grammar semantics an
+`Iterates: <dimension-id> = <value>; …` line **is a per-value execution contract**: it is executor-facing, and phase-6
+execution expands it into one proof obligation per declared value, so crediting the declaration is crediting exactly
+what the grammar means. The judge-only path this pre-pass replaces had the **identical trust model** for prose
+scenarios — a scenario titled "sort each metric data type" was credited on its self-report, with no step inspection
+either — so the deterministic lane does not weaken the trust model, it makes the same model mechanical and auditable
+(every credit carries the verbatim declaration line as evidence). The contract is kept honest on the **authoring**
+side, not the scoring side: phase-4c merges may emit an `Iterates:` line ONLY under the steps-identical rule (G2) with
+a per-candidate audit trail, and the phase-5a review challenges declarations against their scenarios. (Phase-6's
+`scenarioProvesValue` accepts the `Iterates:` entry itself as per-value proof — it enforces that every spine value is
+DECLARED somewhere, not that steps execute it; the execution guarantee rests on G2 + 5a alone, stated here so the
+bound is not overcounted.) Operator decision D (the deterministic pre-pass) is FIXED. Scoring an arbitrary
+third-party plan remains subject to the same honesty assumption as all self-reported scenario prose — the golden
+oracle measures coverage claims, and execution-time verification is phase-6's job, in-benchmark and out.

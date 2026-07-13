@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.33.3] - 2026-07-13
+
+### Added
+- **`qa-plan-orchestrator` benchmarks — deterministic oracle credit + split recall (item 004 of the 2026-07-13 recall-fix plan; ADR 0022).** `goldenOracle.mjs` gains a pure deterministic pre-pass: plan `Iterates:` declarations credit golden terminal leaves on exact D4-normalized match (value AND base dimension AND — for binding branch names, computed depth-agnostically over full normalized ancestor chains — the right axis context), with the verbatim declaration line as evidence (`credited_by: "declaration-expansion"`). The judge receives only the residual (multiset-safe for duplicate-text leaves; judge verdicts intersected against the residual actually sent, strays dropped and recorded). The golden's sibling-repeated sub-branch names are precomputed in code and injected into the rubric as one additive `## Inputs` data line (Rules 1/2/3 byte-identical). Recall is reported split `{deterministic, judge, combined}` with `bundle_version: 2` as the comparability key vs the 2026-07-12 scalar bundle; `Iterates:` parse accounting `{seen, parsed, rejected}` and dropped-verdict records land in the bundle; rubric fills self-check for unreplaced placeholders. D6: the golden's two non-behavioral URL leaves are credited from the plan header's UX/Figma + design-doc rows via URL-host equality. Trust model documented in ADR 0022: an `Iterates:` line is a per-value execution contract (ADR 0018 grammar semantics), bounded on the authoring side by G2 + audit + 5a.
+
 ## [0.15.33.2] - 2026-07-13
 
 ### Added

@@ -66,13 +66,303 @@ export function scorePlanSize(planMarkdown) {
   return { scenarioCount: (text.match(/<P\d+>/g) || []).length, bytes: Buffer.byteLength(text) }
 }
 
-// Pure: fills the pinned goldenOracle.md rubric template with the golden
-// leaves, plan markdown, and overlapRatio-prefiltered duplicate candidates.
-export function fillRubric(template, { goldenLeaves, planMarkdown, dupCandidates }) {
-  return String(template)
+// ── Deterministic oracle credit (item 004): pure matchers ────────────────────
+
+// Pure (D4): lowercase, collapse every run of whitespace/hyphens to a single
+// space, trim. Applied uniformly to leaf values, dimension segments, and
+// dimension-id bases — exact normalized equality only, no fuzzy matching.
+export function normalize(s) {
+  return String(s ?? '').toLowerCase().replace(/[\s-]+/g, ' ').trim()
+}
+
+// Pure: split a path-qualified golden leaf on the literal ' > ' separator.
+// value = last segment, dimSeg = immediate-parent segment (null for a
+// single-segment leaf), ancestors = every segment before dimSeg,
+// firstSegment = the top-level segment.
+export function splitLeaf(leaf) {
+  const segs = String(leaf ?? '').split(' > ')
+  return {
+    value: segs[segs.length - 1],
+    dimSeg: segs.length >= 2 ? segs[segs.length - 2] : null,
+    ancestors: segs.slice(0, Math.max(0, segs.length - 2)),
+    firstSegment: segs[0],
+  }
+}
+
+const AXIS_SUFFIXES = ['-rows', '-columns']
+
+// Pure: decompose an Iterates dimension-id into { base, axis }. A trailing
+// '-rows' | '-columns' (the only axes Item 001's capability-matrix `axes:`
+// field emits) is the axis token; otherwise axis = null, base = the whole id.
+export function decomposeDimensionId(id) {
+  const raw = String(id ?? '').trim()
+  const suffix = AXIS_SUFFIXES.find((s) => raw.endsWith(s))
+  return suffix
+    ? { base: raw.slice(0, -suffix.length), axis: suffix.slice(1) }
+    : { base: raw, axis: null }
+}
+
+// The ADR-0018 byte-pinned Iterates grammar, shared by the parser and the
+// finding-4 accounting so "parsed" and "rejected" can never drift apart.
+const ITERATES_GRAMMAR_RE = /^\s*[-*]\s*Iterates:\s*(.+?)\s*=\s*(.+)$/
+
+// Pure: parse the plan's `- Iterates: <dimension-id> = <value>; <value>; …`
+// declaration lines (ADR 0018 grammar) into structured records. Values are
+// split on ';' and trimmed; `line` is the trimmed verbatim line, used as credit
+// evidence. A non-greedy id capture stops at the first ' = '.
+export function parseIteratesDeclarations(planMarkdown) {
+  return String(planMarkdown ?? '').split('\n')
+    .map((line) => ({ line, m: line.match(ITERATES_GRAMMAR_RE) }))
+    .filter(({ m }) => m)
+    .map(({ line, m }) => {
+      const { base, axis } = decomposeDimensionId(m[1])
+      const values = m[2].split(';').map((v) => v.trim()).filter(Boolean)
+      return { base, axis, values, line: line.trim() }
+    })
+}
+
+// Pure (fix round 1 finding 4): account for every line that MENTIONS an
+// Iterates: declaration, splitting grammar-parsed lines from rejected
+// near-misses (e.g. a missing '=') so a malformed declaration is
+// distinguishable from "no declarations" instead of silently crediting nothing.
+export function accountIteratesLines(planMarkdown) {
+  const seen = String(planMarkdown ?? '').split('\n').filter((l) => /\bIterates\s*:/.test(l))
+  const rejected = seen.filter((l) => !ITERATES_GRAMMAR_RE.test(l)).map((l) => l.trim())
+  return { iterates_lines_seen: seen.length, parsed: seen.length - rejected.length, rejected }
+}
+
+const ROOT_SENTINEL = '__ROOT__'
+
+// Pure: for every path segment across all golden leaves, key by normalized
+// segment and collect the set of distinct normalized FULL ANCESTOR CHAINS it
+// appears under (a top-level segment's chain is a sentinel root). A name is
+// BINDING iff that context set has size >= 2 — the same sub-branch repeated
+// under two or more ancestor contexts at ANY depth (Rule 2, name-based,
+// depth-agnostic — fix round 1 finding 2: immediate-parent-only keying missed a
+// name repeated with the SAME parent under two different axis contexts, e.g.
+// 'both attr and metric in col' under Sort Rows vs Sort Columns). Ranges over
+// EVERY segment incl. terminal values (RD-Q8): a spurious binding flag can only
+// push a leaf to the judge, never mint a false credit.
+export function computeRepeatedBranches(goldenLeaves) {
+  const pairs = (goldenLeaves || []).flatMap((leaf) => {
+    const segs = String(leaf ?? '').split(' > ')
+    return segs.map((seg, i) => [
+      normalize(seg),
+      i === 0 ? ROOT_SENTINEL : segs.slice(0, i).map(normalize).join(' > '),
+    ])
+  })
+  const contexts = pairs.reduce((acc, [key, context]) => {
+    const set = acc.get(key) || new Set()
+    set.add(context)
+    return acc.set(key, set)
+  }, new Map())
+  return [...contexts.entries()].filter(([, set]) => set.size >= 2).map(([key]) => key)
+}
+
+// Pure: the three-clause credit predicate — (1) value: some normalized declared
+// value equals normalize(L.value); (2) dimension: normalize(D.base) ===
+// normalize(L.dimSeg); (3) binding ancestor: if normalize(L.dimSeg) is binding,
+// D.axis must be non-null AND some L.ancestor must contain D.axis as a normalized
+// token — otherwise no axis constraint. The near-miss refusals fall out of it.
+function declarationCredits(decl, parts, bindingSet) {
+  const valueMatch = decl.values.some((v) => normalize(v) === normalize(parts.value))
+  const dimMatch = normalize(decl.base) === normalize(parts.dimSeg)
+  if (!valueMatch || !dimMatch) return false
+  if (!bindingSet.has(normalize(parts.dimSeg))) return true
+  if (!decl.axis) return false
+  return parts.ancestors.some((a) => normalize(a).split(' ').includes(decl.axis))
+}
+
+// Pure: credit each golden leaf whose value + dimension + (for binding dims)
+// binding-ancestor axis match some Iterates declaration. Credit record carries
+// the verbatim declaration line as evidence.
+export function creditByDeclaration(goldenLeaves, planMarkdown, repeatedBranches) {
+  const decls = parseIteratesDeclarations(planMarkdown)
+  const bindingSet = new Set(repeatedBranches || [])
+  return (goldenLeaves || [])
+    .map((leaf) => ({ leaf, decl: decls.find((d) => declarationCredits(d, splitLeaf(leaf), bindingSet)) }))
+    .filter(({ decl }) => decl)
+    .map(({ leaf, decl }) => ({ leaf, verdict: 'covered', evidence: decl.line, credited_by: 'declaration-expansion' }))
+}
+
+// Pure: header-field key normalization — lowercase, collapse every run of
+// non-alphanumeric chars to a single space, trim. Distinct from D4 `normalize`
+// (which preserves non-hyphen punctuation) so a label like "UX / Figma" keys to
+// "ux figma" (D6, spec §"D6 — header-evidence crediting").
+export function normalizeField(s) {
+  return String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+}
+
+// Pure: parse the leading "| Field | Value |" markdown table(s) into a
+// field -> { value, row } map keyed by normalizeField. Only two-cell rows are
+// taken (3+ column tables are skipped); separator rows and the literal "Field"
+// header row are skipped; first occurrence of a key wins. `row` is the trimmed
+// verbatim line (header-credit evidence).
+export function extractPlanHeaderFields(planMarkdown) {
+  return String(planMarkdown ?? '').split('\n').reduce((map, line) => {
+    const cells = line.split('|').slice(1, -1).map((c) => c.trim())
+    if (cells.length !== 2) return map
+    const [field, value] = cells
+    const key = normalizeField(field)
+    if (!key || key === 'field' || /^-+$/.test(value)) return map
+    return map.has(key) ? map : map.set(key, { value, row: line.trim() })
+  }, new Map())
+}
+
+// Pure, non-throwing (RD-Q10): the host of the first http(s) URL in a string, or
+// null if none parses. A non-URL value degrades to null -> no credit -> judge,
+// never an exception.
+export function urlHostInValue(value) {
+  const m = String(value ?? '').match(/https?:\/\/[^\s\])|]+/)
+  if (!m) return null
+  try {
+    return new URL(m[0]).host
+  } catch {
+    return null
+  }
+}
+
+const HEADER_CREDIT_RULES = [
+  { topSegment: 'ux design', field: 'ux figma', creditedBy: 'header-ux-evidence' },
+  { topSegment: 'se design', field: 'design document', creditedBy: 'header-design-doc-evidence' },
+]
+
+// Pure: credit the two non-behavioral URL golden leaves from the plan header. A
+// leaf whose top-level segment normalizes to the rule's topSegment and whose
+// value is an http(s) URL is credited iff the matching header field is present,
+// carries an http(s) URL, and that URL's host EQUALS the leaf URL's host (D6).
+// Absent / non-URL / host-mismatch -> no credit (leaf falls to the judge).
+export function creditByHeader(goldenLeaves, planMarkdown) {
+  const fields = extractPlanHeaderFields(planMarkdown)
+  return HEADER_CREDIT_RULES
+    .map((rule) => {
+      const leaf = (goldenLeaves || []).find((l) => {
+        const parts = splitLeaf(l)
+        return normalize(parts.firstSegment) === rule.topSegment && urlHostInValue(parts.value)
+      })
+      const entry = fields.get(rule.field)
+      if (!leaf || !entry) return null
+      const leafHost = urlHostInValue(splitLeaf(leaf).value)
+      const fieldHost = urlHostInValue(entry.value)
+      return leafHost && fieldHost && leafHost === fieldHost
+        ? { leaf, verdict: 'covered', evidence: entry.row, credited_by: rule.creditedBy }
+        : null
+    })
+    .filter(Boolean)
+}
+
+// Pure: one credit record per distinct golden OCCURRENCE (multiset semantics,
+// fix round 1 finding 1). Duplicate-text golden leaves are distinct occurrences:
+// a text credited by multiple records keeps up to its occurrence count in the
+// golden (first wins), so a duplicated leaf is never silently swallowed by a
+// per-text Set-dedup and never vanishes from both the credit and judge lanes.
+export function unionCredits(goldenLeaves, ...creditLists) {
+  const available = (goldenLeaves || []).reduce((m, l) => m.set(l, (m.get(l) || 0) + 1), new Map())
+  const used = new Map()
+  return creditLists.flat().filter((c) => {
+    const u = used.get(c.leaf) || 0
+    if (u >= (available.get(c.leaf) || 0)) return false
+    used.set(c.leaf, u + 1)
+    return true
+  })
+}
+
+// Pure: residual = golden multiset minus credited multiset, preserving golden
+// order — each credit record consumes exactly ONE occurrence of its leaf text,
+// so an uncredited duplicate occurrence stays in the residual for the judge
+// (fix round 1 finding 1).
+export function filterResidual(goldenLeaves, credits) {
+  const creditCounts = (credits || []).reduce((m, c) => m.set(c.leaf, (m.get(c.leaf) || 0) + 1), new Map())
+  const consumed = new Map()
+  return (goldenLeaves || []).filter((l) => {
+    const c = consumed.get(l) || 0
+    if (c >= (creditCounts.get(l) || 0)) return true
+    consumed.set(l, c + 1)
+    return false
+  })
+}
+
+// Pure (fix round 1 finding 3): intersect the judge's verdicts with the residual
+// multiset actually sent in the manifest. A verdict whose leaf is not a residual
+// occurrence (e.g. the judge echoing the rubric's own Inputs example leaf, or a
+// leaf already deterministically credited) is DROPPED and its name recorded —
+// after intersection no overlap with the deterministic credits is possible, so
+// combined can never double-count. Multiset-aware: at most count(residual, leaf)
+// verdicts are kept per leaf text.
+export function intersectJudgeVerdicts(judgeVerdicts, residualLeaves) {
+  const available = (residualLeaves || []).reduce((m, l) => m.set(l, (m.get(l) || 0) + 1), new Map())
+  const used = new Map()
+  const tagged = (judgeVerdicts || []).map((v) => {
+    const u = used.get(v.leaf) || 0
+    const inResidual = u < (available.get(v.leaf) || 0)
+    if (inResidual) used.set(v.leaf, u + 1)
+    return { v, inResidual }
+  })
+  return {
+    verdicts: tagged.filter((t) => t.inResidual).map((t) => t.v),
+    dropped: tagged.filter((t) => !t.inResidual).map((t) => t.v.leaf),
+  }
+}
+
+// Pure: split recall from deterministic credits + the judge's residual verdicts.
+// deterministic / judge / combined are all counted over the FULL golden;
+// leafCountMismatch re-bases to the residual count (RD-Q6); perLeaf is the union
+// (RD-Q7). No double-count: residual and credited are disjoint by construction.
+export function assembleSplitRecall({ total, deterministicCredits, judgeVerdicts }) {
+  const deterministic_covered = deterministicCredits.length
+  const residual_count = total - deterministic_covered
+  const judge_covered = judgeVerdicts.filter((v) => v.verdict === 'covered').length
+  return {
+    recall: {
+      total_golden_leaves: total,
+      deterministic_covered,
+      judge_covered,
+      residual_count,
+      deterministic: total ? deterministic_covered / total : 0,
+      judge: total ? judge_covered / total : 0,
+      combined: total ? (deterministic_covered + judge_covered) / total : 0,
+    },
+    perLeaf: [...deterministicCredits, ...judgeVerdicts],
+    leafCountMismatch: judgeVerdicts.length !== residual_count,
+  }
+}
+
+// Pure: the partially-filled recall object for the PENDING bundle. The pre-passes
+// are pure and need no judge, so the deterministic leg is populated; judge /
+// judge_covered / combined stay null until the judge result arrives (RD-Q5).
+export function pendingRecall({ total, deterministicCredits }) {
+  const deterministic_covered = deterministicCredits.length
+  return {
+    total_golden_leaves: total,
+    deterministic_covered,
+    residual_count: total - deterministic_covered,
+    deterministic: total ? deterministic_covered / total : 0,
+    judge: null,
+    judge_covered: null,
+    combined: null,
+  }
+}
+
+// Pure: fills the pinned goldenOracle.md rubric template with the golden leaves,
+// plan markdown, overlapRatio-prefiltered duplicate candidates, and the
+// precomputed binding (sibling-repeated) branches. repeatedBranches defaults to
+// [] so replay callers (which pass none) render "REPEATED_BRANCHES: []" — a
+// semantic no-op (RD-Q2/Q3). String.replace on an absent token is a no-op.
+// Fix round 1 finding 5 (self-check, code-side — NOT a rubric edit): any
+// {{placeholder}} token surviving the fill (typo'd token, duplicated token, a
+// future rubric edit without a matching replace) throws with the token name —
+// an unfilled prompt must never reach the judge.
+export function fillRubric(template, { goldenLeaves, planMarkdown, dupCandidates, repeatedBranches }) {
+  const filled = String(template)
     .replace('{{golden_leaves}}', JSON.stringify(goldenLeaves || []))
     .replace('{{artifact_content}}', String(planMarkdown || ''))
     .replace('{{dup_candidates}}', JSON.stringify(dupCandidates || []))
+    .replace('{{repeated_branches}}', JSON.stringify(repeatedBranches || []))
+  const leftover = filled.match(/\{\{[a-z0-9_]+\}\}/)
+  if (leftover) {
+    throw new Error(`GOLDEN_ORACLE_UNFILLED_PLACEHOLDER: ${leftover[0]} survived the rubric fill`)
+  }
+  return filled
 }
 
 // Pure: assembles the scenario list shape findDuplicateCandidates expects
@@ -89,13 +379,13 @@ export function extractScenariosForDupGate(planMarkdown) {
 // fills the versioned rubric, writes it under runDir/eval/, and returns the
 // manifest + expected result paths. Duplicate candidates are prefiltered by
 // overlapRatio (via findDuplicateCandidates) before being handed to the judge.
-export async function buildRecallManifest({ goldenLeaves, planMarkdown, runDir, rubricVersion, judgeModel }) {
+export async function buildRecallManifest({ goldenLeaves, planMarkdown, runDir, rubricVersion, judgeModel, repeatedBranches }) {
   const evalDir = join(runDir, 'eval')
   await mkdir(evalDir, { recursive: true }).catch(() => {})
 
   const template = await readFile(RUBRIC_PATH, 'utf8')
   const dupCandidates = findDuplicateCandidates(extractScenariosForDupGate(planMarkdown))
-  const filledPrompt = fillRubric(template, { goldenLeaves, planMarkdown, dupCandidates })
+  const filledPrompt = fillRubric(template, { goldenLeaves, planMarkdown, dupCandidates, repeatedBranches })
 
   const outputPath = join(evalDir, 'golden_oracle_recall_result.json')
   const manifest = {
@@ -290,30 +580,22 @@ async function tryReadJudgeResult(outputPath) {
   }
 }
 
-// Pure: recall counted against the FULL golden-leaf set sent to the judge, not
-// against however many verdicts came back. A truncated judge response is
-// penalized (omitted leaves count as not-covered) rather than silently scored
-// over the smaller returned subset (Task 6.4 binding handoff).
-function recallOverGoldenLeaves(perLeaf, goldenLeafCount) {
-  const covered = perLeaf.filter((l) => l.verdict === 'covered').length
-  return {
-    recall: goldenLeafCount ? covered / goldenLeafCount : 0,
-    leafCountMismatch: perLeaf.length !== goldenLeafCount,
-  }
-}
-
 // Shared by "no judge ran yet" (stub mode) and "manifest mode, recall result not
-// written yet" — recall/duplicateRate stay honestly unknown. calibration/untrusted
-// are threaded in: the replay is computed independently of the recall result, so a
-// pending recall does not force calibration to null when a replay result exists.
-function pendingScoreBundle({ size, manifestPath, replayManifestPath = null, rubricVersion, judgeModel, calibration = null, untrusted = null }) {
+// written yet" — judge recall stays honestly null while the deterministic leg,
+// computed by the pure pre-passes, is populated (RD-Q5). calibration/untrusted
+// are threaded in independently of the recall result.
+function pendingScoreBundle({ size, manifestPath, replayManifestPath = null, rubricVersion, judgeModel, calibration = null, untrusted = null, total = 0, deterministicCredits = [], iteratesAccounting = null }) {
   return {
     size,
     recallManifestPath: manifestPath,
     replayManifestPath,
-    recall: null,
+    bundle_version: 2,
+    recall: pendingRecall({ total, deterministicCredits }),
     duplicateRate: null,
     perLeaf: null,
+    deterministicCredits,
+    droppedJudgeVerdicts: null,
+    iteratesAccounting,
     leafCountMismatch: null,
     calibration,
     untrusted,
@@ -338,14 +620,31 @@ export async function scoreGoldenOracle({ featureId, planMarkdown, runDir }) {
   const rubricVersion = extractRubricVersion(rubricTemplate)
   const judgeModel = process.env.GOLDEN_ORACLE_JUDGE_MODEL || null
 
-  // Main recall manifest — UNCHANGED: the CURRENT plan × the real golden leaves only.
+  // Deterministic pre-passes (pure) — computed up front, before any judge. Their
+  // credited leaves are removed from the golden set handed to the judge.
+  // Fix round 1 finding 4: malformed Iterates lines are accounted + warned about,
+  // never silently indistinguishable from "no declarations".
+  const iteratesAccounting = accountIteratesLines(planMarkdown)
+  if (iteratesAccounting.rejected.length) {
+    console.warn(`GOLDEN_ORACLE_REJECTED_ITERATES_LINES: ${iteratesAccounting.rejected.length} Iterates-like line(s) failed the ADR-0018 grammar and credit nothing: ${iteratesAccounting.rejected.join('; ')}`)
+  }
+  const repeatedBranches = computeRepeatedBranches(goldenLeaves)
+  const deterministicCredits = unionCredits(
+    goldenLeaves,
+    creditByDeclaration(goldenLeaves, planMarkdown, repeatedBranches),
+    creditByHeader(goldenLeaves, planMarkdown),
+  )
+  const residual = filterResidual(goldenLeaves, deterministicCredits)
+  const total = goldenLeaves.length
+
+  // Main recall manifest — the CURRENT plan × the RESIDUAL golden leaves only,
+  // plus the precomputed binding branches as a data input.
   const { manifestPath, outputPath } = await buildRecallManifest({
-    goldenLeaves, planMarkdown, runDir, rubricVersion, judgeModel,
+    goldenLeaves: residual, planMarkdown, runDir, rubricVersion, judgeModel, repeatedBranches,
   })
 
-  // Calibration replay — a SEPARATE judge invocation over ALL labeled rows
-  // (incl. the injected negative control) × the pinned snapshot(s). untrusted is
-  // sourced from this replay, computed independently of the main-recall verdicts.
+  // Calibration replay — UNCHANGED: full labeled sets over pinned snapshots, no
+  // residual filtering; untrusted is sourced from it, independent of main recall.
   const calibrationSets = await loadCalibrationReplaySets(featureId)
   const replay = await buildCalibrationReplayManifest({
     runDir, rubricVersion, judgeModel, rubricTemplate, calibrationSets,
@@ -360,19 +659,45 @@ export async function scoreGoldenOracle({ featureId, planMarkdown, runDir }) {
     return pendingScoreBundle({
       size, manifestPath, replayManifestPath: replay.manifestPath,
       rubricVersion, judgeModel, calibration, untrusted,
+      total, deterministicCredits, iteratesAccounting,
     })
   }
 
+  // parseJudgeVerdicts still enforces GOLDEN_ORACLE_MISSING_EVIDENCE over the
+  // residual verdicts and yields duplicateRate; its own scalar recall is unused —
+  // recall is assembled split over the full golden below.
   const parsed = parseJudgeVerdicts(resultJson, { totalScenarios: size.scenarioCount })
-  const { recall, leafCountMismatch } = recallOverGoldenLeaves(parsed.perLeaf, goldenLeaves.length)
+
+  // Fix round 1 finding 3: only verdicts for leaves actually IN the residual
+  // manifest count; strays are dropped, recorded, and warned about.
+  const { verdicts: judgeVerdicts, dropped } = intersectJudgeVerdicts(parsed.perLeaf, residual)
+  if (dropped.length) {
+    console.warn(`GOLDEN_ORACLE_OUT_OF_RESIDUAL_VERDICTS: dropped ${dropped.length} judge verdict(s) not in the residual manifest: ${dropped.join('; ')}`)
+  }
+
+  const { recall, perLeaf, leafCountMismatch } = assembleSplitRecall({
+    total, deterministicCredits, judgeVerdicts,
+  })
+
+  // Fix round 1 finding 1: a verdict-count mismatch is surfaced loudly at the
+  // I/O edge, not just written into the bundle — with per-occurrence multiset
+  // accounting it should be structurally impossible unless the judge itself
+  // under- or over-returns.
+  if (leafCountMismatch) {
+    console.error(`GOLDEN_ORACLE_LEAF_COUNT_MISMATCH: judge returned ${judgeVerdicts.length} in-residual verdict(s) for a residual of ${recall.residual_count} — omitted leaves are scored as not covered`)
+  }
 
   return {
     size,
     recallManifestPath: manifestPath,
     replayManifestPath: replay.manifestPath,
+    bundle_version: 2,
     recall,
     duplicateRate: parsed.duplicateRate,
-    perLeaf: parsed.perLeaf,
+    perLeaf,
+    deterministicCredits,
+    droppedJudgeVerdicts: { count: dropped.length, leaves: dropped },
+    iteratesAccounting,
     leafCountMismatch,
     calibration,
     untrusted,
