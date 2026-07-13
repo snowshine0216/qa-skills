@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.32.8] - 2026-07-13
+
+### Fixed
+- **`qa-plan-orchestrator` — `--refine` now re-renders the final-plan header when a late Figma capture clears the `figma-pending` marker.** `runRefine` cleared the marker in `task.json` on capture arrival (`shouldClearFigmaPending` → `clearMatchingProvisional`) but never re-rendered `qa_plan_final.md`'s deterministic header, so the committed plan kept the stale `> **PROVISIONAL — UX evidence pending.**` banner and omitted the `UX / Figma` row — both pure functions of the marker in `buildFinalPlanHeader`. Surfaced live on the 2026-07-12 BCIN-8337 golden-oracle §8 acceptance re-run, where the operator had to fix the header by hand. New `reRenderClearedFigmaHeader` (`finalPlanHeader.mjs`) reconstructs the old header from the marker-still-present task and swaps it for a header built from the marker-cleared task, matched as an **exact prefix** of the committed plan; it is wired into `runRefine`'s commit phase and applied to `plan` before `commitRefinedPlan` writes it, reusing the same `jiraBaseUrl`/`jiraIssueArtifactBody` inputs `runPhase7` used. The deterministic header sits with no blank separator immediately before the body's own `| Field | Value |` feature-overview table, so a textual "through the first `## ` section" delimiter would have swallowed that table — the exact-prefix swap avoids that and no-ops (`replaced: false`) on a hand-edited header rather than corrupting it. TDD red-first; unit tests in `finalPlanHeader.test.mjs` + subprocess smoke in `refine.runSmoke.test.mjs`.
+
 ## [0.15.32.7] - 2026-07-12
 
 ### Fixed

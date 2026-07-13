@@ -692,6 +692,47 @@ export async function runRefine(featureId, runDir) {
   // Commit phase: from here on we write. `ts` is computed once at this I/O edge and
   // reused for every archive this round (plan, dispositions, xmindmark/xmind).
   const ts = nowCompactTimestamp()
+
+  // Clear-on-arrival contract (ADR-0016 / G4): the figma-pending marker is cleared ONLY
+  // when it is present AND capture arrival was observed by the step-0.5 gate (recognizer
+  // or a successful pass-path re-dispatch). An operator supplement alone passes the no-op
+  // gate while Figma is still unreachable, so an unconditional clear would drop the
+  // PROVISIONAL banner with no evidence behind it. Every clear routes through
+  // shouldClearFigmaPending, making G4 structural rather than a comment.
+  const willClearFigmaPending = shouldClearFigmaPending({ markerPresent: hasFigmaPendingMarker(state.task), captureArrived })
+  const taskWithMarker = state.task
+  const taskAfterClear = willClearFigmaPending ? clearMatchingProvisional(state.task, ['figma-pending']) : state.task
+
+  // Follow-up (project_oracle_recall_refine_gate_autodev §8): the PROVISIONAL banner and
+  // the suppressed UX / Figma row are both pure functions of the figma-pending marker in
+  // buildFinalPlanHeader (finalPlanHeader.mjs) — clearing the marker above without
+  // re-rendering the already-committed header would leave qa_plan_final.md contradicting
+  // the marker state (stale banner, missing row). Re-render BEFORE commitRefinedPlan
+  // writes `plan` to disk, using the SAME jiraBaseUrl/jiraIssueArtifactBody inputs
+  // runPhase7 used to build the original header, so the reconstructed old header matches
+  // it as an exact prefix. reRenderClearedFigmaHeader no-ops (replaced:false) when it
+  // doesn't match (e.g. an operator hand-edited the header) rather than corrupting it.
+  // Dynamic import mirrors this module's established idiom for lazy cross-module reuse
+  // (see the buildRefineEvidenceManifest import above).
+  let plannedCommit = plan
+  if (willClearFigmaPending) {
+    const { reRenderClearedFigmaHeader } = await import('./finalPlanHeader.mjs')
+    const jiraIssueArtifactPath = join(runDir, 'context', `jira_issue_${featureId}.md`)
+    const jiraIssueArtifactBody = (await fileExists(jiraIssueArtifactPath))
+      ? await readFile(jiraIssueArtifactPath, 'utf8')
+      : ''
+    const rerendered = reRenderClearedFigmaHeader({
+      plan: plannedCommit,
+      featureId,
+      taskWithMarker,
+      taskCleared: taskAfterClear,
+      run: state.run,
+      jiraBaseUrl: process.env.JIRA_BASE_URL,
+      jiraIssueArtifactBody,
+    })
+    plannedCommit = rerendered.plan
+  }
+
   // P0-1: commitRefinedPlan (write-temp -> copy-archive -> atomic-rename) replaces the
   // old rename-then-writeFile sequence — finalPath is never absent at any prefix (see
   // the helper's doc comment above). dispositionsPath is archived AFTER the plan commit
@@ -704,7 +745,7 @@ export async function runRefine(featureId, runDir) {
     finalPath,
     archivePath: join(runDir, `qa_plan_final_pre-refine_${ts}.md`),
     tempPath: join(runDir, `qa_plan_final_${ts}.tmp`),
-    plan,
+    plan: plannedCommit,
     fsOps: { writeFile, copyFile, rename },
   })
   // Archive (never delete) the resolved dispositions alongside the pre-refine plan —
@@ -723,15 +764,7 @@ export async function runRefine(featureId, runDir) {
     await rename(spineResolutionPath, join(runDir, `refine_spine_resolution_pre-refine_${ts}.json`))
   }
 
-  // Clear-on-arrival contract (ADR-0016 / G4): the figma-pending marker is cleared ONLY
-  // when it is present AND capture arrival was observed by the step-0.5 gate (recognizer
-  // or a successful pass-path re-dispatch). An operator supplement alone passes the no-op
-  // gate while Figma is still unreachable, so an unconditional clear would drop the
-  // PROVISIONAL banner with no evidence behind it. Every clear routes through
-  // shouldClearFigmaPending, making G4 structural rather than a comment.
-  if (shouldClearFigmaPending({ markerPresent: hasFigmaPendingMarker(state.task), captureArrived })) {
-    state.task = clearMatchingProvisional(state.task, ['figma-pending'])
-  }
+  state.task = taskAfterClear
   await saveState(state)
 
   const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')

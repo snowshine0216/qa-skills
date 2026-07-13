@@ -65,6 +65,25 @@ export function buildFinalPlanHeader({ featureId, task, run, jiraBaseUrl, jiraIs
   return lines.join('\n')
 }
 
+// Pure: re-renders the deterministic header of an already-committed plan after the
+// figma-pending marker clears (late Figma capture arrival during --refine) — drops the
+// PROVISIONAL banner and restores the UX / Figma row, both of which are pure functions of
+// the marker in buildFinalPlanHeader above. The header table sits immediately adjacent to
+// the plan body's OWN `| Field | Value |` feature-overview table (no blank separator), so a
+// textual "up to the first ## section" delimiter would wrongly swallow that body table
+// instead. Reconstructing the OLD header from `taskWithMarker` and matching it as an exact
+// prefix of `plan` sidesteps that: only the marker-governed rows change, and everything
+// after the header — including the adjacent body table — is preserved byte-for-byte.
+// Returns { plan, replaced: false } unchanged when the reconstructed old header is not an
+// exact prefix (e.g. an operator hand-edited the header) — never rewrites a header it
+// cannot exactly locate.
+export function reRenderClearedFigmaHeader({ plan, featureId, taskWithMarker, taskCleared, run, jiraBaseUrl, jiraIssueArtifactBody }) {
+  const oldHeader = buildFinalPlanHeader({ featureId, task: taskWithMarker, run, jiraBaseUrl, jiraIssueArtifactBody })
+  if (!plan.startsWith(oldHeader)) return { plan, replaced: false }
+  const newHeader = buildFinalPlanHeader({ featureId, task: taskCleared, run, jiraBaseUrl, jiraIssueArtifactBody })
+  return { plan: newHeader + plan.slice(oldHeader.length), replaced: true }
+}
+
 function escapePipes(value) {
   return String(value).replace(/\|/g, '\\|')
 }

@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { buildFinalPlanHeader } from '../lib/finalPlanHeader.mjs'
 
 const REFINE_BIN = resolve('skills/qa-plan-orchestrator/scripts/lib/refine.mjs')
 const FEATURE_ID = 'BCIN-9102'
@@ -445,5 +446,96 @@ describe('runRefine — UX gate smoke (d): no marker skips (AC-16)', () => {
     expect(`${result.stdout}${result.stderr}`).not.toMatch(/\[figmaCapture\]/) // probe never attempted
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect((task.provisional || []).some((m) => m.kind === 'figma-pending')).toBe(false)
+  })
+})
+
+// Follow-up (chip task_60721477 / project_oracle_recall_refine_gate_autodev §8): clearing
+// the figma-pending marker on capture arrival must ALSO re-render the committed plan's
+// deterministic header — otherwise the stale PROVISIONAL banner and the suppressed
+// UX / Figma row contradict the cleared marker (surfaced live on the 2026-07-12 BCIN-8337
+// acceptance re-run, where the operator had to fix the header by hand). Unlike gate smoke
+// (c), the baseline here carries a REAL deterministic header (banner + Field/Value table),
+// so the committed file is asserted banner-free with the UX / Figma row present.
+describe('runRefine — UX gate smoke (e): arrival clears + header re-render (follow-up)', () => {
+  let runDir
+  const FID = 'BCIN-9405'
+  const FIGMA_URL = 'https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report'
+  afterEach(() => { if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined } })
+
+  it('re-renders the committed header when the marker clears — banner gone, UX / Figma row added, body preserved', () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-e-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const jira = '# Jira Issue\n\nsummary'
+    writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jira)
+    // A late Figma capture (basename matches /figma/i, distinct from the metadata file).
+    writeFileSync(join(runDir, 'context', `figma_capture_late_${FID}.md`), 'late figma capture body')
+
+    const task = {
+      feature_id: FID,
+      feature_summary: 'Advanced sort',
+      seed_figma_url: FIGMA_URL,
+      latest_draft_path: '/abs/drafts/qa_plan_phase6_r1.md',
+      provisional: [{ kind: 'figma-pending', created_at: '2026-01-01T00:00:00.000Z' }],
+    }
+    const run = { finalized_at: '2026-07-12T05:21:30.681Z' }
+
+    // Baseline = the deterministic header (marker present → banner, no UX/Figma row) + a
+    // body whose first line is its OWN adjacent `| Field | Value |` feature table. Built via
+    // buildFinalPlanHeader with the SAME inputs runRefine reconstructs with (JIRA_BASE_URL
+    // forced empty below; no Fix Versions row) so the exact-prefix swap engages.
+    const header = buildFinalPlanHeader({ featureId: FID, task, run, jiraBaseUrl: undefined, jiraIssueArtifactBody: jira })
+    const body = [
+      '| Field | Value |',
+      '| --- | --- |',
+      '| Feature | Advanced Sort |',
+      '',
+      '## Pre-Requisites',
+      '',
+      '- Cat',
+      '    - Sub',
+      '        - <P1> Existing scenario A',
+      '            - step one',
+      '        - <P2> Existing scenario B',
+      '            - step one',
+      '',
+    ].join('\n')
+    const baseline = header + body
+    expect(baseline).toContain('PROVISIONAL — UX evidence pending')
+    expect(baseline).not.toContain('UX / Figma')
+
+    writeFileSync(join(runDir, 'qa_plan_final.md'), baseline)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(task, null, 2))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify(run, null, 2))
+    // prevManifest knows only the jira file → the figma capture is new /figma/i evidence.
+    writeFileSync(join(runDir, 'refine_evidence_manifest.json'),
+      JSON.stringify({ hashes: { [`context/jira_issue_${FID}.md`]: hashOf(jira) } }, null, 2))
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [
+        { scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'unchanged' },
+        { scenario_title: '<P2> Existing scenario B', disposition: 'no-change', reason: 'unchanged' },
+      ],
+    }, null, 2))
+
+    const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      encoding: 'utf8',
+      // JIRA_BASE_URL forced empty so the reconstructed header matches the baseline
+      // regardless of the ambient environment (buildFinalPlanHeader omits the Jira row).
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, JIRA_BASE_URL: '' },
+    })
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(result.stdout).toMatch(/REFINE_APPLIED/)
+
+    const committed = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
+    expect(committed).not.toContain('PROVISIONAL')
+    expect(committed).toContain(`| UX / Figma | ${FIGMA_URL} |`)
+    // Body preserved — the adjacent feature table + Pre-Requisites section + both scenarios.
+    expect(committed).toContain('## Pre-Requisites')
+    expect(committed).toContain('| Feature | Advanced Sort |')
+    expect(committed).toContain('<P1> Existing scenario A')
+    expect(committed).toContain('<P2> Existing scenario B')
+
+    const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(savedTask.provisional).toEqual([])
   })
 })

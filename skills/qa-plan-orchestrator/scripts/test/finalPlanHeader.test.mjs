@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildFinalPlanHeader } from '../lib/finalPlanHeader.mjs'
+import { buildFinalPlanHeader, reRenderClearedFigmaHeader } from '../lib/finalPlanHeader.mjs'
 
 const FULL_INPUTS = {
   featureId: 'BCDA-9155',
@@ -97,5 +97,101 @@ describe('provisional banner', () => {
     const out = buildFinalPlanHeader({ featureId: 'X', task: undefined, run: {} })
     expect(out).not.toContain('UX / Figma')
     expect(out).not.toContain('PROVISIONAL')
+  })
+})
+
+// The refine follow-up: once a late Figma capture clears the figma-pending marker, the
+// already-committed plan's deterministic header must lose the PROVISIONAL banner and gain
+// the UX / Figma row — the two rows buildFinalPlanHeader keys off the marker. Rather than
+// delimit the header table from the body's own adjacent `| Field | Value |` table, we
+// reconstruct the OLD header (marker still present) and swap it for the NEW one only when
+// it is an exact prefix, so the body is preserved byte-for-byte.
+describe('reRenderClearedFigmaHeader', () => {
+  const FEATURE_ID = 'BCIN-8337'
+  const TASK_WITH_MARKER = {
+    feature_id: FEATURE_ID,
+    feature_summary: 'Enhance the advanced sorting capability in report and modern grid.',
+    seed_confluence_url: 'https://microstrategy.atlassian.net/wiki/spaces/x/pages/1/Design',
+    confluence_page_title: 'Advanced Sort Design',
+    seed_figma_url: 'https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report',
+    latest_draft_path: '/abs/drafts/qa_plan_phase6_r1.md',
+    provisional: [{ kind: 'figma-pending', created_at: '2026-07-01T00:00:00.000Z' }],
+  }
+  const TASK_CLEARED = { ...TASK_WITH_MARKER, provisional: [] }
+  const RUN = { finalized_at: '2026-07-12T05:21:30.681Z' }
+  // The body starts with its OWN `| Field | Value |` feature-overview table, immediately
+  // adjacent to the header (no blank separator) — mirrors real qa_plan_final.md files.
+  const BODY = [
+    '| Field | Value |',
+    '| --- | --- |',
+    '| Feature | Advanced Sort Editor |',
+    '',
+    '## Pre-Requisites',
+    '',
+    '- Cat',
+    '    - Sub',
+    '        - <P1> Existing scenario A',
+    '',
+  ].join('\n')
+
+  function committedPlan(task) {
+    return buildFinalPlanHeader({ featureId: FEATURE_ID, task, run: RUN }) + BODY
+  }
+
+  it('strips the PROVISIONAL banner and adds the UX / Figma row when the old header is an exact prefix', () => {
+    const plan = committedPlan(TASK_WITH_MARKER)
+    expect(plan).toContain('PROVISIONAL — UX evidence pending')
+    expect(plan).not.toContain('UX / Figma')
+
+    const result = reRenderClearedFigmaHeader({
+      plan,
+      featureId: FEATURE_ID,
+      taskWithMarker: TASK_WITH_MARKER,
+      taskCleared: TASK_CLEARED,
+      run: RUN,
+    })
+
+    expect(result.replaced).toBe(true)
+    expect(result.plan).not.toContain('PROVISIONAL')
+    expect(result.plan).toContain(`| UX / Figma | ${TASK_WITH_MARKER.seed_figma_url} |`)
+  })
+
+  it('preserves the body and every other header row byte-for-byte', () => {
+    const plan = committedPlan(TASK_WITH_MARKER)
+    const result = reRenderClearedFigmaHeader({
+      plan,
+      featureId: FEATURE_ID,
+      taskWithMarker: TASK_WITH_MARKER,
+      taskCleared: TASK_CLEARED,
+      run: RUN,
+    })
+
+    // Body is untouched (adjacent feature-overview table + Pre-Requisites section + scenarios).
+    expect(result.plan.endsWith(BODY)).toBe(true)
+    // Non-marker header rows survive unchanged.
+    expect(result.plan).toContain('| Feature Summary | Enhance the advanced sorting capability in report and modern grid. |')
+    expect(result.plan).toContain('| Plan Generated | 2026-07-12T05:21:30.681Z |')
+    expect(result.plan).toContain('| Source Draft | drafts/qa_plan_phase6_r1.md |')
+    // Exactly equals a header rendered from the cleared task + the same body.
+    expect(result.plan).toBe(committedPlan(TASK_CLEARED))
+  })
+
+  it('is a no-op (replaced:false, plan unchanged) when the old header is not an exact prefix', () => {
+    // A hand-edited header (extra operator note row) means the reconstructed old header is
+    // not a prefix — we must never rewrite a header we cannot exactly locate.
+    const handEdited = committedPlan(TASK_WITH_MARKER).replace(
+      '| Feature ID | BCIN-8337 |',
+      '| Feature ID | BCIN-8337 |\n| Operator Note | hand-edited |',
+    )
+    const result = reRenderClearedFigmaHeader({
+      plan: handEdited,
+      featureId: FEATURE_ID,
+      taskWithMarker: TASK_WITH_MARKER,
+      taskCleared: TASK_CLEARED,
+      run: RUN,
+    })
+
+    expect(result.replaced).toBe(false)
+    expect(result.plan).toBe(handEdited)
   })
 })
