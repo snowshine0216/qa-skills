@@ -23,6 +23,20 @@ selection tracked via class .mstrd-DossierItem--selected (aria-selected stays nu
 ```
 
 Evidence: Library 26.07 Home, Grid/Tile multi-select mode. Selected 9 then 10 then 11 eligible Reports/Dashboards. At 9 and 10 selected the bottom multi-select toolbar action [data-feature-id=library-item-multi-select-bar-create-multi-snapshots] was PRESENT and enabled (no disabled attr, aria-disabled null, opacity 1, pointer-events auto; toolbar read 'N items selected Add to Group Create Snapshot Done'). At 11 selected the Create Snapshot BUTTON was REMOVED from the DOM entirely (querySelector -> null, 0 matches for [data-feature-id*=create-multi-snapshots] anywhere, no overflow/kebab); toolbar collapsed to 'Add to Group Done'. Deselecting back to 10 restored the enabled Create Snapshot action. No 'max 10' text message is shown.
+## A mixed-type batch (report+dashboard+RSD document) Create Snapshot correctly produces one Ready snapshot per object, each retaining its correct source object-type icon/label in the Snapshots history grid -- verify via .mstrd-ObjectTypeIcon span[role=img] aria-label ("Report"|"Dashboard"|"Document"), not just Name/Content text match, since text alone doesn't prove type-correctness.
+
+```text
+document.querySelectorAll('[role=row]')[i].querySelectorAll('[role=gridcell]')[1].querySelector('.mstrd-ObjectTypeIcon [role=img]').getAttribute('aria-label')  // 'Report' | 'Dashboard' | 'Document'
+```
+
+Evidence: In Library Recents multi-select mode, selected DOC_BaseReport (RSD document, FF5DF31F...), DSH_BasicGrid (dashboard, F8D85E4B...), and BaseReport (report, A74B3E90...) via .mstrd-DossierItem-selectionMask overlays, then clicked [data-feature-id="library-item-multi-select-bar-create-multi-snapshots"]. Toast sequence: 'Creating snapshots - 3 snapshots are being created in the background' then 'Snapshots ready - 3 snapshots are ready to view' (no partial-failure wording). Verified the Snapshots history treegrid top 3 rows (07/14/2026 2:15 PM) via eval: each row's Content-column .mstrd-ObjectTypeIcon has an aria-label matching its source type exactly -- BaseReport="Report", DOC_BaseReport="Document", DSH_BasicGrid="Dashboard" -- with Name==Content for all three and Status=Ready. No cross-type contamination (e.g. no report snapshot tagged Dashboard or vice versa).
+## Create Snapshot batch prompt dialogs render with a full-page dimming backdrop that likely intercepts clicks on the sidebar/tabs behind it -- do not attempt to navigate tabs (e.g. to check the Snapshots history grid) while a batch prompt dialog is open genuinely-unanswered, since an accidental backdrop click could dismiss/cancel the dialog and invalidate a timeout observation. Use only eval()/screenshot (no clicks/navigation) to observe state while intentionally leaving a prompt unanswered.
+
+```text
+playwright-cli --raw eval '() => { const dlg=[...document.querySelectorAll("[role=dialog]")].find(d=>d.offsetHeight>0); const notifs=[...document.querySelectorAll(".mstrd-Notification-description, .ant-notification-notice")].filter(e=>e.offsetHeight>0).map(e=>e.textContent.trim()); return JSON.stringify({dialogVisible: !!dlg, dialogTitle: dlg?(dlg.textContent||"").slice(0,60):null, notifs}); }'
+```
+
+Evidence: On Recents tab, multi-selected 'BaseReport' (non-prompted) + 'Prompt report for sales' (prompted) and clicked Create Snapshot ([data-feature-id="library-item-multi-select-bar-create-multi-snapshots"]). A 'Creating snapshots - 2 snapshots are being created in the background' toast fired immediately, and a real modal dialog titled 'Prompt for [Prompt report for sales]' opened with a dimming backdrop over the ENTIRE app (including the left sidebar tabs). Verified via eval: [role=dialog] offsetHeight>0.
 ## Topics
 
 - [lifecycle.md](./lifecycle.md) — **core lifecycle**: create (with-dataset / blank), add page, navigate pages, change visualization type, build a report-backed dataset, add data, Save As to a folder, prompt-on-first-run, and the toolbar/PV invariants.
