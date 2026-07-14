@@ -2,7 +2,7 @@
 // is the headless-safe default (grounding fact 11) — every test that doesn't
 // explicitly pre-seed a judge result runs under stub mode so no live judge call
 // is ever attempted here.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -64,7 +64,8 @@ describe('scoreGoldenOracle — stub mode (headless-safe default)', () => {
     expect(out.size).toEqual({ scenarioCount: 2, bytes: Buffer.byteLength(PLAN) })
     expect(out.recallManifestPath).toBe(join(runDir, 'eval', 'golden_oracle_recall_manifest.json'))
     expect(existsSync(out.recallManifestPath)).toBe(true)
-    expect(out.recall).toBeNull()
+    expect(out.recall.judge).toBeNull()
+    expect(out.recall.deterministic).toBe(0)
     expect(out.duplicateRate).toBeNull()
     expect(out.calibration).toBeNull()
     // Handoff 2: score record combines manifest fields (judge_model_id,
@@ -162,7 +163,7 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
     const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
 
     expect(out.leafCountMismatch).toBe(true)
-    expect(out.recall).toBeCloseTo(1 / goldenLeaves.length)
+    expect(out.recall.combined).toBeCloseTo(1 / goldenLeaves.length)
   })
 
   it('does not flag a mismatch when the judge returns a verdict for every golden leaf', async () => {
@@ -176,7 +177,7 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
     const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
 
     expect(out.leafCountMismatch).toBe(false)
-    expect(out.recall).toBe(0)
+    expect(out.recall.combined).toBe(0)
   })
 
   // AC 11: untrusted is sourced from the SEPARATE replay, not parsed.perLeaf.
@@ -207,7 +208,7 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
     expect(out.calibration.agreement).toBe(0)
     expect(out.calibration.trusted).toBe(false)
     expect(out.untrusted).toBe(true)
-    expect(out.recall).toBe(0) // main-recall result was valid + present, not pending
+    expect(out.recall.combined).toBe(0) // main-recall result was valid + present, not pending
   })
 
   it('trusts the bundle when the replay reproduces every union label (feature + rule-3)', async () => {
@@ -291,7 +292,7 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
 
   it('stays pending when manifest mode has no judge result written yet', async () => {
     const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
-    expect(out.recall).toBeNull()
+    expect(out.recall.judge).toBeNull()
     expect(out.calibration).toBeNull()
     expect(existsSync(out.recallManifestPath)).toBe(true)
   })
@@ -313,8 +314,208 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
     const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
 
     expect(out.leafCountMismatch).toBe(false)
-    expect(out.recall).toBeCloseTo(1 / goldenLeaves.length)
+    expect(out.recall.combined).toBeCloseTo(1 / goldenLeaves.length)
     expect(out.perLeaf[0].leaf).toBe(goldenLeaves[0])
+  })
+})
+
+describe('scoreGoldenOracle — split recall (item 004: AC6/7/8)', () => {
+  let runDir
+  let savedBridge
+  const ALL10 = 'Integer; Long; Float; Double; Big Decimal; Date; DateTime; Time; Text; HTML'
+  const ROWS_DECL = `        - Iterates: metric-data-type-rows = ${ALL10}`
+
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'golden-oracle-split-'))
+    savedBridge = process.env.LLM_GRADER_BRIDGE
+    delete process.env.LLM_GRADER_BRIDGE // manifest mode
+  })
+  afterEach(() => {
+    rmSync(runDir, { recursive: true, force: true })
+    if (savedBridge === undefined) delete process.env.LLM_GRADER_BRIDGE
+    else process.env.LLM_GRADER_BRIDGE = savedBridge
+  })
+
+  function seedResidualJudge(residualLeaves) {
+    const evalDir = join(runDir, 'eval')
+    mkdirSync(evalDir, { recursive: true })
+    writeFileSync(join(evalDir, 'golden_oracle_recall_result.json'),
+      JSON.stringify({
+        rubric_version: 'v3',
+        per_leaf: residualLeaves.map((leaf) => ({ leaf, verdict: 'missed', evidence: '' })),
+        dup_pairs: [],
+      }), 'utf8')
+  }
+
+  // The rubric's fixed "## Inputs" documentation (pre-existing, not an item-004
+  // addition) illustrates path-qualified DISTINCTNESS with the literal example
+  // "Sort Rows > metric data type > Integer" vs "Sort Columns > Sort by metric >
+  // metric data type > Integer" (goldenOracle.md line 11) — so a raw substring
+  // search over the WHOLE task can never assert this leaf's absence regardless of
+  // filtering. Scope the check to the actual {{golden_leaves}} JSON payload
+  // (the segment between "GOLDEN_LEAVES: " and " — each entry") instead.
+  function goldenLeavesInTask(task) {
+    const start = task.indexOf('GOLDEN_LEAVES: ') + 'GOLDEN_LEAVES: '.length
+    const end = task.indexOf(' — each entry', start)
+    return JSON.parse(task.slice(start, end))
+  }
+
+  // AC6: the judge gets residual only; perLeaf is the union; recall over full golden.
+  it('AC6: the recall manifest excludes deterministically credited leaves; perLeaf unions them back', async () => {
+    const goldenLeaves = await realGoldenLeaves()
+    const residual = goldenLeaves.filter((l) => !l.startsWith('Sort Rows > metric data type >'))
+    seedResidualJudge(residual)
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: ROWS_DECL, runDir })
+
+    expect(out.deterministicCredits).toHaveLength(10)
+    const task = JSON.parse(readFileSync(join(runDir, 'eval', 'golden_oracle_recall_manifest.json'), 'utf8'))
+      .requests[0].openclaw.args.task
+    const manifestGoldenLeaves = goldenLeavesInTask(task)
+    expect(manifestGoldenLeaves).not.toContain('Sort Rows > metric data type > Integer') // credited -> filtered out
+    expect(manifestGoldenLeaves).toContain('Sort Columns [F] > Sort by metric > metric data type > Integer') // residual kept
+    expect(out.perLeaf).toHaveLength(goldenLeaves.length) // 10 credits + 86 residual verdicts
+    expect(out.recall.total_golden_leaves).toBe(goldenLeaves.length)
+  })
+
+  // AC4 (wiring half): REPEATED_BRANCHES data list is carried, token never survives.
+  it('AC4: the recall manifest task carries the REPEATED_BRANCHES data list', async () => {
+    const goldenLeaves = await realGoldenLeaves()
+    seedResidualJudge(goldenLeaves)
+    await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+    const task = JSON.parse(readFileSync(join(runDir, 'eval', 'golden_oracle_recall_manifest.json'), 'utf8'))
+      .requests[0].openclaw.args.task
+    expect(task).toContain('REPEATED_BRANCHES:')
+    expect(task).toContain('metric data type')
+    expect(task).toContain('multi form')
+    expect(task).not.toContain('{{repeated_branches}}')
+  })
+
+  // AC7: split reporting + version bump; pending bundle populates deterministic only.
+  it('AC7: the completed bundle carries bundle_version 2, all 7 recall keys, and deterministicCredits[]', async () => {
+    const goldenLeaves = await realGoldenLeaves()
+    const residual = goldenLeaves.filter((l) => !l.startsWith('Sort Rows > metric data type >'))
+    seedResidualJudge(residual)
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: ROWS_DECL, runDir })
+
+    expect(out.bundle_version).toBe(2)
+    expect(Object.keys(out.recall).sort()).toEqual([
+      'combined', 'deterministic', 'deterministic_covered', 'judge', 'judge_covered', 'residual_count', 'total_golden_leaves',
+    ])
+    expect(out.recall.deterministic_covered).toBe(10)
+    expect(out.recall.judge_covered).toBe(0)
+    expect(out.recall.combined).toBeCloseTo(10 / goldenLeaves.length)
+    expect(Array.isArray(out.deterministicCredits)).toBe(true)
+    expect(out.deterministicCredits[0].credited_by).toBe('declaration-expansion')
+  })
+
+  it('AC7: the PENDING bundle populates recall.deterministic while judge/combined stay null', async () => {
+    const goldenLeaves = await realGoldenLeaves()
+    // no judge result seeded -> pending
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: ROWS_DECL, runDir })
+    expect(out.bundle_version).toBe(2)
+    expect(out.recall.deterministic_covered).toBe(10)
+    expect(out.recall.deterministic).toBeCloseTo(10 / goldenLeaves.length)
+    expect(out.recall.judge).toBeNull()
+    expect(out.recall.combined).toBeNull()
+    expect(out.deterministicCredits).toHaveLength(10)
+  })
+
+  // Fix round 1 finding 4: a malformed Iterates line must be accounted in the
+  // bundle (distinguishable from "no declarations") and warned about.
+  it('finding 4: malformed Iterates lines are recorded in the bundle and warned about', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const plan = `${ROWS_DECL}\n        - Iterates: metric-data-type-columns Integer` // near-miss: missing =
+      const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: plan, runDir }) // pending path
+      expect(out.iteratesAccounting).toEqual({
+        iterates_lines_seen: 2,
+        parsed: 1,
+        rejected: ['- Iterates: metric-data-type-columns Integer'],
+      })
+      expect(out.recall.deterministic_covered).toBe(10) // the well-formed line still credits
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('GOLDEN_ORACLE_REJECTED_ITERATES_LINES'))
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  // Fix round 1 finding 3: a stray judge verdict outside the residual manifest
+  // (e.g. the judge echoing the rubric's own Inputs example leaf) is dropped,
+  // recorded in the bundle, warned about, and never double-counts in combined.
+  it('finding 3: a stray out-of-residual judge verdict is dropped, recorded, and never double-counts', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const goldenLeaves = await realGoldenLeaves()
+      const residual = goldenLeaves.filter((l) => !l.startsWith('Sort Rows > metric data type >'))
+      const evalDir = join(runDir, 'eval')
+      mkdirSync(evalDir, { recursive: true })
+      writeFileSync(join(evalDir, 'golden_oracle_recall_result.json'), JSON.stringify({
+        rubric_version: 'v3',
+        per_leaf: [
+          ...residual.map((leaf) => ({ leaf, verdict: 'missed', evidence: '' })),
+          // credited by ROWS_DECL -> excluded from the residual -> stray echo
+          { leaf: 'Sort Rows > metric data type > Integer', verdict: 'covered', evidence: 'stray echo of the rubric example' },
+        ],
+        dup_pairs: [],
+      }), 'utf8')
+
+      const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: ROWS_DECL, runDir })
+
+      expect(out.recall.deterministic_covered).toBe(10)
+      expect(out.recall.judge_covered).toBe(0) // the stray covered verdict must NOT count
+      expect(out.recall.combined).toBeCloseTo(10 / goldenLeaves.length)
+      expect(out.droppedJudgeVerdicts).toEqual({ count: 1, leaves: ['Sort Rows > metric data type > Integer'] })
+      expect(out.perLeaf).toHaveLength(goldenLeaves.length) // no double-count in the union
+      expect(out.leafCountMismatch).toBe(false) // kept verdicts === residual count
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('GOLDEN_ORACLE_OUT_OF_RESIDUAL_VERDICTS'))
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
+  // Fix round 1 finding 1: leafCountMismatch is surfaced loudly (console.error),
+  // not just written into the bundle.
+  it('surfaces leafCountMismatch via console.error when the judge under-returns (finding 1)', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const goldenLeaves = await realGoldenLeaves()
+      seedResidualJudge(goldenLeaves.slice(1)) // zero-credit plan; judge omits one residual leaf
+      const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+      expect(out.leafCountMismatch).toBe(true)
+      expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('GOLDEN_ORACLE_LEAF_COUNT_MISMATCH'))
+    } finally {
+      errSpy.mockRestore()
+    }
+  })
+
+  // AC8: backward compatibility — zero-credit plan reproduces the pre-004 judge-only
+  // number as recall.combined and sends a byte-identical full-golden manifest.
+  it('AC8: a zero-Iterates/zero-header plan reproduces the pre-004 scalar recall and a full-golden manifest', async () => {
+    const goldenLeaves = await realGoldenLeaves()
+    const evalDir = join(runDir, 'eval')
+    mkdirSync(evalDir, { recursive: true })
+    // 3 covered over the FULL golden -> pre-004 scalar recall would be 3/96.
+    writeFileSync(join(evalDir, 'golden_oracle_recall_result.json'), JSON.stringify({
+      rubric_version: 'v3',
+      per_leaf: goldenLeaves.map((leaf, i) => (i < 3
+        ? { leaf, verdict: 'covered', evidence: 'judge quote' }
+        : { leaf, verdict: 'missed', evidence: '' })),
+      dup_pairs: [],
+    }), 'utf8')
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.deterministicCredits).toEqual([])
+    expect(out.recall.deterministic).toBe(0)
+    expect(out.recall.combined).toBeCloseTo(3 / goldenLeaves.length)
+    expect(out.recall.combined).toBe(out.recall.judge) // no deterministic leg -> combined === judge
+    expect(out.leafCountMismatch).toBe(false)          // residual === full golden, 96 verdicts
+    // {{golden_leaves}} byte-identical: the residual serialization equals the full golden's.
+    const task = JSON.parse(readFileSync(join(evalDir, 'golden_oracle_recall_manifest.json'), 'utf8'))
+      .requests[0].openclaw.args.task
+    expect(task).toContain(JSON.stringify(goldenLeaves))
   })
 })
 
@@ -374,7 +575,7 @@ describe('run-eval.mjs --golden-oracle <KEY> CLI entry point', () => {
     expect(existsSync(outPath)).toBe(true)
     const written = JSON.parse(readFileSync(outPath, 'utf8'))
     expect(written.size.scenarioCount).toBe(2)
-    expect(written.recall).toBeNull()
+    expect(written.recall.judge).toBeNull()
     expect(written.rubric_version).toBe('v3')
   })
 

@@ -72,11 +72,13 @@ export function classifyFeatureType({ invocationDeclaration, parityMapEntry, typ
 }
 
 // Pure: accrete one feature's resolution into the parity-map document
-// (immutable — never mutates `map`). This accretion (spec §2, §8.1) is what
-// makes a T3 answer today a T1 auto-decide tomorrow: existing entries for
-// other features are always preserved via the spread, never wholesale
-// rewritten.
+// (immutable — never mutates `map`). Merges the incoming entry OVER the existing
+// one (ADR 0019), so a finalize re-persist of just {feature_type, legacy_reference}
+// never drops hand-authored additive fields (capability_matrix, sources). T0 still
+// overrides feature_type/legacy_reference because they are always present in the
+// incoming entry. Other features' entries are always preserved via the spread.
 export function upsertParityMap(map, featureKey, entry) {
   const features = { ...((map && map.features) || {}) }
-  return { ...(map || {}), features: { ...features, [featureKey]: entry } }
+  const existing = features[featureKey] || {}
+  return { ...(map || {}), features: { ...features, [featureKey]: { ...existing, ...entry } } }
 }

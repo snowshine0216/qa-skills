@@ -64,6 +64,13 @@ describe('buildCalibrationReplayManifest', () => {
     expect(rule3Task).toContain('- Iterates: chart-type = Bar; Line; Pie')
     expect(rule3Task).toContain('Chart Rendering > chart type > Bar')
 
+    // RD-Q3: the rubric permanently gains {{repeated_branches}}; the replay
+    // fillRubric defaults it to [] (a semantic no-op the judge reads as "no
+    // binding constraints supplied"), and the token never survives unreplaced.
+    expect(featureTask).toContain('REPEATED_BRANCHES: []')
+    expect(featureTask).not.toContain('{{repeated_branches}}')
+    expect(rule3Task).toContain('REPEATED_BRANCHES: []')
+
     expect(manifest.requests[0].openclaw.args.output_file).toBe(replay.requests[0].outputFile)
   })
 

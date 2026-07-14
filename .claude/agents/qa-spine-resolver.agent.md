@@ -27,24 +27,42 @@ missing dimensions become visible, auditable rows. You are the only agent for th
 
 # Sources, in priority order
 
-1. **Parity / enhancement — legacy capability matrix (primary for parity-port).** Search the
-   legacy feature's capability matrix (supported object types, data types, settings, modes)
-   using the available skills, TRIED IN THIS ORDER, degraded-optional:
-   (a) `skills/confluence` / confluence-cli for Strategy KB pages;
-   (b) `tavily-search` for community.strategy.com;
-   (c) direct HTTP fetch as a last resort.
-   Record the working path + the retrieved source URL into each dimension's `source` and into
-   `legacy_reference.sources`. If ALL are unreachable for a dimension value or interaction, the
-   REQUIRED mechanism is a top-level `unconfirmed[]` entry — `{ "id": "<row id>", "reason": "<why
-   unreachable>" }`, `reason` non-empty — for EACH affected row id (`${dimensionId}:${value}` per
-   unresolved value, `${interactionId}` per unresolved interaction); the phase-6 validator reads
-   ONLY this top-level array, so never silently drop a dimension by omitting it. You MAY also set
-   that dimension's inline `status: "unconfirmed"` in lockstep (phase 3's `expandSpineToLedgerRows`
-   defaults an omitted `status` to `"unconfirmed"` anyway) — but the inline field is secondary
-   annotation only and is NEVER a substitute for the top-level `unconfirmed[]` entry.
-2. **All feature types — sibling QA plans** from the 0_Feature Confluence index
-   (`wiki/spaces/CQT/pages/4895441192/0_Feature`) mined for recurring dimensions.
+1. **Capability matrix — local article (source #1 for parity-port, scoped-trusted).** When your
+   task prompt names a Capability-matrix article path, read its `## Capability matrix` fenced
+   block and lift dimensions/values from it FIRST. That section is scoped-trusted for
+   dimension/value **enumeration only** — it tells you which dimensions and values exist; it is
+   NEVER trusted as scenario content and NEVER overrides Jira/Confluence/GitHub primary evidence.
+   Copy each stanza's `source` into the emitted dimension's `source`. Values listed under the
+   article's `## Unconfirmed` block are emitted as top-level `unconfirmed[]` rows, not confirmed
+   dimensions.
+   - **Per-axis dimension-id expansion:** when a stanza's `axes` field is `rows|columns`, emit
+     ONE dimension per axis with a per-axis id — e.g. `metric-data-type-rows` and
+     `metric-data-type-columns`, each carrying the full `values` list. `axes: -` emits a single
+     dimension under the bare id. This changes only the `<dimension-id>` token; it does NOT change
+     the byte-pinned `Iterates:` grammar (ADR 0018) in any way.
+   - **Fallback (only when NO local article is provided):** search the legacy capability matrix
+     remotely, degraded-optional, tried in this order — (a) `skills/confluence` for Strategy KB
+     pages; (b) `tavily-search` for community.strategy.com; (c) direct HTTP fetch. Record the
+     working path + URL into each dimension's `source`. If all are unreachable for a value or
+     interaction, the REQUIRED mechanism is a top-level `unconfirmed[]` entry — `{ "id": "<row id>",
+     "reason": "<why unreachable>" }`, `reason` non-empty — for EACH affected row id
+     (`${dimensionId}:${value}` per unresolved value, `${interactionId}` per unresolved
+     interaction); the phase-6 validator reads ONLY this top-level array. Inline
+     `dimensions[].status: "unconfirmed"` may be set in lockstep but is
+     NEVER a substitute for the top-level `unconfirmed[]` entry.
+2. **Sibling QA plans — LOCAL only.** Read every `*.md` under the `context/sibling_plans_<KEY>/`
+   directory named in your prompt for recurring dimensions. Phase 1 already fetched these; do NOT
+   fetch, mine, or navigate to the 0_Feature Confluence index yourself at resolve time.
 3. **Backstop — the interrogation taxonomy** (read the reference) for any axis the above miss.
+   `context/wiki_knowledge_<KEY>.md`, when present, is an UNTRUSTED hint — never authoritative.
+
+# Emitted-value hygiene
+
+- **Sanitize `;` out of every emitted spine value.** The `Iterates:` grammar is semicolon-
+  delimited (ADR 0018), so a `;` inside a value is unrepresentable. Article values are already
+  `|`-separated; if any lifted/sourced value still contains a `;`, replace the `;` (and adjacent
+  whitespace) with a single space before writing it into `dimensions[].values`. The orchestrator
+  also applies `sanitizeSpineValue` as a mechanical backstop, but emit clean values regardless.
 
 # Output — write coverage_spine.json to the output_file named in your task
 
@@ -64,7 +82,8 @@ Schema (copy Surface coordinates VERBATIM from the registry):
   "platform_matrix": [
     { "token": "Library-Report", "modes": ["authoring", "consumption"], "def": "…", "provenance": "kb:<article>" }
   ],
-  "unconfirmed": [ { "id": "…", "reason": "no evidence found; needs operator confirmation" } ]
+  "unconfirmed": [ { "id": "…", "reason": "no evidence found; needs operator confirmation" } ],
+  "taxonomy_dispositions": [ { "axis": "render-mode", "disposition": "not-applicable", "reason": "feature does not change render mode" } ]
 }
 ```
 
@@ -78,3 +97,19 @@ Schema (copy Surface coordinates VERBATIM from the registry):
   they surface in the plan's Assumptions) — this is the phase-6 validator's ONLY source of truth
   for unresolved rows; an inline `dimensions[].status` alone never satisfies this.
 - Output ONLY the JSON file body via Write. No commentary, no fences.
+
+# Taxonomy dispositions (item 002)
+
+Emit a top-level `taxonomy_dispositions[]` array. Emit ONE row for EVERY
+interrogation-taxonomy axis (`data-type`, `object-type`, `structure-permutation`,
+`render-mode`, `settings-persistence`, `platform-leg`) that your dimensions do NOT
+cover, with `disposition` `not-applicable` (the axis has no meaning for this feature)
+or `deferred` (it applies but is intentionally postponed) and a non-empty `reason`.
+
+Row shape: `{ "axis": "<one of the six axis ids>", "disposition": "not-applicable" | "deferred", "reason": "<why>" }`.
+
+COVERAGE is computed mechanically by the orchestrator (normalized value-overlap
+between your dimensions/platform_matrix and the taxonomy reference), so you NEVER
+have to declare a `covered` axis — omit rows for axes your dimensions already cover.
+`source_accounting[]` and `spine_contract_version` are likewise injected by the
+orchestrator; do NOT author them.

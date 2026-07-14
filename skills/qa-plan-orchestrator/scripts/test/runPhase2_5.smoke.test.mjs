@@ -41,6 +41,15 @@ describe('phase2_5 (subprocess smoke)', () => {
       feature_key: 'BCIN-P25-2',
       dimensions: [],
       platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+      taxonomy_dispositions: [
+        { axis: 'data-type', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'structure-permutation', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'render-mode', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'platform-leg', disposition: 'not-applicable', reason: 'fixture' },
+      ],
+      unconfirmed: [{ id: 'parity-gap', reason: 'no capability evidence for this fixture' }],
       operator_overrides: { added: [], excluded: [] },
     }))
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', 'BCIN-P25-2', runDir], {
@@ -50,9 +59,13 @@ describe('phase2_5 (subprocess smoke)', () => {
     })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/PHASE_2_5_COMPLETE/)
+    // Criterion 10 (subprocess): the parity-evidence gate prints loudly on stderr.
+    expect(res.stderr).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(task.feature_type).toBe('parity-port')
     const spine = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
     expect(spine.operator_overrides).toEqual({ added: [], excluded: [] })
+    expect(spine.spine_contract_version).toBe(2)
+    expect(spine.source_accounting.map((e) => e.source).sort()).toEqual(['capability_matrix', 'sibling_plans', 'taxonomy_backstop'])
   })
 })

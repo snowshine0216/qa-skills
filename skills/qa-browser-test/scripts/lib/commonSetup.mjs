@@ -9,8 +9,20 @@
 // reference — no silent degrade: an unknown ref keeps its step verbatim and
 // returns a visible warning.
 
+// Ship-review finding (item 005, parity-recall-fix): qa-plan-orchestrator's exhaustive-mode
+// phase4a shard prompt (phaseDescriptions/phase4aExhaustive.mjs's shardCommonSetupPrefix) went on
+// to generate shard-unique ids like `CS-p1-1` / `CS-su-p1-1` — a prefix segment PLUS a block
+// number, not the single flat number this grammar originally assumed — without this consumer's
+// regex being updated in step. The two-part `CS-\d+` id match silently failed to recognize these
+// blocks/refs at all (not even as an "unknown ref" warning — the ref regex simply didn't match, so
+// the reference text passed through completely unrecognized), so any exhaustive-mode plan's
+// Common Setup blocks and references (confirmed live in BCIN-8337's shipped qa_plan_final.md)
+// would silently fail to resolve at execution time. The id grammar now accepts one or more
+// hyphen-joined alphanumeric segments after `CS-` (`CS-1`, `CS-p1-1`, `CS-su-p1-1`, ...) — the
+// producer and consumer share one grammar again.
+const CS_ID_RE = 'CS-[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*'
 const CS_HEADING_RE = /^##\s+Common Setup\s*$/
-const CS_ENTRY_RE = /^###\s+(CS-\d+)\s*$/
+const CS_ENTRY_RE = new RegExp(`^###\\s+(${CS_ID_RE})\\s*$`)
 // CS-N step bullets MUST be indented (>=1 leading space). Real qa_plan_final.md
 // documents have no heading between Pre-Requisites content and the flush-left
 // category tree ("- EndToEnd", ...) that follows it — a flush-left bullet is
@@ -19,7 +31,7 @@ const CS_ENTRY_RE = /^###\s+(CS-\d+)\s*$/
 const CS_STEP_RE = /^\s+[-*]\s+(.+)$/
 const SECTION_HEADING_RE = /^##\s+\S/
 const TOP_LEVEL_BULLET_RE = /^[-*]\s+/
-const CS_REF_RE = /^From Common Setup (CS-\d+)\s*(.*)$/
+const CS_REF_RE = new RegExp(`^From Common Setup (${CS_ID_RE})\\s*(.*)$`)
 const TRAILING_PREFIX_RE = /^,\s*/
 
 // Pure: true once we've left the Common Setup block — either another H1/H2

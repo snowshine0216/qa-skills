@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { validateVocabulary, validateSpineCoverage, SPINE_DISPOSITION_KEYS } from '../lib/spineCoverageValidator.mjs'
+import { validateVocabulary, validateSpineCoverage, augmentSpineMappingFromDraft, SPINE_DISPOSITION_KEYS } from '../lib/spineCoverageValidator.mjs'
 
 const platformMatrix = [
   { token: 'Library-Report', modes: ['authoring', 'consumption'], def: '…' },
@@ -118,6 +118,68 @@ describe('validateSpineCoverage', () => {
   })
 })
 
+describe('validateSpineCoverage — platform-leg primary surface covered via Applies-to (item 005 seventh defect)', () => {
+  // The primary platform surface is covered by every scenario's `Applies to:` line (parsed into
+  // scenario.matrix), never by an explicit `Iterates:` and never named in a title/step. The prior
+  // shortcut checked `appliesToBlob.includes("platform-leg:Library-Report")` against a blob of
+  // `surface/mode` tokens — which never matches — so the primary surface was falsely flagged
+  // uncovered once the draft was clean enough not to mis-parse a bare Applies-to line as a title.
+  it('covers a platform-leg value proven only by a scenario that Applies-to that surface (no iteration, no title mention, no mapping)', () => {
+    const spine = {
+      platform_matrix: [{ token: 'Library-Report', modes: ['authoring', 'consumption'] }],
+      dimensions: [{ id: 'platform-leg', values: ['Library-Report'] }],
+      interactions: [],
+    }
+    const scenarios = [
+      { title: 'Column-axis metric sort reorders columns ascending', steps: [], matrix: [{ surface: 'Library-Report', mode: 'authoring' }], iterates: [] },
+    ]
+    const r = validateSpineCoverage(spine, scenarios, {})
+    expect(r.failures).toEqual([])
+    expect(r.ok).toBe(true)
+  })
+
+  it('still reports a platform-leg value that is neither applied-to, iterated, mapped, nor disposed', () => {
+    const spine = {
+      platform_matrix: [{ token: 'Library-Report', modes: ['authoring'] }, { token: 'BI-Web-Report', modes: ['consumption'] }],
+      dimensions: [{ id: 'platform-leg', values: ['Library-Report', 'BI-Web-Report'] }],
+      interactions: [],
+    }
+    const scenarios = [
+      { title: 'x', steps: [], matrix: [{ surface: 'Library-Report', mode: 'authoring' }], iterates: [] },
+    ]
+    const r = validateSpineCoverage(spine, scenarios, {})
+    expect(r.failures.some((f) => f.includes('platform-leg:Library-Report'))).toBe(false)
+    expect(r.failures.some((f) => f.includes('platform-leg:BI-Web-Report'))).toBe(true)
+  })
+
+  it('does NOT falsely cover a non-platform value that is only a substring of a surface token (exact token match required)', () => {
+    const spine = {
+      platform_matrix: [{ token: 'BI-Web-Report', modes: ['consumption'] }],
+      dimensions: [{ id: 'axis-label', values: ['Web'] }],
+      interactions: [],
+    }
+    const scenarios = [{ title: 'x', steps: [], matrix: [{ surface: 'BI-Web-Report', mode: 'consumption' }], iterates: [] }]
+    const r = validateSpineCoverage(spine, scenarios, {})
+    expect(r.failures.some((f) => f.includes('axis-label:Web'))).toBe(true)
+  })
+
+  // Ship-review finding (both pre-landing reviewers + the drift check independently flagged this):
+  // the Applies-to skip must be scoped to the platform-leg dimension. Without scoping, an unrelated
+  // dimension whose VALUE happens to exactly equal a surface token string would be falsely treated
+  // as covered, even though nothing in the draft actually iterates/proves that dimension's value —
+  // it would just coincidentally collide with a platform surface name.
+  it('does NOT falsely cover a non-platform-leg dimension value that exactly matches a surface token (dimension-scoped, not global)', () => {
+    const spine = {
+      platform_matrix: [{ token: 'Workstation', modes: ['authoring'] }],
+      dimensions: [{ id: 'object-type', values: ['Workstation'] }],
+      interactions: [],
+    }
+    const scenarios = [{ title: 'x', steps: [], matrix: [{ surface: 'Workstation', mode: 'authoring' }], iterates: [] }]
+    const r = validateSpineCoverage(spine, scenarios, {})
+    expect(r.failures.some((f) => f.includes('object-type:Workstation'))).toBe(true)
+  })
+})
+
 describe('validateSpineCoverage — per-value proof (item 003, ADR 0018)', () => {
   const spine = { dimensions: [{ id: 'object-type', values: ['Metric', 'Attribute'] }], interactions: [{ id: 'subtotal-x-hierarchy' }] }
 
@@ -191,5 +253,122 @@ describe('validateSpineCoverage — per-value proof (item 003, ADR 0018)', () =>
     const mapping = { 'object-type:Metric': 'Sort duplicate', 'object-type:Attribute': 'x', 'subtotal-x-hierarchy': 'Sort duplicate' }
     const withDisp = { ...spine, 'out-of-scope': [{ id: 'object-type:Attribute', reason: 'not needed' }] }
     expect(validateSpineCoverage(withDisp, scenarios, mapping).ok).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Item 005 (fourth live defect, BCIN-8337): in EXHAUSTIVE mode the ledger's
+// Scenario Mapping Table is authored in phase 3, BEFORE phase 4a births the
+// per-value scenarios — so `<dim>:<value>` rows carry the phase-3 seed
+// placeholder (title === id, toLedgerCandidate in runPhase.mjs) that resolves
+// to no live scenario, and validateSpineCoverage fails "no scenario mapping"
+// even though the draft carries exact Iterates proof. augmentSpineMappingFrom-
+// Draft mechanically derives `<dim>:<value> -> <scenario title>` entries from
+// the draft's own scenarios (iterates naming the value, else value verbatim in
+// a scenario TITLE per the enumerated-proof rule — never step text). A ledger
+// entry that resolves to a live scenario keeps precedence; only ABSENT ids and
+// DANGLING entries (title matches no live scenario — the stale indirection
+// exhaustive mode invalidates) are filled. validateSpineCoverage itself is
+// unchanged — the per-value proof still requires iterate/name, so deriving the
+// mapping from the same draft doesn't weaken proof.
+// ---------------------------------------------------------------------------
+
+describe('augmentSpineMappingFromDraft (item 005 — exhaustive-mode mapping augmentation)', () => {
+  // The live 6-row failure shape: platform-leg proven by a g5 merge-survivor's
+  // multi-value Iterates + an old-Web candidate named in its title; settings-
+  // persistence x3 proven by per-value Iterates. All six ledger entries are
+  // phase-3 placeholders (title === id) that resolve to no live scenario.
+  const liveSpine = {
+    dimensions: [
+      { id: 'platform-leg', values: ['Workstation', 'Developer', 'old-Web'] },
+      { id: 'settings-persistence', values: ['default setting', 'changed setting persisted across reopen', 'checkbox default/persistence'] },
+    ],
+    interactions: [],
+  }
+  const liveScenarios = [
+    { title: 'Advanced sort parity across desktop clients', steps: [{ action: 'sort', expected: 'ok' }], matrix: [], iterates: [{ dimension: 'platform-leg', values: ['Workstation', 'Developer'] }] },
+    { title: 'Advanced sort on old-Web report grid', steps: [{ action: 'sort', expected: 'ok' }], matrix: [], iterates: [] },
+    { title: 'Persistence — default setting', steps: [{ action: 'open', expected: 'ok' }], matrix: [], iterates: [{ dimension: 'settings-persistence', values: ['default setting'] }] },
+    { title: 'Persistence — changed setting', steps: [{ action: 'change+reopen', expected: 'ok' }], matrix: [], iterates: [{ dimension: 'settings-persistence', values: ['changed setting persisted across reopen'] }] },
+    { title: 'Persistence — checkbox', steps: [{ action: 'toggle', expected: 'ok' }], matrix: [], iterates: [{ dimension: 'settings-persistence', values: ['checkbox default/persistence'] }] },
+  ]
+  const placeholderMapping = Object.fromEntries(
+    liveSpine.dimensions.flatMap((d) => d.values.map((v) => [`${d.id}:${v}`, `${d.id}:${v}`])),
+  )
+
+  it('REPRODUCES the live failure: placeholder mapping fails all 6 rows despite exact Iterates/title proof in the draft', () => {
+    const r = validateSpineCoverage(liveSpine, liveScenarios, placeholderMapping)
+    expect(r.ok).toBe(false)
+    expect(r.failures.length).toBe(6)
+    expect(r.failures.join(' ')).toMatch(/platform-leg:old-Web/)
+    expect(r.failures.join(' ')).toMatch(/settings-persistence:default setting/)
+  })
+
+  it('FIXES the live failure: the augmented mapping passes validateSpineCoverage (validator itself unchanged)', () => {
+    const augmented = augmentSpineMappingFromDraft(liveSpine, liveScenarios, placeholderMapping)
+    expect(validateSpineCoverage(liveSpine, liveScenarios, augmented).ok).toBe(true)
+  })
+
+  it('derives from iterates naming the value, and from value-verbatim-in-TITLE (enumerated-proof rule)', () => {
+    const augmented = augmentSpineMappingFromDraft(liveSpine, liveScenarios, {})
+    expect(augmented['platform-leg:Workstation']).toBe('Advanced sort parity across desktop clients')
+    expect(augmented['platform-leg:Developer']).toBe('Advanced sort parity across desktop clients')
+    expect(augmented['platform-leg:old-Web']).toBe('Advanced sort on old-Web report grid')   // title-verbatim
+    expect(augmented['settings-persistence:default setting']).toBe('Persistence — default setting')
+  })
+
+  it('LEDGER precedence: an entry resolving to a live scenario is kept, even when another scenario also iterates the value', () => {
+    const spine = { dimensions: [{ id: 'd', values: ['V1'] }], interactions: [] }
+    const scenarios = [
+      { title: 'Curated ledger scenario', steps: [], matrix: [], iterates: [{ dimension: 'd', values: ['V1'] }] },
+      { title: 'Other deriving scenario', steps: [], matrix: [], iterates: [{ dimension: 'd', values: ['V1'] }] },
+    ]
+    const augmented = augmentSpineMappingFromDraft(spine, scenarios, { 'd:V1': 'Curated ledger scenario' })
+    expect(augmented['d:V1']).toBe('Curated ledger scenario')
+  })
+
+  it('keeps a LIVE-but-unproving ledger mapping (surfaces as "mapped but not proven", never silently patched)', () => {
+    const spine = { dimensions: [{ id: 'd', values: ['V1'] }], interactions: [] }
+    const scenarios = [
+      { title: 'Live but wrong', steps: [], matrix: [], iterates: [] },              // live title, proves nothing
+      { title: 'Proving scenario', steps: [], matrix: [], iterates: [{ dimension: 'd', values: ['V1'] }] },
+    ]
+    const augmented = augmentSpineMappingFromDraft(spine, scenarios, { 'd:V1': 'Live but wrong' })
+    expect(augmented['d:V1']).toBe('Live but wrong')
+    const r = validateSpineCoverage(spine, scenarios, augmented)
+    expect(r.ok).toBe(false)
+    expect(r.failures.join(' ')).toMatch(/neither names nor iterates/)
+  })
+
+  it('adds an entry for an id the ledger mapping is MISSING entirely', () => {
+    const spine = { dimensions: [{ id: 'd', values: ['V1'] }], interactions: [] }
+    const scenarios = [{ title: 'Proving scenario', steps: [], matrix: [], iterates: [{ dimension: 'd', values: ['V1'] }] }]
+    const augmented = augmentSpineMappingFromDraft(spine, scenarios, {})
+    expect(augmented['d:V1']).toBe('Proving scenario')
+  })
+
+  it('does NOT derive from step text (title/iterates only) — an unprovable row stays uncovered', () => {
+    const spine = { dimensions: [{ id: 'd', values: ['V1'] }], interactions: [] }
+    const scenarios = [{ title: 'Unrelated title', steps: [{ action: 'mentions V1 in a step only', expected: 'ok' }], matrix: [], iterates: [] }]
+    const augmented = augmentSpineMappingFromDraft(spine, scenarios, {})
+    expect(augmented['d:V1']).toBeUndefined()
+    expect(validateSpineCoverage(spine, scenarios, augmented).ok).toBe(false)
+  })
+
+  it('never mutates the input mapping (returns a new object)', () => {
+    const spine = { dimensions: [{ id: 'd', values: ['V1'] }], interactions: [] }
+    const scenarios = [{ title: 'Proving scenario', steps: [], matrix: [], iterates: [{ dimension: 'd', values: ['V1'] }] }]
+    const input = Object.freeze({ 'other:id': 'kept' })
+    const augmented = augmentSpineMappingFromDraft(spine, scenarios, input)
+    expect(input['d:V1']).toBeUndefined()
+    expect(augmented['d:V1']).toBe('Proving scenario')
+    expect(augmented['other:id']).toBe('kept')
+  })
+
+  it('leaves interaction rows untouched (mapping-presence semantics, no per-value derivation)', () => {
+    const spine = { dimensions: [], interactions: [{ id: 'subtotal-x-hierarchy' }] }
+    const scenarios = [{ title: 'subtotal-x-hierarchy exerciser', steps: [], matrix: [], iterates: [] }]
+    const augmented = augmentSpineMappingFromDraft(spine, scenarios, {})
+    expect(augmented['subtotal-x-hierarchy']).toBeUndefined()
   })
 })

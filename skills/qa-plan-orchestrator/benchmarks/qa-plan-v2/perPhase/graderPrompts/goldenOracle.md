@@ -14,6 +14,7 @@ Return STRICT JSON only.
   rendered string, not commentary — match it byte-for-byte, do not strip it.
 - PLAN: {{artifact_content}}
 - DUP_CANDIDATES (overlapRatio-prefiltered pairs): {{dup_candidates}}
+- REPEATED_BRANCHES: {{repeated_branches}} — precomputed sibling-repeated sub-branch names (the Rule 2 binding constraints), supplied as data so you need not infer them
 
 ## Task
 1. Spine-dimension recall: for EACH golden leaf, decide `covered` or `missed` by the

@@ -29,6 +29,7 @@ Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases
 | 2 | Artifact Index | Build artifact lookup table from context directory |
 | 3 | Coverage Mapping | Generate coverage ledger from evidence artifacts |
 | 4a | Subcategory Draft | Produce subcategory-only QA plan draft |
+| 4c | Compress (exhaustive draft only) | Mechanically group same-behavior exhaustive-4a candidates and merge them via the `qa-compress` agent; audited, flag-gated (`FQPO_EXHAUSTIVE_DRAFT=1`), runs between 4a and 4b |
 | 4b | Top-Category Draft | Group Phase 4a output into canonical top-layer labels |
 | 5a | Review & Refactor | Audit context artifacts, refactor draft, produce review notes |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
@@ -174,6 +175,32 @@ See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
 for the full marker/flow detail (tiered access, login-wall predicates, capture
 sequence, and the `--refine` leg).
 
+## Routing gate (G4)
+
+Phase 2.5 gates the coverage-spine resolver dispatch behind a parity-signal
+check — no feature ever gets routed as a silent, unverified guess when the
+evidence hints it is actually a parity-port of a legacy surface. One of two
+outcomes follows, both visible — **there is no silent misroute**:
+
+- **Routing confirmed (T0/T1/T2)**, or **no parity signal in the evidence** —
+  Phase 2.5 proceeds to dispatch the spine resolver normally.
+- **Routing is an unconfirmed T3 guess AND parity signals** (`parity`, `port`,
+  `replicat*`, `developer`, `workstation`, `old-web`, `legacy`) **appear in the
+  feature evidence** — the run halts with `HALT_ROUTING_UNCONFIRMED` (exit code
+  **5**, distinct from exit 3's `HALT_UX_PREFLIGHT` and exit 4's parse-lint
+  halt) and prints remediation: re-run with `--feature-type "parity of
+  <surface>"` (or export `FQPO_FEATURE_TYPE`), then re-run with `--resume`. The
+  operator's answer is persisted to `references/parity-map.json` at finalize,
+  so a given feature is asked **at most once ever** — the next run finds a T1
+  entry and never halts again.
+
+`--refine` re-entry into an **already-finalized** plan (`task.return_to_phase
+=== 'phase2_5'` bypassing the phase-completeness short-circuit) is the one
+exception: hard-halting a plan that is already done elsewhere in the pipeline
+would be disruptive, so the gate degrades to a loud `console.warn` instead of
+`process.exit(5)` in that case only. A fresh (never-finalized) run always
+halts as above.
+
 ## Wiki Knowledge Integration (bidirectional)
 
 The orchestrator reads from and writes to the `strategy-knowledge` wiki. See
@@ -264,6 +291,21 @@ Phase 4.5 (cross-functional audit) runs by default for every QA plan run:
 Each enabled run writes the debug artifact `xf_feature_keyword_bag.json` to
 the run directory, listing the per-source character counts and token counts
 that fed the deterministic token-bag retrieval.
+
+## Exhaustive Draft Mode (`FQPO_EXHAUSTIVE_DRAFT`)
+
+- **Default off.** Unset / empty / any value other than `1` runs the legacy `4a → 4b → 4.5 → 5a → 5b → 6`
+  pipeline, byte-for-byte identical to pre-003.
+- **`FQPO_EXHAUSTIVE_DRAFT=1`** inverts phase 4: 4a drafts one candidate per spine value (sharded by
+  coverage-ledger section, no priority-budget suppressor), a new **phase 4c** mechanically compresses
+  same-behavior candidates (audited — nothing is dropped, only merged or moved out-of-scope), and the
+  priority budget becomes post-compress diagnostic telemetry (`task.priority_budget_diagnostic`). The
+  9-lens coverage-completeness audit is always blocking on this path.
+- **Exit codes / signals** are unchanged: `SPAWN_MANIFEST:` on dispatch (relayed by `run.sh`),
+  `PHASE_4C_COMPLETE` on success, `HALT_PHASE4A_SHARD_COLLISION` / `HALT_PHASE4C_SURVIVOR_NOT_FOUND` /
+  `PHASE_4C_INVALID_DISPOSITION` on the corresponding fatal conditions. Attempts cap
+  `FQPO_PHASE_MAX_ATTEMPTS=5` applies per phase; sharded 4a and per-group 4c each count one
+  phase-level attempt. See `docs/adr/0021-generate-all-then-compress-pipeline-inversion.md`.
 
 ## Required Environment Variables
 

@@ -62,3 +62,33 @@ describe('qa-plan-orchestrator SKILL.md – Pre-flight section', () => {
   })
 
 })
+
+// Fix round 1, Finding 8: exit code 5 + the manual-resume handshake for the G4
+// routing gate was undocumented in SKILL.md — mirror how HALT_UX_PREFLIGHT
+// (exit 3) is documented above.
+describe('qa-plan-orchestrator SKILL.md – Routing gate (G4) section', () => {
+  const content = readFileSync(SKILL_MD_PATH, 'utf8')
+
+  it('contains ## Routing gate (G4) heading', () => {
+    expect(content).toMatch(/^## Routing gate \(G4\)/m)
+  })
+
+  it('documents the HALT_ROUTING_UNCONFIRMED marker and its distinct exit code 5', () => {
+    expect(content).toContain('HALT_ROUTING_UNCONFIRMED')
+    expect(content).toMatch(/exit\s+code\s+\*\*5\*\*|exit 5/)
+  })
+
+  it('documents the --feature-type / FQPO_FEATURE_TYPE manual-resume handshake', () => {
+    expect(content).toContain('--feature-type')
+    expect(content).toContain('FQPO_FEATURE_TYPE')
+    expect(content).toContain('--resume')
+  })
+
+  it('documents the parity-map.json persistence that makes the ask a one-time cost', () => {
+    expect(content).toContain('parity-map.json')
+  })
+
+  it('documents the --refine re-entry bypass on an already-finalized plan', () => {
+    expect(content).toMatch(/already-finalized/)
+  })
+})

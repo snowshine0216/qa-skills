@@ -80,19 +80,36 @@ describe('parseJudgeVerdicts', () => {
 })
 
 describe('fillRubric', () => {
-  it('fills golden_leaves, artifact_content, and dup_candidates placeholders', () => {
-    const template = 'LEAVES: {{golden_leaves}}\nPLAN: {{artifact_content}}\nDUPS: {{dup_candidates}}'
+  it('fills golden_leaves, artifact_content, dup_candidates, and repeated_branches placeholders', () => {
+    const template = 'LEAVES: {{golden_leaves}}\nPLAN: {{artifact_content}}\nDUPS: {{dup_candidates}}\nREPEATED_BRANCHES: {{repeated_branches}}'
     const filled = fillRubric(template, {
       goldenLeaves: ['Integer', 'HTML'],
       planMarkdown: '* <P1> Sort integer metric',
       dupCandidates: [{ a: 'A', b: 'B', ratio: 0.8 }],
+      repeatedBranches: ['metric data type', 'multi form'],
     })
     expect(filled).toContain('Integer')
     expect(filled).toContain('* <P1> Sort integer metric')
     expect(filled).toContain('"ratio":0.8')
+    expect(filled).toContain('REPEATED_BRANCHES: ["metric data type","multi form"]')
     expect(filled).not.toContain('{{golden_leaves}}')
     expect(filled).not.toContain('{{artifact_content}}')
     expect(filled).not.toContain('{{dup_candidates}}')
+    expect(filled).not.toContain('{{repeated_branches}}')
+  })
+
+  it('defaults repeated_branches to [] when the caller omits it (replay path, RD-Q2)', () => {
+    const filled = fillRubric('R: {{repeated_branches}}', { goldenLeaves: [], planMarkdown: '', dupCandidates: [] })
+    expect(filled).toBe('R: []')
+  })
+
+  // Fix round 1 finding 5: a placeholder surviving the fill (typo'd rubric token,
+  // duplicated token, future rubric edit without a matching replace) must throw
+  // with the placeholder name — never reach the judge unfilled.
+  it('throws with the placeholder name when any {{placeholder}} survives the fill (finding 5)', () => {
+    expect(() => fillRubric('X: {{golden_leaves}} Y: {{unknown_token}}', {
+      goldenLeaves: [], planMarkdown: '', dupCandidates: [],
+    })).toThrow(/GOLDEN_ORACLE_UNFILLED_PLACEHOLDER.*\{\{unknown_token\}\}/)
   })
 })
 

@@ -11,6 +11,7 @@ const PHASE_TO_GATE = {
   phase2_5: 'phase_2_5_coverage_spine',
   phase3: 'phase_3_coverage_mapping',
   phase4a: 'phase_4a_subcategory_draft',
+  phase4c: 'phase_4c_compress',
   phase4b: 'phase_4b_top_category_draft',
   phase4_5: 'phase_4_5_xf_audit',
   phase5a: 'phase_5a_review_refactor',
@@ -19,7 +20,9 @@ const PHASE_TO_GATE = {
   phase7: 'phase_7_finalization',
 }
 
-const ROUND_TRACKED = new Set(['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6'])
+// Item 003 fix round 3 (finding 1): phase4c is round-tracked — omitting it pinned the
+// cost-tracker attempt number for phase4c at 1 across every round.
+const ROUND_TRACKED = new Set(['phase4a', 'phase4c', 'phase4b', 'phase5a', 'phase5b', 'phase6'])
 
 export function resolveLifecycleAttempt({ phaseId, task = {}, openAttempt = null }) {
   if (openAttempt) return Number(openAttempt)

@@ -1,4 +1,16 @@
 {
-  "_comment": "feature_key -> {feature_type, legacy_reference}; written only by the phase-2.5 spine resolver at finalize (ADR 0014). Seeded by operator T0 declarations and T3 prompt answers; the durable T1 auto-decide source and the feature-type back-test corpus.",
-  "features": {}
+  "_comment": "feature_key -> {feature_type, legacy_reference} plus additive hand-authored fields (capability_matrix, sources[]) for parity-port features (ADR 0019). Routing fields written by the phase-2.5 spine resolver at finalize (ADR 0014); additive fields are hand-authored and preserved across finalize via upsertParityMap's merge. Seeded by operator T0 declarations and T3 answers; the durable T1 auto-decide source and feature-type back-test corpus.",
+  "features": {
+    "BCIN-8337": {
+      "feature_type": "parity-port",
+      "legacy_reference": "Developer / Workstation Report Editor > Data > Sorting (old Web parity)",
+      "capability_matrix": "capability-matrix-advanced-sort",
+      "sources": [
+        "KB236004:https://community.strategy.com/article/KB236004-Advanced-Sorting-displays-in-MicroStrategy-Developer",
+        "KB8453:https://community.strategy.com/article/KB8453-What-is-the-custom-group-sorting-feature-available-in",
+        "KB220151:https://community.strategy.com/article/KB220151-Advanced-sorting-definition-defined-on-a-specific",
+        "producthelp:https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/advanced_sorting.htm"
+      ]
+    }
+  }
 }

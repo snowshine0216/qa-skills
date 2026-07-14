@@ -12,6 +12,7 @@ export const PHASE_ORDER = [
   'phase_2_5_coverage_spine',
   'phase_3_coverage_mapping',
   'phase_4a_subcategory_draft',
+  'phase_4c_compress',
   'phase_4b_top_category_draft',
   'phase_4_5_xf_audit',
   'phase_5a_review_refactor',
@@ -22,7 +23,9 @@ export const PHASE_ORDER = [
 
 const PHASE_INDEX = new Map(PHASE_ORDER.map((phase, index) => [phase, index]));
 const ACTIVE_STATUSES = new Set(['in_progress', 'awaiting_approval', 'blocked']);
-const ROUND_TRACKED_PHASES = ['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6'];
+// Item 003 fix round 3 (finding 1): phase4c is round-tracked like its siblings — it was wired
+// into PHASE_ORDER but missing here, so syncTaskDraftState never maintained phase4c_disk_round.
+const ROUND_TRACKED_PHASES = ['phase4a', 'phase4c', 'phase4b', 'phase5a', 'phase5b', 'phase6'];
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = resolve(MODULE_DIR, '..', '..');
 const REPO_ROOT = resolve(SKILL_ROOT, '..', '..');
@@ -360,7 +363,7 @@ export function updateLatestDraftMetadata(task, filename, phaseId = null) {
     task.latest_draft_version = Number(versionMatch[1]);
   }
 
-  const phaseMatch = basenameValue.match(/^qa_plan_(phase\d+(?:_\d+)?[ab]?|subcategory)_r(\d+)\.md$/);
+  const phaseMatch = basenameValue.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)\.md$/);
   if (phaseMatch) {
     const normalizedPhase = phaseId || phaseMatch[1];
     task.latest_draft_phase = normalizedPhase;
@@ -832,7 +835,7 @@ async function listLatestDraftsByPhase(runDir) {
   const latest = new Map();
 
   for (const name of entries) {
-    const match = name.match(/^qa_plan_(phase\d+(?:_\d+)?[ab]?|subcategory)_r(\d+)\.md$/);
+    const match = name.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)\.md$/);
     if (!match) continue;
     const phaseId = normalizeDraftPhase(match[1]);
     const round = Number(match[2]);
@@ -863,7 +866,10 @@ function parseRoundFromDraftName(name) {
 // silently passed over in favor of the older phase4b draft. Distinct from
 // ROUND_TRACKED_PHASES, which drives *_disk_round bookkeeping (phase4_5 has no
 // disk-round counter and is intentionally excluded there).
-const DRAFT_DISCOVERY_ORDER = ['phase4a', 'phase4b', 'phase4_5', 'phase5a', 'phase5b', 'phase6'];
+// Item 003 fix round 3 (finding 1): includes phase4c (between 4a and 4b, its pipeline slot)
+// so lost-task.json recovery reconstructs the COMPRESSED draft instead of silently falling
+// back to the pre-compress phase4a candidate when a run died right after 4c.
+const DRAFT_DISCOVERY_ORDER = ['phase4a', 'phase4c', 'phase4b', 'phase4_5', 'phase5a', 'phase5b', 'phase6'];
 
 function findLatestDiscoveredDraft(draftsByPhase) {
   let latest = null;

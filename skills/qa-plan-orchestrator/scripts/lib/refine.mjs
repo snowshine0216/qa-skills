@@ -15,10 +15,28 @@ import { parseDraftScenarioEntries, validateDraftCoveragePreservation, validateJ
 import { findDuplicateCandidates } from './duplicateGate.mjs'
 import { mergeOperatorOverrides } from './coverageSpine.mjs'
 import { validateSpineShape } from './runPhase2_5.mjs'
+import { carryForwardOrchestratorOwnedFields, deriveSourceAccounting } from './spineCompletenessContract.mjs'
+import {
+  applySpineValueSanitizer,
+  sanitizePlatformMatrixTokens,
+  readParityMapEntry,
+  resolveCapabilityMatrixPaths,
+  readCapabilityMatrixStanzas,
+  readSpineContractInputs,
+} from './spineResolverInputs.mjs'
 import { runRefineUxGate } from './refineUxGate.mjs'
 import { shouldClearFigmaPending, hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
-
-const BULLET_RE = /^(\s*)[-*] /
+import {
+  BULLET_RE,
+  PRIORITY_TAG_RE,
+  stripPriorityTag,
+  isScenarioLine,
+  matchingScenarioLines,
+  scenarioBlockBounds,
+  findScenarioBlock,
+  removeScenarioBlock,
+  computeBaseIndent,
+} from './scenarioBlockEngine.mjs'
 
 // Strict-grammar lint gate for the refine baseline (spec §5 step 0): enforces
 // the 4-space-multiple indent grammar required by the downstream qa-browser-test
@@ -119,106 +137,11 @@ export function applyRefine({ baseline, dispositions }) {
 
 // Task 5.4b: real qa_plan_final.md drafts put the <P#> tag LEADING the scenario text
 // (output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md: 76/76 leading, zero trailing);
-// older fixtures put it trailing. Position-agnostic, both ends, mirroring
-// qaPlanValidators.mjs's :484 trailing-only STRIP (also generalized to both ends —
-// P1b pre-landing finding) — strip must stay ANCHORED, a mid-string "<P1>" inside prose
-// is never a tag. isScenarioLine below reuses this same anchored regex as its detect
-// (P1a pre-landing finding: qaPlanValidators.mjs's :514 detect style,
-// `/<P\d+>/i.test(line)`, is unanchored and was the origin of the bug isScenarioLine
-// used to inline here — a scenario line carries the tag at either END, never mid-prose).
-// leading wins if both present; trailing tag left in title — pinned by test
-const PRIORITY_TAG_RE = /^\s*<P\d+>\s*|\s*<P\d+>\s*$/i
-
-// Pure: title comparison ignores the <P#> tag (leading or trailing) — parseQaPlan's
-// extractPriority strips the same tag into a separate `priority` field, so "the title" a
-// disposition must match is the tag-stripped one regardless of where scenario_title
-// carries it verbatim.
-function stripPriorityTag(text) {
-  return String(text || '').replace(PRIORITY_TAG_RE, '').trim()
-}
-
-// Pure: true when a bullet line's text (marker already stripped) is a SCENARIO-level
-// line, not a category/subcategory/step line (item 2). The plan grammar's only reliable
-// marker for this is the <P#> priority tag — validateBudgetBand's countScenarioTags and
-// parseQaPlan's own scenario-line assembly (level 2) both key off the same tag.
-// Category/subcategory/step lines never carry it, so this is the narrowest reliable
-// discriminator without hardcoding an absolute indent level (which would break across the
-// module's two documented conventions — see item 1). ANCHORED at either end (mirrors
-// PRIORITY_TAG_RE/stripPriorityTag above) — the tag can lead or trail the scenario text,
-// but a step whose PROSE merely mentions a <P#>-shaped substring mid-sentence (e.g.
-// "verify the <P2> flag renders") is never a scenario line; a bare unanchored
-// /<P\d+>/i.test would wrongly match it (P1a pre-landing finding), corrupting
-// scenarioBlockBounds' depth computation for merge-into/supersede.
-function isScenarioLine(text) {
-  return PRIORITY_TAG_RE.test(text)
-}
-
-// Pure: 0-based indices of every SCENARIO-level line (item 2) whose tag-stripped text
-// equals the tag-stripped `title` (callers report 1-based line numbers from these).
-function matchingScenarioLines(lines, title) {
-  const target = stripPriorityTag(title)
-  const matches = []
-  for (let i = 0; i < lines.length; i += 1) {
-    const m = lines[i].match(BULLET_RE)
-    if (!m) continue
-    const rest = lines[i].slice(m[0].length)
-    if (!isScenarioLine(rest) || stripPriorityTag(rest) !== target) continue
-    matches.push(i)
-  }
-  return matches
-}
-
-// Pure: the block spanned by the bullet at line index `i` — from that line through
-// every following line indented deeper than it (relative-indent scan, correct
-// regardless of the document's absolute category/subcategory/scenario indent depth;
-// parseLintBaseline enforces the 4-space grammar upstream).
-function scenarioBlockBounds(lines, i) {
-  const indent = lines[i].match(BULLET_RE)[1].length
-  let end = i + 1
-  while (end < lines.length) {
-    const mn = lines[end].match(BULLET_RE)
-    if (mn && mn[1].length <= indent) break
-    end += 1
-  }
-  return { start: i, end }
-}
-
-// Pure: locates a scenario's block by exact (tag-stripped) title match, restricted to
-// scenario-LEVEL lines only (item 2). Throws REFINE_APPLY_AMBIGUOUS_TITLE (item 3) when
-// the tag-stripped title matches more than one scenario line — two baseline titles that
-// differ only by their <P#> tag must never resolve to a silent first-match-wins.
-function findScenarioBlock(lines, title) {
-  const matches = matchingScenarioLines(lines, title)
-  if (matches.length > 1) {
-    const lineNos = matches.map((i) => i + 1).join(', ')
-    throw new Error(`REFINE_APPLY_AMBIGUOUS_TITLE: scenario_title "${title}" (stripped: "${stripPriorityTag(title)}") matched ${matches.length} baseline scenario lines at lines ${lineNos} — cannot disambiguate`)
-  }
-  if (matches.length === 0) return null
-  return scenarioBlockBounds(lines, matches[0])
-}
-
-// Pure: removes one merge-into/supersede scenario's block. A scenario_title matching no
-// baseline block is a fatal error, never a silent no-op — an unapplied removal would
-// leave the audit sidecar and the plan text disagreeing about what was removed (the
-// audit-vs-plan divergence risk called out against Task 5.3's diff-agent output).
-function removeScenarioBlock(lines, d) {
-  const block = findScenarioBlock(lines, d.scenario_title)
-  if (!block) {
-    throw new Error(`REFINE_APPLY_NO_MATCH: scenario_title "${d.scenario_title}" (${d.disposition}) matched no baseline scenario block`)
-  }
-  return [...lines.slice(0, block.start), ...lines.slice(block.end)]
-}
-
-// Pure (item 1): the baseline's actual category indent — the minimum indent among ALL
-// its bullet lines (a well-formed plan's categories are always its shallowest bullets).
-// `add` blocks are emitted relative to this, +4 per level, instead of a hardcoded
-// absolute 4/8/12/16 scheme — real qa_plan_final.md places Category at column 0
-// (parseQaPlan.mjs's level-0 rule), and a hardcoded scheme silently mis-levels every
-// real add. Falls back to 0 (the real convention) for a baseline with no bullets yet.
-function computeBaseIndent(lines) {
-  const indents = lines.map((l) => l.match(BULLET_RE)).filter(Boolean).map((m) => m[1].length)
-  return indents.length ? Math.min(...indents) : 0
-}
+// older fixtures put it trailing. Position-agnostic, both ends. Item 003 (criterion 7):
+// BULLET_RE, PRIORITY_TAG_RE, stripPriorityTag, isScenarioLine, matchingScenarioLines,
+// scenarioBlockBounds, findScenarioBlock, removeScenarioBlock, computeBaseIndent were
+// MOVED (pure move, no behaviour change) to ./scenarioBlockEngine.mjs, shared with phase
+// 4c's applyCompressGroups; imported above.
 
 function indentStr(n) {
   return ' '.repeat(n)
@@ -486,8 +409,11 @@ export function buildRefineSpineResolvePrompt({ featureId, runDir, task, resolut
 // 'stale' — a prior (parseable) spine exists but this round's resolver output was missing
 // or failed schema validation, so the existing (possibly stale) spine is kept untouched.
 // Never throws for a spine failure; DOES propagate OrchestratorSpawnSignal (the dispatch
-// itself) to the caller unchanged.
-async function resolveRefineSpine(featureId, runDir, task) {
+// itself) to the caller unchanged. `contextBuilder` is injectable (round 2, F4 —
+// same injected-deps style as commitRefinedPlan's fsOps) so its failure path is
+// testable without corrupting the committed taxonomy reference; exported for the
+// same reason.
+export async function resolveRefineSpine(featureId, runDir, task, contextBuilder = buildRefineValidationContext) {
   const spinePath = join(runDir, 'coverage_spine.json')
   const spineDiagnosis = await loadSpineWithDiagnosis(spinePath)
   if (spineDiagnosis.status === 'absent') return { refreshed: false, status: 'absent' }
@@ -509,11 +435,100 @@ async function resolveRefineSpine(featureId, runDir, task) {
     // --resume, once resolutionPath exists.
     resolved = await loadJsonOrNull(resolutionPath)
   }
-  if (!resolved || !validateSpineShape(resolved).ok) return { refreshed: false, status: 'stale' }
+  if (!resolved) return { refreshed: false, status: 'stale' }
+  const sanitized = applySpineValueSanitizer(resolved)
 
-  const merged = mergeOperatorOverrides(resolved, staleSpine.operator_overrides || { added: [], excluded: [] })
-  await writeJson(spinePath, merged)
+  // Ship-blocked fix round 1, P0-C: spine_contract_version / source_accounting
+  // are orchestrator-owned (RD-Q1/OQ-1) — the resolver's fresh re-resolution is
+  // contractually forbidden from authoring them (the helper strips both).
+  // Without carrying the v2 STAMP forward from the stale spine BEFORE
+  // validation/merge, mergeOperatorOverrides below spreads the resolver's
+  // fresh (unstamped) output and the plan silently reverts to pre-002 on every
+  // --refine. taxonomy_dispositions is carried forward only when the fresh
+  // output omits it entirely (a fresh re-resolution may legitimately update
+  // dispositions).
+  const carriedForward = carryForwardOrchestratorOwnedFields(sanitized, staleSpine)
+
+  // The v2 gate keys off the PERSISTED spine_contract_version, so this leg
+  // needs the same real validation context runPhase2_5.mjs builds (P0-A's bug
+  // class applies here too) — an empty {} context both false-fails a
+  // mechanically-complete v2 spine and vacuously no-ops the parity-evidence
+  // escalation. Warnings are logged, never discarded.
+  //
+  // Fix round 2, Finding 4 (contract breach): the context builder can THROW —
+  // parseTaxonomyAxisValues fail-louds with TAXONOMY_AXIS_UNRESOLVED on an
+  // incompatible taxonomy-heading rename (RD-Q3), which is by-design on the
+  // fresh-authoring path but violated this function's never-throw promise
+  // here. Degrade: log the reason loudly, keep the stale spine, never block
+  // --refine. (The builder performs no dispatch, so no OrchestratorSpawnSignal
+  // can be swallowed by this catch.)
+  let contextBundle
+  try {
+    contextBundle = await contextBuilder({ featureId, runDir, task, dimensions: carriedForward.dimensions })
+  } catch (err) {
+    console.warn(`[refine] REFINE_SPINE_CONTEXT_FAILED: ${err.message} — coverage spine kept stale this round (degraded, not silent)`)
+    return { refreshed: false, status: 'stale' }
+  }
+  const { context: validationContext, sourceAccounting } = contextBundle
+
+  // Fix round 2, Finding 2 (3-reviewer convergent): the stale source_accounting
+  // describes evidence as it stood at ORIGINAL authoring time — persisting it
+  // while gating on fresh evidence writes a lying block to disk (e.g. an
+  // article `unreachable` then but restored since stays "unreachable" forever).
+  // A v2-stamped spine gets the block RE-DERIVED from this round's inputs; a
+  // pre-002 spine stays grandfathered (no stamp, no block — never upgraded).
+  const refreshedSpine = carriedForward.spine_contract_version !== undefined
+    ? { ...carriedForward, source_accounting: sourceAccounting }
+    : carriedForward
+
+  const validation = validateSpineShape(refreshedSpine, validationContext)
+  for (const warning of validation.warnings || []) console.warn(`[refine] ${warning}`)
+  if (!validation.ok) {
+    // Fix round 2, Finding 3: the errors were silently discarded here,
+    // leaving a reason-less REFINE_SPINE_STALE — surface each rejection
+    // reason on the same warn channel before falling back to the stale spine.
+    for (const err of validation.errors) console.warn(`[refine] spine re-resolution rejected: ${err}`)
+    return { refreshed: false, status: 'stale' }
+  }
+
+  const merged = mergeOperatorOverrides(refreshedSpine, staleSpine.operator_overrides || { added: [], excluded: [] })
+  // Fix round 1, Finding 4: sanitize platform_matrix[].token AFTER the merge —
+  // an operator-override-added token (carried forward from the stale spine)
+  // enters here and bypasses applySpineValueSanitizer entirely (dimensions
+  // values only), same as the phase-2.5 leg (runPhase2_5.mjs).
+  const fullySanitized = sanitizePlatformMatrixTokens(merged)
+  await writeJson(spinePath, fullySanitized)
   return { refreshed: true, status: 'refreshed' }
+}
+
+// I/O edge (ship-blocked fix round 1, P0-C; round 2, F2): assembles the refine
+// leg's validateSpineShape context the SAME way runPhase2_5.mjs does (reuses
+// readSpineContractInputs) — feature-type routing is already decided and
+// never re-resolved by refine, so `routing` is just the task's pinned
+// feature_type. Also returns the freshly-derived `sourceAccounting` so the
+// caller can attach THIS round's honest block to a v2-stamped spine (round 2,
+// F2) instead of persisting the stale one. `env` defaults to process.env
+// (refine.mjs already reaches for process.env directly elsewhere, e.g.
+// jiraBaseUrl below).
+async function buildRefineValidationContext({ featureId, runDir, task, dimensions }) {
+  const parityMapEntry = await readParityMapEntry(featureId)
+  const capabilityMatrixPaths = await resolveCapabilityMatrixPaths(parityMapEntry)
+  const stanzas = await readCapabilityMatrixStanzas(capabilityMatrixPaths)
+  const { sourceInputs, taxonomyAxisValues, featureType } = await readSpineContractInputs({
+    featureId,
+    runDir,
+    routing: { feature_type: task?.feature_type ?? null },
+    parityMapEntry,
+    capabilityMatrixPaths,
+    stanzas,
+    dimensions,
+  })
+  const sourceAccounting = deriveSourceAccounting(sourceInputs)
+  const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
+  return {
+    context: { featureType, capabilityEvidenceConsumed: capabilityEntry?.outcome === 'used', taxonomyAxisValues },
+    sourceAccounting,
+  }
 }
 
 // Pure: the REFINE_SPINE_STALE remediation text, split by resolveRefineSpine's real

@@ -78,6 +78,18 @@ const IMPLEMENTATION_TOKENS = [
 const ALL_CAPS_ACRONYM_TOKENS = ['DOM', 'API', 'CSS', 'SDK', 'XSS'];
 const ALL_CAPS_ACRONYM_REGEX = new RegExp(`\\b(${ALL_CAPS_ACRONYM_TOKENS.join('|')})\\b`);
 
+// Item 005 (composition defect between items 001 and 003, live BCIN-8337 run):
+// `Iterates:` / `Applies to:` bullets are byte-pinned declaration grammar (ADR-0018,
+// phaseDescriptions/iteratesGrammar.mjs), NOT prose action steps. Their values must
+// appear byte-verbatim — spineCoverageValidator.mjs proves every spine dimension value
+// with an exact Set.has() membership test against coverage_spine.json — and spine /
+// capability-matrix values are legitimately camelCase or acronym-shaped (DateTime,
+// BigDecimal, HTML, CSS...). The implementation-heavy-wording lint therefore skips
+// any line matching this shape; values inside are exempt BY CONSTRUCTION (the line
+// can only carry the pinned grammar, never free prose). Anchored to the bullet
+// marker: a prose step merely mentioning "Iterates:" mid-sentence is NOT exempt.
+const PINNED_METADATA_GRAMMAR_RE = /^\s*[-*]\s*(?:Iterates|Applies to):\s/;
+
 // Fixture-name convention: PREFIX_PartA[_PartB...] where PREFIX is at least two
 // uppercase letters. Examples: FX_MultiPageDashboard, USR_DashboardDesigner,
 // PV_RemoveControl_Single, ENV_LibraryWeb2607, DSH_BasicGrid. Tokens matching
@@ -614,6 +626,21 @@ function areEquivalentScenarioEntries(beforeEntry, afterEntry) {
     && !hasContradictoryTokens(beforeBlockTokens, afterBlockTokens);
 }
 
+function isClarifiedBodyPreserved(beforeEntry, afterEntry) {
+  // A `clarified` status means the scenario was intentionally retitled. The general equivalence
+  // check gates on title-token overlap (>0.5), which a deliberate, accurate retitle can legitimately
+  // fall below — so for the `clarified` status we judge preservation on the body alone: same top
+  // layer, block-token overlap above the same 0.6 threshold areEquivalentScenarioEntries uses, and no
+  // contradictory step tokens. This does not loosen general equivalence; it only recognises that a
+  // retitled scenario whose steps survive is still preserved.
+  if (!afterEntry) return false;
+  if (beforeEntry.topLayer !== afterEntry.topLayer) return false;
+  const beforeBlockTokens = tokenizeReference(beforeEntry.block);
+  const afterBlockTokens = tokenizeReference(afterEntry.block);
+  return overlapRatio(beforeBlockTokens, afterBlockTokens) > 0.6
+    && !hasContradictoryTokens(beforeBlockTokens, afterBlockTokens);
+}
+
 function areRelatedScenarioEntries(beforeEntry, afterEntry, { allowTopLayerChange = false } = {}) {
   if (!afterEntry) return false;
   if (!allowTopLayerChange && beforeEntry.topLayer !== afterEntry.topLayer) return false;
@@ -1038,6 +1065,7 @@ export function validateExecutableSteps(content, options = {}) {
 
   for (const line of bulletLines(content)) {
     if (bulletIndent(line) < 8) continue;
+    if (PINNED_METADATA_GRAMMAR_RE.test(line)) continue;   // pinned grammar, not prose — see item 005 comment above
     const lower = line.toLowerCase();
     const matchedToken = IMPLEMENTATION_TOKENS.find((token) => lower.includes(token));
     const implementationTokenFlagged = matchedToken
@@ -1599,11 +1627,15 @@ export function validateCoveragePreservationAudit(reviewNotesContent, beforeDraf
     const movedEntry = afterByTitle.get(beforeEntry.title);
     const relatedEntries = afterEntries.filter((entry) => areRelatedScenarioEntries(beforeEntry, entry, { allowTopLayerChange: true }));
     const statusClass = classifyAuditCurrentStatus(auditRow.currentRoundStatus);
+    // A `clarified` (retitled) scenario preserves coverage when its steps survive under a new
+    // title, even if the retitle drops title-token overlap below the equivalence gate.
+    const clarifiedBodyPreserved = statusClass === 'clarified'
+      && afterEntries.some((entry) => isClarifiedBodyPreserved(beforeEntry, entry));
     const movedToOutOfScope = movedEntry?.topLayer === 'Out of Scope / Assumptions'
       || equivalentEntry?.topLayer === 'Out of Scope / Assumptions'
       || statusClass === 'out_of_scope';
 
-    if ((statusClass === 'preserved' || statusClass === 'clarified') && !equivalentEntry) {
+    if ((statusClass === 'preserved' || statusClass === 'clarified') && !equivalentEntry && !clarifiedBodyPreserved) {
       failures.push(`Coverage Preservation Audit row claims ${statusClass} but the rewritten draft does not preserve the scenario: ${beforeEntry.path}`);
       continue;
     }
@@ -2284,19 +2316,24 @@ export function validateArtifactInventoryCoverage(reviewNotes) {
     /^\s*- ##\s/.test(l) || /^\s*- ##$/.test(l)
   ).length;
 
-  const checklistSection = getSection(reviewNotes, '## Section Review Checklist');
-  const checklistRows = extractTableRows(checklistSection, 1).length;
-
+  // The Artifact Inventory enumerates one `- ## heading` sub-bullet per (artifact, ## section)
+  // pair, and those pairs are audited one-per-row in ## Context Artifact Coverage Audit — so the
+  // inventory sub-bullets correspond 1:1 with the section-bearing audit rows. Heading-less files
+  // are audited as `(document)` rows that carry no inventory sub-bullet, so they are excluded from
+  // this count. The ## Section Review Checklist is a separate axis (one row per canonical top-layer
+  // of the plan, per the phase5a contract) and must NOT be summed here — doing so mixes two
+  // dimensions and makes the count unsatisfiable whenever both tables are present.
   const auditSection = getSection(reviewNotes, '## Context Artifact Coverage Audit');
-  const auditRows = extractTableRows(auditSection, 1).length;
+  const sectionCoverageRows = extractTableRows(auditSection, 1).filter((cells) =>
+    /^##\s/.test(String(cells[1] || ''))
+  ).length;
 
-  const totalCoverageRows = checklistRows + auditRows;
   const failures = [];
 
-  if (inventoryCount > totalCoverageRows) {
-    failures.push(`Artifact Inventory lists ${inventoryCount} sections but only ${totalCoverageRows} coverage rows found — missing coverage rows.`);
-  } else if (inventoryCount < totalCoverageRows) {
-    failures.push(`Artifact Inventory lists ${inventoryCount} sections but ${totalCoverageRows} coverage rows found — phantom coverage rows.`);
+  if (inventoryCount > sectionCoverageRows) {
+    failures.push(`Artifact Inventory lists ${inventoryCount} sections but only ${sectionCoverageRows} section coverage rows found — missing coverage rows.`);
+  } else if (inventoryCount < sectionCoverageRows) {
+    failures.push(`Artifact Inventory lists ${inventoryCount} sections but ${sectionCoverageRows} section coverage rows found — phantom coverage rows.`);
   }
 
   return { ok: failures.length === 0, failures, warnings: [] };

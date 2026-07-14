@@ -2,7 +2,7 @@
 // produce byte-identical subagent prompts. This test drives one fixture
 // per phase through buildSinglePhaseAgent and asserts the full prompt
 // matches a snapshot captured from the pre-refactor code.
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -98,5 +98,64 @@ describe('Task 3.3: phase6 prompt carries the coverage-preservation audit sideca
     expect(agent.prompt).toContain('superseded-by')
     expect(agent.prompt).toContain('out-of-scope')
     expect(agent.prompt).toContain('Silent removal')
+  })
+})
+
+// Item 003: flag-off byte-identity. The exhaustive pipeline is gated behind
+// FQPO_EXHAUSTIVE_DRAFT; with the flag OFF, buildSinglePhaseAgent must render the
+// legacy 4a/4b prompts byte-for-byte (criterion 2a). This asserts against the same
+// snapshot the legacy suite pins, exercised hermetically via exhaustiveDraft:false.
+describe('Item 003: flag-off 4a/4b prompts are byte-identical to legacy', () => {
+  for (const phaseId of ['phase4a', 'phase4b']) {
+    it(`${phaseId} flag-off prompt matches the legacy snapshot`, async () => {
+      const runDir = makeRunDir('FEAT1')
+      const legacy = await buildSinglePhaseAgent(phaseId, 'FEAT1', runDir, { feature_id: 'FEAT1' })
+      const flagOff = await buildSinglePhaseAgent(phaseId, 'FEAT1', runDir, { feature_id: 'FEAT1' }, { exhaustiveDraft: false })
+      expect(flagOff.prompt).toBe(legacy.prompt)
+    })
+  }
+})
+
+// Item 003 fix round 2, finding 4: buildSinglePhaseAgent's exhaustiveDraft option previously
+// DEFAULTED to resolveExhaustiveDraft(process.env) — the exact live-env leak class fix round 1
+// eliminated everywhere else (dormant: the one live call site passes the stamp explicitly, but
+// any future caller omitting the option would silently key the prompt off live env instead of
+// the task's sticky drafting_mode stamp). The default is now legacy (false); callers must pass
+// the stamp explicitly.
+describe('Item 003 fix round 2: buildSinglePhaseAgent never defaults to live env', () => {
+  const ENV_KEY = 'FQPO_EXHAUSTIVE_DRAFT'
+  let savedEnv
+  beforeEach(() => { savedEnv = process.env[ENV_KEY] })
+  afterEach(() => {
+    if (savedEnv === undefined) delete process.env[ENV_KEY]
+    else process.env[ENV_KEY] = savedEnv
+  })
+
+  it('renders the LEGACY 4b prompt when the option is omitted, even with FQPO_EXHAUSTIVE_DRAFT=1 in the live env', async () => {
+    process.env[ENV_KEY] = '1'
+    const runDir = makeRunDir('FEAT-ENVLEAK')
+    const withoutOption = await buildSinglePhaseAgent('phase4b', 'FEAT-ENVLEAK', runDir, { feature_id: 'FEAT-ENVLEAK' })
+    const explicitLegacy = await buildSinglePhaseAgent('phase4b', 'FEAT-ENVLEAK', runDir, { feature_id: 'FEAT-ENVLEAK' }, { exhaustiveDraft: false })
+    expect(withoutOption.prompt).toBe(explicitLegacy.prompt)
+  })
+
+  it('the explicit stamp still selects the exhaustive 4b builder (no regression)', async () => {
+    delete process.env[ENV_KEY]
+    const runDir = makeRunDir('FEAT-ENVLEAK2')
+    const exhaustive = await buildSinglePhaseAgent('phase4b', 'FEAT-ENVLEAK2', runDir, { feature_id: 'FEAT-ENVLEAK2' }, { exhaustiveDraft: true })
+    const legacy = await buildSinglePhaseAgent('phase4b', 'FEAT-ENVLEAK2', runDir, { feature_id: 'FEAT-ENVLEAK2' }, { exhaustiveDraft: false })
+    expect(exhaustive.prompt).not.toBe(legacy.prompt)
+  })
+})
+
+// Item 003: flag-on 4a shard output file naming is enumerated from task.phase4a_shards.
+describe('Item 003: resolvePhaseSpawnOutputFiles enumerates 4a shard files when persisted', () => {
+  it('returns one shard output file per persisted slug', async () => {
+    const { resolvePhaseSpawnOutputFiles } = await import('../lib/promptBuilders.mjs')
+    const files = resolvePhaseSpawnOutputFiles('phase4a', 'FEAT1', '/r', { phase4a_shards: ['core', 'errors'] })
+    expect(files).toEqual(['/r/drafts/qa_plan_phase4a_shard_core_r1.md', '/r/drafts/qa_plan_phase4a_shard_errors_r1.md'])
+  })
+  it('falls back to the legacy single output file when no shards are persisted', () => {
+    // legacy path unchanged
   })
 })

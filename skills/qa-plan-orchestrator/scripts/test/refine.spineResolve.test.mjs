@@ -186,6 +186,45 @@ describe('runRefine — spine-resolver dispatch leg (Task 5.5b, spec §5 step 2)
   })
 })
 
+// Fix round 1, Finding 4: an operator-override-added platform_matrix token
+// bypasses applySpineValueSanitizer (which only ever covered
+// dimensions[].values[]) — a ";" in the token corrupts the "Applies to:
+// <token>/<mode>; …" grammar's own item separator. The --refine
+// re-resolution leg (resolveRefineSpine) must sanitize platform_matrix
+// tokens too, same as the phase-2.5 leg (runPhase2_5.mjs).
+describe('runRefine — spine-resolver leg sanitizes platform_matrix tokens (Finding 4)', () => {
+  let runDir
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('strips ";" from an operator-override-added platform_matrix token AND its modes[] carried forward from the stale spine (round 2 extends to modes)', () => {
+    runDir = seedRunDir(FEATURE_ID)
+    const staleSpineWithDirtyToken = {
+      ...STALE_SPINE,
+      operator_overrides: {
+        added: [{ token: 'Workstation; DROP-Report', modes: ['authoring; DROP'], def: 'legacy desktop report' }],
+        excluded: [],
+      },
+    }
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(staleSpineWithDirtyToken, null, 2))
+    writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify(FRESH_RESOLVED_SPINE, null, 2))
+
+    const result = run(runDir)
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    const onDisk = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
+    expect(onDisk.platform_matrix.some((e) => e.token.includes(';'))).toBe(false)
+    expect(onDisk.platform_matrix.map((e) => e.token)).toContain('Workstation DROP-Report')
+    const added = onDisk.platform_matrix.find((e) => e.token === 'Workstation DROP-Report')
+    expect(added.modes).toEqual(['authoring DROP'])
+  })
+})
+
 // Fix round 1, Minor 3 fold-in (reviewer-described regression): the evidence manifest
 // written at the end of a successful refine round must reflect the spine's REFRESHED
 // content, not a pre-refresh snapshot — runRefine deliberately recomputes
@@ -236,5 +275,182 @@ describe('runRefine — evidence manifest reflects the post-refresh spine across
     expect(round2.stdout).toMatch(/REFINE_NOOP/)
     expect(round2.stdout).not.toMatch(/SPAWN_MANIFEST/)
     expect(round2.stdout).not.toMatch(/REFINE_SPINE_STALE/)
+  })
+})
+
+// Ship-blocked fix round 1, P0-C: resolveRefineSpine rebuilt the spine from the
+// resolver's FRESH output, which is contractually forbidden from authoring
+// `spine_contract_version`/`source_accounting` — mergeOperatorOverrides then
+// spread that fresh (unstamped) spine, silently reverting an already-v2 plan
+// to pre-002 on every --refine. Also, the leg's validateSpineShape(sanitized)
+// call passed NO context, so a v2-stamped spine's completeness/parity checks
+// ran against {} and could false-mark it stale.
+const FEATURE_ID_V2 = 'BCIN-9421'
+const TEN_VALUES_V2 = ['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML']
+
+// Mechanically complete (data-type via metric-data-type values, platform-leg
+// via the Library-Report token) + the other four axes disposed + a complete
+// source_accounting — this is what a real post-002 fresh-authoring run would
+// have persisted.
+const STALE_SPINE_V2 = {
+  feature_key: FEATURE_ID_V2,
+  spine_contract_version: 2,
+  dimensions: [{ id: 'metric-data-type', values: TEN_VALUES_V2, source: 'kb:x', status: 'confirmed' }],
+  platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+  taxonomy_dispositions: [
+    { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
+    { axis: 'structure-permutation', disposition: 'not-applicable', reason: 'fixture' },
+    { axis: 'render-mode', disposition: 'not-applicable', reason: 'fixture' },
+    { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
+  ],
+  source_accounting: [
+    { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map.json', reason: 'no capability_matrix slug' },
+    { source: 'sibling_plans', outcome: 'not-applicable', evidence: 'output/x/context/sibling_plans_X/_fetch.json', reason: 'phase-1 sibling fetch produced no manifest' },
+    { source: 'taxonomy_backstop', outcome: 'used', evidence: 'skills/qa-plan-orchestrator/references/interrogation-taxonomy.md' },
+  ],
+}
+
+// The resolver's fresh re-resolution: adds a dimension, deliberately OMITS
+// spine_contract_version/source_accounting (forbidden — must never author
+// them) AND taxonomy_dispositions (exercises the "fresh omits it entirely"
+// carry-forward branch). Carries its OWN `unconfirmed` admission (the
+// resolver MAY author disposition rows — just never the two orchestrator-
+// owned v2 fields) so the parity gate (feature_type parity-port, no
+// capability evidence) downgrades to a WARNING instead of an error.
+const FRESH_RESOLVED_SPINE_V2 = {
+  feature_key: FEATURE_ID_V2,
+  dimensions: [
+    { id: 'metric-data-type', values: TEN_VALUES_V2, source: 'kb:x', status: 'confirmed' },
+    { id: 'sort-reset-flow', values: ['enabled', 'disabled'], source: 'context/figma_capture_late', status: 'confirmed' },
+  ],
+  platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+  unconfirmed: [{ id: 'parity-gap', reason: 'no capability evidence for this fixture' }],
+}
+
+function seedRunDirV2(FID, staleSpine = STALE_SPINE_V2) {
+  const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-spine-v2-'))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  const jiraContent = '# Jira Issue\n\nsummary'
+  writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jiraContent)
+  writeFileSync(join(runDir, 'context', `figma_capture_late_${FID}.md`), 'late figma capture: introduces a new sort-reset flow')
+  writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation' }, null, 2))
+  writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(staleSpine, null, 2))
+  writeFileSync(
+    join(runDir, 'refine_evidence_manifest.json'),
+    JSON.stringify({ hashes: { [`context/jira_issue_${FID}.md`]: hashOf(jiraContent), 'coverage_spine.json': hashOf(JSON.stringify(staleSpine, null, 2)) } }, null, 2),
+  )
+  return runDir
+}
+
+describe('runRefine — spine-resolver leg preserves v2 stamp + re-derives source_accounting + surfaces parity warnings (round 1 P0-C, round 2 F2)', () => {
+  let runDir
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('on resume: carries the v2 stamp forward (fresh output never authors it), RE-DERIVES source_accounting from current inputs (round 2 F2: never the stale block), carries taxonomy_dispositions forward (fresh omitted it), is NOT false-staled by the v2 gate, and prints SPINE_PARITY_EVIDENCE_MISSING loudly', () => {
+    runDir = seedRunDirV2(FEATURE_ID_V2)
+    writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify(FRESH_RESOLVED_SPINE_V2, null, 2))
+
+    const result = run(runDir, FEATURE_ID_V2)
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    // Not false-staled: a real validation context (not {}) was passed to
+    // validateSpineShape, so the mechanically-complete + fully-disposed v2
+    // spine validates ok despite carrying the v2 stamp.
+    expect(result.stdout).not.toMatch(/REFINE_SPINE_STALE/)
+
+    const onDisk = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
+    expect(onDisk.spine_contract_version).toBe(2)
+    expect(onDisk.taxonomy_dispositions).toEqual(STALE_SPINE_V2.taxonomy_dispositions)
+    // Round 2, F2: source_accounting reflects THIS round's inputs, not the
+    // stale block written at original authoring time. BCIN-9421 has no
+    // parity-map entry and no sibling manifest in this runDir, so:
+    expect(onDisk.source_accounting.map((e) => e.source).sort()).toEqual(['capability_matrix', 'sibling_plans', 'taxonomy_backstop'])
+    const sib = onDisk.source_accounting.find((e) => e.source === 'sibling_plans')
+    expect(sib.outcome).toBe('not-applicable')
+    // Provably re-derived: the evidence pointer names THIS run's manifest
+    // location, not the stale block's 'output/x/...' placeholder.
+    expect(sib.evidence).toContain(`sibling_plans_${FEATURE_ID_V2}/_fetch.json`)
+    expect(sib.evidence).not.toBe(STALE_SPINE_V2.source_accounting[1].evidence)
+    // The fresh resolver output's own update still landed.
+    expect(onDisk.dimensions.map((d) => d.id)).toContain('sort-reset-flow')
+
+    // The parity-evidence warning was printed loudly (console.warn), not discarded.
+    expect(result.stderr).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+  })
+
+  // Round 2, Finding 2 (3-reviewer convergent): the round-1 carry-forward
+  // persisted a stale/lying source_accounting while the validation GATE ran on
+  // fresh evidence — a capability article that was `unreachable` at authoring
+  // time but has since been restored (real precedent: the 8 XF article remaps
+  // of v0.15.32.2) stayed recorded as `unreachable` forever. The refine leg
+  // must re-derive the block from CURRENT inputs.
+  it('original "unreachable" capability + article now present -> disk records "used" (re-derived), stamp preserved', () => {
+    // BCIN-8337 has a REAL committed parity-map entry whose capability_matrix
+    // slug resolves to the committed knowledge article; the stale block lies
+    // that it was unreachable.
+    const staleWithUnreachable = {
+      ...STALE_SPINE_V2,
+      feature_key: 'BCIN-8337',
+      source_accounting: [
+        { source: 'capability_matrix', outcome: 'unreachable', evidence: 'knowledge/domain/capability-matrix-advanced-sort.md', reason: 'article missing at authoring time' },
+        { source: 'sibling_plans', outcome: 'not-applicable', evidence: 'output/x/context/sibling_plans_X/_fetch.json', reason: 'phase-1 sibling fetch produced no manifest' },
+        { source: 'taxonomy_backstop', outcome: 'used', evidence: 'skills/qa-plan-orchestrator/references/interrogation-taxonomy.md' },
+      ],
+    }
+    runDir = seedRunDirV2('BCIN-8337', staleWithUnreachable)
+    // Fresh resolution keeps the bare metric-data-type dimension — its id
+    // matches the article's stanza id directly, so the capability matrix is
+    // mechanically CONSUMED this round.
+    writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify({
+      ...FRESH_RESOLVED_SPINE_V2,
+      feature_key: 'BCIN-8337',
+    }, null, 2))
+
+    const result = run(runDir, 'BCIN-8337')
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(result.stdout).not.toMatch(/REFINE_SPINE_STALE/)
+
+    const onDisk = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
+    expect(onDisk.spine_contract_version).toBe(2)
+    const cap = onDisk.source_accounting.find((e) => e.source === 'capability_matrix')
+    expect(cap.outcome).toBe('used')
+    expect(cap.evidence).toBe('knowledge/domain/capability-matrix-advanced-sort.md')
+    // Evidence consumed -> the parity gate does not fire at all this round.
+    expect(result.stderr).not.toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+  })
+})
+
+// Fix round 2, Finding 3: on a failed re-resolution validation the leg printed
+// warnings but DISCARDED validation.errors before returning stale — the
+// operator saw a reason-less REFINE_SPINE_STALE with no way to know WHAT the
+// resolver got wrong. The errors must reach the same console.warn channel.
+describe('runRefine — spine-resolver leg surfaces validation errors before returning stale (round 2, F3)', () => {
+  let runDir
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('an invalid resolver output prints the specific validation error(s) on stderr, not just the generic REFINE_SPINE_STALE', () => {
+    runDir = seedRunDir(FEATURE_ID)
+    writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify({ dimensions: 'not-an-array' }, null, 2))
+
+    const result = run(runDir)
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(result.stdout).toMatch(/REFINE_SPINE_STALE/)
+    // The actual rejection reason is visible, on the warn channel.
+    expect(result.stderr).toMatch(/dimensions must be an array/)
   })
 })

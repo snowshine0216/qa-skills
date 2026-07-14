@@ -58,6 +58,35 @@ describe('parseCommonSetup', () => {
     expect(parseCommonSetup(undefined)).toEqual([])
   })
 
+  // Adversarial ship-review finding (item 005, parity-recall-fix): the exhaustive-mode phase4a
+  // shard prompt (phaseDescriptions/phase4aExhaustive.mjs's shardCommonSetupPrefix) generates
+  // shard-unique Common Setup ids like `CS-p1-1` / `CS-su-p1-1` (a prefix segment PLUS a block
+  // number, not the single flat number `CS-1` this grammar originally assumed) — the two-consumer
+  // contract (producer: qa-plan-orchestrator's shard prompt; consumer: this file) had drifted out
+  // of sync. Real shipped output (BCIN-8337's qa_plan_final.md) contains exactly this shape.
+  it('parses a shard-prefixed multi-segment id (e.g. "CS-p1-1") — producer/consumer grammar sync', () => {
+    const plan = [
+      '## Common Setup',
+      '',
+      '### CS-p1-1',
+      '  - Sign in as an author user',
+      '',
+      '### CS-p2-4',
+      '  - Open the target report',
+    ].join('\n')
+    expect(parseCommonSetup(plan)).toEqual([
+      { id: 'CS-p1-1', steps: [{ action: 'Sign in as an author user', expected: '' }] },
+      { id: 'CS-p2-4', steps: [{ action: 'Open the target report', expected: '' }] },
+    ])
+  })
+
+  it('parses a three-segment shard-prefixed id (e.g. "CS-su-p1-1", the cross-section-safe prefix format)', () => {
+    const plan = ['## Common Setup', '', '### CS-su-p1-1', '  - Open the Advanced Sort Editor'].join('\n')
+    expect(parseCommonSetup(plan)).toEqual([
+      { id: 'CS-su-p1-1', steps: [{ action: 'Open the Advanced Sort Editor', expected: '' }] },
+    ])
+  })
+
   it('stops at the flush-left category tree that follows Pre-Requisites with no intervening heading (real qa_plan_final.md shape)', () => {
     // Real documents (e.g. output/qa-plan-orchestrator/BCIN-8211/qa_plan_final.md)
     // go straight from Pre-Requisites content into a flush-left "- Category"
@@ -143,6 +172,27 @@ describe('resolveCommonSetupRefs', () => {
     const steps = [{ action: 'From Common Setup CS-2', expected: '' }]
     const { steps: resolved, warnings } = resolveCommonSetupRefs(steps, CS_BLOCKS)
     expect(resolved).toEqual([{ action: 'Open the target dashboard in edit mode', expected: '' }])
+    expect(warnings).toEqual([])
+  })
+
+  it('resolves a shard-prefixed multi-segment ref (e.g. "CS-p1-1") with trailing prose — real BCIN-8337 qa_plan_final.md shape', () => {
+    const blocks = [{ id: 'CS-p1-1', steps: [{ action: 'Open the Advanced Sort Editor', expected: '' }] }]
+    const steps = [
+      { action: 'From Common Setup CS-p1-1, opening RPT_ColMetricNoSortData, a Library Report grid with a metric on the column axis and no existing sort data defined', expected: '' },
+    ]
+    const { steps: resolved, warnings } = resolveCommonSetupRefs(steps, blocks)
+    expect(resolved).toEqual([
+      { action: 'Open the Advanced Sort Editor', expected: '' },
+      { action: 'opening RPT_ColMetricNoSortData, a Library Report grid with a metric on the column axis and no existing sort data defined', expected: '' },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  it('resolves a three-segment shard-prefixed ref (e.g. "CS-su-p1-1") with no trailing text', () => {
+    const blocks = [{ id: 'CS-su-p1-1', steps: [{ action: 'Sign in', expected: '' }] }]
+    const steps = [{ action: 'From Common Setup CS-su-p1-1', expected: 'Ready' }]
+    const { steps: resolved, warnings } = resolveCommonSetupRefs(steps, blocks)
+    expect(resolved).toEqual([{ action: 'Sign in', expected: 'Ready' }])
     expect(warnings).toEqual([])
   })
 
