@@ -9,7 +9,20 @@
 - [../../_shared/visualization-catalog.md](../../_shared/visualization-catalog.md) — viz-type taxonomy, per-type data slots, and the double-click + re-find binding rule
 
 > **Pre-flight required:** see [`../../_shared/dashboard-preflight.md`](../../_shared/dashboard-preflight.md) before any "Create New" → "Dashboard" click. The "Blank Dashboard" path also forces a dataset choice on first save.
+## Library card multi-select must click the selectionMask overlay, not the card title
 
+```text
+.mstrd-DossierItem-selectionMask[aria-label^="BaseReport"]
+```
+
+Evidence: In Home multi-select mode, clicking `.mstrd-DossierItem-name-text` times out with 'mstrd-DossierItem-selectionMask intercepts pointer events'. The overlay `.mstrd-DossierItem-selectionMask` (role=button, aria-pressed toggles false->true, aria-label='<Name> <Type>') is the real selection target. Clicking it flips aria-pressed=true and increments the footer counter '<n> items selected'. Verified selecting BaseReport + DSH_BasicGrid -> '2 items selected'.
+## Create Snapshot max-10 selection limit is enforced by REMOVING the toolbar action when >10 items are selected (not by a disabled attribute or a 'max 10' tooltip); it is count-driven and reversible at 10.
+
+```text
+selection tracked via class .mstrd-DossierItem--selected (aria-selected stays null). Count = document.querySelectorAll('.mstrd-DossierItem--selected').length. Toolbar action = [data-feature-id="library-item-multi-select-bar-create-multi-snapshots"] (present at 1..10, absent at >=11).
+```
+
+Evidence: Library 26.07 Home, Grid/Tile multi-select mode. Selected 9 then 10 then 11 eligible Reports/Dashboards. At 9 and 10 selected the bottom multi-select toolbar action [data-feature-id=library-item-multi-select-bar-create-multi-snapshots] was PRESENT and enabled (no disabled attr, aria-disabled null, opacity 1, pointer-events auto; toolbar read 'N items selected Add to Group Create Snapshot Done'). At 11 selected the Create Snapshot BUTTON was REMOVED from the DOM entirely (querySelector -> null, 0 matches for [data-feature-id*=create-multi-snapshots] anywhere, no overflow/kebab); toolbar collapsed to 'Add to Group Done'. Deselecting back to 10 restored the enabled Create Snapshot action. No 'max 10' text message is shown.
 ## Topics
 
 - [lifecycle.md](./lifecycle.md) — **core lifecycle**: create (with-dataset / blank), add page, navigate pages, change visualization type, build a report-backed dataset, add data, Save As to a folder, prompt-on-first-run, and the toolbar/PV invariants.

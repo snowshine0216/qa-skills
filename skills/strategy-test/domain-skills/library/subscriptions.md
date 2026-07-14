@@ -1,6 +1,12 @@
 **Purpose:** Library Subscriptions surface — grid layout, type filter, and Edit dialog. Covers what's visible per row, which subscription types exist, and which fields the Edit panel exposes.
 **Related:** [./README.md](./README.md), [./personal-views.md](./personal-views.md), [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md), [../bi-web/personal-views.md](../bi-web/personal-views.md)
+## In Browse Folders, Create Snapshot for a multi-selection lives ONLY in the right-click context menu; there is no multi-select action toolbar at all, so the toolbar create-multi-snapshots action is structurally absent.
 
+```text
+toolbar (ABSENT): [data-feature-id="library-item-multi-select-bar-create-multi-snapshots"] | context-menu (PRESENT): [data-feature-id="library-item-context-menu-create-multi-snapshots"] text 'Create Snapshot'
+```
+
+Evidence: Browse Folders tab (library-sidebar-content-discovery), selected 1 Report + 1 Dashboard via per-row checkboxes. DOM scan: [data-feature-id='library-item-multi-select-bar-create-multi-snapshots'] returned 0 matches and NO multi-select action bar element exists at all (allMulti count 0; only per-row mstrd-DossierRowActionBar with favorite + library-item-context-menu-trigger). A dispatched contextmenu event on a selected row opened the multi-select ContextMenu ('2 items' header) whose Create Snapshot item is [data-feature-id='library-item-context-menu-create-multi-snapshots'] with text 'Create Snapshot'. Confirmed toolbar=false, context-menu=true in a single eval and a screenshot.
 ## URL and entry
 
 The Subscriptions page renders at the plain Library root:
