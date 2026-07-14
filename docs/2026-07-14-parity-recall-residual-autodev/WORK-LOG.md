@@ -70,3 +70,20 @@ owner). Consequence for scope: **Task 9 (coverage round-1 article axes) is block
 Tasks 1–7 are the full deterministic contract layer (judge-trust repeatability + golden-information
 firewall). They leave the live acceptance ready for an operator dispatch cycle. Overall recall residual
 stays **open** (design G6 / branch outcome #3) until the live tasks run.
+
+## Concurrent activity observed mid-run (2026-07-14, during Tasks 2/3)
+
+While committing Task 2/3, TWO NEW staged files appeared under the protected `skills/strategy-test/` tree
+that were NOT in the Task 0 snapshot:
+`skills/strategy-test/domain-skills/library/list-view-multiselect.md`,
+`skills/strategy-test/domain-skills/library/notification-aria.md` (both BCIN-8729/8038 multi-select +
+notification topics, matching the consolidated capability article). This confirms the concurrent article
+owner is **actively editing the working tree in parallel right now** — reinforcing the Task 9 pause and
+the need to re-verify `git status --short` before EVERY commit and never `git add -A`.
+
+## Commit log (feature branch `autodev/parity-recall-residual-followup`)
+
+- `014caf39` chore(autodev): scaffold run dir
+- `b1de591a` test(qa-plan-orchestrator): lock full BCIN-8337 audit scope — Task 1
+- `32ea846d` docs(qa-plan-orchestrator): define three-trial judge trust contract — Task 2
+- `79b4a250` feat(qa-plan-orchestrator): validate judge dispatch identity — Task 3
