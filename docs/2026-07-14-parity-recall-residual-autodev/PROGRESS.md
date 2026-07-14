@@ -6,7 +6,9 @@ Mode: plan · Project type: non-web · Feature branch: `autodev/parity-recall-re
 
 | item | spec | grill | plan | branch | impl | drift | ship | verify | pr-review | fix | merge |
 |------|------|-------|------|--------|------|-------|------|--------|-----------|-----|-------|
-| 001  | ⏭️ user-provided | ⏭️ user-authored input | ⏭️ user-provided | ✅ | ✅ | ✅ | ▶ | ⬜ | ⬜ | ⬜ | ⛔ operator-approval |
+| 001  | ⏭️ user-provided | ⏭️ user-authored input | ⏭️ user-provided | ✅ | ✅ | ✅ | ✅ #334 | ✅ | ✅ PASS | ✅ 8b0c5422 | ⛔ operator-approval |
+
+Loop-exit contract SATISFIED (verify PASS + review PASS + pr-review PASS). Merge gated on operator.
 
 ## Plan Tasks 0–11 (inside 001-impl)
 
