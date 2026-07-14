@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { parseXMindToXMindMarkFile } from '@markxmind/markxmind-core'
 import { findDuplicateCandidates } from '../../../scripts/lib/duplicateGate.mjs'
 import { loadCalibrationReplaySets, buildCalibrationReplayManifest, scoreThreeTrialCalibration } from './calibrationReplay.mjs'
+import { buildCalibrationDiagnostic } from './calibrationDiagnostic.mjs'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 
 // Task 4 extraction (design §5.2): calibration-replay manifest planning + its
 // loaders moved to calibrationReplay.mjs to keep this already-large module from
@@ -498,11 +500,97 @@ async function tryReadJudgeResult(outputPath) {
   }
 }
 
+// I/O, non-throwing: reads ONE calibration trial-set result file for the
+// READ-ONLY diagnostic sidecar only (Task 6, design §5.3). Malformed/unreadable
+// content is a CLASSIFICATION (precedence 1, "malformed result file"), never a
+// throw — distinct from calibrationReplay.mjs's readTrialResultOrAbsent, which
+// the trust-bearing score bundle still requires to hard-fail on malformed
+// content (§7); this reader must never gate or soften that behavior.
+async function readCalibrationResultForDiagnostic(path) {
+  let raw
+  try {
+    raw = await readFile(path, 'utf8')
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return { status: 'absent' }
+    return { status: 'malformed', error: String((err && err.message) || err) }
+  }
+  try {
+    const json = JSON.parse(raw)
+    if (!json || typeof json !== 'object' || !Array.isArray(json.per_leaf)) {
+      return { status: 'malformed', error: 'missing per_leaf array' }
+    }
+    return { status: 'present', perLeaf: json.per_leaf }
+  } catch {
+    return { status: 'malformed', error: 'invalid JSON' }
+  }
+}
+
+// I/O: assembles calibrationDiagnostic.mjs's pure `trials` input — one row per
+// trial number, each independently re-reading its (up to two) result files via
+// the non-throwing reader above, and (when the score bundle computed one)
+// carrying that SAME trial's canonical contract digest so the diagnostic never
+// recomputes — just reports — the contract identity scoreThreeTrialCalibration
+// already validated.
+async function buildDiagnosticTrials(replay, calibrationTrials) {
+  const trialNumbers = [...new Set(replay.requests.map((r) => r.trial))].sort((a, b) => a - b)
+  return Promise.all(trialNumbers.map(async (trial) => {
+    const requests = replay.requests.filter((r) => r.trial === trial)
+    const files = await Promise.all(requests.map(async (r) => ({
+      setKey: r.set_key, resultFile: r.outputFile, ...(await readCalibrationResultForDiagnostic(r.outputFile)),
+    })))
+    const contractRow = calibrationTrials && calibrationTrials.find((t) => t.trial === trial)
+    return { trial, contractSha256: contractRow ? contractRow.contract_sha256 : null, files }
+  }))
+}
+
+// I/O: scores the three-trial calibration bundle (calibrationReplay.mjs,
+// UNCHANGED trust semantics — a malformed/invalid/evidence-less result still
+// hard-fails, per §7) and, independently, builds + atomically writes the
+// READ-ONLY diagnostic sidecar (Task 6, design §5.3). The diagnostic is
+// computed from a SEPARATE, non-throwing re-read of the same result files and
+// never influences `calibration`/`untrusted` — they are returned exactly as
+// scoreThreeTrialCalibration produced them, un-post-processed. When scoring
+// throws (a malformed result, an evidence-less covered verdict, etc.), the
+// diagnostic is still built from whatever IS readable and written BEFORE the
+// original error is re-thrown — a diagnosis of the very failure must survive
+// it, since "malformed result file" is itself precedence-1 in the diagnostic's
+// classification (design §5.3), not a condition the diagnostic path may skip.
+async function scoreCalibrationAndDiagnose({
+  calibrationSets, replay, rubricTemplate, rubricVersion,
+  recallResultExists, recallManifestPath, recallDispatchReceiptPath, runDir,
+}) {
+  let calibration = null
+  let untrusted = null
+  let scoreError = null
+  try {
+    ;({ calibration, untrusted } = await scoreThreeTrialCalibration({
+      calibrationSets, replay, rubricTemplate, rubricVersion,
+      recallResultExists, recallManifestPath, recallDispatchReceiptPath,
+    }))
+  } catch (err) {
+    scoreError = err
+  }
+
+  let diagnosticPath = null
+  if (calibrationSets && replay.requests.length) {
+    const trials = await buildDiagnosticTrials(replay, calibration && calibration.trials)
+    const expectedLeaves = calibrationSets.flatMap((set) => set.labels.map((l) => ({ leaf: l.leaf, setKey: set.key, label: l.label })))
+    const diagnostic = buildCalibrationDiagnostic({
+      trials, expectedLeaves, aggregateContractSha256: calibration ? calibration.contract_sha256 : null,
+    })
+    diagnosticPath = join(runDir, 'eval', 'golden_oracle_calibration_diagnostic.json')
+    await writeJsonAtomic(diagnosticPath, diagnostic)
+  }
+
+  if (scoreError) throw scoreError
+  return { calibration, untrusted, diagnosticPath }
+}
+
 // Shared by "no judge ran yet" (stub mode) and "manifest mode, recall result not
 // written yet" — judge recall stays honestly null while the deterministic leg,
 // computed by the pure pre-passes, is populated (RD-Q5). calibration/untrusted
 // are threaded in independently of the recall result.
-function pendingScoreBundle({ size, manifestPath, replayManifestPath = null, rubricVersion, judgeModel, calibration = null, untrusted = null, total = 0, deterministicCredits = [], iteratesAccounting = null }) {
+function pendingScoreBundle({ size, manifestPath, replayManifestPath = null, rubricVersion, judgeModel, calibration = null, untrusted = null, total = 0, deterministicCredits = [], iteratesAccounting = null, calibrationDiagnosticPath = null }) {
   return {
     size,
     recallManifestPath: manifestPath,
@@ -517,6 +605,7 @@ function pendingScoreBundle({ size, manifestPath, replayManifestPath = null, rub
     leafCountMismatch: null,
     calibration,
     untrusted,
+    calibrationDiagnosticPath,
     rubric_version: rubricVersion,
     judge_model_id: judgeModel,
   }
@@ -573,20 +662,21 @@ export async function scoreGoldenOracle({ featureId, planMarkdown, runDir }) {
 
   const mode = process.env.LLM_GRADER_BRIDGE || 'manifest'
   const resultJson = mode === 'stub' ? null : await tryReadJudgeResult(outputPath)
-  const { calibration, untrusted } = mode === 'stub'
-    ? { calibration: null, untrusted: null }
-    : await scoreThreeTrialCalibration({
+  const { calibration, untrusted, diagnosticPath: calibrationDiagnosticPath } = mode === 'stub'
+    ? { calibration: null, untrusted: null, diagnosticPath: null }
+    : await scoreCalibrationAndDiagnose({
         calibrationSets, replay, rubricTemplate, rubricVersion,
         recallResultExists: Boolean(resultJson),
         recallManifestPath: manifestPath,
         recallDispatchReceiptPath,
+        runDir,
       })
 
   if (!resultJson) {
     return pendingScoreBundle({
       size, manifestPath, replayManifestPath: replay.manifestPath,
       rubricVersion, judgeModel, calibration, untrusted,
-      total, deterministicCredits, iteratesAccounting,
+      total, deterministicCredits, iteratesAccounting, calibrationDiagnosticPath,
     })
   }
 
@@ -628,6 +718,7 @@ export async function scoreGoldenOracle({ featureId, planMarkdown, runDir }) {
     leafCountMismatch,
     calibration,
     untrusted,
+    calibrationDiagnosticPath,
     rubric_version: rubricVersion,
     judge_model_id: judgeModel,
   }

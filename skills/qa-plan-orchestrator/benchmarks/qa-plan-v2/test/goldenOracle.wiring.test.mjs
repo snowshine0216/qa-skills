@@ -8,12 +8,16 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { scoreGoldenOracle, loadGoldenLeaves } from '../lib/goldenOracle.mjs'
+import {
+  scoreGoldenOracle, loadGoldenLeaves,
+  loadCalibrationReplaySets, buildCalibrationReplayManifest, scoreThreeTrialCalibration,
+} from '../lib/goldenOracle.mjs'
 import { sha256Hex } from '../lib/judgeDispatchReceipt.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(__dirname, '..', '..', '..') // skills/qa-plan-orchestrator
 const GOLDENS_DIR = resolve(__dirname, '..', 'goldens')
+const RUBRIC_PATH = resolve(__dirname, '..', 'perPhase', 'graderPrompts', 'goldenOracle.md')
 const RUN_EVAL = resolve(__dirname, '..', 'run-eval.mjs')
 
 const PLAN = [
@@ -554,6 +558,85 @@ describe('scoreGoldenOracle — three-trial calibration + bundle v3 (design §5.
 
     await expect(scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir }))
       .rejects.toThrow(/GOLDEN_ORACLE_MISSING_EVIDENCE/)
+  })
+
+  // Task 6 (design §5.3): the calibration diagnostic sidecar.
+  describe('calibration diagnostic sidecar (Task 6, design §5.3)', () => {
+    it('writes eval/golden_oracle_calibration_diagnostic.json with the exact schema when the six results exist', async () => {
+      await primeManifests()
+      seedSixResults() // every trial reproduces the hand labels exactly
+      writeMatchingCalibrationReceipt()
+
+      const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+      const diagnosticPath = join(runDir, 'eval', 'golden_oracle_calibration_diagnostic.json')
+      expect(out.calibrationDiagnosticPath).toBe(diagnosticPath)
+      expect(existsSync(diagnosticPath)).toBe(true)
+
+      const diagnostic = JSON.parse(readFileSync(diagnosticPath, 'utf8'))
+      expect(diagnostic.schema_version).toBe(1)
+      expect(diagnostic.policy_version).toBe('three-trial-all-pass-v1')
+      expect(diagnostic.trials).toHaveLength(3)
+      const expectedLeafCount = realCalibrationSet().labels.length + realRule3Set().labels.length
+      expect(diagnostic.leaves).toHaveLength(expectedLeafCount)
+      expect(diagnostic.leaves.every((l) => l.per_trial.length === 3)).toBe(true)
+      // seedSixResults reproduces every hand label exactly -> every leaf agrees.
+      expect(diagnostic.leaves.every((l) => l.aggregate_class === 'agreement')).toBe(true)
+      expect(diagnostic.aggregate_counts.agreement).toBe(expectedLeafCount)
+      expect(diagnostic.contract_sha256).toBe(out.calibration.contract_sha256)
+    })
+
+    it('still writes a diagnostic classifying the malformed file even though the overall call still rejects (mechanical failures must survive their own diagnosis)', async () => {
+      await primeManifests()
+      seedSixResults() // all six files exist and are well-formed...
+      const evalDir = join(runDir, 'eval')
+      // ...except trial-1/feature, overwritten with unparseable content. Every
+      // OTHER (trial, set) file still exists, so this is NOT the "absent" partial
+      // case (design §5.3) — an aggregate must still be emitted.
+      writeFileSync(join(evalDir, 'golden_oracle_calibration_replay_trial-1_feature_result.json'), 'not valid json {{{', 'utf8')
+
+      await expect(scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir }))
+        .rejects.toThrow(/GOLDEN_ORACLE_CALIBRATION_MALFORMED_RESULT/)
+
+      const diagnosticPath = join(evalDir, 'golden_oracle_calibration_diagnostic.json')
+      expect(existsSync(diagnosticPath)).toBe(true)
+      const diagnostic = JSON.parse(readFileSync(diagnosticPath, 'utf8'))
+      const affectedLeaf = diagnostic.leaves.find((l) => l.leaf === correctFeatureVerdicts()[0].leaf)
+      expect(affectedLeaf.per_trial[0]).toMatchObject({ trial: 1, class: 'malformed_result_file' })
+      // The file EXISTS (just malformed), so this is not the "absent" partial
+      // case — an aggregate is still emitted (design §5.3 precedence 1).
+      expect(diagnostic.aggregate_counts).not.toBeNull()
+      expect(affectedLeaf.aggregate_class).toBe('malformed_result_file')
+    })
+
+    it('computing/writing the diagnostic never changes any bundle trust field — identical to calling the un-diagnosed scorer directly', async () => {
+      await primeManifests()
+      seedSixResults()
+      writeMatchingCalibrationReceipt(IDENTITY_A)
+      seedRecallResult(await allMissedRecallLeaves())
+      writeRecallReceipt(IDENTITY_A)
+
+      const wired = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+      expect(existsSync(join(runDir, 'eval', 'golden_oracle_calibration_diagnostic.json'))).toBe(true)
+
+      // Bypass the diagnostic path entirely — rebuild the SAME calibration
+      // bundle via the raw scorer directly, from the identical on-disk fixtures
+      // scoreGoldenOracle just used.
+      const calibrationSets = await loadCalibrationReplaySets('BCIN-8337')
+      const rubricTemplate = readFileSync(RUBRIC_PATH, 'utf8')
+      const replay = await buildCalibrationReplayManifest({
+        runDir, rubricVersion: wired.rubric_version, judgeModel: wired.judge_model_id, rubricTemplate, calibrationSets,
+      })
+      const direct = await scoreThreeTrialCalibration({
+        calibrationSets, replay, rubricTemplate, rubricVersion: wired.rubric_version,
+        recallResultExists: true,
+        recallManifestPath: wired.recallManifestPath,
+        recallDispatchReceiptPath: join(runDir, 'eval', 'golden_oracle_recall_dispatch_receipt.json'),
+      })
+
+      expect(wired.calibration).toEqual(direct.calibration)
+      expect(wired.untrusted).toBe(direct.untrusted)
+    })
   })
 })
 
