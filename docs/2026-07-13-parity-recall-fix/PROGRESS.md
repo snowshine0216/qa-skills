@@ -66,7 +66,7 @@ is /verify, never /qa.
 |------|--------|
 | run-doc-sync | ✅ 2026-07-14 — 001–005 rows + evidence comments cross-checked vs `git log`/`gh pr view` (all 5 merge SHAs match); 2 nits fixed (row-005 impl cell sha, dangling `005-ship` citation → `005-notes.md`) |
 | run-final-verify | ✅ 2026-07-14 — **branch-green.** vitest 6,603/6,614 pass + bash 83/83 from repo root. The 11 vitest failures (→4 on isolated re-run) are ALL `spawnSync`-timeout artifacts in `qa-plan-gap-miner`/`strategy-knowledge`/`defects-analysis`/`fix-script-failure` `run.sh` CLI tests — skills untouched by items 001–005. Root cause: **`nvm.sh` sourcing takes a persistent 12.2s** in this env (0.37s CPU / 12.2s wall — blocked I/O), exceeding the tests' 10s `spawnSync` timeout → `status: null`. Scripts verified correct by direct exec (`run.sh --help` → exit 0 + correct usage). NO `goldenOracle`/`qa-plan-orchestrator`/`benchmarks`/`qa-browser-test` test (the branch surface) failed. Env caveat, not a code regression. |
-| close-out (feature-branch PR into main, opened not merged) | ⏳ |
+| close-out (feature-branch PR into main, opened not merged) | ✅ 2026-07-14 — PR [#332](https://github.com/xuyin_mstr/qa-skills/pull/332) `autodev/parity-recall-fix-feature` → `main` OPENED, left for operator to land (NOT auto-merged). Body = 5-item table + honest Q1 result (0.490/untrusted, dup 0, size 69,717) + §B residual-follow-up pointer. `.autodev-current` deleted. |
 
 ## Notes
 
