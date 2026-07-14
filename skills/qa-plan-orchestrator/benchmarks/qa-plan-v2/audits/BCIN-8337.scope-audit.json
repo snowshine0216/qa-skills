@@ -1,0 +1,888 @@
+{
+  "schema_version": 1,
+  "feature_id": "BCIN-8337",
+  "golden_sha256": "25868a310de653e430063f347682e38e9b0ffe665c17a2b631ecba6d6124da6a",
+  "decision": "all-leaves-eligible",
+  "approval": {
+    "status": "approved",
+    "approved_by": "operator",
+    "approved_on": "2026-07-14",
+    "record": "repo:docs/superpowers/specs/2026-07-14-parity-recall-residual-follow-up-design.md#appendix-a-focused-grill-decisions"
+  },
+  "sources": [
+    {
+      "id": "OP-2026-07-14-SCOPE",
+      "kind": "operator-decision",
+      "locator": "repo:docs/superpowers/specs/2026-07-14-parity-recall-residual-follow-up-design.md#appendix-a-focused-grill-decisions",
+      "captured_on": "2026-07-14",
+      "content_sha256": "6ffae52a3ad2b15044909920e29be5c616275504141acf77c6db9528a480d25c",
+      "excerpt": "All 96 golden leaves remain eligible."
+    }
+  ],
+  "outcomes": [
+    {
+      "index": 1,
+      "leaf": "UX design > https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=150-1553&t=sPNeMQwFGXHjvGu9-1",
+      "outcome": "eligible",
+      "reason": "UX/SE design leaf covering the Advanced Sort editor surface itself; required baseline design coverage.",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 2,
+      "leaf": "SE design > https://microstrategy.atlassian.net/wiki/spaces/~6102bba3ec92ab007082a489/pages/6441893983/Advanced+Sort+Editor+Column-Axis+Metric+Sort+Design",
+      "outcome": "eligible",
+      "reason": "UX/SE design leaf covering the Advanced Sort editor surface itself; required baseline design coverage.",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 3,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > only metric in col > sort by list: all attrs and metrics",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 4,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > only metric in col > criteria list: disabled for each",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 5,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > both attr and metric in col > metric on top [S]",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 6,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > both attr and metric in col > metric in middle [S]",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 7,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > both attr and metric in col > metric on bottom [S]",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 8,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > both attr and metric in col > attr number [S] > 1",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 9,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > both attr and metric in col > attr number [S] > 2",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 10,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > both attr and metric in col > attr number [S] > 3",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 11,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > both attr and metric in col > metric number [S] > 1",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 12,
+      "leaf": "Sort Rows > grid structure > attr in row, metric in col > both attr and metric in col > metric number [S] > 2",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 13,
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > only metric in row > disabled, no available selection in rows",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 14,
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > both attr and metric in row > metric on top [S]",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 15,
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > both attr and metric in row > metric in middle [S]",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 16,
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > both attr and metric in row > metric on bottom [S]",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 17,
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > both attr and metric in row > attr number [S] > 1",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 18,
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > both attr and metric in row > attr number [S] > 2",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 19,
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > both attr and metric in row > attr number [S] > 3",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 20,
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > both attr and metric in row > metric number [S] > 1",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 21,
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > both attr and metric in row > metric number [S] > 2",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 22,
+      "leaf": "Sort Rows > objects type > metric > metric OP > not supported",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 23,
+      "leaf": "Sort Rows > objects type > metric > derived metric",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 24,
+      "leaf": "Sort Rows > objects type > attribute > multi-form",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 25,
+      "leaf": "Sort Rows > objects type > attribute > derived attribute",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 26,
+      "leaf": "Sort Rows > objects type > attribute > consolidation",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 27,
+      "leaf": "Sort Rows > objects type > attribute > dimension",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 28,
+      "leaf": "Sort Rows > objects type > attribute > custom group",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 29,
+      "leaf": "Sort Rows > metric data type > Integer",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 30,
+      "leaf": "Sort Rows > metric data type > Long",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 31,
+      "leaf": "Sort Rows > metric data type > Float",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 32,
+      "leaf": "Sort Rows > metric data type > Double",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 33,
+      "leaf": "Sort Rows > metric data type > Big Decimal",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 34,
+      "leaf": "Sort Rows > metric data type > Date",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 35,
+      "leaf": "Sort Rows > metric data type > DateTime",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 36,
+      "leaf": "Sort Rows > metric data type > Time",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 37,
+      "leaf": "Sort Rows > metric data type > Text",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 38,
+      "leaf": "Sort Rows > metric data type > HTML",
+      "outcome": "eligible",
+      "reason": "Sort Rows regression coverage required as core Advanced Sort behavior (Appendix A item 1).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 39,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > only metric in col > disabled, no available selection in cols",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 40,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > both attr and metric in col > metric on top [S]",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 41,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > both attr and metric in col > metric in middle [S]",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 42,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > both attr and metric in col > metric on bottom [S]",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 43,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > both attr and metric in col > attr number [S] > 1",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 44,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > both attr and metric in col > attr number [S] > 2",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 45,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > both attr and metric in col > attr number [S] > 3",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 46,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > both attr and metric in col > metric number [S] > 1",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 47,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > both attr and metric in col > metric number [S] > 2",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 48,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > only metric in row > sort by list: all attrs and metrics",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 49,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > only metric in row > criteria list: disabled for each",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 50,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > both attr and metric in row > metric on top [S]",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 51,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > both attr and metric in row > metric in middle [S]",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 52,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > both attr and metric in row > metric on bottom [S]",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 53,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > both attr and metric in row > attr number [S] > 1",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 54,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > both attr and metric in row > attr number [S] > 2",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 55,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > both attr and metric in row > attr number [S] > 3",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 56,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > both attr and metric in row > metric number [S] > 1",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 57,
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in col, metric in row > both attr and metric in row > metric number [S] > 2",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 58,
+      "leaf": "Sort Columns [F] > Sort by metric > metric type > metric OP",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 59,
+      "leaf": "Sort Columns [F] > Sort by metric > metric type > derived metric",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 60,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Integer",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 61,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Long",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 62,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Float",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 63,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Double",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 64,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Big Decimal",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 65,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Date",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 66,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > DateTime",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 67,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Time",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 68,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Text",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 69,
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > HTML",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 70,
+      "leaf": "Sort Columns [F] > Sort by attr > multi-form > library",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 71,
+      "leaf": "Sort Columns [F] > Sort by attr > multi-form > developer",
+      "outcome": "eligible",
+      "reason": "Sort Columns coverage, including middle-position column metrics, required as core Advanced Sort behavior (Appendix A item 2).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 72,
+      "leaf": "Hierarchical Sort > update bi web setting to 'Always' -> hierarchical sort checkbox should be always exposed > default value should be uncheck",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 73,
+      "leaf": "Hierarchical Sort > update bi web setting to 'Always' -> hierarchical sort checkbox should be always exposed > the check state can be remembered",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 74,
+      "leaf": "Hierarchical Sort > sort on rows > attr in row, metric in col",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 75,
+      "leaf": "Hierarchical Sort > sort on rows > enable subtotal for rows' attrs > subtotal should be sorted within hierarchy",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 76,
+      "leaf": "Hierarchical Sort > sort on rows > outline",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 77,
+      "leaf": "Hierarchical Sort > sort on cols > attr in col, metric in row",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 78,
+      "leaf": "Hierarchical Sort > sort on cols > enable subtotal for col's attrs > subtotal should be sorted within hierarchy",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 79,
+      "leaf": "Hierarchical Sort > sort on cols > outline",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 80,
+      "leaf": "Hierarchical Sort > using different subtotal > avg",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 81,
+      "leaf": "Hierarchical Sort > using different subtotal > maximun",
+      "outcome": "eligible",
+      "reason": "Hierarchical/subtotal sort variant remains in-scope feature coverage (Appendix A item 3).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 82,
+      "leaf": "Xfunc > Incremental fetch > show all criteria list only in current rendered view",
+      "outcome": "eligible",
+      "reason": "Cross-functional (Xfunc) interaction coverage for Advanced Sort remains eligible.",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 83,
+      "leaf": "Xfunc > Outline > compact [S]",
+      "outcome": "eligible",
+      "reason": "Cross-functional (Xfunc) interaction coverage for Advanced Sort remains eligible.",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 84,
+      "leaf": "Xfunc > Outline > standard [S]",
+      "outcome": "eligible",
+      "reason": "Cross-functional (Xfunc) interaction coverage for Advanced Sort remains eligible.",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 85,
+      "leaf": "I18n",
+      "outcome": "eligible",
+      "reason": "I18n coverage for Advanced Sort remains eligible.",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 86,
+      "leaf": "Platform > library > authoring",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 87,
+      "leaf": "Platform > library > consumption",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 88,
+      "leaf": "Platform > library > report",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 89,
+      "leaf": "Platform > library > modern grid",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 90,
+      "leaf": "Platform > bi web > report",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 91,
+      "leaf": "Platform > bi web > modern grid",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 92,
+      "leaf": "Platform > Android library",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 93,
+      "leaf": "Platform > iOS library > no advanced sort in consumption mode",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 94,
+      "leaf": "Platform > iOS library > check sort result",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 95,
+      "leaf": "Platform > workstation > new report editor",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    },
+    {
+      "index": 96,
+      "leaf": "Platform > workstation > old report editor",
+      "outcome": "eligible",
+      "reason": "Platform/consumption coverage (Library modern grid, BI Web modern grid, iOS consumption, Workstation compatibility) remains eligible because the persisted sort result and editor compatibility affect these surfaces (Appendix A items 4-5).",
+      "evidence_ids": [
+        "OP-2026-07-14-SCOPE"
+      ]
+    }
+  ]
+}
