@@ -6,14 +6,17 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseXMindToXMindMarkFile } from '@markxmind/markxmind-core'
 import { findDuplicateCandidates } from '../../../scripts/lib/duplicateGate.mjs'
+import { loadCalibrationReplaySets, buildCalibrationReplayManifest } from './calibrationReplay.mjs'
+
+// Task 4 extraction (design §5.2): calibration-replay manifest planning + its
+// loaders moved to calibrationReplay.mjs to keep this already-large module from
+// growing further. Re-exported here so existing imports/callers are unaffected.
+export { loadCalibrationReplaySets, buildCalibrationReplayManifest }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const RUBRIC_PATH = resolve(__dirname, '..', 'perPhase', 'graderPrompts', 'goldenOracle.md')
 const GOLDENS_DIR = resolve(__dirname, '..', 'goldens')
 const goldenXmindPath = (featureId) => join(GOLDENS_DIR, `${featureId}.xmind`)
-const goldenCalibrationPath = (featureId) => join(GOLDENS_DIR, `${featureId}.calibration.json`)
-const RULE3_CALIBRATION_PATH = join(GOLDENS_DIR, 'rubric-rule3.calibration.json')
-const goldenSnapshotPath = (name) => join(GOLDENS_DIR, name)
 
 // Pure: a bullet is terminal (a leaf) iff no deeper-indented bullet immediately
 // follows it in document order — a same-or-shallower next bullet means it's a
@@ -379,6 +382,10 @@ export function extractScenariosForDupGate(planMarkdown) {
 // fills the versioned rubric, writes it under runDir/eval/, and returns the
 // manifest + expected result paths. Duplicate candidates are prefiltered by
 // overlapRatio (via findDuplicateCandidates) before being handed to the judge.
+// Task 4 (design §5.2): schema increments to 2 — a single stable request id
+// (`recall-main`) plus a top-level `dispatch_receipt_path` naming the
+// dispatcher-owned sidecar (`golden_oracle_recall_dispatch_receipt.json`) that
+// Task 5's scorer compares against the calibration trials' execution identity.
 export async function buildRecallManifest({ goldenLeaves, planMarkdown, runDir, rubricVersion, judgeModel, repeatedBranches }) {
   const evalDir = join(runDir, 'eval')
   await mkdir(evalDir, { recursive: true }).catch(() => {})
@@ -388,11 +395,14 @@ export async function buildRecallManifest({ goldenLeaves, planMarkdown, runDir, 
   const filledPrompt = fillRubric(template, { goldenLeaves, planMarkdown, dupCandidates, repeatedBranches })
 
   const outputPath = join(evalDir, 'golden_oracle_recall_result.json')
+  const dispatchReceiptPath = join(evalDir, 'golden_oracle_recall_dispatch_receipt.json')
   const manifest = {
-    schema_version: 1,
+    schema_version: 2,
     judge_model_id: judgeModel,
     rubric_version: rubricVersion,
+    dispatch_receipt_path: dispatchReceiptPath,
     requests: [{
+      request_id: 'recall-main',
       openclaw: {
         agentName: 'general-purpose',
         args: {
@@ -405,7 +415,7 @@ export async function buildRecallManifest({ goldenLeaves, planMarkdown, runDir, 
   const manifestPath = join(evalDir, 'golden_oracle_recall_manifest.json')
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
 
-  return { manifestPath, outputPath }
+  return { manifestPath, outputPath, dispatchReceiptPath }
 }
 
 // Pure: a `covered` verdict without non-empty quoted evidence is an untrustworthy
@@ -471,77 +481,6 @@ export async function loadGoldenLeaves(featureId) {
   const arrayBuffer = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
   const xmindMarkText = await parseXMindToXMindMarkFile(arrayBuffer)
   return parseXmindLeaves(xmindMarkText)
-}
-
-// I/O: the hand-labeled calibration set for featureId, or null if none is staged.
-async function loadCalibrationSet(featureId) {
-  try {
-    return JSON.parse(await readFile(goldenCalibrationPath(featureId), 'utf8'))
-  } catch {
-    return null
-  }
-}
-
-// I/O: read a committed plan-snapshot fixture (the frozen plan the human
-// calibration labels were made against) by its basename under goldens/.
-async function loadPlanSnapshot(snapshotName) {
-  return readFile(goldenSnapshotPath(snapshotName), 'utf8')
-}
-
-// I/O: the rubric-level rule-3 certification calibration set — feature-agnostic,
-// certifies the declaration-credit rule independent of any featureId (ADR 0017),
-// or null if the fixture is absent.
-async function loadRule3CalibrationSet() {
-  try {
-    return JSON.parse(await readFile(RULE3_CALIBRATION_PATH, 'utf8'))
-  } catch {
-    return null
-  }
-}
-
-// I/O: compose the replay calibration sets — the feature's own set (loaded by
-// featureId) plus the rubric-level rule-3 set. Returns null when the feature has
-// no calibration set, preserving the pre-v3 "no calibration set -> calibration
-// null" behavior (calibration stays a feature opt-in). Exported for tests.
-export async function loadCalibrationReplaySets(featureId) {
-  const featureSet = await loadCalibrationSet(featureId)
-  if (!featureSet) return null
-  const rule3Set = await loadRule3CalibrationSet()
-  return [
-    { key: 'feature', ...featureSet },
-    ...(rule3Set ? [{ key: 'rule3', ...rule3Set }] : []),
-  ]
-}
-
-// I/O: builds the calibration-replay manifest — a SEPARATE judge invocation,
-// distinct from buildRecallManifest, with one request per pinned snapshot. Each
-// request pairs a frozen plan-snapshot with its FULL labeled-leaf set (including
-// the injected negative control) and its own output_file; neither request carries
-// the current plan or the 96 real golden leaves (ADR 0017, design §3). Returns
-// the manifest path + per-request {key, leaves, outputFile} so scoreCalibrationReplay
-// knows which result files to union.
-export async function buildCalibrationReplayManifest({ runDir, rubricVersion, judgeModel, rubricTemplate, calibrationSets }) {
-  if (!calibrationSets || calibrationSets.length === 0) return { manifestPath: null, requests: [] }
-  const evalDir = join(runDir, 'eval')
-  await mkdir(evalDir, { recursive: true }).catch(() => {})
-
-  const requests = await Promise.all(calibrationSets.map(async (set) => {
-    const snapshotMarkdown = await loadPlanSnapshot(set.plan_snapshot)
-    const leaves = set.labels.map((l) => l.leaf)
-    const task = fillRubric(rubricTemplate, { goldenLeaves: leaves, planMarkdown: snapshotMarkdown, dupCandidates: [] })
-    const outputFile = join(evalDir, `golden_oracle_calibration_replay_${set.key}_result.json`)
-    return { key: set.key, leaves, outputFile, openclaw: { agentName: 'general-purpose', args: { task, output_file: outputFile } } }
-  }))
-
-  const manifest = {
-    schema_version: 1,
-    judge_model_id: judgeModel,
-    rubric_version: rubricVersion,
-    requests: requests.map((r) => ({ openclaw: r.openclaw })),
-  }
-  const manifestPath = join(evalDir, 'golden_oracle_calibration_replay_manifest.json')
-  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
-  return { manifestPath, requests: requests.map(({ key, leaves, outputFile }) => ({ key, leaves, outputFile })) }
 }
 
 // I/O: reads the replay result file(s) and computes agreement over the UNION of
