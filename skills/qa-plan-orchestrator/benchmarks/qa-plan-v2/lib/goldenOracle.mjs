@@ -6,12 +6,14 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseXMindToXMindMarkFile } from '@markxmind/markxmind-core'
 import { findDuplicateCandidates } from '../../../scripts/lib/duplicateGate.mjs'
-import { loadCalibrationReplaySets, buildCalibrationReplayManifest } from './calibrationReplay.mjs'
+import { loadCalibrationReplaySets, buildCalibrationReplayManifest, scoreThreeTrialCalibration } from './calibrationReplay.mjs'
 
 // Task 4 extraction (design §5.2): calibration-replay manifest planning + its
 // loaders moved to calibrationReplay.mjs to keep this already-large module from
 // growing further. Re-exported here so existing imports/callers are unaffected.
-export { loadCalibrationReplaySets, buildCalibrationReplayManifest }
+// Task 5: scoreThreeTrialCalibration (the six-result three-trial aggregation +
+// canonical-contract scorer) is re-exported the same way.
+export { loadCalibrationReplaySets, buildCalibrationReplayManifest, scoreThreeTrialCalibration }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const RUBRIC_PATH = resolve(__dirname, '..', 'perPhase', 'graderPrompts', 'goldenOracle.md')
@@ -421,8 +423,10 @@ export async function buildRecallManifest({ goldenLeaves, planMarkdown, runDir, 
 // Pure: a `covered` verdict without non-empty quoted evidence is an untrustworthy
 // judge output (spec §6 drift control — auditable per-leaf verdicts), not a
 // legitimate score. `missed` verdicts are exempt: the rubric only asks for a
-// quote "if missed" evidence is optional ("" is the documented value).
-function assertLeafHasEvidence(leaf) {
+// quote "if missed" evidence is optional ("" is the documented value). Exported
+// (Task 5) so calibrationReplay.mjs's three-trial scorer enforces the exact same
+// invariant over calibration-replay verdicts instead of re-implementing it.
+export function assertLeafHasEvidence(leaf) {
   const hasEvidence = Boolean(String(leaf.evidence || '').trim())
   if (leaf.verdict === 'covered' && !hasEvidence) {
     throw new Error(`GOLDEN_ORACLE_MISSING_EVIDENCE: covered verdict for leaf "${leaf.leaf}" has no quoted evidence`)
@@ -483,31 +487,6 @@ export async function loadGoldenLeaves(featureId) {
   return parseXmindLeaves(xmindMarkText)
 }
 
-// I/O: reads the replay result file(s) and computes agreement over the UNION of
-// returned verdicts vs the union of labels (judgeAgreement, threshold 0.9),
-// independently of the main-recall verdicts (ADR 0017). Returns null (pending) in
-// stub mode, when no feature calibration set exists, or when any replay result
-// file is absent — matching the recall-result "pending" semantics. A result file
-// that is PRESENT but omits a labeled leaf still scores that leaf as disagreement
-// (judgeAgreement's Map.get(leaf) !== label semantics).
-//
-// Evidence enforcement: the replay judge is the SAME judge the main-recall path
-// uses, so it is held to the same invariant — every 'covered' verdict routes
-// through assertLeafHasEvidence before it can move the agreement score. Without
-// this, an evidence-less 'covered' replay verdict was silently counted, letting
-// a hallucinating judge pass the trust gate (ADR-0017's premise: the gate
-// measures judge quality, which requires the judge's evidence to be real).
-async function scoreCalibrationReplay({ mode, replay, calibrationSets }) {
-  if (mode === 'stub' || !calibrationSets) return null
-  const unionLabels = calibrationSets.flatMap((s) => s.labels)
-  if (unionLabels.length === 0) return null
-  const results = await Promise.all(replay.requests.map((r) => tryReadJudgeResult(r.outputFile)))
-  if (results.some((r) => !r)) return null
-  const unionVerdicts = results.flatMap((r) => (r && r.per_leaf) || [])
-  unionVerdicts.forEach(assertLeafHasEvidence)
-  return judgeAgreement(unionVerdicts, unionLabels)
-}
-
 // I/O: a judge result may not exist yet (LLM_GRADER_BRIDGE=stub, or manifest
 // mode before the outer orchestrator dispatches the judge). Absence is
 // "pending", not an error.
@@ -528,7 +507,7 @@ function pendingScoreBundle({ size, manifestPath, replayManifestPath = null, rub
     size,
     recallManifestPath: manifestPath,
     replayManifestPath,
-    bundle_version: 2,
+    bundle_version: 3,
     recall: pendingRecall({ total, deterministicCredits }),
     duplicateRate: null,
     perLeaf: null,
@@ -578,22 +557,31 @@ export async function scoreGoldenOracle({ featureId, planMarkdown, runDir }) {
 
   // Main recall manifest — the CURRENT plan × the RESIDUAL golden leaves only,
   // plus the precomputed binding branches as a data input.
-  const { manifestPath, outputPath } = await buildRecallManifest({
+  const { manifestPath, outputPath, dispatchReceiptPath: recallDispatchReceiptPath } = await buildRecallManifest({
     goldenLeaves: residual, planMarkdown, runDir, rubricVersion, judgeModel, repeatedBranches,
   })
 
-  // Calibration replay — UNCHANGED: full labeled sets over pinned snapshots, no
-  // residual filtering; untrusted is sourced from it, independent of main recall.
+  // Calibration replay — UNCHANGED prompt architecture: full labeled sets over
+  // pinned snapshots, no residual filtering. Task 5 (design §5.2): now THREE
+  // identical trials per set, aggregated + bound to the main recall's dispatch
+  // identity by scoreThreeTrialCalibration (calibrationReplay.mjs). `untrusted`
+  // is sourced from that bundle, independent of the main-recall verdict content.
   const calibrationSets = await loadCalibrationReplaySets(featureId)
   const replay = await buildCalibrationReplayManifest({
     runDir, rubricVersion, judgeModel, rubricTemplate, calibrationSets,
   })
 
   const mode = process.env.LLM_GRADER_BRIDGE || 'manifest'
-  const calibration = await scoreCalibrationReplay({ mode, replay, calibrationSets })
-  const untrusted = calibration ? !calibration.trusted : null
-
   const resultJson = mode === 'stub' ? null : await tryReadJudgeResult(outputPath)
+  const { calibration, untrusted } = mode === 'stub'
+    ? { calibration: null, untrusted: null }
+    : await scoreThreeTrialCalibration({
+        calibrationSets, replay, rubricTemplate, rubricVersion,
+        recallResultExists: Boolean(resultJson),
+        recallManifestPath: manifestPath,
+        recallDispatchReceiptPath,
+      })
+
   if (!resultJson) {
     return pendingScoreBundle({
       size, manifestPath, replayManifestPath: replay.manifestPath,
@@ -630,7 +618,7 @@ export async function scoreGoldenOracle({ featureId, planMarkdown, runDir }) {
     size,
     recallManifestPath: manifestPath,
     replayManifestPath: replay.manifestPath,
-    bundle_version: 2,
+    bundle_version: 3,
     recall,
     duplicateRate: parsed.duplicateRate,
     perLeaf,

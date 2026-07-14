@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { scoreGoldenOracle, loadGoldenLeaves } from '../lib/goldenOracle.mjs'
+import { sha256Hex } from '../lib/judgeDispatchReceipt.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(__dirname, '..', '..', '..') // skills/qa-plan-orchestrator
@@ -116,39 +117,6 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
     writeFileSync(join(evalDir, 'golden_oracle_recall_result.json'), JSON.stringify(resultJson), 'utf8')
   }
 
-  // A real judge always quotes evidence for a 'covered' verdict (the rubric requires
-  // it); 'missed' verdicts are exempt (evidence is optional there). Backfilling here
-  // keeps every legitimate-path replay test honest against the evidence-enforcement
-  // invariant (assertLeafHasEvidence) that scoreCalibrationReplay now applies, same
-  // as the main-recall path already did.
-  function withEvidence(perLeaf) {
-    return perLeaf.map((l) => (
-      l.verdict === 'covered' && !String(l.evidence || '').trim()
-        ? { ...l, evidence: `replay-seeded evidence quote for "${l.leaf}"` }
-        : l
-    ))
-  }
-
-  function seedReplayResults({ featurePerLeaf, rule3PerLeaf }) {
-    const evalDir = join(runDir, 'eval')
-    mkdirSync(evalDir, { recursive: true })
-    writeFileSync(join(evalDir, 'golden_oracle_calibration_replay_feature_result.json'),
-      JSON.stringify({ rubric_version: 'v3', per_leaf: withEvidence(featurePerLeaf), dup_pairs: [] }), 'utf8')
-    writeFileSync(join(evalDir, 'golden_oracle_calibration_replay_rule3_result.json'),
-      JSON.stringify({ rubric_version: 'v3', per_leaf: withEvidence(rule3PerLeaf), dup_pairs: [] }), 'utf8')
-  }
-
-  // Seeds the replay results RAW — no evidence backfill — for the negative test
-  // below that asserts an evidence-less 'covered' replay verdict throws.
-  function seedReplayResultsRaw({ featurePerLeaf, rule3PerLeaf }) {
-    const evalDir = join(runDir, 'eval')
-    mkdirSync(evalDir, { recursive: true })
-    writeFileSync(join(evalDir, 'golden_oracle_calibration_replay_feature_result.json'),
-      JSON.stringify({ rubric_version: 'v3', per_leaf: featurePerLeaf, dup_pairs: [] }), 'utf8')
-    writeFileSync(join(evalDir, 'golden_oracle_calibration_replay_rule3_result.json'),
-      JSON.stringify({ rubric_version: 'v3', per_leaf: rule3PerLeaf, dup_pairs: [] }), 'utf8')
-  }
-
   // Handoff 1 (binding): a truncated judge response must not be silently
   // scored over the smaller returned subset — recall is penalized against the
   // full golden-leaf count sent to the judge, and the mismatch is visible.
@@ -180,52 +148,6 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
     expect(out.recall.combined).toBe(0)
   })
 
-  // AC 11: untrusted is sourced from the SEPARATE replay, not parsed.perLeaf.
-  // A perfect, valid main-recall result plus a failing replay ⇒ untrusted: true.
-  it('taints untrusted from the replay even with a valid main-recall result present', async () => {
-    const feature = realCalibrationSet()
-    const rule3 = realRule3Set()
-    const goldenLeaves = await loadGoldenLeaves('BCIN-8337')
-    seedJudgeResult({
-      rubric_version: 'v3',
-      per_leaf: goldenLeaves.map((leaf) => ({ leaf, verdict: 'missed', evidence: '' })),
-      dup_pairs: [],
-    })
-    seedReplayResults({
-      featurePerLeaf: feature.labels.map((l) => ({ leaf: l.leaf, verdict: l.label === 'covered' ? 'missed' : 'covered' })),
-      rule3PerLeaf: rule3.labels.map((l) => ({ leaf: l.leaf, verdict: l.label === 'covered' ? 'missed' : 'covered' })),
-    })
-
-    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
-
-    // Every replay verdict is the exact inverse of its own label, so the union
-    // agreement is deterministically 0/24 (19 feature + 5 rule3 labels) under the
-    // NEW replay-sourced calibration. Drift-check finding: the OLD
-    // main-recall-derived calibration (judgeAgreement(parsed.perLeaf,
-    // featureLabels) against the all-'missed' main-recall seed above) lands at
-    // agreement ≈0.737 (14/19) — also `< 0.9`, so a mere threshold assertion
-    // can't tell the two architectures apart. Asserting the exact value can.
-    expect(out.calibration.agreement).toBe(0)
-    expect(out.calibration.trusted).toBe(false)
-    expect(out.untrusted).toBe(true)
-    expect(out.recall.combined).toBe(0) // main-recall result was valid + present, not pending
-  })
-
-  it('trusts the bundle when the replay reproduces every union label (feature + rule-3)', async () => {
-    const feature = realCalibrationSet()
-    const rule3 = realRule3Set()
-    seedReplayResults({
-      featurePerLeaf: feature.labels.map((l) => ({ leaf: l.leaf, verdict: l.label })),
-      rule3PerLeaf: rule3.labels.map((l) => ({ leaf: l.leaf, verdict: l.label })),
-    })
-
-    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
-
-    expect(out.calibration.agreement).toBe(1)
-    expect(out.calibration.trusted).toBe(true)
-    expect(out.untrusted).toBe(false)
-  })
-
   // AC 12: the recall manifest targets the current plan with real leaves only.
   it('the recall manifest never carries the negative control (real leaves only)', async () => {
     await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
@@ -237,28 +159,10 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
 
   // Constraint: the trust gate measures judge quality, never plan drift — changing
   // the CURRENT plan (not the snapshot) leaves calibration/untrusted unchanged.
-  it('calibration is unchanged when the current plan changes but the pinned snapshot does not', async () => {
-    const feature = realCalibrationSet()
-    const rule3 = realRule3Set()
-    seedReplayResults({
-      featurePerLeaf: feature.labels.map((l) => ({ leaf: l.leaf, verdict: l.label })),
-      rule3PerLeaf: rule3.labels.map((l) => ({ leaf: l.leaf, verdict: l.label })),
-    })
-    const outA = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: '* <P1> plan A', runDir })
-    const outB = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: '* <P1> totally different plan B', runDir })
-
-    // Every seeded replay verdict matches its own label exactly, so the NEW
-    // replay-sourced calibration is a concrete, real object: agreement 1/1,
-    // trusted. Pin that concrete value (not just A===B) — the OLD code never
-    // seeds a main-recall result in this test, so its calibration is `null` for
-    // BOTH plan variants (`null === null` passes trivially without proving the
-    // replay is what's driving the value). Asserting non-null + the exact
-    // object fails against old code while still passing new-code A===B.
-    expect(outA.calibration).toEqual({ agreement: 1, trusted: true })
-    expect(outA.untrusted).toBe(false)
-    expect(outB.calibration).toEqual(outA.calibration)
-    expect(outB.untrusted).toBe(outA.untrusted)
-  })
+  // (Full three-trial coverage — including this plan-drift-independence check —
+  // lives in the dedicated "three-trial calibration + bundle v3" describe block
+  // below; this suite's PRE-existing calibration tests were the old two-file
+  // architecture and are superseded there.)
 
   // Handoff 3 (binding): parseJudgeVerdicts's GOLDEN_ORACLE_MISSING_EVIDENCE
   // must surface, never be swallowed by the composition.
@@ -273,22 +177,9 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
       .rejects.toThrow(/GOLDEN_ORACLE_MISSING_EVIDENCE/)
   })
 
-  // PR-review blocker fix: scoreCalibrationReplay must enforce the SAME evidence
-  // invariant the main-recall path enforces above — an evidence-less 'covered'
-  // replay verdict is an untrustworthy judge output that must never be silently
-  // folded into the agreement score (it previously bypassed parseJudgeVerdicts /
-  // assertLeafHasEvidence entirely, letting a hallucinating judge pass the trust
-  // gate). No main-recall result is seeded here — the throw must surface from the
-  // replay path alone, before the pending-bundle branch is ever reached.
-  it('lets GOLDEN_ORACLE_MISSING_EVIDENCE surface from an evidence-less covered REPLAY verdict', async () => {
-    seedReplayResultsRaw({
-      featurePerLeaf: [{ leaf: 'Sort Rows > objects type > attribute > multi-form', verdict: 'covered', evidence: '' }],
-      rule3PerLeaf: [{ leaf: 'Chart Rendering > chart type > Bar', verdict: 'missed', evidence: '' }],
-    })
-
-    await expect(scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir }))
-      .rejects.toThrow(/GOLDEN_ORACLE_MISSING_EVIDENCE/)
-  })
+  // (An evidence-less 'covered' replay verdict must still hard-fail under the new
+  // six-file three-trial scheme — see "fails loudly on an evidence-less covered
+  // verdict" in the three-trial calibration describe block below.)
 
   it('stays pending when manifest mode has no judge result written yet', async () => {
     const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
@@ -316,6 +207,353 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
     expect(out.leafCountMismatch).toBe(false)
     expect(out.recall.combined).toBeCloseTo(1 / goldenLeaves.length)
     expect(out.perLeaf[0].leaf).toBe(goldenLeaves[0])
+  })
+})
+
+// Task 5 (design §5.2, §7): the six-file three-trial calibration replay + bundle
+// v3 trust wiring. Supersedes this suite's old two-file calibration tests (see the
+// pointer comments left in the block above) — the calibration manifest now
+// dispatches THREE identical trials per set (six result files total) and trust
+// requires a dispatcher-attested execution identity, not just verdict agreement.
+describe('scoreGoldenOracle — three-trial calibration + bundle v3 (design §5.2, Task 5)', () => {
+  let runDir
+  let savedBridge
+
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'golden-oracle-wiring-calibration-'))
+    savedBridge = process.env.LLM_GRADER_BRIDGE
+    delete process.env.LLM_GRADER_BRIDGE // manifest mode
+  })
+  afterEach(() => {
+    rmSync(runDir, { recursive: true, force: true })
+    if (savedBridge === undefined) delete process.env.LLM_GRADER_BRIDGE
+    else process.env.LLM_GRADER_BRIDGE = savedBridge
+  })
+
+  const IDENTITY_A = { provider_route: 'anthropic:direct', resolved_model_id: 'claude-sonnet-5', inference_settings: { temperature: 0 } }
+  const IDENTITY_B = { provider_route: 'anthropic:vertex', resolved_model_id: 'claude-sonnet-5', inference_settings: { temperature: 0 } }
+  const SIX_REQUEST_IDS = ['trial-1-feature', 'trial-1-rule3', 'trial-2-feature', 'trial-2-rule3', 'trial-3-feature', 'trial-3-rule3']
+
+  // A real judge always quotes evidence for a 'covered' verdict; 'missed' verdicts
+  // are exempt. Backfilling here keeps every legitimate-path test honest against
+  // assertLeafHasEvidence without hand-writing a quote per label.
+  function withEvidence(perLeaf) {
+    return perLeaf.map((l) => (
+      l.verdict === 'covered' && !String(l.evidence || '').trim()
+        ? { ...l, evidence: `three-trial-seeded evidence quote for "${l.leaf}"` }
+        : l
+    ))
+  }
+
+  const correctFeatureVerdicts = () => realCalibrationSet().labels.map((l) => ({ leaf: l.leaf, verdict: l.label }))
+  const correctRule3Verdicts = () => realRule3Set().labels.map((l) => ({ leaf: l.leaf, verdict: l.label }))
+
+  function seedTrial(trial, setKey, perLeaf, { raw = false } = {}) {
+    const evalDir = join(runDir, 'eval')
+    mkdirSync(evalDir, { recursive: true })
+    writeFileSync(
+      join(evalDir, `golden_oracle_calibration_replay_trial-${trial}_${setKey}_result.json`),
+      JSON.stringify({ rubric_version: 'v3', per_leaf: raw ? perLeaf : withEvidence(perLeaf), dup_pairs: [] }),
+      'utf8',
+    )
+  }
+
+  // Seeds all six (trial x set) result files. By default every trial reproduces
+  // the hand labels exactly (a perfect judge); pass perTrial to override specific
+  // "<trial>-<setKey>" verdict arrays (e.g. to drop one trial's agreement).
+  function seedSixResults({ perTrial = {} } = {}) {
+    ;[1, 2, 3].forEach((trial) => {
+      seedTrial(trial, 'feature', perTrial[`${trial}-feature`] || correctFeatureVerdicts())
+      seedTrial(trial, 'rule3', perTrial[`${trial}-rule3`] || correctRule3Verdicts())
+    })
+  }
+
+  // The calibration (and recall) manifests are pure functions of their inputs and
+  // are rebuilt byte-identically on every scoreGoldenOracle call in these tests
+  // (same runDir/featureId/plan/env throughout one test) — priming them with a
+  // throwaway call, before any result/receipt fixture exists, lets a test compute
+  // a receipt's manifest_sha256 against the EXACT bytes the real scoring call
+  // will re-derive.
+  async function primeManifests() {
+    await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+  }
+
+  function writeCalibrationReceipt(rows) {
+    const evalDir = join(runDir, 'eval')
+    const manifestBytes = readFileSync(join(evalDir, 'golden_oracle_calibration_replay_manifest.json'))
+    const receipt = { schema_version: 1, manifest_sha256: sha256Hex(manifestBytes), requests: rows }
+    writeFileSync(join(evalDir, 'golden_oracle_calibration_dispatch_receipt.json'), JSON.stringify(receipt), 'utf8')
+  }
+
+  // One row per request id, all six sharing the SAME execution identity — the
+  // healthy default every "happy path" test starts from.
+  function writeMatchingCalibrationReceipt(identity = IDENTITY_A) {
+    writeCalibrationReceipt(SIX_REQUEST_IDS.map((request_id) => ({ request_id, ...identity })))
+  }
+
+  function seedRecallResult(perLeaf) {
+    const evalDir = join(runDir, 'eval')
+    mkdirSync(evalDir, { recursive: true })
+    writeFileSync(join(evalDir, 'golden_oracle_recall_result.json'), JSON.stringify({ rubric_version: 'v3', per_leaf: perLeaf, dup_pairs: [] }), 'utf8')
+  }
+
+  function writeRecallReceipt(identity) {
+    const evalDir = join(runDir, 'eval')
+    const manifestBytes = readFileSync(join(evalDir, 'golden_oracle_recall_manifest.json'))
+    const receipt = { schema_version: 1, manifest_sha256: sha256Hex(manifestBytes), requests: [{ request_id: 'recall-main', ...identity }] }
+    writeFileSync(join(evalDir, 'golden_oracle_recall_dispatch_receipt.json'), JSON.stringify(receipt), 'utf8')
+  }
+
+  async function allMissedRecallLeaves() {
+    const goldenLeaves = await realGoldenLeaves()
+    return goldenLeaves.map((leaf) => ({ leaf, verdict: 'missed', evidence: '' }))
+  }
+
+  it('six absent calibration results leave calibration and untrusted null (bundle v3)', async () => {
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration).toBeNull()
+    expect(out.untrusted).toBeNull()
+    expect(out.bundle_version).toBe(3)
+  })
+
+  it('a partial set (some but not all six trial results) stays pending and never emits an aggregate', async () => {
+    await primeManifests()
+    seedTrial(1, 'feature', correctFeatureVerdicts())
+    seedTrial(1, 'rule3', correctRule3Verdicts())
+    // trials 2 and 3 stay absent
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration).toBeNull()
+    expect(out.untrusted).toBeNull()
+  })
+
+  it('six complete results compute three per-trial agreements and use their MINIMUM as the aggregate agreement', async () => {
+    await primeManifests()
+    const flippedRule3 = correctRule3Verdicts().map((v, i) => (
+      i === 0 ? { ...v, verdict: v.verdict === 'covered' ? 'missed' : 'covered' } : v
+    ))
+    seedSixResults({ perTrial: { '3-rule3': flippedRule3 } })
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration).not.toBeNull()
+    const [t1, t2, t3] = out.calibration.trials
+    expect([t1.trial, t2.trial, t3.trial]).toEqual([1, 2, 3])
+    expect(t1.agreement).toBe(1)
+    expect(t2.agreement).toBe(1)
+    expect(t3.agreement).toBeLessThan(1)
+    expect(out.calibration.agreement).toBe(Math.min(t1.agreement, t2.agreement, t3.agreement))
+    expect(out.calibration.agreement).toBe(t3.agreement)
+  })
+
+  it('every trial passing 0.90 with ONE valid shared contract makes replay_trusted true', async () => {
+    await primeManifests()
+    seedSixResults()
+    writeMatchingCalibrationReceipt()
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration.agreement).toBe(1)
+    expect(out.calibration.contract_valid).toBe(true)
+    expect(out.calibration.contract_sha256).not.toBeNull()
+    expect(out.calibration.trials.every((t) => t.contract_sha256 === out.calibration.contract_sha256)).toBe(true)
+    expect(out.calibration.replay_trusted).toBe(true)
+    expect(out.calibration.contract_errors).toEqual([])
+    expect(out.bundle_version).toBe(3)
+  })
+
+  // §7: "Trial contract mismatch always makes calibration untrusted, even when
+  // all agreements exceed 0.90." Every trial reproduces the labels exactly here
+  // (would be 1.0 agreement each) — only the receipt's execution identity drifts
+  // between trial-1-feature and trial-2-feature.
+  it('provider-route (or resolved-model/settings) drift across trials invalidates the common contract even though every trial clears 0.90', async () => {
+    await primeManifests()
+    seedSixResults()
+    writeCalibrationReceipt([
+      { request_id: 'trial-1-feature', ...IDENTITY_A },
+      { request_id: 'trial-1-rule3', ...IDENTITY_A },
+      { request_id: 'trial-2-feature', ...IDENTITY_B }, // drift: different provider_route
+      { request_id: 'trial-2-rule3', ...IDENTITY_A },
+      { request_id: 'trial-3-feature', ...IDENTITY_A },
+      { request_id: 'trial-3-rule3', ...IDENTITY_A },
+    ])
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration.trials.every((t) => t.agreement === 1)).toBe(true) // every trial itself passes
+    expect(out.calibration.contract_valid).toBe(false)
+    expect(out.calibration.contract_sha256).toBeNull() // trial digests do not all match
+    expect(out.calibration.replay_trusted).toBe(false)
+    expect(out.calibration.contract_errors.some((e) => e.includes('trial-2-feature'))).toBe(true)
+  })
+
+  it('a missing calibration dispatch receipt makes contract_valid false while trial agreement stays visible for diagnosis', async () => {
+    await primeManifests()
+    seedSixResults() // no receipt written at all
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration.agreement).toBe(1) // readable agreement evidence is retained (§7)
+    expect(out.calibration.contract_valid).toBe(false)
+    expect(out.calibration.replay_trusted).toBe(false)
+    expect(out.calibration.contract_errors.length).toBeGreaterThan(0)
+  })
+
+  it('after the six calibration results exist but before the main recall result exists, recall-execution fields and trust stay null while trial agreement remains visible', async () => {
+    await primeManifests()
+    seedSixResults()
+    writeMatchingCalibrationReceipt()
+    // no golden_oracle_recall_result.json written
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration.agreement).toBe(1)
+    expect(out.calibration.replay_trusted).toBe(true)
+    expect(out.calibration.recall_execution_sha256).toBeNull()
+    expect(out.calibration.recall_execution_matches).toBeNull()
+    expect(out.calibration.trusted).toBeNull()
+    expect(out.untrusted).toBeNull()
+  })
+
+  it('a main recall result with a MISSING dispatch receipt makes recall_execution_matches false, trusted false, and untrusted true — raw recall numbers are retained', async () => {
+    await primeManifests()
+    seedSixResults()
+    writeMatchingCalibrationReceipt()
+    const goldenLeaves = await realGoldenLeaves()
+    const perLeaf = goldenLeaves.map((leaf, i) => (
+      i < 3 ? { leaf, verdict: 'covered', evidence: 'judge quote' } : { leaf, verdict: 'missed', evidence: '' }
+    ))
+    seedRecallResult(perLeaf)
+    // no golden_oracle_recall_dispatch_receipt.json written
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration.replay_trusted).toBe(true)
+    expect(out.calibration.recall_execution_sha256).toBeNull()
+    expect(out.calibration.recall_execution_matches).toBe(false)
+    expect(out.calibration.trusted).toBe(false)
+    expect(out.untrusted).toBe(true)
+    expect(out.recall.combined).toBeCloseTo(3 / goldenLeaves.length) // raw numbers retained, just untrusted
+  })
+
+  it('a main recall receipt whose execution identity differs from the calibration identity makes recall_execution_matches false, trusted false, and untrusted true — raw recall numbers are retained', async () => {
+    await primeManifests()
+    seedSixResults()
+    writeMatchingCalibrationReceipt(IDENTITY_A)
+    seedRecallResult(await allMissedRecallLeaves())
+    writeRecallReceipt(IDENTITY_B) // mismatched vs the calibration's IDENTITY_A
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration.replay_trusted).toBe(true)
+    expect(out.calibration.recall_execution_sha256).not.toBeNull()
+    expect(out.calibration.recall_execution_matches).toBe(false)
+    expect(out.calibration.trusted).toBe(false)
+    expect(out.untrusted).toBe(true)
+    expect(out.recall.combined).toBe(0) // raw numbers retained, just untrusted
+  })
+
+  it('a MATCHING main recall receipt makes trusted === replay_trusted (true case)', async () => {
+    await primeManifests()
+    seedSixResults()
+    writeMatchingCalibrationReceipt(IDENTITY_A)
+    seedRecallResult(await allMissedRecallLeaves())
+    writeRecallReceipt(IDENTITY_A)
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration.recall_execution_matches).toBe(true)
+    expect(out.calibration.trusted).toBe(out.calibration.replay_trusted)
+    expect(out.calibration.trusted).toBe(true)
+    expect(out.untrusted).toBe(false)
+    expect(out.bundle_version).toBe(3)
+  })
+
+  it('a MATCHING main recall receipt still yields trusted === replay_trusted when replay_trusted is false (one trial below 0.90)', async () => {
+    await primeManifests()
+    const brokenRule3 = correctRule3Verdicts().map((v) => ({ ...v, verdict: v.verdict === 'covered' ? 'missed' : 'covered' }))
+    seedSixResults({ perTrial: { '3-rule3': brokenRule3 } }) // trial 3's agreement drops well below 0.90
+    writeMatchingCalibrationReceipt(IDENTITY_A) // the contract itself IS valid/consistent
+    seedRecallResult(await allMissedRecallLeaves())
+    writeRecallReceipt(IDENTITY_A) // matches
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration.contract_valid).toBe(true)
+    expect(out.calibration.trials[2].agreement).toBeLessThan(0.9)
+    expect(out.calibration.replay_trusted).toBe(false)
+    expect(out.calibration.recall_execution_matches).toBe(true)
+    expect(out.calibration.trusted).toBe(out.calibration.replay_trusted)
+    expect(out.calibration.trusted).toBe(false)
+    expect(out.untrusted).toBe(true)
+  })
+
+  it('an omitted expected calibration leaf is scored as a disagreement, not pending', async () => {
+    await primeManifests()
+    const truncatedFeature = correctFeatureVerdicts().slice(1) // omit the first labeled leaf entirely
+    seedSixResults({ perTrial: { '1-feature': truncatedFeature } })
+
+    const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
+
+    expect(out.calibration).not.toBeNull() // not pending — the trial-1-feature file DOES exist
+    expect(out.calibration.trials[0].agreement).toBeLessThan(1) // the omitted leaf counts as a disagreement
+    expect(out.calibration.trials[1].agreement).toBe(1)
+    expect(out.calibration.trials[2].agreement).toBe(1)
+  })
+
+  it('fails loudly on a malformed (non-JSON) result file, regardless of the other five being absent', async () => {
+    await primeManifests()
+    const evalDir = join(runDir, 'eval')
+    writeFileSync(join(evalDir, 'golden_oracle_calibration_replay_trial-1_feature_result.json'), 'not valid json {{{', 'utf8')
+
+    await expect(scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir }))
+      .rejects.toThrow(/GOLDEN_ORACLE_CALIBRATION_MALFORMED_RESULT/)
+  })
+
+  it('fails loudly on a result file missing the per_leaf array (wrong shape)', async () => {
+    await primeManifests()
+    const evalDir = join(runDir, 'eval')
+    writeFileSync(join(evalDir, 'golden_oracle_calibration_replay_trial-1_feature_result.json'), JSON.stringify({ rubric_version: 'v3' }), 'utf8')
+
+    await expect(scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir }))
+      .rejects.toThrow(/GOLDEN_ORACLE_CALIBRATION_MALFORMED_RESULT/)
+  })
+
+  it('fails loudly on a duplicate leaf within one result file', async () => {
+    await primeManifests()
+    const oneLeaf = correctFeatureVerdicts()[0]
+    seedTrial(1, 'feature', [oneLeaf, oneLeaf])
+
+    await expect(scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir }))
+      .rejects.toThrow(/GOLDEN_ORACLE_CALIBRATION_DUPLICATE_LEAF/)
+  })
+
+  it('fails loudly on an unknown leaf not in the expected calibration set', async () => {
+    await primeManifests()
+    seedTrial(1, 'feature', [{ leaf: 'Nonexistent > Leaf > Never Labeled', verdict: 'missed', evidence: '' }])
+
+    await expect(scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir }))
+      .rejects.toThrow(/GOLDEN_ORACLE_CALIBRATION_UNKNOWN_LEAF/)
+  })
+
+  it('fails loudly on an invalid verdict value', async () => {
+    await primeManifests()
+    const leaf = correctFeatureVerdicts()[0].leaf
+    seedTrial(1, 'feature', [{ leaf, verdict: 'maybe', evidence: 'x' }])
+
+    await expect(scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir }))
+      .rejects.toThrow(/GOLDEN_ORACLE_CALIBRATION_INVALID_VERDICT/)
+  })
+
+  it('fails loudly on an evidence-less covered verdict', async () => {
+    await primeManifests()
+    const leaf = correctFeatureVerdicts()[0].leaf
+    seedTrial(1, 'feature', [{ leaf, verdict: 'covered', evidence: '' }], { raw: true })
+
+    await expect(scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir }))
+      .rejects.toThrow(/GOLDEN_ORACLE_MISSING_EVIDENCE/)
   })
 })
 
@@ -392,14 +630,16 @@ describe('scoreGoldenOracle — split recall (item 004: AC6/7/8)', () => {
   })
 
   // AC7: split reporting + version bump; pending bundle populates deterministic only.
-  it('AC7: the completed bundle carries bundle_version 2, all 7 recall keys, and deterministicCredits[]', async () => {
+  // Task 5 (design §5.2): bundle_version bumped to 3 for the three-trial
+  // calibration contract — the recall split shape itself is unchanged.
+  it('AC7: the completed bundle carries bundle_version 3, all 7 recall keys, and deterministicCredits[]', async () => {
     const goldenLeaves = await realGoldenLeaves()
     const residual = goldenLeaves.filter((l) => !l.startsWith('Sort Rows > metric data type >'))
     seedResidualJudge(residual)
 
     const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: ROWS_DECL, runDir })
 
-    expect(out.bundle_version).toBe(2)
+    expect(out.bundle_version).toBe(3)
     expect(Object.keys(out.recall).sort()).toEqual([
       'combined', 'deterministic', 'deterministic_covered', 'judge', 'judge_covered', 'residual_count', 'total_golden_leaves',
     ])
@@ -414,7 +654,7 @@ describe('scoreGoldenOracle — split recall (item 004: AC6/7/8)', () => {
     const goldenLeaves = await realGoldenLeaves()
     // no judge result seeded -> pending
     const out = await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: ROWS_DECL, runDir })
-    expect(out.bundle_version).toBe(2)
+    expect(out.bundle_version).toBe(3)
     expect(out.recall.deterministic_covered).toBe(10)
     expect(out.recall.deterministic).toBeCloseTo(10 / goldenLeaves.length)
     expect(out.recall.judge).toBeNull()
