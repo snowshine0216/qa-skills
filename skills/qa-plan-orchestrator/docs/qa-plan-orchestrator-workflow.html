@@ -341,7 +341,7 @@
       <rect x="360" y="710" width="300" height="80" rx="6" fill="#0f172a"/>
       <rect x="360" y="710" width="300" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
       <text x="510" y="730" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 2.5 · Coverage Spine Resolver</text>
-      <text x="510" y="746" fill="#94a3b8" font-size="9" text-anchor="middle">feature-type routing T0→T3 (T3 never auto-decides)</text>
+      <text x="510" y="746" fill="#94a3b8" font-size="9" text-anchor="middle">dims: matrix → sibling QA plans → taxonomy</text>
       <text x="510" y="760" fill="#94a3b8" font-size="9" text-anchor="middle">⚑ qa-spine-resolver → coverage_spine.json</text>
       <text x="510" y="774" fill="#94a3b8" font-size="9" text-anchor="middle">validateSpineShape · dispositions need reasons</text>
       <text x="510" y="786" fill="#64748b" font-size="8" text-anchor="middle">operator_overrides {added, excluded} merged forward on regen</text>
@@ -592,7 +592,7 @@
     <div class="card">
       <div class="card-header"><div class="card-dot rose"></div><h3>Dedicated Subagents</h3></div>
       <ul>
-        <li>• <strong>qa-spine-resolver</strong> — P2.5 (+ <code>--refine</code> re-resolve); selects Surface coordinates verbatim from <code>surface-coordinates.md</code>; emits <code>coverage_spine.json</code></li>
+        <li>• <strong>qa-spine-resolver</strong> — P2.5 (+ <code>--refine</code> re-resolve); mines dimensions in priority order — legacy capability matrix → <strong>sibling QA plans</strong> (Confluence <code>0_Feature</code> index, mined for recurring dimensions) → interrogation-taxonomy backstop; selects Surface coordinates verbatim from <code>surface-coordinates.md</code>; emits <code>coverage_spine.json</code></li>
         <li>• <strong>qa-xf-auditor</strong> — P4.5; audits projected XF reservoir; emits verdicts + appendsToDraft</li>
         <li>• <strong>qa-reviewer</strong> — P5a &amp; P5b; report-only; writes delta + audit notes</li>
         <li>• <strong>qa-refactor</strong> — P5a &amp; P5b; edit-only; applies rewrite requests</li>
@@ -608,7 +608,7 @@
       <ul>
         <li>• <strong>P0</strong> — reindex catalog + <strong>promote</strong> drafts (novel→reviewed in place; mergeable→LLM fuse into reviewed base) <em>before</em> wiki retrieval; orchestrator-bridge only</li>
         <li>• <strong>P0.5</strong> — Figma preflight gate (only with <code>--figma-url</code>): authenticated → pass · <code>--allow-provisional-ux</code> → PROVISIONAL · else <strong>HALT exit 3</strong>; operator logs in and <code>--resume</code>s</li>
-        <li>• <strong>P2.5</strong> — feature-type routing <strong>T0</strong> operator → <strong>T1</strong> parity-map → <strong>T2</strong> typed Jira link → <strong>T3</strong> keyword (seeds default only, never auto-decides); <code>operator_overrides</code> merged forward on every regen</li>
+        <li>• <strong>P2.5</strong> — feature-type routing <strong>T0</strong> operator → <strong>T1</strong> parity-map → <strong>T2</strong> typed Jira link → <strong>T3</strong> keyword (seeds default only, never auto-decides); dimensions sourced capability-matrix → <strong>sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merged forward on every regen</li>
         <li>• <strong>P3</strong> — ledger seeded from spine rows; every wiki article dispositioned in <strong>## Prior Knowledge Applied</strong> (validator-gated); then <strong>priority budget</strong> → task.priority_budget</li>
         <li>• <strong>P4a / P4b</strong> — single-pass write; <em>no</em> reviewer; deterministic validators only; Applies-to selected from spine <code>platform_matrix</code>; budget directive "aim ≤ N"</li>
         <li>• <strong>P4.5</strong> — retrieves XF reservoir (catalog already fresh from P0), then <strong>mergeXfInjections</strong> creates next draft round</li>
