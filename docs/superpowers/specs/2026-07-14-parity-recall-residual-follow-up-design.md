@@ -39,7 +39,8 @@ timestamped run directory rather than treating the stale output as current or ov
 - **G2 — Measure feature-scope recall without editing the golden.** Introduce an audited, exact-leaf
   scope-disposition fixture and compute scoped recall over eligible leaves.
 - **G3 — Preserve benchmark honesty.** Keep raw recall over the full 96-leaf golden. Excluded leaves
-  are neither covered nor deterministic credits; the score bundle exposes them separately.
+  remain eligible for legitimate raw deterministic/judge coverage, but the exclusion disposition itself
+  never creates credit; scoped recall filters those leaves from both numerator and denominator.
 - **G4 — Resolve trust through the calibration path that owns it.** Diagnose the separate replay and
   require repeatable agreement at or above 0.90 before reporting the judge lane as trusted.
 - **G5 — Remain generic.** Scope-fixture loading, validation, and score assembly are feature-agnostic.
@@ -51,7 +52,8 @@ timestamped run directory rather than treating the stale output as current or ov
 ## 3. Non-goals
 
 - Do not edit, trim, regenerate, or shard `goldens/BCIN-8337.xmind`.
-- Do not count exclusions as deterministic or judge-covered leaves.
+- Do not treat an exclusion disposition as deterministic or judge coverage. If the plan independently
+  covers an excluded leaf, preserve that legitimate credit in raw recall and filter it from scoped recall.
 - Do not silently lower the 0.90 calibration threshold.
 - Do not claim that more live deterministic credits improve calibration agreement. The current replay
   is independent of the live residual.
@@ -79,8 +81,9 @@ The approved approach is 2. The important semantic distinction is:
 - **Coverage** answers, “Does the plan exercise this golden behavior?”
 - **Eligibility** answers, “Does this behavior belong in this feature's acceptance denominator?”
 
-An ineligible leaf is not covered. It is excluded only from the scoped denominator and remains visible in
-the raw benchmark.
+Ineligibility is not a coverage verdict. An ineligible leaf may still be legitimately covered in the raw
+benchmark; it is excluded from both the scoped numerator and denominator and remains visible in the raw
+per-leaf evidence.
 
 ## 5. Architecture and boundaries
 
@@ -305,12 +308,16 @@ trial_errors[] }
 untrusted = !calibration.trusted
 ```
 
+For each trial, `trusted` means only `agreement >= 0.90`. Contract validity is applied at the aggregate:
+all three trial thresholds and `contract_valid` must pass for `calibration.trusted` to be true.
+
 Pending semantics match current behavior only for absent result files: until all six files exist,
 `calibration` is `null` and `untrusted` is `null`; partial trials are retained in the diagnostic sidecar
 but never produce a trusted aggregate. Once a result path exists, unreadable/invalid JSON, wrong shape,
-duplicate/unknown leaves, invalid verdicts, omitted expected leaves, or missing evidence on a `covered`
-verdict is a hard production error, not an indefinite pending state. The diagnostic sidecar records the
-specific failure before the scorer throws.
+duplicate/unknown leaves, invalid verdicts, or missing evidence on a `covered` verdict is a hard
+production error, not an indefinite pending state. An omitted expected leaf preserves existing semantics:
+it remains a disagreement in the trial denominator, lowers agreement, and normally makes the trial
+untrusted. The diagnostic sidecar records every omission explicitly.
 
 Each trial has its own canonical contract object. It excludes trial number, output paths, and result
 content, and contains:
@@ -365,6 +372,11 @@ Cross-trial `aggregate_class` uses this deterministic precedence:
 Earlier classes win; a leaf receives exactly one class. Production `scoreCalibrationReplay` continues to
 throw on malformed covered evidence. The diagnostic reader records that failure without weakening the
 production invariant.
+
+When any trial has `malformed-result`, the sidecar uses `leaves: []` and `aggregate_counts: null` because
+cross-trial leaf classification is not valid; it still records every readable trial summary and the
+malformed trial's error. Production scoring then throws. Omitted leaves do not trigger this empty form:
+they receive `omitted-verdict` entries and participate in the untrusted aggregate.
 
 Diagnosis runs the identical replay three times under the pinned contract. It produces the per-leaf
 matrix above plus a separate investigator note for any suspected harness defect; “harness defect” is not
@@ -517,7 +529,8 @@ I/O and wiring tests cover:
 2. The scope fixture validates against the exact 96-leaf golden and contains no unknown, duplicate, or
    unjustified disposition.
 3. Bundle version 3 preserves raw split recall and adds a mechanically reconcilable scoped split.
-4. Exclusions never count as covered and every excluded leaf remains auditable in the bundle.
+4. Dispositions never create coverage. Legitimate raw coverage of excluded leaves is preserved, scoped
+   numerator/denominator calculations filter those leaves, and every disposition remains auditable.
 5. Scoped combined recall is >= 0.70 on the locked eligible denominator. Raw recall is still reported,
    regardless of whether it reaches 0.70.
 6. Calibration replay reaches >= 0.90 in each of three identical-contract trials before the judge lane is
