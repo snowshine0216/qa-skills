@@ -1,7 +1,8 @@
 # Parity recall residual follow-up — design
 
 - **Date:** 2026-07-14
-- **Status:** design approved by operator; implementation not started
+- **Status:** architecture approved by operator; exact 48-leaf disposition set in Appendix A pending
+  operator review of this written spec; implementation not started
 - **Parent plan:** `docs/superpowers/specs/2026-07-13-parity-capability-matrix-recall-fix-plan.md`
 - **Evidence:** `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md` and
   `docs/2026-07-13-parity-recall-fix/MISSING-SCOPE.md`
@@ -107,7 +108,9 @@ The scorer may still leave semantically named object-type leaves to the judge.
 
 **Responsibility:** provide immutable, auditable eligibility decisions for a feature/golden pair.
 
-**Location:** `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/scopes/<FEATURE>.scope.json`.
+**Location pattern:**
+`skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/scopes/<FEATURE>.scope.json`, where `<FEATURE>`
+is replaced by the exact feature id passed to `scoreGoldenOracle`.
 
 **Schema:**
 
@@ -130,7 +133,27 @@ The scorer may still leave semantically named object-type leaves to the judge.
 ```
 
 The concrete row above demonstrates the schema and current golden binding. The implementation fixture
-contains the complete operator-approved set, not just this example.
+contains the complete 48-leaf set in Appendix A, not just this example. That set yields a locked
+`excluded_leaves = 48` and `eligible_leaves = 48` against the pinned 96-leaf golden. Implementation
+planning does not begin until the operator approves Appendix A as part of reviewing this spec.
+
+The schema is strict:
+
+- the document is a JSON object with exactly the six top-level keys shown; additional keys fail;
+- `schema_version` is the integer `1`;
+- `feature_id`, `decision`, `approved_on`, and `golden_sha256` are strings;
+- `feature_id` must equal the scorer argument byte-for-byte;
+- `decision` must equal `scoped-denominator`;
+- `approved_on` must match `YYYY-MM-DD` and parse to the same calendar date;
+- `golden_sha256` is the lowercase 64-hex SHA-256 digest of the raw xmind bytes;
+- `dispositions` is a non-empty array of objects with exactly `leaf`, `disposition`, `reason`, and
+  `evidence`; all four are strings;
+- `leaf` is compared byte-for-byte with a unique loaded golden leaf; no trim, case folding, Unicode
+  normalization, aliasing, or whitespace normalization occurs;
+- `reason` and `evidence` must each remain non-empty after trimming, but their stored text is not
+  rewritten;
+- the loaded golden itself must contain 96 unique path-qualified leaf strings; duplicate golden keys
+  hard-fail before fixture validation.
 
 Allowed disposition values are:
 
@@ -147,9 +170,11 @@ The validator is pure after fixture/golden loading. It hard-fails when:
 - reason or evidence is empty;
 - the fixture is malformed.
 
-There is no auto-generated fallback for an invalid fixture. A missing fixture is legal and means scoped
-recall equals raw recall. Dynamic, plan-authored scope exclusions are forbidden because they would let the
-system optimize its own denominator.
+Fixture loading treats only `ENOENT` as “no fixture.” Permission errors, directories in place of a file,
+invalid UTF-8/JSON, and all other read failures hard-fail. There is no auto-generated fallback for an
+invalid fixture. A missing fixture is legal and means scoped recall equals raw recall. Dynamic,
+plan-authored scope exclusions are forbidden because they would let the system optimize its own
+denominator.
 
 ### 5.3 Raw and scoped recall assembly
 
@@ -174,13 +199,34 @@ recall.scoped.eligible_leaves
 recall.scoped.excluded_leaves
 recall.scoped.deterministic_covered
 recall.scoped.judge_covered
+recall.scoped.residual_count
 recall.scoped.deterministic
 recall.scoped.judge
 recall.scoped.combined
 scope.fixture
+scope.snapshot
+scope.content_sha256
 scope.golden_sha256
 scope.dispositions[]
 ```
+
+Field contract:
+
+| Field | Completed type and formula | Pending type and formula |
+|---|---|---|
+| `eligible_leaves` | integer, `total_golden_leaves - excluded_leaves` | same integer |
+| `excluded_leaves` | integer, validated disposition count | same integer |
+| `deterministic_covered` | integer, eligible deterministic-credit count | same integer |
+| `judge_covered` | integer, eligible covered judge-verdict count | `null` |
+| `residual_count` | integer, `eligible_leaves - deterministic_covered` | same integer |
+| `deterministic` | number, `deterministic_covered / eligible_leaves` | same number |
+| `judge` | number, `judge_covered / eligible_leaves` | `null` |
+| `combined` | number, `(deterministic_covered + judge_covered) / eligible_leaves` | `null` |
+| `scope.fixture` | repository-relative POSIX path string, or `null` when absent | same value |
+| `scope.snapshot` | run-relative POSIX path string, or `null` when no fixture exists | same value |
+| `scope.content_sha256` | lowercase SHA-256 of the exact scope-fixture bytes, or `null` | same value |
+| `scope.golden_sha256` | lowercase SHA-256 of the exact golden bytes | same value |
+| `scope.dispositions` | array of validated disposition objects, or `[]` | same array |
 
 The first version continues sending the complete post-deterministic residual to the judge. Scoped recall
 is assembled after verdict intersection by filtering the raw `perLeaf` union against the validated exact-
@@ -201,7 +247,20 @@ If no scope fixture exists, `recall.scoped` is still emitted and equals the raw 
 leaves. Exclusions never appear in `deterministicCredits` unless the plan independently and legitimately
 covers them; the disposition itself cannot mint a credit.
 
-### 5.4 Calibration replay diagnosis
+#### Pending/resume identity
+
+On the first scoring pass for a run directory, the scorer reads and validates the repository fixture,
+then writes its exact bytes to `eval/golden_oracle_scope_snapshot.json` before writing the recall
+manifest. The pending bundle and manifest record the repository-relative source path, source content
+SHA-256, snapshot path, golden SHA-256, eligible count, and excluded count.
+
+On resume, the scorer uses the captured snapshot, never the current repository fixture. If a recall
+manifest exists but its snapshot is missing, unreadable, has a different content digest, or does not
+validate against the recorded golden digest, scoring hard-fails with a scope-snapshot drift error. A
+repository fixture change affects only a new run directory. This gives pending and completed bundles the
+same denominator and disposition set.
+
+### 5.4 Three-trial calibration replay and diagnosis
 
 **Responsibility:** determine why the separately replayed judge agrees with only 18 of 24 hand labels and
 select a fix in the component that actually owns the failure.
@@ -214,16 +273,70 @@ The current architecture is preserved initially:
 - missing verdicts remain disagreements;
 - covered verdicts require non-empty evidence.
 
-Diagnosis runs the identical replay three times with the same model id, rubric version, frozen snapshots,
-and labels. It produces a per-leaf matrix classifying disagreements as:
+Bundle version 3 makes the three trials explicit. The replay manifest carries six requests: feature and
+rule-3 calibration sets for each of trials 1–3. Output paths are unique:
 
-- stable semantic disagreement;
-- run-to-run judge variance;
-- omitted or malformed verdict;
-- invalid/missing quoted evidence;
-- harness/result-intersection defect.
+```text
+golden_oracle_calibration_replay_trial-<N>_feature_result.json
+golden_oracle_calibration_replay_trial-<N>_rule3_result.json
+```
 
-The result determines the next design decision:
+`calibration` preserves the existing aggregate fields for consumers and adds the trial evidence:
+
+```text
+calibration.agreement = minimum trial agreement
+calibration.trusted = contract_valid && every trial agreement >= 0.90
+calibration.threshold = 0.90
+calibration.policy_version = "three-trial-all-pass-v1"
+calibration.contract_sha256
+calibration.contract_valid
+calibration.contract_errors[]
+calibration.trials[] = { trial, agreement, trusted, result_files[], disagreement_counts }
+untrusted = !calibration.trusted
+```
+
+Pending semantics match current behavior: until all six structurally valid result files exist,
+`calibration` is `null` and `untrusted` is `null`; partial trials are retained in the diagnostic sidecar
+but never produce a trusted aggregate.
+
+The replay contract is canonical JSON containing:
+
+- `agent_name` and exact `judge_model_id`;
+- resolved `provider_route` supplied by the dispatch runtime (required for a certified run);
+- the exact inference-settings object sent by the dispatcher, including temperature when supported;
+- policy version and threshold;
+- rubric version and raw-file SHA-256;
+- every calibration JSON SHA-256 and frozen plan-snapshot SHA-256;
+- every fully rendered request-prompt SHA-256.
+
+`calibration.contract_sha256` is the SHA-256 of this canonical JSON (UTF-8, recursively sorted object
+keys, array order preserved, no insignificant whitespace). All three trials must carry the same contract
+digest. Missing provider/settings metadata makes the run untrusted rather than silently claiming an
+identical contract: agreement is still calculated, `contract_valid` is false, `contract_errors` names
+the missing metadata, `calibration.trusted` is false, and `untrusted` is true.
+
+The diagnostic sidecar
+`eval/golden_oracle_calibration_diagnostic.json` compares raw result files before the production evidence
+assertion can throw. Classification precedence is deterministic:
+
+1. unreadable/invalid JSON or wrong top-level shape -> trial-level `malformed-result`;
+2. expected leaf absent -> `omitted-verdict`;
+3. duplicate leaf, unknown leaf, or verdict outside `covered|missed` -> `malformed-verdict`;
+4. `covered` with empty evidence -> `missing-covered-evidence`;
+5. structurally valid verdict differs across trials -> `model-variance`;
+6. structurally valid verdict is stable across trials but differs from the hand label ->
+   `stable-semantic-disagreement`;
+7. structurally valid stable agreement -> `agreement`.
+
+Earlier classes win; a leaf receives exactly one class. Production `scoreCalibrationReplay` continues to
+throw on malformed covered evidence. The diagnostic reader records that failure without weakening the
+production invariant.
+
+Diagnosis runs the identical replay three times under the pinned contract. It produces the per-leaf
+matrix above plus a separate investigator note for any suspected harness defect; “harness defect” is not
+an automatic verdict class.
+
+The result determines a later design decision:
 
 - **Harness defect:** fix with TDD without changing rubric or labels.
 - **Model variance:** pin a judge route that can reproduce the contract or propose a versioned consensus
@@ -233,12 +346,14 @@ The result determines the next design decision:
   ADR. Continue reporting the original judge-only agreement; do not relabel it as improved.
 - **Fixture/label concern:** stop for operator review. Frozen labels are not silently changed.
 
-The trust gate passes only when three consecutive identical-contract replays each reach agreement >= 0.90.
-Otherwise the acceptance result remains `untrusted`, even if scoped recall exceeds 0.70.
+This design implements the diagnostic and aggregation contract, not an as-yet-unknown calibration fix.
+If all three trials pass, no fix is needed. If they do not, the acceptance result remains `untrusted` and
+the mismatch matrix becomes the input to a separate operator-approved ADR/spec for exactly one selected
+fix path. That follow-on is not smuggled into this implementation plan.
 
 ### 5.5 Fresh acceptance stage
 
-**Responsibility:** prove the combined behavior once the three functional units are green.
+**Responsibility:** prove the combined behavior once the four preceding units are green.
 
 The acceptance run uses a new timestamped run directory and the same input-equivalence protocol as the
 2026-07-13/14 run. Before scoring it positively asserts `task.drafting_mode == "exhaustive"` and verifies
@@ -250,6 +365,7 @@ The resulting committed acceptance record reports:
 - scoped deterministic, judge, and combined recall over the locked eligible denominator;
 - every disposition grouped by reason and evidence;
 - calibration agreement from each of the three replay trials and final trust state;
+- the calibration contract digest and trial-specific result paths;
 - duplicate rate;
 - scenario count and bytes as diagnostics;
 - provisional/Figma state without fabricated evidence;
@@ -287,6 +403,8 @@ sets. The scoped metric does not feed calibration.
 - Judge verdicts outside the raw residual continue to be dropped, recorded, and warned about.
 - Missing eligible judge verdicts continue to create a leaf-count mismatch and count as uncovered.
 - Scope filtering uses exact path-qualified strings only.
+- A pending/resumed score uses the captured scope snapshot; repository fixture drift never changes an
+  in-flight denominator.
 - Raw and scoped counts must reconcile mechanically:
   - `eligible + excluded == total`;
   - scoped covered counts never exceed their corresponding raw counts;
@@ -330,12 +448,17 @@ I/O and wiring tests cover:
 - bundle-version-3 serialization;
 - backward compatibility of existing raw fields;
 - manifest/result resume behavior;
+- scope snapshot capture, content digest, repo-fixture drift during pending state, missing snapshot, and
+  corrupted snapshot hard-fails;
 - score reconciliation and exact fixture/checksum audit fields.
 
 ### 8.3 Calibration diagnosis
 
 - Existing synthetic agreement, negative-control, omission, and evidence tests remain green.
 - Add a deterministic comparison utility test that produces the three-run per-leaf classification matrix.
+- Test all classification precedence cases, trial-specific filenames, partial-result pending behavior,
+  contract-digest equality, missing provider/settings metadata, minimum-agreement aggregation, and the
+  all-three-pass trust rule.
 - Any harness fix receives a failing regression test using committed-format temporary fixtures before code.
 - No test is allowed to pass by lowering the threshold or changing expected hand labels.
 
@@ -358,9 +481,9 @@ I/O and wiring tests cover:
 4. Exclusions never count as covered and every excluded leaf remains auditable in the bundle.
 5. Scoped combined recall is >= 0.70 on the locked eligible denominator. Raw recall is still reported,
    regardless of whether it reaches 0.70.
-6. Calibration replay reaches >= 0.90 in each of three consecutive identical-contract trials before the
-   judge lane is called trusted. Otherwise the result is shipped honestly as `untrusted` with the mismatch
-   matrix attached.
+6. Calibration replay reaches >= 0.90 in each of three identical-contract trials before the judge lane is
+   called trusted. Otherwise the result is shipped honestly as `untrusted` with the mismatch matrix
+   attached and any fix deferred to a new operator-approved ADR/spec.
 7. Duplicate rate remains below 5%.
 8. Size is reported as a diagnostic. No unique coverage is removed solely to reach 60,667 bytes.
 9. No golden, calibration-label, frozen-snapshot, ADR-0018 grammar, or rubric Rule 1/2/3 drift occurs.
@@ -377,16 +500,53 @@ The implementation plan should split this design into reviewable items:
 2. **Scope fixture and validation** — schema, generic loader, exact-leaf/checksum validation, BCIN-8337
    disposition fixture.
 3. **Bundle v3 scoped recall** — pure assembly, raw compatibility, wiring and audit fields.
-4. **Calibration replay investigation and owned fix** — three-run evidence first; implementation scope is
-   selected only after the mismatch class is known.
+4. **Three-trial calibration contract and diagnostic** — unique requests/results, contract fingerprint,
+   aggregation, and mismatch matrix. No unknown fix is included.
 5. **Fresh acceptance and close-out** — one timestamped run, verification, committed evidence, residual
    documentation.
 
-Items 1–3 may be planned immediately. Item 4 is deliberately evidence-gated: the implementation plan must
-specify the diagnostic task in full but cannot invent a calibration fix before the three-run mismatch matrix
-exists. Item 5 depends on all preceding gates.
+Items 1–4 are fully plan-able from this design. Item 4 ends with evidence: if calibration still fails, a
+new design cycle chooses the remedy. Item 5 records either a trusted result or an honest `untrusted`
+residual and does not invent a fix.
 
-## 11. Follow-ups outside this design
+## 11. Appendix A — proposed locked BCIN-8337 disposition set
+
+This appendix is the exact operator-review surface for the scope denominator. Golden indices are
+one-based positions returned by `loadGoldenLeaves('BCIN-8337')` for the xmind whose raw-byte SHA-256 is
+`25868a310de653e430063f347682e38e9b0ffe665c17a2b631ecba6d6124da6a`. They are an audit shorthand only:
+the committed fixture stores the corresponding full path-qualified strings, and validation matches those
+strings exactly.
+
+The proposed excluded index set is:
+
+```text
+3–38, 41, 51, 77–81, 91, 93–96
+```
+
+It contains 48 unique leaves, leaving 48 eligible leaves. The set is scope-derived, not miss-derived: the
+ten row-axis metric-data-type leaves 29–38 are excluded even though the raw deterministic lane already
+covers them. This prevents the denominator from depending on the current plan or verdicts.
+
+| Golden indices | Count | Disposition | Reason | Evidence |
+|---|---:|---|---|---|
+| 3–38 (`Sort Rows > ...`) | 36 | `out-of-feature-scope` | BCIN-8337 adds Library Report column-axis metric sorting. The pre-existing row-axis capability is regression containment, not the feature acceptance slice. | `MISSING-SCOPE.md` Thread 2; Confluence design §1–2 scope |
+| 41, 51 (the two `metric in middle [S]` column-grid leaves) | 2 | `risk-accepted-deferred` | The phase-5b review accepted the middle-header-position permutation as deferred. | `ACCEPTANCE-RUN-2026-07-13.md` G6 disposition |
+| 77–81 (`Hierarchical Sort > sort on cols...` and `using different subtotal...`) | 5 | `risk-accepted-deferred` | These are the full-golden column-axis hierarchical permutations recorded as reviewed/deferred, distinct from BCIN-8337's group-total acceptance flows. | `ACCEPTANCE-RUN-2026-07-13.md` G6 disposition |
+| 91 (`Platform > bi web > modern grid`) | 1 | `out-of-feature-scope` | BI Web modern grid is not the Library Report delivery surface. | `MISSING-SCOPE.md` Thread 2 |
+| 93–94 (`Platform > iOS library...`) | 2 | `out-of-feature-scope` | The report-authoring surface registry has no iOS delivery leg for this feature. | `MISSING-SCOPE.md` Thread 2; coverage-spine platform rationale |
+| 95–96 (`Platform > workstation...`) | 2 | `risk-accepted-deferred` | Workstation is a parity reference whose inclusion in this release remains unconfirmed. | `MISSING-SCOPE.md` Thread 2; coverage-spine platform rationale |
+
+The remaining platform leaves stay eligible deliberately:
+
+- Library authoring/report/consumption are positive or round-trip surfaces.
+- Library modern grid and BI Web report are negative guardrails already owned by the feature plan.
+- Android remains eligible because the current residual record did not disposition it; changing that
+  requires a separate explicit operator amendment rather than inference during implementation.
+
+Operator approval of this written spec locks all 48 rows. Any later addition/removal changes the scope
+fixture content digest, requires a new dated approval record, and starts a new run directory.
+
+## 12. Follow-ups outside this design
 
 - Diagnose the machine-local `nvm.sh` sourcing latency and decide whether skill launchers can safely avoid
   repeated initialization when the active Node version already satisfies `.nvmrc`.
