@@ -24,7 +24,9 @@ Legend: ⏳ pending · 🔄 in progress · ✅ done (with evidence) · ⚠️ so
 <!-- 004 post-ship evidence: PR https://github.com/xuyin_mstr/qa-skills/pull/329 MERGED squash 05016fec (items/004-ship.md) · review PASS-WITH-NITS 1 fix round, final adversarial CLEAN by execution (items/004-review.md) · verify PASS 10/10 live real-golden driver: 12 credits incl. D6, residual 84/96, binding refusal, zero-Iterates byte-identical back-compat (items/004-verify.md) · pr-review PASS-WITH-NITS comment 4959736619, 1 module-size nit (items/004-pr-review.md f8a96c13) · drift PASS 9 tasks verbatim (items/004-drift.md 78be4db9) · worktree + local branch removed -->
 
 <!-- 004 evidence: spec items/004-spec.md (0bb6df55, 10 criteria + matcher design) · grill PASS items/004-grill.md (bfd519a4, ADR 0022, byte-pin adjudicated, +5 CONTEXT terms) · plan items/004-plan.md (53fdf8dd, 9 tasks / ~49 TDD steps; plan agent forgot the commit — orchestrator committed) -->
-| 005 | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 005 | ✅ | ✅ | ✅ | ✅ claude/parity-recall-fix-005 | 🔄 | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+
+<!-- 005 evidence: spec items/005-spec.md (77ebaa3d) · grill PASS items/005-grill.md (e665a993, RD-1..6) · plan/runbook items/005-plan.md (78ab3ba1) · impl IN PROGRESS: live BCIN-8337 regen in worktree parity-recall-fix-005, phases 0–4.5 complete (0.5 PROVISIONAL figma-pending; 4c telemetry {72,67,pass,108}; 4b=77 scenarios; XF 3 APPLIED), 4 live defects fixed w/ TDD on the 005 branch (d17ce4d5, 53d54227, dc0aca30, c9eab2aa — pushed), STOPPED mid-phase-5a on a Fable-5 usage limit (reviewer died before writing phase5a_review_output_r1.md). RESUME: see HANDOFF.md "Next command to run". -->
 
 QA column pre-filled ⏭️ for all rows: project type = non-web (MASTER-PLAN.md) → post-ship verifier
 is /verify, never /qa.
