@@ -12,6 +12,11 @@
 //           - Scenario title <P1> (12-space indent level 2)
 //               - Step action (16-space indent level 3)
 //                   - Expected result (20-space indent level 4)
+// The step region (level 3 and deeper) is NOT limited to that two-level shape:
+// real orchestrator plans nest a Given/When/Then chain below an `Applies to:`
+// matrix line, landing setup/action/expected at levels 4/5/6. parseSteps reads
+// the region depth-relatively (see its own header), so arbitrarily deep nesting
+// is captured rather than silently dropped.
 //
 // The <P#> priority tag is position-agnostic: real production drafts (e.g.
 // output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md) put it LEADING the scenario/
@@ -92,25 +97,61 @@ function parseIteratesLine(text) {
   return { dimension, values }
 }
 
-// Pure: parse step pairs (action line + expected result child)
-function parseSteps(lines, startIdx) {
-  const steps = []
-  let i = startIdx
-  while (i < lines.length) {
-    const level = indentLevel(lines[i])
-    if (level < 3) break
-    if (level === 3) {
-      const action = stripBullet(lines[i])
-      let expected = ''
-      if (i + 1 < lines.length && indentLevel(lines[i + 1]) === 4) {
-        expected = stripBullet(lines[i + 1])
-        i += 1
-      }
-      steps.push({ action, expected })
-    }
-    i += 1
+// Pure: index of the most recently emitted step strictly shallower than `level`.
+// In the preorder-traversed step region this is a leaf's enclosing action; -1 if none.
+function enclosingActionIdx(steps, level) {
+  for (let k = steps.length - 1; k >= 0; k -= 1) {
+    if (steps[k].level < level) return k
   }
-  return steps
+  return -1
+}
+
+// Pure: parse the step region below a scenario into {action, expected} pairs.
+//
+// The step region is a Given/When/Then tree of ARBITRARY depth. This once assumed a
+// fixed action-at-level-3 / expected-at-level-4 shape, but real orchestrator plans put
+// an `Applies to:` matrix line at level 3, which pushes the setup line to level 4, its
+// action to level 5, and expected results to level 6 — one level deeper than the fixed
+// assumption, so it silently dropped every deeper step. Against the real BCIN-8337
+// draft this lifted 0 of 51 `From Common Setup CS-` lines into scenario.steps[].action,
+// starving the sole consumer (qa-test-planner's seed prompt, via testPlanBuilder →
+// resolveCommonSetupRefs) of the setup references it must resolve.
+//
+// Depth-relative rule: a line with a deeper-nested successor is an ACTION (internal
+// node); a leaf line is an EXPECTED result that folds into its enclosing action (the
+// nearest preceding shallower line; sibling leaves join with " | "). A leaf with no
+// shallower action is a bare action with empty expected (a step that declares no
+// result). This reduces to the legacy level-3/4 pairing for the classic shape while
+// capturing the deeper nesting real plans actually use.
+function parseSteps(lines, startIdx) {
+  // Steps are a structural invariant: category=0, subcategory=1, scenario title=2,
+  // so a step region never rises above level 3. A line at level < 3 is the next
+  // scenario/subcategory/category (or a non-bullet line) and ends the region. This
+  // fixed boundary — not the first line's level — is what stops a stepless
+  // (matrix-only) scenario, whose startIdx lands on the next scenario's level-2
+  // title, from greedily swallowing its siblings' steps.
+  const STEP_MIN_LEVEL = 3
+  const region = []
+  for (let i = startIdx; i < lines.length; i += 1) {
+    const level = indentLevel(lines[i])
+    if (level < STEP_MIN_LEVEL) break
+    region.push({ level, text: stripBullet(lines[i]) })
+  }
+
+  const steps = []
+  for (let k = 0; k < region.length; k += 1) {
+    const { level, text } = region[k]
+    const hasDeeperChild = k + 1 < region.length && region[k + 1].level > level
+    const parentIdx = hasDeeperChild ? -1 : enclosingActionIdx(steps, level)
+    if (parentIdx === -1) {
+      steps.push({ level, action: text, expected: '' })
+    } else {
+      const owner = steps[parentIdx]
+      owner.expected = owner.expected ? `${owner.expected} | ${text}` : text
+    }
+  }
+  // Drop the internal `level` bookkeeping — the contract is {action, expected}.
+  return steps.map(({ action, expected }) => ({ action, expected }))
 }
 
 export function parseQaPlan(markdownText) {
