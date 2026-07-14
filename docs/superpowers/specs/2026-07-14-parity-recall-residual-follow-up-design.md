@@ -143,6 +143,8 @@ The schema is strict:
 - `schema_version` is the integer `1`;
 - `feature_id`, `decision`, `approved_on`, and `golden_sha256` are strings;
 - `feature_id` must equal the scorer argument byte-for-byte;
+- `feature_id` must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`; the resolved fixture path must remain a
+  direct child of the scopes directory after normalization, so feature input cannot traverse paths;
 - `decision` must equal `scoped-denominator`;
 - `approved_on` must match `YYYY-MM-DD` and parse to the same calendar date;
 - `golden_sha256` is the lowercase 64-hex SHA-256 digest of the raw xmind bytes;
@@ -152,8 +154,9 @@ The schema is strict:
   normalization, aliasing, or whitespace normalization occurs;
 - `reason` and `evidence` must each remain non-empty after trimming, but their stored text is not
   rewritten;
-- the loaded golden itself must contain 96 unique path-qualified leaf strings; duplicate golden keys
-  hard-fail before fixture validation.
+- the loaded golden must contain a non-empty array of unique, non-empty path-qualified leaf strings;
+  duplicate or empty golden keys hard-fail before fixture validation. The exact 96-leaf constraint is a
+  BCIN-8337 acceptance assertion, not generic validator logic.
 
 Allowed disposition values are:
 
@@ -254,11 +257,17 @@ then writes its exact bytes to `eval/golden_oracle_scope_snapshot.json` before w
 manifest. The pending bundle and manifest record the repository-relative source path, source content
 SHA-256, snapshot path, golden SHA-256, eligible count, and excluded count.
 
-On resume, the scorer uses the captured snapshot, never the current repository fixture. If a recall
-manifest exists but its snapshot is missing, unreadable, has a different content digest, or does not
-validate against the recorded golden digest, scoring hard-fails with a scope-snapshot drift error. A
-repository fixture change affects only a new run directory. This gives pending and completed bundles the
-same denominator and disposition set.
+On resume, the scorer uses the manifest's recorded scope state:
+
+- if the manifest records `scope.fixture: null`, it must also record `scope.snapshot: null`,
+  `scope.content_sha256: null`, and zero exclusions; resume accepts that no-fixture state and does not
+  consult a fixture that may have appeared later in the repository;
+- if the manifest records a non-null fixture, it must record a non-null snapshot and content digest;
+  a missing/unreadable snapshot, digest mismatch, or validation failure against the recorded golden
+  digest hard-fails with a scope-snapshot drift error.
+
+A repository fixture change affects only a new run directory. This gives pending and completed bundles
+the same denominator and disposition set.
 
 ### 5.4 Three-trial calibration replay and diagnosis
 
@@ -291,38 +300,63 @@ calibration.policy_version = "three-trial-all-pass-v1"
 calibration.contract_sha256
 calibration.contract_valid
 calibration.contract_errors[]
-calibration.trials[] = { trial, agreement, trusted, result_files[], disagreement_counts }
+calibration.trials[] = { trial, agreement, trusted, result_files[], contract_sha256, verdict_counts,
+trial_errors[] }
 untrusted = !calibration.trusted
 ```
 
-Pending semantics match current behavior: until all six structurally valid result files exist,
+Pending semantics match current behavior only for absent result files: until all six files exist,
 `calibration` is `null` and `untrusted` is `null`; partial trials are retained in the diagnostic sidecar
-but never produce a trusted aggregate.
+but never produce a trusted aggregate. Once a result path exists, unreadable/invalid JSON, wrong shape,
+duplicate/unknown leaves, invalid verdicts, omitted expected leaves, or missing evidence on a `covered`
+verdict is a hard production error, not an indefinite pending state. The diagnostic sidecar records the
+specific failure before the scorer throws.
 
-The replay contract is canonical JSON containing:
+Each trial has its own canonical contract object. It excludes trial number, output paths, and result
+content, and contains:
 
-- `agent_name` and exact `judge_model_id`;
-- resolved `provider_route` supplied by the dispatch runtime (required for a certified run);
-- the exact inference-settings object sent by the dispatcher, including temperature when supported;
 - policy version and threshold;
 - rubric version and raw-file SHA-256;
-- every calibration JSON SHA-256 and frozen plan-snapshot SHA-256;
-- every fully rendered request-prompt SHA-256.
+- `requests`, sorted by calibration-set key (`feature`, then `rule3`), where each request contains its
+  `set_key`, `agent_name`, exact `judge_model_id`, resolved `provider_route`, exact inference-settings
+  object, calibration JSON SHA-256, frozen snapshot SHA-256, and fully rendered prompt SHA-256.
 
-`calibration.contract_sha256` is the SHA-256 of this canonical JSON (UTF-8, recursively sorted object
-keys, array order preserved, no insignificant whitespace). All three trials must carry the same contract
-digest. Missing provider/settings metadata makes the run untrusted rather than silently claiming an
-identical contract: agreement is still calculated, `contract_valid` is false, `contract_errors` names
-the missing metadata, `calibration.trusted` is false, and `untrusted` is true.
+Each trial computes `contract_sha256` over its contract object using canonical JSON (UTF-8, recursively
+sorted object keys, array order preserved, no insignificant whitespace). Because trial-specific fields are
+excluded, identical dispatch contracts produce identical digests. Aggregate
+`calibration.contract_sha256` is that common digest, and `contract_valid` is true only when all three
+trial digests are equal and every request supplies provider-route/settings metadata. A mismatch or missing
+metadata does not suppress agreement calculation: `contract_valid` is false, `contract_errors` names the
+trial/request difference, `calibration.trusted` is false, and `untrusted` is true.
 
 The diagnostic sidecar
 `eval/golden_oracle_calibration_diagnostic.json` compares raw result files before the production evidence
-assertion can throw. Classification precedence is deterministic:
+assertion can throw. Its normative shape is:
 
-1. unreadable/invalid JSON or wrong top-level shape -> trial-level `malformed-result`;
-2. expected leaf absent -> `omitted-verdict`;
-3. duplicate leaf, unknown leaf, or verdict outside `covered|missed` -> `malformed-verdict`;
-4. `covered` with empty evidence -> `missing-covered-evidence`;
+```text
+schema_version: 1
+policy_version: "three-trial-all-pass-v1"
+contract_sha256: string|null
+trials[]: { trial, contract_sha256, result_files[], verdict_counts, trial_errors[] }
+leaves[]: { leaf, label, per_trial[], aggregate_class }
+aggregate_counts: { agreement, model_variance, stable_semantic_disagreement,
+                    omitted_verdict, malformed_verdict, missing_covered_evidence }
+```
+
+For each expected calibration leaf, `per_trial[]` contains exactly three rows
+`{trial, status, verdict, evidence}`. `status` is one of `agreement-with-label`,
+`disagreement-with-label`, `omitted-verdict`, `malformed-verdict`, or
+`missing-covered-evidence`. Each trial's `verdict_counts` counts those five statuses across the 24
+expected labels and therefore sums to 24. Unknown/extra result leaves are recorded in `trial_errors` and
+make production scoring fail; they do not distort the 24-label count.
+
+Cross-trial `aggregate_class` uses this deterministic precedence:
+
+1. any trial-level unreadable/invalid JSON or wrong top-level shape -> no per-leaf aggregate; record
+   `malformed-result` in that trial's `trial_errors` and hard-fail production scoring;
+2. expected leaf absent in any structurally readable trial -> `omitted-verdict`;
+3. duplicate leaf or verdict outside `covered|missed` in any trial -> `malformed-verdict`;
+4. `covered` with empty evidence in any trial -> `missing-covered-evidence`;
 5. structurally valid verdict differs across trials -> `model-variance`;
 6. structurally valid verdict is stable across trials but differs from the hand label ->
    `stable-semantic-disagreement`;
@@ -434,7 +468,9 @@ Pure unit tests cover:
 
 - valid exact-leaf fixture;
 - missing fixture -> raw/scoped equality;
+- safe feature-id/path containment and traversal rejection;
 - wrong checksum, wrong feature, unknown leaf, duplicate leaf, invalid enum, empty reason/evidence;
+- generic non-empty/unique golden validation without a hard-coded leaf count;
 - zero eligible leaves;
 - a covered excluded leaf affects raw recall but not scoped recall;
 - an uncovered excluded leaf does not penalize scoped recall;
@@ -461,6 +497,9 @@ I/O and wiring tests cover:
   all-three-pass trust rule.
 - Any harness fix receives a failing regression test using committed-format temporary fixtures before code.
 - No test is allowed to pass by lowering the threshold or changing expected hand labels.
+- A BCIN-8337 fixture-generation test loads the pinned golden, expands Appendix A indices
+  `3–38,41,51,77–81,91,93–96`, and asserts the generated 48 exact strings equal the committed fixture,
+  while the generic validator remains unaware of those indices and the 96-leaf count.
 
 ### 8.4 Verification gates
 
