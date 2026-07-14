@@ -72,7 +72,15 @@ describe('findLatestPhaseDraftPath sanity (used directly by the fix)', () => {
 // warning on every contradicting resume. Harness modeled on
 // runPhase.priorityBudgetPersisted.test.mjs (spawnSync against the real CLI entrypoint with a
 // phase3 cached-output marker so the run falls straight through to postValidatePhase3).
+// Item 005 fix: postValidatePhase3 (exhaustive mode) now calls planPhase4aShards(content), which
+// HALTS when the ledger has no allowlisted scenario-bearing section (Scenario Units). This
+// fixture needs one so the flag-ON run (first test below) completes instead of throwing.
 const LEDGER_WITH_ONE_ROW = `# Coverage Ledger
+
+## Scenario Units
+| id | parent_capability | trigger | outcome | priority | source |
+| --- | --- | --- | --- | --- | --- |
+| S1 | Open dashboard | user opens the dashboard | dashboard renders | P1 | src |
 
 ## Scenario Mapping Table
 | scenario id | mapped candidate | mapped capability | recommended section | priority |

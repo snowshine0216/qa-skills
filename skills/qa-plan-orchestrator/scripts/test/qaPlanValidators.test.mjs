@@ -194,6 +194,61 @@ describe('validateCoveragePreservationAudit — no false positives for equivalen
 })
 
 // ---------------------------------------------------------------------------
+// clarified (retitled) scenario whose STEPS are preserved but whose new title
+// falls below the equivalence title-overlap gate (>0.5). A `clarified` status
+// means the scenario was intentionally retitled, so preservation must be judged
+// on the body, not the title.
+// ---------------------------------------------------------------------------
+
+describe('validateCoveragePreservationAudit — clarified retitle with preserved body', () => {
+  const beforeScenario = `- EndToEnd
+    - End-to-end column-axis metric sort journeys
+        * <P2> [error-recovery] Author reopens the sort editor after a degraded report state and completes a new sort
+            - Applies to: Library-Report/authoring
+                - Open the Advanced Sort Editor on a report whose grid has no existing sort data, then define and apply a new column-axis metric sort
+                    - The editor renders without an error and accepts the new definition
+                    - The grid columns reorder by the newly defined sort`
+  const afterScenario = `- EndToEnd
+    - End-to-end column-axis metric sort journeys
+        * <P2> [error-recovery] Author defines and applies a new column-axis metric sort after reopening the editor on a report with no prior sort data
+            - Applies to: Library-Report/authoring
+                - From Common Setup CS-p1-1, opening RPT_ColMetricNoSortData, a Library Report grid with a metric on the column axis and no existing sort data defined
+                    - Choose a metric and a row-context option, choose an order, and apply the new column-axis metric sort
+                        - The editor renders without an error and accepts the new definition
+                        - The grid columns reorder by the newly defined sort`
+  const before = `## Feature QA Plan\n${beforeScenario}`
+  const after = `## Feature QA Plan\n${afterScenario}`
+  const beforePath = 'EndToEnd > End-to-end column-axis metric sort journeys > [error-recovery] Author reopens the sort editor after a degraded report state and completes a new sort'
+
+  it('accepts a clarified row when the body is preserved even though title overlap is below the equivalence gate', () => {
+    const reviewNotes = `## Coverage Preservation Audit
+| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |
+| --- | --- | --- | --- | --- | --- |
+| ${beforePath} | preserved | clarified | drafts/qa_plan_phase5a_r1.md — title corrected to match the no-prior-sort-data body | pass | retitled to drop the inaccurate "degraded report state" wording; steps unchanged |
+`
+    const result = validateCoveragePreservationAudit(reviewNotes, before, after)
+    expect(result.failures.filter((f) => f.includes('does not preserve the scenario'))).toEqual([])
+  })
+
+  it('still fails a clarified row when the body was NOT preserved (steps genuinely diverged)', () => {
+    const divergentAfter = `## Feature QA Plan
+- EndToEnd
+    - End-to-end column-axis metric sort journeys
+        * <P2> [security] Author is blocked from exporting a restricted dashboard by the viewer permission boundary
+            - Applies to: Library-Dashboard/consumption
+                - Attempt to export a dashboard the viewer lacks permission for
+                    - The export is denied and an authorization error is shown`
+    const reviewNotes = `## Coverage Preservation Audit
+| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |
+| --- | --- | --- | --- | --- | --- |
+| ${beforePath} | preserved | clarified | drafts/qa_plan_phase5a_r1.md | pass | claims clarified but the steps are unrelated |
+`
+    const result = validateCoveragePreservationAudit(reviewNotes, before, divergentAfter)
+    expect(result.failures.some((f) => f.includes('does not preserve the scenario'))).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Fix 5: validateReviewDelta verdict section — only first bullet is disposition
 // ---------------------------------------------------------------------------
 
@@ -2002,34 +2057,69 @@ describe('parseJourneySynthesisTableRows', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('validateArtifactInventoryCoverage', () => {
-  const makeReviewNotes = (inventoryLines, checklistCount) => {
+  // The Artifact Inventory enumerates one `- ## heading` sub-bullet per (artifact, ## section)
+  // pair. Those pairs are audited one-per-row in ## Context Artifact Coverage Audit. The
+  // ## Section Review Checklist is a DIFFERENT axis (one row per canonical top-layer of the
+  // plan, per phase5a contract) and must NOT count toward the inventory↔coverage correspondence.
+  const makeReviewNotes = (inventoryLines, sectionAuditCount, { documentRows = 0, checklistRows = 0 } = {}) => {
     const inventory = `## Artifact Inventory\n${inventoryLines}`
-    const checklistRows = Array.from({ length: checklistCount }, (_, i) =>
-      `| artifact.md | ## Section ${i + 1} | consumed | Flow | pass | ok |`
-    ).join('\n')
-    return `${inventory}\n\n## Section Review Checklist\n${checklistRows}\n`
+    const sectionRows = Array.from({ length: sectionAuditCount }, (_, i) =>
+      `| artifact.md | ## Section ${i + 1} | consumed | Flow | traced | ok |`
+    )
+    const docRows = Array.from({ length: documentRows }, (_, i) =>
+      `| doc${i + 1}.json | (document) | consumed | Flow | traced | heading-less |`
+    )
+    const audit = [
+      '## Context Artifact Coverage Audit',
+      '| artifact_path | artifact_section | disposition | mapped_plan_section | checkpoint | notes |',
+      '| --- | --- | --- | --- | --- | --- |',
+      ...sectionRows,
+      ...docRows,
+    ].join('\n')
+    const checklist = [
+      '## Section Review Checklist',
+      '| section | checkpoint | status | evidence | required_action |',
+      '| --- | --- | --- | --- | --- |',
+      ...Array.from({ length: checklistRows }, (_, i) =>
+        `| Layer ${i + 1} | Checkpoint ${i + 1} | pass | ev | none |`),
+    ].join('\n')
+    return `${inventory}\n\n${audit}\n\n${checklist}\n`
   }
 
-  it('inventory_count == checklist_count → pass', () => {
+  it('inventory_count == section audit count → pass', () => {
     const notes = makeReviewNotes('- artifact.md\n  - ## Section 1\n  - ## Section 2\n', 2)
     expect(validateArtifactInventoryCoverage(notes).ok).toBe(true)
   })
 
-  it('inventory_count > checklist_count → fail (missing coverage rows)', () => {
+  it('inventory_count > section audit count → fail (missing coverage rows)', () => {
     const notes = makeReviewNotes('- artifact.md\n  - ## Section 1\n  - ## Section 2\n  - ## Section 3\n', 2)
     const r = validateArtifactInventoryCoverage(notes)
     expect(r.ok).toBe(false)
     expect(r.failures.some((f) => f.toLowerCase().includes('missing'))).toBe(true)
   })
 
-  it('inventory_count < checklist_count → fail (phantom rows)', () => {
+  it('inventory_count < section audit count → fail (phantom rows)', () => {
     const notes = makeReviewNotes('- artifact.md\n  - ## Section 1\n', 3)
     const r = validateArtifactInventoryCoverage(notes)
     expect(r.ok).toBe(false)
+    expect(r.failures.some((f) => f.toLowerCase().includes('phantom'))).toBe(true)
+  })
+
+  it('(document) audit rows are excluded from the count (heading-less files carry no inventory sub-bullet)', () => {
+    // 2 real-section sub-bullets, 2 real-section audit rows, plus 3 heading-less (document) rows.
+    const notes = makeReviewNotes('- artifact.md\n  - ## Section 1\n  - ## Section 2\n', 2, { documentRows: 3 })
+    expect(validateArtifactInventoryCoverage(notes).ok).toBe(true)
+  })
+
+  it('Section Review Checklist rows do NOT inflate the coverage count (dimensional-axis regression)', () => {
+    // 2 inventory sub-bullets, 2 section audit rows, and 10 canonical top-layer checklist rows.
+    // The checklist axis must be ignored — summing it would falsely report phantom rows.
+    const notes = makeReviewNotes('- artifact.md\n  - ## Section 1\n  - ## Section 2\n', 2, { checklistRows: 10 })
+    expect(validateArtifactInventoryCoverage(notes).ok).toBe(true)
   })
 
   it('missing ## Artifact Inventory section → fail with clear message', () => {
-    const notes = `## Section Review Checklist\n| artifact.md | ## Section 1 | consumed | Flow | pass | ok |\n`
+    const notes = `## Context Artifact Coverage Audit\n| artifact.md | ## Section 1 | consumed | Flow | traced | ok |\n`
     const r = validateArtifactInventoryCoverage(notes)
     expect(r.ok).toBe(false)
     expect(r.failures.some((f) => f.toLowerCase().includes('inventory'))).toBe(true)
@@ -2042,8 +2132,10 @@ describe('validateArtifactInventoryCoverage', () => {
       '- artifact.md',
       '- ## Section A',
       '',
-      '## Section Review Checklist',
-      '| artifact.md | ## Section A | consumed | Flow | pass | ok |',
+      '## Context Artifact Coverage Audit',
+      '| artifact_path | artifact_section | disposition | mapped_plan_section | checkpoint | notes |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| artifact.md | ## Section A | consumed | Flow | traced | ok |',
     ].join('\n')
     expect(validateArtifactInventoryCoverage(notes).ok).toBe(true)
   })
@@ -2172,6 +2264,67 @@ describe('validateExecutableSteps — camelCase product name allow-list (Bug #4)
 
   it('still flags genuine camelCase tokens like saveStateToLocalStorage', () => {
     const result = validateExecutableSteps(mkDraft('- Call saveStateToLocalStorage before navigating away.'))
+    const camelFailures = (result.failures || []).filter((f) => f.includes('Implementation-heavy wording'))
+    expect(camelFailures.length).toBeGreaterThan(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Item 005 (composition defect, items 001 x 003): `Iterates:` / `Applies to:`
+// metadata lines are byte-pinned declaration grammar (ADR-0018,
+// phaseDescriptions/iteratesGrammar.mjs), not prose action steps. Their values
+// MUST appear byte-verbatim — spineCoverageValidator.mjs proves each spine
+// dimension value with an exact Set.has() match against coverage_spine.json —
+// and spine/capability-matrix values are legitimately camelCase (DateTime,
+// BigDecimal, ...). The implementation-heavy-wording lint must skip these
+// lines entirely; the exemption is by line-shape construction, never by value.
+// ---------------------------------------------------------------------------
+
+describe('validateExecutableSteps — Iterates/Applies-to pinned-grammar exemption (item 005)', () => {
+  // Same minimal structure as the allow-list block above: the metadata line sits
+  // at indent 8 (exactly where the live BCIN-8337 shard drafts carry it), inside
+  // a scenario that satisfies the structural action/outcome requirements.
+  const mkDraftWithMeta = (metaLine) => `
+- Topic
+    * <P2> Sort by metric data type on rows — DateTime
+        - Applies to: Library-Report/authoring
+        ${metaLine}
+            - Perform the relevant interaction.
+                - The expected result renders correctly.
+`
+
+  it('does not flag a camelCase spine value (DateTime) on an Iterates: line', () => {
+    const result = validateExecutableSteps(mkDraftWithMeta('- Iterates: metric-data-type-rows = DateTime'))
+    const camelFailures = (result.failures || []).filter((f) => f.includes('Implementation-heavy wording'))
+    expect(camelFailures).toEqual([])
+  })
+
+  it('does not flag camelCase values in a multi-value Iterates: list (BigDecimal; DateTime)', () => {
+    const result = validateExecutableSteps(mkDraftWithMeta('- Iterates: metric-data-type-rows = BigDecimal; DateTime'))
+    const camelFailures = (result.failures || []).filter((f) => f.includes('Implementation-heavy wording'))
+    expect(camelFailures).toEqual([])
+  })
+
+  it('does not flag a camelCase coordinate on an Applies to: line', () => {
+    const result = validateExecutableSteps(mkDraftWithMeta('- Applies to: LibraryWeb-Dossier/authoring; Library-Report/consumption'))
+    const camelFailures = (result.failures || []).filter((f) => f.includes('Implementation-heavy wording'))
+    expect(camelFailures).toEqual([])
+  })
+
+  it('does not flag an all-caps acronym-shaped spine value (HTML/CSS) on an Iterates: line', () => {
+    const result = validateExecutableSteps(mkDraftWithMeta('- Iterates: export-format = CSS'))
+    const camelFailures = (result.failures || []).filter((f) => f.includes('Implementation-heavy wording'))
+    expect(camelFailures).toEqual([])
+  })
+
+  it('REGRESSION: still flags camelCase jargon on a genuine action step in the same scenario', () => {
+    const result = validateExecutableSteps(mkDraftWithMeta('- Call saveStateToLocalStorage before sorting.'))
+    const camelFailures = (result.failures || []).filter((f) => f.includes('Implementation-heavy wording'))
+    expect(camelFailures.length).toBeGreaterThan(0)
+  })
+
+  it('REGRESSION: a prose step merely MENTIONING Iterates mid-sentence is not exempt', () => {
+    const result = validateExecutableSteps(mkDraftWithMeta('- Open the Iterates: panel and call saveStateToLocalStorage.'))
     const camelFailures = (result.failures || []).filter((f) => f.includes('Implementation-heavy wording'))
     expect(camelFailures.length).toBeGreaterThan(0)
   })

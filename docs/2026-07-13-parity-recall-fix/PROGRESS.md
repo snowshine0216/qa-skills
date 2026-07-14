@@ -24,9 +24,37 @@ Legend: ⏳ pending · 🔄 in progress · ✅ done (with evidence) · ⚠️ so
 <!-- 004 post-ship evidence: PR https://github.com/xuyin_mstr/qa-skills/pull/329 MERGED squash 05016fec (items/004-ship.md) · review PASS-WITH-NITS 1 fix round, final adversarial CLEAN by execution (items/004-review.md) · verify PASS 10/10 live real-golden driver: 12 credits incl. D6, residual 84/96, binding refusal, zero-Iterates byte-identical back-compat (items/004-verify.md) · pr-review PASS-WITH-NITS comment 4959736619, 1 module-size nit (items/004-pr-review.md f8a96c13) · drift PASS 9 tasks verbatim (items/004-drift.md 78be4db9) · worktree + local branch removed -->
 
 <!-- 004 evidence: spec items/004-spec.md (0bb6df55, 10 criteria + matcher design) · grill PASS items/004-grill.md (bfd519a4, ADR 0022, byte-pin adjudicated, +5 CONTEXT terms) · plan items/004-plan.md (53fdf8dd, 9 tasks / ~49 TDD steps; plan agent forgot the commit — orchestrator committed) -->
-| 005 | ✅ | ✅ | ✅ | ✅ claude/parity-recall-fix-005 | 🔄 | ⏳ | ⏳ | ⏭️ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 005 | ✅ | ✅ | ✅ | ✅ claude/parity-recall-fix-005 | ✅ | ✅ | ✅ #330 | ⏭️ | ✅ | ✅ | ✅ | ✅ 0 rounds | ⏳ |
 
-<!-- 005 evidence: spec items/005-spec.md (77ebaa3d) · grill PASS items/005-grill.md (e665a993, RD-1..6) · plan/runbook items/005-plan.md (78ab3ba1) · impl IN PROGRESS: live BCIN-8337 regen in worktree parity-recall-fix-005, phases 0–4.5 complete (0.5 PROVISIONAL figma-pending; 4c telemetry {72,67,pass,108}; 4b=77 scenarios; XF 3 APPLIED), 4 live defects fixed w/ TDD on the 005 branch (d17ce4d5, 53d54227, dc0aca30, c9eab2aa — pushed), STOPPED mid-phase-5a on a Fable-5 usage limit (reviewer died before writing phase5a_review_output_r1.md). RESUME: see HANDOFF.md "Next command to run". -->
+<!-- 005 evidence: spec items/005-spec.md (77ebaa3d) · grill PASS items/005-grill.md (e665a993, RD-1..6) · plan/runbook items/005-plan.md (78ab3ba1) -->
+<!-- 005 impl progress (2026-07-14): acceptance re-run of BCIN-8337 COMPLETE end-to-end
+     (=== QA Plan Orchestrator Complete ===; qa_plan_final.md 70,334 bytes / 89 scenarios). The
+     earlier mid-phase-5a Fable-5 usage-limit stall (see prior note) turned out to be a red
+     herring — the real blocker was a `validation-failed` gate wall. 7 live orchestrator defects
+     found+fixed with TDD across the run total; defects 5/6/7 fixed THIS session (commits 239faf65
+     phase5a coverage-preservation clarified carve-out + artifact-inventory axis count; b8c1c192
+     spine coverage Applies-to surface); defects 1-4 (d17ce4d5, 53d54227, dc0aca30, c9eab2aa)
+     fixed the prior session. Full suite 684/6607 + bash 83 green after each. Scoring: Q1 gates
+     evaluated — recall.combined=0.490 (untrusted, calibration 0.75) MISS, duplicateRate=0 PASS,
+     size=69,717B MISS (exhaustive residual). G6 disposition: ship honest + file residual
+     (operator-confirmed) — nearly all 49 residual misses are already-documented scope exclusions,
+     not lever-fixable. Acceptance doc: `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md`.
+     Drift PASS-WITH-NITS (`items/005-drift.md`, f61a7323). Details: `items/005-notes.md` "Live
+     findings" 5th/6th/7th + "Run complete". -->
+
+<!-- 005 post-ship evidence: PR https://github.com/xuyin_mstr/qa-skills/pull/330 (items/005-ship
+     via /ship steps 0-15) · ship's own pre-landing + adversarial review found 3 MORE live defects
+     (surfaceTokens.has(v) dimension-scoping gap flagged independently by both pr-review-toolkit
+     subagents; cross-section Common-Setup-prefix collision + case-sensitive AC-row column lookup
+     found by the general-purpose adversarial subagent; qa-browser-test commonSetup.mjs
+     producer/consumer id-grammar drift found by codex, confirmed LIVE against the real shipped
+     qa_plan_final.md — 13 CS-p*-N blocks / 61 references would have silently failed to resolve at
+     execution time, unfixed) — all fixed w/ TDD, commit 125b213a, documented in 005-notes.md "Ship-
+     review findings" · verify PASS live driver against real BCIN-8337 artifacts (items/005-verify.md,
+     554d858a) — replayed the OLD pre-fix commonSetup regex against the real plan's 61 references and
+     confirmed it matched zero, proving the fix load-bearing · pr-review PASS-WITH-NITS via
+     /code-review, comment 4965952683 (items/005-pr-review.md, 3 cosmetic nits, no amendment) · 0
+     fix rounds needed (verify+pr-review both landed at accept threshold on first pass) -->
 
 QA column pre-filled ⏭️ for all rows: project type = non-web (MASTER-PLAN.md) → post-ship verifier
 is /verify, never /qa.

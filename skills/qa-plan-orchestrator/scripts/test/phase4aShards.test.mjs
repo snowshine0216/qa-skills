@@ -6,29 +6,121 @@ import {
   countShardCandidateRows,
   estimateShardCandidateCount,
   SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD,
+  PHASE4A_PRIMARY_DRAFTING_SLUG,
+  PHASE4A_CONDITIONAL_DRAFTING_SLUG,
+  PHASE4A_MIN_SHARD_COUNT,
+  PHASE4A_MAX_SHARD_COUNT,
 } from '../lib/phase4aShards.mjs'
 
-const ledger = [
-  '# Coverage Ledger',
-  '## Core Capability Families',
-  'body A',
-  '## Error / Recovery Behaviors',
-  'body B',
-  '## Core Capability Families',   // duplicate heading -> -2 slug
-  'body C',
-].join('\n')
+// Item 005 fix: a real phase-3 ledger has ~19 `## ` sections, most of them prose/bookkeeping
+// (Feature Summary, Source Inventory, Known Risks...). planPhase4aShards used to shard EVERY
+// section — turning prose into drafting shards and exploding the exhaustive-drafting mandate's
+// rows x ALL-values cross-product into ~6,600 candidates on the real BCIN-8337 ledger. The fix
+// scopes drafting shards to the ledger's SCENARIO-BEARING floor (Scenario Units) and splits ITS
+// rows into row-range shards; prose sections are never sharded.
+function scenarioUnitsLedger(rowCount, extraSections = '') {
+  const rows = Array.from({ length: rowCount }, (_, i) => `| S${i + 1} | Cap | trigger ${i + 1} | outcome ${i + 1} | P1 | src |`)
+  return [
+    '# Coverage Ledger',
+    '',
+    '## Feature Summary',
+    '- prose, not a drafting floor',
+    '',
+    '## Scenario Units',
+    '',
+    '| id | parent_capability | trigger | outcome | priority | source |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...rows,
+    '',
+    extraSections,
+  ].join('\n')
+}
 
-describe('planPhase4aShards', () => {
-  it('returns one deterministic ordered shard per ## heading with de-duplicated slugs', () => {
-    const shards = planPhase4aShards(ledger)
-    expect(shards.map((s) => s.slug)).toEqual([
-      'core-capability-families', 'error-recovery-behaviors', 'core-capability-families-2',
-    ])
-    expect(shards[0].heading).toBe('Core Capability Families')
-    expect(shards[0].sectionContent).toContain('body A')
+describe('planPhase4aShards: scopes drafting shards to the scenario-bearing floor (item 005)', () => {
+  it('never shards a prose section (e.g. Feature Summary) — only Scenario Units', () => {
+    const shards = planPhase4aShards(scenarioUnitsLedger(2))
+    expect(shards.every((s) => !/feature summary/i.test(s.heading))).toBe(true)
+    expect(shards.some((s) => /scenario units/i.test(s.heading))).toBe(true)
   })
-  it('returns [] for a ledger with no ## headings', () => {
-    expect(planPhase4aShards('# Title only\ntext')).toEqual([])
+
+  it('splits Scenario Units rows into 3-6 balanced, deterministic row-range shards on a realistic row count', () => {
+    const shards = planPhase4aShards(scenarioUnitsLedger(34))   // BCIN-8337's real row count
+    expect(shards.length).toBeGreaterThanOrEqual(PHASE4A_MIN_SHARD_COUNT)
+    expect(shards.length).toBeLessThanOrEqual(PHASE4A_MAX_SHARD_COUNT)
+    // Every row appears in exactly one shard (no drop, no duplication).
+    const allRowIds = shards.flatMap((s) => [...s.sectionContent.matchAll(/\| S(\d+) \|/g)].map((m) => m[1]))
+    expect(allRowIds.sort((a, b) => a - b)).toEqual(Array.from({ length: 34 }, (_, i) => String(i + 1)))
+    // Deterministic: re-planning the same ledger yields the identical shard list.
+    expect(planPhase4aShards(scenarioUnitsLedger(34))).toEqual(shards)
+  })
+
+  it('a single-row Scenario Units section stays exactly one shard (never over-shards past row count)', () => {
+    const shards = planPhase4aShards(scenarioUnitsLedger(1))
+    expect(shards.length).toBe(1)
+    expect(shards[0].slug).toBe(PHASE4A_PRIMARY_DRAFTING_SLUG)
+  })
+
+  it('every row-range shard carries the table header so the drafting agent sees the column shape', () => {
+    const shards = planPhase4aShards(scenarioUnitsLedger(20))
+    for (const s of shards) {
+      expect(s.sectionContent).toContain('| id | parent_capability | trigger | outcome | priority | source |')
+    }
+  })
+
+  it('HALTS LOUDLY (never silently shards prose) when the ledger has no allowlisted drafting section', () => {
+    const proseOnly = '# Coverage Ledger\n\n## Feature Summary\n- prose\n\n## Known Risks\n- risk\n'
+    expect(() => planPhase4aShards(proseOnly)).toThrow(/HALT_PHASE4A_NO_DRAFTING_SECTION/)
+  })
+
+  it('includes Acceptance-Criteria-Traceability shards ONLY when it has an orphan row not subsumed by any S-row', () => {
+    const subsumedAc = [
+      '## Acceptance Criteria Traceability',
+      '| ac_id | ac_text | journey_label | scenario_unit_ids |',
+      '| --- | --- | --- | --- |',
+      '| AC1 | text | happy-path | S1 |',
+    ].join('\n')
+    const noOrphan = planPhase4aShards(scenarioUnitsLedger(2, subsumedAc))
+    expect(noOrphan.some((s) => s.slug === PHASE4A_CONDITIONAL_DRAFTING_SLUG || /^acceptance-criteria-traceability/.test(s.slug))).toBe(false)
+
+    const orphanAc = [
+      '## Acceptance Criteria Traceability',
+      '| ac_id | ac_text | journey_label | scenario_unit_ids |',
+      '| --- | --- | --- | --- |',
+      '| AC1 | text | happy-path | S1 |',
+      '| AC2 | untraced text | happy-path |  |',
+    ].join('\n')
+    const withOrphan = planPhase4aShards(scenarioUnitsLedger(2, orphanAc))
+    expect(withOrphan.some((s) => s.slug.startsWith(PHASE4A_CONDITIONAL_DRAFTING_SLUG))).toBe(true)
+  })
+
+  // Adversarial ship-review finding (secondary, P1): findOrphanAcceptanceCriteriaRows matched the
+  // Scenario Units id column via a literal lowercase key `r.id` and the AC row's link column via
+  // `row.scenario_unit_ids` — a ledger authoring either header with different casing (an LLM
+  // phase-3 agent following the "copy the column shape verbatim" instruction loosely) would make
+  // parseMarkdownTable's row-object keys not match, so `scenarioIds` comes back empty and EVERY AC
+  // row looks orphaned — spuriously activating the conditional drafting shard for a ledger whose
+  // AC rows are genuinely fully subsumed.
+  it('is NOT tripped by column-header casing drift — an uppercase ID/SCENARIO_UNIT_IDS header still resolves real S-row links (ship-review finding)', () => {
+    const subsumedAcUppercaseHeader = [
+      '## Acceptance Criteria Traceability',
+      '| AC_ID | ac_text | journey_label | SCENARIO_UNIT_IDS |',
+      '| --- | --- | --- | --- |',
+      '| AC1 | text | happy-path | S1 |',
+    ].join('\n')
+    const ledgerUppercaseIdHeader = [
+      '# Coverage Ledger',
+      '',
+      '## Scenario Units',
+      '',
+      '| ID | parent_capability | trigger | outcome | priority | source |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| S1 | Cap | trigger 1 | outcome 1 | P1 | src |',
+      '| S2 | Cap | trigger 2 | outcome 2 | P1 | src |',
+      '',
+      subsumedAcUppercaseHeader,
+    ].join('\n')
+    const shards = planPhase4aShards(ledgerUppercaseIdHeader)
+    expect(shards.some((s) => s.slug.startsWith(PHASE4A_CONDITIONAL_DRAFTING_SLUG))).toBe(false)
   })
 })
 
@@ -257,15 +349,29 @@ describe('countShardCandidateRows', () => {
   })
 })
 
-describe('estimateShardCandidateCount', () => {
-  it('multiplies row count by the sum of per-axis value counts (additive across axes, not a cross-product)', () => {
-    const section = ['## Core', '- row1', '- row2'].join('\n')   // 2 rows
-    const dimensions = [{ id: 'metric-data-type-rows', values: Array(10).fill('v') }, { id: 'metric-data-type-columns', values: Array(10).fill('v') }]
-    // 2 rows * (10 + 10) = 40
-    expect(estimateShardCandidateCount(section, dimensions)).toBe(40)
+// Item 005 fix: the item-003 formula (rowCount * SUM of ALL per-axis value counts) modeled a
+// full rows x every-declared-value cross product — the exact defect this fix removes (it
+// projected ~364-2,912 candidates PER SHARD on the real BCIN-8337 ledger, ~6,600 total, against
+// the plan's own ~150-250-candidate scale assumption). The rescoped contract expands a
+// dimension's values ONLY on the row(s) relevant to it, so the recalibrated estimate is additive
+// (row baseline + this shard's row-count-weighted SHARE of the total axis-value duty), not
+// multiplicative.
+describe('estimateShardCandidateCount (recalibrated, item 005)', () => {
+  it('is additive — row baseline + this shard\'s proportional share of total axis values — not a row x full-axis-sum cross-product', () => {
+    const section = ['## Core', '- row1', '- row2'].join('\n')   // 2 rows in THIS shard
+    const dimensions = [{ id: 'a', values: Array(10).fill('v') }, { id: 'b', values: Array(10).fill('v') }]   // 20 total values
+    // This shard carries 2 of a 10-row floor -> 20% share of the 20 total axis values.
+    expect(estimateShardCandidateCount(section, dimensions, 10)).toBe(2 + Math.ceil(0.2 * 20))   // 2 + 4 = 6
+    // The old cross-product (2 * 20 = 40) would be nearly 7x larger — confirms the explosion is gone.
+    expect(estimateShardCandidateCount(section, dimensions, 10)).toBeLessThan(2 * 20)
   })
-  it('is 0 when there are no dimensions (no per-value expansion to estimate)', () => {
-    expect(estimateShardCandidateCount('## Core\n- row1', [])).toBe(0)
+  it('falls back to the WHOLE-FLOOR ceiling (rows + every declared axis value) when totalRowCount is omitted', () => {
+    const section = ['## Core', '- row1', '- row2'].join('\n')
+    const dimensions = [{ id: 'a', values: Array(10).fill('v') }]
+    expect(estimateShardCandidateCount(section, dimensions)).toBe(2 + 10)
+  })
+  it('is 0 when there are no dimensions and no rows (no per-value expansion and no baseline to estimate)', () => {
+    expect(estimateShardCandidateCount('## Core', [])).toBe(0)
   })
 })
 

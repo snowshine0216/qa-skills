@@ -96,7 +96,7 @@ import { toSnakeCase } from './validatorLabels.mjs'
 import { runPhase5bReconciliation } from './runPhase5bReconciliation.mjs'
 import { computePriorityBudget, validateBudgetBandForPhase6, isDraftOverPriorityBudget } from './priorityBudget.mjs'
 import { validateAuditSidecar } from './coveragePreservationAudit.mjs'
-import { validateVocabulary, validateSpineCoverage } from './spineCoverageValidator.mjs'
+import { validateVocabulary, validateSpineCoverage, augmentSpineMappingFromDraft } from './spineCoverageValidator.mjs'
 import { parseQaPlan } from '../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
 import { seedLedgerFromSpine, countSpineDimensionValues } from './coverageSpine.mjs'
 import { upsertParityMap } from './featureTypeRouting.mjs'
@@ -111,6 +111,7 @@ import {
   assemblePhase4aCandidateDraft,
   validateShardResults,
   estimateShardCandidateCount,
+  countShardCandidateRows,
   SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD,
 } from './phase4aShards.mjs'
 import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, buildPriorityBudgetDiagnostic, COMPRESS_GROUP_THRESHOLD } from './compressEngine.mjs'
@@ -1113,8 +1114,13 @@ async function spawnPhase4aShards(featureId, runDir, state) {
   // alongside the assembler's cross-shard renames, so the two warning sources share one
   // assembly-log write rather than one clobbering the other.
   const spineForEstimate = await loadCoverageSpine(runDir, featureId)
+  // Item 005 fix: the estimate is now a per-shard SHARE of the whole drafting floor's row count
+  // (recalibrated additive formula — see estimateShardCandidateCount), not a per-shard cross
+  // product, so every shard's estimate needs the TOTAL row count across all shards to compute
+  // its proportional share.
+  const totalShardRowCount = shards.reduce((sum, shard) => sum + countShardCandidateRows(shard.sectionContent), 0)
   const shardCeilingWarnings = shards
-    .map((shard) => ({ shard, estimate: estimateShardCandidateCount(shard.sectionContent, spineForEstimate?.dimensions) }))
+    .map((shard) => ({ shard, estimate: estimateShardCandidateCount(shard.sectionContent, spineForEstimate?.dimensions, totalShardRowCount) }))
     .filter(({ estimate }) => estimate > SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD)
     .map(({ shard, estimate }) => `shard "${shard.slug}" estimates ~${estimate} candidate scenarios (threshold ${SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD})`)
   for (const w of shardCeilingWarnings) {
@@ -1484,6 +1490,22 @@ export function buildLedgerMappingTable(coverageLedgerDocument) {
   )
 }
 
+// Item 005 (fourth live defect): the spine-coverage mapping table the 4c/6 validation
+// call sites hand to validateSpineCoverage. Legacy mode: byte-identical to
+// buildLedgerMappingTable (no augmentation) — the ledger's Scenario Mapping Table is
+// the sole authority, exactly as before. EXHAUSTIVE mode (task.drafting_mode stamp,
+// never live env): per-value scenarios are born in phase 4a AFTER phase 3 authored the
+// ledger, so `<dim>:<value>` rows carry dangling phase-3 placeholder titles — the
+// mapping is mechanically augmented from the draft's own scenarios before validation
+// (augmentSpineMappingFromDraft; ledger entries resolving to a live scenario keep
+// precedence, derivation fills only absent/dangling ids). Phase 4b has no
+// spine-coverage call site — only 4c and 6 consult this.
+export function resolveSpineMappingTable(task, coverageLedger, scenarios, spine) {
+  const base = buildLedgerMappingTable(coverageLedger)
+  if (!isExhaustiveMode(task)) return base
+  return augmentSpineMappingFromDraft(spine, scenarios, base)
+}
+
 async function postValidatePhase3(featureId, runDir, state) {
   const ledgerPath = join(runDir, 'context', `coverage_ledger_${featureId}.md`)
   const content = await readRequiredText(ledgerPath)
@@ -1581,8 +1603,10 @@ async function postValidatePhase4c(featureId, runDir, state) {
 
   const spine = await loadCoverageSpine(runDir, featureId)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
-  const spineMappingTable = buildLedgerMappingTable(coverageLedger)
   const compressedScenarios = spine?.platform_matrix ? parseQaPlan(compressedDraft).scenarios : []
+  // Item 005: exhaustive mode augments the ledger mapping from the compressed draft's own
+  // scenarios (see resolveSpineMappingTable) — legacy mode is byte-identical to before.
+  const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, compressedScenarios, spine)
   const dupOnCompressed = findDuplicateCandidates(parseDraftScenarioEntries(compressedDraft), COMPRESS_GROUP_THRESHOLD)
 
   const spineChecks = spine?.platform_matrix
@@ -1947,8 +1971,10 @@ async function postValidatePhase6(runDir, state) {
   // so `spine` is routinely `{}` pre-Milestone-④ — the validators below are
   // only appended to runValidations when `spine.platform_matrix` exists.
   const spine = await loadCoverageSpine(runDir, featureId)
-  const spineMappingTable = buildLedgerMappingTable(coverageLedger)
   const { scenarios: parsedScenarios } = parseQaPlan(draftContent)
+  // Item 005: exhaustive mode augments the ledger mapping from the final draft's own
+  // scenarios (see resolveSpineMappingTable) — legacy mode is byte-identical to before.
+  const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, parsedScenarios, spine)
 
   const advisoryCtx6 = { run: state.run, phaseId: 'phase6' }
   await runValidations('phase6', runDir, [

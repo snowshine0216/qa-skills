@@ -11,7 +11,22 @@ import { fileURLToPath } from 'node:url'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
-const LEDGER = '# Coverage Ledger\n\n## Core\nrows\n\n## Errors\nrows\n'
+// Item 005 fix: shards are now row-ranges of the ledger's Scenario Units floor (never an
+// arbitrary `## ` heading like "Core"/"Errors"). Two Scenario Units rows -> computeShardCount
+// clamps to the 3-shard minimum, but chunkEvenly drops empty chunks, so exactly 2 non-empty
+// row-range shards result — "Scenario Units (part 1 of 2)" / "(part 2 of 2)", slugs
+// scenario-units-part-1-of-2 / scenario-units-part-2-of-2.
+const LEDGER = [
+  '# Coverage Ledger', '',
+  '## Scenario Units', '',
+  '| id | parent_capability | trigger | outcome | priority | source |',
+  '| --- | --- | --- | --- | --- | --- |',
+  '| S1 | Cap A | trigger A | outcome A | P1 | src |',
+  '| S2 | Cap B | trigger B | outcome B | P1 | src |',
+  '',
+].join('\n')
+const SHARD_1_SLUG = 'scenario-units-part-1-of-2'
+const SHARD_2_SLUG = 'scenario-units-part-2-of-2'
 
 const SHARD_CORE = [
   '- Sorting',
@@ -38,14 +53,14 @@ function setupFixture(featureId) {
   mkdirSync(join(runDir, 'context'), { recursive: true })
   mkdirSync(join(runDir, 'drafts'), { recursive: true })
   writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.md`), LEDGER)
-  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_shard_core_r1.md'), SHARD_CORE)
-  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_shard_errors_r1.md'), SHARD_ERRORS)
+  writeFileSync(join(runDir, 'drafts', `qa_plan_phase4a_shard_${SHARD_1_SLUG}_r1.md`), SHARD_CORE)
+  writeFileSync(join(runDir, 'drafts', `qa_plan_phase4a_shard_${SHARD_2_SLUG}_r1.md`), SHARD_ERRORS)
   const task = {
     feature_id: featureId,
     current_phase: 'phase_3_coverage_mapping',
     overall_status: 'in_progress',
     drafting_mode: 'exhaustive',
-    phase4a_shards: ['core', 'errors'],
+    phase4a_shards: [SHARD_1_SLUG, SHARD_2_SLUG],
     phase4a_attempts: 0,
   }
   writeFileSync(join(runDir, 'task.json'), JSON.stringify(task, null, 2))
@@ -71,20 +86,23 @@ describe('spawnPhase4aShards assembles cross-shard-colliding titles without cras
 
     const assembled = readFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_r1.md'), 'utf8')
     expect(assembled).toContain('duplicate scenario title\n')
-    expect(assembled).toContain('duplicate scenario title — errors')
+    expect(assembled).toContain(`duplicate scenario title — ${SHARD_2_SLUG}`)
 
     const logPath = join(runDir, 'context', `phase4a_assembly_log_${featureId}_r1.json`)
     expect(existsSync(logPath)).toBe(true)
     const log = JSON.parse(readFileSync(logPath, 'utf8'))
-    expect(log.renames).toEqual([{ from: 'duplicate scenario title', to: 'duplicate scenario title — errors', shard: 'errors' }])
+    expect(log.renames).toEqual([{ from: 'duplicate scenario title', to: `duplicate scenario title — ${SHARD_2_SLUG}`, shard: SHARD_2_SLUG }])
 
     expect(String(result.stderr)).toContain('renamed cross-shard duplicate title')
   })
 })
 
-// Item 003 fix round 1, finding 9 (adversarial 6): a shard whose estimated candidate volume
-// (ledger rows x sum of per-axis spine values) exceeds SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD
-// must warn loudly and record telemetry — never truncate.
+// Item 003 fix round 1, finding 9 (adversarial 6), RECALIBRATED item 005: a shard whose
+// estimated candidate volume (row baseline + this shard's proportional share of total axis
+// values — see estimateShardCandidateCount) exceeds SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD must
+// warn loudly and record telemetry — never truncate. A single-row Scenario Units floor is 100%
+// of the run's rows, so its estimate is the WHOLE-floor ceiling: rowCount (countShardCandidateRows
+// counts the shard's 2-line table header PLUS its 1 data row = 2) + every declared axis value.
 describe('spawnPhase4aShards warns + records telemetry when a shard\'s estimated candidate volume exceeds the ceiling', () => {
   let runDir
   afterEach(() => {
@@ -97,12 +115,17 @@ describe('spawnPhase4aShards warns + records telemetry when a shard\'s estimated
     mkdirSync(join(runDir, 'context'), { recursive: true })
     mkdirSync(join(runDir, 'drafts'), { recursive: true })
 
-    // 25 candidate-shaped rows in ONE ledger shard.
-    const bigLedgerSection = ['## Big', ...Array.from({ length: 25 }, (_, i) => `- row ${i} | cell`)].join('\n')
-    writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.md`), `# Coverage Ledger\n\n${bigLedgerSection}\n`)
-    // 10 values on one axis -> 25 rows * 10 = 250 candidates estimated, over the 200 threshold.
-    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ dimensions: [{ id: 'd1', values: Array.from({ length: 10 }, (_, i) => `v${i}`) }] }))
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_shard_big_r1.md'), [
+    // ONE Scenario Units row -> ONE shard (the whole drafting floor).
+    const scenarioUnitsSection = [
+      '## Scenario Units', '',
+      '| id | parent_capability | trigger | outcome | priority | source |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| S1 | Cap | trigger | outcome | P1 | src |',
+    ].join('\n')
+    writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.md`), `# Coverage Ledger\n\n${scenarioUnitsSection}\n`)
+    // 250 values on one axis -> 2 (rowCount, header + data row) + 250 (100% share, single shard) = 252, over the 200 threshold.
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ dimensions: [{ id: 'd1', values: Array.from({ length: 250 }, (_, i) => `v${i}`) }] }))
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_shard_scenario-units_r1.md'), [
       '- Sorting',
       '    - Ascending',
       '        - <P1> a scenario',
@@ -116,7 +139,7 @@ describe('spawnPhase4aShards warns + records telemetry when a shard\'s estimated
       current_phase: 'phase_3_coverage_mapping',
       overall_status: 'in_progress',
       drafting_mode: 'exhaustive',
-      phase4a_shards: ['big'],
+      phase4a_shards: ['scenario-units'],
       phase4a_attempts: 0,
     }
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(task, null, 2))
@@ -128,12 +151,12 @@ describe('spawnPhase4aShards warns + records telemetry when a shard\'s estimated
       { cwd: SKILL_ROOT, timeout: 20_000, env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } }
     )
 
-    expect(String(result.stderr)).toContain('[phase4a-shard-ceiling] shard "big" estimates ~250 candidate scenarios (threshold 200)')
+    expect(String(result.stderr)).toContain('[phase4a-shard-ceiling] shard "scenario-units" estimates ~252 candidate scenarios (threshold 200)')
 
     const logPath = join(runDir, 'context', `phase4a_assembly_log_${featureId}_r1.json`)
     expect(existsSync(logPath)).toBe(true)
     const log = JSON.parse(readFileSync(logPath, 'utf8'))
-    expect(log.warnings).toEqual(['shard "big" estimates ~250 candidate scenarios (threshold 200)'])
+    expect(log.warnings).toEqual(['shard "scenario-units" estimates ~252 candidate scenarios (threshold 200)'])
 
     // No truncation: the shard's full content still made it into the assembled draft.
     const assembled = readFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_r1.md'), 'utf8')
@@ -156,7 +179,15 @@ describe('re-dispatched shard prompts carry the round feedback (finding 2, fix r
     runDir = mkdtempSync(join(tmpdir(), 'phase4a-feedback-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     mkdirSync(join(runDir, 'drafts'), { recursive: true })
-    writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.md`), '# Coverage Ledger\n\n## Core\nrows\n')
+    const scenarioUnitsLedger = [
+      '# Coverage Ledger', '',
+      '## Scenario Units', '',
+      '| id | parent_capability | trigger | outcome | priority | source |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| S1 | Cap | trigger | outcome | P1 | src |',
+      '',
+    ].join('\n')
+    writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.md`), scenarioUnitsLedger)
     writeFileSync(join(runDir, 'context', 'phase4a_round_feedback.md'),
       '# Round feedback — phase4a\n\n## Failures\n\n- HALT_PHASE4A_SHARD_COLLISION: two shards declare "### CS-1" with different content\n')
     // NO shard outputs on disk -> fresh dispatch -> SPAWN_MANIFEST + prompt sidecars.
@@ -165,7 +196,7 @@ describe('re-dispatched shard prompts carry the round feedback (finding 2, fix r
       current_phase: 'phase_3_coverage_mapping',
       overall_status: 'in_progress',
       drafting_mode: 'exhaustive',
-      phase4a_shards: ['core'],
+      phase4a_shards: ['scenario-units'],
       phase4a_attempts: 0,
     }
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(task, null, 2))
@@ -179,7 +210,7 @@ describe('re-dispatched shard prompts carry the round feedback (finding 2, fix r
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
     expect(String(result.stdout)).toContain('SPAWN_MANIFEST:')
 
-    const shardPrompt = readFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_shard_core_r1.md.prompt.txt'), 'utf8')
+    const shardPrompt = readFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_shard_scenario-units_r1.md.prompt.txt'), 'utf8')
     expect(shardPrompt).toContain('PRIOR ROUND FEEDBACK — FIX THESE FIRST')
     expect(shardPrompt).toContain('HALT_PHASE4A_SHARD_COLLISION')
   })

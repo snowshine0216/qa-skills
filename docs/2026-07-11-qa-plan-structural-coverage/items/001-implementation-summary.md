@@ -97,35 +97,34 @@ auth for a real late-capture).** Reported honestly rather than as an all-green.
   (`scorePlanSize`) vs the pre-fix baseline **76 scenarios / 60,667 bytes** — 26% fewer
   scenarios and ~20% fewer bytes while carrying **52 `Applies to:` matrix lines** the baseline
   entirely lacked.
-- **Spine-dimension recall on previously-missing branches: NOT CERTIFIED (`untrusted`).** The
-  judge scored **8/96 golden leaves covered (8.3%)**, but the **calibration trust gate FAILED**:
-  judge/human agreement on the 19-leaf hand-labeled calibration set was **68.4%** (< 90%
-  threshold), so `untrusted: true` — the recall figure is not authoritative. The gate worked as
-  designed. The 6 disagreements are 5× "human=covered / judge=missed" (object-type +
-  disabled-state leaves the plan exercises on the **column-axis** path while the golden files
-  them under the **`Sort Rows`** ancestor — path-strictness, not a coverage defect) plus the
-  fictional negative-control leaf the judge left unscored. **The trustworthy part (judge and
-  human AGREE):** the plan genuinely **misses** most of the golden's exhaustive input-space
-  matrix — the metric-data-type matrix (Integer…HTML ×2 axes), grid-structure position matrix
-  (metric top/middle/bottom, attr/metric counts), derived metric, custom group, hierarchical
-  subtotal-on-cols / outline / alternate-subtotal, Xfunc, and mobile/Workstation legs. Root
-  cause: the golden decomposes as an **enumerated input matrix** (96 cells) while the plan
-  decomposes **behaviorally** (56 sampled scenarios). The 43-row spine *surfaced* these
-  dimensions but phase-4a drafting did not expand them into per-value scenarios. This exposes an
-  inherent tension in the criteria as written — high recall vs an enumerated golden and
-  "smaller size" cannot both hold unless the golden is sampled or the recall rubric credits one
-  scenario for a whole dimension. **This is a calibration/methodology gap to resolve, not a
-  clean pass.**
-- **`--refine` with a late Figma supplement produces zero new duplicates: PENDING.** The regen
-  finalized with the PROVISIONAL (`figma-pending`) banner as intended, so the refine target
-  exists. Executing the leg faithfully needs a **real** late Figma capture, which is blocked by
-  the Figma deep-link auth wall in this headless environment (phase 0.5 `cdp-unreachable`). Not
-  run rather than run with fabricated evidence.
+- **Spine-dimension recall on previously-missing branches — UPDATED 2026-07-13/14 (item 005
+  live acceptance re-run): still NOT CERTIFIED (`untrusted`), but substantially improved.** The
+  original 2026-07-12 run scored **8/96 golden leaves covered (8.3%)** at **68.4%** calibration
+  agreement. Item 005's post-fix re-run (deterministic-credit scorer from item 004 + real judge,
+  full details `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md`) scored
+  **47/96 combined (49.0%)** — split **20/96 deterministic (0.208)** + **27/96 judge (0.281)** —
+  at **75%** calibration agreement. Both numbers moved in the right direction (+40.7 recall
+  points, +6.6 agreement points) but the trust gate still fails (< 90% threshold) and combined
+  recall still misses the 0.70 acceptance target, so the figure remains reported honestly rather
+  than certified. The residual 49 misses were classified in the 2026-07-13/14 run: the large
+  majority are already-documented, already-reviewed scope exclusions (pre-existing row-axis
+  grid-structure matrix treated as regression-containment per the design doc's own scope
+  statement; several permutations the phase5b checkpoint review already logged as risk-accepted
+  deferrals), not the raw "phase-4a never expands enumerable dimensions" gap originally diagnosed
+  here — items 001–005 (exhaustive-mode expansion, per-axis dimension splitting, and 3 live
+  validator defects found+fixed during the 005 run) resolved the STRUCTURAL half of this
+  methodology gap; what remains is real scope-vs-golden-enumeration tension, tracked as a named
+  follow-up (see `TODOS.md`), not a recall-rubric defect.
+- **`--refine` with a late Figma supplement produces zero new duplicates: PENDING as of
+  2026-07-12; item 005 (2026-07-13/14) recorded blocked-again, carrying the 2026-07-12
+  authenticated PASS forward.** The regen finalized with the PROVISIONAL (`figma-pending`)
+  banner as intended, so the refine target exists. Executing the leg faithfully needs a **real**
+  late Figma capture, which is blocked by the Figma deep-link auth wall in this headless
+  environment (phase 0.5 `cdp-unreachable`) — identically in both runs. Not run rather than run
+  with fabricated evidence.
 
-**Follow-up:** two items remain from this acceptance run — (1) the `--refine` zero-new-dupes
-leg, once a real Figma capture (or CDP-logged-in Chrome) is available; (2) resolve the
-recall methodology gap — either teach phase-4a to expand enumerable dimensions (metric data
-type, object type, grid-structure position) into per-value scenarios (raising recall at a size
-cost), or align the recall rubric/golden so a dimension-level sampling scenario credits its
-member leaves, then re-run the judge to a trusted (`≥90%` calibration) verdict. Duplicate-rate
+**Follow-up:** the recall methodology gap is updated, not fully resolved, by items 001–005 — see
+`docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md` for the full 2026-07-13/14
+re-run detail (Q1 gate table, missed-leaf classification, G6 disposition, one remaining
+lever-eligible follow-up: an `object-type` per-axis dimension-id split). Duplicate-rate
 and size are considered **met**.
