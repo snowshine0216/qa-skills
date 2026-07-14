@@ -1,13 +1,17 @@
 # Parity recall residual follow-up — design
 
 - **Date:** 2026-07-14
-- **Status:** architecture approved by operator; exact 48-leaf disposition set in Appendix A pending
-  operator review of this written spec; implementation not started
+- **Status:** architecture and mandatory eligibility corrections approved by operator; the exact
+  evidence-derived disposition matrix remains pending operator review; implementation not started
 - **Parent plan:** `docs/superpowers/specs/2026-07-13-parity-capability-matrix-recall-fix-plan.md`
-- **Evidence:** `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md` and
-  `docs/2026-07-13-parity-recall-fix/MISSING-SCOPE.md`
+- **Evidence:** `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md`,
+  `docs/2026-07-13-parity-recall-fix/MISSING-SCOPE.md`, and the primary BCIN-8337 Jira/design
+  artifacts under `output/qa-plan-orchestrator/BCIN-8337/context/`. The gitignored primary artifacts are
+  drafting inputs only; approval requires their bounded excerpts, stable locators, and source digests in
+  the committed adjudication.
 - **Operator decision:** use a conscious scope-exclusion disposition (Thread-2 option B). Preserve
-  the full golden and report both raw and scoped recall; exclusions never count as coverage.
+  the full golden and report both raw and scoped recall; exclusions never count as coverage. All
+  `Sort Rows` leaves and both Library and BI Web modern-grid leaves are feature-scope eligible.
 
 ## 1. Context and observed residual
 
@@ -21,9 +25,11 @@ The 49 misses are not one defect:
 
 1. About 4–6 leaves are a normal drafting gap: `object-type` has no per-axis split, so the column-axis
    capability does not receive the same mechanical expansion as `metric-data-type`.
-2. About 40 leaves are outside BCIN-8337's Library-Report column-axis feature scope or were explicitly
-   risk-accepted as deferred. Counting them as ordinary misses makes the full Advanced-Sort golden a
-   poor acceptance denominator for this feature slice.
+2. The earlier handoff attributed about 40 leaves to scope boundaries or deferment, but that secondary
+   estimate is not an acceptance-grade disposition. Primary design contracts explicitly require the
+   pre-existing `Sort Rows` behavior as regression coverage, and the operator confirmed both Library
+   and BI Web modern-grid surfaces are in scope. The remaining residual therefore requires exact,
+   leaf-by-leaf adjudication; this design assumes no exclusion count.
 3. The judge trust gate is independently failing. It is computed by a separate calibration replay over
    frozen snapshots, not by the live recall residual.
 
@@ -107,15 +113,31 @@ article-contract correction plus tests unless red tests expose a real algorithm 
 **Boundary:** this unit improves drafting inputs. It does not add fuzzy deterministic-credit aliases.
 The scorer may still leave semantically named object-type leaves to the judge.
 
-### 5.2 Scope-disposition fixture and validator
+### 5.2 Scope policy, adjudication fixture, and validator
 
 **Responsibility:** provide immutable, auditable eligibility decisions for a feature/golden pair.
 
-**Location pattern:**
-`skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/scopes/<FEATURE>.scope.json`, where `<FEATURE>`
-is replaced by the exact feature id passed to `scoreGoldenOracle`.
+**Location patterns:**
 
-**Schema:**
+- `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/scopes/<FEATURE>.scope-policy.json`
+- `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/scopes/<FEATURE>.scope-adjudication.json`
+
+`<FEATURE>` is replaced by the exact feature id passed to `scoreGoldenOracle`. The policy marker makes
+an approved adjudication mandatory for that feature; the adjudication file is the single source of truth
+for the complete leaf matrix, its evidence snapshot, and its approval state.
+
+**Policy schema:**
+
+```json
+{
+  "schema_version": 1,
+  "feature_id": "BCIN-8337",
+  "golden_sha256": "25868a310de653e430063f347682e38e9b0ffe665c17a2b631ecba6d6124da6a",
+  "mode": "approved-adjudication-required"
+}
+```
+
+**Adjudication schema shape:**
 
 ```json
 {
@@ -123,64 +145,113 @@ is replaced by the exact feature id passed to `scoreGoldenOracle`.
   "feature_id": "BCIN-8337",
   "golden_sha256": "25868a310de653e430063f347682e38e9b0ffe665c17a2b631ecba6d6124da6a",
   "decision": "scoped-denominator",
-  "approved_on": "2026-07-14",
-  "dispositions": [
+  "approval": {
+    "status": "draft",
+    "approved_by": null,
+    "approved_on": null,
+    "record": null
+  },
+  "sources": [
     {
-      "leaf": "Sort Rows > grid structure > attr in row, metric in col > only metric in col > sort by list: all attrs and metrics",
-      "disposition": "out-of-feature-scope",
-      "reason": "BCIN-8337 owns Library-Report column-axis metric sorting; this row-axis behavior is regression-containment scope",
-      "evidence": "docs/2026-07-13-parity-recall-fix/MISSING-SCOPE.md §Thread 2"
+      "id": "BCIN-CF-ROWS",
+      "kind": "confluence-export",
+      "locator": "confluence:6441893983#testing-metrics-on-rows",
+      "captured_on": "2026-07-14",
+      "content_sha256": "<lowercase SHA-256 of captured source bytes>",
+      "excerpt": "<bounded source excerpt sufficient to verify the decision>"
+    }
+  ],
+  "outcomes": [
+    {
+      "leaf": "<exact path-qualified golden leaf>",
+      "outcome": "eligible",
+      "reason": "<leaf-specific or shared evidence-based reason>",
+      "evidence_ids": ["BCIN-CF-ROWS"]
     }
   ]
 }
 ```
 
-The concrete row above demonstrates the schema and current golden binding. The implementation fixture
-contains the complete 48-leaf set in Appendix A, not just this example. That set yields a locked
-`excluded_leaves = 48` and `eligible_leaves = 48` against the pinned 96-leaf golden. Implementation
-planning does not begin until the operator approves Appendix A as part of reviewing this spec.
+The rows above document field shape only. The committed adjudication embeds bounded source excerpts,
+stable source locators, and captured-source digests so a clean checkout can review the evidence without
+depending on gitignored `output/`. No BCIN-8337 exclusion set or excluded/eligible count is approved by
+this revision. Counts are derived from the final approved matrix and must never be selected to make the
+recall result reach a target.
+
+Before the BCIN-8337 adjudication can be approved, it must enumerate all 96 loaded golden leaves and
+record one of these outcomes for each leaf:
+
+- `eligible` — new feature behavior, required regression coverage, negative guardrail, or otherwise in
+  the operator-confirmed feature scope;
+- `out-of-feature-scope` — excluded only with direct primary-source or explicit operator evidence;
+- `risk-accepted-deferred` — excluded only with a dated, explicit deferral decision and evidence.
+
+New behavior, required regressions, and negative guardrails default to `eligible`. A current plan miss,
+missing platform implementation, secondary-summary estimate, or desire to reach 0.70 is not scope
+evidence. The 36 `Sort Rows` leaves and both modern-grid leaves are mandatory `eligible` rows. The
+operator reviews the complete adjudication file while `approval.status` is `draft`; approval changes only
+the approval object, not outcomes or sources. Generic mechanism implementation may be planned in
+parallel, but BCIN-8337 scoring hard-fails until the adjudication is approved.
 
 The schema is strict:
 
-- the document is a JSON object with exactly the six top-level keys shown; additional keys fail;
-- `schema_version` is the integer `1`;
-- `feature_id`, `decision`, `approved_on`, and `golden_sha256` are strings;
+- the policy document has exactly `schema_version`, `feature_id`, `golden_sha256`, and `mode`;
+- policy `mode` must equal `approved-adjudication-required`;
+- the adjudication document has exactly `schema_version`, `feature_id`, `golden_sha256`, `decision`,
+  `approval`, `sources`, and `outcomes`;
+- `schema_version` is the integer `1` in both documents;
+- `feature_id`, `decision`, and `golden_sha256` are strings;
 - `feature_id` must equal the scorer argument byte-for-byte;
 - `feature_id` must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`; the resolved fixture path must remain a
   direct child of the scopes directory after normalization, so feature input cannot traverse paths;
 - `decision` must equal `scoped-denominator`;
-- `approved_on` must match `YYYY-MM-DD` and parse to the same calendar date;
-- `golden_sha256` is the lowercase 64-hex SHA-256 digest of the raw xmind bytes;
-- `dispositions` is a non-empty array of objects with exactly `leaf`, `disposition`, `reason`, and
-  `evidence`; all four are strings;
+- both documents' `golden_sha256` values must equal the lowercase 64-hex SHA-256 digest of the raw xmind
+  bytes and each other;
+- `approval` has exactly `status`, `approved_by`, `approved_on`, and `record`; `status` is `draft` or
+  `approved`;
+- draft approval requires the other three approval fields to be `null`; approved status requires
+  non-empty `approved_by`, a real `YYYY-MM-DD` `approved_on`, and a repository-relative `record` with a
+  section anchor identifying the committed approval record; the record uses
+  `repo:<path>#<stable-anchor>`, must remain inside the repository, and its file must exist;
+- `sources` is a non-empty array whose objects have exactly `id`, `kind`, `locator`, `captured_on`,
+  `content_sha256`, and `excerpt`; ids are unique, all strings are non-empty, `captured_on` is a real
+  date, `content_sha256` is lowercase 64-hex, and `excerpt` is the committed bounded evidence snapshot;
+- source `kind` is `jira-export`, `confluence-export`, `committed-document`, or `operator-decision`;
+  `locator` uses `jira:<ISSUE>`, `confluence:<PAGE-ID>#<stable-anchor>`, or
+  `repo:<path>#<stable-anchor>`; repository paths must remain inside the repository and exist;
+- `outcomes` is a non-empty array whose objects have exactly `leaf`, `outcome`, `reason`, and
+  `evidence_ids`; `reason` is non-empty and `evidence_ids` is a non-empty array of unique source ids that
+  all resolve;
 - `leaf` is compared byte-for-byte with a unique loaded golden leaf; no trim, case folding, Unicode
   normalization, aliasing, or whitespace normalization occurs;
-- `reason` and `evidence` must each remain non-empty after trimming, but their stored text is not
-  rewritten;
+- the outcomes have one row for every golden leaf and no others; both sets must be exactly equal, so an
+  approved all-eligible decision remains explicit and auditable;
 - the loaded golden must contain a non-empty array of unique, non-empty path-qualified leaf strings;
   duplicate or empty golden keys hard-fail before fixture validation. The exact 96-leaf constraint is a
   BCIN-8337 acceptance assertion, not generic validator logic.
 
-Allowed disposition values are:
+Allowed outcome values are:
 
+- `eligible` — the behavior stays in the acceptance denominator;
 - `out-of-feature-scope` — the feature does not own the behavior;
 - `risk-accepted-deferred` — the behavior belongs to the broader capability but was explicitly reviewed
   and deferred for this acceptance.
 
-The validator is pure after fixture/golden loading. It hard-fails when:
+The validator is pure after policy/adjudication/golden loading. It hard-fails when:
 
-- the feature id or golden checksum does not match;
-- a disposition leaf is absent from the loaded golden;
-- the same leaf appears more than once;
-- a disposition enum is unknown;
-- reason or evidence is empty;
-- the fixture is malformed.
+- the feature id or golden checksum does not match across any input;
+- outcomes are missing, extra, or duplicated relative to the loaded golden;
+- a source id is duplicated or an evidence id does not resolve;
+- an outcome enum, source record, approval object, or date/digest/path field is invalid;
+- the adjudication is malformed or has not reached `approval.status: approved`.
 
-Fixture loading treats only `ENOENT` as “no fixture.” Permission errors, directories in place of a file,
-invalid UTF-8/JSON, and all other read failures hard-fail. There is no auto-generated fallback for an
-invalid fixture. A missing fixture is legal and means scoped recall equals raw recall. Dynamic,
-plan-authored scope exclusions are forbidden because they would let the system optimize its own
-denominator.
+If no policy marker exists, the generic scorer records `scope.mode: optional-unscoped` and scoped recall
+equals raw recall. If a policy marker exists, a missing adjudication, draft approval, permission error,
+directory in place of a file, invalid UTF-8/JSON, or any validation error hard-fails; it never degrades to
+no fixture. An approved 96-row all-eligible adjudication is valid, produces zero dispositions, and is
+distinguishable from an unadjudicated feature through the policy, approval, and artifact digests. The
+BCIN-8337 policy marker is a required deliverable and acceptance assertion. Dynamic, plan-authored scope
+exclusions are forbidden because they would let the system optimize its own denominator.
 
 ### 5.3 Raw and scoped recall assembly
 
@@ -212,6 +283,12 @@ recall.scoped.combined
 scope.fixture
 scope.snapshot
 scope.content_sha256
+scope.policy
+scope.policy_snapshot
+scope.policy_sha256
+scope.mode
+scope.approval
+scope.outcome_counts
 scope.golden_sha256
 scope.dispositions[]
 ```
@@ -231,8 +308,14 @@ Field contract:
 | `scope.fixture` | repository-relative POSIX path string, or `null` when absent | same value |
 | `scope.snapshot` | run-relative POSIX path string, or `null` when no fixture exists | same value |
 | `scope.content_sha256` | lowercase SHA-256 of the exact scope-fixture bytes, or `null` | same value |
+| `scope.policy` | repository-relative policy path string, or `null` | same value |
+| `scope.policy_snapshot` | run-relative policy-snapshot path string, or `null` | same value |
+| `scope.policy_sha256` | lowercase SHA-256 of exact policy bytes, or `null` | same value |
+| `scope.mode` | `approved-adjudication-required` or `optional-unscoped` | same value |
+| `scope.approval` | validated approval object, or `null` for optional-unscoped | same value |
+| `scope.outcome_counts` | counts for all three outcome enums, or `null` for optional-unscoped | same value |
 | `scope.golden_sha256` | lowercase SHA-256 of the exact golden bytes | same value |
-| `scope.dispositions` | array of validated disposition objects, or `[]` | same array |
+| `scope.dispositions` | non-eligible outcomes projected as disposition objects, or `[]` | same array |
 
 The first version continues sending the complete post-deterministic residual to the judge. Scoped recall
 is assembled after verdict intersection by filtering the raw `perLeaf` union against the validated exact-
@@ -249,25 +332,28 @@ combined = (eligible deterministic covered + eligible judge covered) / eligible
 ```
 
 If `eligible` is zero, scoring hard-fails rather than emitting an undefined or trivially perfect result.
-If no scope fixture exists, `recall.scoped` is still emitted and equals the raw values, with zero excluded
-leaves. Exclusions never appear in `deterministicCredits` unless the plan independently and legitimately
-covers them; the disposition itself cannot mint a credit.
+If no scope policy exists, `recall.scoped` is still emitted and equals the raw values, with zero excluded
+leaves and an explicit `optional-unscoped` mode. Exclusions never appear in `deterministicCredits` unless
+the plan independently and legitimately covers them; the disposition itself cannot mint a credit.
 
 #### Pending/resume identity
 
-On the first scoring pass for a run directory, the scorer reads and validates the repository fixture,
-then writes its exact bytes to `eval/golden_oracle_scope_snapshot.json` before writing the recall
-manifest. The pending bundle and manifest record the repository-relative source path, source content
-SHA-256, snapshot path, golden SHA-256, eligible count, and excluded count.
+On the first scoring pass for a run directory, the scorer reads the policy marker. When present, it reads
+and validates the approved adjudication, writes the exact policy bytes to
+`eval/golden_oracle_scope_policy_snapshot.json` and the exact adjudication bytes to
+`eval/golden_oracle_scope_adjudication_snapshot.json`, then writes the recall manifest. The pending
+bundle and manifest record both repository-relative paths, content SHA-256 values, snapshot paths,
+approval object, outcome counts, golden SHA-256, eligible count, and excluded count.
 
 On resume, the scorer uses the manifest's recorded scope state:
 
-- if the manifest records `scope.fixture: null`, it must also record `scope.snapshot: null`,
-  `scope.content_sha256: null`, and zero exclusions; resume accepts that no-fixture state and does not
-  consult a fixture that may have appeared later in the repository;
-- if the manifest records a non-null fixture, it must record a non-null snapshot and content digest;
-  a missing/unreadable snapshot, digest mismatch, or validation failure against the recorded golden
-  digest hard-fails with a scope-snapshot drift error.
+- if the manifest records `scope.mode: optional-unscoped`, policy, fixture, snapshots, digests, approval,
+  and outcome counts must be `null` and exclusions must be zero; resume preserves that state and does not
+  consult policy/adjudication files that appeared later;
+- if the manifest records `scope.mode: approved-adjudication-required`, both repository paths,
+  snapshots, digests, approval, and outcome counts must be present; a missing/unreadable snapshot,
+  digest mismatch, non-approved snapshot, or validation failure against the recorded golden digest
+  hard-fails with a scope-snapshot drift error.
 
 A repository fixture change affects only a new run directory. This gives pending and completed bundles
 the same denominator and disposition set.
@@ -403,12 +489,15 @@ fix path. That follow-on is not smuggled into this implementation plan.
 
 The acceptance run uses a new timestamped run directory and the same input-equivalence protocol as the
 2026-07-13/14 run. Before scoring it positively asserts `task.drafting_mode == "exhaustive"` and verifies
-the phase-4c artifact exists. An environment flag alone is insufficient evidence.
+the phase-4c artifact exists. It also asserts `scope.mode == "approved-adjudication-required"`, a
+non-null approved `scope.approval`, and the expected BCIN-8337 policy/adjudication digests; an
+`optional-unscoped` run is ineligible for the scoped >= 0.70 acceptance claim. Environment flags alone
+are insufficient evidence.
 
 The resulting committed acceptance record reports:
 
 - raw deterministic, judge, and combined recall over 96 leaves;
-- scoped deterministic, judge, and combined recall over the locked eligible denominator;
+- scoped deterministic, judge, and combined recall over the approved evidence-derived denominator;
 - every disposition grouped by reason and evidence;
 - calibration agreement from each of the three replay trials and final trust state;
 - the calibration contract digest and trial-specific result paths;
@@ -478,10 +567,15 @@ Every production change follows red-green-refactor. Tests run from the repositor
 
 Pure unit tests cover:
 
-- valid exact-leaf fixture;
-- missing fixture -> raw/scoped equality;
+- valid approved exact-leaf adjudication plus matching policy;
+- no policy -> explicit optional-unscoped mode and raw/scoped equality;
+- required policy plus missing adjudication -> hard failure;
+- required policy plus draft adjudication -> hard failure;
+- approved all-eligible adjudication -> audited zero dispositions and raw/scoped equality;
 - safe feature-id/path containment and traversal rejection;
-- wrong checksum, wrong feature, unknown leaf, duplicate leaf, invalid enum, empty reason/evidence;
+- wrong checksum, wrong feature, missing/extra/duplicate leaf, invalid enum, or empty reason;
+- duplicate source id, unresolved/duplicate evidence id, malformed approval, unstable locator, invalid
+  captured date/digest, or empty evidence excerpt;
 - generic non-empty/unique golden validation without a hard-coded leaf count;
 - zero eligible leaves;
 - a covered excluded leaf affects raw recall but not scoped recall;
@@ -492,13 +586,15 @@ Pure unit tests cover:
 
 I/O and wiring tests cover:
 
-- fixture loading by generic feature id;
+- policy and adjudication loading by generic feature id;
+- BCIN-8337 integration assertion that the required-policy marker exists and an optional-unscoped result
+  cannot satisfy scoped acceptance;
 - bundle-version-3 serialization;
 - backward compatibility of existing raw fields;
 - manifest/result resume behavior;
-- scope snapshot capture, content digest, repo-fixture drift during pending state, missing snapshot, and
-  corrupted snapshot hard-fails;
-- score reconciliation and exact fixture/checksum audit fields.
+- policy/adjudication snapshot capture, both content digests, repository drift during pending state,
+  missing snapshot, and corrupted snapshot hard-fails;
+- score reconciliation plus exact policy, approval, outcome-count, fixture, and checksum audit fields.
 
 ### 8.3 Calibration diagnosis
 
@@ -509,9 +605,10 @@ I/O and wiring tests cover:
   all-three-pass trust rule.
 - Any harness fix receives a failing regression test using committed-format temporary fixtures before code.
 - No test is allowed to pass by lowering the threshold or changing expected hand labels.
-- A BCIN-8337 fixture-generation test loads the pinned golden, expands Appendix A indices
-  `3–38,41,51,77–81,91,93–96`, and asserts the generated 48 exact strings equal the committed fixture,
-  while the generic validator remains unaware of those indices and the 96-leaf count.
+- A BCIN-8337 adjudication/fixture consistency test loads the pinned golden, proves all 96 leaves have
+  exactly one reviewed outcome, asserts every committed disposition equals a reviewed non-eligible row,
+  and asserts no `Sort Rows`, Library modern-grid, or BI Web modern-grid leaf is dispositioned. The
+  generic validator remains unaware of golden indices and the 96-leaf count.
 
 ### 8.4 Verification gates
 
@@ -526,13 +623,16 @@ I/O and wiring tests cover:
 
 1. A fresh BCIN-8337 phase-2.5 run persists `object-type-rows` and `object-type-columns`, with values and
    provenance preserved and no unsuffixed duplicate.
-2. The scope fixture validates against the exact 96-leaf golden and contains no unknown, duplicate, or
+2. The reviewed adjudication artifact covers the exact 96-leaf golden once, keeps all `Sort Rows` and
+   both modern-grid surfaces eligible, embeds stable source locators and evidence excerpts, records an
+   approved state, has a matching required-policy marker, and produces no unknown, duplicate, or
    unjustified disposition.
 3. Bundle version 3 preserves raw split recall and adds a mechanically reconcilable scoped split.
 4. Dispositions never create coverage. Legitimate raw coverage of excluded leaves is preserved, scoped
    numerator/denominator calculations filter those leaves, and every disposition remains auditable.
-5. Scoped combined recall is >= 0.70 on the locked eligible denominator. Raw recall is still reported,
-   regardless of whether it reaches 0.70.
+5. Scoped combined recall is >= 0.70 on the approved evidence-derived eligible denominator. Raw recall
+   is still reported, regardless of whether it reaches 0.70. The denominator is never revised in
+   response to the score.
 6. Calibration replay reaches >= 0.90 in each of three identical-contract trials before the judge lane is
    called trusted. Otherwise the result is shipped honestly as `untrusted` with the mismatch matrix
    attached and any fix deferred to a new operator-approved ADR/spec.
@@ -548,55 +648,56 @@ I/O and wiring tests cover:
 
 The implementation plan should split this design into reviewable items:
 
-1. **Object-type per-axis enrichment** — article contract, red tests, phase-2.5 persistence proof.
-2. **Scope fixture and validation** — schema, generic loader, exact-leaf/checksum validation, BCIN-8337
-   disposition fixture.
-3. **Bundle v3 scoped recall** — pure assembly, raw compatibility, wiring and audit fields.
-4. **Three-trial calibration contract and diagnostic** — unique requests/results, contract fingerprint,
+1. **Scope adjudication gate** — generate the 96-row adjudication file from the pinned golden, embed the
+   committed source records, cite evidence ids for every row, enforce the mandatory eligible rows, and
+   obtain operator approval in the artifact's approval object.
+2. **Object-type per-axis enrichment** — article contract, red tests, phase-2.5 persistence proof.
+3. **Scope policy and validation** — red tests, generic policy/adjudication loader, exact-leaf/checksum/
+   evidence/approval validation, BCIN-8337 required-policy marker, and projection of dispositions only
+   from item 1's approved non-eligible outcomes.
+4. **Bundle v3 scoped recall** — pure assembly, raw compatibility, wiring and audit fields.
+5. **Three-trial calibration contract and diagnostic** — unique requests/results, contract fingerprint,
    aggregation, and mismatch matrix. No unknown fix is included.
-5. **Fresh acceptance and close-out** — one timestamped run, verification, committed evidence, residual
+6. **Fresh acceptance and close-out** — one timestamped run, verification, committed evidence, residual
    documentation.
 
-Items 1–4 are fully plan-able from this design. Item 4 ends with evidence: if calibration still fails, a
-new design cycle chooses the remedy. Item 5 records either a trusted result or an honest `untrusted`
-residual and does not invent a fix.
+Items 2–5 are fully plan-able from this design, but item 3 cannot create the feature fixture until item 1
+is approved. Item 5 ends with evidence: if calibration still fails, a new design cycle chooses the
+remedy. Item 6 records either a trusted result or an honest `untrusted` residual and does not invent a
+fix.
 
-## 11. Appendix A — proposed locked BCIN-8337 disposition set
+## 11. Appendix A — approved eligibility corrections and adjudication gate
 
-This appendix is the exact operator-review surface for the scope denominator. Golden indices are
-one-based positions returned by `loadGoldenLeaves('BCIN-8337')` for the xmind whose raw-byte SHA-256 is
+Golden indices are one-based positions returned by `loadGoldenLeaves('BCIN-8337')` for the xmind whose
+raw-byte SHA-256 is
 `25868a310de653e430063f347682e38e9b0ffe665c17a2b631ecba6d6124da6a`. They are an audit shorthand only:
-the committed fixture stores the corresponding full path-qualified strings, and validation matches those
+the eventual committed adjudication stores full path-qualified strings and validation matches those
 strings exactly.
 
-The proposed excluded index set is:
+The following eligibility decisions are approved and cannot appear in the BCIN-8337 disposition fixture:
 
-```text
-3–38, 41, 51, 77–81, 91, 93–96
-```
-
-It contains 48 unique leaves, leaving 48 eligible leaves. The set is scope-derived, not miss-derived: the
-ten row-axis metric-data-type leaves 29–38 are excluded even though the raw deterministic lane already
-covers them. This prevents the denominator from depending on the current plan or verdicts.
-
-| Golden indices | Count | Disposition | Reason | Evidence |
+| Golden indices | Count | Required outcome | Reason | Evidence |
 |---|---:|---|---|---|
-| 3–38 (`Sort Rows > ...`) | 36 | `out-of-feature-scope` | BCIN-8337 adds Library Report column-axis metric sorting. The pre-existing row-axis capability is regression containment, not the feature acceptance slice. | `MISSING-SCOPE.md` Thread 2; Confluence design §1–2 scope |
-| 41, 51 (the two `metric in middle [S]` column-grid leaves) | 2 | `risk-accepted-deferred` | The phase-5b review accepted the middle-header-position permutation as deferred. | `ACCEPTANCE-RUN-2026-07-13.md` G6 disposition |
-| 77–81 (`Hierarchical Sort > sort on cols...` and `using different subtotal...`) | 5 | `risk-accepted-deferred` | These are the full-golden column-axis hierarchical permutations recorded as reviewed/deferred, distinct from BCIN-8337's group-total acceptance flows. | `ACCEPTANCE-RUN-2026-07-13.md` G6 disposition |
-| 91 (`Platform > bi web > modern grid`) | 1 | `out-of-feature-scope` | BI Web modern grid is not the Library Report delivery surface. | `MISSING-SCOPE.md` Thread 2 |
-| 93–94 (`Platform > iOS library...`) | 2 | `out-of-feature-scope` | The report-authoring surface registry has no iOS delivery leg for this feature. | `MISSING-SCOPE.md` Thread 2; coverage-spine platform rationale |
-| 95–96 (`Platform > workstation...`) | 2 | `risk-accepted-deferred` | Workstation is a parity reference whose inclusion in this release remains unconfirmed. | `MISSING-SCOPE.md` Thread 2; coverage-spine platform rationale |
+| 3–38 (`Sort Rows > ...`) | 36 | `eligible` | The primary testing contract requires the existing metrics-on-rows layout to remain unchanged and explicitly asserts its flat dropdown. Required regression coverage belongs in acceptance scope. | Required source ids: `BCIN-CF-ROWS`, `OP-2026-07-14-SCOPE` |
+| 89 (`Platform > library > modern grid`) | 1 | `eligible` | Library modern grid is a feature delivery/guardrail surface. | Required source ids: `BCIN-JIRA-SURFACES`, `OP-2026-07-14-SCOPE` |
+| 91 (`Platform > bi web > modern grid`) | 1 | `eligible` | The operator explicitly confirmed both modern-grid surfaces are in scope. | Required source id: `OP-2026-07-14-SCOPE` |
 
-The remaining platform leaves stay eligible deliberately:
+Those source ids must be embedded in the committed adjudication before it can become approved:
 
-- Library authoring/report/consumption are positive or round-trip surfaces.
-- Library modern grid and BI Web report are negative guardrails already owned by the feature plan.
-- Android remains eligible because the current residual record did not disposition it; changing that
-  requires a separate explicit operator amendment rather than inference during implementation.
+- `BCIN-CF-ROWS` captures the primary Confluence testing-table row plus source page locator and raw
+  export digest;
+- `BCIN-JIRA-SURFACES` captures the Jira summary/delivery-surface evidence plus issue locator and raw
+  export digest;
+- `OP-2026-07-14-SCOPE` captures the operator decision in this committed spec/approval record.
 
-Operator approval of this written spec locks all 48 rows. Any later addition/removal changes the scope
-fixture content digest, requires a new dated approval record, and starts a new run directory.
+All other leaves remain `eligible` by default until the complete adjudication matrix proves a specific
+non-eligible outcome with the evidence rules in §5.2. In particular, the previously proposed indices
+`41,51,77–81,93–96` are unresolved candidates, not approved exclusions. The matrix must show all 96
+exact leaf strings, outcome, reason, and evidence; its non-eligible subset is then reviewed as a single
+operator approval surface.
+
+No exclusion count is currently locked. Once the matrix is approved, any later eligibility change
+changes the scope-fixture digest, requires a new dated operator decision, and starts a new run directory.
 
 ## 12. Follow-ups outside this design
 
