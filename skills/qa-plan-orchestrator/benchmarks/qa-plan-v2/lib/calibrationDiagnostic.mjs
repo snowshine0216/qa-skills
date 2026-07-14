@@ -93,8 +93,12 @@ function emptyAggregateCounts() {
 // Pure: one trials[] row — this trial's contract digest (as already computed
 // by the caller from the same dispatch-receipt validation the score bundle
 // used), its result-file paths, a covered/missed/omitted/malformed tally over
-// EVERY expected leaf (so the four counts always sum to expectedLeaves.length),
-// and readable trial_errors.
+// every expected leaf that has a non-absent file for this trial, and readable
+// trial_errors. The four counts do NOT always sum to expectedLeaves.length: a
+// leaf whose (trial, set) file is `absent` (not yet dispatched) contributes to
+// none of the four buckets and is silently uncounted here — see `isPartial`,
+// which is what actually forces the diagnostic to withhold an aggregate for a
+// partial trial, not a reconciled per-trial sum.
 function trialSummaryRow(trialRow, expectedLeaves) {
   const counts = { covered: 0, missed: 0, omitted: 0, malformed: 0 }
   const trial_errors = (trialRow.files || [])

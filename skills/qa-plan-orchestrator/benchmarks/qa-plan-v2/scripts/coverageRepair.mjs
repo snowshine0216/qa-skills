@@ -5,11 +5,11 @@
 // Every validation and state transition is delegated to the pure lib modules — this file contains
 // no business logic of its own. Verbs: sanitize, open, score, abort.
 
-import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
-import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
+import { writeJsonAtomicSync } from '../../../../../lib/json-io.mjs'
 import { sanitizeToTelemetry, validateTelemetry } from '../lib/coverageTelemetry.mjs'
 import { buildRepairContext } from '../lib/coverageRepairContext.mjs'
 import { appendRound, closeRound } from '../lib/coverageRoundLedger.mjs'
@@ -26,12 +26,14 @@ function readJSON(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
 }
 
+// Thin wrapper over the repo's shared atomic JSON writer (lib/json-io.mjs), which fsyncs the temp
+// file before rename — the local reimplementation this replaced did not. Kept as a named export for
+// existing/future callers. Concurrency note (review finding 5, out of scope here): this is a durable
+// single-writer atomic write, not a compare-and-swap; coverage rounds are sequential/operator-driven
+// per design §5.4, so two overlapping CLI invocations racing on the same ledger file is not guarded
+// against here.
 function writeJSONAtomic(path, value) {
-  const dir = dirname(path)
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-  const tmpPath = `${path}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`
-  writeFileSync(tmpPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
-  renameSync(tmpPath, path)
+  writeJsonAtomicSync(path, value)
 }
 
 function readLedgerOrInit(path, feature_id) {
@@ -63,11 +65,29 @@ function runSanitize(flags) {
   process.stdout.write(`${flags.out}\n`)
 }
 
+// Round-2 firewall boundary (design §5.4/§7): `validated: true` must be the RESULT of running the
+// real content validator against the referenced file's bytes, never a caller-asserted literal. Fails
+// closed — throws before any context/ledger file is written — on unreadable JSON, missing spine ids,
+// or telemetry that does not match the exact allowlisted schema.
+function validatedTelemetryRef(flags) {
+  if (!flags.telemetry) return null
+  if (!flags['spine-ids']) {
+    throw new Error('--telemetry requires --spine-ids to validate telemetry content before opening the round')
+  }
+  const telemetry = readJSON(flags.telemetry)
+  const spineDimensionIds = readJSON(flags['spine-ids'])
+  const { valid, errors } = validateTelemetry(telemetry, { spineDimensionIds })
+  if (!valid) {
+    throw new Error(`telemetry at ${flags.telemetry} failed content validation; round not opened: ${errors.join('; ')}`)
+  }
+  return { path: flags.telemetry, validated: true }
+}
+
 function runOpen(flags) {
   const round = Number(flags.round)
+  const telemetryRef = validatedTelemetryRef(flags)
   const allow = readJSON(flags.allow)
   const sources = readJSON(flags.sources)
-  const telemetryRef = flags.telemetry ? { path: flags.telemetry, validated: true } : null
 
   const ctx = buildRepairContext(
     { round, feature_id: flags['feature-id'], sources, spine: { path: flags.spine }, telemetry: telemetryRef },

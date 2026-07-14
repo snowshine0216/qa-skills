@@ -121,20 +121,29 @@ export function canOpenRound(ledger, round) {
   return true
 }
 
-function canonicalRow(row) {
-  return ROW_KEYS.map((k) => JSON.stringify(row?.[k])).join('|')
+// Identity fields only — deliberately excludes started_at/finished_at/score fields.
+// The CLI stamps started_at from the wall clock on every invocation (scripts/coverageRepair.mjs),
+// so a legitimate byte-identical infrastructure retry of the same `open` call would otherwise never
+// compare equal to the row already on disk. Two rows with the same round number but different
+// identity (e.g. a different context_sha256) are still a real conflict and must still throw.
+const IDENTITY_KEYS = ['round', 'kind', 'context_path', 'context_sha256', 'telemetry_path', 'telemetry_sha256']
+
+function roundIdentity(row) {
+  return IDENTITY_KEYS.map((k) => JSON.stringify(row?.[k])).join('|')
 }
 
 /**
- * Atomically append a newly opened round row. Byte-identical infrastructure retries (same round,
- * same row) against an already-open row are a no-op, returning the ledger unchanged. Any other
- * conflict — a different round already open, a third round, a malformed row — throws LedgerError.
+ * Atomically append a newly opened round row. An infrastructure retry whose round IDENTITY
+ * (round, kind, context_path, context_sha256, telemetry_path, telemetry_sha256) matches the
+ * already-open row is a no-op, returning the ledger unchanged, even if started_at/finished_at/score
+ * fields differ (see IDENTITY_KEYS comment above). Any other conflict — a different round already
+ * open, a third round, a same-round row with different identity, a malformed row — throws LedgerError.
  * Returns a NEW ledger object; never mutates `ledger`.
  */
 export function appendRound(ledger, row) {
   const existingOpen = ledger.rounds.find((r) => r.status === 'open')
   if (existingOpen) {
-    if (existingOpen.round === row?.round && canonicalRow(existingOpen) === canonicalRow(row)) return ledger
+    if (roundIdentity(existingOpen) === roundIdentity(row)) return ledger
     throw new LedgerError([`round ${existingOpen.round} is already open; cannot open round ${row?.round}`])
   }
   if (ledger.rounds.length >= ledger.max_rounds) {

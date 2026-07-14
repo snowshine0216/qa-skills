@@ -210,6 +210,21 @@ describe('appendRound — atomic round-opening', () => {
     const ledger = appendRound(emptyLedger(), openRound1())
     expect(() => appendRound(ledger, openRound1({ context_sha256: CTX_SHA_2 }))).toThrow(LedgerError)
   })
+
+  it('treats a retry with only a different started_at as a no-op (wall-clock retry, same identity)', () => {
+    const ledger = appendRound(emptyLedger(), openRound1({ started_at: '2026-07-14T10:00:00.000Z' }))
+    const retried = appendRound(ledger, openRound1({ started_at: '2026-07-14T10:05:32.118Z' }))
+    expect(retried).toEqual(ledger)
+    expect(retried.rounds).toHaveLength(1)
+    expect(retried.rounds[0].started_at).toBe('2026-07-14T10:00:00.000Z')
+  })
+
+  it('still rejects a same-round row with a different context digest even when started_at also differs', () => {
+    const ledger = appendRound(emptyLedger(), openRound1({ started_at: '2026-07-14T10:00:00.000Z' }))
+    expect(() =>
+      appendRound(ledger, openRound1({ started_at: '2026-07-14T10:05:32.118Z', context_sha256: CTX_SHA_2 })),
+    ).toThrow(LedgerError)
+  })
 })
 
 describe('closeRound', () => {

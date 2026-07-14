@@ -5,16 +5,30 @@
 // loaded audit so every assertion still starts from real, committed data.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFile } from 'node:fs/promises'
-import { execSync } from 'node:child_process'
-import { dirname, resolve } from 'node:path'
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadGoldenLeaves } from '../lib/goldenOracle.mjs'
 import { validateScopeAudit } from './helpers/scopeAuditValidator.mjs'
+import { scanForForbiddenRefs } from './helpers/forbiddenRefScanner.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const BENCHMARK_ROOT = resolve(__dirname, '..') // .../benchmarks/qa-plan-v2
 const REPO_ROOT = resolve(__dirname, '..', '..', '..', '..', '..') // repo root
 const AUDIT_PATH = resolve(BENCHMARK_ROOT, 'audits', 'BCIN-8337.scope-audit.json')
+
+// Design §7: production code must never import or read the scope audit.
+// These are the four surfaces the firewall test scans — scorer/lib, phase-2.5
+// script lib, prompts (does not exist in this repo — the scanner skips
+// nonexistent dirs rather than erroring), and the knowledge base.
+const FORBIDDEN_REF_PATTERN = /BCIN-8337\.scope-audit|scopeAuditValidator/
+const PRODUCTION_SCAN_DIRS = [
+  resolve(BENCHMARK_ROOT, 'lib'),
+  resolve(REPO_ROOT, 'skills', 'qa-plan-orchestrator', 'scripts', 'lib'),
+  resolve(REPO_ROOT, 'skills', 'qa-plan-orchestrator', 'prompts'),
+  resolve(REPO_ROOT, 'knowledge'),
+]
 
 // I/O boundary injected into the pure validator: reads a repo-relative path
 // (already stripped of the `repo:` prefix and `#anchor`) as raw bytes.
@@ -158,18 +172,44 @@ describe('BCIN-8337 scope audit', () => {
   })
 
   describe('dependency-boundary firewall', () => {
-    it('is never referenced from production scorer, phase-2.5, prompts, or knowledge paths', () => {
-      let output = ''
+    // Positive control (mandatory): proves the scanner itself can fail before
+    // trusting its zero-matches verdict on the real production directories.
+    it('positive control: the scanner finds an intentionally injected forbidden reference', () => {
+      const tmpDir = mkdtempSync(join(tmpdir(), 'scope-audit-firewall-'))
       try {
-        output = execSync(
-          'rg -n "BCIN-8337\\.scope-audit|scopeAuditValidator" skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/lib skills/qa-plan-orchestrator/scripts/lib skills/qa-plan-orchestrator/prompts knowledge',
-          { encoding: 'utf8', cwd: REPO_ROOT },
+        writeFileSync(
+          join(tmpDir, 'offender.mjs'),
+          "// intentionally references scopeAuditValidator to prove the scanner can fail\n",
         )
-      } catch {
-        // rg exits non-zero when there are no matches — that's the PASS case.
-        output = ''
+        writeFileSync(join(tmpDir, 'clean.mjs'), '// nothing forbidden here\n')
+
+        const matches = scanForForbiddenRefs([tmpDir], FORBIDDEN_REF_PATTERN)
+
+        expect(matches).toHaveLength(1)
+        expect(matches[0]).toMatch(/offender\.mjs:1:/)
+      } finally {
+        rmSync(tmpDir, { recursive: true, force: true })
       }
-      expect(output.trim()).toBe('')
+    })
+
+    it('skips a directory that does not exist instead of erroring or masking other matches', () => {
+      const missingDir = resolve(BENCHMARK_ROOT, 'this-directory-does-not-exist')
+      const tmpDir = mkdtempSync(join(tmpdir(), 'scope-audit-firewall-missing-dir-'))
+      try {
+        writeFileSync(join(tmpDir, 'offender.mjs'), '// references BCIN-8337.scope-audit\n')
+
+        const matches = scanForForbiddenRefs([missingDir, tmpDir], FORBIDDEN_REF_PATTERN)
+
+        expect(matches).toHaveLength(1)
+        expect(matches[0]).toMatch(/offender\.mjs:1:/)
+      } finally {
+        rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
+    it('is never referenced from production scorer, phase-2.5, prompts, or knowledge paths', () => {
+      const matches = scanForForbiddenRefs(PRODUCTION_SCAN_DIRS, FORBIDDEN_REF_PATTERN, REPO_ROOT)
+      expect(matches).toEqual([])
     })
   })
 })
