@@ -7,12 +7,20 @@
 // covered only when a binding names it exactly AND the named fixture exists AND that
 // fixture's own `covers_iterates[]` advertises the exact same `(dimension, value)`.
 //
-// Two independent failure signals, both required for `ok`:
+// ADR 0024 decision 3 / plan D3 ("Iteration fixture binding") locks EXACTLY ONE binding
+// per declared member: one fixture legitimately covering MANY different members is fine
+// (many-to-one), but a single member resolved by MORE THAN ONE binding is ambiguous and
+// must fail the contract even when every individual binding is otherwise valid.
+//
+// Return shape for the Task 3 consumer — `{ ok, missing, dangling }`:
 //   - `missing`  — a declared member with no valid binding at all (completeness).
 //   - `dangling` — a binding that fails referential integrity (unknown fixture, or a
-//     fixture that does not advertise the value it claims to bind).
-// A binding that is dangling also leaves its member `missing`, since the value remains
-// effectively unbound — see the "no fuzzy matching" contract in the task brief.
+//     fixture that does not advertise the value it claims to bind) — the member also
+//     appears in `missing`, since the value remains effectively unbound; OR a declared
+//     member resolved by more than one binding (`reason` starts with `duplicate_binding`,
+//     naming the member and every conflicting fixture) — this does NOT force the member
+//     into `missing`, since each individual binding may still be independently valid.
+// `ok` is true only when both `missing` and `dangling` are empty.
 
 // Pure: flatten parsedPlan.scenarios[].iterates[].values[] into declared members.
 function collectDeclaredMembers(parsedPlan) {
@@ -77,12 +85,39 @@ function findMissing(declaredMembers, bindings, fixtureLookup) {
   })
 }
 
+// Pure: string key identifying the (source_scenario_id, dimension, value) member a
+// binding claims to resolve — used only to group bindings, never surfaced directly.
+function memberKeyOf(binding) {
+  return `${binding.source_scenario_id} ${binding.dimension} ${binding.value}`
+}
+
+// Pure: bindings grouped by the declared member they claim to resolve.
+function groupBindingsByMember(bindings) {
+  return bindings.reduce((groups, binding) => {
+    const key = memberKeyOf(binding)
+    return { ...groups, [key]: [...(groups[key] || []), binding] }
+  }, {})
+}
+
+// Pure: dangling "duplicate_binding" entries — a declared member resolved by more than
+// one binding is ambiguous regardless of whether each individual binding is valid, per
+// the locked "exactly one binding per member" contract (ADR 0024 decision 3 / plan D3).
+function findDuplicateBindings(bindings) {
+  const groups = Object.values(groupBindingsByMember(bindings))
+  return groups
+    .filter((group) => group.length > 1)
+    .map((group) => ({
+      binding: group[0],
+      reason: `duplicate_binding: member (${group[0].source_scenario_id}, ${group[0].dimension}, ${group[0].value}) has ${group.length} bindings — conflicting fixtures: ${group.map((binding) => binding.fixture_name).join(', ')}`,
+    }))
+}
+
 export function validateFixtureCoverage(parsedPlan, objectsToCreate) {
   const declaredMembers = collectDeclaredMembers(parsedPlan)
   const bindings = objectsToCreate?.iteration_fixture_bindings || []
   const fixtureLookup = buildFixtureLookup(objectsToCreate)
 
-  const dangling = findDangling(bindings, fixtureLookup)
+  const dangling = [...findDangling(bindings, fixtureLookup), ...findDuplicateBindings(bindings)]
   const missing = findMissing(declaredMembers, bindings, fixtureLookup)
 
   return { ok: missing.length === 0 && dangling.length === 0, missing, dangling }

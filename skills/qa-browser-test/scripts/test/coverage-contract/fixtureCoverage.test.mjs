@@ -105,4 +105,29 @@ describe('validateFixtureCoverage', () => {
     const objects = { standalone_files: [], strategy_objects: [], iteration_fixture_bindings: [] }
     expect(validateFixtureCoverage(plan, objects)).toEqual({ ok: true, missing: [], dangling: [] })
   })
+
+  it('reports a dangling duplicate_binding entry when a declared member has two valid bindings to two different fixtures', () => {
+    const plan = {
+      scenarios: [
+        { id: 'scenario-01', iterates: [{ dimension: 'metric-data-type', values: ['Date'] }] },
+      ],
+    }
+    const objects = {
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'QA-Seed-Fixture', object_type: 'report', covers_iterates: [{ dimension: 'metric-data-type', values: ['Date'] }] },
+        { name: 'QA-Audit-Fixture', object_type: 'report', covers_iterates: [{ dimension: 'metric-data-type', values: ['Date'] }] },
+      ],
+      iteration_fixture_bindings: [
+        { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Seed-Fixture' },
+        { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Audit-Fixture' },
+      ],
+    }
+    const result = validateFixtureCoverage(plan, objects)
+    expect(result.ok).toBe(false)
+    expect(result.dangling).toHaveLength(1)
+    expect(result.dangling[0].reason).toContain('duplicate_binding')
+    expect(result.dangling[0].reason).toContain('QA-Seed-Fixture')
+    expect(result.dangling[0].reason).toContain('QA-Audit-Fixture')
+  })
 })
