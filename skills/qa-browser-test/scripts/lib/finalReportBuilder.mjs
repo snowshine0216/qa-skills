@@ -3,8 +3,56 @@
 import { join } from 'node:path'
 import { ERROR_CODES } from './errorCodes.mjs'
 
+// Pure: coverage-contract v2 (Task 8) — render the run's strict-precedence status
+// (statusAggregate.mjs) as its own report section, distinct from the plain pass/fail
+// counts above. `coverageStatus` is a buildCoverageSummary()/aggregateStatus() result
+// ({status, counts, review_waived}); a falsy value means a v1 run — no section at all.
+function formatCoverageStatusSection(coverageStatus) {
+  if (!coverageStatus) return ''
+  const { status, counts: c, review_waived } = coverageStatus
+  const waiverNote = review_waived
+    ? '\n> **Review waiver in effect** — a qualitative review finding was waived (proceed-at-risk, never a deterministic coverage violation). See `review_waiver.json`.'
+    : ''
+  return `
+
+## Coverage Status
+
+**Overall:** ${status}${waiverNote}
+
+- Source scenarios: ${c.source_scenarios}
+- Browser execution units: ${c.browser_units}  ·  Unsupported (non-browser) units: ${c.unsupported_units}
+- Master checks: ${c.master_pass}/${c.master_checks} pass
+- Parity canaries: ${c.parity_canaries_pass}/${c.parity_canaries} pass
+- Conditional/activated diagnostics: ${c.conditional_activated_pass}/${c.conditional_activated} pass (of ${c.conditional_total} predeclared)
+- Setup steps: ${c.setup_steps_done}/${c.setup_steps_total}
+
+Render \`pass_with_parity\` and \`partial\` distinctly from a bare \`pass\` wherever status appears in this report — never collapse them to the same label.
+`
+}
+
+// Pure: coverage-contract v2 (Task 8) — one evidence pointer per (dimension, value),
+// sorted for a stable diff. `checkResults` is the run's flattened check_results[]
+// (checkResult.mjs's deriveCheckResults); entries with no dimension/value (e.g. a v1
+// scenario with no check_results at all) are dropped, not rendered.
+function formatCoverageEvidenceSection(checkResults) {
+  const withCoords = (checkResults || []).filter((c) => c.dimension != null && c.value != null)
+  if (withCoords.length === 0) return ''
+  const sorted = [...withCoords].sort((a, b) =>
+    String(a.dimension).localeCompare(String(b.dimension)) || String(a.value).localeCompare(String(b.value)))
+  const rows = sorted
+    .map((c) => `- (${c.dimension}, ${c.value}) — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`)
+    .join('\n')
+  return `
+
+## Coverage Evidence by (dimension, value)
+
+${rows}
+`
+}
+
 export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
+  coverageStatus = null, checkResults = [],
 }) {
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildFinalReportPrompt: strategyTestRunDir is required')
@@ -67,7 +115,7 @@ To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stag
 - ${counts.split('\n').join('\n- ')}
 - Duration: <minutes>
 - Test environment: <library URL from environment.json>
-
+${formatCoverageStatusSection(coverageStatus)}
 ## Pass / Fail / Blocked Matrix
 (one row per scenario)
 
@@ -103,7 +151,7 @@ When describing product gaps, reference the canonical error code bucket (${ERROR
 ## Per-scenario raw input (use as ground truth)
 
 ${perScenarioRows}
-${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
+${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
 ## Product Defects (report-only)
 
 If \`product_defects_triage.json\` exists in ${runDir}, add a **Product Defects** section listing

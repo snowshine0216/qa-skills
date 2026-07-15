@@ -55,7 +55,7 @@ function makeMetas() {
   }
 }
 
-import { formatStageTable, formatScenarioTable, buildStatusJson } from '../lib/showStatus.mjs'
+import { formatStageTable, formatScenarioTable, buildStatusJson, buildCoverageSummary, buildSetupStepsCounts } from '../lib/showStatus.mjs'
 
 // ---------------------------------------------------------------------------
 // formatStageTable
@@ -312,5 +312,268 @@ describe('showStatus (per-unit rework)', () => {
     const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
     expect(usage.totals.total_tokens).toBe(600)
     expect(usage.canonical).toBeUndefined()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Task 8 — three-level coverage summary (source scenarios / units / checks)
+// ---------------------------------------------------------------------------
+
+const V2_MANIFEST = {
+  source_scenarios: [{ id: 'scenario-01', title: 'Metric formatting', priority: 'P1' }],
+  execution_units: [
+    { id: 'scenario-01--Library-Report--authoring', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+    { id: 'scenario-01--Library-Report--consumption', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+  ],
+  checks: [
+    { check_id: 'check-date', source_scenario_id: 'scenario-01', unit_id: 'scenario-01--Library-Report--authoring', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Fixture', coverage_depth: 'master', status_kind: 'required' },
+    { check_id: 'check-date-canary', source_scenario_id: 'scenario-01', unit_id: 'scenario-01--Library-Report--consumption', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Fixture', coverage_depth: 'secondary', status_kind: 'canary' },
+  ],
+}
+
+const V2_CHECK_RESULTS = [
+  { check_id: 'check-date', status: 'pass', dimension: 'metric-data-type', value: 'Date', coverage_depth: 'master', status_kind: 'required', evidence: 'observed Date formats correctly' },
+  { check_id: 'check-date-canary', status: 'pass', dimension: 'metric-data-type', value: 'Date', coverage_depth: 'secondary', status_kind: 'canary', evidence: 'observed Date parity ok' },
+]
+
+describe('buildSetupStepsCounts', () => {
+  it('sums setup_steps across v2 units — total and done', () => {
+    const scenarios = [
+      { id: 'u1', setup_steps: [{ action: 'Navigate', done: true }, { action: 'Open fixture', done: false }] },
+      { id: 'u2', setup_steps: [{ action: 'Sign in', done: true }] },
+    ]
+    expect(buildSetupStepsCounts(scenarios)).toEqual({ total: 3, done: 2 })
+  })
+
+  it('returns zero counts for v1 scenarios (no setup_steps field)', () => {
+    const scenarios = [{ id: 'scenario-01', steps: [{ action: 'a', done: true }] }]
+    expect(buildSetupStepsCounts(scenarios)).toEqual({ total: 0, done: 0 })
+  })
+
+  it('handles an empty/undefined scenario list', () => {
+    expect(buildSetupStepsCounts([])).toEqual({ total: 0, done: 0 })
+    expect(buildSetupStepsCounts(undefined)).toEqual({ total: 0, done: 0 })
+  })
+})
+
+describe('buildCoverageSummary', () => {
+  it('returns null when there is no v2 manifest (v1 run)', () => {
+    expect(buildCoverageSummary({ manifest: null, checkResults: [] })).toBeNull()
+  })
+
+  it('merges aggregateStatus with setup-step counts for a v2 run', () => {
+    const summary = buildCoverageSummary({
+      manifest: V2_MANIFEST, checkResults: V2_CHECK_RESULTS, setupSteps: { total: 4, done: 4 },
+    })
+    expect(summary.status).toBe('pass_with_parity')
+    expect(summary.counts.source_scenarios).toBe(1)
+    expect(summary.counts.browser_units).toBe(2)
+    expect(summary.counts.unsupported_units).toBe(0)
+    expect(summary.counts.master_checks).toBe(1)
+    expect(summary.counts.parity_canaries).toBe(1)
+    expect(summary.counts.setup_steps_total).toBe(4)
+    expect(summary.counts.setup_steps_done).toBe(4)
+    expect(summary.review_waived).toBe(false)
+  })
+
+  it('surfaces review_waived: true when a waiver record is passed, without changing status', () => {
+    const summary = buildCoverageSummary({
+      manifest: V2_MANIFEST, checkResults: V2_CHECK_RESULTS,
+      reviewWaiver: { operator: 'harry', timestamp: '2026-07-15T00:00:00Z', findings: [], manifest_hash: 'a', review_hash: 'b' },
+    })
+    expect(summary.review_waived).toBe(true)
+    expect(summary.status).toBe('pass_with_parity')
+  })
+
+  it('defaults setup_steps counts to zero when omitted', () => {
+    const summary = buildCoverageSummary({ manifest: V2_MANIFEST, checkResults: V2_CHECK_RESULTS })
+    expect(summary.counts.setup_steps_total).toBe(0)
+    expect(summary.counts.setup_steps_done).toBe(0)
+  })
+})
+
+describe('buildStatusJson — coverage field (Task 8)', () => {
+  it('embeds a coverage summary when one is passed', () => {
+    const coverage = buildCoverageSummary({ manifest: V2_MANIFEST, checkResults: V2_CHECK_RESULTS })
+    const result = buildStatusJson(makeTask(), makeRun(), {}, {}, coverage)
+    expect(result.coverage.status).toBe('pass_with_parity')
+  })
+
+  it('coverage is null for a v1 run (backward compatible, no 5th arg)', () => {
+    const result = buildStatusJson(makeTask(), makeRun(), {})
+    expect(result.coverage).toBeNull()
+  })
+})
+
+const V2_TEST_PROGRESS = `# Test Progress — TEST-STATUS-COVERAGE
+
+<!-- coverage_contract_version: 2 -->
+
+## Status Summary
+- Total: 1
+- Completed: 0
+- Failed: 0
+- Pending: 1
+
+## Scenarios
+
+<!-- unit: scenario-01--Library-Report--authoring -->
+### scenario-01--Library-Report--authoring — Metric formatting (Library-Report/authoring)
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** QA-Fixture
+**Depends on:** (none)
+
+**Setup:**
+1. [x] Navigate to QA-Fixture and open it for authoring
+
+**Checks:**
+- [x] \`check-date\` metric-data-type = Date (fixture: QA-Fixture)
+
+<!-- unit: scenario-01--Library-Report--consumption -->
+### scenario-01--Library-Report--consumption — Metric formatting (Library-Report/consumption)
+**Status:** ⏳ Pending
+**Coverage depth:** secondary
+**Fixture:** QA-Fixture
+**Depends on:** scenario-01--Library-Report--authoring (requires_artifact)
+
+**Setup:**
+1. [x] Open QA-Fixture for consumption
+
+**Checks:**
+- [x] \`check-date-canary\` metric-data-type = Date (fixture: QA-Fixture)
+`
+
+describe('showStatus CLI — coverage summary (Task 8)', () => {
+  it('--json reports coverage.status/counts/review_waived from a v2 manifest + test_progress.md + check_results', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-'))
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      const authoringId = 'scenario-01--Library-Report--authoring'
+      const consumptionId = 'scenario-01--Library-Report--consumption'
+      mkdirSync(join(runDir, 'scenarios', authoringId), { recursive: true })
+      mkdirSync(join(runDir, 'scenarios', consumptionId), { recursive: true })
+
+      const task = makeTask({
+        scenarios: [
+          { id: authoringId, title: 'Metric formatting', priority: 'P1', status: 'pass', steps_pass: 1 },
+          { id: consumptionId, title: 'Metric formatting', priority: 'P1', status: 'pass', steps_pass: 1 },
+        ],
+      })
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(V2_MANIFEST))
+      writeFileSync(join(runDir, 'test_progress.md'), V2_TEST_PROGRESS)
+      writeFileSync(join(runDir, 'scenarios', authoringId, 'result.json'), JSON.stringify({
+        scenario_id: authoringId, status: 'pass', steps_total: 1, steps_pass: 1,
+        check_results: [V2_CHECK_RESULTS[0]],
+      }))
+      writeFileSync(join(runDir, 'scenarios', consumptionId, 'result.json'), JSON.stringify({
+        scenario_id: consumptionId, status: 'pass', steps_total: 1, steps_pass: 1,
+        check_results: [V2_CHECK_RESULTS[1]],
+      }))
+
+      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      expect(result.status).toBe(0)
+      const parsed = JSON.parse(result.stdout.toString())
+      expect(parsed.coverage.status).toBe('pass_with_parity')
+      expect(parsed.coverage.counts.source_scenarios).toBe(1)
+      expect(parsed.coverage.counts.browser_units).toBe(2)
+      expect(parsed.coverage.counts.master_checks).toBe(1)
+      expect(parsed.coverage.counts.parity_canaries).toBe(1)
+      expect(parsed.coverage.counts.setup_steps_total).toBe(2)
+      expect(parsed.coverage.counts.setup_steps_done).toBe(2)
+      expect(parsed.coverage.review_waived).toBe(false)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('--json surfaces review_waived: true when review_waiver.json is present on disk', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-waiver-'))
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      const authoringId = 'scenario-01--Library-Report--authoring'
+      const consumptionId = 'scenario-01--Library-Report--consumption'
+      mkdirSync(join(runDir, 'scenarios', authoringId), { recursive: true })
+      mkdirSync(join(runDir, 'scenarios', consumptionId), { recursive: true })
+
+      const task = makeTask({
+        scenarios: [
+          { id: authoringId, title: 'Metric formatting', priority: 'P1', status: 'pass', steps_pass: 1 },
+          { id: consumptionId, title: 'Metric formatting', priority: 'P1', status: 'pass', steps_pass: 1 },
+        ],
+      })
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(V2_MANIFEST))
+      writeFileSync(join(runDir, 'review_waiver.json'), JSON.stringify({
+        operator: 'harry', timestamp: '2026-07-15T00:00:00Z', findings: [], manifest_hash: 'a', review_hash: 'b',
+      }))
+      writeFileSync(join(runDir, 'scenarios', authoringId, 'result.json'), JSON.stringify({
+        scenario_id: authoringId, status: 'pass', steps_total: 1, steps_pass: 1,
+        check_results: [V2_CHECK_RESULTS[0]],
+      }))
+      writeFileSync(join(runDir, 'scenarios', consumptionId, 'result.json'), JSON.stringify({
+        scenario_id: consumptionId, status: 'pass', steps_total: 1, steps_pass: 1,
+        check_results: [V2_CHECK_RESULTS[1]],
+      }))
+
+      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      expect(result.status).toBe(0)
+      const parsed = JSON.parse(result.stdout.toString())
+      expect(parsed.coverage.review_waived).toBe(true)
+      expect(parsed.coverage.status).toBe('pass_with_parity')
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('coverage is null in --json output for a v1 run (no coverage_execution_manifest.json)', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-v1-'))
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
+
+      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      expect(result.status).toBe(0)
+      const parsed = JSON.parse(result.stdout.toString())
+      expect(parsed.coverage).toBeNull()
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('plain-text mode prints a Coverage: line with status and denominators for a v2 run', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-text-'))
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      const authoringId = 'scenario-01--Library-Report--authoring'
+      const consumptionId = 'scenario-01--Library-Report--consumption'
+      mkdirSync(join(runDir, 'scenarios', authoringId), { recursive: true })
+      mkdirSync(join(runDir, 'scenarios', consumptionId), { recursive: true })
+
+      const task = makeTask({
+        scenarios: [
+          { id: authoringId, title: 'Metric formatting', priority: 'P1', status: 'pass', steps_pass: 1 },
+          { id: consumptionId, title: 'Metric formatting', priority: 'P1', status: 'pass', steps_pass: 1 },
+        ],
+      })
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(V2_MANIFEST))
+      writeFileSync(join(runDir, 'test_progress.md'), V2_TEST_PROGRESS)
+      writeFileSync(join(runDir, 'scenarios', authoringId, 'result.json'), JSON.stringify({
+        scenario_id: authoringId, status: 'pass', steps_total: 1, steps_pass: 1,
+        check_results: [V2_CHECK_RESULTS[0]],
+      }))
+      writeFileSync(join(runDir, 'scenarios', consumptionId, 'result.json'), JSON.stringify({
+        scenario_id: consumptionId, status: 'pass', steps_total: 1, steps_pass: 1,
+        check_results: [V2_CHECK_RESULTS[1]],
+      }))
+
+      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      expect(result.status).toBe(0)
+      const out = result.stdout.toString()
+      expect(out).toMatch(/Coverage:\s*pass_with_parity/)
+      expect(out).toMatch(/source_scenarios:\s*1/)
+      expect(out).toMatch(/master_checks:\s*1/)
+      expect(out).toMatch(/parity_canaries:\s*1/)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 })

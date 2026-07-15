@@ -159,3 +159,30 @@ lines:
 | `[x]` | Passed |
 | `[!]` | Failed |
 | `[~]` | Blocked |
+
+## Three-level coverage status (Task 8)
+
+`showStatus.mjs --json` and `final_report.md` report THREE denominators for a v2 run —
+never just one flat scenario count:
+
+1. **Source scenarios** — `coverage_execution_manifest.json`'s `source_scenarios[]`, the
+   QA-plan-level scenarios before matrix expansion.
+2. **Logical (execution) units** — `execution_units[]`, split into `browser` (dispatchable)
+   and `unsupported` (non-browser platform, never dispatched) — further split by
+   `coverage_depth` into `master` and `secondary`.
+3. **Checks** — `checks[]`, one per `(source, unit, dimension, value)` — split by
+   `status_kind` into `required` (master, always exhaustive), `canary` (one representative
+   secondary check per fixture group), and `conditional` (predeclared-dormant secondary
+   diagnostics, activated only after a failure).
+
+Setup steps (`**Setup:**` checkboxes above) are reported separately from checks — setup
+progress does not increase the coverage numerator (spec: "Setup does not increase the
+coverage numerator; setup failure may block remaining checks").
+
+`statusAggregate.mjs`'s `aggregateStatus(manifest, checkResults)` rolls all of the above up
+into one strict-precedence status: `fail > blocked > partial > pass_with_parity > pass`.
+`pass_with_parity` (exhaustive master + all required secondary canaries pass) and `partial`
+(unsupported coverage, an explicit operator scope filter, or incomplete coverage) always
+render distinctly from a bare `pass` — never collapsed to the same label in any report. A
+review waiver (`review_waiver.json`, proceed-at-risk) is surfaced as `review_waived: true`
+— a visible qualification that never changes the computed status itself.

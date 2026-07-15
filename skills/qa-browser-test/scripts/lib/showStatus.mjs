@@ -11,6 +11,8 @@ import { join } from 'node:path'
 import { readFileSync, existsSync, realpathSync } from 'node:fs'
 import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { STAGE_ORDER } from './workflowState.mjs'
+import { aggregateStatus } from './coverage-contract/statusAggregate.mjs'
+import { parseTestProgress } from './parseTestProgress.mjs'
 
 // ---------------------------------------------------------------------------
 // Pure helpers
@@ -54,12 +56,39 @@ export function formatScenarioTable(task, metas) {
   return rows.join('\n')
 }
 
+// Pure: total/done setup-step counts across a run's v2 execution units (parseTestProgress's
+// `scenario.setup_steps[]`, Task 4). v1 units carry no `setup_steps` field at all — `|| []`
+// makes those contribute nothing, so a v1 run reports {total: 0, done: 0} rather than crashing.
+export function buildSetupStepsCounts(v2Scenarios) {
+  const steps = (v2Scenarios || []).flatMap((s) => s.setup_steps || [])
+  return { total: steps.length, done: steps.filter((s) => s.done).length }
+}
+
+// Pure: the Task 8 three-level coverage summary — strict status precedence (statusAggregate.mjs)
+// plus setup-step progress (Task 4's v2 projection), for a single run. Returns null when there
+// is no v2 manifest for this run (a v1 run never produced coverage_execution_manifest.json),
+// so v1 --json output is completely unaffected by this field's presence.
+export function buildCoverageSummary({ manifest, checkResults, setupSteps = null, reviewWaiver = null } = {}) {
+  if (!manifest) return null
+  const aggregate = aggregateStatus(manifest, checkResults || [], reviewWaiver)
+  return {
+    ...aggregate,
+    counts: {
+      ...aggregate.counts,
+      setup_steps_total: setupSteps?.total ?? 0,
+      setup_steps_done: setupSteps?.done ?? 0,
+    },
+  }
+}
+
 // Pure: build JSON status object for --json mode. `checkResultsById` (coverage-contract
 // v2, Task 6) is an optional map of scenario/unit id -> its result.json check_results[]
 // (see checkResult.mjs's deriveCheckResults) — omitted or missing entries default to []
 // so v1 runs (no coverage_execution_manifest.json, no check_results anywhere) see an
-// empty checks[] rather than undefined.
-export function buildStatusJson(task, run, metas, checkResultsById = {}) {
+// empty checks[] rather than undefined. `coverage` (Task 8) is a precomputed
+// buildCoverageSummary() result, or null for a v1 run — this function stays pure and
+// never derives it itself.
+export function buildStatusJson(task, run, metas, checkResultsById = {}, coverage = null) {
   const stages = STAGE_ORDER.map((name) => ({
     name,
     ...(task.stages?.[name] ?? { status: 'pending' }),
@@ -89,6 +118,7 @@ export function buildStatusJson(task, run, metas, checkResultsById = {}) {
     updated_at: task.updated_at ?? null,
     stages,
     scenarios,
+    coverage,
   }
 }
 
@@ -129,6 +159,32 @@ function loadCheckResultsById(runDir, scenarios) {
     if (Array.isArray(result?.check_results)) byId[s.id] = result.check_results
   }
   return byId
+}
+
+// coverage-contract v2 (Task 8): the run-level three-level coverage summary. Returns
+// null for a v1 run (no coverage_execution_manifest.json on disk) so both the --json and
+// plain-text CLI paths simply skip coverage reporting for v1 runs, unchanged from before.
+function loadCoverageSummary(runDir, checkResultsById) {
+  const coverageManifest = readJsonSync(join(runDir, 'coverage_execution_manifest.json'))
+  if (!coverageManifest) return null
+
+  const reviewWaiver = readJsonSync(join(runDir, 'review_waiver.json'))
+  const progressPath = join(runDir, 'test_progress.md')
+  const setupSteps = existsSync(progressPath)
+    ? buildSetupStepsCounts(parseTestProgress(readFileSync(progressPath, 'utf8')).scenarios)
+    : null
+
+  const checkResults = Object.values(checkResultsById || {}).flat()
+  return buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
+}
+
+function printCoverageSummary(coverage) {
+  if (!coverage) return
+  const c = coverage.counts
+  console.log(`\nCoverage: ${coverage.status}${coverage.review_waived ? ' (review_waived: true)' : ''}`)
+  console.log(`  source_scenarios: ${c.source_scenarios}  browser_units: ${c.browser_units}  unsupported_units: ${c.unsupported_units}`)
+  console.log(`  master_checks: ${c.master_checks} (${c.master_pass} pass)  parity_canaries: ${c.parity_canaries} (${c.parity_canaries_pass} pass)  conditional_activated: ${c.conditional_activated} (${c.conditional_activated_pass} pass)`)
+  console.log(`  setup_steps: ${c.setup_steps_done}/${c.setup_steps_total}`)
 }
 
 function loadObjectMetas(runDir, manifest) {
@@ -196,9 +252,11 @@ async function main() {
   const run = readJsonSync(join(runDir, 'run.json'), {})
   const metas = loadMetas(runDir, task.scenarios ?? [])
 
+  const checkResultsById = loadCheckResultsById(runDir, task.scenarios ?? [])
+  const coverage = loadCoverageSummary(runDir, checkResultsById)
+
   if (jsonMode) {
-    const checkResultsById = loadCheckResultsById(runDir, task.scenarios ?? [])
-    console.log(JSON.stringify(buildStatusJson(task, run, metas, checkResultsById), null, 2))
+    console.log(JSON.stringify(buildStatusJson(task, run, metas, checkResultsById, coverage), null, 2))
     return
   }
 
@@ -216,6 +274,8 @@ async function main() {
     console.log('\nScenarios:')
     console.log(formatScenarioTable(task, metas))
   }
+
+  printCoverageSummary(coverage)
 
   const manifest = readJsonSync(join(runDir, 'objects_to_create.json'))
   if (manifest) {
