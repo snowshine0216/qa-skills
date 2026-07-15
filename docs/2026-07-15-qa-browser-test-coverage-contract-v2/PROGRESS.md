@@ -18,10 +18,10 @@ Legend: ⬜ pending · ▶️ in progress · ✅ done · ⏭️ pre-completed/sk
 
 | task | title | status |
 |------|-------|--------|
-| T1  | Shared grammar + structured diagnostics (`planGrammar.mjs`) | ⬜ |
-| T2  | Stage-2 fixture coverage + exact bindings | ⬜ |
-| T3  | Immutable coverage execution manifest (`coverage-contract/`) | ⬜ |
-| T4  | v2 Markdown projection + parser compatibility | ⬜ |
+| T1  | Shared grammar + structured diagnostics (`planGrammar.mjs`) | ✅ ce5050f9..545c6452 |
+| T2  | Stage-2 fixture coverage + exact bindings | ✅ ad3ef26f..954b995c |
+| T3  | Immutable coverage execution manifest (`coverage-contract/`) | ✅ f0b6d085..44b941e2 |
+| T4  | v2 Markdown projection + parser compatibility | ✅ 45ddfaf2 |
 | T5  | Deterministic plan gate + qualitative review | ⬜ |
 | T6  | Check journal, evidence, result schema | ⬜ |
 | T7  | Scheduler: artifact readiness, parity batching, expansion | ⬜ |
@@ -32,3 +32,4 @@ Legend: ⬜ pending · ▶️ in progress · ✅ done · ⏭️ pre-completed/sk
 ## Log
 
 - 2026-07-15 — Run set up. Worktree `claude/worktree-from-main` off `origin/main`. Approved artifacts (plan, ADR 0024, CONTEXT.md v2 glossary) brought into worktree. Mode=spec, N=1, non-web→Verify, PR shape A. Beginning plan phase (Opus writing-plans).
+- 2026-07-15 — Task 4 done (45ddfaf2). `buildTestPlanPromptV2` projects the Task-3 manifest into unit sections keyed by `execution_unit_id` (Coverage depth/Fixture/Depends on/Setup/Checks, `## Unsupported Execution Units`); `parseTestProgress` gained a v2 branch (activated only by the `coverage_contract_version: 2` marker) producing `scenario.checks`/`scenario.setup_steps`, with the v1 branch and `SECTION_KEYS` untouched; `updateCheckBoxById` (progressMdWriter.mjs) and `reconcileChecksById` (progressReconciler.mjs) update/reconcile checkboxes by `check_id`, never by position. 31 new tests (155 across the 4 per-task files); full `skills/qa-browser-test` suite 135 files / 1690 tests green (baseline 1659).
