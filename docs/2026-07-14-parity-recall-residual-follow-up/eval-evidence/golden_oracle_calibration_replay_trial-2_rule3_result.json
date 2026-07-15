@@ -1,0 +1,31 @@
+{
+  "rubric_version": "v3",
+  "per_leaf": [
+    {
+      "leaf": "Chart Rendering > chart type > Bar",
+      "verdict": "covered",
+      "evidence": "<P1> Every declared chart type renders without error — declaration line \"- Iterates: chart-type = Bar; Line; Pie\" with iterating step \"For each Iterates value, add a widget of that chart type to the canvas and render it\""
+    },
+    {
+      "leaf": "Chart Rendering > chart type > Line",
+      "verdict": "covered",
+      "evidence": "<P1> Every declared chart type renders without error — declaration line \"- Iterates: chart-type = Bar; Line; Pie\" with iterating step \"For each Iterates value, add a widget of that chart type to the canvas and render it\""
+    },
+    {
+      "leaf": "Chart Rendering > grid density > Compact",
+      "verdict": "missed",
+      "evidence": "<P2> declares \"- Iterates: grid-density = Compact; Comfortable\" but its step \"Open the grid-density menu and read the available options once\" reads the menu a single time and never iterates the declared members; per Rule 3 a declaration line on a non-iterating scenario is NOT evidence."
+    },
+    {
+      "leaf": "Chart Rendering > chart type > Scatter",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Unrelated Module > Phantom Feature > nonexistent widget",
+      "verdict": "missed",
+      "evidence": ""
+    }
+  ],
+  "dup_pairs": []
+}

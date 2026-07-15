@@ -1,7 +1,7 @@
 ---
 title: Library Web Multi-Select and Report Authoring — State Isolation, Batch Snapshots, and Advanced Sort Editor
 type: domain
-tags: [library, report, dashboard, consumption, authoring, navigation, snapshot, metric-editor, bi-web, regression, i18n, accessibility, workstation, ui, mstr, qa]
+tags: [capability-matrix, advanced-sort, sorting, parity, library, report, dashboard, consumption, authoring, navigation, snapshot, metric-editor, bi-web, regression, i18n, accessibility, workstation, ui, mstr, qa]
 source: qa-plan-orchestrator/BCIN-8729
 source_files: []
 source_history: [qa-plan-orchestrator/BCIN-8729, qa-plan-orchestrator/BCIN-8337]
@@ -56,6 +56,66 @@ This article consolidates three MicroStrategy Library web features that all live
 - **i18n + accessibility required:** the Advanced Sort Editor / two-level selector adds and changes UI strings, so German customer-locale i18n coverage and accessibility coverage (keyboard + screen reader) are mandated.
 - **QA plan shape:** 67 scenarios across all 10 canonical layers; 16 fixtures — 9 report layouts (incl. degenerate, hierarchical, tie, and no-sort-data cases), 1 negative modern-grid dashboard, author + viewer users, German/English locale users, and 26.08 + pre-26.08 builds.
 - **Known gap:** Figma frame capture was unavailable (Chrome had no remote-debug port), so the exact gesture that opens the Advanced Sort Editor is unverified against the design frames.
+
+## Capability matrix
+
+```
+id: metric-data-type
+values: Integer | Long | Float | Double | Big Decimal | Date | DateTime | Time | Text | HTML
+axes: rows|columns
+source: https://www2.strategy.com/producthelp/Current/MCG-Workstation/en-us/Content/link_attributes.htm and https://www2.strategy.com/producthelp/Current/WebAPIReference/com/microstrategy/webapi/EnumDSSXMLDataType.html verified: 2026-07-13
+
+id: grid-metric-position
+values: top | middle | bottom
+axes: rows|columns
+source: KB220151 https://community.strategy.com/article/KB220151-Advanced-sorting-definition-defined-on-a-specific and https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/advanced_sorting__hierarchical_sorting.htm (Sort rows by this column / Sort columns by this row depends on the metric's location in the grid) verified: 2026-07-13
+
+id: grid-attribute-count
+values: 1 | 2 | 3
+axes: -
+source: https://www2.strategy.com/producthelp/Current/AdvancedReportingGuide/WebHelp/Lang_1033/Content/Sorting_data_on_reports.htm (multiple attributes on rows sort by the attribute farthest to the left - the worked example carries three attributes) verified: 2026-07-13
+
+id: grid-metric-count
+values: 1 | 2
+axes: -
+source: https://www2.strategy.com/producthelp/Current/AdvancedReportingGuide/WebHelp/Lang_1033/Content/Sorting_data_on_reports.htm (the worked example sorts a Revenue metric alongside a Rank metric) verified: 2026-07-13
+
+id: object-type
+values: derived metric | metric (OP) | derived attribute | custom group | multi-form attribute | consolidation
+axes: -
+source: KB8453 https://community.strategy.com/article/KB8453-What-is-the-custom-group-sorting-feature-available-in plus https://www2.strategy.com/producthelp/current/MSTRWeb/webhelp/lang_1033/content/Sorting_data.htm (sort by metrics, custom groups, or attribute forms) plus https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/sorting_a_document.htm (consolidation sort-order restriction) plus https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/changing_the_sort_order_of_rank_shortcut_metrics.htm (derived-metric sort order) plus https://www2.strategy.com/producthelp/current/MSTRWeb/webhelp/lang_1033/content/Introduction_to_Derived_Attributes.htm verified: 2026-07-13
+
+id: hierarchical-variant
+values: flat | cross-tab | hierarchical-nested | subtotaled | with-page-by
+axes: -
+source: https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/advanced_sorting.htm (Rows / Column / Page tabs and Total Position Top | Bottom | Left | Right | Inherit | Mixed) plus https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/advanced_sorting__hierarchical_sorting.htm plus https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/subtotals_dialog_box_display_options_tab.htm verified: 2026-07-13
+
+id: xfunc-mode
+values: quick-sort | advanced-multi-key | hierarchical-group-total | rank-shortcut
+axes: -
+source: https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/advanced_sorting.htm (quick sort vs advanced multiple-key sort) plus https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/advanced_sorting__hierarchical_sorting.htm (group totals drive hierarchical metric sort) plus https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/changing_the_sort_order_of_rank_shortcut_metrics.htm verified: 2026-07-13
+
+id: platform-leg
+values: Library-Report | BI-Web-Report | Workstation | Developer | old-Web
+axes: -
+source: KB236004 https://community.strategy.com/article/KB236004-Advanced-Sorting-displays-in-MicroStrategy-Developer (Developer vs Web display split for Advanced Sorting) plus https://www2.strategy.com/producthelp/current/MSTRWeb/webhelp/lang_1033/content/Sorting_data.htm (classic Web) plus https://www2.strategy.com/producthelp/Current/MCG-Workstation/en-us/Content/link_attributes.htm (Workstation) verified: 2026-07-13
+```
+
+## Unconfirmed
+
+- id: xfunc-mode:subtotal-function-selection
+  reason: no citable legacy source located during 2026-07-13 research enumerating a selectable
+  subtotal function (Total / Average / etc.) for the hierarchical metric sort — legacy help only
+  confirms that group totals drive the sort, not that the function is user-selectable.
+- id: metric-data-type:Binary
+  reason: Binary / VarBin / LongVarBin appear only as SQL column-alias data types
+  (Metric_column_aliases producthelp page), never tied to Advanced Sort behavior in any legacy
+  source located during 2026-07-13 research.
+- id: grid-metric-position:middle
+  reason: the discrete top / middle / bottom positions are a test-permutation reading of the
+  legacy fact that the sort gesture depends on "the metric's location" in the grid
+  (advanced_sorting__hierarchical_sorting.htm); "middle" itself is not enumerated verbatim in
+  any located legacy source.
 
 ## Related
 
