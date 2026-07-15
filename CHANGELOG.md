@@ -1,6 +1,12 @@
 # Changelog
 
-## [0.15.33.6] - 2026-07-15
+## [0.15.33.7] - 2026-07-16
+
+### Added
+- **`qa-browser-test` coverage-contract v2 — exhaustive, manifest-authoritative execution of `Applies to:` / `Iterates:` declarations (ADR 0024).** QA-plan-orchestrator plans that declare Surface-coordinate/mode rows and coverage-spine dimension values are now consumed under an immutable, content-addressed `coverage_execution_manifest.json`: every master-mode browser surface executes every declared value exhaustively; secondary modes get one honest per-fixture-group parity canary (`pass_with_parity`) with automatic diagnostic/full-group expansion on failure; and every value has a stable SHA-256 `check_id` with an append-only, attempt-fenced check journal so `Date` / `String` / `Char` pass or fail independently. A deterministic, non-waivable completeness gate proves every declared value has an exact fixture binding before planning; the LLM reviewer now judges only qualitative execution quality (structural gaps are never waivable, even under proceed-at-risk). Non-browser rows are honestly accounted as **Unsupported Execution Units** (never marked pass/skipped/delegated → run status `partial`), replacing v1's "Manual Execution" delegation. Version-1 runs are fully byte-compatible and never auto-migrated (`coverage_contract_version: 2` gates every new behavior).
+
+### Fixed
+- **`qa-browser-test` — the v2 coverage manifest is now atomic and stale-safe.** The content-addressed `coverage_execution_manifest.json` persists via the same atomic write the rest of the pipeline uses (no truncation on crash mid-write); resuming a run whose source plan or fixture inputs changed since the manifest was frozen now fails loud with an actionable error instead of silently reusing a stale manifest and under-covering; and `show-status` surfaces `Coverage: ERROR` for a present-but-corrupt manifest instead of silently reporting no coverage.
 
 ### Added
 - **`ocu-sanity-test` now supports interactive OIDC login in addition to standard username/password.** Set `OCU_AUTH_MODE=oidc` (default is `form`, unchanged) and the run opens a headed browser, waits for you to complete the identity-provider sign-in (including MFA) by hand, then auto-continues the deterministic journey once the authenticated home appears — no password is ever typed by the script. Applies to both Library (Parts 1–2) and BI Web (Part 3); BI Web SSOs through from the Library session or waits for a second sign-in if needed. Preflight is now scope-aware: `WEB_URL` is required only when Part 3 runs and Mobile inputs only when Part 4 runs, so a Library+Web run needs no Mobile config.
