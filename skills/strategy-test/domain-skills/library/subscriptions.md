@@ -7,6 +7,13 @@ toolbar (ABSENT): [data-feature-id="library-item-multi-select-bar-create-multi-s
 ```
 
 Evidence: Browse Folders tab (library-sidebar-content-discovery), selected 1 Report + 1 Dashboard via per-row checkboxes. DOM scan: [data-feature-id='library-item-multi-select-bar-create-multi-snapshots'] returned 0 matches and NO multi-select action bar element exists at all (allMulti count 0; only per-row mstrd-DossierRowActionBar with favorite + library-item-context-menu-trigger). A dispatched contextmenu event on a selected row opened the multi-select ContextMenu ('2 items' header) whose Create Snapshot item is [data-feature-id='library-item-context-menu-create-multi-snapshots'] with text 'Create Snapshot'. Confirmed toolbar=false, context-menu=true in a single eval and a screenshot.
+## Create Snapshot batches complete in ~1.4s for 3 objects, so a literal 'mid-batch / still-creating' precondition cannot be reproduced through the multi-select UI (re-selecting a second batch takes >10s with 2-4s pacing).
+
+```text
+observer log: creating@08:33:42.953 -> ready@08:33:44.399 (delta ~1446ms)
+```
+
+Evidence: In-page MutationObserver on the notification area captured batch-1 lifecycle: 'Creating snapshots - 3 ...' at 08:33:42.953Z then terminal 'Snapshots ready - 3 ...' at 08:33:44.399Z — a 3-object Create Snapshot batch reaches terminal state in ~1.4s.
 ## URL and entry
 
 The Subscriptions page renders at the plain Library root:
