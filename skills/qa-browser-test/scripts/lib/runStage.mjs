@@ -53,6 +53,9 @@ import { normalizeSeed } from './seedNormalizer.mjs'
 import { buildAuditReport } from './auditReportBuilder.mjs'
 import { incompleteObjectsAtHandoff } from './objectsManifest.mjs'
 import { resolveScenarioStatus } from './scenarioStatus.mjs'
+import { validateFixtureCoverage } from './coverage-contract/fixtureCoverage.mjs'
+import { buildManifest } from './coverage-contract/manifestBuilder.mjs'
+import { freezeManifest, carryForwardResults } from './coverage-contract/manifestFreeze.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -615,8 +618,69 @@ export async function runProfileCollection(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+// --- Coverage-contract v2: immutable manifest generation (Task 3, ADR 0024) ---
+//
+// Wired at the boundary between dependency_classification (Stage 2, which owns exact
+// fixture bindings) and test_plan (Stage 3, which must never plan an execution unit the
+// manifest does not own). A v1 run — no `Iterates:` declarations at all — produces no
+// v2 manifest; its existing scenario-NN path is untouched. A v2 run is detected from the
+// SOURCE PLAN alone (whether it declares `Iterates:`), never from whether Stage 2 happened
+// to produce bindings — ADR 0024's "no coverage is silently dropped" principle means a
+// plan that declares Iterates: but whose bindings are missing/incomplete must hard-fail
+// through the validateFixtureCoverage gate below, not silently degrade to the v1 path.
+// Idempotent by file existence: a manifest already on disk is left alone. Regenerating
+// an existing manifest revision is a future task's explicit action (e.g. `--refine`-style
+// re-planning), not an implicit side effect of resuming this stage.
+
+// Pure: v2 activates whenever the source plan itself declares at least one Iterates:
+// member — independent of whether Stage 2 bindings exist yet (that is a completeness
+// question for validateFixtureCoverage to answer, loudly, not a v1/v2 classification
+// question to answer silently).
+export function isCoverageContractV2(parsedPlan) {
+  return (parsedPlan?.scenarios || []).some((s) => (s.iterates || []).length > 0)
+}
+
+// I/O: generate + freeze + write coverage_execution_manifest.json for a v2 run.
+// Returns the frozen manifest, or null when the run is v1 (no file written) or the
+// manifest already exists on disk. Throws when Stage 2's fixture coverage is
+// incomplete — ADR 0024 decision 3: Stage 3 cannot proceed until every declared
+// Iterates: value has an exact fixture binding.
+export async function generateCoverageExecutionManifest(runDir) {
+  const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
+  if (!existsSync(qaPlanPath)) return null
+  const qaPlanText = await readFile(qaPlanPath, 'utf8')
+  const parsedPlan = parseQaPlan(qaPlanText)
+  if (!isCoverageContractV2(parsedPlan)) return null
+  const objectsToCreate = await readJson(join(runDir, 'objects_to_create.json'), null)
+
+  const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+  const existing = await readJson(manifestPath, null)
+  if (existing) return existing
+
+  const coverage = validateFixtureCoverage(parsedPlan, objectsToCreate)
+  if (!coverage.ok) {
+    throw new Error(
+      `coverage_execution_manifest: fixture coverage incomplete before Stage 3 — ` +
+      `${coverage.missing.length} missing, ${coverage.dangling.length} dangling declared value(s). ` +
+      `Stage 2 must bind every Iterates: value to a fixture before test_plan runs.`
+    )
+  }
+
+  const envBuildIdentity = await readJson(join(runDir, 'context', 'environment.json'), {})
+  const policy = await readJson(join(runDir, 'coverage_policy.json'), {})
+  const manifest = buildManifest({ parsedPlan, objectsToCreate, envBuildIdentity, policy, contractVersion: 2 })
+  const frozen = freezeManifest(manifest)
+  // No check journal exists yet at the Stage-3 boundary (Task 6 owns it) — an empty
+  // priorResults input is the correct default for a fresh manifest's first freeze.
+  const carried = carryForwardResults(frozen, [])
+
+  await writeJson(manifestPath, { ...frozen, carried_results: carried })
+  return frozen
+}
+
 async function runTestPlan(state, opts) {
   const { task, run } = state
+  await generateCoverageExecutionManifest(opts.runDir)
   if (task.stages.test_plan.status === 'completed') return state
 
   // Read spawn events once — used for retry guard and attempt numbering below.

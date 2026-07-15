@@ -1,0 +1,140 @@
+import { describe, it, expect } from 'vitest'
+import { buildManifest } from '../../lib/coverage-contract/manifestBuilder.mjs'
+
+// scenario-01: authoring (master) + consumption (secondary) on Library-Report, plus
+// one non-browser Workstation-Report authoring row (-> unsupported unit). Declares
+// Iterates: metric-data-type = Date; String; Char; Date (Date repeated -> dedup + warning).
+const PARSED_PLAN = {
+  scenarios: [
+    {
+      id: 'scenario-01',
+      title: 'Metric data type formatting',
+      priority: 'P1',
+      matrix: [
+        { surface: 'Library-Report', mode: 'authoring' },
+        { surface: 'Library-Report', mode: 'consumption' },
+        { surface: 'Workstation-Report', mode: 'authoring' },
+      ],
+      iterates: [{ dimension: 'metric-data-type', values: ['Date', 'String', 'Char', 'Date'] }],
+    },
+  ],
+}
+
+const OBJECTS_TO_CREATE = {
+  standalone_files: [],
+  strategy_objects: [
+    {
+      name: 'QA-MetricType-Report',
+      covers_iterates: [{ dimension: 'metric-data-type', values: ['Date', 'String', 'Char'] }],
+    },
+  ],
+  iteration_fixture_bindings: [
+    { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report' },
+    { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'String', fixture_name: 'QA-MetricType-Report' },
+    { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Char', fixture_name: 'QA-MetricType-Report' },
+  ],
+}
+
+function build(policy = {}) {
+  return buildManifest({
+    parsedPlan: PARSED_PLAN,
+    objectsToCreate: OBJECTS_TO_CREATE,
+    envBuildIdentity: { env: 'test-env', build: '11.6.0700' },
+    policy,
+    contractVersion: 2,
+  })
+}
+
+describe('buildManifest', () => {
+  it('carries the coverage_contract_version', () => {
+    expect(build().coverage_contract_version).toBe(2)
+  })
+
+  it('produces exact expected_counts', () => {
+    const manifest = build()
+    expect(manifest.expected_counts).toEqual({
+      source_scenarios: 1,
+      browser_units: 2,       // Library-Report authoring + consumption
+      unsupported_units: 1,   // Workstation-Report authoring
+      master_units: 1,        // Library-Report authoring (declared authoring wins)
+      secondary_units: 1,     // Library-Report consumption
+      checks: 4,               // 3 deduped master checks (Date, String, Char) + 1 secondary canary check
+    })
+  })
+
+  it('dedups the duplicated (source, dimension, value) declaration to ONE check plus a warning', () => {
+    const manifest = build()
+    const masterChecks = manifest.checks.filter((c) => c.coverage_depth === 'master')
+    expect(masterChecks).toHaveLength(3)
+    expect(masterChecks.map((c) => c.value).sort()).toEqual(['Char', 'Date', 'String'])
+    expect(manifest.warnings).toEqual([
+      { kind: 'duplicate_declaration', source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date' },
+    ])
+  })
+
+  it('classifies the non-browser Workstation row as an unsupported execution unit — never browser/master/secondary', () => {
+    const manifest = build()
+    const unsupported = manifest.execution_units.filter((u) => u.kind === 'unsupported')
+    expect(unsupported).toHaveLength(1)
+    expect(unsupported[0].surface).toBe('Workstation-Report')
+    expect(unsupported[0].coverage_depth).toBeNull()
+  })
+
+  it('every master check has an id, unit_id, and exact fixture binding', () => {
+    const manifest = build()
+    const masterChecks = manifest.checks.filter((c) => c.coverage_depth === 'master')
+    masterChecks.forEach((check) => {
+      expect(check.check_id).toMatch(/^[0-9a-f]{64}$/)
+      expect(check.unit_id).toBe('scenario-01--Library-Report--authoring')
+      expect(check.fixture_name).toBe('QA-MetricType-Report')
+    })
+  })
+
+  it('the secondary check is a canary (single unit in its fixture group)', () => {
+    const manifest = build()
+    const secondaryChecks = manifest.checks.filter((c) => c.coverage_depth === 'secondary')
+    expect(secondaryChecks).toHaveLength(1)
+    expect(secondaryChecks[0].status_kind).toBe('canary')
+    expect(secondaryChecks[0].unit_id).toBe('scenario-01--Library-Report--consumption')
+  })
+
+  it('produces one fixture group and one requires_artifact dependency edge', () => {
+    const manifest = build()
+    expect(manifest.fixture_groups).toHaveLength(1)
+    expect(manifest.dependencies).toEqual([{
+      from: 'scenario-01--Library-Report--authoring',
+      to: 'scenario-01--Library-Report--consumption',
+      type: 'requires_artifact',
+    }])
+  })
+
+  it('carries source_scenarios with id/title/priority', () => {
+    const manifest = build()
+    expect(manifest.source_scenarios).toEqual([{ id: 'scenario-01', title: 'Metric data type formatting', priority: 'P1' }])
+  })
+
+  it('does not mutate its inputs', () => {
+    const planCopy = JSON.parse(JSON.stringify(PARSED_PLAN))
+    const objectsCopy = JSON.parse(JSON.stringify(OBJECTS_TO_CREATE))
+    build()
+    expect(PARSED_PLAN).toEqual(planCopy)
+    expect(OBJECTS_TO_CREATE).toEqual(objectsCopy)
+  })
+
+  it('is a pure function: identical inputs produce a deep-equal manifest (sans content_hash placeholder)', () => {
+    const first = build()
+    const second = build()
+    expect(first).toEqual(second)
+  })
+
+  it('handles a plan with no scenarios', () => {
+    const manifest = buildManifest({ parsedPlan: { scenarios: [] }, objectsToCreate: {}, envBuildIdentity: {}, policy: {}, contractVersion: 2 })
+    expect(manifest.expected_counts).toEqual({
+      source_scenarios: 0, browser_units: 0, unsupported_units: 0, master_units: 0, secondary_units: 0, checks: 0,
+    })
+    expect(manifest.execution_units).toEqual([])
+    expect(manifest.checks).toEqual([])
+    expect(manifest.fixture_groups).toEqual([])
+    expect(manifest.dependencies).toEqual([])
+  })
+})
