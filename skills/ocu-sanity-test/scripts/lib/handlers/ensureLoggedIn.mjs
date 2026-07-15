@@ -4,6 +4,7 @@
 // without a duplicate-login failure (re-opening the URL when authenticated has no #username field).
 // Mirrors part1-dashboard.json's inline login steps (CSS #username/#password/#loginButton).
 import { evalValue } from './domHelpers.mjs'
+import { waitForAuthenticatedHome } from './oidcWait.mjs'
 
 const CREATE_NEW_PRESENT = `!!document.querySelector('[aria-label="Create New"]')`
 const LOGIN_FORM_PRESENT = `!!document.querySelector('#username')`
@@ -17,6 +18,11 @@ export async function ensureLoggedIn(args, ctx) {
   // Open the Library URL (launches/loads the browser in the requested headed mode).
   run(['open', args.url, ...(ctx.headed ? ['--headed'] : [])])
   run(['wait', '--load', 'networkidle'])
+
+  // OIDC: the operator finishes the identity-provider login by hand; poll for the home.
+  if ((ctx.config?.authMode ?? 'form') === 'oidc') {
+    return waitForAuthenticatedHome(ctx, CREATE_NEW_PRESENT, `Library home for ${args.url}`)
+  }
 
   // Submit credentials only if the login form rendered (a valid session redirects straight to home).
   if (evalValue(ctx, LOGIN_FORM_PRESENT) === true) {

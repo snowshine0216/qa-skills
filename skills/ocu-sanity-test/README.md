@@ -5,6 +5,10 @@ failure (classify script-bug vs product-issue; self-heal selector drift).
 
 ## Setup
 1. `cp .env.example .env` and fill the 3 URLs + 2 account credential sets.
+   - `OCU_AUTH_MODE` picks the Library/BI Web login: `form` (default) types
+     `OCU_USER`/`OCU_PASSWORD`; `oidc` opens a headed browser for the operator to complete the
+     identity-provider login by hand (no `OCU_PASSWORD` needed). Mobile Server (Part 4) always
+     uses `OCU_MOBILE_USER`/`OCU_MOBILE_PASSWORD` regardless of mode.
 2. Ensure `agent-browser` is on PATH and `strategy-test` knowledge is available.
 
 ## Run

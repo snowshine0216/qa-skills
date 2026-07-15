@@ -1,13 +1,7 @@
 {
   "part": "part1-dashboard",
   "steps": [
-    { "id": "p1-s01", "action": "open", "value": "$LIBRARY_URL", "screenshot": "p1-01-login.png" },
-    { "id": "p1-s02", "action": "wait", "wait": { "load": "networkidle" } },
-    { "id": "p1-s03", "action": "fill", "target": { "css": "#username" }, "value": "$LOGIN_USER" },
-    { "id": "p1-s04", "action": "fill", "target": { "css": "#password" }, "value": "$LOGIN_PASS" },
-    { "id": "p1-s05", "action": "click", "target": { "css": "#loginButton" } },
-    { "id": "p1-s06", "action": "wait", "wait": { "load": "networkidle" }, "screenshot": "p1-06-home.png" },
-    { "id": "p1-s06a", "action": "wait", "wait": { "fn": "!!document.querySelector('[aria-label=\"Create New\"]')" } },
+    { "id": "p1-s01", "handler": "ensureLoggedIn", "args": { "url": "$LIBRARY_URL", "user": "$LOGIN_USER", "pass": "$LOGIN_PASS" }, "screenshot": "p1-06-home.png" },
     { "id": "p1-s07", "action": "click", "target": { "role": "button", "name": "Create New" } },
     { "id": "p1-s08", "action": "click", "target": { "role": "menuitem", "name": "Dashboard" } },
     { "id": "p1-s08a", "action": "wait", "wait": { "fn": "!!document.querySelector('.blank-dossier-btn')" } },

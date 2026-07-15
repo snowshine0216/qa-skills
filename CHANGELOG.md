@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.33.6] - 2026-07-15
+
+### Added
+- **`ocu-sanity-test` now supports interactive OIDC login in addition to standard username/password.** Set `OCU_AUTH_MODE=oidc` (default is `form`, unchanged) and the run opens a headed browser, waits for you to complete the identity-provider sign-in (including MFA) by hand, then auto-continues the deterministic journey once the authenticated home appears — no password is ever typed by the script. Applies to both Library (Parts 1–2) and BI Web (Part 3); BI Web SSOs through from the Library session or waits for a second sign-in if needed. Preflight is now scope-aware: `WEB_URL` is required only when Part 3 runs and Mobile inputs only when Part 4 runs, so a Library+Web run needs no Mobile config.
+
+### Fixed
+- **`ocu-sanity-test` Part 2 report flow no longer races the editor.** The post-save "back to Library" navigation now waits for the nav link to re-render before clicking, fixing an intermittent "Element not found" on slower environments.
+
 ## [0.15.33.5] - 2026-07-15
 
 ### Added

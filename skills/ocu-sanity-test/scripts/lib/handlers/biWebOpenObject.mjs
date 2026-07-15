@@ -7,6 +7,9 @@
 //   - browser BACK breaks BI Web (POST navigation -> chrome-error) — each open starts from the
 //     welcome page by re-opening the BI Web URL (session held, no re-login).
 import { evalValue } from './domHelpers.mjs'
+import { waitForAuthenticatedHome } from './oidcWait.mjs'
+
+const UID_GONE = `!document.querySelector('#Uid')`
 
 function clickAnchorExpr(text) {
   return `(() => {
@@ -48,7 +51,15 @@ export async function biWebOpenObject(args, ctx) {
   // Interstitial shapes differ per env: stg = submit-only (session carries creds); tec labs = a
   // FULL #Uid/#Pwd project-login form. Handle both. (First submit input is the Login button; the
   // second is Guest.)
-  if (evalValue(ctx, FULL_LOGIN) === true) {
+  const authMode = ctx.config?.authMode ?? 'form'
+  const fullLogin = evalValue(ctx, FULL_LOGIN) === true
+  if (fullLogin && authMode === 'oidc') {
+    // OIDC: the #Uid/#Pwd form cannot be filled by the script (no password held). Wait for the
+    // operator to complete the login, or for the session to SSO-clear the form.
+    const r = await waitForAuthenticatedHome(ctx, UID_GONE, `BI Web project login for ${project}`)
+    if (r.status !== 'ok') return r
+    run(['wait', '2000'])
+  } else if (fullLogin) {
     if (run(['fill', '#Uid', args.user]).status !== 0) return fail('project login Uid fill')
     if (run(['fill', '#Pwd', args.pass]).status !== 0) return fail('project login Pwd fill')
     run(['click', 'input[type=submit]'])
