@@ -24,7 +24,7 @@ function formatCoverageStatusSection(coverageStatus) {
 - Master checks: ${c.master_pass}/${c.master_checks} pass
 - Parity canaries: ${c.parity_canaries_pass}/${c.parity_canaries} pass
 - Conditional/activated diagnostics: ${c.conditional_activated_pass}/${c.conditional_activated} pass (of ${c.conditional_total} predeclared)
-- Setup steps: ${c.setup_steps_done}/${c.setup_steps_total}
+- Setup steps: ${c.setup_steps_done ?? 0}/${c.setup_steps_total ?? 0}
 
 Render \`pass_with_parity\` and \`partial\` distinctly from a bare \`pass\` wherever status appears in this report — never collapse them to the same label.
 `

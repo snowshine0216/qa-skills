@@ -96,6 +96,56 @@ function formatSteps(steps) {
     .join('\n')
 }
 
+// ── Task 10 (Gap A) — v2 dispatch prompt section ────────────────────────────
+// A v2 unit (parseTestProgress's v2 branch, Task 4) carries `setup_steps`/`checks`
+// instead of `steps`. These two pure formatters mirror formatSteps' shape for that
+// alternate schema so buildScenarioPrompt below never falls through to "No predefined
+// steps." for a real v2 dispatch.
+
+// Pure: v2 setup_steps only carry {action, done} (parseStepsBlock) — no selector_hint/
+// expected_result/blocking, unlike a v1 step.
+function formatSetupSteps(setupSteps) {
+  if (!setupSteps || setupSteps.length === 0) return 'No setup steps.'
+  return setupSteps.map((s, i) => `${i + 1}. Action: ${s.action}`).join('\n')
+}
+
+// Pure: one line per manifest-owned check_id this dispatch covers, plus its currently
+// projected status (from the test_progress.md checkbox glyph at parse time — not
+// necessarily its live journal status).
+function formatChecksForDispatch(checks) {
+  if (!checks || checks.length === 0) return 'No predefined checks.'
+  return checks.map((c, i) => `${i + 1}. \`${c.check_id}\` (projected status: ${c.status})`).join('\n')
+}
+
+// Pure: the full v2 "Steps" replacement section — Setup Steps, then the Checks this
+// unit owns, with the markCheckCli reporting contract SKILL.md's "Coverage Contract v2"
+// section documents (`scripts/lib/markCheckCli.mjs mark-check <runDir> <unitId>
+// <check_id> --status pass|fail|blocked`). Each check is reported independently by
+// check_id — a batched dispatch is a scheduling optimization, never an identity merge.
+function formatV2ChecksSection(scenario, outputDir) {
+  const runDirForCommand = outputDir || '<runDir>'
+  return `### Setup Steps
+${formatSetupSteps(scenario.setup_steps)}
+
+### Checks (coverage-contract v2)
+**Fixture:** ${scenario.fixture || '(none)'}
+**Depends on:** ${scenario.depends_on || '(none)'}
+**Expected:** ${scenario.expected || '(none)'}
+**Notes:** ${scenario.notes || '(none)'}
+
+${formatChecksForDispatch(scenario.checks)}
+
+For EACH check listed above: verify its declared (dimension, value) behavior, then report
+the outcome immediately (in addition to — never instead of — the final JSON summary below)
+via:
+
+  node scripts/lib/markCheckCli.mjs mark-check ${runDirForCommand} ${scenario.id} <check_id> --status pass|fail|blocked
+
+Never invent, renumber, or merge check_ids. If a Setup Step above is a shared
+prerequisite for every check and it fails, mark it via \`--check-kind setup\` — this
+blocks the remaining checks in this unit; a single check's own failure never does.`
+}
+
 // Pure: build the playwright-cli skill reference block for subagent prompts.
 // Legacy single-env shape: emits a single URL + credential pair.
 // Multi-env shape: lists every configured (role, slot) URL and instructs the executor
@@ -165,6 +215,11 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
 
+  // Task 10 (Gap A): a v2 scenario (parseTestProgress's v2 branch) never sets `.steps` —
+  // only `.setup_steps`/`.checks` (the v1 branch never sets `.checks`). This is the same
+  // discriminator runStage.mjs's runExecution now uses for the executable filter.
+  const isV2Scenario = Array.isArray(scenario.checks)
+
   const steps = envInfo?.envs
     ? (scenario.steps || []).map(step => resolveStepSlots(step, envInfo.envs))
     : (scenario.steps || [])
@@ -204,10 +259,9 @@ ${envBlock}${buildSessionBootstrapBlock({ headless })}
 
 ${buildPlaywrightSkillRef(envInfo, headless)}
 
-## Scenario: ${scenario.id} — ${scenario.title} (${scenario.priority})
+## Scenario: ${scenario.id} — ${scenario.title} (${isV2Scenario ? (scenario.coverage_depth || 'unspecified') : scenario.priority})
 
-### Steps
-${formatSteps(steps)}
+${isV2Scenario ? formatV2ChecksSection(scenario, outputDir) : `### Steps\n${formatSteps(steps)}`}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
 ${probesSection}${persistenceSection}${invariantSection}${transientErrorsBlock()}

@@ -61,6 +61,7 @@ import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hash
 import { isUnitBlockedBySetup } from './coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from './coverage-contract/scheduler.mjs'
 import { computeScratchFingerprint, producedArtifact } from './coverage-contract/scratchLifecycle.mjs'
+import { buildCoverageSummary, buildSetupStepsCounts } from './showStatus.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -1524,7 +1525,12 @@ async function runExecution(state, opts) {
   if (hasProgress) {
     const testProgressText = await readFile(testProgressPath, 'utf8')
     const parsed = parseTestProgress(testProgressText)
-    const executable = parsed.scenarios.filter(s => s.status !== 'skipped' && (s.steps || []).length > 0)
+    // Task 10 (Gap A): a v2 unit (parseTestProgress's v2 branch, Task 4) carries
+    // `scenario.checks`/`scenario.setup_steps`, never `scenario.steps` — the v1 branch
+    // never sets `.checks`. This OR-condition ADDS v2 eligibility without touching the
+    // v1 steps-based check at all, so a v1 document's executable set is byte-identical.
+    const executable = parsed.scenarios.filter(s => s.status !== 'skipped'
+      && ((s.steps || []).length > 0 || (s.checks || []).length > 0))
     scenarios = executable.map(s => ({ ...s, testable: true }))
     const reconciled = reconcileScenariosWithTask(scenarios, task.scenarios || [])
     const taskById = new Map((task.scenarios || []).map(s => [s.id, s]))
@@ -2021,6 +2027,28 @@ async function runFinalReport(state, opts) {
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runFinalReport: run.strategy_test_run_dir is missing — Stage 1 must complete first')
   const findingsSection = await buildFindingsSectionForReport(opts.runDir, entries)
+
+  // Task 10 (Gap B): wire the run's three-level coverage summary (Task 8) + flattened
+  // check_results (Task 6) into the final report prompt. Mirrors showStatus.mjs's
+  // loadCoverageSummary composition of the SAME exported pure helpers, reusing
+  // scenarioResults already read above (each v2 result.json already carries its own
+  // check_results[] — atomicUnitCommit.mjs's extendResultWithChecks) instead of
+  // re-reading every result.json a second time. Stays null/[] for a v1 run (no
+  // coverage_execution_manifest.json) so buildFinalReportPrompt's v1 rendering is
+  // byte-identical to before this wiring.
+  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
+  let coverageStatus = null
+  let checkResults = []
+  if (coverageManifest) {
+    checkResults = scenarioResults.flatMap((r) => r.check_results || [])
+    const reviewWaiver = await readJson(join(opts.runDir, 'review_waiver.json'), null)
+    const progressForCoveragePath = join(opts.runDir, 'test_progress.md')
+    const setupSteps = (await fileExists(progressForCoveragePath))
+      ? buildSetupStepsCounts(parseTestProgress(await readFile(progressForCoveragePath, 'utf8')).scenarios)
+      : null
+    coverageStatus = buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
+  }
+
   const prompt = buildFinalReportPrompt({
     runId: task.run_id,
     runDir: opts.runDir,
@@ -2031,6 +2059,8 @@ async function runFinalReport(state, opts) {
     strategyTestRunDir,
     costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
     findingsSection,
+    coverageStatus,
+    checkResults,
   })
   const manifest = buildFinalReportManifest(opts.runDir, prompt)
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
