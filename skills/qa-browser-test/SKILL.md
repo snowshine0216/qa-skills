@@ -81,7 +81,10 @@ unchanged v1 path.
 - **Checks are manifest-owned:** every `(dimension, value)` member gets an immutable
   `check_id` (master = exhaustive, secondary = one parity-sampled canary). A dispatched unit
   may own several checks at once — a batched dispatch is a scheduling optimization, never an
-  identity merge; the executor reports each check's outcome independently by `check_id`.
+  identity merge; the executor reports each check's outcome independently by `check_id`, via
+  `scripts/lib/markCheckCli.mjs mark-check <runDir> <unitId> <check_id> --status
+  pass|fail|blocked` (appends to the check journal that `deriveCheckResults` reads to build
+  `check_results[]`).
 - **Status aggregation is strict precedence** (`statusAggregate.mjs`): `fail > blocked >
   partial > pass_with_parity > pass`. `partial` covers an in-scope Unsupported unit, a
   missing `check_results[]` entry, an unresolved activated conditional check, or incomplete

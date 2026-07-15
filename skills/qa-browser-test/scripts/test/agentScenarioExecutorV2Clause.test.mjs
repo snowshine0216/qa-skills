@@ -38,6 +38,11 @@ describe('qa-scenario-executor.agent.md — Coverage contract v2 awareness', () 
     expect(claudeMd).toContain('check_id')
   })
 
+  it('names the concrete CLI mechanism for reporting a check outcome', () => {
+    expect(claudeMd).toContain('markCheckCli.mjs')
+    expect(claudeMd).toContain('mark-check')
+  })
+
   it('states an unsupported execution unit must never be marked pass, skip, or delegated', () => {
     expect(claudeMd).toMatch(/unsupported/i)
     expect(claudeMd).toMatch(/never.*mark.*(pass|skip|delegated)/is)

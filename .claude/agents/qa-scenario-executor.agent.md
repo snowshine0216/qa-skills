@@ -103,6 +103,11 @@ their identity:
   merge two or more checks' identity into a single combined result, even when they were
   verified together in the same dispatch — the orchestrator journals each `check_id`
   separately and a merged report loses per-check evidence.
+- **Mechanism:** for each check outcome, run `node scripts/lib/markCheckCli.mjs mark-check
+  <runDir> <unitId> <check_id> --status pass|fail|blocked [--evidence '<json>']` from
+  `skills/qa-browser-test/`. This is the only supported way to report a check outcome — it
+  appends to the check journal that `deriveCheckResults` later reads to build
+  `check_results[]`.
 - Every check outcome you report MUST include its exact `check_id`, copied verbatim from
   the manifest/`test_progress.md` — never invented, renumbered, or inferred.
 - An **unsupported execution unit** (`kind: unsupported`, listed under `## Unsupported
