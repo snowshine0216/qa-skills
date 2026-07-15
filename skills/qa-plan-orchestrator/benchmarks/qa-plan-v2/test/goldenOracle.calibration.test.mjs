@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { judgeAgreement } from '../lib/goldenOracle.mjs'
+import { buildCalibrationTrialContract, contractDigest } from '../lib/calibrationReplay.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const CALIBRATION_PATH = join(__dirname, '..', 'goldens', 'BCIN-8337.calibration.json')
@@ -112,5 +113,95 @@ describe('judgeAgreement against the committed BCIN-8337 calibration set', () =>
     expect(calibration.labels.length).toBe(19)
     expect(out.agreement).toBeCloseTo(15 / 19, 10)
     expect(out.trusted).toBe(false)
+  })
+})
+
+// Task 5 (design §5.2): the per-trial canonical contract + its digest are pure —
+// buildCalibrationTrialContract/contractDigest never touch the filesystem, so
+// every drift dimension the design calls out (requested judge model, resolved
+// model, provider route, inference settings, prompt, rubric, calibration-label,
+// and snapshot content) is independently provable here without a live three-trial
+// run. In production these inputs can only drift via the dispatch RECEIPT (the
+// prompt/rubric/label/snapshot digests are rendered once and reused byte-for-byte
+// across all three trials by construction — see goldenOracle.wiring.test.mjs's
+// end-to-end receipt-drift test) — but the contract-building mechanism itself
+// must be sensitive to a change in ANY of these fields, which is what these tests
+// pin directly.
+describe('buildCalibrationTrialContract / contractDigest — per-field drift sensitivity', () => {
+  const baseRequests = () => ([
+    {
+      set_key: 'feature',
+      judge_model_id: 'claude-test-model',
+      provider_route: 'anthropic:direct',
+      resolved_model_id: 'claude-sonnet-5',
+      inference_settings: { temperature: 0 },
+      calibration_sha256: 'calibration-feature-digest',
+      snapshot_sha256: 'snapshot-feature-digest',
+      prompt_sha256: 'prompt-feature-digest',
+    },
+    {
+      set_key: 'rule3',
+      judge_model_id: 'claude-test-model',
+      provider_route: 'anthropic:direct',
+      resolved_model_id: 'claude-sonnet-5',
+      inference_settings: { temperature: 0 },
+      calibration_sha256: 'calibration-rule3-digest',
+      snapshot_sha256: 'snapshot-rule3-digest',
+      prompt_sha256: 'prompt-rule3-digest',
+    },
+  ])
+  const baseContract = () => buildCalibrationTrialContract({ rubricVersion: 'v3', rubricSha256: 'rubric-file-digest', requests: baseRequests() })
+
+  it('is deterministic and order-independent — the SAME inputs, even set-key-unsorted, produce the SAME digest', () => {
+    const a = contractDigest(baseContract())
+    const [feature, rule3] = baseRequests()
+    const bReversed = buildCalibrationTrialContract({ rubricVersion: 'v3', rubricSha256: 'rubric-file-digest', requests: [rule3, feature] })
+    expect(contractDigest(bReversed)).toBe(a)
+  })
+
+  it('sorts requests by set_key (feature, then rule3) regardless of input order', () => {
+    const [feature, rule3] = baseRequests()
+    const contract = buildCalibrationTrialContract({ rubricVersion: 'v3', rubricSha256: 'x', requests: [rule3, feature] })
+    expect(contract.requests.map((r) => r.set_key)).toEqual(['feature', 'rule3'])
+  })
+
+  it('excludes trial number, output paths, and result content — only the documented fields survive', () => {
+    const contract = baseContract()
+    expect(Object.keys(contract).sort()).toEqual(['policy_version', 'requests', 'rubric_sha256', 'rubric_version', 'threshold'])
+    expect(Object.keys(contract.requests[0]).sort()).toEqual([
+      'calibration_sha256', 'inference_settings', 'judge_model_id', 'prompt_sha256',
+      'provider_route', 'resolved_model_id', 'set_key', 'snapshot_sha256',
+    ])
+  })
+
+  it('carries the fixed policy version and 0.90 threshold', () => {
+    const contract = baseContract()
+    expect(contract.policy_version).toBe('three-trial-all-pass-v1')
+    expect(contract.threshold).toBe(0.9)
+  })
+
+  const driftCases = [
+    ['requested judge_model_id', (reqs) => { reqs[0].judge_model_id = 'claude-other-model'; return reqs }],
+    ['resolved_model_id', (reqs) => { reqs[0].resolved_model_id = 'claude-opus-4'; return reqs }],
+    ['provider_route', (reqs) => { reqs[0].provider_route = 'anthropic:vertex'; return reqs }],
+    ['inference_settings', (reqs) => { reqs[0].inference_settings = { temperature: 0.2 }; return reqs }],
+    ['prompt_sha256 (rendered-prompt drift)', (reqs) => { reqs[0].prompt_sha256 = 'a-different-prompt-digest'; return reqs }],
+    ['calibration_sha256 (hand-label drift)', (reqs) => { reqs[0].calibration_sha256 = 'a-different-calibration-digest'; return reqs }],
+    ['snapshot_sha256 (frozen-plan-snapshot drift)', (reqs) => { reqs[0].snapshot_sha256 = 'a-different-snapshot-digest'; return reqs }],
+  ]
+
+  it.each(driftCases)('%s drift changes the contract digest', (_label, mutate) => {
+    const before = contractDigest(baseContract())
+    const driftedRequests = mutate(baseRequests())
+    const after = contractDigest(buildCalibrationTrialContract({ rubricVersion: 'v3', rubricSha256: 'rubric-file-digest', requests: driftedRequests }))
+    expect(after).not.toBe(before)
+  })
+
+  it('rubric_version or rubric_sha256 drift changes the contract digest', () => {
+    const before = contractDigest(baseContract())
+    const versionDrift = contractDigest(buildCalibrationTrialContract({ rubricVersion: 'v4', rubricSha256: 'rubric-file-digest', requests: baseRequests() }))
+    const shaDrift = contractDigest(buildCalibrationTrialContract({ rubricVersion: 'v3', rubricSha256: 'a-different-rubric-digest', requests: baseRequests() }))
+    expect(versionDrift).not.toBe(before)
+    expect(shaDrift).not.toBe(before)
   })
 })

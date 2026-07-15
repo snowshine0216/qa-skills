@@ -134,7 +134,7 @@ describe('buildRecallManifest', () => {
     if (runDir) rmSync(runDir, { recursive: true, force: true })
   })
 
-  it('writes a manifest carrying judge_model_id + rubric_version, prefiltered dup pairs, and general-purpose agentName', async () => {
+  it('writes a schema-2 manifest carrying judge_model_id + rubric_version, prefiltered dup pairs, and general-purpose agentName', async () => {
     runDir = mkdtempSync(join(tmpdir(), 'golden-oracle-'))
     const planMarkdown = [
       '        * <P1> Sort metric ascending on column axis',
@@ -142,7 +142,7 @@ describe('buildRecallManifest', () => {
       '        * <P3> Delete a saved view',
     ].join('\n')
 
-    const { manifestPath, outputPath } = await buildRecallManifest({
+    const { manifestPath, outputPath, dispatchReceiptPath } = await buildRecallManifest({
       goldenLeaves: ['Integer', 'HTML'],
       planMarkdown,
       runDir,
@@ -152,10 +152,16 @@ describe('buildRecallManifest', () => {
 
     expect(manifestPath).toBe(join(runDir, 'eval', 'golden_oracle_recall_manifest.json'))
     expect(outputPath).toBe(join(runDir, 'eval', 'golden_oracle_recall_result.json'))
+    expect(dispatchReceiptPath).toBe(join(runDir, 'eval', 'golden_oracle_recall_dispatch_receipt.json'))
 
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(manifest.schema_version).toBe(2)
     expect(manifest.judge_model_id).toBe('claude-test-model')
     expect(manifest.rubric_version).toBe('v2')
+    expect(manifest.dispatch_receipt_path).toBe(dispatchReceiptPath)
+    // exactly one request, with a stable request id — Task 4 (design §5.2)
+    expect(manifest.requests).toHaveLength(1)
+    expect(manifest.requests[0].request_id).toBe('recall-main')
     expect(manifest.requests[0].openclaw.agentName).toBe('general-purpose')
     expect(manifest.requests[0].openclaw.args.output_file).toBe(outputPath)
     // Rubric filled with the overlapRatio-prefiltered duplicate candidate pair
