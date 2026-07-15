@@ -89,3 +89,24 @@ their recipe notes, and the operation under test (`Duplicate`, `Copy To`, `Forma
 `DB1` session and report PASS/FAIL/BLOCKED as usual. If a step's recipe is genuinely unverified
 (e.g. group `Move to`, freeform widget authoring) and the UI element is structurally absent,
 mark the scenario BLOCKED and record the gap rather than forcing a pass.
+
+## Coverage contract v2
+
+For a v2 run, the execution unit you are dispatched against may own more than one
+manifest-owned check (one `check_id` per `(dimension, value)` member in the frozen
+`coverage_execution_manifest.json` — see the `**Checks:**` list in your `test_progress.md`
+unit section). A single dispatch is often **batched** across several of that unit's checks
+in one browser pass — that is a scheduling optimization only, never a license to collapse
+their identity:
+
+- Report each manifest-owned check **independently**, one outcome per `check_id`. Never
+  merge two or more checks' identity into a single combined result, even when they were
+  verified together in the same dispatch — the orchestrator journals each `check_id`
+  separately and a merged report loses per-check evidence.
+- Every check outcome you report MUST include its exact `check_id`, copied verbatim from
+  the manifest/`test_progress.md` — never invented, renumbered, or inferred.
+- An **unsupported execution unit** (`kind: unsupported`, listed under `## Unsupported
+  Execution Units` in `test_progress.md`, `execution: manual`) is outside the
+  browser-executable platform allowlist. You must NEVER mark an unsupported execution unit
+  pass, skip, or delegated — you must never dispatch, execute, or report a result for it at
+  all. It is accounted for in coverage counts elsewhere; your job is to leave it untouched.
