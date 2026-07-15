@@ -42,11 +42,15 @@ function shouldSkipStep(step, config) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
-  const config = validateConfig({
-    ...process.env,
-    ...(opts.CatchErrorDetect ? { CatchErrorDetect: '1' } : {}),
-    ...(opts.p5DashboardUrl ? { OCU_P5_DASHBOARD_URL: opts.p5DashboardUrl } : {}),
-  }) // throws the reminder if anything missing
+  const { partsToRun, resumePart } = resolvePartsToRun(opts)
+  const config = validateConfig(
+    {
+      ...process.env,
+      ...(opts.CatchErrorDetect ? { CatchErrorDetect: '1' } : {}),
+      ...(opts.p5DashboardUrl ? { OCU_P5_DASHBOARD_URL: opts.p5DashboardUrl } : {}),
+    },
+    { partsToRun },
+  ) // throws the reminder if anything missing (mode- and parts-aware)
 
   if (opts.fromStep && !opts.part) throw new Error('--from-step requires --part')
   if (opts.resume && !opts.runId) throw new Error('--resume requires --run-id <id>')
@@ -65,7 +69,9 @@ async function main() {
   }
 
   const state = withConfigVars(baseState, config)
-  const headed = process.env.OCU_HEADED === '1'
+  // OIDC login is interactive — the operator must see the identity-provider window — so oidc mode
+  // always runs headed regardless of OCU_HEADED.
+  const headed = process.env.OCU_HEADED === '1' || config.authMode === 'oidc'
   const downloadDir = join(runDir, 'downloads')
   mkdirSync(downloadDir, { recursive: true })
 
@@ -80,7 +86,6 @@ async function main() {
     runCommand(['set', 'viewport', '1440', '1000'])
   }
 
-  const { partsToRun, resumePart } = resolvePartsToRun(opts)
   const results = []
 
   for (const part of partsToRun) {

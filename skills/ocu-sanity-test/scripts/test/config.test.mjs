@@ -59,3 +59,86 @@ describe('redact', () => {
     expect(r.urls.library).toBe('https://lib.example.com')
   })
 })
+
+describe('validateConfig auth mode', () => {
+  it('defaults authMode to form and requires OCU_PASSWORD', () => {
+    expect(validateConfig(full).authMode).toBe('form')
+    const { OCU_PASSWORD, ...noPass } = full
+    expect(() => validateConfig(noPass)).toThrow(/OCU_PASSWORD/)
+  })
+
+  it('sets authMode oidc and does NOT require OCU_PASSWORD in oidc mode', () => {
+    const { OCU_PASSWORD, ...noPass } = full
+    const c = validateConfig({ ...noPass, OCU_AUTH_MODE: 'oidc' })
+    expect(c.authMode).toBe('oidc')
+    expect(c.primary.user).toBe('u1')
+  })
+
+  it('still requires OCU_USER in oidc mode', () => {
+    const { OCU_PASSWORD, OCU_USER, ...rest } = full
+    expect(() => validateConfig({ ...rest, OCU_AUTH_MODE: 'oidc' })).toThrow(/OCU_USER/)
+  })
+})
+
+describe('validateConfig parts-aware gating', () => {
+  const libOnly = { LIBRARY_URL: 'https://lib.example.com', OCU_USER: 'u1', OCU_AUTH_MODE: 'oidc' }
+
+  it('does not require WEB_URL when part3 is not in partsToRun', () => {
+    const c = validateConfig(libOnly, { partsToRun: ['part1-dashboard', 'part2-report'] })
+    expect(c.authMode).toBe('oidc')
+    expect(c.urls.library).toBe('https://lib.example.com')
+  })
+
+  it('requires WEB_URL when part3 IS in partsToRun', () => {
+    expect(() => validateConfig(libOnly, { partsToRun: ['part1-dashboard', 'part2-report', 'part3-web'] })).toThrow(/WEB_URL/)
+  })
+
+  it('does not require Mobile inputs when part4 is skipped (Library+Web oidc run)', () => {
+    const c = validateConfig(
+      { ...libOnly, WEB_URL: 'https://web.example.com' },
+      { partsToRun: ['part1-dashboard', 'part2-report', 'part3-web'] },
+    )
+    expect(c.urls.web).toBe('https://web.example.com')
+    expect(c.urls.mobile).toBeUndefined()
+  })
+
+  it('requires MOBILE_URL when part4 runs but MOBILE_URL is absent (oidc)', () => {
+    expect(() =>
+      validateConfig(
+        { LIBRARY_URL: 'x', OCU_USER: 'u', OCU_AUTH_MODE: 'oidc' },
+        { partsToRun: ['part4-mobile'] },
+      ),
+    ).toThrow(/MOBILE_URL/)
+  })
+
+  it('requires Mobile creds when part4 runs even in oidc mode (Mobile uses Basic auth, not OIDC)', () => {
+    expect(() =>
+      validateConfig(
+        { LIBRARY_URL: 'https://lib', OCU_USER: 'u1', OCU_AUTH_MODE: 'oidc', MOBILE_URL: 'https://mob' },
+        { partsToRun: ['part4-mobile'] },
+      ),
+    ).toThrow(/OCU_MOBILE_PASSWORD/)
+  })
+
+  it('trims whitespace on OCU_AUTH_MODE so "oidc " still selects oidc', () => {
+    const c = validateConfig(
+      { LIBRARY_URL: 'https://lib', OCU_USER: 'u1', OCU_AUTH_MODE: 'oidc ' },
+      { partsToRun: ['part1-dashboard'] },
+    )
+    expect(c.authMode).toBe('oidc')
+  })
+
+  it('requires Mobile inputs when part4 IS in partsToRun (form mode)', () => {
+    expect(() =>
+      validateConfig(
+        { LIBRARY_URL: 'x', OCU_USER: 'u', OCU_PASSWORD: 'p', MOBILE_URL: 'm' },
+        { partsToRun: ['part4-mobile'] },
+      ),
+    ).toThrow(/OCU_MOBILE_PASSWORD/)
+  })
+
+  it('defaults partsToRun to all base parts (backward compatible: form full run)', () => {
+    expect(() => validateConfig({ LIBRARY_URL: 'x' })).toThrow(/WEB_URL/)
+    expect(() => validateConfig({ LIBRARY_URL: 'x' })).toThrow(/OCU_MOBILE_PASSWORD/)
+  })
+})

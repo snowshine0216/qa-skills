@@ -13,8 +13,13 @@ Runs the 4-part MicroStrategy journey as a deterministic script. The happy path 
 
 Before running, confirm these are set (skill-local `.env` or exported):
 - **URLs:** `LIBRARY_URL`, `WEB_URL`, `MOBILE_URL`
-- **Primary account (Parts 1-3):** `OCU_USER`, `OCU_PASSWORD`
-- **Mobile account (Part 4):** `OCU_MOBILE_USER`, `OCU_MOBILE_PASSWORD`
+- **Login mode:** `OCU_AUTH_MODE` — `form` (default) types `OCU_USER`/`OCU_PASSWORD` into the
+  standard login form; `oidc` runs a headed browser where the operator completes the
+  identity-provider login by hand (no password typed by the script, so `OCU_PASSWORD` is not
+  required for Library/BI Web).
+- **Primary account (Parts 1-3):** `OCU_USER`, `OCU_PASSWORD` (`OCU_PASSWORD` not needed in `oidc` mode)
+- **Mobile account (Part 4):** `OCU_MOBILE_USER`, `OCU_MOBILE_PASSWORD` (Mobile Server uses HTTP
+  Basic auth, not OIDC, so these are always required when Part 4 runs)
 - **Optional flag:** `CATCH_ERROR_DETECT=1` or `--CatchErrorDetect` appends P5
   `UnpublishCubeError`, requires `OCU_P5_DASHBOARD_URL` or `--p5-dashboard-url`, and reports
   intake detection for P1/P2/P5. P1/P2 are informational; P5 must capture
