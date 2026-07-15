@@ -24,7 +24,7 @@ import {
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from './parseTestProgress.mjs'
-import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './testPlanBuilder.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
@@ -795,7 +795,12 @@ async function applyV2SchedulerSideEffects({ runDir, manifest, containerDir, uni
 
 async function runTestPlan(state, opts) {
   const { task, run } = state
-  await generateCoverageExecutionManifest(opts.runDir)
+  // v2 detection reuses the SAME signal the coverage-contract gate/carry-forward
+  // machinery already keys off (generateCoverageExecutionManifest's own return value —
+  // null for a v1 run, the frozen manifest for a v2 run, either freshly generated here
+  // or read back verbatim from an existing coverage_execution_manifest.json on a
+  // resume/rewrite pass). No separate v2-detection code path is introduced.
+  const coverageManifest = await generateCoverageExecutionManifest(opts.runDir)
   if (task.stages.test_plan.status === 'completed') return state
 
   // Read spawn events once — used for retry guard and attempt numbering below.
@@ -843,10 +848,18 @@ async function runTestPlan(state, opts) {
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runTestPlan: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
-  // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt
-  const prompt = feedback
-    ? buildRewritePrompt(parsedPlan, envInfo, feedback, { strategyTestRunDir }, objectsToCreate, opts.runDir)
-    : buildTestPlanPrompt(parsedPlan, envInfo, { strategyTestRunDir }, objectsToCreate, opts.runDir)
+  // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt.
+  // v2 (coverageManifest present) dispatches the manifest-aware v2 builders so the
+  // planner sees the SAME execution-unit-ids/check_ids the Stage-4 coverage gate will
+  // later validate the projection against; v1 (coverageManifest === null) is byte-for-
+  // byte the pre-existing behavior — additive branch only, never a replacement.
+  const prompt = coverageManifest
+    ? (feedback
+        ? buildRewritePromptV2(coverageManifest, parsedPlan, envInfo, feedback, { strategyTestRunDir, outputDir: opts.runDir })
+        : buildTestPlanPromptV2(coverageManifest, parsedPlan, envInfo, { strategyTestRunDir, outputDir: opts.runDir }))
+    : (feedback
+        ? buildRewritePrompt(parsedPlan, envInfo, feedback, { strategyTestRunDir }, objectsToCreate, opts.runDir)
+        : buildTestPlanPrompt(parsedPlan, envInfo, { strategyTestRunDir }, objectsToCreate, opts.runDir))
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
 
   // Debug: test plan build

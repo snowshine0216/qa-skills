@@ -522,6 +522,33 @@ Write your output to ${outputFile}. The directory already exists; do not create 
 `
 }
 
+/**
+ * Pure: build the v2 REWRITE prompt — the manifest-aware counterpart to
+ * `buildRewritePrompt` for a coverage-contract v2 run. A v2 rewrite must never lose
+ * the manifest ground truth (execution-unit-ids/check_ids), so this reuses
+ * `buildTestPlanPromptV2` verbatim for the base content — never a hand-rolled v1-shaped
+ * summary — and prepends the same "## Previous Review Feedback" framing the v1
+ * `buildRewritePrompt` appends, so the planner sees both the manifest AND why the
+ * prior attempt was rejected.
+ *
+ * @param {object} manifest   - coverage_execution_manifest (Task 3 shape)
+ * @param {object} parsedPlan - parsed QA plan (used for its title only)
+ * @param {object} envInfo    - same shape as buildTestPlanPromptV2's envInfo
+ * @param {string} feedback   - review/gate feedback markdown to fix
+ * @param {{ strategyTestRunDir: string, outputDir?: string }} opts
+ * @returns {string}
+ */
+export function buildRewritePromptV2(manifest, parsedPlan, envInfo, feedback, opts = {}) {
+  const basePrompt = buildTestPlanPromptV2(manifest, parsedPlan, envInfo, opts)
+  return `You are REWRITING a QA test plan that failed review. Fix the issues identified below.
+
+## Previous Review Feedback
+
+${feedback}
+
+${basePrompt}`
+}
+
 export function buildTestPlanManifest(outputDir, prompt) {
   return {
     requests: [
