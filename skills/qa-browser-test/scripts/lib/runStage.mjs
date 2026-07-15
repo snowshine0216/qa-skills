@@ -674,7 +674,16 @@ export async function generateCoverageExecutionManifest(runDir) {
   // priorResults input is the correct default for a fresh manifest's first freeze.
   const carried = carryForwardResults(frozen, [])
 
-  await writeJson(manifestPath, { ...frozen, carried_results: carried })
+  // The persisted manifest must contain ONLY the fields freezeManifest sealed into
+  // content_hash — carried_results is computed separately and is NOT part of the
+  // hashed content, so it must never ride along on the same JSON object (a
+  // downstream re-hash of the file would otherwise disagree with content_hash and
+  // read as tampering). Carry-forward results live in their own sibling file,
+  // written only when there is something to carry.
+  await writeJson(manifestPath, frozen)
+  if (carried.length > 0) {
+    await writeJson(join(runDir, 'carried_results.json'), carried)
+  }
   return frozen
 }
 

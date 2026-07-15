@@ -137,4 +137,67 @@ describe('buildManifest', () => {
     expect(manifest.fixture_groups).toEqual([])
     expect(manifest.dependencies).toEqual([])
   })
+
+  // Review fix 3: identity keys were built by space-joining raw strings
+  // (`${a} ${b}`). A dimension VALUE can legitimately contain a space (e.g.
+  // "Big Decimal"), so two genuinely distinct (dimension, value) declarations
+  // can stringify to the same key and silently collapse into one.
+  it('does not treat two distinct (dimension, value) declarations as duplicates when a value contains the space joiner character', () => {
+    const plan = {
+      scenarios: [
+        {
+          id: 'scenario-02',
+          title: 'Ambiguous space-joined dimension/value pair',
+          priority: 'P1',
+          matrix: [{ surface: 'Library-Report', mode: 'authoring' }],
+          // 'metric-type' + ' ' + 'Big Decimal' === 'metric-type Big' + ' ' + 'Decimal'
+          // under a naive space-joined key — these must NOT collide.
+          iterates: [
+            { dimension: 'metric-type', values: ['Big Decimal'] },
+            { dimension: 'metric-type Big', values: ['Decimal'] },
+          ],
+        },
+      ],
+    }
+    const manifest = buildManifest({
+      parsedPlan: plan,
+      objectsToCreate: { standalone_files: [], strategy_objects: [], iteration_fixture_bindings: [] },
+      envBuildIdentity: {}, policy: {}, contractVersion: 2,
+    })
+    expect(manifest.warnings).toEqual([])
+    const masterChecks = manifest.checks.filter((c) => c.coverage_depth === 'master')
+    expect(masterChecks).toHaveLength(2)
+    expect(masterChecks.map((c) => `${c.dimension}::${c.value}`).sort()).toEqual([
+      'metric-type Big::Decimal',
+      'metric-type::Big Decimal',
+    ])
+  })
+
+  it('does not collide two distinct fixture-binding keys when a value contains the space joiner character', () => {
+    const plan = {
+      scenarios: [
+        {
+          id: 'scenario-01',
+          title: 'Ambiguous space-joined binding key',
+          priority: 'P1',
+          matrix: [{ surface: 'Library-Report', mode: 'authoring' }],
+          iterates: [{ dimension: 'metric-type', values: ['Big Decimal'] }],
+        },
+      ],
+    }
+    const objects = {
+      standalone_files: [],
+      strategy_objects: [],
+      iteration_fixture_bindings: [
+        // 'scenario-01' + ' ' + 'metric-type' + ' ' + 'Big Decimal' collides with
+        // 'scenario-01 metric-type' + ' ' + 'Big' + ' ' + 'Decimal' under a naive
+        // space-joined key — the correct binding for scenario-01's own check must win.
+        { source_scenario_id: 'scenario-01', dimension: 'metric-type', value: 'Big Decimal', fixture_name: 'FixtureX' },
+        { source_scenario_id: 'scenario-01 metric-type', dimension: 'Big', value: 'Decimal', fixture_name: 'FixtureY' },
+      ],
+    }
+    const manifest = buildManifest({ parsedPlan: plan, objectsToCreate: objects, envBuildIdentity: {}, policy: {}, contractVersion: 2 })
+    const check = manifest.checks.find((c) => c.dimension === 'metric-type' && c.value === 'Big Decimal')
+    expect(check.fixture_name).toBe('FixtureX')
+  })
 })

@@ -6,6 +6,7 @@ import {
   isCoverageContractV2,
   generateCoverageExecutionManifest,
 } from '../../lib/runStage.mjs'
+import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 
 // v2 fixture: one scenario declaring Applies to: (authoring + consumption) and
 // Iterates: metric-data-type = Date; String — the exact grammar Task 1/2 produce.
@@ -96,6 +97,42 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
 
     expect(second.content_hash).toBe(first.content_hash)
     expect(readFileSync(manifestPath, 'utf8')).toBe(firstOnDisk)
+  })
+
+  // Review fix 1/2: the persisted manifest must contain ONLY the frozen,
+  // content-hash-sealed fields — no unsealed `carried_results` top-level key —
+  // so a downstream re-hash of the on-disk file reproduces the same content_hash,
+  // and the fresh-write vs cache-hit return values are the same normalized shape.
+  it('persists a manifest whose content_hash round-trips through freezeManifest, with no carried_results key on disk', async () => {
+    seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+
+    await generateCoverageExecutionManifest(runDir)
+
+    const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+    const onDisk = JSON.parse(readFileSync(manifestPath, 'utf8'))
+
+    expect(onDisk.carried_results).toBeUndefined()
+    const rehashed = freezeManifest(onDisk)
+    expect(rehashed.content_hash).toBe(onDisk.content_hash)
+  })
+
+  it('does not write a carried_results.json sibling file when there are no carried results', async () => {
+    seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+
+    await generateCoverageExecutionManifest(runDir)
+
+    expect(existsSync(join(runDir, 'carried_results.json'))).toBe(false)
+  })
+
+  it('returns the same normalized shape (no carried_results key) whether freshly written or read from the on-disk cache', async () => {
+    seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+
+    const first = await generateCoverageExecutionManifest(runDir)
+    const second = await generateCoverageExecutionManifest(runDir)
+
+    expect(first.carried_results).toBeUndefined()
+    expect(second.carried_results).toBeUndefined()
+    expect(first).toEqual(second)
   })
 
   it('gates on validateFixtureCoverage: throws when a declared Iterates: value has no binding', async () => {

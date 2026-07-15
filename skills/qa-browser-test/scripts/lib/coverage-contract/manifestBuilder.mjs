@@ -11,8 +11,12 @@ import { selectMasterMode } from './masterMode.mjs'
 import { buildSecondaryGroups } from './fixtureGroups.mjs'
 import { buildTypedDependencies } from './typedDependencies.mjs'
 
+// Unambiguous joiner: dimension VALUES can legitimately contain spaces (e.g. a
+// metric value "Big Decimal"), so a naive `${a} ${b} ${c}` join can collide two
+// distinct tuples onto the same string. JSON.stringify of the tuple array is
+// injective over its inputs — no separator character can appear unescaped.
 function fixtureKey(sourceId, dimension, value) {
-  return `${sourceId} ${dimension} ${value}`
+  return JSON.stringify([sourceId, dimension, value])
 }
 
 function buildBindingLookup(bindings) {
@@ -26,7 +30,7 @@ function collectMembers(scenario) {
     (iter.values || []).map((value) => ({ dimension: iter.dimension, value })))
 
   const { members, warnings } = declared.reduce((acc, member) => {
-    const key = `${member.dimension} ${member.value}`
+    const key = JSON.stringify([member.dimension, member.value])
     if (acc.seen.has(key)) {
       const warning = { kind: 'duplicate_declaration', source_scenario_id: scenario.id, dimension: member.dimension, value: member.value }
       return { ...acc, warnings: [...acc.warnings, warning] }

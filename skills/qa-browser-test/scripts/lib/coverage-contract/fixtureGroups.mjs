@@ -27,8 +27,11 @@ function priorityRank(priority) {
   return match ? Number(match[1]) : Number.POSITIVE_INFINITY
 }
 
+// Unambiguous joiner: surface/mode values can legitimately contain spaces, so a
+// naive `${a} ${b} ${c}` join can collide two distinct triples onto the same
+// string (see manifestBuilder.mjs's fixtureKey for the same class of bug).
 function groupKey(unit, fixture) {
-  return `${unit.surface} ${unit.mode} ${fixture ?? ''}`
+  return JSON.stringify([unit.surface, unit.mode, fixture ?? null])
 }
 
 function sortByPriorityThenOrder(members) {

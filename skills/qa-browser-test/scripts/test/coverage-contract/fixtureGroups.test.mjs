@@ -98,4 +98,23 @@ describe('buildSecondaryGroups', () => {
   it('returns an empty array for no units', () => {
     expect(buildSecondaryGroups([], BINDINGS, {})).toEqual([])
   })
+
+  // Review fix 3: groupKey space-joined `${surface} ${mode} ${fixture}`. A surface
+  // or mode value can legitimately contain a space, so two genuinely distinct
+  // (surface, mode, fixture) triples can stringify to the same key and silently
+  // merge into one group.
+  it('does not merge two distinct (surface, mode, fixture) groups when surface/mode values contain the space joiner character', () => {
+    const bindings = [
+      { source_scenario_id: 's1', dimension: 'd1', value: 'v1', fixture_name: 'F' },
+      { source_scenario_id: 's2', dimension: 'd2', value: 'v2', fixture_name: 'F' },
+    ]
+    // 'Library Report' + ' ' + 'A' + ' ' + 'F' === 'Library' + ' ' + 'Report A' + ' ' + 'F'
+    // under a naive space-joined key — these must NOT collapse into one group.
+    const units = [
+      { unitId: 'u1', sourceScenarioId: 's1', surface: 'Library Report', mode: 'A', priority: 'P1', dimension: 'd1', value: 'v1', checkId: 'check-1' },
+      { unitId: 'u2', sourceScenarioId: 's2', surface: 'Library', mode: 'Report A', priority: 'P1', dimension: 'd2', value: 'v2', checkId: 'check-2' },
+    ]
+    const groups = buildSecondaryGroups(units, bindings, {})
+    expect(groups).toHaveLength(2)
+  })
 })
