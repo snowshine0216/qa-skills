@@ -21,12 +21,12 @@ Legend: ⬜ pending · ▶️ in progress · ✅ done · ⏭️ pre-completed/sk
 | T1  | Shared grammar + structured diagnostics (`planGrammar.mjs`) | ✅ ce5050f9..545c6452 |
 | T2  | Stage-2 fixture coverage + exact bindings | ✅ ad3ef26f..954b995c |
 | T3  | Immutable coverage execution manifest (`coverage-contract/`) | ✅ f0b6d085..44b941e2 |
-| T4  | v2 Markdown projection + parser compatibility | ✅ 45ddfaf2 |
-| T5  | Deterministic plan gate + qualitative review | ⬜ |
-| T6  | Check journal, evidence, result schema | ⬜ |
-| T7  | Scheduler: artifact readiness, parity batching, expansion | ⬜ |
-| T8  | Three-level progress + final reporting | ⬜ |
-| T9  | Agent mirrors, SKILL.md, glossary, operator UX | ⬜ |
+| T4  | v2 Markdown projection + parser compatibility | ✅ 45ddfaf2..bbd827ea |
+| T5  | Deterministic plan gate + qualitative review | ✅ b3d84651 (Opus review, no fixes) |
+| T6  | Check journal, evidence, result schema | ✅ 3550cf33 (Opus review, no fixes) |
+| T7  | Scheduler: artifact readiness, parity batching, expansion | ✅ 3903a385 (Opus review, no fixes; carry-forward gap noted) |
+| T8  | Three-level progress + final reporting | ✅ 0302799e (Opus review, no fixes; carry-forward gap noted) |
+| T9  | Agent mirrors, SKILL.md, glossary, operator UX | ✅ 2e99c213..122ecce1 |
 | T10 | End-to-end fixtures + real-plan smoke (BCIN-8337 / BCIN-8171) | ⬜ |
 
 ## Log
