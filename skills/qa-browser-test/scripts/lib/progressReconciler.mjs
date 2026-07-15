@@ -4,7 +4,7 @@
 
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox } from './progressMdWriter.mjs'
+import { updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox, updateCheckBoxById } from './progressMdWriter.mjs'
 import { SID_LINE_PATTERN } from './parseTestProgress.mjs'
 
 // Fresh `/gm` variant of the parser's SID matcher so counting matches what the
@@ -98,4 +98,32 @@ export async function reconcileProgress(runDir) {
 
   await writeFile(progressPath, md, 'utf8')
   return { scenariosUpdated, counts }
+}
+
+// ── Task 4 — v2 check reconciliation by check_id (coverage-contract v2) ────
+//
+// Reconciles a v2 test_progress.md's `**Checks:**` checkboxes from a journal
+// of check results, by content (check_id) — NEVER by position (first-N). The
+// actual check-result journal file/schema is Task 6's concern (see runStage.mjs
+// "No check journal exists yet at the Stage-3 boundary (Task 6 owns it)"); this
+// function only owns the reconcile-by-id operation itself, so Task 6 can drive
+// it from whatever journal shape it produces, as long as each entry carries
+// `{ check_id, status }`.
+
+/**
+ * Pure: reconcile every `{ check_id, status }` entry in `checkResults` against
+ * `md`, ticking exactly the one `**Checks:**` line each entry's check_id
+ * names (via updateCheckBoxById). Entries for a check_id not present in `md`
+ * are silently skipped (matches updateCheckBoxById's own no-op contract) —
+ * never falls back to ticking by position.
+ *
+ * @param {string} md
+ * @param {Array<{check_id: string, status: 'pass'|'fail'|'blocked'}>} [checkResults]
+ * @returns {string}
+ */
+export function reconcileChecksById(md, checkResults) {
+  return (checkResults || []).reduce(
+    (acc, result) => updateCheckBoxById(acc, result.check_id, result.status),
+    md,
+  )
 }

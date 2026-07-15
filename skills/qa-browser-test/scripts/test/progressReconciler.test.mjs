@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { reconcileProgress } from '../lib/progressReconciler.mjs'
+import { reconcileProgress, reconcileChecksById } from '../lib/progressReconciler.mjs'
 
 describe('reconcileProgress', () => {
   it('scans scenario_result_*.json and updates checkboxes + Status Summary in test_progress.md', async () => {
@@ -288,5 +288,68 @@ describe('reconcileProgress — mixed sid/non-sid anchor counting', () => {
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
+  })
+})
+
+// ── Task 4 — reconcileChecksById (coverage-contract v2) ─────────────────────
+//
+// v2 checks reconcile by check_id from a journal of check results — NEVER by
+// position (first-N boxes). This is the property test: a journal whose entries
+// are supplied out of document order, and covering only a subset of the
+// document's checks, must still tick exactly the right lines.
+
+describe('reconcileChecksById', () => {
+  const V2_MD = `### scenario-04--Library-Report--authoring — Title (Library-Report/authoring)
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** F
+
+**Checks:**
+- [ ] \`check-A\` d = v1
+- [ ] \`check-B\` d = v2
+- [ ] \`check-C\` d = v3
+`
+
+  it('ticks checks by check_id regardless of journal order — proves it is NOT first-N positional', () => {
+    // Journal lists check-C first and check-A second — the FIRST TWO document
+    // positions are check-A and check-B. A first-N implementation would tick
+    // check-A and check-B; a check_id implementation ticks check-C and check-A.
+    const journal = [
+      { check_id: 'check-C', status: 'pass' },
+      { check_id: 'check-A', status: 'fail' },
+    ]
+    const out = reconcileChecksById(V2_MD, journal)
+    expect(out).toContain('- [x] `check-C` d = v3')
+    expect(out).toContain('- [!] `check-A` d = v1')
+    // check-B was never in the journal — must remain untouched (pending).
+    expect(out).toContain('- [ ] `check-B` d = v2')
+  })
+
+  it('a journal entry for an unknown check_id is a no-op (never falls back to positional ticking)', () => {
+    const out = reconcileChecksById(V2_MD, [{ check_id: 'nonexistent', status: 'pass' }])
+    expect(out).toBe(V2_MD)
+  })
+
+  it('an empty journal is a no-op', () => {
+    expect(reconcileChecksById(V2_MD, [])).toBe(V2_MD)
+    expect(reconcileChecksById(V2_MD, undefined)).toBe(V2_MD)
+  })
+
+  it('maps journal status pass/fail/blocked to the same glyphs as updateCheckBoxById', () => {
+    const out = reconcileChecksById(V2_MD, [
+      { check_id: 'check-A', status: 'pass' },
+      { check_id: 'check-B', status: 'fail' },
+      { check_id: 'check-C', status: 'blocked' },
+    ])
+    expect(out).toContain('- [x] `check-A` d = v1')
+    expect(out).toContain('- [!] `check-B` d = v2')
+    expect(out).toContain('- [~] `check-C` d = v3')
+  })
+
+  it('is idempotent — reconciling the same journal twice yields the same output', () => {
+    const journal = [{ check_id: 'check-A', status: 'pass' }, { check_id: 'check-B', status: 'blocked' }]
+    const once = reconcileChecksById(V2_MD, journal)
+    const twice = reconcileChecksById(once, journal)
+    expect(twice).toBe(once)
   })
 })

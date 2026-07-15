@@ -13,6 +13,7 @@ import {
   updateStatusSummary,
   hasNonPendingStepBox,
   updateMatrixObjectRow,
+  updateCheckBoxById,
 } from '../lib/progressMdWriter.mjs'
 
 // Fixture: a representative test_progress.md produced by the qa-test-planner
@@ -290,6 +291,79 @@ describe('hasNonPendingStepBox', () => {
       '',
     ].join('\n')
     expect(hasNonPendingStepBox(md, 'scenario-01')).toBe(false)
+  })
+})
+
+// ── Task 4 — updateCheckBoxById (coverage-contract v2) ──────────────────────
+
+describe('updateCheckBoxById', () => {
+  const V2_MD = `### scenario-04--Library-Report--authoring — Title (Library-Report/authoring)
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** QA-MetricType-Report
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Navigate to QA-MetricType-Report
+
+**Checks:**
+- [ ] \`aaa111\` metric-data-type = Date (fixture: QA-MetricType-Report)
+- [ ] \`bbb222\` metric-data-type = String (fixture: QA-MetricType-Report)
+- [ ] \`ccc333\` metric-data-type = Char (fixture: QA-MetricType-Report)
+`
+
+  it('ticks only the line carrying the given check_id, leaving siblings [ ]', () => {
+    const out = updateCheckBoxById(V2_MD, 'bbb222', 'pass')
+    expect(out).toContain('- [x] `bbb222` metric-data-type = String (fixture: QA-MetricType-Report)')
+    expect(out).toContain('- [ ] `aaa111` metric-data-type = Date (fixture: QA-MetricType-Report)')
+    expect(out).toContain('- [ ] `ccc333` metric-data-type = Char (fixture: QA-MetricType-Report)')
+  })
+
+  it('maps fail -> [!] and blocked -> [~]', () => {
+    const failed = updateCheckBoxById(V2_MD, 'aaa111', 'fail')
+    expect(failed).toContain('- [!] `aaa111`')
+    const blocked = updateCheckBoxById(V2_MD, 'ccc333', 'blocked')
+    expect(blocked).toContain('- [~] `ccc333`')
+  })
+
+  it('is a no-op when the check_id is not present', () => {
+    const out = updateCheckBoxById(V2_MD, 'nonexistent', 'pass')
+    expect(out).toBe(V2_MD)
+  })
+
+  it('does not tick a sibling check whose id is a substring/prefix of the target id', () => {
+    const md = `**Checks:**
+- [ ] \`abc\` d = v1
+- [ ] \`abcdef\` d = v2
+`
+    const out = updateCheckBoxById(md, 'abc', 'pass')
+    expect(out).toContain('- [x] `abc` d = v1')
+    expect(out).toContain('- [ ] `abcdef` d = v2')
+  })
+
+  it('is idempotent (calling twice with the same status gives the same result)', () => {
+    const once = updateCheckBoxById(V2_MD, 'aaa111', 'pass')
+    const twice = updateCheckBoxById(once, 'aaa111', 'pass')
+    expect(twice).toBe(once)
+  })
+
+  it('does not touch any other scenario block when check_ids happen to be unique across the document', () => {
+    const two = V2_MD + `
+### scenario-04--Library-Report--consumption — Title (Library-Report/consumption)
+**Status:** ⏳ Pending
+**Coverage depth:** secondary
+**Fixture:** QA-MetricType-Report
+**Depends on:** scenario-04--Library-Report--authoring (requires_artifact)
+
+**Setup:**
+1. [ ] Open for consumption
+
+**Checks:**
+- [ ] \`ddd444\` metric-data-type = Date (fixture: QA-MetricType-Report)
+`
+    const out = updateCheckBoxById(two, 'ddd444', 'pass')
+    expect(out).toContain('- [x] `ddd444` metric-data-type = Date (fixture: QA-MetricType-Report)')
+    expect(out).toContain('- [ ] `aaa111` metric-data-type = Date (fixture: QA-MetricType-Report)')
   })
 })
 
