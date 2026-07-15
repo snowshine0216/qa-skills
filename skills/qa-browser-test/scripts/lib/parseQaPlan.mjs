@@ -33,7 +33,7 @@
 // per-value executions) is a documented CONSUMER responsibility, NOT implemented here.
 
 import { parseCommonSetup } from './commonSetup.mjs'
-import { parseIteratesLine, parseMatrixLine } from './planGrammar.mjs'
+import { parseIteratesLine, parseMatrixLine, APPLIES_TO_RE, ITERATES_RE } from './planGrammar.mjs'
 
 // Position-agnostic: matches a <P#> tag (any digit count, so <P0> is included) either
 // LEADING or TRAILING the text, capturing the digits in whichever alternative matched.
@@ -64,9 +64,6 @@ function extractPriority(text) {
   }
   return { title: text.trim(), priority: 'P2' }
 }
-
-const APPLIES_TO_RE = /^Applies to:\s*/
-const ITERATES_RE = /^Iterates:\s*/
 
 // Pure: index of the most recently emitted step strictly shallower than `level`.
 // In the preorder-traversed step region this is a leaf's enclosing action; -1 if none.

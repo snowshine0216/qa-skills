@@ -9,8 +9,13 @@
 // (formerly module-private, lines 72-98) — behavior is byte-identical; see the
 // parseQaPlan regression suite for proof.
 
-const APPLIES_TO_RE = /^Applies to:\s*/
-const ITERATES_RE = /^Iterates:\s*/
+// Exported: the two declaration-line anchors are the single source of truth —
+// parseQaPlan.mjs imports these rather than redefining its own copies, so the
+// two modules can never drift apart. Neither carries the "g" flag, so a shared
+// instance is safe to reuse across repeated .test()/.replace() calls (no
+// mutable lastIndex state to worry about).
+export const APPLIES_TO_RE = /^Applies to:\s*/
+export const ITERATES_RE = /^Iterates:\s*/
 const BULLET_LINE_RE = /^\s*[-*]\s+(.*)$/
 
 // Pure: parse "Library-Report/authoring; X/consumption" into [{surface, mode}].

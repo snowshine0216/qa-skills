@@ -133,6 +133,31 @@ describe('collectDeclarationDiagnostics', () => {
     }])
   })
 
+  it('emits multiple diagnostic kinds for one line that is malformed, empty-member, and a duplicate tuple', () => {
+    // Trailing ";" is the stray-member trigger (a bare "Library-Report; Library-Report"
+    // has no empty raw part — hasEmptyMember needs an actual blank segment). Both tuples
+    // also lack "/" (malformed_matrix) and collide on the same surface/mode key
+    // (duplicate_matrix_tuple), so this single line locks in all three diagnostic kinds
+    // co-occurring for one line — the multi-kind-per-line contract Tasks 2/3/5 rely on.
+    const plan = [
+      'Plan',
+      '- Category',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Applies to: Library-Report; Library-Report;',
+      '            - Step',
+      '                - Result',
+    ].join('\n')
+
+    const diagnostics = collectDeclarationDiagnostics(plan)
+    const text = 'Applies to: Library-Report; Library-Report;'
+    expect(diagnostics).toEqual([
+      { line: 5, kind: 'malformed_matrix', text },
+      { line: 5, kind: 'empty_member', text },
+      { line: 5, kind: 'duplicate_matrix_tuple', text },
+    ])
+  })
+
   it('returns [] for a plan with no declaration lines', () => {
     const plan = [
       'Plan',
