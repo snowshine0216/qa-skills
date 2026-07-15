@@ -45,9 +45,9 @@ import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } 
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
-import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, readEvents } from './eventsLogger.mjs'
+import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from './eventsLogger.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
-import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from './unitContainer.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
 import { normalizeSeed } from './seedNormalizer.mjs'
 import { buildAuditReport } from './auditReportBuilder.mjs'
@@ -58,6 +58,9 @@ import { buildManifest } from './coverage-contract/manifestBuilder.mjs'
 import { freezeManifest, carryForwardResults } from './coverage-contract/manifestFreeze.mjs'
 import { validateProjection } from './coverage-contract/coverageValidator.mjs'
 import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from './reviewExhaustion.mjs'
+import { isUnitBlockedBySetup } from './coverage-contract/checkJournal.mjs'
+import { isUnitEligible, activateAfterFailure, isCheckTerminal } from './coverage-contract/scheduler.mjs'
+import { computeScratchFingerprint, producedArtifact } from './coverage-contract/scratchLifecycle.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -687,6 +690,106 @@ export async function generateCoverageExecutionManifest(runDir) {
     await writeJson(join(runDir, 'carried_results.json'), carried)
   }
   return frozen
+}
+
+// ── Task 7 — typed-dependency scheduler wiring (ADR 0024 decisions 6-7, plan D6) ────
+//
+// Pure: project the frozen manifest's raw `dependencies[]` (Task 3, `{from, to, type}`)
+// into the enriched per-unit view coverage-contract/scheduler.mjs's isUnitEligible
+// expects — one dependency edge per producer targeting `unitId`, each carrying the
+// fixture/env-build/contract fields scratchLifecycle.computeScratchFingerprint needs to
+// recompute the SAME expected fingerprint an `artifact_ready` event was stamped with.
+// `fixtureName` comes from the PRODUCER unit's own manifest checks (an authoring unit's
+// checks all share its fixture binding) — never from the consumer's.
+function buildDependencyView(manifest, unitId) {
+  const deps = (manifest.dependencies || []).filter((d) => d.to === unitId)
+  return {
+    id: unitId,
+    dependencies: deps.map((d) => ({
+      ...d,
+      fixtureName: (manifest.checks || []).find((c) => c.unit_id === d.from)?.fixture_name ?? null,
+      envBuildIdentity: manifest.env_build_identity ?? null,
+      contractVersion: manifest.coverage_contract_version ?? null,
+    })),
+  }
+}
+
+// I/O: typed-dependency eligibility for one unit, reading the frozen manifest + events
+// log straight off disk. This is the SAME composition runExecution's live `isUnblocked`
+// gate below uses — exposed as its own export so it is independently testable against a
+// temp run dir (see runStageArtifactReady.test.mjs) without driving the whole execution
+// stage. A missing manifest (v1 run) or a unit with no typed dependencies is always
+// eligible — isUnitEligible already returns true for an empty dependency list.
+export async function isUnitEligibleInRun(runDir, unitId, statusById) {
+  const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
+  if (!manifest) return true
+  const events = await readEvents(runDir)
+  return isUnitEligible(buildDependencyView(manifest, unitId), statusById, events)
+}
+
+// I/O: for each of `unitId`'s manifest checks whose journal history has run out of retry
+// budget (isCheckTerminal, with the EXPLICIT MAX_SPAWN_ATTEMPTS cap — never the
+// retryClassifier default of Infinity), compute the failure-triggered activation set
+// (scheduler.activateAfterFailure) and persist it as a `checks_activated` event. Never
+// throws on a missing/empty journal — a v2 unit whose executor has not yet journaled any
+// checks simply activates nothing this pass.
+async function emitExpansionForTerminalFailures(runDir, manifest, unitId, journal) {
+  const unitChecks = (manifest.checks || []).filter((c) => c.unit_id === unitId)
+  for (const check of unitChecks) {
+    const checkEvents = journal.filter((e) => e.check_id === check.check_id)
+    if (!isCheckTerminal({ checkEvents, maxSpawnAttempts: MAX_SPAWN_ATTEMPTS })) continue
+    const latestStatus = checkEvents[checkEvents.length - 1].status
+    const activated = activateAfterFailure(manifest, { check_id: check.check_id, status: latestStatus })
+    if (activated.length === 0) continue
+    await appendChecksActivatedEvent(runDir, {
+      stage: 'execution', attempt: 1, trigger_check_id: check.check_id,
+      activated_check_ids: activated, timestamp: nowIso(),
+    })
+  }
+}
+
+// I/O: is EVERY v2 browser execution unit setup-blocked right now (checkJournal.
+// isUnitBlockedBySetup)? Reads each unit's journal directly off disk — deliberately NOT
+// scoped to units that already have a result.json this round, because a unit whose
+// executor crashed mid-run (journaled a setup fail/blocked event via markCheckCli but
+// never reached a final result.json) must still stop being offered further dispatch:
+// "a setup failure genuinely blocks sibling checks in the same unit" (Task 6 watch-item —
+// previously nothing but a CLI printer read isUnitBlockedBySetup). A v1 unit or a v2 unit
+// with no journal yet defaults to an empty journal, i.e. not blocked.
+async function computeSetupBlockedUnits(runDir, manifest) {
+  const unitIds = (manifest.execution_units || []).filter((u) => u.kind === 'browser').map((u) => u.id)
+  const blocked = new Map()
+  for (const unitId of unitIds) {
+    const journal = await readJson(unitCheckJournalPath(scenarioContainerDir(runDir, unitId)), [])
+    blocked.set(unitId, isUnitBlockedBySetup(journal))
+  }
+  return blocked
+}
+
+// I/O: the coverage-contract v2 per-unit edge of runExecution's result-processing loop
+// (Task 7). Reads this unit's check journal (absent for a v1 unit or a v2 unit the
+// executor has not journaled into yet — both default to `[]`, a no-op pass) and:
+//   1. emits `artifact_ready` once a PRODUCER unit's save completed (scratchLifecycle.
+//      producedArtifact), even when a later value check failed (ADR 0024 decision 7);
+//   2. emits `checks_activated` for any check whose retries are exhausted (ADR decision 6).
+// Setup-blocking is a SEPARATE, broader pass (computeSetupBlockedUnits) — see there for why.
+async function applyV2SchedulerSideEffects({ runDir, manifest, containerDir, unitId, resolvedStatus }) {
+  const journal = await readJson(unitCheckJournalPath(containerDir), [])
+
+  const isProducer = (manifest.dependencies || []).some((d) => d.from === unitId)
+  if (isProducer && producedArtifact(resolvedStatus)) {
+    const fixtureName = (manifest.checks || []).find((c) => c.unit_id === unitId)?.fixture_name ?? null
+    const scratchFingerprint = computeScratchFingerprint({
+      unitId, fixtureName,
+      envBuildIdentity: manifest.env_build_identity ?? null,
+      contractVersion: manifest.coverage_contract_version ?? null,
+    })
+    await appendArtifactReadyEvent(runDir, {
+      stage: 'execution', attempt: 1, unit_id: unitId, scratch_fingerprint: scratchFingerprint, timestamp: nowIso(),
+    })
+  }
+
+  await emitExpansionForTerminalFailures(runDir, manifest, unitId, journal)
 }
 
 async function runTestPlan(state, opts) {
@@ -1449,6 +1552,13 @@ async function runExecution(state, opts) {
 
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
+  // Task 7 (coverage-contract v2): the frozen manifest, when present, drives typed-
+  // dependency eligibility + artifact-ready emission + failure-triggered expansion below.
+  // `null` for every v1 run (no coverage_execution_manifest.json) — every v2 branch this
+  // introduces is gated behind `coverageManifest` being truthy, so v1 dispatch is
+  // byte-for-byte unchanged.
+  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
+
   // Consume any completed scenario results (from prior subagent runs).
   // Per-unit rework: reconcileFromDisk now runs first and may have already promoted
   // the scenario status from pending → pass/fail/blocked. We still need to walk the
@@ -1548,6 +1658,15 @@ async function runExecution(state, opts) {
         pending: counts.pending,
       })
     }
+
+    // Task 7 (coverage-contract v2): typed-dependency side effects for this unit's
+    // just-processed result — no-op entirely for v1 runs (coverageManifest is null).
+    if (coverageManifest) {
+      await applyV2SchedulerSideEffects({
+        runDir: opts.runDir, manifest: coverageManifest, containerDir,
+        unitId: scenario.id, resolvedStatus,
+      })
+    }
   }
 
   const completedScenariosSoFar = updatedTask.scenarios.filter(
@@ -1622,9 +1741,27 @@ async function runExecution(state, opts) {
   // A scenario can run NOW iff its dependencies are satisfied. Because a scenario only becomes
   // unblocked once its deps have passed, no two scenarios in one batch depend on each other —
   // so a parallel batch is always safe to dispatch concurrently.
+  //
+  // Task 7 (coverage-contract v2): a v2 run (coverageManifest present) ALWAYS uses typed-
+  // dependency eligibility instead of the legacy `depends_on`-pass-only gate — never only
+  // when `dependencies` happens to be non-empty. A v2 unit's own `depends_on` field (as
+  // parsed from test_progress.md's `**Depends on:**` line) is a descriptive STRING, not
+  // the array `.every()` expects; falling through to the legacy branch for a v2 unit with
+  // zero typed edges would crash on `.every is not a function`, not just under-gate.
+  // `isUnitEligible` already treats "no dependencies target this unit" as eligible, so
+  // this is a strict superset of the old behavior for v2, and byte-identical for v1
+  // (coverageManifest is null on every v1 run — no manifest file is ever generated).
+  // Setup-blocking (`!setupBlockedByUnit.get(s.id)`) closes the OTHER Task 6 watch-item:
+  // a unit whose shared setup check journaled fail/blocked stops being offered further
+  // dispatch for its remaining checks, exactly like isUnitBlockedBySetup documents.
+  // computeSetupBlockedUnits reads every v2 unit's journal directly (not just ones with a
+  // result.json this round), so a crashed-mid-run unit is caught too.
+  const setupBlockedByUnit = coverageManifest ? await computeSetupBlockedUnits(opts.runDir, coverageManifest) : new Map()
   const isUnblocked = matrixModel
     ? (s) => isScenarioUnblockedFn(s, passedSet, matrixModel, matrixScenarios)
-    : (s) => (s.depends_on || []).every((dep) => statusById.get(dep) === 'pass')
+    : coverageManifest
+      ? (s) => !setupBlockedByUnit.get(s.id) && isUnitEligible(buildDependencyView(coverageManifest, s.id), statusById, eventsForRetry)
+      : (s) => (s.depends_on || []).every((dep) => statusById.get(dep) === 'pass')
 
   let selected
   if (laneCount > 1) {

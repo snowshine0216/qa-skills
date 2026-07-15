@@ -15,6 +15,7 @@ import {
 import { parseTestProgress } from '../lib/parseTestProgress.mjs'
 import { attemptResultPath, attemptScreenshotsDir } from '../lib/unitContainer.mjs'
 import { deriveLaneSessionName } from '../lib/sessionName.mjs'
+import { batchSecondaryCanaries } from '../lib/coverage-contract/scheduler.mjs'
 
 const __scenarioDir = _dirname(_ftu(import.meta.url))
 
@@ -596,5 +597,59 @@ describe('buildScenarioBatchManifest — multi-lane Stage 6 manifest', () => {
   it('handles an empty entry list', () => {
     const m = buildScenarioBatchManifest('/runs/r', [], { laneCount: 2, laneSessions })
     expect(m.requests).toEqual([])
+  })
+})
+
+// ── Task 7 — buildScenarioBatchManifest groups compatible secondary canaries by fixture
+// group WITHOUT merging their individual identities (ADR 0024 decision 2/6, plan D6).
+describe('buildScenarioBatchManifest — canary-wave batching (Task 7)', () => {
+  const laneSessions = [
+    deriveLaneSessionName('/runs/r', 1),
+    deriveLaneSessionName('/runs/r', 2),
+    deriveLaneSessionName('/runs/r', 3),
+  ]
+  // Three secondary canaries, three distinct fixture groups (surface/mode/fixture all
+  // differ) — batchSecondaryCanaries assigns each its own wave/lane below.
+  const canaryScenarios = [
+    { id: 'scenario-01--Library-Report--consumption', title: 'canary A', priority: 'P2' },
+    { id: 'scenario-01--Workstation-Report--consumption', title: 'canary B', priority: 'P2' },
+    { id: 'scenario-01--iOS-Dashboard--consumption', title: 'canary C', priority: 'P2' },
+  ]
+  const groups = [
+    { unitId: canaryScenarios[0].id, checkId: 'chk-a', surface: 'Library-Report', mode: 'consumption', fixture: 'F1' },
+    { unitId: canaryScenarios[1].id, checkId: 'chk-b', surface: 'Workstation-Report', mode: 'consumption', fixture: 'F2' },
+    { unitId: canaryScenarios[2].id, checkId: 'chk-c', surface: 'iOS-Dashboard', mode: 'consumption', fixture: 'F3' },
+  ]
+  const canaryWaves = batchSecondaryCanaries(groups, 5)
+  const entries = canaryScenarios.map((scenario, i) => ({
+    scenario, prompt: `PROMPT-${i}`, laneSession: laneSessions[0], generation: 1,
+  }))
+
+  it('never exceeds the lane cap even though there are 3 distinct fixture groups', () => {
+    expect(canaryWaves.length).toBeLessThanOrEqual(5)
+    expect(canaryWaves.length).toBe(3)
+  })
+
+  it('emits one distinct request PER canary — batching schedules, it never merges identity', () => {
+    const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 3, laneSessions, canaryWaves })
+    expect(m.requests).toHaveLength(3)
+    expect(m.requests.map((r) => r.scenario_id)).toEqual(canaryScenarios.map((s) => s.id))
+    // Each request keeps its own fenced output_file/generation — never shared/collapsed.
+    const outputFiles = new Set(m.requests.map((r) => r.openclaw.args.output_file))
+    expect(outputFiles.size).toBe(3)
+  })
+
+  it('assigns each canary the lane session of the wave batchSecondaryCanaries put it in', () => {
+    const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 3, laneSessions, canaryWaves })
+    m.requests.forEach((req) => {
+      const wave = canaryWaves.find((w) => w.canaries.some((c) => c.unitId === req.scenario_id))
+      expect(req.lane_session).toBe(laneSessions[wave.lane])
+      expect(req.openclaw.env.QA_BROWSER_PW_SESSION).toBe(laneSessions[wave.lane])
+    })
+  })
+
+  it('is byte-identical to the pre-Task-7 shape when canaryWaves is omitted (additive-safety)', () => {
+    const withoutWaves = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 3, laneSessions })
+    expect(withoutWaves.requests.every((r) => r.lane_session === laneSessions[0])).toBe(true)
   })
 })

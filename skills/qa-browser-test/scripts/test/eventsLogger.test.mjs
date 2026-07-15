@@ -203,3 +203,71 @@ describe('eventsLogger — object_start / object_end / spawn (per-unit rework)',
     expect(events.map(e => e.unit_id)).toEqual(['QA-Foo', 'QA-Bar'])
   })
 })
+
+// ── Task 7 — artifact_ready / checks_activated (coverage-contract v2 scheduler) ─────
+import { appendArtifactReadyEvent, appendChecksActivatedEvent } from '../lib/eventsLogger.mjs'
+
+describe('appendArtifactReadyEvent — typed-dependency artifact readiness with a scratch fingerprint', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-artifact-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('records kind:artifact_ready with unit_id + scratch_fingerprint, id keyed on unit_id', async () => {
+    await appendArtifactReadyEvent(runDir, {
+      stage: 'execution', attempt: 1, unit_id: 'scenario-04--Library-Report--authoring',
+      scratch_fingerprint: 'abc123', timestamp: '2026-07-15T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'artifact_ready', stage: 'execution', attempt: 1,
+      id: 'scenario-04--Library-Report--authoring',
+      unit_id: 'scenario-04--Library-Report--authoring',
+      scratch_fingerprint: 'abc123', timestamp: '2026-07-15T00:00:00.000Z',
+    })
+  })
+
+  it('dedupes a repeated emission for the same (stage, attempt, unit_id) — idempotent across resumes', async () => {
+    await appendArtifactReadyEvent(runDir, { stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't0' })
+    await appendArtifactReadyEvent(runDir, { stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('t0')
+  })
+
+  it('two different producer units both append independently — never merged', async () => {
+    await appendArtifactReadyEvent(runDir, { stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't0' })
+    await appendArtifactReadyEvent(runDir, { stage: 'execution', attempt: 1, unit_id: 'u2', scratch_fingerprint: 'fp2', timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map((e) => e.unit_id)).toEqual(['u1', 'u2'])
+  })
+})
+
+describe('appendChecksActivatedEvent — failure-triggered expansion signal', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-activated-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('records kind:checks_activated with the trigger check + activated check ids', async () => {
+    await appendChecksActivatedEvent(runDir, {
+      stage: 'execution', attempt: 1, trigger_check_id: 'secondary-canary',
+      activated_check_ids: ['c1', 'c2'], timestamp: '2026-07-15T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'checks_activated', stage: 'execution', attempt: 1,
+      id: 'secondary-canary',
+      trigger_check_id: 'secondary-canary', activated_check_ids: ['c1', 'c2'],
+      timestamp: '2026-07-15T00:00:00.000Z',
+    })
+  })
+
+  it('dedupes a repeated emission for the same trigger check', async () => {
+    await appendChecksActivatedEvent(runDir, { stage: 'execution', attempt: 1, trigger_check_id: 'c1', activated_check_ids: ['c2'], timestamp: 't0' })
+    await appendChecksActivatedEvent(runDir, { stage: 'execution', attempt: 1, trigger_check_id: 'c1', activated_check_ids: ['c2'], timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+  })
+})

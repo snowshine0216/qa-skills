@@ -328,6 +328,22 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   }
 }
 
+// Pure: which lane session should this entry dispatch on? Task 7 (coverage-contract v2,
+// ADR 0024 decision 2/6): when the caller supplies `canaryWaves` (scheduler.mjs's
+// batchSecondaryCanaries output — compatible secondary canaries grouped by fixture-group
+// parity into <= laneCount waves), every canary in the SAME wave shares one lane session
+// so they run back-to-back without redundant navigation/login. This is a SCHEDULING
+// decision only — the request built for each entry below stays entirely its own (own
+// scenario_id/output_file/journal), so no canary's identity is ever merged into another's.
+// Absent `canaryWaves` (the default), this returns `entry.laneSession` unchanged —
+// byte-identical to the pre-Task-7 behavior.
+function resolveWaveLaneSession(entry, canaryWaves, laneSessions) {
+  if (!canaryWaves) return entry.laneSession
+  const wave = canaryWaves.find((w) => w.canaries.some((c) => c.unitId === entry.scenario.id))
+  if (!wave) return entry.laneSession
+  return laneSessions[wave.lane] ?? entry.laneSession
+}
+
 // Pure: build a multi-lane Stage 6 spawn manifest from an ordered list of dispatch entries.
 // Each entry is { scenario, prompt, laneSession, generation }. Reuses buildScenarioManifest
 // per entry (so the per-request output_file / screenshot_dir / pinned lane session stay
@@ -335,18 +351,21 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
 // commit hints (scenario_id / generation / parallel / lane_session) the orchestrator needs
 // to call `write-meta --parallel true --generation <gen>`. Run-level lane metadata
 // (lane_count / lane_sessions) lets the orchestrator run the Stage-5.5 lane preflight.
+// `opts.canaryWaves` (optional, Task 7) reassigns each entry's lane session by wave
+// membership — see resolveWaveLaneSession — without changing any other request field.
 export function buildScenarioBatchManifest(runDir, entries, opts = {}) {
   if (!Array.isArray(entries)) {
     throw new Error(`buildScenarioBatchManifest: entries must be an array, got ${entries === null ? 'null' : typeof entries}`)
   }
-  const { laneCount, laneSessions = [] } = opts
+  const { laneCount, laneSessions = [], canaryWaves } = opts
   const requests = entries.map((e) => {
     const gen = e.generation ?? 1
-    const single = buildScenarioManifest(runDir, e.scenario, e.prompt, { laneSession: e.laneSession, generation: gen })
+    const laneSession = resolveWaveLaneSession(e, canaryWaves, laneSessions)
+    const single = buildScenarioManifest(runDir, e.scenario, e.prompt, { laneSession, generation: gen })
     return {
       ...single.requests[0],
       scenario_id: e.scenario.id,
-      lane_session: e.laneSession,
+      lane_session: laneSession,
       generation: gen,
       parallel: true,
     }
