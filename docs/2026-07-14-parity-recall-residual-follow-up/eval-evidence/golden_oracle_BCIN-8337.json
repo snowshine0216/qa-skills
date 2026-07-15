@@ -1,0 +1,74 @@
+{
+  "size": {
+    "scenarioCount": 58,
+    "bytes": 49866
+  },
+  "recallManifestPath": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_recall_manifest.json",
+  "replayManifestPath": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_manifest.json",
+  "bundle_version": 3,
+  "recall": {
+    "total_golden_leaves": 96,
+    "deterministic_covered": 2,
+    "residual_count": 94,
+    "deterministic": 0.020833333333333332,
+    "judge": null,
+    "judge_covered": null,
+    "combined": null
+  },
+  "duplicateRate": null,
+  "perLeaf": null,
+  "deterministicCredits": [
+    {
+      "leaf": "UX design > https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=150-1553&t=sPNeMQwFGXHjvGu9-1",
+      "verdict": "covered",
+      "evidence": "| UX / Figma | https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=150-1553&t=YF5nKJMRHdacM77e-1 |",
+      "credited_by": "header-ux-evidence"
+    },
+    {
+      "leaf": "SE design > https://microstrategy.atlassian.net/wiki/spaces/~6102bba3ec92ab007082a489/pages/6441893983/Advanced+Sort+Editor+Column-Axis+Metric+Sort+Design",
+      "verdict": "covered",
+      "evidence": "| Design Document | [https://microstrategy.atlassian.net/wiki/spaces/~6102bba3ec92ab007082a489/pages/6441893983/Advanced+Sort+Editor+Column-Axis+Metric+Sort+Design](https://microstrategy.atlassian.net/wiki/spaces/~6102bba3ec92ab007082a489/pages/6441893983/Advanced+Sort+Editor+Column-Axis+Metric+Sort+Design) |",
+      "credited_by": "header-design-doc-evidence"
+    }
+  ],
+  "droppedJudgeVerdicts": null,
+  "iteratesAccounting": {
+    "iterates_lines_seen": 0,
+    "parsed": 0,
+    "rejected": []
+  },
+  "leafCountMismatch": null,
+  "calibration": {
+    "agreement": 0.75,
+    "threshold": 0.9,
+    "policy_version": "three-trial-all-pass-v1",
+    "replay_trusted": false,
+    "contract_sha256": "14d6fd5d46c3c3bec876336bd7851d7cd5d50427057b1fe62fd95013c1fe2b88",
+    "contract_valid": true,
+    "contract_errors": [],
+    "trials": [
+      {
+        "trial": 1,
+        "agreement": 0.7916666666666666,
+        "contract_sha256": "14d6fd5d46c3c3bec876336bd7851d7cd5d50427057b1fe62fd95013c1fe2b88"
+      },
+      {
+        "trial": 2,
+        "agreement": 0.75,
+        "contract_sha256": "14d6fd5d46c3c3bec876336bd7851d7cd5d50427057b1fe62fd95013c1fe2b88"
+      },
+      {
+        "trial": 3,
+        "agreement": 0.8333333333333334,
+        "contract_sha256": "14d6fd5d46c3c3bec876336bd7851d7cd5d50427057b1fe62fd95013c1fe2b88"
+      }
+    ],
+    "recall_execution_sha256": null,
+    "recall_execution_matches": null,
+    "trusted": null
+  },
+  "untrusted": null,
+  "calibrationDiagnosticPath": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_diagnostic.json",
+  "rubric_version": "v3",
+  "judge_model_id": "claude-opus-4-8"
+}

@@ -1,0 +1,104 @@
+{
+  "rubric_version": "v3",
+  "per_leaf": [
+    {
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > only metric in row > disabled, no available selection in rows",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > only metric in col > disabled, no available selection in cols",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > consolidation",
+      "verdict": "covered",
+      "evidence": "Scenario 'Attribute and row-metric enumeration is unchanged on the shared sort-editor path' — 'Open reports that exercise attribute, consolidation, and dimension sort units ... Attribute, consolidation, and dimension sort choices enumerate the same as before the change'",
+      "path_variant": true
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > dimension",
+      "verdict": "covered",
+      "evidence": "Scenario 'Attribute and row-metric enumeration is unchanged on the shared sort-editor path' — 'Open reports that exercise attribute, consolidation, and dimension sort units ... Attribute, consolidation, and dimension sort choices enumerate the same as before the change'",
+      "path_variant": true
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > multi-form",
+      "verdict": "covered",
+      "evidence": "Scenario 'Sort a multi-level column-axis attribute and by display form' — 'set Sort by to the multi-level attribute, choose the display form to sort by ... The parent-and-child attribute elements order by the chosen display form at each level'",
+      "path_variant": true
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Integer",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Big Decimal",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Sort Rows > metric data type > HTML",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Sort Rows > metric data type > DateTime",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Sort Rows > objects type > metric > derived metric",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > custom group",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Hierarchical Sort > sort on cols > enable subtotal for col's attrs > subtotal should be sorted within hierarchy",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Hierarchical Sort > using different subtotal > avg",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Xfunc > Outline > compact [S]",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Xfunc > Incremental fetch > show all criteria list only in current rendered view",
+      "verdict": "missed",
+      "evidence": ""
+    },
+    {
+      "leaf": "Platform > iOS library > check sort result",
+      "verdict": "covered",
+      "evidence": "Platform section lists 'Apple mobile devices' as a platform under test for the column-axis metric sort feature"
+    },
+    {
+      "leaf": "Platform > Android library",
+      "verdict": "covered",
+      "evidence": "Platform section lists 'Android device' as a platform under test for the column-axis metric sort feature"
+    },
+    {
+      "leaf": "Platform > workstation > new report editor",
+      "verdict": "covered",
+      "evidence": "Platform section lists 'Workstation client' as a platform under test; Reference Surface is 'Developer / Workstation Report Editor Advanced Sorting'"
+    },
+    {
+      "leaf": "Marketing Analytics > Dashboard Widgets > unrelated marketing dashboard",
+      "verdict": "missed",
+      "evidence": ""
+    }
+  ],
+  "dup_pairs": []
+}

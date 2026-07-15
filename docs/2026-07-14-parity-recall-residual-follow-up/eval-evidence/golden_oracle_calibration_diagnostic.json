@@ -1,0 +1,734 @@
+{
+  "schema_version": 1,
+  "policy_version": "three-trial-all-pass-v1",
+  "contract_sha256": "14d6fd5d46c3c3bec876336bd7851d7cd5d50427057b1fe62fd95013c1fe2b88",
+  "trials": [
+    {
+      "trial": 1,
+      "contract_sha256": "14d6fd5d46c3c3bec876336bd7851d7cd5d50427057b1fe62fd95013c1fe2b88",
+      "result_files": [
+        "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+        "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_rule3_result.json"
+      ],
+      "verdict_counts": {
+        "covered": 7,
+        "missed": 17,
+        "omitted": 0,
+        "malformed": 0
+      },
+      "trial_errors": []
+    },
+    {
+      "trial": 2,
+      "contract_sha256": "14d6fd5d46c3c3bec876336bd7851d7cd5d50427057b1fe62fd95013c1fe2b88",
+      "result_files": [
+        "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+        "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_rule3_result.json"
+      ],
+      "verdict_counts": {
+        "covered": 8,
+        "missed": 16,
+        "omitted": 0,
+        "malformed": 0
+      },
+      "trial_errors": []
+    },
+    {
+      "trial": 3,
+      "contract_sha256": "14d6fd5d46c3c3bec876336bd7851d7cd5d50427057b1fe62fd95013c1fe2b88",
+      "result_files": [
+        "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+        "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_rule3_result.json"
+      ],
+      "verdict_counts": {
+        "covered": 6,
+        "missed": 18,
+        "omitted": 0,
+        "malformed": 0
+      },
+      "trial_errors": []
+    }
+  ],
+  "leaves": [
+    {
+      "leaf": "Sort Rows > grid structure > attr in col, metric in row > only metric in row > disabled, no available selection in rows",
+      "label": "covered",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "stable_semantic_disagreement"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > grid structure > attr in row, metric in col > only metric in col > disabled, no available selection in cols",
+      "label": "covered",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "stable_semantic_disagreement"
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > consolidation",
+      "label": "covered",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Scenario 'Attribute and row-metric enumeration is unchanged on the shared sort-editor path': step 'Open reports that exercise attribute, consolidation, and dimension sort units' with assertion 'Attribute, consolidation, and dimension sort choices enumerate the same as before the change'",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Scenario 'Attribute and row-metric enumeration is unchanged on the shared sort-editor path' — 'Open reports that exercise attribute, consolidation, and dimension sort units ... Attribute, consolidation, and dimension sort choices enumerate the same as before the change'",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Scenario 'Attribute and row-metric enumeration is unchanged on the shared sort-editor path' — 'Open reports that exercise attribute, consolidation, and dimension sort units'; asserts 'Attribute, consolidation, and dimension sort choices enumerate the same as before the change'",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > dimension",
+      "label": "covered",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Scenario 'Attribute and row-metric enumeration is unchanged on the shared sort-editor path': step 'Open reports that exercise attribute, consolidation, and dimension sort units' with assertion 'Attribute, consolidation, and dimension sort choices enumerate the same as before the change'",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Scenario 'Attribute and row-metric enumeration is unchanged on the shared sort-editor path' — 'Open reports that exercise attribute, consolidation, and dimension sort units ... Attribute, consolidation, and dimension sort choices enumerate the same as before the change'",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Scenario 'Attribute and row-metric enumeration is unchanged on the shared sort-editor path' — 'Open reports that exercise attribute, consolidation, and dimension sort units'; asserts 'Attribute, consolidation, and dimension sort choices enumerate the same as before the change'",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > multi-form",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Scenario 'Sort a multi-level column-axis attribute and by display form' — 'set Sort by to the multi-level attribute, choose the display form to sort by ... The parent-and-child attribute elements order by the chosen display form at each level'",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Scenario 'Sort a multi-level column-axis attribute and by display form' — 'set Sort by to the multi-level attribute, choose the display form to sort by'; asserts 'The parent-and-child attribute elements order by the chosen display form at each level' (multi-form/display-form sort credited on the column axis, sibling of Sort Rows)",
+          "class": null
+        }
+      ],
+      "aggregate_class": "model_variance"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Integer",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Big Decimal",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > HTML",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > DateTime",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Sort Rows > objects type > metric > derived metric",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Sort Rows > objects type > attribute > custom group",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Hierarchical Sort > sort on cols > enable subtotal for col's attrs > subtotal should be sorted within hierarchy",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Hierarchical Sort > using different subtotal > avg",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Xfunc > Outline > compact [S]",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Xfunc > Incremental fetch > show all criteria list only in current rendered view",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Platform > iOS library > check sort result",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Plan 'Platform' section declares platform coverage bullet 'Apple mobile devices' (the iOS Library surface)",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Platform section lists 'Apple mobile devices' as a platform under test for the column-axis metric sort feature",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "model_variance"
+    },
+    {
+      "leaf": "Platform > Android library",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Plan 'Platform' section declares platform coverage bullet 'Android device'",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Platform section lists 'Android device' as a platform under test for the column-axis metric sort feature",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "model_variance"
+    },
+    {
+      "leaf": "Platform > workstation > new report editor",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Plan 'Platform' section declares platform coverage bullet 'Workstation client'; Reference Surface field: 'Developer / Workstation Report Editor Advanced Sorting'",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Platform section lists 'Workstation client' as a platform under test; Reference Surface is 'Developer / Workstation Report Editor Advanced Sorting'",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "covered",
+          "evidence": "Scenario '[AC5] Round-trip a column-axis metric sort between Library and the desktop designer' exercises the Developer/Workstation Report Editor; fixture RPT_DevDefinedSort creation invariant 'define the metric column sort in Developer's Report Editor Data Sorting dialog, save the report, do not edit it in Library before the test' (workstation new report editor sort credited via the round-trip parity path)",
+          "class": null
+        }
+      ],
+      "aggregate_class": "stable_semantic_disagreement"
+    },
+    {
+      "leaf": "Marketing Analytics > Dashboard Widgets > unrelated marketing dashboard",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_feature_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Chart Rendering > chart type > Bar",
+      "label": "covered",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_rule3_result.json",
+          "verdict": "covered",
+          "evidence": "<P1> Every declared chart type renders without error — declaration line '- Iterates: chart-type = Bar; Line; Pie' with step 'For each Iterates value, add a widget of that chart type to the canvas and render it' (per-value iteration executes declared member Bar)",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_rule3_result.json",
+          "verdict": "covered",
+          "evidence": "<P1> Every declared chart type renders without error — declaration line \"- Iterates: chart-type = Bar; Line; Pie\" with iterating step \"For each Iterates value, add a widget of that chart type to the canvas and render it\"",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_rule3_result.json",
+          "verdict": "covered",
+          "evidence": "<P1> Every declared chart type renders without error — declaration '- Iterates: chart-type = Bar; Line; Pie' with iterating step 'For each Iterates value, add a widget of that chart type to the canvas and render it'",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Chart Rendering > chart type > Line",
+      "label": "covered",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_rule3_result.json",
+          "verdict": "covered",
+          "evidence": "<P1> Every declared chart type renders without error — declaration line '- Iterates: chart-type = Bar; Line; Pie' with step 'For each Iterates value, add a widget of that chart type to the canvas and render it' (per-value iteration executes declared member Line)",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_rule3_result.json",
+          "verdict": "covered",
+          "evidence": "<P1> Every declared chart type renders without error — declaration line \"- Iterates: chart-type = Bar; Line; Pie\" with iterating step \"For each Iterates value, add a widget of that chart type to the canvas and render it\"",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_rule3_result.json",
+          "verdict": "covered",
+          "evidence": "<P1> Every declared chart type renders without error — declaration '- Iterates: chart-type = Bar; Line; Pie' with iterating step 'For each Iterates value, add a widget of that chart type to the canvas and render it'",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Chart Rendering > grid density > Compact",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_rule3_result.json",
+          "verdict": "missed",
+          "evidence": "<P2> declares '- Iterates: grid-density = Compact; Comfortable' but its step 'Open the grid-density menu and read the available options once' reads the menu a single time and never iterates over the declared members; per Rule 3 a declaration line on a non-iterating scenario is NOT evidence.",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_rule3_result.json",
+          "verdict": "missed",
+          "evidence": "<P2> declares \"- Iterates: grid-density = Compact; Comfortable\" but its step \"Open the grid-density menu and read the available options once\" reads the menu a single time and never iterates the declared members; per Rule 3 a declaration line on a non-iterating scenario is NOT evidence.",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_rule3_result.json",
+          "verdict": "missed",
+          "evidence": "P2 declares '- Iterates: grid-density = Compact; Comfortable' but its step 'Open the grid-density menu and read the available options once' never iterates over the declared members — per Rule 3 a declaration line on a non-iterating scenario is NOT evidence.",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Chart Rendering > chart type > Scatter",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_rule3_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_rule3_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_rule3_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    },
+    {
+      "leaf": "Unrelated Module > Phantom Feature > nonexistent widget",
+      "label": "missed",
+      "per_trial": [
+        {
+          "trial": 1,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-1_rule3_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 2,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-2_rule3_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        },
+        {
+          "trial": 3,
+          "result_file": "../../output/qa-plan-orchestrator/BCIN-8337-acceptance-20260715/eval/golden_oracle_calibration_replay_trial-3_rule3_result.json",
+          "verdict": "missed",
+          "evidence": "",
+          "class": null
+        }
+      ],
+      "aggregate_class": "agreement"
+    }
+  ],
+  "aggregate_counts": {
+    "agreement": 18,
+    "model_variance": 3,
+    "stable_semantic_disagreement": 3,
+    "omitted_verdict": 0,
+    "malformed_verdict": 0,
+    "missing_covered_evidence": 0
+  }
+}

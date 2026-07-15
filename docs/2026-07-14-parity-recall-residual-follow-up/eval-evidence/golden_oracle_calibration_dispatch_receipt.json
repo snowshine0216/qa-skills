@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "manifest_sha256": "ff3483ce8cb449ae7681803bb867f9c0f79618f00e5004232dc16a07258b6356",
+  "requests": [
+    {
+      "request_id": "trial-1-feature",
+      "provider_route": "anthropic/claude-code-agent",
+      "resolved_model_id": "claude-opus-4-8",
+      "inference_settings": {
+        "temperature": 0
+      }
+    },
+    {
+      "request_id": "trial-1-rule3",
+      "provider_route": "anthropic/claude-code-agent",
+      "resolved_model_id": "claude-opus-4-8",
+      "inference_settings": {
+        "temperature": 0
+      }
+    },
+    {
+      "request_id": "trial-2-feature",
+      "provider_route": "anthropic/claude-code-agent",
+      "resolved_model_id": "claude-opus-4-8",
+      "inference_settings": {
+        "temperature": 0
+      }
+    },
+    {
+      "request_id": "trial-2-rule3",
+      "provider_route": "anthropic/claude-code-agent",
+      "resolved_model_id": "claude-opus-4-8",
+      "inference_settings": {
+        "temperature": 0
+      }
+    },
+    {
+      "request_id": "trial-3-feature",
+      "provider_route": "anthropic/claude-code-agent",
+      "resolved_model_id": "claude-opus-4-8",
+      "inference_settings": {
+        "temperature": 0
+      }
+    },
+    {
+      "request_id": "trial-3-rule3",
+      "provider_route": "anthropic/claude-code-agent",
+      "resolved_model_id": "claude-opus-4-8",
+      "inference_settings": {
+        "temperature": 0
+      }
+    }
+  ]
+}
