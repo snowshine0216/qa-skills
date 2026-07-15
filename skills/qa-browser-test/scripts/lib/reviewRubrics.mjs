@@ -3,16 +3,32 @@
 // The strategy-test preamble (Preflight block) flows in via the optional
 // `preamble` arg. buildPreamble() from strategyTestPreamble.mjs produces it.
 //
-// 6 criteria from the design doc, weights sum to 100%.
+// 8 criteria, weights sum to 100%.
 // Score >= 7 → PASS, < 7 → FAIL.
 // Reviewer reads test_progress.md (markdown) directly.
+//
+// Task 5 (ADR 0024 decision 10): structural completeness — every manifest unit/check/
+// fixture/dependency/count present, exactly, in the projection — is a deterministic,
+// non-waivable gate (coverageValidator.mjs) that runs BEFORE the reviewer is ever
+// dispatched. The LLM reviewer therefore never scores "coverage_completeness" (removed);
+// it scores only qualitative judgment the deterministic gate cannot make: whether each
+// check's action is mode-appropriate and would actually exercise its declared value
+// (`iteration_execution_quality`), and whether the Markdown projection faithfully
+// communicates the manifest's master/secondary distinction in human terms
+// (`mode_projection_quality`).
 
 const RUBRICS = [
   {
-    id: 'coverage_completeness',
-    name: 'Coverage completeness',
-    weight: 25,
-    description: 'Every scenario in QA plan has a corresponding ### scenario-NN section in test_progress.md',
+    id: 'iteration_execution_quality',
+    name: 'Iteration execution quality',
+    weight: 15,
+    description: 'Each check\'s Setup steps describe a mode-appropriate action that would actually exercise its declared dimension/value member — not generic prose that could apply to any value.',
+  },
+  {
+    id: 'mode_projection_quality',
+    name: 'Mode projection quality',
+    weight: 10,
+    description: 'The Markdown projection faithfully communicates the manifest\'s master vs. secondary coverage distinction and fixture-group parity in human-readable terms (structural presence/counts are already deterministically validated — judge clarity and fidelity of the write-up, not completeness).',
   },
   {
     id: 'skip_justification',
@@ -74,7 +90,7 @@ export function scoreReview(criterionScores) {
   return { score, verdict, breakdown }
 }
 
-export function formatReviewPrompt(rubrics, testPlanText, objectsToCreate = null, preamble = '') {
+export function formatReviewPrompt(rubrics, testPlanText, objectsToCreate = null, preamble = '', groundTruth = '') {
   const rubricTable = rubrics
     .map((r) => `| ${r.id} | ${r.name} | ${r.weight}% | ${r.description} |`)
     .join('\n')
@@ -98,10 +114,11 @@ When scoring object_inventory, verify that the test plan steps reference these p
   const findingFieldLines = rubrics.map(r => `    "${r.id}": "..."`).join(',\n')
 
   const preambleBlock = preamble ? `\n${preamble}\n` : ''
+  const groundTruthBlock = groundTruth ? `\n${groundTruth}\n` : ''
 
   return `# QA Test Review
 
-${preambleBlock}
+${preambleBlock}${groundTruthBlock}
 ## Rubrics
 
 | ID | Criterion | Weight | Description |

@@ -26,25 +26,31 @@ const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
 const NODE = process.execPath
 
 // Fixture: FAIL review result markdown (scores all 3 → weighted average = 3 → FAIL)
+// Rubric ids match Task 5's qualitative-only set (coverage_completeness was replaced
+// by the deterministic gate — reviewRubrics.mjs).
 const FAIL_REVIEW_RESULT = `## Review
 
 \`\`\`json
 {
   "scores": {
-    "coverage_completeness": 3,
+    "iteration_execution_quality": 3,
+    "mode_projection_quality": 3,
     "skip_justification": 3,
     "object_inventory": 3,
     "step_specificity": 3,
     "dependency_ordering": 3,
-    "environment_accuracy": 3
+    "environment_accuracy": 3,
+    "env_slot_specificity": 3
   },
   "findings": {
-    "coverage_completeness": "Missing 5 scenarios",
+    "iteration_execution_quality": "Actions do not reference the declared value",
+    "mode_projection_quality": "Master/secondary distinction not explained",
     "skip_justification": "No justification provided",
     "object_inventory": "No objects listed",
     "step_specificity": "Steps too vague",
     "dependency_ordering": "Unknown",
-    "environment_accuracy": "Wrong URLs"
+    "environment_accuracy": "Wrong URLs",
+    "env_slot_specificity": "No slot references"
   }
 }
 \`\`\`
@@ -56,20 +62,24 @@ const PASS_REVIEW_RESULT = `## Review
 \`\`\`json
 {
   "scores": {
-    "coverage_completeness": 9,
+    "iteration_execution_quality": 9,
+    "mode_projection_quality": 9,
     "skip_justification": 9,
     "object_inventory": 9,
     "step_specificity": 9,
     "dependency_ordering": 9,
-    "environment_accuracy": 9
+    "environment_accuracy": 9,
+    "env_slot_specificity": 9
   },
   "findings": {
-    "coverage_completeness": "Full coverage",
+    "iteration_execution_quality": "Every action targets its declared value",
+    "mode_projection_quality": "Master/secondary distinction is clear",
     "skip_justification": "All justified",
     "object_inventory": "Complete",
     "step_specificity": "Detailed steps",
     "dependency_ordering": "Correct",
-    "environment_accuracy": "Matches"
+    "environment_accuracy": "Matches",
+    "env_slot_specificity": "Slots referenced correctly"
   }
 }
 \`\`\`
@@ -135,7 +145,12 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
     }
   })
 
-  it('FAIL result at max iterations (3) → stage completed, no feedback file written', () => {
+  // Task 5 (ADR 0024 decision 10 / plan D9): the old "iteration >= 3 auto-proceeds"
+  // behavior is exactly the bug this task fixes. An interactive run (no skip_confirm)
+  // now emits a `review_exhausted` operator-choice prompt instead of silently
+  // completing — see reviewExhaustion.test.mjs for the full choice-handling flow
+  // (retry_batch / proceed_at_risk / stop) and the non-interactive-stops case.
+  it('FAIL result at max iterations (3), interactive → emits review_exhausted prompt, does NOT auto-complete', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-review-max-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -143,26 +158,32 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
       writeFileSync(join(runDir, 'test_progress.md'), '# Test Progress\n\n## Scenarios\n\n### scenario-01 — Test (P1)\n**Status:** ⏳ Pending\n')
       writeFileSync(join(runDir, 'review_result.md'), FAIL_REVIEW_RESULT)
 
-      // iteration = 3 → max reached, must proceed to completed
+      // iteration = 3 → exhausted; task.flags.skip_confirm is false (interactive)
       const task = makeReviewInProgressTask('REVIEW-LOOP-02', 3)
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('REVIEW-LOOP-02'), strategy_test_run_dir: '/tmp/test-st-run-dir' }))
 
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
-        env: { ...process.env },
+        env: { ...process.env, QA_BROWSER_SKIP_CONFIRM: 'false' },
         timeout: 15000,
       })
 
       const stderr = result.stderr?.toString() || ''
+      const stdout = result.stdout?.toString() || ''
       expect(stderr).not.toMatch(/UnhandledPromiseRejection/)
       expect(result.status).toBe(0)
+      expect(stdout).toMatch(/SPAWN_MANIFEST:/)
 
-      // review_feedback.md must NOT be written (we're proceeding past max iterations)
-      expect(existsSync(join(runDir, 'review_feedback.md'))).toBe(false)
+      // The exhaustion-choice manifest must be written, describing all three choices.
+      const manifestPath = join(runDir, 'spawn_manifest_review_exhaustion.json')
+      expect(existsSync(manifestPath)).toBe(true)
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      expect(manifest.type).toBe('review_exhausted')
+      expect(manifest.choices).toEqual(['retry_batch', 'proceed_at_risk', 'stop'])
 
-      // task.json must show review as completed
+      // No silent auto-proceed: review must NOT be marked completed by this call.
       const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-      expect(savedTask.stages.review.status).toBe('completed')
+      expect(savedTask.stages.review.status).not.toBe('completed')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

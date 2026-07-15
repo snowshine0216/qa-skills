@@ -56,6 +56,8 @@ import { resolveScenarioStatus } from './scenarioStatus.mjs'
 import { validateFixtureCoverage } from './coverage-contract/fixtureCoverage.mjs'
 import { buildManifest } from './coverage-contract/manifestBuilder.mjs'
 import { freezeManifest, carryForwardResults } from './coverage-contract/manifestFreeze.mjs'
+import { validateProjection } from './coverage-contract/coverageValidator.mjs'
+import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from './reviewExhaustion.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -765,11 +767,157 @@ async function runTestPlan(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+// --- Coverage-contract v2: deterministic, non-waivable structural gate (Task 5, ADR
+// 0024 decision 10). Reads the frozen manifest (if any) and, when a projection has
+// been written, validates it exhaustively via coverageValidator.validateProjection.
+// v1 runs have no coverage_execution_manifest.json — `gate` stays null and the
+// entire review flow below is byte-for-byte the pre-Task-5 v1 behavior.
+async function runCoverageGate(runDir) {
+  const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
+  if (!manifest) return { manifest: null, gate: null, qaPlanText: null }
+
+  const testPlanPath = join(runDir, 'test_progress.md')
+  if (!(await fileExists(testPlanPath))) return { manifest, gate: null, qaPlanText: null }
+
+  const testPlanMd = await readFile(testPlanPath, 'utf8')
+  const parsedTestProgress = parseTestProgress(testPlanMd)
+
+  const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
+  const qaPlanText = existsSync(qaPlanPath) ? await readFile(qaPlanPath, 'utf8') : ''
+  const parsedSourcePlan = parseQaPlan(qaPlanText)
+
+  const gate = validateProjection(manifest, parsedTestProgress, parsedSourcePlan)
+  return { manifest, gate, qaPlanText }
+}
+
+// A structural violation is never a matter of reviewer taste and is NEVER waivable —
+// it always resets test_plan + review so the planner regenerates the projection to
+// match the manifest exactly. This is bounded by runTestPlan's own MAX_SPAWN_ATTEMPTS
+// guard, not by review_iteration: a mechanical defect must not consume — or be
+// forgiven by exhausting — the qualitative rewrite-round budget.
+async function handleGateViolation(state, opts, gate) {
+  const { task, run } = state
+  const detail = gate.violations.map((v) => `- **${v.kind}**: ${JSON.stringify(v.detail)}`).join('\n')
+  const feedback = `## Coverage Gate Violations (non-waivable)
+
+test_progress.md does not exactly match coverage_execution_manifest.json. This is a
+structural defect, not a matter of reviewer taste — it can never be waived by any
+operator choice. Regenerate the projection so every unit, check, fixture, dependency,
+count, and oracle matches the manifest exactly.
+
+${detail}
+`
+  await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
+  await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+    `coverage gate violation (${gate.violations.length} violation(s))`,
+    'Resetting test_plan for regeneration — non-waivable structural defect.',
+  ))
+  let resetTask = resetStage(task, 'test_plan')
+  resetTask = resetStage(resetTask, 'review')
+  await saveState({ ...state, task: resetTask, run })
+  return { ...state, task: resetTask, run }
+}
+
+// Emits the review_exhausted operator-choice spawn manifest and waits (via
+// spawnSignal, resumed on the next invocation) for review_exhaustion_result.json.
+async function promptReviewExhaustion(opts, { task, reviewResult, findings, resultPath }) {
+  const manifestPath = join(opts.runDir, 'spawn_manifest_review_exhaustion.json')
+  const spawnManifest = {
+    type: 'review_exhausted',
+    iteration: task.review_iteration ?? 0,
+    score: reviewResult?.rawScore ?? null,
+    verdict: reviewResult?.verdict ?? 'UNPARSEABLE',
+    findings,
+    choices: ['retry_batch', 'proceed_at_risk', 'stop'],
+    result_file: resultPath,
+  }
+  await writeJson(manifestPath, spawnManifest)
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'review', subagent: 'orchestrator', attempt: task.review_iteration ?? 0,
+    manifest_path: manifestPath, timestamp: nowIso(),
+  })
+  throw spawnSignal(manifestPath)
+}
+
+// Grants another full 3-round rewrite batch (operator chose "retry_batch").
+async function grantReviewExhaustionBatch(state, opts, priorResult) {
+  const { task, run } = state
+  let resetTask = resetStage(task, 'test_plan')
+  resetTask = resetStage(resetTask, 'review')
+  resetTask = { ...resetTask, review_iteration: 0, review_batches_granted: (task.review_batches_granted ?? 0) + 1 }
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:exhaustion_retry_batch', {
+    operator: priorResult?.operator ?? 'unknown',
+    batchesGranted: resetTask.review_batches_granted,
+  }))
+  await saveState({ ...state, task: resetTask, run })
+  return { ...state, task: resetTask, run }
+}
+
+// Persists the audited waiver and completes the review stage (operator chose
+// "proceed_at_risk"). Only reached when decideReviewExhaustion already confirmed the
+// deterministic gate is clean — only qualitative findings are ever waived here.
+async function grantReviewExhaustionWaiver(state, opts, { reviewText, findings, manifest, priorResult }) {
+  const { task, run } = state
+  const waiver = buildWaiverRecord({
+    operator: priorResult?.operator,
+    findings,
+    manifestHash: manifest?.content_hash ?? null,
+    reviewHash: hashReviewText(reviewText || ''),
+    timestamp: nowIso(),
+  })
+  await writeJson(join(opts.runDir, 'review_waiver.json'), waiver)
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:proceed_at_risk', waiver))
+  const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
+  return { ...state, task: completedTask, run: completedRun }
+}
+
+// review_exhausted operator-choice flow (Task 5, ADR 0024 decision 10 / plan D9).
+// Mirrors runUserPlanApproval's file-signal pattern: emit a spawn manifest describing
+// the three choices, then read the operator's answer from review_exhaustion_result.json
+// on the next resume. decideReviewExhaustion (reviewExhaustion.mjs) is the pure
+// decision core — in particular it re-checks `gateOk` itself, so a deterministic
+// violation can never be waived here regardless of what the result file claims.
+async function handleReviewExhausted(state, opts, { reviewText, reviewResult, manifest, gateOk }) {
+  const { task } = state
+  const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
+  const resultPath = join(opts.runDir, 'review_exhaustion_result.json')
+  const priorResult = await readJson(resultPath, null)
+
+  const decision = decideReviewExhaustion({ skipConfirm, gateOk, choice: priorResult?.choice ?? null })
+  const findings = extractFailingFindings(reviewResult, buildRubrics())
+
+  if (decision.action === 'prompt') {
+    return promptReviewExhaustion(opts, { task, reviewResult, findings, resultPath })
+  }
+
+  if (decision.action === 'stop') {
+    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+      `review exhausted — stopping (${decision.reason})`,
+      'No auto-proceed. Resolve manually (fix the plan, or re-run interactively) before retrying.',
+    ))
+    throw new Error(`review_exhausted: ${decision.reason}`)
+  }
+
+  await unlink(resultPath).catch(() => {})
+
+  return decision.action === 'retry_batch'
+    ? grantReviewExhaustionBatch(state, opts, priorResult)
+    : grantReviewExhaustionWaiver(state, opts, { reviewText, findings, manifest, priorResult })
+}
+
 async function runReview(state, opts) {
   const { task, run } = state
   if (task.stages.review.status === 'completed') return state
 
   const iteration = task.review_iteration ?? 0
+
+  // Deterministic, non-waivable structural gate — ALWAYS checked first, on every
+  // entry (fresh dispatch or resume), before any qualitative review logic runs.
+  // v1 runs (no manifest) are a complete no-op here (gate stays null).
+  const { manifest, gate, qaPlanText } = await runCoverageGate(opts.runDir)
+  if (gate && !gate.ok) {
+    return await handleGateViolation(state, opts, gate)
+  }
 
   // Read spawn events once — used for retry guard and attempt numbering below.
   const rvSpawnCount = (await readEvents(opts.runDir))
@@ -783,35 +931,42 @@ async function runReview(state, opts) {
       const reviewText = await readFile(reviewPath, 'utf8')
       const reviewResult = parseReviewResult(reviewText)
 
-      // If unparseable or PASS or max iterations: proceed
-      if (!reviewResult || reviewResult.verdict === 'PASS' || iteration >= 3) {
-        if (!reviewResult) {
-          console.log(`[review:parse] Could not extract scores from review output. Treating as PASS.`)
-          await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-            'Could not parse review result. Treating as PASS.',
-            'Run with --debug for details.',
-          ))
-        }
-        if (iteration >= 3 && reviewResult && reviewResult.verdict === 'FAIL') {
-          console.log(`[review] Max iterations (3) reached with score ${reviewResult.rawScore}. Proceeding.`)
-        }
+      if (reviewResult && reviewResult.verdict === 'PASS') {
         const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
         return { ...state, task: completedTask, run: completedRun }
       }
 
-      // FAIL and iterations < 3: write feedback and reset for rewrite
-      console.log(`[review] FAIL (score ${reviewResult.rawScore}, iteration ${iteration + 1}/3). Resetting for rewrite.`)
-      const feedback = buildRewriteFeedback(reviewResult)
+      // Fail-closed fix (Task 5): unparseable reviewer output used to be silently
+      // treated as PASS. It is now always an ERROR — subject to the same 3-round
+      // retry/exhaustion flow as an ordinary FAIL, never a silent completion.
+      if (!reviewResult) {
+        console.log(`[review:parse] Could not extract scores from review output. Treating as an ERROR, not PASS.`)
+        await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+          'Could not parse review result — treated as an error, not PASS.',
+          'Reviewer must return a ```json block with "scores" and "findings".',
+        ))
+      }
+
+      if (iteration >= 3) {
+        return await handleReviewExhausted(state, opts, { reviewText, reviewResult, manifest, gateOk: gate ? gate.ok : true })
+      }
+
+      // FAIL (or unparseable) and iterations < 3: write feedback and reset for rewrite
+      console.log(reviewResult
+        ? `[review] FAIL (score ${reviewResult.rawScore}, iteration ${iteration + 1}/3). Resetting for rewrite.`
+        : `[review] Unparseable output (iteration ${iteration + 1}/3). Resetting for rewrite.`)
+      const feedback = reviewResult
+        ? buildRewriteFeedback(reviewResult)
+        : '## Review Feedback (Error: unparseable reviewer output)\n\nYour previous review response could not be parsed. Return a ```json code block containing "scores" (per rubric id) and "findings".'
       await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
 
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:loop', {
-        score: reviewResult.rawScore,
-        verdict: reviewResult.verdict,
+        score: reviewResult?.rawScore ?? null,
+        verdict: reviewResult?.verdict ?? 'UNPARSEABLE',
         iteration: iteration + 1,
-        failingCriteria: Object.entries(reviewResult.scores)
-          .filter(([, v]) => v < 7)
-          .map(([k]) => k)
-          .join(', '),
+        failingCriteria: reviewResult
+          ? Object.entries(reviewResult.scores).filter(([, v]) => v < 7).map(([k]) => k).join(', ')
+          : '(unparseable)',
       }))
 
       // Reset stages for rewrite
@@ -846,15 +1001,19 @@ async function runReview(state, opts) {
   if (!strategyTestRunDir) throw new Error('runReview: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
   const rubrics = buildRubrics()
-  const prompt = buildReviewPrompt({ testPlanText: testPlanMd, rubrics, objectsToCreate, strategyTestRunDir })
+  const prompt = buildReviewPrompt({
+    testPlanText: testPlanMd, rubrics, objectsToCreate, strategyTestRunDir,
+    manifest, sourcePlanText: qaPlanText,
+  })
 
   // Debug: review dispatch
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:dispatch', {
     rubricCount: rubrics.length,
     iteration,
+    coverageContractV2: !!manifest,
   }))
 
-  const manifest = {
+  const spawnManifest = {
     requests: [{
       openclaw: {
         agentName: 'qa-test-reviewer',
@@ -869,7 +1028,7 @@ async function runReview(state, opts) {
   }
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_review.json')
-  await writeJson(manifestPath, manifest)
+  await writeJson(manifestPath, spawnManifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'review', { runDir: opts.runDir })
   await appendSpawnEvent(opts.runDir, {
