@@ -11,6 +11,10 @@
         "KB220151:https://community.strategy.com/article/KB220151-Advanced-sorting-definition-defined-on-a-specific",
         "producthelp:https://www2.strategy.com/producthelp/current/reportdesigner/webhelp/lang_1033/content/advanced_sorting.htm"
       ]
+    },
+    "BCIN-8171": {
+      "feature_type": "parity-port",
+      "legacy_reference": "Strategy Developer object browser (Report Editor)"
     }
   }
 }
