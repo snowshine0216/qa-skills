@@ -9,11 +9,14 @@ const ARTICLE = resolve(REPO_ROOT, 'knowledge', 'domain', 'capability-matrix-adv
 describe('capability-matrix-advanced-sort article (criteria 1-4)', () => {
   const raw = readFileSync(ARTICLE, 'utf8')
 
-  it('has valid domain frontmatter with the capability-matrix tag and draft status', () => {
+  it('has valid domain frontmatter with the capability-matrix tag and draft|reviewed status', () => {
     const fm = raw.split('---')[1]
     expect(fm).toMatch(/type:\s*domain/)
     expect(fm).toMatch(/tags:.*capability-matrix/)
-    expect(fm).toMatch(/status:\s*draft/)
+    // Reconciled with the 3-feature consolidation, which advanced the article to
+    // `status: reviewed`. The machine block must survive that promotion; the status
+    // itself is not reverted merely to satisfy the pre-consolidation assertion.
+    expect(fm).toMatch(/status:\s*(draft|reviewed)/)
     expect(fm).toMatch(/created_at:/)
     expect(fm).toMatch(/updated_at:/)
   })
