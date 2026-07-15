@@ -1,0 +1,154 @@
+{
+  "size": {
+    "scenarioCount": 78,
+    "bytes": 58312
+  },
+  "recallManifestPath": "../../output/qa-plan-orchestrator/BCIN-8337/eval/golden_oracle_recall_manifest.json",
+  "replayManifestPath": "../../output/qa-plan-orchestrator/BCIN-8337/eval/golden_oracle_calibration_replay_manifest.json",
+  "bundle_version": 3,
+  "recall": {
+    "total_golden_leaves": 96,
+    "deterministic_covered": 20,
+    "residual_count": 76,
+    "deterministic": 0.20833333333333334,
+    "judge": null,
+    "judge_covered": null,
+    "combined": null
+  },
+  "duplicateRate": null,
+  "perLeaf": null,
+  "deterministicCredits": [
+    {
+      "leaf": "Sort Rows > metric data type > Integer",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = Integer",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Long",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = Long",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Float",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = Float",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Double",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = Double",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Big Decimal",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = Big Decimal",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Date",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = Date",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > DateTime",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = DateTime",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Time",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = Time",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > Text",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = Text",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Rows > metric data type > HTML",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-rows = HTML",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Integer",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = Integer",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Long",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = Long",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Float",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = Float",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Double",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = Double",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Big Decimal",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = Big Decimal",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Date",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = Date",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > DateTime",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = DateTime",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Time",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = Time",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > Text",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = Text",
+      "credited_by": "declaration-expansion"
+    },
+    {
+      "leaf": "Sort Columns [F] > Sort by metric > metric data type > HTML",
+      "verdict": "covered",
+      "evidence": "- Iterates: metric-data-type-columns = HTML",
+      "credited_by": "declaration-expansion"
+    }
+  ],
+  "droppedJudgeVerdicts": null,
+  "iteratesAccounting": {
+    "iterates_lines_seen": 48,
+    "parsed": 48,
+    "rejected": []
+  },
+  "leafCountMismatch": null,
+  "calibration": null,
+  "untrusted": null,
+  "calibrationDiagnosticPath": null,
+  "rubric_version": "v3",
+  "judge_model_id": null
+}
