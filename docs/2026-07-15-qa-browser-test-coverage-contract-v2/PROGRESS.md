@@ -6,7 +6,11 @@ Mode: spec (N=1). Feature branch: `claude/worktree-from-main`. Item sub-branch: 
 
 | id  | spec | grill | plan | branch | impl | drift | ship | verify | pr-review | fix | merge |
 |-----|------|-------|------|--------|------|-------|------|--------|-----------|-----|-------|
-| 001 | ⏭️   | ⏭️    | ▶️   | ⬜     | ⬜   | ⬜    | ⬜   | ⬜     | ⬜        | ⬜  | ⬜(protected) |
+| 001 | ⏭️   | ⏭️    | ✅   | ✅     | ▶️   | ⬜    | ⬜   | ⬜     | ⬜        | ⬜  | ⬜(protected) |
+
+**Branch decision (N=1):** implementing directly on feature branch `claude/worktree-from-main` (the user's worktree for this work). No separate `codex/...` sub-branch — avoids a redundant sub-PR→feature-branch→main double-PR. One PR into `main` at ship (PR only, no merge).
+
+**Plan:** `items/001-plan.md` written by Opus writing-plans — faithful expansion of the 10 approved tasks with TDD steps + real code anchors. 4 non-blocking human flags recorded in the plan (skill has no package.json → `npx vitest run skills/qa-browser-test`; BCIN real-plan smoke guarded; stage-number vocab; matrixExpansion 'manual' relabeled at v2 layer). BCIN-8337/8171 plan dirs copied into worktree `output/` (gitignored) so real-plan smoke executes.
 
 Legend: ⬜ pending · ▶️ in progress · ✅ done · ⏭️ pre-completed/skipped (with reason) · ⛔ blocked
 
