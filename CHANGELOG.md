@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.33.5] - 2026-07-15
+
+### Added
+- **`strategy-test` Library knowledge — save-with-comment dialogs and the report Change Journal.** Dashboard authoring (`lifecycle.md`): saving a *prompted* dashboard first shows a "Prompt options" dialog before the User Comments dialog; documented the User Comments save-dialog selectors and verbatim strings; and noted that Save As embeds User Comments as an inline section of the "Save Dashboard" dialog rather than the standalone modal that plain Save uses. Report authoring (`report-authoring.md`): saving a report with a comment writes a "Change" row to the report Change Journal (comment lands verbatim, newest row on top), readable via the Workstation `type=3` `changeJournal` iframe.
+
 ## [0.15.33.4] - 2026-07-14
 
 ### Fixed

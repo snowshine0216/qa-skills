@@ -2,7 +2,27 @@
 **Related:** [./README.md](./README.md), [./create-flow.md](./create-flow.md), [./insert-toolbar.md](./insert-toolbar.md), [./verification.md](./verification.md), [../selector-catalog.md](../selector-catalog.md), [../filter-panel.md](../filter-panel.md), [../search-box-selector.md](../search-box-selector.md), [../report-authoring.md](../report-authoring.md), [../../_shared/visualization-catalog.md](../../_shared/visualization-catalog.md), [../../_shared/selector-recipe.md](../../_shared/selector-recipe.md), [../../_shared/prompt-on-first-run.md](../../_shared/prompt-on-first-run.md), [../../../interaction-skills/waits.md](../../../interaction-skills/waits.md)
 
 > **Pre-flight:** decide the dataset before any "Create New" → "Dashboard" click — see [`../../_shared/dashboard-preflight.md`](../../_shared/dashboard-preflight.md).
+## Saving a PROMPTED dashboard shows a 'Prompt options' dialog BEFORE the User Comments dialog
 
+```text
+div.mstrmojo-Button-text:has-text('Save')  // Prompt options primary button, then .mstrmojo-UserCommentDialog appears
+```
+
+Evidence: Clicked Save on an existing prompted dashboard (DSH_Prompted) in the Library 26.07 editor. First a mstrmojo 'Prompt options' dialog appeared (Keep this object prompted / use current answers as default / discard; Don't ask me again). Clicking its Save then surfaced the User Comments dialog (.mstrmojo-UserCommentDialog).
+## User Comments save-dialog selectors and verbatim strings (Library dashboard editor)
+
+```text
+.mstrmojo-UserCommentDialog  |  title: .mstrmojo-Editor-title  |  desc: .mstrmojo-UserCommentDialog-description  |  textarea[placeholder='Optional description of changes']  |  buttons: div.mstrmojo-Button-text:has-text('Save'|'Cancel')
+```
+
+Evidence: User Comments save dialog inspected in the Library 26.07 dashboard editor. Title leaf .mstrmojo-Editor-title = 'User Comments'; description leaf .mstrmojo-UserCommentDialog-des... = 'The comment should describe changes made to the object'; textarea rows=5 clientHeight=72 placeholder='Optional description of changes'; checkbox 'Don't show it again'; footer buttons Cancel + Save (.mstrmojo-Button-text).
+## Save As shows User Comments as an inline section inside the 'Save Dashboard' dialog, not as the separate 'User Comments' modal used by plain Save
+
+```text
+.mstrmojo-Editor-title = 'Save Dashboard'; section label .mstrmojo-Label 'User Comments'; textarea[placeholder='Optional description of changes'] rows=3
+```
+
+Evidence: File > Save As... on a Library 26.07 dashboard opens the 'Save Dashboard' dialog (.mstrmojo-Editor-title = 'Save Dashboard'). It embeds the User Comments UI INLINE as a section: a .mstrmojo-Label 'User Comments' plus a multi-row textarea (rows=3, clientHeight=69, placeholder 'Optional description of changes'). The standalone-Save modal's description line 'The comment should describe changes made to the object' is NOT present in the Save As dialog.
 ## Create a dashboard
 
 Canonical path (Template picker → `Blank Dashboard`, then attach a dataset after the editor opens) is in [`./create-flow.md`](./create-flow.md). Standard with-dataset flow:

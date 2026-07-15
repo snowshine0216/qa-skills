@@ -323,6 +323,13 @@ playwright-cli --raw eval '() => document.querySelector("#rc_select_0").focus()'
 ```
 
 Evidence: In list/Normal presentation the ALL OBJECTS level combobox (#rc_select_0, [role=combobox]) is overlaid by a .ant-select-selection-item / .object-tooltip-children-container span that intercepts pointer events, so a Playwright click on the selector/arrow/input times out with 'subtree intercepts pointer events'. Focusing the input via el.focus() then keyboard Enter (the aria-label literally says 'Press Enter to change dropdown selection') reliably opens the tree-select dropdown; pick a level by tagging the .ant-select-tree-node-content-wrapper and real-clicking it.
+## Report Save-with-comment writes a 'Change' row to the report Change Journal; the comment lands verbatim in the Comments column (newest row on top). Read via Workstation direct URL type=3 for reports.
+
+```text
+goto /apps/workstation/#/properties/<reportId>?type=3&projectId=<pid>&tab=changeJournal ; journal is iframe#changeJournal (same-origin ag-grid). Read: document.getElementById('changeJournal').contentDocument.querySelectorAll('.ag-center-cols-container .ag-row .ag-cell[col-id]') -> col-ids objectName/changeType/user/transactionType/date/comments
+```
+
+Evidence: Edited Library report R01 (DB49F905974DC4FC08323E924D245206, MicroStrategy Tutorial), added a metric, clicked toolbar Save -> a 'User Comments' dialog appeared (textbox 'Optional description of changes', ref filled via getByRole textbox name 'Optional description of'). Confirming Save wrote a new Change Journal row. Read it in Workstation.
 ## Create a blank report
 
 From Library home: Create New → Report → select "Blank" in the template grid → "Create".
