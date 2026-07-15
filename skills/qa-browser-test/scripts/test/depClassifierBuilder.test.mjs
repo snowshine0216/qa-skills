@@ -215,3 +215,42 @@ describe('buildDepClassifierPrompt — inventory seed block (strategy-object-inv
     expect(prompt).not.toContain('## Existing Objects (inventory)')
   })
 })
+
+describe('buildDepClassifierPrompt — Stage-2 covers_iterates + iteration_fixture_bindings (Task 2)', () => {
+  it('from-scratch prompt schema example includes covers_iterates on strategy objects', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
+    expect(prompt).toContain('covers_iterates')
+  })
+
+  it('from-scratch prompt schema example includes a top-level iteration_fixture_bindings array', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
+    expect(prompt).toContain('iteration_fixture_bindings')
+  })
+
+  it('from-scratch prompt names the exact binding tuple fields', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
+    expect(prompt).toContain('source_scenario_id')
+    expect(prompt).toContain('"dimension"')
+    expect(prompt).toContain('fixture_name')
+  })
+
+  it('from-scratch prompt states the one-binding-per-exact-member Rule', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
+    expect(prompt).toMatch(/Iterates:.*member.*MUST appear in exactly one binding/is)
+    expect(prompt).toMatch(/do not invent a fixture or defer a value to a human/i)
+  })
+
+  it('audit prompt schema/task text includes covers_iterates and iteration_fixture_bindings', () => {
+    const seed = { strategy_objects: [{ name: 'Seeded', object_type: 'report', source: 'seed' }], standalone_files: [], typed_index: {}, seed_metadata: {} }
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' }, null, seed)
+    expect(prompt).toContain('covers_iterates')
+    expect(prompt).toContain('iteration_fixture_bindings')
+  })
+
+  it('audit prompt states the same one-binding-per-exact-member Rule', () => {
+    const seed = { strategy_objects: [{ name: 'Seeded', object_type: 'report', source: 'seed' }], standalone_files: [], typed_index: {}, seed_metadata: {} }
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' }, null, seed)
+    expect(prompt).toMatch(/Iterates:.*member.*MUST appear in exactly one binding/is)
+    expect(prompt).toMatch(/do not invent a fixture or defer a value to a human/i)
+  })
+})

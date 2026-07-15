@@ -8,6 +8,34 @@ import { buildPreamble } from './strategyTestPreamble.mjs'
 import { buildInventorySeedBlock } from '../../../../lib/inventorySeedBlock.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
+// Shared verbatim across both prompts (from-scratch Rules + audit Constraints) so the
+// two modes can never drift on the completeness contract enforced by fixtureCoverage.mjs.
+const BINDING_RULE = 'Every `Iterates:` member declared in the plan MUST appear in exactly one binding; do not invent a fixture or defer a value to a human.'
+
+// Pure: the from-scratch prompt's JSON schema example, built from a plain object (rather
+// than hand-typed JSON text) so it stays trivially in sync with real objects_to_create.json
+// shape. Rendered via JSON.stringify — same field names/order/formatting as hand-written.
+function renderFromScratchExample(issueKey) {
+  return JSON.stringify({
+    standalone_files: [{
+      name: 'test_prompt_3col.csv', target_path: 'test-data/test_prompt_3col.csv', format: 'csv',
+      creation_spec: { columns: ['year', 'month', 'day'], rows: [['2024', '01', '01']] },
+      when_to_use: 'Scenarios 12 and 14 import this to test 3-column prompt values.',
+      scenarios: ['scenario-12', 'scenario-14'], covers_iterates: [], created: false, source: 'derived_from_plan',
+    }],
+    strategy_objects: [{
+      name: 'QA-AttrQual-Category-Dashboard', object_type: 'dashboard', target_location: `/Shared Reports/${issueKey}/`,
+      when_to_use: 'Prompted dossier used by scenarios 08, 10 for category attribute import.',
+      creation_steps: 'Create dashboard with category attribute import grid.',
+      scenarios: ['scenario-08', 'scenario-10'], creation_profile: 'admin-shared', env_info: {},
+      covers_iterates: [{ dimension: 'metric-data-type', values: ['Date', 'String', 'Char'] }],
+      created: false, source: 'derived_from_plan',
+    }],
+    iteration_fixture_bindings: [
+      { source_scenario_id: 'scenario-08', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-AttrQual-Category-Dashboard' },
+    ],
+  }, null, 2)
+}
 
 function formatEnvPoolHint(envInfo) {
   if (!envInfo?.envs) return ''
@@ -56,15 +84,9 @@ ${envSection}## Task
 
 Analyze the QA plan above and produce a JSON file listing every dependency needed:
 
-1. **Standalone files** — CSV, Excel, text, or other files that test scenarios import or upload.
-   - Name them descriptively (e.g., \`test_prompt_3col.csv\`, \`monthly_data_2024.xlsx\`).
-   - Use kebab-case or snake_case filenames with the correct extension.
-   - Infer the content structure from the scenario steps.
+1. **Standalone files** — CSV, Excel, text, or other files that test scenarios import or upload. Name them descriptively (e.g., \`test_prompt_3col.csv\`, \`monthly_data_2024.xlsx\`) using kebab-case or snake_case with the correct extension, inferring the content structure from the scenario steps.
 
-2. **Strategy objects** — Platform objects that must exist in the test environment (dashboards, reports, dossiers, prompts, etc.).
-   - Name them with a clear prefix and PascalCase (e.g., \`QA-AttrQual-Category-Dashboard\`).
-   - Leave \`env_info: {}\` — environment details will be collected later.
-   - Fill in \`creation_profile\` with a short descriptive kebab-case name. Reuse the same profile for objects that share creation context. Use \`"default"\` if unsure.
+2. **Strategy objects** — Platform objects that must exist in the test environment (dashboards, reports, dossiers, prompts, etc.). Name them with a clear prefix and PascalCase (e.g., \`QA-AttrQual-Category-Dashboard\`); leave \`env_info: {}\` (environment details are collected later); fill in \`creation_profile\` with a short descriptive kebab-case name — reuse the same profile for objects that share creation context, or \`"default"\` if unsure.
 
 ## Rules
 
@@ -74,43 +96,19 @@ Analyze the QA plan above and produce a JSON file listing every dependency neede
 - \`created\` is always \`false\` by default.
 - Empty arrays (\`standalone_files: []\` or \`strategy_objects: []\`) are valid.
 - Names must be meaningful identifiers, not generic placeholders like "test_file_1".
+- ${BINDING_RULE}
 
 ## Output Format
 
 Write ONLY valid JSON to the output file. No markdown fences, no commentary. Example structure:
 
 \`\`\`json
-{
-  "standalone_files": [
-    {
-      "name": "test_prompt_3col.csv",
-      "target_path": "test-data/test_prompt_3col.csv",
-      "format": "csv",
-      "creation_spec": { "columns": ["year", "month", "day"], "rows": [["2024","01","01"]] },
-      "when_to_use": "Scenarios 12 and 14 import this to test 3-column prompt values.",
-      "scenarios": ["scenario-12", "scenario-14"],
-      "created": false,
-      "source": "derived_from_plan"
-    }
-  ],
-  "strategy_objects": [
-    {
-      "name": "QA-AttrQual-Category-Dashboard",
-      "object_type": "dashboard",
-      "target_location": "/Shared Reports/${issueKey}/",
-      "when_to_use": "Prompted dossier used by scenarios 08, 10 for category attribute import.",
-      "creation_steps": "Create dashboard with category attribute import grid.",
-      "scenarios": ["scenario-08", "scenario-10"],
-      "creation_profile": "admin-shared",
-      "env_info": {},
-      "created": false,
-      "source": "derived_from_plan"
-    }
-  ]
-}
+${renderFromScratchExample(issueKey)}
 \`\`\`
 
 Every entry must include \`"source": "derived_from_plan"\`.
+
+\`covers_iterates\` lists the exact \`(dimension, value)\` members a file or strategy object provides fixture coverage for — read each scenario's \`Iterates:\` declaration lines to find them (\`[]\` if none). Then, for every exact \`(source_scenario_id, dimension, value)\` member declared anywhere in the plan, add exactly one entry to the top-level \`iteration_fixture_bindings[]\` naming the fixture that covers it — one fixture may be named in many bindings (covering many values and/or scenarios).
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
 ` + inventoryBlock
@@ -147,14 +145,15 @@ For each seed entry whose \`source\` is \`"seed"\`:
 1. Keep \`name\`, \`object_type\`, \`created\`, \`creation_steps\`, \`typed_payload\`, \`source\` unchanged.
 2. Fill in any of these planner-required fields that are missing on the seed entry:
    - \`scenarios[]\`: array of scenario IDs from the QA plan whose steps **explicitly** reference this object's name (or unambiguous purpose). Conservative — empty array is acceptable.
-   - \`target_location\`: default \`/Shared Reports/${issueKey}/\` for \`dashboard\`/\`document\`. \`/Personal/<owner>/\` for \`personal_view\` (read \`typed_payload.owner\`). Omit for \`user\`.
-   - \`creation_profile\`: default \`"admin"\` for shared content; \`"<owner>"\` for personal views; \`"default"\` if uncertain. Use kebab-case.
+   - \`target_location\`: default \`/Shared Reports/${issueKey}/\` for \`dashboard\`/\`document\`; \`/Personal/<owner>/\` for \`personal_view\` (read \`typed_payload.owner\`); omit for \`user\`.
+   - \`creation_profile\`: default \`"admin"\` for shared content, \`"<owner>"\` for personal views, \`"default"\` if uncertain — kebab-case.
    - \`when_to_use\`: one sentence derived from \`typed_payload.purpose\` (if any) combined with the consuming scenarios.
    - \`env_info\`: must remain \`{}\`.
+   - \`covers_iterates[]\`: the exact \`(dimension, value)\` Iterates members this entry provides fixture coverage for (\`[]\` if none).
 
-For each object the QA plan requires that is NOT present in the seed by name:
+3. Append a new \`strategy_objects[]\` (or \`standalone_files[]\`) entry with \`source: "audit_inferred"\` for each object required by the QA plan but absent from the seed. Fill the same fields as above, including \`covers_iterates[]\`.
 
-3. Append a new \`strategy_objects[]\` (or \`standalone_files[]\`) entry with \`source: "audit_inferred"\`. These are objects required by the QA plan but absent from the seed. Fill the same fields as above.
+4. Populate the top-level \`iteration_fixture_bindings[]\` (seed and audit-inferred entries together): for every exact \`(source_scenario_id, dimension, value)\` member declared anywhere in the plan's \`Iterates:\` lines, add exactly one binding \`{ "source_scenario_id", "dimension", "value", "fixture_name" }\` naming the covering entry — one \`fixture_name\` may appear in many bindings.
 
 ## Constraints (HARD RULES)
 
@@ -163,18 +162,13 @@ For each object the QA plan requires that is NOT present in the seed by name:
 - Do not reclassify a seed entry's \`object_type\`.
 - Re-emit the seed's \`seed_metadata\` block unchanged at the top level of your output.
 - Audit-inferred entries get \`source: "audit_inferred"\` — no other entries do.
+- ${BINDING_RULE}
 - Write ONLY valid JSON to the output file. No markdown wrapping, no commentary.
 - The directory already exists; do not create it.
 
 ## Output Schema (top-level)
 
-\`\`\`json
-{
-  "standalone_files": [ ... ],
-  "strategy_objects": [ ... ],
-  "seed_metadata": { ... unchanged from seed ... }
-}
-\`\`\`
+\`standalone_files\`, \`strategy_objects\`, \`iteration_fixture_bindings\` (e.g. \`{ "source_scenario_id": "scenario-08", "dimension": "metric-data-type", "value": "Date", "fixture_name": "QA-AttrQual-Category-Dashboard" }\`), and \`seed_metadata\` (unchanged from seed).
 
 Write your output to ${outputFile}.
 `
