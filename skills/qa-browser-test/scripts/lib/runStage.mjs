@@ -39,7 +39,7 @@ import { deriveSessionName, laneSessionNames } from './sessionName.mjs'
 import { assignLanes } from './laneScheduler.mjs'
 import { resolveLaneCount } from './envParser.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
-import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
@@ -634,9 +634,15 @@ export async function runProfileCollection(state, opts) {
 // to produce bindings — ADR 0024's "no coverage is silently dropped" principle means a
 // plan that declares Iterates: but whose bindings are missing/incomplete must hard-fail
 // through the validateFixtureCoverage gate below, not silently degrade to the v1 path.
-// Idempotent by file existence: a manifest already on disk is left alone. Regenerating
-// an existing manifest revision is a future task's explicit action (e.g. `--refine`-style
-// re-planning), not an implicit side effect of resuming this stage.
+// Idempotent by file existence — BUT idempotent never means "trust the file blindly":
+// every resume re-derives the manifest from the CURRENT source plan + Stage-2 bindings
+// and compares content_hash against what's on disk (ADR 0024 decision 1/12 — a
+// source/fixture change must create a new manifest revision, never silently reuse a
+// stale one). Unchanged inputs hash-match and the existing file is returned verbatim,
+// untouched (true idempotence). Changed inputs hash-mismatch and this throws rather
+// than silently reusing OR silently overwriting — see assertManifestNotStale below.
+// Regenerating an existing manifest revision on purpose (e.g. `--refine`-style
+// re-planning) is still a future task's explicit action, not this function's job.
 
 // Pure: v2 activates whenever the source plan itself declares at least one Iterates:
 // member — independent of whether Stage 2 bindings exist yet (that is a completeness
@@ -647,10 +653,12 @@ export function isCoverageContractV2(parsedPlan) {
 }
 
 // I/O: generate + freeze + write coverage_execution_manifest.json for a v2 run.
-// Returns the frozen manifest, or null when the run is v1 (no file written) or the
-// manifest already exists on disk. Throws when Stage 2's fixture coverage is
-// incomplete — ADR 0024 decision 3: Stage 3 cannot proceed until every declared
-// Iterates: value has an exact fixture binding.
+// Returns the frozen manifest, or null when the run is v1 (no file written). When a
+// manifest already exists on disk, returns it verbatim IF a fresh re-derivation from
+// current inputs hashes identically (normal resume) — throws otherwise (stale resume,
+// see assertManifestNotStale). Throws when Stage 2's fixture coverage is incomplete —
+// ADR 0024 decision 3: Stage 3 cannot proceed until every declared Iterates: value has
+// an exact fixture binding.
 export async function generateCoverageExecutionManifest(runDir) {
   const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
   if (!existsSync(qaPlanPath)) return null
@@ -661,7 +669,6 @@ export async function generateCoverageExecutionManifest(runDir) {
 
   const manifestPath = join(runDir, 'coverage_execution_manifest.json')
   const existing = await readJson(manifestPath, null)
-  if (existing) return existing
 
   const coverage = validateFixtureCoverage(parsedPlan, objectsToCreate)
   if (!coverage.ok) {
@@ -674,8 +681,20 @@ export async function generateCoverageExecutionManifest(runDir) {
 
   const envBuildIdentity = await readJson(join(runDir, 'context', 'environment.json'), {})
   const policy = await readJson(join(runDir, 'coverage_policy.json'), {})
+  // Re-derived from CURRENT inputs on every call — this is the same buildManifest +
+  // freezeManifest composition the fresh-generation path below uses, run unconditionally
+  // so a resume can compare it against whatever is already on disk (see
+  // assertManifestNotStale). freezeManifest is a pure content-addressed hash (canonical
+  // key-sorted serialization) — identical inputs always re-derive the identical hash, so
+  // an unchanged resume never spuriously diverges here.
   const manifest = buildManifest({ parsedPlan, objectsToCreate, envBuildIdentity, policy, contractVersion: 2 })
   const frozen = freezeManifest(manifest)
+
+  if (existing) {
+    assertManifestNotStale(existing, frozen)
+    return existing
+  }
+
   // No check journal exists yet at the Stage-3 boundary (Task 6 owns it) — an empty
   // priorResults input is the correct default for a fresh manifest's first freeze.
   const carried = carryForwardResults(frozen, [])
@@ -685,12 +704,38 @@ export async function generateCoverageExecutionManifest(runDir) {
   // hashed content, so it must never ride along on the same JSON object (a
   // downstream re-hash of the file would otherwise disagree with content_hash and
   // read as tampering). Carry-forward results live in their own sibling file,
-  // written only when there is something to carry.
-  await writeJson(manifestPath, frozen)
+  // written only when there is something to carry. Both writes go through the atomic
+  // write-temp-then-rename helper (lib/json-io.mjs) — the rest of the coverage-contract
+  // feature (atomicUnitCommit.mjs) already uses it — so a crash/SIGKILL mid-write can
+  // never truncate this content-addressed source-of-truth file.
+  await writeJsonAtomic(manifestPath, frozen)
   if (carried.length > 0) {
-    await writeJson(join(runDir, 'carried_results.json'), carried)
+    await writeJsonAtomic(join(runDir, 'carried_results.json'), carried)
   }
   return frozen
+}
+
+// Pure: ADR 0024 decision 1/12 — a source/fixture change must create a new manifest
+// revision, never silently reuse a stale one. `existingManifest` is what's on disk;
+// `freshlyDerivedManifest` is what buildManifest+freezeManifest produce RIGHT NOW from
+// the current source plan + Stage-2 bindings + env/policy inputs. A content_hash match
+// means nothing has changed since the manifest was frozen — the normal-resume case,
+// silent and side-effect-free (the caller returns the existing file untouched). A
+// mismatch means the plan/fixtures moved out from under an existing run dir: fail loud
+// rather than either reusing the stale manifest (a newly-declared master coordinate
+// would get no check) or silently overwriting it (destroys the prior revision's
+// content-addressed identity out from under any check journal that still names it).
+function assertManifestNotStale(existingManifest, freshlyDerivedManifest) {
+  if (existingManifest.content_hash === freshlyDerivedManifest.content_hash) return
+  throw new Error(
+    `coverage_execution_manifest: stale manifest — the source plan and/or Stage-2 fixture ` +
+    `bindings changed since coverage_execution_manifest.json was frozen ` +
+    `(on-disk content_hash ${existingManifest.content_hash} != freshly-derived ` +
+    `${freshlyDerivedManifest.content_hash}). Refusing to silently reuse the stale manifest ` +
+    `or overwrite it in place. Start a fresh run dir for the updated plan, or explicitly ` +
+    `regenerate the manifest (delete coverage_execution_manifest.json and carried_results.json, ` +
+    `if present, from this run dir) before resuming.`
+  )
 }
 
 // ── Task 7 — typed-dependency scheduler wiring (ADR 0024 decisions 6-7, plan D6) ────

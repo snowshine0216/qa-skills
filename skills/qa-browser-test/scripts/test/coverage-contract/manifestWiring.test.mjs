@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -150,6 +150,94 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
 
     await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/fixture coverage incomplete/)
     expect(existsSync(join(runDir, 'coverage_execution_manifest.json'))).toBe(false)
+  })
+
+  // Ship-review P0 fix 1 — atomic write. generateCoverageExecutionManifest must persist
+  // via the SAME write-temp-then-rename helper (writeJsonAtomic, lib/json-io.mjs) the
+  // rest of the coverage-contract feature (atomicUnitCommit.mjs) already uses, not a
+  // plain writeFile — a crash/SIGKILL mid-write must never truncate this content-
+  // addressed source-of-truth file. A direct kill-mid-write is impractical to simulate
+  // in-process; the practical proxy this test asserts: (a) no stray `*.tmp` temp file
+  // is ever left behind in the run dir after a successful generation (the atomic
+  // helper's rename-then-cleanup leaves none), and (b) the persisted file round-trips
+  // through freezeManifest to the same content_hash it was written with.
+  it('persists via the atomic writer — no stray .tmp file left behind, and content_hash round-trips', async () => {
+    seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+
+    const manifest = await generateCoverageExecutionManifest(runDir)
+
+    const entries = readdirSync(runDir)
+    expect(entries.some((name) => name.includes('.tmp'))).toBe(false)
+
+    const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+    const onDisk = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(onDisk.content_hash).toBe(manifest.content_hash)
+    expect(freezeManifest(onDisk).content_hash).toBe(onDisk.content_hash)
+  })
+
+  // Ship-review P0 fix 2 — stale-manifest detection on resume (ADR 0024 decision 1/12).
+  describe('stale-manifest detection on resume', () => {
+    it('resuming with UNCHANGED inputs reuses the existing manifest verbatim — no throw, same content_hash (normal resume must not spuriously halt)', async () => {
+      seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+
+      const first = await generateCoverageExecutionManifest(runDir)
+      const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+      const onDiskBefore = readFileSync(manifestPath, 'utf8')
+
+      // Re-seed with the IDENTICAL plan/objects text — simulates a real resume where
+      // nothing about the source inputs changed.
+      seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+
+      let second
+      let threw = null
+      try {
+        second = await generateCoverageExecutionManifest(runDir)
+      } catch (err) {
+        threw = err
+      }
+
+      expect(threw).toBeNull()
+      expect(second.content_hash).toBe(first.content_hash)
+      expect(readFileSync(manifestPath, 'utf8')).toBe(onDiskBefore)
+    })
+
+    it('resuming after the source plan gained a new Iterates: value THROWS an actionable stale-manifest error and does not overwrite the on-disk manifest', async () => {
+      seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+
+      await generateCoverageExecutionManifest(runDir)
+      const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+      const onDiskBefore = readFileSync(manifestPath, 'utf8')
+
+      // Operator edits the source plan mid-run-dir: a THIRD Iterates: value ("Boolean"),
+      // WITH a matching Stage-2 binding — fixture coverage stays complete, so the only
+      // thing that should fire is the staleness gate, not the fixture-coverage gate.
+      const MUTATED_PLAN_MD = `Metric Data Type QA Plan
+- Formatting
+    - Metric formatting
+        - <P1> Metric data type renders correctly
+            - Applies to: Library-Report/authoring; Library-Report/consumption
+            - Iterates: metric-data-type = Date; String; Boolean
+                - Given a report with a Date metric
+                    - Then it renders formatted
+`
+      const MUTATED_OBJECTS_TO_CREATE = {
+        standalone_files: [],
+        strategy_objects: [
+          { name: 'QA-MetricType-Report', covers_iterates: [{ dimension: 'metric-data-type', values: ['Date', 'String', 'Boolean'] }] },
+        ],
+        iteration_fixture_bindings: [
+          { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report' },
+          { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'String', fixture_name: 'QA-MetricType-Report' },
+          { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Boolean', fixture_name: 'QA-MetricType-Report' },
+        ],
+      }
+      seedRunDir(runDir, { planMd: MUTATED_PLAN_MD, objectsToCreate: MUTATED_OBJECTS_TO_CREATE })
+
+      await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/stale manifest/)
+
+      // Nothing on disk changed — no silent reuse, no silent overwrite.
+      expect(readFileSync(manifestPath, 'utf8')).toBe(onDiskBefore)
+    })
   })
 })
 

@@ -576,4 +576,53 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
       expect(out).toMatch(/parity_canaries:\s*1/)
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
+
+  // Ship-review P0 fix 3 — a PRESENT but corrupt/unparseable manifest must never look
+  // like "no v2 run" (which is what a genuinely-absent manifest means).
+  it('--json surfaces a non-null coverage error when coverage_execution_manifest.json is present but corrupt/unparseable (does not silently look like a v1 run)', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-corrupt-'))
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
+      // Deliberately truncated/invalid JSON — simulates a crash mid-write or disk corruption.
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json')
+
+      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      expect(result.status).toBe(0)
+      const parsed = JSON.parse(result.stdout.toString())
+      expect(parsed.coverage).not.toBeNull()
+      expect(parsed.coverage.status).toBe('error')
+      expect(parsed.coverage.error).toMatch(/coverage_execution_manifest\.json/)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('plain-text mode surfaces a Coverage: ERROR line (not silence) for a corrupt manifest, and does not crash the process', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-corrupt-text-'))
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json')
+
+      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      expect(result.status).toBe(0)
+      const combined = result.stdout.toString() + result.stderr.toString()
+      expect(combined).toMatch(/Coverage:\s*ERROR/)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('coverage stays null (regression guard, unchanged) when coverage_execution_manifest.json is genuinely absent', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-absent-'))
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
+
+      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      expect(result.status).toBe(0)
+      const parsed = JSON.parse(result.stdout.toString())
+      expect(parsed.coverage).toBeNull()
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
 })

@@ -162,11 +162,25 @@ function loadCheckResultsById(runDir, scenarios) {
 }
 
 // coverage-contract v2 (Task 8): the run-level three-level coverage summary. Returns
-// null for a v1 run (no coverage_execution_manifest.json on disk) so both the --json and
-// plain-text CLI paths simply skip coverage reporting for v1 runs, unchanged from before.
+// null for a v1 run (no coverage_execution_manifest.json on disk at all) so both the
+// --json and plain-text CLI paths simply skip coverage reporting for v1 runs, unchanged
+// from before. A manifest that IS present but unreadable/unparseable (truncated write,
+// disk corruption) is a materially different case — that run HAS a v2 coverage contract,
+// it just can't be read right now — so it must never collapse to the same null "no v2
+// run" result as a genuinely v1 run (P0 fail-loud fix). readJsonSync's swallow-ENOENT-
+// and-everything-else behavior stays exactly as-is for every OTHER file this module
+// reads (task.json's absence is already handled by its own explicit caller-side check;
+// the rest are best-effort optional sidecars where silent-null is the correct default).
 function loadCoverageSummary(runDir, checkResultsById) {
-  const coverageManifest = readJsonSync(join(runDir, 'coverage_execution_manifest.json'))
-  if (!coverageManifest) return null
+  const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+  if (!existsSync(manifestPath)) return null
+
+  let coverageManifest
+  try {
+    coverageManifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  } catch (err) {
+    return { status: 'error', error: `coverage_execution_manifest.json is present but could not be parsed: ${err.message}` }
+  }
 
   const reviewWaiver = readJsonSync(join(runDir, 'review_waiver.json'))
   const progressPath = join(runDir, 'test_progress.md')
@@ -180,6 +194,10 @@ function loadCoverageSummary(runDir, checkResultsById) {
 
 function printCoverageSummary(coverage) {
   if (!coverage) return
+  if (coverage.status === 'error') {
+    console.error(`\nCoverage: ERROR — ${coverage.error}`)
+    return
+  }
   const c = coverage.counts
   console.log(`\nCoverage: ${coverage.status}${coverage.review_waived ? ' (review_waived: true)' : ''}`)
   console.log(`  source_scenarios: ${c.source_scenarios}  browser_units: ${c.browser_units}  unsupported_units: ${c.unsupported_units}`)
