@@ -130,4 +130,36 @@ describe('validateFixtureCoverage', () => {
     expect(result.dangling[0].reason).toContain('QA-Seed-Fixture')
     expect(result.dangling[0].reason).toContain('QA-Audit-Fixture')
   })
+
+  it('does not collide two distinct members whose values contain spaces (unambiguous member key)', () => {
+    // (dimension="metric-type", value="Big Decimal") and (dimension="metric-type Big", value="Decimal")
+    // would collapse onto the same space-joined string key; each must be validated independently.
+    const plan = {
+      scenarios: [
+        {
+          id: 'scenario-01',
+          iterates: [
+            { dimension: 'metric-type', values: ['Big Decimal'] },
+            { dimension: 'metric-type Big', values: ['Decimal'] },
+          ],
+        },
+      ],
+    }
+    const objects = {
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'QA-Fixture-A', object_type: 'report', covers_iterates: [{ dimension: 'metric-type', values: ['Big Decimal'] }] },
+        // QA-Fixture-B intentionally does NOT cover ('metric-type Big', 'Decimal') — it must
+        // surface as missing rather than being masked by the sibling member's valid binding.
+      ],
+      iteration_fixture_bindings: [
+        { source_scenario_id: 'scenario-01', dimension: 'metric-type', value: 'Big Decimal', fixture_name: 'QA-Fixture-A' },
+      ],
+    }
+    const result = validateFixtureCoverage(plan, objects)
+    expect(result.ok).toBe(false)
+    expect(result.missing).toEqual([
+      { source_scenario_id: 'scenario-01', dimension: 'metric-type Big', value: 'Decimal' },
+    ])
+  })
 })

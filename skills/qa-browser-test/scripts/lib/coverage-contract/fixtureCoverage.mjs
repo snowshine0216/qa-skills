@@ -88,7 +88,7 @@ function findMissing(declaredMembers, bindings, fixtureLookup) {
 // Pure: string key identifying the (source_scenario_id, dimension, value) member a
 // binding claims to resolve — used only to group bindings, never surfaced directly.
 function memberKeyOf(binding) {
-  return `${binding.source_scenario_id} ${binding.dimension} ${binding.value}`
+  return JSON.stringify([binding.source_scenario_id, binding.dimension, binding.value])
 }
 
 // Pure: bindings grouped by the declared member they claim to resolve.
