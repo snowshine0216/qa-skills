@@ -54,8 +54,12 @@ export function formatScenarioTable(task, metas) {
   return rows.join('\n')
 }
 
-// Pure: build JSON status object for --json mode
-export function buildStatusJson(task, run, metas) {
+// Pure: build JSON status object for --json mode. `checkResultsById` (coverage-contract
+// v2, Task 6) is an optional map of scenario/unit id -> its result.json check_results[]
+// (see checkResult.mjs's deriveCheckResults) — omitted or missing entries default to []
+// so v1 runs (no coverage_execution_manifest.json, no check_results anywhere) see an
+// empty checks[] rather than undefined.
+export function buildStatusJson(task, run, metas, checkResultsById = {}) {
   const stages = STAGE_ORDER.map((name) => ({
     name,
     ...(task.stages?.[name] ?? { status: 'pending' }),
@@ -74,6 +78,7 @@ export function buildStatusJson(task, run, metas) {
       lessons_out: meta?.lessons_out ?? null,
       fallback_used: meta?.fallback_used ?? null,
       agent_runtime: meta?.agent_runtime ?? null,
+      checks: checkResultsById?.[s.id] ?? [],
     }
   })
 
@@ -109,6 +114,21 @@ function loadMetas(runDir, scenarios) {
     }
   }
   return metas
+}
+
+// coverage-contract v2 (Task 6): read each scenario's result.json check_results[] (written
+// by atomicUnitCommit.mjs's extendResultWithChecks). A v1 result.json (no check_results
+// field) or a missing result.json simply contributes nothing — buildStatusJson's own
+// `?? []` default covers the gap.
+function loadCheckResultsById(runDir, scenarios) {
+  const byId = {}
+  for (const s of scenarios) {
+    const resultPath = join(runDir, 'scenarios', s.id, 'result.json')
+    if (!existsSync(resultPath)) continue
+    const result = readJsonSync(resultPath)
+    if (Array.isArray(result?.check_results)) byId[s.id] = result.check_results
+  }
+  return byId
 }
 
 function loadObjectMetas(runDir, manifest) {
@@ -177,7 +197,8 @@ async function main() {
   const metas = loadMetas(runDir, task.scenarios ?? [])
 
   if (jsonMode) {
-    console.log(JSON.stringify(buildStatusJson(task, run, metas), null, 2))
+    const checkResultsById = loadCheckResultsById(runDir, task.scenarios ?? [])
+    console.log(JSON.stringify(buildStatusJson(task, run, metas, checkResultsById), null, 2))
     return
   }
 

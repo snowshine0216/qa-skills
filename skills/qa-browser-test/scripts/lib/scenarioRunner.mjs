@@ -20,6 +20,7 @@ import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
 import { ERROR_CODES } from './errorCodes.mjs'
+import { canCarryForwardCheck } from './coverage-contract/checkResult.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -392,6 +393,68 @@ export function filterByIds(scenarios, idsString) {
   if (!idsString) return []
   const ids = new Set(idsString.split(',').map(s => s.trim()).filter(Boolean))
   return scenarios.filter(s => ids.has(s.id))
+}
+
+// ── Task 6 — fingerprint-gated resume + order-dependent unit replay ─────────
+// (coverage-contract v2, ADR 0024 D7/D9). Pure planning only — reading the prior
+// check_results and the journal, and persisting the resulting events, are the caller's
+// (atomicUnitCommit.mjs) job.
+
+// Pure: for one execution unit's manifest-owned checks, decide which are safe to carry
+// forward unchanged on redispatch and which must (re)dispatch. `unit.resume_scope ===
+// 'unit'` (order-dependent units — e.g. check N's setup depends on check N-1's mutated
+// state) always replays every check; partial carry-forward is unsafe for those no matter
+// how well any individual check's fingerprint matches. Otherwise each check is judged
+// independently via canCarryForwardCheck (checkResult.mjs): a passed prior result carries
+// forward only when its fixture/env-build/contract fingerprint still matches the current
+// manifest; any mismatch marks it `invalidate: true` and forces a fresh dispatch.
+export function planCheckResume({ unit, checks, priorCheckResults = [], manifest }) {
+  const priorByCheckId = new Map((priorCheckResults || []).map((r) => [r.check_id, r]))
+  const replayAll = unit?.resume_scope === 'unit'
+
+  return (checks || []).map((check) => {
+    const prior = priorByCheckId.get(check.check_id) || null
+    if (replayAll) {
+      return { check_id: check.check_id, action: 'dispatch', invalidate: false, reason: 'resume_scope_unit' }
+    }
+    if (!prior) {
+      return { check_id: check.check_id, action: 'dispatch', invalidate: false, reason: 'no_prior_result' }
+    }
+    if (prior.status !== 'pass') {
+      return { check_id: check.check_id, action: 'dispatch', invalidate: false, reason: 'not_pass' }
+    }
+    const currentFingerprint = {
+      check_id: check.check_id,
+      fixture_name: check.fixture_name ?? null,
+      env_build_identity: manifest?.env_build_identity ?? null,
+      contract_version: manifest?.coverage_contract_version ?? null,
+    }
+    if (canCarryForwardCheck(prior, currentFingerprint)) {
+      return { check_id: check.check_id, action: 'carry_forward', invalidate: false, reason: 'fingerprint_match' }
+    }
+    return { check_id: check.check_id, action: 'dispatch', invalidate: true, reason: 'fingerprint_mismatch' }
+  })
+}
+
+// Pure: the first check (in manifest/check-array order) a resume plan says to dispatch —
+// "redispatch resumes at the first incomplete check". Returns null when every check
+// carries forward (nothing left to do).
+export function firstIncompleteCheck(resumePlan) {
+  return (resumePlan || []).find((entry) => entry.action === 'dispatch') ?? null
+}
+
+// Pure: map the executor's reported per-check outcomes for one dispatch attempt into
+// appendCheckEvent (checkJournal.mjs)-ready event objects. Outcomes the executor did not
+// report simply produce no event — a missing check is never defaulted to any status here.
+export function buildCheckEventsForAttempt({ outcomes, attempt, generation }) {
+  return (outcomes || []).map((outcome) => ({
+    check_id: outcome.check_id,
+    status: outcome.status,
+    kind: outcome.kind ?? 'value',
+    attempt,
+    generation,
+    evidence: outcome.evidence ?? null,
+  }))
 }
 
 // Pure: pick the next pending/error scenario that the chapter-gate allows to run.
