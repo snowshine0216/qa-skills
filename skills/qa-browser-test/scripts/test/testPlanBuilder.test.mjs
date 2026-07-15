@@ -662,4 +662,63 @@ describe('buildTestPlanPromptV2', () => {
     const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, { ...V2_OPTS, outputDir: '/abs/output/dir' })
     expect(prompt).toContain('/abs/output/dir/test_progress.md')
   })
+
+  it('Status Summary Total/Pending count browser units, not source scenarios, when one scenario expands into multiple units', () => {
+    // PARSED_PLAN_V2's scenario-04 expands to expected_counts.source_scenarios === 1
+    // but expected_counts.browser_units === 2 (authoring + consumption on
+    // Library-Report; the Workstation-Report authoring row is unsupported/manual).
+    // The Status Summary must match the "you MUST write exactly N unit sections"
+    // rule (browser unit count), not the source-scenario count — otherwise the
+    // generated prompt is internally self-contradictory.
+    const manifest = buildV2Manifest()
+    expect(manifest.expected_counts.source_scenarios).toBe(1)
+    expect(manifest.expected_counts.browser_units).toBe(2)
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('- Total: 2')
+    expect(prompt).toContain('- Pending: 2')
+  })
+})
+
+describe('buildTestPlanPromptV2 — multi-edge / multi-fixture rendering', () => {
+  const V2_OPTS = { strategyTestRunDir: '/runs/test-run' }
+
+  it('renders comma-joined **Depends on:** when a unit has 2 incoming edges (2 authoring units feeding 1 consumption unit)', () => {
+    const manifest = {
+      source_scenarios: [{ id: 'scenario-05', title: 'Two authoring sources feed one consumption unit' }],
+      execution_units: [
+        { id: 'scenario-05--Library-Report--authoring', source_scenario_id: 'scenario-05', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+        { id: 'scenario-05--Workstation-Report--authoring', source_scenario_id: 'scenario-05', surface: 'Workstation-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+        { id: 'scenario-05--Library-Dashboard--consumption', source_scenario_id: 'scenario-05', surface: 'Library-Dashboard', mode: 'consumption', kind: 'browser', coverage_depth: 'master' },
+      ],
+      checks: [],
+      dependencies: [
+        { from: 'scenario-05--Library-Report--authoring', to: 'scenario-05--Library-Dashboard--consumption', type: 'requires_artifact' },
+        { from: 'scenario-05--Workstation-Report--authoring', to: 'scenario-05--Library-Dashboard--consumption', type: 'requires_artifact' },
+      ],
+      expected_counts: { source_scenarios: 1, browser_units: 3 },
+      content_hash: 'test-hash',
+    }
+    const prompt = buildTestPlanPromptV2(manifest, { title: 'Plan' }, ENV_INFO, V2_OPTS)
+    expect(prompt).toMatch(
+      /\*\*Depends on:\*\* scenario-05--Library-Report--authoring \(requires_artifact\), scenario-05--Workstation-Report--authoring \(requires_artifact\)/
+    )
+  })
+
+  it('renders comma-joined **Fixture:** when a unit\'s checks span 2 distinct fixtures (2 iterates dimensions)', () => {
+    const manifest = {
+      source_scenarios: [{ id: 'scenario-06', title: 'One unit, two fixture-bound dimensions' }],
+      execution_units: [
+        { id: 'scenario-06--Library-Report--authoring', source_scenario_id: 'scenario-06', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      ],
+      checks: [
+        { check_id: 'chk-1', unit_id: 'scenario-06--Library-Report--authoring', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report' },
+        { check_id: 'chk-2', unit_id: 'scenario-06--Library-Report--authoring', dimension: 'attribute-form', value: 'ID', fixture_name: 'QA-AttrForm-Report' },
+      ],
+      dependencies: [],
+      expected_counts: { source_scenarios: 1, browser_units: 1 },
+      content_hash: 'test-hash',
+    }
+    const prompt = buildTestPlanPromptV2(manifest, { title: 'Plan' }, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('**Fixture:** QA-MetricType-Report, QA-AttrForm-Report')
+  })
 })

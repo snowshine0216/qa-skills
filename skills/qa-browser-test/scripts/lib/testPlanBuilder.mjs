@@ -497,10 +497,10 @@ Write test_progress.md with EXACTLY this structure (section anchors are load-bea
 <!-- coverage_contract_version: 2 -->
 
 ## Status Summary
-- Total: ${manifest.expected_counts?.source_scenarios ?? 0}
+- Total: ${manifest.expected_counts?.browser_units ?? 0}
 - Completed: 0
 - Failed: 0
-- Pending: ${manifest.expected_counts?.source_scenarios ?? 0}${outputPoolInsert}
+- Pending: ${manifest.expected_counts?.browser_units ?? 0}${outputPoolInsert}
 
 ${unsupportedSection}
 
