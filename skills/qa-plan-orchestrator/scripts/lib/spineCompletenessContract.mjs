@@ -150,9 +150,17 @@ function deriveSiblingAccounting({ manifest, manifestPath, manifestError, consum
   return deriveSiblingSourceAccounting({ manifest, consumedArtifactIds, manifestPath })
 }
 
-function deriveCapabilityAccounting({ slug, resolvedPath, expectedPath, dimensions, stanzas }) {
+function deriveCapabilityAccounting({ slug, resolvedPath, expectedPath, dimensions, stanzas, gatedReason }) {
   if (!slug) {
-    return { source: 'capability_matrix', outcome: 'not-applicable', evidence: expectedPath, reason: 'no capability_matrix slug (non-parity feature or unmapped)' }
+    return {
+      source: 'capability_matrix',
+      outcome: 'not-applicable',
+      evidence: expectedPath,
+      // Gap 2: when the lane is gated off by the DECIDED applicability (or by an
+      // association-reference mismatch), say so explicitly — "unmapped" and
+      // "deliberately not required" are different facts.
+      reason: gatedReason || 'no capability_matrix slug (unmapped feature — no legacy capability article associated)',
+    }
   }
   if (!resolvedPath) {
     return { source: 'capability_matrix', outcome: 'unreachable', evidence: expectedPath, reason: `capability_matrix slug "${slug}" present but no article resolved at ${expectedPath}` }
@@ -267,10 +275,14 @@ function sourceEntryErrors(entry) {
 }
 
 // RD-Q6: ANY non-empty spine.unconfirmed downgrades the parity signal to a warning.
+//
+// ADR 0025 §3: this gate keys off the DECIDED capability_applicability, never
+// feature_type. Both parity ports and enhancements marked `required` must prove
+// consumption; feature_type is descriptive and nothing branches on it.
 function evaluateParityGate(spine, context) {
-  if (context.featureType !== 'parity-port' || context.capabilityEvidenceConsumed !== false) return null
+  if (context.capabilityApplicability !== 'required' || context.capabilityEvidenceConsumed !== false) return null
   const hasAdmission = Array.isArray(spine.unconfirmed) && spine.unconfirmed.length > 0
-  const message = `SPINE_PARITY_EVIDENCE_MISSING: parity-port routing consumed no capability-matrix evidence${hasAdmission ? '' : ' and carries no unconfirmed[] admission'}`
+  const message = `SPINE_PARITY_EVIDENCE_MISSING: capability_applicability=required (feature_type ${context.featureType ?? 'null'}) but no capability-matrix evidence was consumed${hasAdmission ? '' : ' and the spine carries no unconfirmed[] admission'}`
   return { level: hasAdmission ? 'warning' : 'error', message }
 }
 

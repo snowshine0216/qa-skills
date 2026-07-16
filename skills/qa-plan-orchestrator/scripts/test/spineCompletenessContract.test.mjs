@@ -389,15 +389,43 @@ describe('spineCompletenessContract — validateSpineV2 (criteria 2, 4, 6, 9)', 
     expect(validateSpineV2(spine, ctx).hardErrors).toEqual([])
   })
 
-  it('criterion 9: parity-port with no capability evidence -> WARNING when unconfirmed[] present, ERROR when absent', () => {
+  // ADR 0025 §3: the gate keys off the DECIDED capability_applicability, never
+  // feature_type — feature_type is descriptive only and nothing branches on it.
+  // This test used to construct context with only `featureType: 'parity-port'`
+  // (the old ADR 0014 gate key); it now must supply `capabilityApplicability:
+  // 'required'` for the gate to fire at all.
+  it('criterion 9: capability_applicability=required with no capability evidence -> WARNING when unconfirmed[] present, ERROR when absent', () => {
     const withAdmission = okSpine()
     withAdmission.unconfirmed = [{ id: 'a:b', reason: 'gap' }]
-    const warn = validateSpineV2(withAdmission, { featureType: 'parity-port', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
+    const warn = validateSpineV2(withAdmission, { featureType: 'parity-port', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
     expect(warn.errors).toEqual([])
     expect(warn.warnings.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
 
     const noAdmission = okSpine()
-    const err = validateSpineV2(noAdmission, { featureType: 'parity-port', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
+    const err = validateSpineV2(noAdmission, { featureType: 'parity-port', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
     expect(err.errors.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+  })
+
+  // ADR 0025 §3's actual behavioral change: the gate used to be parity-port-
+  // only (ADR 0014); it now covers ANY `required` decision, including
+  // enhancements — an enhancement decided to need capability-matrix research is
+  // held to the exact same evidence-consumption bar as a parity port.
+  it('criterion 9 (ADR 0025 §3 extension): an enhancement decided required with no consumed capability evidence ALSO triggers SPINE_PARITY_EVIDENCE_MISSING', () => {
+    const noAdmission = okSpine()
+    const err = validateSpineV2(noAdmission, { featureType: 'enhancement', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
+    expect(err.errors.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+  })
+
+  // The inverse pin: not-applicable must NEVER trigger the gate, regardless of
+  // feature_type — a feature the operator correctly marked as not needing the
+  // capability lane must not be nagged for evidence it was never asked to
+  // produce, whether it's a parity-port, an enhancement, or a net-new.
+  it('criterion 9: capability_applicability=not-applicable never triggers the gate, for any feature_type', () => {
+    for (const featureType of ['parity-port', 'enhancement', 'net-new']) {
+      const noAdmission = okSpine()
+      const r = validateSpineV2(noAdmission, { featureType, capabilityApplicability: 'not-applicable', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
+      expect(r.errors.join(' ')).not.toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+      expect(r.warnings.join(' ')).not.toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+    }
   })
 })

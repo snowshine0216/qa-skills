@@ -27,6 +27,24 @@ function hashOf(content) {
   return createHash('sha256').update(Buffer.from(content)).digest('hex')
 }
 
+// ADR 0025: the decision gate now resolves before REFINE_NOOP, before the
+// spine-refresh leg, and before the UX gate's 'proceed' path continues — an
+// un-mapped feature halts (exit 5) before any of THIS file's actual subjects
+// (parse/dispatch/apply/JST/spine-bootstrap/UX-gate outcomes) are reached.
+// Supplies a complete decision via an ISOLATED shard dir (never the committed
+// references/parity-map/), one per test so nothing accretes across runs.
+// capability_applicability stays not-applicable throughout this file — none
+// of these tests are about the capability lane.
+function declareDecision(featureId) {
+  const mapDir = mkdtempSync(join(tmpdir(), 'fqpo-parity-map-'))
+  writeFileSync(join(mapDir, `${featureId}.json`), JSON.stringify({
+    schema_version: 1,
+    feature_key: featureId,
+    entry: { feature_type: 'enhancement', capability_applicability: 'not-applicable' },
+  }, null, 2))
+  return mapDir
+}
+
 describe('runRefine — HALT_REFINE_PARSE subprocess smoke', () => {
   let runDir
 
@@ -79,7 +97,7 @@ describe('runRefine — dispatch subprocess smoke (no cached disposition output)
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(FEATURE_ID) },
     })
 
     expect(result.status).toBe(0)
@@ -146,7 +164,7 @@ describe('runRefine — add + merge-into apply subprocess smoke (synthetic late-
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(FEATURE_ID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
@@ -235,7 +253,7 @@ describe('runRefine — journey synthesis table preservation gate (Finding 2)', 
 
     const result = spawnSync(process.execPath, [REFINE_BIN, JST_FEATURE_ID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(JST_FEATURE_ID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).not.toBe(0)
@@ -289,7 +307,7 @@ describe('runRefine — spine-refresh warning when no prior spine exists to refr
 
     const result = spawnSync(process.execPath, [REFINE_BIN, SPINE_FEATURE_ID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(SPINE_FEATURE_ID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
@@ -364,7 +382,7 @@ describe('runRefine — UX gate smoke (b): provisional proceed (AC-14)', () => {
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, FQPO_ALLOW_PROVISIONAL_UX: 'true' },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, FQPO_ALLOW_PROVISIONAL_UX: 'true', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
@@ -405,7 +423,7 @@ describe('runRefine — UX gate smoke (c): arrival clears (AC-15)', () => {
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
@@ -437,7 +455,7 @@ describe('runRefine — UX gate smoke (d): no marker skips (AC-16)', () => {
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
@@ -520,7 +538,7 @@ describe('runRefine — UX gate smoke (e): arrival clears + header re-render (fo
       encoding: 'utf8',
       // JIRA_BASE_URL forced empty so the reconstructed header matches the baseline
       // regardless of the ambient environment (buildFinalPlanHeader omits the Jira row).
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, JIRA_BASE_URL: '' },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, JIRA_BASE_URL: '', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)

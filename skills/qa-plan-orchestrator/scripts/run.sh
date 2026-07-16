@@ -21,14 +21,28 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          task.json, which triggers the confluence source-family agent in Phase 1.
   --figma-url <url>      Seed Figma design URL. Sets seed_figma_url in task.json.
   --allow-provisional-ux Finalize a PROVISIONAL plan when Figma access fails at phase 0.5 (escape hatch).
-  --feature-type <type>  Explicit T0 feature-type declaration for Phase 2.5, e.g. "parity of
-                         Workstation", "enhancement", "new feature". Sets FQPO_FEATURE_TYPE;
-                         auto-decides feature_type and suppresses the T3 nag (ADR 0014).
+  --feature-type <decl>  The feature DECISION for Phase 2.5 (ADR 0025). Sets FQPO_FEATURE_TYPE.
+                         There is no inference: a feature with no answer on disk halts (exit 5)
+                         and asks once; the answer is persisted to
+                         references/parity-map/<KEY>.json and never asked again.
+                         Friendly forms:  "parity of <surface>" | "parity-port[: <surface>]"
+                                          | "enhancement" | "net-new" | "new feature"
+                         Canonical form:  "feature_type=<parity-port|enhancement|net-new>
+                                           [legacy_reference=<surface>]
+                                           [capability_applicability=required|not-applicable]"
+                         capability_applicability decides whether the legacy capability lane
+                         runs (required needs a legacy_reference to research). Defaults:
+                         parity-port/enhancement -> required; net-new -> not-applicable.
+                         Declare capability_applicability=not-applicable to explicitly disprove
+                         the need for legacy research on an enhancement.
 
 Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux]
+                                                       [--feature-type <decl>]
 
   --refine <ISSUE_KEY>   Diff the hand-edited qa_plan_final.md against new evidence and merge (idempotent).
   --allow-provisional-ux Proceed past the refine UX-evidence gate when Figma is still unreachable (marker retained).
+  --feature-type <decl>  Correct/supply this feature's decision before the refine resolves its spine
+                         (same declaration grammar as the phase pipeline — see above).
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
                    FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
@@ -49,6 +63,13 @@ if [[ "${1:-}" == "--refine" ]]; then
   while [[ $# -gt 0 ]]; do
     case "${1}" in
       --allow-provisional-ux) export FQPO_ALLOW_PROVISIONAL_UX="true" ;;
+      # Direct refine takes the SAME declaration channel as the phase pipeline
+      # (ADR 0025 / Item 2.3) — a stale or absent decision is correctable here
+      # without re-running the whole pipeline.
+      --feature-type)
+        shift; export FQPO_FEATURE_TYPE="${1:-}"
+        if [[ -z "${FQPO_FEATURE_TYPE}" ]]; then printf 'Error: --feature-type requires a value\n\n' >&2; usage >&2; exit 1; fi
+        ;;
       --*) printf 'Unknown option: %s\n\n' "${1}" >&2; usage >&2; exit 1 ;;
       *) if [[ -z "${REFINE_KEY}" ]]; then REFINE_KEY="${1}"; fi ;;
     esac

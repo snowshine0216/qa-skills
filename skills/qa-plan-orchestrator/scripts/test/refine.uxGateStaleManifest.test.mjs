@@ -95,6 +95,17 @@ describe('runRefine — gate pass-path recapture vs the no-op check (review Find
 
   it('a synchronous pass-path recapture is not swallowed as REFINE_NOOP, and figma-pending is cleared', async () => {
     runDir = seedRunDir()
+    // ADR 0025: the decision gate now resolves between the UX gate and the
+    // no-op check — an un-mapped feature halts (exit 5) before ever reaching
+    // this test's actual subject (the stale pre-gate manifest snapshot).
+    // Isolated shard dir (never the committed references/parity-map/),
+    // restored by the beforeEach/afterEach env save-restore above.
+    process.env.FQPO_PARITY_MAP_DIR = mkdtempSync(join(tmpdir(), 'fqpo-parity-map-gate-stale-'))
+    writeFileSync(join(process.env.FQPO_PARITY_MAP_DIR, `${FID}.json`), JSON.stringify({
+      schema_version: 1,
+      feature_key: FID,
+      entry: { feature_type: 'enhancement', capability_applicability: 'not-applicable' },
+    }, null, 2))
     const logs = []
     vi.spyOn(console, 'log').mockImplementation((msg) => { logs.push(String(msg)) })
 

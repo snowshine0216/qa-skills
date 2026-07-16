@@ -19,11 +19,10 @@ import { carryForwardOrchestratorOwnedFields, deriveSourceAccounting } from './s
 import {
   applySpineValueSanitizer,
   sanitizePlatformMatrixTokens,
-  readParityMapEntry,
-  resolveCapabilityMatrixPaths,
   readCapabilityMatrixStanzas,
   readSpineContractInputs,
 } from './spineResolverInputs.mjs'
+import { resolveDecisionContext, buildCapabilityLifecycleFingerprint, capabilityStaleNotices } from './decisionContext.mjs'
 import { runRefineUxGate } from './refineUxGate.mjs'
 import { shouldClearFigmaPending, hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
 import {
@@ -367,26 +366,39 @@ const SPINE_RESOLUTION_FILENAME = 'refine_spine_resolution.json'
 // mirrors spineResolverInputs.mjs's buildSpineResolverPrompt, minus feature-type
 // re-decision (already pinned by phase 2.5; refine only refreshes dimensions, it
 // never re-routes).
-export function buildRefineSpineResolvePrompt({ featureId, runDir, task, resolutionPath }) {
-  const t = task || {}
+export function buildRefineSpineResolvePrompt({ featureId, runDir, decision, capabilityMatrixPaths = [], capabilitySlug = null, resolutionPath }) {
+  const d = decision || {}
   return [
     `Re-resolve the coverage spine for ${featureId} against newly-arrived --refine evidence.`,
     '',
-    'Feature-type routing (already decided by the orchestrator — do NOT re-decide it):',
-    `  feature_type: ${t.feature_type ?? '(unconfirmed)'}`,
-    `  legacy_reference: ${t.legacy_reference ?? 'null'}`,
-    ...(t.type_unconfirmed ? ['  NOTE: type_unconfirmed — mark low-confidence dimensions unconfirmed with a reason.'] : []),
+    'Feature decision (already decided by the orchestrator — do NOT re-decide it):',
+    `  feature_type: ${d.feature_type ?? 'null'}`,
+    `  capability_applicability: ${d.capability_applicability ?? 'null'}`,
+    `  legacy_reference: ${d.legacy_reference ?? 'null'}`,
+    `  source: ${d.source ?? 'unknown'}`,
     '',
     'Inputs (read directly):',
     `  - ${join(runDir, 'coverage_spine.json')} (the prior spine — extend/refresh it against new evidence, do not drop confirmed rows without contradicting evidence)`,
     `  - ${join(runDir, 'context', `jira_issue_${featureId}.md`)}`,
     `  - ${join(runDir, 'context', `confluence_design_${featureId}.md`)}`,
     `  - ${join(runDir, 'context')} (scan for newly-arrived files — late Figma captures, operator supplements)`,
+    ...capabilityCitationLines({ capabilityMatrixPaths, capabilitySlug }),
     `  - ${join(getSkillRoot(), 'references', 'surface-coordinates.md')} (Surface-coordinate registry — select {token, modes, def} verbatim)`,
     `  - ${join(getSkillRoot(), 'references', 'interrogation-taxonomy.md')} (backstop axes/values)`,
     '',
     `Write the refreshed coverage spine (same schema as coverage_spine.json) to: ${resolutionPath}`,
   ].join('\n')
+}
+
+// Pure: the same capability input + citation contract the fresh leg injects
+// (Item 2.3) — a `required` refine must see the article and the token rule, and a
+// not-applicable one must see neither.
+function capabilityCitationLines({ capabilityMatrixPaths, capabilitySlug }) {
+  if (!capabilityMatrixPaths.length || !capabilitySlug) return []
+  return [
+    ...capabilityMatrixPaths.map((p) => `  - ${p} (Capability-matrix article — its "## Capability matrix" section is SOURCE #1 for dimension/value enumeration, scoped-trusted for enumeration ONLY)`),
+    `  Citing the capability matrix: every dimension lifted from that article MUST carry the token \`capability:${capabilitySlug}#<stanza-id>\` in its \`source\` field (platform_matrix entries: \`provenance\`). The dimension's \`id\` must be exactly the stanza id or its per-axis expansion \`<stanza-id>-<axis>\`, and its \`values\` must be a non-empty SUBSET of that stanza's values.`,
+  ]
 }
 
 // Edge (I/O): spec §5 step 2 — rerun the spine resolver on new evidence only. Reuses
@@ -413,7 +425,7 @@ export function buildRefineSpineResolvePrompt({ featureId, runDir, task, resolut
 // same injected-deps style as commitRefinedPlan's fsOps) so its failure path is
 // testable without corrupting the committed taxonomy reference; exported for the
 // same reason.
-export async function resolveRefineSpine(featureId, runDir, task, contextBuilder = buildRefineValidationContext) {
+export async function resolveRefineSpine(featureId, runDir, decisionContext, contextBuilder = buildRefineValidationContext) {
   const spinePath = join(runDir, 'coverage_spine.json')
   const spineDiagnosis = await loadSpineWithDiagnosis(spinePath)
   if (spineDiagnosis.status === 'absent') return { refreshed: false, status: 'absent' }
@@ -428,7 +440,14 @@ export async function resolveRefineSpine(featureId, runDir, task, contextBuilder
   const resolutionPath = join(runDir, SPINE_RESOLUTION_FILENAME)
   let resolved = await loadJsonOrNull(resolutionPath)
   if (!resolved) {
-    const prompt = buildRefineSpineResolvePrompt({ featureId, runDir, task, resolutionPath })
+    const prompt = buildRefineSpineResolvePrompt({
+      featureId,
+      runDir,
+      decision: decisionContext.decision,
+      capabilityMatrixPaths: decisionContext.capabilityMatrixPaths,
+      capabilitySlug: decisionContext.capabilitySlug,
+      resolutionPath,
+    })
     await runSingleAgent(`refine-spine-${featureId}`, prompt, resolutionPath, { phaseId: 'refine', agentName: 'qa-spine-resolver' })
     // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed by
     // runRefine's main guard as SPAWN_MANIFEST); control returns here only after
@@ -464,7 +483,7 @@ export async function resolveRefineSpine(featureId, runDir, task, contextBuilder
   // can be swallowed by this catch.)
   let contextBundle
   try {
-    contextBundle = await contextBuilder({ featureId, runDir, task, dimensions: carriedForward.dimensions })
+    contextBundle = await contextBuilder({ featureId, runDir, decisionContext, dimensions: carriedForward.dimensions })
   } catch (err) {
     console.warn(`[refine] REFINE_SPINE_CONTEXT_FAILED: ${err.message} — coverage spine kept stale this round (degraded, not silent)`)
     return { refreshed: false, status: 'stale' }
@@ -503,22 +522,18 @@ export async function resolveRefineSpine(featureId, runDir, task, contextBuilder
 
 // I/O edge (ship-blocked fix round 1, P0-C; round 2, F2): assembles the refine
 // leg's validateSpineShape context the SAME way runPhase2_5.mjs does (reuses
-// readSpineContractInputs) — feature-type routing is already decided and
-// never re-resolved by refine, so `routing` is just the task's pinned
-// feature_type. Also returns the freshly-derived `sourceAccounting` so the
-// caller can attach THIS round's honest block to a v2-stamped spine (round 2,
-// F2) instead of persisting the stale one. `env` defaults to process.env
-// (refine.mjs already reaches for process.env directly elsewhere, e.g.
-// jiraBaseUrl below).
-async function buildRefineValidationContext({ featureId, runDir, task, dimensions }) {
-  const parityMapEntry = await readParityMapEntry(featureId)
-  const capabilityMatrixPaths = await resolveCapabilityMatrixPaths(parityMapEntry)
+// readSpineContractInputs). The decision arrives ALREADY resolved, through the
+// shared resolveDecisionContext (revision 13) — this leg no longer reaches for
+// the map entry on its own, which is exactly how Gap 2's stale-map call site
+// (refine.mjs:515) drifted from the fresh leg's.
+async function buildRefineValidationContext({ featureId, runDir, decisionContext, dimensions }) {
+  const { decision, mapEntry, capabilityMatrixPaths } = decisionContext
   const stanzas = await readCapabilityMatrixStanzas(capabilityMatrixPaths)
-  const { sourceInputs, taxonomyAxisValues, featureType } = await readSpineContractInputs({
+  const { sourceInputs, taxonomyAxisValues, featureType, capabilityApplicability } = await readSpineContractInputs({
     featureId,
     runDir,
-    routing: { feature_type: task?.feature_type ?? null },
-    parityMapEntry,
+    decision,
+    parityMapEntry: mapEntry,
     capabilityMatrixPaths,
     stanzas,
     dimensions,
@@ -526,7 +541,12 @@ async function buildRefineValidationContext({ featureId, runDir, task, dimension
   const sourceAccounting = deriveSourceAccounting(sourceInputs)
   const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
   return {
-    context: { featureType, capabilityEvidenceConsumed: capabilityEntry?.outcome === 'used', taxonomyAxisValues },
+    context: {
+      featureType,
+      capabilityApplicability,
+      capabilityEvidenceConsumed: capabilityEntry?.outcome === 'used',
+      taxonomyAxisValues,
+    },
     sourceAccounting,
   }
 }
@@ -637,7 +657,29 @@ export async function runRefine(featureId, runDir) {
   // the no-op check below see the OLD hash set, wrongly report REFINE_NOOP, and return
   // before the marker-clear code — leaving figma-pending in place on the exact round
   // Figma evidence arrived. Recomputing fresh means the write is always counted.
-  const postGateManifest = await buildRefineEvidenceManifest(runDir)
+  // Revision 25 — the decision + capability lifecycle resolve BEFORE the no-op
+  // return. Two failure shapes hid behind the old ordering: (1) an undecided
+  // legacy plan could no-op forever without ever being asked, and (2) a draft
+  // promotion/demotion or an article edit changes nothing in the context/ hash
+  // set, so REFINE_NOOP would silently swallow a real trust-state change.
+  // Direct refine accepts the same declaration channel as the phase pipeline
+  // (--refine <KEY> --feature-type "…" / FQPO_FEATURE_TYPE), and may self-heal
+  // from a complete task answer for plans finalized before phase 2.5 persisted.
+  const decisionContext = await resolveDecisionContext({
+    featureId, task: state.task, env: process.env, allowTaskSelfHeal: true,
+  })
+  if (!decisionContext.ok) {
+    console.log(decisionContext.haltText)
+    process.exit(5)
+    return
+  }
+  for (const notice of capabilityStaleNotices({ featureId, decision: decisionContext.decision, mapEntry: decisionContext.mapEntry })) {
+    console.warn(`[refine] ${notice}`)
+  }
+  // The lifecycle fingerprint rides in the SAME hash set the no-op compares, so
+  // a promotion/demotion/article edit is an evidence change like any other.
+  const lifecycleHashes = { 'capability:lifecycle': await buildCapabilityLifecycleFingerprint({ decisionContext }) }
+  const postGateManifest = await buildRefineEvidenceManifest(runDir, lifecycleHashes)
 
   if (isRefineNoop(prevManifest, postGateManifest)) {
     console.log(`REFINE_NOOP: evidence hash set unchanged since the last refine/finalization for ${featureId}; baseline untouched`)
@@ -650,7 +692,7 @@ export async function runRefine(featureId, runDir) {
   // qa-refine-diff prompt below (spinePath) reads the refreshed content. A spine
   // failure (no prior spine to refresh, or a degraded/invalid resolver output on
   // resume) never blocks --refine — it only keeps this stale-spine warning visible.
-  const spineResolution = await resolveRefineSpine(featureId, runDir, state.task)
+  const spineResolution = await resolveRefineSpine(featureId, runDir, decisionContext)
   if (!spineResolution.refreshed) {
     console.log(buildRefineSpineStaleMessage(spineResolution.status, spineResolution.spineMalformed))
   }
@@ -791,7 +833,10 @@ export async function runRefine(featureId, runDir) {
   // place, and buildRefineEvidenceManifest hashes that file too. Persisting the
   // stale pre-resolve snapshot would record a hash mismatching what is actually on
   // disk, making the NEXT refine round see a false "new evidence" on the spine alone.
-  await writeJson(manifestPath, await buildRefineEvidenceManifest(runDir))
+  // The lifecycle key is re-stamped here (same hash set as the no-op compare
+  // above), so the NEXT refine can recognize an unchanged lifecycle instead of
+  // treating the missing key as a change.
+  await writeJson(manifestPath, await buildRefineEvidenceManifest(runDir, lifecycleHashes))
 
   console.log(`REFINE_APPLIED: ${featureId} — ${auditSidecar.removed.length} scenario(s) merged/superseded, qa_plan_final.md updated`)
 }
