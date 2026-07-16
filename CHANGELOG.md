@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.34.3] - 2026-07-17
+
+### Fixed
+- **`strategy-object-inventory` `queryCore` — a plan-derived keyword token naming a known `object_type` no longer silently drops the rest of the corpus (#347).** A free-text `--keywords` token that happened to exactly name a known `object_type` in the env (e.g. `prompt`) was treated as a hard type filter — reasonable for a hand-typed query, but `buildInventoryKeywords` (`lib/inventoryMatchPlan.mjs`) derives keywords from a QA plan's declared fixture names, where a token like `prompt` in `RPT_ValuePrompt` is incidental, not intent. On BCIN-8324 this silently collapsed dep-classifier reuse candidates from 12 objects to 0 — no error, no warning, just a re-created fixture that already existed. Every keyword token is now only ever ranked, never used to exclude rows; `object_type` was also dropped from the scored corpus (it's low-cardinality, so matching it would admit every object of that type and swamp genuine matches). Callers that want a hard type narrow still pass the existing explicit `type` filter param. Affects both consumers: `qa-browser-test` (Stage 2, `inventoryQuery.mjs`) and `qa-plan-orchestrator` (Phase 7, `objectsManifestEmitter.mjs`).
+
 ## [0.15.34.2] - 2026-07-16
 
 ### Docs
