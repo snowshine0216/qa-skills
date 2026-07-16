@@ -106,3 +106,22 @@ Surfaced running qa-plan-orchestrator (non-exhaustive / legacy mode) for a parit
   values VARY per row, not merely metrics of the right TYPE. `Count(Revenue){~+}`≡1,
   `CurrentDate()`, `Concat("Cat_","Label")` are all type-correct and all constant — every
   per-type sort check on them is undemonstrable (asc, desc, and a broken no-op look identical).
+
+- **Library dossier landing page = per-user server-side "last-VIEWED page" resume state.**
+  NOT the first page (verified: target was already 1st, dossier still landed on the 3rd),
+  NOT the last-edited page (the skill doc says otherwise — wrong), and there is no
+  default/home-page property. Consequence: the landing page is SHARED MUTABLE STATE keyed to
+  the user — one agent viewing another page silently re-pins it for every later agent, which
+  is racy across parallel lanes. **Always pin the page in the URL instead:**
+  `/MicroStrategyLibrary/app/<projectId>/<objectId>/<pageKey>--<chapterKey>` (+`/edit`).
+  Two doc corrections for `pages-and-chapters.md`: the SHARED trailing segment is the
+  CHAPTER key and the LEADING segment is the PAGE key (documented inverted), and page keys
+  are NOT uniformly `W<32-hex>` — a short `K53` form exists and pins correctly.
+
+- **`playwright-cli screenshot <path>` silently writes NOTHING** — the positional arg is a
+  SELECTOR, not a path; you must use `--filename`. Paired with `>/dev/null 2>&1` this
+  destroys screenshots with no error (cost one agent its first 10 shots).
+
+- **`colContextSelect` is not a DOM class** in the 26.07 Advanced Sort editor. Detect the
+  Columns tab via the toggle's `active` class plus `#hrl-sort-checkbox`
+  ("Sort metrics hierarchically").
