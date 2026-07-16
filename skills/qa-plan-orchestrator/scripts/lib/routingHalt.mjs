@@ -1,62 +1,67 @@
-// Pure: G4 routing-unconfirmed gate — parity-signal predicate + the
-// HALT_ROUTING_UNCONFIRMED renderer (mirrors uxPreflightHalt.mjs). Fired by
-// runPhase2_5 BEFORE the resolver dispatch; exit code 5 (distinct from 3/4).
-// CONTEXT.md "Routing-unconfirmed halt".
+// Pure: the phase-2.5 decision gate renderer + finalized-refine self-heal
+// (ADR 0025, CONTEXT.md "Routing-unconfirmed halt"). Fired by runPhase2_5 BEFORE
+// the resolver dispatch; exit code 5 (distinct from 3/4).
+//
+// ADR 0025 supersedes G4's parity-signal predicate: with no inference there is
+// nothing to guess and therefore no "is this parity-looking?" question to ask.
+// Any feature without a complete decided answer simply halts — accepted at ~100%
+// of un-mapped features' first runs, because ask-once amortizes it to one
+// declaration per feature, ever. hasParitySignal / matchedParitySignals /
+// shouldHaltRouting / PARITY_SIGNAL_RE / preserveConfirmedRouting are deleted.
+import {
+  VALID_FEATURE_TYPES,
+  resolveFeatureDecision,
+  validateDecisionCompleteness,
+} from './featureTypeRouting.mjs'
 
-// Fix round 1, Finding 1: word-bounded tokens — the bare substrings "parity"
-// and "port" false-matched inside ordinary QA-tool prose ("Report Editor",
-// "export", "support", "disparity"), tripping a spurious halt on nearly every
-// Report-Editor feature. \b-anchoring keeps genuine standalone occurrences
-// ("parity with Developer", "legacy Web port") matching.
-const PARITY_SIGNAL_RE = /\bparity\b|\bport\b|\breplicat\w*|\bdeveloper\b|\bworkstation\b|\bold[-\s]?web\b|\blegacy\b/i
+const DECLARATION_FORMS = `feature_type=<${VALID_FEATURE_TYPES.join('|')}> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`
 
-export function hasParitySignal(text) {
-  return PARITY_SIGNAL_RE.test(String(text || ''))
-}
-
-export function matchedParitySignals(text) {
-  const matches = String(text || '').match(new RegExp(PARITY_SIGNAL_RE, 'gi')) || []
-  return [...new Set(matches.map((s) => s.toLowerCase().replace(/\s+/g, ' ')))]
-}
-
-// A T3 / type_unconfirmed routing WITH parity signals in the evidence must halt
-// rather than silently mis-route a parity-port feature as an enhancement (G4).
-export function shouldHaltRouting(routing, text) {
-  const unconfirmed = Boolean(routing && (routing.type_unconfirmed || routing.tier === 'T3'))
-  return unconfirmed && hasParitySignal(text)
-}
-
-// Pure (Fix round 2, Finding 1): a refine re-entry's strictly-worse
-// re-resolution must never overwrite a previously-confirmed routing — never
-// confirmed -> unconfirmed, never non-null legacy_reference -> null. When the
-// task carries a confirmed feature_type and the re-resolution is unconfirmed
-// (or lost the type entirely), return a routing that preserves the task's
-// confirmed fields; otherwise return the SAME reference, so the caller can
-// detect an actual discard by identity and warn about it.
-export function preserveConfirmedRouting(task, routing) {
-  const taskConfirmed = Boolean(task && task.feature_type && !task.type_unconfirmed)
-  const reResolutionWorse = Boolean(routing && (routing.type_unconfirmed || !routing.feature_type))
-  if (!taskConfirmed || !reResolutionWorse) return routing
-  return {
-    ...routing,
-    feature_type: task.feature_type,
-    legacy_reference: routing.legacy_reference ?? task.legacy_reference ?? null,
-    type_unconfirmed: false,
-    source: 'task-preserved',
-    evidence: `previously-confirmed routing preserved on refine re-entry (worse re-resolution discarded: ${routing.evidence ?? 'none'})`,
-  }
-}
-
-export function renderRoutingHalt({ featureId, evidence }) {
+// Pure: ONE halt asks for every missing field together — type, applicability, and
+// the legacy reference (or its explicit disproof). Only a complete valid answer
+// is persisted, and it is asked once ever: the shard suppresses the next run.
+export function renderDecisionHalt({ featureId, diagnostics = [] }) {
+  const reasons = (diagnostics.length ? diagnostics : [{ code: 'DECISION_UNDECIDED', message: 'no complete decided answer for this feature' }])
+    .map((d) => `  - ${d.code}: ${d.message ?? d.value ?? ''}`.trimEnd())
   return [
     'HALT_ROUTING_UNCONFIRMED',
     'PHASE: phase2_5',
     `FEATURE: ${featureId}`,
-    `REASON: routing is an unconfirmed T3 guess but parity signals (${evidence}) appear in the`,
-    '  feature evidence — a parity-port feature must be routed with a real legacy_reference before',
-    '  the coverage spine is resolved, or the legacy capability matrix is never consulted.',
-    'NEXT_ACTION: re-run with --feature-type "parity of <surface>" (or export FQPO_FEATURE_TYPE),',
-    '  then re-run with --resume. The answer is persisted to references/parity-map.json at finalize,',
-    '  so this feature is asked at most once ever.',
+    'REASON: this feature has no complete decided answer, so the coverage spine cannot be resolved.',
+    '  A feature decision is two fields — feature_type (what kind of change this is) and',
+    '  capability_applicability (must the legacy capability lane run). There is NO inference:',
+    "  the answer comes only from your declaration or this feature's persisted parity-map shard.",
+    ...reasons,
+    'NEXT_ACTION: re-run with --feature-type "<declaration>" (or export FQPO_FEATURE_TYPE), then --resume.',
+    '  Accepted declarations:',
+    '    "parity of <surface>" | "parity-port[: <surface>]" | "enhancement" | "net-new" | "new feature"',
+    `    "${DECLARATION_FORMS}"`,
+    '  capability_applicability=required needs a legacy_reference (the legacy surface to research).',
+    '  Declare capability_applicability=not-applicable to explicitly disprove the need for legacy research.',
+    `  Only a COMPLETE valid answer is persisted — to references/parity-map/${featureId}.json —`,
+    '  and it is asked ONCE EVER: the next run of this feature auto-decides from that shard.',
   ].join('\n')
+}
+
+const undecidedFromTask = (diagnostics) => ({
+  feature_type: null, legacy_reference: null, capability_applicability: 'unconfirmed',
+  decided: false, source: 'task-preserved', diagnostics,
+})
+
+// Pure: the ONLY escape for a finalized plan re-entered before its answer was
+// ever persisted (Assumption 5). It heals from a COMPLETE valid task answer and
+// nothing else — a legacy T3 guess (type_unconfirmed) is not an answer, and an
+// incomplete/corrupt one keeps the prior spine and halts. Returns diagnostics as
+// data; never logs.
+export function selfHealFromTask(task, mapEntry = null) {
+  if (task && task.type_unconfirmed) {
+    return undecidedFromTask([{ code: 'TASK_TYPE_UNCONFIRMED', message: 'the persisted task carries a superseded low-confidence guess, not a decided answer' }])
+  }
+  const decision = resolveFeatureDecision({
+    declaration: '',
+    mapEntry: task ? { feature_type: task.feature_type, legacy_reference: task.legacy_reference, capability_applicability: task.capability_applicability } : null,
+  })
+  if (!decision.decided) return undecidedFromTask(decision.diagnostics)
+  const completeness = validateDecisionCompleteness({ decision, mapEntry })
+  if (!completeness.ok) return undecidedFromTask(completeness.errors)
+  return { ...decision, source: 'task-preserved' }
 }

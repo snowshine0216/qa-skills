@@ -119,11 +119,11 @@ async function markAttemptInvalid(paths, errors) {
 // This function NEVER writes coverage_spine.json itself — "a failed
 // re-resolution never deletes/truncates the last valid spine" (spec §8) holds
 // structurally, not by special-casing the write site.
-async function dispatchAttempt({ featureId, runDir, routing, capabilityMatrixPaths, manifestState, attemptIdFactory }) {
+async function dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory }) {
   const attemptId = attemptIdFactory()
   const paths = attemptPaths({ runDir, manifestState, attemptId })
   const prompt = buildSpineResolverPrompt({
-    featureId, runDir, routing, capabilityMatrixPaths,
+    featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug,
     siblingManifest: manifestState.manifest,
     outputPath: paths.path,
   })
@@ -164,19 +164,21 @@ async function dispatchAttempt({ featureId, runDir, routing, capabilityMatrixPat
 // the spine to carry forward into the caller's existing
 // sanitize/expand/validate/write pipeline; never writes coverage_spine.json.
 export async function resolveSiblingSpine({
-  featureId, runDir, routing, capabilityMatrixPaths, spine, manifestState, env = process.env, refine,
+  featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env = process.env, refine,
   attemptIdFactory = randomUUID,
 }) {
   const force = Boolean(env.FQPO_FORCE_SIBLING_FETCH)
-  const decision = decideSiblingSpineGate({ spine, manifestState, force, refine })
+  // `gate` is the spec §8 reuse/resolve/grandfather/fail verdict — distinct from
+  // `decision`, which is the feature's two-field ask-once answer (ADR 0025).
+  const gate = decideSiblingSpineGate({ spine, manifestState, force, refine })
 
-  if (decision === 'fail') {
+  if (gate === 'fail') {
     throw new Error(
       `PHASE_2_5_SIBLING_MANIFEST_MALFORMED: ${manifestState.manifestPath}` +
       `${manifestState.errors?.length ? ` — ${manifestState.errors.join('; ')}` : ''}; ` +
       'coverage_spine.json is unchanged. Fix or delete the manifest, then re-run with --resume.'
     )
   }
-  if (decision === 'reuse' || decision === 'grandfather') return spine
-  return dispatchAttempt({ featureId, runDir, routing, capabilityMatrixPaths, manifestState, attemptIdFactory })
+  if (gate === 'reuse' || gate === 'grandfather') return spine
+  return dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory })
 }

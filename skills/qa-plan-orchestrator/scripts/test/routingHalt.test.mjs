@@ -1,101 +1,89 @@
-import { describe, it, expect } from 'vitest'
-import { hasParitySignal, matchedParitySignals, shouldHaltRouting, renderRoutingHalt, preserveConfirmedRouting } from '../lib/routingHalt.mjs'
+// Item 1 (plan v5, ADR 0025): routingHalt shrinks to a pure decision-halt
+// renderer + task self-heal. The parity-signal predicate machinery
+// (hasParitySignal / matchedParitySignals / shouldHaltRouting / PARITY_SIGNAL_RE)
+// is DELETED — with no inference, the halt no longer depends on "parity signals
+// present"; an un-mapped feature simply halts.
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { renderDecisionHalt, selfHealFromTask } from '../lib/routingHalt.mjs'
+import * as routingHalt from '../lib/routingHalt.mjs'
+import { hashCapabilityReference } from '../lib/featureTypeRouting.mjs'
 
-describe('hasParitySignal (pure, case-insensitive)', () => {
-  it('detects each parity keyword', () => {
-    for (const t of ['parity of X', 'a port', 'replicated', 'Developer editor', 'Workstation', 'old web', 'old-web', 'legacy path']) {
-      expect(hasParitySignal(t)).toBe(true)
-    }
-  })
-  it('is false for non-parity text', () => {
-    expect(hasParitySignal('a brand new sortable list feature')).toBe(false)
-    expect(hasParitySignal('')).toBe(false)
-  })
+afterEach(() => vi.restoreAllMocks())
 
-  // Fix round 1, Finding 1: bare "port" (and "parity") matched as a substring
-  // inside unrelated words, tripping the gate on ordinary Report-Editor QA
-  // prose. Word-bound the tokens instead.
-  it('does NOT match "port" as a substring of "report"/"export"/"support" prose', () => {
-    expect(hasParitySignal('Open the Report Editor and export the grid')).toBe(false)
-    expect(hasParitySignal('This surface does not support multi-column sort')).toBe(false)
-    expect(hasParitySignal('The Report Editor supports exporting to Excel')).toBe(false)
-  })
-  it('does NOT match "parity" as a substring of "disparity"', () => {
-    expect(hasParitySignal('there is a disparity in row counts after sorting')).toBe(false)
-  })
-  it('still matches genuine parity/port prose', () => {
-    expect(hasParitySignal('this feature is parity with Developer')).toBe(true)
-    expect(hasParitySignal('a legacy Web port of the sort dialog')).toBe(true)
-    expect(hasParitySignal('replicating Workstation behavior')).toBe(true)
-  })
+describe('the superseded parity-signal machinery is gone', () => {
+  it.each(['hasParitySignal', 'matchedParitySignals', 'shouldHaltRouting', 'PARITY_SIGNAL_RE', 'preserveConfirmedRouting'])(
+    'no longer exports %s', (name) => expect(routingHalt[name]).toBeUndefined())
 })
 
-describe('matchedParitySignals', () => {
-  it('returns deduped lower-cased matches', () => {
-    expect(matchedParitySignals('Developer parity, Developer port').sort()).toEqual(['developer', 'parity', 'port'])
-  })
-})
+describe('renderDecisionHalt', () => {
+  const halt = renderDecisionHalt({ featureId: 'BCIN-9999', diagnostics: [{ code: 'DECISION_UNDECIDED', message: 'no answer on disk' }] })
 
-describe('shouldHaltRouting', () => {
-  it('halts on type_unconfirmed T3 with parity signals', () => {
-    expect(shouldHaltRouting({ tier: 'T3', type_unconfirmed: true }, 'this is parity of Developer')).toBe(true)
-  })
-  it('does not halt when routing is confirmed (T0/T1)', () => {
-    expect(shouldHaltRouting({ tier: 'T1', type_unconfirmed: false }, 'parity of Developer')).toBe(false)
-  })
-  it('does not halt a T3 with no parity signals', () => {
-    expect(shouldHaltRouting({ tier: 'T3', type_unconfirmed: true }, 'a new sortable list')).toBe(false)
-  })
-})
-
-describe('renderRoutingHalt', () => {
   it('renders the HALT_ROUTING_UNCONFIRMED block with PHASE/FEATURE/REASON/NEXT_ACTION', () => {
-    const out = renderRoutingHalt({ featureId: 'BCIN-8337', evidence: 'parity, developer' })
-    const lines = out.split('\n')
-    expect(lines[0]).toBe('HALT_ROUTING_UNCONFIRMED')
-    expect(out).toContain('PHASE: phase2_5')
-    expect(out).toContain('FEATURE: BCIN-8337')
-    expect(out).toContain('REASON:')
-    expect(out).toContain('parity, developer')
-    expect(out).toContain('NEXT_ACTION:')
-    expect(out).toContain('--feature-type')
-    expect(out).toContain('parity-map.json')
+    expect(halt).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
+    expect(halt).toMatch(/^PHASE: phase2_5$/m)
+    expect(halt).toMatch(/^FEATURE: BCIN-9999$/m)
+    expect(halt).toMatch(/^REASON:/m)
+    expect(halt).toMatch(/^NEXT_ACTION:/m)
+  })
+  it('names the diagnostics so the operator knows what is missing', () => {
+    expect(halt).toContain('DECISION_UNDECIDED')
+    expect(halt).toContain('no answer on disk')
+  })
+  it('asks for type + applicability + reference/disproof together (one halt, not three)', () => {
+    expect(halt).toContain('--feature-type')
+    expect(halt).toContain('feature_type=')
+    expect(halt).toContain('legacy_reference=')
+    expect(halt).toContain('capability_applicability=')
+    expect(halt).toContain('--resume')
+  })
+  it('states that only a complete answer is persisted, once ever', () => {
+    expect(halt).toMatch(/complete/i)
+    expect(halt).toMatch(/once/i)
+  })
+  it('points at the SHARD path, never the deleted monolith', () => {
+    expect(halt).toContain('references/parity-map/')
+    expect(halt).not.toMatch(/references\/parity-map\.json/)
+  })
+  it('is pure — renders without logging', () => {
+    const spies = ['log', 'warn', 'error'].map((m) => vi.spyOn(console, m).mockImplementation(() => {}))
+    renderDecisionHalt({ featureId: 'BCIN-1', diagnostics: [] })
+    for (const s of spies) expect(s).not.toHaveBeenCalled()
+  })
+  it('renders with no diagnostics at all', () => {
+    expect(renderDecisionHalt({ featureId: 'BCIN-1' })).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
   })
 })
 
-// Fix round 2, Finding 1 (pure): a refine re-entry's strictly-worse
-// re-resolution must never overwrite a previously-confirmed routing —
-// never confirmed -> unconfirmed, never non-null legacy_reference -> null.
-// Returns the SAME reference when nothing needs preserving, so the caller can
-// detect (and warn about) an actual discard by identity.
-describe('preserveConfirmedRouting', () => {
-  const t3Null = { feature_type: null, legacy_reference: null, source: 'keyword-heuristic', tier: 'T3', decided: false, needs_prompt: false, type_unconfirmed: true, evidence: 'no signal' }
-
-  it('preserves the previously-confirmed feature_type/legacy_reference over a T3/null re-resolution', () => {
-    const task = { feature_type: 'parity-port', legacy_reference: 'Workstation', type_unconfirmed: false }
-    const out = preserveConfirmedRouting(task, t3Null)
-    expect(out.feature_type).toBe('parity-port')
-    expect(out.legacy_reference).toBe('Workstation')
-    expect(out.type_unconfirmed).toBe(false)
-    expect(out).not.toBe(t3Null)
+describe('selfHealFromTask — only a COMPLETE valid task answer decides', () => {
+  it('heals from a complete valid task answer, sourced task-preserved', () => {
+    const r = selfHealFromTask({ feature_type: 'parity-port', legacy_reference: 'Dev Sorting', capability_applicability: 'required' })
+    expect(r).toMatchObject({ decided: true, source: 'task-preserved', feature_type: 'parity-port', legacy_reference: 'Dev Sorting', capability_applicability: 'required' })
   })
-
-  it('returns the SAME routing reference when the task has no confirmed routing to protect', () => {
-    expect(preserveConfirmedRouting({ feature_type: null, type_unconfirmed: true }, t3Null)).toBe(t3Null)
-    expect(preserveConfirmedRouting({}, t3Null)).toBe(t3Null)
+  it('applies the historical type default only when applicability is absent', () => {
+    expect(selfHealFromTask({ feature_type: 'parity-port', legacy_reference: 'x' }).capability_applicability).toBe('required')
+    expect(selfHealFromTask({ feature_type: 'net-new' })).toMatchObject({ decided: true, capability_applicability: 'not-applicable' })
   })
-
-  it('returns the SAME routing reference when the re-resolution is not strictly worse (already confirmed)', () => {
-    const confirmed = { feature_type: 'parity-port', legacy_reference: 'Developer', type_unconfirmed: false }
-    const task = { feature_type: 'enhancement', legacy_reference: null, type_unconfirmed: false }
-    expect(preserveConfirmedRouting(task, confirmed)).toBe(confirmed)
+  it.each([
+    ['no task at all', null],
+    ['no feature_type', { legacy_reference: 'x' }],
+    ['corrupt feature_type', { feature_type: 'parity-map' }],
+    ['corrupt applicability', { feature_type: 'enhancement', capability_applicability: 'maybe' }],
+    ['explicit unconfirmed', { feature_type: 'enhancement', capability_applicability: 'unconfirmed' }],
+    ['legacy type_unconfirmed guess', { feature_type: 'enhancement', type_unconfirmed: true }],
+  ])('does NOT heal from %s', (_label, task) => {
+    expect(selfHealFromTask(task).decided).toBe(false)
   })
-
-  it('does not mutate its inputs', () => {
-    const task = { feature_type: 'parity-port', legacy_reference: 'Workstation', type_unconfirmed: false }
-    const routing = { ...t3Null }
-    preserveConfirmedRouting(task, routing)
-    expect(routing).toEqual(t3Null)
-    expect(task).toEqual({ feature_type: 'parity-port', legacy_reference: 'Workstation', type_unconfirmed: false })
+  it('does not heal a required answer that carries no reference and no association', () => {
+    expect(selfHealFromTask({ feature_type: 'parity-port', legacy_reference: null }).decided).toBe(false)
+  })
+  it('heals a required answer completed by a reference-matching mapped article', () => {
+    const mapEntry = { capability_matrix: 'capability-matrix-a', capability_reference_hash: hashCapabilityReference('A') }
+    expect(selfHealFromTask({ feature_type: 'parity-port', legacy_reference: 'A' }, mapEntry).decided).toBe(true)
+  })
+  it('returns diagnostics instead of logging', () => {
+    const spies = ['log', 'warn', 'error'].map((m) => vi.spyOn(console, m).mockImplementation(() => {}))
+    const r = selfHealFromTask({ feature_type: 'parity-map' })
+    expect(r.diagnostics.length).toBeGreaterThan(0)
+    for (const s of spies) expect(s).not.toHaveBeenCalled()
   })
 })

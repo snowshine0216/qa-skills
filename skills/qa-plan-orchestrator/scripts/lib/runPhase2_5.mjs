@@ -1,15 +1,14 @@
 // Thin I/O orchestrator for QPO Phase 2.5 (coverage-spine resolver, ADR
-// 0013/0014/0015). Assembles feature-type routing evidence -> classifyFeatureType
-// (never auto-decides on weak evidence) -> dispatches qa-spine-resolver via the
-// existing runSingleAgent + OrchestratorSpawnSignal protocol -> validates +
-// merges operator_overrides forward on every regen (coverageSpine.mjs calling
+// 0013/0015/0025). Resolves the two-field feature DECISION (declaration or disk;
+// no inference — halts and asks once if undecided) -> dispatches qa-spine-resolver
+// via the existing runSingleAgent + OrchestratorSpawnSignal protocol -> validates
+// + merges operator_overrides forward on every regen (coverageSpine.mjs calling
 // contract: the caller, here, must pass the FULLY-ACCUMULATED overrides).
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { loadState, saveState, isPhasePast, getSkillRoot } from './workflowState.mjs'
 import { runSingleAgent } from './spawnAgents.mjs'
-import { classifyFeatureType } from './featureTypeRouting.mjs'
 import { mergeOperatorOverrides } from './coverageSpine.mjs'
 import { SPINE_DISPOSITION_KEYS } from './spineCoverageValidator.mjs'
 import { SPINE_CONTRACT_VERSION, validateSpineV2, deriveSourceAccounting } from './spineCompletenessContract.mjs'
@@ -17,16 +16,13 @@ import { extractSiblingProvenance, validateSiblingProvenance } from './sibling/p
 import { readCurrentSiblingManifestState, resolveSiblingSpine } from './siblingSpineGate.mjs'
 import {
   buildSpineResolverPrompt,
-  readRoutingEvidence,
-  resolveCapabilityMatrixPaths,
   applySpineValueSanitizer,
   sanitizePlatformMatrixTokens,
-  readParityEvidenceText,
   readCapabilityMatrixStanzas,
   expandPerAxisDimensions,
   readSpineContractInputs,
 } from './spineResolverInputs.mjs'
-import { shouldHaltRouting, renderRoutingHalt, matchedParitySignals, preserveConfirmedRouting } from './routingHalt.mjs'
+import { resolveDecisionContext, capabilityStaleNotices } from './decisionContext.mjs'
 
 const GATE = 'phase_2_5_coverage_spine'
 
@@ -41,55 +37,24 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
     return
   }
 
-  const evidence = await readRoutingEvidence(featureId, runDir, task, env)
-  const reResolvedRouting = classifyFeatureType(evidence)
-
-  // G4 routing gate: an unconfirmed T3 guess on a parity-looking feature halts
-  // (exit 5, manual-resume handshake) BEFORE the resolver dispatch — otherwise
-  // the legacy capability matrix is never consulted (CONTEXT.md
-  // "Routing-unconfirmed halt").
-  //
-  // Fix round 1, Finding 8: `rerunRequested` bypasses the completeness
-  // short-circuit above so --refine can regen a PREVIOUSLY-FINALIZED plan's
-  // spine — but a hard halt here would re-halt a plan that is already done
-  // elsewhere in the pipeline (e.g. the parity-map was never populated for
-  // it). Re-entering via refine on an already-finalized plan degrades to a
-  // loud warning instead of exit(5).
-  const paritySignalText = await readParityEvidenceText(featureId, runDir, evidence.keywordSignal)
-  const g4WouldHalt = shouldHaltRouting(reResolvedRouting, paritySignalText)
-  if (g4WouldHalt && !(wasFinalized && rerunRequested)) {
-    console.log(renderRoutingHalt({ featureId, evidence: matchedParitySignals(paritySignalText).join(', ') }))
+  // The decision gate (ADR 0025, supersedes G4's parity-signal predicate): a
+  // feature without a complete decided answer halts BEFORE dispatch, exit 5,
+  // modifying nothing, and is asked ONCE EVER — the persisted shard suppresses
+  // the next run's halt. There is no finalized/refine bypass: an undecided
+  // legacy plan retains its prior spine and halts rather than dispatching on a
+  // guess (revision 10). A previously-finalized plan whose answer predates
+  // persistence may self-heal, but only from a COMPLETE valid task answer.
+  const decisionContext = await resolveDecisionContext({
+    featureId, task, env, allowTaskSelfHeal: wasFinalized && rerunRequested,
+  })
+  if (!decisionContext.ok) {
+    console.log(decisionContext.haltText)
     process.exit(5)
   }
-  if (g4WouldHalt) {
-    console.warn(
-      `[phase2.5] G4 routing-unconfirmed gate would halt, but this is a refine re-entry into an already-finalized plan ` +
-      `(return_to_phase=phase2_5) — proceeding with a loud warning instead of HALT_ROUTING_UNCONFIRMED (exit 5). ` +
-      `feature=${featureId} evidence=${matchedParitySignals(paritySignalText).join(', ')}`
-    )
-  }
-
-  // Fix round 2, Finding 1 + round 3: a refine re-entry where
-  // FQPO_FEATURE_TYPE is not re-supplied and the parity-map entry is absent
-  // re-resolves T3/null and used to OVERWRITE the task's previously-confirmed
-  // feature_type with null + type_unconfirmed:true (spreading into the spine
-  // too). Round 2 guarded only the g4WouldHalt degrade path — but the
-  // identical downgrade exists OUTSIDE the parity lane (a confirmed
-  // enhancement/net-new plan re-enters with no parity signal, so no halt ever
-  // intercepts it). Preservation therefore applies on EVERY rerunRequested
-  // re-entry: never adopt a strictly-worse re-resolution over a confirmed
-  // routing. First runs / non-refine regens are unchanged.
-  const routing = rerunRequested ? preserveConfirmedRouting(task, reResolvedRouting) : reResolvedRouting
-  if (routing !== reResolvedRouting) {
-    console.warn(
-      `[phase2.5] refine re-entry re-resolved a strictly-worse routing (feature_type ` +
-      `"${reResolvedRouting.feature_type ?? 'null'}", unconfirmed) — re-resolution DISCARDED; preserving ` +
-      `previously-confirmed feature_type "${task.feature_type}" / legacy_reference "${task.legacy_reference ?? 'null'}"`
-    )
-  }
+  const { decision, mapEntry, capabilitySlug, capabilityMatrixPaths } = decisionContext
+  for (const notice of capabilityStaleNotices({ featureId, decision, mapEntry })) console.warn(`[phase2.5] ${notice}`)
 
   const spinePath = join(runDir, 'coverage_spine.json')
-  const capabilityMatrixPaths = await resolveCapabilityMatrixPaths(evidence.parityMapEntry, env)
   const repoRoot = join(getSkillRoot(), '..', '..')
 
   // Wave F2 (spec §8): read the CURRENT sibling manifest once, before either
@@ -102,7 +67,7 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
 
   let spine = await loadExistingSpineOrThrow(spinePath, featureId)
   if (!spine) {
-    const prompt = buildSpineResolverPrompt({ featureId, runDir, routing, capabilityMatrixPaths, siblingManifest: manifestState.manifest })
+    const prompt = buildSpineResolverPrompt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, siblingManifest: manifestState.manifest })
     await runSingleAgent(`spine-${featureId}`, prompt, spinePath, { phaseId: 'phase2_5', agentName: 'qa-spine-resolver' })
     // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed
     // by runPhaseCli as SPAWN_MANIFEST); control returns here only after --resume.
@@ -121,7 +86,7 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
     // is separate machinery (refine.mjs's own spine-resolution leg) that does
     // not call runPhase2_5 at all.
     spine = await resolveSiblingSpine({
-      featureId, runDir, routing, capabilityMatrixPaths, spine, manifestState, env,
+      featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env,
     })
   }
 
@@ -161,11 +126,11 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   // no file written) — leave it to validateSpineShape(null), which throws
   // PHASE_2_5_INVALID_SPINE.
   if (expandedSpine && typeof expandedSpine === 'object') {
-    const { sourceInputs, taxonomyAxisValues, featureType } = await readSpineContractInputs({
+    const { sourceInputs, taxonomyAxisValues, featureType, capabilityApplicability } = await readSpineContractInputs({
       featureId,
       runDir,
-      routing,
-      parityMapEntry: evidence.parityMapEntry,
+      decision,
+      parityMapEntry: mapEntry,
       capabilityMatrixPaths,
       stanzas,
       dimensions: expandedSpine.dimensions,
@@ -187,6 +152,7 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
     const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
     validationContext = {
       featureType,
+      capabilityApplicability,
       capabilityEvidenceConsumed: capabilityEntry?.outcome === 'used',
       taxonomyAxisValues,
       siblingProvenanceErrors: provenance.errors,
@@ -200,7 +166,7 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   for (const warning of validation.warnings || []) console.warn(`[phase2.5] ${warning}`)
   enforceSpineValidation(validation, { degradeV2: wasFinalized && rerunRequested, spinePath, featureId })
 
-  const merged = mergeOperatorOverrides({ ...finalizedSpine, ...routing }, finalizedSpine.operator_overrides || { added: [], excluded: [] })
+  const merged = mergeOperatorOverrides({ ...finalizedSpine, ...spineDecisionFields(decision) }, finalizedSpine.operator_overrides || { added: [], excluded: [] })
   // Fix round 1, Finding 4: sanitize platform_matrix[].token AFTER the merge —
   // operator-override-added tokens enter the spine here and bypass
   // applySpineValueSanitizer entirely (which only ever covered
@@ -208,13 +174,25 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   const fullySanitized = sanitizePlatformMatrixTokens(merged)
   await writeJsonAtomic(spinePath, fullySanitized)
 
-  task.feature_type = routing.feature_type
-  task.legacy_reference = routing.legacy_reference
-  task.type_unconfirmed = Boolean(routing.type_unconfirmed)
+  task.feature_type = decision.feature_type
+  task.legacy_reference = decision.legacy_reference
+  task.capability_applicability = decision.capability_applicability
+  // ADR 0025: there is no low-confidence guess to flag anymore — a decision is
+  // decided or the run halted. Clear any marker a pre-0025 run left behind.
+  delete task.type_unconfirmed
   task.current_phase = GATE
   await saveState(state)
   console.log('PHASE_2_5_COMPLETE')
-  logTypeUnconfirmedNag(routing)
+}
+
+// Pure: the decision fields that travel on the spine. `source`/`diagnostics`/
+// `decided` are resolution bookkeeping, not spine content.
+function spineDecisionFields(decision) {
+  return {
+    feature_type: decision.feature_type,
+    legacy_reference: decision.legacy_reference,
+    capability_applicability: decision.capability_applicability,
+  }
 }
 
 // Fix round 2, Finding 1 (evidence-drift wedge): a finalized v2 parity-port
@@ -246,20 +224,6 @@ function enforceSpineValidation(validation, { degradeV2, spinePath, featureId })
     return
   }
   throw new Error(`PHASE_2_5_INVALID_SPINE: ${validation.errors.join('; ')}\nExpected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`)
-}
-
-// Operator-visible signal for a T3-guessed (unconfirmed) feature_type — printed
-// IN ADDITION TO PHASE_2_5_COMPLETE (never instead of it), mirroring
-// runPhase0_5.mjs's PHASE_0_5_PROVISIONAL console-signal idiom. Without this, a
-// fully-headless T3-only run stamps task.type_unconfirmed on disk but produces
-// zero distinguishing stdout — the silent-misroute failure mode ADR 0014 exists
-// to eliminate. Downstream Assumptions-surfacing of the flag is Task 4.6's scope.
-function logTypeUnconfirmedNag(routing) {
-  if (!routing.type_unconfirmed) return
-  console.log(
-    `PHASE_2_5_TYPE_UNCONFIRMED: feature_type "${routing.feature_type ?? 'null'}" is a T3 guess ` +
-    `(tier ${routing.tier}, unconfirmed) — resolvable via --feature-type <type> or --refine`
-  )
 }
 
 // Loads coverage_spine.json. ENOENT -> null (fresh dispatch needed). Malformed

@@ -101,7 +101,7 @@ import { validateAuditSidecar } from './coveragePreservationAudit.mjs'
 import { validateVocabulary, validateSpineCoverage, augmentSpineMappingFromDraft } from './spineCoverageValidator.mjs'
 import { parseQaPlan } from '../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
 import { seedLedgerFromSpine, countSpineDimensionValues } from './coverageSpine.mjs'
-import { upsertParityMap } from './featureTypeRouting.mjs'
+import { persistFeatureDecision, resolveParityMapDir } from './parityMapStore.mjs'
 import { buildEvidenceManifest } from './refine.mjs'
 import {
   isExhaustiveMode,
@@ -640,44 +640,24 @@ async function runPhase2(featureId, runDir) {
   console.log(`PHASE_2_COMPLETE: ${join(runDir, 'context', `artifact_lookup_${featureId}.md`)}`)
 }
 
-// Pure: gate for parity-map accretion (spec §2 back-test corpus, ADR 0014).
-// Only a T0/T1/T2-decided resolution, or a T3 resolution an interactive
-// session already confirmed (type_unconfirmed:false), may accrete — a bare
-// T3 nag or a run with no routing at all (pre-Milestone-④, feature_type
-// unset) must never silently promote an unverified guess into a future T1
-// auto-decide.
+// Pure: gate for parity-map accretion (spec §2 back-test corpus). Under ADR 0025
+// phase 2.5 already persisted every decided answer BEFORE dispatch, so this
+// phase-7 write is a compatibility backstop, not the primary path. It requires a
+// complete two-field answer — there is no guess left to accidentally promote
+// (type_unconfirmed no longer exists; a run either decided or halted).
 export function isFeatureTypeResolutionPersistable(task) {
-  return Boolean(task && task.feature_type && !task.type_unconfirmed)
+  return Boolean(task && task.feature_type && task.capability_applicability && !task.type_unconfirmed)
 }
 
-// I/O: accrete this run's feature-type resolution into parity-map.json at
-// `mapPath`. Absent file -> fresh `{features:{}}` base (expected common case
-// — most features are not yet in the map). Malformed JSON -> same
-// degrade-not-crash guard as loadCoverageSpine/readParityMapEntry (warn,
-// treat as fresh) rather than losing the write. Idempotent: re-persisting the
-// same resolution is a no-op write; upsertParityMap always preserves every
-// other feature's existing entry (accretion, never a wholesale rewrite).
-//
-// Mitigation (Fix round 1, Finding 10): this is a read-modify-write against a
-// file shared across potentially-concurrent orchestrator runs. Two changes
-// shrink (but do NOT eliminate — true cross-process locking is a named
-// follow-up, see docs/2026-07-13-parity-recall-fix/items/001-notes.md
-// "## Follow-ups") the race window: (1) the existing map is read fresh,
-// immediately before the write, in a single read attempt (folding the ENOENT
-// check into the same read rather than a separate fileExists() pre-check —
-// one less round-trip between "decide to persist" and "actually write");
-// (2) the write goes through writeJsonAtomic (temp-file + rename) so a crash
-// mid-write can never corrupt the file, only lose this run's update.
-export async function persistFeatureTypeResolution(mapPath, featureId, resolution) {
-  let existing = { features: {} }
-  try {
-    existing = JSON.parse(await readFile(mapPath, 'utf8'))
-  } catch (err) {
-    if (err.code !== 'ENOENT') {
-      console.warn(`[phase7] ${mapPath} is not valid JSON (${err.message}); starting a fresh accretion base.`)
-    }
-  }
-  await writeJsonAtomic(mapPath, upsertParityMap(existing, featureId, resolution))
+// I/O: accrete this run's decision into its parity-map SHARD, through the single
+// fail-closed store boundary (ADR 0025 §6). Delegating to persistFeatureDecision
+// is what fixes the two properties this function used to get wrong: it no longer
+// clobbers a corrupt map to a fresh base (which could erase every persisted
+// answer and silently break "ask once"), and it no longer owns its own
+// read-modify-write. Idempotent: re-persisting the same answer is a no-op write,
+// and the additive merge preserves the capability association.
+export async function persistFeatureTypeResolution(mapDir, featureId, resolution) {
+  await persistFeatureDecision(mapDir, featureId, resolution)
 }
 
 // I/O: refine-evidence-manifest (spec §5 step 6) — hashes of every context/
@@ -710,7 +690,12 @@ export async function persistFeatureTypeResolution(mapPath, featureId, resolutio
 // loud (console.warn) AND rethrown — runRefine's main guard already surfaces a
 // thrown error visibly with a non-zero exit, so propagating here trades a silent
 // false-negative for a visible, actionable failure.
-export async function buildRefineEvidenceManifest(runDir) {
+// `extraHashes` (revision 25) carries non-file evidence into the SAME hash set
+// the refine no-op compares — today the capability lifecycle fingerprint
+// (decision + association + article bytes/status). Without it, a draft
+// promotion or demotion changes nothing under context/ and --refine would
+// silently REFINE_NOOP straight past a real trust-state change.
+export async function buildRefineEvidenceManifest(runDir, extraHashes = {}) {
   const contextDir = join(runDir, 'context')
   const contextEntries = await readdir(contextDir, { withFileTypes: true }).catch((err) => {
     if (err && err.code === 'ENOENT') return []
@@ -737,7 +722,19 @@ export async function buildRefineEvidenceManifest(runDir) {
   if (await fileExists(spinePath)) {
     fileHashPairs.push({ path: 'coverage_spine.json', content: await readFile(spinePath) })
   }
-  return buildEvidenceManifest(fileHashPairs)
+  const manifest = buildEvidenceManifest(fileHashPairs)
+  return { ...manifest, hashes: { ...manifest.hashes, ...extraHashes } }
+}
+
+// I/O edge: the capability-lifecycle hash entry for the refine baseline. Phase 7
+// runs after phase 2.5 decided, so the context resolves; if it somehow does not
+// (a pre-0025 plan), the key is omitted and the next refine simply treats the
+// lifecycle as changed — a false "do work", never a false no-op.
+async function capabilityLifecycleHashes(featureId, task) {
+  const { resolveDecisionContext, buildCapabilityLifecycleFingerprint } = await import('./decisionContext.mjs')
+  const decisionContext = await resolveDecisionContext({ featureId, task, env: process.env, allowTaskSelfHeal: true })
+  if (!decisionContext.ok) return {}
+  return { 'capability:lifecycle': await buildCapabilityLifecycleFingerprint({ decisionContext }) }
 }
 
 async function runPhase7(featureId, runDir, dryRun = false) {
@@ -808,25 +805,32 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   state.task.current_phase = 'phase_7_finalization'
   state.task.overall_status = 'completed'
 
-  // Task 4.6 (spec §2, §8.1): persist every T0/T3-answered feature-type
-  // resolution into parity-map.json — the accretion that makes a T3 answer
-  // today a T1 auto-decide tomorrow. A bare unconfirmed T3 default (or a
-  // pre-Milestone-④ run with no routing evidence at all) is deliberately
-  // excluded (isFeatureTypeResolutionPersistable).
+  // Compatibility backstop (ADR 0025): phase 2.5 persists every decided answer
+  // before dispatch, so by here the shard normally already carries it and this
+  // is an idempotent no-op write. It stays for plans whose phase 2.5 predates
+  // that change. The path is injectable so benchmarks never touch the committed
+  // shards.
   if (isFeatureTypeResolutionPersistable(state.task)) {
-    const parityMapPath = join(getSkillRoot(), 'references', 'parity-map.json')
-    await persistFeatureTypeResolution(parityMapPath, featureId, {
+    const parityMapDir = resolveParityMapDir(process.env)
+    await persistFeatureTypeResolution(parityMapDir, featureId, {
       feature_type: state.task.feature_type,
       legacy_reference: state.task.legacy_reference ?? null,
+      capability_applicability: state.task.capability_applicability,
     })
-    console.log(`PHASE_7_PARITY_MAP_PERSISTED: ${parityMapPath}`)
+    console.log(`PHASE_7_PARITY_MAP_PERSISTED: ${join(parityMapDir, `${featureId}.json`)}`)
   }
 
   // refine-evidence-manifest (spec §5 step 6) — hashes of context/ +
   // coverage_spine.json; --refine's own no-op comparison (isRefineNoop) is
   // wired at the --refine call site, not here (phase 7 only records this
-  // run's manifest as the baseline for the next refine).
-  await writeJson(join(runDir, 'refine_evidence_manifest.json'), await buildRefineEvidenceManifest(runDir))
+  // run's manifest as the baseline for the next refine). The capability
+  // lifecycle fingerprint must be stamped HERE too: the next --refine compares
+  // its hash SET against this baseline, and a missing key would make every
+  // first refine after finalization look like an evidence change.
+  await writeJson(
+    join(runDir, 'refine_evidence_manifest.json'),
+    await buildRefineEvidenceManifest(runDir, await capabilityLifecycleHashes(featureId, state.task)),
+  )
 
   let notifyWarning = ''
   try {

@@ -1,14 +1,35 @@
-import { describe, it, expect, afterEach, vi } from 'vitest'
+// The phase-2.5 DECISION gate (ADR 0025, plan Item 1) — supersedes ADR 0014's
+// G4 parity-signal predicate and every tier behavior this file used to pin.
+//
+// Three superseded behaviors are deliberately gone, and their absence is pinned
+// here rather than left untested:
+//   1. The G4 halt fired only when "parity signals" appeared in the evidence.
+//      With no inference there is nothing to guess: an un-mapped feature simply
+//      halts, parity-looking or not (~100% first-run halt, ADR 0025 §1).
+//   2. A refine re-entry into an already-finalized plan DEGRADED the halt to a
+//      warning and proceeded on a guess. Revision 10 deletes that escape: the
+//      only way through is a COMPLETE valid task answer (self-heal); otherwise
+//      the prior spine is retained and the run halts.
+//   3. preserveConfirmedRouting / type_unconfirmed — a run now either decides or
+//      halts, so there is no low-confidence guess left to preserve or flag.
+import { describe, it, expect, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runPhase2_5 } from '../lib/runPhase2_5.mjs'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(TEST_DIR, '..', '..')
 const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
+
+const dirs = []
+const tempDir = (prefix) => {
+  const d = mkdtempSync(join(tmpdir(), prefix))
+  dirs.push(d)
+  return d
+}
+afterEach(() => { while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true }) })
 
 function seedRun(dir, featureId, task) {
   mkdirSync(join(dir, 'context'), { recursive: true })
@@ -16,230 +37,214 @@ function seedRun(dir, featureId, task) {
   writeFileSync(join(dir, 'run.json'), JSON.stringify({}))
 }
 
-describe('runPhase2_5 HALT_ROUTING_UNCONFIRMED wiring (criteria 15/17)', () => {
-  let dir
-  afterEach(() => { if (dir) { rmSync(dir, { recursive: true, force: true }); dir = undefined } })
+function writeShard(mapDir, featureId, entry) {
+  writeFileSync(join(mapDir, `${featureId}.json`), JSON.stringify({ schema_version: 1, feature_key: featureId, entry }))
+}
 
-  it('exits 5 and prints the halt block for a T3 parity-looking feature with no map entry', () => {
-    dir = mkdtempSync(join(tmpdir(), 'p25-'))
-    const featureId = 'BCIN-9999'
-    seedRun(dir, featureId, { feature_summary: 'Advanced feature', jira_labels: [] })
-    writeFileSync(join(dir, 'context', `jira_issue_${featureId}.md`), 'This is web parity of the Developer Report Editor sorting.')
-    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', featureId, dir], {
-      encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'stub', FQPO_CANONICAL_SKILL_ROOT: '' },
-    })
-    expect(res.stdout + res.stderr).toContain('HALT_ROUTING_UNCONFIRMED')
+// A spine that satisfies v1 shape + every v2 taxonomy axis, so a run reaches
+// PHASE_2_5_COMPLETE without a live resolver dispatch.
+const TAXONOMY_AXES = ['data-type', 'object-type', 'structure-permutation', 'render-mode', 'settings-persistence', 'platform-leg']
+const validSpine = (featureId) => ({
+  feature_key: featureId,
+  dimensions: [],
+  platform_matrix: [],
+  taxonomy_dispositions: TAXONOMY_AXES.map((axis) => ({ axis, disposition: 'not-applicable', reason: 'fixture' })),
+})
+
+// Every subprocess run gets its OWN shard dir: phase 2.5 persists decided
+// answers as a matter of course, so without this the committed shards accrete
+// test features (they did — 20 stray shards before the isolation guard landed).
+function runPhase(featureId, runDir, mapDir, extraEnv = {}) {
+  return spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', featureId, runDir], {
+    encoding: 'utf8',
+    env: { ...process.env, SPAWN_BRIDGE: 'stub', FQPO_PARITY_MAP_DIR: mapDir, ...extraEnv },
+  })
+}
+
+const out = (res) => `${res.stdout}${res.stderr}`
+const readTask = (runDir) => JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+
+describe('the decision gate halts any feature with no complete decided answer', () => {
+  it('exits 5 and prints the halt block when nothing is declared and no shard exists', () => {
+    const dir = tempDir('p25-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9999', { feature_summary: 'Advanced feature', jira_labels: [] })
+    const res = runPhase('BCIN-9999', dir, mapDir)
+    expect(out(res)).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
     expect(res.status).toBe(5)
   })
 
-  it('does NOT halt when --feature-type resolves T0 (FQPO_FEATURE_TYPE set)', () => {
-    dir = mkdtempSync(join(tmpdir(), 'p25b-'))
-    const featureId = 'BCIN-9999'
-    seedRun(dir, featureId, { feature_summary: 'Advanced feature', jira_labels: [] })
-    writeFileSync(join(dir, 'context', `jira_issue_${featureId}.md`), 'This is web parity of the Developer Report Editor sorting.')
-    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', featureId, dir], {
-      encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'stub', FQPO_FEATURE_TYPE: 'parity of Developer' },
-    })
-    expect(res.stdout + res.stderr).not.toContain('HALT_ROUTING_UNCONFIRMED')
+  // The exact inference-era false-negative: no "parity signal" anywhere in the
+  // evidence used to mean no halt, so an un-mapped feature sailed through on a
+  // keyword guess. It must halt like any other un-mapped feature.
+  it('halts a feature with NO parity signals in its evidence (the deleted G4 predicate)', () => {
+    const dir = tempDir('p25-nosignal-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9995', { feature_summary: 'Some feature', jira_labels: [] })
+    writeFileSync(join(dir, 'context', 'jira_issue_BCIN-9995.md'), 'Adds a new column chooser to the grid editor.')
+    const res = runPhase('BCIN-9995', dir, mapDir)
+    expect(res.status).toBe(5)
+    expect(out(res)).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
+  })
+
+  it('halts and modifies nothing — no shard is written for an undecided feature', () => {
+    const dir = tempDir('p25-nowrite-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9993', { feature_summary: 'Advanced feature', jira_labels: [] })
+    expect(runPhase('BCIN-9993', dir, mapDir).status).toBe(5)
+    expect(() => readFileSync(join(mapDir, 'BCIN-9993.json'), 'utf8')).toThrow()
+    expect(readTask(dir).feature_type).toBeUndefined()
+  })
+
+  it('halts on an unparseable declaration rather than degrading to undecided prose matching', () => {
+    const dir = tempDir('p25-prose-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9992', { feature_summary: 'Advanced feature', jira_labels: [] })
+    // Gap 1's verified false positive: this decided `enhancement` under the old
+    // unanchored substring matcher.
+    const res = runPhase('BCIN-9992', dir, mapDir, { FQPO_FEATURE_TYPE: 'this is not an enhancement' })
+    expect(res.status).not.toBe(0)
+    expect(out(res)).toMatch(/T0_DECLARATION_UNPARSEABLE/)
+  })
+
+  it('halts a required decision that carries no legacy_reference and no usable association', () => {
+    const dir = tempDir('p25-noref-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9991', { feature_summary: 'Advanced feature', jira_labels: [] })
+    const res = runPhase('BCIN-9991', dir, mapDir, { FQPO_FEATURE_TYPE: 'parity-port' })
+    expect(res.status).toBe(5)
+    expect(out(res)).toContain('DECISION_REQUIRED_WITHOUT_REFERENCE')
+  })
+
+  it('halts on a corrupt shard instead of adopting it (Gap 1: T1 copied feature_type verbatim)', () => {
+    const dir = tempDir('p25-corrupt-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9990', { feature_summary: 'Advanced feature', jira_labels: [] })
+    writeShard(mapDir, 'BCIN-9990', { feature_type: 'parity-map', legacy_reference: 'x' })
+    const res = runPhase('BCIN-9990', dir, mapDir)
+    expect(res.status).not.toBe(0)
+    expect(out(res)).toMatch(/PARITY_MAP_INVALID_FEATURE_TYPE|HALT_ROUTING_UNCONFIRMED/)
+  })
+})
+
+describe('ask-once: a declaration decides, persists, and suppresses the next halt', () => {
+  it('does NOT halt when the declaration channel carries a complete answer', () => {
+    const dir = tempDir('p25b-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9989', { feature_summary: 'Advanced feature', jira_labels: [] })
+    const res = runPhase('BCIN-9989', dir, mapDir, { FQPO_FEATURE_TYPE: 'parity of Developer' })
+    expect(out(res)).not.toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
     expect(res.status).not.toBe(5)
   })
-})
 
-// Fix round 1, Finding 8: task.return_to_phase='phase2_5' bypasses the
-// PHASE_ALREADY_COMPLETE short-circuit so a re-entry via --refine can regen a
-// PREVIOUSLY-FINALIZED plan's spine — but the G4 gate below that short-circuit
-// ran unconditionally, so a still-T3-unconfirmed-with-parity-signal routing
-// (e.g. the map was never populated) would HALT (exit 5) a plan that is
-// already done elsewhere in the pipeline. Re-entering via refine on a
-// finalized plan must degrade to a loud warning instead of a hard halt.
-describe('runPhase2_5 G4 bypass on refine re-entry into a finalized plan (finding 8)', () => {
-  let dir
-  afterEach(() => { if (dir) { rmSync(dir, { recursive: true, force: true }); dir = undefined } })
+  // The whole point of ask-once (plan Item 1 Verification): the answer is
+  // persisted at PHASE 2.5, not phase 7, so the very next run auto-decides.
+  it('persists the decided answer BEFORE phase 7, and a re-run with the env UNSET decides from disk', () => {
+    const dir = tempDir('p25-askonce-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9988', { feature_summary: 'Advanced feature', jira_labels: [] })
+    const first = runPhase('BCIN-9988', dir, mapDir, { FQPO_FEATURE_TYPE: 'feature_type=enhancement legacy_reference=Legacy Editor Sorting' })
+    expect(first.status).not.toBe(5)
 
-  it('does NOT exit 5 (warns instead) when re-entering via refine (return_to_phase=phase2_5) on a plan whose current_phase is already PAST the gate', () => {
-    dir = mkdtempSync(join(tmpdir(), 'p25-refine-'))
-    const featureId = 'BCIN-9998'
-    // current_phase is phase_7_finalization — strictly PAST phase_2_5_coverage_spine
-    // in PHASE_ORDER, i.e. this plan was already finalized once.
-    seedRun(dir, featureId, {
-      feature_summary: 'Advanced feature', jira_labels: [],
-      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
+    const shard = JSON.parse(readFileSync(join(mapDir, 'BCIN-9988.json'), 'utf8'))
+    expect(shard.entry).toMatchObject({
+      feature_type: 'enhancement',
+      legacy_reference: 'Legacy Editor Sorting',
+      capability_applicability: 'required',
     })
-    writeFileSync(join(dir, 'context', `jira_issue_${featureId}.md`), 'This is web parity of the Developer Report Editor sorting.')
-    // A spine already exists (from the original run) so no fresh resolver
-    // dispatch is needed — this exercises only the G4-bypass branch.
-    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify({ feature_key: featureId, dimensions: [], platform_matrix: [] }))
-    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', featureId, dir], {
-      encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'stub' },
-    })
-    expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).not.toBe(5)
-    // The rendered HALT block (a standalone line) must never print — only the
-    // degraded warning may mention the string "HALT_ROUTING_UNCONFIRMED" (by
-    // name, describing what it did NOT do).
-    expect(res.stdout + res.stderr).not.toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
-    expect(res.stdout + res.stderr).toMatch(/G4 routing-unconfirmed gate would halt.*refine re-entry into an already-finalized plan/is)
-    expect(res.stdout).toContain('PHASE_2_5_COMPLETE')
+
+    // Second run, declaration channel EMPTY — resolves from the shard, no halt.
+    const second = runPhase('BCIN-9988', dir, mapDir)
+    expect(second.status).not.toBe(5)
+    expect(out(second)).not.toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
+  })
+
+  it('stamps both decision fields on the task and never a type_unconfirmed guess', () => {
+    const dir = tempDir('p25-stamp-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9987', { feature_summary: 'Advanced feature', jira_labels: [] })
+    // A pre-existing valid spine so the phase reaches its saveState — this test
+    // is about what gets stamped, not about resolver dispatch.
+    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify(validSpine('BCIN-9987')))
+    const res = runPhase('BCIN-9987', dir, mapDir, { FQPO_FEATURE_TYPE: 'net-new' })
+    expect(out(res)).toContain('PHASE_2_5_COMPLETE')
+    const task = readTask(dir)
+    expect(task).toMatchObject({ feature_type: 'net-new', capability_applicability: 'not-applicable' })
+    expect(task.type_unconfirmed).toBeUndefined()
+  })
+
+  it('a declaration overrides and re-persists a conflicting stale shard', () => {
+    const dir = tempDir('p25-correct-')
+    const mapDir = tempDir('p25-map-')
+    seedRun(dir, 'BCIN-9986', { feature_summary: 'Advanced feature', jira_labels: [] })
+    writeShard(mapDir, 'BCIN-9986', { feature_type: 'parity-port', legacy_reference: 'Old Surface', capability_applicability: 'required' })
+    runPhase('BCIN-9986', dir, mapDir, { FQPO_FEATURE_TYPE: 'feature_type=net-new' })
+    const shard = JSON.parse(readFileSync(join(mapDir, 'BCIN-9986.json'), 'utf8'))
+    expect(shard.entry).toMatchObject({ feature_type: 'net-new', capability_applicability: 'not-applicable' })
   })
 })
 
-// Fix round 2, Finding 1: after the round-1 warn-and-proceed, execution still
-// fell through to `task.feature_type = routing.feature_type` — a refine
-// re-entry where FQPO_FEATURE_TYPE is not re-supplied and the parity-map entry
-// is absent re-resolves T3/null and OVERWROTE the task's previously-confirmed
-// feature_type with null + type_unconfirmed:true, spreading into the spine.
-// The degrade branch must preserve the confirmed routing (never
-// confirmed -> unconfirmed, never non-null legacy_reference -> null) and warn
-// that the re-resolution was discarded.
-describe('runPhase2_5 refine-degrade path preserves confirmed routing (round 2, finding 1)', () => {
-  let dir
-  afterEach(() => { if (dir) { rmSync(dir, { recursive: true, force: true }); dir = undefined } })
-
-  function readTask(runDir) {
-    return JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+// Revision 10 — there is NO undecided refine escape. The old behavior (degrade
+// the halt to a warning and proceed on a guess) is exactly how a finalized plan
+// could keep resolving spines without anyone ever answering the question.
+describe('finalized refine re-entry self-heals ONLY from a complete valid task answer', () => {
+  const finalizedTask = (extra) => ({
+    feature_summary: 'Advanced feature', jira_labels: [],
+    current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
+    ...extra,
+  })
+  const seedFinalized = (dir, featureId, extra) => {
+    seedRun(dir, featureId, finalizedTask(extra))
+    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify({ feature_key: featureId, dimensions: [], platform_matrix: [] }))
   }
 
-  it('keeps the previously-confirmed feature_type/legacy_reference (never overwrites with T3/null) and warns the re-resolution was discarded', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'p25-preserve-'))
-    const featureId = 'BCIN-9997'
-    seedRun(dir, featureId, {
-      feature_summary: 'Advanced feature', jira_labels: [],
-      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
-      // Previously-confirmed routing from the original (finalized) run.
-      feature_type: 'parity-port', legacy_reference: 'Workstation', type_unconfirmed: false,
-    })
-    writeFileSync(join(dir, 'context', `jira_issue_${featureId}.md`), 'This is web parity of the Developer Report Editor sorting.')
-    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify({ feature_key: featureId, dimensions: [], platform_matrix: [] }))
-
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    try {
-      // No FQPO_FEATURE_TYPE in env — the re-resolution is a strictly-worse T3/null.
-      await runPhase2_5(featureId, dir, {})
-    } finally {
-      logSpy.mockRestore()
-    }
-
-    const task = readTask(dir)
-    expect(task.feature_type).toBe('parity-port')
-    expect(task.legacy_reference).toBe('Workstation')
-    expect(task.type_unconfirmed).toBe(false)
-
-    // The preserved routing also spreads into the spine (not the T3/null one).
-    const spine = JSON.parse(readFileSync(join(dir, 'coverage_spine.json'), 'utf8'))
-    expect(spine.feature_type).toBe('parity-port')
-    expect(spine.legacy_reference).toBe('Workstation')
-
-    expect(warnSpy.mock.calls.some(([msg]) => /discarded/i.test(String(msg)))).toBe(true)
-    warnSpy.mockRestore()
+  it('proceeds when the task carries a complete valid answer (no halt, no re-prompt)', () => {
+    const dir = tempDir('p25-heal-')
+    const mapDir = tempDir('p25-map-')
+    seedFinalized(dir, 'BCIN-9985', { feature_type: 'enhancement', legacy_reference: null, capability_applicability: 'not-applicable' })
+    const res = runPhase('BCIN-9985', dir, mapDir)
+    expect(res.status, out(res)).not.toBe(5)
+    expect(out(res)).not.toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
+    expect(readTask(dir)).toMatchObject({ feature_type: 'enhancement', capability_applicability: 'not-applicable' })
   })
 
-  it('still adopts the re-resolution when the task had NO previously-confirmed routing (nothing better to preserve)', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'p25-preserve2-'))
-    const featureId = 'BCIN-9996'
-    seedRun(dir, featureId, {
-      feature_summary: 'Advanced feature', jira_labels: [],
-      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
-      // Finalized as an unconfirmed T3 — there is no confirmed routing to protect.
-      feature_type: null, type_unconfirmed: true,
-    })
-    writeFileSync(join(dir, 'context', `jira_issue_${featureId}.md`), 'This is web parity of the Developer Report Editor sorting.')
-    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify({ feature_key: featureId, dimensions: [], platform_matrix: [] }))
-
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    try {
-      await runPhase2_5(featureId, dir, {})
-    } finally {
-      logSpy.mockRestore()
-    }
-
-    const task = readTask(dir)
-    expect(task.feature_type).toBeNull()
-    expect(task.type_unconfirmed).toBe(true)
-    expect(warnSpy.mock.calls.some(([msg]) => /discarded/i.test(String(msg)))).toBe(false)
-    warnSpy.mockRestore()
-  })
-})
-
-// Fix round 3: the round-2 preservation was applied only under g4WouldHalt —
-// the identical downgrade exists OUTSIDE the parity lane. A refine re-entry
-// (return_to_phase='phase2_5') of a plan with confirmed NON-parity routing
-// (enhancement/net-new), no FQPO_FEATURE_TYPE re-supplied and no parity-map
-// entry, re-resolves T3/null with NO halt to intercept it, and overwrote
-// task.feature_type with null + type_unconfirmed:true. preserveConfirmedRouting
-// must apply on EVERY rerunRequested re-entry, halt or no halt.
-describe('runPhase2_5 preserves confirmed routing on every refine re-entry (round 3)', () => {
-  let dir
-  afterEach(() => { if (dir) { rmSync(dir, { recursive: true, force: true }); dir = undefined } })
-
-  function readTask(runDir) {
-    return JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-  }
-
-  it('keeps a confirmed NON-parity feature_type (no halt fires) instead of adopting the T3/null re-resolution, and warns it was discarded', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'p25-nonparity-'))
-    const featureId = 'BCIN-9995'
-    seedRun(dir, featureId, {
-      feature_summary: 'Some feature', jira_labels: [],
-      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
-      // Confirmed non-parity routing from the original (finalized) run.
-      feature_type: 'enhancement', legacy_reference: null, type_unconfirmed: false,
-    })
-    // NO parity signals anywhere in the evidence — the G4 halt never fires.
-    writeFileSync(join(dir, 'context', `jira_issue_${featureId}.md`), 'Adds a new column chooser to the grid editor.')
-    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify({ feature_key: featureId, dimensions: [], platform_matrix: [] }))
-
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    try {
-      await runPhase2_5(featureId, dir, {})
-    } finally {
-      logSpy.mockRestore()
-    }
-
-    const task = readTask(dir)
-    expect(task.feature_type).toBe('enhancement')
-    expect(task.type_unconfirmed).toBe(false)
-    const spine = JSON.parse(readFileSync(join(dir, 'coverage_spine.json'), 'utf8'))
-    expect(spine.feature_type).toBe('enhancement')
-    expect(warnSpy.mock.calls.some(([msg]) => /discarded/i.test(String(msg)))).toBe(true)
-    warnSpy.mockRestore()
+  it('HALTS (never degrades to a warning) when the finalized task has no answer at all', () => {
+    const dir = tempDir('p25-nobypass-')
+    const mapDir = tempDir('p25-map-')
+    seedFinalized(dir, 'BCIN-9998', {})
+    const before = readFileSync(join(dir, 'coverage_spine.json'), 'utf8')
+    const res = runPhase('BCIN-9998', dir, mapDir)
+    expect(res.status).toBe(5)
+    expect(out(res)).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
+    // The prior spine is retained byte-for-byte — a halt modifies nothing.
+    expect(readFileSync(join(dir, 'coverage_spine.json'), 'utf8')).toBe(before)
   })
 
-  it('fresh run (no return_to_phase): a T3 re-resolution is still adopted unchanged (type_unconfirmed stamped)', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'p25-fresh-'))
-    const featureId = 'BCIN-9994'
-    seedRun(dir, featureId, { feature_summary: 'Some feature', jira_labels: [] })
-    writeFileSync(join(dir, 'context', `jira_issue_${featureId}.md`), 'Adds a new column chooser to the grid editor.')
-    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify({
-      feature_key: featureId,
-      dimensions: [],
-      platform_matrix: [],
-      taxonomy_dispositions: [
-        { axis: 'data-type', disposition: 'not-applicable', reason: 'fixture' },
-        { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
-        { axis: 'structure-permutation', disposition: 'not-applicable', reason: 'fixture' },
-        { axis: 'render-mode', disposition: 'not-applicable', reason: 'fixture' },
-        { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
-        { axis: 'platform-leg', disposition: 'not-applicable', reason: 'fixture' },
-      ],
-    }))
+  it('does NOT heal from a superseded low-confidence guess (type_unconfirmed)', () => {
+    const dir = tempDir('p25-guess-')
+    const mapDir = tempDir('p25-map-')
+    seedFinalized(dir, 'BCIN-9996', { feature_type: 'enhancement', type_unconfirmed: true })
+    const res = runPhase('BCIN-9996', dir, mapDir)
+    expect(res.status).toBe(5)
+    expect(out(res)).toContain('TASK_TYPE_UNCONFIRMED')
+  })
 
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    try {
-      await runPhase2_5(featureId, dir, {})
-    } finally {
-      logSpy.mockRestore()
-    }
+  it('does NOT heal a required answer whose legacy_reference is missing', () => {
+    const dir = tempDir('p25-healnoref-')
+    const mapDir = tempDir('p25-map-')
+    seedFinalized(dir, 'BCIN-9994', { feature_type: 'parity-port', legacy_reference: null, capability_applicability: 'required' })
+    const res = runPhase('BCIN-9994', dir, mapDir)
+    expect(res.status).toBe(5)
+    expect(out(res)).toContain('DECISION_REQUIRED_WITHOUT_REFERENCE')
+  })
 
-    const task = readTask(dir)
-    expect(task.feature_type).toBeNull()
-    expect(task.type_unconfirmed).toBe(true)
-    expect(warnSpy.mock.calls.some(([msg]) => /discarded/i.test(String(msg)))).toBe(false)
-    warnSpy.mockRestore()
+  it('a valid shard beats task self-heal (disk is the durable answer)', () => {
+    const dir = tempDir('p25-shardwins-')
+    const mapDir = tempDir('p25-map-')
+    seedFinalized(dir, 'BCIN-9984', { feature_type: 'enhancement', capability_applicability: 'not-applicable' })
+    writeShard(mapDir, 'BCIN-9984', { feature_type: 'net-new', capability_applicability: 'not-applicable' })
+    const res = runPhase('BCIN-9984', dir, mapDir)
+    expect(res.status, out(res)).not.toBe(5)
+    expect(readTask(dir).feature_type).toBe('net-new')
   })
 })
