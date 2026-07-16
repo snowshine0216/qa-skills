@@ -59,3 +59,50 @@ Surfaced running qa-plan-orchestrator (non-exhaustive / legacy mode) for a parit
 5. **`--refine` merge-into is REMOVAL-only** (source absorbed into a DIFFERENT target). A self-targeting merge-into (target_title === scenario_title, intended as in-place enrichment) removes the scenario with no surviving target → `REFINE_VALIDATION_FAILED: silent coverage regression`. In-place edits (append a value to an Iterates line, reword a step) are NOT expressible via dispositions — apply them by hand-editing qa_plan_final.md after the refine commits (refine respects hand-edits). The PROVISIONAL banner is stripped automatically on marker-clear via reRenderClearedFigmaHeader regardless of dispositions.
 
 6. **Provisional→refine Figma capture via claude-in-chrome MCP.** When the automated Phase 0.5 probe can't reach an authenticated Figma (cdp-unreachable) but the operator has it open in their real Chrome: capture frames via the claude-in-chrome MCP, land the evidence as `context/figma_capture_late_<KEY>.md` (basename must match /figma/i) AND rewrite `context/figma_metadata_<KEY>.md` removing the DEFERRED EVIDENCE sentinel, then `--refine` (capture-arrival recognizer fires on first refine since no prior manifest exists → clears figma-pending + banner).
+
+## BCIN-8337 run (2026-07-16/17) — durable facts for review
+
+- **qa-browser-test Stage-6 template bug (FIXED this run).** `scenarioRunner.mjs` emitted
+  `markCheckCli.mjs mark-check ... --status pass|fail|blocked` with no `--evidence`, but
+  `checkJournal.appendCheckEvent` rejects any TERMINAL status with empty evidence
+  (`EVIDENCE_REQUIRED`, exit 3) and does not record it. Executors pipe the output, masking
+  exit 3 — the verdict is silently lost and the unit aggregates to `partial` for a check it
+  actually evaluated. Fixed in `scenarioRunner.mjs` + both `SKILL.md` copies, with a
+  regression test in `coverageContractE2E.test.mjs` (asserts the emitted line contains
+  `--evidence`). Red-green verified; full suite 1954 passed.
+
+- **MSTR Advanced Sort IS present on dashboard modern grids** — but is silently suppressed on
+  a page whose ag-grid has MULTIPLE COLUMN SETS (both axes; basic sort entries remain). The
+  `mordenGridColumnSets` family OPENS on that page, so probing the landing page alone falsely
+  reads as "absent on dashboards". Pin dashboard fixtures to a named page
+  (`AttributeOnTopOfMetric`), and always run a positive control before reporting absence.
+
+- **Library metric editor: Options are thin, the formula box is not.** No column-alias
+  data-type selector (so Long/Float/Big Decimal are NOT authorable — Workstation required)
+  and "Set as HTML content" is disabled. But the Formula Editor exposes the full
+  OLAP/Rank/NTile/Null-Zero catalog and validates optional-parameter angle-bracket syntax
+  (e.g. `RunningSum<BreakBy={Region}>(Revenue)`). Don't escalate OP fixtures to Workstation
+  without probing the formula path first.
+
+- **Derived attributes do not exist on grid REPORTS** — the ALL OBJECTS right-click menu
+  substitutes `Attribute Forms` exactly where a metric gets `Create Metric...`. They are a
+  BI Web *dashboard* dataset-attribute object only. Proven across 8 surfaces.
+
+- **Tutorial ships reusable OOB objects** most QA plans rebuild from scratch: 6 Custom Groups
+  under `Public Objects > Custom Groups` and 5 Consolidations under `Public Objects >
+  Consolidations` (e.g. `Seasons`). Check these before authoring.
+
+- **Product defect candidate:** `Shortcut Metric > Rank | Percent to Total | Transformation`
+  are silent no-ops — all three children render sharing one
+  `data-menu-id="rc-menu-uuid-...-undefined"` and all are simultaneously `-active`; clicking
+  adds nothing and raises no error. Siblings with real keys (`sortAsc`, `createMx`) work.
+  Workaround: `Create Metric... → Formula Editor → Rank(Revenue)`.
+
+- **Product defect candidate:** Advanced Sort subtotals — selecting Applied Level `Group By`
+  makes `Done` silently discard the whole config (DOM reports `checked=true` up to commit,
+  then reopens blank). `By Position` is the working path.
+
+- **Fixture-design rule learned the hard way:** a data-type sort fixture needs metrics whose
+  values VARY per row, not merely metrics of the right TYPE. `Count(Revenue){~+}`≡1,
+  `CurrentDate()`, `Concat("Cat_","Label")` are all type-correct and all constant — every
+  per-type sort check on them is undemonstrable (asc, desc, and a broken no-op look identical).
