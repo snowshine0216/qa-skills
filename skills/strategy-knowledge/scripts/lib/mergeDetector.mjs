@@ -1,3 +1,5 @@
+import { isCapabilityMatrixEntry } from './capabilityMatrixGuard.mjs'
+
 const STOP_WORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'of', 'for', 'in', 'on',
   'to', 'with', 'at', 'by', 'from', 'is', 'are', 'be', 'as',
@@ -27,10 +29,19 @@ function sharedTagCount(tagsA, tagsB) {
 
 export function findMergeTarget({ catalogEntries, newFrontmatter }) {
   if (!Array.isArray(catalogEntries) || catalogEntries.length === 0) return null
+
+  // Item 3.6 / ADR 0025 incident note: the incoming article IS the trust boundary
+  // when it carries this tag — it must never be folded into another article, so
+  // it can never itself be fuse material regardless of source/tag/title overlap.
+  if (isCapabilityMatrixEntry(newFrontmatter)) return null
+
   const newSource = newFrontmatter?.source || null
 
   if (newSource) {
     for (const entry of catalogEntries) {
+      // Same incident: commit d65b4497 fused capability-matrix-advanced-sort.md via
+      // exactly this same-source path — a capability-tagged entry is never a target.
+      if (isCapabilityMatrixEntry(entry)) continue
       if (entry.source && entry.source === newSource) {
         return { target: entry, reason: 'same-source' }
       }
@@ -43,6 +54,9 @@ export function findMergeTarget({ catalogEntries, newFrontmatter }) {
   let best = null
   let bestScore = -1
   for (const entry of catalogEntries) {
+    // Same guard on the tag/title-overlap path — the article's broad tags made it
+    // a fuse magnet for unrelated drafts that never shared its source key at all.
+    if (isCapabilityMatrixEntry(entry)) continue
     if (entry.source && newSource && entry.source === newSource) continue
     const shared = sharedTagCount(entry.tags, newTags)
     if (shared < 2) continue

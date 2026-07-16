@@ -11,17 +11,18 @@ import { loadState, saveState, isPhasePast, getSkillRoot } from './workflowState
 import { runSingleAgent } from './spawnAgents.mjs'
 import { mergeOperatorOverrides } from './coverageSpine.mjs'
 import { SPINE_DISPOSITION_KEYS } from './spineCoverageValidator.mjs'
-import { SPINE_CONTRACT_VERSION, validateSpineV2, deriveSourceAccounting } from './spineCompletenessContract.mjs'
+import { SPINE_CONTRACT_VERSION, validateSpineV2, deriveSourceAccounting, validateRequiredCapabilityConsumption } from './spineCompletenessContract.mjs'
+import { validateCapabilityProvenance } from './capabilityProvenance.mjs'
 import { extractSiblingProvenance, validateSiblingProvenance } from './sibling/provenance.mjs'
 import { readCurrentSiblingManifestState, resolveSiblingSpine } from './siblingSpineGate.mjs'
 import {
   buildSpineResolverPrompt,
   applySpineValueSanitizer,
   sanitizePlatformMatrixTokens,
-  readCapabilityMatrixStanzas,
   expandPerAxisDimensions,
   readSpineContractInputs,
 } from './spineResolverInputs.mjs'
+import { readCapabilityMatrixArticle } from './capabilityArticle.mjs'
 import { resolveDecisionContext, capabilityStaleNotices } from './decisionContext.mjs'
 
 const GATE = 'phase_2_5_coverage_spine'
@@ -99,7 +100,11 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   // post-pass, idempotent, driven by the capability-matrix article's stanzas;
   // persisted back to coverage_spine.json BEFORE validation so the on-disk
   // spine is the expanded one even if validation then fails.
-  const stanzas = await readCapabilityMatrixStanzas(capabilityMatrixPaths)
+  // Item 3.5: stanzas arrive POST-`subtractUnconfirmedValues`, so a value the
+  // article declares unconfirmed can neither drive per-axis expansion nor be
+  // credited as consumed below.
+  const article = await readCapabilityArticleOrFail({ capabilityMatrixPaths, decision, featureId })
+  const stanzas = article.stanzas
   const expandedSpine = expandPerAxisDimensions(sanitizedSpine, stanzas)
 
   // Item 002 (ADR 0020, RD-Q5): on the FRESH-authoring path (!wasFinalized — a
@@ -111,6 +116,8 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   const freshAuthoring = !wasFinalized
   let finalizedSpine = expandedSpine
   let validationContext = {}
+  let capabilityProvenanceErrors = []
+  let requiredConsumption = null
   // Fix round 1 (ship-blocked P0-A): the validation CONTEXT must be built on
   // EVERY path that reaches validateSpineShape, not only the freshAuthoring
   // one. validateSpineShape's v2 gate keys off the PERSISTED
@@ -145,11 +152,25 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
     // never silently accepted.
     const siblingTokens = extractSiblingProvenance(expandedSpine)
     const provenance = validateSiblingProvenance({ tokens: siblingTokens, manifest: sourceInputs.sibling.manifest })
+
+    // Gap 4: crediting is CONTEXTUAL — a dimension must cite the slug/stanza,
+    // carry the stanza's (or a per-axis) id, and emit a value subset. Computed
+    // over the FULL post-expansion spine, which is the object that ships.
+    const capability = validateCapabilityProvenance({
+      spine: expandedSpine, slug: capabilitySlug, stanzas,
+    })
+    for (const err of capability.errors) {
+      console.warn(`[phase2.5] CAPABILITY_PROVENANCE_INVALID: dimension "${err.dimensionId}" cites ${err.token} but ${err.reason}`)
+    }
+
     const sourceAccounting = deriveSourceAccounting({
       ...sourceInputs,
+      capability: { ...sourceInputs.capability, consumed: capability.consumed },
       sibling: { ...sourceInputs.sibling, consumedArtifactIds: provenance.consumedArtifactIds },
     })
     const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
+    capabilityProvenanceErrors = capability.errors
+    requiredConsumption = validateRequiredCapabilityConsumption({ decisionContext, accounting: sourceAccounting })
     validationContext = {
       featureType,
       capabilityApplicability,
@@ -165,6 +186,25 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   const validation = validateSpineShape(finalizedSpine, validationContext)
   for (const warning of validation.warnings || []) console.warn(`[phase2.5] ${warning}`)
   enforceSpineValidation(validation, { degradeV2: wasFinalized && rerunRequested, spinePath, featureId })
+
+  // ADR 0025 §3, "required means consumed": a `required` decision — parity port
+  // OR enhancement — cannot finalize on `empty`/`unreachable`. This is the gate
+  // Gap 4 defeated: bare id matching reported `used` for a dimension that never
+  // consulted the article. A spoofed/invalid citation is likewise fatal on the
+  // fresh path; refine keeps its prior spine instead (resolveRefineSpine).
+  if (freshAuthoring && capabilityProvenanceErrors.length > 0) {
+    throw new Error(
+      `PHASE_2_5_INVALID_SPINE: CAPABILITY_PROVENANCE_INVALID — ${capabilityProvenanceErrors
+        .map((e) => `dimension "${e.dimensionId}" cites ${e.token} but ${e.reason}`).join('; ')}\n` +
+      `Expected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`,
+    )
+  }
+  if (freshAuthoring && requiredConsumption) {
+    throw new Error(
+      `PHASE_2_5_INVALID_SPINE: ${requiredConsumption.code} — ${requiredConsumption.message}\n` +
+      `Expected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`,
+    )
+  }
 
   const merged = mergeOperatorOverrides({ ...finalizedSpine, ...spineDecisionFields(decision) }, finalizedSpine.operator_overrides || { added: [], excluded: [] })
   // Fix round 1, Finding 4: sanitize platform_matrix[].token AFTER the merge —
@@ -224,6 +264,29 @@ function enforceSpineValidation(validation, { degradeV2, spinePath, featureId })
     return
   }
   throw new Error(`PHASE_2_5_INVALID_SPINE: ${validation.errors.join('; ')}\nExpected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`)
+}
+
+// I/O edge (Item 3.5): read the resolved capability article with a TYPED
+// diagnosis. For a REQUIRED mapped article, malformed/unreadable bytes are a
+// hard failure — the old reader degraded every fault to `[]`, which made "the
+// article is broken" indistinguishable from "the article has no stanzas" and let
+// a required run finalize with no evidence. An ABSENT article is not fatal here:
+// it is the remote-research trigger, and the required-consumption gate below
+// still refuses to finalize without consumed pairs.
+async function readCapabilityArticleOrFail({ capabilityMatrixPaths, decision, featureId }) {
+  const path = capabilityMatrixPaths[0]
+  if (!path) return { readStatus: 'absent', stanzas: [], reviewStatus: null, diagnostics: [] }
+  const article = await readCapabilityMatrixArticle(path)
+  for (const d of article.diagnostics) console.warn(`[phase2.5] ${d.code}${d.dimensionId ? ` (${d.dimensionId}${d.value ? `:${d.value}` : ''})` : ''}${d.message ? `: ${d.message}` : ''}`)
+  if (article.readStatus === 'ok') return article
+  if (decision.capability_applicability === 'required') {
+    throw new Error(
+      `PHASE_2_5_CAPABILITY_ARTICLE_${article.readStatus.toUpperCase()}: ${path} (feature ${featureId}) could not be used ` +
+      `(${article.diagnostics.map((d) => d.code).join(', ')}). capability_applicability=required, so this is not degradable — ` +
+      'repair the article or correct the decision, then re-run with --resume.',
+    )
+  }
+  return article
 }
 
 // Loads coverage_spine.json. ENOENT -> null (fresh dispatch needed). Malformed

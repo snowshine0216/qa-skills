@@ -19,9 +19,11 @@ import { carryForwardOrchestratorOwnedFields, deriveSourceAccounting } from './s
 import {
   applySpineValueSanitizer,
   sanitizePlatformMatrixTokens,
-  readCapabilityMatrixStanzas,
   readSpineContractInputs,
 } from './spineResolverInputs.mjs'
+import { readCapabilityMatrixArticle } from './capabilityArticle.mjs'
+import { validateCapabilityProvenance } from './capabilityProvenance.mjs'
+import { validateRequiredCapabilityConsumption } from './spineCompletenessContract.mjs'
 import { resolveDecisionContext, buildCapabilityLifecycleFingerprint, capabilityStaleNotices } from './decisionContext.mjs'
 import { runRefineUxGate } from './refineUxGate.mjs'
 import { shouldClearFigmaPending, hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
@@ -483,12 +485,24 @@ export async function resolveRefineSpine(featureId, runDir, decisionContext, con
   // can be swallowed by this catch.)
   let contextBundle
   try {
-    contextBundle = await contextBuilder({ featureId, runDir, decisionContext, dimensions: carriedForward.dimensions })
+    contextBundle = await contextBuilder({ featureId, runDir, decisionContext, dimensions: carriedForward.dimensions, spine: carriedForward })
   } catch (err) {
     console.warn(`[refine] REFINE_SPINE_CONTEXT_FAILED: ${err.message} — coverage spine kept stale this round (degraded, not silent)`)
     return { refreshed: false, status: 'stale' }
   }
-  const { context: validationContext, sourceAccounting } = contextBundle
+  const { context: validationContext, sourceAccounting, capabilityErrors = [], requiredConsumption } = contextBundle
+
+  // Gap 4 on the refine leg: a spoofed/invalid citation, or a `required` decision
+  // with nothing consumed, must NOT overwrite the last valid spine. Fresh
+  // hard-fails; refine retains prior bytes (revision 3 / ADR 0025 §3).
+  if (capabilityErrors.length > 0) {
+    for (const e of capabilityErrors) console.warn(`[refine] spine re-resolution rejected: dimension "${e.dimensionId}" cites ${e.token} but ${e.reason}`)
+    return { refreshed: false, status: 'stale' }
+  }
+  if (requiredConsumption) {
+    console.warn(`[refine] spine re-resolution rejected: ${requiredConsumption.code} — ${requiredConsumption.message}`)
+    return { refreshed: false, status: 'stale' }
+  }
 
   // Fix round 2, Finding 2 (3-reviewer convergent): the stale source_accounting
   // describes evidence as it stood at ORIGINAL authoring time — persisting it
@@ -526,19 +540,41 @@ export async function resolveRefineSpine(featureId, runDir, decisionContext, con
 // shared resolveDecisionContext (revision 13) — this leg no longer reaches for
 // the map entry on its own, which is exactly how Gap 2's stale-map call site
 // (refine.mjs:515) drifted from the fresh leg's.
-async function buildRefineValidationContext({ featureId, runDir, decisionContext, dimensions }) {
-  const { decision, mapEntry, capabilityMatrixPaths } = decisionContext
-  const stanzas = await readCapabilityMatrixStanzas(capabilityMatrixPaths)
+async function buildRefineValidationContext({ featureId, runDir, decisionContext, dimensions, spine }) {
+  const { decision, mapEntry, capabilityMatrixPaths, capabilitySlug } = decisionContext
+  const article = capabilityMatrixPaths[0]
+    ? await readCapabilityMatrixArticle(capabilityMatrixPaths[0])
+    : { readStatus: 'absent', stanzas: [], diagnostics: [] }
+  for (const d of article.diagnostics) console.warn(`[refine] ${d.code}${d.message ? `: ${d.message}` : ''}`)
+  // A required article that cannot be parsed is a stale-retain for refine (the
+  // fresh leg hard-fails instead) — never a silent [] that finalizes with no
+  // evidence.
+  if (article.readStatus !== 'ok' && article.readStatus !== 'absent' && decision.capability_applicability === 'required') {
+    throw new Error(`REFINE_CAPABILITY_ARTICLE_${article.readStatus.toUpperCase()}: ${capabilityMatrixPaths[0]} (${article.diagnostics.map((d) => d.code).join(', ')})`)
+  }
+
   const { sourceInputs, taxonomyAxisValues, featureType, capabilityApplicability } = await readSpineContractInputs({
     featureId,
     runDir,
     decision,
     parityMapEntry: mapEntry,
     capabilityMatrixPaths,
-    stanzas,
+    stanzas: article.stanzas,
     dimensions,
   })
-  const sourceAccounting = deriveSourceAccounting(sourceInputs)
+
+  // Gap 4: the refine leg credits by the SAME contextual proof as the fresh leg,
+  // over the full candidate spine (not dimensions alone — platform_matrix
+  // provenance counts too).
+  const capability = validateCapabilityProvenance({ spine: spine ?? { dimensions }, slug: capabilitySlug, stanzas: article.stanzas })
+  for (const err of capability.errors) {
+    console.warn(`[refine] CAPABILITY_PROVENANCE_INVALID: dimension "${err.dimensionId}" cites ${err.token} but ${err.reason}`)
+  }
+
+  const sourceAccounting = deriveSourceAccounting({
+    ...sourceInputs,
+    capability: { ...sourceInputs.capability, consumed: capability.consumed },
+  })
   const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
   return {
     context: {
@@ -548,6 +584,8 @@ async function buildRefineValidationContext({ featureId, runDir, decisionContext
       taxonomyAxisValues,
     },
     sourceAccounting,
+    capabilityErrors: capability.errors,
+    requiredConsumption: validateRequiredCapabilityConsumption({ decisionContext, accounting: sourceAccounting }),
   }
 }
 
