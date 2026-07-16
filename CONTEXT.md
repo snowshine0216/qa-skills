@@ -116,8 +116,8 @@ A typed or otherwise deterministic browser-check procedure that makes a vetted e
 _Avoid_: Prose oracle, executor-improvised check.
 
 **Source scenario ID**:
-The stable identity of a QPO-authored scenario as it moves into qa-browser-test execution planning. It remains the stable planning identity, but as of Phase 2 it is **no longer the oracle join key**: vetted execution invariants bind **two-stage** — (1) by `operation_class` (a deterministic op key on both the article and the matrix), then (2) gated on a runtime-observed predicate (e.g. `co_copied`) — because the R2 scenario-id join was non-injective (see `invariants.json` + `invariantOracle.mjs`). The anti-fuzzy principle is unchanged: binding is still deterministic, never by title or semantic similarity.
-_Avoid_: Scenario title as ID, fuzzy scenario match.
+The stable `scenario-NN` identity of a QPO-authored scenario as it moves into qa-browser-test execution planning. It remains the planning/aggregation identity but is distinct from a qa-browser-test v2 **execution unit ID**, which appends the verbatim Surface coordinate and mode (`scenario-04--Library-Report--authoring`). It is also **not the oracle join key**: vetted execution invariants bind **two-stage** — (1) by `operation_class` (a deterministic op key on both the article and the matrix), then (2) gated on a runtime-observed predicate (e.g. `co_copied`) — because the R2 scenario-id join was non-injective (see `invariants.json` + `invariantOracle.mjs`). The anti-fuzzy principle is unchanged: binding is deterministic, never by title or semantic similarity.
+_Avoid_: Execution unit ID, scenario title as ID, fuzzy scenario match.
 
 **Priority budget**:
 The per-run scenario-volume target computed deterministically by script from the finished coverage ledger (`f(ledgerRows, spineDimensionValues)`, formula calibrated via the benchmark), written to `task.json` and injected into the 4a/4b drafting prompts. Enforcement is tolerance-banded at phase 6: count ≤ budget passes; ≤ 1.25× budget emits a visible non-blocking warning; > 1.25× hard-fails into the standard rerun loop. Over-budget keeps require a per-scenario justification visible to the reviewer. Amplifiers (lenses, per-CT quotas, minScenariosPerCanonical) propose; the budget decides what is kept.
@@ -191,13 +191,61 @@ _Avoid_: covered-by for genuine priority cuts (corrupts the audit trail and the 
 The optional first level-3 line of a QPO scenario declaring the surface-coordinate/mode pairs the behavior must pass on (`Applies to: Library-Report/authoring; Library-Dashboard-ModernGridViz/consumption`). Each pair is one **Surface coordinate** token, a single `/`, and a mode. The matrix IS the roll-up — "consistent across surfaces" roll-up scenarios are banned. Vocabulary is closed per run: the spine's `platform_matrix` is the authoritative `[{token, modes, def}]` menu; the 4a/4b contract requires the drafter to **select from it verbatim**, and a phase-6 QPO validator hard-fails any `(token, mode)` pair not in the menu. `parseQaPlan.mjs` stays vocabulary-agnostic: it splits each pair on the single `/` into `matrix: [{surface, mode}]`, treating the surface as an opaque blob (never parsing its internal `-` structure), so qa-browser-test remains decoupled from QPO run artifacts; qa-test-planner expands matrix rows into per-surface execution units.
 _Avoid_: Roll-up scenario (banned pattern the matrix replaces), platform matrix (that's the spine-level vocabulary object, not the per-scenario line), bare "surface" for the token (use Surface coordinate — the old name conflated platform with object).
 
+**Coverage execution manifest**:
+The immutable, content-addressed qa-browser-test v2 contract (`coverage_execution_manifest.json`) generated deterministically before Stage 3 from the parsed source plan, exact Stage-2 fixture bindings, environment/build identity, and run-local coverage policy. It owns source/execution identities, master-mode selection, typed dependencies, fixture groups, required/conditional check IDs, hashes, and expected counts. `test_progress.md` is a human-readable projection validated against this manifest; planner prose can enrich actions/oracles but cannot originate, remove, or rename contract entries. A source or fixture change creates a new manifest revision rather than mutating the active one.
+_Avoid_: Planner manifest, Markdown-as-contract, mutable execution plan.
+
+**Coverage contract version**:
+The explicit run compatibility boundary carried by the coverage execution manifest and progress artifacts. Version 2 means manifest-owned execution units, typed fixture/dependency bindings, stable check IDs, granular journals, and master-full/secondary-parity status semantics. Version-1 in-flight runs retain their one-`scenario-NN` aggregate model and are never silently migrated; only fingerprint-compatible terminal evidence may be carried into a newly generated v2 manifest revision.
+_Avoid_: Schema version (too generic), best-effort migration.
+
+**Execution unit ID**:
+The stable qa-browser-test v2 identity derived as `<source-scenario-id>--<verbatim-Surface-coordinate>--<verbatim-mode>` for one logical `Applies to:` row. It is filesystem-safe because Surface coordinates contain no slash/spaces, remains stable across unrelated plan insertions, and is distinct from both the source scenario ID and a batched AI dispatch. Compatible secondary units may share a dispatch without merging their IDs, check journals, evidence, or statuses.
+_Avoid_: Renumbered scenario ID, dispatch ID, source scenario ID.
+
+**Master mode**:
+The browser mode in which qa-browser-test v2 performs exhaustive `Iterates:` execution on every declared browser Surface coordinate. Authoring is the deterministic default when present; otherwise consumption is master. A run-local per-source override may change the selection with a persisted reason. "Master" applies to mode, never to one favored surface: all browser surfaces in the master mode receive full value coverage.
+_Avoid_: Primary surface, primary scenario, implicit planner choice.
+
+**Secondary fixture group**:
+The tuple `(Surface coordinate, secondary mode, reusable fixture)` used to reduce non-master coverage without pretending it is exhaustive. The manifest selects one highest-priority parity canary per group (source order breaks ties), plus `secondary_required` and operator-promoted behaviors; omitted checks remain conditional. A failed/flaky canary activates the group's full conditional set, while a master-value failure activates the matching secondary diagnostic first.
+_Avoid_: Random sample, passed omitted checks, per-value secondary explosion.
+
+**Secondary parity canary**:
+The AI-executed representative check for a secondary fixture group. It proves the fixture's key behavior on that secondary surface/mode but does not credit every omitted source/value combination. A successful run with exhaustive master coverage and all required canaries passing is `pass_with_parity`, not an unqualified pass. Failure/flakiness is an automatic full-group expansion signal.
+_Avoid_: Secondary pass, spot-check pass, human verification.
+
+**Iteration fixture binding**:
+The exact Stage-2 mapping `(source scenario ID, dimension, value) -> fixture name`, backed by that object's exact `covers_iterates` declaration. One immutable report/dashboard template may cover many or all values and may be reused across browser surfaces; authoring/consumption chains operate on isolated scratch clones. Missing or referentially-invalid bindings block Stage 3 — the planner never guesses a fixture from prose or delegates a value to a human.
+_Avoid_: Fixture hint, planner-selected fixture, fuzzy object match.
+
+**Iteration check**:
+The smallest credited qa-browser-test v2 coverage observation for one exact source/execution/dimension/value tuple (or one explicit interaction). Its stable `check_id` fingerprints the coverage-contract version and exact tuple; it names the fixture, mode-specific action, value-specific observable oracle, evidence method, and terminal evidence. Identical dimension/value declarations deduplicate within a source scenario by exact membership only; separate dimensions never cross-product unless the source explicitly declares an interaction.
+_Avoid_: Step count, checkbox position, declaration-is-pass.
+
+**Check journal**:
+The append-only, attempt/generation-fenced event ledger for iteration/base check state (`pending | in_progress | pass | fail | blocked | flaky | invalidated | conditional`). It is authoritative for granular progress and fingerprint-gated resume; Markdown checkboxes, `steps_pass`, `check_results[]`, and reports are derived views. A value-specific failure is non-blocking by default, and a terminal state requires redacted evidence.
+_Avoid_: First-N checkbox reconciliation, mutable shared progress file, aggregate-only result.
+
+**Artifact-ready dependency**:
+A typed `requires_artifact` execution edge satisfied when an authoring producer emits `artifact_ready` with the expected scratch fingerprint, even if a later value assertion fails. It is the default authoring-to-consumption relationship, allowing runnable parity/diagnostic checks to continue after an isolated master failure. `requires_pass` is the separate edge for behavior that genuinely depends on the producer's full success.
+_Avoid_: All dependencies require pass, Notes-only dependency, artifact exists by implication.
+
 **Surface coordinate**:
 A fully-qualified, parser-opaque token naming exactly one testable rendering surface, composed as `<Platform>-<Object>[-<SubObject>[-Variant]]` — PascalCase segments, `-`-joined, open-ended depth, no `/` and no spaces. Delivery platform (Library, BIWeb, Workstation, iOS, Android… — segments are hyphenless, so the product's "BI-Web" becomes the `BIWeb` segment because `-` is the token delimiter), object/sub-object (Report, Dashboard-GridViz…), and render variant (ModernGridViz vs ClassicGridViz, new vs old editor) all live in the token path; the orthogonal interaction context is the separate `mode` axis (`authoring | consumption`, a frozen binary — a token declares its legal subset, singletons allowed). The authoritative set of legal coordinates is enumerated per run in the spine's `platform_matrix` as `[{token, modes, def}]`, each entry carrying its legal `modes` subset and a one-line `def` gloss that keeps arbitrary depth legible. Replaces the pre-redesign "surface", which silently conflated delivery platform with object/container type and made the phase-6 validator reject correct-but-unexpressible coordinates.
 _Avoid_: Surface (the pre-redesign name; ambiguous), fixed-depth `{platform, object, subobject}` fields (re-introduces empty-slot cross-products the enumerated menu exists to kill).
 
-**Manual execution unit**:
-A per-surface execution unit expanded from a matrix row whose Surface coordinate's **platform** (the token's first `-`-segment) is outside qa-test-planner's browser-executable platform allowlist. Library and BIWeb expand to browser lanes; Workstation, Developer, iOS, and Android expand to manual units. qa-test-planner keys the allowlist on that first segment alone — a stable naming contract, never a read of QPO's `platform_matrix`/registry (qa-browser-test stays decoupled from QPO run artifacts). Marked `execution: manual` in `test_progress.md`: visible, counted in coverage accounting, listed in a Manual Execution section of the run report, and never dispatched to a browser lane. Exists so non-automatable platform legs are neither silently dropped nor dispatched as permanently blocked scenarios.
-_Avoid_: Skipped scenario (skip implies a decision not to test), blocked scenario (blocked implies automation tried and failed).
+**Unsupported execution unit**:
+A qa-browser-test v2 execution unit expanded from a matrix row whose Surface coordinate's platform (the token's first `-`-segment) is outside the browser-executable allowlist. Library and BIWeb route to browser lanes; Workstation, Developer, iOS, and Android are currently unsupported. Unsupported units remain visible and required for honest accounting but are never dispatched, delegated to a human, marked pass, or disguised as skipped/blocked. Any required unsupported unit makes the run `partial`; automating it requires a separate desktop/mobile execution adapter.
+_Avoid_: Manual execution unit (v2), skipped scenario, fake-blocked browser scenario.
+
+**Manual execution unit (v1 legacy)**:
+The pre-v2 name for a non-browser matrix row listed in `test_progress.md`'s Manual Execution section and left for external manual testing. Retained only to describe version-1 artifacts and ADR 0012 history; version 2 replaces it with **Unsupported execution unit** so qa-browser-test never implies that human completion belongs to its AI execution result.
+_Avoid_: Using this term for a v2 run.
+
+**pass_with_parity**:
+The qa-browser-test v2 success status meaning every required master-mode browser check passed exhaustively and every required secondary fixture-group canary passed, while conditional secondary checks remained unactivated. It is weaker than plain `pass` (all required browser modes exhaustive), stronger than `partial` (unsupported or explicitly filtered required coverage), and never hides fail/blocked results, review waivers, or conditional counts.
+_Avoid_: Pass (unqualified), partial pass, sampled pass.
 
 **Execution scope metadata**:
 The scheduler-facing description of what a qa-browser-test scenario touches and whether it can mutate durable state. It is derived from structured run inputs when available; planner text can propose it only when structure is missing, and unresolved scope runs exclusively.
@@ -220,8 +268,8 @@ The qa-browser-test ledger for parallel execution leases and in-flight scenario 
 _Avoid_: Parallel writes to task.json, scenario meta as lease source.
 
 **Wave request**:
-A one-scenario execution request selected as part of a parallel wave and pinned to a recorded execution lane. Waves batch scheduler decisions, not subagent context; each subagent still receives exactly one scenario.
-_Avoid_: Multi-scenario agent prompt, one request means one wave.
+A scheduler dispatch request selected as part of a parallel wave and pinned to a recorded execution lane. Version 1 carries one scenario. Version 2 normally carries one master execution unit, but may batch compatible secondary parity units that share Surface coordinate/mode, reusable fixture, dependency readiness, and scratch-safety scope; the subagent still reports each manifest-owned check/unit independently. A wave batches lane decisions, while a request defines one safely executable context.
+_Avoid_: Merged unit identity, mixed scratch scopes, one request means one wave.
 
 **Lane bootstrap**:
 The per-lane browser initialization that establishes authenticated state independently for that execution lane. Lanes do not share a writable browser profile; any future storage-state reuse must be copied into lanes rather than shared.

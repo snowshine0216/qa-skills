@@ -20,6 +20,7 @@ import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
 import { ERROR_CODES } from './errorCodes.mjs'
+import { canCarryForwardCheck } from './coverage-contract/checkResult.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -95,6 +96,56 @@ function formatSteps(steps) {
     .join('\n')
 }
 
+// ── Task 10 (Gap A) — v2 dispatch prompt section ────────────────────────────
+// A v2 unit (parseTestProgress's v2 branch, Task 4) carries `setup_steps`/`checks`
+// instead of `steps`. These two pure formatters mirror formatSteps' shape for that
+// alternate schema so buildScenarioPrompt below never falls through to "No predefined
+// steps." for a real v2 dispatch.
+
+// Pure: v2 setup_steps only carry {action, done} (parseStepsBlock) — no selector_hint/
+// expected_result/blocking, unlike a v1 step.
+function formatSetupSteps(setupSteps) {
+  if (!setupSteps || setupSteps.length === 0) return 'No setup steps.'
+  return setupSteps.map((s, i) => `${i + 1}. Action: ${s.action}`).join('\n')
+}
+
+// Pure: one line per manifest-owned check_id this dispatch covers, plus its currently
+// projected status (from the test_progress.md checkbox glyph at parse time — not
+// necessarily its live journal status).
+function formatChecksForDispatch(checks) {
+  if (!checks || checks.length === 0) return 'No predefined checks.'
+  return checks.map((c, i) => `${i + 1}. \`${c.check_id}\` (projected status: ${c.status})`).join('\n')
+}
+
+// Pure: the full v2 "Steps" replacement section — Setup Steps, then the Checks this
+// unit owns, with the markCheckCli reporting contract SKILL.md's "Coverage Contract v2"
+// section documents (`scripts/lib/markCheckCli.mjs mark-check <runDir> <unitId>
+// <check_id> --status pass|fail|blocked`). Each check is reported independently by
+// check_id — a batched dispatch is a scheduling optimization, never an identity merge.
+function formatV2ChecksSection(scenario, outputDir) {
+  const runDirForCommand = outputDir || '<runDir>'
+  return `### Setup Steps
+${formatSetupSteps(scenario.setup_steps)}
+
+### Checks (coverage-contract v2)
+**Fixture:** ${scenario.fixture || '(none)'}
+**Depends on:** ${scenario.depends_on || '(none)'}
+**Expected:** ${scenario.expected || '(none)'}
+**Notes:** ${scenario.notes || '(none)'}
+
+${formatChecksForDispatch(scenario.checks)}
+
+For EACH check listed above: verify its declared (dimension, value) behavior, then report
+the outcome immediately (in addition to — never instead of — the final JSON summary below)
+via:
+
+  node scripts/lib/markCheckCli.mjs mark-check ${runDirForCommand} ${scenario.id} <check_id> --status pass|fail|blocked
+
+Never invent, renumber, or merge check_ids. If a Setup Step above is a shared
+prerequisite for every check and it fails, mark it via \`--check-kind setup\` — this
+blocks the remaining checks in this unit; a single check's own failure never does.`
+}
+
 // Pure: build the playwright-cli skill reference block for subagent prompts.
 // Legacy single-env shape: emits a single URL + credential pair.
 // Multi-env shape: lists every configured (role, slot) URL and instructs the executor
@@ -164,6 +215,11 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
 
+  // Task 10 (Gap A): a v2 scenario (parseTestProgress's v2 branch) never sets `.steps` —
+  // only `.setup_steps`/`.checks` (the v1 branch never sets `.checks`). This is the same
+  // discriminator runStage.mjs's runExecution now uses for the executable filter.
+  const isV2Scenario = Array.isArray(scenario.checks)
+
   const steps = envInfo?.envs
     ? (scenario.steps || []).map(step => resolveStepSlots(step, envInfo.envs))
     : (scenario.steps || [])
@@ -203,10 +259,9 @@ ${envBlock}${buildSessionBootstrapBlock({ headless })}
 
 ${buildPlaywrightSkillRef(envInfo, headless)}
 
-## Scenario: ${scenario.id} — ${scenario.title} (${scenario.priority})
+## Scenario: ${scenario.id} — ${scenario.title} (${isV2Scenario ? (scenario.coverage_depth || 'unspecified') : scenario.priority})
 
-### Steps
-${formatSteps(steps)}
+${isV2Scenario ? formatV2ChecksSection(scenario, outputDir) : `### Steps\n${formatSteps(steps)}`}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
 ${probesSection}${persistenceSection}${invariantSection}${transientErrorsBlock()}
@@ -327,6 +382,22 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   }
 }
 
+// Pure: which lane session should this entry dispatch on? Task 7 (coverage-contract v2,
+// ADR 0024 decision 2/6): when the caller supplies `canaryWaves` (scheduler.mjs's
+// batchSecondaryCanaries output — compatible secondary canaries grouped by fixture-group
+// parity into <= laneCount waves), every canary in the SAME wave shares one lane session
+// so they run back-to-back without redundant navigation/login. This is a SCHEDULING
+// decision only — the request built for each entry below stays entirely its own (own
+// scenario_id/output_file/journal), so no canary's identity is ever merged into another's.
+// Absent `canaryWaves` (the default), this returns `entry.laneSession` unchanged —
+// byte-identical to the pre-Task-7 behavior.
+function resolveWaveLaneSession(entry, canaryWaves, laneSessions) {
+  if (!canaryWaves) return entry.laneSession
+  const wave = canaryWaves.find((w) => w.canaries.some((c) => c.unitId === entry.scenario.id))
+  if (!wave) return entry.laneSession
+  return laneSessions[wave.lane] ?? entry.laneSession
+}
+
 // Pure: build a multi-lane Stage 6 spawn manifest from an ordered list of dispatch entries.
 // Each entry is { scenario, prompt, laneSession, generation }. Reuses buildScenarioManifest
 // per entry (so the per-request output_file / screenshot_dir / pinned lane session stay
@@ -334,18 +405,21 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
 // commit hints (scenario_id / generation / parallel / lane_session) the orchestrator needs
 // to call `write-meta --parallel true --generation <gen>`. Run-level lane metadata
 // (lane_count / lane_sessions) lets the orchestrator run the Stage-5.5 lane preflight.
+// `opts.canaryWaves` (optional, Task 7) reassigns each entry's lane session by wave
+// membership — see resolveWaveLaneSession — without changing any other request field.
 export function buildScenarioBatchManifest(runDir, entries, opts = {}) {
   if (!Array.isArray(entries)) {
     throw new Error(`buildScenarioBatchManifest: entries must be an array, got ${entries === null ? 'null' : typeof entries}`)
   }
-  const { laneCount, laneSessions = [] } = opts
+  const { laneCount, laneSessions = [], canaryWaves } = opts
   const requests = entries.map((e) => {
     const gen = e.generation ?? 1
-    const single = buildScenarioManifest(runDir, e.scenario, e.prompt, { laneSession: e.laneSession, generation: gen })
+    const laneSession = resolveWaveLaneSession(e, canaryWaves, laneSessions)
+    const single = buildScenarioManifest(runDir, e.scenario, e.prompt, { laneSession, generation: gen })
     return {
       ...single.requests[0],
       scenario_id: e.scenario.id,
-      lane_session: e.laneSession,
+      lane_session: laneSession,
       generation: gen,
       parallel: true,
     }
@@ -392,6 +466,68 @@ export function filterByIds(scenarios, idsString) {
   if (!idsString) return []
   const ids = new Set(idsString.split(',').map(s => s.trim()).filter(Boolean))
   return scenarios.filter(s => ids.has(s.id))
+}
+
+// ── Task 6 — fingerprint-gated resume + order-dependent unit replay ─────────
+// (coverage-contract v2, ADR 0024 D7/D9). Pure planning only — reading the prior
+// check_results and the journal, and persisting the resulting events, are the caller's
+// (atomicUnitCommit.mjs) job.
+
+// Pure: for one execution unit's manifest-owned checks, decide which are safe to carry
+// forward unchanged on redispatch and which must (re)dispatch. `unit.resume_scope ===
+// 'unit'` (order-dependent units — e.g. check N's setup depends on check N-1's mutated
+// state) always replays every check; partial carry-forward is unsafe for those no matter
+// how well any individual check's fingerprint matches. Otherwise each check is judged
+// independently via canCarryForwardCheck (checkResult.mjs): a passed prior result carries
+// forward only when its fixture/env-build/contract fingerprint still matches the current
+// manifest; any mismatch marks it `invalidate: true` and forces a fresh dispatch.
+export function planCheckResume({ unit, checks, priorCheckResults = [], manifest }) {
+  const priorByCheckId = new Map((priorCheckResults || []).map((r) => [r.check_id, r]))
+  const replayAll = unit?.resume_scope === 'unit'
+
+  return (checks || []).map((check) => {
+    const prior = priorByCheckId.get(check.check_id) || null
+    if (replayAll) {
+      return { check_id: check.check_id, action: 'dispatch', invalidate: false, reason: 'resume_scope_unit' }
+    }
+    if (!prior) {
+      return { check_id: check.check_id, action: 'dispatch', invalidate: false, reason: 'no_prior_result' }
+    }
+    if (prior.status !== 'pass') {
+      return { check_id: check.check_id, action: 'dispatch', invalidate: false, reason: 'not_pass' }
+    }
+    const currentFingerprint = {
+      check_id: check.check_id,
+      fixture_name: check.fixture_name ?? null,
+      env_build_identity: manifest?.env_build_identity ?? null,
+      contract_version: manifest?.coverage_contract_version ?? null,
+    }
+    if (canCarryForwardCheck(prior, currentFingerprint)) {
+      return { check_id: check.check_id, action: 'carry_forward', invalidate: false, reason: 'fingerprint_match' }
+    }
+    return { check_id: check.check_id, action: 'dispatch', invalidate: true, reason: 'fingerprint_mismatch' }
+  })
+}
+
+// Pure: the first check (in manifest/check-array order) a resume plan says to dispatch —
+// "redispatch resumes at the first incomplete check". Returns null when every check
+// carries forward (nothing left to do).
+export function firstIncompleteCheck(resumePlan) {
+  return (resumePlan || []).find((entry) => entry.action === 'dispatch') ?? null
+}
+
+// Pure: map the executor's reported per-check outcomes for one dispatch attempt into
+// appendCheckEvent (checkJournal.mjs)-ready event objects. Outcomes the executor did not
+// report simply produce no event — a missing check is never defaulted to any status here.
+export function buildCheckEventsForAttempt({ outcomes, attempt, generation }) {
+  return (outcomes || []).map((outcome) => ({
+    check_id: outcome.check_id,
+    status: outcome.status,
+    kind: outcome.kind ?? 'value',
+    attempt,
+    generation,
+    evidence: outcome.evidence ?? null,
+  }))
 }
 
 // Pure: pick the next pending/error scenario that the chapter-gate allows to run.

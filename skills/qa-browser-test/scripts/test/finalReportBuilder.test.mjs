@@ -194,3 +194,70 @@ describe('buildFinalReportPrompt — Product Defects section', () => {
     expect(prompt).toContain('product_defects_triage.json')
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 8 — coverage-contract v2 status + evidence-per-(dimension, value) sections
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('buildFinalReportPrompt — coverage status + evidence (Task 8)', () => {
+  const baseArgs = {
+    runId: 'R1',
+    runDir: '/tmp/runs/R1',
+    summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+    scenarioResults: [],
+    outputFile: '/tmp/runs/R1/final_report.md',
+    strategyTestRunDir: '/tmp/strategy-test/runs/R1',
+  }
+
+  const COVERAGE_STATUS = {
+    status: 'pass_with_parity',
+    counts: {
+      source_scenarios: 1, browser_units: 2, unsupported_units: 0,
+      master_checks: 1, master_pass: 1, parity_canaries: 1, parity_canaries_pass: 1,
+      conditional_total: 1, conditional_activated: 0, conditional_activated_pass: 0,
+      setup_steps_total: 2, setup_steps_done: 2,
+    },
+    review_waived: false,
+  }
+
+  const CHECK_RESULTS = [
+    { check_id: 'c1', unit_id: 'scenario-01--Library-Report--authoring', dimension: 'metric-data-type', value: 'Date', status: 'pass', coverage_depth: 'master', evidence: 'observed Date OK' },
+    { check_id: 'c2', unit_id: 'scenario-01--Library-Report--consumption', dimension: 'metric-data-type', value: 'Date', status: 'pass', coverage_depth: 'secondary', evidence: 'observed parity OK' },
+  ]
+
+  it('omits coverage sections entirely when coverageStatus is not passed (v1 backward compat)', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).not.toContain('## Coverage Status')
+    expect(prompt).not.toContain('## Coverage Evidence')
+  })
+
+  it('renders the overall coverage status distinctly for pass_with_parity', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: COVERAGE_STATUS })
+    expect(prompt).toContain('## Coverage Status')
+    expect(prompt).toMatch(/pass_with_parity/)
+  })
+
+  it('renders partial distinctly from pass', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: { ...COVERAGE_STATUS, status: 'partial' } })
+    expect(prompt).toMatch(/partial/i)
+    expect(prompt).not.toMatch(/\*\*Overall:\*\*\s*PASS\b/)
+  })
+
+  it('surfaces review_waived as a visible qualification', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: { ...COVERAGE_STATUS, review_waived: true } })
+    expect(prompt).toMatch(/review.waiver|review_waived/i)
+  })
+
+  it('links each check evidence pointer against its (dimension, value)', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: COVERAGE_STATUS, checkResults: CHECK_RESULTS })
+    expect(prompt).toContain('## Coverage Evidence by (dimension, value)')
+    expect(prompt).toContain('(metric-data-type, Date)')
+    expect(prompt).toContain('observed Date OK')
+    expect(prompt).toContain('observed parity OK')
+  })
+
+  it('omits the evidence section when checkResults is empty', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: COVERAGE_STATUS, checkResults: [] })
+    expect(prompt).not.toContain('## Coverage Evidence')
+  })
+})

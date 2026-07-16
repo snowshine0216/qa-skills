@@ -39,6 +39,7 @@ Write a single JSON file (`objects_to_create.json`) with two arrays:
       },
       "when_to_use": "One sentence describing which scenarios use this and why.",
       "scenarios": ["scenario-12", "scenario-14"],
+      "covers_iterates": [],
       "created": false
     }
   ],
@@ -52,7 +53,18 @@ Write a single JSON file (`objects_to_create.json`) with two arrays:
       "scenarios": ["scenario-08", "scenario-10"],
       "creation_profile": "admin-shared",
       "env_info": {},
+      "covers_iterates": [
+        { "dimension": "metric-data-type", "values": ["Date", "String", "Char"] }
+      ],
       "created": false
+    }
+  ],
+  "iteration_fixture_bindings": [
+    {
+      "source_scenario_id": "scenario-08",
+      "dimension": "metric-data-type",
+      "value": "Date",
+      "fixture_name": "QA-AttrQual-Category-Dashboard"
     }
   ]
 }
@@ -70,6 +82,25 @@ Write a single JSON file (`objects_to_create.json`) with two arrays:
 - Empty arrays are valid when there are no dependencies of that type
 - Write ONLY valid JSON to the output file — no markdown wrapping, no explanations
 - Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
+- Every `Iterates:` member declared in the plan MUST appear in exactly one binding; do not invent a fixture or defer a value to a human. See "Iteration fixture bindings (v2)" below.
+
+## Iteration fixture bindings (v2)
+
+Every `standalone_files`/`strategy_objects` entry carries a `covers_iterates[]` array —
+the exact `(dimension, value)` Iterates members that entry provides fixture coverage for
+(read them off each scenario's `Iterates:` declaration lines; `[]` if the entry covers none).
+
+The top-level output also carries `iteration_fixture_bindings[]`: for every exact
+`(source_scenario_id, dimension, value)` member declared anywhere in the plan, exactly one
+binding `{ "source_scenario_id", "dimension", "value", "fixture_name" }` names the fixture
+that covers it. One `fixture_name` may appear in many bindings — a single reusable report or
+dashboard may cover many values and/or many scenarios (many-to-one is expected). Matching is
+exact — no fuzzy normalization of dimension ids or values.
+
+Every `Iterates:` member declared in the plan MUST appear in exactly one binding; do not
+invent a fixture or defer a value to a human. A pure completeness/referential-integrity
+validator runs before Stage 3 and hard-fails the run when any declared value is unbound or a
+binding names a fixture that does not exist or does not advertise that exact coverage.
 
 ## Audit-and-enrich mode
 

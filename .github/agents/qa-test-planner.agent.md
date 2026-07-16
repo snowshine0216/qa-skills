@@ -89,3 +89,21 @@ the `## Scenarios` section.
 
 Common Setup references (`From Common Setup CS-1 …`) in scenario steps are already resolved to
 their concrete steps before you receive this prompt — you will never see an unresolved reference.
+
+## Coverage-contract v2 identity
+
+When the prompt supplies a frozen `coverage_execution_manifest.json` (content_hash present),
+the run is coverage-contract v2. That manifest is the immutable contract — you project it into
+`test_progress.md`, you do not author it. Concretely:
+
+- Execution-unit ids, `check_id`s, fixture names, and dependency edges are the manifest's
+  contract identity. Copy every one of them verbatim from the manifest: you cannot originate or rename contract entries,
+  and you must never invent, renumber, or reorder a `check_id`.
+- You MAY enrich actions and oracles: write the natural-language Setup steps and any explanatory
+  prose. You may NOT enrich or edit the identity fields themselves (unit id, check_id, fixture
+  name, coverage depth, dependency edges) — those are mechanical facts, not planning choices.
+- Structural completeness — every manifest unit/check/fixture/dependency/count present, exactly,
+  in your output — is verified afterward by a deterministic, non-waivable gate
+  (`coverageValidator.mjs`). If your projection ever drifts from the manifest, that gate fails
+  closed and you will be asked to regenerate it; getting the identity fields exactly right the
+  first time avoids that round trip.

@@ -1,0 +1,81 @@
+// Pure: derive result.json's v2 check_results[] from a check journal (checkJournal.mjs)
+// and the immutable manifest (Task 3), and decide single-check carry-forward eligibility
+// for redispatch/resume (Task 6, ADR 0024 D7/D9).
+//
+// deriveCheckResults is intentionally manifest-scoped, not unit-scoped: it maps whatever
+// `manifest.checks` the caller passes (the whole manifest, or — as atomicUnitCommit.mjs
+// does — pre-filtered to one execution unit's checks) against the journal's latest event
+// per check_id. This keeps the module ignorant of "units" as a concept; the caller decides
+// the scope.
+import { latestEventsByCheck } from './checkJournal.mjs'
+
+// Pure: the status an un-journaled check reports. Spec: "Omitted secondary checks are
+// predeclared conditional, never pass or skipped" — everything else (required/canary)
+// defaults to pending.
+function defaultStatusFor(check) {
+  return check.status_kind === 'conditional' ? 'conditional' : 'pending'
+}
+
+// Pure: one result.json check_results[] entry for a single manifest check + its latest
+// journal event (or none yet). Carries the exact fingerprint fields carryForwardResults
+// (manifestFreeze.mjs) already established at manifest-regen scope — check_id, fixture_name,
+// env_build_identity, contract_version — so a committed check_results entry is directly
+// comparable via canCarryForwardCheck below, or via carryForwardResults on a fresh regen.
+function toCheckResult(check, event, manifest) {
+  return {
+    check_id: check.check_id,
+    source_scenario_id: check.source_scenario_id,
+    unit_id: check.unit_id,
+    dimension: check.dimension,
+    value: check.value,
+    fixture_name: check.fixture_name ?? null,
+    coverage_depth: check.coverage_depth ?? null,
+    status_kind: check.status_kind ?? null,
+    status: event ? event.status : defaultStatusFor(check),
+    attempt: event?.attempt ?? 0,
+    generation: event?.generation ?? 0,
+    evidence: event?.evidence ?? null,
+    contract_version: manifest?.coverage_contract_version ?? null,
+    env_build_identity: manifest?.env_build_identity ?? null,
+  }
+}
+
+// Pure: check_results[] for result.json — one entry per `manifest.checks` member, each
+// carrying its terminal status (or manifest-declared default), evidence pointer,
+// coverage_depth, and fixture/contract/env-build fingerprints.
+export function deriveCheckResults(journal, manifest) {
+  const checks = manifest?.checks || []
+  const latest = latestEventsByCheck(journal || [])
+  return checks.map((check) => toCheckResult(check, latest.get(check.check_id) || null, manifest))
+}
+
+// Pure: merge check_results + coverage_depth into an existing (v1-shaped) result.json
+// object WITHOUT touching any v1 field — steps_total/steps_pass and every other v1 key
+// pass through completely unchanged, so v1 readers see byte-identical values for the
+// fields they already know about. Returns a NEW object; never mutates v1Result or journal.
+export function extendResultWithChecks(v1Result, journal, manifest, unit) {
+  const check_results = deriveCheckResults(journal, manifest)
+  return {
+    ...v1Result,
+    check_results,
+    coverage_depth: unit?.coverage_depth ?? check_results[0]?.coverage_depth ?? null,
+    contract_version: manifest?.coverage_contract_version ?? null,
+    env_build_identity: manifest?.env_build_identity ?? null,
+  }
+}
+
+// Pure: true ONLY when a prior PASS result's check/fixture/environment-build/execution-
+// contract fingerprints all match the check's current expected fingerprint. Any mismatch
+// (or a non-'pass' prior status) means the check must replay — no fuzzy matching, no
+// partial credit. `prev` is a previously committed check_results[] entry; `cur` is the
+// same shape computed fresh from the current manifest (see scenarioRunner.mjs's
+// planCheckResume for the caller that builds `cur`).
+export function canCarryForwardCheck(prev, cur) {
+  if (!prev || !cur) return false
+  if (prev.status !== 'pass') return false
+  if (prev.check_id !== cur.check_id) return false
+  if ((prev.fixture_name ?? null) !== (cur.fixture_name ?? null)) return false
+  if (JSON.stringify(prev.env_build_identity ?? null) !== JSON.stringify(cur.env_build_identity ?? null)) return false
+  if ((prev.contract_version ?? null) !== (cur.contract_version ?? null)) return false
+  return true
+}

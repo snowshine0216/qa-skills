@@ -366,6 +366,189 @@ Write your output to ${outputFile}. The directory already exists; do not create 
 `
 }
 
+// ── Task 4 — v2 Markdown projection (coverage-contract v2) ─────────────────
+//
+// Projects a Task-3 coverage_execution_manifest.json into a browser-executable
+// test_progress.md prompt, keyed by execution_unit_id (never scenario-NN
+// renumbering). Coexists with — never modifies — the v1 branch above.
+
+// Pure: render the `**Depends on:**` line for one unit — every edge whose `to`
+// is this unit, from the manifest's typed dependency graph (ADR 0024 decision 7).
+function formatDependsOnLine(unitId, dependencies) {
+  const deps = (dependencies || []).filter((d) => d.to === unitId)
+  if (deps.length === 0) return '(none)'
+  return deps.map((d) => `${d.from} (${d.type})`).join(', ')
+}
+
+// Pure: render the `**Fixture:**` line — the distinct fixture name(s) bound to
+// this unit's checks. A unit with no bound fixture (e.g. a secondary canary with
+// no dimension member) renders (none) rather than a blank line.
+function formatFixtureLine(unitId, checks) {
+  const names = [...new Set((checks || [])
+    .filter((c) => c.unit_id === unitId)
+    .map((c) => c.fixture_name)
+    .filter(Boolean))]
+  return names.length > 0 ? names.join(', ') : '(none)'
+}
+
+// Pure: render the `**Checks:**` list — one `- [ ] \`<check_id>\` ...` line per
+// check belonging to this unit, so updateCheckBoxById (progressMdWriter.mjs) can
+// later flip exactly one line by its check_id, never by position.
+function formatChecksList(unitId, checks) {
+  const unitChecks = (checks || []).filter((c) => c.unit_id === unitId)
+  if (unitChecks.length === 0) return '(none)'
+  return unitChecks
+    .map((c) => `- [ ] \`${c.check_id}\` ${c.dimension} = ${c.value}${c.fixture_name ? ` (fixture: ${c.fixture_name})` : ''}`)
+    .join('\n')
+}
+
+// Pure: render one execution-unit section, keyed by execution_unit_id.
+function formatUnitSection(unit, manifest, scenarioTitleById) {
+  const scenarioTitle = scenarioTitleById.get(unit.source_scenario_id) || unit.source_scenario_id
+  return `<!-- unit: ${unit.id} -->
+### ${unit.id} — ${scenarioTitle} (${unit.surface}/${unit.mode})
+**Status:** ⏳ Pending
+**Coverage depth:** ${unit.coverage_depth}
+**Fixture:** ${formatFixtureLine(unit.id, manifest.checks)}
+**Depends on:** ${formatDependsOnLine(unit.id, manifest.dependencies)}
+
+**Setup:**
+1. [ ] <natural language instruction — navigate to the fixture and prepare for checks>
+
+**Checks:**
+${formatChecksList(unit.id, manifest.checks)}
+`
+}
+
+// Pure: render the `## Unsupported Execution Units` section — the v2 rename of
+// v1's `## Manual Execution` (this section only; the v1 formatManualExecutionSection
+// above is untouched and keeps its own heading for v1 runs).
+function formatUnsupportedExecutionUnitsSection(manifest, scenarioTitleById) {
+  const rows = (manifest.execution_units || []).filter((u) => u.kind === 'unsupported')
+  if (rows.length === 0) return '## Unsupported Execution Units\n\n(none)\n'
+  const tableRows = rows.map((u) => {
+    const scenarioTitle = scenarioTitleById.get(u.source_scenario_id) || u.source_scenario_id
+    return `| ${u.source_scenario_id} — ${scenarioTitle} | ${u.surface} | ${u.mode} | execution: manual |`
+  })
+  const note = '*These units are outside the browser-executable platform allowlist. They are ' +
+    'visible and counted in coverage accounting but must never be written as unit sections ' +
+    'or dispatched to a browser lane — they are tested manually.*'
+  return ['## Unsupported Execution Units', '', '| Scenario | Surface | Mode | Execution |', '| --- | --- | --- | --- |',
+    ...tableRows, '', note].join('\n')
+}
+
+/**
+ * Pure: build the v2 test-plan prompt from a frozen (or unfrozen) coverage_execution_manifest.
+ * Renders one section per browser execution unit, keyed by execution_unit_id, each carrying
+ * its coverage depth, fixture binding, typed dependency, a Setup checkbox list, and a Checks
+ * list where every line embeds its manifest check_id verbatim (non-negotiable identity — the
+ * planner must never invent or renumber a check_id).
+ *
+ * @param {object} manifest   - coverage_execution_manifest (Task 3 shape)
+ * @param {object} parsedPlan - parsed QA plan (used for its title only)
+ * @param {object} envInfo    - same shape as buildTestPlanPrompt's envInfo
+ * @param {{ strategyTestRunDir: string, outputDir?: string }} opts
+ * @returns {string}
+ */
+export function buildTestPlanPromptV2(manifest, parsedPlan, envInfo, opts = {}) {
+  const { strategyTestRunDir, outputDir = '' } = opts
+  if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
+    throw new Error('buildTestPlanPromptV2: opts.strategyTestRunDir is required')
+  }
+  const preamble = buildPreamble({ runDir: strategyTestRunDir })
+
+  const scenarioTitleById = new Map((manifest.source_scenarios || []).map((s) => [s.id, s.title]))
+  const browserUnits = (manifest.execution_units || []).filter((u) => u.kind === 'browser')
+  const unitSections = browserUnits.map((u) => formatUnitSection(u, manifest, scenarioTitleById)).join('\n')
+  const unsupportedSection = formatUnsupportedExecutionUnitsSection(manifest, scenarioTitleById)
+
+  const envBlock = envInfo?.envs ? formatEnvPoolContext(envInfo) : formatLegacyEnvBlock(envInfo)
+  const projectLine = envInfo?.project ? `\n- Project: ${envInfo.project}` : ''
+  const envPoolForOutput = formatOutputEnvPoolTable(envInfo)
+  const outputPoolInsert = envPoolForOutput ? `\n\n${envPoolForOutput.trim()}\n` : ''
+  const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
+
+  return `You are a QA test plan builder. Convert the coverage execution manifest below into a browser-executable test plan written as test_progress.md.
+
+${preamble}
+
+${envBlock}${projectLine ? projectLine + '\n' : ''}
+## Browser Capabilities
+
+The test executor can: navigate to any URL, click elements by visible text/role/CSS selector,
+fill inputs, select dropdowns, take screenshots, take accessibility snapshots, wait for elements,
+execute JavaScript, upload files, read cookies, press keyboard keys.
+
+## QA Plan: ${parsedPlan?.title || ''}
+
+## Coverage Execution Manifest (coverage_contract_version: 2)
+
+Every execution unit and check below comes from the frozen manifest (content_hash
+${manifest.content_hash ?? '(unfrozen)'}). Unit ids and check_ids are immutable identity —
+copy them verbatim; never invent, renumber, or reorder them.
+
+## Instructions
+
+Write test_progress.md with EXACTLY this structure (section anchors are load-bearing):
+
+\`\`\`markdown
+# Test Progress — ${envInfo?.project || 'ISSUE_KEY'}
+
+<!-- coverage_contract_version: 2 -->
+
+## Status Summary
+- Total: ${manifest.expected_counts?.browser_units ?? 0}
+- Completed: 0
+- Failed: 0
+- Pending: ${manifest.expected_counts?.browser_units ?? 0}${outputPoolInsert}
+
+${unsupportedSection}
+
+## Scenarios
+
+${unitSections}
+\`\`\`
+
+## MANDATORY RULES
+
+1. **No vague references.** Every check line must keep the EXACT \`check_id\` from the manifest verbatim — never invented, renumbered, or reordered.
+2. **Section anchors** must be present and stable. The \`<!-- unit: <execution_unit_id> -->\` comment placed immediately above each unit header is the stable machine key — do not change its value once set. The \`### <execution_unit_id> —\`, \`**Status:**\`, \`**Coverage depth:**\`, \`**Fixture:**\`, \`**Depends on:**\`, \`**Setup:**\`, and \`**Checks:**\` patterns are load-bearing and must not change format.
+3. **Unit count**: you MUST write exactly ${browserUnits.length} unit sections (one per browser execution unit in the manifest).
+4. **Natural language steps**: write each Setup step as a human instruction, not a CLI command.
+5. **Unsupported Execution Units section** — copy the \`## Unsupported Execution Units\` block from the template above verbatim (unchanged) into your output. Its rows are non-browser-platform execution units (\`execution: manual\`). They must NEVER be written as unit sections and must never be dispatched to a browser lane.
+6. **Checks are immutable** — never add, remove, or reorder a \`**Checks:**\` line; only its checkbox glyph changes during execution, driven by \`check_id\`.
+
+Write your output to ${outputFile}. The directory already exists; do not create it.
+`
+}
+
+/**
+ * Pure: build the v2 REWRITE prompt — the manifest-aware counterpart to
+ * `buildRewritePrompt` for a coverage-contract v2 run. A v2 rewrite must never lose
+ * the manifest ground truth (execution-unit-ids/check_ids), so this reuses
+ * `buildTestPlanPromptV2` verbatim for the base content — never a hand-rolled v1-shaped
+ * summary — and prepends the same "## Previous Review Feedback" framing the v1
+ * `buildRewritePrompt` appends, so the planner sees both the manifest AND why the
+ * prior attempt was rejected.
+ *
+ * @param {object} manifest   - coverage_execution_manifest (Task 3 shape)
+ * @param {object} parsedPlan - parsed QA plan (used for its title only)
+ * @param {object} envInfo    - same shape as buildTestPlanPromptV2's envInfo
+ * @param {string} feedback   - review/gate feedback markdown to fix
+ * @param {{ strategyTestRunDir: string, outputDir?: string }} opts
+ * @returns {string}
+ */
+export function buildRewritePromptV2(manifest, parsedPlan, envInfo, feedback, opts = {}) {
+  const basePrompt = buildTestPlanPromptV2(manifest, parsedPlan, envInfo, opts)
+  return `You are REWRITING a QA test plan that failed review. Fix the issues identified below.
+
+## Previous Review Feedback
+
+${feedback}
+
+${basePrompt}`
+}
+
 export function buildTestPlanManifest(outputDir, prompt) {
   return {
     requests: [

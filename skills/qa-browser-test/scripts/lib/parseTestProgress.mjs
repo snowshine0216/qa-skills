@@ -44,8 +44,8 @@ function isSidComment(line) {
   return SID_RE.test(line.trim())
 }
 
-function isSectionHeader(line) {
-  for (const key of SECTION_KEYS) {
+function isSectionHeader(line, keys = SECTION_KEYS) {
+  for (const key of keys) {
     if (line.startsWith(`**${key}:**`)) return key
   }
   return null
@@ -82,6 +82,122 @@ function parseStepsBlock(body) {
   return steps
 }
 
+// ── Task 4 — v2 section parsing (coverage-contract v2) ──────────────────────
+//
+// Activates ONLY when the document carries the `coverage_contract_version: 2`
+// marker (written by testPlanBuilder.mjs's buildTestPlanPromptV2 as an HTML
+// comment near the top of the file). Everything below is a wholly separate
+// code path from the v1 branch above — SECTION_KEYS and the v1 loop in
+// parseTestProgress are never touched by it.
+
+const V2_MARKER_RE = /coverage_contract_version:\s*2\b/
+// Unit-keyed heading: `### <execution_unit_id> — <title>`. Unlike the v1
+// HEADER_RE (which anchors on `scenario-\d+` specifically), the v2 unit id is
+// `<source-id>--<Surface>--<mode>` (executionUnitId.mjs) — a single
+// whitespace-free token, so `\S+` captures it exactly with no ambiguity.
+const V2_HEADER_RE = /^### (\S+) — (.+)$/
+const V2_SECTION_KEYS = ['Status', 'Uses', 'Coverage depth', 'Fixture', 'Depends on', 'Setup', 'Checks', 'Expected', 'Notes']
+// A check line: `- [ ] \`<check_id>\` ...` — the backtick-quoted check_id is the
+// stable anchor updateCheckBoxById (progressMdWriter.mjs) matches on.
+const CHECK_LINE_RE = /^\s*-\s*\[(.)\]\s*`([^`]+)`/
+const CHECK_GLYPH_STATUS = { ' ': 'pending', x: 'pass', X: 'pass', '!': 'fail', '~': 'blocked' }
+
+/**
+ * Pure: does this document declare coverage-contract v2? Detected from the
+ * document content alone (never from caller-supplied options) so a v1 file
+ * that happens to mention "checks" in prose never accidentally activates v2.
+ */
+function isV2Document(text) {
+  return V2_MARKER_RE.test(text)
+}
+
+function isScenarioHeaderV2(line) {
+  return V2_HEADER_RE.test(line)
+}
+
+// Pure: extract `- [ ] \`<check_id>\` ...` lines from a **Checks:** block body.
+function parseChecksBlock(body) {
+  if (!body || /\(none\)/i.test(body.trim())) return []
+  const checks = []
+  for (const line of body.split('\n')) {
+    const m = line.match(CHECK_LINE_RE)
+    if (!m) continue
+    const [, box, checkId] = m
+    const status = CHECK_GLYPH_STATUS[box] ?? 'pending'
+    checks.push({ check_id: checkId, status, done: status === 'pass' })
+  }
+  return checks
+}
+
+function buildScenarioV2(headerLine, sectionMap) {
+  const header = headerLine.match(V2_HEADER_RE)
+  const id = header[1]
+  const title = header[2].trim()
+  const status = sectionMap.Status ? parseStatusLine(sectionMap.Status) : 'pending'
+
+  return {
+    id,
+    title,
+    status,
+    coverage_depth: (sectionMap['Coverage depth'] || '').trim(),
+    fixture: (sectionMap.Fixture || '').trim(),
+    depends_on: (sectionMap['Depends on'] || '').trim(),
+    uses: parseUsesBlock(sectionMap.Uses || ''),
+    setup_steps: parseStepsBlock(sectionMap.Setup || ''),
+    checks: parseChecksBlock(sectionMap.Checks || ''),
+    expected: (sectionMap.Expected || '').trim(),
+    notes: (sectionMap.Notes || '').trim(),
+  }
+}
+
+// Pure: parse every v2 unit section in the document. Mirrors the v1 loop's
+// shape (header → section-key-bucketed body → flush) but keyed by
+// V2_HEADER_RE/V2_SECTION_KEYS so `**Checks:**`/`**Setup:**` are recognized as
+// their own buckets and never fall through into `Uses` or any other section.
+function parseScenariosV2(lines) {
+  const raw = []
+  let i = 0
+  while (i < lines.length) {
+    if (!isScenarioHeaderV2(lines[i])) { i += 1; continue }
+
+    const headerLine = lines[i]
+    const sectionMap = {}
+    i += 1
+
+    let currentSection = null
+    let currentBuf = []
+
+    const flush = () => {
+      if (currentSection !== null) {
+        sectionMap[currentSection] = currentBuf.join('\n').replace(/^\s+|\s+$/g, '')
+      }
+      currentSection = null
+      currentBuf = []
+    }
+
+    while (i < lines.length && !isScenarioHeaderV2(lines[i])) {
+      const sectionKey = isSectionHeader(lines[i], V2_SECTION_KEYS)
+      if (sectionKey) {
+        flush()
+        currentSection = sectionKey
+        const inline = lines[i].replace(`**${sectionKey}:**`, '').trim()
+        if (inline) currentBuf.push(inline)
+      } else if (currentSection) {
+        currentBuf.push(lines[i])
+      }
+      i += 1
+    }
+    flush()
+
+    raw.push(buildScenarioV2(headerLine, sectionMap))
+  }
+
+  // Deduplicate by id — last entry wins (mirrors the v1 loop's dedup rule).
+  const byId = new Map()
+  for (const s of raw) byId.set(s.id, s)
+  return [...byId.values()]
+}
+
 function buildScenario(headerLine, sectionMap, sidOverride = null) {
   const header = headerLine.match(HEADER_RE)
   const id = sidOverride ?? header[1]
@@ -110,6 +226,18 @@ function buildScenario(headerLine, sectionMap, sidOverride = null) {
 
 export function parseTestProgress(markdownText) {
   const text = markdownText || ''
+
+  // v2 branch — wholly separate from the v1 loop below; only taken when the
+  // document carries the coverage_contract_version: 2 marker (Task 4).
+  if (isV2Document(text)) {
+    const scenarios = parseScenariosV2(text.split('\n'))
+    return { scenarios, status_summary: summarize(scenarios) }
+  }
+
+  // v1 branch — UNCHANGED from before Task 4. Every existing test in this
+  // file exercises this exact code path (none of the fixtures above carry the
+  // v2 marker), which is the regression proof that v1 parsing/output is
+  // byte-identical to before v2 support was added.
   const lines = text.split('\n')
   const raw = []
 

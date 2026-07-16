@@ -68,3 +68,121 @@ page (one dashboard, objects nested via `parent`) instead of the two flat tables
 generated in **chapter → page → operation** order, one per (page × operation), with ids
 `c<chapter>p<page-minor>-<op-slug>` (e.g. `c1p1-duplicate`). Stage 6 enforces a chapter-order
 gate (chapter N+1 scenarios stay blocked until every chapter N scenario PASSES).
+
+## coverage-contract v2 (Task 4)
+
+A v2 run is projected from `coverage_execution_manifest.json` (ADR 0024) instead of the QA
+plan's `### scenario-NN` scenarios directly. It is detected purely by content — the
+`<!-- coverage_contract_version: 2 -->` marker near the top of the file — never by a caller
+flag. **Everything above (the v1 format, its legend, and the sub-object-v1/matrix format) is
+unaffected and continues to apply exactly as documented when this marker is absent.**
+
+```markdown
+# Test Progress — <ISSUE_KEY>
+
+<!-- coverage_contract_version: 2 -->
+
+## Status Summary
+- Total: N
+- Completed: 0
+- Failed: 0
+- Pending: N
+
+## Unsupported Execution Units
+
+| Scenario | Surface | Mode | Execution |
+| --- | --- | --- | --- |
+| scenario-03 — <title> | Workstation-Report | authoring | execution: manual |
+
+## Scenarios
+
+<!-- unit: scenario-04--Library-Report--authoring -->
+### scenario-04--Library-Report--authoring — <title> (Library-Report/authoring)
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** QA-MetricType-Report
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Navigate to QA-MetricType-Report and open it for authoring
+
+**Checks:**
+- [ ] `<check_id>` metric-data-type = Date (fixture: QA-MetricType-Report)
+- [ ] `<check_id>` metric-data-type = String (fixture: QA-MetricType-Report)
+
+<!-- unit: scenario-04--Library-Report--consumption -->
+### scenario-04--Library-Report--consumption — <title> (Library-Report/consumption)
+**Status:** ⏳ Pending
+**Coverage depth:** secondary
+**Fixture:** QA-MetricType-Report
+**Depends on:** scenario-04--Library-Report--authoring (requires_artifact)
+
+**Setup:**
+1. [ ] Open QA-MetricType-Report for consumption
+
+**Checks:**
+- [ ] `<check_id>` metric-data-type = Date (fixture: QA-MetricType-Report)
+```
+
+### Key differences from v1
+
+| v1 | v2 |
+|----|----|
+| `## Manual Execution` | `## Unsupported Execution Units` (same table shape, renamed) |
+| Section keyed by `### scenario-NN` (renumbering-fragile; `<!-- sid: ... -->` works around it) | Section keyed by `### <execution_unit_id>` — `<source-id>--<Surface>--<mode>` (`executionUnitId.mjs`), already stable identity, no sid workaround needed |
+| One `**Uses:**` block naming prerequisite names | `**Coverage depth:** master\|secondary`, `**Fixture:** <name>`, `**Depends on:** <unitId> (requires_artifact\|requires_pass)` |
+| One `**Steps:**` checkbox list mixing setup and assertions | `**Setup:**` checkbox list (browser navigation/prep) + `**Checks:**` list, one line per manifest `check_id` |
+
+### Checks list format and identity
+
+Every `**Checks:**` line carries its manifest `check_id` **verbatim**, backtick-quoted so it can
+be matched exactly (never by position):
+
+```
+- [ ] `<check_id>` <dimension> = <value> (fixture: <fixture_name>)
+```
+
+`check_id`s are immutable identity from the frozen manifest — the planner copies them, never
+invents, renumbers, or reorders them. `updateCheckBoxById(md, checkId, status)`
+(`progressMdWriter.mjs`) and `reconcileChecksById(md, checkResults)`
+(`progressReconciler.mjs`) update/reconcile exactly the one line carrying a given `check_id`;
+neither ever ticks "the first N boxes."
+
+### Step Checkbox Legend (shared with v1)
+
+The same glyphs from the v1 legend above apply to both `**Setup:**` steps and `**Checks:**`
+lines:
+
+| Symbol | Meaning |
+|--------|---------|
+| `[ ]` | Not yet executed |
+| `[x]` | Passed |
+| `[!]` | Failed |
+| `[~]` | Blocked |
+
+## Three-level coverage status (Task 8)
+
+`showStatus.mjs --json` and `final_report.md` report THREE denominators for a v2 run —
+never just one flat scenario count:
+
+1. **Source scenarios** — `coverage_execution_manifest.json`'s `source_scenarios[]`, the
+   QA-plan-level scenarios before matrix expansion.
+2. **Logical (execution) units** — `execution_units[]`, split into `browser` (dispatchable)
+   and `unsupported` (non-browser platform, never dispatched) — further split by
+   `coverage_depth` into `master` and `secondary`.
+3. **Checks** — `checks[]`, one per `(source, unit, dimension, value)` — split by
+   `status_kind` into `required` (master, always exhaustive), `canary` (one representative
+   secondary check per fixture group), and `conditional` (predeclared-dormant secondary
+   diagnostics, activated only after a failure).
+
+Setup steps (`**Setup:**` checkboxes above) are reported separately from checks — setup
+progress does not increase the coverage numerator (spec: "Setup does not increase the
+coverage numerator; setup failure may block remaining checks").
+
+`statusAggregate.mjs`'s `aggregateStatus(manifest, checkResults)` rolls all of the above up
+into one strict-precedence status: `fail > blocked > partial > pass_with_parity > pass`.
+`pass_with_parity` (exhaustive master + all required secondary canaries pass) and `partial`
+(unsupported coverage, an explicit operator scope filter, or incomplete coverage) always
+render distinctly from a bare `pass` — never collapsed to the same label in any report. A
+review waiver (`review_waiver.json`, proceed-at-risk) is surfaced as `review_waived: true`
+— a visible qualification that never changes the computed status itself.

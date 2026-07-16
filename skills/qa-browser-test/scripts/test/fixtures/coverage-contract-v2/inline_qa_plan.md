@@ -1,0 +1,19 @@
+Metric Data Type QA Plan
+- Formatting
+    - Metric formatting
+        - <P1> Metric data type renders correctly in Library
+            - Applies to: Library-Report/authoring; Library-Report/consumption; Workstation-Report/authoring
+            - Iterates: metric-data-type = Date; String; Char; Date
+                - Given a Library report bound to the metric-data-type fixture
+                    - Then the metric renders using the correct data-type formatting
+        - <P2> Metric data type renders correctly on a second Library report
+            - Applies to: Library-Report/authoring; Library-Report/consumption
+            - Iterates: metric-data-type = String; Date; Char
+                - Given a second Library report bound to the same metric-data-type fixture
+                    - Then the metric renders using the correct data-type formatting
+    - Dashboard formatting
+        - <P2> Chart type renders correctly in BI Web
+            - Applies to: BIWeb-Dashboard/authoring; BIWeb-Dashboard/consumption
+            - Iterates: chart-type = Bar; Line
+                - Given a BI Web dashboard bound to the chart-type fixture
+                    - Then the chart renders using the correct chart-type formatting

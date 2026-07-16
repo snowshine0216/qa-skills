@@ -336,3 +336,186 @@ describe('parseTestProgress — sid anchor (Req 2)', () => {
     expect(scenarios[0].id).toBe('scenario-001')
   })
 })
+
+// ── Task 4 — v2 section parsing (coverage-contract v2) ──────────────────────
+//
+// v2 activates ONLY when a `coverage_contract_version: 2` marker is present in
+// the document — otherwise every existing test above (and the v1 branch that
+// produces it) must stay byte-identical.
+
+describe('parseTestProgress — v1 regression: byte-identical scenario shape after v2 support is added', () => {
+  it('SINGLE fixture parses to the exact same scenario shape as before v2 existed (no checks/setup_steps leakage)', () => {
+    const { scenarios } = parseTestProgress(SINGLE)
+    expect(scenarios).toEqual([{
+      id: 'scenario-01',
+      title: 'Login',
+      priority: 'P1',
+      status: 'pending',
+      uses: ['library.default + library.admin'],
+      steps: [
+        { action: 'Navigate to {library.default.url}', done: false },
+        { action: 'Sign in as {library.admin.user}', done: false },
+        { action: 'Verify dashboard loads', done: false },
+      ],
+      expected: 'User lands on dashboard.',
+      notes: 'none',
+    }])
+    expect(Object.keys(scenarios[0])).not.toContain('checks')
+    expect(Object.keys(scenarios[0])).not.toContain('setup_steps')
+  })
+
+  it('the real BCFR-3695 fixture (no coverage_contract_version marker) still parses ≥ 50 scenarios with no checks/setup_steps field', () => {
+    const { scenarios } = parseTestProgress(FIXTURE)
+    expect(scenarios.length).toBeGreaterThanOrEqual(50)
+    for (const s of scenarios) {
+      expect(s).not.toHaveProperty('checks')
+      expect(s).not.toHaveProperty('setup_steps')
+    }
+  })
+})
+
+describe('parseTestProgress — v2 sections', () => {
+  const V2_MD = `# Test Progress — BCIN-9999
+
+<!-- coverage_contract_version: 2 -->
+
+## Unsupported Execution Units
+
+(none)
+
+## Scenarios
+
+<!-- unit: scenario-04--Library-Report--authoring -->
+### scenario-04--Library-Report--authoring — Metric data type formatting (Library-Report/authoring)
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** QA-MetricType-Report
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Navigate to QA-MetricType-Report and open it for authoring
+
+**Checks:**
+- [ ] \`aaa111check\` metric-data-type = Date (fixture: QA-MetricType-Report)
+- [ ] \`bbb222check\` metric-data-type = String (fixture: QA-MetricType-Report)
+
+<!-- unit: scenario-04--Library-Report--consumption -->
+### scenario-04--Library-Report--consumption — Metric data type formatting (Library-Report/consumption)
+**Status:** ⏳ Pending
+**Coverage depth:** secondary
+**Fixture:** QA-MetricType-Report
+**Depends on:** scenario-04--Library-Report--authoring (requires_artifact)
+
+**Setup:**
+1. [ ] Open QA-MetricType-Report for consumption
+
+**Checks:**
+- [ ] \`ccc333check\` metric-data-type = Date (fixture: QA-MetricType-Report)
+`
+
+  it('detects the coverage_contract_version: 2 marker and parses unit sections keyed by execution_unit_id', () => {
+    const { scenarios } = parseTestProgress(V2_MD)
+    expect(scenarios).toHaveLength(2)
+    expect(scenarios.map((s) => s.id)).toEqual([
+      'scenario-04--Library-Report--authoring',
+      'scenario-04--Library-Report--consumption',
+    ])
+  })
+
+  it('parses scenario.checks as [{ check_id, status, done }], distinct from steps', () => {
+    const { scenarios } = parseTestProgress(V2_MD)
+    const authoring = scenarios.find((s) => s.id === 'scenario-04--Library-Report--authoring')
+    expect(authoring.checks).toEqual([
+      { check_id: 'aaa111check', status: 'pending', done: false },
+      { check_id: 'bbb222check', status: 'pending', done: false },
+    ])
+  })
+
+  it('parses scenario.setup_steps distinct from scenario.checks', () => {
+    const { scenarios } = parseTestProgress(V2_MD)
+    const authoring = scenarios.find((s) => s.id === 'scenario-04--Library-Report--authoring')
+    expect(authoring.setup_steps).toEqual([
+      { action: 'Navigate to QA-MetricType-Report and open it for authoring', done: false },
+    ])
+    expect(authoring.setup_steps).not.toEqual(authoring.checks)
+  })
+
+  it('does NOT pollute Uses with check lines when a Uses section precedes Checks', () => {
+    const md = `# Test Progress — X
+
+<!-- coverage_contract_version: 2 -->
+
+## Scenarios
+
+### scenario-01--Library-Report--authoring — Title (Library-Report/authoring)
+**Status:** ⏳ Pending
+**Uses:** QA-MetricType-Report
+**Coverage depth:** master
+**Fixture:** QA-MetricType-Report
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] do setup
+
+**Checks:**
+- [ ] \`checkid1\` metric-data-type = Date
+- [ ] \`checkid2\` metric-data-type = String
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0].uses).toEqual(['QA-MetricType-Report'])
+    expect(scenarios[0].checks).toHaveLength(2)
+    expect(scenarios[0].uses.join(' ')).not.toContain('checkid1')
+    expect(scenarios[0].uses.join(' ')).not.toContain('checkid2')
+  })
+
+  it('ticked checks ([x]) parse as status pass / done true; others report their own state', () => {
+    const md = `# Test Progress — X
+
+<!-- coverage_contract_version: 2 -->
+
+## Scenarios
+
+### scenario-01--Library-Report--authoring — Title (Library-Report/authoring)
+**Status:** ✅ Pass
+**Coverage depth:** master
+**Fixture:** F
+**Depends on:** (none)
+
+**Setup:**
+1. [x] done setup
+
+**Checks:**
+- [x] \`checkA\` d = v1
+- [!] \`checkB\` d = v2
+- [~] \`checkC\` d = v3
+- [ ] \`checkD\` d = v4
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0].checks).toEqual([
+      { check_id: 'checkA', status: 'pass', done: true },
+      { check_id: 'checkB', status: 'fail', done: false },
+      { check_id: 'checkC', status: 'blocked', done: false },
+      { check_id: 'checkD', status: 'pending', done: false },
+    ])
+  })
+
+  it('captures coverage_depth, fixture, and depends_on as raw fields', () => {
+    const { scenarios } = parseTestProgress(V2_MD)
+    const consumption = scenarios.find((s) => s.id === 'scenario-04--Library-Report--consumption')
+    expect(consumption.coverage_depth).toBe('secondary')
+    expect(consumption.fixture).toBe('QA-MetricType-Report')
+    expect(consumption.depends_on).toBe('scenario-04--Library-Report--authoring (requires_artifact)')
+  })
+
+  it('a v1 document with NO coverage_contract_version marker never runs the v2 branch, even if it happens to contain the literal substring "Checks:" in prose', () => {
+    const md = `### scenario-01 — Title (P1)
+**Status:** ⏳ Pending
+**Uses:** something
+**Steps:**
+1. [ ] Review the **Checks:** tab in the admin console
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0]).not.toHaveProperty('checks')
+    expect(scenarios[0].steps[0].action).toContain('Checks:')
+  })
+})

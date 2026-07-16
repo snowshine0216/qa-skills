@@ -33,6 +33,7 @@
 // per-value executions) is a documented CONSUMER responsibility, NOT implemented here.
 
 import { parseCommonSetup } from './commonSetup.mjs'
+import { parseIteratesLine, parseMatrixLine, APPLIES_TO_RE, ITERATES_RE } from './planGrammar.mjs'
 
 // Position-agnostic: matches a <P#> tag (any digit count, so <P0> is included) either
 // LEADING or TRAILING the text, capturing the digits in whichever alternative matched.
@@ -62,39 +63,6 @@ function extractPriority(text) {
     return { title: text.replace(PRIORITY_RE, '').trim(), priority: match[1] || match[2] }
   }
   return { title: text.trim(), priority: 'P2' }
-}
-
-const APPLIES_TO_RE = /^Applies to:\s*/
-const ITERATES_RE = /^Iterates:\s*/
-
-// Pure: parse "Library-Report/authoring; X/consumption" into [{surface, mode}].
-// The surface is an opaque blob — split only on the single "/", never the "-".
-function parseMatrixLine(text) {
-  return text.replace(APPLIES_TO_RE, '')
-    .split(';')
-    .map((pair) => pair.trim())
-    .filter(Boolean)
-    .map((pair) => {
-      const slash = pair.indexOf('/')
-      if (slash === -1) return { surface: pair, mode: '' }
-      return { surface: pair.slice(0, slash).trim(), mode: pair.slice(slash + 1).trim() }
-    })
-}
-
-// Pure: parse "column-axis-sortable-object-type = Metric (new capability); Attribute"
-// into { dimension, values[] }. Split on the FIRST "=" (dimension ids never contain
-// "="); values split on ";". Inner chars (parens, spaces, "/") preserved verbatim.
-// Malformed (no "=", empty dimension, or zero non-empty values) → null; the caller
-// then degrades the leaf to a plain step (parser lenient, ADR 0012).
-function parseIteratesLine(text) {
-  const body = text.replace(ITERATES_RE, '')
-  const eq = body.indexOf('=')
-  if (eq === -1) return null
-  const dimension = body.slice(0, eq).trim()
-  if (!dimension) return null
-  const values = body.slice(eq + 1).split(';').map((v) => v.trim()).filter(Boolean)
-  if (values.length === 0) return null
-  return { dimension, values }
 }
 
 // Pure: index of the most recently emitted step strictly shallower than `level`.

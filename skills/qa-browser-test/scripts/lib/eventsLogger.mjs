@@ -93,3 +93,25 @@ export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, u
     timestamp,
   })
 }
+
+// coverage-contract v2 (Task 7, ADR 0024 decision 7): a producer unit's scratch artifact
+// became ready — the `requires_artifact` signal a typed-dependency consumer's eligibility
+// check (coverage-contract/scheduler.mjs isUnitEligible) looks for. id keyed on unit_id
+// alone (not scratch_fingerprint) so a re-processed resume for the SAME (stage, attempt,
+// unit_id) is a no-op even if the caller recomputes an identical fingerprint.
+export async function appendArtifactReadyEvent(runDir, { stage, attempt = 1, unit_id, scratch_fingerprint, timestamp }) {
+  await appendEvent(runDir, {
+    kind: 'artifact_ready', stage, attempt, id: unit_id, unit_id, scratch_fingerprint, timestamp,
+  })
+}
+
+// coverage-contract v2 (Task 7, ADR 0024 decision 6): a failure-triggered expansion
+// decision (coverage-contract/scheduler.mjs activateAfterFailure) was computed — persists
+// WHICH checks got activated and by which trigger, for a later stage to consume when it
+// re-plans/re-dispatches. id keyed on trigger_check_id so re-processing the same trigger
+// on resume never double-records the activation.
+export async function appendChecksActivatedEvent(runDir, { stage, attempt = 1, trigger_check_id, activated_check_ids, timestamp }) {
+  await appendEvent(runDir, {
+    kind: 'checks_activated', stage, attempt, id: trigger_check_id, trigger_check_id, activated_check_ids, timestamp,
+  })
+}

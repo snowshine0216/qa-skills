@@ -1,0 +1,143 @@
+// Task 6 — the atomic mark-check commit boundary (commitCheck) + commitUnit's v2
+// check_results/fingerprint/coverage_depth extension to result.json, with v1
+// byte-preservation as the regression guard.
+import { describe, it, expect } from 'vitest'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { commitCheck, commitUnit } from '../lib/atomicUnitCommit.mjs'
+
+const EVIDENCE = { screenshots: ['scenarios/scenario-01--Library-Report--authoring/screenshots/001.png'], console: [], network: [] }
+const UNIT_ID = 'scenario-01--Library-Report--authoring'
+
+function makeRunDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'auc-check-'))
+  writeFileSync(join(dir, 'run.json'), JSON.stringify({ run_id: 'R', started_at: '2026-07-15T00:00:00Z' }))
+  return dir
+}
+
+function readJournal(runDir, unitId) {
+  return JSON.parse(readFileSync(join(runDir, 'scenarios', unitId, 'check_journal.json'), 'utf8'))
+}
+
+function seedScenarioResult(runDir, id, overrides = {}) {
+  mkdirSync(join(runDir, 'scenarios', id), { recursive: true })
+  writeFileSync(join(runDir, 'scenarios', id, 'result.json'), JSON.stringify({
+    scenario_id: id, status: 'pass',
+    started_at: '2026-07-15T00:00:00Z', completed_at: '2026-07-15T00:01:00Z',
+    steps_total: 2, steps_pass: 2,
+    ...overrides,
+  }))
+  writeFileSync(join(runDir, `spawn_manifest_exec_${id}.json`), JSON.stringify({
+    requests: [{ openclaw: { agentName: 'qa-scenario-executor', args: { label: `execute-${id}`, task: 'y'.repeat(40), output_file: join(runDir, 'scenarios', id, 'result.json') }, env: { QA_BROWSER_UNIT_ID: id } } }],
+  }))
+}
+
+function seedManifest(runDir) {
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+    coverage_contract_version: 2,
+    env_build_identity: { env: 'test-env', build: '11.6.0700' },
+    execution_units: [{ id: UNIT_ID, coverage_depth: 'master' }],
+    checks: [
+      { check_id: 'check-date', unit_id: UNIT_ID, source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required' },
+      { check_id: 'check-string', unit_id: UNIT_ID, source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'String', fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required' },
+    ],
+  }))
+}
+
+describe('commitCheck — atomic mark-check commit boundary', () => {
+  it('creates the per-unit check journal file and appends one event', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 1 })
+      const journal = readJournal(runDir, UNIT_ID)
+      expect(journal).toHaveLength(1)
+      expect(journal[0]).toMatchObject({ check_id: 'check-date', status: 'pending' })
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('sequential commits APPEND — the journal grows, earlier events are preserved', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 1 })
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'in_progress', attempt: 1, generation: 1 })
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE })
+      const journal = readJournal(runDir, UNIT_ID)
+      expect(journal.map((e) => e.status)).toEqual(['pending', 'in_progress', 'pass'])
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('rejects a terminal commit with no evidence and writes NOTHING to disk', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      await expect(commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1 }))
+        .rejects.toThrow(/evidence/i)
+      expect(existsSync(join(runDir, 'scenarios', UNIT_ID, 'check_journal.json'))).toBe(false)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('rejects a stale-generation commit and leaves the on-disk journal unchanged', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 3 })
+      const before = readJournal(runDir, UNIT_ID)
+      await expect(commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE }))
+        .rejects.toThrow(/stale/i)
+      expect(readJournal(runDir, UNIT_ID)).toEqual(before)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('a value-check failure does not block a subsequent commit for a different check', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'fail', attempt: 1, generation: 1, evidence: EVIDENCE })
+      await expect(commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-string', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE }))
+        .resolves.toBeTruthy()
+      expect(readJournal(runDir, UNIT_ID)).toHaveLength(2)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+})
+
+describe('commitUnit — v2 check_results extension (coexists with v1 aggregate fields)', () => {
+  it('merges check_results + coverage_depth into result.json when a manifest + journal exist', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE })
+      await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
+
+      const result = JSON.parse(readFileSync(join(runDir, 'scenarios', UNIT_ID, 'result.json'), 'utf8'))
+      // v1 fields preserved exactly
+      expect(result.scenario_id).toBe(UNIT_ID)
+      expect(result.status).toBe('pass')
+      expect(result.steps_total).toBe(2)
+      expect(result.steps_pass).toBe(2)
+      // v2 additions
+      expect(result.check_results).toHaveLength(2)
+      const dateCheck = result.check_results.find((c) => c.check_id === 'check-date')
+      expect(dateCheck.status).toBe('pass')
+      expect(dateCheck.fixture_name).toBe('QA-MetricType-Report')
+      const stringCheck = result.check_results.find((c) => c.check_id === 'check-string')
+      expect(stringCheck.status).toBe('pending')
+      expect(result.coverage_depth).toBe('master')
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('a pure v1 run (no coverage_execution_manifest.json) writes result.json with NO check_results key at all', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
+      const result = JSON.parse(readFileSync(join(runDir, 'scenarios', UNIT_ID, 'result.json'), 'utf8'))
+      expect(result).not.toHaveProperty('check_results')
+      expect(result.steps_total).toBe(2)
+      expect(result.steps_pass).toBe(2)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+})

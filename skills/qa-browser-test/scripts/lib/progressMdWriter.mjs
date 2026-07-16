@@ -221,6 +221,31 @@ export async function updateStatusSummaryInFile(mdPath, counts) {
   await writeFile(mdPath, updateStatusSummary(md, counts), 'utf8')
 }
 
+// ── Task 4 — check-id-addressed updates (coverage-contract v2) ─────────────
+
+// Same glyph convention as STEP_GLYPH above (pass/fail/blocked -> x/!/~),
+// reused here so a check's checkbox state reads identically to a step's.
+const CHECK_ID_GLYPH = { pass: 'x', fail: '!', blocked: '~' }
+
+/**
+ * Pure: update EXACTLY the `**Checks:**` line carrying `checkId`, by content —
+ * never by position (first-N). The check_id is backtick-quoted in the line
+ * (`- [ ] \`<checkId>\` ...`), so a target id that happens to be a text prefix
+ * of a sibling id (e.g. "abc" vs "abcdef") never cross-matches: the closing
+ * backtick bounds the match exactly.
+ *
+ * @param {string} md
+ * @param {string} checkId
+ * @param {'pass'|'fail'|'blocked'} status
+ * @returns {string} Updated markdown (unchanged when checkId is not found)
+ */
+export function updateCheckBoxById(md, checkId, status) {
+  const escaped = checkId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const glyph = CHECK_ID_GLYPH[status] ?? ' '
+  const pattern = new RegExp(`^(\\s*-\\s*)\\[.\\](\\s*\`${escaped}\`.*)$`, 'm')
+  return md.replace(pattern, `$1[${glyph}]$2`)
+}
+
 /**
  * Pure: does the scenario's block already contain a non-pending step marker?
  * Used by progressReconciler to skip already-reconciled scenarios so a second

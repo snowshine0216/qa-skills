@@ -25,7 +25,7 @@ Takes a `qa_plan_final.md` (from qa-plan-orchestrator) and produces structured t
 with learning capture. Browser interaction is delegated to `Skill({skill:"strategy-test"})`;
 subagents load only the topic files they need (lazy retrieval).
 
-**Changelog:** 2026-05-04 — per-unit rework. Existing run dirs are not resumable; re-run from `--qa-plan`. See [docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md](../../docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md).
+**Changelog:** 2026-05-04 — per-unit rework. Existing run dirs are not resumable; re-run from `--qa-plan`. See [docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md](../../docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md). 2026-07 — coverage-contract v2 (ADR 0024): a `qa_plan_final.md` that declares any `Iterates:` member activates a frozen `coverage_execution_manifest.json` (`coverage_contract_version: 2`) generated at Stage 3; see **Coverage Contract v2** below. Plans with no `Iterates:` members are unaffected (v1 behavior, byte-identical).
 
 ## Pipeline
 
@@ -34,18 +34,18 @@ subagents load only the topic files they need (lazy retrieval).
 | 1 | Init | Validate inputs, create output dir, run `strategy-test-run begin` | `task.json`, `run.json`, `context/` |
 | 2 | Dependency Classification | `qa-dep-classifier` writes (or audits + enriches) `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` + optional `objects_audit_report.md` |
 | 2.5 | Profile Collection | Orchestrator collects missing/conflicting profile fields | `profiles_snapshot.json` |
-| 3 | Test Plan Creation | `qa-test-planner` writes `test_progress.md` — see `templates/test_progress.md` | `test_progress.md` |
-| 4 | Review | `qa-test-reviewer` validates `test_progress.md` against rubrics | `review_result.md` |
+| 3 | Test Plan Creation | v2 plans: orchestrator generates + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 2`) first; `qa-test-planner` projects it into `test_progress.md` — see `templates/test_progress.md` and **Coverage Contract v2** below | `coverage_execution_manifest.json` (v2 only), `test_progress.md` |
+| 4 | Review | `qa-test-reviewer` validates `test_progress.md` against rubrics. v2: a non-waivable deterministic structural gate (manifest ⇄ projection) runs first; only qualitative findings reach the review-exhaustion three-choice flow — see **Coverage Contract v2** | `review_result.md` |
 | 4.5 | User Plan Approval | Pauses for human review; supports `--skip-confirm` | `user_approval_result.json` |
 | 5 | Object Creation | Per-object subagents (`qa-object-creator`) dispatched sequentially; standalone files via `qa-standalone-file-creator`. See **Stage 5 Protocol** below. | `objects_to_create.json` updated, `objects/<name>/{result,meta,usage}.json + screenshots/` per object |
-| 6 | Test Execution | Per-scenario subagents drive browser; capture findings via `bin/strategy-test-run capture-finding` | `scenarios/<id>/result.json`, screenshots |
+| 6 | Test Execution | Per-scenario subagents (`qa-scenario-executor`) drive browser; capture findings via `bin/strategy-test-run capture-finding`. v2: each dispatched unit reports its manifest-owned checks independently by `check_id`, never merged even when batched; Unsupported execution units are never dispatched | `scenarios/<id>/result.json` (v2: + `check_results[]`), screenshots |
 | 7 | Knowledge Save | `bin/strategy-test-run finalize` → `cost_report.{json,md}`, staged strategy-test edits | `cost_report.*` |
 | 8 | Final Report | `qa-run-summarizer` → `final_report.md` | `final_report.md` |
 | 8.6 | Re-verification Report | `reproReportBuilder.mjs` joins per-scenario artifacts → `reverification_data.json`; `qa-repro-reporter` writes `reverification_report.md` (fail/blocked dossiers). Skipped when zero fail/blocked. | `reverification_data.json`, `reverification_report.md` |
 | 8.5 | Suggestion Generation | `improvement-suggester` reads `cost_report.json` → `improvement_suggestions.md` | `improvement_suggestions.md` |
 | 9 | GitHub Issues | Files issues via `gh issue create` | `github_issues_filed.json` |
 
-> Status resolution (Stages 6 & 8): a scenario with a missing or off-enum `result.status`, or one that produced no `result.json` at all, counts as **blocked** (never `pass`) — the Final Report Total spans every planned scenario, so a partially-broken run cannot silently shrink.
+> Status resolution (Stages 6 & 8): a scenario with a missing or off-enum `result.status`, or one that produced no `result.json` at all, counts as **blocked** (never `pass`) — the Final Report Total spans every planned scenario, so a partially-broken run cannot silently shrink. For a v2 run, the overall status is a **strict** precedence over `check_results[]`/execution units — `fail > blocked > partial > pass_with_parity > pass` — see **Coverage Contract v2** below for what each label means.
 
 ## Filesystem Layout
 
@@ -56,9 +56,48 @@ Each Stage 5 object is contained under `objects/<name>/`:
 - `screenshots/` — screenshot directory (pinned via `$QA_BROWSER_SCREENSHOT_DIR`)
 
 Each Stage 6 scenario is contained under `scenarios/<id>/`:
-- `result.json`, `meta.json`, `usage.json`, `screenshots/`
+- `result.json`, `meta.json`, `usage.json`, `screenshots/` (v2: `result.json` also carries
+  `check_results[]`, `coverage_depth`, `contract_version`, `env_build_identity`)
+
+`<runDir>/coverage_execution_manifest.json` (v2 only) — frozen, content-hashed source of
+truth for every execution unit and check. `<runDir>/carried_results.json` — prior passing
+checks eligible to carry forward on a manifest regen (present only when non-empty).
 
 Orphaned screenshots land in `_orphan_screenshots/<timestamp>/`.
+
+## Coverage Contract v2
+
+A plan with any `Iterates:` member activates **coverage-contract v2** (ADR 0024) at Stage 3:
+`coverage_execution_manifest.json` is generated once, frozen, and content-hashed — its
+`coverage_contract_version: 2` marker and every unit id / `check_id` are immutable identity,
+copied verbatim by every downstream agent. Plans with no `Iterates:` members run the
+unchanged v1 path.
+
+- **Execution units:** each scenario's `Applies to:` matrix expands into units classified
+  `browser` (dispatched to `qa-scenario-executor`) or `unsupported`. An **Unsupported
+  execution unit** (the v2 rename of v1's Manual Execution) is outside the browser-executable
+  allowlist — listed under `## Unsupported Execution Units` for coverage accounting only, and
+  must NEVER be written as a unit section, dispatched, or reported pass/skip/delegated.
+- **Checks are manifest-owned:** every `(dimension, value)` member gets an immutable
+  `check_id` (master = exhaustive, secondary = one parity-sampled canary). A dispatched unit
+  may own several checks at once — a batched dispatch is a scheduling optimization, never an
+  identity merge; the executor reports each check's outcome independently by `check_id`, via
+  `scripts/lib/markCheckCli.mjs mark-check <runDir> <unitId> <check_id> --status
+  pass|fail|blocked` (appends to the check journal that `deriveCheckResults` reads to build
+  `check_results[]`).
+- **Status aggregation is strict precedence** (`statusAggregate.mjs`): `fail > blocked >
+  partial > pass_with_parity > pass`. `partial` covers an in-scope Unsupported unit, a
+  missing `check_results[]` entry, an unresolved activated conditional check, or incomplete
+  coverage. `pass_with_parity` = every master + required-secondary check passed AND the
+  manifest declares some secondary coverage (qualified label always wins when parity-sampled
+  coverage exists). `pass` = same completeness but with NO secondary coverage declared. A
+  review waiver only qualifies the result (`review_waived: true`) — it never changes the
+  status itself.
+- **Review exhaustion — three-choice operator gate:** Stage 4's deterministic structural gate
+  is never waivable (any mismatch resets Stage 3/4 for regeneration). Once that gate is clean,
+  if qualitative review findings still fail after the rewrite-round budget, the orchestrator
+  pauses for one of three choices in `review_exhaustion_result.json`: `retry_batch` (grant
+  another rewrite batch), `proceed_at_risk` (waive and complete Stage 4), or `stop` (halt).
 
 ## Usage
 

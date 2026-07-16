@@ -24,7 +24,7 @@ import {
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from './parseTestProgress.mjs'
-import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from './testPlanBuilder.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './testPlanBuilder.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
@@ -39,20 +39,29 @@ import { deriveSessionName, laneSessionNames } from './sessionName.mjs'
 import { assignLanes } from './laneScheduler.mjs'
 import { resolveLaneCount } from './envParser.mjs'
 import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
-import { readJson, writeJson, fileExists, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
-import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, readEvents } from './eventsLogger.mjs'
+import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from './eventsLogger.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
-import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from './unitContainer.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from './unitContainer.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
 import { normalizeSeed } from './seedNormalizer.mjs'
 import { buildAuditReport } from './auditReportBuilder.mjs'
 import { incompleteObjectsAtHandoff } from './objectsManifest.mjs'
 import { resolveScenarioStatus } from './scenarioStatus.mjs'
+import { validateFixtureCoverage } from './coverage-contract/fixtureCoverage.mjs'
+import { buildManifest } from './coverage-contract/manifestBuilder.mjs'
+import { freezeManifest, carryForwardResults } from './coverage-contract/manifestFreeze.mjs'
+import { validateProjection } from './coverage-contract/coverageValidator.mjs'
+import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from './reviewExhaustion.mjs'
+import { isUnitBlockedBySetup } from './coverage-contract/checkJournal.mjs'
+import { isUnitEligible, activateAfterFailure, isCheckTerminal } from './coverage-contract/scheduler.mjs'
+import { computeScratchFingerprint, producedArtifact } from './coverage-contract/scratchLifecycle.mjs'
+import { buildCoverageSummary, buildSetupStepsCounts } from './showStatus.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -615,8 +624,228 @@ export async function runProfileCollection(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+// --- Coverage-contract v2: immutable manifest generation (Task 3, ADR 0024) ---
+//
+// Wired at the boundary between dependency_classification (Stage 2, which owns exact
+// fixture bindings) and test_plan (Stage 3, which must never plan an execution unit the
+// manifest does not own). A v1 run — no `Iterates:` declarations at all — produces no
+// v2 manifest; its existing scenario-NN path is untouched. A v2 run is detected from the
+// SOURCE PLAN alone (whether it declares `Iterates:`), never from whether Stage 2 happened
+// to produce bindings — ADR 0024's "no coverage is silently dropped" principle means a
+// plan that declares Iterates: but whose bindings are missing/incomplete must hard-fail
+// through the validateFixtureCoverage gate below, not silently degrade to the v1 path.
+// Idempotent by file existence — BUT idempotent never means "trust the file blindly":
+// every resume re-derives the manifest from the CURRENT source plan + Stage-2 bindings
+// and compares content_hash against what's on disk (ADR 0024 decision 1/12 — a
+// source/fixture change must create a new manifest revision, never silently reuse a
+// stale one). Unchanged inputs hash-match and the existing file is returned verbatim,
+// untouched (true idempotence). Changed inputs hash-mismatch and this throws rather
+// than silently reusing OR silently overwriting — see assertManifestNotStale below.
+// Regenerating an existing manifest revision on purpose (e.g. `--refine`-style
+// re-planning) is still a future task's explicit action, not this function's job.
+
+// Pure: v2 activates whenever the source plan itself declares at least one Iterates:
+// member — independent of whether Stage 2 bindings exist yet (that is a completeness
+// question for validateFixtureCoverage to answer, loudly, not a v1/v2 classification
+// question to answer silently).
+export function isCoverageContractV2(parsedPlan) {
+  return (parsedPlan?.scenarios || []).some((s) => (s.iterates || []).length > 0)
+}
+
+// I/O: generate + freeze + write coverage_execution_manifest.json for a v2 run.
+// Returns the frozen manifest, or null when the run is v1 (no file written). When a
+// manifest already exists on disk, returns it verbatim IF a fresh re-derivation from
+// current inputs hashes identically (normal resume) — throws otherwise (stale resume,
+// see assertManifestNotStale). Throws when Stage 2's fixture coverage is incomplete —
+// ADR 0024 decision 3: Stage 3 cannot proceed until every declared Iterates: value has
+// an exact fixture binding.
+export async function generateCoverageExecutionManifest(runDir) {
+  const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
+  if (!existsSync(qaPlanPath)) return null
+  const qaPlanText = await readFile(qaPlanPath, 'utf8')
+  const parsedPlan = parseQaPlan(qaPlanText)
+  if (!isCoverageContractV2(parsedPlan)) return null
+  const objectsToCreate = await readJson(join(runDir, 'objects_to_create.json'), null)
+
+  const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+  const existing = await readJson(manifestPath, null)
+
+  const coverage = validateFixtureCoverage(parsedPlan, objectsToCreate)
+  if (!coverage.ok) {
+    throw new Error(
+      `coverage_execution_manifest: fixture coverage incomplete before Stage 3 — ` +
+      `${coverage.missing.length} missing, ${coverage.dangling.length} dangling declared value(s). ` +
+      `Stage 2 must bind every Iterates: value to a fixture before test_plan runs.`
+    )
+  }
+
+  const envBuildIdentity = await readJson(join(runDir, 'context', 'environment.json'), {})
+  const policy = await readJson(join(runDir, 'coverage_policy.json'), {})
+  // Re-derived from CURRENT inputs on every call — this is the same buildManifest +
+  // freezeManifest composition the fresh-generation path below uses, run unconditionally
+  // so a resume can compare it against whatever is already on disk (see
+  // assertManifestNotStale). freezeManifest is a pure content-addressed hash (canonical
+  // key-sorted serialization) — identical inputs always re-derive the identical hash, so
+  // an unchanged resume never spuriously diverges here.
+  const manifest = buildManifest({ parsedPlan, objectsToCreate, envBuildIdentity, policy, contractVersion: 2 })
+  const frozen = freezeManifest(manifest)
+
+  if (existing) {
+    assertManifestNotStale(existing, frozen)
+    return existing
+  }
+
+  // No check journal exists yet at the Stage-3 boundary (Task 6 owns it) — an empty
+  // priorResults input is the correct default for a fresh manifest's first freeze.
+  const carried = carryForwardResults(frozen, [])
+
+  // The persisted manifest must contain ONLY the fields freezeManifest sealed into
+  // content_hash — carried_results is computed separately and is NOT part of the
+  // hashed content, so it must never ride along on the same JSON object (a
+  // downstream re-hash of the file would otherwise disagree with content_hash and
+  // read as tampering). Carry-forward results live in their own sibling file,
+  // written only when there is something to carry. Both writes go through the atomic
+  // write-temp-then-rename helper (lib/json-io.mjs) — the rest of the coverage-contract
+  // feature (atomicUnitCommit.mjs) already uses it — so a crash/SIGKILL mid-write can
+  // never truncate this content-addressed source-of-truth file.
+  await writeJsonAtomic(manifestPath, frozen)
+  if (carried.length > 0) {
+    await writeJsonAtomic(join(runDir, 'carried_results.json'), carried)
+  }
+  return frozen
+}
+
+// Pure: ADR 0024 decision 1/12 — a source/fixture change must create a new manifest
+// revision, never silently reuse a stale one. `existingManifest` is what's on disk;
+// `freshlyDerivedManifest` is what buildManifest+freezeManifest produce RIGHT NOW from
+// the current source plan + Stage-2 bindings + env/policy inputs. A content_hash match
+// means nothing has changed since the manifest was frozen — the normal-resume case,
+// silent and side-effect-free (the caller returns the existing file untouched). A
+// mismatch means the plan/fixtures moved out from under an existing run dir: fail loud
+// rather than either reusing the stale manifest (a newly-declared master coordinate
+// would get no check) or silently overwriting it (destroys the prior revision's
+// content-addressed identity out from under any check journal that still names it).
+function assertManifestNotStale(existingManifest, freshlyDerivedManifest) {
+  if (existingManifest.content_hash === freshlyDerivedManifest.content_hash) return
+  throw new Error(
+    `coverage_execution_manifest: stale manifest — the source plan and/or Stage-2 fixture ` +
+    `bindings changed since coverage_execution_manifest.json was frozen ` +
+    `(on-disk content_hash ${existingManifest.content_hash} != freshly-derived ` +
+    `${freshlyDerivedManifest.content_hash}). Refusing to silently reuse the stale manifest ` +
+    `or overwrite it in place. Start a fresh run dir for the updated plan, or explicitly ` +
+    `regenerate the manifest (delete coverage_execution_manifest.json and carried_results.json, ` +
+    `if present, from this run dir) before resuming.`
+  )
+}
+
+// ── Task 7 — typed-dependency scheduler wiring (ADR 0024 decisions 6-7, plan D6) ────
+//
+// Pure: project the frozen manifest's raw `dependencies[]` (Task 3, `{from, to, type}`)
+// into the enriched per-unit view coverage-contract/scheduler.mjs's isUnitEligible
+// expects — one dependency edge per producer targeting `unitId`, each carrying the
+// fixture/env-build/contract fields scratchLifecycle.computeScratchFingerprint needs to
+// recompute the SAME expected fingerprint an `artifact_ready` event was stamped with.
+// `fixtureName` comes from the PRODUCER unit's own manifest checks (an authoring unit's
+// checks all share its fixture binding) — never from the consumer's.
+function buildDependencyView(manifest, unitId) {
+  const deps = (manifest.dependencies || []).filter((d) => d.to === unitId)
+  return {
+    id: unitId,
+    dependencies: deps.map((d) => ({
+      ...d,
+      fixtureName: (manifest.checks || []).find((c) => c.unit_id === d.from)?.fixture_name ?? null,
+      envBuildIdentity: manifest.env_build_identity ?? null,
+      contractVersion: manifest.coverage_contract_version ?? null,
+    })),
+  }
+}
+
+// I/O: typed-dependency eligibility for one unit, reading the frozen manifest + events
+// log straight off disk. This is the SAME composition runExecution's live `isUnblocked`
+// gate below uses — exposed as its own export so it is independently testable against a
+// temp run dir (see runStageArtifactReady.test.mjs) without driving the whole execution
+// stage. A missing manifest (v1 run) or a unit with no typed dependencies is always
+// eligible — isUnitEligible already returns true for an empty dependency list.
+export async function isUnitEligibleInRun(runDir, unitId, statusById) {
+  const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
+  if (!manifest) return true
+  const events = await readEvents(runDir)
+  return isUnitEligible(buildDependencyView(manifest, unitId), statusById, events)
+}
+
+// I/O: for each of `unitId`'s manifest checks whose journal history has run out of retry
+// budget (isCheckTerminal, with the EXPLICIT MAX_SPAWN_ATTEMPTS cap — never the
+// retryClassifier default of Infinity), compute the failure-triggered activation set
+// (scheduler.activateAfterFailure) and persist it as a `checks_activated` event. Never
+// throws on a missing/empty journal — a v2 unit whose executor has not yet journaled any
+// checks simply activates nothing this pass.
+async function emitExpansionForTerminalFailures(runDir, manifest, unitId, journal) {
+  const unitChecks = (manifest.checks || []).filter((c) => c.unit_id === unitId)
+  for (const check of unitChecks) {
+    const checkEvents = journal.filter((e) => e.check_id === check.check_id)
+    if (!isCheckTerminal({ checkEvents, maxSpawnAttempts: MAX_SPAWN_ATTEMPTS })) continue
+    const latestStatus = checkEvents[checkEvents.length - 1].status
+    const activated = activateAfterFailure(manifest, { check_id: check.check_id, status: latestStatus })
+    if (activated.length === 0) continue
+    await appendChecksActivatedEvent(runDir, {
+      stage: 'execution', attempt: 1, trigger_check_id: check.check_id,
+      activated_check_ids: activated, timestamp: nowIso(),
+    })
+  }
+}
+
+// I/O: is EVERY v2 browser execution unit setup-blocked right now (checkJournal.
+// isUnitBlockedBySetup)? Reads each unit's journal directly off disk — deliberately NOT
+// scoped to units that already have a result.json this round, because a unit whose
+// executor crashed mid-run (journaled a setup fail/blocked event via markCheckCli but
+// never reached a final result.json) must still stop being offered further dispatch:
+// "a setup failure genuinely blocks sibling checks in the same unit" (Task 6 watch-item —
+// previously nothing but a CLI printer read isUnitBlockedBySetup). A v1 unit or a v2 unit
+// with no journal yet defaults to an empty journal, i.e. not blocked.
+async function computeSetupBlockedUnits(runDir, manifest) {
+  const unitIds = (manifest.execution_units || []).filter((u) => u.kind === 'browser').map((u) => u.id)
+  const blocked = new Map()
+  for (const unitId of unitIds) {
+    const journal = await readJson(unitCheckJournalPath(scenarioContainerDir(runDir, unitId)), [])
+    blocked.set(unitId, isUnitBlockedBySetup(journal))
+  }
+  return blocked
+}
+
+// I/O: the coverage-contract v2 per-unit edge of runExecution's result-processing loop
+// (Task 7). Reads this unit's check journal (absent for a v1 unit or a v2 unit the
+// executor has not journaled into yet — both default to `[]`, a no-op pass) and:
+//   1. emits `artifact_ready` once a PRODUCER unit's save completed (scratchLifecycle.
+//      producedArtifact), even when a later value check failed (ADR 0024 decision 7);
+//   2. emits `checks_activated` for any check whose retries are exhausted (ADR decision 6).
+// Setup-blocking is a SEPARATE, broader pass (computeSetupBlockedUnits) — see there for why.
+async function applyV2SchedulerSideEffects({ runDir, manifest, containerDir, unitId, resolvedStatus }) {
+  const journal = await readJson(unitCheckJournalPath(containerDir), [])
+
+  const isProducer = (manifest.dependencies || []).some((d) => d.from === unitId)
+  if (isProducer && producedArtifact(resolvedStatus)) {
+    const fixtureName = (manifest.checks || []).find((c) => c.unit_id === unitId)?.fixture_name ?? null
+    const scratchFingerprint = computeScratchFingerprint({
+      unitId, fixtureName,
+      envBuildIdentity: manifest.env_build_identity ?? null,
+      contractVersion: manifest.coverage_contract_version ?? null,
+    })
+    await appendArtifactReadyEvent(runDir, {
+      stage: 'execution', attempt: 1, unit_id: unitId, scratch_fingerprint: scratchFingerprint, timestamp: nowIso(),
+    })
+  }
+
+  await emitExpansionForTerminalFailures(runDir, manifest, unitId, journal)
+}
+
 async function runTestPlan(state, opts) {
   const { task, run } = state
+  // v2 detection reuses the SAME signal the coverage-contract gate/carry-forward
+  // machinery already keys off (generateCoverageExecutionManifest's own return value —
+  // null for a v1 run, the frozen manifest for a v2 run, either freshly generated here
+  // or read back verbatim from an existing coverage_execution_manifest.json on a
+  // resume/rewrite pass). No separate v2-detection code path is introduced.
+  const coverageManifest = await generateCoverageExecutionManifest(opts.runDir)
   if (task.stages.test_plan.status === 'completed') return state
 
   // Read spawn events once — used for retry guard and attempt numbering below.
@@ -664,10 +893,18 @@ async function runTestPlan(state, opts) {
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runTestPlan: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
-  // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt
-  const prompt = feedback
-    ? buildRewritePrompt(parsedPlan, envInfo, feedback, { strategyTestRunDir }, objectsToCreate, opts.runDir)
-    : buildTestPlanPrompt(parsedPlan, envInfo, { strategyTestRunDir }, objectsToCreate, opts.runDir)
+  // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt.
+  // v2 (coverageManifest present) dispatches the manifest-aware v2 builders so the
+  // planner sees the SAME execution-unit-ids/check_ids the Stage-4 coverage gate will
+  // later validate the projection against; v1 (coverageManifest === null) is byte-for-
+  // byte the pre-existing behavior — additive branch only, never a replacement.
+  const prompt = coverageManifest
+    ? (feedback
+        ? buildRewritePromptV2(coverageManifest, parsedPlan, envInfo, feedback, { strategyTestRunDir, outputDir: opts.runDir })
+        : buildTestPlanPromptV2(coverageManifest, parsedPlan, envInfo, { strategyTestRunDir, outputDir: opts.runDir }))
+    : (feedback
+        ? buildRewritePrompt(parsedPlan, envInfo, feedback, { strategyTestRunDir }, objectsToCreate, opts.runDir)
+        : buildTestPlanPrompt(parsedPlan, envInfo, { strategyTestRunDir }, objectsToCreate, opts.runDir))
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
 
   // Debug: test plan build
@@ -692,11 +929,157 @@ async function runTestPlan(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+// --- Coverage-contract v2: deterministic, non-waivable structural gate (Task 5, ADR
+// 0024 decision 10). Reads the frozen manifest (if any) and, when a projection has
+// been written, validates it exhaustively via coverageValidator.validateProjection.
+// v1 runs have no coverage_execution_manifest.json — `gate` stays null and the
+// entire review flow below is byte-for-byte the pre-Task-5 v1 behavior.
+async function runCoverageGate(runDir) {
+  const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
+  if (!manifest) return { manifest: null, gate: null, qaPlanText: null }
+
+  const testPlanPath = join(runDir, 'test_progress.md')
+  if (!(await fileExists(testPlanPath))) return { manifest, gate: null, qaPlanText: null }
+
+  const testPlanMd = await readFile(testPlanPath, 'utf8')
+  const parsedTestProgress = parseTestProgress(testPlanMd)
+
+  const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
+  const qaPlanText = existsSync(qaPlanPath) ? await readFile(qaPlanPath, 'utf8') : ''
+  const parsedSourcePlan = parseQaPlan(qaPlanText)
+
+  const gate = validateProjection(manifest, parsedTestProgress, parsedSourcePlan)
+  return { manifest, gate, qaPlanText }
+}
+
+// A structural violation is never a matter of reviewer taste and is NEVER waivable —
+// it always resets test_plan + review so the planner regenerates the projection to
+// match the manifest exactly. This is bounded by runTestPlan's own MAX_SPAWN_ATTEMPTS
+// guard, not by review_iteration: a mechanical defect must not consume — or be
+// forgiven by exhausting — the qualitative rewrite-round budget.
+async function handleGateViolation(state, opts, gate) {
+  const { task, run } = state
+  const detail = gate.violations.map((v) => `- **${v.kind}**: ${JSON.stringify(v.detail)}`).join('\n')
+  const feedback = `## Coverage Gate Violations (non-waivable)
+
+test_progress.md does not exactly match coverage_execution_manifest.json. This is a
+structural defect, not a matter of reviewer taste — it can never be waived by any
+operator choice. Regenerate the projection so every unit, check, fixture, dependency,
+count, and oracle matches the manifest exactly.
+
+${detail}
+`
+  await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
+  await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+    `coverage gate violation (${gate.violations.length} violation(s))`,
+    'Resetting test_plan for regeneration — non-waivable structural defect.',
+  ))
+  let resetTask = resetStage(task, 'test_plan')
+  resetTask = resetStage(resetTask, 'review')
+  await saveState({ ...state, task: resetTask, run })
+  return { ...state, task: resetTask, run }
+}
+
+// Emits the review_exhausted operator-choice spawn manifest and waits (via
+// spawnSignal, resumed on the next invocation) for review_exhaustion_result.json.
+async function promptReviewExhaustion(opts, { task, reviewResult, findings, resultPath }) {
+  const manifestPath = join(opts.runDir, 'spawn_manifest_review_exhaustion.json')
+  const spawnManifest = {
+    type: 'review_exhausted',
+    iteration: task.review_iteration ?? 0,
+    score: reviewResult?.rawScore ?? null,
+    verdict: reviewResult?.verdict ?? 'UNPARSEABLE',
+    findings,
+    choices: ['retry_batch', 'proceed_at_risk', 'stop'],
+    result_file: resultPath,
+  }
+  await writeJson(manifestPath, spawnManifest)
+  await appendSpawnEvent(opts.runDir, {
+    stage: 'review', subagent: 'orchestrator', attempt: task.review_iteration ?? 0,
+    manifest_path: manifestPath, timestamp: nowIso(),
+  })
+  throw spawnSignal(manifestPath)
+}
+
+// Grants another full 3-round rewrite batch (operator chose "retry_batch").
+async function grantReviewExhaustionBatch(state, opts, priorResult) {
+  const { task, run } = state
+  let resetTask = resetStage(task, 'test_plan')
+  resetTask = resetStage(resetTask, 'review')
+  resetTask = { ...resetTask, review_iteration: 0, review_batches_granted: (task.review_batches_granted ?? 0) + 1 }
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:exhaustion_retry_batch', {
+    operator: priorResult?.operator ?? 'unknown',
+    batchesGranted: resetTask.review_batches_granted,
+  }))
+  await saveState({ ...state, task: resetTask, run })
+  return { ...state, task: resetTask, run }
+}
+
+// Persists the audited waiver and completes the review stage (operator chose
+// "proceed_at_risk"). Only reached when decideReviewExhaustion already confirmed the
+// deterministic gate is clean — only qualitative findings are ever waived here.
+async function grantReviewExhaustionWaiver(state, opts, { reviewText, findings, manifest, priorResult }) {
+  const { task, run } = state
+  const waiver = buildWaiverRecord({
+    operator: priorResult?.operator,
+    findings,
+    manifestHash: manifest?.content_hash ?? null,
+    reviewHash: hashReviewText(reviewText || ''),
+    timestamp: nowIso(),
+  })
+  await writeJson(join(opts.runDir, 'review_waiver.json'), waiver)
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:proceed_at_risk', waiver))
+  const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
+  return { ...state, task: completedTask, run: completedRun }
+}
+
+// review_exhausted operator-choice flow (Task 5, ADR 0024 decision 10 / plan D9).
+// Mirrors runUserPlanApproval's file-signal pattern: emit a spawn manifest describing
+// the three choices, then read the operator's answer from review_exhaustion_result.json
+// on the next resume. decideReviewExhaustion (reviewExhaustion.mjs) is the pure
+// decision core — in particular it re-checks `gateOk` itself, so a deterministic
+// violation can never be waived here regardless of what the result file claims.
+async function handleReviewExhausted(state, opts, { reviewText, reviewResult, manifest, gateOk }) {
+  const { task } = state
+  const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
+  const resultPath = join(opts.runDir, 'review_exhaustion_result.json')
+  const priorResult = await readJson(resultPath, null)
+
+  const decision = decideReviewExhaustion({ skipConfirm, gateOk, choice: priorResult?.choice ?? null })
+  const findings = extractFailingFindings(reviewResult, buildRubrics())
+
+  if (decision.action === 'prompt') {
+    return promptReviewExhaustion(opts, { task, reviewResult, findings, resultPath })
+  }
+
+  if (decision.action === 'stop') {
+    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+      `review exhausted — stopping (${decision.reason})`,
+      'No auto-proceed. Resolve manually (fix the plan, or re-run interactively) before retrying.',
+    ))
+    throw new Error(`review_exhausted: ${decision.reason}`)
+  }
+
+  await unlink(resultPath).catch(() => {})
+
+  return decision.action === 'retry_batch'
+    ? grantReviewExhaustionBatch(state, opts, priorResult)
+    : grantReviewExhaustionWaiver(state, opts, { reviewText, findings, manifest, priorResult })
+}
+
 async function runReview(state, opts) {
   const { task, run } = state
   if (task.stages.review.status === 'completed') return state
 
   const iteration = task.review_iteration ?? 0
+
+  // Deterministic, non-waivable structural gate — ALWAYS checked first, on every
+  // entry (fresh dispatch or resume), before any qualitative review logic runs.
+  // v1 runs (no manifest) are a complete no-op here (gate stays null).
+  const { manifest, gate, qaPlanText } = await runCoverageGate(opts.runDir)
+  if (gate && !gate.ok) {
+    return await handleGateViolation(state, opts, gate)
+  }
 
   // Read spawn events once — used for retry guard and attempt numbering below.
   const rvSpawnCount = (await readEvents(opts.runDir))
@@ -710,35 +1093,42 @@ async function runReview(state, opts) {
       const reviewText = await readFile(reviewPath, 'utf8')
       const reviewResult = parseReviewResult(reviewText)
 
-      // If unparseable or PASS or max iterations: proceed
-      if (!reviewResult || reviewResult.verdict === 'PASS' || iteration >= 3) {
-        if (!reviewResult) {
-          console.log(`[review:parse] Could not extract scores from review output. Treating as PASS.`)
-          await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-            'Could not parse review result. Treating as PASS.',
-            'Run with --debug for details.',
-          ))
-        }
-        if (iteration >= 3 && reviewResult && reviewResult.verdict === 'FAIL') {
-          console.log(`[review] Max iterations (3) reached with score ${reviewResult.rawScore}. Proceeding.`)
-        }
+      if (reviewResult && reviewResult.verdict === 'PASS') {
         const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
         return { ...state, task: completedTask, run: completedRun }
       }
 
-      // FAIL and iterations < 3: write feedback and reset for rewrite
-      console.log(`[review] FAIL (score ${reviewResult.rawScore}, iteration ${iteration + 1}/3). Resetting for rewrite.`)
-      const feedback = buildRewriteFeedback(reviewResult)
+      // Fail-closed fix (Task 5): unparseable reviewer output used to be silently
+      // treated as PASS. It is now always an ERROR — subject to the same 3-round
+      // retry/exhaustion flow as an ordinary FAIL, never a silent completion.
+      if (!reviewResult) {
+        console.log(`[review:parse] Could not extract scores from review output. Treating as an ERROR, not PASS.`)
+        await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+          'Could not parse review result — treated as an error, not PASS.',
+          'Reviewer must return a ```json block with "scores" and "findings".',
+        ))
+      }
+
+      if (iteration >= 3) {
+        return await handleReviewExhausted(state, opts, { reviewText, reviewResult, manifest, gateOk: gate ? gate.ok : true })
+      }
+
+      // FAIL (or unparseable) and iterations < 3: write feedback and reset for rewrite
+      console.log(reviewResult
+        ? `[review] FAIL (score ${reviewResult.rawScore}, iteration ${iteration + 1}/3). Resetting for rewrite.`
+        : `[review] Unparseable output (iteration ${iteration + 1}/3). Resetting for rewrite.`)
+      const feedback = reviewResult
+        ? buildRewriteFeedback(reviewResult)
+        : '## Review Feedback (Error: unparseable reviewer output)\n\nYour previous review response could not be parsed. Return a ```json code block containing "scores" (per rubric id) and "findings".'
       await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
 
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:loop', {
-        score: reviewResult.rawScore,
-        verdict: reviewResult.verdict,
+        score: reviewResult?.rawScore ?? null,
+        verdict: reviewResult?.verdict ?? 'UNPARSEABLE',
         iteration: iteration + 1,
-        failingCriteria: Object.entries(reviewResult.scores)
-          .filter(([, v]) => v < 7)
-          .map(([k]) => k)
-          .join(', '),
+        failingCriteria: reviewResult
+          ? Object.entries(reviewResult.scores).filter(([, v]) => v < 7).map(([k]) => k).join(', ')
+          : '(unparseable)',
       }))
 
       // Reset stages for rewrite
@@ -773,15 +1163,19 @@ async function runReview(state, opts) {
   if (!strategyTestRunDir) throw new Error('runReview: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
   const rubrics = buildRubrics()
-  const prompt = buildReviewPrompt({ testPlanText: testPlanMd, rubrics, objectsToCreate, strategyTestRunDir })
+  const prompt = buildReviewPrompt({
+    testPlanText: testPlanMd, rubrics, objectsToCreate, strategyTestRunDir,
+    manifest, sourcePlanText: qaPlanText,
+  })
 
   // Debug: review dispatch
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:dispatch', {
     rubricCount: rubrics.length,
     iteration,
+    coverageContractV2: !!manifest,
   }))
 
-  const manifest = {
+  const spawnManifest = {
     requests: [{
       openclaw: {
         agentName: 'qa-test-reviewer',
@@ -796,7 +1190,7 @@ async function runReview(state, opts) {
   }
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_review.json')
-  await writeJson(manifestPath, manifest)
+  await writeJson(manifestPath, spawnManifest)
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'review', { runDir: opts.runDir })
   await appendSpawnEvent(opts.runDir, {
@@ -1189,7 +1583,12 @@ async function runExecution(state, opts) {
   if (hasProgress) {
     const testProgressText = await readFile(testProgressPath, 'utf8')
     const parsed = parseTestProgress(testProgressText)
-    const executable = parsed.scenarios.filter(s => s.status !== 'skipped' && (s.steps || []).length > 0)
+    // Task 10 (Gap A): a v2 unit (parseTestProgress's v2 branch, Task 4) carries
+    // `scenario.checks`/`scenario.setup_steps`, never `scenario.steps` — the v1 branch
+    // never sets `.checks`. This OR-condition ADDS v2 eligibility without touching the
+    // v1 steps-based check at all, so a v1 document's executable set is byte-identical.
+    const executable = parsed.scenarios.filter(s => s.status !== 'skipped'
+      && ((s.steps || []).length > 0 || (s.checks || []).length > 0))
     scenarios = executable.map(s => ({ ...s, testable: true }))
     const reconciled = reconcileScenariosWithTask(scenarios, task.scenarios || [])
     const taskById = new Map((task.scenarios || []).map(s => [s.id, s]))
@@ -1216,6 +1615,13 @@ async function runExecution(state, opts) {
   }
 
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
+
+  // Task 7 (coverage-contract v2): the frozen manifest, when present, drives typed-
+  // dependency eligibility + artifact-ready emission + failure-triggered expansion below.
+  // `null` for every v1 run (no coverage_execution_manifest.json) — every v2 branch this
+  // introduces is gated behind `coverageManifest` being truthy, so v1 dispatch is
+  // byte-for-byte unchanged.
+  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
 
   // Consume any completed scenario results (from prior subagent runs).
   // Per-unit rework: reconcileFromDisk now runs first and may have already promoted
@@ -1316,6 +1722,15 @@ async function runExecution(state, opts) {
         pending: counts.pending,
       })
     }
+
+    // Task 7 (coverage-contract v2): typed-dependency side effects for this unit's
+    // just-processed result — no-op entirely for v1 runs (coverageManifest is null).
+    if (coverageManifest) {
+      await applyV2SchedulerSideEffects({
+        runDir: opts.runDir, manifest: coverageManifest, containerDir,
+        unitId: scenario.id, resolvedStatus,
+      })
+    }
   }
 
   const completedScenariosSoFar = updatedTask.scenarios.filter(
@@ -1390,9 +1805,27 @@ async function runExecution(state, opts) {
   // A scenario can run NOW iff its dependencies are satisfied. Because a scenario only becomes
   // unblocked once its deps have passed, no two scenarios in one batch depend on each other —
   // so a parallel batch is always safe to dispatch concurrently.
+  //
+  // Task 7 (coverage-contract v2): a v2 run (coverageManifest present) ALWAYS uses typed-
+  // dependency eligibility instead of the legacy `depends_on`-pass-only gate — never only
+  // when `dependencies` happens to be non-empty. A v2 unit's own `depends_on` field (as
+  // parsed from test_progress.md's `**Depends on:**` line) is a descriptive STRING, not
+  // the array `.every()` expects; falling through to the legacy branch for a v2 unit with
+  // zero typed edges would crash on `.every is not a function`, not just under-gate.
+  // `isUnitEligible` already treats "no dependencies target this unit" as eligible, so
+  // this is a strict superset of the old behavior for v2, and byte-identical for v1
+  // (coverageManifest is null on every v1 run — no manifest file is ever generated).
+  // Setup-blocking (`!setupBlockedByUnit.get(s.id)`) closes the OTHER Task 6 watch-item:
+  // a unit whose shared setup check journaled fail/blocked stops being offered further
+  // dispatch for its remaining checks, exactly like isUnitBlockedBySetup documents.
+  // computeSetupBlockedUnits reads every v2 unit's journal directly (not just ones with a
+  // result.json this round), so a crashed-mid-run unit is caught too.
+  const setupBlockedByUnit = coverageManifest ? await computeSetupBlockedUnits(opts.runDir, coverageManifest) : new Map()
   const isUnblocked = matrixModel
     ? (s) => isScenarioUnblockedFn(s, passedSet, matrixModel, matrixScenarios)
-    : (s) => (s.depends_on || []).every((dep) => statusById.get(dep) === 'pass')
+    : coverageManifest
+      ? (s) => !setupBlockedByUnit.get(s.id) && isUnitEligible(buildDependencyView(coverageManifest, s.id), statusById, eventsForRetry)
+      : (s) => (s.depends_on || []).every((dep) => statusById.get(dep) === 'pass')
 
   let selected
   if (laneCount > 1) {
@@ -1652,6 +2085,28 @@ async function runFinalReport(state, opts) {
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runFinalReport: run.strategy_test_run_dir is missing — Stage 1 must complete first')
   const findingsSection = await buildFindingsSectionForReport(opts.runDir, entries)
+
+  // Task 10 (Gap B): wire the run's three-level coverage summary (Task 8) + flattened
+  // check_results (Task 6) into the final report prompt. Mirrors showStatus.mjs's
+  // loadCoverageSummary composition of the SAME exported pure helpers, reusing
+  // scenarioResults already read above (each v2 result.json already carries its own
+  // check_results[] — atomicUnitCommit.mjs's extendResultWithChecks) instead of
+  // re-reading every result.json a second time. Stays null/[] for a v1 run (no
+  // coverage_execution_manifest.json) so buildFinalReportPrompt's v1 rendering is
+  // byte-identical to before this wiring.
+  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
+  let coverageStatus = null
+  let checkResults = []
+  if (coverageManifest) {
+    checkResults = scenarioResults.flatMap((r) => r.check_results || [])
+    const reviewWaiver = await readJson(join(opts.runDir, 'review_waiver.json'), null)
+    const progressForCoveragePath = join(opts.runDir, 'test_progress.md')
+    const setupSteps = (await fileExists(progressForCoveragePath))
+      ? buildSetupStepsCounts(parseTestProgress(await readFile(progressForCoveragePath, 'utf8')).scenarios)
+      : null
+    coverageStatus = buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
+  }
+
   const prompt = buildFinalReportPrompt({
     runId: task.run_id,
     runDir: opts.runDir,
@@ -1662,6 +2117,8 @@ async function runFinalReport(state, opts) {
     strategyTestRunDir,
     costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
     findingsSection,
+    coverageStatus,
+    checkResults,
   })
   const manifest = buildFinalReportManifest(opts.runDir, prompt)
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')

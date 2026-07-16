@@ -72,6 +72,21 @@ function whereBroke(errors) {
   }))
 }
 
+// Pure: coverage-contract v2 (Task 8) — one evidence pointer per (dimension, value),
+// straight from result.json's check_results[] (checkResult.mjs's deriveCheckResults,
+// already embedded on `result` by extendResultWithChecks). A v1 result carries no
+// check_results field at all, so this returns [] and the sidecar's `checks` field is
+// simply absent-in-substance for a v1 scenario — no crash, no fabricated coverage.
+function buildCoverageEvidence(checkResults) {
+  return (checkResults || []).map((c) => ({
+    dimension: c.dimension ?? null,
+    value: c.value ?? null,
+    status: c.status,
+    coverage_depth: c.coverage_depth ?? null,
+    evidence: c.evidence ?? null,
+  }))
+}
+
 export function buildJoinRecord({ scenarioId, status, parsedScenario, result, objects, env, attemptsDirs }) {
   const errors = result?.errors || []
   const steps = stepMarkers(parsedScenario?.steps || [], errors)
@@ -94,6 +109,7 @@ export function buildJoinRecord({ scenarioId, status, parsedScenario, result, ob
     no_structured_error: errors.length === 0,
     observations: result?.observations || [],
     evidence,
+    checks: buildCoverageEvidence(result?.check_results),
   }
 }
 

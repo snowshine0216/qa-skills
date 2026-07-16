@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { readJson, writeJsonAtomic, writeFileAtomic, nowIso } from '../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
-import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath, attemptResultPath, selectPromotableAttempt } from './unitContainer.mjs'
+import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath, unitCheckJournalPath, attemptResultPath, selectPromotableAttempt } from './unitContainer.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from './objectsManifest.mjs'
 import { normalizeTiming } from './normalizeTiming.mjs'
 import { normalizeErrors } from './errorCodes.mjs'
@@ -16,9 +16,40 @@ import { countFindings, readFindingsBeforeCache } from './findingsTracker.mjs'
 import { withCommitLock } from './commitLock.mjs'
 import { mintFindingId } from './findingId.mjs'
 import { maybeRecordToInventory } from './inventorySyncHook.mjs'
+import { appendCheckEvent, isUnitBlockedBySetup } from './coverage-contract/checkJournal.mjs'
+import { extendResultWithChecks } from './coverage-contract/checkResult.mjs'
 
 export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1, generation = 1, parallel = false }) {
   return withCommitLock(runDir, () => commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel }))
+}
+
+// coverage-contract v2 (Task 6): the atomic MARK-CHECK commit boundary — reuses commitUnit's
+// lock-then-write pattern, scoped to a single check-state-transition event instead of a
+// whole unit. Called once per journaled check event during a unit's execution (many times
+// per unit); commitUnit (above) remains the once-per-unit final result.json boundary and
+// picks up whatever the journal has accumulated by then (see commitUnitLocked below).
+//
+// appendCheckEvent enforces generation-fencing and terminal-evidence sufficiency/redaction
+// BEFORE anything is written — a rejected append (stale generation, unknown status, missing
+// evidence) throws and leaves the on-disk journal completely untouched.
+export async function commitCheck({ runDir, kind = 'scenario', unitId, checkId, status, checkKind = 'value', attempt = 1, generation = 1, evidence = null }) {
+  return withCommitLock(runDir, () => commitCheckLocked({ runDir, kind, unitId, checkId, status, checkKind, attempt, generation, evidence }))
+}
+
+async function commitCheckLocked({ runDir, kind, unitId, checkId, status, checkKind, attempt, generation, evidence }) {
+  const containerDir = kind === 'object'
+    ? objectContainerDir(runDir, unitId)
+    : scenarioContainerDir(runDir, unitId)
+  await mkdir(containerDir, { recursive: true })
+
+  const journalPath = unitCheckJournalPath(containerDir)
+  const journal = await readJson(journalPath, [])
+  // Throws BEFORE any write on rejection (stale generation / bad status / insufficient
+  // terminal evidence) — atomicity means a rejected append never touches disk.
+  const nextJournal = appendCheckEvent(journal, { check_id: checkId, status, kind: checkKind, attempt, generation, evidence })
+  await writeJsonAtomic(journalPath, nextJournal)
+
+  return { journal: nextJournal, unit_blocked: isUnitBlockedBySetup(nextJournal) }
 }
 
 async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false }) {
@@ -64,11 +95,26 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
     const summary = coercedThisPass.map(e => `${e.original_code}→${e.code}`).join(', ')
     console.warn(`[atomicUnitCommit] error codes coerced for ${unitId}:`, summary)
   }
-  // WRITE back only when the normalized errors differ from disk, so reconcileFromDisk and
-  // auditScreenshots see canonical codes without churning result.json on every re-commit.
+  // coverage-contract v2 (Task 6): fold in check_results/fingerprints/coverage_depth
+  // whenever this unit has manifest-owned checks — a pure v1 run (no
+  // coverage_execution_manifest.json) or a v2 unit with no checks assigned to it (e.g. an
+  // object) leaves `resultWithChecks` byte-identical to `result`, so v1 result.json shape
+  // is preserved exactly. deriveCheckResults/extendResultWithChecks (checkResult.mjs)
+  // already default un-journaled checks sanely, so an empty/missing journal is fine here.
+  const coverageManifest = kind === 'scenario' ? await readJson(join(runDir, 'coverage_execution_manifest.json'), null) : null
+  const unitChecks = (coverageManifest?.checks || []).filter((c) => c.unit_id === unitId)
   const errorsChanged = JSON.stringify(result.errors) !== JSON.stringify(canonicalErrors)
-  if (errorsChanged) {
-    await writeJsonAtomic(unitResultPath(containerDir), { ...result, errors: canonicalErrors })
+  let resultWithChecks = errorsChanged ? { ...result, errors: canonicalErrors } : result
+  if (unitChecks.length > 0) {
+    const journal = await readJson(unitCheckJournalPath(containerDir), [])
+    const unit = (coverageManifest.execution_units || []).find((u) => u.id === unitId) || null
+    resultWithChecks = extendResultWithChecks(resultWithChecks, journal, { ...coverageManifest, checks: unitChecks }, unit)
+  }
+  // WRITE back only when the result actually changed (error normalization and/or the v2
+  // extension), so reconcileFromDisk and auditScreenshots see canonical codes without
+  // churning result.json on every re-commit.
+  if (JSON.stringify(resultWithChecks) !== JSON.stringify(result)) {
+    await writeJsonAtomic(unitResultPath(containerDir), resultWithChecks)
   }
 
   if (kind === 'object') {

@@ -206,6 +206,67 @@ describe('buildJoinRecord', () => {
   })
 })
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 8 — coverage-contract v2: link evidence per (dimension, value)
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('buildJoinRecord — coverage-contract v2 evidence (Task 8)', () => {
+  const parsed = {
+    id: 'scenario-04--Library-Report--consumption', title: 'Metric formatting parity', priority: 'P1',
+    uses: ['QA-MetricType-Report'], steps: [{ action: 'Open for consumption' }],
+    expected: 'metric formats match master coverage.',
+  }
+  const CHECK_RESULTS = [
+    { check_id: 'c1', unit_id: 'scenario-04--Library-Report--consumption', dimension: 'metric-data-type', value: 'Date', status: 'pass', coverage_depth: 'secondary', evidence: 'observed Date parity ok' },
+    { check_id: 'c2', unit_id: 'scenario-04--Library-Report--consumption', dimension: 'metric-data-type', value: 'String', status: 'fail', coverage_depth: 'secondary', evidence: 'observed String mismatch' },
+  ]
+
+  it('derives a checks[] field from result.check_results, one entry per (dimension, value) with its evidence pointer', () => {
+    const rec = buildJoinRecord({
+      scenarioId: 'scenario-04--Library-Report--consumption', status: 'fail', parsedScenario: parsed,
+      result: { scenario_id: 'scenario-04--Library-Report--consumption', status: 'fail', steps_total: 1, steps_pass: 0, observations: [], errors: [], check_results: CHECK_RESULTS },
+      objects: OBJECTS_FIXTURE, env: ENV_FIXTURE, attemptsDirs: [],
+    })
+    expect(rec.checks).toEqual([
+      { dimension: 'metric-data-type', value: 'Date', status: 'pass', coverage_depth: 'secondary', evidence: 'observed Date parity ok' },
+      { dimension: 'metric-data-type', value: 'String', status: 'fail', coverage_depth: 'secondary', evidence: 'observed String mismatch' },
+    ])
+  })
+
+  it('defaults to an empty checks[] for a v1 result with no check_results field', () => {
+    const rec = buildJoinRecord({
+      scenarioId: 'scenario-99', status: 'fail',
+      parsedScenario: { id: 'scenario-99', title: 't', priority: 'P2', uses: [], steps: [{ action: 'x' }], expected: 'e' },
+      result: { scenario_id: 'scenario-99', status: 'fail', steps_total: 1, steps_pass: 0, observations: [], errors: [] },
+      objects: OBJECTS_FIXTURE, env: ENV_FIXTURE, attemptsDirs: [],
+    })
+    expect(rec.checks).toEqual([])
+  })
+})
+
+describe('buildSidecar — propagates per-check evidence (Task 8)', () => {
+  it('each scenario record carries its checks[] through to the sidecar', () => {
+    const checkResults = [
+      { check_id: 'c1', unit_id: 'scenario-02', dimension: 'metric-data-type', value: 'Char', status: 'fail', coverage_depth: 'master', evidence: 'observed Char mismatch' },
+    ]
+    const sidecar = buildSidecar({
+      runId: 'BCIN-8099',
+      env: { url: 'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary', user: 'mstr1' },
+      taskScenarios: [{ id: 'scenario-02', status: 'fail' }],
+      parsedById: new Map([['scenario-02', { id: 'scenario-02', title: 't', priority: 'P1', uses: [], steps: [{ action: 'a' }], expected: 'e' }]]),
+      resultsById: new Map([['scenario-02', {
+        scenario_id: 'scenario-02', status: 'fail', steps_total: 1, steps_pass: 0,
+        observations: [], errors: [], check_results: checkResults,
+      }]]),
+      objects: OBJECTS_FIXTURE,
+      attemptsDirsById: new Map([['scenario-02', []]]),
+    })
+    expect(sidecar.scenarios[0].checks).toEqual([
+      { dimension: 'metric-data-type', value: 'Char', status: 'fail', coverage_depth: 'master', evidence: 'observed Char mismatch' },
+    ])
+  })
+})
+
 describe('buildSidecar', () => {
   it('redacts authToken=... in observations and the env URL host', () => {
     const sidecar = buildSidecar({

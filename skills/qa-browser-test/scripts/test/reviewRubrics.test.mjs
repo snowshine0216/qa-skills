@@ -3,9 +3,9 @@ import { buildRubrics, scoreReview, formatReviewPrompt, parseReviewResult, build
 
 describe('reviewRubrics', () => {
   describe('buildRubrics', () => {
-    it('returns 7 rubrics', () => {
+    it('returns 8 rubrics', () => {
       const rubrics = buildRubrics()
-      expect(rubrics).toHaveLength(7)
+      expect(rubrics).toHaveLength(8)
     })
 
     it('includes env_slot_specificity (multi-env enforcement)', () => {
@@ -17,6 +17,24 @@ describe('reviewRubrics', () => {
       const rubrics = buildRubrics()
       const total = rubrics.reduce((sum, r) => sum + r.weight, 0)
       expect(total).toBe(100)
+    })
+
+    // Task 5 (ADR 0024 decision 10): structural completeness moved to the deterministic,
+    // non-waivable coverageValidator gate. The LLM reviewer no longer scores it — it
+    // scores only qualitative execution/projection quality instead.
+    it('does not include coverage_completeness (replaced by the deterministic gate)', () => {
+      const rubrics = buildRubrics()
+      expect(rubrics.map(r => r.id)).not.toContain('coverage_completeness')
+    })
+
+    it('includes iteration_execution_quality (qualitative-only)', () => {
+      const rubrics = buildRubrics()
+      expect(rubrics.map(r => r.id)).toContain('iteration_execution_quality')
+    })
+
+    it('includes mode_projection_quality (qualitative-only)', () => {
+      const rubrics = buildRubrics()
+      expect(rubrics.map(r => r.id)).toContain('mode_projection_quality')
     })
 
     it('each rubric has id, name, weight, description', () => {
@@ -57,8 +75,7 @@ describe('reviewRubrics', () => {
     })
 
     it('returns FAIL at 6.9', () => {
-      // Coverage completeness (25%) = 10, all others (75%) = ~5.67 → weighted ~6.75
-      // Actually, let's just set all to 6 (< 7)
+      // All criteria at 6 (< 7) — uniform score, regardless of weight distribution.
       const rubrics = buildRubrics()
       const scores = Object.fromEntries(rubrics.map((r) => [r.id, 6]))
       const result = scoreReview(scores)
@@ -75,7 +92,7 @@ describe('reviewRubrics', () => {
       const rubrics = buildRubrics()
       const scores = Object.fromEntries(rubrics.map((r) => [r.id, 8]))
       const result = scoreReview(scores)
-      expect(result.breakdown).toHaveLength(7)
+      expect(result.breakdown).toHaveLength(8)
       for (const entry of result.breakdown) {
         expect(entry).toHaveProperty('id')
         expect(entry).toHaveProperty('score')
@@ -89,7 +106,8 @@ describe('reviewRubrics', () => {
       const rubrics = buildRubrics()
       const testPlan = '# Test Plan\n\nSome content here'
       const prompt = formatReviewPrompt(rubrics, testPlan)
-      expect(prompt).toContain('Coverage completeness')
+      expect(prompt).toContain('Iteration execution quality')
+      expect(prompt).toContain('Mode projection quality')
       expect(prompt).toContain('Some content here')
       expect(prompt).toContain('PASS')
       expect(prompt).toContain('FAIL')
@@ -215,7 +233,8 @@ The test plan looks good overall.`
       const markdown = `\`\`\`json
 {
   "scores": {
-    "coverage_completeness": 10,
+    "iteration_execution_quality": 10,
+    "mode_projection_quality": 10,
     "skip_justification": 10,
     "object_inventory": 10,
     "step_specificity": 10,

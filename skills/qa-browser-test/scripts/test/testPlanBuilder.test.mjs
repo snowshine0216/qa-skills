@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '../lib/testPlanBuilder.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2 } from '../lib/testPlanBuilder.mjs'
+import { buildManifest } from '../lib/coverage-contract/manifestBuilder.mjs'
 
 const HERE_TPB = dirname(fileURLToPath(import.meta.url))
 const matrixFixture = () => JSON.parse(readFileSync(join(HERE_TPB, 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8'))
@@ -500,5 +501,224 @@ describe('buildTestPlanPrompt — Common Setup resolution (Task 2.2b)', () => {
     const prompt = buildRewritePrompt(parsedPlan, ENV_INFO, 'feedback', OPTS)
     expect(prompt).toContain('Sign in as {library.default.user}')
     expect(prompt).not.toContain('From Common Setup CS-1')
+  })
+})
+
+// ── Task 4 — v2 Markdown projection ─────────────────────────────────────────
+//
+// buildTestPlanPromptV2 projects a Task-3 coverage_execution_manifest.json into
+// a browser-executable test_progress.md prompt, keyed by execution_unit_id —
+// coexists with (does not replace) the v1 buildTestPlanPrompt code path.
+
+describe('v1 regression — buildTestPlanPrompt is unchanged by v2 support (Manual Execution snapshot)', () => {
+  const MATRIX_SCENARIO = {
+    id: 'scenario-01',
+    title: 'Sort a metric on the column axis',
+    category: 'Core Functional Flows',
+    subcategory: 'Column-axis metric sort',
+    priority: 'P1',
+    steps: [{ action: 'Open the sort editor', expected: 'Dialog opens' }],
+    matrix: [
+      { surface: 'Library-Report', mode: 'authoring' },
+      { surface: 'Workstation-Report', mode: 'authoring' },
+      { surface: 'iOS-Dashboard', mode: 'consumption' },
+    ],
+    rawText: '',
+  }
+  const PARSED_WITH_MATRIX = { title: 'Advanced Sort', scenarios: [MATRIX_SCENARIO] }
+
+  it('still renders `## Manual Execution` (never `## Unsupported Execution Units`) verbatim', () => {
+    const prompt = buildTestPlanPrompt(PARSED_WITH_MATRIX, ENV_INFO, OPTS, null)
+    const expectedSection = [
+      '## Manual Execution',
+      '',
+      '| Scenario | Surface | Mode | Execution |',
+      '| --- | --- | --- | --- |',
+      '| scenario-01 — Sort a metric on the column axis | Workstation-Report | authoring | execution: manual |',
+      '| scenario-01 — Sort a metric on the column axis | iOS-Dashboard | consumption | execution: manual |',
+      '',
+      '*These units are outside the browser-executable platform allowlist. They are ' +
+      'visible and counted in coverage accounting but must never be written as `### scenario-NN` ' +
+      'entries or dispatched to a browser lane — they are tested manually.*',
+    ].join('\n')
+    expect(prompt).toContain(expectedSection)
+    expect(prompt).not.toContain('## Unsupported Execution Units')
+  })
+
+  it('does not carry any coverage_contract_version marker', () => {
+    const prompt = buildTestPlanPrompt(PARSED_WITH_MATRIX, ENV_INFO, OPTS, null)
+    expect(prompt).not.toContain('coverage_contract_version')
+  })
+})
+
+describe('buildTestPlanPromptV2', () => {
+  // scenario-04: authoring (master, browser) + consumption (secondary, browser) on
+  // Library-Report, plus one non-browser Workstation-Report authoring row (->
+  // unsupported unit) — same shape as manifestBuilder.test.mjs's fixture, reusing
+  // 'scenario-04' so the execution-unit id matches the brief's worked example.
+  const PARSED_PLAN_V2 = {
+    scenarios: [
+      {
+        id: 'scenario-04',
+        title: 'Metric data type formatting',
+        priority: 'P1',
+        matrix: [
+          { surface: 'Library-Report', mode: 'authoring' },
+          { surface: 'Library-Report', mode: 'consumption' },
+          { surface: 'Workstation-Report', mode: 'authoring' },
+        ],
+        iterates: [{ dimension: 'metric-data-type', values: ['Date', 'String'] }],
+      },
+    ],
+  }
+  const OBJECTS_TO_CREATE_V2 = {
+    standalone_files: [],
+    strategy_objects: [
+      { name: 'QA-MetricType-Report', covers_iterates: [{ dimension: 'metric-data-type', values: ['Date', 'String'] }] },
+    ],
+    iteration_fixture_bindings: [
+      { source_scenario_id: 'scenario-04', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report' },
+      { source_scenario_id: 'scenario-04', dimension: 'metric-data-type', value: 'String', fixture_name: 'QA-MetricType-Report' },
+    ],
+  }
+
+  function buildV2Manifest() {
+    return buildManifest({
+      parsedPlan: PARSED_PLAN_V2,
+      objectsToCreate: OBJECTS_TO_CREATE_V2,
+      envBuildIdentity: { env: 'test-env', build: '11.6.0700' },
+      policy: {},
+      contractVersion: 2,
+    })
+  }
+
+  const V2_OPTS = { strategyTestRunDir: '/runs/test-run' }
+
+  it('contains the coverage_contract_version marker', () => {
+    const manifest = buildV2Manifest()
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('coverage_contract_version: 2')
+  })
+
+  it('emits an execution-unit heading keyed by execution_unit_id', () => {
+    const manifest = buildV2Manifest()
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('scenario-04--Library-Report--authoring')
+  })
+
+  it('emits a **Checks:** block whose lines carry the manifest check_ids', () => {
+    const manifest = buildV2Manifest()
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('**Checks:**')
+    const masterChecks = manifest.checks.filter((c) => c.coverage_depth === 'master')
+    expect(masterChecks.length).toBeGreaterThan(0)
+    for (const check of masterChecks) {
+      expect(prompt).toContain(check.check_id)
+    }
+  })
+
+  it('emits an `## Unsupported Execution Units` section (never `## Manual Execution`)', () => {
+    const manifest = buildV2Manifest()
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('## Unsupported Execution Units')
+    expect(prompt).not.toContain('## Manual Execution')
+    expect(prompt).toContain('Workstation-Report')
+  })
+
+  it('emits a **Depends on:** line naming the requires_artifact dependency', () => {
+    const manifest = buildV2Manifest()
+    expect(manifest.dependencies).toEqual([{
+      from: 'scenario-04--Library-Report--authoring',
+      to: 'scenario-04--Library-Report--consumption',
+      type: 'requires_artifact',
+    }])
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('**Depends on:**')
+    expect(prompt).toMatch(/\*\*Depends on:\*\*[^\n]*scenario-04--Library-Report--authoring[^\n]*requires_artifact/)
+  })
+
+  it('emits **Coverage depth:** and **Fixture:** per unit', () => {
+    const manifest = buildV2Manifest()
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('**Coverage depth:** master')
+    expect(prompt).toContain('**Coverage depth:** secondary')
+    expect(prompt).toContain('**Fixture:** QA-MetricType-Report')
+  })
+
+  it('emits a **Setup:** checkbox list per unit', () => {
+    const manifest = buildV2Manifest()
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('**Setup:**')
+    expect(prompt).toMatch(/\*\*Setup:\*\*\n1\. \[ \]/)
+  })
+
+  it('throws when opts.strategyTestRunDir is missing', () => {
+    const manifest = buildV2Manifest()
+    expect(() => buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, {})).toThrow(/strategyTestRunDir/)
+  })
+
+  it('includes outputDir-based output_file path when opts.outputDir is provided', () => {
+    const manifest = buildV2Manifest()
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, { ...V2_OPTS, outputDir: '/abs/output/dir' })
+    expect(prompt).toContain('/abs/output/dir/test_progress.md')
+  })
+
+  it('Status Summary Total/Pending count browser units, not source scenarios, when one scenario expands into multiple units', () => {
+    // PARSED_PLAN_V2's scenario-04 expands to expected_counts.source_scenarios === 1
+    // but expected_counts.browser_units === 2 (authoring + consumption on
+    // Library-Report; the Workstation-Report authoring row is unsupported/manual).
+    // The Status Summary must match the "you MUST write exactly N unit sections"
+    // rule (browser unit count), not the source-scenario count — otherwise the
+    // generated prompt is internally self-contradictory.
+    const manifest = buildV2Manifest()
+    expect(manifest.expected_counts.source_scenarios).toBe(1)
+    expect(manifest.expected_counts.browser_units).toBe(2)
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('- Total: 2')
+    expect(prompt).toContain('- Pending: 2')
+  })
+})
+
+describe('buildTestPlanPromptV2 — multi-edge / multi-fixture rendering', () => {
+  const V2_OPTS = { strategyTestRunDir: '/runs/test-run' }
+
+  it('renders comma-joined **Depends on:** when a unit has 2 incoming edges (2 authoring units feeding 1 consumption unit)', () => {
+    const manifest = {
+      source_scenarios: [{ id: 'scenario-05', title: 'Two authoring sources feed one consumption unit' }],
+      execution_units: [
+        { id: 'scenario-05--Library-Report--authoring', source_scenario_id: 'scenario-05', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+        { id: 'scenario-05--Workstation-Report--authoring', source_scenario_id: 'scenario-05', surface: 'Workstation-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+        { id: 'scenario-05--Library-Dashboard--consumption', source_scenario_id: 'scenario-05', surface: 'Library-Dashboard', mode: 'consumption', kind: 'browser', coverage_depth: 'master' },
+      ],
+      checks: [],
+      dependencies: [
+        { from: 'scenario-05--Library-Report--authoring', to: 'scenario-05--Library-Dashboard--consumption', type: 'requires_artifact' },
+        { from: 'scenario-05--Workstation-Report--authoring', to: 'scenario-05--Library-Dashboard--consumption', type: 'requires_artifact' },
+      ],
+      expected_counts: { source_scenarios: 1, browser_units: 3 },
+      content_hash: 'test-hash',
+    }
+    const prompt = buildTestPlanPromptV2(manifest, { title: 'Plan' }, ENV_INFO, V2_OPTS)
+    expect(prompt).toMatch(
+      /\*\*Depends on:\*\* scenario-05--Library-Report--authoring \(requires_artifact\), scenario-05--Workstation-Report--authoring \(requires_artifact\)/
+    )
+  })
+
+  it('renders comma-joined **Fixture:** when a unit\'s checks span 2 distinct fixtures (2 iterates dimensions)', () => {
+    const manifest = {
+      source_scenarios: [{ id: 'scenario-06', title: 'One unit, two fixture-bound dimensions' }],
+      execution_units: [
+        { id: 'scenario-06--Library-Report--authoring', source_scenario_id: 'scenario-06', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      ],
+      checks: [
+        { check_id: 'chk-1', unit_id: 'scenario-06--Library-Report--authoring', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report' },
+        { check_id: 'chk-2', unit_id: 'scenario-06--Library-Report--authoring', dimension: 'attribute-form', value: 'ID', fixture_name: 'QA-AttrForm-Report' },
+      ],
+      dependencies: [],
+      expected_counts: { source_scenarios: 1, browser_units: 1 },
+      content_hash: 'test-hash',
+    }
+    const prompt = buildTestPlanPromptV2(manifest, { title: 'Plan' }, ENV_INFO, V2_OPTS)
+    expect(prompt).toContain('**Fixture:** QA-MetricType-Report, QA-AttrForm-Report')
   })
 })

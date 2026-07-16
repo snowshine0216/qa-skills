@@ -20,6 +20,9 @@ export function unitResultPath(unitDir) { return join(unitDir, 'result.json') }
 export function unitMetaPath(unitDir) { return join(unitDir, 'meta.json') }
 export function unitUsagePath(unitDir) { return join(unitDir, 'usage.json') }
 export function unitScreenshotsDir(unitDir) { return join(unitDir, 'screenshots') }
+// coverage-contract v2 (Task 6): the append-only per-unit check journal (checkJournal.mjs).
+// v1 units never have this file — its absence is the v1/v2 discriminator elsewhere.
+export function unitCheckJournalPath(unitDir) { return join(unitDir, 'check_journal.json') }
 
 export function assertGeneration(gen) {
   if (!Number.isInteger(gen) || gen < 1) {

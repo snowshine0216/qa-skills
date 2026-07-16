@@ -1,0 +1,33 @@
+{
+  "standalone_files": [],
+  "strategy_objects": [
+    {
+      "name": "QA-MetricType-Report",
+      "object_type": "report",
+      "target_location": "\\QA\\Fixtures",
+      "created": false,
+      "covers_iterates": [
+        { "dimension": "metric-data-type", "values": ["Date", "String", "Char"] }
+      ]
+    },
+    {
+      "name": "QA-ChartType-Dashboard",
+      "object_type": "dashboard",
+      "target_location": "\\QA\\Fixtures",
+      "created": false,
+      "covers_iterates": [
+        { "dimension": "chart-type", "values": ["Bar", "Line"] }
+      ]
+    }
+  ],
+  "iteration_fixture_bindings": [
+    { "source_scenario_id": "scenario-01", "dimension": "metric-data-type", "value": "Date", "fixture_name": "QA-MetricType-Report" },
+    { "source_scenario_id": "scenario-01", "dimension": "metric-data-type", "value": "String", "fixture_name": "QA-MetricType-Report" },
+    { "source_scenario_id": "scenario-01", "dimension": "metric-data-type", "value": "Char", "fixture_name": "QA-MetricType-Report" },
+    { "source_scenario_id": "scenario-02", "dimension": "metric-data-type", "value": "String", "fixture_name": "QA-MetricType-Report" },
+    { "source_scenario_id": "scenario-02", "dimension": "metric-data-type", "value": "Date", "fixture_name": "QA-MetricType-Report" },
+    { "source_scenario_id": "scenario-02", "dimension": "metric-data-type", "value": "Char", "fixture_name": "QA-MetricType-Report" },
+    { "source_scenario_id": "scenario-03", "dimension": "chart-type", "value": "Bar", "fixture_name": "QA-ChartType-Dashboard" },
+    { "source_scenario_id": "scenario-03", "dimension": "chart-type", "value": "Line", "fixture_name": "QA-ChartType-Dashboard" }
+  ]
+}
