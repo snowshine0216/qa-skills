@@ -1,5 +1,13 @@
 # Feature-type routing decides by evidence reliability, not rule-fired; a committed parity-map is the durable high-confidence source
 
+> **Status: SUPERSEDED by [ADR 0025](0025-ask-once-feature-decisions-and-capability-applicability.md) (2026-07-16).**
+> The reliability-tier routing below is reverted in full: T2 (typed Jira parity link) and T3
+> (keyword heuristic) are deleted along with all inference. Feature decisions are now ask-once
+> from the operator declaration channel or the persisted parity-map shard only — a two-field model
+> (`feature_type` descriptive, `capability_applicability` deciding). The committed parity-map and
+> its ask-once/back-test purpose survive, but as **per-feature shards** (`references/parity-map/<KEY>.json`),
+> not a single file. Read 0025 for the current model; the rationale below is retained for history.
+
 The phase-2.5 spine resolver classifies a feature as `parity-port | enhancement | net-new`
 (which selects its sources — parity → legacy capability matrix from KB/community). The
 decision is deterministic and made by an **ordered evidence hierarchy keyed to the
