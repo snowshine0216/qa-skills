@@ -4,6 +4,7 @@
 // (runPhase2_5.mjs / spineResolverInputs.mjs) reads files and passes data in.
 // validateSpineShape (runPhase2_5.mjs) delegates its v2 checks here.
 import { TAXONOMY_AXES } from './coverageSpine.mjs'
+import { deriveSiblingSourceAccounting } from './sibling/provenance.mjs'
 
 export const TAXONOMY_DISPOSITION_VALUES = ['covered', 'not-applicable', 'deferred']
 export const CONTRACT_SOURCES = ['capability_matrix', 'sibling_plans', 'taxonomy_backstop']
@@ -133,17 +134,20 @@ export function deriveSourceAccounting({ sibling, capability, taxonomy }) {
 // case — see readJsonWithDiagnosis in spineResolverInputs.mjs) is checked
 // FIRST so a genuine failure is recorded as `unreachable` with the error as
 // its reason, distinct from the expected-absent case.
-function deriveSiblingAccounting({ manifest, manifestPath, manifestError }) {
+//
+// Wave F2 (spec §8, plan Task 17): the manifest-outcome-mapping branch below
+// is replaced by a delegate into provenance.deriveSiblingSourceAccounting,
+// which is CONSUMPTION-based rather than manifest-outcome-based — `used` is
+// now impossible without at least one surviving coverage_spine.json row
+// citing a valid selected sibling artifact (acceptance criterion 9;
+// supersedes the old RD-Q9 count-based guard, which is now a strict special
+// case of this stronger rule). `consumedArtifactIds` comes from the caller's
+// validateSiblingProvenance() call over the finalized spine's tokens.
+function deriveSiblingAccounting({ manifest, manifestPath, manifestError, consumedArtifactIds }) {
   if (manifestError) {
     return { source: 'sibling_plans', outcome: 'unreachable', evidence: manifestPath, reason: manifestError }
   }
-  if (!manifest) {
-    return { source: 'sibling_plans', outcome: 'not-applicable', evidence: manifestPath, reason: 'phase-1 sibling fetch produced no manifest' }
-  }
-  const raw = String(manifest.outcome ?? '')
-  const outcome = raw === 'used' && Number(manifest.count || 0) === 0 ? 'empty' : raw // RD-Q9 defensive guard
-  const base = { source: 'sibling_plans', outcome, evidence: manifestPath }
-  return outcome === 'used' ? base : { ...base, reason: manifest.reason || `sibling fetch outcome "${outcome}"` }
+  return deriveSiblingSourceAccounting({ manifest, consumedArtifactIds, manifestPath })
 }
 
 function deriveCapabilityAccounting({ slug, resolvedPath, expectedPath, dimensions, stanzas }) {
@@ -164,15 +168,38 @@ function deriveTaxonomyAccounting({ readable, path, reason }) {
   return { source: 'taxonomy_backstop', outcome: 'unreachable', evidence: path, reason: reason || 'interrogation-taxonomy.md unreadable' }
 }
 
+// Pure (spec §8, plan Task 17): unknown/rejected/failed/stale-generation
+// sibling provenance tokens must FAIL Phase 2.5 validation, never be silently
+// accepted. `context.siblingProvenanceErrors` is the caller's
+// validateSiblingProvenance({ tokens, manifest }).errors, computed once
+// against the SAME finalized spine content this validates (runPhase2_5.mjs) —
+// this function stays pure by only formatting what it is handed.
+//
+// I3 (adversarial review): these are the ONLY v2 errors that must never be
+// degraded to a warning, on ANY re-entry path (spec §8 states the fail rule
+// unconditionally, with no refine-re-entry carve-out). Kept as its own named
+// bucket (`hardErrors` below) rather than folded anonymously into the general
+// v2Errors array, so runPhase2_5.mjs's enforceSpineValidation can single it
+// out and refuse to degrade it even when degradeV2 is true.
+function siblingProvenanceErrors(context) {
+  return (context.siblingProvenanceErrors || []).map((e) =>
+    `SPINE_SIBLING_PROVENANCE_INVALID: token "${e.token}"${e.artifact_id ? ` (artifact ${e.artifact_id})` : ''} is ${e.reason} against the current sibling manifest`
+  )
+}
+
 // Pure: the v2 completeness/source/parity checks (criteria 1-9). Returns
-// { errors, warnings }; validateSpineShape folds these into the v1 result. Only
-// invoked for spines whose spine_contract_version >= 2.
+// { errors, warnings, hardErrors }; validateSpineShape folds `errors`/
+// `warnings` into the v1 result and forwards `hardErrors` separately. Only
+// invoked for spines whose spine_contract_version >= 2. `hardErrors` (I3) is
+// the sibling-provenance subset of `errors` — taxonomy/source_accounting/
+// parity-staleness errors remain the softer, degradable-on-refine bucket.
 export function validateSpineV2(spine, context = {}) {
-  const errors = [...taxonomyErrors(spine, context), ...sourceAccountingErrors(spine)]
+  const hardErrors = siblingProvenanceErrors(context)
+  const errors = [...taxonomyErrors(spine, context), ...sourceAccountingErrors(spine), ...hardErrors]
   const warnings = []
   const parity = evaluateParityGate(spine, context)
   if (parity) (parity.level === 'error' ? errors : warnings).push(parity.message)
-  return { errors, warnings }
+  return { errors, warnings, hardErrors }
 }
 
 function taxonomyErrors(spine, context) {

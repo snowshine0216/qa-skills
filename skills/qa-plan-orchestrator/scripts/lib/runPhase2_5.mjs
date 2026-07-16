@@ -7,12 +7,14 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
-import { loadState, saveState, isPhasePast } from './workflowState.mjs'
+import { loadState, saveState, isPhasePast, getSkillRoot } from './workflowState.mjs'
 import { runSingleAgent } from './spawnAgents.mjs'
 import { classifyFeatureType } from './featureTypeRouting.mjs'
 import { mergeOperatorOverrides } from './coverageSpine.mjs'
 import { SPINE_DISPOSITION_KEYS } from './spineCoverageValidator.mjs'
 import { SPINE_CONTRACT_VERSION, validateSpineV2, deriveSourceAccounting } from './spineCompletenessContract.mjs'
+import { extractSiblingProvenance, validateSiblingProvenance } from './sibling/provenance.mjs'
+import { readCurrentSiblingManifestState, resolveSiblingSpine } from './siblingSpineGate.mjs'
 import {
   buildSpineResolverPrompt,
   readRoutingEvidence,
@@ -88,14 +90,39 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
 
   const spinePath = join(runDir, 'coverage_spine.json')
   const capabilityMatrixPaths = await resolveCapabilityMatrixPaths(evidence.parityMapEntry, env)
+  const repoRoot = join(getSkillRoot(), '..', '..')
+
+  // Wave F2 (spec §8): read the CURRENT sibling manifest once, before either
+  // dispatch branch — the resolver prompt (fresh dispatch) enumerates its
+  // selected artifacts, and the digest gate (a pre-existing spine) compares
+  // against it. Reading it here does not duplicate readSpineContractInputs'
+  // own later read; that one recomputes source_accounting against whatever the
+  // spine ends up being, which this manifestState predates.
+  const manifestState = await readCurrentSiblingManifestState({ featureId, runDir, repoRoot })
 
   let spine = await loadExistingSpineOrThrow(spinePath, featureId)
   if (!spine) {
-    const prompt = buildSpineResolverPrompt({ featureId, runDir, routing, capabilityMatrixPaths })
+    const prompt = buildSpineResolverPrompt({ featureId, runDir, routing, capabilityMatrixPaths, siblingManifest: manifestState.manifest })
     await runSingleAgent(`spine-${featureId}`, prompt, spinePath, { phaseId: 'phase2_5', agentName: 'qa-spine-resolver' })
     // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed
     // by runPhaseCli as SPAWN_MANIFEST); control returns here only after --resume.
     spine = await loadExistingSpineOrThrow(spinePath, featureId)
+  } else {
+    // Spec §8 decision table (reuse/resolve/grandfather/fail) for a spine that
+    // already exists — 'resolve' dispatches to an attempt file (never
+    // coverage_spine.json directly) and only returns once a provenance-valid
+    // attempt is available; 'fail' throws before any dispatch, preserving the
+    // existing spine untouched. `refine` is intentionally omitted (not
+    // `rerunRequested`): that flag fires on EVERY phase2_5 re-entry reason
+    // (routing regen, per-axis-expansion resume, operator-overrides regen,
+    // etc.), not specifically "new sibling evidence was requested" — the only
+    // signal this integration treats as an explicit evidence-refresh request
+    // is `FQPO_FORCE_SIBLING_FETCH` (spec §8). The `--refine` CLI verb itself
+    // is separate machinery (refine.mjs's own spine-resolution leg) that does
+    // not call runPhase2_5 at all.
+    spine = await resolveSiblingSpine({
+      featureId, runDir, routing, capabilityMatrixPaths, spine, manifestState, env,
+    })
   }
 
   const sanitizedSpine = applySpineValueSanitizer(spine)
@@ -144,14 +171,30 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
       dimensions: expandedSpine.dimensions,
       env,
     })
-    const sourceAccounting = deriveSourceAccounting(sourceInputs)
+    // Wave F2 (spec §8): extract + validate sibling provenance tokens from the
+    // SURVIVING dimensions/interactions/platform_matrix (post-sanitize/expand —
+    // neither pass touches source/provenance fields, so the token set is the
+    // same one that ships) against the CURRENT manifest. consumedArtifactIds
+    // feeds consumption-based sibling accounting (acceptance criterion 9);
+    // any error is a hard Phase 2.5 validation failure (validateSpineV2 below),
+    // never silently accepted.
+    const siblingTokens = extractSiblingProvenance(expandedSpine)
+    const provenance = validateSiblingProvenance({ tokens: siblingTokens, manifest: sourceInputs.sibling.manifest })
+    const sourceAccounting = deriveSourceAccounting({
+      ...sourceInputs,
+      sibling: { ...sourceInputs.sibling, consumedArtifactIds: provenance.consumedArtifactIds },
+    })
     const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
-    validationContext = { featureType, capabilityEvidenceConsumed: capabilityEntry?.outcome === 'used', taxonomyAxisValues }
+    validationContext = {
+      featureType,
+      capabilityEvidenceConsumed: capabilityEntry?.outcome === 'used',
+      taxonomyAxisValues,
+      siblingProvenanceErrors: provenance.errors,
+    }
     if (freshAuthoring) {
       finalizedSpine = { ...expandedSpine, spine_contract_version: SPINE_CONTRACT_VERSION, source_accounting: sourceAccounting }
     }
   }
-  await writeJsonAtomic(spinePath, finalizedSpine)
 
   const validation = validateSpineShape(finalizedSpine, validationContext)
   for (const warning of validation.warnings || []) console.warn(`[phase2.5] ${warning}`)
@@ -184,11 +227,21 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
 // degrade to loud V2_ERRORS_DEGRADED warnings, mirroring item 001's G4
 // refine-degrade design; v1 (pre-002) errors still hard-fail everywhere, and
 // the fresh-authoring path keeps the full hard-fail.
+//
+// I3 (adversarial review): sibling-provenance errors (`validation.hardErrors`)
+// are NEVER degraded, even when degradeV2 is true and there are zero v1
+// errors — spec §8 states "Unknown, rejected, failed, or stale-generation
+// references fail Phase 2.5 validation" unconditionally, with no refine-
+// re-entry carve-out. Only the softer taxonomy/source_accounting/parity-
+// staleness bucket (v2Errors minus hardErrors) may still degrade to a
+// warning on a finalized re-entry.
 function enforceSpineValidation(validation, { degradeV2, spinePath, featureId }) {
   if (validation.ok) return
   const v2Errors = validation.v2Errors || []
+  const hardErrors = validation.hardErrors || []
   const v1Errors = validation.errors.filter((e) => !v2Errors.includes(e))
-  if (degradeV2 && v1Errors.length === 0) {
+  const canDegrade = degradeV2 && v1Errors.length === 0 && hardErrors.length === 0
+  if (canDegrade) {
     for (const err of v2Errors) console.warn(`[phase2.5] V2_ERRORS_DEGRADED (finalized re-entry): ${err}`)
     return
   }
@@ -238,20 +291,25 @@ async function loadExistingSpineOrThrow(spinePath, featureId) {
 // The additive `v2Errors` field (fix round 2, Finding 1) lists the subset of
 // `errors` contributed by the v2 checks, so callers with a degrade policy
 // (finalized re-entry) can tell them apart from the always-hard v1 errors.
+// The additive `hardErrors` field (I3, adversarial review) further narrows
+// `v2Errors` to the sibling-provenance subset, which enforceSpineValidation
+// below must never degrade to a warning regardless of the degrade policy.
 export function validateSpineShape(spine, context = {}) {
-  if (!spine || typeof spine !== 'object') return { ok: false, errors: ['spine is not an object'], warnings: [], v2Errors: [] }
+  if (!spine || typeof spine !== 'object') return { ok: false, errors: ['spine is not an object'], warnings: [], v2Errors: [], hardErrors: [] }
   const errors = [...validateSpineV1(spine)]
   const warnings = []
   const v2Errors = []
+  const hardErrors = []
   if ((Number(spine.spine_contract_version) || 0) >= SPINE_CONTRACT_VERSION) {
     const v2 = validateSpineV2(spine, context)
     v2Errors.push(...v2.errors)
     errors.push(...v2.errors)
     warnings.push(...v2.warnings)
+    hardErrors.push(...v2.hardErrors)
   } else {
     warnings.push('SPINE_CONTRACT_PRE_002: no spine_contract_version stamp; v2 completeness/source/parity checks skipped (grandfathered)')
   }
-  return { ok: errors.length === 0, errors, warnings, v2Errors }
+  return { ok: errors.length === 0, errors, warnings, v2Errors, hardErrors }
 }
 
 // The pre-002 (v1) structural checks — dispositions kebab-case per

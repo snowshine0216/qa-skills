@@ -327,7 +327,7 @@
       <text x="510" y="472" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 1 · Evidence Gathering</text>
       <text x="510" y="490" fill="#94a3b8" font-size="9" text-anchor="middle">spawn source-family agents (parallel)</text>
       <text x="510" y="504" fill="#94a3b8" font-size="9" text-anchor="middle">Promise.all() via SPAWN_MANIFEST</text>
-      <text x="510" y="518" fill="#94a3b8" font-size="9" text-anchor="middle">writes context/*.md per source</text>
+      <text x="510" y="518" fill="#94a3b8" font-size="9" text-anchor="middle">writes context/*.md · normalize+retrieve siblings (deterministic)</text>
 
       <!-- Phase 2 -->
       <rect x="360" y="580" width="300" height="80" rx="6" fill="#0f172a"/>
@@ -341,10 +341,10 @@
       <rect x="360" y="710" width="300" height="80" rx="6" fill="#0f172a"/>
       <rect x="360" y="710" width="300" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
       <text x="510" y="730" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 2.5 · Coverage Spine Resolver</text>
-      <text x="510" y="746" fill="#94a3b8" font-size="9" text-anchor="middle">dims: matrix → sibling QA plans → taxonomy</text>
+      <text x="510" y="746" fill="#94a3b8" font-size="9" text-anchor="middle">dims: matrix → sibling QA plans (manifest-selected only) → taxonomy</text>
       <text x="510" y="760" fill="#94a3b8" font-size="9" text-anchor="middle">⚑ qa-spine-resolver → coverage_spine.json</text>
-      <text x="510" y="774" fill="#94a3b8" font-size="9" text-anchor="middle">validateSpineShape · dispositions need reasons</text>
-      <text x="510" y="786" fill="#64748b" font-size="8" text-anchor="middle">operator_overrides {added, excluded} merged forward on regen</text>
+      <text x="510" y="774" fill="#94a3b8" font-size="9" text-anchor="middle">validateSpineShape · sibling provenance tokens validated</text>
+      <text x="510" y="786" fill="#64748b" font-size="8" text-anchor="middle">operator_overrides {added, excluded} merged forward · digest gate on re-entry</text>
 
       <!-- Phase 3 -->
       <rect x="360" y="840" width="300" height="80" rx="6" fill="#0f172a"/>
@@ -436,7 +436,7 @@
       <text x="1235" y="379" fill="#64748b" font-size="8" text-anchor="middle">/email_only wall = NOT authenticated (never /login)</text>
 
       <!-- Source-family cluster -->
-      <rect x="1020" y="435" width="430" height="200" rx="12" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="6,4"/>
+      <rect x="1020" y="435" width="430" height="260" rx="12" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="6,4"/>
       <text x="1235" y="428" fill="#34d399" font-size="10" font-weight="600" text-anchor="middle">SOURCE-FAMILY SUBAGENTS · Phase 1 (parallel)</text>
 
       <rect x="1040" y="445" width="390" height="30" rx="6" fill="#0f172a"/>
@@ -455,12 +455,22 @@
       <rect x="1040" y="595" width="390" height="30" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
       <text x="1235" y="614" fill="white" font-size="11" font-weight="600" text-anchor="middle">figma/ux-source-family · screens + browser evidence</text>
 
+      <!-- Sibling-plan retrieval (NEW · deterministic, no LLM) -->
+      <rect x="1040" y="637" width="390" height="24" rx="5" fill="#0f172a"/>
+      <rect x="1040" y="637" width="390" height="24" rx="5" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="1235" y="653" fill="white" font-size="9.5" font-weight="600" text-anchor="middle">sibling-plan retrieval · rank + current-key EXCLUDED (deterministic)</text>
+
+      <rect x="1040" y="665" width="390" height="24" rx="5" fill="#0f172a"/>
+      <rect x="1040" y="665" width="390" height="24" rx="5" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="1235" y="681" fill="white" font-size="9.5" font-weight="600" text-anchor="middle">hydrate page MD + XMind → generation manifest _fetch.json</text>
+
       <!-- Phase 2.5: qa-spine-resolver + registry -->
-      <rect x="1040" y="700" width="390" height="52" rx="6" fill="#0f172a"/>
-      <rect x="1040" y="700" width="390" height="52" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <rect x="1040" y="700" width="390" height="66" rx="6" fill="#0f172a"/>
+      <rect x="1040" y="700" width="390" height="66" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
       <text x="1235" y="718" fill="white" font-size="11" font-weight="600" text-anchor="middle">⚑ qa-spine-resolver</text>
       <text x="1235" y="732" fill="#94a3b8" font-size="9" text-anchor="middle">selects Surface coordinates verbatim from registry</text>
       <text x="1235" y="744" fill="#94a3b8" font-size="9" text-anchor="middle">→ coverage_spine.json (per-value dims + interactions)</text>
+      <text x="1235" y="758" fill="#fb7185" font-size="8.5" text-anchor="middle">reads only _fetch.json-selected siblings · cites sibling:&lt;id&gt;#… tokens</text>
 
       <rect x="1040" y="808" width="390" height="42" rx="6" fill="#0f172a"/>
       <rect x="1040" y="808" width="390" height="42" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
@@ -592,7 +602,7 @@
     <div class="card">
       <div class="card-header"><div class="card-dot rose"></div><h3>Dedicated Subagents</h3></div>
       <ul>
-        <li>• <strong>qa-spine-resolver</strong> — P2.5 (+ <code>--refine</code> re-resolve); mines dimensions in priority order — legacy capability matrix → <strong>sibling QA plans</strong> (Confluence <code>0_Feature</code> index, mined for recurring dimensions) → interrogation-taxonomy backstop; selects Surface coordinates verbatim from <code>surface-coordinates.md</code>; emits <code>coverage_spine.json</code></li>
+        <li>• <strong>qa-spine-resolver</strong> — P2.5 (+ <code>--refine</code> re-resolve); mines dimensions in priority order — legacy capability matrix → <strong>sibling QA plans</strong> (deterministically ranked + current-key-excluded pages from the Confluence <code>0_Feature</code> index, reading <em>only</em> the Phase-1 manifest's selected page/XMind artifacts — never a raw directory glob) → interrogation-taxonomy backstop; selects Surface coordinates verbatim from <code>surface-coordinates.md</code>; emits <code>coverage_spine.json</code> citing <code>sibling:&lt;page-id&gt;#…</code> provenance tokens, validated before <code>source_accounting.sibling_plans</code> can read <code>used</code></li>
         <li>• <strong>qa-xf-auditor</strong> — P4.5; audits projected XF reservoir; emits verdicts + appendsToDraft</li>
         <li>• <strong>qa-reviewer</strong> — P5a &amp; P5b; report-only; writes delta + audit notes</li>
         <li>• <strong>qa-refactor</strong> — P5a &amp; P5b; edit-only; applies rewrite requests</li>
@@ -608,7 +618,7 @@
       <ul>
         <li>• <strong>P0</strong> — reindex catalog + <strong>promote</strong> drafts (novel→reviewed in place; mergeable→LLM fuse into reviewed base) <em>before</em> wiki retrieval; orchestrator-bridge only</li>
         <li>• <strong>P0.5</strong> — Figma preflight gate (only with <code>--figma-url</code>): authenticated → pass · <code>--allow-provisional-ux</code> → PROVISIONAL · else <strong>HALT exit 3</strong>; operator logs in and <code>--resume</code>s</li>
-        <li>• <strong>P2.5</strong> — feature-type routing <strong>T0</strong> operator → <strong>T1</strong> parity-map → <strong>T2</strong> typed Jira link → <strong>T3</strong> keyword (seeds default only, never auto-decides); dimensions sourced capability-matrix → <strong>sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merged forward on every regen</li>
+        <li>• <strong>P2.5</strong> — feature-type routing <strong>T0</strong> operator → <strong>T1</strong> parity-map → <strong>T2</strong> typed Jira link → <strong>T3</strong> keyword (seeds default only, never auto-decides); dimensions sourced capability-matrix → <strong>sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merged forward on every regen; on re-entry, the current sibling manifest digest is compared against the persisted spine — matching → reuse, changed → dispatch to a UUID-scoped <code>coverage_spine_resolution_attempts/</code> file (never <code>coverage_spine.json</code> directly) and only swap in after provenance validates, malformed manifest → fail before dispatch (spine untouched)</li>
         <li>• <strong>P3</strong> — ledger seeded from spine rows; every wiki article dispositioned in <strong>## Prior Knowledge Applied</strong> (validator-gated); then <strong>priority budget</strong> → task.priority_budget</li>
         <li>• <strong>P4a / P4b</strong> — single-pass write; <em>no</em> reviewer; deterministic validators only; Applies-to selected from spine <code>platform_matrix</code>; budget directive "aim ≤ N"</li>
         <li>• <strong>P4.5</strong> — retrieves XF reservoir (catalog already fresh from P0), then <strong>mergeXfInjections</strong> creates next draft round</li>
@@ -729,6 +739,128 @@
       <li style="color:#94a3b8; font-size:11px; line-height:1.9;">• <strong style="color:#cbd5e1;">Phase 4.5 XF reservoir (structural)</strong> — cross_functional patterns are retrieved, projected, audited by <code>qa-xf-auditor</code>, and APPLIED verdicts are <em>physically merged</em> into the markdown (scenarios into canonical sections, cross-cut bullets, a <code>## Cross-Functional Coverage Audit</code> table). XF articles are deliberately consumed as <code>draft</code> and are never promoted.</li>
       <li style="color:#94a3b8; font-size:11px; line-height:1.9;">• <strong style="color:#cbd5e1;">Draft lineage → promotion</strong> — 4a → 4b → 4.5 → 5a → 5b → 6 → Phase 7 promotes the latest draft to <code>qa_plan_final.md</code>. Domain/operational drafts that P7 compiles are folded into the reviewed base by the next run's P0 promotion (or the standalone <code>run.sh promote</code>).</li>
     </ul>
+  </div>
+
+  <div class="diagram-card" style="margin-top:16px;">
+    <div class="card-header">
+      <div class="card-dot rose"></div>
+      <h3>Sibling-plan retrieval &amp; XMind ingestion pipeline
+        <span style="color:#22d3ee; font-size:9px; border:1px solid #22d3ee; border-radius:4px; padding:1px 5px; margin-left:8px; vertical-align:middle;">NEW · deterministic, no LLM ranking</span>
+      </h3>
+    </div>
+    <p style="color:#94a3b8; font-size:10px; line-height:1.7; margin:6px 0 12px;">
+      Runs inside <strong style="color:#cbd5e1;">Phase 1</strong> (no remote calls happen in Phase 2.5). Replaces the old
+      <code>includes(anyTerm)</code> filter — which let generic corpus words like "report"/"library"/"grid" dominate the cap —
+      with deterministic two-stage ranking, real page + XMind hydration, and a provenance-checked manifest that Phase 2.5
+      reads instead of globbing a directory.
+    </p>
+    <svg viewBox="0 0 1200 400" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto;">
+      <!-- row 1 arrows (Phase 1, deterministic) -->
+      <line x1="206" y1="62" x2="236" y2="62" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="446" y1="62" x2="476" y2="62" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="686" y1="62" x2="716" y2="62" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="906" y1="62" x2="936" y2="62" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+      <!-- B1: Jira artifacts -->
+      <rect x="16" y="30" width="190" height="64" rx="6" fill="#0f172a"/>
+      <rect x="16" y="30" width="190" height="64" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="111" y="50" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">Jira artifacts</text>
+      <text x="111" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">jira_issue + jira_related_issues .md</text>
+      <text x="111" y="78" fill="#64748b" font-size="7.5" text-anchor="middle">handles 3 real heading variants</text>
+
+      <!-- B2: normalizeSiblingMetadata -->
+      <rect x="236" y="30" width="210" height="64" rx="6" fill="#0f172a"/>
+      <rect x="236" y="30" width="210" height="64" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="341" y="50" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">normalizeSiblingMetadata</text>
+      <text x="341" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">task.json backfill (summary/labels/components)</text>
+      <text x="341" y="78" fill="#64748b" font-size="7.5" text-anchor="middle">field provenance: origin + hash</text>
+
+      <!-- B3: discover + rank -->
+      <rect x="476" y="30" width="210" height="64" rx="6" fill="#0f172a"/>
+      <rect x="476" y="30" width="210" height="64" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="581" y="50" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">discover ∪ rank (stage1)</text>
+      <text x="581" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">CQL search ∪ bounded folder catalog</text>
+      <text x="581" y="78" fill="#fb7185" font-size="7.5" text-anchor="middle">current key EXCLUDED · generic=0</text>
+
+      <!-- B4: hydrate + xmind -->
+      <rect x="716" y="30" width="190" height="64" rx="6" fill="#0f172a"/>
+      <rect x="716" y="30" width="190" height="64" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="811" y="50" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">hydrate + convert XMind</text>
+      <text x="811" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">page MD + convertXMindToMarkdown</text>
+      <text x="811" y="78" fill="#64748b" font-size="7.5" text-anchor="middle">worker · 15s deadline · rerank ≤5</text>
+
+      <!-- B5: generation manifest -->
+      <rect x="936" y="30" width="210" height="64" rx="6" fill="#0f172a"/>
+      <rect x="936" y="30" width="210" height="64" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="1041" y="50" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">generation manifest</text>
+      <text x="1041" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">_fetch.json (schema v2) · atomic publish</text>
+      <text x="1041" y="78" fill="#64748b" font-size="7.5" text-anchor="middle">old generations ignored safely</text>
+
+      <!-- elbow row1 → row2 -->
+      <line x1="1041" y1="94" x2="1041" y2="112" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="1041" y1="112" x2="215" y2="112" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="215" y1="112" x2="215" y2="140" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <text x="628" y="106" fill="#64748b" font-size="8" text-anchor="middle">Phase 1 ends here — Phase 2.5 performs NO remote retrieval</text>
+
+      <!-- row 2 arrows (Phase 2.5, consumption + provenance) -->
+      <line x1="330" y1="176" x2="360" y2="176" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="590" y1="176" x2="620" y2="176" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      <line x1="850" y1="176" x2="880" y2="176" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+      <!-- C1: Phase 2.5 prompt -->
+      <rect x="100" y="140" width="230" height="72" rx="6" fill="#0f172a"/>
+      <rect x="100" y="140" width="230" height="72" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="215" y="160" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">Phase 2.5 resolver prompt</text>
+      <text x="215" y="174" fill="#94a3b8" font-size="8.5" text-anchor="middle">names _fetch.json + lists ONLY</text>
+      <text x="215" y="187" fill="#94a3b8" font-size="8.5" text-anchor="middle">selected artifact paths (no glob)</text>
+      <text x="215" y="200" fill="#64748b" font-size="7.5" text-anchor="middle">untrusted-evidence warning</text>
+
+      <!-- C2: qa-spine-resolver cites tokens -->
+      <rect x="360" y="140" width="230" height="72" rx="6" fill="#0f172a"/>
+      <rect x="360" y="140" width="230" height="72" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="475" y="160" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">⚑ qa-spine-resolver</text>
+      <text x="475" y="174" fill="#94a3b8" font-size="8.5" text-anchor="middle">cites sibling:&lt;page-id&gt;#page or</text>
+      <text x="475" y="187" fill="#94a3b8" font-size="8.5" text-anchor="middle">#attachment:&lt;id&gt;@v&lt;n&gt; token</text>
+      <text x="475" y="200" fill="#64748b" font-size="7.5" text-anchor="middle">injects digest + ranker_version</text>
+
+      <!-- C3: provenance validation -->
+      <rect x="620" y="140" width="230" height="72" rx="6" fill="#0f172a"/>
+      <rect x="620" y="140" width="230" height="72" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+      <text x="735" y="160" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">provenance validation</text>
+      <text x="735" y="174" fill="#94a3b8" font-size="8.5" text-anchor="middle">extractSiblingProvenance →</text>
+      <text x="735" y="187" fill="#94a3b8" font-size="8.5" text-anchor="middle">validateSiblingProvenance</text>
+      <text x="735" y="200" fill="#fb7185" font-size="7.5" text-anchor="middle">unknown/stale refs → FAIL</text>
+
+      <!-- C4: source_accounting -->
+      <rect x="880" y="140" width="230" height="72" rx="6" fill="#0f172a"/>
+      <rect x="880" y="140" width="230" height="72" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+      <text x="995" y="160" fill="white" font-size="10.5" font-weight="600" text-anchor="middle">source_accounting.sibling_plans</text>
+      <text x="995" y="174" fill="#94a3b8" font-size="8.5" text-anchor="middle">used ⇔ ≥1 surviving token</text>
+      <text x="995" y="187" fill="#94a3b8" font-size="8.5" text-anchor="middle">resolves to selected artifact</text>
+      <text x="995" y="200" fill="#64748b" font-size="7.5" text-anchor="middle">else empty / unreachable / not-applicable</text>
+
+      <!-- Panel 1: failure & freshness paths -->
+      <rect x="16" y="240" width="560" height="132" rx="6" fill="#0f172a"/>
+      <rect x="16" y="240" width="560" height="132" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="296" y="258" fill="white" font-size="11" font-weight="600" text-anchor="middle">Failure &amp; freshness paths</text>
+      <text x="32" y="276" fill="#94a3b8" font-size="8.5" text-anchor="start">• insufficient metadata (no phrase/distinctive token) → empty, NO generic sweep</text>
+      <text x="32" y="292" fill="#94a3b8" font-size="8.5" text-anchor="start">• malformed current manifest → FAIL before dispatch, existing spine preserved</text>
+      <text x="32" y="308" fill="#94a3b8" font-size="8.5" text-anchor="start">• digest mismatch → dispatch to coverage_spine_resolution_attempts/ (never the spine directly)</text>
+      <text x="32" y="324" fill="#94a3b8" font-size="8.5" text-anchor="start">• invalid attempt → renamed &lt;attempt-id&gt;.invalid.json + errors recorded; redispatch mints a new id</text>
+      <text x="32" y="340" fill="#94a3b8" font-size="8.5" text-anchor="start">• FQPO_FORCE_SIBLING_FETCH=1 → new generation; force refresh can never expose stale Markdown</text>
+      <text x="32" y="356" fill="#64748b" font-size="8" text-anchor="start">• a page whose OWN key equals the current Jira key is excluded; mentions elsewhere are NOT excluded</text>
+
+      <!-- Panel 2: offline evaluation gate -->
+      <rect x="624" y="240" width="560" height="132" rx="6" fill="#0f172a"/>
+      <rect x="624" y="240" width="560" height="132" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="904" y="258" fill="white" font-size="11" font-weight="600" text-anchor="middle">Offline evaluation gate</text>
+      <text x="640" y="276" fill="#94a3b8" font-size="8.5" text-anchor="start">• benchmarks/sibling-retrieval/{catalog,cases}.json — frozen, deterministic, no network</text>
+      <text x="640" y="292" fill="#94a3b8" font-size="8.5" text-anchor="start">• npm run eval:sibling-retrieval — 9 shipping gates, exits non-zero on failure</text>
+      <text x="640" y="308" fill="#94a3b8" font-size="8.5" text-anchor="start">• Recall@5 = 100% · NDCG@5 ≥ 0.85 · Precision@5 ≥ 0.60 · current-key exclusion = 100%</text>
+      <text x="640" y="324" fill="#94a3b8" font-size="8.5" text-anchor="start">• 0 generic-sweep cases · 0 no-result cases filled · XMind discovery/conversion = 100%</text>
+      <text x="640" y="340" fill="#94a3b8" font-size="8.5" text-anchor="start">• 0 stale-after-refresh · 0 invalid-provenance-credited-as-consumed</text>
+      <text x="640" y="356" fill="#64748b" font-size="8" text-anchor="start">• reports the legacy includes(anyTerm) baseline on the same cases for direct comparison</text>
+    </svg>
   </div>
 
   <div class="diagram-card" style="margin-top:16px;">

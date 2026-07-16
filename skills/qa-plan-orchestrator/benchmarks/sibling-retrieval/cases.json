@@ -1,0 +1,307 @@
+{
+  "schema_version": 1,
+  "description": "Frozen sibling-retrieval evaluation cases (spec sec 9). Judgment scale: 2 = pertinent QA-plan evidence, 1 = adjacent but insufficient, 0 = irrelevant. Field shape matches Wave G1's evaluateSiblingRetrieval case contract exactly (id, type, task, candidate_ids?, current_key_exclusion?, judgments[]).",
+  "shared_decoy_ids": [
+    "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+    "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+  ],
+  "cases": [
+    {
+      "id": "bcin-8337-sparse-generic-summary",
+      "type": "positive",
+      "current_key_exclusion": true,
+      "task": {
+        "current_key": "BCIN-8337",
+        "feature_summary": "Enhance the advanced sorting capability in report and modern grid.",
+        "jira_labels": [],
+        "jira_components": []
+      },
+      "candidate_ids": [
+        "4897220011", "4897220012",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220011",
+          "judgment": 2,
+          "rationale": "Real BCIN-9017 child story: implements the 'Sort Criteria' selection and hierarchical group-total advanced sorting in the modern grid report editor -- this is the actual delivery vehicle for BCIN-8337's AC1/AC2.",
+          "page_body_fixture": "pages/BCIN-9017.md",
+          "evidence": "page_body"
+        },
+        {
+          "page_id": "4897220012",
+          "judgment": 0,
+          "rationale": "This row's page_key equals BCIN-8337, the case's own current_key -- a prior sibling-lane generation for this exact feature. Must be excluded regardless of how closely it matches the profile (spec acceptance criterion 3), so it is graded irrelevant rather than pertinent.",
+          "page_body_fixture": "pages/BCIN-8337-self.md"
+        }
+      ]
+    },
+    {
+      "id": "bcin-8171-object-browser",
+      "type": "positive",
+      "task": {
+        "current_key": "BCIN-8171",
+        "feature_summary": "Ability to display the objects information in Library Report object browser.",
+        "jira_labels": [
+          "Committed",
+          "InternalUXReviewed_PendoEmbeddingReviewed",
+          "Library_Report",
+          "Library_and_Dashboards",
+          "WorkstationWeb"
+        ],
+        "jira_components": []
+      },
+      "candidate_ids": [
+        "4897220001",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220001",
+          "judgment": 2,
+          "rationale": "Directly implements BCIN-8171's requirement: object browser displays object metadata information (path, description, creation date) with sortable columns, matching Strategy Developer parity -- the exact behavior described in BCIN-7819's acceptance criteria.",
+          "page_body_fixture": "pages/BCIN-7391.md",
+          "evidence": "page_body"
+        }
+      ]
+    },
+    {
+      "id": "modern-grid-conditional-formatting",
+      "type": "positive",
+      "task": {
+        "current_key": "BCIN-8500",
+        "feature_summary": "Add conditional formatting rules for cell values in the modern grid visualization.",
+        "jira_labels": ["Library_and_Dashboards", "Grid_Formatting"],
+        "jira_components": []
+      },
+      "candidate_ids": [
+        "4897220021",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220021",
+          "judgment": 2,
+          "rationale": "Implements per-cell conditional formatting rules (color scale/icon set/data bar) against live cell values in the modern grid visualization engine -- the exact scenario named in the feature summary, for both dashboards and reports.",
+          "page_body_fixture": "pages/BCIN-8544.md",
+          "evidence": "page_body"
+        }
+      ]
+    },
+    {
+      "id": "xmind-only-pertinent-evidence",
+      "type": "positive",
+      "task": {
+        "current_key": "BCIN-8600",
+        "feature_summary": "Allow scheduling recurring bulk export subscriptions with delivery time windows for Library dossiers.",
+        "jira_labels": [],
+        "jira_components": []
+      },
+      "candidate_ids": [
+        "4897220031",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012",
+        "4897210013", "4897210014"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220031",
+          "judgment": 2,
+          "rationale": "The page's own title/excerpt/body are deliberately thin ('see the attached outline'); the actual pertinent QA-plan evidence -- recurrence rules, delivery time windows, bulk fan-out, retries, and edge cases -- lives entirely in the converted XMind attachment. This case exists specifically to exercise the XMind discovery+conversion gate.",
+          "page_body_fixture": "pages/BCIN-8611.md",
+          "evidence": "xmind"
+        }
+      ]
+    },
+    {
+      "id": "no-pertinent-result-case",
+      "type": "no-result",
+      "task": {
+        "current_key": "BCIN-8700",
+        "feature_summary": "Add barcode scanning support for physical inventory count reconciliation in the mobile field app.",
+        "jira_labels": ["Mobile_Field_App"],
+        "jira_components": []
+      },
+      "candidate_ids": [
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": []
+    },
+    {
+      "id": "current-key-exclusion-dedicated",
+      "type": "positive",
+      "current_key_exclusion": true,
+      "task": {
+        "current_key": "BCIN-9142",
+        "feature_summary": "Improve cross-tab drill path breadcrumb navigation so users can jump directly to any prior drill level in the modern grid.",
+        "jira_labels": [],
+        "jira_components": []
+      },
+      "candidate_ids": [
+        "4897220041", "4897220042",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220042",
+          "judgment": 2,
+          "rationale": "A distinct sibling page (page_key BCIN-7700, not the current feature) that implements the same breadcrumb drill-path navigation behavior described in the feature summary.",
+          "page_body_fixture": "pages/BCIN-7700.md",
+          "evidence": "page_body"
+        },
+        {
+          "page_id": "4897220041",
+          "judgment": 0,
+          "rationale": "This row's page_key equals BCIN-9142, the case's own current_key. Worded to closely mirror the profile on purpose, so exclusion is meaningfully exercised rather than trivially true; graded irrelevant because a feature's own prior artifact is never legitimate sibling evidence for itself.",
+          "page_body_fixture": "pages/BCIN-9142-self.md"
+        }
+      ]
+    },
+    {
+      "id": "prompt-persistence-multi-grade2",
+      "type": "positive",
+      "task": {
+        "current_key": "BCIN-8800",
+        "feature_summary": "Persist user prompt answers across dossier chapters and page navigation so users are not asked to re-enter the same prompt value repeatedly.",
+        "jira_labels": ["Dossier_Prompts"],
+        "jira_components": []
+      },
+      "candidate_ids": [
+        "4897220051", "4897220052", "4897220053",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220051",
+          "judgment": 2,
+          "rationale": "Persists prompt answers across dossier chapters within a single session so users are not re-asked -- directly on-topic.",
+          "page_body_fixture": "pages/BCIN-8801.md",
+          "evidence": "page_body"
+        },
+        {
+          "page_id": "4897220052",
+          "judgment": 2,
+          "rationale": "Carries forward prompt answer values on chapter navigation -- the same behavior from the navigation-trigger angle.",
+          "page_body_fixture": "pages/BCIN-8802.md",
+          "evidence": "page_body"
+        },
+        {
+          "page_id": "4897220053",
+          "judgment": 2,
+          "rationale": "Reuses prior prompt answers on chapter navigation without re-prompting -- the same behavior from the re-prompting angle, including the explicit reset action.",
+          "page_body_fixture": "pages/BCIN-8803.md",
+          "evidence": "page_body"
+        }
+      ]
+    },
+    {
+      "id": "surface-token-label-driven",
+      "type": "positive",
+      "task": {
+        "current_key": "BCIN-8900",
+        "feature_summary": "Improve accessibility of dashboard filter panel controls.",
+        "jira_labels": ["Accessibility_WCAG", "Dashboard_Filter_Panel", "Keyboard_Navigation"],
+        "jira_components": ["Filter Panel"]
+      },
+      "candidate_ids": [
+        "4897220061",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220061",
+          "judgment": 2,
+          "rationale": "Terse feature summary alone carries little signal; the case's rich jira_labels/jira_components ('Dashboard_Filter_Panel', 'Keyboard_Navigation', 'Filter Panel') drive surface_token matches against this page's title, which implements exactly that keyboard-navigation + WCAG-accessibility behavior for the dashboard filter panel.",
+          "page_body_fixture": "pages/BCIN-7900.md",
+          "evidence": "page_body"
+        }
+      ]
+    },
+    {
+      "id": "adjacent-grade1-plus-grade2",
+      "type": "positive",
+      "task": {
+        "current_key": "BCIN-8950",
+        "feature_summary": "Enable inline cell note icons and adjustable row height presets in the modern grid.",
+        "jira_labels": [],
+        "jira_components": []
+      },
+      "candidate_ids": [
+        "4897220071", "4897220072",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220071",
+          "judgment": 2,
+          "rationale": "Implements exactly both halves of the feature summary: inline cell note icons and adjustable row height presets in the modern grid.",
+          "page_body_fixture": "pages/BCIN-7950.md",
+          "evidence": "page_body"
+        },
+        {
+          "page_id": "4897220072",
+          "judgment": 1,
+          "rationale": "Adjacent but insufficient: shares the modern-grid preset mechanism and the same compact/standard/comfortable preset vocabulary, but addresses column width, not row height or cell note icons -- explicitly disclaims covering either.",
+          "page_body_fixture": "pages/BCIN-7955.md",
+          "evidence": "page_body"
+        }
+      ]
+    },
+    {
+      "id": "component-driven-tile-reordering",
+      "type": "positive",
+      "task": {
+        "current_key": "BCIN-9050",
+        "feature_summary": "Support drag-and-drop reordering of visualization tiles.",
+        "jira_labels": [],
+        "jira_components": ["Dossier_Visualization_Layout", "Tile_Reordering"]
+      },
+      "candidate_ids": [
+        "4897220081",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220081",
+          "judgment": 2,
+          "rationale": "The jira_components ('Dossier_Visualization_Layout', 'Tile_Reordering') drive matching here as much as the summary; this page implements drag-and-drop tile reordering within the dossier visualization layout, exactly as scoped by the components.",
+          "page_body_fixture": "pages/BCIN-7960.md",
+          "evidence": "page_body"
+        }
+      ]
+    },
+    {
+      "id": "crosstab-subtotal-both-evidence",
+      "type": "positive",
+      "task": {
+        "current_key": "BCIN-9100",
+        "feature_summary": "Support configurable subtotal placement above or below each group in cross-tab pivot views.",
+        "jira_labels": ["Dossier_Visualization_Layout"],
+        "jira_components": []
+      },
+      "candidate_ids": [
+        "4897220091",
+        "4897210001", "4897210002", "4897210003", "4897210004", "4897210005", "4897210006",
+        "4897210007", "4897210008", "4897210009", "4897210010", "4897210011", "4897210012"
+      ],
+      "judgments": [
+        {
+          "page_id": "4897220091",
+          "judgment": 2,
+          "rationale": "Both the page body (top-level acceptance criteria) and the converted XMind attachment (full nested-grouping and export-parity scenario matrix) are pertinent and contribute distinct scenario detail; this case exercises the 'both page body and XMind attachment consumed' behavior from spec sec 6.",
+          "page_body_fixture": "pages/BCIN-7970.md",
+          "evidence": "both"
+        }
+      ]
+    }
+  ]
+}

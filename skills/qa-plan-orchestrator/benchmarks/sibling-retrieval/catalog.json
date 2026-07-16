@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "description": "Frozen, synthetic-but-realistic 0_Feature Confluence snapshot for the sibling-retrieval offline benchmark (spec sec 9). Deterministic: no network, no live Confluence IDs. Titles/excerpts are authored to exercise the real ranker.mjs/rankerConfig.mjs scoring formulas, not to be human-readable summaries of a real space.",
+  "rows": [
+    {
+      "page_id": "4897210001",
+      "page_key": "BCIN-7050",
+      "title": "BCIN-7050 - Report Library Toolbar Icon Spacing and Alignment Polish",
+      "excerpt": "Adjusts toolbar icon spacing and alignment in the report library header bar; cosmetic polish only, no change to report content or grid data.",
+      "folder_title": "26.05",
+      "recency": 2605,
+      "page_body_fixture": "pages/BCIN-7050.md"
+    },
+    {
+      "page_id": "4897210002",
+      "page_key": "BCIN-7060",
+      "title": "BCIN-7060 - Grid Column Divider Width Resize for Report Viewer",
+      "excerpt": "Lets a report viewer manually resize the grid column divider to a custom width instead of relying on the fixed default column width.",
+      "folder_title": "26.04",
+      "recency": 2604,
+      "page_body_fixture": "pages/BCIN-7060.md"
+    },
+    {
+      "page_id": "4897210003",
+      "page_key": "BCIN-7070",
+      "title": "BCIN-7070 - Enhance Report Print Margin and Header Spacing",
+      "excerpt": "Adjusts print margin size and repositions the header text so a multi-line printed report paginates more cleanly.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-7070.md"
+    },
+    {
+      "page_id": "4897210004",
+      "page_key": "BCIN-7080",
+      "title": "BCIN-7080 - Modernize the Report Grid Loading Performance",
+      "excerpt": "Reduces how long the report grid takes to finish loading its first screen of rows; a pure performance change with no visual difference.",
+      "folder_title": "26.03",
+      "recency": 2603,
+      "page_body_fixture": "pages/BCIN-7080.md"
+    },
+    {
+      "page_id": "4897210005",
+      "page_key": "BCIN-7090",
+      "title": "BCIN-7090 - Library Report Font Kerning Adjustments for Compact UI",
+      "excerpt": "Adjusts font kerning and letter spacing in report library headings for a more compact, refreshed-looking UI.",
+      "folder_title": "26.07",
+      "recency": 2607,
+      "page_body_fixture": "pages/BCIN-7090.md"
+    },
+    {
+      "page_id": "4897210006",
+      "page_key": "BCIN-7100",
+      "title": "BCIN-7100 - General Enhancements to Report Library Display Options",
+      "excerpt": "Bundles several small display-option tweaks (icon set, corner radius, hover shading) into the report library's general settings screen.",
+      "folder_title": "26.05",
+      "recency": 2605,
+      "page_body_fixture": "pages/BCIN-7100.md"
+    },
+    {
+      "page_id": "4897210007",
+      "page_key": "BCIN-7110",
+      "title": "BCIN-7110 - Ability to Support Additional Report Library Themes",
+      "excerpt": "Adds two additional color themes (high-contrast and sepia) to the existing report library theme picker; no behavior change.",
+      "folder_title": "26.04",
+      "recency": 2604,
+      "page_body_fixture": "pages/BCIN-7110.md"
+    },
+    {
+      "page_id": "4897210008",
+      "page_key": "BCIN-7120",
+      "title": "BCIN-7120 - Object Display Enhancements in Library Report Feature Set",
+      "excerpt": "Bundles minor display-text and iconography enhancements across the library report feature set; wording and icon glyph updates only.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-7120.md"
+    },
+    {
+      "page_id": "4897210009",
+      "page_key": "BCIN-7130",
+      "title": "BCIN-7130 - Report Grid Ability Enhancements for Library Access",
+      "excerpt": "Broadens which library report grid pages are reachable from the report library's own access shortcuts menu; a pure link-shortcut change.",
+      "folder_title": "26.03",
+      "recency": 2603,
+      "page_body_fixture": "pages/BCIN-7130.md"
+    },
+    {
+      "page_id": "4897210010",
+      "page_key": "BCIN-7140",
+      "title": "BCIN-7140 - Enhance the Library Report Object Display Feature",
+      "excerpt": "A pure copy-editing pass on the library report object display feature's on-screen help text; no behavior or visual change.",
+      "folder_title": "26.07",
+      "recency": 2607,
+      "page_body_fixture": "pages/BCIN-7140.md"
+    },
+    {
+      "page_id": "4897210011",
+      "page_key": "BCIN-7150",
+      "title": "BCIN-7150 - Report Library Feature Ability to Support Additional Grid Themes",
+      "excerpt": "Adds two more report library feature ability toggles (auto-refresh cadence, cache duration) alongside the existing grid theme options.",
+      "folder_title": "26.05",
+      "recency": 2605,
+      "page_body_fixture": "pages/BCIN-7150.md"
+    },
+    {
+      "page_id": "4897210012",
+      "page_key": "BCIN-7160",
+      "title": "BCIN-7160 - Library Grid Report Enhancement for Display Ability",
+      "excerpt": "Small library grid report enhancement improving the wording of the display-ability toggle's tooltip text.",
+      "folder_title": "26.04",
+      "recency": 2604,
+      "page_body_fixture": "pages/BCIN-7160.md"
+    },
+    {
+      "page_id": "4897210013",
+      "page_key": "BCIN-7170",
+      "title": "BCIN-7170 - Report Library Session Timeout Banner Wording Update",
+      "excerpt": "Rewords the session timeout warning banner shown in the report library before an idle logout; no behavior change to the timeout duration itself.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-7170.md"
+    },
+    {
+      "page_id": "4897210014",
+      "page_key": "BCIN-7180",
+      "title": "BCIN-7180 - Report Library Bookmark Icon Color Update",
+      "excerpt": "Changes the bookmark ribbon icon from blue to gray in the report library so it is less easily confused with the share icon; no other change.",
+      "folder_title": "26.05",
+      "recency": 2605,
+      "page_body_fixture": "pages/BCIN-7180.md"
+    },
+    {
+      "page_id": "4897220001",
+      "page_key": "BCIN-7391",
+      "title": "BCIN-7391 - Report Object Browser Displays Object Metadata Information With Sortable Columns",
+      "excerpt": "Adds object browser support so the report editor object browser displays object type, path, description, and creation date information with ascending and descending column sorting, matching Strategy Developer object browser parity for Library Report editor users.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-7391.md"
+    },
+    {
+      "page_id": "4897220011",
+      "page_key": "BCIN-9017",
+      "title": "BCIN-9017 - Advanced Sorting Capability for Metric Sort Criteria in Modern Grid Report Editor",
+      "excerpt": "Adds Sort Criteria selection so users can pick an attribute element combination in rows or columns, enabling hierarchical advanced sorting of metrics with group totals in the modern grid report editor, matching Developer sort behavior.",
+      "folder_title": "26.01",
+      "recency": 2601,
+      "page_body_fixture": "pages/BCIN-9017.md"
+    },
+    {
+      "page_id": "4897220012",
+      "page_key": "BCIN-8337",
+      "title": "BCIN-8337 - Enhance Advanced Sorting Capability in Report and Modern Grid (Prior Generation Draft)",
+      "excerpt": "Prior sibling-lane draft output for this exact feature; must never be fed back into a fresh plan for the same Jira key.",
+      "folder_title": "26.02",
+      "recency": 2602,
+      "page_body_fixture": "pages/BCIN-8337-self.md"
+    },
+    {
+      "page_id": "4897220021",
+      "page_key": "BCIN-8544",
+      "title": "BCIN-8544 - Conditional Formatting Rules for Cell Values in Modern Grid Visualization Engine",
+      "excerpt": "Introduces per-cell conditional formatting rules (color scales, icon sets, data bars) evaluated against live cell values, rendered directly in the modern grid visualization engine for dashboards and reports.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-8544.md"
+    },
+    {
+      "page_id": "4897220031",
+      "page_key": "BCIN-8611",
+      "title": "BCIN-8611 - Library Release Notes",
+      "excerpt": "A short internal note about this release. It mentions dossiers only in passing, and a few operational windows worth remembering; full detail is described separately in the attachment.",
+      "folder_title": "26.02",
+      "recency": 2602,
+      "page_body_fixture": "pages/BCIN-8611.md",
+      "attachments": [
+        {
+          "attachment_id": "att-8611-01",
+          "media_type": "application/vnd.xmind.workbook",
+          "xmind_binary_fixture": "attachments/bcin-8611-subscription-delivery-scheduling.xmind",
+          "xmind_markdown_fixture": "attachments/bcin-8611-subscription-delivery-scheduling.xmind.md"
+        }
+      ]
+    },
+    {
+      "page_id": "4897220041",
+      "page_key": "BCIN-9142",
+      "title": "BCIN-9142 - Cross-Tab Drill Path Breadcrumb Navigation Lets Users Jump to Any Prior Drill Level in Modern Grid (Prior Draft)",
+      "excerpt": "Prior sibling-lane draft for this exact feature; excluded from its own sibling retrieval regardless of textual similarity.",
+      "folder_title": "26.05",
+      "recency": 2605,
+      "page_body_fixture": "pages/BCIN-9142-self.md"
+    },
+    {
+      "page_id": "4897220042",
+      "page_key": "BCIN-7700",
+      "title": "BCIN-7700 - Cross-Tab Drill Path Breadcrumb Lets Users Jump to Any Prior Drill Level in Modern Grid",
+      "excerpt": "Adds a persistent breadcrumb trail above the cross-tab so users can click directly back to any prior drill level instead of drilling up one level at a time.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-7700.md"
+    },
+    {
+      "page_id": "4897220051",
+      "page_key": "BCIN-8801",
+      "title": "BCIN-8801 - Persist Prompt Answers Across Dossier Chapters During a Single Session",
+      "excerpt": "Prompt answers entered on one dossier chapter are held in session state and automatically reused on every other chapter of the same dossier, so users are not asked to re-enter the same prompt value again in that session.",
+      "folder_title": "26.05",
+      "recency": 2605,
+      "page_body_fixture": "pages/BCIN-8801.md"
+    },
+    {
+      "page_id": "4897220052",
+      "page_key": "BCIN-8802",
+      "title": "BCIN-8802 - Carry Forward Prompt Answer Values When Navigating Dossier Chapters",
+      "excerpt": "When a user navigates from one dossier chapter to another, previously entered prompt answer values carry forward automatically instead of resetting to the prompt default.",
+      "folder_title": "26.04",
+      "recency": 2604,
+      "page_body_fixture": "pages/BCIN-8802.md"
+    },
+    {
+      "page_id": "4897220053",
+      "page_key": "BCIN-8803",
+      "title": "BCIN-8803 - Dossier Chapter Navigation Reuses Prior Prompt Answers Without Re-Prompting",
+      "excerpt": "Switching dossier chapters reuses the prior prompt answers already supplied by the user instead of re-prompting for the same value on every chapter.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-8803.md"
+    },
+    {
+      "page_id": "4897220061",
+      "page_key": "BCIN-7900",
+      "title": "BCIN-7900 - Dashboard Filter Panel Adds Full Keyboard Navigation and WCAG Accessibility Labels",
+      "excerpt": "Filter panel controls (dropdowns, chip removal, apply/clear buttons) now expose ARIA labels and full keyboard navigation so screen-reader and keyboard-only users can operate dashboard filters without a mouse, closing a WCAG accessibility gap in the dashboard filter panel.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-7900.md"
+    },
+    {
+      "page_id": "4897220071",
+      "page_key": "BCIN-7950",
+      "title": "BCIN-7950 - Modern Grid Adds Inline Cell Note Icons With Adjustable Row Height Presets",
+      "excerpt": "Users can attach a small note icon inline within any cell of the modern grid; hovering reveals the note text. Row height now offers adjustable presets (compact, standard, comfortable) applied per grid instance.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-7950.md"
+    },
+    {
+      "page_id": "4897220072",
+      "page_key": "BCIN-7955",
+      "title": "BCIN-7955 - Modern Grid Column Width Presets for Compact and Comfortable Layouts",
+      "excerpt": "Adds column width presets (compact, standard, comfortable) to the modern grid alongside existing font-size controls; does not address row height or cell annotations.",
+      "folder_title": "26.05",
+      "recency": 2605,
+      "page_body_fixture": "pages/BCIN-7955.md"
+    },
+    {
+      "page_id": "4897220081",
+      "page_key": "BCIN-7960",
+      "title": "BCIN-7960 - Dossier Visualization Layout Supports Drag and Drop Tile Reordering",
+      "excerpt": "Visualization tiles within a dossier chapter can now be reordered via drag and drop; the dossier visualization layout persists the new tile order and reflows remaining tiles automatically.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-7960.md"
+    },
+    {
+      "page_id": "4897220091",
+      "page_key": "BCIN-7970",
+      "title": "BCIN-7970 - Cross-Tab Pivot Adds Configurable Subtotal Placement Above or Below Each Group",
+      "excerpt": "Each grouping level in a cross-tab pivot view can independently place its subtotal row above or below the group; row-axis and column-axis placement are configured separately, with grand-total placement unaffected.",
+      "folder_title": "26.06",
+      "recency": 2606,
+      "page_body_fixture": "pages/BCIN-7970.md",
+      "attachments": [
+        {
+          "attachment_id": "att-7970-01",
+          "media_type": "application/vnd.xmind.workbook",
+          "xmind_binary_fixture": "attachments/bcin-9100-crosstab-subtotal-placement.xmind",
+          "xmind_markdown_fixture": "attachments/bcin-9100-crosstab-subtotal-placement.xmind.md"
+        }
+      ]
+    }
+  ]
+}

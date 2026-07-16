@@ -268,6 +268,61 @@ After finalizing `qa_plan_final.md`, Phase 7 calls `injectKnowledge`. When the o
 Set `KNOWLEDGE_DIR` to an empty directory or delete the repo `knowledge/` directory.
 Retrieval falls through silently.
 
+## Sibling-Plan Retrieval & XMind Ingestion (Phase 1, deterministic)
+
+Phase 2.5 needs recurring coverage dimensions that Jira, design evidence, and the fixed
+interrogation taxonomy can miss — sibling QA plans for adjacent features often carry that
+evidence. Retrieval is entirely **deterministic, no LLM ranking** (`sibling-ranker-v1`), and
+runs inside Phase 1; Phase 2.5 performs no remote retrieval of its own.
+
+**Metadata recovery.** Before ranking, `normalizeSiblingMetadata` backfills `task.json`'s
+`feature_summary`/`jira_labels`/`jira_components` from `context/jira_issue_<KEY>.md` and
+`context/jira_related_issues_<KEY>.md` when Phase 0's direct-Jira enrichment left them empty
+— fixing the `filter: []` failure mode where a sparse Phase 0 silently starved retrieval. Every
+field's origin (`operator` | `direct-jira` | `legacy-task` | `jira-artifact`) is recorded in
+`task.json.sibling_retrieval_metadata`, and a stable `profile_hash` (RFC 8785 canonical JSON,
+SHA-256) identifies the derived retrieval profile.
+
+**Discovery and ranking.** Candidates come from a Confluence CQL search (`siteSearch ~
+"<phrase>"`, scoped to the `0_Feature` index) unioned with a bounded newest-12-month-folder
+catalog scan. A candidate page is excluded **only** when its own parsed Jira key equals the
+current feature's key — mentioning the current key inside another page's text does not
+exclude it. Ranking is two-stage (`stage1` on title/excerpt, `stage2` after hydration adds
+page-body/XMind overlap); generic corpus words (`ability`, `report`, `library`, `grid`, …)
+score zero and never satisfy eligibility, so a sparse/generic profile returns `empty` rather
+than filling the cap with noise.
+
+**Ingestion.** Every pertinent page keeps its Markdown body **and** every successfully
+converted `.xmind` attachment (via `@markxmind/markxmind-core`'s `parseXMindToXMindMarkFile`,
+run in a terminable worker with a 15s deadline). Archive safety limits (25 MB compressed / 100
+MB uncompressed / 2,000 entries / 8 path segments / 2 MB converted output) are enforced before
+conversion; a failed attachment is recorded but never discards another usable artifact from
+the same page.
+
+**Generation-scoped manifest.** Each fetch publishes an atomically-written
+`context/sibling_plans_<KEY>/_fetch.json` (schema v2) pointing at a UUID generation directory
+under `generations/<profile-hash>/<generation-id>/`. Stale generations are never exposed to the
+resolver, including after a forced refresh (`FQPO_FORCE_SIBLING_FETCH=1`).
+
+**Phase 2.5 consumption.** The resolver prompt names `_fetch.json` and enumerates only the
+manifest-selected artifact paths — it no longer says "read every `*.md`". The resolver cites
+sibling evidence with provenance tokens (`sibling:<page-id>#page`,
+`sibling:<page-id>#attachment:<attachment-id>@v<version>`) in the spine's `source`/`provenance`
+fields. On re-entry, the orchestrator compares the current manifest digest against the
+persisted spine digest (`decideSpineSiblingRefresh`): matching → reuse; changed → dispatch to a
+UUID-scoped `coverage_spine_resolution_attempts/<generation-id>/<attempt-id>.json` (never
+`coverage_spine.json` directly) and only swap it in after provenance validates; malformed
+manifest → fail before dispatch, existing spine preserved untouched. `source_accounting.sibling_plans`
+is `used` only when a surviving spine row cites a token that resolves to a selected artifact —
+never from mere manifest outcome.
+
+**Evaluation gate.** `benchmarks/sibling-retrieval/` is a frozen, network-independent corpus.
+`npm run eval:sibling-retrieval` enforces Recall@5 = 100%, NDCG@5 ≥ 0.85, Precision@5 ≥ 0.60,
+current-key exclusion = 100%, zero generic-sweep/no-result-filled/stale-cache/invalid-provenance
+cases, and 100% XMind discovery+conversion — and reports the legacy `includes(anyTerm)`
+baseline for comparison. A Vitest integration test runs the same evaluator so `npm test` also
+blocks regressions.
+
 ## Phase 4.5 XF Audit Defaults
 
 Phase 4.5 (cross-functional audit) runs by default for every QA plan run:

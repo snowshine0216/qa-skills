@@ -50,6 +50,33 @@ describe('readSpineContractInputs (I/O edge, RD-Q8 repo-relative pointers)', () 
     expect(sourceInputs.sibling.manifestError).toBeFalsy()
   })
 
+  // Task 16 (spec §8): readSpineContractInputs also exposes the current
+  // manifest's pure digest + selected-artifact absolute paths, for the
+  // digest gate (siblingSpineGate.mjs) and the resolver prompt builder.
+  it('exposes siblingManifestDigest + siblingSelectedArtifactPaths for a present manifest', async () => {
+    const runDir = seed('BCIN-CT5', {
+      schema_version: 2,
+      selected: [{ page_id: '111', title: 'A', artifact_ids: ['111#page'] }],
+      artifacts: [{ artifact_id: '111#page', kind: 'page-md', page_id: '111', status: 'usable', path: 'skills/qa-plan-orchestrator/output/x/111.page.md', byte_size: 1, sha256: 'a' }],
+    })
+    const out = await readSpineContractInputs({
+      featureId: 'BCIN-CT5', runDir, routing: {}, parityMapEntry: null, capabilityMatrixPaths: [], stanzas: [], dimensions: [],
+    })
+    expect(typeof out.siblingManifestDigest).toBe('string')
+    expect(out.siblingManifestDigest.length).toBeGreaterThan(0)
+    expect(out.siblingSelectedArtifactPaths).toHaveLength(1)
+    expect(out.siblingSelectedArtifactPaths[0].endsWith('skills/qa-plan-orchestrator/output/x/111.page.md')).toBe(true)
+  })
+
+  it('exposes null digest + empty selected paths when the manifest is absent', async () => {
+    const runDir = seed('BCIN-CT6', null)
+    const out = await readSpineContractInputs({
+      featureId: 'BCIN-CT6', runDir, routing: {}, parityMapEntry: null, capabilityMatrixPaths: [], stanzas: [], dimensions: [],
+    })
+    expect(out.siblingManifestDigest).toBeNull()
+    expect(out.siblingSelectedArtifactPaths).toEqual([])
+  })
+
   // Ship-blocked fix round 1, P1-D (hunter): deriveSiblingAccounting +
   // readJsonOrNull merged ENOENT and read/parse errors to the SAME null, so a
   // genuinely-lost sibling manifest (e.g. EACCES, EISDIR, corrupted JSON) was

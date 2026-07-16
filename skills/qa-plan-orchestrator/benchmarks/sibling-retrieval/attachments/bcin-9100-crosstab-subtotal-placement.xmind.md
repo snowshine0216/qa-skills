@@ -1,0 +1,12 @@
+Cross-Tab Pivot Subtotal Placement
+- Subtotal position options
+    - Above group: the subtotal row renders immediately above its group's first data row
+    - Below group: the subtotal row renders immediately after its group's last data row (existing default behavior)
+- Nested grouping behavior
+    - Each grouping level gets its own independent above/below placement setting
+    - Grand total placement is independent of per-level subtotal placement
+- Cross-tab specific behavior
+    - Row-axis subtotal placement and column-axis subtotal placement are configured independently
+    - Collapsing a group hides its subtotal row only when the subtotal is placed below the group; an above-placed subtotal remains visible as a preview row
+- Export and print parity
+    - PDF and Excel export preserve the configured subtotal placement exactly as rendered in the dossier chapter

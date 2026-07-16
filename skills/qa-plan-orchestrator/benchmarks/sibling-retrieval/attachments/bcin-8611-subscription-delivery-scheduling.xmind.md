@@ -1,0 +1,15 @@
+Recurring Bulk Export Subscription Delivery Scheduling
+- Scheduling window configuration
+    - Recurrence rule (daily, weekly, monthly) with a configurable start date
+    - Delivery time window: earliest-start and latest-start bounds in the recipient's locale timezone
+    - Blackout-date override so a holiday date skips that occurrence without disturbing the rest of the recurrence
+- Bulk export subscription fan-out
+    - A single scheduled bulk export subscription expands to one delivery job per recipient in the distribution list
+    - Recipient-specific prompt answers are substituted per job so each delivered export reflects that recipient's saved answers
+    - Failed deliveries retry inside the same delivery time window before rolling to the next scheduled occurrence
+- Delivery confirmation and audit
+    - Each delivery attempt is recorded with recipient, scheduled window, actual send time, and success/failure status
+    - Subscription owners can view delivery history and manually re-trigger a single missed delivery without re-running the whole bulk export subscription
+- Edge cases
+    - Recurrence rule change mid-cycle applies starting from the next scheduled occurrence, never retroactively
+    - Recipient added to the distribution list after the last run receives their first delivery on the next scheduled occurrence only

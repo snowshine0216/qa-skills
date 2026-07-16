@@ -1,8 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { resolve, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { runPhase2_5 } from '../lib/runPhase2_5.mjs'
+import { manifestDigest } from '../lib/sibling/manifest.mjs'
+
+const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const REPO_ROOT = resolve(SKILL_ROOT, '..', '..')
 
 function makeRunDir(base, featureId, task = {}) {
   const runDir = join(base, featureId)
@@ -404,5 +411,214 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
 
     expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
     expect(readSpine(runDir).spine_contract_version).toBeUndefined()
+  })
+})
+
+// Wave F2 (spec §8, plan Task 17) — the sibling-manifest digest gate,
+// attempt-scoped dispatch, and provenance-validated consumption accounting.
+// The manifest's generation_path must resolve under the REAL repo root
+// (runPhase2_5.mjs computes repoRoot via getSkillRoot(), not injectable), so
+// referenced artifact files live under the gitignored skills/qa-plan-orchestrator/output/
+// scratch tree rather than the test's own mkdtemp runDir.
+describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
+  let base
+  const scratchDirs = []
+  beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'p25-gate-')) })
+  afterEach(() => {
+    rmSync(base, { recursive: true, force: true })
+    while (scratchDirs.length > 0) rmSync(scratchDirs.pop(), { recursive: true, force: true })
+  })
+
+  function sha256(content) { return createHash('sha256').update(content).digest('hex') }
+
+  // Real files under a real repo-root-relative generation_path so
+  // validateSiblingManifest's fs.realpath + hash checks pass for real
+  // (spec §8's digest gate requires status 'ok', not 'legacy'/'absent').
+  async function seedRealManifest(featureId, runDir) {
+    const generationPathRel = `skills/qa-plan-orchestrator/output/.wave-f2-gate-test/${randomUUID()}`
+    const generationDirAbs = join(REPO_ROOT, generationPathRel)
+    scratchDirs.push(generationDirAbs)
+    await mkdir(generationDirAbs, { recursive: true })
+    const content = '# Sibling A\nBody text.\n'
+    const artifactPathRel = `${generationPathRel}/111.page.md`
+    await writeFile(join(REPO_ROOT, artifactPathRel), content, 'utf8')
+
+    const manifest = {
+      schema_version: 2,
+      generation_id: 'gen-1',
+      generation_path: generationPathRel,
+      created_at: '2026-07-15T00:00:00.000Z',
+      index_page_id: '4895441192',
+      outcome: 'used',
+      profile_hash: 'ph1',
+      ranker_version: 'sibling-ranker-v1',
+      ranker_config_hash: 'rch1',
+      degraded: false,
+      selected: [{ page_id: '111', title: 'Sibling A', stage1_score: 1, stage2_score: 1, score_reasons: [], artifact_ids: ['111#page'] }],
+      rejected: [],
+      artifacts: [{ artifact_id: '111#page', kind: 'page-md', page_id: '111', status: 'usable', path: artifactPathRel, byte_size: Buffer.byteLength(content), sha256: sha256(content), source_token: 'sibling:111#page' }],
+      failures: [],
+      count: 1,
+      usable_artifact_count: 1,
+    }
+    const manifestDir = join(runDir, 'context', `sibling_plans_${featureId}`)
+    mkdirSync(manifestDir, { recursive: true })
+    writeFileSync(join(manifestDir, '_fetch.json'), JSON.stringify(manifest))
+    return { manifest, digest: manifestDigest(manifest) }
+  }
+
+  it('(a) matching digest -> spine reused, no re-dispatch (completes normally)', async () => {
+    const featureId = 'BCIN-GATE-A'
+    const runDir = makeRunDir(base, featureId)
+    const { digest } = await seedRealManifest(featureId, runDir)
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      ...BASELINE_SPINE, feature_key: featureId, spine_contract_version: 2, sibling_manifest_digest: `sha256:${digest}`,
+    }))
+
+    await runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+
+    expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
+    expect(existsSync(join(runDir, 'coverage_spine_resolution_attempts'))).toBe(false)
+  })
+
+  it('(b) changed digest -> dispatches to an attempt file (not coverage_spine.json directly), old spine on disk untouched', async () => {
+    const featureId = 'BCIN-GATE-B'
+    const runDir = makeRunDir(base, featureId)
+    await seedRealManifest(featureId, runDir)
+    const originalSpine = { ...BASELINE_SPINE, feature_key: featureId, spine_contract_version: 2, sibling_manifest_digest: 'sha256:stale-digest' }
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(originalSpine))
+
+    // resolveBridge() (spawnAgents.mjs -> lib/spawn-bridge.mjs) reads
+    // process.env.SPAWN_BRIDGE directly, NOT the `env` object passed as
+    // runPhase2_5's 3rd arg (that one only carries FQPO_* phase flags) — the
+    // real process env must be overridden here so runSingleAgent takes the
+    // orchestrator (manifest-writing) path instead of actually spawning a CLI.
+    const previousBridge = process.env.SPAWN_BRIDGE
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    let caught
+    try {
+      await runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+    } catch (err) {
+      caught = err
+    } finally {
+      if (previousBridge === undefined) delete process.env.SPAWN_BRIDGE
+      else process.env.SPAWN_BRIDGE = previousBridge
+    }
+    expect(caught?.manifestPath).toBeTruthy()
+    const manifest = JSON.parse(readFileSync(caught.manifestPath, 'utf8'))
+    const outputFile = manifest.requests[0].openclaw.args.output_file
+    expect(outputFile).toContain(join(runDir, 'coverage_spine_resolution_attempts', 'gen-1'))
+    expect(outputFile).not.toBe(join(runDir, 'coverage_spine.json'))
+
+    // The last valid spine is untouched by the mere act of dispatching.
+    expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(originalSpine)
+  })
+
+  it('(c) spine citing an unknown sibling token -> Phase 2.5 validation fails, old spine preserved byte-for-byte', async () => {
+    const featureId = 'BCIN-GATE-C'
+    const runDir = makeRunDir(base, featureId)
+    // No sibling manifest at all -> grandfathered, no dispatch; the spine
+    // itself is what carries the bad token (the shared downstream provenance
+    // check must catch this regardless of the gate decision).
+    const badSpine = {
+      ...BASELINE_SPINE,
+      feature_key: featureId,
+      dimensions: [{ id: 'd1', values: ['a'], source: 'sibling:999999#page (an unknown sibling page)', status: 'confirmed' }],
+    }
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(badSpine))
+
+    await expect(runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' }))
+      .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*SPINE_SIBLING_PROVENANCE_INVALID/)
+
+    // Old spine preserved byte-for-byte — validation failure never writes.
+    expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(badSpine)
+  })
+
+  it('(d) manifest outcome "used" but the spine cites nothing -> source_accounting.sibling_plans is "empty" (acceptance criterion 9)', async () => {
+    const featureId = 'BCIN-GATE-D'
+    const runDir = makeRunDir(base, featureId)
+    const dir = join(runDir, 'context', `sibling_plans_${featureId}`)
+    mkdirSync(dir, { recursive: true })
+    // Legacy (pre-Wave-F2) v1-shaped manifest — outcome:'used' with a
+    // non-zero count, but the spine below cites no sibling token at all.
+    writeFileSync(join(dir, '_fetch.json'), JSON.stringify({ outcome: 'used', filter: [], selected: [{ page_id: '1' }], count: 3 }))
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ ...BASELINE_SPINE, feature_key: featureId }))
+
+    await runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+
+    const sib = readSpine(runDir).source_accounting.find((e) => e.source === 'sibling_plans')
+    expect(sib.outcome).toBe('empty')
+  })
+
+  it('(e) malformed manifest -> fails before dispatch, existing spine untouched', async () => {
+    const featureId = 'BCIN-GATE-E'
+    const runDir = makeRunDir(base, featureId)
+    const dir = join(runDir, 'context', `sibling_plans_${featureId}`)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, '_fetch.json'), '{ not valid json')
+    const originalSpine = { ...BASELINE_SPINE, feature_key: featureId, spine_contract_version: 2, sibling_manifest_digest: 'sha256:whatever' }
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(originalSpine))
+
+    await expect(runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' }))
+      .rejects.toThrow(/PHASE_2_5_SIBLING_MANIFEST_MALFORMED/)
+
+    expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(originalSpine)
+  })
+
+  // I3 (adversarial review): test (c) above already proves the sibling-
+  // provenance hard-fail on a FRESH-authoring re-entry (wasFinalized=false).
+  // The gap this closes is the wasFinalized && rerunRequested (degradeV2)
+  // combination — before the fix, since this spine has zero v1 (pre-002)
+  // errors and the ONLY v2 error is the sibling-provenance one, the old
+  // enforceSpineValidation would fold it into the generic v2Errors bucket and
+  // degrade it to a loud warning (writing the bad spine to disk) instead of
+  // hard-failing. Spec §8 states the fail rule unconditionally, with no
+  // refine-re-entry carve-out.
+  it('(f) sibling provenance error on a finalized re-entry (wasFinalized && rerunRequested) still HARD-FAILS -- never degrades to a warning', async () => {
+    const featureId = 'BCIN-GATE-F'
+    const runDir = makeRunDir(base, featureId, {
+      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
+      feature_type: 'enhancement', legacy_reference: null, type_unconfirmed: false,
+    })
+    // No sibling manifest at all -> the referenced token is unresolvable
+    // against the current manifest state ("unknown-or-stale-generation").
+    const TEN_VALUES = ['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML']
+    const badSpine = {
+      feature_key: featureId,
+      spine_contract_version: 2,
+      dimensions: [
+        { id: 'metric-data-type', values: TEN_VALUES, source: 'kb:x', status: 'confirmed' },
+        { id: 'bad-sibling-dim', values: ['x'], source: 'sibling:999999#page (an unknown sibling page)', status: 'confirmed' },
+      ],
+      platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+      taxonomy_dispositions: [
+        { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'structure-permutation', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'render-mode', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
+      ],
+      source_accounting: [
+        { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map.json', reason: 'no capability_matrix slug' },
+        { source: 'sibling_plans', outcome: 'not-applicable', evidence: 'output/x/context/sibling_plans_X/_fetch.json', reason: 'phase-1 sibling fetch produced no manifest' },
+        { source: 'taxonomy_backstop', outcome: 'used', evidence: 'skills/qa-plan-orchestrator/references/interrogation-taxonomy.md' },
+      ],
+    }
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(badSpine))
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await expect(runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'enhancement in reporting' }))
+        .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*SPINE_SIBLING_PROVENANCE_INVALID/)
+    } finally {
+      warnSpy.mockRestore()
+    }
+
+    // The hard sibling-provenance bucket must never be swept into a
+    // V2_ERRORS_DEGRADED warning, unlike the softer taxonomy/parity bucket.
+    const degraded = warnSpy.mock.calls.map(([m]) => String(m)).filter((m) => m.includes('V2_ERRORS_DEGRADED'))
+    expect(degraded.some((m) => /SPINE_SIBLING_PROVENANCE_INVALID/.test(m))).toBe(false)
+
+    // Old spine preserved byte-for-byte -- the bad spine was never written.
+    expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(badSpine)
   })
 })

@@ -222,7 +222,9 @@ describe('spineCompletenessContract — deriveSourceAccounting (criterion 7, all
     const rel = 'output/x/context/sibling_plans_K/_fetch.json'
     const abs = deriveSourceAccounting({ sibling: { manifest: null, manifestPath: rel }, capability: { slug: null, resolvedPath: null, expectedPath: 'p', dimensions: [], stanzas: [] }, taxonomy: taxonomyUsed })
       .find((e) => e.source === 'sibling_plans')
-    expect(abs).toEqual({ source: 'sibling_plans', outcome: 'not-applicable', evidence: rel, reason: 'phase-1 sibling fetch produced no manifest' })
+    // Wave F2: this reason string now comes from provenance.deriveSiblingSourceAccounting
+    // (delegated to, rather than authored inline, by deriveSiblingAccounting).
+    expect(abs).toEqual({ source: 'sibling_plans', outcome: 'not-applicable', evidence: rel, reason: 'phase-1 produced no sibling manifest (grandfathered/pre-lane run)' })
 
     const empty = deriveSourceAccounting({ sibling: { manifest: { outcome: 'empty' }, manifestPath: rel }, capability: { slug: null, resolvedPath: null, expectedPath: 'p', dimensions: [], stanzas: [] }, taxonomy: taxonomyUsed })
       .find((e) => e.source === 'sibling_plans')
@@ -233,9 +235,29 @@ describe('spineCompletenessContract — deriveSourceAccounting (criterion 7, all
       .find((e) => e.source === 'sibling_plans')
     expect(zeroUsed.outcome).toBe('empty')
 
-    const used = deriveSourceAccounting({ sibling: { manifest: { outcome: 'used', count: 3 }, manifestPath: rel }, capability: { slug: null, resolvedPath: null, expectedPath: 'p', dimensions: [], stanzas: [] }, taxonomy: taxonomyUsed })
+    // Wave F2 (spec §8, acceptance criterion 9): `used` is consumption-based,
+    // not manifest-outcome-based — it requires at least one consumedArtifactIds
+    // entry (from the caller's validateSiblingProvenance() over the finalized
+    // spine's tokens), regardless of manifest.count.
+    const used = deriveSourceAccounting({ sibling: { manifest: { outcome: 'used', count: 3 }, manifestPath: rel, consumedArtifactIds: ['111#page'] }, capability: { slug: null, resolvedPath: null, expectedPath: 'p', dimensions: [], stanzas: [] }, taxonomy: taxonomyUsed })
       .find((e) => e.source === 'sibling_plans')
     expect(used).toEqual({ source: 'sibling_plans', outcome: 'used', evidence: rel })
+  })
+
+  // Wave F2 (spec §8, acceptance criterion 9): the case the OLD manifest-
+  // outcome-mapping credited incorrectly — a manifest reporting outcome:'used'
+  // with a non-zero count, but the resolver's spine cited NO valid sibling
+  // token at all (consumedArtifactIds is empty), must land on 'empty', not
+  // 'used'. "This intentionally differs from the current behavior" (spec §8).
+  it('sibling: manifest outcome "used" with no consumed tokens -> "empty" (acceptance criterion 9, never silently credited)', () => {
+    const rel = 'output/x/context/sibling_plans_K/_fetch.json'
+    const row = deriveSourceAccounting({
+      sibling: { manifest: { outcome: 'used', count: 3 }, manifestPath: rel, consumedArtifactIds: [] },
+      capability: { slug: null, resolvedPath: null, expectedPath: 'p', dimensions: [], stanzas: [] },
+      taxonomy: taxonomyUsed,
+    }).find((e) => e.source === 'sibling_plans')
+    expect(row.outcome).toBe('empty')
+    expect(row.reason).toBeTruthy()
   })
 
   it('capability: no slug -> not-applicable; slug but unresolved -> unreachable; resolved + stanza match -> used; resolved + no match -> empty', () => {
@@ -282,7 +304,7 @@ describe('spineCompletenessContract — validateSpineV2 (criteria 2, 4, 6, 9)', 
   const ctx = { featureType: 'enhancement', taxonomyAxisValues: AXIS_VALUES }
 
   it('passes a mechanically-covered + fully-disposed spine', () => {
-    expect(validateSpineV2(okSpine(), ctx)).toEqual({ errors: [], warnings: [] })
+    expect(validateSpineV2(okSpine(), ctx)).toEqual({ errors: [], warnings: [], hardErrors: [] })
   })
 
   it('criterion 2: an axis neither covered nor disposed -> error naming the axis', () => {
@@ -320,6 +342,51 @@ describe('spineCompletenessContract — validateSpineV2 (criteria 2, 4, 6, 9)', 
 
     const noReason = okSpine(); noReason.source_accounting[1] = { source: 'sibling_plans', outcome: 'empty', evidence: 'm' }
     expect(validateSpineV2(noReason, ctx).errors.join(' ')).toMatch(/missing a reason/)
+  })
+
+  // Wave F2 (spec §8, plan Task 17): unknown/rejected/failed/stale-generation
+  // sibling provenance references fail Phase 2.5 validation — never silently
+  // accepted, regardless of how mechanically complete the rest of the spine is.
+  it('sibling provenance: context.siblingProvenanceErrors surfaces as a hard SPINE_SIBLING_PROVENANCE_INVALID error', () => {
+    const spine = okSpine()
+    const withProvenanceError = {
+      ...ctx,
+      siblingProvenanceErrors: [{ token: 'sibling:999999#page', artifact_id: '999999#page', reason: 'unknown-or-stale-generation' }],
+    }
+    const r = validateSpineV2(spine, withProvenanceError)
+    expect(r.errors.join(' ')).toMatch(/SPINE_SIBLING_PROVENANCE_INVALID/)
+    expect(r.errors.join(' ')).toMatch(/sibling:999999#page/)
+  })
+
+  it('sibling provenance: no errors when context.siblingProvenanceErrors is absent/empty', () => {
+    expect(validateSpineV2(okSpine(), ctx).errors).toEqual([])
+    expect(validateSpineV2(okSpine(), { ...ctx, siblingProvenanceErrors: [] }).errors).toEqual([])
+  })
+
+  // I3 (adversarial review): sibling-provenance errors must be exposed as
+  // their OWN bucket (`hardErrors`), distinct from taxonomy/source_accounting
+  // errors that may otherwise appear in the same `errors` array — this is
+  // what lets runPhase2_5.mjs's enforceSpineValidation refuse to degrade them
+  // even on a finalized re-entry, while still degrading the softer bucket.
+  it('sibling provenance: surfaces in hardErrors distinctly from softer taxonomy/source_accounting errors in the same errors array', () => {
+    const spine = okSpine()
+    spine.taxonomy_dispositions = spine.taxonomy_dispositions.filter((r) => r.axis !== 'render-mode') // a soft taxonomy error
+    const withProvenanceError = {
+      ...ctx,
+      siblingProvenanceErrors: [{ token: 'sibling:999999#page', artifact_id: '999999#page', reason: 'unknown-or-stale-generation' }],
+    }
+    const r = validateSpineV2(spine, withProvenanceError)
+    expect(r.hardErrors).toHaveLength(1)
+    expect(r.hardErrors[0]).toMatch(/SPINE_SIBLING_PROVENANCE_INVALID/)
+    // The soft taxonomy error is present in `errors` but NOT in `hardErrors`.
+    expect(r.errors.some((e) => /render-mode/.test(e))).toBe(true)
+    expect(r.hardErrors.some((e) => /render-mode/.test(e))).toBe(false)
+  })
+
+  it('sibling provenance: hardErrors is empty when context.siblingProvenanceErrors is absent/empty, even with other v2 errors present', () => {
+    const spine = okSpine()
+    spine.taxonomy_dispositions[0].disposition = 'skipped' // a soft, out-of-enum error
+    expect(validateSpineV2(spine, ctx).hardErrors).toEqual([])
   })
 
   it('criterion 9: parity-port with no capability evidence -> WARNING when unconfirmed[] present, ERROR when absent', () => {

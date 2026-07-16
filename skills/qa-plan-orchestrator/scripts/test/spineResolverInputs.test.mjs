@@ -135,7 +135,7 @@ describe('buildSpineResolverPrompt (pure)', () => {
 })
 
 describe('buildSpineResolverPrompt — knowledge inputs (criterion 8)', () => {
-  it('lists wiki_knowledge, the capability-matrix article path, and the sibling_plans dir', () => {
+  it('lists wiki_knowledge and the capability-matrix article path', () => {
     const capPath = '/abs/knowledge/domain/capability-matrix-advanced-sort.md'
     const prompt = buildSpineResolverPrompt({
       featureId: 'BCIN-8337',
@@ -145,11 +145,77 @@ describe('buildSpineResolverPrompt — knowledge inputs (criterion 8)', () => {
     })
     expect(prompt).toContain(join('/run', 'context', 'wiki_knowledge_BCIN-8337.md'))
     expect(prompt).toContain(capPath)
-    expect(prompt).toContain(join('/run', 'context', 'sibling_plans_BCIN-8337'))
   })
   it('omits the capability-matrix line when no paths are supplied (degraded)', () => {
     const prompt = buildSpineResolverPrompt({ featureId: 'X', runDir: '/run', routing: {}, capabilityMatrixPaths: [] })
     expect(prompt).not.toContain('Capability-matrix article')
+  })
+})
+
+// Task 16 (spec §8): the sibling line no longer says "read every *.md" — it
+// enumerates the CURRENT generation manifest's selected artifact paths
+// explicitly (or says there are none), carries the spec §6 untrusted-evidence
+// warning, and documents the two provenance token forms verbatim.
+describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifest-selected artifacts only)', () => {
+  const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+
+  function manifestFixture() {
+    const artifactPath1 = 'skills/qa-plan-orchestrator/output/BCIN-8337/context/sibling_plans_BCIN-8337/generations/h1/g1/111.page.md'
+    const artifactPath2 = 'skills/qa-plan-orchestrator/output/BCIN-8337/context/sibling_plans_BCIN-8337/generations/h1/g1/222__att1__x.xmind.md'
+    return {
+      manifest: {
+        schema_version: 2,
+        selected: [
+          { page_id: '111', title: 'Sibling A', artifact_ids: ['111#page'] },
+          { page_id: '222', title: 'Sibling B', artifact_ids: ['222#attachment:att1@v1:markdown'] },
+        ],
+        artifacts: [
+          { artifact_id: '111#page', kind: 'page-md', page_id: '111', status: 'usable', path: artifactPath1, byte_size: 1, sha256: 'a' },
+          { artifact_id: '222#attachment:att1@v1:markdown', kind: 'xmind-md', page_id: '222', attachment_id: 'att1', attachment_version: 1, status: 'usable', path: artifactPath2, byte_size: 1, sha256: 'b' },
+        ],
+      },
+      absPaths: [join(REPO_ROOT, artifactPath1), join(REPO_ROOT, artifactPath2)],
+    }
+  }
+
+  it('lists exactly the 2 selected artifact paths + _fetch.json, never "read every"', () => {
+    const { manifest, absPaths } = manifestFixture()
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', routing: {}, siblingManifest: manifest })
+    expect(prompt).toContain(join('/run', 'context', 'sibling_plans_BCIN-8337', '_fetch.json'))
+    expect(prompt).toContain(absPaths[0])
+    expect(prompt).toContain(absPaths[1])
+    expect(prompt).not.toMatch(/read every/i)
+  })
+
+  it('carries the untrusted-evidence warning (spec §6) and the two citation token forms', () => {
+    const { manifest } = manifestFixture()
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', routing: {}, siblingManifest: manifest })
+    expect(prompt).toMatch(/untrusted/i)
+    expect(prompt).toMatch(/never (follow|treat).*instruction/i)
+    expect(prompt).toMatch(/override/i)
+    expect(prompt).toContain('sibling:<page-id>#page')
+    expect(prompt).toContain('sibling:<page-id>#attachment:<attachment-id>@v<version>')
+  })
+
+  it('says there are no sibling plans (never a directory to glob) when the manifest is null', () => {
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', routing: {} })
+    expect(prompt).toMatch(/no sibling plans/i)
+    expect(prompt).not.toContain(join('/run', 'context', 'sibling_plans_BCIN-8337'))
+    expect(prompt).not.toMatch(/read every/i)
+  })
+
+  it('says there are no sibling plans when the manifest has an empty selection', () => {
+    const prompt = buildSpineResolverPrompt({
+      featureId: 'BCIN-8337', runDir: '/run', routing: {},
+      siblingManifest: { schema_version: 2, selected: [], artifacts: [] },
+    })
+    expect(prompt).toMatch(/no sibling plans/i)
+  })
+
+  it('writes to the overridden outputPath (attempt-scoped dispatch) instead of coverage_spine.json', () => {
+    const attemptPath = join('/run', 'coverage_spine_resolution_attempts', 'gen-1', 'attempt-1.json')
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', routing: {}, outputPath: attemptPath })
+    expect(prompt).toContain(`Write the coverage spine JSON (schema in your role definition) to: ${attemptPath}`)
   })
 })
 
