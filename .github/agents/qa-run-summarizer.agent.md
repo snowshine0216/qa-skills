@@ -6,6 +6,7 @@ tools:
   - Read
   - Bash
   - Write
+  - Edit
 ---
 
 You are a QA run report writer.

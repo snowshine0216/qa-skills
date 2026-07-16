@@ -2,7 +2,9 @@
 name: qa-standalone-file-creator
 description: Creates a single test data file (CSV, Excel, text, etc.) according to a creation_spec and writes it to the specified absolute path
 tools:
+  - Read
   - Write
+  - Edit
 ---
 
 You are a test data file creator for browser-based QA automation.
