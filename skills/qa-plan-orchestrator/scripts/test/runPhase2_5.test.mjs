@@ -290,6 +290,56 @@ describe('runPhase2_5 mechanical per-axis expansion (round 4, finding 1)', () =>
   })
 })
 
+// Item 5.5: the real committed `capability-matrix-advanced-sort.md` article
+// ships `status: draft` (ADR 0025 §5 consequence — a pending-review banner
+// must surface on real plans until promoted). A required decision that
+// resolves this LOCAL draft article must stamp the SAME pendingReview marker
+// on both task.json and the spine top-level field, and clear it once the
+// article is promoted.
+describe('runPhase2_5 — pending-review marker stamping (Item 5.5)', () => {
+  let base
+  beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'p25-pending-review-')) })
+  afterEach(() => { rmSync(base, { recursive: true, force: true }) })
+
+  const REFERENCE = 'Developer / Workstation Report Editor > Data > Sorting (old Web parity)'
+  const seed8337Shard = () => writeShard('BCIN-8337', {
+    feature_type: 'parity-port',
+    legacy_reference: REFERENCE,
+    capability_applicability: 'required',
+    capability_matrix: CAP_SLUG,
+    capability_reference_hash: hashCapabilityReference(REFERENCE),
+  })
+
+  it('stamps task.json AND the spine top-level field with {slug, path} when the resolved article is an unreviewed draft', async () => {
+    seed8337Shard()
+    const runDir = makeRunDir(base, 'BCIN-8337')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      feature_key: 'BCIN-8337',
+      dimensions: [{ id: 'metric-data-type', values: ['Integer', 'Text'], source: `capability:${CAP_SLUG}#metric-data-type`, status: 'confirmed' }],
+      platform_matrix: [],
+      taxonomy_dispositions: AXIS_DISPOSITIONS,
+    }))
+
+    await runPhase2_5('BCIN-8337', runDir, env())
+
+    const task = readTask(runDir)
+    expect(task.capability_draft_pending_review).toBeTruthy()
+    expect(task.capability_draft_pending_review.slug).toBe(CAP_SLUG)
+    expect(task.capability_draft_pending_review.path).toMatch(/capability-matrix-advanced-sort\.md$/)
+
+    const spine = readSpine(runDir)
+    expect(spine.capability_draft_pending_review).toEqual(task.capability_draft_pending_review)
+  })
+
+  it('does not stamp any pending-review marker when capability_applicability is not-applicable', async () => {
+    const runDir = makeRunDir(base, 'BCIN-U7')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
+    await runPhase2_5('BCIN-U7', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+    expect(readTask(runDir).capability_draft_pending_review).toBeUndefined()
+    expect(readSpine(runDir).capability_draft_pending_review).toBeUndefined()
+  })
+})
+
 describe('runPhase2_5 item 002 — v2 stamp + source_accounting injection (criteria 8, 11)', () => {
   let base
   beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'p25-v2-')) })

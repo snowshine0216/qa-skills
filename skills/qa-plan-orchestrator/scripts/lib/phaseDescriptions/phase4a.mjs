@@ -14,6 +14,21 @@ function buildPriorityBudgetDirective(task) {
   return `\n\nPRIORITY BUDGET: aim for ≤ ${budget} scenarios total (N = task.priority_budget.budget). Rank P1/P2/P3; cut below the line with a recorded disposition — \`covered-by: <survivor>\` (subsumed) or \`deferred: below-budget\` (real coverage not taken). Amplifiers propose; the budget decides what is kept.`
 }
 
+// Item 5.5: a mandatory pending-review block, present only when
+// runPhase2_5.mjs/refine.mjs stamped task.capability_draft_pending_review
+// (an unreviewed capability-matrix draft this decision depends on). This is
+// a BACKSTOP instruction only — agents are unreliable at reliably including
+// operator-facing administrative text, which is exactly why phase 4b
+// deterministically re-injects the exact notice regardless of whether the
+// agent followed this instruction (applyCapabilityPendingReviewNotice in
+// runPhase.mjs is what the guarantee actually rests on).
+function buildPendingReviewDirective(task, featureId) {
+  const pendingReview = task?.capability_draft_pending_review
+  if (!pendingReview) return ''
+  const { slug } = pendingReview
+  return `\n\nMANDATORY — PENDING CAPABILITY REVIEW: the capability-matrix article this decision depends on is an UNREVIEWED draft. Under \`Out of Scope / Assumptions\`, include this EXACT line verbatim (do not paraphrase, do not omit): "Capability article ${slug} is an UNREVIEWED draft (status: draft). Review knowledge/domain/${slug}.md. Promote: node skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs promote --feature ${featureId} --slug ${slug}. Demote: node skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs demote --feature ${featureId} --slug ${slug}."`
+}
+
 export function buildPhase4aDescription({ featureId, runDir, paths, task, featureTokenBlock }) {
   return `Read the following source evidence artifacts completely before drafting — these are your primary coverage inputs:
 - ${runDir}/context/confluence_design_${featureId}.md (if present)
@@ -203,5 +218,5 @@ MANDATORY FINAL CHECKLIST before writing ${paths.outputDraftPath}:
 - [ ] The draft contains zero occurrences of the ASCII "->" digraph (grep for it in the finished file); every chain arrow uses "→" or "then".
 - [ ] Every subcategory bullet (indent 2) MUST be followed by at least one scenario bullet (\`* <P?>\`) before the next subcategory or end-of-file. \`validatePhase4aSubcategoryDraft\` iterates each block and fails if a block has zero scenario bullets. Commentary-only subcategories (deferred / out-of-scope / "operational concern") are not allowed — either add a \`<P3>\` scenario bullet or move the text into \`## Explicit Exclusions\` at the end of the draft.
 - [ ] Every scenario's first leaf line is an \`Applies to:\` line naming coordinates VERBATIM from \`platform_matrix\`, and no scenario summarizes cross-surface behavior in prose instead of a matrix line. Every \`### CS-N\` under \`## Common Setup\` has at least one indented step.
-Do not report completion until every box is checked — the retry loop will fail this phase otherwise.` : ''}${buildPriorityBudgetDirective(task)}`
+Do not report completion until every box is checked — the retry loop will fail this phase otherwise.` : ''}${buildPriorityBudgetDirective(task)}${buildPendingReviewDirective(task, featureId)}`
 }

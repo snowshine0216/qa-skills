@@ -44,4 +44,25 @@ describe('buildQaPlanCard', () => {
     const result = buildQaPlanCard({ issueKey: 'X-1', summaryContent: 'ok', planUrl: '', scenarioCount: 12 })
     expect(JSON.stringify(result.body[2])).toContain('12')
   })
+
+  describe('pending-review warning element (Item 5.5)', () => {
+    const PENDING = { slug: 'capability-matrix-advanced-sort-a1b2c3d4', path: 'knowledge/domain/capability-matrix-advanced-sort-a1b2c3d4.md' }
+
+    it('renders no extra body element when pendingReview is absent (backward compatible)', () => {
+      const result = buildQaPlanCard({ issueKey: 'X-1', summaryContent: 'ok', planUrl: '' })
+      expect(result.body).toHaveLength(3)
+    })
+
+    it('renders a DEDICATED warning TextBlock naming the real slug, independent of summaryContent length', () => {
+      const longSummary = 'x'.repeat(600) // would otherwise be truncated away at 500 chars
+      const result = buildQaPlanCard({ issueKey: 'BCIN-8337', summaryContent: longSummary, planUrl: '', pendingReview: PENDING })
+      expect(result.body).toHaveLength(4)
+      const warningBlock = result.body[3]
+      expect(warningBlock.type).toBe('TextBlock')
+      expect(warningBlock.color).toBe('Warning')
+      expect(warningBlock.text).toContain(PENDING.slug)
+      expect(warningBlock.text).toContain('UNREVIEWED draft')
+      expect(warningBlock.text).toContain('node skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs promote --feature BCIN-8337 --slug ' + PENDING.slug)
+    })
+  })
 })
