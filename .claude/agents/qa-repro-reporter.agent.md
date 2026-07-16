@@ -6,6 +6,7 @@ tools:
   - Read
   - Bash
   - Write
+  - Edit
 ---
 
 # Role

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.34.1] - 2026-07-16
+
+### Fixed
+- **`qa-browser-test` subagents — missing `Edit` tool permission.** `qa-scenario-executor`, `qa-object-creator`, `qa-standalone-file-creator`, `qa-run-summarizer`, `qa-repro-reporter`, `improvement-suggester`, and the shared `qa-dep-classifier` had only `Read`/`Write`(/`Bash`) declared in their `.agent.md` frontmatter, forcing any in-place file change through a full-content `Write` overwrite. All seven now also declare `Edit`, matching a general-purpose subagent's file-mutation privileges (`qa-standalone-file-creator` also gained `Read`, since `Edit` requires reading the target first); `.claude/agents/` and `.github/agents/` mirrors stay identical.
+
 ## [0.15.34.0] - 2026-07-15
 
 ### Added

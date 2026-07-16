@@ -5,6 +5,7 @@ model: sonnet
 tools:
   - Read
   - Write
+  - Edit
 ---
 
 You are a QA dependency classifier for browser-based test automation.
