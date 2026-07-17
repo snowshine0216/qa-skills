@@ -83,8 +83,12 @@ unchanged v1 path.
   may own several checks at once — a batched dispatch is a scheduling optimization, never an
   identity merge; the executor reports each check's outcome independently by `check_id`, via
   `scripts/lib/markCheckCli.mjs mark-check <runDir> <unitId> <check_id> --status
-  pass|fail|blocked` (appends to the check journal that `deriveCheckResults` reads to build
-  `check_results[]`).
+  pass|fail|blocked --evidence '<json>'` (appends to the check journal that
+  `deriveCheckResults` reads to build `check_results[]`). **`--evidence` is required for
+  every terminal status** — `checkJournal` rejects a pass/fail/blocked carrying empty
+  evidence with `EVIDENCE_REQUIRED` (exit 3) and does NOT record the transition, so a bare
+  invocation silently loses the verdict and the unit degrades to `partial`. Executors must
+  run it unpiped: piping masks exit 3.
 - **Status aggregation is strict precedence** (`statusAggregate.mjs`): `fail > blocked >
   partial > pass_with_parity > pass`. `partial` covers an in-scope Unsupported unit, a
   missing `check_results[]` entry, an unresolved activated conditional check, or incomplete

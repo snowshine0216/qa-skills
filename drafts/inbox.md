@@ -60,7 +60,6 @@ Surfaced running qa-plan-orchestrator (non-exhaustive / legacy mode) for a parit
 
 6. **Provisional→refine Figma capture via claude-in-chrome MCP.** When the automated Phase 0.5 probe can't reach an authenticated Figma (cdp-unreachable) but the operator has it open in their real Chrome: capture frames via the claude-in-chrome MCP, land the evidence as `context/figma_capture_late_<KEY>.md` (basename must match /figma/i) AND rewrite `context/figma_metadata_<KEY>.md` removing the DEFERRED EVIDENCE sentinel, then `--refine` (capture-arrival recognizer fires on first refine since no prior manifest exists → clears figma-pending + banner).
 
-<<<<<<< Updated upstream
 ## 2026-07-17 — parity-capability-gaps-v5 remediation (Items 3–7, ADR 0025) — durable facts
 
 Closing out the six-gap remediation (spec `docs/superpowers/specs/2026-07-13-parity-capability-matrix-recall-fix-plan.md` vs PR #326; plan `docs/superpowers/plans/2026-07-16-parity-capability-gaps-remediation.md`; ADR 0025).
@@ -76,7 +75,6 @@ Closing out the six-gap remediation (spec `docs/superpowers/specs/2026-07-13-par
    - `parseCapabilityMatrixStanzas` (`capabilityArticle.mjs`) does not flag a stanza with a missing `source:` field as malformed (`source: null` is silently accepted). Not exploited by anything today, but worth a diagnostic (`CAPABILITY_ARTICLE_STANZA_NO_SOURCE`) if a future article author omits it by mistake.
 
 5. **`grid-metric-position: top|middle|bottom` vs `axes: rows|columns` may be a mis-model (flagged during v5 grilling, delta 7 — explicitly NOT re-derived in this plan).** BCIN-8337 is column-axis-vs-row-axis sorting, not metric position, so pairing a position enum with a rows/columns axis field is suspect on its face. The 2026-07-17 independent capability-article benchmark corpus (`benchmarks/qa-plan-orchestrator/capability-article/fixtures/source-facts.json`) sharpens this: the article's own citation for `top|bottom` (a "Sort rows by this column / Sort columns by this row … depends on the metric's location" sentence) does not actually mention "top" or "bottom" at all. The literal words *do* exist in the recorded sources, but in a different UI control — the Advanced Sorting dialog's "Total Position" dropdown, which for ROWS offers Top/Bottom/Inherit/Mixed and for COLUMNS offers Right/Left/Inherit/Mixed (not top/bottom). So `top|bottom` is honestly attestable as real UI vocabulary, just not via the citation the article currently uses, and not uniformly across both declared axes. Left as `status: draft` pending either deeper legacy research or an editorial narrowing — not resolved here, per the operator's explicit 2026-07-17 decision to ship Suite 2 red rather than force a pass.
-=======
 ## qa-browser-test parallel-lane + Library-save gotchas (from BCIN-8324 run, 2026-07-17)
 
 Surfaced running qa-browser-test Stage 6 against Library 26.08 (11.6.0800) on tec-l-1183620. Both cost real
@@ -140,4 +138,68 @@ debugging time and both produced FALSE product-defect reports that had to be ret
    prompted" — a false FAIL. Nodes measure `offsetHeight=0` / rect 0x0 and `dlg.innerText` omits the block, so any
    read needs a visibility gate. `aria-checked` is a valid **input** oracle on the live dialog, but unsafe as an
    **outcome** oracle.
->>>>>>> Stashed changes
+## BCIN-8337 run (2026-07-16/17) — durable facts for review
+
+- **qa-browser-test Stage-6 template bug (FIXED this run).** `scenarioRunner.mjs` emitted
+  `markCheckCli.mjs mark-check ... --status pass|fail|blocked` with no `--evidence`, but
+  `checkJournal.appendCheckEvent` rejects any TERMINAL status with empty evidence
+  (`EVIDENCE_REQUIRED`, exit 3) and does not record it. Executors pipe the output, masking
+  exit 3 — the verdict is silently lost and the unit aggregates to `partial` for a check it
+  actually evaluated. Fixed in `scenarioRunner.mjs` + both `SKILL.md` copies, with a
+  regression test in `coverageContractE2E.test.mjs` (asserts the emitted line contains
+  `--evidence`). Red-green verified; full suite 1954 passed.
+
+- **MSTR Advanced Sort IS present on dashboard modern grids** — but is silently suppressed on
+  a page whose ag-grid has MULTIPLE COLUMN SETS (both axes; basic sort entries remain). The
+  `mordenGridColumnSets` family OPENS on that page, so probing the landing page alone falsely
+  reads as "absent on dashboards". Pin dashboard fixtures to a named page
+  (`AttributeOnTopOfMetric`), and always run a positive control before reporting absence.
+
+- **Library metric editor: Options are thin, the formula box is not.** No column-alias
+  data-type selector (so Long/Float/Big Decimal are NOT authorable — Workstation required)
+  and "Set as HTML content" is disabled. But the Formula Editor exposes the full
+  OLAP/Rank/NTile/Null-Zero catalog and validates optional-parameter angle-bracket syntax
+  (e.g. `RunningSum<BreakBy={Region}>(Revenue)`). Don't escalate OP fixtures to Workstation
+  without probing the formula path first.
+
+- **Derived attributes do not exist on grid REPORTS** — the ALL OBJECTS right-click menu
+  substitutes `Attribute Forms` exactly where a metric gets `Create Metric...`. They are a
+  BI Web *dashboard* dataset-attribute object only. Proven across 8 surfaces.
+
+- **Tutorial ships reusable OOB objects** most QA plans rebuild from scratch: 6 Custom Groups
+  under `Public Objects > Custom Groups` and 5 Consolidations under `Public Objects >
+  Consolidations` (e.g. `Seasons`). Check these before authoring.
+
+- **Product defect candidate:** `Shortcut Metric > Rank | Percent to Total | Transformation`
+  are silent no-ops — all three children render sharing one
+  `data-menu-id="rc-menu-uuid-...-undefined"` and all are simultaneously `-active`; clicking
+  adds nothing and raises no error. Siblings with real keys (`sortAsc`, `createMx`) work.
+  Workaround: `Create Metric... → Formula Editor → Rank(Revenue)`.
+
+- **Product defect candidate:** Advanced Sort subtotals — selecting Applied Level `Group By`
+  makes `Done` silently discard the whole config (DOM reports `checked=true` up to commit,
+  then reopens blank). `By Position` is the working path.
+
+- **Fixture-design rule learned the hard way:** a data-type sort fixture needs metrics whose
+  values VARY per row, not merely metrics of the right TYPE. `Count(Revenue){~+}`≡1,
+  `CurrentDate()`, `Concat("Cat_","Label")` are all type-correct and all constant — every
+  per-type sort check on them is undemonstrable (asc, desc, and a broken no-op look identical).
+
+- **Library dossier landing page = per-user server-side "last-VIEWED page" resume state.**
+  NOT the first page (verified: target was already 1st, dossier still landed on the 3rd),
+  NOT the last-edited page (the skill doc says otherwise — wrong), and there is no
+  default/home-page property. Consequence: the landing page is SHARED MUTABLE STATE keyed to
+  the user — one agent viewing another page silently re-pins it for every later agent, which
+  is racy across parallel lanes. **Always pin the page in the URL instead:**
+  `/MicroStrategyLibrary/app/<projectId>/<objectId>/<pageKey>--<chapterKey>` (+`/edit`).
+  Two doc corrections for `pages-and-chapters.md`: the SHARED trailing segment is the
+  CHAPTER key and the LEADING segment is the PAGE key (documented inverted), and page keys
+  are NOT uniformly `W<32-hex>` — a short `K53` form exists and pins correctly.
+
+- **`playwright-cli screenshot <path>` silently writes NOTHING** — the positional arg is a
+  SELECTOR, not a path; you must use `--filename`. Paired with `>/dev/null 2>&1` this
+  destroys screenshots with no error (cost one agent its first 10 shots).
+
+- **`colContextSelect` is not a DOM class** in the 26.07 Advanced Sort editor. Detect the
+  Columns tab via the toggle's `active` class plus `#hrl-sort-checkbox`
+  ("Sort metrics hierarchically").

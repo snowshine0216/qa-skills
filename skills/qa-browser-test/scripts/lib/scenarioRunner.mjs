@@ -120,8 +120,17 @@ function formatChecksForDispatch(checks) {
 // Pure: the full v2 "Steps" replacement section — Setup Steps, then the Checks this
 // unit owns, with the markCheckCli reporting contract SKILL.md's "Coverage Contract v2"
 // section documents (`scripts/lib/markCheckCli.mjs mark-check <runDir> <unitId>
-// <check_id> --status pass|fail|blocked`). Each check is reported independently by
-// check_id — a batched dispatch is a scheduling optimization, never an identity merge.
+// <check_id> --status pass|fail|blocked --evidence '<json>'`). Each check is reported
+// independently by check_id — a batched dispatch is a scheduling optimization, never an
+// identity merge.
+//
+// `--evidence` is NOT optional for a verdict: checkJournal.appendCheckEvent rejects any
+// TERMINAL status (pass/fail/blocked) carrying empty evidence with EVIDENCE_REQUIRED, so
+// an invocation without it never records the transition. Emitting the bare form taught
+// executors a command that always fails; because they routinely pipe the output, exit
+// code 3 was masked and the verdict was silently lost — the unit then aggregated to
+// `partial` for a "missing check_results entry" it had actually evaluated. The emitted
+// contract must therefore always carry evidence.
 function formatV2ChecksSection(scenario, outputDir) {
   const runDirForCommand = outputDir || '<runDir>'
   return `### Setup Steps
@@ -139,7 +148,17 @@ For EACH check listed above: verify its declared (dimension, value) behavior, th
 the outcome immediately (in addition to — never instead of — the final JSON summary below)
 via:
 
-  node scripts/lib/markCheckCli.mjs mark-check ${runDirForCommand} ${scenario.id} <check_id> --status pass|fail|blocked
+  node scripts/lib/markCheckCli.mjs mark-check ${runDirForCommand} ${scenario.id} <check_id> --status pass|fail|blocked --evidence '<json>'
+
+\`--evidence\` is REQUIRED for every terminal status (pass/fail/blocked): a verdict without
+proof is rejected with EVIDENCE_REQUIRED (exit 3) and the transition is NOT recorded. Pass
+the observation the verdict rests on — e.g. the \`.ag-cell\` values you read, the option list
+you enumerated, or the control you looked for and did not find:
+
+  --evidence '{"observed":["$121","$115","$(6)"],"note":"rows reordered ascending by Cost"}'
+
+Do NOT pipe this command through \`| tail\`/\`| grep\` — that masks exit code 3 and a rejected
+verdict looks like a success. Run it bare and read the \`[mark-check] committed …\` line.
 
 Never invent, renumber, or merge check_ids. If a Setup Step above is a shared
 prerequisite for every check and it fails, mark it via \`--check-kind setup\` — this
