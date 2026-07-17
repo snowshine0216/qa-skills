@@ -10,7 +10,7 @@ import { buildInventorySeedBlock } from '../../../../lib/inventorySeedBlock.mjs'
 const ROLES = ['library', 'webstation', 'bi_web']
 // Shared verbatim across both prompts (from-scratch Rules + audit Constraints) so the
 // two modes can never drift on the completeness contract enforced by fixtureCoverage.mjs.
-const BINDING_RULE = 'Every `Iterates:` member declared in the plan MUST appear in exactly one binding; do not invent a fixture or defer a value to a human.'
+const BINDING_RULE = 'Every `Iterates:` member declared in the plan MUST appear in exactly one surface-blind binding — ALWAYS emit that one; it is the fallback every surface relies on. Do not invent a fixture or defer a value to a human. A member MAY carry ADDITIONAL bindings that each set an optional `surface` to override the fallback for that one surface (e.g. a dashboard fixture for `Library-Dashboard-ModernGridViz` while the surface-blind binding keeps serving report units) — a fixture must be usable ON the surface of the unit that binds it: a report is NOT a dataset of a dashboard. A `surface` must exactly match a surface in that scenario\'s `Applies to:` matrix, and at most one binding may exist per (member, surface).'
 
 // Pure: the from-scratch prompt's JSON schema example, built from a plain object (rather
 // than hand-typed JSON text) so it stays trivially in sync with real objects_to_create.json
@@ -24,6 +24,13 @@ function renderFromScratchExample(issueKey) {
       scenarios: ['scenario-12', 'scenario-14'], covers_iterates: [], created: false, source: 'derived_from_plan',
     }],
     strategy_objects: [{
+      name: 'QA-AttrQual-Category-Report', object_type: 'report', target_location: `/Shared Reports/${issueKey}/`,
+      when_to_use: 'Report fixture used by scenarios 08, 10 on report surfaces.',
+      creation_steps: 'Create report with category attribute grid.',
+      scenarios: ['scenario-08', 'scenario-10'], creation_profile: 'admin-shared', env_info: {},
+      covers_iterates: [{ dimension: 'metric-data-type', values: ['Date', 'String', 'Char'] }],
+      created: false, source: 'derived_from_plan',
+    }, {
       name: 'QA-AttrQual-Category-Dashboard', object_type: 'dashboard', target_location: `/Shared Reports/${issueKey}/`,
       when_to_use: 'Prompted dossier used by scenarios 08, 10 for category attribute import.',
       creation_steps: 'Create dashboard with category attribute import grid.',
@@ -32,7 +39,10 @@ function renderFromScratchExample(issueKey) {
       created: false, source: 'derived_from_plan',
     }],
     iteration_fixture_bindings: [
-      { source_scenario_id: 'scenario-08', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-AttrQual-Category-Dashboard' },
+      { source_scenario_id: 'scenario-08', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-AttrQual-Category-Report' },
+      // Optional `surface` scopes a binding to one surface and wins over the surface-blind
+      // entry above; omit it when one fixture serves every surface.
+      { source_scenario_id: 'scenario-08', dimension: 'metric-data-type', value: 'Date', surface: 'Library-Dashboard-ModernGridViz', fixture_name: 'QA-AttrQual-Category-Dashboard' },
     ],
   }, null, 2)
 }
@@ -108,7 +118,7 @@ ${renderFromScratchExample(issueKey)}
 
 Every entry must include \`"source": "derived_from_plan"\`.
 
-\`covers_iterates\` lists the exact \`(dimension, value)\` members a file or strategy object provides fixture coverage for — read each scenario's \`Iterates:\` declaration lines to find them (\`[]\` if none). Then, for every exact \`(source_scenario_id, dimension, value)\` member declared anywhere in the plan, add exactly one entry to the top-level \`iteration_fixture_bindings[]\` naming the fixture that covers it — one fixture may be named in many bindings (covering many values and/or scenarios).
+\`covers_iterates\` lists the exact \`(dimension, value)\` members a file or strategy object provides fixture coverage for — read each scenario's \`Iterates:\` declaration lines to find them (\`[]\` if none). Then, for every exact \`(source_scenario_id, dimension, value)\` member declared anywhere in the plan, add exactly one surface-blind entry to the top-level \`iteration_fixture_bindings[]\` naming the fixture that covers it — one fixture may be named in many bindings (covering many values and/or scenarios). A binding may additionally carry an optional \`"surface"\` to override the surface-blind entry for that one surface; add one when a member's scenario runs on a surface the surface-blind fixture cannot serve (a report fixture is NOT a dataset of a dashboard, so a dashboard unit needs its own dashboard fixture). At most one binding per \`(source_scenario_id, dimension, value, surface)\`.
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
 ` + inventoryBlock
@@ -153,7 +163,7 @@ For each seed entry whose \`source\` is \`"seed"\`:
 
 3. Append a new \`strategy_objects[]\` (or \`standalone_files[]\`) entry with \`source: "audit_inferred"\` for each object required by the QA plan but absent from the seed. Fill the same fields as above, including \`covers_iterates[]\`.
 
-4. Populate the top-level \`iteration_fixture_bindings[]\` (seed and audit-inferred entries together): for every exact \`(source_scenario_id, dimension, value)\` member declared anywhere in the plan's \`Iterates:\` lines, add exactly one binding \`{ "source_scenario_id", "dimension", "value", "fixture_name" }\` naming the covering entry — one \`fixture_name\` may appear in many bindings.
+4. Populate the top-level \`iteration_fixture_bindings[]\` (seed and audit-inferred entries together): for every exact \`(source_scenario_id, dimension, value)\` member declared anywhere in the plan's \`Iterates:\` lines, add exactly one binding \`{ "source_scenario_id", "dimension", "value", "fixture_name" }\` naming the covering entry — one \`fixture_name\` may appear in many bindings. Add an optional \`"surface"\` to a binding only to override that surface-blind entry for one surface whose fixture must differ (e.g. a dashboard unit cannot use a report fixture); at most one binding per \`(source_scenario_id, dimension, value, surface)\`.
 
 ## Constraints (HARD RULES)
 

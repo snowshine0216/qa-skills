@@ -775,6 +775,32 @@ playwright-cli --raw eval '() => (window.__wins||[]).forEach(w=>{ if(!w.closed) 
 ```
 
 Evidence: Library 26.08 (11.6.0800.00662), tec-l-1183620. Source tutorial_linkReportTest (0A97202BF94592F61561A0BE584C34B2, verified a Report via Global Search 'Reports (4)' tab and ABSENT from 'Data (3)') carries two cell Links on the Cost2 metric: LinkToNewTabReport + LinkToNewTabDashboard. Following LinkToNewTabReport calls window.open() with NO ARGUMENTS (a hook recorded url=undefined,name=undefined), then drives the returned WindowProxy's location - so the parent page's URL never changes and playwright-cli's network log for the parent stays EMPTY, making the link look like it did nothing. The opened tab is same-origin and fully readable/closable from the parent via the captured ref. Target = 54415D7115463F93BBB2ACBDF1807153 'Report formatting', which renders EXECUTED (no 'Data Retrieval Paused'), showing Subcategory/Category/Cost2 across ALL categories (Books + Electronics) i.e. the link passes NO cell-context filter - it is a plain open-target-report link. Save As (POST /api/model/reports/0A97202B.../instances/saveAs => 201, reuseInstance:true, + POST /api/library => 204 x2) rebound the editor in place to the copy BCIN8324_S60_LinkedCopy (DAF81A3E8C456271413B18AA834358C7): the copy STAYED EXECUTED in the live editor (180 Rows/2 Columns, first row 'Milwaukee | 63269.362 | $17,487', no Resume button) and BOTH links carried over and resolved to the SAME target. The link mirrors the invoking mode: invoked from /edit it opens the target at /edit; invoked from the consumption view it opens the target in consumption view (editMode:false).
+## CONFIRMED (not a defect): a successful in-place File > Save DOES clear the report-editor dirty flag - closing immediately after raises no confirm-to-save prompt (2/2), which is the discriminating control proving the Save As dirty-flag defect is specific to the Save As commit path.
+
+```text
+// D: dirty -> in-place save -> close => no prompt
+playwright-cli network --clear
+// ONE bash call: open File (real mouse 80,20 down/up) then:
+playwright-cli click '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]'
+playwright-cli fill 'textarea.mstrmojo-UserCommentDialog-input' '<comment>'
+playwright-cli click '.mstrmojo-Button.okBtn'   // TWO-CLICK commit - miss this and NOTHING saves
+// GATE before judging the flag: assert POST /api/model/reports/<id>/instances/save => 201
+// then File > Close => document.querySelector('.mstrmojo-ConfirmSave-Editor') === null
+```
+
+Evidence: Scenario-66 independent confirming run on 11.6.0800.00662 (26.08), report QA-BCDA8653-Category-Revenue (3EBE90B019489952A5DF3F82023037A8), isolated lane (60s passive sentinel poll proved no contention). Same 4-condition design as scenario-65, same close path ([data-feature-id=report-authoring-menubar-file-close] span[role=button]): (A) fresh open, no resume, no edit -> close => NO prompt (.mstrmojo-ConfirmSave-Editor === null, closed to /app) -- prompt is not unconditional. (B) fresh open + Resume ONLY, no authoring edit -> close => PROMPT (440x205, offsetHeight 205, visibility visible, opacity 1, msg 'Do you want to save your report?', buttons [Don't Save, Save, Cancel]) -- independently reproduces 'Resume alone marks the report dirty'. (C) Resume + verified chip-clear edit (chips [Category, Metric Names, Revenue] -> [Category], '4 Rows, 1 Columns' -> '4 Rows, 0 Columns') -> close WITHOUT saving => PROMPT (positive control, mechanism proven live in-session). (D) Resume + same chip-clear edit + in-place File > Save with the save ASSERTED on the wire (POST /api/model/reports/3EBE90B019489952A5DF3F82023037A8/instances/save => 201, then PUT .../instances/<inst>/refresh => 204 + POST /api/library => 204 x2) -> close with ZERO further changes => NO PROMPT, closed straight to /app. Reproduced a SECOND cycle (re-add Revenue via dblclick -> File > Save -> save => 201 -> close) => NO PROMPT again. 2/2 no-prompt after a confirmed in-place save. Save proven real, not a no-op: reopening after cycle 1 showed the persisted chips [Category].
+## File > Save actuates via [data-feature-id='report-authoring-menubar-file-save'] span[role=button] (the stable id + inner span), mirroring the Save As pattern - preferable to the li.mnu-dSave row click; and the User Comments commit button is invisible to querySelectorAll('button').
+
+```text
+# ONE bash call (File menu closes between bash calls):
+playwright-cli mousemove 80 20; sleep 1; playwright-cli mousedown; sleep 1; playwright-cli mouseup; sleep 3
+playwright-cli click '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]'
+# open-gate (NOT offsetHeight): li.contains(document.elementFromPoint(cx,cy))
+# commit button is an mstrmojo widget, not a native <button>:
+#   document.querySelectorAll('button') text-filtered => []   |   .mstrmojo-Button.okBtn => 1
+```
+
+Evidence: Scenario-66, Library 26.08 (11.6.0800.00662) report editor at 1680x1050. The documented in-place-save recipe uses 'playwright-cli click li.mnu-dSave'. Probing the open File menu showed the same inner-span structure already documented for Save As: the row is li.mnu-dSave[data-feature-id='report-authoring-menubar-file-save'] (rect x=90 y=81 w=27 h=15) wrapping a span[role=button] which is the real actuating target; document.elementFromPoint at the span centre (103,88) returned the span and li.contains(hit)===true. A real playwright click on '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]' opened the User Comments dialog FIRST TRY on both save cycles. Also confirmed the open-gate trap: filtering .mstrd-MenuItem by offsetHeight>0 returns View/Help rows that are NOT in the open menu (mnu-* nodes never unmount), so offsetHeight is not an open-gate - li.contains(document.elementFromPoint(cx,cy)) is. And the mstrmojo widget trap: with the User Comments dialog up, document.querySelectorAll('button') filtered on /save|ok/i returned 0 while .mstrmojo-Button.okBtn returned 1 (textContent 'Save', offsetHeight 32).
 ## Create a blank report
 
 From Library home: Create New → Report → select "Blank" in the template grid → "Create".

@@ -16,6 +16,30 @@ export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
 
 After step 2 every bare `playwright-cli <cmd>` targets the shared browser. No CDP attach, no Chrome remote-debugging port.
 
+## Session-name length ceiling (macOS) — a silent half-failure
+
+**Keep the session name ≤ 17 characters on macOS.** A longer name does not fail loudly: the browser
+process launches and registers in `playwright-cli list` with `status: open`, but its control socket never
+binds, so **every subsequent command against that lane errors** and each retry leaks another orphan browser
+that `list` keeps reporting as healthy.
+
+The cause is the platform's `sun_path` cap of 104 chars. The socket path is
+`$TMPDIR/pw-<id>/cli/<16-hex>-<session-name>.sock`, which leaves ~17 chars for the name.
+Observed: `qa-BCIN-8337-recon` (18 chars) → 105-char path → `listen EINVAL`; `qa-BCIN-8337-rc` works.
+
+```bash
+# Budget-check a lane name BEFORE opening.
+NAME=qa-BCIN-8337-rc
+PATH_LEN=$(echo -n "${TMPDIR}pw-1036b886/cli/d6836f3cff367521-${NAME}.sock" | wc -c)
+[ "$PATH_LEN" -gt 104 ] && { echo "lane name too long ($PATH_LEN > 104)"; exit 1; }
+playwright-cli -s="$NAME" open
+# `list` reporting status:open is NOT proof the socket bound — verify with a real command:
+playwright-cli -s="$NAME" --raw eval '() => 1' >/dev/null 2>&1 || echo "lane registered but unusable"
+```
+
+Clean up orphans **by name** (`playwright-cli -s=<name> close`), never with `kill-all`/`close-all` while
+sibling lanes are live.
+
 ## When the session is missing
 
 - **First unit of the run:** `playwright-cli list` returns no match → `open` is executed. The unit then runs the login flow per [login.md](./login.md).
