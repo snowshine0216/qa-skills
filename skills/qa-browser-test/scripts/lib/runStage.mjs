@@ -1917,7 +1917,7 @@ async function runExecution(state, opts) {
       scenario, strategyTestRunDir, invariants: invariantsDoc,
       preflight: run.preflight, capture: run.capture,
     })
-    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, opts.runDir, promptOpts)
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, opts.runDir, { ...promptOpts, generation })
     return { scenario, prompt, promptOpts, generation, laneSession }
   }
 

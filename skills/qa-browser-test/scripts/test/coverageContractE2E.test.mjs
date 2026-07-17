@@ -519,6 +519,23 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
     // is one that can succeed.
     const markCheckLine = prompt.split('\n').find((l) => l.includes('markCheckCli.mjs mark-check'))
     expect(markCheckLine).toContain('--evidence')
+
+    // The taught command must also be RUNNABLE. The script path was emitted relative to the
+    // skill dir while the runDir next to it is absolute, and the task never says to cd
+    // anywhere — so an executor at the repo root (where they actually run) got
+    // MODULE_NOT_FOUND, exit 1. Same failure class as the missing --evidence: a documented
+    // invocation that cannot succeed, silently losing the verdict whenever it is piped.
+    // Resolve the script token the same way a shell would and assert it exists on disk.
+    const scriptToken = markCheckLine.trim().split(/\s+/)[1]
+    expect(existsSync(scriptToken), `taught mark-check script path is not resolvable: ${scriptToken}`).toBe(true)
+
+    // The taught command must stamp the generation it was dispatched at. markCheckCli
+    // defaults `--generation` to 1, and the journal's STALE_GENERATION guard rejects an
+    // event whose generation is below the journal max — so on any redispatch (generation
+    // 2+) an executor copying the template verbatim under-stamps to 1 and its verdict is
+    // rejected with exit 4, silently, whenever the command is piped.
+    const dispatchedGeneration = dispatchedRequest.generation ?? 1
+    expect(markCheckLine).toContain(`--generation ${dispatchedGeneration}`)
     const dispatchedUnitId = dispatchedRequest.scenario_id ?? dispatchedRequest.openclaw?.env?.QA_BROWSER_UNIT_ID
     const dispatchedUnitChecks = manifest.checks.filter((c) => c.unit_id === dispatchedUnitId)
     expect(dispatchedUnitChecks.length).toBeGreaterThan(0)

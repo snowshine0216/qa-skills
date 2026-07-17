@@ -219,6 +219,53 @@ debugging time and both produced FALSE product-defect reports that had to be ret
   Columns tab via the toggle's `active` class plus `#hrl-sort-checkbox`
   ("Sort metrics hierarchically").
 
+## BCIN-8337 Stage-6 batch 2026-07-17 — false-pass mechanism + fixture ceilings (for review)
+
+- **`playwright-cli` has NO `navigate` verb — it is `goto`.** The wrong verb exits 1 and leaves the page on the
+  PREVIOUS object. Piped (`| tail`, `>/dev/null`), that failure is swallowed and the unit silently keeps testing
+  whatever residue the lane was parked on. **This produced a real FALSE PASS this run:**
+  `scenario-12--Library-Dashboard-ModernGridViz--authoring` recorded `pass` after testing the *report*
+  `RPT_ColMetricAllDataTypes` (`5C43B345…`) left open as lane residue, while claiming it was "a distinct dashboard".
+  Same class as the known `rightclick` trap (correct form: `click <target> right`) but with a worse blast radius —
+  that one fabricates a false `UI_CONTROL_ABSENT`; this one fabricates false COVERAGE. Re-run on the correct object
+  (`BFC91D3B…`) at generation 2 returned the true verdict, `blocked` / `DEPENDENCY_BLOCKED`.
+  **Guard: re-read `location.href` after every navigation before asserting anything.**
+
+- **The date/time metric family is constant BY CONSTRUCTION and can never be repaired.** `BCIN8337_Date`/`_DateTime`
+  read `7/17/26` and `_Time` read `2:26` — they resolve to the **report-execution wall clock, not the data**
+  (proven: `Time` read `2:26` at a 02:26 UTC run vs `17:27` at a 17:27 run the previous day; Date tracked the day).
+  A constant column makes sort order undemonstrable → evidenced `blocked`, never a defect, and **re-running or
+  re-repairing the fixture cannot help**. Unblocking needs a date/time FACT that varies by Category, which Tutorial
+  lacks (Tutorial's own `Ship Date` is likewise constant).
+
+- **One structural gap blocks all five dashboard data-type units (09/10/11/12/13), not five independent problems.**
+  The manifest binds one fixture per `(dimension, value)` **regardless of surface**, so every
+  `metric-data-type-columns` dashboard unit inherits the report-only fixture `RPT_ColMetricAllDataTypes`
+  (`objects_to_create.json`: `object_type: "report"`). The only dashboard fixture,
+  `Dashboard-Dossier modern-grid viz`, has `covers_iterates: []`. The dashboard dataset carries only
+  `Category/Month/Region/Year` + `Avg (Region)/Cost2/Profit1/Row Count` — all numeric. Verdict for all five is
+  `DEPENDENCY_BLOCKED`, **not** `UI_CONTROL_ABSENT` (Advanced Sort positive-controls PRESENT on every one).
+
+- **A degenerate oracle hides behind an already-sorted baseline.** The fixture's baseline row order is already
+  alphabetical, so an ascending-only Text/HTML test is a visual no-op — a correct sort and a dead pipeline are
+  byte-identical. **Sort DESCENDING first** (the discriminating direction), then ascending as a real transition off
+  the reversed state. Also: `BCIN8337_HTML` is order-isomorphic to `Category`, so row order alone cannot separate
+  "keyed on HTML" from "keyed on Category" — read the committed key off the Advanced Sort modal's readonly
+  `input.value` (`aria-sort` stays `none` and is never the signal).
+
+- **Advanced Sort selectors (26.07/26.08):** modal is `.mstrmojo-AdvancedSortEditorReact` — generic
+  `[class*=Dialog]` / `[id^=mojo]` probes return `[]` even while it is open. Its `Sort by`/`Criteria`/`Direction`
+  dropdowns render in a **body-level portal `.mstr-rc-base-dropdown` OUTSIDE the modal subtree**; options exist only
+  after clicking the readonly `input[aria-haspopup=listbox]`. Scoping to `.mstr-multiselect-container [role=option]`
+  silently returns the left REPORT OBJECTS panel — a decoy that yields a plausible-but-wrong option list. The
+  Columns-tab "Sort by" enumeration is the cheap authoritative oracle for `DEPENDENCY_BLOCKED` vs `UI_CONTROL_ABSENT`.
+  Anchor right-clicks on `.ag-header-cell[col-id=…]` (unique page-wide); `.ag-root[0]` is the ALL OBJECTS panel, so
+  unscoped `.ag-cell` queries over-count.
+
+- **Fixture repair DID land for Text/HTML:** `BCIN8337_Text` now varies (`Cat_Books`/`Cat_Electronics`/`Cat_Movies`/
+  `Cat_Music`) and `BCIN8337_HTML` varies (`<b>Books</b>`…). Both sort correctly asc+desc on Library-Report → real
+  passes. The HTML render flag being disabled does NOT block the check: it makes the key a literal markup string,
+  still fully sortable.
 
 ## strategy-object-inventory reuse — fixture-mapping hazards (from BCIN-8324 run, 2026-07-17)
 
