@@ -1,0 +1,124 @@
+**Purpose:** The report editor **ALL OBJECTS / REPORT OBJECTS panel** — Create New > Report, tree vs list presentation, folder navigation, search, context menus, and the scoping rules that make reads trustworthy.
+**Related:** [../README.md](../README.md), [./README.md](./README.md), [../report-editor.md](../report-editor.md), [./data-explorer.md](./data-explorer.md), [../search-box-selector.md](../search-box-selector.md)
+
+## New Report dialog is an ant-modal invisible to aria snapshot; drive via .ant-modal.mstrd-dossier-creator-wrapper + .project-selector / .template-item / Create button selectors
+
+```text
+.ant-modal.mstrd-dossier-creator-wrapper | .ant-select.project-selector (open -> .ant-select-dropdown .ant-select-item-option by exact name) | .template-item (text startsWith template name; selected gains .selected) | button textContent==='Create'
+```
+
+Evidence: Create New -> Report flyout -> 'Report' (grid) opens an ant-modal 'New Report' dialog (.ant-modal.mstrd-dossier-creator-wrapper) that is NOT exposed in the playwright-cli aria snapshot (modal is aria-hidden from the top region). Located + driven entirely via eval/data-qa tagging. Tabs: 'Select Template' (active) / 'Cubes' / 'MDX Sources'. Project combo = .ant-select.project-selector; its dropdown options are .ant-select-dropdown .ant-select-item-option (project NAMES, e.g. 'MicroStrategy Tutorial'). View-mode combo = .ant-select.view-mode-selector (default 'Data Pause Mode'). Template tiles = .template-item (selected one gains class 'selected'); the 'template-test' custom template renders as text 'template-testDefault' (Default = badge). Buttons: 'Blank Report', 'Cancel', 'Create' (all .mstrd-dossier-creator-wrapper button). Changing project reloads the tile grid.
+
+## Create New > Report is a flyout PARENT; the dialog launches from the flyout's plain 'Report' submenu item, not from data-feature-id=create-new-report itself.
+
+```text
+playwright-cli click 'a[data-feature-id="create-new-report"]'; then tag the left-flyout item whose textContent==="Report" with class .mstrd-CreateDossierDropdownMenuContainer-submenu-item (x<1400) and real-click it to open .ant-modal.mstrd-dossier-creator-wrapper
+```
+
+Evidence: On the 26.07 Library home, the navbar 'Create New' menu (data-feature-id=navbar-create-new) opens a top-level list; the 'Report' entry is an <a data-feature-id=create-new-report> that is a PARENT with a left-opening flyout submenu, NOT a direct launcher. Clicking create-new-report only opens the flyout (URL stays /app, no .ant-modal). The flyout's plain 'Report' sub-item (class mstrd-CreateDossierDropdownMenuContainer-submenu-item, sibling of 'Freeform SQL Report' / 'Python Query Report') is what launches the New Report dialog (.ant-modal.mstrd-dossier-creator-wrapper with .ant-select.project-selector + 16 .template-item tiles). Hovering create-new-report did NOT keep the flyout open under synthetic input; a real click on create-new-report opened it, then the submenu item had to be tagged (data-qa) and real-clicked.
+
+## ALL OBJECTS list/tree toggle is a stateful span: aria-label is 'Toggle Tree Mode' when in list mode and 'Toggle Normal Mode' when in tree mode
+
+```text
+playwright-cli click '[aria-label="Toggle Tree Mode"]'   # list->tree ; then '[aria-label="Toggle Normal Mode"]' for tree->list
+```
+
+Evidence: On the report editor ALL OBJECTS panel (26.07, report template-test), the display-format toggle is a SPAN whose aria-label and class FLIP with current state: in tree/explorer mode it reads aria-label="Toggle Normal Mode" class contains "normal-mode"; in flat-list mode it reads aria-label="Toggle Tree Mode" class contains "tree-mode". Clicking it once switched Data-Explorer source from a flat "5 Object" count + flat hierarchy list (.ant-tree count=0) to a hierarchical tree (.ant-tree=1, [role=tree]=1, 62 .ant-tree-switcher chevrons), and vice-versa.
+
+## ALL OBJECTS panel up-one-level control = span[aria-label='Go to parent folder'] (.icon-parent-folder/.icon-objects-folder-up); it walks the browse level toward root, distinct from the 'Toggle Tree Mode' presentation toggle.
+
+```text
+playwright-cli click 'span[aria-label="Go to parent folder"]'  # up one level; verify via .object-select-input text + combobox aria 'Dropdown, folder, <level>, selected'
+```
+
+Evidence: In the report editor ALL OBJECTS panel (Data Explorer browse), after drilling into the Customers hierarchy the header exposed a SPAN with class 'icon-parent-folder'/'icon-objects-folder-up' and aria-label 'Go to parent folder'. Clicking it changed the level dropdown from 'Customers' to 'Data Explorer' (combobox aria 'Dropdown, folder, Data Explorer, selected') and the object count from '14 Object' (Customer attributes) to '5 Object' (the 5 sibling hierarchies). A separate SPAN aria-label 'Toggle Tree Mode'/'Toggle Normal Mode' controls tree-vs-list presentation.
+
+## Create New > Report is a two-level menu: parent data-feature-id=create-new-report, then the standard-report LEAF is .mstrd-CreateDossierDropdownMenuContainer-report-submenu-item (nth=0); JS .click() no-ops, use a real playwright click.
+
+```text
+playwright-cli click '[aria-label="Create New"]'; playwright-cli click '.mstrd-CreateDossierDropdownMenuContainer-report-submenu-item >> nth=0'; playwright-cli click '.template-item:has-text("template-test")'; playwright-cli click 'button:has-text("Create") >> nth=0'
+```
+
+Evidence: Creating RPT_RelationalTree on the fly: the navbar 'Create New' control is [aria-label="Create New"][data-feature-id="navbar-create-new"] (a div role=button, NOT a button — and it resolves to 3 elements incl. the open dialog, so the icon must be targeted specifically). Clicking it opens a dropdown dialog (.mstrd-DropdownMenu-main[role=dialog]). 'Report' is a SUBMENU parent ([data-feature-id="create-new-report"], role=menuitem) that on hover/click expands a flyout of leaves with class .mstrd-CreateDossierDropdownMenuContainer-report-submenu-item: [Report (standard), Freeform SQL Report, Python Query Report]. A plain JS .click() on the menu items no-ops (React handler); a real playwright click on the leaf '.mstrd-CreateDossierDropdownMenuContainer-report-submenu-item >> nth=0' opened the New Report dialog (.ant-modal.mstrd-dossier-creator-wrapper). Project was already 'MicroStrategy Tutorial' (.project-selector .ant-select-selection-item); selecting the template-test .template-item tile added class 'selected' and enabled the Create button; clicking it opened .../<newGUID>/K53--K46/edit?isNew=true.
+
+## Object-browser search mode swaps the tree for a flat search-results view and the clear-search button restores the exact prior tree presentation
+
+```text
+search: input[aria-label="Type text and hit enter to search."] (placeholder 'Search <level>...') -> fill + Enter; exit: button[aria-label="Clear search field"]; tree-mode signal: .ant-tree count flips 1<->0
+```
+
+Evidence: On the report editor ALL OBJECTS panel in tree presentation (.ant-tree=1, [role=tree]=2, 99 .ant-tree-switcher, 100 .ant-tree-treenode, 2 .folder-tree-pagination-node), filling the object-browser search input input[aria-label="Type text and hit enter to search."] with 'Adler' + Enter REPLACED the hierarchical tree with a FLAT search-results view: .ant-tree dropped to 0, switchers/treeNodes/pagination all 0, header showed '6 Object' + a 'Search Entire Project' link, and 6 .object-item-container result rows with the matched substring highlighted. Clicking the clear button button[aria-label="Clear search field"] (inside .ant-input-affix-wrapper.object-search-input) exited search and RESTORED the prior tree presentation EXACTLY to baseline (.ant-tree=1, [role=tree]=2, switchers=99, treeNodes=100, pagination=2, search value empty); the display-mode toggle stayed [aria-label="Toggle Normal Mode"] (=tree mode) throughout.
+
+## Object-browser double-click default action is presentation-independent: tree mode == flat mode for folder/attribute/metric/filter/hierarchy/prompt/report
+
+```text
+level nav: click '.ant-select.ant-tree-select' -> '.ant-select-dropdown .ant-select-tree-node-content-wrapper' (pick by text). add-detection: '.vis-dropzone' textContent 'N Attributes , N Metrics'. select-only types (Prompt/Report): '.report-footer .object-path' breadcrumb updates but grid/filter unchanged.
+```
+
+Evidence: On template-test report editor (26.07), double-click default-action of each ALL OBJECTS object type is IDENTICAL in tree (.ant-tree) presentation and flat/normal presentation: Folder->browse in (level dropdown .ant-select.ant-tree-select textContent changes); Hierarchy(Customers/Geography/Products/Time shortcut)->browse in (same as folder); Attribute->add to report grid (.vis-dropzone 'N Attributes' chip +1, source node gains ant-tree-node-selected / used highlight); Metric->add to report grid ('N Metrics' chip +1); Filter object->add to Report Filter AND-combined ('Customer ... and <FilterName>' in .report-filter-container); Prompt->SELECT ONLY (breadcrumb .report-footer .object-path updates, no grid/filter change, no alert); Report->SELECT ONLY (breadcrumb updates, URL stays on current editor, no embed/navigation). Verified both presentations per type.
+
+## Report Editor ALL OBJECTS zero-result empty state = .object-search-notification-no-result ('No matching objects') + .search-entire-proj link; tree clears cleanly, no spinner/error.
+
+```text
+.object-search-notification-no-result  /* 'No matching objects' empty-state msg */
+.search-entire-proj  /* 'Search Entire Project' ant-btn-link fallback action */
+```
+
+Evidence: In the Report Editor ALL OBJECTS panel (tree presentation, 26.07 build), typing a no-match term 'zzqxnomatch99999' into input[placeholder="Search Reports..."] then pressing Enter cleared the folder tree (.ant-tree-treenode count 331->0) and rendered a clean empty state: element .object-search-notification-no-result with text 'No matching objects' plus a .search-entire-proj 'Search Entire Project' ant-btn-link. No spinner (.ant-spin-spinning absent) and no error/alert overlay ([id^=mojoAlert] absent).
+
+## Attribute context-menu add-to-report actions are presentation-independent: a tree-mode right-click offers and applies the same Add to Rows/Columns/Page-by/Report Objects/Report Filter set as flat mode, landing the attribute on the template identically.
+
+```text
+tree: playwright-cli click '<.ant-tree-node-content-wrapper attr>' right -> .ant-dropdown-menu-item 'Add to Rows'; flat: playwright-cli click '.object-item-container[aria-label="Attribute, X."]' right -> same items. Verify add via .vis-dropzone text 'N Attribute(s)' increment.
+```
+
+Evidence: Report editor (NoMergeReport relational, Data Retrieval Paused) ALL OBJECTS panel. In TREE presentation right-clicked the Data-Explorer 'Customer' attribute node (.ant-tree-node-content-wrapper); the object-browser context menu offered exactly: Add to Report Objects / Add to Rows / Add to Columns / Add to Page-by / Add to Report Filter. Clicking 'Add to Rows' incremented the grid vis-dropzone from '1 Attribute' to '2 Attributes' and gave the source node the used/selected highlight. Then toggled to NORMAL/flat mode ([aria-label='Toggle Normal Mode']) and right-clicked a flat '.object-item-container' attribute row (aria-label 'Attribute, Customer State.'): the context menu exposed the IDENTICAL five items; 'Add to Rows' took the grid from '2 Attributes' to '3 Attributes'. Tree-mode and flat-mode attribute context-menu add-to-report actions are identical in both the offered menu and the resulting template placement.
+
+## Browsing into an empty folder in tree mode shows a clean empty state: switcher opens, breadcrumb updates, zero child nodes, no stuck spinner, no error, tree intact
+
+```text
+verify empty: const node=[...document.querySelectorAll('.ant-tree-treenode')].find(n=>n.querySelector('.ant-tree-title')?.textContent.trim()===NAME); node.querySelector('.ant-tree-switcher').className.includes('_open') && childrenCount===0; resting spinner .ant-spin.folder-tree-node-spinner has offsetHeight 0 (NOT a stuck loader)
+```
+
+Evidence: Report editor ALL OBJECTS panel in tree mode (template-test, 26.07). Double-clicked an empty Tutorial folder (Public Objects > Searches, and Project Objects > 'a new folder with loooong name') to browse into it. The folder switcher went ant-tree-switcher_open, the breadcrumb (.object-path / report-footer) updated to MicroStrategy Tutorial > <parent> > <folder>, and the node rendered ZERO child .ant-tree-treenode rows. The only spinner element (.ant-spin.folder-tree-node-spinner) was offsetHeight 0 / not spinning (treeSpinnerActive=false); no .search-alert-text or error text. The surrounding tree (sibling folders, Public Objects, etc.) stayed fully intact.
+
+## ALL OBJECTS level combobox is pointer-intercepted in list mode; open it with focus()+Enter, not a click
+
+```text
+playwright-cli --raw eval '() => document.querySelector("#rc_select_0").focus()'; playwright-cli press Enter; /* then tag .ant-select-tree-node-content-wrapper[nth] data-qa-pick and click it */
+```
+
+Evidence: In list/Normal presentation the ALL OBJECTS level combobox (#rc_select_0, [role=combobox]) is overlaid by a .ant-select-selection-item / .object-tooltip-children-container span that intercepts pointer events, so a Playwright click on the selector/arrow/input times out with 'subtree intercepts pointer events'. Focusing the input via el.focus() then keyboard Enter (the aria-label literally says 'Press Enter to change dropdown selection') reliably opens the tree-select dropdown; pick a level by tagging the .ant-select-tree-node-content-wrapper and real-clicking it.
+
+## Object-browser context-menu clicks must be scoped to `.ant-dropdown:not(.ant-dropdown-hidden)` — the existing `.ant-dropdown-menu-item:has-text(...) >> nth=0` recipe silently no-ops once a SECOND context menu has been opened, because the first menu stays in the DOM as a hidden 0x0 twin with IDENTICAL item text and wins nth=0.
+
+```text
+playwright-cli click '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text("Add to Columns")'   # NOT '>> nth=0'
+```
+
+Evidence: Report editor 26.08 (11.6.0800), report RPT_DerivedElements. Right-clicked 'Attribute, Category.' -> 'Add to Rows' with `.ant-dropdown-menu-item:has-text("Add to Rows") >> nth=0` WORKED (only one dropdown existed). Then right-clicked 'Metric, Revenue.' -> the same nth=0 form for 'Add to Columns' reported success but the metric never landed (Columns(0)/Metrics(0), dropzone stuck at '1 Attribute') and the live menu stayed visibly open on screenshot. DOM probe of `.ant-dropdown` showed TWO nodes: [0] className contains 'ant-dropdown-hidden', rect 0x0, items 'Add to Report Objects|Add to Rows|Add to Columns|Add to Page-by|Add to Report Filter|Add to Report Limit'; [1] hidden=false, rect 142x188, identical item list. nth=0 was resolving to the stale hidden Category menu. Re-clicking with the `:not(.ant-dropdown-hidden)` scope committed immediately: dropzone went '1 Attribute' -> '1 Attribute , 1 Metric'.
+
+## `.object-item-container` is NOT scoped to the ALL OBJECTS search results — the REPORT OBJECTS panel uses the SAME class, so already-added objects are silently mixed into any search-result read. Scope every object-browser read/click to `.objectBrowserContainer .object-item-container`. The panel's 'N Object' header is also unreliable as a cross-check (reported 23 against 19 real results).
+
+```text
+// WRONG: [...document.querySelectorAll('.object-item-container')]  // includes REPORT OBJECTS rows
+// RIGHT:
+const ob = document.querySelector('.objectBrowserContainer');
+[...ob.querySelectorAll('.object-item-container')].map(e => e.textContent.trim());
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Metric, Units Sold."]' right
+```
+
+Evidence: Building RPT_OverwriteTarget (26.07, tec-l-1183620). After adding the Region attribute to Rows, entering the Metrics shortcut and searching 'Profit' returned 20 `.object-item-container` nodes whose FIRST entry was 'Region' — aria-label plainly 'Region' with no 'Metric,' prefix, i.e. not a search result at all. An ancestor walk from that node returned the chain report-objects -> reportObjectsContainer -> mixedViewContainer, while the true results' closest panel was objectBrowserContainer. Re-scoping to `.objectBrowserContainer .object-item-container` returned exactly 19 nodes, all genuine 'Metric, X.' results. Separately, the visible 'N Object' header read '23 Object' — matching neither 20 nor 19 — so it cannot be used to detect truncation/virtualization.
+
+## Getting from the Attributes shortcut back to the Metrics shortcut needs TWO 'Go to parent folder' clicks, not one — the first click lands on 'Schema Objects' (an intermediate level with no shortcut tiles), the second reaches 'MicroStrategy Tutorial' where the Attributes/Metrics/Hierarchies/Data Explorer shortcuts live. Poll the level label instead of assuming a fixed number of clicks.
+
+```text
+# Walk up until the shortcut tiles reappear (do NOT assume one click):
+for i in 1 2 3; do
+  playwright-cli --raw eval '() => ({ level: (document.querySelector(".ant-select-selection-item")||{}).textContent, shortcuts: document.querySelectorAll("[aria-label^=\"Shortcut,\"]").length })'
+  # stop once shortcuts > 0 (level == 'MicroStrategy Tutorial')
+  playwright-cli click 'span[aria-label="Go to parent folder"]'; sleep 3
+done
+```
+
+Evidence: Building RPT_OverwriteTarget (26.07, tec-l-1183620). After adding Region from inside the Attributes shortcut, one click on span[aria-label='Go to parent folder'] moved the level combobox to 'Schema Objects' and rendered ZERO [aria-label^='Shortcut,'] tiles — the level listed Region plus folders (Attributes, Facts, Functions and Operators, Hierarchies, Partition Mappings, Tables, Transformations) and hierarchies (Customers, Geography). A second 'Go to parent folder' click moved the level to 'MicroStrategy Tutorial' and restored all four shortcut tiles: 'Shortcut, Attributes.', 'Shortcut, Metrics.', 'Shortcut, Hierarchies.', 'Shortcut, Data Explorer.'. The Metrics shortcut was only clickable at that second level.
