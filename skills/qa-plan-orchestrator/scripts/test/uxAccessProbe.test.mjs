@@ -64,9 +64,35 @@ describe('parseProbeResult (pure)', () => {
     expect(probe).toEqual({ pathname: '/email_only', hasEmailInput: true, bodyText: 'Log in to Figma to continue' })
   })
 
-  it('a reached page stays a probe even when the agent left a tier-1 diagnostic in failure', () => {
-    // Otherwise a wall it DID reach is reported as "never reached" — the wrong remediation.
-    const { probe, failure } = parseProbeResult(JSON.stringify({ ...WALLED, failure: 'tier 1 had no browser, fell back to tier 2' }))
+  // THE catastrophic failure mode: anything that lets an unauthenticated (or never-loaded)
+  // page score as authenticated silently builds a whole QA plan from a login wall. The
+  // prompt contracts failure:null whenever reached is true, so reached:true WITH a failure
+  // is a self-contradictory object — trusting its markers passed the gate on a page the
+  // agent itself said never rendered.
+  it('reached:true carrying a failure is probe-invalid, never an authenticated pass', () => {
+    const { probe, failure } = parseProbeResult(JSON.stringify({
+      tier: 'mcp', reached: true, pathname: '/design/x/Y', failure: 'javascript_tool eval failed - page never rendered',
+    }))
+    expect(probe).toBeNull()
+    expect(failure).toMatch(/^probe-invalid: /)
+    expect(failure).toContain('page never rendered')
+  })
+
+  it.each([
+    ['markers absent entirely', { tier: 'mcp', reached: true, pathname: '/design/x/Y' }],
+    ['hasEmailInput missing', { tier: 'mcp', reached: true, pathname: '/design/x/Y', bodyText: '' }],
+    ['bodyText missing', { tier: 'mcp', reached: true, pathname: '/design/x/Y', hasEmailInput: false }],
+    ['pathname missing', { tier: 'mcp', reached: true, hasEmailInput: false, bodyText: '' }],
+  ])('reached:true with %s is probe-invalid — absent markers must not default to "not a wall"', (_label, obj) => {
+    // evaluateAuthMarkers scores three markers; coercing absent ones (|| '' / Boolean(undefined))
+    // defaults two of them to "not a wall", so a partial object scored as authenticated.
+    const { probe, failure } = parseProbeResult(JSON.stringify(obj))
+    expect(probe).toBeNull()
+    expect(failure).toMatch(/^probe-invalid: /)
+  })
+
+  it('a well-formed reached page is still a probe (the login-wall diagnosis survives)', () => {
+    const { probe, failure } = parseProbeResult(JSON.stringify(WALLED))
     expect(failure).toBeNull()
     expect(probe.pathname).toBe('/email_only')
   })
@@ -155,6 +181,26 @@ describe('probeUxAccess (edge)', () => {
       dispatchFn: async (a) => { seen = a.phaseId; writeFileSync(a.outputPath, JSON.stringify(AUTHED), 'utf8') },
     })
     expect(seen).toBe('refine')
+  })
+
+  it('recovers the JSON even when the agent quotes the marker snippet first', async () => {
+    // The likeliest prose is the agent echoing `() => { ... }` before its result. Anchoring
+    // on the FIRST '{' lands inside that arrow function → spurious probe-invalid halt on a
+    // genuinely authenticated session.
+    const noisy = `I ran () => { const q = (s) => !!document.querySelector(s); return { x: 1 } } and got:\n${JSON.stringify(AUTHED)}`
+    const { probe, failure } = parseProbeResult(noisy)
+    expect(failure).toBeNull()
+    expect(probe.pathname).toBe('/design/abc/Design')
+  })
+
+  it('surfaces the bridge\'s real error rather than a generic "wrote nothing"', async () => {
+    // Non-orchestrator bridges never throw — they return { status: 'failed', error }. Losing
+    // that turns a bridge timeout / missing CLI into the wrong cause.
+    const { probe, failure } = await probeUxAccess(URL, runDir, FID, {
+      dispatchFn: async () => 'probe agent failed: spawn playwright-cli ENOENT',
+    })
+    expect(probe).toBeNull()
+    expect(failure).toMatch(/spawn playwright-cli ENOENT/)
   })
 
   it('an unreadable artifact halts at exit 3 with the true cause, not a generic crash', async () => {
