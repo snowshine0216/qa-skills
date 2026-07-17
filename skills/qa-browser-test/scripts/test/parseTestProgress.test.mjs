@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
 import { parseTestProgress, parseSidFromLine } from '../lib/parseTestProgress.mjs'
+import { STATUS_LABEL } from '../lib/progressReconciler.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -86,14 +87,171 @@ describe('parseTestProgress — status glyph map', () => {
     expect(scenarios[0].steps).toEqual([])
   })
 
-  it('unknown glyph defaults to pending', () => {
+  it('rejects an unknown glyph loudly instead of defaulting to pending', () => {
     const md = `### scenario-01 — A (P2)
 **Status:** 🤷 Unknown
 **Steps:**
 1. [ ] do
 `
+    expect(() => parseTestProgress(md)).toThrow(/scenario-01/)
+  })
+})
+
+// A3–A5 — a scenario block must end where the authored scenario ends, and its
+// authored Status must survive whatever an executor appends below it. The real
+// BCIN-8324 run re-dispatched a scenario the author had marked ⏭️ Skipped
+// because 585 appended **Status:** lines ran past the block's end and the last
+// one — a glyph-less `**Status:** PASS` — silently parsed as 'pending'.
+describe('parseTestProgress — block termination and status precedence', () => {
+  it('A3: an H2 heading terminates a scenario block', () => {
+    const md = `### scenario-01 — A (P2)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] do
+**Notes:** authored note
+
+## Manual Execution
+
+**Notes:** appended log noise
+`
     const { scenarios } = parseTestProgress(md)
-    expect(scenarios[0].status).toBe('pending')
+    expect(scenarios[0].notes).toBe('authored note')
+  })
+
+  it('A3: an H3 non-scenario heading terminates a scenario block', () => {
+    const md = `### scenario-01 — A (P2)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] do
+**Notes:** authored note
+
+### Appendix
+
+**Notes:** appended log noise
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0].notes).toBe('authored note')
+  })
+
+  it('A4: prefers the first glyph-bearing Status over a later one in the same block', () => {
+    const md = `### scenario-01 — A (P2)
+**Status:** ⏭️ Skipped
+**Steps:**
+1. [ ] do
+
+**Status:** ✅ Pass
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0].status).toBe('skipped')
+  })
+
+  it('A5: rejects a glyph-less Status rather than silently dispatching it as pending', () => {
+    const md = `### scenario-01 — A (P2)
+**Status:** PASS
+**Steps:**
+1. [ ] do
+`
+    expect(() => parseTestProgress(md)).toThrow(/scenario-01/)
+  })
+
+  it('A4+A5: a glyph-less Status does not outvote an authored glyph-bearing one', () => {
+    const md = `### scenario-69 — Skipped by author (P2)
+**Status:** ⏭️ Skipped
+**Steps:**
+1. [ ] do
+
+**Status:** PASS
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0].status).toBe('skipped')
+  })
+
+  it('A3: the final scenario in a document is not run to EOF by appended log noise', () => {
+    const md = `### scenario-01 — A (P2)
+**Status:** ⏭️ Skipped
+**Steps:**
+1. [ ] do
+
+## Manual Execution
+
+**Status:** ✅ Pass
+**Status:** ✅ Pass
+**Status:** ✅ Pass
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0].status).toBe('skipped')
+    expect(scenarios[0].status).not.toBe('pass')
+  })
+
+  // Found by A5's rejection: 18 scenarios across a real run (BCDA-9155) are
+  // authored with glyphs the map never carried, so every one of them silently
+  // parsed as 'pending' — a scenario the author had marked Blocked was eligible
+  // for re-dispatch. 🚧 is the same word as the known ⛔ Blocked; 🟡 Partial maps
+  // to the existing terminal 'degraded' bucket rather than a new status.
+  it('maps 🚧 Blocked → blocked (glyph drift on a known word)', () => {
+    const md = `### scenario-01 — A (P2)
+**Status:** 🚧 Blocked (2026-05-21 retest — no PV with in-viz link exists)
+**Steps:**
+1. [ ] do
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0].status).toBe('blocked')
+  })
+
+  it('maps 🟡 Partial → degraded', () => {
+    const md = `### scenario-01 — A (P2)
+**Status:** 🟡 Partial (2026-05-18 full retest, batch2 — Convert succeeded)
+**Steps:**
+1. [ ] do
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0].status).toBe('degraded')
+  })
+
+  it('🟡 Partial and 🚧 Blocked are terminal — never re-dispatched as pending', () => {
+    for (const glyph of ['🟡 Partial', '🚧 Blocked']) {
+      const { scenarios } = parseTestProgress(`### scenario-01 — A (P2)
+**Status:** ${glyph}
+**Steps:**
+1. [ ] do
+`)
+      expect(scenarios[0].status).not.toBe('pending')
+    }
+  })
+
+  // Structural guard against writer/reader glyph drift. progressReconciler.mjs writes
+  // these labels straight into test_progress.md; if this parser cannot read one back,
+  // that status is silently lost on the next resume and the scenario is re-dispatched.
+  // `🚫 Blocked` was written and unreadable for exactly that reason.
+  it.each(Object.entries(STATUS_LABEL))(
+    'round-trips progressReconciler\'s %s label (%s) back to its own status',
+    (status, label) => {
+      const { scenarios } = parseTestProgress(`### scenario-01 — A (P2)
+**Status:** ${label}
+**Steps:**
+1. [ ] do
+`)
+      expect(scenarios[0].status).toBe(status)
+    },
+  )
+
+  it('A3: v2 — an H2 heading terminates a unit block', () => {
+    const md = `# Test Progress — X
+
+<!-- coverage_contract_version: 2 -->
+
+## Scenarios
+
+### unit-a--Library-Report--authoring — Title
+**Status:** ⏳ Pending
+**Notes:** authored note
+
+## Manual Execution
+
+**Notes:** appended log noise
+`
+    const { scenarios } = parseTestProgress(md)
+    expect(scenarios[0].notes).toBe('authored note')
   })
 })
 

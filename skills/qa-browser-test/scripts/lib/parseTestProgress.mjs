@@ -23,18 +23,37 @@ export function parseSidFromLine(line) {
   return m ? m[1] : null
 }
 
+// A glyph is required: the planner authors statuses with one, while an executor's
+// appended log writes bare `**Status:** PASS`. The glyph is what separates an
+// authored verdict from noise, so matching on the word alone would let the noise win.
 const STATUS_GLYPHS = [
   { re: /⏳\s*Pending/i, status: 'pending' },
   { re: /🔄\s*In Progress/i, status: 'in_progress' },
   { re: /✅\s*Pass(ed)?/i, status: 'pass' },
   { re: /❌\s*Fail(ed)?/i, status: 'fail' },
+  // Three glyphs have been authored for Blocked over time: ⛔ by the planner, 🚫 by
+  // progressReconciler.mjs's STATUS_LABEL, 🚧 by hand in retest notes. All mean blocked.
   { re: /⛔\s*Blocked/i, status: 'blocked' },
+  { re: /🚫\s*Blocked/i, status: 'blocked' },
+  { re: /🚧\s*Blocked/i, status: 'blocked' },
   { re: /⏭️?\s*Skipped/i, status: 'skipped' },
   { re: /⚠️\s*Degraded/i, status: 'degraded' },
+  { re: /🟡\s*Partial/i, status: 'degraded' },
   { re: /📝\s*Reference/i, status: 'reference' },
 ]
 
 const SECTION_KEYS = ['Status', 'Uses', 'Steps', 'Expected', 'Notes']
+
+// Any H2/H3 heading closes the current scenario block. Executors append their own
+// sections (`## Manual Execution`, `### Appendix`) below the authored scenarios;
+// without this the last block runs to EOF and absorbs every line of that log.
+// Both scenario headers (v1 `### scenario-NN — …` and v2 `### <unit-id> — …`) are
+// themselves H3s, so this subsumes the header checks it replaces.
+const BLOCK_TERMINATOR_RE = /^#{2,3}\s/
+
+function isBlockTerminator(line) {
+  return BLOCK_TERMINATOR_RE.test(line)
+}
 
 function isScenarioHeader(line) {
   return HEADER_RE.test(line)
@@ -51,11 +70,42 @@ function isSectionHeader(line, keys = SECTION_KEYS) {
   return null
 }
 
+// Returns null — not a default — when nothing matches, so callers can tell a real
+// status from text this parser does not understand.
 function parseStatusLine(body) {
   for (const { re, status } of STATUS_GLYPHS) {
     if (re.test(body)) return status
   }
-  return 'pending'
+  return null
+}
+
+const STATUS_VOCABULARY = '⏳ Pending, 🔄 In Progress, ✅ Pass, ❌ Fail, ⛔/🚧 Blocked, ⏭️ Skipped, ⚠️ Degraded, 🟡 Partial, 📝 Reference'
+
+// An unrecognized Status is a defect in the document, not a pending scenario.
+// Defaulting it to 'pending' hands the scenario back to a browser lane and re-runs
+// work the author already settled — a parse failure silently becoming unplanned
+// execution. Reject it by name so the plan gets fixed instead.
+function resolveStatus(rawStatus, id) {
+  if (!rawStatus) return 'pending'
+  const status = parseStatusLine(rawStatus)
+  if (status === null) {
+    throw new Error(
+      `${id}: unrecognized **Status:** ${JSON.stringify(rawStatus)} — expected one of: ${STATUS_VOCABULARY}`,
+    )
+  }
+  return status
+}
+
+// Fold a freshly-read section body into the section map. Last-wins for every key
+// except Status, where the FIRST glyph-bearing value is authoritative: executors
+// append their own **Status:** lines inside a block, and last-wins lets that noise
+// outvote what the author wrote.
+function foldSection(sectionMap, key, value) {
+  const statusAlreadyAuthored = key === 'Status'
+    && sectionMap.Status !== undefined
+    && parseStatusLine(sectionMap.Status) !== null
+  if (statusAlreadyAuthored) return
+  sectionMap[key] = value
 }
 
 function parseUsesBlock(body) {
@@ -133,7 +183,7 @@ function buildScenarioV2(headerLine, sectionMap) {
   const header = headerLine.match(V2_HEADER_RE)
   const id = header[1]
   const title = header[2].trim()
-  const status = sectionMap.Status ? parseStatusLine(sectionMap.Status) : 'pending'
+  const status = resolveStatus(sectionMap.Status, id)
 
   return {
     id,
@@ -169,13 +219,13 @@ function parseScenariosV2(lines) {
 
     const flush = () => {
       if (currentSection !== null) {
-        sectionMap[currentSection] = currentBuf.join('\n').replace(/^\s+|\s+$/g, '')
+        foldSection(sectionMap, currentSection, currentBuf.join('\n').replace(/^\s+|\s+$/g, ''))
       }
       currentSection = null
       currentBuf = []
     }
 
-    while (i < lines.length && !isScenarioHeaderV2(lines[i])) {
+    while (i < lines.length && !isBlockTerminator(lines[i])) {
       const sectionKey = isSectionHeader(lines[i], V2_SECTION_KEYS)
       if (sectionKey) {
         flush()
@@ -207,7 +257,7 @@ function buildScenario(headerLine, sectionMap, sidOverride = null) {
   const usesRaw = sectionMap.Uses || ''
   const stepsRaw = sectionMap.Steps || ''
   const isReferenceOnly = /\(none\)/i.test(stepsRaw.trim())
-  const explicitStatus = sectionMap.Status ? parseStatusLine(sectionMap.Status) : 'pending'
+  const explicitStatus = resolveStatus(sectionMap.Status, id)
 
   const status = isReferenceOnly ? 'skipped' : explicitStatus
 
@@ -262,13 +312,13 @@ export function parseTestProgress(markdownText) {
 
     const flush = () => {
       if (currentSection !== null) {
-        sectionMap[currentSection] = currentBuf.join('\n').replace(/^\s+|\s+$/g, '')
+        foldSection(sectionMap, currentSection, currentBuf.join('\n').replace(/^\s+|\s+$/g, ''))
       }
       currentSection = null
       currentBuf = []
     }
 
-    while (i < lines.length && !isScenarioHeader(lines[i]) && !isSidComment(lines[i])) {
+    while (i < lines.length && !isBlockTerminator(lines[i]) && !isSidComment(lines[i])) {
       const sectionKey = isSectionHeader(lines[i])
       if (sectionKey) {
         flush()
