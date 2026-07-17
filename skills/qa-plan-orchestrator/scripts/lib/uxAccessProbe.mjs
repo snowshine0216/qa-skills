@@ -45,26 +45,61 @@ const stripFence = (raw) => raw.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*
 // prose wrapped around it. Recover the object in both cases; anything with no object at all
 // is a genuine probe-invalid. Recovery cannot manufacture a pass — the object still has to
 // carry reached:true and real markers for decidePreflight to authenticate it.
-const MAX_EXTRACTION_ATTEMPTS = 20
+const MAX_CANDIDATES = 50
+const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
+
+// Scans out each balanced, top-level {...} span. String-aware, so braces inside quoted
+// bodyText don't skew the depth count. Each span is delimited by its OWN closing brace —
+// anchoring candidates on the text's last '}' instead would mean only the final object could
+// ever parse, silently hard-selecting it.
+function extractObjectSpans(text) {
+  const spans = []
+  let depth = 0
+  let start = -1
+  let inStr = false
+  let esc = false
+  for (let i = 0; i < text.length && spans.length < MAX_CANDIDATES; i += 1) {
+    const c = text[i]
+    if (inStr) {
+      if (esc) esc = false
+      else if (c === '\\') esc = true
+      else if (c === '"') inStr = false
+      continue
+    }
+    if (c === '"') inStr = true
+    else if (c === '{') { if (depth === 0) start = i; depth += 1 }
+    else if (c === '}' && depth > 0) {
+      depth -= 1
+      if (depth === 0 && start !== -1) { spans.push(text.slice(start, i + 1)); start = -1 }
+    }
+  }
+  return spans
+}
+
+// The prompt contracts "the JSON object alone", so the strict parse is the expected path.
+// Recovery exists only because the orchestrator writes an agent's RESPONSE over output_file
+// and agents fence or narrate. Recovery must never GUESS between objects: an agent that
+// reports a login wall and then helpfully shows what an authenticated result would look like
+// hands us two well-formed objects, and picking the wrong one passes the gate on a wall.
+// Ambiguity therefore halts.
+// Returns { parsed } | { error }.
 function parseLoosely(text) {
   try {
-    return JSON.parse(stripFence(text))
-  } catch { /* fall through to object extraction */ }
+    const direct = JSON.parse(stripFence(text))
+    if (isPlainObject(direct)) return { parsed: direct }
+  } catch { /* fall through to recovery */ }
 
-  // Try each '{' as a start, not just the first. The likeliest prose is an agent quoting the
-  // marker snippet — `() => { ... }` — back at us before its JSON; anchoring on the FIRST
-  // '{' would land inside that arrow function and fail, halting a genuinely authenticated
-  // session as probe-invalid. Attempts are capped so a brace-heavy dump cannot spin.
-  const last = text.lastIndexOf('}')
-  if (last === -1) return undefined
-  let attempts = 0
-  for (let i = text.indexOf('{'); i !== -1 && i < last && attempts < MAX_EXTRACTION_ATTEMPTS; i = text.indexOf('{', i + 1)) {
-    attempts += 1
-    try {
-      return JSON.parse(text.slice(i, last + 1))
-    } catch { /* this '{' was not the object's start — try the next */ }
+  // Only objects that actually carry `reached` are probe results; prose braces, `{}`, and
+  // quoted snippets are not, and must not displace the real one.
+  const candidates = extractObjectSpans(text)
+    .map((span) => { try { return JSON.parse(span) } catch { return undefined } })
+    .filter((o) => isPlainObject(o) && Object.prototype.hasOwnProperty.call(o, 'reached'))
+
+  if (candidates.length === 1) return { parsed: candidates[0] }
+  if (candidates.length > 1) {
+    return { error: `the agent emitted ${candidates.length} probe objects; the contract is one JSON object alone, and guessing between them could pass the gate on a login wall` }
   }
-  return undefined
+  return { error: `no JSON probe object in the agent's result (got: ${text.slice(0, 80)})` }
 }
 
 // Pure: probe-agent JSON text → { probe, failure }. A reached login wall is a PROBE, not a
@@ -74,10 +109,8 @@ export function parseProbeResult(raw) {
   const text = String(raw || '').trim()
   if (!text) return { probe: null, failure: 'probe-empty: the probe agent wrote no result' }
 
-  const parsed = parseLoosely(text)
-  if (parsed === undefined || parsed === null || typeof parsed !== 'object') {
-    return { probe: null, failure: `probe-invalid: no JSON probe object in the agent's result (got: ${text.slice(0, 80)})` }
-  }
+  const { parsed, error } = parseLoosely(text)
+  if (error) return { probe: null, failure: `probe-invalid: ${error}` }
 
   const tier = String(parsed.tier || 'unknown')
 
@@ -112,67 +145,65 @@ export function parseProbeResult(raw) {
   return { probe: null, failure: `${tier}: the probe never reached the design (reached=false, no cause given)` }
 }
 
-// Archives the artifact away, falling back to deleting it. Returns true only when the
-// artifact is definitely gone from `path`. Single-use is load-bearing (ADR 0026 §3):
-// runSingleAgent's readiness check short-circuits dispatch on ANY non-empty output file, so
-// a surviving probe is re-read by every later --resume — a stale "login wall" would re-halt
-// forever even after the operator logged in, and a stale "authenticated" would let the gate
-// pass with no live session at all.
+// nowCompactTimestamp is only second-resolution, so two archives in the same second would
+// collide; pid + sequence makes each claim's destination unique.
 let archiveSeq = 0
-async function retireArtifact(path, runDir) {
-  const stamp = `${nowCompactTimestamp()}_${process.pid}_${archiveSeq++}` // unique: nowCompactTimestamp is only second-resolution
-  try {
-    await rename(path, join(runDir, `ux_access_probe_pre-decision_${stamp}.json`))
-    return true
-  } catch (err) {
-    console.warn(`[uxAccessProbe] could not archive ${path} (${err?.message || err}) — removing it instead`)
-  }
-  try {
-    await unlink(path)
-    return true
-  } catch (err) {
-    if (err && err.code === 'ENOENT') return true
-    console.warn(`[uxAccessProbe] could not remove ${path}: ${err?.message || err}`)
-    return false
-  }
-}
+const archiveName = () => `ux_access_probe_pre-decision_${nowCompactTimestamp()}_${process.pid}_${archiveSeq++}.json`
 
-// I/O: consume the probe artifact, retiring it before the caller decides anything.
+// I/O: claim the probe artifact by RENAMING it away, then read the claimed copy.
+//
+// Rename-before-read (not read-then-archive) is deliberate. rename is atomic, so it is the
+// single-use retirement (ADR 0026 §3) and the concurrency guard in one step:
+//   - Crash anywhere after the claim leaves nothing at the original path, so the next
+//     --resume dispatches a fresh probe. Reading first and crashing before the archive would
+//     strand a stale artifact — a stale "login wall" re-halts forever with remediation that
+//     cannot work, and a stale "authenticated" passes the gate with no live session at all.
+//   - Two phase-0.5 runs on one runDir cannot both consume it: one rename wins, the loser
+//     gets ENOENT and dispatches its own probe instead of double-reading this one.
+//
 // Returns one of:
-//   { kind: 'absent' }           nothing to consume (or blank — matching
+//   { kind: 'absent' }           nothing to claim (or blank — matching
 //                                readExistingOutputIfReady's own trim-before-ready check,
 //                                so a 0-byte artifact dispatches instead of halting)
 //   { kind: 'raw', raw }         text for parseProbeResult
-//   { kind: 'failure', failure } could not be consumed at all; the reason names the TRUE
-//                                cause so the halt never masquerades as a login wall
+//   { kind: 'failure', failure } claimed-but-unusable; the reason names the TRUE cause so the
+//                                halt never masquerades as a login wall
 async function consumeProbeArtifact(runDir, featureId) {
   const path = probeOutputPath(runDir, featureId)
-  let raw
+  const claimed = join(runDir, archiveName())
+
   try {
-    raw = await readFile(path, 'utf8')
+    await rename(path, claimed)
   } catch (err) {
     if (err && err.code === 'ENOENT') return { kind: 'absent' }
-    // Not ENOENT (EACCES, EISDIR, …): the artifact exists but cannot be read. Surfaced as a
-    // value, not a throw, so the gate still halts at exit 3 with the true cause instead of
-    // crashing the phase with a generic exit 1. Retire it anyway — an unreadable artifact
-    // left in place blocks every later dispatch just as a stale one does.
+    // The artifact exists but cannot be claimed (EACCES, EXDEV, …). Never read it: an
+    // artifact we cannot retire would be re-read by every later --resume. Try to delete it
+    // so the run can recover on its own; if even that fails, name the wedge.
+    console.warn(`[uxAccessProbe] could not claim ${path} (${err?.code || err?.message || err}) — removing it instead`)
+    try {
+      await unlink(path)
+    } catch (unlinkErr) {
+      if (!unlinkErr || unlinkErr.code !== 'ENOENT') {
+        const failure = `probe-unconsumable: ${path} survived both archive and delete; remove it by hand, then re-run with --resume`
+        console.warn(`[uxAccessProbe] ${failure}`)
+        return { kind: 'failure', failure }
+      }
+    }
+    return { kind: 'absent' }
+  }
+
+  try {
+    const raw = await readFile(claimed, 'utf8')
+    return raw.trim() ? { kind: 'raw', raw } : { kind: 'absent' }
+  } catch (err) {
+    // Claimed but unreadable (e.g. a directory was sitting at the path). Surfaced as a value
+    // rather than a throw so the gate halts at exit 3 with the true cause instead of
+    // crashing the phase with a generic exit 1. It is already retired, so the next --resume
+    // dispatches cleanly.
     const failure = `probe-unreadable: ${path} (${err?.code || err?.message || 'error'})`
     console.warn(`[uxAccessProbe] ${failure}`)
-    await retireArtifact(path, runDir)
     return { kind: 'failure', failure }
   }
-
-  if (!(await retireArtifact(path, runDir))) {
-    // Neither archived nor deleted: the next --resume would re-read this exact artifact.
-    // Returning its content would either re-halt forever with a login-wall reason the
-    // operator cannot act on, or — worse — pass the gate on a stale "authenticated" probe
-    // with no live session. Name the wedge instead.
-    const failure = `probe-unconsumable: ${path} survived both archive and delete; remove it by hand, then re-run with --resume`
-    console.warn(`[uxAccessProbe] ${failure}`)
-    return { kind: 'failure', failure }
-  }
-
-  return raw.trim() ? { kind: 'raw', raw } : { kind: 'absent' }
 }
 
 // Returns a reason string when the bridge reported a failed run, else null. Non-orchestrator

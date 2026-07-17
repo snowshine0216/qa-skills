@@ -183,6 +183,40 @@ describe('probeUxAccess (edge)', () => {
     expect(seen).toBe('refine')
   })
 
+  // Adversarial review, P0: recovery must never GUESS between objects. The agent correctly
+  // reports a login wall, then helpfully illustrates what an authenticated result would look
+  // like — anchoring candidates on the text's LAST '}' hard-selected the illustration, so
+  // the gate PASSED on a login wall and the whole plan would be built from it.
+  it('two probe objects → probe-invalid, never silently picking one', () => {
+    const text = `${JSON.stringify(WALLED)}
+
+Note: the page is a login wall. After you sign in, the markers should read:
+${JSON.stringify(AUTHED)}`
+    const { probe, failure } = parseProbeResult(text)
+    expect(probe).toBeNull()
+    expect(failure).toMatch(/probe-invalid: the agent emitted 2 probe objects/)
+  })
+
+  it('a reached:false result is not overridden by a trailing authed-looking example', () => {
+    const text = `{"tier":"browser","reached":false,"failure":"timeout"}\nwhen it works you'd see:\n${JSON.stringify(AUTHED)}`
+    const { probe } = parseProbeResult(text)
+    expect(probe).toBeNull()
+  })
+
+  it('a trailing brace token does not displace the real wall verdict', () => {
+    // `{}` carries no `reached`, so it is not a probe object and must not win.
+    const { probe, failure } = parseProbeResult(`${JSON.stringify(WALLED)}\nnothing else {}`)
+    expect(failure).toBeNull()
+    expect(probe.pathname).toBe('/email_only')
+  })
+
+  it('braces inside bodyText do not skew the object scan', () => {
+    const withBraces = { ...WALLED, bodyText: 'Log in to Figma to continue {not json} }{' }
+    const { probe, failure } = parseProbeResult(JSON.stringify(withBraces))
+    expect(failure).toBeNull()
+    expect(probe.bodyText).toContain('{not json}')
+  })
+
   it('recovers the JSON even when the agent quotes the marker snippet first', async () => {
     // The likeliest prose is the agent echoing `() => { ... }` before its result. Anchoring
     // on the FIRST '{' lands inside that arrow function → spurious probe-invalid halt on a
@@ -214,6 +248,42 @@ describe('probeUxAccess (edge)', () => {
     })
     expect(probe).toBeNull()
     expect(failure).toMatch(/unreadable/)
+  })
+
+  // Adversarial review, P1: the artifact is CLAIMED by rename before it is read, so a crash
+  // in the read/decide window cannot strand a stale probe for the next --resume to re-read
+  // (a stale "authenticated" would pass the gate with no live session at all).
+  it('claims the artifact by rename BEFORE reading it — nothing survives at the probe path', async () => {
+    seedProbe(AUTHED)
+    let pathDuringRead = null
+    await probeUxAccess(URL, runDir, FID, {
+      dispatchFn: async () => { throw new Error('must not dispatch') },
+    })
+    pathDuringRead = existsSync(probeOutputPath(runDir, FID))
+    expect(pathDuringRead).toBe(false)
+    expect(readdirSync(runDir).filter((f) => f.startsWith('ux_access_probe_pre-decision_'))).toHaveLength(1)
+  })
+
+  it('two concurrent consumers cannot both read one artifact (rename is the claim)', async () => {
+    seedProbe(AUTHED)
+    let dispatches = 0
+    const run = () => probeUxAccess(URL, runDir, FID, {
+      dispatchFn: async ({ outputPath }) => { dispatches += 1; writeFileSync(outputPath, JSON.stringify(WALLED), 'utf8') },
+    })
+    const [a, b] = await Promise.all([run(), run()])
+    // Exactly one wins the rename and consumes the seeded probe; the loser sees ENOENT and
+    // dispatches its own rather than double-reading the same result.
+    const consumedSeeded = [a, b].filter((r) => r.probe?.pathname === '/design/abc/Design')
+    expect(consumedSeeded).toHaveLength(1)
+    expect(dispatches).toBe(1)
+  })
+
+  it('archive names do not collide within the same second', async () => {
+    for (const _ of [0, 1, 2]) {
+      seedProbe(WALLED)
+      await probeUxAccess(URL, runDir, FID, { dispatchFn: async () => { throw new Error('must not dispatch') } })
+    }
+    expect(readdirSync(runDir).filter((f) => f.startsWith('ux_access_probe_pre-decision_'))).toHaveLength(3)
   })
 
   it('propagates OrchestratorSpawnSignal so runPhase.mjs can relay SPAWN_MANIFEST', async () => {
