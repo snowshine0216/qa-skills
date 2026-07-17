@@ -49,6 +49,30 @@ fetch('/MicroStrategyLibrary/api/status').then(r=>r.json()) -> webVersion '11.6.
 ```
 
 Evidence: GET /MicroStrategyLibrary/api/status returns webVersion 11.6.0700.00397J / iServerVersion 11.6.0700.00500 (the 26.07 release). The report editor loads mstr-vi-react-85/86 + consumptionCore chunks from the same 11.6.0700 deployment. In this build the ALL OBJECTS panel exposes button[aria-label='Toggle Tree Mode'] (toggles list->.ant-tree, 13 nodes, flips to 'Toggle Normal Mode') AND [aria-label='Shortcut, Data Explorer.'] which drills the source dropdown to 'Data Explorer' and lists user hierarchies (Customers/Geography/Products/Time/New Hierarchy); drilling Customers loads its attributes. Both controls are PRESENT and FUNCTIONAL.
+## The documented synthetic-PointerEvent divider-drag recipe silently no-ops on 26.08; report-editor panel dividers must be driven with REAL playwright-cli mouse events (mousemove/mousedown/stepped mousemove/mouseup).
+
+```text
+playwright-cli mousemove 248 550; playwright-cli mousedown; for x in 280 320 360 403; do playwright-cli mousemove $x 550; done; playwright-cli mouseup   # widths commit on mouseup
+```
+
+Evidence: Library 26.08 (11.6.0800) report editor, RPT_MultiPanelLayout at 1680x1050. The synthetic PointerEvent recipe currently documented in report-editor.md (dispatchEvent pointerdown/pointermove/pointerup on .mstr-rc-resizable-panels-divider[0]) executed without error and returned its debug string 'dragged from 248 to 403', but the panel widths were UNCHANGED afterwards ([245,1435] before and after) - a silent no-op. Recovery that worked on the first attempt: real Playwright mouse events - playwright-cli mousemove 248 550; mousedown; stepped mousemove 270->403; mouseup - which moved Objects 245->400 and the Grid panel x 250->405. The same real-mouse recipe also drove the vertical .mixedViewDivider (mousemove 200 391; mousedown; stepped mousemove to y=571; mouseup) taking .reportObjectsContainer 270px->450px.
+## Report-editor panel HEIGHT axis = .mixedViewDivider (the editor's only ns-resize handle), splitting .reportObjectsContainer / .objectBrowserContainer inside the Objects panel; the 3-panel .mstr-rc-resizable-panels-container itself is row-direction (widths only).
+
+```text
+.mixedViewContainer > .reportObjectsContainer (style.height, e.g. '270px') + .mixedViewDivider (ns-resize) + .objectBrowserContainer (style.height 'calc(100% - 315px)')
+```
+
+Evidence: Library 26.08 report editor at 1680x1050. The only ns-resize (vertical) handle in the whole editor is .mixedViewDivider, found via [...document.querySelectorAll('*')].filter(e=>e.offsetHeight>0 && /ns-resize|row-resize/.test(getComputedStyle(e).cursor)). It lives inside .mixedViewContainer in the Objects panel, whose children are: .title (37px), .reportObjectsContainer (inline style height:270px = REPORT OBJECTS section), .mixedViewDivider (10px, ns-resize), .objectBrowserContainer (inline style height: calc(100% - 315px) = ALL OBJECTS section). Dragging the divider down set .reportObjectsContainer height 270px->450px and .objectBrowserContainer to calc(100% - 495px) - i.e. the two heights stay coupled through a +45px offset constant.
+## Report-editor panel VISIBILITY and HEIGHT persist server-side across save+reopen, but panel WIDTH/POSITION (the .mstr-rc-resizable-panels-divider horizontal splitter) always reverts to its default - a genuine, axis-isolated persistence defect.
+
+```text
+// axis reads after reopen:
+// visibility: /(^|\s)isOn(\s|$)/.test(document.querySelector('.mstrd-MenuItem.mnu-editPanel').className)  -> persists
+// height:     document.querySelector('.reportObjectsContainer').style.height                                  -> persists ('510px')
+// position:   [...document.querySelector('.mstr-rc-resizable-panels-container').children].filter(e=>e.classList.contains('mstr-rc-resizable-panels-panel')).map(e=>e.getBoundingClientRect().width)  -> ALWAYS reverts to 245
+```
+
+Evidence: Library 26.08 (11.6.0800) report editor, RPT_MultiPanelLayout at 1680x1050, isolated single-lane run. With a CONFIRMED save (POST /api/model/reports/<id>/instances/save => 201 asserted after committing the User Comments .mstrmojo-Button.okBtn), and a hard reload proving JS teardown (planted window.__qaMarker09 died while values survived): panel VISIBILITY (View > Editor Panel isOn false) persisted, REPORT OBJECTS HEIGHT (.reportObjectsContainer 390px -> 510px) persisted EXACTLY, but panel WIDTH/POSITION (.mstr-rc-resizable-panels-divider[0], Objects 245 -> 330 then -> 420) reverted to the 245 default on BOTH trials. Panel width is the ONLY one of the three axes that does not persist.
 ## Core selectors
 
 ```javascript

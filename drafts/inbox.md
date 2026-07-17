@@ -60,6 +60,7 @@ Surfaced running qa-plan-orchestrator (non-exhaustive / legacy mode) for a parit
 
 6. **Provisional→refine Figma capture via claude-in-chrome MCP.** When the automated Phase 0.5 probe can't reach an authenticated Figma (cdp-unreachable) but the operator has it open in their real Chrome: capture frames via the claude-in-chrome MCP, land the evidence as `context/figma_capture_late_<KEY>.md` (basename must match /figma/i) AND rewrite `context/figma_metadata_<KEY>.md` removing the DEFERRED EVIDENCE sentinel, then `--refine` (capture-arrival recognizer fires on first refine since no prior manifest exists → clears figma-pending + banner).
 
+<<<<<<< Updated upstream
 ## 2026-07-17 — parity-capability-gaps-v5 remediation (Items 3–7, ADR 0025) — durable facts
 
 Closing out the six-gap remediation (spec `docs/superpowers/specs/2026-07-13-parity-capability-matrix-recall-fix-plan.md` vs PR #326; plan `docs/superpowers/plans/2026-07-16-parity-capability-gaps-remediation.md`; ADR 0025).
@@ -75,3 +76,68 @@ Closing out the six-gap remediation (spec `docs/superpowers/specs/2026-07-13-par
    - `parseCapabilityMatrixStanzas` (`capabilityArticle.mjs`) does not flag a stanza with a missing `source:` field as malformed (`source: null` is silently accepted). Not exploited by anything today, but worth a diagnostic (`CAPABILITY_ARTICLE_STANZA_NO_SOURCE`) if a future article author omits it by mistake.
 
 5. **`grid-metric-position: top|middle|bottom` vs `axes: rows|columns` may be a mis-model (flagged during v5 grilling, delta 7 — explicitly NOT re-derived in this plan).** BCIN-8337 is column-axis-vs-row-axis sorting, not metric position, so pairing a position enum with a rows/columns axis field is suspect on its face. The 2026-07-17 independent capability-article benchmark corpus (`benchmarks/qa-plan-orchestrator/capability-article/fixtures/source-facts.json`) sharpens this: the article's own citation for `top|bottom` (a "Sort rows by this column / Sort columns by this row … depends on the metric's location" sentence) does not actually mention "top" or "bottom" at all. The literal words *do* exist in the recorded sources, but in a different UI control — the Advanced Sorting dialog's "Total Position" dropdown, which for ROWS offers Top/Bottom/Inherit/Mixed and for COLUMNS offers Right/Left/Inherit/Mixed (not top/bottom). So `top|bottom` is honestly attestable as real UI vocabulary, just not via the citation the article currently uses, and not uniformly across both declared axes. Left as `status: draft` pending either deeper legacy research or an editorial narrowing — not resolved here, per the operator's explicit 2026-07-17 decision to ship Suite 2 red rather than force a pass.
+=======
+## qa-browser-test parallel-lane + Library-save gotchas (from BCIN-8324 run, 2026-07-17)
+
+Surfaced running qa-browser-test Stage 6 against Library 26.08 (11.6.0800) on tec-l-1183620. Both cost real
+debugging time and both produced FALSE product-defect reports that had to be retracted after clean re-runs.
+
+1. **Stage 6 parallel lanes are UNSAFE for scenarios that save a shared fixture.** SKILL.md's dispatch contract
+   claims "No lane saves to the canonical object, so lanes share no mutable state; per-lane isolation is enforced
+   by Plan-B primitives." That is FALSE for report-editor scenarios: scenarios 06/07/08/09 all opened, mutated and
+   **saved the same `RPT_MultiPanelLayout` object as the same user (mstr1)**, concurrently across 4 lanes. Library
+   panel layout persists **server-side per user** (proven: opening the report in an independent browser session with
+   a separate profile/localStorage showed the identical arrangement), so the lanes silently overwrote each other.
+   Symptom: irreconcilable verdicts — scenario-07 proved height persists (marker+hard-reload), scenario-09 reported
+   height NOT persisting while reopening at *scenario-07's* saved 390px. Per-lane browser isolation does NOT protect
+   shared *server-side* state. **Fix candidates:** batch by fixture-disjointness (never put two mutating scenarios on
+   the same object in one batch), or serialize scenarios that write a shared object, or give each lane a distinct user.
+   Until then: inspect each batch for shared mutating fixtures and dispatch those serially.
+
+2. **Library 26.08 `File → Save` is a TWO-click commit — missing the 2nd click silently saves NOTHING.**
+   `File → Save` (`.mstrd-MenuItem.mnu-dSave`) interposes a **"User Comments" dialog** whose commit button is
+   `.mstrmojo-Button.okBtn`. It is an mstrmojo widget, so `querySelectorAll('button')` filtered on text returns `[]`
+   and agents don't find it. If not committed: **zero network requests, no error, no alert, no Save-As dialog** —
+   indistinguishable from success. Every persistence check then "fails" because it measured an unsaved report.
+   This produced two independent false FAILs ("panel layout is ephemeral", "File→Save silently no-ops for panel-only
+   changes") that were both wrong. **Mandatory recipe:** `network --clear` → File→Save → screenshot → commit
+   `.mstrmojo-Button.okBtn` if the dialog is present → **assert `POST /api/model/reports/<id>/instances/save => 201`
+   actually fired** → only then reopen and verify. An empty network log means the save never happened; never report
+   that as a product defect.
+
+3. **Corollary — always assert the starting baseline, never assume defaults.** Because layout persists server-side
+   per user, a report does NOT open at documented defaults; it opens at whatever the last run left. A lane that assumed
+   `[245,280,1155]` / 270px misread sibling residue as a product failure.
+
+4. **Don't propagate "safe control" claims without proof.** A scenario reported "Filter Panel and Objects Panel toggle
+   safely in both directions"; that was relayed to later lanes as fact and a lane trusting it re-enabled Filter Panel,
+   hit the React TDZ crash (`Cannot access 'Y3' before initialization`, theme chunk `34297.*.js`) and **lost its unsaved
+   work**. The crash reproduces on re-enabling Filter, Themes, AND Format panels and on opening the FILTER tab. Safe rule:
+   toggling a panel OFF is safe; re-enabling any panel may crash — save first.
+
+5. **Second contamination vector — per-user PERSONAL ANSWERS leak across lanes.** Distinct from the panel-layout
+   case above, same root cause (all lanes share user `mstr1`). A lane opening a prompted source in **consumption
+   mode** found it did not prompt at all — it ran with a remembered personal answer (`0.046 / 0.012`) belonging to
+   *neither* its own run nor its sibling's, left by a concurrent lane. **Consumption-mode open is therefore an unsafe
+   "does it prompt?" oracle** for any parallel run; `/edit` + Resume is the reliable control. Personal answers are
+   per-user and cannot be transferred, so distinct per-lane users would fix this too.
+
+6. **Two relayed "facts" that were WRONG and cost lanes real work — verify before propagating.** This run repeatedly
+   showed that a sibling's confident finding can be scoped-wrong, and relaying it as fact does damage:
+   - "Filter/Objects panels toggle safely both directions" → FALSE; re-enabling Filter Panel hit the TDZ crash and
+     destroyed a lane's unsaved work.
+   - "Save-As name field is a value-matched `.ant-input`" → FALSE; those `.ant-input` nodes belong to editor panels
+     *behind* the dialog and are empty. Real handle is `input.mstrmojo-SaveAsEditor-nameInput`.
+   - "The saveAs body is non-discriminating for prompt options, don't grep it" → scoped-wrong. On a **prompted**
+     source it IS discriminating (unchecked → `promptOptions` all-false, checked → all-true); the original
+     observation came from comparing against a *non-prompted* source.
+   - "Certify uses the template's `PUT /api/objects/<id>?type=3 {"template":true}`" → FALSE; certify has its own
+     sub-resource `PUT /api/objects/<id>/certify?type=3&certify=true` (flag in the QUERY param, empty body).
+   Label relayed knowledge as *sibling-reported, verify before relying*, not as *verified fact*.
+
+7. **Stale `aria-checked` on hidden dialog blocks.** The Save-As dialog **hides** (does not remove) the Prompt Options
+   block for a non-prompted report, leaving `aria-checked="true"` behind. Reading it on the new object reports "still
+   prompted" — a false FAIL. Nodes measure `offsetHeight=0` / rect 0x0 and `dlg.innerText` omits the block, so any
+   read needs a visibility gate. `aria-checked` is a valid **input** oracle on the live dialog, but unsafe as an
+   **outcome** oracle.
+>>>>>>> Stashed changes
