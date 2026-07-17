@@ -16,7 +16,7 @@ import { resolveDecisionContext, capabilityStaleNotices } from './decisionContex
 import { finalizeSpineContract } from './finalizeSpineContract.mjs'
 import { readCurrentSiblingManifestState, resolveSiblingSpine } from './siblingSpineGate.mjs'
 import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
-import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile } from './ensureCapabilityEvidence.mjs'
+import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './ensureCapabilityEvidence.mjs'
 
 // Re-exported so the existing import path (`../lib/runPhase2_5.mjs`, pinned by
 // validateSpineShape.test.mjs) keeps working — the implementation itself moved
@@ -174,11 +174,39 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
       `Expected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`,
     )
   }
-  if (freshAuthoring && result.diagnostics.requiredConsumption) {
-    throw new Error(
+  // Task 6 (2026-07-17 capability-evidence-acquisition plan, decision (a)):
+  // `requiredConsumption` joins the never-degraded hardErrors class — it now
+  // blocks on EVERY leg (fresh authoring AND finalized re-entry), not just
+  // fresh. It used to be gated `freshAuthoring &&` alongside capabilityErrors
+  // above, which let a finalized re-entry (wasFinalized && rerunRequested)
+  // silently finalize a `required` decision having consumed NOTHING — the
+  // gate ADR 0025 §3 exists to close. capabilityErrors (a spoofed/invalid
+  // citation, just above) stays fresh-only on purpose: refine/finalized
+  // re-entry legitimately retain the prior spine there instead
+  // (resolveRefineSpine) — that policy is unchanged.
+  //
+  // This is safe to make unconditional ONLY because a remedy is always
+  // in-band and reachable (plan controller addendum §2's hard rule): re-declare
+  // capability_applicability=not-applicable via FQPO_FEATURE_TYPE (or supply
+  // the missing evidence). resolveDecisionContext reads the declaration
+  // channel BEFORE any self-heal on every leg that reaches this function, so
+  // the very next invocation with a corrected declaration clears the halt —
+  // proven by runPhase2_5.test.mjs's "(b-remedy)" and "(b2-remedy)" cases.
+  // That re-declaration is the ONLY remedy named, on every leg — see
+  // REQUIRED_CONSUMPTION_NEXT_ACTION below for why --resume is inert here.
+  // error.code = 6 is this gate's own exit code (0/1/2/3/4/5 are already spoken
+  // for: runPhase.mjs's usage-error=1 and REMEDIATION_REQUIRED=2, runPhase0_5's
+  // halt=3, this file's own routing halt=5, and refine.mjs's parse-halt=4 /
+  // UX-gate halt=3 / decision halt=5 — verified by grepping every
+  // process.exit(...) call across the skill before picking 6).
+  if (result.diagnostics.requiredConsumption) {
+    const error = new Error(
       `PHASE_2_5_INVALID_SPINE: ${result.diagnostics.requiredConsumption.code} — ${result.diagnostics.requiredConsumption.message}\n` +
-      `Expected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`,
+      `Expected at ${spinePath}; feature ${featureId}.\n` +
+      REQUIRED_CONSUMPTION_NEXT_ACTION,
     )
+    error.code = 6
+    throw error
   }
 
   await writeJsonAtomic(spinePath, result.spine)
@@ -265,18 +293,54 @@ async function prepareCapabilityEvidence({ decisionContext, runDir, featureId, e
   if (decisionContext.decision.capability_applicability !== 'required') {
     return flattenEvidenceState(decisionContext)
   }
+  // This is the entry-point edge, so the two live-fetch dependencies are
+  // resolved HERE and passed down as data: the subprocess handle and the
+  // Confluence credentials. Both are gated on the same explicit opt-in, and
+  // neither is ever resolved inside the library code below.
   const execFile = resolveCapabilityFetchExecFile(env)
-  let ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'fresh', execFile })
+  const confluenceConfig = resolveCapabilityFetchConfluenceConfig(env)
+  let ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'fresh', execFile, confluenceConfig })
   if (ensured.stage === 'fetch-prepared') {
     await dispatchCapabilityDraftResolver({ decisionContext, runDir, featureId, env, fetchManifestPath: ensured.fetchManifestPath })
     // Only reached under a non-throwing bridge — re-run to pick up the
     // just-written draft, mirroring the spine resolver's own
     // re-read-after-dispatch pattern (loadExistingSpineOrThrow below).
-    ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'fresh', execFile })
+    ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'fresh', execFile, confluenceConfig })
   }
   logCapabilityEvidenceStage(ensured)
   return flattenEvidenceState(resolvedCapabilityMatrixState(ensured).decisionContext, ensured.pendingReview)
 }
+
+// The required-consumption halt's NEXT_ACTION. It names exactly ONE remedy,
+// because exactly one is reachable — and naming an inert one is precisely the
+// wedge shape the note on enforceSpineValidation below records ("...so the
+// thrown 're-run with --resume' remediation was unreachable").
+//
+// Round 2 made this a per-leg split that still offered `--resume` on fresh.
+// Round 3 removed that: **`--resume` is inert on EVERY leg this halt can fire
+// on**, so there is no leg to split. Why (traced, not assumed):
+//
+//   * This halt is thrown from finalizeSpineContract's result, which is only
+//     reached once a spine EXISTS on disk. A true first fresh run (no spine)
+//     takes the `if (!spine)` branch at :80-85, dispatches the resolver, and
+//     throws OrchestratorSpawnSignal — it never reaches this code at all.
+//   * So by the time this can throw, `loadExistingSpineOrThrow` at :79 returns
+//     a spine and control takes the `else` branch -> resolveSiblingSpine ->
+//     decideSiblingSpineGate (siblingSpineGate.mjs:74) ->
+//     decideSpineSiblingRefresh (sibling/provenance.mjs:140-142), which returns
+//     'grandfather' or 'reuse' — never a re-dispatch — unless force/refine is
+//     explicitly set, which a requiredConsumption failure never sets.
+//   * Therefore a `--resume` retry re-runs the identical path and re-throws the
+//     identical halt, forever.
+//
+// The re-declare clause is the one remedy PROVEN by test to clear this halt on
+// every leg (runPhase2_5.test.mjs's "(b-remedy)" and "(b2-remedy)"). This
+// mirrors refine.mjs's halt, which refuses to name --resume for the same
+// reason.
+const REQUIRED_CONSUMPTION_NEXT_ACTION =
+  'NEXT_ACTION: clear the halt by re-declaring capability_applicability=not-applicable via ' +
+  'FQPO_FEATURE_TYPE (run.sh ... --feature-type "...capability_applicability=not-applicable") if the ' +
+  'capability lane genuinely does not apply, or supply the missing capability evidence.'
 
 // Fix round 2, Finding 1 (evidence-drift wedge): a finalized v2 parity-port
 // plan whose capability evidence no longer resolves at re-entry (real

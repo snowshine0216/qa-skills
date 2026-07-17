@@ -27,6 +27,7 @@ import { validateCapabilityProvenance } from '../../scripts/lib/capabilityProven
 import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from '../../../strategy-knowledge/scripts/lib/capabilityMatrixGuard.mjs'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { digestShardDir, diffDigests } from './lib/digest.mjs'
+import { diffBaseline } from './lib/baselinePin.mjs'
 import { validateFactManifest, validateOneFact } from './lib/manifestIntegrity.mjs'
 import { scoreFactRecall, scoreUnsupportedConfirmed, scoreMisplacedUnconfirmed } from './lib/factScoring.mjs'
 import { measureArticleSelectionGates } from './lib/selectionGate.mjs'
@@ -43,6 +44,7 @@ const REPORTS_DIR = join(BENCHMARK_DIR, 'reports')
 const REPO_ROOT = join(BENCHMARK_DIR, '..', '..', '..', '..')
 const REAL_ARTICLE_PATH = join(REPO_ROOT, 'knowledge', 'domain', 'capability-matrix-advanced-sort.md')
 const COMMITTED_PARITY_MAP_DIR = resolveParityMapDir({})
+const BASELINE_PATH = join(BENCHMARK_DIR, 'baseline.json')
 
 function printGateTable(gateResults) {
   const rows = Object.entries(gateResults).map(([name, gate]) => ({
@@ -82,6 +84,24 @@ async function runIntegrityCheckerSelfTest() {
 
 function gateRow(ok, value, threshold, unit, detail) {
   return { ok, value, threshold, unit, detail }
+}
+
+// Task 7: prints the baseline-pin section, mirroring printDigestCheck's
+// style. This is a SEPARATE signal from the gate table above -- the gate
+// table already shows unsupported_confirmed/misplaced_unconfirmed as FAIL
+// every run (known, accepted authorship debt); this section is the one that
+// says whether that FAIL is the SAME FAIL as last time, or a worse one, or
+// whether a currently-passing gate silently joined it.
+function printBaselinePin(baselinePin) {
+  console.log(`baseline pin (${BASELINE_PATH}):`)
+  console.log(`  ${baselinePin.ok ? 'PASS' : 'FAIL'} — ${baselinePin.regressions.length} regression(s), ${baselinePin.improvements.length} improvement(s)`)
+  for (const r of baselinePin.regressions) {
+    console.log(`    - REGRESSION ${r.gate} (${r.kind}): baseline=${JSON.stringify(r.baselineValue)} current=${JSON.stringify(r.currentValue)}${r.detail ? ` — ${r.detail}` : ''}`)
+  }
+  for (const i of baselinePin.improvements) {
+    console.log(`    - improvement ${i.gate}: baseline=${JSON.stringify(i.baselineValue)} current=${JSON.stringify(i.currentValue)}`)
+  }
+  console.log('')
 }
 
 async function runSuite() {
@@ -188,7 +208,18 @@ async function main() {
   console.log(`fact manifest: ${result.factCounts.total} facts (${result.factCounts.confirmed} confirmed, ${result.factCounts.unconfirmed} unconfirmed), ${result.factCounts.dimensions} dimensions`)
   console.log('')
 
-  const overallPassed = result.passed && digestCheck.ok
+  // Task 7: pin the gate table against the committed baseline.json BEFORE
+  // computing overallPassed -- this is a THIRD independent gate alongside
+  // "every gate passes" and "the committed shard dir is untouched", never a
+  // replacement for either. RED (unsupported_confirmed/misplaced_unconfirmed
+  // failing) does not by itself fail baselinePin -- only a WORSENING does.
+  const baselineDoc = JSON.parse(await readFile(BASELINE_PATH, 'utf8'))
+  const baselinePin = diffBaseline({
+    currentGates: result.gateResults, currentFactCounts: result.factCounts, baseline: baselineDoc,
+  })
+  printBaselinePin(baselinePin)
+
+  const overallPassed = result.passed && digestCheck.ok && baselinePin.ok
   await mkdir(REPORTS_DIR, { recursive: true })
   await writeJsonAtomic(join(REPORTS_DIR, 'report.json'), {
     generated_at: new Date().toISOString(),
@@ -199,12 +230,13 @@ async function main() {
     factCounts: result.factCounts,
     article: { readStatus: result.article.readStatus, reviewStatus: result.article.reviewStatus, stanzaCount: result.article.stanzas.length },
     digestCheck,
+    baselinePin,
     selectionPerCase: result.selectionPerCase,
     fixturePerCase: result.fixturePerCase,
   })
   await writeFileAtomic(join(REPORTS_DIR, 'report.md'), renderReportMarkdown({
     passed: overallPassed, gateResults: result.gateResults, manifestIntegrity: result.manifestIntegrity,
-    selfTest: result.selfTest, factCounts: result.factCounts, article: result.article, digestCheck,
+    selfTest: result.selfTest, factCounts: result.factCounts, article: result.article, digestCheck, baselinePin,
   }))
 
   console.log(overallPassed ? 'ALL GATES PASSED' : 'GATE FAILURE -- see table above')

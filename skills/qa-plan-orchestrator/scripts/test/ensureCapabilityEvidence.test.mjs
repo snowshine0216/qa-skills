@@ -15,7 +15,19 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, readFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile } from '../lib/ensureCapabilityEvidence.mjs'
+
+// Credential resolution is a REAL disk read of ~/.confluence-cli/config.json
+// on any developer machine that has the confluence CLI configured. Spying on
+// it here (the true system boundary) is what lets the suite assert the
+// negative: library code must never reach for real credentials on its own.
+// This mock must be declared before the module under test is imported.
+vi.mock('../../../../lib/confluence/read-config.mjs', async (importOriginal) => {
+  const actual = await importOriginal()
+  return { ...actual, resolveConfluenceReadConfig: vi.fn(actual.resolveConfluenceReadConfig) }
+})
+import { resolveConfluenceReadConfig } from '../../../../lib/confluence/read-config.mjs'
+
+import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from '../lib/ensureCapabilityEvidence.mjs'
 import { deriveCapabilitySlug } from '../lib/capabilityFetchRunner.mjs'
 import { hashCapabilityReference, normalizeReference } from '../lib/featureTypeRouting.mjs'
 import { persistFeatureDecision, readParityShard } from '../lib/parityMapStore.mjs'
@@ -23,6 +35,27 @@ import { persistFeatureDecision, readParityShard } from '../lib/parityMapStore.m
 let dir
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ensure-cap-evidence-')) })
 afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+
+// Task 5 round 2 (reviewer "Note only"): capability DISCOVERY reads
+// <KNOWLEDGE_DIR>/_catalog.json, and resolveKnowledgeDir falls back to the
+// REAL committed knowledge/ tree whenever a caller's env omits KNOWLEDGE_DIR.
+// Before discovery existed, nothing in this module read the catalog, so tests
+// here had no reason to isolate it.
+//
+// Every test below that reaches discovery (no local article + no fetch
+// manifest) therefore passes KNOWLEDGE_DIR explicitly. Verified, and the
+// reason this is not merely tidiness: this suite's shared REFERENCE
+// ("Developer Report Editor > Data > Sorting") scores 0.60 / overlap 3 against
+// the real capability-matrix-advanced-sort entry — it CLEARS the overlap floor
+// and is rejected by the 0.75 threshold ALONE. Left implicit, an unrelated
+// future threshold change (or a new real corpus entry) would silently turn
+// these into discovery halts. The coupling is made explicit here rather than
+// left load-bearing on a constant these tests never mention.
+//
+// A per-call empty dir, NOT a global vitest setup file: an earlier round tried
+// defaulting KNOWLEDGE_DIR globally and broke refine.pendingReviewNotice /
+// refine.spineResolve, which deliberately inherit the real knowledge tree.
+const emptyKnowledgeEnv = () => ({ KNOWLEDGE_DIR: mkdtempSync(join(dir, 'no-catalog-')) })
 
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex')
 
@@ -210,9 +243,176 @@ function writeManifestFixtureAt(runDir, { attempts, artifactFilename = 'att-2-co
   return manifest
 }
 
+// ---- discovery (Task 5) — proposal halts BEFORE the fetch lane -----------
+
+describe('ensureCapabilityEvidence — capability discovery (Task 5) halts before the fetch lane', () => {
+  function writeCatalog(knowledgeDir, entries) {
+    mkdirSync(knowledgeDir, { recursive: true })
+    writeFileSync(join(knowledgeDir, '_catalog.json'), JSON.stringify({ schema_version: 1, entries }))
+  }
+
+  // Tuned to overlap fully with REFERENCE ('Developer Report Editor > Data >
+  // Sorting') so this test does not depend on the exact threshold constant —
+  // every one of the reference's 5 tokens is corroborated.
+  const MATCHING_ENTRY = {
+    slug: 'capability-matrix-developer-sorting',
+    title: 'Capability Matrix — Developer Report Editor Sorting',
+    tags: ['capability-matrix', 'developer-report-editor', 'data', 'sorting'],
+    status: 'draft',
+  }
+
+  it('a matching catalog entry HALTS (throws) naming the candidate, before any fetch manifest is written', async () => {
+    const knowledgeDir = join(dir, 'knowledge')
+    writeCatalog(knowledgeDir, [MATCHING_ENTRY])
+    const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map') })
+
+    await expect(ensureCapabilityEvidence({
+      decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, env: { KNOWLEDGE_DIR: knowledgeDir },
+    })).rejects.toThrow(/HALT_CAPABILITY_DISCOVERY_PROPOSED/)
+
+    expect(existsSync(manifestPathFor())).toBe(false) // fetch lane never reached
+  })
+
+  it('the thrown halt names the exact re-declaration (including capability_matrix=<slug>) an operator would supply', async () => {
+    const knowledgeDir = join(dir, 'knowledge')
+    writeCatalog(knowledgeDir, [MATCHING_ENTRY])
+    const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map') })
+
+    let caught
+    try {
+      await ensureCapabilityEvidence({ decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, env: { KNOWLEDGE_DIR: knowledgeDir } })
+    } catch (error) {
+      caught = error
+    }
+    expect(caught).toBeDefined()
+    expect(caught.message).toContain(`capability_matrix=${MATCHING_ENTRY.slug}`)
+    expect(caught.message).toContain(FEATURE_ID)
+  })
+
+  it('no matching entry -> discovery is a no-op, fetch-prepared proceeds exactly as before', async () => {
+    const knowledgeDir = join(dir, 'knowledge')
+    writeCatalog(knowledgeDir, []) // catalog present but empty
+    const execFile = (command, args) => EMPTY_FETCH_EXEC_FILE(command, args)
+    const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map') })
+
+    const result = await ensureCapabilityEvidence({
+      decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, execFile, env: { KNOWLEDGE_DIR: knowledgeDir },
+    })
+    expect(result.stage).toBe('fetch-prepared')
+  })
+
+  it('an absent catalog (no _catalog.json at all) degrades to no-op, never blocks the fetch lane', async () => {
+    const knowledgeDir = join(dir, 'knowledge-absent')
+    const execFile = (command, args) => EMPTY_FETCH_EXEC_FILE(command, args)
+    const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map') })
+
+    const result = await ensureCapabilityEvidence({
+      decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, execFile, env: { KNOWLEDGE_DIR: knowledgeDir },
+    })
+    expect(result.stage).toBe('fetch-prepared')
+  })
+
+  // Round 2, Important 1 (blast radius): discovery sat BEFORE
+  // readManifestIfPresent, so a resumed run with an already-fetched,
+  // already-validated draft re-halted and that draft could never be adopted if
+  // the candidate was wrong. Discovery exists to avoid REDUNDANT research —
+  // once research has already produced a manifest, it is moot. It now fires
+  // only when there is no fetch generation yet.
+  it('does NOT fire when a fetch manifest already exists — an already-researched draft is still adoptable', async () => {
+    const knowledgeDir = join(dir, 'knowledge')
+    writeCatalog(knowledgeDir, [MATCHING_ENTRY]) // would otherwise halt
+    const mapDir = join(dir, 'parity-map')
+    await seedRequiredDecision(mapDir)
+    writeManifestFixture({ attempts: [OK_EXPORT_ATTEMPT(), TAVILY_ATTEMPT()] })
+    writeFileSync(draftPathFor(), buildDraftText({ status: 'reviewed' }))
+    const decisionContext = buildDecisionContext({ mapDir, capabilityMatrixPaths: [] })
+
+    const result = await ensureCapabilityEvidence({
+      decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, env: { KNOWLEDGE_DIR: knowledgeDir },
+    })
+    expect(result.stage).toBe('draft-adopted') // NOT a discovery halt
+  })
+
+  it('does NOT fire when a manifest exists but no draft yet (mid-research resume proceeds)', async () => {
+    const knowledgeDir = join(dir, 'knowledge')
+    writeCatalog(knowledgeDir, [MATCHING_ENTRY])
+    writeManifestFixture({ attempts: [OK_EXPORT_ATTEMPT()] })
+    const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map') })
+
+    const result = await ensureCapabilityEvidence({
+      decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, env: { KNOWLEDGE_DIR: knowledgeDir },
+    })
+    expect(result.stage).toBe('fetch-prepared')
+  })
+
+  // The livelock fix, end to end at this layer.
+  it('a persisted rejection on the mapEntry suppresses the halt and reaches the fetch lane', async () => {
+    const knowledgeDir = join(dir, 'knowledge')
+    writeCatalog(knowledgeDir, [MATCHING_ENTRY])
+    const execFile = (command, args) => EMPTY_FETCH_EXEC_FILE(command, args)
+
+    // Without the rejection: halts.
+    const halting = buildDecisionContext({ mapDir: join(dir, 'parity-map') })
+    await expect(ensureCapabilityEvidence({
+      decisionContext: halting, runDir: runDirFor(), featureId: FEATURE_ID, execFile, env: { KNOWLEDGE_DIR: knowledgeDir },
+    })).rejects.toThrow(/HALT_CAPABILITY_DISCOVERY_PROPOSED/)
+    expect(existsSync(manifestPathFor())).toBe(false)
+
+    // With the operator's rejection recorded on the shard: falls through.
+    const rejected = buildDecisionContext({
+      mapDir: join(dir, 'parity-map'),
+      mapEntry: {
+        feature_type: 'parity-port', legacy_reference: REFERENCE, capability_applicability: 'required',
+        capability_discovery_rejections: [{ slug: MATCHING_ENTRY.slug, reference_hash: hashCapabilityReference(REFERENCE) }],
+      },
+    })
+    const result = await ensureCapabilityEvidence({
+      decisionContext: rejected, runDir: runDirFor(), featureId: FEATURE_ID, execFile, env: { KNOWLEDGE_DIR: knowledgeDir },
+    })
+    expect(result.stage).toBe('fetch-prepared') // reached research, nothing bound
+    expect(result.decisionContext.mapEntry.capability_matrix).toBeUndefined()
+  })
+
+  it('a resolved local article short-circuits BEFORE discovery is ever attempted (localStage wins regardless of catalog content)', async () => {
+    const knowledgeDir = join(dir, 'knowledge')
+    const domainDir = join(knowledgeDir, 'domain')
+    mkdirSync(domainDir, { recursive: true })
+    const articlePath = join(domainDir, `${SLUG}.md`)
+    writeFileSync(articlePath, buildDraftText({ status: 'draft' }))
+    // A catalog that WOULD propose something else entirely, to prove it is
+    // never even consulted once a local article already resolves.
+    writeCatalog(knowledgeDir, [MATCHING_ENTRY])
+
+    const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map'), capabilityMatrixPaths: [articlePath], capabilitySlug: SLUG })
+    const result = await ensureCapabilityEvidence({ decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, env: { KNOWLEDGE_DIR: knowledgeDir } })
+    expect(result.stage).toBe('local')
+  })
+})
+
 // ---- stage: fetch-prepared --------------------------------------------
 
 describe('ensureCapabilityEvidence — stage "fetch-prepared"', () => {
+  // REGRESSION (review round 3): this suite was fully offline before the
+  // Confluence adapter moved to the REST read client — the Confluence leg went
+  // through `execFile` only, and nothing here ever touched credentials. When
+  // runCapabilityFetch began resolving a read-config internally whenever the
+  // caller omitted `confluenceConfig`, this suite silently inherited a real
+  // read of ~/.confluence-cli/config.json (ensureCapabilityEvidence never
+  // threads that param, so there was no way to opt out). Nothing failed
+  // because no fetchImpl is injected here, so the credentials were read into
+  // memory and discarded — containment, not correctness. Resolving real
+  // credentials must be an explicit act by an entry point, never a default
+  // buried in library code.
+  it('NEVER resolves real Confluence credentials — the fetch path must not read ~/.confluence-cli/config.json', async () => {
+    const execFile = (command, args) => EMPTY_FETCH_EXEC_FILE(command, args)
+    const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map') })
+    const result = await ensureCapabilityEvidence({
+      decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, execFile, now: () => '2026-07-16T00:00:00.000Z',
+    })
+    expect(result.stage).toBe('fetch-prepared')
+    expect(resolveConfluenceReadConfig).not.toHaveBeenCalled()
+  })
+
   it('first entry (no manifest, no draft) invokes the fetch runner exactly once and returns fetch-prepared', async () => {
     let calls = 0
     const execFile = (command, args) => { calls += 1; return EMPTY_FETCH_EXEC_FILE(command, args) }
@@ -234,12 +434,13 @@ describe('ensureCapabilityEvidence — stage "fetch-prepared"', () => {
     const execFile = (command, args) => { calls += 1; return EMPTY_FETCH_EXEC_FILE(command, args) }
     const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map') })
 
-    const first = await ensureCapabilityEvidence({ decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, execFile })
+    const env = emptyKnowledgeEnv() // reaches discovery — see emptyKnowledgeEnv's note
+    const first = await ensureCapabilityEvidence({ decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, execFile, env })
     expect(first.stage).toBe('fetch-prepared')
     const callsAfterFirst = calls
     expect(callsAfterFirst).toBeGreaterThan(0)
 
-    const second = await ensureCapabilityEvidence({ decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, execFile })
+    const second = await ensureCapabilityEvidence({ decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, execFile, env })
     expect(second.stage).toBe('fetch-prepared')
     expect(calls).toBe(callsAfterFirst) // no additional subprocess calls — the SAME manifest was reused
   })
@@ -335,19 +536,121 @@ describe('ensureCapabilityEvidence — stage "unreachable" (draft validation fai
 
 // ---- resolveCapabilityFetchExecFile ----------------------------------------
 
-describe('resolveCapabilityFetchExecFile — the live-fetch execFile is opt-in, never a silent default', () => {
-  it('is undefined (no live subprocess spawned) when FQPO_ENABLE_CAPABILITY_FETCH is unset', () => {
-    expect(resolveCapabilityFetchExecFile({})).toBeUndefined()
+// Task 4 (2026-07-17-capability-evidence-acquisition/plan.md), round 2: the
+// lane is ON by default, but the opt-out predicate is FAIL-SAFE, not narrow.
+//
+// Round 1 shipped a narrow "only 0/false opt out" predicate and documented the
+// gap. Review round 2 rejected that as fail-DANGEROUS, and it was right: the
+// two error directions are not symmetric. A failed opt-IN was merely inert (it
+// degraded cleanly to `unreachable`, a stage the system already handles); a
+// failed opt-OUT is a live network call plus a real credential read. So the
+// predicate must bias toward DISABLING.
+//
+// Two concrete round-1 defects this block now pins against:
+//   1. 'no' — a token THIS REPO's own earlier test used to mean "off" — was
+//      reclassified into "live network + real credentials". Any reasonable
+//      off-synonym must disable, never silently enable.
+//   2. '' (empty string) — round 1's `String(x ?? '')` made empty ENABLE, and
+//      test-setup/capability-fetch-isolation.mjs's `=== undefined` check does
+//      not normalize '', so a `.env` line `FQPO_ENABLE_CAPABILITY_FETCH=`
+//      (dotenv yields '') defeated BOTH layers at once. This repo genuinely
+//      uses .env (TAVILY_API_KEY, JIRA_*, FEISHU_*), so that is a realistic
+//      keystroke, not a hypothetical.
+//
+// And anything UNRECOGNIZED throws: a typo must be loud, never silently live.
+describe('resolveCapabilityFetchExecFile — ON by default; fail-safe opt-out; unrecognized values throw', () => {
+  it('resolves to a real spawnSync-shaped function when FQPO_ENABLE_CAPABILITY_FETCH is unset (default-on — the whole point of the flip)', () => {
+    expect(typeof resolveCapabilityFetchExecFile({})).toBe('function')
   })
 
-  it('is undefined for any non-truthy value', () => {
-    expect(resolveCapabilityFetchExecFile({ FQPO_ENABLE_CAPABILITY_FETCH: '0' })).toBeUndefined()
-    expect(resolveCapabilityFetchExecFile({ FQPO_ENABLE_CAPABILITY_FETCH: 'no' })).toBeUndefined()
+  it.each(['0', 'false', 'FALSE', 'no', 'NO', 'off', 'Off', 'n', 'N', '', '   ', '  0  ', ' false '])(
+    'is undefined (no live subprocess) for the disabling value %j — every reasonable off-synonym, empty, and whitespace, case-insensitive and trimmed',
+    (value) => {
+      expect(resolveCapabilityFetchExecFile({ FQPO_ENABLE_CAPABILITY_FETCH: value })).toBeUndefined()
+    },
+  )
+
+  it.each(['1', 'true', 'TRUE', 'yes', 'on', 'y', ' 1 '])(
+    'resolves to a real function for the enabling value %j',
+    (value) => {
+      expect(typeof resolveCapabilityFetchExecFile({ FQPO_ENABLE_CAPABILITY_FETCH: value })).toBe('function')
+    },
+  )
+
+  it.each(['garbage', 'maybe', 'disabled', '2', 'flase'])(
+    'THROWS on the unrecognized value %j rather than silently going live — a typo must be loud',
+    (value) => {
+      expect(() => resolveCapabilityFetchExecFile({ FQPO_ENABLE_CAPABILITY_FETCH: value }))
+        .toThrow(/FQPO_ENABLE_CAPABILITY_FETCH/)
+    },
+  )
+
+  it('names both the variable and the accepted values in the throw, so the fix is obvious from the message alone', () => {
+    let error
+    try { resolveCapabilityFetchExecFile({ FQPO_ENABLE_CAPABILITY_FETCH: 'flase' }) } catch (e) { error = e }
+    expect(error.message).toContain('FQPO_ENABLE_CAPABILITY_FETCH')
+    expect(error.message).toContain('flase')
+    expect(error.message).toMatch(/0.*false.*no.*off/)
+    expect(error.message).toMatch(/1.*true.*yes.*on/)
+  })
+})
+
+// The exact counterpart of the block above, for the Confluence credentials
+// the REST read client needs. This resolver is the ONE sanctioned place that
+// may read them; everything downstream takes config as data. It MUST share the
+// SAME flag and the SAME predicate as resolveCapabilityFetchExecFile (Task 4
+// controller addendum): separate flags would permit an incoherent "subprocess
+// on / Confluence off" state, which is exactly the bug Task 2 fixed. The
+// duplicated case lists here are the point — they pin that the two resolvers
+// agree branch-for-branch, so a future edit to one is caught if it drifts.
+describe('resolveCapabilityFetchConfluenceConfig — ON by default; fail-safe opt-out; unrecognized values throw', () => {
+  beforeEach(() => { vi.mocked(resolveConfluenceReadConfig).mockClear() })
+
+  it('consults the read-config resolver when FQPO_ENABLE_CAPABILITY_FETCH is unset (default-on) — driven off an explicit env tuple so the assertion never depends on whether this machine has a ~/.confluence-cli profile', () => {
+    const config = resolveCapabilityFetchConfluenceConfig({
+      CONFLUENCE_BASE_URL: 'https://example.atlassian.net',
+      CONFLUENCE_EMAIL: 'qa@example.com',
+      CONFLUENCE_API_TOKEN: 'token',
+    })
+    expect(resolveConfluenceReadConfig).toHaveBeenCalledTimes(1)
+    expect(config).toMatchObject({ baseUrl: 'https://example.atlassian.net', origin: 'env' })
   })
 
-  it('resolves to a real spawnSync-shaped function ONLY on explicit opt-in', () => {
-    expect(typeof resolveCapabilityFetchExecFile({ FQPO_ENABLE_CAPABILITY_FETCH: '1' })).toBe('function')
-    expect(typeof resolveCapabilityFetchExecFile({ FQPO_ENABLE_CAPABILITY_FETCH: 'true' })).toBe('function')
+  it.each(['0', 'false', 'FALSE', 'no', 'NO', 'off', 'Off', 'n', 'N', '', '   ', '  0  ', ' false '])(
+    'returns null WITHOUT reading credentials at all for the disabling value %j',
+    (value) => {
+      expect(resolveCapabilityFetchConfluenceConfig({ FQPO_ENABLE_CAPABILITY_FETCH: value })).toBeNull()
+      // The point is not merely the null — it is that no disk read was attempted.
+      expect(resolveConfluenceReadConfig).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['1', 'true', 'TRUE', 'yes', 'on', 'y', ' 1 '])(
+    'consults the read-config resolver for the enabling value %j',
+    (value) => {
+      const config = resolveCapabilityFetchConfluenceConfig({
+        FQPO_ENABLE_CAPABILITY_FETCH: value,
+        CONFLUENCE_BASE_URL: 'https://example.atlassian.net',
+        CONFLUENCE_EMAIL: 'qa@example.com',
+        CONFLUENCE_API_TOKEN: 'token',
+      })
+      expect(resolveConfluenceReadConfig).toHaveBeenCalledTimes(1)
+      expect(config).toMatchObject({ baseUrl: 'https://example.atlassian.net' })
+    },
+  )
+
+  it.each(['garbage', 'maybe', 'disabled', '2', 'flase'])(
+    'THROWS on the unrecognized value %j WITHOUT reading credentials — a typo must be loud, never silently live',
+    (value) => {
+      expect(() => resolveCapabilityFetchConfluenceConfig({ FQPO_ENABLE_CAPABILITY_FETCH: value }))
+        .toThrow(/FQPO_ENABLE_CAPABILITY_FETCH/)
+      expect(resolveConfluenceReadConfig).not.toHaveBeenCalled()
+    },
+  )
+
+  it('degrades to null rather than throwing when enabled (default-on) but no credentials exist — the unrecognized-value throw must not swallow this pre-existing degrade', () => {
+    vi.mocked(resolveConfluenceReadConfig).mockImplementationOnce(() => { throw new Error('no complete tuple') })
+    expect(resolveCapabilityFetchConfluenceConfig({})).toBeNull()
   })
 })
 
@@ -356,7 +659,8 @@ describe('ensureCapabilityEvidence — a missing/failing fetch degrades to unrea
     const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map') })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    const result = await ensureCapabilityEvidence({ decisionContext, runDir: runDirFor(), featureId: FEATURE_ID }) // execFile omitted
+    // reaches discovery — see emptyKnowledgeEnv's note
+    const result = await ensureCapabilityEvidence({ decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, env: emptyKnowledgeEnv() }) // execFile omitted
 
     expect(result.stage).toBe('unreachable')
     expect(existsSync(manifestPathFor())).toBe(false) // no manifest — nothing was ever fetched

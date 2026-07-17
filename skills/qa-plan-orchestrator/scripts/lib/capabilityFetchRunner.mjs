@@ -14,13 +14,16 @@
 //   1. `execFile` is SPAWNSYNC-SHAPED: `(command, args, options) => { status,
 //      stdout, stderr, error }`, not Node's real async/callback
 //      child_process.execFile. This lets ONE injected fake drive Confluence
-//      `find`, Confluence `export` (via exportPageMarkdown's own
-//      `spawnSyncFn`, to which `execFile` is passed straight through — see
-//      runConfluenceAdapter below), and the Tavily subprocess, matching the
-//      synchronous CLI convention this repo already uses everywhere else
+//      `export` (via exportPageMarkdown's own `spawnSyncFn`, to which
+//      `execFile` is passed straight through — see runConfluenceAdapter
+//      below) and the Tavily subprocess, matching the synchronous CLI
+//      convention this repo already uses everywhere else
 //      (lib/confluence/read-client.mjs's spawnSyncFn,
 //      skills/confluence/scripts/lib/confluence_cli.sh). Production code may
-//      default it to node:child_process's real `spawnSync`.
+//      default it to node:child_process's real `spawnSync`. Confluence
+//      *discovery* is NOT a subprocess — it goes through the sanctioned REST
+//      read client (searchPages), seamed on `fetchImpl`; see
+//      runConfluenceAdapter for why.
 //   2. Manifest `artifact` paths are relative to `fetchRoot`, not `runDir`.
 //      capabilityDraftPersist.mjs's `validateCapabilityDraft` only receives
 //      `fetchRoot` (per the plan's Interfaces block), so for it to
@@ -28,13 +31,15 @@
 //      trusting a caller-supplied absolute path, the encoding has to be
 //      self-sufficient from `fetchRoot` alone.
 import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
-import { exportPageMarkdown } from '../../../../lib/confluence/read-client.mjs'
+import { exportPageMarkdown, searchPages as defaultSearchPages } from '../../../../lib/confluence/read-client.mjs'
 import { fetchAllowlistedArtifact } from './capabilityHttpFetch.mjs'
 import {
-  selectConfluencePageId,
+  selectConfluencePageIdFromRows,
+  buildCapabilitySearchCql,
   parseTavilyResultUrls,
   dedupeSortUrls,
   isAllowedCapabilityOrigin,
@@ -44,12 +49,23 @@ import {
 } from './capabilityFetchHelpers.mjs'
 
 const MANIFEST_SCHEMA_VERSION = 1
+const CONFLUENCE_SEARCH_LIMIT = 25
 const DEFAULT_MAX_HTTP_FETCHES = 10
 const DEFAULT_MAX_HTTP_TOTAL_BYTES = 50 * 1024 * 1024 // 50 MiB, per plan Item 5.2
 const DEFAULT_TIMEOUT_MS = 30_000
 const DEFAULT_MAX_BUFFER = 5 * 1024 * 1024
 const HTTP_MAX_REDIRECTS = 5
 const HTTP_MAX_BYTES_PER_ARTIFACT = 5_242_880
+
+// Repo root, derived from this module's own path — matches the pattern
+// runPhase.mjs's refreshAndPromoteKnowledge already uses
+// (resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')). The
+// Tavily adapter's argv carries a script path relative to the repo root
+// ('skills/tavily-search/scripts/search.mjs'); without an explicit `cwd`
+// pinned here, that relative path is resolved against whatever directory the
+// orchestrator process happens to be running from, and node dies with
+// MODULE_NOT_FOUND anywhere but the repo root.
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 
 const defaultClock = () => new Date().toISOString()
 
@@ -70,36 +86,155 @@ function requireParam(value, name) {
   }
 }
 
-// I/O edge: Confluence find -> (unique id only) export. Two attempts on a
-// unique-id path, one attempt (find only) otherwise. Never guesses among
-// ambiguous ids — matches find_pages_by_title's proven contract exactly.
-async function runConfluenceAdapter({ reference, execFile, confluenceBin, fetchRoot, timeoutMs, maxBuffer, now, nextAttemptId }) {
-  const findArgv = [confluenceBin, 'find', reference]
-  const startedFind = now()
-  const find = runSubprocess(execFile, confluenceBin, ['find', reference], { timeout: timeoutMs, maxBuffer, encoding: 'utf8' })
-  const finishedFind = now()
-  const findAttemptId = nextAttemptId()
+// I/O edge: one Confluence CQL search. Returns {ok, rows} and NEVER throws —
+// a config-less, unreachable, or malformed response is an `error` attempt,
+// not a crash of the whole lane.
+//
+// `config` is the gate, and it is pure DATA supplied by the caller: this
+// module resolves nothing, so with no config there is no search — the same
+// way `allowOrigins` gates the HTTP leg and `execFile` gates the lane as a
+// whole. That is what makes "library code never reads the developer's
+// credentials" a structural property rather than a promise: there is no code
+// path here that could.
+//
+// `fetchImpl` is a test seam, not the gate — it falls through to
+// read-client's own `fetchImpl = fetch` default when absent, exactly like
+// fetchAllowlistedArtifact does for the HTTP leg. Gating on it instead would
+// silently disable Confluence discovery in production, where the phase-2.5
+// and refine call sites pass a config but no fetchImpl.
+//
+// `signal` carries the lane's own timeoutMs; without it fetchWithPolicy would
+// fall back to its 60s default and quietly outlive the budget every other leg
+// of this lane honors.
+//
+// The failure branches are DISCRIMINATED rather than collapsed: `no-config`
+// (the gate declined; nothing was ever issued) is a different operator action
+// from `transport` (the call was issued and failed), and a `transport` with an
+// http_status of 401 is a different action again from one with no status at
+// all. A bare catch made all of these one indistinguishable receipt.
+async function searchConfluenceRows({ searchPages, config, cql, fetchImpl, timeoutMs }) {
+  if (!config) return { ok: false, rows: [], reason: 'no-config', httpStatus: null }
+  try {
+    const { rows } = await searchPages({
+      config, cql, limit: CONFLUENCE_SEARCH_LIMIT, fetchImpl, signal: AbortSignal.timeout(timeoutMs),
+    })
+    return { ok: true, rows: rows || [], reason: null, httpStatus: null }
+  } catch (error) {
+    return { ok: false, rows: [], reason: 'transport', httpStatus: extractHttpStatus(error) }
+  }
+}
 
-  if (find.error || find.exitCode !== 0) {
+// Pure: the read client surfaces an HTTP status only inside its thrown
+// message ("Confluence request failed: 401 Unauthorized (<redacted url>)",
+// lib/confluence/read-client.mjs:62) — the Error carries no `status`
+// property. Rather than change that shared client (used by the sibling lane
+// too) or trust a shape this module cannot see, this reads the status
+// defensively: any message that does not match yields null, so the receipt
+// loses detail but never states something false. The 401 test in
+// capabilityFetchRunner.test.mjs drives the REAL client, so it fails loudly
+// if that message format ever drifts.
+function extractHttpStatus(error) {
+  const match = /Confluence request failed: (\d{3})\b/.exec(String(error?.message ?? ''))
+  return match ? Number(match[1]) : null
+}
+
+// Pure: the export leg's failure reason. Unlike the HTTP leg — which gets a
+// structured code from a closed enum — exportPageMarkdown only ever throws a
+// plain Error, so exactly one discrimination is safely available:
+//
+//   'export-empty'  the CLI exited 0 but produced no file. read-client.mjs:175
+//                   constructs this message itself, so the marker is stable and
+//                   ours to match. It points at an export-layout/normalization
+//                   problem on OUR side.
+//   'export-failed' everything else — spawn failure, or a nonzero exit.
+//
+// It deliberately stops there. read-client.mjs:173 throws
+// `new Error(scrubStderr(res.stderr) || ...)` for a nonzero exit, i.e. the
+// message is RAW CLI STDERR — arbitrary text this module cannot pattern-match
+// without eventually mislabelling something. A finer split would be a guess,
+// and a receipt asserting a code it did not receive is worse than a coarse one.
+// (The raw stderr is likewise never copied into the receipt: it is unbounded,
+// third-party text.)
+function classifyExportFailure(error) {
+  const message = String(error?.message ?? '')
+  return /reported success but produced no /.test(message) ? 'export-empty' : 'export-failed'
+}
+
+// I/O edge: Confluence full-text CQL search -> (unique id only) export. Two
+// attempts on a unique-id path, one attempt (search only) otherwise.
+//
+// This adapter used to shell out to `confluence find <title>`, which is
+// exact-title only. The lane's input is a `legacy_reference` PHRASE (e.g.
+// "MicroStrategy Web History List subscription"), which essentially never
+// equals a page title verbatim, so `find` could never resolve it and this
+// adapter always returned "empty".
+//
+// It briefly used the `confluence search` CLI verb instead, which fixed
+// reach but parsed page ids by regex-scanning stdout — and a search result,
+// unlike a `find` result, carries a free-text excerpt, so one unique hit
+// whose excerpt mentioned a build number was misread as two ids and refused
+// as ambiguous. It also pinned correctness to the stdout format of
+// confluence-cli, which is an unpinned global install (skills/confluence/
+// SKILL.md:31), not a declared dependency.
+//
+// Both problems dissolve by using the sanctioned read client
+// (lib/confluence/read-client.mjs's searchPages, the same module this file
+// already imports exportPageMarkdown from): it returns STRUCTURED
+// {id,title,excerpt} rows straight from the REST API, so ids come from a
+// field rather than a regex over prose.
+//
+// `argv` stays a truthful, descriptive receipt of what ran — the same
+// synthetic-argv convention runHttpAdapters already uses for its
+// native-fetch attempts (['native-fetch', '--max-redirects', ...]); there is
+// no literal subprocess here, and the receipt never claims otherwise.
+//
+// Full-text search commonly returns multiple hits; the >1-is-ambiguous rule
+// still applies unchanged, so this adapter refuses to guess rather than
+// picking a "best" match. That is deliberate: widen reach, never license a
+// wrong answer.
+//
+// `exit_code` follows runHttpAdapters' convention for a non-subprocess leg:
+// 0 means "the call itself completed" (even when it completed with zero or
+// ambiguous rows — `status` carries that verdict), and null means "no call
+// completed at all" (no config, transport/API failure). There is no process,
+// so these are the honest analogues rather than invented process codes.
+async function runConfluenceAdapter({
+  reference, execFile, confluenceBin, confluenceConfig, searchPages, fetchImpl,
+  fetchRoot, timeoutMs, now, nextAttemptId,
+}) {
+  const cql = buildCapabilitySearchCql(reference)
+  const searchArgv = ['searchPages', '--cql', cql, '--limit', String(CONFLUENCE_SEARCH_LIMIT)]
+  const startedSearch = now()
+  const search = await searchConfluenceRows({ searchPages, config: confluenceConfig, cql, fetchImpl, timeoutMs })
+  const finishedSearch = now()
+  const searchAttemptId = nextAttemptId()
+
+  if (!search.ok) {
     return [makeAttempt({
-      attempt_id: findAttemptId, tool: 'confluence-find', argv: findArgv,
-      started_at: startedFind, finished_at: finishedFind, exit_code: find.exitCode, status: 'error',
+      attempt_id: searchAttemptId, tool: 'confluence-search', argv: searchArgv,
+      started_at: startedSearch, finished_at: finishedSearch, exit_code: null, status: 'error',
+      reason: search.reason, http_status: search.httpStatus,
       query_or_url: reference,
     })]
   }
 
-  const selection = selectConfluencePageId(find.stdout)
+  const selection = selectConfluencePageIdFromRows(search.rows)
   if (selection.status !== 'ok') {
+    // `empty` carries no reason (nothing failed — the wiki simply has no such
+    // page). `ambiguous` forwards the candidates the classifier already
+    // computed, so the receipt tells an operator which pages to disambiguate
+    // between instead of leaving them to re-run the search by hand.
     return [makeAttempt({
-      attempt_id: findAttemptId, tool: 'confluence-find', argv: findArgv,
-      started_at: startedFind, finished_at: finishedFind, exit_code: find.exitCode, status: selection.status,
+      attempt_id: searchAttemptId, tool: 'confluence-search', argv: searchArgv,
+      started_at: startedSearch, finished_at: finishedSearch, exit_code: 0, status: selection.status,
+      reason: selection.reason ?? null, candidate_page_ids: selection.ids ?? [],
       query_or_url: reference,
     })]
   }
 
-  const findAttempt = makeAttempt({
-    attempt_id: findAttemptId, tool: 'confluence-find', argv: findArgv,
-    started_at: startedFind, finished_at: finishedFind, exit_code: find.exitCode, status: 'ok',
+  const searchAttempt = makeAttempt({
+    attempt_id: searchAttemptId, tool: 'confluence-search', argv: searchArgv,
+    started_at: startedSearch, finished_at: finishedSearch, exit_code: 0, status: 'ok',
     query_or_url: reference,
   })
 
@@ -114,7 +249,7 @@ async function runConfluenceAdapter({ reference, execFile, confluenceBin, fetchR
       pageId, outputPath, spawnSyncFn: execFile, confluenceBin, timeoutMs,
     })
     const finishedExport = now()
-    return [findAttempt, makeAttempt({
+    return [searchAttempt, makeAttempt({
       attempt_id: exportAttemptId, tool: 'confluence-export', argv: exportArgv,
       started_at: startedExport, finished_at: finishedExport, exit_code: 0, status: 'ok',
       query_or_url: String(pageId),
@@ -122,11 +257,12 @@ async function runConfluenceAdapter({ reference, execFile, confluenceBin, fetchR
       artifact: artifactRelativePath(fetchRoot, result.outputPath),
       artifact_sha256: result.sha256,
     })]
-  } catch {
+  } catch (error) {
     const finishedExport = now()
-    return [findAttempt, makeAttempt({
+    return [searchAttempt, makeAttempt({
       attempt_id: exportAttemptId, tool: 'confluence-export', argv: exportArgv,
       started_at: startedExport, finished_at: finishedExport, exit_code: null, status: 'error',
+      reason: classifyExportFailure(error),
       query_or_url: String(pageId),
     })]
   }
@@ -139,7 +275,7 @@ async function runConfluenceAdapter({ reference, execFile, confluenceBin, fetchR
 async function runTavilyAdapter({ reference, execFile, fetchRoot, timeoutMs, maxBuffer, now, nextAttemptId }) {
   const argv = ['node', 'skills/tavily-search/scripts/search.mjs', reference, '--deep', '-n', '10']
   const started = now()
-  const result = runSubprocess(execFile, 'node', argv.slice(1), { timeout: timeoutMs, maxBuffer, encoding: 'utf8' })
+  const result = runSubprocess(execFile, 'node', argv.slice(1), { cwd: REPO_ROOT, timeout: timeoutMs, maxBuffer, encoding: 'utf8' })
   const finished = now()
   const attemptId = nextAttemptId()
 
@@ -213,9 +349,25 @@ async function runHttpAdapters({
         artifact_id: attemptId, artifact: artifactRelativePath(fetchRoot, artifactPath), artifact_sha256: result.sha256,
       }))
     } else {
+      // fetchAllowlistedArtifact hands back a STRUCTURED refusal —
+      // {ok:false, status, error:{code, message}} with `code` drawn from the
+      // closed enum at capabilityHttpFetch.mjs:27-42 — and this branch used to
+      // drop it, recording a bare `status:'error'`. The first live canary run
+      // paid for that: a corporate split-horizon DNS resolved a public docs
+      // host to an RFC1918 address, the SSRF guard correctly refused with
+      // CAPABILITY_FETCH_PRIVATE_ADDRESS, and the receipt said nothing —
+      // turning a ~30-second read into a hand-instrumented deep dive. Step 9
+      // cannot distinguish "the guard refused a private-resolving host" from
+      // "the page 404'd" from "wrong content type" without this, and those are
+      // three different answers to "does evidence exist?".
+      //
+      // No parsing and no guessing: `code` is a structured field, so it is
+      // copied verbatim, and anything absent degrades to null rather than to a
+      // fabricated code.
       attempts.push(makeAttempt({
         attempt_id: attemptId, tool: 'http-fetch', argv, started_at: started, finished_at: finished,
-        exit_code: null, status: 'error', query_or_url: url, effective_url: result.effectiveUrl,
+        exit_code: null, status: 'error', reason: result.error?.code ?? null, http_status: result.status ?? null,
+        query_or_url: url, effective_url: result.effectiveUrl,
       }))
     }
   }
@@ -225,11 +377,24 @@ async function runHttpAdapters({
 
 // I/O edge: the whole fetch generation — Confluence, then Tavily discovery,
 // then bounded HTTP hydration of what Tavily found — for one legacy
-// reference, written as one atomic, orchestrator-owned manifest. Never
-// touches the filesystem or a real subprocess/network directly for
-// confluence/tavily; always through the injected `execFile` (and, for HTTP,
-// `fetchImpl`/`lookup`), so this function is fully offline/deterministic in
-// tests.
+// reference, written as one atomic, orchestrator-owned manifest. The
+// subprocess legs run only through the injected `execFile`, so no caller that
+// injects nothing can spawn a process.
+//
+// `confluenceConfig` is pure DATA and defaults to "none": this module NEVER
+// resolves credentials, so no default here can read the developer's
+// ~/.confluence-cli/config.json. Real credentials are resolved only by an
+// entry point that deliberately opts in — see
+// ensureCapabilityEvidence.mjs's resolveCapabilityFetchConfluenceConfig,
+// which is the exact counterpart of the existing
+// resolveCapabilityFetchExecFile and is gated on the same env flag.
+//
+// Note on `fetchImpl`/`lookup`: like fetchAllowlistedArtifact's own
+// `fetchImpl = fetch` default, these are test SEAMS, not gates. The gates are
+// `execFile` (the lane), `confluenceConfig` (Confluence), and `allowOrigins`
+// + Tavily-discovered URLs (HTTP). Do not re-gate on fetchImpl: production's
+// phase-2.5/refine call sites pass neither, and doing so silently disabled
+// Confluence discovery for real runs.
 export async function runCapabilityFetch({
   reference,
   runDir,
@@ -238,7 +403,9 @@ export async function runCapabilityFetch({
   execFile,
   fetchImpl,
   lookup,
-  allowOrigins = ['strategy.com'],
+  confluenceConfig = null,
+  searchPages = defaultSearchPages,
+  allowOrigins = ['strategy.com', 'microstrategy.com'],
   now = defaultClock,
   maxHttpFetches = DEFAULT_MAX_HTTP_FETCHES,
   maxHttpTotalBytes = DEFAULT_MAX_HTTP_TOTAL_BYTES,
@@ -264,7 +431,8 @@ export async function runCapabilityFetch({
   }
 
   const confluenceAttempts = await runConfluenceAdapter({
-    reference, execFile, confluenceBin, fetchRoot, timeoutMs, maxBuffer, now, nextAttemptId,
+    reference, execFile, confluenceBin, confluenceConfig,
+    searchPages, fetchImpl, fetchRoot, timeoutMs, now, nextAttemptId,
   })
   const tavilyResult = await runTavilyAdapter({
     reference, execFile, fetchRoot, timeoutMs, maxBuffer, now, nextAttemptId,

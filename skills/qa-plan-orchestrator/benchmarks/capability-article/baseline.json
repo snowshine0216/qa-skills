@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "_purpose": "Task 7 (docs/2026-07-17-capability-evidence-acquisition/plan.md) pin for eval:capability-article's gate table. This is NOT a pass/fail gate itself and NOT qa-plan-v2/.fixture-baseline.json's schema (that file is a source-hash staleness guard for fixture-GENERATING scripts; this one pins scored VALUES). run-eval.mjs diffs the CURRENT gate table against this snapshot via lib/baselinePin.mjs's diffBaseline() and prints a distinct 'baseline pin' section -- so unsupported_confirmed/misplaced_unconfirmed silently drifting from 18 to 19 (or any currently-passing gate flipping to FAIL) is called out explicitly, even though the suite's overall exit code is already 1 either way because of the two known-red gates below. RED is ON PURPOSE (authorship debt in knowledge/domain/capability-matrix-advanced-sort.md) -- this file pins that it does not get worse; it never tries to make it pass.",
+  "captured_at": "2026-07-17",
+  "captured_from": "npm run eval:capability-article (verified live run, plan controller addendum)",
+  "gates": {
+    "fact_recall": { "ok": true, "value": 1, "threshold": 1 },
+    "unsupported_confirmed": { "ok": false, "value": 18, "threshold": 0 },
+    "misplaced_unconfirmed": { "ok": false, "value": 18, "threshold": 0 },
+    "article_selection_precision": { "ok": true, "value": 1, "threshold": 1 },
+    "article_selection_recall": { "ok": true, "value": 1, "threshold": 1 },
+    "article_fixture_verdicts": { "ok": true, "value": 0, "threshold": 0 },
+    "fuse_guard_roles": { "ok": true, "value": 0, "threshold": 0 },
+    "provenance_spoof_rejected": { "ok": true, "value": 0, "threshold": 0 }
+  },
+  "factCounts": { "total": 40, "confirmed": 19, "unconfirmed": 21, "dimensions": 8 }
+}

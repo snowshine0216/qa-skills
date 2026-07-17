@@ -18,10 +18,40 @@ const REPO_ROOT = resolve(SKILL_ROOT, '..', '..')
 // shard dir these runs accrete into the COMMITTED shards — they did exactly
 // that (BCIN-U2, BCIN-U6B, BCIN-V2A … all leaked in). `env()` is the only
 // correct way to build an env in this file.
+//
+// FQPO_ENABLE_CAPABILITY_FETCH: '0' is also baked in here (Task 4: the
+// capability-fetch lane is ON by default). This file's explicit env object
+// bypasses the suite-wide capability-fetch-isolation.mjs default the SAME way
+// it bypasses parity-map-isolation.mjs — an explicit object here never reads
+// process.env — so the BCIN-8337 fixtures below (capability_applicability:
+// 'required', a real local article) would otherwise resolve real Confluence
+// credentials from this machine on every run.
 let mapDir
 beforeEach(() => { mapDir = mkdtempSync(join(tmpdir(), 'p25-map-')) })
 afterEach(() => { rmSync(mapDir, { recursive: true, force: true }) })
-const env = (extra = {}) => ({ FQPO_PARITY_MAP_DIR: mapDir, ...extra })
+// Minor 3 (final-whole-branch-review fix): `extra` used to spread LAST —
+// `{ FQPO_PARITY_MAP_DIR: mapDir, FQPO_ENABLE_CAPABILITY_FETCH: '0', ...extra }`
+// — which let a caller silently override this suite's one safety default (no
+// test does this today, but the helper itself should not depend on that
+// staying true). `benchmarks/phase2_5-integration/lib/fixtures.mjs`'s
+// buildEnv() already gets this shape right: spread first, enforce the safety
+// key LAST (unconditionally), and hard-throw if a caller explicitly asked for
+// anything else. Mirrored here.
+function assertCapabilityFetchDisabledOverride(extra) {
+  const requested = extra.FQPO_ENABLE_CAPABILITY_FETCH
+  if (requested !== undefined && String(requested) !== '0') {
+    throw new Error(
+      `runPhase2_5.test.mjs env(): a test asked for FQPO_ENABLE_CAPABILITY_FETCH=${JSON.stringify(String(requested))} — refusing. ` +
+      "This file's env() exists specifically to keep every runPhase2_5 call in this suite offline (Task 4: the " +
+      'capability-fetch lane is ON by default) — a test that genuinely needs the live-fetch predicate should assert ' +
+      'on resolveCapabilityFetchExecFile/resolveCapabilityFetchConfluenceConfig directly instead of weakening this helper.',
+    )
+  }
+}
+const env = (extra = {}) => {
+  assertCapabilityFetchDisabledOverride(extra)
+  return { FQPO_PARITY_MAP_DIR: mapDir, ...extra, FQPO_ENABLE_CAPABILITY_FETCH: '0' }
+}
 // ADR 0025 §3 — "required means consumed": a `required` decision cannot finalize
 // without a contextually consumed capability pair. Fixtures whose subject is NOT
 // the capability lane declare it not-applicable, so the gate does not fire on
@@ -70,6 +100,24 @@ const BASELINE_SPINE = {
   taxonomy_dispositions: AXIS_DISPOSITIONS,
   unconfirmed: [{ id: 'parity-gap', reason: 'no capability evidence for this fixture' }],
 }
+
+// Minor 3 (final-whole-branch-review fix): pins the guard added to this
+// file's own `env()` helper above — a caller can no longer silently arm live
+// capability fetch for the rest of this suite by passing
+// FQPO_ENABLE_CAPABILITY_FETCH through `extra`.
+describe('env() helper — cannot be used to silently re-enable capability fetch (Minor 3)', () => {
+  it('throws when extra requests a non-"0" FQPO_ENABLE_CAPABILITY_FETCH', () => {
+    expect(() => env({ FQPO_ENABLE_CAPABILITY_FETCH: '1' })).toThrow(/refusing/i)
+  })
+
+  it('extra explicitly requesting "0" is a no-op (never throws)', () => {
+    expect(() => env({ FQPO_ENABLE_CAPABILITY_FETCH: '0' })).not.toThrow()
+  })
+
+  it('omitting the key entirely still defaults to disabled', () => {
+    expect(env().FQPO_ENABLE_CAPABILITY_FETCH).toBe('0')
+  })
+})
 
 describe('runPhase2_5 gate + state', () => {
   let base
@@ -429,46 +477,188 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
   // wedge. On the wasFinalized && rerunRequested path, v2 validation ERRORS
   // now degrade to loud V2_ERRORS_DEGRADED warnings (mirroring item 001's G4
   // refine-degrade); the escalation still fires VISIBLY, never silently.
-  // The wedge this guards against is unchanged; only the gate's name moved.
-  // SPINE_PARITY_EVIDENCE_MISSING is now a plain diagnostic warning (ADR 0025 §3
-  // demoted it from verdict), and the hard gate is
-  // CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED — which the finalized re-entry
-  // path deliberately does NOT apply, so a finalized plan whose evidence drifted
-  // still completes loudly instead of hard-throwing on every refine retry.
-  it('(b) v2 spine + finalized re-entry + required + no capability evidence -> completes with the reason printed loudly (degrade, not wedge)', async () => {
+  // Task 6 (2026-07-17 capability-evidence-acquisition plan, decision (a)):
+  // this test used to pin the OPPOSITE contract — "completes with the reason
+  // printed loudly (degrade, not wedge)". That degrade existed only because
+  // `requiredConsumption` was gated behind `freshAuthoring &&` in
+  // runPhase2_5.mjs, so a finalized re-entry could finalize a `required`
+  // decision having consumed NOTHING. Decision (a) makes `requiredConsumption`
+  // join the never-degraded hardErrors class (same severity as the
+  // sibling-provenance hard-fail proven in the "sibling digest gate (f)" test
+  // above) — it now blocks on every leg. This re-introduces a hard-fail on
+  // finalized re-entry, which is safe ONLY because a remedy is reachable: see
+  // "(b-remedy)" immediately below, which proves the SAME halted feature
+  // clears on the very next run via the existing FQPO_FEATURE_TYPE
+  // declaration channel. "(b-consumed)" proves the flip side — the identical
+  // leg still completes normally when evidence genuinely IS consumed, so
+  // dropping the freshAuthoring guard introduces no false positive.
+  it('(b) v2 spine + finalized re-entry + required + no capability evidence -> HARD-FAILS with exit code 6 (Task 6: requiredConsumption blocks every leg)', async () => {
     const featureId = 'BCIN-P0A2'
     const runDir = makeRunDir(base, featureId, {
       current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
       feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'required',
     })
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [] })))
+    const beforeSpine = readSpine(runDir)
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    let caught
     try {
       // No FQPO_FEATURE_TYPE re-supplied: the task's complete answer self-heals.
       await runPhase2_5(featureId, runDir, env())
+    } catch (error) {
+      caught = error
     } finally {
-      logSpy.mockRestore()
+      warnSpy.mockRestore()
     }
 
+    expect(caught?.message).toMatch(/PHASE_2_5_INVALID_SPINE[\s\S]*CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+    expect(caught?.code).toBe(6)
+    // Round-2 review (Important): the halt must NOT promise `--resume`. A
+    // finalized re-entry has a spine on disk, so loadExistingSpineOrThrow (:79)
+    // takes the `else` branch, whose §8 decision table only dispatches the
+    // resolver on an explicit force/refine signal — a requiredConsumption
+    // failure is not one, so NO resolver ever runs and "--resume after the
+    // resolver produces a corrected file" would send the operator into an
+    // identical halt forever. That is the exact unreachable-NEXT_ACTION shape
+    // this file's own retained note records as the original permanent wedge.
+    //
+    // Round-3 review: the same pin now also guards the FRESH leg — see (b2).
+    // This halt can only fire once a spine exists on disk, so --resume is inert
+    // on every leg it reaches, not just this one.
+    expect(caught?.message).not.toMatch(/--resume/)
+    expect(caught?.message).toMatch(/capability_applicability=not-applicable/)
+    expect(caught?.message).toMatch(/FQPO_FEATURE_TYPE/)
+    // A halted leg must never persist over the last-valid state.
+    expect(readTask(runDir).current_phase).toBe('phase_7_finalization')
+    expect(readSpine(runDir)).toEqual(beforeSpine)
+  })
+
+  // THE HARD RULE (plan controller addendum §2): a halt whose remedy cannot be
+  // reached is worse than no halt. This proves the remedy named in (b)'s halt —
+  // re-declare capability_applicability=not-applicable via FQPO_FEATURE_TYPE —
+  // actually clears the halt on the SAME finalized-re-entry leg, on the very
+  // next invocation, with nothing hand-edited on disk.
+  it('(b-remedy) the SAME halted feature clears on the next run when re-declared not-applicable via FQPO_FEATURE_TYPE', async () => {
+    const featureId = 'BCIN-P0A2RM'
+    const runDir = makeRunDir(base, featureId, {
+      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
+      feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'required',
+    })
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [] })))
+
+    // Round 1: halts (same shape as (b)).
+    await expect(runPhase2_5(featureId, runDir, env())).rejects.toThrow(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+    expect(readTask(runDir).current_phase).toBe('phase_7_finalization') // still halted
+
+    // Round 2: re-declare not-applicable via the declaration channel
+    // resolveDecisionContext reads BEFORE any self-heal, on every leg.
+    await runPhase2_5(featureId, runDir, env({
+      FQPO_FEATURE_TYPE: 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable',
+    }))
     expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
-    const warnings = warnSpy.mock.calls.map(([m]) => String(m))
-    expect(warnings.some((m) => /SPINE_PARITY_EVIDENCE_MISSING/.test(m))).toBe(true)
-    warnSpy.mockRestore()
+    expect(readTask(runDir).capability_applicability).toBe('not-applicable')
+  })
+
+  // Round-2 review (Optional 5, taken): the FRESH leg's halt->remedy pair, so
+  // its reachability is PINNED rather than argued-equivalent-to-(b-remedy).
+  // Cheap, and it independently guards the fresh leg — the re-declaration is
+  // the only remedy REQUIRED_CONSUMPTION_NEXT_ACTION names, on either leg.
+  it('(b2-remedy) a fresh-authoring halt ALSO clears on the next run via the same not-applicable re-declaration', async () => {
+    const featureId = 'BCIN-P0A2FRM'
+    const runDir = makeRunDir(base, featureId)
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [] })))
+
+    // Round 1: fresh halt (a required declaration, nothing consumed).
+    await expect(runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: 'parity of Workstation' })))
+      .rejects.toThrow(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+    expect(readTask(runDir).current_phase).toBe('phase_2_artifact_index') // halted, nothing persisted
+
+    // Round 2: same run dir, remedy applied via the declaration channel.
+    await runPhase2_5(featureId, runDir, env({
+      FQPO_FEATURE_TYPE: 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable',
+    }))
+    expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
+    expect(readTask(runDir).capability_applicability).toBe('not-applicable')
+  })
+
+  // The flip side of (b): dropping the freshAuthoring guard must not produce a
+  // false positive when evidence genuinely IS consumed on the finalized
+  // re-entry leg — uses the REAL committed capability-matrix-advanced-sort.md
+  // article (same technique as the "mechanical per-axis expansion" describe
+  // block above), with a real parity-map association so the citation actually
+  // resolves against real stanzas.
+  it('(b-consumed) finalized re-entry with required evidence ACTUALLY consumed still completes normally', async () => {
+    const featureId = 'BCIN-8337'
+    const REFERENCE = 'Developer / Workstation Report Editor > Data > Sorting (old Web parity)'
+    writeShard(featureId, {
+      feature_type: 'parity-port',
+      legacy_reference: REFERENCE,
+      capability_applicability: 'required',
+      capability_matrix: CAP_SLUG,
+      capability_reference_hash: hashCapabilityReference(REFERENCE),
+    })
+    const runDir = makeRunDir(base, featureId, {
+      current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
+      feature_type: 'parity-port', legacy_reference: REFERENCE, capability_applicability: 'required',
+    })
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      feature_key: featureId,
+      spine_contract_version: 2,
+      dimensions: [{ id: 'metric-data-type', values: ['Integer', 'Text'], source: `capability:${CAP_SLUG}#metric-data-type`, status: 'confirmed' }],
+      platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+      taxonomy_dispositions: AXIS_DISPOSITIONS,
+    }))
+
+    await runPhase2_5(featureId, runDir, env())
+
+    expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
+    const capEntry = readSpine(runDir).source_accounting.find((e) => e.source === 'capability_matrix')
+    expect(capEntry.outcome).toBe('used')
   })
 
   // Keeps a REQUIRED declaration deliberately: the subject is that a decision
   // needing capability evidence, with none consumed, hard-fails on the fresh
-  // path (the finalized-re-entry degrade above is the only escape). Declaring
-  // not-applicable here would gate the lane off and make the test vacuous.
-  it('(b2) the IDENTICAL spine still hard-fails on fresh authoring (degrade is finalized-re-entry-only)', async () => {
+  // path too. Declaring not-applicable here would gate the lane off and make
+  // the test vacuous.
+  //
+  // Round-2 review (Minor 3): this test's title/comment used to say "(degrade
+  // is finalized-re-entry-only)" — false once Task 6 deleted that degrade.
+  //
+  // Round-3 review: the round-2 retitle was ALSO wrong, and self-refuting — it
+  // claimed "no spine on disk -> this run dispatches the resolver" while the
+  // setup two lines below PRE-SEEDS coverage_spine.json. The truth (traced
+  // through runPhase2_5.mjs:79 -> siblingSpineGate.mjs:74 ->
+  // sibling/provenance.mjs:140-142): this fixture's spine is v2-stamped but the
+  // runDir has no sibling manifest, so `isGrandfathered` is true and
+  // `spineDigest` is null, with neither force nor refine set -> the gate returns
+  // 'grandfather' -> resolveSiblingSpine hands the spine straight back, no
+  // dispatch. `--resume` here re-runs the identical path and re-throws the
+  // identical halt.
+  //
+  // The general rule this test now pins: THIS HALT CAN ONLY FIRE WHEN A SPINE
+  // ALREADY EXISTS ON DISK. A true first fresh run (no spine) dispatches at
+  // :80-85 and throws OrchestratorSpawnSignal, never reaching
+  // finalizeSpineContract at all. So there is no leg on which --resume is a
+  // reachable remedy for it, and it must not be named on any.
+  it('(b2) the IDENTICAL spine also hard-fails on fresh authoring, and its halt names no --resume either (this halt only fires with a spine already on disk, which --resume routes to grandfather/reuse, never re-dispatch)', async () => {
     const featureId = 'BCIN-P0A2F'
     const runDir = makeRunDir(base, featureId)
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [] })))
 
-    await expect(runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: 'parity of Workstation' })))
-      .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+    let caught
+    try {
+      await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: 'parity of Workstation' }))
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught?.message).toMatch(/PHASE_2_5_INVALID_SPINE[\s\S]*CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+    expect(caught?.code).toBe(6)
+    // Round 3: the SAME pin as (b), now on the fresh leg — a regression can no
+    // longer reintroduce an inert --resume on either leg.
+    expect(caught?.message).not.toMatch(/--resume/)
+    expect(caught?.message).toMatch(/capability_applicability=not-applicable/)
   })
 
   // The admission no longer buys a pass: an `unconfirmed[]` row used to

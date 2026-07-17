@@ -10,12 +10,25 @@
 // reached because every output file a dispatch would produce is already on
 // disk before the production function runs.
 //
-// CRITICAL (per the dispatching agent's hard rule): FQPO_ENABLE_CAPABILITY_FETCH
-// is NEVER set here — leaving it unset keeps resolveCapabilityFetchExecFile()
-// returning `undefined`, so runCapabilityFetch is never given a real execFile
-// and the live remote-fetch lane stays inert by construction. Scenarios that
-// need a "fetch already happened" state pre-seed the manifest/draft files
-// directly instead of ever triggering a fetch.
+// CRITICAL (Task 4, docs/2026-07-17-capability-evidence-acquisition/plan.md):
+// capability fetch flipped from opt-in to ON BY DEFAULT — an unset
+// FQPO_ENABLE_CAPABILITY_FETCH now means resolveCapabilityFetchExecFile()
+// returns a REAL spawnSync AND resolveCapabilityFetchConfluenceConfig() reads
+// REAL ~/.confluence-cli/config.json credentials the instant a scenario's
+// decision is capability_applicability=required (regardless of whether that
+// scenario ever reaches the fetch stage — both resolvers run unconditionally
+// at the runPhase2_5/refine entry point before the stage is even known). So
+// buildEnv() below ALWAYS sets FQPO_ENABLE_CAPABILITY_FETCH: '0' as its base
+// — every scenario in this suite must stay offline by construction. Scenarios
+// that need a "fetch already happened" state pre-seed the manifest/draft
+// files directly instead of ever triggering a fetch. Scenario 21 (Task 7) is
+// the one documented exception: it drives the REAL runCapabilityFetch offline
+// by calling ensureCapabilityEvidence directly with injected
+// execFile/fetchImpl/lookup fakes, which never touches
+// resolveCapabilityFetchExecFile/resolveCapabilityFetchConfluenceConfig (the
+// two functions this flag actually gates) — so it stays exempt from the "no
+// scenario ever triggers a fetch" rule without weakening the flag's
+// enforcement below.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve as pathResolve } from 'node:path'
@@ -57,12 +70,37 @@ export function freshRunBase(prefix = 'p25it-run-') {
 }
 
 // Builds the env object EVERY production call in this suite must use — always
-// injects FQPO_PARITY_MAP_DIR (never the default), plus whatever else the
-// scenario needs (KNOWLEDGE_DIR, FQPO_FEATURE_TYPE, ...). Mirrors
-// runPhase2_5.test.mjs's own `env()` helper and its documented rationale.
+// injects FQPO_PARITY_MAP_DIR (never the default) and always forces
+// FQPO_ENABLE_CAPABILITY_FETCH to '0', plus whatever else the scenario needs
+// (KNOWLEDGE_DIR, FQPO_FEATURE_TYPE, ...). Mirrors runPhase2_5.test.mjs's own
+// `env()` helper and its documented rationale.
+//
+// Both invariants are ENFORCED, not merely defaulted — `extra` is spread
+// before them, and an attempt to override the fetch flag throws
+// (assertCapabilityFetchDisabled), exactly like assertNotCommittedMapDir does
+// for the shard dir. No scenario in this suite is PERMITTED to want the live
+// lane: this eval runs under plain `node`, so the vitest setup file
+// (test-setup/capability-fetch-isolation.mjs) never reaches it and this '0' is
+// its ONLY protection against live network + real ~/.confluence-cli reads.
+export function assertCapabilityFetchDisabled(extra) {
+  const requested = extra.FQPO_ENABLE_CAPABILITY_FETCH
+  if (requested !== undefined && String(requested) !== '0') {
+    throw new Error(
+      `PHASE2_5_INTEGRATION_UNSAFE_CAPABILITY_FETCH: a scenario asked for ` +
+      `FQPO_ENABLE_CAPABILITY_FETCH=${JSON.stringify(String(requested))} — refusing. This eval must stay ` +
+      `offline/deterministic; the capability-fetch lane is ON by default (Task 4) and this suite runs ` +
+      `outside vitest, so buildEnv's '0' is its only backstop against live network + real credential reads. ` +
+      `A scenario that needs "a fetch already happened" pre-seeds the manifest/draft files instead — the ` +
+      `one documented exception (scenario 21) drives the real fetch offline via injected ` +
+      `execFile/fetchImpl/lookup fakes instead of this flag, so it still keeps this flag at '0'.`,
+    )
+  }
+}
+
 export function buildEnv(mapDir, extra = {}) {
   assertNotCommittedMapDir(mapDir)
-  return { FQPO_PARITY_MAP_DIR: mapDir, ...extra }
+  assertCapabilityFetchDisabled(extra)
+  return { FQPO_PARITY_MAP_DIR: mapDir, ...extra, FQPO_ENABLE_CAPABILITY_FETCH: '0' }
 }
 
 // ---- run-dir state ----------------------------------------------------

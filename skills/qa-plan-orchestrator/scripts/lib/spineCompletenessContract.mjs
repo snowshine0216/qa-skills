@@ -1,8 +1,16 @@
 // Item 002 (ADR 0020): the PURE v2 spine-completeness contract — taxonomy-axis
-// completeness, mechanically-derived source accounting, and the parity-evidence
-// gate. Every function here is pure (no I/O, no mutation); the orchestrator edge
+// completeness, mechanically-derived source accounting, and the
+// required-capability-consumption gate (validateRequiredCapabilityConsumption).
+// Every function here is pure (no I/O, no mutation); the orchestrator edge
 // (runPhase2_5.mjs / spineResolverInputs.mjs) reads files and passes data in.
 // validateSpineShape (runPhase2_5.mjs) delegates its v2 checks here.
+//
+// Round-2 review (Minor 4, same staleness class as validateSpineV2's own
+// header): this line used to name "the parity-evidence gate" as a member of
+// this contract. Task 6 retired that diagnostic (SPINE_PARITY_EVIDENCE_MISSING
+// / evaluateParityGate); the surviving gate is the strictly broader
+// required-consumption one, which is computed unconditionally rather than
+// v2-only.
 import { TAXONOMY_AXES } from './coverageSpine.mjs'
 import { deriveSiblingSourceAccounting } from './sibling/provenance.mjs'
 import { normalizeValue } from './spineValueNormalizers.mjs'
@@ -197,18 +205,33 @@ function siblingProvenanceErrors(context) {
   )
 }
 
-// Pure: the v2 completeness/source/parity checks (criteria 1-9). Returns
+// Pure: the v2 completeness/source checks (criteria 1-8). Returns
 // { errors, warnings, hardErrors }; validateSpineShape folds `errors`/
 // `warnings` into the v1 result and forwards `hardErrors` separately. Only
 // invoked for spines whose spine_contract_version >= 2. `hardErrors` (I3) is
-// the sibling-provenance subset of `errors` — taxonomy/source_accounting/
-// parity-staleness errors remain the softer, degradable-on-refine bucket.
+// the sibling-provenance subset of `errors` — taxonomy/source_accounting
+// errors remain the softer, degradable-on-refine bucket.
+//
+// Round-2 review (Minor 4): this header previously said "completeness/source/
+// PARITY checks (criteria 1-9)" and referred to a "parity-staleness" error
+// bucket. Task 6 retired the parity diagnostic (decision (b), below), so
+// criterion 9 and the parity leg no longer exist here — corrected rather than
+// left stale. `warnings` is consequently a PERMANENTLY EMPTY array today: it is
+// retained for return-shape stability (validateSpineShape spreads it
+// unconditionally, and callers iterate it), not because anything still fills
+// it. A future v2 warning source would populate it here.
 export function validateSpineV2(spine, context = {}) {
   const hardErrors = siblingProvenanceErrors(context)
   const errors = [...taxonomyErrors(spine, context), ...sourceAccountingErrors(spine), ...hardErrors]
+  // Task 6 (2026-07-17 capability-evidence-acquisition plan, decision (b)):
+  // the SPINE_PARITY_EVIDENCE_MISSING diagnostic (formerly emitted here via
+  // evaluateParityGate) is RETIRED, not promoted — it fired on the exact same
+  // condition validateRequiredCapabilityConsumption already gates on
+  // (spineCompletenessContract.mjs's own `requiredConsumption` export), and
+  // now that gate blocks on every leg (runPhase2_5.mjs / refine.mjs), keeping
+  // both meant two gates that could disagree about the same fact. See git
+  // history for the retired evaluateParityGate function.
   const warnings = []
-  const parity = evaluateParityGate(context)
-  if (parity) warnings.push(parity)
   return { errors, warnings, hardErrors }
 }
 
@@ -274,23 +297,6 @@ function sourceEntryErrors(entry) {
     errors.push(`source_accounting "${entry.source}" (outcome ${entry.outcome}) is missing a reason`)
   }
   return errors
-}
-
-// SPINE_PARITY_EVIDENCE_MISSING is now a pure DIAGNOSTIC, never a verdict.
-//
-// It used to BE the enforcement point: keyed on `featureType === 'parity-port'`
-// and downgraded from error to warning by any non-empty `unconfirmed[]` (RD-Q6).
-// ADR 0025 §3 deletes that condition and replaces it with
-// validateRequiredCapabilityConsumption, which keys on the DECIDED
-// capability_applicability and admits NO downgrade — `required` means consumed,
-// for parity ports and enhancements alike, and `empty`/`unreachable` cannot
-// finalize. Keeping both would be two gates disagreeing about whether an
-// admission suffices. The message survives only so the reason stays visible on
-// stderr; the caller applies the single hard gate (fresh hard-fails, refine
-// retains its prior spine).
-function evaluateParityGate(context) {
-  if (context.capabilityApplicability !== 'required' || context.capabilityEvidenceConsumed !== false) return null
-  return `SPINE_PARITY_EVIDENCE_MISSING: capability_applicability=required (feature_type ${context.featureType ?? 'null'}) but no capability-matrix evidence was consumed`
 }
 
 // Pure (ship-blocked fix round 1, P0-C; round 2, Finding 2): `spine_contract_version`

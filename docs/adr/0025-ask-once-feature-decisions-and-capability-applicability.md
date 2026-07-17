@@ -158,3 +158,293 @@ flipped it to `status: reviewed`, which is how a machine-merged article bypassed
 remediation restores the clean single-feature article, keeps it `status: draft`, and excludes any
 `capability-matrix`-tagged article from every fuse path (target, source, duplicate, and archive
 roles).
+
+## Amendment (2026-07-17, `docs/2026-07-17-capability-evidence-acquisition/plan.md`, Tasks 5-6) — §3 blocks every leg, discovery proposes before research, exit code 6
+
+§3's original text ("Final validation requires at least one contextually consumed capability pair
+whenever `capability_applicability === 'required'`") did not state *which* legs of execution that
+validation actually ran on, and in the shipped implementation it ran on fewer than the decision
+implies.
+
+**§3 amendment — the gate now blocks fresh, finalized re-entry, and refine alike.** Until this
+plan, `runPhase2_5.mjs`'s required-consumption check was gated behind a `freshAuthoring &&` guard —
+only a never-finalized run could be blocked by it. A finalized re-entry (self-heal path) or a
+`--refine` round could silently finalize, or keep refining, a `required` decision that had consumed
+no capability evidence at all — the gate existed and was unconditionally documented, but two of its
+three legs were unenforced in practice. The guard is now dropped: the check fires on every leg
+(fresh authoring, finalized re-entry, and refine's own `resolveRefineSpine`), sharing one code path
+because of §7's `finalizeSpineContract`. A pre-existing, narrower diagnostic in
+`spineCompletenessContract.mjs` (`SPINE_PARITY_EVIDENCE_MISSING` / `evaluateParityGate`, v2-plan-only)
+that fired on an overlapping condition is retired in favor of this strictly broader one, which is now
+computed unconditionally rather than only for v2 plans; `spineCompletenessContract.mjs`'s `warnings`
+return value is consequently permanently empty and kept only for return-shape stability.
+
+**New exit code 6 — `CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED`.** This is the gate's own thrown
+error, `error.code = 6`, on both the `runPhase2_5.mjs` and `refine.mjs` legs. It is the first free
+CLI exit code; the full map, independently re-enumerated against the source (every reader should
+re-derive this rather than trust a paraphrase, since a stale line-number citation is exactly the
+class of error this amendment exists to correct for):
+
+| Code | Site | Meaning |
+|---|---|---|
+| 0 | every leg's success path / `SPAWN_MANIFEST:` dispatch | success |
+| 1 | `runPhase.mjs:280` (usage: missing phase-id/feature-id); `runPhase.mjs:347` / `refine.mjs:983`'s generic catch-all (`Number.isFinite(error.code) ? error.code : 1`) | usage error, or **any thrown `Error` that never set `.code`** — this bucket also catches the capability-discovery-proposed halt (below), which is an ordinary uncaught `Error` |
+| 2 | `runPhase.mjs:1412` (`REMEDIATION_REQUIRED`, `error.code = 2`) | Phase 1 source-artifact incompleteness |
+| 3 | `runPhase0_5.mjs:35`; `refine.mjs:754` | `HALT_UX_PREFLIGHT` — Figma/UX evidence preflight |
+| 4 | `refine.mjs:720` | `HALT_REFINE_PARSE` — baseline parse-lint halt |
+| 5 | `runPhase2_5.mjs:52`; `refine.mjs:781` | `HALT_ROUTING_UNCONFIRMED` — the ask-once decision gate (§1) |
+| **6** | `runPhase2_5.mjs:207`; `refine.mjs:511` | **new** — required-consumption gate (this amendment) |
+
+**The capability-discovery-proposed halt (Task 5) is deliberately NOT its own exit code.** It throws
+a `CapabilityDiscoveryHalt` (`renderCapabilityDiscoveryHalt`, `capabilityDiscovery.mjs` — a typed
+`Error` subclass since the 2026-07-17 final-whole-branch-review amendment below; a plain `Error`
+before it) with no `.code` set, so it falls through to the code-1 default above — the same bucket as
+a CLI usage error. This is a correct, verified reading of the code, not an omission this amendment is
+flagging as a defect: a future reader who expects a dedicated code for it should not "fix" this
+without weighing whether a new number is worth the churn. (The type exists for `instanceof` control
+flow inside `refine.mjs`'s catch, not to mint a new exit code — see the 2026-07-17 final-whole-branch-
+review amendment for why that distinction had to be load-bearing.)
+
+**Discovery-proposal semantics (Task 5, new).** Before this plan, nothing ever searched for an
+already-existing `capability-matrix` article — one could only be used if a human hand-wrote its slug
+into the parity-map shard. `capabilityDiscovery.mjs` now scores every non-deprecated,
+`capability-matrix`-tagged catalog entry's `title + tags` (never `search_text`, which is unbounded
+body prose) against the decision's `legacy_reference`, using the overlap coefficient
+(`countOverlap(reference, candidate) / min(|reference|, |candidate|)`, from
+`strategy-knowledge/scripts/lib/tokenBagOverlap.mjs`'s `tokenize`/`countOverlap` — there is no
+function literally named `tokenBagOverlap`; earlier plan drafts named one and it never existed).
+Three independent, derived thresholds gate a proposal: a score `>= 0.75` (`CANDIDATE_SCORE_THRESHOLD`),
+an absolute floor of `>= 3` corroborated tokens (`MIN_OVERLAP_TOKEN_COUNT` — the ratio alone
+degenerates to pure containment on short references and produced 3 verified false positives at
+round 1: "Metric Editor", "Column Axis", "Parity Report" against the real corpus, all score 1.00),
+and a `>= 0.15` margin over the runner-up (`NEAR_TIE_MARGIN`, currently unreachable — the real
+catalog has exactly one `capability-matrix` entry, so there is never a runner-up). A qualifying
+candidate **proposes and halts** (`HALT_CAPABILITY_DISCOVERY_PROPOSED`) — it never auto-binds; a
+fuzzy match silently installing a real `capability_reference_hash` is the exact failure the hash
+exists to prevent. The halt fires only when no fetch generation exists yet on the run dir, so a
+validated draft is never re-halted by discovery. It also never re-proposes a slug the shard is
+already bound to (`mapEntry.capability_matrix` — the 2026-07-17 final-whole-branch-review amendment's
+Minor 4 fix; see below), so only an explicit REJECT or a changed reference changes the proposal.
+
+**"Proposes and halts" is unqualified above on purpose, and is now actually true on every leg —
+it was NOT until the 2026-07-17 final-whole-branch-review amendment below.** Read that amendment
+before assuming this halt behaves identically on `--refine`; for most of this plan's life it did not.
+
+The halt's `NEXT_ACTION` is genuinely two-way and both directions are reachable (unlike the gate
+described below): **ACCEPT** — re-declare with `capability_matrix=<slug>`, which
+`decisionContext.mjs`'s `applyDeclaredDiscoveryAnswer` routes through `associateCapabilityArticle`
+(`parityMapStore.mjs`'s sole association writer) in the same resolution the declaration lands in, no
+second halt/resume cycle needed. **REJECT** — re-declare with `capability_matrix_rejected=<slug>`,
+which persists to the shard as `capability_discovery_rejections: [{slug, reference_hash}]`, hash-bound
+to the reference text so correcting `legacy_reference` later re-asks rather than silently inheriting
+a stale rejection, and falls through to the remote-research lane. Round 1 shipped neither branch
+working (a declaration omitting `capability_matrix` was documented to "fall through to research" but
+did not — reproduced three consecutive identical halts against three identical re-declarations); both
+are now real and each is pinned by a test.
+
+**§7 amendment — fresh/refine symmetry, with the actual limit stated.** §7's shared
+`finalizeSpineContract` pipeline is what makes the §3 widening above a one-place change rather than
+two independent ones: a capability citation that fresh authoring would reject can never quietly
+finalize through refine, on *this* gate, because both legs now evaluate the identical
+`validateRequiredCapabilityConsumption` result and throw the identical `error.code = 6`. This is
+narrower than "fresh and refine are now symmetric" stated unqualified — the legs still differ in
+failure MODE on other diagnostics, and they differ via two *distinct* mechanisms that must not be
+conflated:
+
+- **Finalized re-entry** softens via `degradeV2`, which is `wasFinalized && rerunRequested`
+  (`runPhase2_5.mjs:163`) and is consumed only by `enforceSpineValidation` (`runPhase2_5.mjs:365`).
+  It degrades some v2 spine-shape diagnostics to warnings; fresh authoring hard-fails on them.
+  This is a `runPhase2_5.mjs` mechanism — **`refine.mjs` never calls `enforceSpineValidation` at
+  all**.
+- **Refine** softens differently: on `capabilityErrors.length > 0` it retains the prior/stale spine
+  wholesale (`refine.mjs:483-489`), with no v1/v2 error split involved.
+
+The symmetry this amendment adds is scoped to the required-consumption gate alone.
+
+**The three-strikes NEXT_ACTION lesson, recorded here because a future maintainer will be tempted to
+re-add it.** The required-consumption halt's remedy text went through three shapes before landing on
+one that is actually reachable on every leg it can fire on:
+
+1. Round 1 (this Task): the thrown halt named `--resume` as a remedy alongside the re-declaration
+   channel, inherited verbatim from the pre-existing fresh-only halt text.
+2. Round 2 review caught that `--resume` is **inert on the finalized-re-entry leg**: once a spine
+   exists on disk, `loadExistingSpineOrThrow` takes the `else` branch, and
+   `decideSpineSiblingRefresh` (`sibling/provenance.mjs:140-142`) returns `'grandfather'` or
+   `'reuse'` — never a re-dispatch — absent an explicit `FQPO_FORCE_SIBLING_FETCH`/refine signal,
+   which a required-consumption failure never sets. So `--resume` re-ran the identical path and
+   re-threw the identical halt forever on that leg. Round 2's fix split the `NEXT_ACTION` by leg,
+   keeping `--resume` on the fresh leg only, reasoning that fresh's `if (!spine)` dispatch branch was
+   "genuinely in play" there.
+3. Round 3 review traced that reasoning and found it **also wrong**: whenever this gate CAN throw at
+   all, a spine already exists on disk by construction (a true first-ever fresh run with no spine
+   takes the dispatch branch and throws `OrchestratorSpawnSignal` before ever reaching this check —
+   it never gets the chance to fire). So the fresh leg takes the identical `else` /
+   `decideSpineSiblingRefresh` path as the finalized-re-entry leg every single time this halt is
+   reachable, and `--resume` is inert there too. The fix collapsed the per-leg split back into one
+   constant (`REQUIRED_CONSUMPTION_NEXT_ACTION`) that never names `--resume` on either leg — only
+   the re-declaration channel, the one remedy proven by test to clear the halt on every leg it fires
+   on.
+
+This is the same bug shape (a halt naming a `NEXT_ACTION` that cannot actually clear it) that also
+hit the original pre-plan permanent wedge and Task 5's discovery halt (driven three times, halted
+three times, before its confirm/reject channel existed). **The general rule this plan's whole history
+argues for: a halt's `NEXT_ACTION` must be traced through the actual control-flow branch it will hit,
+not inferred from what "should" happen next — and that trace should be a test, not a comment,
+wherever one is feasible.** If a future change reintroduces `--resume` to this halt's text "to be
+helpful," re-read this amendment first; the mechanism that makes it inert has not changed.
+
+## Amendment (2026-07-17, `docs/2026-07-17-capability-evidence-acquisition/plan.md`, Task 8 close-out) — verified live status: §4's fetch lane still produces no grounded evidence for a typical reference; blocker #4 remains OPEN
+
+This amendment exists because every other amendment above describes a lane that now *works
+correctly by design*, and a reader could reasonably infer from that — wrongly — that the lane now
+*produces evidence in practice*. It does not, and this is the single most important fact in this
+document for an operator to know before relying on it.
+
+`npm run canary:capability-fetch` (the live, non-eval, non-`npm test` production-path canary named in
+§4's design and Item 5.6) was run against real Tavily, Confluence, and HTTP services on 2026-07-17.
+**Result: exit 1, `CANARY_NO_GROUNDED_ARTIFACT`.** The plan's own verification table asserted the
+canary must exit 0 with at least one hash-verified grounding artifact; it does not, so §4's remote
+capability-evidence acquisition path is not resolved by this plan, only made **correct where it does
+run** and **diagnosable when it refuses**.
+
+What is verified working:
+- **Tavily discovery** — `ok`, hash-verified excerpt artifact.
+- **Allow-listed HTTP hydration** — works against at least one real host: `community.strategy.com`
+  returned 317060 bytes of `text/html`, hash-verified.
+
+What does not ground evidence, and why each is either by design or an environmental fact this plan
+cannot fix by writing more code:
+- **Confluence** returns `reason=ambiguous` with 25 candidate page ids for the canary's fixed,
+  realistic query. This is the intended §3/Task 2 contract (`classifyPageIdCandidates`: more than one
+  hit is *always* ambiguous, never ranked or guessed among) working exactly as designed — but the
+  practical consequence is that Confluence contributes **zero** evidence for an ordinary full-text
+  reference, not just for this one query, because a broad wiki full-text search returning many hits
+  is the norm, not the exception.
+- **The product-docs host resolves to a private address** under this corporate network's
+  split-horizon DNS (`10.13.65.105` observed for `www2.strategy.com`), so
+  `capabilityHttpFetch.mjs`'s SSRF guard correctly refuses with `CAPABILITY_FETCH_PRIVATE_ADDRESS`.
+  **This is not a bug and must not be weakened** — the guard is doing exactly its job; the fact that
+  its job blocks a legitimate internal document is a network-topology fact external to this codebase.
+- **`www2.microstrategy.com` (the host Task 3's allowlist widening specifically targeted) 302-redirects
+  to `www2.strategy.com`** (MicroStrategy's product rebrand to Strategy) — and
+  `capabilityHttpFetch.mjs`'s per-hop redirect guard re-validates every redirect target's origin
+  against only the origin of the URL that was **originally requested** (`allowOrigins: [hostOrigin]`
+  in `capabilityFetchRunner.mjs`'s `runHttpAdapters`), never the general
+  `['strategy.com', 'microstrategy.com']` allowlist. So a redirect from `microstrategy.com` to
+  `strategy.com` is refused (`CAPABILITY_FETCH_ORIGIN_DISALLOWED`) even though both hostnames are
+  independently allow-listed — **Task 3's widening does not unlock the docs it was written for**,
+  because the redirect-confinement guard (correctly, for SSRF-prevention purposes) does not consult
+  the allowlist on a redirect hop, only the initiating origin. Operator decision on this: instrument
+  and document only; do not change the redirect-confinement policy, since loosening it to "any
+  allow-listed origin" would reopen exactly the open-redirect-to-anywhere-allowlisted class of risk
+  `capabilityHttpFetch.mjs`'s module header describes as the reason per-hop validation exists at all.
+- **The canary does not load `.env`.** `runCanaryCapabilityFetch` reads `process.env` directly and
+  never calls `lib/env.mjs`'s exported `loadDotenv` (unlike `notify.mjs` and
+  `sibling/confluenceDeps.mjs`, which do). Running `npm run canary:capability-fetch` in a shell that
+  has not separately sourced `.env` reports `CANARY_SKIPPED: TAVILY_API_KEY not set` even when a real
+  key is present in `.env`. Workaround: `set -a; . ./.env; set +a; npm run canary:capability-fetch`.
+  Documented here as a known gap; fixing it is a behavior change out of this docs-only task's scope.
+
+**Practical consequence for an operator running a real feature:** a `required` decision whose only
+available evidence lives in Confluence (ambiguous full-text) or behind this network's private-DNS
+product-docs host will still halt on the exit-6 required-consumption gate, correctly. The gate's
+`NEXT_ACTION` names the only two reachable remedies: supply the evidence some other way (a public
+mirror already on the allowlist, or a manually authored/promoted local `capability-matrix` article),
+or honestly re-declare `capability_applicability=not-applicable`. There is no flag, in this plan or
+any prior one, that makes the fetch lane "try harder" against a host it cannot reach.
+
+## Amendment (2026-07-17, final whole-branch review) — the discovery halt was silently swallowed on `--refine`; this is the FOURTH occurrence of the "halt whose NEXT_ACTION cannot be followed" bug shape
+
+This is the same bug class named in the Task 5/6 amendment above — a halt whose remedy cannot
+actually be followed on the leg it fires on — occurring a **fourth** time, and the first time by
+**not firing at all** rather than by naming an inert command. Every prior occurrence (the original
+pre-plan permanent wedge; Task 5's own discovery halt, driven three times by a reviewer, halted three
+times, before its confirm/reject channel existed; Task 6's three-round `--resume` saga) was found by
+**reproducing** it, never by reasoning about the code in the abstract. This one is no different — it
+was reproduced (both as a targeted vitest subprocess test and as a `phase2_5-integration` scenario
+regression) before being fixed, and the reproduction is preserved in both places as a permanent
+regression pin.
+
+**The defect.** `ensureCapabilityEvidence.mjs`'s discovery-halt throw site
+(`capabilityDiscovery.mjs`'s `renderCapabilityDiscoveryHalt` output) used to be an ordinary `Error`.
+`refine.mjs`'s `prepareRefineCapabilityEvidence` wraps `ensureCapabilityEvidence` in a try/catch whose
+own header says only GENUINE FAILURES degrade — but its catch re-threw only `OrchestratorSpawnSignal`
+(the dispatch-suspend control-flow throw), so an ordinary `Error` discovery halt fell into the same
+`console.warn('[refine] CAPABILITY_EVIDENCE_PREPARE_FAILED: ...')` degrade branch as a real
+`CAPABILITY_FETCH_FAILED`. The round then proceeded as though nothing had happened — reproduced
+concretely: it fell through to `resolveRefineSpine`'s `requiredConsumption` gate (exit code 6, this
+amendment's own §3), whose `NEXT_ACTION` tells the operator to re-declare
+`capability_applicability=not-applicable` — **verbatim the one thing the swallowed halt's own text
+says never to do** ("Do NOT declare not-applicable to escape a wrong candidate... it would gate off
+the capability lane entirely"). An operator who trusted the terminating error's instruction would
+silently disable legacy research for a feature whose capability article had just been **found and
+proposed at score 1.00 in that same run** — precisely the silent evidence loss §3's required-
+consumption gate exists to prevent, caused by the tool's own printed advice.
+
+This also falsified two shipped doc claims (this ADR's own §5 discovery-semantics paragraph above,
+and `SKILL.md`'s "Discovery — proposes, never binds" section) — both said a qualifying candidate
+"proposes and halts," unqualified. It was never true on `--refine`.
+
+**No existing test or benchmark scenario covered discovery on the refine leg.** Every
+`HALT_CAPABILITY_DISCOVERY_PROPOSED` hit (unit tests, `phase2_5-integration` scenario 20) drove
+`ensureCapabilityEvidence` directly or through `runPhase2_5` — the fresh leg, where this catch does
+not exist. The gap was structural, not a missed edge case: it lived exactly at the boundary between
+Task 5 (which built the halt, fresh-leg-tested) and Task 6 (which hardened `refine.mjs`'s required-
+consumption gate, never touching this unrelated pre-existing catch) — a boundary no single task's
+review could see, because neither task's diff, read alone, contains the bug.
+
+**The fix — a misclassification fix, not a policy change.** `capabilityDiscovery.mjs` now exports
+`CapabilityDiscoveryHalt`, an `Error` subclass with no `.code` (deliberately — see the exit-code table
+note above; this stays in the generic exit-1 bucket on every leg, matching the pre-fix behavior on the
+one leg where it already worked). `ensureCapabilityEvidence.mjs` throws that type instead of a plain
+`Error`. `refine.mjs`'s catch re-throws `error instanceof OrchestratorSpawnSignal ||
+error instanceof CapabilityDiscoveryHalt` — everything else still degrades exactly as before. **The
+degrade-catch's policy for genuine failures (`CAPABILITY_EVIDENCE_PREPARE_FAILED`) was deliberately
+NOT restructured or weakened** — Tasks 2, 4, and 6 each left it alone on purpose, and this fix
+respects that: it corrects what counts as a failure (a halt is a control-flow ASK, not one), not what
+happens to failures.
+
+**The halt's `NEXT_ACTION` is now leg-aware, verified rather than assumed.** `run.sh`'s `--refine
+<KEY>` branch (`scripts/run.sh`) is a separate CLI verb with its own flag parser
+(`--allow-provisional-ux`, `--feature-type`, unknown-flag error) that has **no `--resume` option at
+all** — it is mutually exclusive with the phase-pipeline branch that owns `--resume`. Telling a
+`--refine` operator "then `--resume`" is a `NEXT_ACTION` that cannot be followed — the same bug class
+as the defect this whole amendment describes, just relocated into the remedy text instead of the
+propagation path. `renderCapabilityDiscoveryHalt` now takes a `mode` (`'fresh' | 'refine'`, threaded
+through from `ensureCapabilityEvidence`'s existing `mode` param, which both callers already pass) and
+renders `--refine <KEY>` as the re-entry command on the refine leg, `--resume` on fresh (the
+pre-existing, correct wording, unchanged when `mode` is omitted).
+
+**Verification (both are permanent regression pins, not a one-time manual repro):**
+- `skills/qa-plan-orchestrator/scripts/test/refine.capabilityDiscoveryHalt.test.mjs` — a genuine
+  subprocess smoke test (`spawnSync` against the real `refine.mjs` CLI entry, mirroring
+  `refine.pendingReviewNotice.test.mjs`'s established pattern) proving the halt propagates (non-zero
+  exit, `HALT_CAPABILITY_DISCOVERY_PROPOSED` in the output, `CAPABILITY_EVIDENCE_PREPARE_FAILED`
+  absent) and names `--refine <KEY>`, never `--resume`.
+- `benchmarks/phase2_5-integration/scenarios/scenario20_capability_discovery_propose_confirm.mjs`
+  gained a fourth "half" (`refineHalf`) exercising the identical proposal through `runRefine` directly
+  (in-process, the suite's established `F.runCaptured`/`F.withProcessEnv` technique), asserting the
+  same properties at the benchmark-gate level. Reverting the fix (verified by the author, not merely
+  asserted) drops this scenario to a documented, exact failure: `20/21 scenarios passed`, with the
+  failure message reading `THE bug: the halt must NOT be demoted to a degrade warning, got warns:
+  ["[refine] CAPABILITY_EVIDENCE_PREPARE_FAILED: HALT_CAPABILITY_DISCOVERY_PROPOSED..."]` — the swallow,
+  caught in the act.
+
+**Two minor findings closed in the same review, unrelated to the Critical fix above:**
+- `scripts/canary-capability-fetch.mjs`'s header comment described Confluence discovery as "the real
+  Confluence find->export adapter when a `confluence` CLI is configured" — stale since Task 2 moved
+  discovery off the `confluence` CLI subprocess entirely onto the sanctioned `searchPages` REST read
+  client (credentials resolved from env/.env/`~/.confluence-cli/config.json`, never a CLI). Corrected
+  in place; the receipt's `tool: confluence-export` label is a legacy name for this leg's OUTPUT, not
+  evidence a CLI is invoked.
+- `capabilityDiscovery.mjs`'s `scoreCapabilityCandidates` filtered an operator's `rejectedSlugs` but
+  never consulted `mapEntry.capability_matrix` — the slug the shard is ALREADY bound to. A new
+  `excludedSlugsFor` helper unions both exclusion sets; discovery now never re-proposes a slug a
+  feature is already bound to, closing a narrow (catalog/disk-drift-only) but real repeating-halt
+  shape where ACCEPT would have been a no-op forever. Pinned by two new tests in
+  `capabilityDiscovery.test.mjs`.
+
+**What this amendment does NOT change:** the discovery scorer's thresholds, the fetch adapters, the
+HTTP allowlist, the `FQPO_ENABLE_CAPABILITY_FETCH` default/predicate, or anything keyed on
+`feature_type` rather than `capability_applicability` (§2). `associateCapabilityArticle` remains the
+sole association writer; nothing here auto-binds or fabricates a `capability_reference_hash`.

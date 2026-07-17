@@ -73,6 +73,14 @@ describe('phase2_5 (subprocess smoke)', () => {
   // warning, so a required feature could finalize having consumed nothing. There
   // is now one gate and no downgrade — the admission below is deliberately
   // present to prove it no longer buys a pass.
+  //
+  // Task 6 (2026-07-17 capability-evidence-acquisition plan): this fixture's
+  // task.json has no return_to_phase, so it is fresh authoring — this leg
+  // already hard-failed before Task 6 (only the finalized-re-entry/refine legs
+  // were unguarded); Task 6 adds the exit-code-6 assertion below and retires
+  // the old SPINE_PARITY_EVIDENCE_MISSING assertion (decision (b) — that
+  // diagnostic fired on the exact same condition as the real gate and is now
+  // retired, not promoted; see spineCompletenessContract.mjs).
   it('a required decision that consumed no capability evidence cannot finalize (no unconfirmed[] downgrade)', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-P25-3' })
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
@@ -96,8 +104,9 @@ describe('phase2_5 (subprocess smoke)', () => {
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'parity of Workstation' },
     })
     expect(res.status).not.toBe(0)
+    // Task 6: this gate's own exit code, through the real CLI's error.code
+    // passthrough (runPhase.mjs's catch: process.exit(error.code ?? 1)).
+    expect(res.status).toBe(6)
     expect(res.stdout + res.stderr).toMatch(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
-    // The reason still prints loudly (the diagnostic survives the gate change).
-    expect(res.stderr).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
   })
 })

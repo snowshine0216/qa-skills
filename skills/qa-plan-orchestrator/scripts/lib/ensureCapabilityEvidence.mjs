@@ -30,12 +30,14 @@
 import { readFile, access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { resolveConfluenceReadConfig } from '../../../../lib/confluence/read-config.mjs'
 import { readCapabilityMatrixArticle } from './capabilityArticle.mjs'
 import { runCapabilityFetch, deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
 import { validateCapabilityDraft, persistCapabilityDraft } from './capabilityDraftPersist.mjs'
 import { resolveKnowledgeDir } from './spineResolverInputs.mjs'
 import { hashCapabilityReference, normalizeReference } from './featureTypeRouting.mjs'
 import { GROUNDING_TOOLS } from './capabilityDraftPersistHelpers.mjs'
+import { discoverCapabilityCandidate, renderCapabilityDiscoveryHalt, CapabilityDiscoveryHalt } from './capabilityDiscovery.mjs'
 
 const PER_ARTIFACT_MAX_BYTES = 128 * 1024
 const TOTAL_MAX_BYTES = 1.5 * 1024 * 1024
@@ -44,22 +46,98 @@ const fetchRootFor = (runDir, featureId) => join(runDir, 'context', `capability_
 const manifestPathFor = (runDir, featureId) => join(runDir, 'context', `capability_fetch_manifest_${featureId}.json`)
 const draftPathFor = (runDir, featureId) => join(runDir, 'context', `capability_matrix_draft_${featureId}.md`)
 
-// Pure: the real, live remote-fetch execFile is opt-in, never a silent
-// default. Wiring node:child_process's real `spawnSync` unconditionally into
-// every phase-2.5/refine run means ANY environment with an authenticated
-// `confluence` CLI (this repo's dev machines commonly have one, per
-// ~/.confluence-cli/config.json) fires a REAL Confluence lookup the moment a
-// `required` decision has no local article — including from ordinary test
-// runs, which must stay offline/deterministic (Assumption 2 of the plan: "no
-// live network in any commit-gate eval"). Until a caller explicitly opts in
-// via `FQPO_ENABLE_CAPABILITY_FETCH=1`, this returns `undefined`, and
-// `ensureCapabilityEvidence`'s own degrade-not-crash wrapping around
-// `runCapabilityFetch` (below) turns that into a clean `unreachable` stage —
-// exactly the pre-Item-5 behavior of "no article, nothing to consume" that
-// the existing required-consumption gate already handles. Mirrors the live
-// canary's own posture (Item 5.6): explicit opt-in, never automatic.
+// Pure: Task 4 (2026-07-17-capability-evidence-acquisition/plan.md) inverts
+// the old opt-in default — the capability-fetch lane is now ON by default, so
+// a `required` decision with no local article actually researches one instead
+// of dying inert at CAPABILITY_FETCH gates forever (the plan's blocker #4:
+// three other blockers were fixed and this lane STILL never produced
+// evidence, because nothing ever set FQPO_ENABLE_CAPABILITY_FETCH=1). The
+// burden now sits on tests/evals to opt OUT explicitly, which is where it
+// belongs — production runs and the CLI must not depend on an operator
+// remembering a flag.
+//
+// The opt-out predicate is FAIL-SAFE, because the two error directions are not
+// symmetric. A failed opt-IN was merely inert (it degraded cleanly to
+// `unreachable`, a stage this module already handles); a failed opt-OUT is a
+// live network call plus a real credential read. So every plausible "off"
+// token disables, and anything unrecognized THROWS rather than defaulting to
+// live:
+//
+//   unset (undefined)              -> ENABLED  (the flip's whole purpose)
+//   0 false no off n, '', blank    -> DISABLED (case-insensitive, trimmed)
+//   1 true yes on y                -> ENABLED
+//   anything else                  -> THROWS   (a typo must be loud)
+//
+// The empty-string case is load-bearing, not pedantry: dotenv turns a bare
+// `FQPO_ENABLE_CAPABILITY_FETCH=` line into '', and this repo genuinely uses
+// .env (TAVILY_API_KEY, JIRA_*, FEISHU_*). Treating '' as ENABLED — as an
+// earlier revision of this function did — meant one stray keystroke in .env
+// silently armed live fetching AND real credential reads, slipping past
+// test-setup/capability-fetch-isolation.mjs too (its `=== undefined` check
+// does not normalize ''). Likewise 'no': an earlier revision of this repo's
+// own test suite used 'no' to mean "off", so anything but disabling on it is a
+// reclassification of a known-off token into a live one.
+//
+// Every test/benchmark suite that drives a `required` decision through
+// runPhase2_5.mjs or refine.mjs MUST set this explicitly (audited in Task 4's
+// report); an unaudited suite silently becomes a live network caller.
+const FETCH_DISABLING_VALUES = new Set(['0', 'false', 'no', 'off', 'n', ''])
+const FETCH_ENABLING_VALUES = new Set(['1', 'true', 'yes', 'on', 'y'])
+
+function isCapabilityFetchDisabled(env) {
+  const raw = env.FQPO_ENABLE_CAPABILITY_FETCH
+  if (raw === undefined || raw === null) return false // unset -> enabled (default-on)
+  const value = String(raw).trim().toLowerCase()
+  if (FETCH_DISABLING_VALUES.has(value)) return true
+  if (FETCH_ENABLING_VALUES.has(value)) return false
+  throw new Error(
+    `FQPO_ENABLE_CAPABILITY_FETCH: unrecognized value ${JSON.stringify(String(raw))}. ` +
+    `Accepted (case-insensitive): 0 | false | no | off | n | "" to DISABLE the capability-fetch lane, ` +
+    `or 1 | true | yes | on | y to ENABLE it. Unset means ENABLED. ` +
+    `Refusing to guess — an unrecognized value must never silently resolve to live network + real credentials.`,
+  )
+}
+
 export function resolveCapabilityFetchExecFile(env = process.env) {
-  return /^(1|true)$/i.test(String(env.FQPO_ENABLE_CAPABILITY_FETCH || '')) ? spawnSync : undefined
+  return isCapabilityFetchDisabled(env) ? undefined : spawnSync
+}
+
+// I/O edge, and the exact counterpart of resolveCapabilityFetchExecFile above
+// — same flag, same default-on/explicit-opt-out posture, for the same reason.
+// Reading REAL Confluence credentials (env/.env tuple, then
+// ~/.confluence-cli/config.json — which this repo's dev machines commonly
+// have) is I/O, so it belongs here at the entry-point edge, never inside
+// `runCapabilityFetch`, which takes config as pure data.
+//
+// This exists because the Confluence discovery leg moved from the `confluence`
+// CLI subprocess to the REST read client, which needs a config the subprocess
+// resolved for itself. Resolving it lazily inside the runner "when the caller
+// omitted it" looked harmless and was not: it fired for every caller that
+// omitted the param — including ordinary offline test suites, which read real
+// credentials into memory and got away with it only because they injected no
+// fetchImpl. Keep the resolution here; keep the runner's default at "none".
+//
+// This resolver MUST stay coupled to the exact same flag/predicate as
+// resolveCapabilityFetchExecFile — the controller addendum to Task 4 is
+// explicit that decoupling them (a separate "confluence on/off" flag) would
+// permit an incoherent "subprocess on / Confluence off" state, which is
+// precisely what caused a production bug where Confluence discovery could
+// never run at all. Do not DRY this apart from the execFile resolver by
+// giving it an independent gate.
+//
+// Returns null when opted out or when no complete credential tuple exists (the
+// latter is runConfluenceAdapter's clean `error` attempt). The ONE case that
+// does throw is an unrecognized FQPO_ENABLE_CAPABILITY_FETCH value, which
+// propagates out of isCapabilityFetchDisabled deliberately: the try/catch below
+// is scoped to the credential LOOKUP only, so a config typo stays loud instead
+// of being swallowed into a silent "no credentials" null.
+export function resolveCapabilityFetchConfluenceConfig(env = process.env) {
+  if (isCapabilityFetchDisabled(env)) return null
+  try {
+    return resolveConfluenceReadConfig({ envConfig: env })
+  } catch {
+    return null
+  }
 }
 
 async function pathExists(path) {
@@ -150,14 +228,23 @@ async function adoptDraft({ decisionContext, draftPath, fetchManifestPath, fetch
 // I/O edge (Item 5.3/5.4): the shared fresh/refine capability-evidence
 // preparation step. Only meaningful when
 // `decisionContext.decision.capability_applicability === 'required'` —
-// callers gate on that themselves. `mode` ('fresh'|'refine') is accepted for
-// parity with finalizeSpineContract's own mode param and future leg-specific
-// logging; it does not change this function's own stage decision —
-// fresh-vs-refine POLICY (hard-fail vs stale-retain on `unreachable`) is
-// entirely the caller's job, per this module's "does NOT itself dispatch"
-// split.
+// callers gate on that themselves. `mode` ('fresh'|'refine') is LOAD-BEARING:
+// it selects the leg-correct NEXT_ACTION on the CapabilityDiscoveryHalt thrown
+// below (fresh re-enters via `--resume`, refine via `--refine` — naming the
+// wrong one is the exact bug this halt exists to avoid). It does NOT change
+// this function's own stage decision — fresh-vs-refine POLICY (hard-fail vs
+// stale-retain on `unreachable`) is entirely the caller's job, per this
+// module's "does NOT itself dispatch" split.
+// `confluenceConfig` is threaded through as pure DATA and defaults to "none".
+// This module deliberately does NOT call
+// resolveCapabilityFetchConfluenceConfig itself: a caller that wants a live
+// Confluence search opts in explicitly (runPhase2_5.mjs / refine.mjs do,
+// alongside the execFile they already resolve). Resolving it here would
+// re-open the exact leak this default exists to close — every offline test
+// driving this function would silently read real credentials again.
 export async function ensureCapabilityEvidence({
   decisionContext, runDir, featureId, env = process.env, mode, execFile, fetchImpl, lookup, now,
+  confluenceConfig = null,
 }) {
   if (Array.isArray(decisionContext.capabilityMatrixPaths) && decisionContext.capabilityMatrixPaths.length > 0) {
     return localStage(decisionContext)
@@ -173,6 +260,41 @@ export async function ensureCapabilityEvidence({
     return unreachable(decisionContext, [{ code: 'CAPABILITY_FETCH_MANIFEST_CORRUPT', message: existing.error }], fetchManifestPath)
   }
   if (!existing.present) {
+    // Task 5 (capability-evidence-acquisition plan) — DISCOVERY, immediately
+    // before any research is spent: no local (shard-bound) article resolves,
+    // and no fetch generation exists yet, so check whether an EXISTING
+    // knowledge-catalog article already matches this feature's
+    // legacy_reference.
+    //
+    // Scoped to `!existing.present` DELIBERATELY (round 2, Important 1's blast
+    // radius): discovery exists to avoid REDUNDANT research, so once a fetch
+    // generation is on disk it is moot — and firing it there re-halted resumed
+    // runs whose already-validated draft could then never be adopted. It
+    // therefore fires at most once per run dir, on first entry, which is also
+    // exactly when the halt can still save work.
+    //
+    // A proposal HALTS (throws) rather than returning a stage — a distinct,
+    // greppable HALT_* error (capabilityDiscovery.mjs's
+    // renderCapabilityDiscoveryHalt), never an exit code assigned here; Task 6
+    // owns exit-code mapping. NO AUTO-BIND: nothing is written by this call.
+    // The operator answers via the declaration channel — capability_matrix=<slug>
+    // to accept, capability_matrix_rejected=<slug> to decline and research
+    // instead (decisionContext.mjs's applyDeclaredDiscoveryAnswer). The
+    // rejection rides on `mapEntry` and is what makes this halt escapable.
+    const proposedCandidate = await discoverCapabilityCandidate({
+      decision: decisionContext.decision, mapEntry: decisionContext.mapEntry, env,
+    })
+    if (proposedCandidate) {
+      // Typed (CapabilityDiscoveryHalt, not a plain Error) — final-whole-
+      // branch-review fix: this is what lets refine.mjs's
+      // prepareRefineCapabilityEvidence catch re-throw this halt instead of
+      // swallowing it into a degrade warning (see that function's own
+      // comment). `mode` selects the leg-correct NEXT_ACTION re-entry command
+      // (renderCapabilityDiscoveryHalt's own doc comment has the full trace
+      // for why naming the wrong command is exactly this plan's bug class).
+      throw new CapabilityDiscoveryHalt(renderCapabilityDiscoveryHalt({ featureId, decision: decisionContext.decision, candidate: proposedCandidate, mode }))
+    }
+
     // Degrade-not-crash at this I/O edge (no execFile injected, or the
     // subprocess lane genuinely failed): a missing/failed fetch generation is
     // exactly as "no evidence available yet" as a failed draft validation
@@ -184,7 +306,7 @@ export async function ensureCapabilityEvidence({
     try {
       await runCapabilityFetch({
         reference: decisionContext.decision.legacy_reference,
-        runDir, featureId, env, execFile, fetchImpl, lookup, now,
+        runDir, featureId, env, execFile, fetchImpl, lookup, now, confluenceConfig,
       })
     } catch (error) {
       console.warn(`[capability-evidence] CAPABILITY_FETCH_FAILED: ${error.message}`)

@@ -449,46 +449,41 @@ describe('spineCompletenessContract — validateSpineV2 (criteria 2, 4, 6, 9)', 
     expect(validateSpineV2(spine, ctx).hardErrors).toEqual([])
   })
 
-  // ADR 0025 §3: the gate keys off the DECIDED capability_applicability, never
-  // feature_type — feature_type is descriptive only and nothing branches on it.
-  // This test used to construct context with only `featureType: 'parity-port'`
-  // (the old ADR 0014 gate key); it now must supply `capabilityApplicability:
-  // 'required'` for the gate to fire at all.
-  // ADR 0025 §3 demotes SPINE_PARITY_EVIDENCE_MISSING from verdict to
-  // DIAGNOSTIC. It used to be the enforcement point, with any non-empty
-  // `unconfirmed[]` downgrading it from error to warning (RD-Q6) — i.e. a
-  // required feature could finalize having consumed nothing simply by admitting
-  // the gap. The single hard gate is now validateRequiredCapabilityConsumption
-  // (tested above), which admits no downgrade; this message only keeps the
-  // reason visible. The admission below is deliberately present to prove it no
-  // longer changes the outcome.
-  it('criterion 9: a required decision with no consumed evidence warns — with or without an unconfirmed[] admission', () => {
+  // Criterion 9 RETIRED (Task 6, 2026-07-17 capability-evidence-acquisition
+  // plan, decision (b)). SPINE_PARITY_EVIDENCE_MISSING used to be emitted here
+  // (via the now-deleted evaluateParityGate) on `capabilityApplicability ===
+  // 'required' && capabilityEvidenceConsumed === false` — the EXACT same
+  // condition validateRequiredCapabilityConsumption (tested above) already
+  // gates on. Before Task 6 that real gate only blocked fresh authoring, so
+  // this warning served as the visible signal on the finalized-re-entry/
+  // refine legs where the hard gate didn't reach. Now that
+  // validateRequiredCapabilityConsumption blocks on every leg
+  // (runPhase2_5.mjs / refine.mjs), keeping both would be two gates that could
+  // disagree about the same fact — retired, not promoted. These three tests
+  // now pin the RETIREMENT: validateSpineV2 must never emit
+  // SPINE_PARITY_EVIDENCE_MISSING again, for any context shape that used to
+  // trigger it (with/without an unconfirmed[] admission, parity-port or
+  // enhancement, required or not-applicable).
+  it('criterion 9 (retired): a required decision with no consumed evidence no longer warns via validateSpineV2 — with or without an unconfirmed[] admission', () => {
     const ctx = { featureType: 'parity-port', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES }
 
     const withAdmission = okSpine()
     withAdmission.unconfirmed = [{ id: 'a:b', reason: 'gap' }]
     const warn = validateSpineV2(withAdmission, ctx)
     expect(warn.errors).toEqual([])
-    expect(warn.warnings.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+    expect(warn.warnings.join(' ')).not.toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
 
     const noAdmission = validateSpineV2(okSpine(), ctx)
     expect(noAdmission.errors).toEqual([])
-    expect(noAdmission.warnings.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+    expect(noAdmission.warnings.join(' ')).not.toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
   })
 
-  // ADR 0025 §3's behavioral change: the diagnostic used to be parity-port-only
-  // (ADR 0014's featureType key); it now follows the DECIDED applicability, so an
-  // enhancement decided to need capability research is held to the same bar.
-  it('criterion 9 (ADR 0025 §3 extension): an enhancement decided required with no consumed evidence ALSO reports it', () => {
+  it('criterion 9 (retired): an enhancement decided required with no consumed evidence also no longer warns via validateSpineV2', () => {
     const r = validateSpineV2(okSpine(), { featureType: 'enhancement', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
-    expect(r.warnings.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+    expect(r.warnings.join(' ')).not.toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
   })
 
-  // The inverse pin: not-applicable must NEVER trigger the gate, regardless of
-  // feature_type — a feature the operator correctly marked as not needing the
-  // capability lane must not be nagged for evidence it was never asked to
-  // produce, whether it's a parity-port, an enhancement, or a net-new.
-  it('criterion 9: capability_applicability=not-applicable never triggers the gate, for any feature_type', () => {
+  it('criterion 9 (retired): capability_applicability=not-applicable never triggered the gate either, for any feature_type', () => {
     for (const featureType of ['parity-port', 'enhancement', 'net-new']) {
       const noAdmission = okSpine()
       const r = validateSpineV2(noAdmission, { featureType, capabilityApplicability: 'not-applicable', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })

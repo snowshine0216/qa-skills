@@ -38,6 +38,37 @@ afterEach(() => {
 const neverFetch = async () => { throw new Error('fetchImpl must not be called in this scenario') }
 const publicLookup = async () => [{ address: '203.0.113.10', family: 4 }]
 
+// Always injected, never resolved from the developer's real
+// ~/.confluence-cli/config.json — otherwise these outcomes would depend on
+// whether the machine running the suite happens to have Confluence
+// credentials configured.
+const TEST_CONFLUENCE_CONFIG = {
+  origin: 'env',
+  baseUrl: 'https://example.atlassian.net',
+  apiPath: '/wiki/rest/api',
+  authType: 'basic',
+  email: 'qa@example.com',
+  token: 'test-token',
+}
+
+// Confluence discovery is a REST call through the sanctioned read client, so
+// it is seamed on fetchImpl (not execFile). `rest` handles any non-search URL
+// (the HTTP hydration leg).
+function confluenceSearchFetch(results, rest) {
+  return async (url, options) => {
+    if (String(url).includes('/content/search')) {
+      return {
+        status: 200,
+        ok: true,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({ results, _links: {} }),
+      }
+    }
+    if (rest) return rest(url, options)
+    throw new Error(`unexpected fetch: ${url}`)
+  }
+}
+
 describe('runCanaryCapabilityFetch — (a) missing TAVILY_API_KEY', () => {
   it('exits 2 with CANARY_SKIPPED before runCapabilityFetch (or any fake) is ever invoked', async () => {
     const execFile = () => { throw new Error('execFile must not be called when the key is missing') }
@@ -51,7 +82,6 @@ describe('runCanaryCapabilityFetch — (a) missing TAVILY_API_KEY', () => {
 describe('runCanaryCapabilityFetch — (b) full success including a Confluence attempt', () => {
   it('prints CANARY_FULL and exits 0, having called the real runCapabilityFetch with the fixed reference', async () => {
     const execFile = (command, args) => {
-      if (command === 'confluence' && args[0] === 'find') return { status: 0, stdout: 'found page 424242', stderr: '' }
       if (command === 'confluence' && args[0] === 'export') {
         const destDir = args[args.indexOf('--dest') + 1]
         const filename = args[args.indexOf('--file') + 1]
@@ -62,9 +92,16 @@ describe('runCanaryCapabilityFetch — (b) full success including a Confluence a
       if (command === 'node') return { status: 0, stdout: '## Sources\n\n', stderr: '' } // no URLs -> HTTP leg never fires
       throw new Error(`unexpected command: ${command} ${args.join(' ')}`)
     }
+    // One unique hit, whose excerpt carries a build number — the review
+    // Finding 1 repro, pinned here too so the canary itself would catch a
+    // regression back to regex-over-prose id parsing.
+    const fetchImpl = confluenceSearchFetch([
+      { content: { id: '424242', title: 'Sorting' }, excerpt: 'Supported since build 11060700.' },
+    ])
 
     const code = await runCanaryCapabilityFetch({
-      env: { TAVILY_API_KEY: 'x' }, execFile, fetchImpl: neverFetch, lookup: publicLookup,
+      env: { TAVILY_API_KEY: 'x' }, execFile, fetchImpl, lookup: publicLookup,
+      confluenceConfig: TEST_CONFLUENCE_CONFIG,
     })
 
     expect(code).toBe(0)
@@ -82,11 +119,12 @@ describe('runCanaryCapabilityFetch — (c) Tavily+HTTP succeeds, Confluence unav
   it('prints CANARY_PARTIAL: confluence unavailable and exits 0 only after the grounded HTTP leg hash-verifies', async () => {
     const md = ['## Sources', '', '- **KB**', '  https://community.strategy.com/x', ''].join('\n')
     const execFile = (command, args) => {
-      if (command === 'confluence' && args[0] === 'find') return { status: 0, stdout: 'no matches', stderr: '' }
       if (command === 'node') return { status: 0, stdout: md, stderr: '' }
       throw new Error(`unexpected command: ${command} ${args.join(' ')}`)
     }
-    const fetchImpl = async () => ({
+    // Confluence finds nothing (zero rows); the HTTP hydration leg still
+    // succeeds, so this is the "confluence unavailable" partial.
+    const fetchImpl = confluenceSearchFetch([], async () => ({
       status: 200,
       headers: new Headers({ 'content-type': 'text/html' }),
       body: new ReadableStream({
@@ -95,10 +133,11 @@ describe('runCanaryCapabilityFetch — (c) Tavily+HTTP succeeds, Confluence unav
           controller.close()
         },
       }),
-    })
+    }))
 
     const code = await runCanaryCapabilityFetch({
       env: { TAVILY_API_KEY: 'x' }, execFile, fetchImpl, lookup: publicLookup,
+      confluenceConfig: TEST_CONFLUENCE_CONFIG,
     })
 
     expect(code).toBe(0)
@@ -108,12 +147,12 @@ describe('runCanaryCapabilityFetch — (c) Tavily+HTTP succeeds, Confluence unav
 
   it('never prints CANARY_PARTIAL when the HTTP leg also fails to produce a grounded artifact', async () => {
     const execFile = (command, args) => {
-      if (command === 'confluence') return { status: 0, stdout: 'no matches', stderr: '' }
       if (command === 'node') return { status: 0, stdout: '## Sources\n\n', stderr: '' } // zero URLs discovered
       throw new Error(`unexpected command: ${command} ${args.join(' ')}`)
     }
     const code = await runCanaryCapabilityFetch({
-      env: { TAVILY_API_KEY: 'x' }, execFile, fetchImpl: neverFetch, lookup: publicLookup,
+      env: { TAVILY_API_KEY: 'x' }, execFile, fetchImpl: confluenceSearchFetch([]), lookup: publicLookup,
+      confluenceConfig: TEST_CONFLUENCE_CONFIG,
     })
     expect(code).toBe(1)
     expect(logSpy).not.toHaveBeenCalledWith('CANARY_PARTIAL: confluence unavailable')
@@ -125,12 +164,14 @@ describe('runCanaryCapabilityFetch — (c) Tavily+HTTP succeeds, Confluence unav
 describe('runCanaryCapabilityFetch — (d) failure paths exit nonzero, never 0', () => {
   it('all attempts failing (confluence error, tavily error, no HTTP) exits 1 with a diagnostic', async () => {
     const execFile = (command) => {
-      if (command === 'confluence') return { status: 2, stdout: '', stderr: 'confluence: not found' }
       if (command === 'node') return { status: 1, stdout: '', stderr: 'Missing TAVILY_API_KEY environment variable' }
       throw new Error(`unexpected command: ${command}`)
     }
+    // confluenceConfig: null => no credentials => the Confluence leg errors
+    // without ever issuing a request (neverFetch is therefore never reached).
     const code = await runCanaryCapabilityFetch({
       env: { TAVILY_API_KEY: 'x' }, execFile, fetchImpl: neverFetch, lookup: publicLookup,
+      confluenceConfig: null,
     })
     expect(code).toBe(1)
     expect(code).not.toBe(0)

@@ -4,31 +4,64 @@
 // composes around its three I/O-edge adapters (Confluence, Tavily, HTTP).
 import { relative } from 'node:path'
 
-// Pure: matches skills/confluence/scripts/lib/confluence_cli.sh's
-// `extract_page_ids` — `grep -Eo '[0-9]{5,}' | awk '!seen[$0]++'` — a 5+ digit
-// run, first-occurrence order preserved, deduped. Confluence page ids are
-// always 5+ digits in this instance; shorter numeric noise (a year, a version)
-// must never be mistaken for a page id.
-export function extractPageIds(output) {
-  const matches = String(output ?? '').match(/\d{5,}/g) || []
+// Pure: first-occurrence-order dedupe, shared by every candidate list below.
+function dedupeInOrder(values) {
   const seen = new Set()
-  const ids = []
-  for (const m of matches) {
-    if (seen.has(m)) continue
-    seen.add(m)
-    ids.push(m)
+  const out = []
+  for (const value of values) {
+    if (seen.has(value)) continue
+    seen.add(value)
+    out.push(value)
   }
-  return ids
+  return out
 }
 
-// Pure: classifies a Confluence `find` result exactly like
-// find_page_id_by_title's case statement — 0 ids is "no match" (empty), 1 id
-// proceeds, >1 ids is ambiguous (error). Never guesses among candidates.
-export function selectConfluencePageId(output) {
-  const ids = extractPageIds(output)
-  if (ids.length === 0) return { status: 'empty', pageId: null }
-  if (ids.length > 1) return { status: 'error', pageId: null, reason: 'ambiguous', ids }
-  return { status: 'ok', pageId: ids[0] }
+// Pure: THE page-id selection contract, in exactly one place — 0 candidates
+// is "no match" (empty), exactly 1 proceeds, >1 is ambiguous (error). Never
+// guesses among candidates, and never ranks them: widening reach must not
+// license binding a fuzzy match to real evidence (ADR 0025 §4). Deduped
+// first, so the same page returned twice is one hit, not a false ambiguity.
+export function classifyPageIdCandidates(ids) {
+  const unique = dedupeInOrder(ids || [])
+  if (unique.length === 0) return { status: 'empty', pageId: null }
+  if (unique.length > 1) return { status: 'error', pageId: null, reason: 'ambiguous', ids: unique }
+  return { status: 'ok', pageId: unique[0] }
+}
+
+// Pure: classifies STRUCTURED Confluence search rows ({id, title, excerpt} as
+// mapped by lib/confluence/read-client.mjs's mapSearchRow) via the shared
+// contract above.
+//
+// Rows, never raw CLI stdout, is the whole point. This lane previously
+// text-scanned `confluence search`'s stdout with a blind /\d{5,}/g regex.
+// Unlike `find`'s output, a search result carries a free-text EXCERPT, so a
+// single unique hit whose excerpt merely mentioned a build number
+// ("Supported since build 11060700...") yielded two "ids" and was refused as
+// ambiguous — defeating the exact case this adapter exists to serve. Reading
+// the id from its own structured field makes that class of bug impossible,
+// and removes any dependency on the unpinned confluence-cli's stdout format.
+export function selectConfluencePageIdFromRows(rows) {
+  const ids = (rows || [])
+    .map((row) => String(row?.id ?? '').trim())
+    .filter(Boolean)
+  return classifyPageIdCandidates(ids)
+}
+
+// Pure: CQL literals are double-quoted, so a reference containing a quote or
+// backslash must be escaped or it breaks out of the literal. Mirrors the
+// escaping in sibling/ranker.mjs's buildSiblingQueries (kept local rather
+// than exported across lanes — it is a one-line string escape, and importing
+// the sibling ranker here would couple two unrelated retrieval lanes).
+function escapeCql(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
+// Pure: the capability lane's full-text CQL. `siteSearch ~` is the same
+// relevance-ranked full-text operator buildSiblingQueries uses; unlike the
+// sibling lane there is no `ancestor` to scope by, since a legacy_reference
+// phrase may live anywhere in the wiki.
+export function buildCapabilitySearchCql(reference) {
+  return `type = page AND siteSearch ~ "${escapeCql(reference)}"`
 }
 
 // Pure: extracts the bare-URL result rows Tavily's formatResults() prints —
@@ -76,6 +109,14 @@ export function isAllowedCapabilityOrigin(url, allowSuffixes) {
 // Pure: the shared attempt-row shape, with every optional field defaulted so
 // every attempt in the manifest has the exact same key set regardless of which
 // adapter produced it.
+//
+// `reason` / `http_status` / `candidate_page_ids` exist because `status`
+// alone is not actionable: a bare `error` collapses "no credentials", "401",
+// "host unreachable" and "bad query" into one indistinguishable row, and a
+// bare ambiguous `error` hides the very candidates an operator needs in order
+// to narrow the reference by hand. Step 9 has to report WHY acquisition
+// failed, not just that it did. All three stay null/[] on adapters that have
+// nothing to add, preserving the uniform key set.
 export function makeAttempt({
   attempt_id,
   tool,
@@ -84,8 +125,11 @@ export function makeAttempt({
   finished_at,
   exit_code = null,
   status,
+  reason = null,
+  http_status = null,
   query_or_url = null,
   result_urls = [],
+  candidate_page_ids = [],
   effective_url = null,
   artifact_id = null,
   artifact = null,
@@ -99,8 +143,11 @@ export function makeAttempt({
     finished_at,
     exit_code,
     status,
+    reason,
+    http_status,
     query_or_url,
     result_urls,
+    candidate_page_ids,
     effective_url,
     artifact_id,
     artifact,

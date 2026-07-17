@@ -1,5 +1,9 @@
 // The ordered scenario list (plan Item 6.3): exactly nineteen, in the exact
-// numbering the plan gives. Do not renumber, reorder, or drop any.
+// numbering the plan gives. Do not renumber, reorder, or drop any. Scenario
+// 20 (Task 5, docs/2026-07-17-capability-evidence-acquisition/plan.md) is
+// appended after the original nineteen — the same "do not renumber/reorder"
+// rule applies to it going forward. Scenario 21 (Task 7, same plan) is
+// appended after scenario 20, same rule.
 import * as s01 from './scenario01_mapped_parity_port.mjs'
 import * as s02 from './scenario02_unmapped_draft_adoption.mjs'
 import * as s03 from './scenario03_enhancement_mapped_required.mjs'
@@ -19,5 +23,7 @@ import * as s16 from './scenario16_enhancement_no_valid_token_fresh.mjs'
 import * as s17 from './scenario17_refine_unchanged_undecided_exit5.mjs'
 import * as s18 from './scenario18_refine_draft_promotion_demotion.mjs'
 import * as s19 from './scenario19_historical_draft_article.mjs'
+import * as s20 from './scenario20_capability_discovery_propose_confirm.mjs'
+import * as s21 from './scenario21_capability_acquisition_path.mjs'
 
-export const scenarios = [s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12, s13, s14, s15, s16, s17, s18, s19]
+export const scenarios = [s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12, s13, s14, s15, s16, s17, s18, s19, s20, s21]

@@ -14,6 +14,7 @@ import {
   updateParityShard,
   persistFeatureDecision,
   associateCapabilityArticle,
+  recordCapabilityDiscoveryRejection,
   removeCapabilityAssociationIfUnreferenced,
   shardPathFor,
 } from '../lib/parityMapStore.mjs'
@@ -202,6 +203,79 @@ describe('associateCapabilityArticle — the only association writer', () => {
     writeShard('BCIN-1', { feature_type: 'parity-port', legacy_reference: 'A', capability_applicability: 'required' })
     await expect(associateCapabilityArticle(dir, 'BCIN-1', { slug: '../../evil', expectedReferenceHash: hashCapabilityReference('A') }))
       .rejects.toThrow(/PARITY_MAP_/)
+  })
+})
+
+// Task 5 round 2 (Important 1): recording an operator's REJECTION of a
+// discovery proposal. Deliberately NOT an association — it binds no article
+// and writes no capability_reference_hash, so it does not weaken
+// associateCapabilityArticle's "only association writer" invariant. It only
+// ever SUPPRESSES a future proposal, whose failure direction is falling
+// through to research (safe), never using a wrong article (unsafe).
+describe('recordCapabilityDiscoveryRejection — records a declined discovery candidate, binds nothing', () => {
+  const slug = 'capability-matrix-advanced-sort'
+
+  it('appends a {slug, reference_hash} row and never writes an association', async () => {
+    writeShard('BCIN-1', { feature_type: 'parity-port', legacy_reference: 'A', capability_applicability: 'required' })
+    const entry = await recordCapabilityDiscoveryRejection(dir, 'BCIN-1', { slug, referenceHash: hashCapabilityReference('A') })
+    expect(entry.capability_discovery_rejections).toEqual([{ slug, reference_hash: hashCapabilityReference('A') }])
+    expect(entry).not.toHaveProperty('capability_matrix')
+    expect(entry).not.toHaveProperty('capability_reference_hash')
+  })
+
+  it('is idempotent — re-rejecting the same slug for the same reference does not duplicate the row', async () => {
+    writeShard('BCIN-1', { feature_type: 'parity-port', legacy_reference: 'A', capability_applicability: 'required' })
+    await recordCapabilityDiscoveryRejection(dir, 'BCIN-1', { slug, referenceHash: hashCapabilityReference('A') })
+    const entry = await recordCapabilityDiscoveryRejection(dir, 'BCIN-1', { slug, referenceHash: hashCapabilityReference('A') })
+    expect(entry.capability_discovery_rejections).toHaveLength(1)
+  })
+
+  it('accretes rejections for different references and different slugs', async () => {
+    writeShard('BCIN-1', { feature_type: 'parity-port', legacy_reference: 'A', capability_applicability: 'required' })
+    await recordCapabilityDiscoveryRejection(dir, 'BCIN-1', { slug, referenceHash: hashCapabilityReference('A') })
+    await recordCapabilityDiscoveryRejection(dir, 'BCIN-1', { slug, referenceHash: hashCapabilityReference('B') })
+    const entry = await recordCapabilityDiscoveryRejection(dir, 'BCIN-1', { slug: 'capability-matrix-other', referenceHash: hashCapabilityReference('A') })
+    expect(entry.capability_discovery_rejections).toHaveLength(3)
+  })
+
+  it('preserves an existing association and every other field (ADR 0019 additive merge)', async () => {
+    writeShard('BCIN-1', {
+      feature_type: 'parity-port', legacy_reference: 'A', capability_applicability: 'required',
+      capability_matrix: 'capability-matrix-kept', capability_reference_hash: hashCapabilityReference('A'), sources: ['KB1'],
+    })
+    const entry = await recordCapabilityDiscoveryRejection(dir, 'BCIN-1', { slug, referenceHash: hashCapabilityReference('A') })
+    expect(entry.capability_matrix).toBe('capability-matrix-kept')
+    expect(entry.sources).toEqual(['KB1'])
+  })
+
+  it.each([
+    ['an unsafe slug', { slug: '../../evil', referenceHash: hashCapabilityReference('A') }],
+    ['a malformed reference hash', { slug: 'capability-matrix-a', referenceHash: 'nope' }],
+  ])('rejects %s without writing', async (_label, args) => {
+    writeShard('BCIN-1', { feature_type: 'parity-port', legacy_reference: 'A', capability_applicability: 'required' })
+    await expect(recordCapabilityDiscoveryRejection(dir, 'BCIN-1', args)).rejects.toThrow(/PARITY_MAP_/)
+    expect(await readParityShard(dir, 'BCIN-1')).not.toHaveProperty('capability_discovery_rejections')
+  })
+})
+
+describe('validateEntry — capability_discovery_rejections schema (fails closed on corruption)', () => {
+  it.each([
+    ['not an array', 'nope'],
+    ['a non-object row', ['nope']],
+    ['a row with an unsafe slug', [{ slug: '../evil', reference_hash: hashCapabilityReference('A') }]],
+    ['a row with a malformed hash', [{ slug: 'capability-matrix-a', reference_hash: 'nope' }]],
+    ['a row missing its hash', [{ slug: 'capability-matrix-a' }]],
+  ])('refuses to read a shard whose rejections field is %s', async (_label, value) => {
+    writeShard('BCIN-1', { feature_type: 'parity-port', capability_discovery_rejections: value })
+    await expect(readParityShard(dir, 'BCIN-1')).rejects.toThrow(/PARITY_MAP_INVALID_DISCOVERY_REJECTIONS/)
+  })
+
+  it('accepts a well-formed rejections array', async () => {
+    writeShard('BCIN-1', {
+      feature_type: 'parity-port',
+      capability_discovery_rejections: [{ slug: 'capability-matrix-a', reference_hash: hashCapabilityReference('A') }],
+    })
+    expect((await readParityShard(dir, 'BCIN-1')).capability_discovery_rejections).toHaveLength(1)
   })
 })
 

@@ -12,7 +12,15 @@ function gateTableRows(gateResults) {
     .join('\n')
 }
 
-export function renderReportMarkdown({ passed, gateResults, manifestIntegrity, selfTest, factCounts, article, digestCheck }) {
+function baselinePinSection(baselinePin) {
+  if (!baselinePin) return 'not recorded'
+  const lines = [`**${baselinePin.ok ? 'PASS' : 'FAIL'}** — ${baselinePin.regressions.length} regression(s), ${baselinePin.improvements.length} improvement(s)`]
+  for (const r of baselinePin.regressions) lines.push(`- REGRESSION ${r.gate} (${r.kind}): baseline=${JSON.stringify(r.baselineValue)} current=${JSON.stringify(r.currentValue)}${r.detail ? ` — ${r.detail}` : ''}`)
+  for (const i of baselinePin.improvements) lines.push(`- improvement ${i.gate}: baseline=${JSON.stringify(i.baselineValue)} current=${JSON.stringify(i.currentValue)}`)
+  return lines.join('\n')
+}
+
+export function renderReportMarkdown({ passed, gateResults, manifestIntegrity, selfTest, factCounts, article, digestCheck, baselinePin }) {
   return `# capability-article offline benchmark report
 
 Generated: ${new Date().toISOString()}
@@ -44,5 +52,13 @@ ${gateTableRows(gateResults)}
 ## Committed parity-map shard dir — byte-identity check
 
 ${digestCheck ? `**${digestCheck.ok ? 'PASS' : 'FAIL'}** — ${digestCheck.detail}` : 'not recorded'}
+
+## Baseline pin (Task 7 — has this run's gate table gotten WORSE than the last pinned snapshot?)
+
+RED on \`unsupported_confirmed\`/\`misplaced_unconfirmed\` is expected and pinned, not a failure of
+this check by itself — only a gate moving in the WORSE direction (or a currently-passing gate
+flipping to FAIL) fails this section. See \`baseline.json\`.
+
+${baselinePinSection(baselinePin)}
 `
 }

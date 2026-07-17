@@ -77,6 +77,128 @@ describe('parseInvocationDeclaration — strict declaration grammar', () => {
   })
 })
 
+// Task 5 (docs/2026-07-17-capability-evidence-acquisition/plan.md): the
+// discovery-CONFIRMATION channel. capability_matrix is a NEW reserved field,
+// last in fixed order, and is the ONLY way a discovery proposal
+// (capabilityDiscovery.mjs) becomes an operator-confirmed association —
+// decisionContext.mjs reads it back out of the parsed declaration and turns
+// it into a parityMapStore.associateCapabilityArticle() call. It never rides
+// on the two-field `decision` object itself (finalizeDecision/
+// resolveFeatureDecision below still return exactly {feature_type,
+// legacy_reference, capability_applicability, decided, source,
+// diagnostics} — no change to that contract).
+describe('parseInvocationDeclaration — capability_matrix reserved field (Task 5 confirmation channel)', () => {
+  it('parses a full canonical declaration carrying capability_matrix', () => {
+    expect(parseInvocationDeclaration(
+      'feature_type=parity-port legacy_reference=Report Editor sorting capability_applicability=required capability_matrix=capability-matrix-advanced-sort',
+    )).toEqual({
+      feature_type: 'parity-port',
+      legacy_reference: 'Report Editor sorting',
+      capability_applicability: 'required',
+      capability_matrix: 'capability-matrix-advanced-sort',
+    })
+  })
+
+  it('is absent (undefined) — not null — when the declaration never mentions it, so pre-existing exact-shape assertions above are unaffected', () => {
+    const parsed = parseInvocationDeclaration('feature_type=parity-port legacy_reference=x capability_applicability=required')
+    expect(parsed.capability_matrix).toBeUndefined()
+    expect('capability_matrix' in parsed === false || parsed.capability_matrix === undefined).toBe(true)
+  })
+
+  it('friendly forms never carry capability_matrix', () => {
+    expect(parseInvocationDeclaration('enhancement').capability_matrix).toBeUndefined()
+  })
+
+  it.each([
+    // Must appear AFTER capability_applicability (fixed reserved-field order).
+    'feature_type=parity-port capability_matrix=capability-matrix-advanced-sort capability_applicability=required',
+    // Not a safe slug (uppercase / space / empty).
+    'feature_type=parity-port legacy_reference=x capability_applicability=required capability_matrix=NOT-SAFE',
+    'feature_type=parity-port legacy_reference=x capability_applicability=required capability_matrix=has space',
+    'feature_type=parity-port legacy_reference=x capability_applicability=required capability_matrix=',
+    // Duplicated field.
+    'feature_type=parity-port capability_applicability=required capability_matrix=a capability_matrix=b',
+  ])('throws T0_DECLARATION_UNPARSEABLE for %s', (text) => {
+    expect(() => parseInvocationDeclaration(text)).toThrow(/T0_DECLARATION_UNPARSEABLE/)
+  })
+
+  it('a safe slug with digits and hyphens parses through', () => {
+    expect(parseInvocationDeclaration(
+      'feature_type=enhancement capability_applicability=required capability_matrix=capability-matrix-foo-42',
+    ).capability_matrix).toBe('capability-matrix-foo-42')
+  })
+})
+
+// Round 2, Important 1: capability_matrix_rejected is the REJECTION half of
+// the discovery loop. Without it there was no way to decline a proposed
+// candidate while keeping capability_applicability=required and a correct
+// legacy_reference — the halt reproduced itself forever. Like
+// capability_matrix, it never enters the two-field `decision` object;
+// decisionContext.mjs reads it back out and persists it to the shard.
+describe('parseInvocationDeclaration — capability_matrix_rejected (Task 5 round 2, the rejection channel)', () => {
+  it('parses a rejection declaration', () => {
+    expect(parseInvocationDeclaration(
+      'feature_type=parity-port legacy_reference=Report Editor sorting capability_applicability=required capability_matrix_rejected=capability-matrix-advanced-sort',
+    )).toEqual({
+      feature_type: 'parity-port',
+      legacy_reference: 'Report Editor sorting',
+      capability_applicability: 'required',
+      capability_matrix_rejected: 'capability-matrix-advanced-sort',
+    })
+  })
+
+  // REGEX-ALTERNATION HAZARD: RESERVED_FIELD_RE alternates on literal field
+  // names, and `capability_matrix` is a strict PREFIX of
+  // `capability_matrix_rejected`. If the shorter alternative were tried first
+  // and could match, `capability_matrix_rejected=x` would tokenize as field
+  // `capability_matrix` with a mangled value. Pin the tokenization explicitly.
+  it('is never mis-tokenized as the capability_matrix prefix it shares', () => {
+    const parsed = parseInvocationDeclaration(
+      'feature_type=parity-port capability_applicability=required capability_matrix_rejected=capability-matrix-advanced-sort',
+    )
+    expect(parsed.capability_matrix_rejected).toBe('capability-matrix-advanced-sort')
+    expect(parsed.capability_matrix).toBeUndefined()
+  })
+
+  it('is absent (undefined) when never declared — pre-existing exact-shape assertions stay unaffected', () => {
+    expect(parseInvocationDeclaration('feature_type=parity-port legacy_reference=x capability_applicability=required')
+      .capability_matrix_rejected).toBeUndefined()
+    expect(parseInvocationDeclaration('enhancement').capability_matrix_rejected).toBeUndefined()
+  })
+
+  it.each([
+    // Accepting and rejecting the SAME candidate in one breath is contradictory.
+    'feature_type=parity-port capability_applicability=required capability_matrix=cap-a capability_matrix_rejected=cap-a',
+    // ...and so is accepting one while rejecting another in the same declaration.
+    'feature_type=parity-port capability_applicability=required capability_matrix=cap-a capability_matrix_rejected=cap-b',
+    // Fixed reserved-field order.
+    'feature_type=parity-port capability_matrix_rejected=cap-a capability_applicability=required',
+    // Not a safe slug.
+    'feature_type=parity-port capability_applicability=required capability_matrix_rejected=NOT-SAFE',
+    'feature_type=parity-port capability_applicability=required capability_matrix_rejected=has space',
+    'feature_type=parity-port capability_applicability=required capability_matrix_rejected=',
+    // Duplicated field.
+    'feature_type=parity-port capability_applicability=required capability_matrix_rejected=a capability_matrix_rejected=b',
+  ])('throws T0_DECLARATION_UNPARSEABLE for %s', (text) => {
+    expect(() => parseInvocationDeclaration(text)).toThrow(/T0_DECLARATION_UNPARSEABLE/)
+  })
+
+  it('the mutual-exclusion error explains WHY, so the operator can act on the message alone', () => {
+    let error
+    try {
+      parseInvocationDeclaration('feature_type=parity-port capability_applicability=required capability_matrix=cap-a capability_matrix_rejected=cap-b')
+    } catch (e) { error = e }
+    expect(error.message).toMatch(/capability_matrix/)
+    expect(error.message).toMatch(/mutually exclusive|both|contradict/i)
+  })
+
+  it('still rejects unknown trailing text after the new last field (the trailing-text guard holds)', () => {
+    expect(() => parseInvocationDeclaration(
+      'feature_type=parity-port capability_applicability=required capability_matrix_rejected=cap-a foo=bar',
+    )).toThrow(/T0_DECLARATION_UNPARSEABLE/)
+  })
+})
+
 describe('resolveFeatureDecision — declaration or disk, never inference', () => {
   it('decides from a declaration and applies applicability defaults', () => {
     expect(resolveFeatureDecision({ declaration: 'net-new', mapEntry: null })).toMatchObject(

@@ -230,6 +230,169 @@ as a fresh run would (there is no finalized-refine bypass — ADR 0025, revision
 10). A fresh (never-finalized) run always halts as above on an undecided
 feature.
 
+## Capability evidence lane (ADR 0025 §3/§4/§7, amended 2026-07-17)
+
+When a decision's `capability_applicability === 'required'` and no local
+`capability-matrix` article already resolves, three things run in order —
+discovery, then remote fetch, then a hard required-consumption gate — before
+Phase 2.5/refine can finalize.
+
+**Read this whole section before relying on the lane.** It documents what the
+code does correctly, and separately, in its own subsection below, what it
+still cannot get you in practice — the two are not the same, and conflating
+them is exactly the mistake this section exists to prevent.
+
+### 1. Discovery — proposes, never binds (Task 5)
+
+Before any research is spent, `capabilityDiscovery.mjs` scores every
+non-deprecated, `capability-matrix`-tagged knowledge-catalog entry's
+`title + tags` against the decision's `legacy_reference` (an overlap
+coefficient over tokenized text — `tokenize`/`countOverlap` from
+`strategy-knowledge/scripts/lib/tokenBagOverlap.mjs`; there is no function
+literally named `tokenBagOverlap`). A candidate qualifies only when it clears
+**all three**: score ≥ `0.75`, ≥ `3` corroborated tokens, and ≥ `0.15` margin
+over the runner-up (the last is currently unreachable — the real catalog has
+one `capability-matrix` entry). A qualifying candidate **proposes and halts**
+(`HALT_CAPABILITY_DISCOVERY_PROPOSED`) rather than binding automatically, **on
+every leg that can reach it — fresh authoring and `--refine` alike** —
+discovery runs only once per run dir, on first entry, before any fetch
+generation exists.
+
+**Final-whole-branch-review fix (2026-07-17): this was NOT true on `--refine`
+until this fix.** The halt used to be a plain `Error`, indistinguishable from a
+genuine capability-fetch failure to `refine.mjs`'s `prepareRefineCapabilityEvidence`
+catch, which re-threw only `OrchestratorSpawnSignal` — so on `--refine` the
+halt was silently demoted to a `CAPABILITY_EVIDENCE_PREPARE_FAILED` warning and
+the round proceeded as if nothing had happened, often straight into the
+required-consumption gate's exit-6 remedy telling the operator to declare
+`not-applicable` — precisely what this halt's own text says never to do. The
+halt is now a typed `CapabilityDiscoveryHalt` (`capabilityDiscovery.mjs`,
+`instanceof`-checked in that catch) so it propagates unchanged on both legs;
+see the ADR 0025 amendment dated 2026-07-17 (final whole-branch review) for the
+full trace.
+
+The halt's `NEXT_ACTION` is genuinely reachable both ways, and **names the
+correct re-entry command for the leg it fired on** (fresh: `--resume`;
+`--refine`: re-run `--refine <KEY>` itself — `run.sh`'s `--refine` verb has no
+`--resume` flag at all, a separate CLI branch with its own flag parser):
+- **ACCEPT**: re-declare with `capability_matrix=<slug>` appended to the
+  existing declaration — persists the association through the same writer
+  the remote-research lane uses, in this same resolution (no second halt
+  needed).
+- **REJECT**: re-declare with `capability_matrix_rejected=<slug>` — records a
+  reference-hash-bound rejection on the shard (so correcting `legacy_reference`
+  later re-asks rather than inheriting a stale rejection) and falls through to
+  remote research. `capability_matrix` and `capability_matrix_rejected` are
+  mutually exclusive in one declaration.
+
+Both keep `capability_applicability=required`; do not declare
+`not-applicable` to dodge a wrong candidate — that field means "legacy
+research genuinely does not apply," not "this specific proposal was wrong."
+Discovery also never re-proposes a slug the shard is already bound to
+(`mapEntry.capability_matrix`) — only an explicit REJECT, or an unmatched
+reference, changes the proposal.
+
+### 2. Remote fetch lane — ON by default (Task 4)
+
+`FQPO_ENABLE_CAPABILITY_FETCH` flipped from opt-in to **default-ON**. It
+gates both the fetch subprocess (`resolveCapabilityFetchExecFile`) and
+Confluence credential resolution (`resolveCapabilityFetchConfluenceConfig`) —
+deliberately the **same** flag for both, because a "subprocess on / Confluence
+off" split state is exactly what made Confluence discovery unreachable in
+production before this plan.
+
+The opt-out predicate is fail-safe, not symmetric with opt-in, because a
+failed opt-*in* only degrades cleanly (no evidence, gate halts normally) while
+a failed opt-*out* is a live network call plus a real credential read:
+
+| `FQPO_ENABLE_CAPABILITY_FETCH` | Result |
+|---|---|
+| unset | **ENABLED** (the default) |
+| `0`, `false`, `no`, `off`, `n`, empty string (`''`) | DISABLED (case-insensitive, trimmed) |
+| `1`, `true`, `yes`, `on`, `y` | ENABLED |
+| anything else | **throws** — an unrecognized value must never silently resolve to live |
+
+The empty-string case matters concretely: a bare `FQPO_ENABLE_CAPABILITY_FETCH=`
+line in `.env` (this repo uses `.env`) parses to `''`, and treating that as
+"enabled" used to silently arm live fetching and real credential reads from a
+single stray keystroke.
+
+Every test/eval suite that drives a `required` decision must set this flag
+explicitly to `'0'` — vitest suites get it for free from
+`test-setup/capability-fetch-isolation.mjs` (wired into all three vitest
+configs); **evals run under plain `node`, outside vitest, so that setup file
+never reaches them** — `benchmarks/phase2_5-integration/lib/fixtures.mjs`'s
+`buildEnv()` is that suite's *only* protection, and it hard-throws if a
+scenario asks for anything else.
+
+When fetch runs, it goes Confluence (full-text CQL search via the sanctioned
+`searchPages` read client) → Tavily discovery → allow-listed HTTP hydration
+(`strategy.com` / `microstrategy.com`, `https:` only, SSRF-guarded — see
+`scripts/lib/capabilityHttpFetch.mjs`'s own module header for the guard's
+design). Receipts are diagnosable
+per attempt: `reason` (`no-config` | `transport` | `ambiguous` | a
+`CAPABILITY_FETCH_*` code | `export-empty` | `export-failed`), `http_status`,
+`candidate_page_ids`. The Confluence export leg is coarse *on purpose* — the
+underlying CLI's stderr carries no structured code, and raw stderr must never
+enter a receipt.
+
+### 3. Required-consumption gate — exit code 6 (Task 6)
+
+Final validation requires at least one **contextually consumed** capability
+pair whenever `capability_applicability === 'required'`. This gate now blocks
+**every leg** — fresh authoring, finalized re-entry, and `--refine` — not
+just fresh authoring as an earlier revision did; ADR 0025's amendment records
+why the narrower version was a real gap, not a simplification.
+
+On failure it throws `PHASE_2_5_INVALID_SPINE` / `REFINE_SPINE_INVALID` with
+`error.code = 6`, and names **exactly one** remedy family: re-declare
+`capability_applicability=not-applicable` via `FQPO_FEATURE_TYPE` if the
+capability lane genuinely does not apply, or supply the missing evidence.
+**It deliberately never names `--resume`** — by the time this gate can throw,
+a spine already exists on disk, so `--resume` retakes the identical
+reuse/grandfather path and re-throws the identical halt forever. This took
+two review rounds to get right (a first fix split the remedy per-leg and kept
+`--resume` on fresh, which was still wrong — fresh takes the same
+already-has-a-spine path finalized re-entry does, whenever this gate can fire
+at all). See the ADR 0025 amendment for the full trace; do not re-add
+`--resume` to this halt's text without re-reading it.
+
+### Exit codes (full map, verified against source — 2026-07-17)
+
+| Code | Meaning |
+|---|---|
+| 0 | success, or a `SPAWN_MANIFEST:` dispatch |
+| 1 | CLI usage error (missing args), **or any uncaught `Error` with no `.code`** — this bucket also catches the capability-discovery-proposed halt above (a typed `CapabilityDiscoveryHalt` subclass since the 2026-07-17 final-whole-branch-review fix, so `refine.mjs` can `instanceof`-check and re-throw it — but it still carries no numeric `.code` and is intentionally not its own exit code) |
+| 2 | `REMEDIATION_REQUIRED` — Phase 1 source-artifact incompleteness |
+| 3 | `HALT_UX_PREFLIGHT` — Figma/UX evidence preflight (Phase 0.5 and its `--refine` mirror) |
+| 4 | `HALT_REFINE_PARSE` — `--refine` baseline parse-lint halt |
+| 5 | `HALT_ROUTING_UNCONFIRMED` — the ask-once feature-decision gate (both fresh and `--refine`) |
+| **6** | **new** — required-consumption gate (§3 above), both fresh and `--refine` |
+
+### Honest status of the fetch lane — read before assuming it works
+
+The lane above is **correct where it runs and diagnosable when it refuses** —
+that is not the same as "produces evidence in practice." A live run of
+`npm run canary:capability-fetch` against real Tavily/Confluence/HTTP
+services on 2026-07-17 **failed**: exit 1, `CANARY_NO_GROUNDED_ARTIFACT`.
+Tavily and one allow-listed HTTP host worked and hash-verified; Confluence
+returned `reason=ambiguous` (25 candidates — the intended "never guess"
+contract, but it means Confluence contributes no evidence for a typical
+full-text reference); the product-docs host resolves to a private address
+under this network's split-horizon DNS, so the SSRF guard correctly refused
+(**not a bug — do not weaken it**); and `www2.microstrategy.com` (the host
+the HTTP allowlist was widened for) 302-redirects to `www2.strategy.com`, but
+the per-hop redirect guard confines a redirect to the *originally requested*
+origin, never the general allowlist, so the redirect is refused too — the
+allowlist widening does not unlock the docs it targeted. None of this is a
+defect to "fix" here; see the ADR 0025 amendment (2026-07-17, Task 8
+close-out) for the full account and why each refusal is either correct
+by design or an external network fact.
+
+Also: `npm run canary:capability-fetch` does not load `.env` — it reads
+`process.env` directly. Run `set -a; . ./.env; set +a` first, or it reports
+`CANARY_SKIPPED: TAVILY_API_KEY not set` even with a real key on disk.
+
 ## Wiki Knowledge Integration (bidirectional)
 
 The orchestrator reads from and writes to the `strategy-knowledge` wiki. See
@@ -413,6 +576,8 @@ that fed the deterministic token-bag retrieval.
 | `FQPO_RUN_DIR` | Override the default output directory |
 | `FQPO_RUN_KEY` | Explicit run key (UUID) |
 | `FQPO_CANONICAL_SKILL_ROOT` | Override skill root for snapshot runs |
+| `FQPO_ENABLE_CAPABILITY_FETCH` | Gates the remote capability-evidence fetch lane AND Confluence credential resolution (one flag, both — see "Capability evidence lane" above). Unset = **enabled** (default). `0`/`false`/`no`/`off`/`n`/`''` = disabled. `1`/`true`/`yes`/`on`/`y` = enabled. Any other value throws. |
+| `TAVILY_API_KEY` | Required for the capability-fetch lane's Tavily discovery leg (and for `npm run canary:capability-fetch`, which reads `process.env` directly and does **not** load `.env` — source it first: `set -a; . ./.env; set +a`) |
 
 ## Orchestrator Loop
 

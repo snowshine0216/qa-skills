@@ -123,8 +123,8 @@ async function writeReports(scenarioResults, digestCheck, passed) {
 async function main() {
   assertRunnerSafeToStart()
 
-  if (scenarios.length !== 19) {
-    console.error(`BENCHMARK INVALID -- expected exactly 19 scenarios, found ${scenarios.length}`)
+  if (scenarios.length !== 21) {
+    console.error(`BENCHMARK INVALID -- expected exactly 21 scenarios, found ${scenarios.length}`)
     process.exitCode = 1
     return
   }

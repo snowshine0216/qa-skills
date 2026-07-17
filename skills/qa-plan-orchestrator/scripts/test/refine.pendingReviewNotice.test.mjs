@@ -92,10 +92,19 @@ function seedIsolatedParityMap() {
   return parityMapDir
 }
 
+// FQPO_ENABLE_CAPABILITY_FETCH: '0' is explicit here (Task 4: the
+// capability-fetch lane is ON by default) even though this file's
+// capability_applicability: 'required' fixture below resolves a LOCAL article
+// (never reaches the fetch stage) — resolveCapabilityFetchConfluenceConfig
+// still runs unconditionally at the refine entry point for any `required`
+// decision, so leaving this unset would read real ~/.confluence-cli/config.json
+// credentials on this machine. test-setup/capability-fetch-isolation.mjs
+// already defaults process.env to '0' for this subprocess spawn (it spreads
+// `...process.env`), but this repeats it explicitly for legibility.
 function run(runDir, envOverrides = {}) {
   return spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
     encoding: 'utf8',
-    env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', ...envOverrides },
+    env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_ENABLE_CAPABILITY_FETCH: '0', ...envOverrides },
   })
 }
 

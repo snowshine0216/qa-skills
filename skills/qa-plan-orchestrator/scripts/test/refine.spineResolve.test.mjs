@@ -72,10 +72,21 @@ function seedRunDir(FID) {
 // test-setup/parity-map-isolation.mjs is enough for those. The one test that
 // needs a REAL capability_matrix association (the BCIN-8337 "unreachable ->
 // used" case below) passes its own isolated dir here instead.
+// FQPO_ENABLE_CAPABILITY_FETCH: '0' is explicit here (Task 4: the
+// capability-fetch lane is ON by default). Most fixtures in this file declare
+// capability_applicability: 'not-applicable' and never reach the capability
+// lane at all, but the BCIN-8337 "unreachable -> used" case below sets
+// capability_applicability: 'required' via its own FQPO_PARITY_MAP_DIR, and
+// resolveCapabilityFetchConfluenceConfig runs unconditionally at the refine
+// entry point for any `required` decision — leaving this unset would read
+// real ~/.confluence-cli/config.json credentials on this machine.
+// test-setup/capability-fetch-isolation.mjs already defaults process.env to
+// '0' for this subprocess spawn (it spreads `...process.env`), but this
+// repeats it explicitly for legibility.
 function run(runDir, featureId = FEATURE_ID, envOverrides = {}) {
   return spawnSync(process.execPath, [REFINE_BIN, featureId, runDir], {
     encoding: 'utf8',
-    env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', ...envOverrides },
+    env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_ENABLE_CAPABILITY_FETCH: '0', ...envOverrides },
   })
 }
 
@@ -507,5 +518,113 @@ describe('runRefine — spine-resolver leg surfaces validation errors before ret
     expect(result.stdout).toMatch(/REFINE_SPINE_STALE/)
     // The actual rejection reason is visible, on the warn channel.
     expect(result.stderr).toMatch(/dimensions must be an array/)
+  })
+})
+
+// Task 6 (2026-07-17 capability-evidence-acquisition plan): "required means
+// consumed" (ADR 0025 §3) now blocks --refine too, not just fresh authoring
+// (runPhase2_5.mjs) and finalized re-entry (also runPhase2_5.mjs). Before this
+// task, resolveRefineSpine's requiredConsumption branch only console.warn'd
+// and degraded to the stale spine — --refine would keep applying disposition
+// edits to the plan text forever over an incomplete spine. This is the ONE
+// exception to resolveRefineSpine's documented "never throws for a spine
+// failure" contract (the capabilityErrors branch just above — a spoofed/
+// invalid citation — is UNCHANGED and still degrades; see scenario 12 in the
+// phase2_5-integration eval).
+//
+// THE HARD RULE (plan controller addendum §2): a halt whose remedy cannot be
+// reached is worse than no halt. The second test below proves the remedy
+// named in the halt message — re-declare capability_applicability=not-
+// applicable via FQPO_FEATURE_TYPE — actually clears the halt on the very
+// next --refine invocation, reusing the SAME pre-seeded refine_spine_resolution.json
+// (round 1's throw happens before that file is ever archived/consumed).
+const FEATURE_ID_REQ = 'BCIN-9422'
+
+const REQUIRED_STALE_SPINE = {
+  feature_key: FEATURE_ID_REQ,
+  spine_contract_version: 2,
+  dimensions: [{ id: 'metric-data-type', values: ['Integer'], source: 'kb:x', status: 'confirmed' }],
+  platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+  taxonomy_dispositions: [
+    { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
+    { axis: 'structure-permutation', disposition: 'not-applicable', reason: 'fixture' },
+    { axis: 'render-mode', disposition: 'not-applicable', reason: 'fixture' },
+    { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
+  ],
+}
+
+// The fresh resolver output consumes NOTHING from the capability lane (no
+// `capability:<slug>#...` token anywhere) while the decision stays `required`
+// and no parity-map association exists for this feature in the isolated
+// FQPO_PARITY_MAP_DIR (test-setup/parity-map-isolation.mjs) — so there is no
+// possible evidence to consume, deterministically, offline.
+const REQUIRED_FRESH_RESOLVED_SPINE = {
+  feature_key: FEATURE_ID_REQ,
+  dimensions: [{ id: 'metric-data-type', values: ['Integer', 'HTML'], source: 'kb:x', status: 'confirmed' }],
+  platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+}
+
+function seedRequiredRunDir(FID) {
+  const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-required-'))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  const jiraContent = '# Jira Issue\n\nsummary'
+  writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jiraContent)
+  writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'required' }, null, 2))
+  writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(REQUIRED_STALE_SPINE, null, 2))
+  writeFileSync(
+    join(runDir, 'refine_evidence_manifest.json'),
+    JSON.stringify({ hashes: { [`context/jira_issue_${FID}.md`]: hashOf(jiraContent), 'coverage_spine.json': hashOf(JSON.stringify(REQUIRED_STALE_SPINE, null, 2)) } }, null, 2),
+  )
+  return runDir
+}
+
+describe('runRefine — required evidence not consumed HARD-BLOCKS refine too (Task 6)', () => {
+  let runDir
+
+  afterEach(() => {
+    if (runDir) {
+      rmSync(runDir, { recursive: true, force: true })
+      runDir = undefined
+    }
+  })
+
+  it('hard-fails with exit code 6 and CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED when the fresh resolver output consumes nothing, coverage_spine.json left untouched', () => {
+    runDir = seedRequiredRunDir(FEATURE_ID_REQ)
+    writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify(REQUIRED_FRESH_RESOLVED_SPINE, null, 2))
+
+    const result = run(runDir, FEATURE_ID_REQ)
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(6)
+    expect(result.stderr).toMatch(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+    expect(result.stdout).not.toMatch(/REFINE_APPLIED/)
+    // Untouched -- the halt must never persist a half-resolved spine.
+    expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(REQUIRED_STALE_SPINE)
+  })
+
+  it('the SAME halted feature clears on the next --refine invocation when re-declared not-applicable via FQPO_FEATURE_TYPE (proves the remedy is reachable, per plan controller addendum §2)', () => {
+    runDir = seedRequiredRunDir(FEATURE_ID_REQ)
+    writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify(REQUIRED_FRESH_RESOLVED_SPINE, null, 2))
+
+    // Round 1: halts (same shape as the test above).
+    const round1 = run(runDir, FEATURE_ID_REQ)
+    expect(round1.status, `stdout:\n${round1.stdout}\nstderr:\n${round1.stderr}`).toBe(6)
+    expect(round1.stderr).toMatch(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+
+    // Round 2: re-declare not-applicable via the SAME declaration channel every
+    // leg reads first (resolveDecisionContext, before self-heal). Reuses the
+    // SAME refine_spine_resolution.json round 1 left on disk (never
+    // consumed/archived by a halted round).
+    const round2 = run(runDir, FEATURE_ID_REQ, {
+      FQPO_FEATURE_TYPE: 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable',
+    })
+    expect(round2.status, `stdout:\n${round2.stdout}\nstderr:\n${round2.stderr}`).toBe(0)
+    expect(round2.stderr).not.toMatch(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+    // Proof the halt genuinely cleared (not just that a later step failed
+    // differently): the spine actually refreshed away from the untouched stale
+    // one, and the new decision landed on disk.
+    const onDisk = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
+    expect(onDisk).not.toEqual(REQUIRED_STALE_SPINE)
+    expect(onDisk.capability_applicability).toBe('not-applicable')
   })
 })

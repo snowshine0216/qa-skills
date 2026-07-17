@@ -59,12 +59,16 @@ the article at all.
 ### Honest result as of this writing
 
 `fact_recall`, `article_selection_precision/recall`, `article_fixture_verdicts`,
-`fuse_guard_roles`, and `provenance_spoof_rejected` all pass. **`unsupported_confirmed` and
-`misplaced_unconfirmed` currently FAIL — 18 of the real article's 37 machine-block values have
-no independent grounding** in the 13 recorded legacy-source excerpts (see
-`fixtures/source-facts.json`'s `disposition_reason` on each corresponding `unconfirmed` fact for
-exactly which value and why). This is the suite doing its job, not a suite bug — see
-"When a gate fails" below before touching anything.
+`fuse_guard_roles`, and `provenance_spoof_rejected` all pass (6 of 8 gates). **`unsupported_confirmed`
+and `misplaced_unconfirmed` currently FAIL — both at 18** — against a **40**-fact manifest (19
+`confirmed` / 21 `unconfirmed`, 8 dimensions). `unsupported_confirmed`=18 counts machine-stanza
+values with no independent grounding; `misplaced_unconfirmed`=18 counts facts this manifest
+independently judged `unconfirmed` that are still sitting in the trusted machine block — two
+distinct measures that happen to coincide at the same number right now (they will not
+necessarily move together). See `fixtures/source-facts.json`'s `disposition_reason` on each
+corresponding fact for exactly which value and why. This is the suite doing its job, not a suite
+bug — see "When a gate fails" below before touching anything, and "Baseline pin" below for how
+this RED state is prevented from silently getting worse.
 
 ---
 
@@ -113,9 +117,55 @@ violation stops the run before the article is even read:
   hand-computed.
 - `lib/` — pure scoring/checking modules, one responsibility each (`manifestIntegrity.mjs`,
   `factScoring.mjs`, `selectionGate.mjs`, `fixtureArticleChecks.mjs`, `fuseGuardGate.mjs`,
-  `provenanceSpoofGate.mjs`, `digest.mjs`, `reportFormat.mjs`).
+  `provenanceSpoofGate.mjs`, `baselinePin.mjs`, `digest.mjs`, `reportFormat.mjs`).
+- `baseline.json` — the Task 7 gate-table pin (see "Baseline pin" below).
 - `run-eval.mjs` — the CLI entry point. Wires everything above, prints the gate table, writes
   `reports/report.json` + `reports/report.md`, exits non-zero on any failure.
+
+## Baseline pin (Task 7, `docs/2026-07-17-capability-evidence-acquisition/plan.md`)
+
+`unsupported_confirmed`/`misplaced_unconfirmed` failing is expected and accepted authorship debt
+— but the suite's exit code alone cannot tell a reviewer "the SAME known debt" from "the debt
+just got worse", because both print `GATE FAILURE` and exit 1. **`baseline.json`** pins the
+CURRENT gate table (all 8 gates' `ok`/`value`, plus the fact-manifest's own
+total/confirmed/unconfirmed/dimensions counts, since those are the denominator every gate value
+is measured against), and **`lib/baselinePin.mjs`**'s `diffBaseline()` diffs every run against it,
+printing a distinct "baseline pin" section and folding into the report's `baselinePin` field.
+
+This is deliberately **not** `qa-plan-v2/.fixture-baseline.json`'s schema — that file is a
+source-hash staleness guard for fixture-*generating* scripts (`scripts/generate-fixture.sh`
+etc. — see `npm run check:fixtures`), not a scored-value pin. Mirroring it here would not stop 18
+becoming 19, which is the actual goal.
+
+The comparison is **direction-aware per gate**, never a bare not-equal check:
+`unsupported_confirmed`/`misplaced_unconfirmed`/`article_fixture_verdicts`/`fuse_guard_roles`/
+`provenance_spoof_rejected` are "lower is better" (a count of bad things, threshold 0);
+`fact_recall`/`article_selection_precision`/`article_selection_recall` are "higher is better" (a
+ratio, threshold 1). A regression is flagged when:
+
+- an already-failing "lower is better" gate's value goes UP (18 → 19) — the exact case this task
+  exists to catch, even though the gate was already FAIL before and after;
+- a currently-passing gate flips to FAIL in either direction — e.g. a silent
+  `provenance_spoof_rejected` PASS → FAIL, which the plan's controller addendum calls out as
+  mattering far more than 18 → 19, and which was previously indistinguishable from "business as
+  usual" in the exit code alone;
+- a gate appears in one side but not the other (schema drift — never silently skipped);
+- the fact-manifest's own counts drift (a fixture edit changing the denominator without an
+  intentional baseline refresh).
+
+A value moving in the GOOD direction (18 → 10, or a gate fully passing) is recorded as an
+`improvement`, never flagged — this pin only ever stops silent WORSENING, it never blocks
+legitimate progress on fixing the article. `run-eval.mjs` folds `baselinePin.ok` into the
+suite's `overallPassed`, alongside the existing gate-table and shard-digest checks — today this
+changes nothing observable (the suite is already exit 1 from the two known-red gates), but it
+means the day every gate finally passes, an un-refreshed `baseline.json` still blocks a false
+"ALL GATES PASSED" until someone deliberately updates the pin.
+
+**Never loosen `baseline.json` to silence a real regression.** If a gate genuinely got worse,
+the fix belongs in the article or the manifest (see "When a gate fails" above), not in the
+baseline. Only intentionally re-capture the baseline (after independently verifying the new
+numbers via a real `npm run eval:capability-article` run) when the underlying gate values have
+legitimately changed.
 
 ## The grid-metric-position finding (an example of what this suite is FOR)
 
@@ -204,3 +254,30 @@ a per-commit/PR gate. A benchmark has no reason to run on a daily schedule, and 
 pipeline aborts on the first failed stage, so wiring this suite there would have stopped the
 unrelated Daily RCA job every morning for as long as the article stays ungrounded (see below).
 Operator decision, 2026-07-17: run the benchmarks on demand instead.
+
+### Does it join `npm test`? (Task 7 decision)
+
+**No.** `npm test` (`vitest run` + the bash suites) is expected to be green — that is what makes
+a red `npm test` mean "something regressed" rather than "check whether this is the known red
+one". `eval:capability-article` is RED by design (`unsupported_confirmed`/`misplaced_unconfirmed`
+= 18, on purpose, authorship debt in the article — see "Honest result" above) and a RED suite
+cannot join a green gate without either (a) permanently red-lighting `npm test`, training
+everyone to ignore its failure, or (b) someone quietly loosening the manifest to force a pass,
+which defeats the whole suite (see "Never loosen `baseline.json`..." above and "When a gate
+fails"). Neither is acceptable.
+
+The alternative the plan's controller addendum floated — splitting the 6 currently-passing gates
+into their own `npm test`-eligible command, leaving only the 2 red gates in
+`eval:capability-article` — was considered and rejected: it would fragment one cohesive gate
+table (and its shared manifest-integrity pre-check + shard-digest invariant) across two runners
+for no safety gain, since the **baseline pin above already protects the 6 passing gates**
+end-to-end — a silent regression on any of them (including a PASS → FAIL flip) is caught by
+`diffBaseline()` in the SAME run, without needing a second command. Splitting would add
+maintenance surface (two report formats, two invariant checks, two things to keep in sync)
+without catching anything the pin does not already catch.
+
+So: `eval:capability-article` stays a standalone `npm run` command, run on demand (and whenever
+Task 7's baseline pin or the article changes), never part of `npm test`. If the article is ever
+fully re-grounded (both red gates reach 0) **and** `baseline.json` is deliberately re-captured to
+reflect it, revisit this decision — an all-green, baseline-current suite would then be a
+reasonable `npm test` candidate.

@@ -1,6 +1,6 @@
 # phase2_5-integration offline benchmark
 
-Frozen, deterministic, nineteen-scenario integration suite for the phase 2.5
+Frozen, deterministic, twenty-one-scenario integration suite for the phase 2.5
 decision -> capability-evidence -> spine -> `source_accounting` pipeline (plan
 `docs/superpowers/plans/2026-07-16-parity-capability-gaps-remediation.md`,
 Item 6.3; [ADR 0025](../../../../docs/adr/0025-ask-once-feature-decisions-and-capability-applicability.md)
@@ -33,7 +33,7 @@ line:
 ALL GATES PASSED
 ```
 
-- **Exit code 0** → all 19 scenarios passed and the committed parity-map
+- **Exit code 0** → all 21 scenarios passed and the committed parity-map
   shard dir was untouched.
 - **Exit code 1** → at least one scenario failed, or the committed-dir
   invariant was violated. `reports/report.json` has full per-scenario detail
@@ -65,26 +65,68 @@ Two things every scenario gets from `lib/fixtures.mjs`, never opts out of:
    `mkdtempSync` shard dir (`freshMapDir()` / `buildEnv()`), never the
    default. `assertNotCommittedMapDir` throws if it ever resolves to the
    committed dir — a hard safety check, not a convention.
-2. **`FQPO_ENABLE_CAPABILITY_FETCH` is NEVER set.** Left unset,
-   `resolveCapabilityFetchExecFile` (`ensureCapabilityEvidence.mjs`) returns
-   `undefined`, so `runCapabilityFetch` is never handed a real `execFile` and
-   the remote-fetch lane stays inert by construction. Scenarios that need a
-   "fetch already happened" state (2, 8, 13, 14, 19) pre-seed
-   `context/capability_fetch_manifest_<KEY>.json` +
+2. **`FQPO_ENABLE_CAPABILITY_FETCH` is ALWAYS set to `'0'`** by `buildEnv()`,
+   and that `'0'` is **load-bearing — do not remove it.**
+
+   As of Task 4 (`docs/2026-07-17-capability-evidence-acquisition/plan.md`) the
+   capability-fetch lane is **ON by default**: an *unset*
+   `FQPO_ENABLE_CAPABILITY_FETCH` now makes `resolveCapabilityFetchExecFile`
+   (`ensureCapabilityEvidence.mjs`) return a **real `spawnSync`**, and makes
+   `resolveCapabilityFetchConfluenceConfig` read the developer's **real
+   `~/.confluence-cli/config.json`**. Both fire at the `runPhase2_5`/`runRefine`
+   entry point for *any* `capability_applicability: 'required'` decision —
+   before the fetch stage is even reached, so a scenario that only resolves a
+   *local* article is still affected. This inverts what this README said before
+   Task 4; if you have that older mental model, discard it.
+
+   **Why the explicit `'0'` here and not the vitest setup file:** evals run under
+   plain `node` (`npm run eval:phase2_5-integration` → `run-eval.mjs`), **not**
+   under vitest, so `test-setup/capability-fetch-isolation.mjs` — which defaults
+   the flag off for every vitest worker — **never reaches this suite.**
+   `buildEnv()`'s `'0'` is this eval's *only* protection against live network
+   calls and real credential reads. `buildEnv` asserts it (a hard throw, like
+   `assertNotCommittedMapDir` above), so a scenario cannot override it.
+
+   Scenarios that need a "fetch already happened" state (2, 8, 13, 14, 19)
+   pre-seed `context/capability_fetch_manifest_<KEY>.json` +
    `context/capability_matrix_draft_<KEY>.md` directly — never trigger a
-   fetch.
+   fetch. Scenario 20 needs neither: its whole point is that a matching
+   catalog entry HALTS discovery before the fetch lane is even reached, in
+   both its propose and confirm halves.
+
+   **Scenario 21 is the one deliberate exception** (Task 7,
+   `docs/2026-07-17-capability-evidence-acquisition/plan.md`) — it is the
+   coverage the paragraph above exists to explain the ABSENCE of everywhere
+   else. It calls `ensureCapabilityEvidence` **directly**, never
+   `runPhase2_5`/`runRefine`, because those two entry points resolve their
+   `execFile`/`confluenceConfig` via `resolveCapabilityFetchExecFile` /
+   `resolveCapabilityFetchConfluenceConfig` — both hard-wired to either "off"
+   or a REAL `spawnSync` / a REAL `~/.confluence-cli/config.json` read, with no
+   seam for a scripted fake. `ensureCapabilityEvidence` is the one function in
+   this lane that accepts `execFile`/`fetchImpl`/`lookup`/`confluenceConfig` as
+   injected data (precedent: scenario 18 already calls it directly too), so it
+   is the only way to drive the REAL `runCapabilityFetch` —
+   Confluence search via `fetchImpl`, Tavily via `execFile`, HTTP hydration via
+   `fetchImpl` + `lookup` — deterministically offline. It still routes its
+   `env` through `buildEnv()` for the same defense-in-depth reason every other
+   scenario does, even though its own direct execFile/fetchImpl/lookup
+   injection never touches `resolveCapabilityFetchExecFile` at all.
 
 A third, less obvious safety net: `resolveBridge()` (`lib/spawn-bridge.mjs`)
 reads `process.env.SPAWN_BRIDGE` **directly**, never the `env` object a
 caller passes to `runPhase2_5`/`runRefine`. Left unset, it auto-detects and
 would shell out to a real `claude` CLI if a dispatch were ever (erroneously)
 reached despite the pre-seeding above. `lib/fixtures.mjs`'s `runCaptured` —
-the ONE wrapper every scenario routes its production call through — forces
-`process.env.SPAWN_BRIDGE = 'orchestrator'` for the call's duration
-regardless. Orchestrator-bridge dispatch only writes a manifest file and
-throws `OrchestratorSpawnSignal` as control flow; it never shells out. If a
-scenario's pre-seeding ever has a bug and dispatch is genuinely reached, this
-turns it into a loud, caught `ok:false` failure here instead of a live call.
+the wrapper every scenario **except scenario 21** routes its production call
+through — forces `process.env.SPAWN_BRIDGE = 'orchestrator'` for the call's
+duration regardless. Orchestrator-bridge dispatch only writes a manifest file
+and throws `OrchestratorSpawnSignal` as control flow; it never shells out. If
+a scenario's pre-seeding ever has a bug and dispatch is genuinely reached,
+this turns it into a loud, caught `ok:false` failure here instead of a live
+call. (Scenario 21 correctly bypasses `runCaptured`: it calls
+`ensureCapabilityEvidence` directly, which neither spawns an agent — nothing
+in that lane calls `runSingleAgent` — nor calls `process.exit`, so there is
+nothing here for `runCaptured` to guard.)
 
 `runRefine` additionally reads `process.env` directly for its own decision
 declaration (`FQPO_FEATURE_TYPE`) and map dir — `lib/fixtures.mjs`'s
@@ -103,10 +145,14 @@ fixture shape), and `seedRefineRunDir` (`qa_plan_final.md` +
 
 ---
 
-## The nineteen scenarios
+## The twenty-one scenarios
 
 Numbered exactly per the plan (Item 6.3) — do not renumber, reorder, or drop
-any. Each asserts the **full chain** decision -> article -> spine ->
+any of the original nineteen. Scenario 20 (Task 5,
+`docs/2026-07-17-capability-evidence-acquisition/plan.md`) is appended after
+them, and scenario 21 (Task 7, same plan) after that; the same rule now
+applies to both. Each asserts the **full chain**
+decision -> article -> spine ->
 `source_accounting`, and the committed shard-dir byte-identity invariant
 (enforced once, suite-wide, by `run-eval.mjs`'s `withDigestInvariant`
 try/finally — see below).
@@ -132,6 +178,8 @@ try/finally — see below).
 | 17 | `scenario17_refine_unchanged_undecided_exit5.mjs` | an evidence manifest built to exactly match current context (a would-be no-op) + an undecided legacy plan -> exit 5, never `REFINE_NOOP` (revision 25's ordering) |
 | 18 | `scenario18_refine_draft_promotion_demotion.mjs` | two rounds each: promoting a draft (status flip on disk) forces a non-no-op round and clears the pending-review marker; demoting (`removeCapabilityAssociationIfUnreferenced`) forces a non-no-op round and re-enters (degraded, never-live) fallback preparation |
 | 19 | `scenario19_historical_draft_article.mjs` | **the one-lifecycle pin (delta 3)** — the REAL committed `capability-matrix-advanced-sort.md` (read-only fixture, copied into a temp knowledge dir, hash-verified untouched at the end) renders a pending-review notice **byte-identical modulo slug/feature id** to a freshly remote-built draft's notice |
+| 20 | `scenario20_capability_discovery_propose_confirm.mjs` | **Task 5, capability discovery** — a matching entry in a synthetic knowledge catalog PROPOSES a candidate and HALTS (throws `HALT_CAPABILITY_DISCOVERY_PROPOSED`, never an exit code, never binds anything). Three halves: **ACCEPT** (`capability_matrix=<slug>`) associates it through the SAME writer the remote-research lane uses and resolves the article LOCALLY next run; **REJECT** (`capability_matrix_rejected=<slug>`) persists the declined candidate to the shard — binding nothing, fabricating no hash, keeping `required` + the correct `legacy_reference` — reaches the research lane, and survives `--resume` without re-proposing (the round-2 livelock pin) |
+| 21 | `scenario21_capability_acquisition_path.mjs` | **Task 7, the acquisition path** — the ONE scenario that drives the REAL `runCapabilityFetch` adapters (never pre-seeds a manifest): confluence-search returns AMBIGUOUS (25 candidate page ids, no export attempted), Tavily discovers two URLs, one is SSRF-rejected (`CAPABILITY_FETCH_PRIVATE_ADDRESS` via an injected `lookup` resolving it to `10.13.65.105`, the live-canary-observed address) and the other fetches cleanly and grounds the published article. Calls `ensureCapabilityEvidence` directly three times (fetch, resume-no-refetch, adopt-after-simulated-draft), proving manifest reuse, then validates + publishes + associates the shard through the REAL production chain |
 
 Deliberately absent (per the plan — do not add): signature/bundle tamper
 scenarios (no crypto layer, ADR 0025 §4 delta 2), durable cross-feature
@@ -162,10 +210,10 @@ exists to never violate.
   scenario loop, prints the table, writes `reports/report.json` +
   `reports/report.md`, exits non-zero on any failure.
 - **`scenarios/`** — one file per scenario (`scenario01_*.mjs` ...
-  `scenario19_*.mjs`), each exporting `{ id, number, description, run() }`
+  `scenario21_*.mjs`), each exporting `{ id, number, description, run() }`
   where `run()` returns `{ id, number, description, pass, failures[] }`.
   `scenarios/index.mjs` is the ordered list `run-eval.mjs` iterates —
-  asserted to be exactly 19 entries before scoring anything.
+  asserted to be exactly 21 entries before scoring anything.
 - **`lib/fixtures.mjs`** — every shared harness/fixture helper (see above).
 - **`lib/digest.mjs`** — the shard-dir digest/diff helpers (mirrors
   `benchmarks/feature-decision/lib/digest.mjs` /
@@ -183,12 +231,16 @@ unchanged before this suite exits.
 
 ## Split from the live canary
 
-This suite proves draft *pickup* (validation + persistence + association
-given a manifest/draft that already exist on disk) — it never exercises the
-real Confluence/Tavily/HTTP fetch adapters. That live leg is Item 5.6's
-`npm run canary:capability-fetch`, explicitly env-gated
-(`TAVILY_API_KEY` + opt-in) and never part of `npm test` or this offline
-gate.
+Scenarios 1-20 prove draft *pickup* (validation + persistence + association
+given a manifest/draft that already exist on disk) — they never exercise the
+fetch adapters. Scenario 21 (Task 7) closes that gap WITHOUT touching the
+network: it drives the REAL Confluence/Tavily/HTTP adapter code paths through
+injected `execFile`/`fetchImpl`/`lookup` fixtures replaying canned responses,
+so `runCapabilityFetch` genuinely runs, deterministically, offline. What
+scenario 21 still does NOT do is touch a real socket or a real DNS resolver —
+that live leg stays exclusively Item 5.6's `npm run canary:capability-fetch`,
+explicitly env-gated (`TAVILY_API_KEY` + opt-in) and never part of `npm test`
+or this offline gate.
 
 ## When a scenario fails
 

@@ -8,9 +8,15 @@
 // retains the prior spine and exits 5.
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { resolveFeatureDecision, validateDecisionCompleteness } from './featureTypeRouting.mjs'
+import {
+  resolveFeatureDecision, validateDecisionCompleteness, parseInvocationDeclaration,
+  hashCapabilityReference, normalizeReference,
+} from './featureTypeRouting.mjs'
 import { renderDecisionHalt, selfHealFromTask } from './routingHalt.mjs'
-import { resolveParityMapDir, readParityShard, persistFeatureDecision } from './parityMapStore.mjs'
+import {
+  resolveParityMapDir, readParityShard, persistFeatureDecision,
+  associateCapabilityArticle, recordCapabilityDiscoveryRejection,
+} from './parityMapStore.mjs'
 import { resolveCapabilityMatrixPaths, resolveCapabilitySlug } from './spineResolverInputs.mjs'
 
 // The declaration channel is env-only (run.sh --feature-type -> FQPO_FEATURE_TYPE).
@@ -46,7 +52,7 @@ export async function resolveDecisionContext({ featureId, task = {}, declaration
   // Completeness was checked BEFORE persistence: a `required` answer has either a
   // reference-matching mapped article or a non-empty new reference, so a
   // null-reference correction can never erase the old reference here.
-  const committedEntry = PERSISTABLE_SOURCES.includes(decision.source)
+  let committedEntry = PERSISTABLE_SOURCES.includes(decision.source)
     ? await persistFeatureDecision(mapDir, featureId, {
       feature_type: decision.feature_type,
       legacy_reference: decision.legacy_reference,
@@ -54,10 +60,66 @@ export async function resolveDecisionContext({ featureId, task = {}, declaration
     })
     : mapEntry
 
+  // Task 5 (capability-evidence-acquisition plan): the discovery-ANSWER half —
+  // the operator either ACCEPTS the proposed candidate (capability_matrix) or
+  // REJECTS it (capability_matrix_rejected). `committedEntry` here already
+  // carries the JUST-persisted decision, so either answer takes effect in THIS
+  // SAME resolution — no second halt/resume cycle to pick up an answer given
+  // one run ago.
+  committedEntry = await applyDeclaredDiscoveryAnswer({ mapDir, featureId, declared, decision, committedEntry })
+
   const { slug: capabilitySlug, reason: capabilityGatedReason } = resolveCapabilitySlug({ decision, parityMapEntry: committedEntry })
   const capabilityMatrixPaths = await resolveCapabilityMatrixPaths({ decision, parityMapEntry: committedEntry }, env)
 
   return { ok: true, mapDir, mapEntry: committedEntry, decision, capabilitySlug, capabilityGatedReason, capabilityMatrixPaths }
+}
+
+// I/O edge (Task 5): the operator-ANSWER half of capability discovery.
+// capabilityDiscovery.mjs only PROPOSES a candidate (ensureCapabilityEvidence.mjs
+// halts on it) — the ONLY way a proposal becomes a binding, or gets declined,
+// is an operator re-declaring with `capability_matrix=<slug>` (ACCEPT) or
+// `capability_matrix_rejected=<slug>` (REJECT) appended to an
+// otherwise-normal declaration. The grammar makes the two mutually exclusive,
+// so at most one branch below can fire.
+//
+// This re-parses the SAME raw `declared` string resolveFeatureDecision already
+// consumed above (parseInvocationDeclaration is pure and idempotent; a
+// malformed declaration already threw before this point, via the
+// resolveFeatureDecision call, so a second parse here never surfaces a NEW
+// throw). Absent/empty `declared` (self-heal, map-sourced, not-applicable
+// decisions) is the overwhelmingly common case and is a silent no-op — it
+// never invents an answer from a persisted or healed decision that carried no
+// fresh declaration text at all.
+//
+// Both branches require a `required` decision with a non-empty reference: a
+// discovery answer is meaningless when the capability lane is gated off (there
+// is nothing to research and nothing to bind), and an empty reference cannot
+// be hashed into a binding at all.
+async function applyDeclaredDiscoveryAnswer({ mapDir, featureId, declared, decision, committedEntry }) {
+  const parsed = parseInvocationDeclaration(declared)
+  const answer = parsed?.capability_matrix ?? parsed?.capability_matrix_rejected
+  if (!answer || decision.capability_applicability !== 'required' || !normalizeReference(decision.legacy_reference)) {
+    return committedEntry
+  }
+  const referenceHash = hashCapabilityReference(decision.legacy_reference)
+
+  // REJECT: records the declined candidate and returns — binds nothing, writes
+  // no capability_reference_hash. This is what lets an operator reach the
+  // research lane while KEEPING capability_applicability=required and a
+  // correct legacy_reference. Round 1 had no such path, so the discovery halt
+  // reproduced itself forever.
+  if (parsed.capability_matrix_rejected) {
+    return recordCapabilityDiscoveryRejection(mapDir, featureId, { slug: parsed.capability_matrix_rejected, referenceHash })
+  }
+
+  // ACCEPT: routed through associateCapabilityArticle — parityMapStore.mjs's
+  // "ONLY association writer" — never a second, parallel write path. That
+  // writer re-reads the CURRENT decision and only succeeds if applicability is
+  // still `required` and the reference hash still matches, which — since this
+  // runs immediately after persisting THAT SAME decision above — is always
+  // true in this flow; it is the SAME guard the remote-research lane relies
+  // on, just reached via a different caller.
+  return associateCapabilityArticle(mapDir, featureId, { slug: parsed.capability_matrix, expectedReferenceHash: referenceHash })
 }
 
 // I/O edge (revision 25): the capability LIFECYCLE fingerprint — a stable hash

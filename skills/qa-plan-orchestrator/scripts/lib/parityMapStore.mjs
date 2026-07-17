@@ -88,6 +88,26 @@ function validateEntry(entry, path) {
   if (entry.capability_reference_hash !== undefined && !isReferenceHash(entry.capability_reference_hash)) {
     fail('PARITY_MAP_INVALID_REFERENCE_HASH', `${path} capability_reference_hash must be a lowercase 64-hex sha256`)
   }
+  validateDiscoveryRejections(entry.capability_discovery_rejections, path)
+}
+
+// Pure (Task 5 round 2): capability_discovery_rejections is a KNOWN field, so
+// it is schema-validated rather than passing through as an additive unknown
+// (ADR 0019 allows unknowns; it does not require us to leave a known field
+// unchecked). Corruption fails closed at the read boundary like every other
+// known field — the alternative is a malformed row silently suppressing a
+// legitimate proposal forever with no signal.
+function validateDiscoveryRejections(rejections, path) {
+  if (rejections === undefined) return
+  const invalid = `${path} capability_discovery_rejections must be an array of ` +
+    '{ slug: <safe-slug>, reference_hash: <lowercase 64-hex sha256> }'
+  if (!Array.isArray(rejections)) fail('PARITY_MAP_INVALID_DISCOVERY_REJECTIONS', invalid)
+  for (const row of rejections) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) fail('PARITY_MAP_INVALID_DISCOVERY_REJECTIONS', invalid)
+    if (!isSafeCapabilitySlug(row.slug) || !isReferenceHash(row.reference_hash)) {
+      fail('PARITY_MAP_INVALID_DISCOVERY_REJECTIONS', `${invalid} — got ${JSON.stringify(row)}`)
+    }
+  }
 }
 
 // I/O: one shard. ENOENT (unmapped — the expected common case) is the ONLY
@@ -171,6 +191,36 @@ export async function associateCapabilityArticle(mapDir, featureId, { slug, expe
       `reference hash ${hashCapabilityReference(current?.legacy_reference).slice(0, 8)}… vs expected ${expectedReferenceHash.slice(0, 8)}…) — nothing was written; re-resolve the decision`)
   }
   return updateParityShard(mapDir, featureId, { capability_matrix: slug, capability_reference_hash: expectedReferenceHash })
+}
+
+// I/O (Task 5 round 2): record an operator's REJECTION of a discovery
+// proposal. This is deliberately NOT an association and does not weaken
+// associateCapabilityArticle's "ONLY association writer" invariant — it binds
+// no article, writes no capability_reference_hash, and can never cause an
+// article to be USED. Its only effect is to SUPPRESS a future proposal of
+// that slug for that reference, whose failure direction is falling through to
+// the research lane (safe), never consuming a wrong article (unsafe).
+//
+// That asymmetry is also why this needs no re-read-and-verify concurrency
+// guard of the kind associateCapabilityArticle carries: that guard exists to
+// stop an A-research worker BINDING slug/hash(A) after a concurrent A->B
+// correction. Here the reference hash is supplied by the caller and STORED
+// rather than acted on, so a stale hash simply produces a rejection row that
+// matches no current reference and is inert (rejectedSlugsFor filters on an
+// exact hash match).
+//
+// Idempotent: re-rejecting the same slug for the same reference is a no-op
+// rather than a duplicate row, so a repeated --resume cannot grow the shard
+// without bound.
+export async function recordCapabilityDiscoveryRejection(mapDir, featureId, { slug, referenceHash }) {
+  if (!isSafeCapabilitySlug(slug)) fail('PARITY_MAP_INVALID_CAPABILITY_SLUG', `${JSON.stringify(slug)} is not a safe capability slug`)
+  if (!isReferenceHash(referenceHash)) fail('PARITY_MAP_INVALID_REFERENCE_HASH', 'referenceHash must be a lowercase 64-hex sha256')
+  const current = await readParityShard(mapDir, featureId)
+  const existing = current?.capability_discovery_rejections ?? []
+  if (existing.some((r) => r.slug === slug && r.reference_hash === referenceHash)) return structuredClone(current)
+  return updateParityShard(mapDir, featureId, {
+    capability_discovery_rejections: [...existing, { slug, reference_hash: referenceHash }],
+  })
 }
 
 // I/O: safe shared-slug demotion — removes ONLY the requested feature's complete

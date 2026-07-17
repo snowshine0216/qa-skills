@@ -85,6 +85,7 @@ async function demotionHalf(check) {
 
   const round1 = await F.withProcessEnv(env, () => F.runCaptured(() => runRefine(featureId, runDir)))
   check(round1.ok && !round1.exited, `round 1 must apply cleanly: ${round1.error?.stack}`)
+  const spineAfterRound1 = F.readSpine(runDir)
 
   // Demote (the real production store-level demotion writer).
   const demoted = await removeCapabilityAssociationIfUnreferenced(mapDir, featureId, F.SLUG)
@@ -94,15 +95,52 @@ async function demotionHalf(check) {
   F.writeRefineSpineResolution(runDir, F.baseSpineNotApplicable(featureId))
   F.writeRefineDispositions(runDir, F.NO_CHANGE_DISPOSITIONS)
   const round2 = await F.withProcessEnv(env, () => F.runCaptured(() => runRefine(featureId, runDir)))
-  check(round2.ok && !round2.exited, `round 2 must apply cleanly (degraded, never crash): ${round2.error?.stack}`)
+  // Task 6 (2026-07-17 capability-evidence-acquisition plan, decision (a)):
+  // this used to assert round 2 "applies cleanly (degraded, never crash)" --
+  // that was the exact unguarded leg Task 6 closes. `capability_applicability`
+  // is STILL `required` after demotion (only the ARTICLE ASSOCIATION was
+  // removed), so with nothing left to consume this now HARD-BLOCKS --refine
+  // too, matching the fresh/finalized-re-entry legs (runPhase2_5.mjs).
+  check(!round2.ok && !round2.exited, `round 2 must now HARD-FAIL (required evidence unreachable after demotion): ${JSON.stringify({ ok: round2.ok, exited: round2.exited, logs: round2.logs, warns: round2.warns })}`)
+  check(round2.error?.code === 6, `expected exit code 6, got ${round2.error?.code}`)
+  check(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/.test(round2.error?.message || ''),
+    `expected CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED, got: ${round2.error?.message}`)
   check(!round2.logs.some((l) => /REFINE_NOOP/.test(l)), 'round 2 must NOT be a no-op -- demotion is a lifecycle change')
+  // Round-2 review (Minor 2): RE-ADDED. Task 6 wrongly dropped this line while
+  // rewriting the round-2 expectation from degrade to hard-fail -- but it still
+  // holds and still pins something the new hard-fail does NOT cover:
+  // prepareRefineCapabilityEvidence runs BEFORE resolveRefineSpine (the new
+  // throw site), the warn is emitted by ensureCapabilityEvidence, and
+  // runCaptured preserves `warns` on the throw path. Without it, refine's
+  // re-entry into the remote-fallback preparation lane is no longer pinned
+  // end-to-end. The throw happening downstream is exactly why this assertion
+  // survives the contract change unmodified.
   check(round2.warns.some((w) => w.includes('CAPABILITY_FETCH_FAILED')),
     `demotion must re-enter the remote-fallback preparation lane (never live-fetch), got: ${JSON.stringify(round2.warns)}`)
+  // The halted round must never persist over the last-valid (round 1) spine.
+  check(JSON.stringify(F.readSpine(runDir)) === JSON.stringify(spineAfterRound1), 'coverage_spine.json must be untouched by the halted round')
 
+  // These checks reflect the STILL-required, still-demoted map state (round 2's
+  // halt never persisted anything -- its decision was map-sourced, not a fresh
+  // declaration) -- must run BEFORE round 3 below, whose not-applicable
+  // declaration DOES persist and would otherwise change what this resolves.
   const dcAfter = await resolveDecisionContext({ featureId, task: {}, env, allowTaskSelfHeal: false })
   check(dcAfter.capabilityMatrixPaths.length === 0, 'no local article should resolve after demotion')
   const ensuredAfter = await ensureCapabilityEvidence({ decisionContext: dcAfter, runDir, featureId, env })
   check(ensuredAfter.stage === 'unreachable', `expected the fallback lane to be entered (and degrade offline), got stage=${ensuredAfter.stage}`)
+
+  // THE HARD RULE (plan controller addendum §2): prove the remedy named in the
+  // halt is reachable -- re-declare capability_applicability=not-applicable via
+  // FQPO_FEATURE_TYPE clears the SAME halt on the very next --refine round,
+  // reusing the SAME refine_spine_resolution.json / refine_dispositions.json
+  // round 2 left on disk (a halted round never consumes/archives either).
+  const notApplicableEnv = F.buildEnv(mapDir, {
+    KNOWLEDGE_DIR: knowledgeDir,
+    FQPO_FEATURE_TYPE: `feature_type=parity-port legacy_reference=${F.REFERENCE} capability_applicability=not-applicable`,
+  })
+  const round3 = await F.withProcessEnv(notApplicableEnv, () => F.runCaptured(() => runRefine(featureId, runDir)))
+  check(round3.ok && !round3.exited, `round 3 (not-applicable re-declaration) must clear the halt: ${round3.error?.stack}`)
+  check(round3.logs.some((l) => /REFINE_APPLIED/.test(l)), `expected round 3 to apply, got: ${JSON.stringify(round3.logs)}`)
 }
 
 export async function run() {

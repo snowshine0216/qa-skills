@@ -18,7 +18,8 @@ import { readCapabilityMatrixArticle } from './capabilityArticle.mjs'
 import { finalizeSpineContract } from './finalizeSpineContract.mjs'
 import { resolveDecisionContext, buildCapabilityLifecycleFingerprint, capabilityStaleNotices } from './decisionContext.mjs'
 import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
-import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile } from './ensureCapabilityEvidence.mjs'
+import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './ensureCapabilityEvidence.mjs'
+import { CapabilityDiscoveryHalt } from './capabilityDiscovery.mjs'
 import { applyCapabilityPendingReviewNotice } from './capabilityPendingReviewNotice.mjs'
 import { runRefineUxGate } from './refineUxGate.mjs'
 import { shouldClearFigmaPending, hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
@@ -419,7 +420,15 @@ function capabilityCitationLines({ capabilityMatrixPaths, capabilitySlug }) {
 // not re-run a phase 2.5 that PHASE_ALREADY_COMPLETE will just no-op); and plain status
 // 'stale' — a prior (parseable) spine exists but this round's resolver output was missing
 // or failed schema validation, so the existing (possibly stale) spine is kept untouched.
-// Never throws for a spine failure; DOES propagate OrchestratorSpawnSignal (the dispatch
+// Never throws for a spine failure EXCEPT the one case Task 6 (2026-07-17
+// capability-evidence-acquisition plan) carves out below — a `required`
+// decision with NOTHING consumed now hard-blocks --refine too, matching fresh
+// authoring and the finalized re-entry leg (runPhase2_5.mjs): "required means
+// consumed" (ADR 0025 §3) applies on every leg, not just first authoring. That
+// throw is safe ONLY because its remedy is in-band and reachable (plan
+// controller addendum §2's hard rule) — see the throw site below for the
+// full rationale. Every OTHER spine failure here still degrades exactly as
+// documented (never throws); DOES propagate OrchestratorSpawnSignal (the dispatch
 // itself) to the caller unchanged. `contextBuilder` is injectable (round 2, F4 —
 // same injected-deps style as commitRefinedPlan's fsOps) so its failure path is
 // testable without corrupting the committed taxonomy reference; exported for the
@@ -479,9 +488,29 @@ export async function resolveRefineSpine(featureId, runDir, decisionContext, con
     for (const e of result.diagnostics.capabilityErrors) console.warn(`[refine] spine re-resolution rejected: dimension "${e.dimensionId}" cites ${e.token} but ${e.reason}`)
     return { refreshed: false, status: 'stale' }
   }
+  // Task 6: unlike the capabilityErrors branch above (a spoofed/invalid
+  // citation — Tasks 2/4 deliberately left that stale-retain policy alone),
+  // a `required` decision with nothing consumed is the ONE case that now
+  // hard-blocks --refine, matching runPhase2_5.mjs's fresh + finalized-
+  // re-entry legs. Reality check (plan controller addendum §3): the live
+  // canary shows the fetch lane frequently produces no grounded artifact, so
+  // this WILL halt in the field when required evidence stays unreachable —
+  // that is acceptable ONLY because the remedy is in-band and reachable:
+  // re-declare capability_applicability=not-applicable via FQPO_FEATURE_TYPE
+  // (or supply the missing evidence) on the next --refine invocation.
+  // resolveDecisionContext reads the declaration channel before self-heal on
+  // this leg too, so a corrected declaration clears the halt on the very next
+  // run — proven by refine.spineResolve.test.mjs's remedy case. error.code=6
+  // matches runPhase2_5.mjs's exit code for the identical gate.
   if (result.diagnostics.requiredConsumption) {
-    console.warn(`[refine] spine re-resolution rejected: ${result.diagnostics.requiredConsumption.code} — ${result.diagnostics.requiredConsumption.message}`)
-    return { refreshed: false, status: 'stale' }
+    const error = new Error(
+      `REFINE_SPINE_INVALID: ${result.diagnostics.requiredConsumption.code} — ${result.diagnostics.requiredConsumption.message}\n` +
+      `feature ${featureId}; clear the halt by re-declaring capability_applicability=not-applicable via FQPO_FEATURE_TYPE ` +
+      '(--refine ... --feature-type "...capability_applicability=not-applicable") if the capability lane genuinely does not apply, ' +
+      'or supply the missing evidence and re-run --refine.',
+    )
+    error.code = 6
+    throw error
   }
 
   for (const warning of result.diagnostics.warnings) console.warn(`[refine] ${warning}`)
@@ -624,9 +653,28 @@ async function dispatchRefineCapabilityDraftResolver({ decisionContext, runDir, 
 // philosophy governs everything here: `resolveRefineSpine` already wraps its
 // own context builder in exactly this try/log/degrade shape (lines above) —
 // missing or invalid remote capability evidence means "this round doesn't get
-// fresh capability evidence," never a fatal --refine error. Only the dispatch
-// signal itself (`OrchestratorSpawnSignal`, a control-flow throw, not a
-// failure) is re-thrown unchanged.
+// fresh capability evidence," never a fatal --refine error. Only control-flow
+// throws — `OrchestratorSpawnSignal` (a dispatch signal) and
+// `CapabilityDiscoveryHalt` (a discovery-proposal ASK, final-whole-branch-
+// review fix) — are re-thrown unchanged; every genuine FAILURE below them
+// still degrades exactly as before.
+//
+// THE BUG this fixes (found on the final whole-branch review, reproduced
+// before the fix, not just reasoned about): a `CapabilityDiscoveryHalt` used
+// to be an ordinary `Error`, indistinguishable here from a real
+// CAPABILITY_FETCH_FAILED-style failure, so it fell into the generic
+// `console.warn(...CAPABILITY_EVIDENCE_PREPARE_FAILED...)` degrade below and
+// the round proceeded as if nothing had happened — even though a candidate
+// had just been proposed at score 1.00 and the halt's OWN text says an
+// operator must ACCEPT or REJECT it, never silently continue. The run then
+// fell through to resolveRefineSpine's requiredConsumption gate (exit 6),
+// whose remedy text tells the operator to re-declare
+// capability_applicability=not-applicable — precisely what the swallowed
+// halt's text says never to do to escape a wrong/unconfirmed candidate. That
+// is silent evidence loss caused by this tool's own printed instruction.
+// `instanceof CapabilityDiscoveryHalt` is what lets this catch tell the two
+// apart without touching the genuine-failure degrade policy Tasks 2/4/6 each
+// deliberately left alone.
 //
 // Item 5.5: the returned decisionContext ALWAYS carries `.pendingReview`
 // (never left undefined) so `resolveRefineSpine` -> `finalizeSpineContract`
@@ -641,14 +689,18 @@ async function prepareRefineCapabilityEvidence({ decisionContext, runDir, featur
     return { ...decisionContext, pendingReview: null }
   }
   try {
+    // Entry-point edge: resolve both live-fetch dependencies here (subprocess
+    // handle + Confluence credentials) and pass them down as data. Same
+    // explicit opt-in gate; the library never resolves either itself.
     const execFile = resolveCapabilityFetchExecFile(env)
-    let ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'refine', execFile })
+    const confluenceConfig = resolveCapabilityFetchConfluenceConfig(env)
+    let ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'refine', execFile, confluenceConfig })
     if (ensured.stage === 'fetch-prepared') {
       await dispatchRefineCapabilityDraftResolver({ decisionContext, runDir, featureId, env, fetchManifestPath: ensured.fetchManifestPath })
       // Only reached under a non-throwing bridge — re-run to pick up the
       // just-written draft, mirroring resolveRefineSpine's own
       // dispatch/resume shape for the spine resolver itself.
-      ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'refine', execFile })
+      ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'refine', execFile, confluenceConfig })
     }
     if (ensured.pendingReview) console.log(`CAPABILITY_DRAFT_PENDING_REVIEW: ${ensured.pendingReview.slug}`)
     if (ensured.stage === 'unreachable') {
@@ -659,7 +711,7 @@ async function prepareRefineCapabilityEvidence({ decisionContext, runDir, featur
     }
     return { ...resolvedCapabilityMatrixState(ensured).decisionContext, pendingReview: ensured.pendingReview }
   } catch (error) {
-    if (error instanceof OrchestratorSpawnSignal) throw error
+    if (error instanceof OrchestratorSpawnSignal || error instanceof CapabilityDiscoveryHalt) throw error
     console.warn(`[refine] CAPABILITY_EVIDENCE_PREPARE_FAILED: ${error.message} — capability evidence unavailable this round (degraded, not silent)`)
     return { ...decisionContext, pendingReview: currentPendingReview }
   }
