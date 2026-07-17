@@ -75,7 +75,15 @@ const MANIFEST_PREFIX_FOR_KIND = Object.freeze({
 // will. `objects_to_create.json` carries the only reuse signal (`reused_from_inventory`),
 // and it lives in the runDir the estimator already reads. Consulted only after a
 // prompt lookup has failed, so a successful estimate is never masked by it.
-function isReusedUnit(runDir, unitId) {
+//
+// Scoped to the kinds reuse can apply to: only objects and standalone files are
+// declared there. A scenario is never reused, so without this a scenario whose id
+// collided with a reused object's name would be written off as expected zero cost
+// instead of reporting a real lookup failure.
+const REUSABLE_KINDS = new Set(['object', 'standalone'])
+
+function isReusedUnit(runDir, kind, unitId) {
+  if (!REUSABLE_KINDS.has(kind)) return false
   const parsed = parseJsonOrSymbol(readTextOrNull(join(runDir, 'objects_to_create.json')))
   if (!parsed.ok) return false
   const entries = [
@@ -144,7 +152,7 @@ export function estimateUnitUsage({ runDir, kind, unitId, model }) {
     // A missing prompt means "genuinely zero cost" for a reused fixture but "the lookup
     // broke" for anything else. Reporting both as prompt_not_found hides real failures
     // behind expected ones. A parse error is always a real failure, never reuse.
-    const reason = located.reason === 'prompt_not_found' && isReusedUnit(runDir, unitId)
+    const reason = located.reason === 'prompt_not_found' && isReusedUnit(runDir, kind, unitId)
       ? 'not_applicable'
       : located.reason
     return degraded({ kind, unitId, model, skipReason: reason })

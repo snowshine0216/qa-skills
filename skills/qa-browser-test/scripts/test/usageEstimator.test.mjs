@@ -237,6 +237,28 @@ describe('estimateUnitUsage', () => {
     expect(usage.skip_reason).toBe('prompt_not_found')
   })
 
+  // Reuse is an object/standalone concept. A scenario is never "reused", so a
+  // scenario whose id collides with a reused object's name must still report a real
+  // lookup failure — not be written off as expected zero cost.
+  it('never reports a scenario as not_applicable, even on a name collision with a reused object', () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'scenario-42', created: true, reused_from_inventory: true }],
+      standalone_files: [],
+    }))
+    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-42', model: 'claude-opus-4-7' })
+    expect(usage.skip_reason).toBe('prompt_not_found')
+  })
+
+  it('does not mask a manifest parse error as not_applicable for a reused fixture', () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'RPT_Reused', created: true, reused_from_inventory: true }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), 'not-json{{')
+    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Reused', model: 'claude-opus-4-7' })
+    expect(usage.skip_reason).toBe('manifest_parse_error')
+  })
+
   it('handles standalone files via spawn_manifest_standalone_*.json', () => {
     writeFileSync(join(runDir, 'spawn_manifest_standalone_files.json'), JSON.stringify({
       requests: [{ openclaw: { agentName: 'qa-standalone-file-creator', args: { label: 'create-file-1-data.csv', task: 'x'.repeat(40), output_file: join(runDir, 'test-data/data.csv') }, env: { QA_BROWSER_UNIT_ID: 'data.csv' } } }],
