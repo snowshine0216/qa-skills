@@ -1,0 +1,472 @@
+Derived Attributes:&#160;Creating Attributes Based on Existing Objects 
+
+ COMMUNITY 
+ Home 
+ 
+ Gallery 
+ 
+ Learning Center 
+ 
+ Discussions 
+ 
+ Downloads 
+ 
+ Cases 
+ 
+ Activation Site 
+ 
+ Groups 
+ 
+ Announcements 
+ 
+ Ideas 
+ 
+ Members 
+ 
+ 简体中文 
+ 
+ 日本語 
+ 
+ 한국어 
+ 
+ More 
+
+ Home 
+ 
+ Gallery 
+ 
+ Learning Center 
+ 
+ Discussions 
+ 
+ Downloads 
+ 
+ Cases 
+ 
+ Activation Site 
+ 
+ Groups 
+ 
+ Announcements 
+ 
+ Ideas 
+ 
+ Members 
+ 
+ 简体中文 
+ 
+ 日本語 
+ 
+ 한국어 
+
+ Skip To Main Content 
+
+ Account 
+ Settings 
+ Logout 
+
+ placeholder 
+
+ Account 
+ Settings 
+ Logout 
+
+ Filter: 
+
+ All Files 
+
+ Submit Search 
+
+ Strategy Web Help 
+ 
+ Incompatible Features 
+ 
+ Getting Started with Strategy Web &#160; 
+ 
+ Dashboards &#160; 
+ 
+ Open an Existing Dashboard 
+ 
+ Open a Dashboard without Data 
+ 
+ View and Hide Panels 
+ 
+ Run a Dashboard in Presentation Mode 
+ 
+ Toggle Between a Full or Responsive View 
+ 
+ Export Your Dashboard 
+ 
+ Share a Dashboard 
+ 
+ View Dashboards in Your History List Folder 
+ 
+ Schedule a Dashboard Cache Update 
+ 
+ Schedule a Dashboard to be Sent to the History List 
+ 
+ Send a Dashboard via Email 
+ 
+ Save a Personal View 
+ 
+ Analyze Data &#160; 
+ 
+ Build Your First Dashboard &#160; 
+ 
+ Dashboard Authoring &#160; 
+ 
+ Create a Blank Dashboard 
+ 
+ Create a Prompted Dashboard 
+ 
+ Import Data &#160; 
+ 
+ Import a Dashboard as a Chapter 
+ 
+ Add Shapes 
+ 
+ Add Information Windows 
+ 
+ Add Panel Stacks 
+ 
+ Add Text &#160; 
+ 
+ Add Images &#160; 
+ 
+ Display Web Content &#160; 
+ 
+ Create Derived Objects &#160; 
+ 
+ Introduction to Attributes &#160; 
+ 
+ Derived Attributes:&#160;Creating Attributes Based on Existing Objects 
+ 
+ Create a Derived Attribute 
+ 
+ Create a Derived Attribute by Changing an Attribute's Data Type 
+
+ Metrics in Dashboards &#160; 
+ 
+ Introduction to Groups &#160; 
+
+ Edit Dashboard Properties 
+
+ Create and Analyze Visualizations &#160; 
+ 
+ Format Dashboards and Visualizations &#160; 
+ 
+ Filter Data &#160; 
+ 
+ Manage Datasets &#160; 
+ 
+ Hierarchy Reporting &#160; 
+ 
+ Embedded Surveys 
+ 
+ Interfaces for Dashboard Authoring &#160; 
+
+ Reports and Documents &#160; 
+ 
+ Metrics: Performing Calculations &#160; 
+ 
+ Filters:&#160;Limiting Data &#160; 
+ 
+ Prompts: Asking for User Input &#160; 
+ 
+ Manage Data Source Connections &#160; 
+ 
+ Customizing Strategy Web &#160; 
+
+ Strategy One 
+
+ Derived Attributes:&#160;Creating Attributes Based on Existing Objects 
+ You can create and add derived attributes to a dashboard, based on dataset objects that already included in the dashboard. You can combine the geographical region attribute with the state attribute to produce a result like Chicago, Illinois by using the Concatenation function. A derived attribute works the same as any other attribute. You can add it to a visualization, drag it into a text field to display it as a label, or use it as a filter. 
+ You can easily create a derived attribute that: 
+ 
+ Changes the data type of an existing attribute. The derived attribute can be a string, number, or date. The original attribute is not modified and remains on the dashboard. 
+ Changes a existing metric to an attribute. Each value in the metric appears as a separate value in the attribute. The original metric is not modified and remains on the dashboard. See Manage Dataset Objects for more information. 
+ Creates additional date-related attributes, for any date attribute. This allows you to improve the depth of time-related information available for your data by generating attributes containing higher levels of time data based on an existing attribute in a dashboard. If the attribute contains month data, the Year attribute, which contains the year of each month, can be generated. See Manage Dataset Objects for more information. 
+ 
+ You can also create more complex derived attributes, using the functions available in the Attribute Editor . 
+ 
+ Your dashboard contains the Employee attribute, which contains separate attribute forms for the first name and last name of each company employee. An attribute form is a descriptive category for any data that you save about any of its attributes. You want to display the first initial and last name of each employee. You can create a derived attribute based on Employee, using the Concatenation function to combine the first letter of the first name and the last name. The derived attribute has the following definition: Concat(Leftstr(Employee@FirstName,1),".", Employee@LastName) 
+ When the derived attribute appears in a visualization, it displays each employee by first initial and last name. 
+
+ You can use a derived attribute to turn a Salary metric into a Salary Range attribute. 
+ Define the attribute's values as salary bands, such as 20K and 50K. Create a derived attribute with the following definition: Concat(LeftStr(toString(Salary), (Length(toString(Salary))-4)), "0", "K") 
+ To display the salary bands in thousands, change the definition to the following: Concat(LeftStr(toString(Salary), (Length(toString(Salary))-3)), "K") 
+ 
+ A derived attribute contains only the ID attribute form by default, but you can define additional attribute forms for the derived attribute. Any attribute forms besides the ID attribute form must be based on the value of the ID attribute form. 
+ Sorting is one reason to create an additional form rather than another derived attribute. 
+ 
+ Your dataset contains a Date attribute in the format MM/DD/YY. You need to display the days of the week rather than the date. You create a derived attribute that performs this transformation, returning values of Sunday, Monday, Tuesday, etc. You want Sunday, the first day of the week, to appear first, followed by Monday, etc. Create the derived attribute with the following two forms: 
+
+ The ID form contains the default sort order. DayOfWeek(Date@ID) 
+
+ The Desc form contains the description. ToString<Pattern=ddd>(Date@ID) 
+
+ The derived attribute, when it appears in a visualization, sorts according to the ID form. 
+ Related Topics 
+ Introduction to Attributes 
+ 
+ Create a Derived Attribute 
+ 
+ Create a Derived Attribute by Changing an Attribute's Data Type 
+
+ Did you find this helpful? 
+
+ Yes
+ 
+ x 
+ Great! 
+ Thanks for taking the time to give us some feedback. 
+
+ No
+ 
+ x 
+ Sorry about that 
+ Why wasn't this helpful? (check all that apply) 
+
+ I couldn't find what I was looking for. 
+
+ The instructions are confusing or unclear. 
+
+ The instructions didn't work. 
+
+ Thanks for your feedback . 
+ Want to tell us more? Send us an email to leave your feedback. 
+ Email us 
+
+ Waren Ihnen die Informationen hilfreich? 
+
+ Ja
+ 
+ x 
+ Großartig! 
+ Vielen Dank, das Sie sich die Zeit genommen haben, uns Ihr Feedback mitzuteilen. 
+
+ Nein
+ 
+ x 
+ Das tut uns leid! 
+ Warum waren diese Informationen nicht hilfreich? (Zutreffendes bitte auswählen) 
+
+ Ich konnte nicht finden, wonach ich gesucht habe 
+
+ Anweisungen waren verwirrend oder unklar 
+
+ Anweisungen haben nicht zum Ziel geführt 
+
+ Vielen Dank für Ihre Antworten. 
+ möchten Sie uns noch etwas mitteilen? Senden Sie uns eine E-Mail mit Ihrem Feedback. 
+ E-Mail an uns senden 
+
+ Ces informations vous ont-elles été utiles ? 
+
+ Oui
+ 
+ x 
+ Superbe ! 
+ Merci de nous avoir accordé un peu de votre temps. 
+
+ Non
+ 
+ x 
+ Nous en sommes désolés 
+ Pourquoi ne vous ont-elles pas été utiles ? (cochez tous les choix applicables) 
+
+ Je n’ai pas trouvé ce que je recherchais 
+
+ Instructions confuses ou obscures 
+
+ Les instructions ne fonctionnaient pas 
+
+ Merci de vos commentaires. 
+ Vous voulez nous en dire plus ? Envoyez-nous un e-mail pour nous laisser vos commentaires. 
+ Envoyez-nous un e-mail 
+
+ Questo contenuto ti è stato utile? 
+
+ Sì
+ 
+ x 
+ Perfetto! 
+ Grazie per avere dedicato del tempo per fornirci un tuo commento. 
+
+ No
+ 
+ x 
+ Siamo spiacenti 
+ Perché non è stato utile? (selezionare tutte le risposte adeguate) 
+
+ Non ho trovato quello che stavo cercando 
+
+ Le istruzioni erano confuse o poco chiare 
+
+ Le istruzioni non hanno dato il risultato previsto 
+
+ Grazie per il feedback. 
+ Vuoi inviarci un commento? Inviaci un’e-mail o lasciaci un commento. 
+ Inviaci un’e-mail 
+
+ ¿Le ha resultado útil? 
+
+ Sí
+ 
+ x 
+ ¡Genial! 
+ Gracias por dedicar su tiempo a proporcionarnos sus comentarios. 
+
+ No
+ 
+ x 
+ Lo sentimos 
+ ¿Por qué no ha sido útil? (Marque todos los que correspondan) 
+
+ No he encontrado lo que buscaba 
+
+ Las instrucciones eran confusas o no eran claras. 
+
+ Las instrucciones no funcionaban. 
+
+ Gracias por sus comentarios. 
+ ¿Desea informarnos de más cosas? Envíenos un correo electrónico para dejar sus comentarios. 
+ Envíenos un correo electrónico 
+
+ Você achou isso útil? 
+
+ Sim
+ 
+ x 
+ Ótimo! 
+ Obrigado por aproveitar o tempo para nos dar alguns comentários. 
+
+ Não
+ 
+ x 
+ Desculpe por isso 
+ Por que isso não foi útil? (marque todas as que se aplicam) 
+
+ Não consegui encontrar o que estava procurando 
+
+ Instruções confusas ou não claras. 
+
+ As instruções não funcionaram. 
+
+ Obrigado pelos seus comentários. 
+ Quer nos contar mais? Envie-nos um e-mail para deixar seus comentários. 
+ Envie-nos um e-mail 
+
+ 役に立ちましたか? 
+
+ はい
+ 
+ x 
+ ありがとうございます。 
+ お時間を割いてご意見をお寄せいただき誠にありがとうございます。 
+
+ いいえ
+ 
+ x 
+ それは残念です 
+ 役に立たなかった理由は何ですか? (該当するものをすべてチェックしてください) 
+
+ 目的の情報を見つけられなかった 
+
+ 手順がややこしいまたは不明確 
+
+ 手順が間違っていた 
+
+ ご意見をいただき誠にありがとうございます。 
+ もっと詳しくお聞かせいただけますか? メールでご意見をお聞かせください。 
+ メール 
+
+ 도움이 되었습니까? 
+
+ 예
+ 
+ x 
+ 수고하셨습니다. 
+ 피드백을 위해 시간 내 주셔서 감사합니다. 
+
+ 아니오
+ 
+ x 
+ 죄송합니다. 
+ 도움이 되지 않은 이유는 무엇입니까? (해당되는 모든 사항 선택) 
+
+ 찾는 내용이 없습니다. 
+
+ 지침이 혼동되거나 불분명합니다. 
+
+ 지침이 효과가 없습니다. 
+
+ Thanks for your feedback. 
+ Want to tell us more? Send us an email to leave your feedback. 
+ Email us 
+
+ 您觉得这篇文章有用吗？ 
+
+ 是
+ 
+ x 
+ 好极了！ 
+ 感谢您抽出时间给我们提供一些反馈。 
+
+ 否
+ 
+ x 
+ 我们对此感到抱歉 
+ 为什么您觉得没什么用？ （选中所有适用项） 
+
+ 无法找到我需要的内容 
+
+ 说明含混或者不明确 
+
+ 说明没有用 
+
+ 感谢您的反馈。 
+ 希望告诉我们更多信息吗？ 请发送电子邮件给我们，留下您的反馈。 
+ 给我们发送电子邮件 
+
+ Products 
+ What's New 
+ 
+ HyperIntelligence 
+ 
+ Workstation 
+ 
+ Cloud Platform 
+
+ Interact 
+ Documentation Feedback 
+ 
+ Idea Exchange 
+ 
+ Community Discussions 
+
+ Resources 
+ Learning Center 
+ 
+ Platform Certifications 
+ 
+ Resource Library 
+ 
+ Technical Support 
+
+ Company 
+ Investor Relations 
+ 
+ Careers 
+ 
+ Contact Strategy 
+
+ Copyright © 2026 MicroStrategy Incorporated. All Rights Reserved. 
+
+ Legal Policies | 
+ 
+ Privacy Policy | 
+ 
+ Terms of Use | 
+ 
+ Ethics Line

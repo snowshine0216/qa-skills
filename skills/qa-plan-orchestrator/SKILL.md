@@ -175,31 +175,49 @@ See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
 for the full marker/flow detail (tiered access, login-wall predicates, capture
 sequence, and the `--refine` leg).
 
-## Routing gate (G4)
+## Feature decision gate (ask-once; ADR 0025, supersedes ADR 0014's routing tiers)
 
-Phase 2.5 gates the coverage-spine resolver dispatch behind a parity-signal
-check — no feature ever gets routed as a silent, unverified guess when the
-evidence hints it is actually a parity-port of a legacy surface. One of two
-outcomes follows, both visible — **there is no silent misroute**:
+Phase 2.5 gates the coverage-spine resolver dispatch behind a **feature decision**
+— two persisted fields, `feature_type` (descriptive: `parity-port | enhancement |
+net-new`) and `capability_applicability` (the sole behavioral gate: `required |
+not-applicable | unconfirmed`). There is **no inference of any kind**: the
+decision comes only from the operator declaration channel (`--feature-type
+"<declaration>"` / `FQPO_FEATURE_TYPE`) or the feature's persisted per-feature
+shard at `references/parity-map/<KEY>.json`. The old evidence-reliability tiers
+(T0 confirmed / T1 seeded / T2 typed-link / T3 keyword-guess) and the
+keyword/parity-signal heuristic that used to gate a T3 guess are gone — both
+were inference, and inference is exactly what this model deleted.
 
-- **Routing confirmed (T0/T1/T2)**, or **no parity signal in the evidence** —
-  Phase 2.5 proceeds to dispatch the spine resolver normally.
-- **Routing is an unconfirmed T3 guess AND parity signals** (`parity`, `port`,
-  `replicat*`, `developer`, `workstation`, `old-web`, `legacy`) **appear in the
-  feature evidence** — the run halts with `HALT_ROUTING_UNCONFIRMED` (exit code
-  **5**, distinct from exit 3's `HALT_UX_PREFLIGHT` and exit 4's parse-lint
-  halt) and prints remediation: re-run with `--feature-type "parity of
-  <surface>"` (or export `FQPO_FEATURE_TYPE`), then re-run with `--resume`. The
-  operator's answer is persisted to `references/parity-map.json` at finalize,
-  so a given feature is asked **at most once ever** — the next run finds a T1
-  entry and never halts again.
+- **A complete decided answer exists** (declaration or shard) — Phase 2.5
+  proceeds to dispatch the spine resolver normally, with the decision named
+  explicitly in its prompt.
+- **No complete decided answer exists** — the run halts with
+  `HALT_ROUTING_UNCONFIRMED` (exit code **5**, distinct from exit 3's
+  `HALT_UX_PREFLIGHT` and exit 4's parse-lint halt), naming the specific missing
+  fields, and prints remediation: re-run with `--feature-type "<declaration>"`
+  (or export `FQPO_FEATURE_TYPE`), then re-run with `--resume`. Accepted
+  declaration forms: `"parity of <surface>"`, `"parity-port[: <surface>]"`,
+  `"enhancement"`, `"net-new"`, `"new feature"`, or the canonical
+  `feature_type=<type> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`.
+  A `required` decision needs a non-empty `legacy_reference` (or an already-usable
+  mapped capability article); declare `capability_applicability=not-applicable`
+  to explicitly disprove the need for legacy research. Only a **complete, valid**
+  answer is ever persisted — to `references/parity-map/<KEY>.json` — and it is
+  asked **at most once ever**: the next run of the same feature key auto-decides
+  from that shard and never halts again.
+
+**Accepted operational cost:** with no inference and `enhancement → required` by
+default, the **first run of every un-mapped feature halts** (near-100% first-run
+halt rate). This is deliberate — see ADR 0025 §1. Ask-once amortizes it to one
+declaration per feature, ever.
 
 `--refine` re-entry into an **already-finalized** plan (`task.return_to_phase
-=== 'phase2_5'` bypassing the phase-completeness short-circuit) is the one
-exception: hard-halting a plan that is already done elsewhere in the pipeline
-would be disruptive, so the gate degrades to a loud `console.warn` instead of
-`process.exit(5)` in that case only. A fresh (never-finalized) run always
-halts as above.
+=== 'phase2_5'` bypassing the phase-completeness short-circuit) may self-heal
+from a **complete, valid** task-preserved answer and nothing else; an
+undecided or incomplete legacy answer retains the prior spine and halts exactly
+as a fresh run would (there is no finalized-refine bypass — ADR 0025, revision
+10). A fresh (never-finalized) run always halts as above on an undecided
+feature.
 
 ## Wiki Knowledge Integration (bidirectional)
 
