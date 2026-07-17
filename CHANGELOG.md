@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.15.34.5] - 2026-07-17
+
+### Fixed
+- **`qa-browser-test` Stage-6 task template taught a `mark-check` path that could not resolve.** The emitted command used the *skill-relative* `scripts/lib/markCheckCli.mjs` while interpolating an *absolute* runDir beside it, and the task never tells the executor which directory to stand in — so every executor working from the repo root (where they actually run) got `MODULE_NOT_FOUND`, exit 1. This is the same class as the v0.15.34.4 `--evidence` defect: a documented invocation that cannot succeed, silently losing the verdict whenever the command is piped. Three independent scenario executors on the live BCIN-8337 run hit it and reported it. The path is now absolute, so the working directory cannot matter. `coverageContractE2E.test.mjs` resolves the emitted script token the way a shell would and asserts it exists on disk (red-green verified).
+- **`qa-browser-test` Stage-6 task template never stamped the dispatch generation.** `markCheckCli` defaults `--generation` to 1 and the template omitted the flag, so an executor copying it verbatim on a redispatch (generation 2+) under-stamps to 1 — and the journal's `STALE_GENERATION` guard rejects any event below the journal max with exit 4, silently, whenever piped. Observed live: 12 of 14 units in the BCIN-8337 run committed at generation 1 despite the run being at generation 2. The dispatch generation is now threaded from `runStage.buildEntry` through `buildScenarioPrompt` into the emitted command, and pinned by an E2E assertion.
+
 ## [0.15.34.4] - 2026-07-17
 
 ### Fixed
