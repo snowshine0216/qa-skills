@@ -105,10 +105,18 @@ their identity:
   verified together in the same dispatch — the orchestrator journals each `check_id`
   separately and a merged report loses per-check evidence.
 - **Mechanism:** for each check outcome, run `node scripts/lib/markCheckCli.mjs mark-check
-  <runDir> <unitId> <check_id> --status pass|fail|blocked [--evidence '<json>']` from
+  <runDir> <unitId> <check_id> --status pass|fail|blocked --evidence '<json-or-prose>'` from
   `skills/qa-browser-test/`. This is the only supported way to report a check outcome — it
   appends to the check journal that `deriveCheckResults` later reads to build
   `check_results[]`.
+- **`--evidence` is REQUIRED for every terminal status** (`pass`, `fail`, `blocked`) — the
+  journal refuses to record the transition without it and the command exits 3. Pass the
+  observation the verdict rests on, either as a JSON object
+  (`--evidence '{"observed":"Books $2,640,094 before Music $3,893,367","cells":["2640094","3893367"]}'`)
+  or as prose (`--evidence 'sorted ascending: Books, Music, Movies, Electronics'`).
+- **Run `mark-check` UNPIPED.** Piping it (`| tail`, `> /dev/null`) hides a non-zero exit, so
+  a rejected verdict is lost silently and the unit degrades to `partial` for a check you
+  actually evaluated. Read the `[mark-check] committed ...` line before moving on.
 - Every check outcome you report MUST include its exact `check_id`, copied verbatim from
   the manifest/`test_progress.md` — never invented, renumbered, or inferred.
 - An **unsupported execution unit** (`kind: unsupported`, listed under `## Unsupported
