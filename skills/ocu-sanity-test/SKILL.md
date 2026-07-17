@@ -20,6 +20,11 @@ Before running, confirm these are set (skill-local `.env` or exported):
 - **Primary account (Parts 1-3):** `OCU_USER`, `OCU_PASSWORD` (`OCU_PASSWORD` not needed in `oidc` mode)
 - **Mobile account (Part 4):** `OCU_MOBILE_USER`, `OCU_MOBILE_PASSWORD` (Mobile Server uses HTTP
   Basic auth, not OIDC, so these are always required when Part 4 runs)
+- **Passwordless accounts:** an empty `OCU_PASSWORD`/`OCU_MOBILE_PASSWORD` fails preflight — a blank
+  value reads as "not filled in". If the account genuinely has none (e.g. a stock `administrator`),
+  set `OCU_ALLOW_EMPTY_PASSWORD=1` to declare that deliberately.
+- **Self-signed certs:** labs hosts (e.g. `*.labs.microstrategy.com`) serve an untrusted cert and
+  Chrome blocks the Library behind an interstitial. Set `AGENT_BROWSER_IGNORE_HTTPS_ERRORS=1`.
 - **Optional flag:** `CATCH_ERROR_DETECT=1` or `--CatchErrorDetect` appends P5
   `UnpublishCubeError`, requires `OCU_P5_DASHBOARD_URL` or `--p5-dashboard-url`, and reports
   intake detection for P1/P2/P5. P1/P2 are informational; P5 must capture

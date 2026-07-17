@@ -9,6 +9,9 @@ failure (classify script-bug vs product-issue; self-heal selector drift).
      `OCU_USER`/`OCU_PASSWORD`; `oidc` opens a headed browser for the operator to complete the
      identity-provider login by hand (no `OCU_PASSWORD` needed). Mobile Server (Part 4) always
      uses `OCU_MOBILE_USER`/`OCU_MOBILE_PASSWORD` regardless of mode.
+   - A blank password fails preflight — an empty value reads as "not filled in". If the account
+     genuinely has none (e.g. a stock `administrator`), set `OCU_ALLOW_EMPTY_PASSWORD=1` to say so
+     deliberately.
 2. Ensure `agent-browser` is on PATH and `strategy-test` knowledge is available.
 
 ## Run
@@ -22,6 +25,8 @@ For the tec-l-1265449 validation environment, use:
 - `LIBRARY_URL=https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app`
 - `OCU_USER=aexpm`
 - `OCU_WEB_PROJECT=Platform Analysis` (the live picker displays this as `Platform Analytics`)
+- `AGENT_BROWSER_IGNORE_HTTPS_ERRORS=1` — labs hosts serve a self-signed cert, and Chrome
+  otherwise blocks the Library behind an interstitial before the first step can run.
 - keep passwords in the local gitignored `.env`, not in committed files.
 
 Created Library dashboard/report objects are saved under `My Reports`.

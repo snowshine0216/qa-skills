@@ -4,6 +4,17 @@ export const REQUIRED = {
   mobile: ['OCU_MOBILE_USER', 'OCU_MOBILE_PASSWORD'],
 }
 
+// An empty password is ambiguous: it is either an account that genuinely has none (a stock
+// `administrator`) or a `.env` copied from `.env.example` — which ships a blank `OCU_PASSWORD=` that
+// run.sh's `set -a` exports as '' — and never filled in. The two are indistinguishable by value, so
+// the caller declares intent with OCU_ALLOW_EMPTY_PASSWORD. Without it '' stays a preflight error,
+// which keeps a config slip from surfacing 60s later as a rejected login.
+function isPasswordProvided(env, key, allowEmpty) {
+  const value = env[key]
+  if (value === undefined || value === null) return false
+  return value !== '' || allowEmpty
+}
+
 function boolFlag(value) {
   return ['1', 'true', 'yes', 'on'].includes(String(value ?? '').toLowerCase())
 }
@@ -35,10 +46,11 @@ export function validateConfig(env, opts = {}) {
   if (!env.OCU_USER) missing.push('OCU_USER')
   // authMode only governs the browser login (Library + BI Web). Mobile Server (Part 4) is a REST
   // admin check using HTTP Basic auth — not OIDC — so its credentials are always required when it runs.
-  if (authMode === 'form' && !env.OCU_PASSWORD) missing.push('OCU_PASSWORD')
+  const allowEmptyPassword = boolFlag(env.OCU_ALLOW_EMPTY_PASSWORD)
+  if (authMode === 'form' && !isPasswordProvided(env, 'OCU_PASSWORD', allowEmptyPassword)) missing.push('OCU_PASSWORD')
   if (runsMobile) {
     if (!env.OCU_MOBILE_USER) missing.push('OCU_MOBILE_USER')
-    if (!env.OCU_MOBILE_PASSWORD) missing.push('OCU_MOBILE_PASSWORD')
+    if (!isPasswordProvided(env, 'OCU_MOBILE_PASSWORD', allowEmptyPassword)) missing.push('OCU_MOBILE_PASSWORD')
   }
   if (catchErrorDetect && !env.OCU_P5_DASHBOARD_URL) missing.push('OCU_P5_DASHBOARD_URL')
   if (missing.length > 0) {
@@ -47,7 +59,9 @@ export function validateConfig(env, opts = {}) {
         `Provide before each run:\n` +
         `- URLs: LIBRARY_URL, WEB_URL, MOBILE_URL\n` +
         `- Primary account (Parts 1-3): OCU_USER, OCU_PASSWORD\n` +
-        `- Mobile account (Part 4): OCU_MOBILE_USER, OCU_MOBILE_PASSWORD`,
+        `- Mobile account (Part 4): OCU_MOBILE_USER, OCU_MOBILE_PASSWORD\n` +
+        `An account with no password must set OCU_ALLOW_EMPTY_PASSWORD=1 — an empty value is ` +
+        `otherwise treated as not filled in.`,
     )
   }
   return {

@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs'
+import { rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { evalValue } from './domHelpers.mjs'
 // Export a dashboard to Excel/PDF and capture the download. On this env (consumption view) the flow
@@ -34,12 +34,18 @@ export async function verifyExport(args, ctx) {
 
   // 1. ensure the Share menu is OPEN with the export item visible. A previous export (back-to-back
   //    Excel->PDF) can leave the Share menu open, and a blind Share-icon click would TOGGLE it shut —
-  //    so only click Share when the item isn't already visible, and poll until it shows.
+  //    so only click Share when the item isn't already visible.
+  //    The menu's export section is populated asynchronously and can be slow (live on 10.23.39.109 it
+  //    renders an "Exporting ... / Loading..." placeholder for ~10s first). Click Share exactly ONCE
+  //    and then poll: re-clicking to "retry" toggles the menu shut and restarts that load, so the
+  //    retry is what prevents the item from ever appearing.
   let menuOpen = evalValue(ctx, menuItemVisibleExpr(args.menu)) === true
-  for (let i = 0; i < 6 && !menuOpen; i++) {
-    run(['click', SHARE_ICON])
-    run(['wait', '700'])
-    menuOpen = evalValue(ctx, menuItemVisibleExpr(args.menu)) === true
+  if (!menuOpen) {
+    if (run(['click', SHARE_ICON]).status !== 0) return { status: 'fail', actual: 'Share icon not found' }
+    for (let i = 0; i < 30 && !menuOpen; i++) {
+      run(['wait', '1000'])
+      menuOpen = evalValue(ctx, menuItemVisibleExpr(args.menu)) === true
+    }
   }
   if (!menuOpen) return { status: 'fail', actual: `Share menu did not open (item "${args.menu}" not visible)` }
 
@@ -48,8 +54,12 @@ export async function verifyExport(args, ctx) {
 
   // 3. wait for the dialog's Export button, then click it AND capture the triggered download.
   if (run(['wait', EXPORT_BTN]).status !== 0) return { status: 'fail', actual: 'Export settings dialog did not appear' }
-  const name = `p1-${args.format}.${args.format}`
+  // Name the file per part: every part shares one downloadDir, so a fixed name let part2's export
+  // land on part1's file. Clear any stale `dest` first (--resume reuses runDir) — otherwise a broken
+  // export whose CLI still exits 0 statSyncs the leftover bytes and reports a PASS.
+  const name = `${ctx.part}-${args.format}.${args.format}`
   const dest = join(ctx.downloadDir, name)
+  rmSync(dest, { force: true })
   const dl = run(['download', EXPORT_BTN, dest])
   if (dl.status !== 0) return { status: 'fail', actual: `download failed: ${dl.stderr || dl.stdout}` }
 

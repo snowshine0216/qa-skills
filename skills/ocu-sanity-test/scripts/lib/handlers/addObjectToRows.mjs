@@ -42,39 +42,39 @@ function dblClickRowExpr(ariaLabel) {
     return 'not-found';})()`
 }
 
-// Scope the ALL OBJECTS panel to `typeLabel` ("Attributes" | "Metrics") so the search that follows is
-// restricted to that object type. Returns { status } like a handler.
-async function scopeToType(ctx, run, typeLabel, shortcut) {
-  if (evalValue(ctx, HAS_TYPE_SELECT) === true) {
-    if (evalValue(ctx, TYPE_SELECTED) === typeLabel) return { status: 'ok' }
-    if (run(['click', `${TYPE_SELECT} .ant-select-selector`]).status !== 0) {
-      return { status: 'fail', actual: 'object-type dropdown not found' }
-    }
-    let open = false
-    for (let i = 0; i < 8 && !open; i++) {
-      open = evalValue(ctx, DROPDOWN_OPEN) === true
-      if (!open) run(['wait', '300'])
-    }
-    if (!open) return { status: 'fail', actual: 'object-type dropdown did not open' }
-    // Tree nodes can populate a beat after the dropdown container opens — retry, don't single-shot.
-    let r = null
-    for (let i = 0; i < 8 && r !== 'ok'; i++) {
-      r = evalValue(ctx, clickTypeNodeExpr(typeLabel))
-      if (r !== 'ok') run(['wait', '300'])
-    }
-    if (r !== 'ok') return { status: 'fail', actual: `object-type "${typeLabel}" not selectable (${r})` }
-    let ok = false
-    for (let i = 0; i < 8 && !ok; i++) {
-      ok = evalValue(ctx, TYPE_SELECTED) === typeLabel
-      if (!ok) run(['wait', '300'])
-    }
-    if (!ok) return { status: 'fail', actual: `object type did not switch to "${typeLabel}"` }
-    run(['wait', '800'])
-    return { status: 'ok' }
+// Scope via the ALL OBJECTS type tree-select. Returns { status } like a handler; a 'fail' here is not
+// fatal — scopeToType treats it as "this select isn't the type picker" and tries the shortcut tile.
+async function scopeViaTypeSelect(ctx, run, typeLabel) {
+  if (evalValue(ctx, TYPE_SELECTED) === typeLabel) return { status: 'ok' }
+  if (run(['click', `${TYPE_SELECT} .ant-select-selector`]).status !== 0) {
+    return { status: 'fail', actual: 'object-type dropdown not found' }
   }
+  let open = false
+  for (let i = 0; i < 8 && !open; i++) {
+    open = evalValue(ctx, DROPDOWN_OPEN) === true
+    if (!open) run(['wait', '300'])
+  }
+  if (!open) return { status: 'fail', actual: 'object-type dropdown did not open' }
+  // Tree nodes can populate a beat after the dropdown container opens — retry, don't single-shot.
+  let r = null
+  for (let i = 0; i < 8 && r !== 'ok'; i++) {
+    r = evalValue(ctx, clickTypeNodeExpr(typeLabel))
+    if (r !== 'ok') run(['wait', '300'])
+  }
+  if (r !== 'ok') return { status: 'fail', actual: `object-type "${typeLabel}" not selectable (${r})` }
+  let ok = false
+  for (let i = 0; i < 8 && !ok; i++) {
+    ok = evalValue(ctx, TYPE_SELECTED) === typeLabel
+    if (!ok) run(['wait', '300'])
+  }
+  if (!ok) return { status: 'fail', actual: `object type did not switch to "${typeLabel}"` }
+  run(['wait', '800'])
+  return { status: 'ok' }
+}
 
-  // Fallback: the "Shortcut, <type>." tile exists only at the panel ROOT. If the panel is already
-  // scoped, skip the click — search works at any level.
+// Scope via the "Shortcut, <type>." tile, which exists only at the panel ROOT. If the panel is
+// already scoped, skip the click — search works at any level.
+async function scopeViaShortcut(ctx, run, shortcut) {
   const atRoot = evalValue(ctx, `[...document.querySelectorAll('[role=button],button')].some(e=>(e.getAttribute('aria-label')||'')===${JSON.stringify(shortcut)})`)
   if (atRoot === true) {
     if (run(['find', 'role', 'button', 'click', '--name', shortcut]).status !== 0) {
@@ -85,6 +85,29 @@ async function scopeToType(ctx, run, typeLabel, shortcut) {
   return { status: 'ok' }
 }
 
+// Scope the ALL OBJECTS panel to `typeLabel` ("Attributes" | "Metrics") so the search that follows is
+// restricted to that object type. TYPE_SELECT is not always the object-type picker: on some builds
+// (live: 10.23.39.109) the panel's only `.ant-select.ant-tree-select.tree-select-style` is the FOLDER
+// picker, whose dropdown never offers an Attributes/Metrics node. Matching the selector is therefore
+// not proof of the right control — try it, and on failure fall through to the shortcut tile rather
+// than giving up while a working path is still on screen.
+async function scopeToType(ctx, run, typeLabel, shortcut) {
+  let diag = null
+  if (evalValue(ctx, HAS_TYPE_SELECT) === true) {
+    const viaSelect = await scopeViaTypeSelect(ctx, run, typeLabel)
+    if (viaSelect.status === 'ok') return viaSelect
+    // Carry WHY the type-select path failed. If the product regresses (the dropdown stops opening,
+    // say), that reason IS the finding — while the fall-through would otherwise bury it and report
+    // only the downstream "row not found".
+    diag = viaSelect.actual
+    // Dismiss the abandoned dropdown — left open it overlays the panel and swallows later clicks.
+    run(['press', 'Escape'])
+    run(['wait', '300'])
+  }
+  const viaShortcut = await scopeViaShortcut(ctx, run, shortcut)
+  return diag ? { ...viaShortcut, diag } : viaShortcut
+}
+
 export async function addObjectToRows(args, ctx) {
   const run = (a) => ctx.runCommand(a.map(String), { cwd: ctx.runDir })
   const kind = args.kind ?? 'Attribute' // "Attribute" | "Metric"
@@ -92,7 +115,8 @@ export async function addObjectToRows(args, ctx) {
   const shortcut = kind === 'Metric' ? 'Shortcut, Metrics.' : 'Shortcut, Attributes.'
 
   const scoped = await scopeToType(ctx, run, typeLabel, shortcut)
-  if (scoped.status !== 'ok') return scoped
+  const withDiag = (actual) => (scoped.diag ? `${actual}; type-select path: ${scoped.diag}` : actual)
+  if (scoped.status !== 'ok') return { ...scoped, actual: withDiag(scoped.actual) }
 
   if (run(['fill', SEARCH_INPUT, args.field]).status !== 0) return { status: 'fail', actual: 'panel search input not found' }
   run(['press', 'Enter'])
@@ -108,7 +132,7 @@ export async function addObjectToRows(args, ctx) {
     if (i === 8) { run(['fill', SEARCH_INPUT, args.field]); run(['press', 'Enter']) }
     run(['wait', '1000'])
   }
-  if (res !== 'ok') return { status: 'fail', actual: `add "${aria}" via dblclick failed (${res})` }
+  if (res !== 'ok') return { status: 'fail', actual: withDiag(`add "${aria}" via dblclick failed (${res})`) }
   run(['wait', '1500'])
   return { status: 'ok' }
 }

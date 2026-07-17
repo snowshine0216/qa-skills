@@ -74,6 +74,52 @@ describe('validateConfig auth mode', () => {
     expect(c.primary.user).toBe('u1')
   })
 
+  it('accepts an empty OCU_PASSWORD when the run opts in (admin accounts with no password)', () => {
+    const c = validateConfig({ ...full, OCU_PASSWORD: '', OCU_ALLOW_EMPTY_PASSWORD: '1' })
+    expect(c.authMode).toBe('form')
+    expect(c.primary).toEqual({ user: 'u1', password: '' })
+  })
+
+  it('accepts an empty OCU_MOBILE_PASSWORD when the run opts in and part4 runs', () => {
+    const c = validateConfig({ ...full, OCU_MOBILE_PASSWORD: '', OCU_ALLOW_EMPTY_PASSWORD: '1' })
+    expect(c.mobile).toEqual({ user: 'u2', password: '' })
+  })
+
+  it('rejects an empty OCU_PASSWORD without the opt-in (the forgot-to-fill-in .env case)', () => {
+    // `.env.example` ships a blank `OCU_PASSWORD=` and run.sh exports it as ''. Without the opt-in
+    // that must stay a preflight error — otherwise a copied-but-unfilled .env launches a browser and
+    // fails ~60s later looking like a rejected login.
+    expect(() => validateConfig({ ...full, OCU_PASSWORD: '' })).toThrow(/OCU_PASSWORD/)
+  })
+
+  it('rejects an empty OCU_MOBILE_PASSWORD without the opt-in when part4 runs', () => {
+    expect(() => validateConfig({ ...full, OCU_MOBILE_PASSWORD: '' })).toThrow(/OCU_MOBILE_PASSWORD/)
+  })
+
+  it('names the opt-in flag in the error so the fix is discoverable', () => {
+    expect(() => validateConfig({ ...full, OCU_PASSWORD: '' })).toThrow(/OCU_ALLOW_EMPTY_PASSWORD/)
+  })
+
+  it('still rejects a null OCU_PASSWORD even with the opt-in (absent is not empty)', () => {
+    expect(() => validateConfig({ ...full, OCU_PASSWORD: null, OCU_ALLOW_EMPTY_PASSWORD: '1' })).toThrow(/OCU_PASSWORD/)
+  })
+
+  it('still rejects a null OCU_MOBILE_PASSWORD when part4 runs', () => {
+    expect(() => validateConfig({ ...full, OCU_MOBILE_PASSWORD: null })).toThrow(/OCU_MOBILE_PASSWORD/)
+  })
+
+  it('accepts both passwords empty on a full form-mode run when opted in', () => {
+    // The stock `administrator` account on a fresh env — the case the opt-in exists to serve.
+    const c = validateConfig({ ...full, OCU_PASSWORD: '', OCU_MOBILE_PASSWORD: '', OCU_ALLOW_EMPTY_PASSWORD: '1' })
+    expect(c.primary.password).toBe('')
+    expect(c.mobile.password).toBe('')
+  })
+
+  it('does not let the opt-in conjure a password that was never set', () => {
+    const { OCU_PASSWORD, ...noPass } = full
+    expect(() => validateConfig({ ...noPass, OCU_ALLOW_EMPTY_PASSWORD: '1' })).toThrow(/OCU_PASSWORD/)
+  })
+
   it('still requires OCU_USER in oidc mode', () => {
     const { OCU_PASSWORD, OCU_USER, ...rest } = full
     expect(() => validateConfig({ ...rest, OCU_AUTH_MODE: 'oidc' })).toThrow(/OCU_USER/)
