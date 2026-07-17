@@ -510,6 +510,15 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
     expect(prompt).not.toContain('No predefined steps.')
     expect(prompt).toContain('coverage-contract v2')
     expect(prompt).toContain('markCheckCli.mjs mark-check')
+
+    // The emitted mark-check contract must carry --evidence. checkJournal rejects any
+    // TERMINAL status with empty evidence (EVIDENCE_REQUIRED, exit 3), so a bare
+    // `--status pass|fail|blocked` invocation can never record a verdict. Executors pipe
+    // the output, which masks exit 3 — the verdict is then silently lost and the unit
+    // aggregates to `partial` for a check it actually evaluated. Assert the taught command
+    // is one that can succeed.
+    const markCheckLine = prompt.split('\n').find((l) => l.includes('markCheckCli.mjs mark-check'))
+    expect(markCheckLine).toContain('--evidence')
     const dispatchedUnitId = dispatchedRequest.scenario_id ?? dispatchedRequest.openclaw?.env?.QA_BROWSER_UNIT_ID
     const dispatchedUnitChecks = manifest.checks.filter((c) => c.unit_id === dispatchedUnitId)
     expect(dispatchedUnitChecks.length).toBeGreaterThan(0)
