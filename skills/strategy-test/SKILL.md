@@ -161,6 +161,7 @@ strategy-test owns its own evolution loop. Findings are captured here — not in
 - `domain-skills/library/list-view-multiselect.md` — list view multiselect
 - `domain-skills/library/notification-aria.md` — notification aria
 - `domain-skills/library/home-list-context-menu.md` — home list context menu
+- `domain-skills/library/advanced-sort.md` — advanced sort
 
 ### Entry check (every session)
 

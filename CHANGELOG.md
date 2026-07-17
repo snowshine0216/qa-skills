@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.15.37.1] - 2026-07-17
+
+### Added
+- **`skills/strategy-test/domain-skills/library/advanced-sort.md` — the first Advanced Sort documentation in strategy-test.** The editor was documented nowhere (zero grep hits), so every BCIN-8337 lane re-derived it and several produced wrong verdicts doing so. Captured by the qa-browser-test run and promoted by the `write-meta` findings sync. Two facts carry it:
+  - **Dashboard Advanced Sort state persists server-side per user with NO save.** Apply a sort, reload, and the order survives byte-for-byte with the modal re-showing the rule; a rule *deletion* persists identically; and a header quick-sort is not ephemeral either — it writes into Advanced Sort slot 1, so both surfaces share one persisted sort model. Concurrent sessions running as the same user therefore silently rebaseline each other's grids: **arrival row order is never a baseline, and "do not save" is necessary but not sufficient.** The method that survives it is a within-lane differential — reset to the true default (delete all rules + OK), sort DESCENDING first (the default is usually already ascending, so an ascending-only test is a no-op oracle that cannot tell a working sort from a dead pipeline), then require an exact reversal. Corroborated across four independent sessions: one arrived to a saved rule on the `col - top` page and a later one found the slots empty, because a sibling had deleted it and the deletion persisted — so the saved sort is per-user mutable server-side state, **not a shipped property of the page**.
+  - **On a metric-on-top crosstab the metric group-cell menu offers Advanced Sort but no quick-sort entries**, and the leaf `.ag-header-cell` beneath it is the *attribute* element — right-clicking the leaf returns a menu with no Advanced Sort at all, which mimics the multi-columnset suppression signature and reads as a false product gap. Coherent product behaviour (a non-innermost metric header spans multiple leaf columns, so per-column quick-sort is meaningless), not a defect — but any quick-sort scenario must pin a metric-innermost page or it reports a false `UI_CONTROL_ABSENT`.
+- **`selector-catalog.md`** gains the paired selector notes (`col-id` is not page-unique — scope by vizKey via `[id*="<vizKey>"]`, never by `.ag-root` index).
+- **`drafts/inbox.md`** carries the read-only dashboard recon as a **draft for review, not promoted**: the DocModel `gsi` structural oracle (`model.templateInterface.data.gsi[]` — per-grid rows/cols/pages/mx, template-unit order preserved), the `document.title` page gate, and the Advanced Sort suppression signature reproduced with a control.
+
 ## [0.15.37.0] - 2026-07-17
 
 ### Changed

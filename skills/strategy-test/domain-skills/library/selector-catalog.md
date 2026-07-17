@@ -164,3 +164,14 @@ These are **product limits**, not tool problems — fixtures needing them must r
 ```
 
 Evidence: On R02_Big Amount of Filters, the resize handle (.mstrd-FilterSummaryPanel-resizeHandle) is NOT rendered until the filter summary panel is PINNED. Workflow: click .mstrd-FilterSummaryBar-viewAll to expand the panel; the pin button (.mstrd-FilterSummaryPanel-pinButton, aria-label 'Pin', aria-pressed false) appears in the expanded panel; clicking it flips to aria-label 'Unpin', aria-pressed true, and only then does the resize handle appear.
+## On a row-axis metric grid, the quick-sort / Advanced Sort menu entries hang off the metric NAME cell (col-id=1), NOT the metric VALUE cell (col-id=2) - right-clicking the value cell gives Drill/Number Format/Copy Cell only and yields a false UI_CONTROL_ABSENT for sort.
+
+```text
+// Row-axis metric grid: right-click the metric NAME cell, not the value cell.
+playwright-cli click '.ag-row[row-id="5"] .ag-cell[col-id="1"]' right   // -> sort block appears
+// value cell '.ag-cell[col-id="2"]' right-click -> NO sort entries in DOM at all
+// sort entries are icon-only (empty innerText) -> select by CLASS:
+document.querySelectorAll('[class*=mnu--xtab-sort-asc],[class*=mnu--xtab-sort-desc]')
+```
+
+Evidence: Fixture RPT_RowMetricAllDataTypes (metrics on the ROW axis), Library report authoring editor, grid = .ag-root[1] (index 0 is the ALL OBJECTS panel). Right-click on the metric VALUE cell '.ag-row[row-id="5"] .ag-cell[col-id="2"]' (7/17/26) yielded a menu with ONLY mnu--xtab-drill, mnu--xtab-cp-cell, mnu--xtab-cp-cell-header and Number Format - querying [class*=mnu--xtab-sort-asc], [class*=mnu--xtab-sort-desc], [class*=sort-within], [class*=adv-sort] returned EMPTY ARRAYS (absent from the DOM entirely, not merely hidden). Right-click on the metric NAME cell in the same row '.ag-row[row-id="5"] .ag-cell[col-id="1"]' (BCIN8337_Date) surfaced the full sort block: mnu--xtab-sort-asc (h:26, enabled), mnu--xtab-sort-desc (h:26, enabled), mnu--xtab-sort-all 'Sort All Values (Default)', mnu--xtab-sort-within 'Sort Within', mnu--xtab-sort-adv 'Advanced Sort ...'.

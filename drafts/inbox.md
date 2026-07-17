@@ -383,3 +383,65 @@ any repair must be surgical, never `git checkout`. A run-scoped staging file plu
 `reused_from_object_name` (they're already inventoried under their real name) or record them under the REAL name+folder;
 never record `environment`/`user` fixture slots; don't touch `last_scanned_at` unless a scan ran; and validate
 `object_id` against `^[0-9A-F]{32}$` before writing (a one-line guard would have caught all 29).
+
+---
+
+## Dossier grid structure has a cheap DocModel oracle (`gsi`) — no clicking, no REST
+
+_Captured 2026-07-17 during BCIN-8337 dashboard fixture recon (read-only lane `qa-BCIN-8337-rc`)._
+
+Recon of "which page has which grid shape" does **not** need per-page clicking. The Library dossier
+DocModel exposes the full template structure in-page (object access only — **no `fetch`/REST**, so it
+stays inside the `strategy-test` non-negotiable):
+
+```js
+// doc model = the mstrmojo.all entry whose .model has a .toc
+//   model.toc                -> [{key, name, pages:[{key, name, link}]}]  = authoritative chapter/page list w/ REAL keys
+//   model.defn.layouts[]     -> one per chapter; `loaded:false` until that chapter is visited (lazy)
+//   model.datasets           -> {att, mx} with t/st/um per object
+// per-grid structure (the money shot):
+//   <vizModel>.templateInterface.data.gsi[]
+//     = { k(vizKey), datasetId, rows[], cols[], pages[], mx[], subtotals{}, sorts[] }
+// viz models are the mstrmojo.all entries that have a `.gridData`
+```
+
+Facts worth keeping:
+- **`gsi.rows` / `gsi.cols` preserve template unit ORDER** → this is what encodes metric
+  position top/middle/bottom. Order is *not* normalised (`Metrics` shows up first / last / middle
+  across pages), so it is trustworthy — but corroborate on `.ag-cell` before asserting.
+- The `Metrics` placeholder unit is `{did:"-1", t:4, n:"Metrics"}` — **exclude it when counting
+  attributes**. Attribute units are `t=12`; `st=3072` = plain attribute.
+- Metric `st=1024` = plain metric; `um:true` appears to mark a **derived** metric; `st=1031` seen on
+  the auto `Row Count - <dataset>.xls`. `onf`/`nf` is **number FORMAT, not data type** — `nfs:"0"`
+  vs `nfs:"#,##0.00"` only *hints* Integer vs Double; confirm on rendered cells.
+- Subtotals applied-state = `gsi.subtotals.unitSubtotals/axisSubtotals/customSubtotals` non-empty
+  (`availableSubtotals` is just the catalogue — 11–13 entries even when nothing is applied).
+- Outline mode is a viz-model flag: `isOutlineMode` / `isOutlineStandardMode` /
+  `isOutlineCompactMode` / `isTableViewMode` / `isMultiRowSetsMode`.
+- Page-by units = `gsi.pages`; the `PageByPanelStack` node is `width:0, empty:true` when unused.
+
+**`document.title` is a free residue gate.** In Library it is
+`"<dashboard> | <chapter> | <page>"` — poll it after every `goto` and only extract once it matches
+the intended page. This is cheaper and stricter than re-reading `location.href` (which goes green
+the instant the URL changes, before the new page renders) and it caught nothing-but-truth across 18
+navigations. Pair it with `domNode.offsetHeight > 0` to skip the persisted `offsetHeight:0` grids.
+
+**Multi-row-set / multi-column-set = one `.ag-root` but MULTIPLE `gsi` entries.** That mismatch
+(`agRoots:1` vs `visGrids:2`) is the structural signature of the grid shape that **suppresses
+Advanced Sort** — verified with a control: `K53--K46` (1 gsi) has `Advanced Sort ...` in the
+metric-header context menu, the `Column set` page (2 gsi in one viz) does not.
+
+**Advanced Sort does NOT require `/edit`.** The modal `.mstrmojo-AdvancedSortEditorReact` opens from
+the metric-header right-click menu in plain **view** mode. It exposes 3 sort-key slots, `Rows`/`Columns`
+tabs, and a single `Sort metrics hierarchically` checkbox (default unchecked). Opening + `Cancel` is
+safe for read-only recon (verified `modalGone:true, menusOpen:0` afterwards).
+
+Metric-header context menu, full enumeration (11.6.0700, Library dossier):
+`Sort All Values (Default)`, `Sort Within`, `Sort Within an Attribute`, `Advanced Sort ...`,
+`Freeze Up to This Column`, `Pin Column`, `Hide Column`, `Show Totals`, `Replace With`.
+**There is no Rank item** — relevant if a plan dimension assumes a rank shortcut.
+
+_Bug found with this oracle:_ the "Advanced Sort Test Dashboard" page
+`attr and metric in row - bottom` (`W3DF092BFD4884D7A8C0B792107EBD704--K46`) is **mis-authored** — it
+duplicates `row - top` (`rows: Metrics > Year`) instead of `Year > Metrics`, so metric-position-rows
+`bottom` has no fixture. Distinct vizKeys + byte-identical 6-row render proved it wasn't lane residue.
