@@ -157,6 +157,19 @@ describe('probeUxAccess (edge)', () => {
     expect(seen).toBe('refine')
   })
 
+  it('an unreadable artifact halts at exit 3 with the true cause, not a generic crash', async () => {
+    // A directory at the artifact path makes readFile fail EISDIR — a real, portable
+    // non-ENOENT read error. The gate's contract is that every browser-side failure
+    // resolves to { probe: null, failure } (→ HALT_UX_PREFLIGHT, exit 3); a throw here
+    // would instead crash the phase with a generic exit 1 and no remediation.
+    mkdirSync(probeOutputPath(runDir, FID), { recursive: true })
+    const { probe, failure } = await probeUxAccess(URL, runDir, FID, {
+      dispatchFn: async () => { throw new Error('must not dispatch') },
+    })
+    expect(probe).toBeNull()
+    expect(failure).toMatch(/unreadable/)
+  })
+
   it('propagates OrchestratorSpawnSignal so runPhase.mjs can relay SPAWN_MANIFEST', async () => {
     const boom = new Error('spawn')
     boom.name = 'OrchestratorSpawnSignal'
