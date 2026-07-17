@@ -1,0 +1,392 @@
+EnumDSSXMLDataType (Web API 2021) 
+
+ JavaScript is disabled on your browser. 
+
+ Skip navigation links 
+
+ Overview 
+ Package 
+ Class 
+ Tree 
+ Deprecated 
+ Index 
+ Help 
+ 
+ Web API 2021 
+
+ All Classes 
+
+ SEARCH: 
+
+ JavaScript is disabled on your browser. 
+
+ Summary: 
+ Nested | 
+ Field | 
+ Constr | 
+ Method 
+
+ Detail: 
+ Field | 
+ Constr | 
+ Method 
+
+ Package com.microstrategy.webapi 
+ Interface EnumDSSXMLDataType 
+
+ public interface EnumDSSXMLDataType 
+ This enumeration contains the different data types for nodes in an expression. 
+ 
+ Since: 
+ MicroStrategy Web 7.3.1 or earlier 
+
+ Field Summary 
+ 
+ Fields 
+ 
+ Modifier and Type 
+ Field 
+ Description 
+
+ static int 
+ DssXmlDataTypeBigDecimal 
+ 
+ Specifies the big decimal data type. 
+
+ static int 
+ DssXmlDataTypeBinary 
+ 
+ Specifies the binary data type. 
+
+ static int 
+ DssXmlDataTypeBool 
+ 
+ Specifies the bool data type. 
+
+ static int 
+ DssXmlDataTypeCellFormatData 
+ 
+ Specifies the cell format data type. 
+
+ static int 
+ DssXmlDataTypeChar 
+ 
+ Specifies the char data type. 
+
+ static int 
+ DssXmlDataTypeDate 
+ 
+ Specifies the date data type. 
+
+ static int 
+ DssXmlDataTypeDecimal 
+ 
+ Specifies the decimal data type. 
+
+ static int 
+ DssXmlDataTypeDouble 
+ 
+ Specifies the double data type. 
+
+ static int 
+ DssXmlDataTypeFloat 
+ 
+ Specifies the float data type. 
+
+ static int 
+ DssXmlDataTypeInt64 
+ 
+ Specifies the cell format data type. 
+
+ static int 
+ DssXmlDataTypeInteger 
+ 
+ Specifies the integer data type. 
+
+ static int 
+ DssXmlDataTypeLong 
+ 
+ Specifies the long data type. 
+
+ static int 
+ DssXmlDataTypeLongVarBin 
+ 
+ Specifies the long varbin data type. 
+
+ static int 
+ DssXmlDataTypeLongVarChar 
+ 
+ Specifies the long varchar data type. 
+
+ static int 
+ DssXmlDataTypeMBChar 
+ 
+ Specifies the MB char data type. 
+
+ static int 
+ DssXmlDataTypeNumeric 
+ 
+ Specifies the numeric data type. 
+
+ static int 
+ DssXmlDataTypePattern 
+ 
+ Specifies the pattern data type. 
+
+ static int 
+ DssXmlDataTypeReal 
+ 
+ Specifies the real data type. 
+
+ static int 
+ DssXmlDataTypeReserved 
+ 
+ Reserved value. 
+
+ static int 
+ DssXmlDataTypeShort 
+ 
+ Specifies the short data type. 
+
+ static int 
+ DssXmlDataTypeTime 
+ 
+ Specifies the time data type. 
+
+ static int 
+ DssXmlDataTypeTimeStamp 
+ 
+ Specifies the timestamp data type. 
+
+ static int 
+ DssXmlDataTypeUnknown 
+ 
+ Data type unknown. 
+
+ static int 
+ DssXmlDataTypeUnsigned 
+ 
+ Specifies the unsigned data type. 
+
+ static int 
+ DssXmlDataTypeVarBin 
+ 
+ Specifies the varbin data type. 
+
+ static int 
+ DssXmlDataTypeVarChar 
+ 
+ Specifies the varchar data type. 
+
+ Field Detail 
+
+ DssXmlDataTypeUnknown 
+ static final int DssXmlDataTypeUnknown 
+ Data type unknown. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeReserved 
+ static final int DssXmlDataTypeReserved 
+ Reserved value. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeInteger 
+ static final int DssXmlDataTypeInteger 
+ Specifies the integer data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeUnsigned 
+ static final int DssXmlDataTypeUnsigned 
+ Specifies the unsigned data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeNumeric 
+ static final int DssXmlDataTypeNumeric 
+ Specifies the numeric data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeDecimal 
+ static final int DssXmlDataTypeDecimal 
+ Specifies the decimal data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeReal 
+ static final int DssXmlDataTypeReal 
+ Specifies the real data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeDouble 
+ static final int DssXmlDataTypeDouble 
+ Specifies the double data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeFloat 
+ static final int DssXmlDataTypeFloat 
+ Specifies the float data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeChar 
+ static final int DssXmlDataTypeChar 
+ Specifies the char data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeVarChar 
+ static final int DssXmlDataTypeVarChar 
+ Specifies the varchar data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeLongVarChar 
+ static final int DssXmlDataTypeLongVarChar 
+ Specifies the long varchar data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeBinary 
+ static final int DssXmlDataTypeBinary 
+ Specifies the binary data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeVarBin 
+ static final int DssXmlDataTypeVarBin 
+ Specifies the varbin data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeLongVarBin 
+ static final int DssXmlDataTypeLongVarBin 
+ Specifies the long varbin data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeDate 
+ static final int DssXmlDataTypeDate 
+ Specifies the date data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeTime 
+ static final int DssXmlDataTypeTime 
+ Specifies the time data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeTimeStamp 
+ static final int DssXmlDataTypeTimeStamp 
+ Specifies the timestamp data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeShort 
+ static final int DssXmlDataTypeShort 
+ Specifies the short data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeLong 
+ static final int DssXmlDataTypeLong 
+ Specifies the long data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeMBChar 
+ static final int DssXmlDataTypeMBChar 
+ Specifies the MB char data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeBool 
+ static final int DssXmlDataTypeBool 
+ Specifies the bool data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypePattern 
+ static final int DssXmlDataTypePattern 
+ Specifies the pattern data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeBigDecimal 
+ static final int DssXmlDataTypeBigDecimal 
+ Specifies the big decimal data type. 
+ 
+ Since: 
+ MicroStrategy Web 8.0.0 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeCellFormatData 
+ static final int DssXmlDataTypeCellFormatData 
+ Specifies the cell format data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ DssXmlDataTypeInt64 
+ static final int DssXmlDataTypeInt64 
+ Specifies the cell format data type. 
+ 
+ See Also: 
+ Constant Field Values 
+
+ Skip navigation links 
+
+ Overview 
+ Package 
+ Class 
+ Tree 
+ Deprecated 
+ Index 
+ Help 
+ 
+ Copyright 2021 
+
+ All Classes 
+
+ JavaScript is disabled on your browser. 
+
+ Summary: 
+ Nested | 
+ Field | 
+ Constr | 
+ Method 
+
+ Detail: 
+ Field | 
+ Constr | 
+ Method

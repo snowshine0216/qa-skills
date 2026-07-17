@@ -1,0 +1,54 @@
+{
+  "_comment": "Deliberately INVALID facts (plan 2026-07-16 v5, Item 6.2: 'A planted negation, wrong dimension, substring-only mention, or unreviewed row is a harness error'). These are NEVER scored against the real article and NEVER merged into source-facts.json -- run-eval.mjs feeds this file through the SAME validateFactManifest() used on the real manifest and asserts every row is rejected with its declared violation code, proving the integrity checker is not a rubber stamp.",
+  "negative_controls": [
+    { "fact_id": "nc-wrong-citation-grid-position", "expected_violation": "FACT_VALUE_NOT_IN_SPAN",
+      "why": "Mirrors the real historical mis-citation: reuses the article's own (wrong) citation for grid-metric-position -- the row/column axis-selection sentence -- as if it verbatim-supported the value 'top'. It does not contain 'top' anywhere.",
+      "fact": { "fact_id": "nc-wrong-citation-grid-position", "dimension": "grid-metric-position", "value": "top",
+        "source_snapshot": "hierarchical-sorting.txt", "supporting_excerpt_id": "hierarchical-sorting-rowcol-phrase",
+        "assertion_span": "Sort rows by this column or Sort columns by this row , depending on the metric's location", "polarity": "supports",
+        "expected_status": "confirmed", "reviewed_by": "benchmark-author-2026-07-16" } },
+
+    { "fact_id": "nc-substring-only-text", "expected_violation": "FACT_VALUE_NOT_IN_SPAN",
+      "why": "'Text' appears only embedded inside the unrelated word 'conTEXT' (no word boundary before the fragment) -- a naive .includes() check would wrongly accept this; the word-boundary-prefix checker must reject it.",
+      "fact": { "fact_id": "nc-substring-only-text", "dimension": "metric-data-type", "value": "Text",
+        "source_snapshot": "rank-shortcut-metrics.txt", "supporting_excerpt_id": "rank-shortcut-metrics-context-nav",
+        "assertion_span": "Modifying the context of calculations: Level metrics", "polarity": "supports",
+        "expected_status": "confirmed", "reviewed_by": "benchmark-author-2026-07-16" } },
+
+    { "fact_id": "nc-wrong-dimension-long-description", "expected_violation": "FACT_CONCEPT_TOKEN_MISSING",
+      "why": "'Long' genuinely appears as a real, word-bounded token (inside 'Long Description', an attribute-form NAME) -- but the span has no data-type concept context at all, so a value-only check would wrongly accept it. This is the general 'wrong dimension' shape: a real word, wrong topic.",
+      "fact": { "fact_id": "nc-wrong-dimension-long-description", "dimension": "metric-data-type", "value": "Long",
+        "source_snapshot": "sorting-data-reports.txt", "supporting_excerpt_id": "sorting-data-reports-long-description",
+        "assertion_span": "It is re-executed, and sorted by Long Description only, as shown below.", "polarity": "supports",
+        "expected_status": "confirmed", "reviewed_by": "benchmark-author-2026-07-16" } },
+
+    { "fact_id": "nc-negation-polarity-mislabeled", "expected_violation": "FACT_CONFIRMED_POLARITY_NOT_SUPPORTS",
+      "why": "The source sentence NEGATES the claim (Strategy Web does NOT display Advanced Sorting) -- an honest reviewer would label this polarity 'negates', not 'supports'. A sloppy/bad-faith author mislabels it 'supports' anyway while still claiming expected_status:confirmed; the polarity gate must catch the mismatch.",
+      "fact": { "fact_id": "nc-negation-polarity-mislabeled", "dimension": "platform-leg", "value": "old-Web",
+        "source_snapshot": "kb236004.txt", "supporting_excerpt_id": "kb236004-web-does-not-display",
+        "assertion_span": "Strategy Web does not display the Advanced Sorting previously set.", "polarity": "negates",
+        "expected_status": "confirmed", "reviewed_by": "benchmark-author-2026-07-16" } },
+
+    { "fact_id": "nc-unconfirmed-with-span", "expected_violation": "FACT_UNCONFIRMED_CLAIMS_SPAN",
+      "why": "An unconfirmed fact must not smuggle in a supporting span -- that is exactly how a value could look 'reviewed' while quietly keeping evidentiary cover. The plan text is explicit: unconfirmed facts require a disposition reason and may not claim a supporting span.",
+      "fact": { "fact_id": "nc-unconfirmed-with-span", "dimension": "xfunc-mode", "value": "subtotal-function-selection",
+        "source_snapshot": "hierarchical-sorting.txt", "supporting_excerpt_id": "hierarchical-sorting-group-totals-2",
+        "assertion_span": "Sorting metrics hierarchically allows you to use group totals for sorting.", "polarity": "supports",
+        "expected_status": "unconfirmed", "disposition_reason": "should not matter -- the span alone is the violation",
+        "reviewed_by": "benchmark-author-2026-07-16" } },
+
+    { "fact_id": "nc-missing-reviewer", "expected_violation": "FACT_MISSING_REVIEWER",
+      "why": "An unreviewed row is a harness error per the plan text verbatim ('...or an unreviewed row is a harness error') -- reviewed_by must be present on every fact, confirmed or unconfirmed.",
+      "fact": { "fact_id": "nc-missing-reviewer", "dimension": "object-type", "value": "consolidation",
+        "source_snapshot": "sorting-a-document.txt", "supporting_excerpt_id": "sorting-a-document-sortby-consolidation-2",
+        "assertion_span": "If the Sort By object is a consolidation or metric, the only option is Default.", "polarity": "supports",
+        "expected_status": "confirmed" } },
+
+    { "fact_id": "nc-nonexistent-source-file", "expected_violation": "FACT_SOURCE_SNAPSHOT_NOT_FOUND",
+      "why": "A confirmed fact citing a source_snapshot filename that was never actually recorded/checked in must fail closed, not be silently treated as ungrounded-but-passing.",
+      "fact": { "fact_id": "nc-nonexistent-source-file", "dimension": "xfunc-mode", "value": "quick-sort",
+        "source_snapshot": "kb999999-does-not-exist.txt", "supporting_excerpt_id": "fabricated-excerpt",
+        "assertion_span": "You can perform a quick sort, which allows you to sort a single column or row.", "polarity": "supports",
+        "expected_status": "confirmed", "reviewed_by": "benchmark-author-2026-07-16" } }
+  ]
+}

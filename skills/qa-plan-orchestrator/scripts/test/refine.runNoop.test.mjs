@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { resolveDecisionContext, buildCapabilityLifecycleFingerprint } from '../lib/decisionContext.mjs'
 
 const REFINE_BIN = resolve('skills/qa-plan-orchestrator/scripts/lib/refine.mjs')
 const FEATURE_ID = 'BCIN-9101'
@@ -26,7 +27,7 @@ describe('runRefine — REFINE_NOOP subprocess smoke (Task 5.5 Step 5)', () => {
     }
   })
 
-  it('exits 0 with REFINE_NOOP when the evidence hash set is unchanged', () => {
+  it('exits 0 with REFINE_NOOP when the evidence hash set is unchanged', async () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-noop-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
 
@@ -36,15 +37,43 @@ describe('runRefine — REFINE_NOOP subprocess smoke (Task 5.5 Step 5)', () => {
     writeFileSync(join(runDir, 'qa_plan_final.md'), WELL_INDENTED_PLAN)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FEATURE_ID }, null, 2))
 
+    // ADR 0025: the decision gate now resolves BEFORE the no-op check, so this
+    // no-op fixture needs a complete decision too — an isolated shard (never
+    // the committed references/parity-map/) is the simplest supply that
+    // doesn't touch task.json's shape. capability_applicability=not-applicable
+    // keeps this fixture out of the capability lane, which isn't its subject.
+    const parityMapDir = mkdtempSync(join(tmpdir(), 'fqpo-parity-map-noop-'))
+    writeFileSync(join(parityMapDir, `${FEATURE_ID}.json`), JSON.stringify({
+      schema_version: 1,
+      feature_key: FEATURE_ID,
+      entry: { feature_type: 'enhancement', capability_applicability: 'not-applicable' },
+    }, null, 2))
+    const env = { ...process.env, FQPO_PARITY_MAP_DIR: parityMapDir }
+
     const hash = createHash('sha256').update(Buffer.from(contextContent)).digest('hex')
+    // Since revision 25 the run's full evidence-hash set also carries a
+    // `capability:lifecycle` key (decision + article state) — a baseline
+    // manifest that omits it would make isRefineNoop see a changed key SET
+    // and (correctly) refuse to treat this as a no-op. Computed honestly via
+    // the real resolver (not hand-typed) so it can never silently drift from
+    // runRefine's own logic.
+    const decisionContext = await resolveDecisionContext({
+      featureId: FEATURE_ID, task: {}, env, allowTaskSelfHeal: true,
+    })
+    const lifecycleHash = await buildCapabilityLifecycleFingerprint({ decisionContext })
     writeFileSync(
       join(runDir, 'refine_evidence_manifest.json'),
-      JSON.stringify({ hashes: { [`context/jira_issue_${FEATURE_ID}.md`]: hash } }, null, 2),
+      JSON.stringify({
+        hashes: {
+          [`context/jira_issue_${FEATURE_ID}.md`]: hash,
+          'capability:lifecycle': lifecycleHash,
+        },
+      }, null, 2),
     )
 
-    const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], { encoding: 'utf8' })
+    const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], { encoding: 'utf8', env })
 
-    expect(result.status).toBe(0)
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
     expect(result.stdout).toMatch(/REFINE_NOOP/)
   })
 })

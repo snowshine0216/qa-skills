@@ -1,6 +1,22 @@
 **Purpose:** Create a new report in BI Web Design Mode — add metrics/attributes/user-hierarchies to the grid, add a prompt to the report filter, save to a folder. Covers single-hierarchy, multi-hierarchy, and same-hierarchy multi-attribute paths. (save flow → [./report-save.md](./report-save.md); fixture limits → [./report-fixture-limits.md](./report-fixture-limits.md); tutorial i18n fixtures → [./tutorial-i18n-fixtures.md](./tutorial-i18n-fixtures.md))
 **Related:** [./README.md](./README.md), [./prompt-authoring.md](./prompt-authoring.md), [./dashboard-authoring.md](./dashboard-authoring.md), [./object-browser.md](./object-browser.md), [./report-save.md](./report-save.md), [./report-fixture-limits.md](./report-fixture-limits.md), [./tutorial-i18n-fixtures.md](./tutorial-i18n-fixtures.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../../workflows/report-based-authoring.md](../../workflows/report-based-authoring.md)
+## Object-browser context-menu action keys are object-type-dependent, and can be read live from the menu DOM instead of trusting the docs table. Each menu row is a `tr[li]` whose `li` attribute literally contains the call, e.g. li="microstrategy.bone('FolderObjectBrowser_display').selections.processContextMenu('aaqp');". Verified live 2026-07-16 on MSTR 11.6.0700 (tec-l-1183620): ATTRIBUTE menu = ag (Add to Grid), af (Add to Filter), aaqp (Add Qualification Prompt To Filter), aelp (Add Element Prompt To Filter). METRIC menu = ag, af, aup (Add Prompt To Filter) -- note `aup`, NOT aaqp, is the metric-qualification-prompt key. A saved PROMPT object's menu = af only. CORRECTION: the report-authoring.md action-key table lists `aaep` for Add Element Prompt; the real key is `aelp`. `aaep` does not exist in any of the three menus observed.
 
+```text
+() => {
+  const out = [];
+  document.querySelectorAll('[id*=_cmm] tr[li], [id*=cmm] tr[li]').forEach(tr => {
+    const li = tr.getAttribute('li') || '';
+    const m = li.match(/processContextMenu\('([^']+)'\)/);
+    const label = (tr.querySelector('td.menu-item') || {}).textContent || '';
+    if (m) out.push({key: m[1], label: label.replace(/\u00a0/g, ' ').trim()});
+  });
+  return out;
+}
+// -> [{key:'ag',label:'Add to Grid'},{key:'af',label:'Add to Filter'},{key:'aup',label:'Add Prompt To Filter'}]
+```
+
+Evidence: Right-clicked Attribute 'Category' (oid 8D679D3711D3E4981000E787EC6DE8A4) -> keys ag/af/aaqp/aelp. Right-clicked Metric 'Revenue' (oid 4C05177011D3E877C000B3B2D86C964F) -> keys ag/af/aup. Right-clicked saved prompt PMT_MetricQual_Revenue (oid 44A9985C594C17810787D49C80A59E89) -> key af only; firing af put 'Shortcut to: PMT_MetricQual_Revenue' into the REPORT FILTER.
 ## Open a new blank report
 
 ```bash

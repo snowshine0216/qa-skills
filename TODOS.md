@@ -18,10 +18,26 @@ The v2 coverage contract (ADR 0024) landed with its authoritative data path (man
 
 ## parity capability-matrix lane — accepted review residuals (v0.15.33.0)
 
+- [ ] **Drop the duplicate plan/ADR copy from the `feat/parity-capability-gaps-v5` branch (v0.15.34.2).**
+  The reconciled plan doc + ADR 0025 + CONTEXT.md + ADR 0014 note landed on `main` via the
+  v0.15.34.2 docs PR, and **`main` is the single source of truth** (operator decision, 2026-07-16).
+  But the v5 branch carries its own **unpushed** local commit `d3f6d5c3` adding the *same four files*
+  with the **pre-reconciliation, stale** 1602-line plan (26 references to the deleted Ed25519 /
+  `withFileLock` / monolith machinery). The other three files are byte-identical to main's, so only
+  the plan diverges. When `d3f6d5c3` is pushed it will add/add-conflict against main and can
+  reintroduce the stale body. **Fix before pushing the v5 branch:** drop the doc changes from
+  `d3f6d5c3` (rebase/`git rm --cached` the four paths) so the branch carries code only, then rebase
+  on main. Not done here — rewriting another in-flight branch's unpushed history was out of scope
+  for a docs PR. NOTE: `d3f6d5c3` is a *local, unpushed* commit; the branch also has unpushed
+  `a3867816` (Items 3+4 code), so do not force-push blindly.
 - [ ] **parity-map.json cross-process locking.** `persistFeatureTypeResolution` now re-reads fresh
   and writes via atomic temp-rename, but two orchestrator runs finishing phase 7 in the same
   instant can still lose one key (TOCTOU window shrunk, not closed). Proper fix: lockfile or
   per-feature map shards. (001-notes.md Follow-ups; adversarial review finding 1.)
+  **2026-07-16:** decided — **shards**, lock-free (ADR 0025 §6, plan delta 6); a lock is explicitly
+  NOT built. Implemented on `feat/parity-capability-gaps-v5` (PR #345); close this when that merges.
+  Two races remain deliberately deferred there: same-shard concurrent writes, and the cross-shard
+  shared-slug demote-vs-associate TOCTOU.
 - [ ] **Sibling fetch: retry only failed pages.** A `used` manifest with non-empty `failed[]`
   skips on `--resume`; failed pages never retry without `FQPO_FORCE_SIBLING_FETCH=1` (which
   refetches everything). Add per-page retry of `failed[]` on resume.

@@ -11,6 +11,8 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { resolveDecisionContext, buildCapabilityLifecycleFingerprint } from '../lib/decisionContext.mjs'
+import { hashCapabilityReference } from '../lib/featureTypeRouting.mjs'
 
 const REFINE_BIN = resolve('skills/qa-plan-orchestrator/scripts/lib/refine.mjs')
 const FEATURE_ID = 'BCIN-9420'
@@ -53,7 +55,7 @@ function seedRunDir(FID) {
   writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jiraContent)
   writeFileSync(join(runDir, 'context', `figma_capture_late_${FID}.md`), 'late figma capture: introduces a new sort-reset flow')
   writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
-  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation' }, null, 2))
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'not-applicable' }, null, 2))
   writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(STALE_SPINE, null, 2))
   // Prior manifest only knows about the jira file — the figma capture is new evidence.
   writeFileSync(
@@ -63,10 +65,17 @@ function seedRunDir(FID) {
   return runDir
 }
 
-function run(runDir, featureId = FEATURE_ID) {
+// envOverrides (ADR 0025 addition): every test in this file already supplies
+// a complete decision via task.json's feature_type/legacy_reference (self-
+// heals to capability_applicability=required, satisfied since legacy_reference
+// is non-empty) — the shared isolated FQPO_PARITY_MAP_DIR set by
+// test-setup/parity-map-isolation.mjs is enough for those. The one test that
+// needs a REAL capability_matrix association (the BCIN-8337 "unreachable ->
+// used" case below) passes its own isolated dir here instead.
+function run(runDir, featureId = FEATURE_ID, envOverrides = {}) {
   return spawnSync(process.execPath, [REFINE_BIN, featureId, runDir], {
     encoding: 'utf8',
-    env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+    env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', ...envOverrides },
   })
 }
 
@@ -161,18 +170,35 @@ describe('runRefine — spine-resolver dispatch leg (Task 5.5b, spec §5 step 2)
     expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(STALE_SPINE)
   })
 
-  it('no new evidence -> REFINE_NOOP path is byte-identical: the resolver is never dispatched and coverage_spine.json is untouched', () => {
+  it('no new evidence -> REFINE_NOOP path is byte-identical: the resolver is never dispatched and coverage_spine.json is untouched', async () => {
     runDir = seedRunDir(FEATURE_ID)
     // Make the evidence manifest agree with the CURRENT context/ + spine content, so
     // this round is a genuine no-op.
     const jiraContent = readFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`), 'utf8')
     const figmaContent = readFileSync(join(runDir, 'context', `figma_capture_late_${FEATURE_ID}.md`), 'utf8')
     const spineContent = readFileSync(join(runDir, 'coverage_spine.json'), 'utf8')
+    // ADR 0025 revision 25: the run's full evidence-hash set also carries a
+    // `capability:lifecycle` key (decision + article state) — a baseline that
+    // omitted it would make isRefineNoop see a changed key SET and (correctly)
+    // refuse to treat this as a no-op. Computed honestly via the real
+    // resolver (not hand-typed), against the SAME task fields seedRunDir
+    // wrote, so it can never silently drift from runRefine's own logic.
+    // `source` (task-preserved vs. an already-persisted parity-map read) is
+    // the only thing that can differ from the subprocess's own resolution
+    // depending on test order, and it does not enter the fingerprint material.
+    const decisionContext = await resolveDecisionContext({
+      featureId: FEATURE_ID,
+      task: { feature_id: FEATURE_ID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'not-applicable' },
+      env: process.env,
+      allowTaskSelfHeal: true,
+    })
+    const lifecycleHash = await buildCapabilityLifecycleFingerprint({ decisionContext })
     writeFileSync(join(runDir, 'refine_evidence_manifest.json'), JSON.stringify({
       hashes: {
         [`context/jira_issue_${FEATURE_ID}.md`]: hashOf(jiraContent),
         [`context/figma_capture_late_${FEATURE_ID}.md`]: hashOf(figmaContent),
         'coverage_spine.json': hashOf(spineContent),
+        'capability:lifecycle': lifecycleHash,
       },
     }, null, 2))
 
@@ -304,7 +330,7 @@ const STALE_SPINE_V2 = {
     { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
   ],
   source_accounting: [
-    { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map.json', reason: 'no capability_matrix slug' },
+    { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map/X.json', reason: 'no capability_matrix slug' },
     { source: 'sibling_plans', outcome: 'not-applicable', evidence: 'output/x/context/sibling_plans_X/_fetch.json', reason: 'phase-1 sibling fetch produced no manifest' },
     { source: 'taxonomy_backstop', outcome: 'used', evidence: 'skills/qa-plan-orchestrator/references/interrogation-taxonomy.md' },
   ],
@@ -320,7 +346,7 @@ const STALE_SPINE_V2 = {
 const FRESH_RESOLVED_SPINE_V2 = {
   feature_key: FEATURE_ID_V2,
   dimensions: [
-    { id: 'metric-data-type', values: TEN_VALUES_V2, source: 'kb:x', status: 'confirmed' },
+    { id: 'metric-data-type', values: TEN_VALUES_V2, source: 'capability:capability-matrix-advanced-sort#metric-data-type', status: 'confirmed' },
     { id: 'sort-reset-flow', values: ['enabled', 'disabled'], source: 'context/figma_capture_late', status: 'confirmed' },
   ],
   platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
@@ -334,7 +360,7 @@ function seedRunDirV2(FID, staleSpine = STALE_SPINE_V2) {
   writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jiraContent)
   writeFileSync(join(runDir, 'context', `figma_capture_late_${FID}.md`), 'late figma capture: introduces a new sort-reset flow')
   writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
-  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation' }, null, 2))
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'not-applicable' }, null, 2))
   writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(staleSpine, null, 2))
   writeFileSync(
     join(runDir, 'refine_evidence_manifest.json'),
@@ -353,7 +379,7 @@ describe('runRefine — spine-resolver leg preserves v2 stamp + re-derives sourc
     }
   })
 
-  it('on resume: carries the v2 stamp forward (fresh output never authors it), RE-DERIVES source_accounting from current inputs (round 2 F2: never the stale block), carries taxonomy_dispositions forward (fresh omitted it), is NOT false-staled by the v2 gate, and prints SPINE_PARITY_EVIDENCE_MISSING loudly', () => {
+  it('on resume: carries the v2 stamp forward (fresh output never authors it), RE-DERIVES source_accounting from current inputs (round 2 F2: never the stale block), carries taxonomy_dispositions forward (fresh omitted it), and is NOT false-staled by the v2 gate', () => {
     runDir = seedRunDirV2(FEATURE_ID_V2)
     writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify(FRESH_RESOLVED_SPINE_V2, null, 2))
 
@@ -381,8 +407,12 @@ describe('runRefine — spine-resolver leg preserves v2 stamp + re-derives sourc
     // The fresh resolver output's own update still landed.
     expect(onDisk.dimensions.map((d) => d.id)).toContain('sort-reset-flow')
 
-    // The parity-evidence warning was printed loudly (console.warn), not discarded.
-    expect(result.stderr).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+    // The capability lane is declared not-applicable for this fixture, so the
+    // parity diagnostic must NOT fire — a feature the operator marked as not
+    // needing legacy research is never nagged for evidence it was never asked
+    // to produce. The diagnostic's own loud-print coverage lives in
+    // runPhase2_5.smoke.test.mjs, where the decision is `required`.
+    expect(result.stderr).not.toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
   })
 
   // Round 2, Finding 2 (3-reviewer convergent): the round-1 carry-forward
@@ -405,15 +435,40 @@ describe('runRefine — spine-resolver leg preserves v2 stamp + re-derives sourc
       ],
     }
     runDir = seedRunDirV2('BCIN-8337', staleWithUnreachable)
-    // Fresh resolution keeps the bare metric-data-type dimension — its id
-    // matches the article's stanza id directly, so the capability matrix is
-    // mechanically CONSUMED this round.
+    // Fresh resolution keeps the metric-data-type dimension, which CITES the
+    // article (`capability:<slug>#<stanza-id>`) and emits a subset of that
+    // stanza's values — so consumption is proven this round. Gap 4: a bare id
+    // collision no longer credits anything.
     writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify({
       ...FRESH_RESOLVED_SPINE_V2,
       feature_key: 'BCIN-8337',
     }, null, 2))
 
-    const result = run(runDir, 'BCIN-8337')
+    // ADR 0025: the capability_matrix association now flows through the
+    // decision gate's persisted shard, not a single parity-map.json — an
+    // ISOLATED shard here reproduces the REAL committed BCIN-8337 entry's
+    // association (capability_matrix -> the real knowledge/domain article)
+    // so this round mechanically consumes it, without touching the committed
+    // references/parity-map/ shard itself (structural guard,
+    // test-setup/parity-map-isolation.mjs). Bound to the SAME
+    // legacy_reference ('Workstation') seedRunDirV2's task.json self-heals to
+    // via the real hashCapabilityReference — a mismatched hash would leave
+    // the association inert (capabilityAssociationMatchesDecision) and the
+    // outcome would stay 'not-applicable' instead of 'used'.
+    const parityMapDir = mkdtempSync(join(tmpdir(), 'fqpo-parity-map-bcin8337-'))
+    writeFileSync(join(parityMapDir, 'BCIN-8337.json'), JSON.stringify({
+      schema_version: 1,
+      feature_key: 'BCIN-8337',
+      entry: {
+        feature_type: 'parity-port',
+        legacy_reference: 'Workstation',
+        capability_applicability: 'required',
+        capability_matrix: 'capability-matrix-advanced-sort',
+        capability_reference_hash: hashCapabilityReference('Workstation'),
+      },
+    }, null, 2))
+
+    const result = run(runDir, 'BCIN-8337', { FQPO_PARITY_MAP_DIR: parityMapDir })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
     expect(result.stdout).not.toMatch(/REFINE_SPINE_STALE/)

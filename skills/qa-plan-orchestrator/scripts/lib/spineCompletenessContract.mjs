@@ -5,16 +5,31 @@
 // validateSpineShape (runPhase2_5.mjs) delegates its v2 checks here.
 import { TAXONOMY_AXES } from './coverageSpine.mjs'
 import { deriveSiblingSourceAccounting } from './sibling/provenance.mjs'
+import { normalizeValue } from './spineValueNormalizers.mjs'
 
 export const TAXONOMY_DISPOSITION_VALUES = ['covered', 'not-applicable', 'deferred']
 export const CONTRACT_SOURCES = ['capability_matrix', 'sibling_plans', 'taxonomy_backstop']
 export const SOURCE_ACCOUNTING_OUTCOMES = ['used', 'empty', 'unreachable', 'not-applicable']
 export const SPINE_CONTRACT_VERSION = 2
 
-// Pure: coverage-comparison normalizer — lowercase, strip every non-alphanumeric
-// char. NO plural strip (that is a heading-join-only concern).
-export function normalizeValue(s) {
-  return String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+// Re-exported for the existing consumers that import it from here.
+export { normalizeValue }
+
+// Pure (ADR 0025 §3): "required means consumed" — gates on the DECIDED
+// capability_applicability, never on feature_type. A parity port and an
+// enhancement marked `required` are held to the same bar; `empty`/`unreachable`
+// cannot finalize.
+export function validateRequiredCapabilityConsumption({ decisionContext, accounting }) {
+  if (decisionContext?.decision?.capability_applicability !== 'required') return null
+  const entry = (Array.isArray(accounting) ? accounting : []).find((e) => e.source === 'capability_matrix')
+  if (entry?.outcome === 'used') return null
+  return {
+    code: 'CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED',
+    message:
+      `capability_applicability=required (feature_type ${decisionContext?.decision?.feature_type ?? 'null'}) but the capability_matrix ` +
+      `source_accounting outcome is "${entry?.outcome ?? 'missing'}"${entry?.reason ? ` — ${entry.reason}` : ''}. ` +
+      'A required decision must prove at least one contextually consumed capability pair.',
+  }
 }
 
 // Pure: heading<->axis-id join normalizer — normalizeValue + strip a single
@@ -93,29 +108,6 @@ export function computeAxisCoverage(spine, taxonomyAxisValues) {
   )
 }
 
-// Pure, DUPLICATED from spineResolverInputs.mjs's sanitizeSpineValue (not
-// imported — spineResolverInputs.mjs already imports parseTaxonomyAxisValues
-// FROM this module, so importing back would create a module cycle). Ship-
-// blocked fix round 1, Nit-E: must match expandPerAxisDimensions' per-axis id
-// generation byte-for-byte, so a stanza axis containing ";" reconstructs the
-// SAME sanitized id the spine actually carries on disk.
-function sanitizeAxisSegment(value) {
-  return String(value ?? '').replace(/\s*;\s*/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
-// Pure (RD-Q4): does any spine dimension match this stanza? Valid ids are the
-// bare stanza id plus every per-axis id expandPerAxisDimensions would build
-// (`${stanza.id}-${axis}`, sanitized — Nit-E), reconstructed exactly to avoid
-// false-positive prefix matches (base ids themselves contain hyphens).
-export function spineMatchesStanzas(dimensions, stanzas) {
-  const dimIds = new Set((Array.isArray(dimensions) ? dimensions : []).map((d) => d?.id).filter(Boolean))
-  return (Array.isArray(stanzas) ? stanzas : []).some((st) => {
-    if (!st || !st.id) return false
-    const axes = Array.isArray(st.axes) ? st.axes : []
-    return [st.id, ...axes.map((axis) => sanitizeAxisSegment(`${st.id}-${axis}`))].some((id) => dimIds.has(id))
-  })
-}
-
 // Pure: build all three source_accounting entries from data the orchestrator
 // already holds (RD-Q1: no agent authoring). Evidence pointers are repo-root-
 // relative POSIX strings, relativized by the caller (RD-Q8).
@@ -150,17 +142,35 @@ function deriveSiblingAccounting({ manifest, manifestPath, manifestError, consum
   return deriveSiblingSourceAccounting({ manifest, consumedArtifactIds, manifestPath })
 }
 
-function deriveCapabilityAccounting({ slug, resolvedPath, expectedPath, dimensions, stanzas }) {
+// Gap 4: `used` is now driven by CONSUMED PAIRS from validateCapabilityProvenance,
+// not by stanza-id overlap. Bare id matching credited the article for a dimension
+// that never consulted it (`object-type` is both a taxonomy axis and a stanza id),
+// which vacuously satisfied the parity-evidence gate.
+function deriveCapabilityAccounting({ slug, resolvedPath, expectedPath, consumed, gatedReason }) {
   if (!slug) {
-    return { source: 'capability_matrix', outcome: 'not-applicable', evidence: expectedPath, reason: 'no capability_matrix slug (non-parity feature or unmapped)' }
+    return {
+      source: 'capability_matrix',
+      outcome: 'not-applicable',
+      evidence: expectedPath,
+      // Gap 2: when the lane is gated off by the DECIDED applicability (or by an
+      // association-reference mismatch), say so explicitly — "unmapped" and
+      // "deliberately not required" are different facts.
+      reason: gatedReason || 'no capability_matrix slug (unmapped feature — no legacy capability article associated)',
+    }
   }
   if (!resolvedPath) {
     return { source: 'capability_matrix', outcome: 'unreachable', evidence: expectedPath, reason: `capability_matrix slug "${slug}" present but no article resolved at ${expectedPath}` }
   }
-  if (spineMatchesStanzas(dimensions, stanzas)) {
-    return { source: 'capability_matrix', outcome: 'used', evidence: resolvedPath }
+  const rows = Array.isArray(consumed) ? consumed : []
+  if (rows.length > 0) {
+    return { source: 'capability_matrix', outcome: 'used', evidence: resolvedPath, consumed: rows }
   }
-  return { source: 'capability_matrix', outcome: 'empty', evidence: resolvedPath, reason: 'capability-matrix article resolved but no spine dimension matched a stanza id' }
+  return {
+    source: 'capability_matrix',
+    outcome: 'empty',
+    evidence: resolvedPath,
+    reason: `capability-matrix article resolved but no spine dimension proved consumption (valid capability:${slug}#<stanza-id> token + matching id + value subset)`,
+  }
 }
 
 function deriveTaxonomyAccounting({ readable, path, reason }) {
@@ -197,8 +207,8 @@ export function validateSpineV2(spine, context = {}) {
   const hardErrors = siblingProvenanceErrors(context)
   const errors = [...taxonomyErrors(spine, context), ...sourceAccountingErrors(spine), ...hardErrors]
   const warnings = []
-  const parity = evaluateParityGate(spine, context)
-  if (parity) (parity.level === 'error' ? errors : warnings).push(parity.message)
+  const parity = evaluateParityGate(context)
+  if (parity) warnings.push(parity)
   return { errors, warnings, hardErrors }
 }
 
@@ -266,12 +276,21 @@ function sourceEntryErrors(entry) {
   return errors
 }
 
-// RD-Q6: ANY non-empty spine.unconfirmed downgrades the parity signal to a warning.
-function evaluateParityGate(spine, context) {
-  if (context.featureType !== 'parity-port' || context.capabilityEvidenceConsumed !== false) return null
-  const hasAdmission = Array.isArray(spine.unconfirmed) && spine.unconfirmed.length > 0
-  const message = `SPINE_PARITY_EVIDENCE_MISSING: parity-port routing consumed no capability-matrix evidence${hasAdmission ? '' : ' and carries no unconfirmed[] admission'}`
-  return { level: hasAdmission ? 'warning' : 'error', message }
+// SPINE_PARITY_EVIDENCE_MISSING is now a pure DIAGNOSTIC, never a verdict.
+//
+// It used to BE the enforcement point: keyed on `featureType === 'parity-port'`
+// and downgraded from error to warning by any non-empty `unconfirmed[]` (RD-Q6).
+// ADR 0025 §3 deletes that condition and replaces it with
+// validateRequiredCapabilityConsumption, which keys on the DECIDED
+// capability_applicability and admits NO downgrade — `required` means consumed,
+// for parity ports and enhancements alike, and `empty`/`unreachable` cannot
+// finalize. Keeping both would be two gates disagreeing about whether an
+// admission suffices. The message survives only so the reason stays visible on
+// stderr; the caller applies the single hard gate (fresh hard-fails, refine
+// retains its prior spine).
+function evaluateParityGate(context) {
+  if (context.capabilityApplicability !== 'required' || context.capabilityEvidenceConsumed !== false) return null
+  return `SPINE_PARITY_EVIDENCE_MISSING: capability_applicability=required (feature_type ${context.featureType ?? 'null'}) but no capability-matrix evidence was consumed`
 }
 
 // Pure (ship-blocked fix round 1, P0-C; round 2, Finding 2): `spine_contract_version`

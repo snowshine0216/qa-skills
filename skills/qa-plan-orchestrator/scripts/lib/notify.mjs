@@ -5,8 +5,11 @@ import { createFeishuClient, sendInteractiveCard } from '../../../../lib/feishu/
 import { buildQaPlanCard } from './buildQaPlanCard.mjs'
 import { buildQaPlanFeishuCardFromRunDir } from './buildQaPlanFeishuCard.mjs'
 
-// I/O: notify Teams about a completed QA plan; non-throwing when dryRun=true
-export async function notifyTeams(issueKey, summaryFile, planUrl = '', dryRun = false) {
+// I/O: notify Teams about a completed QA plan; non-throwing when dryRun=true.
+// Item 5.5: `pendingReview` is read ONCE by the caller (phase 7, from
+// task.json) and passed through explicitly — this never re-derives it, and
+// forwards it into buildQaPlanCard's own dedicated warning element.
+export async function notifyTeams(issueKey, summaryFile, planUrl = '', dryRun = false, pendingReview = null) {
   let summaryContent = ''
   try {
     summaryContent = await readFile(summaryFile, 'utf8')
@@ -20,12 +23,13 @@ export async function notifyTeams(issueKey, summaryFile, planUrl = '', dryRun = 
   }
 
   const { webhookUrl } = getTeamsConfig(mergeConfig(process.env, loadDotenv()))
-  const { body, actions, mentionEntities } = buildQaPlanCard({ issueKey, summaryContent, planUrl: planUrl || '' })
+  const { body, actions, mentionEntities } = buildQaPlanCard({ issueKey, summaryContent, planUrl: planUrl || '', pendingReview })
   await postAdaptiveCard(webhookUrl, body, actions, mentionEntities)
 }
 
-// I/O: notify Feishu about a completed QA plan using an interactive card
-export async function notifyFeishu(issueKey, runDir, dryRun = false) {
+// I/O: notify Feishu about a completed QA plan using an interactive card.
+// Item 5.5: same pendingReview pass-through contract as notifyTeams above.
+export async function notifyFeishu(issueKey, runDir, dryRun = false, pendingReview = null) {
   if (dryRun) {
     console.log(`[dry-run] Feishu notification skipped for ${issueKey}`)
     return
@@ -34,7 +38,7 @@ export async function notifyFeishu(issueKey, runDir, dryRun = false) {
   if (!defaultChatId) {
     throw new Error('FEISHU_CHAT_ID is not set — set it in your environment or .env file')
   }
-  const card = await buildQaPlanFeishuCardFromRunDir(issueKey, runDir)
+  const card = await buildQaPlanFeishuCardFromRunDir(issueKey, runDir, pendingReview)
   const client = createFeishuClient(appId, appSecret)
   await sendInteractiveCard(client, defaultChatId, card)
 }

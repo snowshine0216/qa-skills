@@ -1,34 +1,25 @@
-// Feature-type routing evidence assembly + spine-resolver prompt for phase 2.5
-// (ADR 0014, Task 4.5). Pure helpers first, thin I/O edges last — each < 20 lines.
+// Spine-resolver input assembly + prompt for phase 2.5. Pure helpers first, thin
+// I/O edges last — each < 20 lines.
+//
+// ADR 0025 deleted every inference helper that used to live here
+// (buildKeywordSignal, extractTypedJiraLinks, readParityEvidenceText,
+// readRoutingEvidence): with no tiers there is no evidence to assemble for a
+// routing decision. The decision arrives already made, from decisionContext.mjs.
+// The parity-map read/write boundary is parityMapStore.mjs.
 
 import { readFile, access } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { getSkillRoot } from './workflowState.mjs'
 import { parseTaxonomyAxisValues } from './spineCompletenessContract.mjs'
 import { manifestDigest } from './sibling/manifest.mjs'
+import { capabilityAssociationMatchesDecision } from './featureTypeRouting.mjs'
+import { sanitizeSpineValue, perAxisDimensionId } from './spineValueNormalizers.mjs'
 
-// Pure: title/label token scan -> a LOW-confidence T3 pre-filled default.
-// classifyFeatureType (featureTypeRouting.mjs) enforces this NEVER auto-decides
-// on its own — it only seeds the operator/nag default (ADR 0014 T3).
-export function buildKeywordSignal(title, labels = []) {
-  const text = `${title || ''} ${(labels || []).join(' ')}`.toLowerCase()
-  if (/\bparity\b|\bport\b|\breplicat/.test(text)) return { feature_type: 'parity-port', tokens: matchTokens(text, /\bparity\b|\bport\b|\breplicat\w*/g) }
-  if (/\benhance\w*/.test(text)) return { feature_type: 'enhancement', tokens: matchTokens(text, /\benhance\w*/g) }
-  if (/\bnew feature\b/.test(text)) return { feature_type: 'net-new', tokens: matchTokens(text, /\bnew feature\b/g) }
-  return null
-}
-
-function matchTokens(text, re) {
-  return [...new Set(text.match(re) || [])]
-}
-
-// Pure: strip ";" (and adjacent whitespace) from an atomic spine value, collapse
-// whitespace, trim. Values are already "|"-split atomic tokens, so a ";" can only be
-// lift/source noise — replace with a space (never split), keeping the byte-pinned
-// Iterates: grammar (ADR 0018) safe. Layered UPSTREAM of validateSpineShape's lint.
-export function sanitizeSpineValue(value) {
-  return String(value ?? '').replace(/\s*;\s*/g, ' ').replace(/\s+/g, ' ').trim()
-}
+// Re-exported for the existing consumers that import it from here. The
+// definition moved to the cycle-free leaf module so capabilityProvenance can
+// reconstruct per-axis ids with the SAME function this module generates them
+// with, instead of a drifting copy.
+export { sanitizeSpineValue }
 
 // Pure: apply sanitizeSpineValue across dimensions[].values[] (string entries
 // only) AND dimensions[].id, immutably. The "Iterates: <dimension-id> =
@@ -77,33 +68,9 @@ export function sanitizePlatformMatrixTokens(spine) {
   }
 }
 
-// Pure (Fix round 4, Finding 1 / G3): parse the capability-matrix article's
-// "## Capability matrix" fenced stanza block (one dimension per blank-line-
-// separated stanza; fields id / values ("|"-separated) / axes ("|"-separated
-// or "-") / source). Mirrors the extraction the article's own structural test
-// pins (capabilityMatrixArticle.test.mjs). Unparseable input -> [].
-export function parseCapabilityMatrixStanzas(articleText) {
-  const section = String(articleText || '').split('## Capability matrix')[1] || ''
-  const fenced = (section.match(/```([\s\S]*?)```/) || [null, ''])[1]
-  return fenced.split(/\n\s*\n/).map(parseStanza).filter((s) => s !== null)
-}
-
-function parseStanza(block) {
-  const field = (name) => {
-    const m = block.match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))
-    return m ? m[1].trim() : null
-  }
-  const id = field('id')
-  if (!id) return null
-  const axesRaw = field('axes')
-  const splitPipe = (raw) => String(raw || '').split('|').map((t) => t.trim()).filter(Boolean)
-  return {
-    id,
-    values: splitPipe(field('values')),
-    axes: !axesRaw || axesRaw === '-' ? [] : splitPipe(axesRaw),
-    source: field('source'),
-  }
-}
+// Capability-article parsing moved to capabilityArticle.mjs (Item 3.5), which
+// subtracts `## Unconfirmed` values and returns a typed diagnosis instead of
+// collapsing every fault to [].
 
 // Pure (Fix round 4, Finding 1 / G3): MECHANICAL per-axis dimension-id
 // expansion. The live resolver run emitted a single `metric-data-type`
@@ -125,7 +92,7 @@ export function expandPerAxisDimensions(spine, stanzas) {
   )
   if (multiAxis.size === 0) return spine
   const perAxisIds = new Set(
-    [...multiAxis].flatMap(([id, axes]) => axes.map((axis) => sanitizeSpineValue(`${id}-${axis}`))),
+    [...multiAxis].flatMap(([id, axes]) => axes.map((axis) => perAxisDimensionId(id, axis))),
   )
   return {
     ...spine,
@@ -133,60 +100,18 @@ export function expandPerAxisDimensions(spine, stanzas) {
       if (!dim || typeof dim.id !== 'string' || perAxisIds.has(dim.id)) return [dim]
       const axes = multiAxis.get(dim.id)
       if (!axes) return [dim]
-      return axes.map((axis) => ({ ...dim, id: sanitizeSpineValue(`${dim.id}-${axis}`), axes: axis }))
+      return axes.map((axis) => ({ ...dim, id: perAxisDimensionId(dim.id, axis), axes: axis }))
     }),
   }
 }
 
-// I/O edge (Fix round 4, Finding 1): read + parse stanzas from the resolved
-// capability-matrix article path(s). Degrades to [] (never throws) — a
-// missing/unreadable article just means no mechanical expansion this run.
-export async function readCapabilityMatrixStanzas(paths) {
-  const stanzas = []
-  for (const p of Array.isArray(paths) ? paths : []) {
-    try {
-      stanzas.push(...parseCapabilityMatrixStanzas(await readFile(p, 'utf8')))
-    } catch (err) {
-      console.warn(`[phase2.5] capability-matrix article unreadable (${p}: ${err.message}) — per-axis expansion skipped for it (degraded, not silent)`)
-    }
-  }
-  return stanzas
-}
-
-// Pure: extract typed Jira links from a `## Related Issue Links` section of
-// jira_related_issues_<KEY>.md (`- <type>: <KEY>` lines). Absent/no-match -> []
-// is the expected common case (BCIN-8337 has zero Jira links — ADR 0014).
-const TYPED_LINK_RE = /^-\s*(replaces|clones|parity)\s*:\s*([A-Z][A-Z0-9]+-\d+)/gim
-
-export function extractTypedJiraLinks(content) {
-  const links = []
-  for (const m of String(content || '').matchAll(TYPED_LINK_RE)) {
-    links.push({ type: m[1].toLowerCase(), key: m[2] })
-  }
-  return links
-}
-
-// I/O: reads references/parity-map.json and returns the entry for featureId,
-// or null when unmapped OR the file is unreadable/malformed (degraded, never
-// throws — a parity-map miss is the expected common case, spec §5).
-export async function readParityMapEntry(featureId) {
-  try {
-    const raw = await readFile(join(getSkillRoot(), 'references', 'parity-map.json'), 'utf8')
-    const map = JSON.parse(raw)
-    return (map.features && map.features[featureId]) || null
-  } catch (err) {
-    console.warn(`[phase2.5] references/parity-map.json unreadable (${err.message}) — treating as unmapped (degraded, not silent)`)
-    return null
-  }
-}
 
 // Fix round 1, Finding 3: ENOENT (the file legitimately does not exist yet) is
 // the expected common case and stays silent. Any OTHER error (EACCES, EISDIR,
-// a transient FS fault, etc.) previously vanished the same way, silently
-// dropping evidence the G4 parity-signal gate depends on (readParityEvidenceText
-// feeds this into shouldHaltRouting) — a genuine parity feature could proceed
-// unhalted. Non-ENOENT failures now log a loud "degraded, not silent" warning,
-// mirroring readParityMapEntry's style, and still degrade to null (never throw).
+// a transient FS fault, etc.) used to vanish the same way; non-ENOENT failures
+// now log a loud "degraded, not silent" warning and still degrade to null
+// (never throw). Persisted operator ANSWERS never take this path — those go
+// through parityMapStore.mjs, which fails closed.
 async function readOptional(path) {
   try {
     return await readFile(path, 'utf8')
@@ -209,10 +134,28 @@ export function capabilityArticleCandidatePath(slug, knowledgeDir) {
   return join(knowledgeDir, 'domain', `${slug}.md`)
 }
 
-// I/O edge: resolve the parity-map entry's capability_matrix slug to an existing
-// article path. Degrades to [] (never throws) when the entry, slug, or file is absent.
-export async function resolveCapabilityMatrixPaths(parityMapEntry, env = process.env) {
-  const slug = parityMapEntry && parityMapEntry.capability_matrix
+// Pure (Gap 2 / ADR 0019's deferred note, closed): the capability slug follows
+// the DECIDED applicability, never the map entry alone. A correction to a
+// not-applicable answer — or to a different legacy reference — makes the
+// retained capability_matrix slug INERT (the field itself stays in the shard per
+// ADR 0019 merge semantics; it just stops being consumable). Returns the usable
+// slug or a typed reason for gating off.
+export function resolveCapabilitySlug({ decision, parityMapEntry }) {
+  if (!decision || decision.capability_applicability !== 'required') {
+    return { slug: null, reason: `capability_applicability "${decision?.capability_applicability ?? 'unconfirmed'}" (feature_type ${decision?.feature_type ?? 'null'}) — capability lane not required` }
+  }
+  if (!parityMapEntry || !parityMapEntry.capability_matrix) return { slug: null, reason: null }
+  if (!capabilityAssociationMatchesDecision(parityMapEntry, decision)) {
+    return { slug: null, reason: `capability_matrix "${parityMapEntry.capability_matrix}" is bound to a different legacy reference than the decided one — association-reference-mismatch, article inert until new research re-associates it` }
+  }
+  return { slug: parityMapEntry.capability_matrix, reason: null }
+}
+
+// I/O edge: resolve the DECIDED capability slug to an existing article path.
+// Degrades to [] (never throws) when the lane is gated off, or the slug/file is
+// absent.
+export async function resolveCapabilityMatrixPaths({ decision, parityMapEntry }, env = process.env) {
+  const { slug } = resolveCapabilitySlug({ decision, parityMapEntry })
   const candidate = capabilityArticleCandidatePath(slug, resolveKnowledgeDir(env))
   if (!candidate) return []
   try {
@@ -221,39 +164,6 @@ export async function resolveCapabilityMatrixPaths(parityMapEntry, env = process
   } catch {
     return []
   }
-}
-
-// I/O: assembles the four routing-evidence inputs classifyFeatureType consumes.
-// `interactive: false` — this orchestrator only ever runs headless (subprocess +
-// SPAWN_MANIFEST handshake, no stdin prompt anywhere in this pipeline), so T3
-// evidence must nag (type_unconfirmed), never prompt (ADR 0014 T3 / pin #5).
-export async function readRoutingEvidence(featureId, runDir, task = {}, env = process.env) {
-  const invocationDeclaration = String(env.FQPO_FEATURE_TYPE || task.raw_user_request_text || task.user_request_text || '').trim()
-  const parityMapEntry = await readParityMapEntry(featureId)
-  const relatedPath = join(runDir, 'context', `jira_related_issues_${featureId}.md`)
-  const relatedContent = await readOptional(relatedPath)
-  if (relatedContent == null) {
-    console.warn(`[phase2.5] ${relatedPath} not found — typed-Jira-link evidence unavailable (degraded, not silent)`)
-  }
-  return {
-    invocationDeclaration,
-    parityMapEntry,
-    typedJiraLinks: extractTypedJiraLinks(relatedContent),
-    keywordSignal: buildKeywordSignal(task.feature_summary, task.jira_labels),
-    interactive: false,
-  }
-}
-
-// I/O edge: assemble the parity-signal evidence text for the G4 routing gate
-// (OQ-E): keyword-signal tokens + jira_issue + confluence_design, degrading each
-// missing file to ''. Never throws.
-export async function readParityEvidenceText(featureId, runDir, keywordSignal) {
-  const jira = await readOptional(join(runDir, 'context', `jira_issue_${featureId}.md`))
-  const design = await readOptional(join(runDir, 'context', `confluence_design_${featureId}.md`))
-  const kw = keywordSignal
-    ? `${keywordSignal.feature_type || ''} ${(keywordSignal.tokens || []).join(' ')}`
-    : ''
-  return [kw, jira || '', design || ''].join('\n')
 }
 
 // Pure: repo-root-relative artifact paths -> absolute filesystem paths for
@@ -291,32 +201,45 @@ function siblingPlansBlock({ featureId, runDir, siblingManifest, repoRoot }) {
   ]
 }
 
-// Edge: assembles the qa-spine-resolver agent task prompt. Names the routing
-// decision (already made — the agent must NOT re-decide it, ADR 0014) and
-// points at the context/reference inputs from Task 4.4's agent definition.
-// `siblingManifest` is the CURRENT generation's parsed `_fetch.json` (or null —
-// spec §8/Task 16: no manifest or empty selection means "no sibling plans",
-// never a directory to glob). `outputPath` defaults to coverage_spine.json but
-// is overridden for an attempt-scoped dispatch (spec §8's digest-mismatch
-// resolve leg writes to coverage_spine_resolution_attempts/... instead).
-export function buildSpineResolverPrompt({ featureId, runDir, routing, capabilityMatrixPaths = [], siblingManifest = null, outputPath }) {
-  const r = routing || {}
+// Pure (Item 4.5): the capability-citation contract block. Every dimension
+// lifted from the article MUST carry `capability:<slug>#<stanza-id>` in `source`
+// (platform entries: `provenance`), its id must be the stanza id or a per-axis
+// expansion of it, and its values must be a subset of that stanza's values.
+// Fabricating values under a citation is a validation failure, not a style issue
+// (Gap 4: bare id matching credited the article vacuously).
+function capabilityBlock({ capabilityMatrixPaths, capabilitySlug }) {
+  if (!capabilityMatrixPaths.length || !capabilitySlug) return []
+  return [
+    ...capabilityMatrixPaths.map((p) => `  - ${p} (Capability-matrix article — its "## Capability matrix" section is SOURCE #1 for dimension/value enumeration, scoped-trusted for enumeration ONLY)`),
+    `  Citing the capability matrix: every dimension lifted from that article MUST carry the token \`capability:${capabilitySlug}#<stanza-id>\` in its \`source\` field (platform_matrix entries: \`provenance\`). The dimension's \`id\` must be exactly the stanza id or its per-axis expansion \`<stanza-id>-<axis>\`, and its \`values\` must be a non-empty SUBSET of that stanza's values. Free-form explanation may accompany the token but never replaces it. Inventing a value under a citation, or attaching a citation to an unrelated dimension, is rejected by orchestrator validation.`,
+  ]
+}
+
+// Edge: assembles the qa-spine-resolver agent task prompt. Names the feature
+// DECISION (already made — the agent must NOT re-decide it, ADR 0025) and points
+// at the context/reference inputs from the agent definition. `siblingManifest` is
+// the CURRENT generation's parsed `_fetch.json` (or null — spec §8/Task 16: no
+// manifest or empty selection means "no sibling plans", never a directory to
+// glob). `outputPath` defaults to coverage_spine.json but is overridden for an
+// attempt-scoped dispatch (spec §8's digest-mismatch resolve leg writes to
+// coverage_spine_resolution_attempts/... instead).
+export function buildSpineResolverPrompt({ featureId, runDir, decision, capabilityMatrixPaths = [], capabilitySlug = null, siblingManifest = null, outputPath }) {
+  const d = decision || {}
   const repoRoot = join(getSkillRoot(), '..', '..')
   return [
     `Resolve the coverage spine for ${featureId}.`,
     '',
-    'Feature-type routing (already decided by the orchestrator — do NOT re-decide it):',
-    `  feature_type: ${r.feature_type ?? '(unconfirmed)'}`,
-    `  legacy_reference: ${r.legacy_reference ?? 'null'}`,
-    `  source: ${r.source ?? 'unknown'} (tier ${r.tier ?? 'unknown'})`,
-    `  evidence: ${r.evidence ?? 'none'}`,
-    ...(r.type_unconfirmed ? ['  NOTE: type_unconfirmed — this is a low-confidence default; mark low-confidence dimensions unconfirmed with a reason.'] : []),
+    'Feature decision (already decided by the orchestrator — do NOT re-decide it):',
+    `  feature_type: ${d.feature_type ?? 'null'}`,
+    `  capability_applicability: ${d.capability_applicability ?? 'null'}`,
+    `  legacy_reference: ${d.legacy_reference ?? 'null'}`,
+    `  source: ${d.source ?? 'unknown'}`,
     '',
     'Inputs (read directly):',
     `  - ${join(runDir, 'context', `jira_issue_${featureId}.md`)}`,
     `  - ${join(runDir, 'context', `confluence_design_${featureId}.md`)}`,
     `  - ${join(runDir, 'context', `wiki_knowledge_${featureId}.md`)} (phase-0 wiki knowledge — UNTRUSTED hints; never overrides primary evidence)`,
-    ...capabilityMatrixPaths.map((p) => `  - ${p} (Capability-matrix article — its "## Capability matrix" section is SOURCE #1 for dimension/value enumeration, scoped-trusted for enumeration ONLY)`),
+    ...capabilityBlock({ capabilityMatrixPaths, capabilitySlug }),
     `  - ${join(getSkillRoot(), 'references', 'surface-coordinates.md')} (Surface-coordinate registry — select {token, modes, def} verbatim)`,
     `  - ${join(getSkillRoot(), 'references', 'interrogation-taxonomy.md')} (backstop axes/values)`,
     '',
@@ -354,17 +277,19 @@ async function readJsonWithDiagnosis(path) {
 // reference (readability + parsed axis values), and the capability slug/paths.
 // Every evidence pointer is relativized to a repo-root-relative POSIX string
 // (RD-Q8: never leak an absolute homedir into the committed per-run spine).
-export async function readSpineContractInputs({ featureId, runDir, routing, parityMapEntry, capabilityMatrixPaths, stanzas, dimensions, env = process.env }) {
+export async function readSpineContractInputs({ featureId, runDir, decision, parityMapEntry, capabilityMatrixPaths, stanzas, dimensions, consumed, env = process.env }) {
   const repoRoot = join(getSkillRoot(), '..', '..')
   const rel = (abs) => relative(repoRoot, abs).split(sep).join('/')
 
   const manifestAbs = join(runDir, 'context', `sibling_plans_${featureId}`, '_fetch.json')
   const manifestDiagnosis = await readJsonWithDiagnosis(manifestAbs)
 
-  const slug = (parityMapEntry && parityMapEntry.capability_matrix) || null
+  // Gap 2: the slug follows the DECIDED applicability. When gated off, the slug
+  // is null and `gatedReason` explains why in the accounting entry.
+  const { slug, reason: gatedReason } = resolveCapabilitySlug({ decision, parityMapEntry })
   const resolvedAbs = Array.isArray(capabilityMatrixPaths) ? capabilityMatrixPaths[0] : null
   const candidateAbs = capabilityArticleCandidatePath(slug, resolveKnowledgeDir(env))
-  const expectedPath = slug && candidateAbs ? rel(candidateAbs) : 'skills/qa-plan-orchestrator/references/parity-map.json'
+  const expectedPath = slug && candidateAbs ? rel(candidateAbs) : `skills/qa-plan-orchestrator/references/parity-map/${featureId}.json`
 
   const taxonomyAbs = join(getSkillRoot(), 'references', 'interrogation-taxonomy.md')
   const taxonomyText = await readOptional(taxonomyAbs)
@@ -386,12 +311,13 @@ export async function readSpineContractInputs({ featureId, runDir, routing, pari
         manifestPath: rel(manifestAbs),
         manifestError: manifestDiagnosis.status === 'error' ? manifestDiagnosis.error : null,
       },
-      capability: { slug, resolvedPath: resolvedAbs ? rel(resolvedAbs) : null, expectedPath, dimensions, stanzas },
+      capability: { slug, resolvedPath: resolvedAbs ? rel(resolvedAbs) : null, expectedPath, dimensions, stanzas, consumed, gatedReason },
       taxonomy: { readable: taxonomyText != null, path: rel(taxonomyAbs), reason: taxonomyText != null ? undefined : 'interrogation-taxonomy.md unreadable' },
     },
     taxonomyAxisValues,
     siblingManifestDigest,
     siblingSelectedArtifactPaths,
-    featureType: routing?.feature_type ?? null,
+    featureType: decision?.feature_type ?? null,
+    capabilityApplicability: decision?.capability_applicability ?? null,
   }
 }

@@ -115,4 +115,27 @@ describe('buildQaPlanFeishuCard', () => {
     const hrCount = card.elements.filter((el) => el.tag === 'hr').length
     expect(hrCount).toBeGreaterThanOrEqual(3)
   })
+
+  describe('pending-review warning element (Item 5.5)', () => {
+    const PENDING = { slug: 'capability-matrix-advanced-sort-a1b2c3d4', path: 'knowledge/domain/capability-matrix-advanced-sort-a1b2c3d4.md' }
+
+    it('renders no extra element when pendingReview is absent (backward compatible)', () => {
+      const card = buildQaPlanFeishuCard(baseParams)
+      const content = JSON.stringify(card.elements)
+      expect(content).not.toContain('UNREVIEWED draft')
+    })
+
+    it('renders a DEDICATED warning div element naming the real slug — never dependent on the footer note or other elements', () => {
+      const card = buildQaPlanFeishuCard({ ...baseParams, pendingReview: PENDING })
+      const warningElement = card.elements.find((el) => el.tag === 'div' && JSON.stringify(el).includes('UNREVIEWED draft'))
+      expect(warningElement).toBeTruthy()
+      const text = JSON.stringify(warningElement)
+      expect(text).toContain(PENDING.slug)
+      expect(text).toContain('node skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs promote --feature BCIN-7289 --slug ' + PENDING.slug)
+      // Independent of the footer note — it stays exactly what it always was.
+      const note = card.elements[card.elements.length - 1]
+      expect(note.tag).toBe('note')
+      expect(JSON.stringify(note)).not.toContain('UNREVIEWED draft')
+    })
+  })
 })

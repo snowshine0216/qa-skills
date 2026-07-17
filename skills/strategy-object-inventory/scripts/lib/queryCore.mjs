@@ -20,14 +20,19 @@ export function overlapScore(queryTokens, docTokens) {
   return new Set(queryTokens.filter((t) => docSet.has(t))).size
 }
 
-// The corpus a keyword is scored against. capabilities + object_type + feature_tags
-// carry the authoritative signal (e.g. an "mdx" capability, a "report" type) that the
-// display name may not spell out, so they are searchable alongside name + folder_path.
+// The corpus a keyword is scored against. capabilities + feature_tags carry the authoritative
+// signal (e.g. an "mdx" capability) that the display name may not spell out, so they are
+// searchable alongside name + folder_path.
+//
+// object_type is deliberately NOT scored. It is low-cardinality (a handful of values across the
+// whole env), so a token matching it discriminates nothing while matching every object of that
+// type at once — a plan fixture named "Blank Report" would score every report in the inventory
+// and crowd genuine matches out of the result limit. Callers narrow by type through the explicit
+// `type` filter, which says so precisely.
 function searchableText(o) {
   return [
     o.name,
     o.folder_path,
-    o.object_type,
     ...(o.capabilities ?? []),
     ...(o.feature_tags ?? []),
   ].filter(Boolean).join(' ')
@@ -43,16 +48,17 @@ export function queryCore(inventory, filter) {
     .filter((o) => (feature ? (o.feature_tags ?? []).includes(feature) : true))
 
   if (keywords && keywords.trim() !== '') {
-    // A keyword token that exactly names an object_type present in this env is a hard
-    // type filter (so "mdx report" means capability=mdx AND type=report); the remaining
-    // tokens are the term search ranked over the corpus.
-    const knownTypes = new Set(allObjects.map((o) => o.object_type).filter(Boolean))
-    const qTokens = tokenize(keywords)
-    const typeTokens = new Set(qTokens.filter((t) => knownTypes.has(t)))
-    const termTokens = qTokens.filter((t) => !typeTokens.has(t))
-
-    if (typeTokens.size) rows = rows.filter((o) => typeTokens.has(o.object_type))
-
+    // Every keyword token is a term ranked over the corpus — including one that happens to name
+    // an object_type. A type word is NOT inferred as a hard filter: keywords are often derived
+    // rather than hand-typed (buildInventoryKeywords composes them from a plan's fixture names),
+    // so a token like `prompt` is as likely to be an incidental fragment of `RPT_ValuePrompt` as
+    // a statement of intent, and filtering on it silently empties the result (issue #347).
+    // Such a token still earns its keep the honest way: `prompt` matching the capability
+    // `expression-constant-prompt` is real evidence and ranks that row up. Callers that genuinely
+    // mean type=report pass the explicit `type` filter above.
+    // A keyword string carrying no tokens at all (pure punctuation) is zero evidence, not a
+    // demand for zero results — rank nothing and leave the type/feature-filtered rows as they are.
+    const termTokens = tokenize(keywords)
     if (termTokens.length) {
       const scored = rows
         .map((o, idx) => ({ o, idx, score: overlapScore(termTokens, tokenize(searchableText(o))) }))

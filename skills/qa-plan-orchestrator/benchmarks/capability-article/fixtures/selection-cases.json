@@ -1,0 +1,45 @@
+{
+  "_comment": "Article-selection precision/recall cases for resolveCapabilityMatrixPaths (spineResolverInputs.mjs), plan Item 6.2's fourth hard gate. `boundReference` is hashed at runtime via the REAL hashCapabilityReference() (never a hand-computed hash), and `writeArticleFile` controls whether run-eval.mjs materializes knowledgeDir/domain/<slug>.md before calling resolveCapabilityMatrixPaths -- these fixture decisions/map-entries are constructed directly (never read from any parity-map dir, committed or temp), matching how spineResolverInputs.test.mjs already exercises this function.",
+  "cases": [
+    { "id": "required-bound-present", "expectedSelected": true,
+      "decision": { "feature_type": "parity-port", "capability_applicability": "required", "legacy_reference": "Advanced Sort" },
+      "slug": "capability-matrix-case-a", "boundReference": "Advanced Sort", "writeArticleFile": true },
+
+    { "id": "required-bound-enhancement-type", "expectedSelected": true,
+      "decision": { "feature_type": "enhancement", "capability_applicability": "required", "legacy_reference": "Advanced Sort" },
+      "slug": "capability-matrix-case-a", "boundReference": "Advanced Sort", "writeArticleFile": true },
+
+    { "id": "required-bound-file-absent", "expectedSelected": false,
+      "decision": { "feature_type": "parity-port", "capability_applicability": "required", "legacy_reference": "Nope" },
+      "slug": "capability-matrix-case-b", "boundReference": "Nope", "writeArticleFile": false },
+
+    { "id": "not-applicable-bound-present-gap2-pin", "expectedSelected": false,
+      "decision": { "feature_type": "parity-port", "capability_applicability": "not-applicable", "legacy_reference": null },
+      "slug": "capability-matrix-case-a", "boundReference": "Advanced Sort", "writeArticleFile": true },
+
+    { "id": "required-no-capability-matrix-in-entry", "expectedSelected": false,
+      "decision": { "feature_type": "parity-port", "capability_applicability": "required", "legacy_reference": "Something" },
+      "slug": null, "boundReference": null, "writeArticleFile": false },
+
+    { "id": "required-hash-mismatch-reference-changed", "expectedSelected": false,
+      "decision": { "feature_type": "enhancement", "capability_applicability": "required", "legacy_reference": "New Reference B" },
+      "slug": "capability-matrix-case-a", "boundReference": "Old Reference A", "writeArticleFile": true },
+
+    { "id": "unconfirmed-applicability-bound-present", "expectedSelected": false,
+      "decision": { "feature_type": "enhancement", "capability_applicability": "unconfirmed", "legacy_reference": "Advanced Sort" },
+      "slug": "capability-matrix-case-a", "boundReference": "Advanced Sort", "writeArticleFile": true },
+
+    { "id": "required-null-parity-map-entry", "expectedSelected": false,
+      "decision": { "feature_type": "parity-port", "capability_applicability": "required", "legacy_reference": "Whatever" },
+      "slug": "__NULL_ENTRY__", "boundReference": null, "writeArticleFile": false },
+
+    { "id": "required-bound-decoy-file-exists-under-other-slug", "expectedSelected": false,
+      "decision": { "feature_type": "parity-port", "capability_applicability": "required", "legacy_reference": "Nope Two" },
+      "slug": "capability-matrix-case-c", "boundReference": "Nope Two", "writeArticleFile": false,
+      "decoySlug": "capability-matrix-case-decoy" },
+
+    { "id": "required-bound-present-reference-whitespace-normalized", "expectedSelected": true,
+      "decision": { "feature_type": "parity-port", "capability_applicability": "required", "legacy_reference": "  advanced   sort  " },
+      "slug": "capability-matrix-case-d", "boundReference": "Advanced Sort", "writeArticleFile": true }
+  ]
+}

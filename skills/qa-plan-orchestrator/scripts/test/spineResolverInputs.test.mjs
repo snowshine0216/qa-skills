@@ -6,10 +6,6 @@ import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  buildKeywordSignal,
-  extractTypedJiraLinks,
-  readParityMapEntry,
-  readRoutingEvidence,
   buildSpineResolverPrompt,
   sanitizeSpineValue,
   applySpineValueSanitizer,
@@ -17,138 +13,111 @@ import {
   resolveKnowledgeDir,
   capabilityArticleCandidatePath,
   resolveCapabilityMatrixPaths,
-  readParityEvidenceText,
-  parseCapabilityMatrixStanzas,
   expandPerAxisDimensions,
-  readCapabilityMatrixStanzas,
 } from '../lib/spineResolverInputs.mjs'
+import * as spineResolverInputsModule from '../lib/spineResolverInputs.mjs'
+import { hashCapabilityReference } from '../lib/featureTypeRouting.mjs'
+// The capability-article parser moved to capabilityArticle.mjs (Item 3.5); this
+// suite still needs the real article's stanzas to drive per-axis expansion.
+import { parseCapabilityMatrixStanzas } from '../lib/capabilityArticle.mjs'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const REAL_ARTICLE_PATH = resolve(REPO_ROOT, 'knowledge', 'domain', 'capability-matrix-advanced-sort.md')
 
-describe('buildKeywordSignal (pure T3 pre-filled default)', () => {
-  it('suggests parity-port from a "parity"/"port" token', () => {
-    expect(buildKeywordSignal('Advanced Sort parity for Workstation', [])).toMatchObject({ feature_type: 'parity-port' })
-  })
-  it('suggests enhancement from an "enhancement" token', () => {
-    expect(buildKeywordSignal('2 enhancements in the advanced sort capability', [])).toMatchObject({ feature_type: 'enhancement' })
-  })
-  it('suggests net-new from a "new feature" token', () => {
-    expect(buildKeywordSignal('a brand new feature for the report editor', [])).toMatchObject({ feature_type: 'net-new' })
-  })
-  it('returns null when title and labels carry no signal (BCIN-8337-style: no textual hint)', () => {
-    expect(buildKeywordSignal('Advanced Sort', ['Library_and_Dashboards'])).toBeNull()
-  })
-  it('scans labels as well as title', () => {
-    expect(buildKeywordSignal('Some feature', ['parity-candidate'])).toMatchObject({ feature_type: 'parity-port' })
-  })
-})
-
-describe('extractTypedJiraLinks (pure)', () => {
-  it('extracts a "replaces" typed link from a Related Issue Links section', () => {
-    const content = '## Related Issue Links\n- replaces: BCIN-7389\n'
-    expect(extractTypedJiraLinks(content)).toEqual([{ type: 'replaces', key: 'BCIN-7389' }])
-  })
-  it('extracts multiple typed links (replaces/clones/parity)', () => {
-    const content = '## Related Issue Links\n- clones: BCIN-1111\n- parity: BCIN-2222\n'
-    expect(extractTypedJiraLinks(content)).toEqual([
-      { type: 'clones', key: 'BCIN-1111' },
-      { type: 'parity', key: 'BCIN-2222' },
-    ])
-  })
-  it('returns [] for prose content with no typed-link markers (the BCIN-8337 common case)', () => {
-    const content = '### BCIN-7603 — Enhancements in Workstation (Done, Michal Kowalik)\nSome QA relevance prose.\n'
-    expect(extractTypedJiraLinks(content)).toEqual([])
-  })
-  it('returns [] for empty/null content', () => {
-    expect(extractTypedJiraLinks('')).toEqual([])
-    expect(extractTypedJiraLinks(null)).toEqual([])
-  })
-})
-
-describe('readParityMapEntry (I/O against the committed seed file)', () => {
-  it('returns null for an unmapped feature key (seed file has an empty features map)', async () => {
-    expect(await readParityMapEntry('BCIN-NOT-IN-MAP-9999')).toBeNull()
-  })
-})
-
-describe('readRoutingEvidence (I/O)', () => {
-  let base
-  beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'spine-inputs-')) })
-  afterEach(() => { rmSync(base, { recursive: true, force: true }) })
-
-  it('reads invocationDeclaration from env.FQPO_FEATURE_TYPE', async () => {
-    const runDir = join(base, 'run1')
-    mkdirSync(join(runDir, 'context'), { recursive: true })
-    const evidence = await readRoutingEvidence('BCIN-9001', runDir, {}, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
-    expect(evidence.invocationDeclaration).toBe('parity of Workstation')
-  })
-
-  it('falls back to task.raw_user_request_text when no env flag is set', async () => {
-    const runDir = join(base, 'run2')
-    mkdirSync(join(runDir, 'context'), { recursive: true })
-    const evidence = await readRoutingEvidence('BCIN-9002', runDir, { raw_user_request_text: 'this is an enhancement' }, {})
-    expect(evidence.invocationDeclaration).toBe('this is an enhancement')
-  })
-
-  it('extracts typedJiraLinks from context/jira_related_issues_<KEY>.md when present', async () => {
-    const runDir = join(base, 'run3')
-    mkdirSync(join(runDir, 'context'), { recursive: true })
-    writeFileSync(join(runDir, 'context', 'jira_related_issues_BCIN-9003.md'), '## Related Issue Links\n- replaces: BCIN-1000\n')
-    const evidence = await readRoutingEvidence('BCIN-9003', runDir, {}, {})
-    expect(evidence.typedJiraLinks).toEqual([{ type: 'replaces', key: 'BCIN-1000' }])
-  })
-
-  it('degrades to [] (never throws) when jira_related_issues file is absent', async () => {
-    const runDir = join(base, 'run4')
-    mkdirSync(join(runDir, 'context'), { recursive: true })
-    const evidence = await readRoutingEvidence('BCIN-9004', runDir, {}, {})
-    expect(evidence.typedJiraLinks).toEqual([])
-  })
-
-  it('is always non-interactive (headless orchestrator — pin: never a silent prompt)', async () => {
-    const runDir = join(base, 'run5')
-    mkdirSync(join(runDir, 'context'), { recursive: true })
-    const evidence = await readRoutingEvidence('BCIN-9005', runDir, {}, {})
-    expect(evidence.interactive).toBe(false)
-  })
-
-  it('builds keywordSignal from task.feature_summary and task.jira_labels', async () => {
-    const runDir = join(base, 'run6')
-    mkdirSync(join(runDir, 'context'), { recursive: true })
-    const evidence = await readRoutingEvidence('BCIN-9006', runDir, { feature_summary: 'an enhancement to sort', jira_labels: [] }, {})
-    expect(evidence.keywordSignal).toMatchObject({ feature_type: 'enhancement' })
+// ADR 0025 deleted every routing-inference helper that used to live here
+// (buildKeywordSignal, extractTypedJiraLinks, readParityEvidenceText,
+// readRoutingEvidence, readParityMapEntry, TYPED_LINK_RE) — with no tiers there
+// is no evidence left to assemble for a routing decision; the decision arrives
+// already made, from decisionContext.mjs. Pinned here so a future regression
+// can't silently resurrect one of these under the old name.
+describe('deleted routing-inference helpers (ADR 0025 — pinned as gone)', () => {
+  it('no longer exports buildKeywordSignal / extractTypedJiraLinks / readParityEvidenceText / readRoutingEvidence / readParityMapEntry / TYPED_LINK_RE', () => {
+    expect(spineResolverInputsModule.buildKeywordSignal).toBeUndefined()
+    expect(spineResolverInputsModule.extractTypedJiraLinks).toBeUndefined()
+    expect(spineResolverInputsModule.readParityEvidenceText).toBeUndefined()
+    expect(spineResolverInputsModule.readRoutingEvidence).toBeUndefined()
+    expect(spineResolverInputsModule.readParityMapEntry).toBeUndefined()
+    expect(spineResolverInputsModule.TYPED_LINK_RE).toBeUndefined()
   })
 })
 
 describe('buildSpineResolverPrompt (pure)', () => {
-  it('names the routing decision and the context/reference inputs, and forbids re-deciding feature type', () => {
-    const routing = { feature_type: 'parity-port', legacy_reference: 'Workstation', source: 'operator-invocation', tier: 'T0', evidence: 'parity of Workstation', decided: true, type_unconfirmed: false }
-    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-9007', runDir: '/tmp/run-9007', routing })
+  it('names the feature decision and the context/reference inputs, and forbids re-deciding it', () => {
+    const decision = { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Workstation', source: 'operator-declaration' }
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-9007', runDir: '/tmp/run-9007', decision })
+    expect(prompt).toMatch(/Feature decision/)
     expect(prompt).toMatch(/do NOT re-decide/i)
     expect(prompt).toMatch(/parity-port/)
+    expect(prompt).toMatch(/required/)
     expect(prompt).toMatch(/Workstation/)
+    expect(prompt).toMatch(/operator-declaration/)
     expect(prompt).toMatch(/surface-coordinates\.md/)
     expect(prompt).toMatch(/interrogation-taxonomy\.md/)
     expect(prompt).toMatch(/coverage_spine\.json/)
   })
+
+  // ADR 0025: the ADR 0014-shaped routing block is gone entirely — no
+  // "Feature-type routing" heading, no tier:/evidence: lines.
+  it('renders the "Feature decision" block, never the deleted "Feature-type routing" block, and carries no tier/evidence lines', () => {
+    const decision = { feature_type: 'enhancement', capability_applicability: 'required', legacy_reference: null, source: 'parity-map' }
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-9008', runDir: '/tmp/run-9008', decision })
+    expect(prompt).not.toMatch(/Feature-type routing/i)
+    expect(prompt).not.toMatch(/^\s*tier:/mi)
+    expect(prompt).not.toMatch(/^\s*evidence:/mi)
+  })
 })
 
 describe('buildSpineResolverPrompt — knowledge inputs (criterion 8)', () => {
-  it('lists wiki_knowledge and the capability-matrix article path', () => {
+  it('lists wiki_knowledge and the capability-matrix article path when a slug is present', () => {
     const capPath = '/abs/knowledge/domain/capability-matrix-advanced-sort.md'
     const prompt = buildSpineResolverPrompt({
       featureId: 'BCIN-8337',
       runDir: '/run',
-      routing: { feature_type: 'parity-port', legacy_reference: 'Developer', tier: 'T1' },
+      decision: { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Developer' },
       capabilityMatrixPaths: [capPath],
+      capabilitySlug: 'capability-matrix-advanced-sort',
     })
     expect(prompt).toContain(join('/run', 'context', 'wiki_knowledge_BCIN-8337.md'))
     expect(prompt).toContain(capPath)
   })
   it('omits the capability-matrix line when no paths are supplied (degraded)', () => {
-    const prompt = buildSpineResolverPrompt({ featureId: 'X', runDir: '/run', routing: {}, capabilityMatrixPaths: [] })
+    const prompt = buildSpineResolverPrompt({ featureId: 'X', runDir: '/run', decision: {}, capabilityMatrixPaths: [] })
     expect(prompt).not.toContain('Capability-matrix article')
+  })
+})
+
+// Item 4.5 / Gap 2: the capability-matrix article path and its
+// `capability:<slug>#<stanza-id>` citation-contract line are gated TOGETHER by
+// capabilitySlug — a stray capabilityMatrixPaths entry without a usable slug
+// must never leak the article in without the citation rule the agent needs to
+// use it correctly (mirrors resolveCapabilitySlug's inert-on-gate-off semantics).
+describe('buildSpineResolverPrompt — capability citation contract (Item 4.5, Gap 2 gating)', () => {
+  const capPath = '/abs/knowledge/domain/capability-matrix-advanced-sort.md'
+
+  it('contains the capability:<slug>#<stanza-id> citation contract when an article + slug are present', () => {
+    const prompt = buildSpineResolverPrompt({
+      featureId: 'BCIN-8337',
+      runDir: '/run',
+      decision: { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Developer' },
+      capabilityMatrixPaths: [capPath],
+      capabilitySlug: 'capability-matrix-advanced-sort',
+    })
+    expect(prompt).toContain(capPath)
+    expect(prompt).toContain('capability:capability-matrix-advanced-sort#<stanza-id>')
+    expect(prompt).toMatch(/Citing the capability matrix/)
+  })
+
+  it('contains NEITHER the article path NOR the citation token rule when the lane is gated off (no slug)', () => {
+    const prompt = buildSpineResolverPrompt({
+      featureId: 'BCIN-8337',
+      runDir: '/run',
+      decision: { feature_type: 'parity-port', capability_applicability: 'not-applicable', legacy_reference: null },
+      capabilityMatrixPaths: [],
+      capabilitySlug: null,
+    })
+    expect(prompt).not.toContain(capPath)
+    expect(prompt).not.toMatch(/Citing the capability matrix/)
+    expect(prompt).not.toContain('capability:')
   })
 })
 
@@ -180,7 +149,7 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
 
   it('lists exactly the 2 selected artifact paths + _fetch.json, never "read every"', () => {
     const { manifest, absPaths } = manifestFixture()
-    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', routing: {}, siblingManifest: manifest })
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {}, siblingManifest: manifest })
     expect(prompt).toContain(join('/run', 'context', 'sibling_plans_BCIN-8337', '_fetch.json'))
     expect(prompt).toContain(absPaths[0])
     expect(prompt).toContain(absPaths[1])
@@ -189,7 +158,7 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
 
   it('carries the untrusted-evidence warning (spec §6) and the two citation token forms', () => {
     const { manifest } = manifestFixture()
-    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', routing: {}, siblingManifest: manifest })
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {}, siblingManifest: manifest })
     expect(prompt).toMatch(/untrusted/i)
     expect(prompt).toMatch(/never (follow|treat).*instruction/i)
     expect(prompt).toMatch(/override/i)
@@ -198,7 +167,7 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
   })
 
   it('says there are no sibling plans (never a directory to glob) when the manifest is null', () => {
-    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', routing: {} })
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {} })
     expect(prompt).toMatch(/no sibling plans/i)
     expect(prompt).not.toContain(join('/run', 'context', 'sibling_plans_BCIN-8337'))
     expect(prompt).not.toMatch(/read every/i)
@@ -206,7 +175,7 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
 
   it('says there are no sibling plans when the manifest has an empty selection', () => {
     const prompt = buildSpineResolverPrompt({
-      featureId: 'BCIN-8337', runDir: '/run', routing: {},
+      featureId: 'BCIN-8337', runDir: '/run', decision: {},
       siblingManifest: { schema_version: 2, selected: [], artifacts: [] },
     })
     expect(prompt).toMatch(/no sibling plans/i)
@@ -214,7 +183,7 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
 
   it('writes to the overridden outputPath (attempt-scoped dispatch) instead of coverage_spine.json', () => {
     const attemptPath = join('/run', 'coverage_spine_resolution_attempts', 'gen-1', 'attempt-1.json')
-    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', routing: {}, outputPath: attemptPath })
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {}, outputPath: attemptPath })
     expect(prompt).toContain(`Write the coverage spine JSON (schema in your role definition) to: ${attemptPath}`)
   })
 })
@@ -335,74 +304,68 @@ describe('capability-matrix path resolution (criterion 9)', () => {
     beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'cap-')) ; mkdirSync(join(dir, 'domain'), { recursive: true }) })
     afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
 
-    it('returns [absPath] when the slug resolves to an existing file', async () => {
+    const requiredDecision = (legacy_reference, feature_type = 'parity-port') =>
+      ({ feature_type, capability_applicability: 'required', legacy_reference })
+    const boundEntry = (slug, reference) =>
+      ({ capability_matrix: slug, capability_reference_hash: hashCapabilityReference(reference) })
+
+    it('returns [absPath] when the decision is required and the slug is hash-bound to the decided reference', async () => {
       writeFileSync(join(dir, 'domain', 'capability-matrix-advanced-sort.md'), '# x')
-      const out = await resolveCapabilityMatrixPaths({ capability_matrix: 'capability-matrix-advanced-sort' }, { KNOWLEDGE_DIR: dir })
+      const decision = requiredDecision('Advanced Sort')
+      const parityMapEntry = boundEntry('capability-matrix-advanced-sort', 'Advanced Sort')
+      const out = await resolveCapabilityMatrixPaths({ decision, parityMapEntry }, { KNOWLEDGE_DIR: dir })
       expect(out).toEqual([join(dir, 'domain', 'capability-matrix-advanced-sort.md')])
     })
+
     it('returns [] when the file is absent', async () => {
-      const out = await resolveCapabilityMatrixPaths({ capability_matrix: 'nope' }, { KNOWLEDGE_DIR: dir })
+      const decision = requiredDecision('Nope')
+      const parityMapEntry = boundEntry('nope', 'Nope')
+      const out = await resolveCapabilityMatrixPaths({ decision, parityMapEntry }, { KNOWLEDGE_DIR: dir })
       expect(out).toEqual([])
     })
+
     it('returns [] when the entry is null or has no capability_matrix', async () => {
-      expect(await resolveCapabilityMatrixPaths(null, { KNOWLEDGE_DIR: dir })).toEqual([])
-      expect(await resolveCapabilityMatrixPaths({ feature_type: 'parity-port' }, { KNOWLEDGE_DIR: dir })).toEqual([])
+      const decision = requiredDecision('X')
+      expect(await resolveCapabilityMatrixPaths({ decision, parityMapEntry: null }, { KNOWLEDGE_DIR: dir })).toEqual([])
+      expect(await resolveCapabilityMatrixPaths({ decision, parityMapEntry: { feature_type: 'parity-port' } }, { KNOWLEDGE_DIR: dir })).toEqual([])
     })
-  })
-})
 
-describe('readParityEvidenceText (I/O edge, OQ-E scope)', () => {
-  let dir
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ev-')); mkdirSync(join(dir, 'context'), { recursive: true }) })
-  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+    // Gap 2 regression pin: the article being physically present on disk, and
+    // even mapped by slug, must NEVER leak through when the DECIDED
+    // applicability says the capability lane isn't required — the decision is
+    // the sole behavioral gate (ADR 0025), not the mere existence of a mapped
+    // file.
+    it('returns [] when applicability is not-applicable even though a mapped slug exists and its article file is present (Gap 2 regression pin)', async () => {
+      writeFileSync(join(dir, 'domain', 'capability-matrix-advanced-sort.md'), '# x')
+      const decision = { feature_type: 'parity-port', capability_applicability: 'not-applicable', legacy_reference: null }
+      const parityMapEntry = boundEntry('capability-matrix-advanced-sort', 'Advanced Sort')
+      const out = await resolveCapabilityMatrixPaths({ decision, parityMapEntry }, { KNOWLEDGE_DIR: dir })
+      expect(out).toEqual([])
+    })
 
-  it('concatenates keyword tokens + jira_issue + confluence_design text', async () => {
-    writeFileSync(join(dir, 'context', 'jira_issue_BCIN-8337.md'), 'web parity of Developer sorting')
-    writeFileSync(join(dir, 'context', 'confluence_design_BCIN-8337.md'), 'old Web excluded this release')
-    const text = await readParityEvidenceText('BCIN-8337', dir, { feature_type: 'parity-port', tokens: ['parity'] })
-    expect(text).toContain('parity')
-    expect(text).toContain('Developer')
-    expect(text).toContain('old Web')
-  })
-  it('degrades to the keyword tokens alone when the files are absent', async () => {
-    const text = await readParityEvidenceText('BCIN-8337', dir, { feature_type: 'enhancement', tokens: ['enhance'] })
-    expect(text).toContain('enhance')
-  })
-  it('returns a string even when keywordSignal is null and no files exist', async () => {
-    const text = await readParityEvidenceText('X', dir, null)
-    expect(typeof text).toBe('string')
-  })
-})
+    // capability_applicability is the SOLE behavioral gate (ADR 0025) —
+    // feature_type is descriptive only, so a required decision resolves the
+    // same article whether it is filed as parity-port or enhancement.
+    it('resolves the article when applicability is required, for both parity-port and enhancement feature types', async () => {
+      writeFileSync(join(dir, 'domain', 'capability-matrix-advanced-sort.md'), '# x')
+      const parityMapEntry = boundEntry('capability-matrix-advanced-sort', 'Workstation Advanced Sort')
+      for (const feature_type of ['parity-port', 'enhancement']) {
+        const decision = requiredDecision('Workstation Advanced Sort', feature_type)
+        const out = await resolveCapabilityMatrixPaths({ decision, parityMapEntry }, { KNOWLEDGE_DIR: dir })
+        expect(out).toEqual([join(dir, 'domain', 'capability-matrix-advanced-sort.md')])
+      }
+    })
 
-// Fix round 1, Finding 3: readOptional silently swallowed EVERY read error
-// (not just the expected ENOENT), so a transient failure reading
-// jira_issue/confluence_design (which likely carries the actual parity
-// keywords) silently dropped the evidence the G4 gate depends on — a genuine
-// parity feature could proceed unhalted. ENOENT must stay silent (the file
-// legitimately not existing yet is the common case); any OTHER error must log
-// a loud "degraded, not silent" warning, mirroring readParityMapEntry's style.
-describe('readOptional / readParityEvidenceText — ENOENT silent, other errors loud (finding 3)', () => {
-  let dir
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ev2-')); mkdirSync(join(dir, 'context'), { recursive: true }) })
-  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
-
-  it('does not warn when the jira_issue/confluence_design files are simply absent (ENOENT, the expected common case)', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await readParityEvidenceText('BCIN-NOFILE', dir, null)
-    expect(warnSpy).not.toHaveBeenCalled()
-    warnSpy.mockRestore()
-  })
-
-  it('logs a loud "degraded, not silent" warning when a context file exists but is unreadable as a file (non-ENOENT, e.g. EISDIR)', async () => {
-    // A directory sitting where jira_issue_<id>.md should be a file forces a
-    // non-ENOENT read error (EISDIR) without needing filesystem permissions.
-    mkdirSync(join(dir, 'context', 'jira_issue_BCIN-EISDIR.md'))
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const text = await readParityEvidenceText('BCIN-EISDIR', dir, null)
-    expect(warnSpy).toHaveBeenCalled()
-    expect(warnSpy.mock.calls.some(([msg]) => /degraded, not silent/i.test(String(msg)))).toBe(true)
-    expect(typeof text).toBe('string')
-    warnSpy.mockRestore()
+    // association-reference-mismatch (revision 22): an A->B legacy-reference
+    // correction leaves the retained slug hash-bound to the OLD reference A —
+    // it must go inert, never silently re-attach to the new decided reference.
+    it('returns [] after an A->B legacy-reference correction where the retained slug is still hash-bound to A', async () => {
+      writeFileSync(join(dir, 'domain', 'capability-matrix-advanced-sort.md'), '# x')
+      const parityMapEntry = boundEntry('capability-matrix-advanced-sort', 'Reference A')
+      const decision = requiredDecision('Reference B')
+      const out = await resolveCapabilityMatrixPaths({ decision, parityMapEntry }, { KNOWLEDGE_DIR: dir })
+      expect(out).toEqual([])
+    })
   })
 })
 
@@ -411,27 +374,8 @@ describe('readOptional / readParityEvidenceText — ENOENT silent, other errors 
 // `metric-data-type` dimension with axes:null despite the article's
 // `axes: rows|columns` field and the agent-contract language. The expansion is
 // a deterministic post-pass driven by the article's stanzas.
-describe('parseCapabilityMatrixStanzas (pure — round 4, finding 1)', () => {
-  const article = readFileSync(REAL_ARTICLE_PATH, 'utf8')
-
-  it('parses every stanza of the real article with id/values/axes', () => {
-    const stanzas = parseCapabilityMatrixStanzas(article)
-    const byId = Object.fromEntries(stanzas.map((s) => [s.id, s]))
-    expect(byId['metric-data-type'].values).toEqual(['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML'])
-    expect(byId['metric-data-type'].axes).toEqual(['rows', 'columns'])
-    expect(byId['grid-metric-position'].axes).toEqual(['rows', 'columns'])
-    expect(byId['object-type'].axes).toEqual([])
-    expect(byId['platform-leg'].axes).toEqual([])
-  })
-
-  it('returns [] for text with no capability-matrix section', () => {
-    expect(parseCapabilityMatrixStanzas('# Nothing here')).toEqual([])
-    expect(parseCapabilityMatrixStanzas('')).toEqual([])
-  })
-})
-
 describe('expandPerAxisDimensions (pure — G3 mechanical expansion, round 4 finding 1)', () => {
-  const stanzas = parseCapabilityMatrixStanzas(readFileSync(REAL_ARTICLE_PATH, 'utf8'))
+  const stanzas = parseCapabilityMatrixStanzas(readFileSync(REAL_ARTICLE_PATH, 'utf8')).stanzas
   const TEN_VALUES = ['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML']
 
   it('expands metric-data-type into -rows and -columns per-axis dims, 10 values each, same source/rationale', () => {
@@ -490,19 +434,5 @@ describe('expandPerAxisDimensions (pure — G3 mechanical expansion, round 4 fin
   it('returns the spine unchanged when there are no stanzas (no article resolved)', () => {
     const spine = { dimensions: [{ id: 'metric-data-type', values: TEN_VALUES }] }
     expect(expandPerAxisDimensions(spine, []).dimensions.map((d) => d.id)).toEqual(['metric-data-type'])
-  })
-})
-
-describe('readCapabilityMatrixStanzas (I/O edge — degrades to [], round 4 finding 1)', () => {
-  it('reads + parses stanzas from the real article path', async () => {
-    const stanzas = await readCapabilityMatrixStanzas([REAL_ARTICLE_PATH])
-    expect(stanzas.find((s) => s.id === 'metric-data-type').axes).toEqual(['rows', 'columns'])
-  })
-  it('degrades to [] on missing files and empty path lists (never throws)', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(await readCapabilityMatrixStanzas(['/nonexistent/article.md'])).toEqual([])
-    expect(await readCapabilityMatrixStanzas([])).toEqual([])
-    expect(await readCapabilityMatrixStanzas(undefined)).toEqual([])
-    warnSpy.mockRestore()
   })
 })

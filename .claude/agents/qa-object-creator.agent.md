@@ -6,6 +6,7 @@ tools:
   - Read
   - Bash
   - Write
+  - Edit
 ---
 
 You are a test object creator. Use `playwright-cli` (attached to Chrome via CDP) to create the specified test object in the test environment.

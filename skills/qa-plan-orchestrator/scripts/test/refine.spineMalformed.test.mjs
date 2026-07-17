@@ -21,6 +21,22 @@ const REFINE_BIN = resolve('skills/qa-plan-orchestrator/scripts/lib/refine.mjs')
 const FEATURE_ID = 'BCIN-9512'
 const MALFORMED_SPINE_TEXT = '{ "feature_key": "BCIN-9512", "dimensions": [ NOT VALID JSON'
 
+// ADR 0025: the decision gate now resolves before this test's subject (the
+// malformed-spine handling) is even reached — an un-mapped feature halts
+// (exit 5) before resolveRefineSpine ever runs. Supplies a complete decision
+// via an ISOLATED shard dir (never the committed references/parity-map/), one
+// per test so nothing accretes across runs. capability_applicability stays
+// not-applicable — the capability lane isn't this test's subject.
+function declareDecision(featureId) {
+  const mapDir = mkdtempSync(join(tmpdir(), 'fqpo-parity-map-'))
+  writeFileSync(join(mapDir, `${featureId}.json`), JSON.stringify({
+    schema_version: 1,
+    feature_key: featureId,
+    entry: { feature_type: 'enhancement', capability_applicability: 'not-applicable' },
+  }, null, 2))
+  return mapDir
+}
+
 const BASELINE_PLAN = [
   'Plan',
   '- Cat',
@@ -85,7 +101,7 @@ describe('runRefine — malformed coverage_spine.json subprocess smoke (P1)', ()
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(FEATURE_ID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)

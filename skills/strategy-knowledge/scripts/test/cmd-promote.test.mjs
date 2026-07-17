@@ -67,4 +67,36 @@ describe('cmd-promote main()', () => {
     expect(r.stdout).toMatch(/No mergeable drafts/)
     rmSync(dir, { recursive: true, force: true })
   })
+
+  // Item 3.6 (ADR 0025 incident note): the emit path must surface the exact
+  // PROMOTE_SKIP_CAPABILITY_MATRIX line for the operator, never flip the capability
+  // article, never propose it as a fuse target/draft, and never touch its bytes.
+  it('emit: logs the exact PROMOTE_SKIP_CAPABILITY_MATRIX line and leaves the capability article untouched', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cmd-promote-'))
+    mkdirSync(join(dir, 'domain'), { recursive: true })
+    const capabilityArticle = `---\ntitle: Capability Matrix — Advanced Sort\ntype: domain\ntags: [capability-matrix, advanced-sort]\nsource: legacy-capability-research/advanced-sort\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: draft\n---\n\n## Capability matrix\n\n\`\`\`\nid: x\nvalues: a\naxes: -\nsource: KB\n\`\`\`\n`
+    writeFileSync(join(dir, 'domain', 'capability-matrix-advanced-sort.md'), capabilityArticle)
+    writeArticle(dir, 'operational', 'base', 'reviewed', ['grid'])
+    writeArticle(dir, 'operational', 'novel', 'draft', ['unique-topic'])
+    await reindex(dir)
+
+    const code = await main([dir])
+    expect(code).toBe(0)
+    expect(readFileSync(join(dir, 'domain', 'capability-matrix-advanced-sort.md'), 'utf8')).toBe(capabilityArticle)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('emit subprocess: stdout contains the exact PROMOTE_SKIP_CAPABILITY_MATRIX line', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cmd-promote-'))
+    mkdirSync(join(dir, 'domain'), { recursive: true })
+    writeFileSync(join(dir, 'domain', 'capability-matrix-advanced-sort.md'),
+      `---\ntitle: Capability Matrix — Advanced Sort\ntype: domain\ntags: [capability-matrix, advanced-sort]\nsource: legacy-capability-research/advanced-sort\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: draft\n---\n\n## Capability matrix\n\n\`\`\`\nid: x\nvalues: a\naxes: -\nsource: KB\n\`\`\`\n`)
+    await reindex(dir)
+    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8' })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toContain(
+      'PROMOTE_SKIP_CAPABILITY_MATRIX: domain/capability-matrix-advanced-sort.md is a hand-curated capability article — excluded from promote (never fused, never auto-flipped)'
+    )
+    rmSync(dir, { recursive: true, force: true })
+  })
 })

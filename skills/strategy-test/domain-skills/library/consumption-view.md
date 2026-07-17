@@ -98,6 +98,16 @@ footer=.mstrd-TextAssistant-textbox[1]; header[0] left empty; verify: grep -c '<
 ```
 
 Evidence: daniel sql report (E8DCF814A44EEC23C5EB77A32C59716B/9D3F04067E42E947CFD2DDAC43A0C243), Excel export with {&ReportDetails} in Footer ONLY (Header textbox left empty). Unzipped daniel sql.xlsx: sharedStrings uniqueCount=13, si[12]='Report Filter:\nEmpty Filter'. worksheet1.xml dimension A1:D9; row1 = data column headers si[0..3] only; rows 2-7 = 6 data rows (si[4..11]+numerics); the Report Details banner is a SINGLE merged cell A8:D8 (ht=26.4, t=s v=12) placed BELOW the last data row. grep '<v>12</v>' count==1, located only at A8. NO v=12 in row1 (header) and NONE among data cells. No top (A1) banner exists when header is empty.
+## Certify oracle must be run per-row/per-surface against a known-certified positive control in the SAME pass; a global badge count is meaningless because unrelated home cards carry badges.
+
+```text
+[...document.querySelectorAll('.mstrd-GlobalSearchResultListItem')].filter(e=>e.offsetHeight>0).map(e=>({
+  name:(e.querySelector('.mstrd-GlobalSearchResultListItem-link')||{}).textContent,
+  cert: e.querySelectorAll('.mstrd-CertifiedIcon[aria-label="Certified"]').length
+}))
+```
+
+Evidence: Discriminating oracle for certify Save-As variants, run two ways in one session. (A) Editor title bar, same surface back-to-back: goto <src>/edit -> .mstrd-CertifiedIcon[aria-label='Certified'] count = 1 (RPT_CertifiedSource); goto <new>/edit -> count = 0 (BCIN8324_S17_CertifiedOff). (B) Library global search listing, PER ROW in a single render pass: RPT_CertifiedSource=1, BCIN8324_S16_CertifiedOn=1 (sibling's checked variant), BCIN8324_S17_CertifiedOff=0, S14_TemplateOn/S15_TemplateOff/S13/S12/S11/S10/S01=0. Row scope = .mstrd-GlobalSearchResultListItem; name via .mstrd-GlobalSearchResultListItem-link.
 ## Reopen a saved object — quick-search, not the home grid
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving

@@ -1,6 +1,20 @@
 **Purpose:** Save a new BI Web 2021 Design Mode report via the `force-save-as` feature flip — Design Mode has no File menu and the Save As toolbar button is hidden behind a visibleFeatures predicate.
 **Related:** [./report-authoring.md](./report-authoring.md), [./object-browser.md](./object-browser.md), [./dashboard-save.md](./dashboard-save.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
+## The `force-save-as` flip documented in report-save.md is NOT needed on MSTR 11.6.0700, and its hardcoded widget id `id_mstr66` does not exist there (mstr.$obj('id_mstr66') returns null, so the documented snippet dies before opening any dialog). This build exposes a directly visible Save As toolbar button: `#tbSaveAs` (title='Save as', cmdid='dmSaveAs'), alongside `#tbSaveReport` (cmdid='menuDirectSave') and `#tbRunReport` (cmdid='dmRun'). A plain `playwright-cli click '#tbSaveAs'` opens the Save Report dialog. CONFIRMED STILL TRUE: the two-OK-button gotcha -- submit via the type=submit button id='26003'; the other `#ok` is an unrelated msgbox handler parked at (276,72). Note `#26003` is an INVALID CSS selector (leading digit) -- use '[id="26003"]' or getElementById.
 
+```text
+// Stale on 11.6.0700 -> 'save widget id_mstr66 not found'
+// microstrategy.bones.UniqueReportID.features['force-save-as'] = true;
+// mstr.$obj('id_mstr66').fireCommands();
+
+// Works:
+playwright-cli click "#tbSaveAs"          // title='Save as', cmdid='dmSaveAs'
+playwright-cli fill "#saveAsReportName" "MyReport"
+// retarget folder via select[name=oeFolderID]; then submit:
+playwright-cli click '[id="26003"]'       // NOT '#26003' (invalid selector), NOT '#ok'
+```
+
+Evidence: mstr.$obj('id_mstr66') -> null on Blank Report Design Mode. DOM scan for [cmdid] returned tbRunReport/dmRun, tbSaveReport/menuDirectSave, tbSaveAs/dmSaveAs all with offsetHeight>0. click #tbSaveAs -> title 'Save Report. Strategy' with #saveAsReportName + select[name=oeFolderID]. OK buttons resolved to id=26003 (type=submit, at 1009,380) and id=ok (type=button, at 276,72); clicking 26003 saved RPT_MetricQualPrompt successfully.
 ## Save report (Save As) — force-save-as flip
 
 BI Web 2021 Design Mode has **no File menu**. The toolbar `Save` button (`id=tbSave`, `$obj id_mstr66`) is disabled while there are no unsaved changes, and the separate `Save As` button (`id=tbSaveAs`, sharing `cmdid='dSave'`) is hidden by the `visibleFeatures` predicate `!check-design-mode;is-viewable-report;…;force-save-as`.

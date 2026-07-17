@@ -330,6 +330,328 @@ goto /apps/workstation/#/properties/<reportId>?type=3&projectId=<pid>&tab=change
 ```
 
 Evidence: Edited Library report R01 (DB49F905974DC4FC08323E924D245206, MicroStrategy Tutorial), added a metric, clicked toolbar Save -> a 'User Comments' dialog appeared (textbox 'Optional description of changes', ref filled via getByRole textbox name 'Optional description of'). Confirming Save wrote a new Change Journal row. Read it in Workstation.
+## Object-browser context-menu clicks must be scoped to `.ant-dropdown:not(.ant-dropdown-hidden)` — the existing `.ant-dropdown-menu-item:has-text(...) >> nth=0` recipe silently no-ops once a SECOND context menu has been opened, because the first menu stays in the DOM as a hidden 0x0 twin with IDENTICAL item text and wins nth=0.
+
+```text
+playwright-cli click '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text("Add to Columns")'   # NOT '>> nth=0'
+```
+
+Evidence: Report editor 26.08 (11.6.0800), report RPT_DerivedElements. Right-clicked 'Attribute, Category.' -> 'Add to Rows' with `.ant-dropdown-menu-item:has-text("Add to Rows") >> nth=0` WORKED (only one dropdown existed). Then right-clicked 'Metric, Revenue.' -> the same nth=0 form for 'Add to Columns' reported success but the metric never landed (Columns(0)/Metrics(0), dropzone stuck at '1 Attribute') and the live menu stayed visibly open on screenshot. DOM probe of `.ant-dropdown` showed TWO nodes: [0] className contains 'ant-dropdown-hidden', rect 0x0, items 'Add to Report Objects|Add to Rows|Add to Columns|Add to Page-by|Add to Report Filter|Add to Report Limit'; [1] hidden=false, rect 142x188, identical item list. nth=0 was resolving to the stale hidden Category menu. Re-clicking with the `:not(.ant-dropdown-hidden)` scope committed immediately: dropzone went '1 Attribute' -> '1 Attribute , 1 Metric'.
+## `.vis-dropzone` resolves to TWO nodes in the Library report editor — a STALE placeholder ('Add attributes and/or metrics.') at nth=0 and the LIVE count chip ('1 Attribute , 1 Metric') at nth=1. `document.querySelector('.vis-dropzone')` therefore returns the placeholder forever and makes a SUCCESSFUL add look like a failure. Read the count chip by matching /Attribute|Metric/ across ALL .vis-dropzone nodes, never querySelector/nth=0.
+
+```text
+// WRONG (always reads the stale placeholder): document.querySelector('.vis-dropzone').textContent
+// RIGHT:
+[...document.querySelectorAll('.vis-dropzone')].map(e => e.textContent.trim())
+  .find(t => /\d+\s+(Attribute|Metric)/.test(t))   // => '1 Attribute , 1 Metric'
+```
+
+Evidence: Building RPT_OverwriteTarget (blank report, 26.07, tec-l-1183620) — right-click 'Attribute, Region.' -> 'Add to Rows' with the correctly-scoped `.ant-dropdown:not(.ant-dropdown-hidden)` selector. The documented verification `document.querySelector('.vis-dropzone').textContent` returned 'Add  attributes and/or  metrics. ' — i.e. UNCHANGED — implying the add had failed. It had NOT failed. A probe of ALL matches returned exactly two nodes, both offsetHeight=28: [0] {t:'Add  attributes and/or  metrics.'} (placeholder) and [1] {t:'1 Attribute'} (live chip). After adding 'Metric, Units Sold.' to Columns, node[1] advanced to '1 Attribute , 1 Metric' while node[0] stayed frozen on the placeholder text. REPORT OBJECTS independently confirmed both objects landed (['Region','Units Sold']), and the report ran to 8 rows of real data.
+## `.object-item-container` is NOT scoped to the ALL OBJECTS search results — the REPORT OBJECTS panel uses the SAME class, so already-added objects are silently mixed into any search-result read. Scope every object-browser read/click to `.objectBrowserContainer .object-item-container`. The panel's 'N Object' header is also unreliable as a cross-check (reported 23 against 19 real results).
+
+```text
+// WRONG: [...document.querySelectorAll('.object-item-container')]  // includes REPORT OBJECTS rows
+// RIGHT:
+const ob = document.querySelector('.objectBrowserContainer');
+[...ob.querySelectorAll('.object-item-container')].map(e => e.textContent.trim());
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Metric, Units Sold."]' right
+```
+
+Evidence: Building RPT_OverwriteTarget (26.07, tec-l-1183620). After adding the Region attribute to Rows, entering the Metrics shortcut and searching 'Profit' returned 20 `.object-item-container` nodes whose FIRST entry was 'Region' — aria-label plainly 'Region' with no 'Metric,' prefix, i.e. not a search result at all. An ancestor walk from that node returned the chain report-objects -> reportObjectsContainer -> mixedViewContainer, while the true results' closest panel was objectBrowserContainer. Re-scoping to `.objectBrowserContainer .object-item-container` returned exactly 19 nodes, all genuine 'Metric, X.' results. Separately, the visible 'N Object' header read '23 Object' — matching neither 20 nor 19 — so it cannot be used to detect truncation/virtualization.
+## Getting from the Attributes shortcut back to the Metrics shortcut needs TWO 'Go to parent folder' clicks, not one — the first click lands on 'Schema Objects' (an intermediate level with no shortcut tiles), the second reaches 'MicroStrategy Tutorial' where the Attributes/Metrics/Hierarchies/Data Explorer shortcuts live. Poll the level label instead of assuming a fixed number of clicks.
+
+```text
+# Walk up until the shortcut tiles reappear (do NOT assume one click):
+for i in 1 2 3; do
+  playwright-cli --raw eval '() => ({ level: (document.querySelector(".ant-select-selection-item")||{}).textContent, shortcuts: document.querySelectorAll("[aria-label^=\"Shortcut,\"]").length })'
+  # stop once shortcuts > 0 (level == 'MicroStrategy Tutorial')
+  playwright-cli click 'span[aria-label="Go to parent folder"]'; sleep 3
+done
+```
+
+Evidence: Building RPT_OverwriteTarget (26.07, tec-l-1183620). After adding Region from inside the Attributes shortcut, one click on span[aria-label='Go to parent folder'] moved the level combobox to 'Schema Objects' and rendered ZERO [aria-label^='Shortcut,'] tiles — the level listed Region plus folders (Attributes, Facts, Functions and Operators, Hierarchies, Partition Mappings, Tables, Transformations) and hierarchies (Customers, Geography). A second 'Go to parent folder' click moved the level to 'MicroStrategy Tutorial' and restored all four shortcut tiles: 'Shortcut, Attributes.', 'Shortcut, Metrics.', 'Shortcut, Hierarchies.', 'Shortcut, Data Explorer.'. The Metrics shortcut was only clickable at that second level.
+## A Save-As copy of an executed report reopens WITH data in the default consumption/view mode (confirms AC3), but the SAME object's /edit URL always shows 'Data Retrieval Paused' in the grid/page-by headers regardless of the attached instance's real executed state -- the editor's paused-label is a presentational default, not a reflection of actual data availability.
+
+```text
+view mode: goto '.../app/<projId>/<objId>' (or click the search result) -> URL becomes '.../<objId>/K53--K46' (no /edit), grid populated immediately, no 'Data Retrieval Paused' text.
+edit mode: goto '.../app/<projId>/<objId>/edit' -> redirects to '.../<objId>/K53--K46/edit' (same instance retained) but headings read 'Page-by (Data Retrieval Paused)' / 'Grid View (Data Retrieval Paused)'.
+```
+
+Evidence: On BCIN8324_S01_SaveAsCopy (Save-As copy of an executed report QA-BCDA8653-Category-Revenue, Library 26.08/11.6.0800, tec-l-1183620), opening via the default click path (search result link -> consumption view URL .../<id>/K53--K46, no /edit) rendered the grid IMMEDIATELY populated with the source report's executed data (Books $2,640,094 / Electronics $24,391,303 / Movies $4,098,943 / Music $3,893,367) and no 'Data Retrieval Paused' text anywhere in body.innerText. Navigating the SAME object id to the /edit URL redirected to .../K53--K46/edit (same retained instance) but rendered BOTH 'Page-by (Data Retrieval Paused)' and 'Grid View (Data Retrieval Paused)' headings -- the editor resets to design/paused presentation even though a valid executed instance (K53--K46) is attached and the consumption view of the identical object shows real data.
+## Library report Save As reuses the running instance: POST /api/model/reports/<srcObjId>/instances/saveAs sends header x-mstr-ms-instance=<runningInstanceId> and body flag reuseInstance:true, and the newly saved object is NEVER re-fetched (201 response drives an in-place editor rebind).
+
+```text
+POST /MicroStrategyLibrary/api/model/reports/<srcObjId>/instances/saveAs
+header: x-mstr-ms-instance: <runningInstanceId>
+body: {"overwrite":false,"name":"<n>","destinationFolderId":"<folderId>","promptOptions":{"saveAsWithAnswers":true,"saveAsFilterWithPrompts":true,"saveAsTemplateWithPrompts":true},"reuseInstance":true}
+=> 201
+# isolate burst: playwright-cli network --clear; <click Save>; playwright-cli network --filter saveAs --request-body --request-headers
+# negative oracle: playwright-cli network --filter <newObjId>  => empty means no fresh fetch
+```
+
+Evidence: Report editor Save As on QA-BCDA8653-Category-Revenue (obj 3EBE90B019489952A5DF3F82023037A8, 26.08/11.6.0800). Captured running instance AFA35B65F1410C52B3A40EA8E5DE4C3C from the Resume POST .../instances/AFA35B.../manipulations=>200, then ran `playwright-cli network --clear` immediately before clicking Save to isolate the burst. The ENTIRE Save As burst = POST /api/model/reports/3EBE90B019489952A5DF3F82023037A8/instances/saveAs => 201, plus POST /api/library => 204 x2 (library/recents registration). The saveAs request carries request header `x-mstr-ms-instance: AFA35B65F1410C52B3A40EA8E5DE4C3C` (identical to the pre-save running instance) and request body {"overwrite":false,"name":"BCIN8324_S10_InstanceReuse","destinationFolderId":"3F1869A6B24845F5B7B9B69BDF69C61B","description":"","promptOptions":{...},"reuseInstance":true}. Negative check: `network --filter <newObjId>` returned EMPTY - zero requests reference the new object id 1C786C541940628612FD918365CFE921, i.e. no definition GET, no new instance POST, no re-execution. performance.getEntriesByType('resource') shows AFA35B65... as the only instance ever referenced. Editor updated in place (title -> BCIN8324_S10_InstanceReuse, URL -> /app/<proj>/1C786C541940628612FD918365CFE921/edit) with grid data intact (4 rows) and no page reload.
+## Save Report (Save As) dialog Name field is input.mstrmojo-SaveAsEditor-nameInput, NOT a value-matched .ant-input; sibling fields are .mstrmojo-SaveAsEditor-descInput and the commit button is .mstrmojo-Button.okButton.
+
+```text
+playwright-cli fill 'input.mstrmojo-SaveAsEditor-nameInput' 'NewName'   # Name (pre-filled w/ source name)
+# Description: textarea.mstrmojo-SaveAsEditor-descInput
+# Save in dropdown: div.mstrmojo-DropDownButton
+# Commit: playwright-cli click '.mstrmojo-Button.okButton:has-text("Save")'   (x=907 y=802)
+# Folder pick: click '.mstrmojo-TreeNode-text:text-is("Shared Reports")' then dblclick '.mstrmojo-OBListItemText:text-is("<Folder>")'
+```
+
+Evidence: On Library 26.08 (11.6.0800.00648) report editor, File > 'Save As...' opens the legacy mstrmojo 'Save Report' dialog. Enumerating all visible inputs showed the Name field is NOT an .ant-input: the three visible .ant-input nodes all belong to the editor panels behind the dialog (Search boxes at x=63/43/286) and all have value ''. The real Name field is input.mstrmojo-SaveAsEditor-nameInput (id mstr560, x=757 y=264 w=294) pre-filled with the source report name. A value-matched .ant-input lookup therefore matches nothing (or the wrong panel input).
+## New Report dialog 'Select Template' list = discriminating oracle for the report template flag; search it, do not enumerate (ReactVirtualized renders only ~16 tiles).
+
+```text
+playwright-cli fill '.ant-modal.mstrd-dossier-creator-wrapper input[aria-label="Search Input"]' '<reportName>'; sleep 3; playwright-cli --raw eval '() => [...document.querySelectorAll(".template-item")].map(e=>e.innerText.trim())'  // non-empty => template flag set
+```
+
+Evidence: On 26.08 (tec-l-1183620), the New Report dialog's 'Select Template' tile grid is a DISCRIMINATING oracle for a report's template flag: it lists ONLY template-flagged reports. Verified by search (input[aria-label='Search Input'] inside .ant-modal.mstrd-dossier-creator-wrapper): 'lumin' -> 2 tiles ('total -lumin', 'total -lumin template') = flag present; negative controls 'BCIN8324' (Save-As copies), 'BaseReport', 'cubeReport', 'Category-Revenue' -> [] (zero tiles) = flag absent. The tile grid is ReactVirtualized (scrollHeight 5040 vs clientHeight 473) so only ~16 .template-item tiles render at once - ALWAYS search rather than enumerating the DOM, or you will get false negatives.
+## Save As dialog = mstrmojo SaveAsEditor with inline .mstrmojo-setAsTemplate-checkbox / .mstrmojo-certify-checkbox; the 'Set as Template' label uses a NBSP so plain-space text filters silently match zero elements - use /Set\s+as\s+Template/i.
+
+```text
+// nbsp-tolerant locate + state read (plain /Set as Template/ returns []):
+const cb = [...document.querySelectorAll('*')].find(e=>e.offsetParent&&e.children.length===0&&/Set\s+as\s+Template/i.test(e.textContent||'')).closest('.mstrmojo-CheckBox');
+cb.getAttribute('aria-checked'); // 'false' | 'true'
+// File-menu oracle for current object's flag:
+document.querySelector('.mnu-setAsTemplate').innerText; // 'Unset as Template' => flag currently SET
+```
+
+Evidence: 26.08 report editor File > Save As... opens the legacy mstrmojo SaveAsEditor (root .mstrmojo-Editor-content, 450x544 at x=616,y=248) containing input.mstrmojo-SaveAsEditor-nameInput plus TWO inline flag checkboxes: .mstrmojo-CheckBox.mstrmojo-certify-checkbox ('Certified Report') and .mstrmojo-CheckBox.mstrmojo-setAsTemplate-checkbox ('Set as Template'), both role=checkbox with aria-checked. VERIFIED TRAP: the 'Set as Template' LABEL text contains a NON-BREAKING SPACE (charCode 160) - a plain-space DOM filter /Set as Template/ matches ZERO elements while innerText renders normally and JSON.stringify does not visibly escape it. 'Certified Report' matched only because /Certified/ is a single word. JS \s DOES match \u00a0, so /Set\s+as\s+Template/i works. Separately, the File menu itself carries a .mnu-setAsTemplate menuitem whose span text toggles 'Set as Template' <-> 'Unset as Template' = independent read-only oracle of the CURRENT object's template flag.
+## Library 26.08 report Save-As dialog exposes the template flag as span.mstrmojo-setAsTemplate-checkbox (role=checkbox, aria-checked), alongside .mstrmojo-certify-checkbox; the dialog is invisible to [role=dialog] probes.
+
+```text
+const dlg=document.querySelector('.mstrmojo-SaveAsEditor'); dlg.querySelector('.mstrmojo-setAsTemplate-checkbox').getAttribute('aria-checked'); // 'false'|'true'
+playwright-cli fill 'input.mstrmojo-SaveAsEditor-nameInput' '<name>'
+playwright-cli dblclick '.mstrmojo-SaveAs-OB .mstrmojo-OBListItemText:has-text("<folder>")'
+playwright-cli click '.mstrmojo-SaveAsEditor .mstrmojo-Button.okButton'
+```
+
+Evidence: On Library 26.08 (11.6.0800.00648) report editor, File > Save As... opens the legacy mstrmojo dialog div.mstrmojo-Editor.mstrmojo-SaveAsEditor (title 'Save Report'). It carries TWO inline flag checkboxes rendered as SPANs with role=checkbox and aria-checked: span.mstrmojo-CheckBox.mstrmojo-certify-checkbox ('Certified Report') and span.mstrmojo-CheckBox.mstrmojo-setAsTemplate-checkbox ('Set as Template'). Both default to aria-checked=false. Name = input.mstrmojo-SaveAsEditor-nameInput, description = textarea.mstrmojo-SaveAsEditor-descInput, folder combo = .mstrmojo-DropDownButton (opens .mstrmojo-OBNavigatorPopup tree), folder list = .mstrmojo-SaveAs-OB with .mstrmojo-OBListItemText rows (dblclick to enter), commit = .mstrmojo-Button.okButton. Generic [role=dialog]/[class*=Dialog] selectors return ZERO visible nodes for this dialog.
+## Report template flag can be read without REST: the editor File menu shows 'Unset as Template' when the report IS a template and 'Set as Template' when it is not — a true/false discriminating oracle.
+
+```text
+playwright-cli click 'text=File'; playwright-cli --raw eval '() => [...document.querySelectorAll("[class*=MenuItem]")].filter(e=>e.offsetHeight>0&&e.children.length<=2).map(e=>e.textContent.trim()).filter(t=>/^(Set|Unset) as Template$/.test(t))'  // ['Unset as Template'] => IS template; ['Set as Template'] => NOT
+```
+
+Evidence: The report editor File menu item for the template flag is STATEFUL and toggles its label: a report that IS a template renders 'Unset as Template'; a report that is NOT renders 'Set as Template'. Verified as a discriminating oracle on 26.08: source report 'total -lumin' (AE1E6E8079493DAD2610169FAA586893) showed 'Unset as Template' (=IS a template) both before and after the Save-As, while its Save-As child BCIN8324_S15_TemplateOff (97C25AD611476320608BD697BE26B19C, saved with .mstrmojo-setAsTemplate-checkbox aria-checked=false) showed 'Set as Template' (=NOT a template). Same probe, opposite results on the two objects in the same session.
+## Save-As 'Set as Template' is applied by a SEPARATE follow-up PUT /api/objects/<newObjId>?type=3 body {"template":true}, never in the saveAs request body; promptOptions.saveAsTemplateWithPrompts is an unrelated prompt option.
+
+```text
+playwright-cli network --clear; <click .mstrmojo-SaveAsEditor .okButton>; playwright-cli network --filter 'objects/<newObjId>' --request-body
+# => PUT /api/objects/<newObjId>?type=3 => 200  Request body: {"template":true}
+```
+
+Evidence: Report editor Save As on 'total -lumin' (AE1E6E8079493DAD2610169FAA586893, 26.08/11.6.0800) with the inline 'Set as Template' checkbox CHECKED. Isolated the burst with `playwright-cli network --clear` immediately before clicking .mstrmojo-SaveAsEditor .okButton. The full burst = 4 requests: (1) POST /api/model/reports/AE1E6E80.../instances/saveAs => 201 with body {"overwrite":false,"name":"BCIN8324_S14_TemplateOn","destinationFolderId":"3F1869A6B24845F5B7B9B69BDF69C61B","description":"","promptOptions":{"saveAsWithAnswers":true,"saveAsFilterWithPrompts":true,"saveAsTemplateWithPrompts":true},"reuseInstance":true} - this body carries NO template flag; (2) PUT /api/objects/F0A82976FA42D78153078D87FEFDC0E4?type=3 => 200 with body EXACTLY {"template":true} - this is what applies the flag, keyed on the NEW object id; (3-4) POST /api/library => 204 x2. TRAP: promptOptions.saveAsTemplateWithPrompts is a PROMPT option (save the template WITH its prompts) and is present regardless - it is NOT the 'Set as Template' flag. Reading only the saveAs body would wrongly conclude the flag was dropped.
+## Report editor title bar exposes the certified flag as div.mstrd-CertifiedIcon[aria-label='Certified'] - the only in-editor certify oracle, since the File menu has no certify toggle (unlike 'Set as Template').
+
+```text
+document.querySelectorAll('.mstrd-CertifiedIcon[aria-label="Certified"]').length  // 1 = certified, 0 = not certified (editor title bar, scope to editor page not Library listing)
+```
+
+Evidence: In the 26.08 Library report editor with RPT_CertifiedSource (E1C82EEDD74A748B381ADFAFEB6F7D2A) open in authoring mode, a DOM sweep for /cert/i across class and aria-label returned EXACTLY ONE node: div.mstrd-CertifiedIcon.mstrd-CertifiedIcon--expanded with aria-label='Certified', offsetHeight>0 (visible, rendered as a ribbon glyph left of the title 'RPT_CertifiedSource (Editing)'). The editor File menu contains NO certify toggle at all (visible items: New Report, Save, Save As..., Export to Excel/Google Sheets/CSV/PDF, Set as Template, Report Properties, Close, Select Theme, Objects/Editor/Filter/Format/Themes Panel, Page-by, Online Help) - so the File-menu label-flip oracle that works for the TEMPLATE flag ('Set as Template') does NOT exist for certification.
+## Library 26.08 report editor certify oracle = .mstrd-CertifiedIcon[aria-label="Certified"] rendered next to the object title in the editor chrome; there is NO File-menu certify toggle (unlike .mnu-setAsTemplate), so the title-bar badge is the in-editor read-only oracle.
+
+```text
+playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrd-CertifiedIcon")].map(e=>({aria:e.getAttribute("aria-label"), y:Math.round(e.getBoundingClientRect().y), parentTxt:(e.parentElement||{}).textContent}))'   // editor chrome: [{aria:'Certified', y:11, parentTxt:'<Name>(Editing)'}] => certified; [] => not certified
+```
+
+Evidence: Library 26.08 (11.6.0800.00648), tec-l-1183620. Probed the editor chrome of RPT_CertifiedSource (E1C82EEDD74A748B381ADFAFEB6F7D2A, certified) => exactly ONE .mstrd-CertifiedIcon, aria-label='Certified', offsetHeight 21, rect x=762 y=11 w=26, parentElement textContent 'RPT_CertifiedSource(Editing)'. Same probe on the negative control QA-BCDA8653-Category-Revenue (3EBE90B019489952A5DF3F82023037A8, not certified) editor => [] (zero nodes). Opposite results, same probe, same session. NOTE: unlike the template flag there is NO 'Certify'/'Decertify' item in the report editor File menu - the enumerated File menu items were New/Open/Save/Save As.../Export to PDF/'Set as Template'/Report Properties/Close, with no certify entry.
+## Save-As 'Certified Report' is applied by a follow-up PUT /api/objects/<newObjId>/certify?type=3&certify=true (dedicated /certify sub-resource, flag passed as a QUERY PARAM, empty body) - NOT by the saveAs body and NOT by the template-style PUT /api/objects/<id>?type=3 {"template":true}. The two flags use different mechanisms.
+
+```text
+playwright-cli network --clear; <click .mstrmojo-SaveAsEditor .mstrmojo-Button.okButton>; playwright-cli network --filter certify
+# => PUT /api/objects/<newObjId>/certify?type=3&certify=true => 200   (no request body; certify=true|false in the query string)
+```
+
+Evidence: Report editor Save As on RPT_CertifiedSource (E1C82EEDD74A748B381ADFAFEB6F7D2A, 26.08/11.6.0800) with the inline 'Certified Report' checkbox CHECKED. Isolated with `playwright-cli network --clear` immediately before clicking .mstrmojo-SaveAsEditor .mstrmojo-Button.okButton. Full burst = 4 requests: (1) POST /api/model/reports/E1C82EED.../instances/saveAs => 201, body {"overwrite":false,"name":"BCIN8324_S16_CertifiedOn","destinationFolderId":"3F1869A6B24845F5B7B9B69BDF69C61B","description":"","promptOptions":{...},"reuseInstance":true} - carries NO certify flag; (2) PUT /api/objects/18E348096C40616602C47690EAD80A5F/certify?type=3&certify=true => 200 - this applies the flag, keyed on the NEW object id, with NO request body; (3-4) POST /api/library => 204 x2.
+## Library global-search listing is a second independent certify oracle: read '.mstrd-CertifiedIcon[aria-label="Certified"]' scoped INSIDE each top-level '.mstrd-GlobalSearchResultListItem' row - never count badges globally, and filter out the nested class twins that repeat every row 4-5x.
+
+```text
+playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrd-GlobalSearchResultListItem")].filter(e=>e.className.trim()==="mstrd-GlobalSearchResultListItem" && e.offsetHeight>0).map(r=>({ name:(r.querySelector("[class*=title]")||r).textContent.trim(), cert: !!r.querySelector(".mstrd-CertifiedIcon[aria-label=Certified]") }))'
+```
+
+Evidence: Library 26.08 global search results for 'BCIN8324_S1' (10 rows). Reading the badge PER ROW returned exactly one certified row: BCIN8324_S16_CertifiedOn=true; the other 9 (S17_CertifiedOff, S14_TemplateOn, S15_TemplateOff, S13_MetaData, S12_InPlace, S11_IdentityCarry, S10_InstanceReuse, S01_SaveAsCopy, S03_RefreshCopy) all false. TRAP CONFIRMED: '.mstrd-GlobalSearchResultListItem' matches NESTED TWINS - the same row also resolves as -inner/-content/-link/-titleIcon descendants, so an unfiltered querySelectorAll returns each row 4-5x with mismatched name/badge pairings. Filter on className.trim()==='mstrd-GlobalSearchResultListItem' to get the true top-level rows. Agreed with the independent editor-chrome oracle (.mstrd-CertifiedIcon next to '<Name>(Editing)') on the same objects.
+## Confirm Overwrite is an in-page mstrmojo dialog with Yes/No buttons that matches none of the usual Alert/Confirm/mojoAlert selectors; locate it by exact button text, not by dialog class.
+
+```text
+// No == cancel. Tag by exact text (verify the tag landed before clicking):
+const e=[...document.querySelectorAll('div.mstrmojo-Button.mstrmojo-WebButton')].find(el=>el.textContent.trim()==='No' && el.getBoundingClientRect().height>0);
+e.setAttribute('data-qa','confirmNoBtn');
+// then: playwright-cli click '[data-qa="confirmNoBtn"]'
+```
+
+Evidence: scenario-19: The overwrite confirmation renders as an in-page mstrmojo dialog titled 'Confirm Overwrite' with body 'The New Report "RPT_OverwriteTarget" already exists. Do you want to replace the existing one?'. Its buttons are Yes/No (NOT OK/Cancel). Probing [id^=mojoAlert], [class*=Alert], [class*=Confirm], [class*=mstrmojo-Dialog] returned an EMPTY array even while the dialog was visibly on screen. It is NOT a native dialog: it never wedged playwright-cli eval/snapshot, so dialog-dismiss/dialog-accept are unnecessary and would no-op. Cancel path: tag the button by exact text then real-click.
+## A prompted report's Save As dialog adds a 'Prompt Options' block: checkbox 'Keep this report prompted' (default ON) + radio 'and use current answers as default' (default ON) / 'and discard current answers'; the radio items are plain .item nodes with aria-checked.
+
+```text
+const dlg=document.querySelector('.mstrmojo-SaveAsEditor');
+// keep-prompted checkbox (default aria-checked=true on a prompted report):
+[...dlg.querySelectorAll('[role=checkbox]')].find(e=>/Keep this report prompted/.test(e.textContent)).getAttribute('aria-checked');
+// 2-way radio: tag then real-click the .item node (selected one also carries class 'item selected')
+[...dlg.querySelectorAll('.item')].find(e=>/use current answers as default/.test(e.textContent)).getAttribute('aria-checked'); // 'true'
+[...dlg.querySelectorAll('.item')].find(e=>/discard current answers/.test(e.textContent)).getAttribute('aria-checked'); // 'false'
+```
+
+Evidence: Library 26.08 (11.6.0800), report editor Save As on the PROMPTED report QA-ExprConst-Prompt-Report (4AF45C26704ECCD74D506AA3B7176761). The .mstrmojo-SaveAsEditor dialog rendered a third inline block 'Prompt Options' below .mstrmojo-certify-checkbox/.mstrmojo-setAsTemplate-checkbox: a checkbox 'Keep this report prompted' (.mstrmojo-CheckBox.chkBox, role=checkbox, aria-checked DEFAULT true) plus a 2-way radio group of .item nodes ('and use current answers as default' aria-checked=true + class 'item selected' by DEFAULT; 'and discard current answers' aria-checked=false). Clicking the discard .item flipped aria-checked to true and the sibling to false; clicking back restored it - the radio actuates on a plain click of the .item node itself (no label-vs-row no-op seen here, unlike .mstrmojo-CheckBox rows). States survived folder navigation in the same dialog.
+## A confirmed Save-As overwrite keeps the TARGET's object id and name, replaces only its content, and rebinds the open editor to that target id in place with NO page reload (sentinel survives). The source object is left untouched.
+
+```text
+playwright-cli --raw eval '() => { window.__qaSentinel18 = "s18-" + Date.now(); return window.__qaSentinel18; }'
+# ...perform Save As + confirm Yes...
+playwright-cli --raw eval '() => ({ sentinel: window.__qaSentinel18, url: location.href })'
+# sentinel non-null + url now carries the TARGET object id => in-place rebind, no reload
+```
+
+Evidence: scenario-18 (Library 26.08/11.6.0800). After confirming Yes on Confirm Overwrite, the editor URL flipped from the SOURCE id (.../3EBE90B019489952A5DF3F82023037A8/K53--K46/edit) to the TARGET id (.../A2F84B1B5C451F593C1DF0A75B52D840/edit) with document.title 'RPT_OverwriteTarget'. A page-lifetime sentinel planted before the save (window.__qaSentinel18='scenario18-1784242393954') was STILL PRESENT after the 201, proving no page reload — the editor rebinds in place onto the overwritten object. Control: a subsequent real playwright-cli goto of the same object id returned sentinel=null, confirming the sentinel is genuinely reload-destroyed and its survival was meaningful. The overwrite REPLACES content but PRESERVES the target's name and object id; the source object remained intact under its own name (QA-BCDA8653-Category-Revenue, 4 rows).
+## Correction to the scenario-19 note: [id^=mojoAlert] does NOT reliably return an empty array during Confirm Overwrite (returned 1 node on a repeat run). Locate the dialog only by exact Yes/No button text among div.mstrmojo-Button.mstrmojo-WebButton; treat class-based dialog probes as unusable in both directions.
+
+```text
+const yes=[...document.querySelectorAll('div.mstrmojo-Button.mstrmojo-WebButton')].filter(e=>e.textContent.trim()==='Yes' && e.getBoundingClientRect().height>0);
+yes[0].setAttribute('data-qa','confirmYesBtn');
+// then: playwright-cli click '[data-qa="confirmYesBtn"]'   (a selector click DOES actuate this dialog)
+```
+
+Evidence: scenario-18 (Library 26.08/11.6.0800), while the Confirm Overwrite dialog was visibly on screen: [class*=Alert]=0, [class*=Confirm]=0, [class*=mstrmojo-Dialog]=0 — BUT [id^=mojoAlert] returned 1 node, not the empty array recorded by scenario-19. The node was not further identified, so [id^=mojoAlert] must not be trusted either as a presence OR an absence signal for this dialog. What worked deterministically in both runs: filter div.mstrmojo-Button.mstrmojo-WebButton on exact trimmed text 'Yes'/'No' with getBoundingClientRect().height>0, tag with data-qa, then real-click the tag. Yes/No each resolved to exactly 1 visible node.
+## promptOptions.saveAsWithAnswers IS a discriminating oracle for the Save-As 'discard current answers' radio (false=discard, true=keep-as-default) - it is NOT the non-discriminating flag that earlier runs assumed.
+
+```text
+playwright-cli network --clear; <click .mstrmojo-SaveAsEditor .mstrmojo-Button.okButton>; playwright-cli network --filter saveAs --request-body
+# 'and discard current answers' selected => promptOptions.saveAsWithAnswers: false
+# 'and use current answers as default' (default)  => promptOptions.saveAsWithAnswers: true
+# NOTE: saveAsFilterWithPrompts / saveAsTemplateWithPrompts stay true in BOTH cases (those two are the non-discriminating ones).
+```
+
+Evidence: Scenario-21, Library 26.08 (11.6.0800), report editor Save As on the PROMPTED report QA-ExprConst-Prompt-Report (4AF45C26704ECCD74D506AA3B7176761). Ran `playwright-cli network --clear` immediately before clicking .mstrmojo-SaveAsEditor .mstrmojo-Button.okButton with 'Keep this report prompted'=aria-checked true AND the radio flipped to 'and discard current answers' (aria-checked true). The captured POST /api/model/reports/4AF45C26.../instances/saveAs => 201 body was {"overwrite":false,"name":"BCIN8324_S21_PromptDefaultDiscard","destinationFolderId":"3F1869A6B24845F5B7B9B69BDF69C61B","description":"","promptOptions":{"saveAsWithAnswers":false,"saveAsFilterWithPrompts":true,"saveAsTemplateWithPrompts":true},"reuseInstance":true} - i.e. saveAsWithAnswers=FALSE, whereas every prior capture in this run (default 'use current answers as default') showed saveAsWithAnswers=true. Independently confirmed by the outcome oracle: a fresh open of the new object D18CA0EBE54209E35CFB57A466403A18 re-prompted with metric pulldown '- none -', Value input '' and Selected empty (no trace of the 0.0123/0.0456 answers held by the source instance at save time).
+## Library report-editor re-prompt control = span[data-feature-id='report-authoring-toolbar-prompt']; BI Web's #tbReprompt does NOT exist in Library and no reprompt-named selector matches anything.
+
+```text
+playwright-cli click '[data-feature-id="report-authoring-toolbar-prompt"]'   # re-opens prompt dialog; verify via !!document.querySelector('div.mstrPromptEditorButtonRun'). Sibling toolbar ids: report-authoring-toolbar-re-execute, -pause, -sql-view, -save.
+```
+
+Evidence: Library 26.08 (11.6.0800) report editor on BCIN8324_S23_RepromptCopy. A DOM sweep for /reprompt|re-prompt/i across className/aria-label/id/title returned ZERO nodes, and #tbReprompt (the BI Web control) does not exist in Library (count 0). Enumerating every visible [data-feature-id] in the editor surfaced 'report-authoring-toolbar-prompt' -- a SPAN, role=button, tabindex=0, class 'mstr-ws-icons mstr-icons-single-icon single-icon-library-prompt', at rect centre (254,61), with NO aria-label and NO title. A real playwright-cli click on it re-opened the prompt dialog (div.mstrPromptEditorButtonRun present) pre-filled with the previous answers.
+## Only a fresh goto + Resume reveals a report's SAVED prompt default; the toolbar re-prompt echoes the live instance's answers. Verified discriminating: live=5000000 vs fresh-nav=1000 in the same session.
+
+```text
+# WEAK oracle (echoes the LIVE instance's answers, passes trivially):
+playwright-cli click '[data-feature-id="report-authoring-toolbar-prompt"]'
+# STRONG oracle for the SAVED default - fresh page load, then Resume:
+playwright-cli goto "$LIB/app/<projId>/<newObjId>/edit"; sleep 12
+playwright-cli click '[data-feature-id="report-authoring-toolbar-resume"]'; sleep 10
+playwright-cli --raw eval '() => { const r=document.querySelector(".mstrPromptEditor"); return [...r.querySelectorAll("input[type=text]")].find(e=>e.offsetHeight>0).value; }'
+# Make it DISCRIMINATING: change the live answer to a different known-good value BEFORE the fresh nav,
+# so a live-echo and a true saved default cannot produce the same string.
+```
+
+Evidence: scenario-27, Library 26.08 (11.6.0800). Built a DISCRIMINATING pair to separate 'saved prompt default' from 'live-instance echo' on BCIN8324_S27_NumberPromptCopy (313FC057A34D9258F606F0AD16C8E62B, Save-As child of RPT_ValuePromptNumber with promptOptions.saveAsWithAnswers=true). (1) Answered the number prompt 1000 -> Save As -> the toolbar re-prompt [data-feature-id='report-authoring-toolbar-prompt'] pre-filled '1000'. That alone is NOT proof of a saved default. (2) Re-answered 5000000 in the SAME live editor and ran (grid collapsed 2 rows -> 1 row, USA only) so the LIVE instance now held 5000000 while the SAVED default was still 1000. (3) playwright-cli goto the new object's /edit URL (fresh page load) + click [data-feature-id='report-authoring-toolbar-resume'] -> the prompt dialog pre-filled '1000', NOT 5000000. Running it returned the 1000 baseline (USA $31,120,946 + Web $3,902,762).
+## Deliberately diverge the live instance from the saved answer (re-prompt live with a DIFFERENT value) before the fresh-nav check - otherwise 'saved default' and 'live-instance echo' are indistinguishable and a Save-As-prompt-survival test passes trivially.
+
+```text
+# 1. baseline: fresh /edit + Resume on the SOURCE -> Value input MUST be empty (else no discrimination)
+# 2. answer + run + Save As (promptOptions.saveAsWithAnswers:true, reuseInstance:true)
+# 3. diverge the LIVE instance so it cannot masquerade as the saved default:
+playwright-cli click '[data-feature-id="report-authoring-toolbar-prompt"]'
+playwright-cli fill '#id_mstrNN_txt' 'Web'      # different from the saved 'USA'
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+# 4. force a fresh instance - goto the SAME /edit URL retains it; navigate AWAY first:
+playwright-cli goto "$LIB/app"; sleep 8
+playwright-cli goto "$LIB/app/<projId>/<newObjId>/edit"; sleep 15
+playwright-cli click '[data-feature-id="report-authoring-toolbar-resume"]'
+# Value == 'USA' (saved default) and NOT 'Web' (live instance) => persistence proven
+```
+
+Evidence: scenario-28, Library 26.08 (11.6.0800), tec-l-1183620. Save As of prompted report RPT_ValuePromptText -> BCIN8324_S28_TextPromptCopy (FEA492AC6142CFA38F44BDAD9C453FBC) with promptOptions.saveAsWithAnswers:true + reuseInstance:true => 201. Three-way discrimination: (1) NEGATIVE BASELINE - fresh /edit + Resume on the SOURCE raised the prompt with Value input #id_mstr21_txt EMPTY (value ''), proving the prompt carries no inherent default; (2) LIVE-INSTANCE ECHO - the toolbar re-prompt [data-feature-id='report-authoring-toolbar-prompt'] on the just-saved copy echoed 'USA', but since saveAs reuses the source instance this echo is NOT evidence of persistence; (3) DIVERGENCE PROOF - re-prompting the LIVE instance with a different answer 'Web' re-executed the grid to Web $3,902,762 (stale USA $31,120,946 row gone), then navigating AWAY to /app and BACK to the copy's /edit + Resume raised the prompt pre-filled 'USA', i.e. the SAVED default, provably distinct from the live instance's 'Web'. Running it produced USA $31,120,946, 1 Rows, no instance-mismatch, no 4xx/5xx.
+## Library CONSUMPTION-mode re-prompt control is [data-feature-id="navbar-reprompt"] (sibling: navbar-reexecute) — distinct from the EDITOR's [data-feature-id="report-authoring-toolbar-prompt"]; each exists only on its own surface.
+
+```text
+playwright-cli click '[data-feature-id="navbar-reprompt"]'   # consumption view; fires POST /api/documents/<objId>/instances/<instId>/rePrompt => 200
+# editor equivalent (different surface): playwright-cli click '[data-feature-id="report-authoring-toolbar-prompt"]'
+```
+
+Evidence: Scenario-26, Library 26.08 (11.6.0800.00648), tec-l-1183620, report BCIN8324_S26_ValuePromptCopy (0B4575F33843B7E354E46DBE54165569) open in CONSUMPTION view (.../<objId>/K53--K46, no /edit). Enumerating visible [data-feature-id] nodes matching /prompt|re-?exec|refresh/i returned exactly ['navbar-reexecute','navbar-reprompt']. The editor-only control 'report-authoring-toolbar-prompt' documented elsewhere does NOT exist on this surface. A real playwright-cli click on [data-feature-id="navbar-reprompt"] re-opened the prompt dialog (div.mstrPromptEditorButtonRun visible) pre-filled with the prior answers, and fired POST /api/documents/<objId>/instances/<instId>/rePrompt => 200.
+## A Save-As copy of a PROMPTED report does NOT reopen already-executed — it re-prompts on every fresh open with the saved answers pre-filled as defaults (saveAsWithAnswers:true); only NON-prompted Save-As copies reopen showing data. reuseInstance:true does not survive a fresh open of a kept-prompted copy.
+
+```text
+# prompted copy, fresh nav -> prompt dialog pre-filled, 0 Rows:
+#   pulldown .mstrListPulldownContent == 'Profit Margin'; input[id$=_txt].value == '0.0126'
+# non-prompted copy, fresh nav -> data immediately, zero visible div.mstrPromptEditorButtonRun
+# saved-default oracle (fresh nav only; the toolbar re-prompt echoes the LIVE instance instead):
+playwright-cli goto '.../app/<proj>/<newObjId>'   # then read input[id$=_txt].value
+```
+
+Evidence: Scenario-26, Library 26.08 (11.6.0800.00648). Save-As of the PROMPTED report QA-ExprConst-Prompt-Report (4AF45C26704ECCD74D506AA3B7176761) while EXECUTED (24 rows, answer Profit Margin / 0.0126) with Save-As defaults 'Keep this report prompted'=true + 'and use current answers as default'=true. saveAs body carried reuseInstance:true, x-mstr-ms-instance=B8C5B463A74EAC6E74AD06B9534E3DEC (the live instance) and promptOptions.saveAsWithAnswers:true => 201, new obj 0B4575F33843B7E354E46DBE54165569. A FRESH navigation to the copy's consumption URL did NOT render data: it raised the prompt dialog at '0 Rows, 0 Columns', PRE-FILLED with the saved defaults (pulldown 'Profit Margin', Value input value exactly '0.0126'). Clicking Apply executed to 24 Rows, 2 Columns with REPORT FILTERS bar 'Profit Margin [greater than 0.013]' (display rounds 0.0126 -> 0.013). DISCRIMINATING CONTROL in the same session: BCIN8324_S10_InstanceReuse (1C786C541940628612FD918365CFE921), a Save-As copy of a NON-prompted executed report, opened at the same kind of URL IMMEDIATELY with data (4 Rows, 1 Columns, zero visible div.mstrPromptEditorButtonRun). So 'reopens with data' is a property of NON-prompted copies only.
+## Save As on an ELEMENT-LIST prompted report persists the multi-element answer as the saved default (Selected set survives verbatim) and leaves the report executed in place - the same saveAsWithAnswers/reuseInstance contract already proven for value prompts extends to multi-element list answers.
+
+```text
+# Element-list prompt dual list (.mstrListCart) inside .mstrPromptEditor:
+const r=document.querySelector('.mstrPromptEditor');
+r.querySelector('.mstrListCartCellAvailableView').innerText;  // 'Available:|Books|Electronics|...'
+r.querySelector('.mstrListCartCellSelectedView').innerText;   // 'Selected:|Books|Movies'  <- assert THIS before committing
+# move controls (act on the HIGHLIGHTED row, not the clicked one):
+playwright-cli click 'span.mstrBGIcon_tbAdd'        # titles: Add / Add All / Remove / Remove All
+playwright-cli click 'span.mstrBGIcon_tbRemoveAll'
+# saved-default check (toolbar re-prompt only echoes the LIVE instance):
+playwright-cli goto "$BASE/<newObjId>/edit"; playwright-cli click '[data-feature-id="report-authoring-toolbar-resume"]'
+```
+
+Evidence: scenario-31, Library 26.08 (11.6.0800), tec-l-1183620. Save As of ELEMENT-LIST prompted report QA-ElemList-Prompt-Report (51A49E823E478867EEB8A287567C0FE4) -> BCIN8324_S31_ElementListCopy (A1FBE74DB14A3E373899EBBAA35DBF09), promptOptions.saveAsWithAnswers:true + reuseInstance:true, x-mstr-ms-instance=A29064247147D1E18C7A60B3A6D01CDC => 201. Four-leg discrimination: (1) NEGATIVE BASELINE - fresh /edit + Resume on the SOURCE raised the prompt with 'Selected: (none)', proving no inherent default; (2) answer A={Books,Movies} ran to Revenue $6,739,038 (= Books 2,640,094 + Movies 4,098,943), then Save As kept the grid executed in place (no re-fetch of the new id); (3) LIVE-INSTANCE ECHO - toolbar re-prompt on the copy echoed 'Selected: Books|Movies', which is NOT evidence since saveAs reuses the source instance; (4) DIVERGENCE PROOF - re-prompting the LIVE instance with B={Electronics} re-executed the grid to $24,391,303, then navigating AWAY to /app and BACK to the copy's /edit + Resume raised the prompt pre-filled 'Selected: Books|Movies' (the SAVED default, provably distinct from live B). Running it reproduced $6,739,038. Zero instance-mismatch, no mojoAlert; only non-2xx was the benign GET /api/objects/<id>?type=55 => 404 that fires on every fresh /edit.
+## A saved PERSONAL ANSWER (distinct from the Save-As Prompt Options 'use current answers as default' block) survives Save As as a first-class, reusable object: the new copy's prompt page 'Select Answer' pulldown (div.mstrPromptEditorButtonRun / .mstrBGIcon_pa.mstrListBlockItemName) lists the SAME named answer (PA_Books) and clicking it re-applies the identical selection (Category=Books) and re-runs to the identical result (1 Row, Books $2,640,094).
+
+```text
+// Locate + open the personal-answer pulldown on any prompt page:
+playwright-cli click 'text=Select Answer'
+// list item selector (avoid bare text= -- collides with a hidden .mstrJSON textarea containing the same string):
+playwright-cli click '.mstrBGIcon_pa.mstrListBlockItemName:has-text("PA_Books")'
+// verify load: Selected: pane now shows the saved element(s)
+// Apply/Run control (not a real <button>):
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+// Fresh-object oracle: goto the Save-As copy's /edit URL fresh (navigate away then back), click Resume
+// ([data-feature-id="report-authoring-toolbar-resume"]), open 'Select Answer' again -- PA_Books is
+// still listed and still applies Books, proving the personal answer is a durable per-user object
+// (not tied to the source object id), independent of the Save-As promptOptions.saveAsWithAnswers flag.
+```
+
+Evidence: scenario-40, Library 26.08 (11.6.0800), report RPT_PersonalAnswerPrompt (6379B57C0344107A7B86EBA028388EBF) with filter Shortcut to PMT_PersonalAnswerPrompt (#p_ansAllowed=Multiple). Personal answer PA_Books created in Stage 5, owned by mstr1.
+## Library object-prompt dual-list Add/Remove controls are <span class=mstrBGIcon_tbAdd|tbRemove title=Add|Remove>, not <img> - an img-tag selector silently fails to match.
+
+```text
+playwright-cli click '.mstrPromptEditor span.mstrBGIcon_tbAdd[title="Add"]'
+playwright-cli click '.mstrPromptEditor span.mstrBGIcon_tbRemove[title="Remove"]'
+// row select: playwright-cli click '#ListBlockItem-<n>-<uniq>' (re-read id fresh each time via querySelectorAll('[role=option]'))
+```
+
+Evidence: On RPT_FilterSelectionPrompt (Library 26.08/11.6.0800, tec-l-1183620), the Library REPORT EDITOR's object-prompt (promptType=4) Available/Selected dual list (.mstrPromptEditor .mstrListCart) renders its Add/Remove/AddAll/RemoveAll toolbar as <span class="mstrBGIcon_tbAdd" title="Add" role="button">, NOT <img class="mstrBGIcon_tbAdd">. A selector-click on 'img.mstrBGIcon_tbAdd' reported 'does not match any elements' even though document.querySelector('.mstrBGIcon_tbAdd') found the node; the working selector is 'span.mstrBGIcon_tbAdd[title="Add"]' (sibling: span.mstrBGIcon_tbRemove[title="Remove"]). Each list row is a <div role="option" id="ListBlockItem-<n>-<uniq>" data-css="mstrListBlockItem" class="mstrListBlockItem"|"mstrListBlockItemSelected"> (single mutually-exclusive class token per the existing element-list-prompt finding) - click the row by its stable #ListBlockItem-<n>-<uniq> id (re-read after each Add/Remove since ids get reassigned when rows re-render), then click the Add/Remove span to move it between lists. Run/Apply button is div.mstrPromptEditorButtonRun (confirmed, matches existing docs).
+## A chained/nested element-list prompt (outer gates inner via a shortcut filter) presents ONE modal at a time via .mstrPromptEditor, and the Index sidebar always shows a single entry numbered '1 <PromptName>' for whichever prompt is currently active -- it never shows '1 of 2'/'2 of 2' or both prompts simultaneously in the Index list. Clicking Apply on the outer prompt re-renders the SAME dialog with a fresh Index containing only the inner prompt, restricted (Available list) to elements gated by the outer answer.
+
+```text
+const r=document.querySelector('.mstrPromptEditor'); r.innerText // after outer Apply: 'Index\n\t1\t\nCall Center...' -- Index always has exactly 1 entry regardless of chain depth; verify gating via the Available: list count/content (e.g. 12 Region elements -> Boston+New York only for Call Center after Region=Northeast, vs Atlanta+Miami after Region=Southeast), not via Index entry count.
+```
+
+Evidence: scenario-38, Library 26.08 (11.6.0800), report RPT_NestedPrompt (CD1249EC934C1469D6C661847DA4821A) -> Save As BCIN8324_S38_NestedPromptCopy (E8F8B564F24B7D6EE2C7CC813E303853). Chain: PMT_NestedOuter_Region (element-list, Region) gates FLT_NestedPrompt_Region (shortcut filter) gates PMT_NestedInner_CallCenter (Call Center elements).
+## Only editor-panel chip removals ('.object-card-item-unit .icon-clear.clear-icon') register in the report editor undo stack - object-browser adds (React prop OR real dblclick) and Report-Objects right-click 'Remove from Report' all land their edit WITHOUT enabling Undo. To create provable undo history, use the chip clear icon.
+
+```text
+playwright-cli click '.object-card-item-unit:has-text("Customer Region") .icon-clear.clear-icon'   # only reliable way to arm Undo
+# add path that works but does NOT arm undo:
+playwright-cli dblclick '.objectBrowserContainer .object-item-container[aria-label="Attribute, Customer City."]'
+```
+
+Evidence: 26.08 (11.6.0800) report editor, QA-BCDA8653-Category-Revenue. Four edit paths tested against [data-feature-id=report-authoring-toolbar-undo]: (1) add attribute 'Customer Region' by invoking the React onDoubleClick prop on .objectBrowserContainer .object-item-container -> LANDED (report objects +1, grid 4 -> 28 rows) but undo stayed DISABLED; (2) add 'Customer City' via a REAL playwright dblclick on the same container -> LANDED (grid 28 -> 83 rows) but undo stayed DISABLED; (3) right-click Report Objects item -> 'Remove from Report' (scoped .ant-dropdown:not(.ant-dropdown-hidden)) -> LANDED (object + header gone) but undo stayed DISABLED; (4) clicking the clear icon on the editor-panel chip - '.object-card-item-unit:has-text("Customer Region") .icon-clear.clear-icon' -> LANDED and undo IMMEDIATELY became ENABLED (disabled class dropped, opacity 0.5 -> 1). Ctrl+Z via `press body Control+z` did nothing. Also: a real dblclick on .object-item-container DOES browse folders (level dropdown 'MicroStrategy Tutorial' -> 'Attributes' -> 'Customers') and DOES add attributes, contradicting the 'dblclick is dead on 26.08' guidance.
+## Save As on a never-executed (Data Retrieval Paused, no instance data) report does NOT force-run it: the saveAs call reuses the existing excludeData=true design instance (reuseInstance:true) and the new copy opens equally paused, with no extra network calls beyond saveAs+library.
+
+```text
+playwright-cli network --clear; <Save As via .mstrmojo-SaveAsEditor okButton>; playwright-cli network --filter saveAs --request-headers  # x-mstr-ms-instance=<reused paused instance>; cross-check: performance.getEntriesByType('resource').filter(e=>/instances/.test(e.name)) -> the ONLY instance ref carries excludeData=true, proving no execution occurred at any point
+```
+
+Evidence: scenario-46, Library 26.08 (11.6.0800), tec-l-1183620. Save As on RPT_NeverExecuted (0AA61A0C0842FFB25AB32BA47DACE84D, a report created in Data Pause Mode and never executed) -> BCIN8324_S46_PausedCopy (99805D2363408322FA42D2B0998A5B06). Network burst = ONLY POST /api/model/reports/<srcId>/instances/saveAs => 201 (header x-mstr-ms-instance=12B8F7FDA94027CAFDA8D9919709DA5D, body reuseInstance:true) + POST /api/library => 204 x2 -- identical shape to the already-documented executed-source Save As contract, but here the reused instance was PROVEN never-executed via performance.getEntriesByType('resource'): the only prior instance-fetch for that same instance id was GET /api/dossiers/<srcId>/instances/12B8F7FD...?excludeData=true (the design-mode paused load, no data). The new copy's editor immediately shows BOTH 'Page-by (Data Retrieval Paused)' and 'Grid View (Data Retrieval Paused)' headings, unchanged after a 4s settle with zero further network activity.
+## Report-editor session invalidation mid-edit causes a full-page redirect to the login screen with ZERO warning about unsaved changes; after re-authenticating (app auto-returns via a `?continue` redirect param to the exact editor URL), the editor reloads cleanly but any UNSAVED in-editor changes made before the session died are silently lost -- there is no draft/recovery mechanism.
+
+```text
+playwright-cli cookie-delete JSESSIONID; playwright-cli cookie-delete iSession; <trigger any authenticated action, e.g. File>Save As> -> app navigates to /MicroStrategyLibrary/auth/ui/loginPage; re-login lands back on <editorUrl>?continue with unsaved edits reverted to last-saved state
+```
+
+Evidence: In the report editor (QA-BCDA8653-Category-Revenue), added Customer to Rows (unsaved edit, Rows(2)). Deleted JSESSIONID+iSession cookies via playwright-cli cookie-delete (no reload). Clicked File > Save As -> the app made an underlying request that hit 401 and the ENTIRE SPA hard-navigated to /MicroStrategyLibrary/auth/ui/loginPage (full page replace, title 'Log in - Library'), with no prior warning dialog about unsaved changes. Re-authenticated as mstr1; the app redirected back to the exact editor URL with a '?continue' query param and rendered a fresh editor. However the Rows list had reverted to Rows(1)=Category only -- the unsaved 'Customer' addition from before the session was invalidated was gone. The editor itself was fully responsive post-redirect (File menu reopened, Save As dialog opened normally) -- not stuck/corrupted -- but the specific unsaved edit was silently discarded.
 ## Create a blank report
 
 From Library home: Create New → Report → select "Blank" in the template grid → "Create".

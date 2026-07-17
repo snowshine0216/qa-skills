@@ -5,6 +5,7 @@ tools:
   - Read
   - Write
   - Bash
+  - Edit
 ---
 
 You are an improvement-suggester for qa-browser-test runs.

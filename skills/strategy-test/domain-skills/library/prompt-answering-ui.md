@@ -19,6 +19,81 @@ items=[...document.querySelectorAll('div.mstrListBlockItem,div.mstrListBlockItem
 ```
 
 Evidence: On QA-ElemList-Prompt-Report (tec-l-1183620, Library 26.x) the element-list prompt initially rendered all 4 elements (Books/Electronics/Movies/Music) in the Available column at the SAME x (439); 'Books' carried class mstrListBlockItemSelected as a pre-highlight only (Selected text = '(none)'). A single playwright-cli click on the Electronics row moved its highlight off Books, but did NOT move it to Selected; clicking the toolbar Add button (span.mstrBGIcon_tbAdd, title='Add') then moved exactly Electronics into Selected ('Selected: Electronics', Available='Books Movies Music'). Apply = div.mstrPromptEditorButtonRun (text 'Apply').
+## In the report EDITOR the prompt dialog's Value field must be located by rect/class-less-ness (x~574, className==='') - input[type=text][0] is the editor's ALL OBJECTS ant-input search box behind the dialog and fills there silently succeed.
+
+```text
+// WRONG in the editor (hits the ALL OBJECTS search box at x=63):
+// [...document.querySelectorAll('input[type=text]')].filter(e=>e.offsetHeight>0)[0]
+// RIGHT - scope by the dialog's rect band, the real Value input is class-less:
+const i=[...document.querySelectorAll('input[type=text]')].find(e=>{const r=e.getBoundingClientRect(); return r.height>0 && r.x>500 && r.x<800 && r.y>240 && r.y<280;});
+i.setAttribute('data-qa-pv','1');   // then: playwright-cli fill '[data-qa-pv="1"]' '0.0123'
+// prompt-2 metric qualification value needs its own OK:
+playwright-cli click 'span.mstrBGIcon_tbAdd'      // move metric into Selected
+// click the orange 'Value' link (A.prevent-default, x>1200), fill input at x>1200,y>420, then:
+playwright-cli click 'input[type=button][value=OK]'
+```
+
+Evidence: Scenario-21, Library 26.08, QA-ExprConst-Prompt-Report prompt page. VERIFIED TRAP: with the prompt dialog open OVER the report editor, [...document.querySelectorAll('input[type=text]')].filter(e=>e.offsetHeight>0)[0] resolves to the editor's ALL OBJECTS search box (class 'ant-input', aria-label 'Search Input', x=63,y=122) which sits BEHIND the dialog, not the prompt's Value field. A playwright-cli fill against it silently typed '0.0123' into the object-browser search (which then filters the tree) while the prompt Value stayed empty - no error. The real prompt Value field is the CLASS-LESS input at x=574,y=258,w=200 (className===''). In consumption mode the trap is absent (only 1 visible text input) - it only bites in the editor. Structure of this fixture: prompt 1 = metric pulldown (.mstrListPulldownContent showing '- none -' / '- none -'+'Profit Margin' options, arrow .mstrListPulldownButton) + Value input, operator 'greater than' baked into the definition; prompt 2 = metric-qualification object prompt answered via row highlight + span.mstrBGIcon_tbAdd (title 'Add'), which then renders an orange 'Value' link (A.prevent-default, x>1200) opening a sub-editor whose input needs its OWN input[type=button][value=OK].
+## One prompt dialog can mix two 'Qualify on <metric>' prompts with different commit contracts: a plain Value input that commits on fill+Tab, and a mstrExprEditor constant anchor that ONLY commits via its own OK button -- and the unset state is signalled by class 'mstrUndefined'.
+
+```text
+# prompt 1 - plain value, no OK:
+playwright-cli fill '#id_mstrNN_txt' '0.01'; playwright-cli press Tab
+# prompt 2 - expr-editor constant, needs its OWN OK:
+document.querySelector('.mstrExprEditorConstants a.mstrUndefined')   # unset placeholder reading 'Value'
+playwright-cli click '[data-qa="p2val"]'; playwright-cli fill '#id_mstrNN_txt' '0.01'
+playwright-cli click 'input[type=button][value=OK]'
+# committed oracle: .mstrExprEditorConstants a  ->  className loses 'mstrUndefined', textContent === '0.01'
+# apply: playwright-cli click 'div.mstrPromptEditorButtonRun'
+```
+
+Evidence: scenario-23, Library 26.08. QA-ExprConst-Prompt-Report (4AF45C26704ECCD74D506AA3B7176761) opens in the editor 'Data Retrieval Paused'; clicking [data-feature-id='report-authoring-toolbar-resume'] triggers execution which raises the Prompt dialog (.mstrPromptEditor, Apply = div.mstrPromptEditorButtonRun). It carries TWO prompts, both titled 'Profit Margin / Qualify on Profit Margin.' but structurally DIFFERENT: (1) an object pulldown rendered as .mstrListPulldownContent whose collapsed display is a .mstrListBlockItem reading '- none -' (NOT a native <select>; querySelectorAll('select') returns nothing) -- click it, then click the 'Profit Margin' option that appears ~26px below, then fill the plain Value input (input[id$=_txt], e.g. #id_mstr46_txt); a plain fill + Tab sticks here with NO OK button anywhere near it. (2) A shopping-cart list: click the Available .mstrListBlockItem then span.mstrBGIcon_tbAdd (title='Add') to move it to Selected, which EXPANDS into a mstrExprEditor showing '<metric> | Greater than or equal to | Value | at level Default'. That 'Value' is an <a class='prevent-default mstrUndefined'> inside .mstrExprEditorConstants -- clicking it opens an inline constant editor with its OWN input + Cancel/OK (input[type=button][value=OK]); the value only commits on OK, after which the anchor loses the mstrUndefined class and its text becomes the number.
+## Metric-qualification prompt OPERATOR picker = a.prevent-default[mstrpopupinfo^=ExpressionFunctionPopup] -> 16-item list in #ExpressionFunctionPopup1ListContainer; scope leaf clicks to that container id, never a document-wide mstrListBlockItem query.
+
+```text
+playwright-cli --raw eval '() => { const a=[...document.querySelectorAll(".mstrExprEditor a.prevent-default")].find(e=>/Greater than or equal to/.test(e.textContent)); a.setAttribute("data-qa-op","1"); }'
+playwright-cli click '[data-qa-op="1"]'
+# scope the leaf to the popup container - a document-wide query hits the File/Format menus:
+playwright-cli --raw eval '() => { const c=document.getElementById("ExpressionFunctionPopup1ListContainer"); const rows=[...c.querySelectorAll("div,span,li,a")].filter(e=>e.textContent.trim()==="Greater than" && e.getBoundingClientRect().height>0); rows[rows.length-1].setAttribute("data-qa-gt","1"); }'
+playwright-cli click '[data-qa-gt="1"]'   # expr -> 'Revenue | Greater than | Value at level Default'
+```
+
+Evidence: scenario-35, Library 26.08 (11.6.0800.00648), RPT_MetricQualPrompt (E5450999DB415DCDF6CFE4BAF7C8C53D). A metric-qualification prompt authored with p_defaultCondOp=-1 renders its OPERATOR as a clickable <a class='prevent-default' mstrpopupinfo='ExpressionFunctionPopup1'> inside .mstrExprEditor (default display 'Greater than or equal to'). Clicking it opens a popup whose visible container is #ExpressionFunctionPopup1ListContainer (.mstrListBlockListContainer) holding exactly 16 items: Equals|Does not equal|Greater than|Greater than or equal to|Less than|Less than or equal to|Between|Not between|Is Null|Is Not Null|In|Not In|Highest|Lowest|Highest%|Lowest%. The clickable leaf is .mstrListBlockItemName; a generic querySelectorAll('div.mstrListBlockItem,li,option') scoped to the whole document instead returns the editor's File/Format menus (43 unrelated items) and picks the wrong node. Selecting 'Greater than' updated the expression to 'Revenue | Greater than | Value at level Default'.
+## An object prompt's saved default is frozen at Save-As time: answering the LIVE instance differently afterwards does NOT mutate the saved object's default. Proving this requires a fresh navigation away-and-back — the toolbar re-prompt only echoes the live instance and would pass even if nothing persisted.
+
+```text
+# 1. BASELINE (proves no inherent default): fresh /edit + Resume on SOURCE -> assert 'Selected:\n(none)'
+playwright-cli click '[data-feature-id="report-authoring-toolbar-resume"]'
+# 2. answer A, run, record grid; Save As with 'Keep this report prompted' + 'and use current answers as default' (both are the DEFAULTS)
+# 3. re-prompt LIVE instance with B -> grid MUST measurably change (object prompt changes COLUMNS, so row count moves: 4 -> 24)
+playwright-cli click 'span[data-feature-id="report-authoring-toolbar-prompt"]'
+# 4. THE REAL PROOF - navigate AWAY then back fresh to the NEW object id, Resume:
+playwright-cli goto "$URL/app"; playwright-cli goto "$URL/app/<proj>/<newObjId>/K53--K46/edit"
+# assert prompt pre-fills A, not B:
+const m = document.querySelector('.mstrPromptEditor').innerText; m.slice(m.indexOf('Selected'), m.indexOf('Selected')+60)
+```
+
+Evidence: Scenario-32, Library 26.08, report 'normal report, object prompt' (3F1269F1174613C42C4853BE491D0F98) -> Save As BCIN8324_S32_ObjectPromptCopy (B12D75414146023ACBF2FEB6E274EAD3). Baseline source re-prompted EMPTY (Selected: (none)). Answer A=Category => 4 Rows. Save As with 'use current answers as default'. Live re-prompt B=Subcategory => 24 Rows (grid measurably changed). Fresh re-nav to the NEW object + Resume pre-filled A=Category (4 Rows), NOT B.
+## Hierarchy-qualification prompt Available pane is a mstrTreeView (not the mstrListBlockItem cart) - expand via .mstrTreeViewNodeConnector, then select an ATTRIBUTE (not the hierarchy) and click span.mstrBGIcon_tbAdd
+
+```text
+// expand hierarchy
+document.querySelector('div.mstrTreeViewNodeShortDisplay[title="Products"] .mstrTreeViewNodeConnector')  // click this
+// then select attribute + Add
+[...document.querySelectorAll('div.mstrTreeViewNodeShortDisplay')].find(e=>e.textContent.trim()==='Category')  // click
+playwright-cli click 'span.mstrBGIcon_tbAdd'
+```
+
+Evidence: scenario-34, Library 26.08, QA-HierQual-Import-Report (025912C4854F9DEFBD922F819AA36CAF). The hierarchy prompt Available pane is a TreeView, NOT the mstrListBlockItem cart: querySelectorAll('div.mstrListBlockItem') returns [] and the documented dblclick-to-move recipe silently no-ops. Nodes are div.mstrBGIcon_hi.mstrTreeViewNodeShortDisplay[title] wrapping a span. Sequence that worked: click the child div.mstrTreeViewNodeConnector to EXPAND the hierarchy (Products -> Category/Item/Subcategory/Supplier/Brand/...), then click the attribute node, then span.mstrBGIcon_tbAdd (title='Add') to move it into Selected, where it expands into 'Category | Qualify | Form | Equals | Value'. Adding the HIERARCHY itself (dblclick or Add) never moves it - only an ATTRIBUTE inside it can be added.
+## The prompt-validation Notification modal is mstrd-* (not mstrmojo): dismiss via div.mstrd-ActionLinkContainer-text with text OK - it overlays the prompt editor and silently swallows clicks until dismissed
+
+```text
+const d=[...document.querySelectorAll('div.mstrd-ActionLinkContainer-text')].find(e=>e.offsetHeight>0 && e.textContent.trim()==='OK');
+d.setAttribute('data-qa-notifok','1'); // then: playwright-cli click '[data-qa-notifok="1"]'
+// guard: document.body.innerText.includes('Please review your answers') === false
+```
+
+Evidence: scenario-34, Library 26.08. The prompt-validation 'Notification' modal ('Please review your answers...') is a mstrd-* React dialog, NOT a mstrmojo Alert. The documented transient-alert recipe (.mstrmojo-Button with text OK, [id^=mojoAlert]) matches ZERO nodes here: a probe of '.mstrmojo-Button,button,input[type=button]' filtered to text 'OK' returned none. Its real OK is div.mstrd-ActionLinkContainer-text. While this modal is up it OVERLAYS the prompt editor and silently swallows clicks - a click on the 'Form' anchor beneath it returned success but did nothing, and only a screenshot revealed the modal was still open.
 ## Overview — prompt types at runtime
 
 | User-facing type | What the user does | Underlying prompt type |

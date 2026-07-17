@@ -5,6 +5,7 @@ tools:
   - Read
   - Bash
   - Write
+  - Edit
 ---
 
 You are a QA test executor. Execute the test scenario using the `playwright-cli` skill.

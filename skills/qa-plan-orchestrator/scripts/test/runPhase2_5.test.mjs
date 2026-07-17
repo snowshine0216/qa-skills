@@ -7,9 +7,31 @@ import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runPhase2_5 } from '../lib/runPhase2_5.mjs'
 import { manifestDigest } from '../lib/sibling/manifest.mjs'
+import { hashCapabilityReference } from '../lib/featureTypeRouting.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const REPO_ROOT = resolve(SKILL_ROOT, '..', '..')
+
+// Every runPhase2_5 call here passes an EXPLICIT env object, which bypasses the
+// suite-wide isolation setup (that one only defaults process.env). Phase 2.5
+// persists each decided answer as a matter of course, so without an injected
+// shard dir these runs accrete into the COMMITTED shards — they did exactly
+// that (BCIN-U2, BCIN-U6B, BCIN-V2A … all leaked in). `env()` is the only
+// correct way to build an env in this file.
+let mapDir
+beforeEach(() => { mapDir = mkdtempSync(join(tmpdir(), 'p25-map-')) })
+afterEach(() => { rmSync(mapDir, { recursive: true, force: true }) })
+const env = (extra = {}) => ({ FQPO_PARITY_MAP_DIR: mapDir, ...extra })
+// ADR 0025 §3 — "required means consumed": a `required` decision cannot finalize
+// without a contextually consumed capability pair. Fixtures whose subject is NOT
+// the capability lane declare it not-applicable, so the gate does not fire on
+// machinery they are not testing. The lane itself is covered by the per-axis
+// expansion suite below (real article + real citation) and by
+// capabilityProvenance.test.mjs.
+const CAP_SLUG = 'capability-matrix-advanced-sort'
+const NOT_APPLICABLE_DECL = 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable'
+const writeShard = (featureId, entry) =>
+  writeFileSync(join(mapDir, `${featureId}.json`), JSON.stringify({ schema_version: 1, feature_key: featureId, entry }))
 
 function makeRunDir(base, featureId, task = {}) {
   const runDir = join(base, featureId)
@@ -67,57 +89,56 @@ describe('runPhase2_5 gate + state', () => {
     expect(logs.some((l) => /PHASE_ALREADY_COMPLETE: phase2_5/.test(l))).toBe(true)
   })
 
-  it('persists feature_type + legacy_reference from a T0 declaration and does not stamp type_unconfirmed, and emits NO PHASE_2_5_TYPE_UNCONFIRMED line', async () => {
+  it('persists both decision fields from a declaration and stamps no type_unconfirmed guess', async () => {
     const runDir = makeRunDir(base, 'BCIN-U2')
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
     const logs = []
     const orig = console.log
     console.log = (msg) => logs.push(msg)
     try {
-      await runPhase2_5('BCIN-U2', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+      await runPhase2_5('BCIN-U2', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
     } finally {
       console.log = orig
     }
     const task = readTask(runDir)
     expect(task.feature_type).toBe('parity-port')
     expect(task.legacy_reference).toBe('Workstation')
-    expect(task.type_unconfirmed).toBeFalsy()
+    expect(task.capability_applicability).toBe('not-applicable')
+    expect(task.type_unconfirmed).toBeUndefined()
     expect(task.current_phase).toBe('phase_2_5_coverage_spine')
     expect(logs.some((l) => /PHASE_2_5_COMPLETE/.test(l))).toBe(true)
-    expect(logs.some((l) => /PHASE_2_5_TYPE_UNCONFIRMED/.test(l))).toBe(false)
   })
 
-  it('stamps type_unconfirmed when only weak/no evidence is available (headless — never a silent net-new) AND emits an operator-visible PHASE_2_5_TYPE_UNCONFIRMED console line (not just the generic PHASE_2_5_COMPLETE)', async () => {
+  // ADR 0025 replaces the T3 "stamp a guess and nag" behavior outright: weak/no
+  // evidence is not a low-confidence answer, it is NO answer, and the run halts
+  // (exit 5) instead of proceeding on it. The nag line and type_unconfirmed have
+  // no successor — the halt IS the operator-visible signal. Full halt coverage
+  // lives in runPhase2_5.routingHalt.test.mjs.
+  it('halts instead of stamping a low-confidence guess when nothing is declared and no shard exists', async () => {
     const runDir = makeRunDir(base, 'BCIN-U3')
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
-    const logs = []
-    const orig = console.log
-    console.log = (msg) => logs.push(msg)
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((code) => { throw new Error(`EXIT_${code}`) })
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     try {
-      await runPhase2_5('BCIN-U3', runDir, {})
+      await expect(runPhase2_5('BCIN-U3', runDir, env())).rejects.toThrow('EXIT_5')
+      expect(logSpy.mock.calls.flat().join('\n')).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
     } finally {
-      console.log = orig
+      exitSpy.mockRestore()
+      logSpy.mockRestore()
     }
-    const task = readTask(runDir)
-    expect(task.type_unconfirmed).toBe(true)
-    expect(logs.some((l) => /PHASE_2_5_COMPLETE/.test(l))).toBe(true)
-    const nagLine = logs.find((l) => /PHASE_2_5_TYPE_UNCONFIRMED/.test(l))
-    expect(nagLine).toBeDefined()
-    expect(nagLine).toMatch(/feature_type "null"/)
-    expect(nagLine).toMatch(/T3/)
-    expect(nagLine).toMatch(/--feature-type/)
-    expect(nagLine).toMatch(/--refine/)
+    expect(readTask(runDir).feature_type).toBeUndefined()
   })
 
-  it('clears a previously-stamped type_unconfirmed once a later regen supplies a T0 declaration (ADR 0014: resolvable via --feature-type)', async () => {
+  it('a shard written by an earlier declaration auto-decides the next run (ask-once)', async () => {
     const runDir = makeRunDir(base, 'BCIN-U3B')
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
-    await runPhase2_5('BCIN-U3B', runDir, {})
-    expect(readTask(runDir).type_unconfirmed).toBe(true)
+    await runPhase2_5('BCIN-U3B', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+    expect(readTask(runDir).feature_type).toBe('parity-port')
 
-    // current_phase is now the gate itself (not PAST it), so this re-runs in full.
-    await runPhase2_5('BCIN-U3B', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
-    expect(readTask(runDir).type_unconfirmed).toBe(false)
+    // current_phase now sits AT the gate, so this re-runs in full — with the
+    // declaration channel EMPTY. It must decide from the persisted shard.
+    await runPhase2_5('BCIN-U3B', runDir, env())
+    expect(readTask(runDir)).toMatchObject({ feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'not-applicable' })
   })
 })
 
@@ -129,7 +150,7 @@ describe('runPhase2_5 spine JSON validation (structurally-invalid -> visible fai
   it('throws a clear error when coverage_spine.json is malformed JSON', async () => {
     const runDir = makeRunDir(base, 'BCIN-U4')
     writeFileSync(join(runDir, 'coverage_spine.json'), '{ not valid json')
-    await expect(runPhase2_5('BCIN-U4', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' }))
+    await expect(runPhase2_5('BCIN-U4', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL })))
       .rejects.toThrow(/PHASE_2_5_MALFORMED_SPINE/)
   })
 
@@ -139,7 +160,7 @@ describe('runPhase2_5 spine JSON validation (structurally-invalid -> visible fai
       ...BASELINE_SPINE,
       unconfirmed: [{ id: 'metric-data-type:HTML' }], // missing `reason`
     }))
-    await expect(runPhase2_5('BCIN-U5', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' }))
+    await expect(runPhase2_5('BCIN-U5', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL })))
       .rejects.toThrow(/PHASE_2_5_INVALID_SPINE/)
   })
 })
@@ -154,7 +175,7 @@ describe('runPhase2_5 operator_overrides merge-forward accumulation (two sequent
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
 
     // Regen 1: establishes the operator_overrides baseline.
-    await runPhase2_5('BCIN-U6', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+    await runPhase2_5('BCIN-U6', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
     expect(readSpine(runDir).operator_overrides).toEqual({ added: [], excluded: [] })
 
     // Out-of-scope-for-this-task step (phase 6 Case-B ADD escalation, ADR 0015):
@@ -166,7 +187,7 @@ describe('runPhase2_5 operator_overrides merge-forward accumulation (two sequent
     }))
 
     // current_phase is now the gate itself (not PAST it), so regen 2 re-runs in full.
-    await runPhase2_5('BCIN-U6', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+    await runPhase2_5('BCIN-U6', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
 
     const afterRegen2 = readSpine(runDir)
     expect(afterRegen2.operator_overrides.added.map((a) => a.token)).toContain('Workstation-Report')
@@ -182,14 +203,14 @@ describe('runPhase2_5 operator_overrides merge-forward accumulation (two sequent
     const runDir = makeRunDir(base, 'BCIN-U6B')
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
 
-    await runPhase2_5('BCIN-U6B', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+    await runPhase2_5('BCIN-U6B', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
     const afterRegen1 = readSpine(runDir)
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
       ...afterRegen1,
       operator_overrides: { added: [{ token: 'Workstation; DROP-Report', modes: ['authoring; DROP'], def: 'legacy desktop report' }], excluded: [] },
     }))
 
-    await runPhase2_5('BCIN-U6B', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+    await runPhase2_5('BCIN-U6B', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
 
     const afterRegen2 = readSpine(runDir)
     expect(afterRegen2.platform_matrix.some((t) => t.token.includes(';'))).toBe(false)
@@ -200,33 +221,44 @@ describe('runPhase2_5 operator_overrides merge-forward accumulation (two sequent
 })
 
 // Fix round 4, Finding 1 (G3): the per-axis expansion must be a MECHANICAL
-// post-pass in runPhase2_5 (resume path: spine already on disk), driven by
-// the REAL committed parity-map entry for BCIN-8337 and the REAL
-// capability-matrix article — exactly the shape the live verify run caught
-// (a single metric-data-type dim with axes:null despite axes: rows|columns
-// in the article).
+// post-pass in runPhase2_5 (resume path: spine already on disk), driven by the
+// REAL capability-matrix article — exactly the shape the live verify run caught
+// (a single metric-data-type dim with axes:null despite axes: rows|columns in
+// the article).
+//
+// The DECISION comes from a fixture shard that mirrors the committed BCIN-8337
+// answer (no execution test may read or write the committed map — plan Item 6),
+// while the ARTICLE stays the real committed one, which is what gives this test
+// its drift-detection value.
 describe('runPhase2_5 mechanical per-axis expansion (round 4, finding 1)', () => {
   let base
   beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'p25-axes-')) })
   afterEach(() => { rmSync(base, { recursive: true, force: true }) })
 
   const TEN_VALUES = ['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML']
+  const REFERENCE = 'Developer / Workstation Report Editor > Data > Sorting (old Web parity)'
+  const seed8337Shard = () => writeShard('BCIN-8337', {
+    feature_type: 'parity-port',
+    legacy_reference: REFERENCE,
+    capability_applicability: 'required',
+    capability_matrix: CAP_SLUG,
+    capability_reference_hash: hashCapabilityReference(REFERENCE),
+  })
 
-  it('expands metric-data-type into -rows/-columns in the persisted spine (real parity-map entry + real article), leaving non-article dims untouched', async () => {
-    // BCIN-8337 resolves T1 from the COMMITTED references/parity-map.json,
-    // whose capability_matrix slug points at the committed knowledge article.
+  it('expands metric-data-type into -rows/-columns in the persisted spine (fixture decision + real article), leaving non-article dims untouched', async () => {
+    seed8337Shard()
     const runDir = makeRunDir(base, 'BCIN-8337')
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
       feature_key: 'BCIN-8337',
       dimensions: [
-        { id: 'metric-data-type', values: TEN_VALUES, source: 'kb:x', status: 'confirmed', rationale: 'r', axes: null },
+        { id: 'metric-data-type', values: TEN_VALUES, source: `capability:${CAP_SLUG}#metric-data-type`, status: 'confirmed', rationale: 'r', axes: null },
         { id: 'sort-reset-flow', values: ['enabled', 'disabled'], source: 'figma', status: 'confirmed' },
       ],
       platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
       taxonomy_dispositions: AXIS_DISPOSITIONS,
     }))
 
-    await runPhase2_5('BCIN-8337', runDir, {})
+    await runPhase2_5('BCIN-8337', runDir, env())
 
     const spine = readSpine(runDir)
     const ids = spine.dimensions.map((d) => d.id)
@@ -237,23 +269,74 @@ describe('runPhase2_5 mechanical per-axis expansion (round 4, finding 1)', () =>
     for (const id of ['metric-data-type-rows', 'metric-data-type-columns']) {
       const dim = spine.dimensions.find((d) => d.id === id)
       expect(dim.values).toEqual(TEN_VALUES)
-      expect(dim.source).toBe('kb:x')
+      expect(dim.source).toBe(`capability:${CAP_SLUG}#metric-data-type`)
     }
   })
 
   it('is idempotent across a second run over the already-expanded spine', async () => {
+    seed8337Shard()
     const runDir = makeRunDir(base, 'BCIN-8337')
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
       feature_key: 'BCIN-8337',
-      dimensions: [{ id: 'metric-data-type', values: TEN_VALUES, source: 'kb:x', status: 'confirmed' }],
+      dimensions: [{ id: 'metric-data-type', values: TEN_VALUES, source: `capability:${CAP_SLUG}#metric-data-type`, status: 'confirmed' }],
       platform_matrix: [],
       taxonomy_dispositions: AXIS_DISPOSITIONS,
     }))
-    await runPhase2_5('BCIN-8337', runDir, {})
+    await runPhase2_5('BCIN-8337', runDir, env())
     const once = readSpine(runDir).dimensions
     // current_phase now sits AT the gate, so a second invocation re-runs in full.
-    await runPhase2_5('BCIN-8337', runDir, {})
+    await runPhase2_5('BCIN-8337', runDir, env())
     expect(readSpine(runDir).dimensions).toEqual(once)
+  })
+})
+
+// Item 5.5: the real committed `capability-matrix-advanced-sort.md` article
+// ships `status: draft` (ADR 0025 §5 consequence — a pending-review banner
+// must surface on real plans until promoted). A required decision that
+// resolves this LOCAL draft article must stamp the SAME pendingReview marker
+// on both task.json and the spine top-level field, and clear it once the
+// article is promoted.
+describe('runPhase2_5 — pending-review marker stamping (Item 5.5)', () => {
+  let base
+  beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'p25-pending-review-')) })
+  afterEach(() => { rmSync(base, { recursive: true, force: true }) })
+
+  const REFERENCE = 'Developer / Workstation Report Editor > Data > Sorting (old Web parity)'
+  const seed8337Shard = () => writeShard('BCIN-8337', {
+    feature_type: 'parity-port',
+    legacy_reference: REFERENCE,
+    capability_applicability: 'required',
+    capability_matrix: CAP_SLUG,
+    capability_reference_hash: hashCapabilityReference(REFERENCE),
+  })
+
+  it('stamps task.json AND the spine top-level field with {slug, path} when the resolved article is an unreviewed draft', async () => {
+    seed8337Shard()
+    const runDir = makeRunDir(base, 'BCIN-8337')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      feature_key: 'BCIN-8337',
+      dimensions: [{ id: 'metric-data-type', values: ['Integer', 'Text'], source: `capability:${CAP_SLUG}#metric-data-type`, status: 'confirmed' }],
+      platform_matrix: [],
+      taxonomy_dispositions: AXIS_DISPOSITIONS,
+    }))
+
+    await runPhase2_5('BCIN-8337', runDir, env())
+
+    const task = readTask(runDir)
+    expect(task.capability_draft_pending_review).toBeTruthy()
+    expect(task.capability_draft_pending_review.slug).toBe(CAP_SLUG)
+    expect(task.capability_draft_pending_review.path).toMatch(/capability-matrix-advanced-sort\.md$/)
+
+    const spine = readSpine(runDir)
+    expect(spine.capability_draft_pending_review).toEqual(task.capability_draft_pending_review)
+  })
+
+  it('does not stamp any pending-review marker when capability_applicability is not-applicable', async () => {
+    const runDir = makeRunDir(base, 'BCIN-U7')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
+    await runPhase2_5('BCIN-U7', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+    expect(readTask(runDir).capability_draft_pending_review).toBeUndefined()
+    expect(readSpine(runDir).capability_draft_pending_review).toBeUndefined()
   })
 })
 
@@ -273,7 +356,7 @@ describe('runPhase2_5 item 002 — v2 stamp + source_accounting injection (crite
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
     seedSibling(runDir, 'BCIN-V2A', { outcome: 'empty', filter: [], selected: [], count: 0 })
 
-    await runPhase2_5('BCIN-V2A', runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+    await runPhase2_5('BCIN-V2A', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
 
     const spine = readSpine(runDir)
     expect(spine.spine_contract_version).toBe(2)
@@ -308,7 +391,7 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
     // `platform-leg` — the other four axes are covered via explicit
     // dispositions, so this spine is COMPLETE with no context needed to
     // author it, only to VALIDATE it.
-    dimensions: [{ id: 'metric-data-type', values: TEN_VALUES, source: 'kb:x', status: 'confirmed' }],
+    dimensions: [{ id: 'metric-data-type', values: TEN_VALUES, source: `capability:${CAP_SLUG}#metric-data-type`, status: 'confirmed' }],
     platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
     taxonomy_dispositions: [
       { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
@@ -317,7 +400,7 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
       { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
     ],
     source_accounting: [
-      { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map.json', reason: 'no capability_matrix slug' },
+      { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map/X.json', reason: 'no capability_matrix slug' },
       { source: 'sibling_plans', outcome: 'not-applicable', evidence: 'output/x/context/sibling_plans_X/_fetch.json', reason: 'phase-1 sibling fetch produced no manifest' },
       { source: 'taxonomy_backstop', outcome: 'used', evidence: 'skills/qa-plan-orchestrator/references/interrogation-taxonomy.md' },
     ],
@@ -328,11 +411,11 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
     const featureId = 'BCIN-P0A1'
     const runDir = makeRunDir(base, featureId, {
       current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
-      feature_type: 'enhancement', legacy_reference: null, type_unconfirmed: false,
+      feature_type: 'enhancement', legacy_reference: null, capability_applicability: 'not-applicable',
     })
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId)))
 
-    await runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'enhancement in reporting' })
+    await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: 'feature_type=enhancement capability_applicability=not-applicable' }))
 
     expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
   })
@@ -346,53 +429,73 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
   // wedge. On the wasFinalized && rerunRequested path, v2 validation ERRORS
   // now degrade to loud V2_ERRORS_DEGRADED warnings (mirroring item 001's G4
   // refine-degrade); the escalation still fires VISIBLY, never silently.
-  it('(b) v2 spine + finalized re-entry + parity-port + no capability evidence + empty unconfirmed[] -> completes with a loud V2_ERRORS_DEGRADED warning naming SPINE_PARITY_EVIDENCE_MISSING (round 2: degrade, not wedge)', async () => {
+  // The wedge this guards against is unchanged; only the gate's name moved.
+  // SPINE_PARITY_EVIDENCE_MISSING is now a plain diagnostic warning (ADR 0025 §3
+  // demoted it from verdict), and the hard gate is
+  // CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED — which the finalized re-entry
+  // path deliberately does NOT apply, so a finalized plan whose evidence drifted
+  // still completes loudly instead of hard-throwing on every refine retry.
+  it('(b) v2 spine + finalized re-entry + required + no capability evidence -> completes with the reason printed loudly (degrade, not wedge)', async () => {
     const featureId = 'BCIN-P0A2'
     const runDir = makeRunDir(base, featureId, {
       current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
-      feature_type: 'parity-port', legacy_reference: 'Workstation', type_unconfirmed: false,
+      feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'required',
     })
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [] })))
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     try {
-      // No FQPO_FEATURE_TYPE re-supplied: preserveConfirmedRouting keeps the
-      // task's previously-confirmed parity-port routing.
-      await runPhase2_5(featureId, runDir, {})
+      // No FQPO_FEATURE_TYPE re-supplied: the task's complete answer self-heals.
+      await runPhase2_5(featureId, runDir, env())
     } finally {
       logSpy.mockRestore()
     }
 
     expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
-    const degraded = warnSpy.mock.calls.map(([m]) => String(m)).filter((m) => m.includes('V2_ERRORS_DEGRADED'))
-    expect(degraded.length).toBeGreaterThan(0)
-    expect(degraded.some((m) => /finalized re-entry/.test(m))).toBe(true)
-    expect(degraded.some((m) => /SPINE_PARITY_EVIDENCE_MISSING/.test(m))).toBe(true)
+    const warnings = warnSpy.mock.calls.map(([m]) => String(m))
+    expect(warnings.some((m) => /SPINE_PARITY_EVIDENCE_MISSING/.test(m))).toBe(true)
     warnSpy.mockRestore()
   })
 
+  // Keeps a REQUIRED declaration deliberately: the subject is that a decision
+  // needing capability evidence, with none consumed, hard-fails on the fresh
+  // path (the finalized-re-entry degrade above is the only escape). Declaring
+  // not-applicable here would gate the lane off and make the test vacuous.
   it('(b2) the IDENTICAL spine still hard-fails on fresh authoring (degrade is finalized-re-entry-only)', async () => {
     const featureId = 'BCIN-P0A2F'
     const runDir = makeRunDir(base, featureId)
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [] })))
 
-    await expect(runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' }))
-      .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*SPINE_PARITY_EVIDENCE_MISSING/)
+    await expect(runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: 'parity of Workstation' })))
+      .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+  })
+
+  // The admission no longer buys a pass: an `unconfirmed[]` row used to
+  // downgrade the parity gate to a warning and let a required feature finalize
+  // having consumed nothing. Same spine as (b2), plus an admission — still fatal.
+  it('(b2i) an unconfirmed[] admission does NOT let a required decision finalize without consumption', async () => {
+    const featureId = 'BCIN-P0A2A'
+    const runDir = makeRunDir(base, featureId)
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(
+      mechanicallyCompleteV2Spine(featureId, { unconfirmed: [{ id: 'parity-gap', reason: 'admitted' }] })))
+
+    await expect(runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: 'parity of Workstation' })))
+      .rejects.toThrow(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
   })
 
   it('(b3) a v1 error on a finalized re-entry still hard-fails (only the NEW v2 checks degrade; pre-002 behaviour byte-preserved)', async () => {
     const featureId = 'BCIN-P0A2V1'
     const runDir = makeRunDir(base, featureId, {
       current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
-      feature_type: 'parity-port', legacy_reference: 'Workstation', type_unconfirmed: false,
+      feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'required',
     })
     // unconfirmed row missing a reason = a v1 (pre-002) structural error.
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(mechanicallyCompleteV2Spine(featureId, { unconfirmed: [{ id: 'parity-gap' }] })))
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      await expect(runPhase2_5(featureId, runDir, {}))
+      await expect(runPhase2_5(featureId, runDir, env()))
         .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*missing a justification reason/)
     } finally {
       warnSpy.mockRestore()
@@ -403,11 +506,11 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
     const featureId = 'BCIN-P0A3'
     const runDir = makeRunDir(base, featureId, {
       current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
-      feature_type: 'enhancement', legacy_reference: null, type_unconfirmed: false,
+      feature_type: 'enhancement', legacy_reference: null, capability_applicability: 'not-applicable',
     })
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ feature_key: featureId, dimensions: [], platform_matrix: [] }))
 
-    await runPhase2_5(featureId, runDir, {})
+    await runPhase2_5(featureId, runDir, env())
 
     expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
     expect(readSpine(runDir).spine_contract_version).toBeUndefined()
@@ -475,7 +578,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
       ...BASELINE_SPINE, feature_key: featureId, spine_contract_version: 2, sibling_manifest_digest: `sha256:${digest}`,
     }))
 
-    await runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+    await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
 
     expect(readTask(runDir).current_phase).toBe('phase_2_5_coverage_spine')
     expect(existsSync(join(runDir, 'coverage_spine_resolution_attempts'))).toBe(false)
@@ -497,7 +600,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     process.env.SPAWN_BRIDGE = 'orchestrator'
     let caught
     try {
-      await runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+      await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
     } catch (err) {
       caught = err
     } finally {
@@ -527,7 +630,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     }
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(badSpine))
 
-    await expect(runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' }))
+    await expect(runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL })))
       .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*SPINE_SIBLING_PROVENANCE_INVALID/)
 
     // Old spine preserved byte-for-byte — validation failure never writes.
@@ -544,7 +647,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     writeFileSync(join(dir, '_fetch.json'), JSON.stringify({ outcome: 'used', filter: [], selected: [{ page_id: '1' }], count: 3 }))
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ ...BASELINE_SPINE, feature_key: featureId }))
 
-    await runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' })
+    await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
 
     const sib = readSpine(runDir).source_accounting.find((e) => e.source === 'sibling_plans')
     expect(sib.outcome).toBe('empty')
@@ -559,7 +662,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     const originalSpine = { ...BASELINE_SPINE, feature_key: featureId, spine_contract_version: 2, sibling_manifest_digest: 'sha256:whatever' }
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(originalSpine))
 
-    await expect(runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'parity of Workstation' }))
+    await expect(runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL })))
       .rejects.toThrow(/PHASE_2_5_SIBLING_MANIFEST_MALFORMED/)
 
     expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(originalSpine)
@@ -578,7 +681,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     const featureId = 'BCIN-GATE-F'
     const runDir = makeRunDir(base, featureId, {
       current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
-      feature_type: 'enhancement', legacy_reference: null, type_unconfirmed: false,
+      feature_type: 'enhancement', legacy_reference: null, capability_applicability: 'not-applicable',
     })
     // No sibling manifest at all -> the referenced token is unresolvable
     // against the current manifest state ("unknown-or-stale-generation").
@@ -587,7 +690,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
       feature_key: featureId,
       spine_contract_version: 2,
       dimensions: [
-        { id: 'metric-data-type', values: TEN_VALUES, source: 'kb:x', status: 'confirmed' },
+        { id: 'metric-data-type', values: TEN_VALUES, source: `capability:${CAP_SLUG}#metric-data-type`, status: 'confirmed' },
         { id: 'bad-sibling-dim', values: ['x'], source: 'sibling:999999#page (an unknown sibling page)', status: 'confirmed' },
       ],
       platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
@@ -598,7 +701,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
         { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
       ],
       source_accounting: [
-        { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map.json', reason: 'no capability_matrix slug' },
+        { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map/X.json', reason: 'no capability_matrix slug' },
         { source: 'sibling_plans', outcome: 'not-applicable', evidence: 'output/x/context/sibling_plans_X/_fetch.json', reason: 'phase-1 sibling fetch produced no manifest' },
         { source: 'taxonomy_backstop', outcome: 'used', evidence: 'skills/qa-plan-orchestrator/references/interrogation-taxonomy.md' },
       ],
@@ -607,7 +710,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      await expect(runPhase2_5(featureId, runDir, { FQPO_FEATURE_TYPE: 'enhancement in reporting' }))
+      await expect(runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: 'feature_type=enhancement capability_applicability=not-applicable' })))
         .rejects.toThrow(/PHASE_2_5_INVALID_SPINE[\s\S]*SPINE_SIBLING_PROVENANCE_INVALID/)
     } finally {
       warnSpy.mockRestore()

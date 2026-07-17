@@ -1,0 +1,446 @@
+Changing the sort order of rank shortcut metrics 
+
+ COMMUNITY 
+ Home 
+ 
+ Gallery 
+ 
+ Tutorials 
+ 
+ Discussions 
+ 
+ Downloads 
+ 
+ Cases 
+ 
+ Activation Site 
+ 
+ Announcements 
+ 
+ More 
+
+ Home 
+ 
+ Gallery 
+ 
+ Tutorials 
+ 
+ Discussions 
+ 
+ Downloads 
+ 
+ Cases 
+ 
+ Activation Site 
+ 
+ Announcements 
+
+ Skip To Main Content 
+
+ Account 
+ Settings 
+ Logout 
+
+ placeholder 
+
+ Account 
+ Settings 
+ Logout 
+
+ Filter: 
+
+ All Files 
+
+ Submit Search 
+
+ Report Designer &#160; 
+ 
+ Viewing a report and analyzing data &#160; 
+ 
+ Working with objects &#160; 
+ 
+ Creating a report &#160; 
+ 
+ Sharing sets of data among reports: Intelligent Cubes &#160; 
+ 
+ Calculating data on a report: Metrics &#160; 
+ 
+ About metrics 
+ 
+ Refreshing displayed values for a metric 
+ 
+ Creating metrics in reports &#160; 
+ 
+ Creating derived metrics &#160; 
+ 
+ Best practices for creating derived metrics 
+ 
+ Example: Average profit per customer with transactions 
+ 
+ Using rank and percent-to-total metric analysis &#160; 
+ 
+ Creating percent-to-total shortcut metrics 
+ 
+ Creating rank shortcut metrics &#160; 
+ 
+ Changing the sort order of rank shortcut metrics 
+
+ Creating transformation shortcut metrics 
+ 
+ Editing shortcut metrics 
+
+ Editing derived metrics 
+ 
+ Formatting derived metrics 
+ 
+ Deleting derived metrics 
+ 
+ View filter effects on derived metrics 
+ 
+ Derived element effects on derived metrics 
+
+ Simple vs compound metrics &#160; 
+ 
+ Modifying the context of calculations: Level metrics &#160; 
+ 
+ Working with conditional metrics &#160; 
+ 
+ Creating transformation metrics 
+ 
+ Creating compound metrics &#160; 
+ 
+ Working with base formulas &#160; 
+ 
+ Working with metric subtotals &#160; 
+ 
+ Specifying dynamic aggregation functions 
+ 
+ Using advanced functions in metrics &#160; 
+ 
+ About custom functions &#160; 
+ 
+ Formatting metrics (metric level formatting) 
+ 
+ Opening an existing metric &#160; 
+ 
+ Setting join types for metrics &#160; 
+ 
+ Defining metric-specific VLDB properties 
+ 
+ Creating aliases for metrics 
+ 
+ Interfaces for metrics &#160; 
+
+ Filtering data on a report: Filters &#160; 
+ 
+ Designing and creating prompts &#160; 
+ 
+ Grouping attribute elements: Consolidations, custom groups, and derived elements &#160; 
+ 
+ Designing and working with graph reports &#160; 
+ 
+ Viewing a document and analyzing data &#160; 
+ 
+ Creating Report Services documents &#160; 
+ 
+ Designing dynamic, interactive documents &#160; 
+ 
+ MicroStrategy Mobile &#160; 
+ 
+ Data Mining Services &#160; 
+ 
+ Functions syntax and usage &#160; 
+
+ Strategy ONE 
+
+ Changing the sort order of rank shortcut metrics 
+ By default, a rank shortcut metric ranks values from low to high in ascending order. You can change the metric to rank in descending order by editing the metric, as described in the procedure below. 
+ Prerequisite 
+
+ You need the Create Derived Metrics (MicroStrategy Developer) and/or the Web Create Derived Metrics and Derived Attributes (MicroStrategy Web) privileges. These privileges are part of OLAP Services. 
+
+ You must have the MicroStrategy OLAP Services product to create shortcut metrics. If you would like to evaluate OLAP Services, contact your MicroStrategy Account Executive or e-mail MicroStrategy directly at info@microstrategy.com . 
+
+ To change the ranking order of a rank shortcut metric 
+
+ In MicroStrategy Developer, open a report that contains a rank shortcut metric. 
+
+ Right-click the rank shortcut metric and select Edit . The Input Metric Formula dialog box opens and displays the metric formula. 
+
+ Modify the ranking order by modifying the ASC= ranking_order parameter, as described below: 
+
+ ASC=True : (Default) Values are ranked from least to greatest in ascending order. Therefore, the smallest value has a rank of 1 and the largest value has a rank equal to the total number of items being ranked within a given break by grouping. 
+
+ ASC=False : Values are ranked from greatest to least in descending order. Therefore, the largest value has a rank of 1 and the smallest value has a rank equal to the total number of items being ranked within a given break by grouping. 
+
+ Click Validate to confirm that the metric definition is valid for use by the MicroStrategy engine. 
+
+ Click OK to return to the Report Editor. Any rank ordering changes are displayed in the report. 
+
+ Related Topics 
+
+ Creating rank shortcut metrics 
+
+ Editing shortcut metrics 
+
+ Formatting derived metrics 
+
+ Deleting derived metrics 
+
+ Did you find this helpful? 
+
+ Yes
+ 
+ x 
+ Great! 
+ Thanks for taking the time to give us some feedback. 
+
+ No
+ 
+ x 
+ Sorry about that 
+ Why wasn't this helpful? (check all that apply) 
+
+ I couldn't find what I was looking for. 
+
+ The instructions are confusing or unclear. 
+
+ The instructions didn't work. 
+
+ Thanks for your feedback . 
+ Want to tell us more? Send us an email to leave your feedback. 
+ Email us 
+
+ Waren Ihnen die Informationen hilfreich? 
+
+ Ja
+ 
+ x 
+ Großartig! 
+ Vielen Dank, das Sie sich die Zeit genommen haben, uns Ihr Feedback mitzuteilen. 
+
+ Nein
+ 
+ x 
+ Das tut uns leid! 
+ Warum waren diese Informationen nicht hilfreich? (Zutreffendes bitte auswählen) 
+
+ Ich konnte nicht finden, wonach ich gesucht habe 
+
+ Anweisungen waren verwirrend oder unklar 
+
+ Anweisungen haben nicht zum Ziel geführt 
+
+ Vielen Dank für Ihre Antworten. 
+ möchten Sie uns noch etwas mitteilen? Senden Sie uns eine E-Mail mit Ihrem Feedback. 
+ E-Mail an uns senden 
+
+ Ces informations vous ont-elles été utiles ? 
+
+ Oui
+ 
+ x 
+ Superbe ! 
+ Merci de nous avoir accordé un peu de votre temps. 
+
+ Non
+ 
+ x 
+ Nous en sommes désolés 
+ Pourquoi ne vous ont-elles pas été utiles ? (cochez tous les choix applicables) 
+
+ Je n’ai pas trouvé ce que je recherchais 
+
+ Instructions confuses ou obscures 
+
+ Les instructions ne fonctionnaient pas 
+
+ Merci de vos commentaires. 
+ Vous voulez nous en dire plus ? Envoyez-nous un e-mail pour nous laisser vos commentaires. 
+ Envoyez-nous un e-mail 
+
+ Questo contenuto ti è stato utile? 
+
+ Sì
+ 
+ x 
+ Perfetto! 
+ Grazie per avere dedicato del tempo per fornirci un tuo commento. 
+
+ No
+ 
+ x 
+ Siamo spiacenti 
+ Perché non è stato utile? (selezionare tutte le risposte adeguate) 
+
+ Non ho trovato quello che stavo cercando 
+
+ Le istruzioni erano confuse o poco chiare 
+
+ Le istruzioni non hanno dato il risultato previsto 
+
+ Grazie per il feedback. 
+ Vuoi inviarci un commento? Inviaci un’e-mail o lasciaci un commento. 
+ Inviaci un’e-mail 
+
+ ¿Le ha resultado útil? 
+
+ Sí
+ 
+ x 
+ ¡Genial! 
+ Gracias por dedicar su tiempo a proporcionarnos sus comentarios. 
+
+ No
+ 
+ x 
+ Lo sentimos 
+ ¿Por qué no ha sido útil? (Marque todos los que correspondan) 
+
+ No he encontrado lo que buscaba 
+
+ Las instrucciones eran confusas o no eran claras. 
+
+ Las instrucciones no funcionaban. 
+
+ Gracias por sus comentarios. 
+ ¿Desea informarnos de más cosas? Envíenos un correo electrónico para dejar sus comentarios. 
+ Envíenos un correo electrónico 
+
+ Você achou isso útil? 
+
+ Sim
+ 
+ x 
+ Ótimo! 
+ Obrigado por aproveitar o tempo para nos dar alguns comentários. 
+
+ Não
+ 
+ x 
+ Desculpe por isso 
+ Por que isso não foi útil? (marque todas as que se aplicam) 
+
+ Não consegui encontrar o que estava procurando 
+
+ Instruções confusas ou não claras. 
+
+ As instruções não funcionaram. 
+
+ Obrigado pelos seus comentários. 
+ Quer nos contar mais? Envie-nos um e-mail para deixar seus comentários. 
+ Envie-nos um e-mail 
+
+ 役に立ちましたか? 
+
+ はい
+ 
+ x 
+ ありがとうございます。 
+ お時間を割いてご意見をお寄せいただき誠にありがとうございます。 
+
+ いいえ
+ 
+ x 
+ それは残念です 
+ 役に立たなかった理由は何ですか? (該当するものをすべてチェックしてください) 
+
+ 目的の情報を見つけられなかった 
+
+ 手順がややこしいまたは不明確 
+
+ 手順が間違っていた 
+
+ ご意見をいただき誠にありがとうございます。 
+ もっと詳しくお聞かせいただけますか? メールでご意見をお聞かせください。 
+ メール 
+
+ 도움이 되었습니까? 
+
+ 예
+ 
+ x 
+ 수고하셨습니다. 
+ 피드백을 위해 시간 내 주셔서 감사합니다. 
+
+ 아니오
+ 
+ x 
+ 죄송합니다. 
+ 도움이 되지 않은 이유는 무엇입니까? (해당되는 모든 사항 선택) 
+
+ 찾는 내용이 없습니다. 
+
+ 지침이 혼동되거나 불분명합니다. 
+
+ 지침이 효과가 없습니다. 
+
+ Thanks for your feedback. 
+ Want to tell us more? Send us an email to leave your feedback. 
+ Email us 
+
+ 您觉得这篇文章有用吗？ 
+
+ 是
+ 
+ x 
+ 好极了！ 
+ 感谢您抽出时间给我们提供一些反馈。 
+
+ 否
+ 
+ x 
+ 我们对此感到抱歉 
+ 为什么您觉得没什么用？ （选中所有适用项） 
+
+ 无法找到我需要的内容 
+
+ 说明含混或者不明确 
+
+ 说明没有用 
+
+ 感谢您的反馈。 
+ 希望告诉我们更多信息吗？ 请发送电子邮件给我们，留下您的反馈。 
+ 给我们发送电子邮件 
+
+ Products 
+ What's New 
+ 
+ Library 
+ 
+ Workstation 
+ 
+ Mosaic 
+
+ Interact 
+ Documentation Feedback 
+ 
+ Events 
+ 
+ Community 
+
+ Resources 
+ Tutorial Videos 
+ 
+ Platform Certifications 
+ 
+ Solutions Gallery 
+ 
+ Technical Support 
+
+ Company 
+ Investor Relations 
+ 
+ Careers 
+ 
+ Contact Strategy 
+
+ Copyright © 2026 MicroStrategy Incorporated. All Rights Reserved. 
+
+ Legal Policies | 
+ 
+ Privacy Policy | 
+ 
+ Terms of Use | 
+ 
+ Ethics Line

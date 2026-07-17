@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-8171",
+  "entry": {
+    "feature_type": "parity-port",
+    "legacy_reference": "Strategy Developer object browser (Report Editor)",
+    "capability_applicability": "required"
+  }
+}

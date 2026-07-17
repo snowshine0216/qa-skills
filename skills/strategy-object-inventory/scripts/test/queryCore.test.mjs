@@ -40,8 +40,6 @@ describe('queryCore', () => {
   })
 
   it('ranks by keyword token overlap, deterministic tie-break by name', () => {
-    // 'note' is used instead of 'report' so the keywords carry no object_type word —
-    // this test isolates pure overlap ranking from the type-narrowing behavior below.
     const out = queryCore(inv([
       obj({ name: 'zeta prompted note', folder_path: 'f' }),
       obj({ name: 'alpha note', folder_path: 'f' }),
@@ -52,15 +50,42 @@ describe('queryCore', () => {
     expect(out[2].name).toBe('alpha note')
   })
 
-  it('treats a keyword that names a known type as a hard type filter (mdx report)', () => {
+  it('ranks but never excludes on a keyword that names a known type (mdx report)', () => {
     const out = queryCore(inv([
       obj({ name: 'mdxReport', object_type: 'report', capabilities: ['mdx'] }),
       obj({ name: 'mdxTestDashboard', object_type: 'dashboard', capabilities: ['mdx'] }),
       obj({ name: 'plainReport', object_type: 'report', capabilities: [] }),
     ]), { keywords: 'mdx report' })
-    // 'report' narrows to reports (excludes the mdx dashboard); 'mdx' then keeps only the
-    // capability match (excludes the plain report). Exactly the mdx reports remain.
+    // 'mdx' and 'report' both match mdxReport's camelCase-split name (score 2), so it leads.
+    // object_type is not scored (see searchableText), so 'report' does not itself match the
+    // plain report's type — it scores 1 purely on its 'mdx' capability, same as the dashboard.
+    // Neither is dropped: a free-text token is never strong enough evidence of intent to
+    // exclude rows outright.
+    expect(out.map((o) => o.name)).toEqual(['mdxReport', 'mdxTestDashboard', 'plainReport'])
+  })
+
+  it('narrows to a type only when the caller passes an explicit type', () => {
+    // The explicit `type` param is the sole way to hard-narrow — the contract free-text
+    // token inference used to usurp.
+    const out = queryCore(inv([
+      obj({ name: 'mdxReport', object_type: 'report', capabilities: ['mdx'] }),
+      obj({ name: 'mdxTestDashboard', object_type: 'dashboard', capabilities: ['mdx'] }),
+      obj({ name: 'plainReport', object_type: 'report', capabilities: [] }),
+    ]), { type: 'report', keywords: 'mdx' })
     expect(out.map((o) => o.name)).toEqual(['mdxReport'])
+  })
+
+  it('does not let a type word buried in a compound fixture name drop the corpus (#347)', () => {
+    // Plan-derived keywords come from fixture names like RPT_ValuePrompt, which tokenizes to
+    // include 'prompt' — a real object_type. That token is incidental, not intent: it must not
+    // filter away the reports the fixtures are meant to match. Previously returned [].
+    const out = queryCore(inv([
+      obj({ name: 'QA-ExprConst-Prompt-Report', object_type: 'report', capabilities: ['expression-constant-prompt'] }),
+      obj({ name: 'mdxReport', object_type: 'report', capabilities: ['mdx'] }),
+      obj({ name: 'stray prompt', object_type: 'prompt', capabilities: [] }),
+    ]), { keywords: 'BCIN-8324\nRPT_ValuePrompt\nRPT_MDX' })
+    expect(out.map((o) => o.name)).toContain('QA-ExprConst-Prompt-Report')
+    expect(out.map((o) => o.name)).toContain('mdxReport')
   })
 
   it('ranks a capability match above a name-only non-match', () => {
@@ -71,14 +96,25 @@ describe('queryCore', () => {
     expect(out[0].name).toBe('sales-figures')
   })
 
-  it('ranks an object_type match above a row lacking that type (mdx report)', () => {
-    // names/folder carry no 'report' token — only object_type does, so this isolates
-    // the type signal: 'beta' is mdx AND report (score 2), 'alpha' is mdx only (score 1).
+  it('does not admit a row on an object_type match alone', () => {
+    // object_type is not part of the scored corpus. 'report' must not turn every report in the
+    // env into a match: the unrelated widget has no term signal and stays out, so a generic
+    // fixture word cannot crowd genuine matches out of the result limit.
     const out = queryCore(inv([
-      obj({ name: 'alpha', folder_path: 'f', object_type: 'dashboard', capabilities: ['mdx'] }),
-      obj({ name: 'beta', folder_path: 'f', object_type: 'report', capabilities: ['mdx'] }),
-    ]), { keywords: 'mdx report' })
-    expect(out[0].name).toBe('beta')
+      obj({ name: 'BXU-Blank Report', object_type: 'report', folder_path: 'Shared Reports/bxu' }),
+      obj({ name: 'Totally Unrelated Widget', object_type: 'report', folder_path: 'Shared Reports/Misc' }),
+    ]), { keywords: 'BCED-9999\nBlank Report' })
+    expect(out.map((o) => o.name)).toEqual(['BXU-Blank Report'])
+  })
+
+  it('scores a type-named token when it is real evidence in a capability', () => {
+    // The flip side: 'prompt' naming a type must not make it worthless as a term. Here it is
+    // the only link between the fixture and the capability that satisfies it.
+    const out = queryCore(inv([
+      obj({ name: 'QA-ExprConst-Report', object_type: 'report', folder_path: 'f', capabilities: ['expression-constant-prompt'] }),
+      obj({ name: 'plain', object_type: 'report', folder_path: 'f', capabilities: [] }),
+    ]), { keywords: 'RPT_ValuePrompt' })
+    expect(out.map((o) => o.name)).toEqual(['QA-ExprConst-Report'])
   })
 
   it('drops zero-overlap rows when keywords are given (no filler to limit)', () => {
@@ -88,6 +124,15 @@ describe('queryCore', () => {
       obj({ name: 'unrelated-two' }),
     ]), { keywords: 'mdx', limit: 10 })
     expect(out.map((o) => o.name)).toEqual(['mdxReport'])
+  })
+
+  it('a keywords string with no tokens (pure punctuation) ranks nothing, drops nothing', () => {
+    // Zero tokens is zero evidence, not zero evidence OF absence — it must not be treated as a
+    // keyword search that overlap-filtered everything away. Distinguishing this from "keywords
+    // given but no row scores" is exactly the discipline #347 was about: a query producing no
+    // usable signal should degrade to the unfiltered/type-filtered set, not to [].
+    const out = queryCore(inv([obj({ name: 'a' }), obj({ name: 'b' })]), { keywords: '---' })
+    expect(out.map((o) => o.name)).toEqual(['a', 'b'])
   })
 
   it('respects limit (default 20)', () => {

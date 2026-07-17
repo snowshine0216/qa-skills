@@ -26,7 +26,7 @@ describe('phase2_5 (subprocess smoke)', () => {
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', 'BCIN-P25-1', runDir], {
       cwd: SKILL_ROOT,
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'parity of Workstation' },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable' },
     })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/^SPAWN_MANIFEST:/m)
@@ -55,17 +55,49 @@ describe('phase2_5 (subprocess smoke)', () => {
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', 'BCIN-P25-2', runDir], {
       cwd: SKILL_ROOT,
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'parity of Workstation' },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable' },
     })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/PHASE_2_5_COMPLETE/)
-    // Criterion 10 (subprocess): the parity-evidence gate prints loudly on stderr.
-    expect(res.stderr).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(task.feature_type).toBe('parity-port')
     const spine = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
     expect(spine.operator_overrides).toEqual({ added: [], excluded: [] })
     expect(spine.spine_contract_version).toBe(2)
     expect(spine.source_accounting.map((e) => e.source).sort()).toEqual(['capability_matrix', 'sibling_plans', 'taxonomy_backstop'])
+  })
+
+  // ADR 0025 §3 through the real CLI. This replaces the old criterion-10
+  // subprocess assertion, which expected the parity gap to WARN and still
+  // complete: an `unconfirmed[]` admission used to downgrade the parity gate to a
+  // warning, so a required feature could finalize having consumed nothing. There
+  // is now one gate and no downgrade — the admission below is deliberately
+  // present to prove it no longer buys a pass.
+  it('a required decision that consumed no capability evidence cannot finalize (no unconfirmed[] downgrade)', () => {
+    const runDir = makeRunDir(base, { feature_id: 'BCIN-P25-3' })
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      feature_key: 'BCIN-P25-3',
+      dimensions: [],
+      platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+      taxonomy_dispositions: [
+        { axis: 'data-type', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'object-type', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'structure-permutation', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'render-mode', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
+        { axis: 'platform-leg', disposition: 'not-applicable', reason: 'fixture' },
+      ],
+      unconfirmed: [{ id: 'parity-gap', reason: 'no capability evidence for this fixture' }],
+      operator_overrides: { added: [], excluded: [] },
+    }))
+    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', 'BCIN-P25-3', runDir], {
+      cwd: SKILL_ROOT,
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'parity of Workstation' },
+    })
+    expect(res.status).not.toBe(0)
+    expect(res.stdout + res.stderr).toMatch(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
+    // The reason still prints loudly (the diagnostic survives the gate change).
+    expect(res.stderr).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
   })
 })

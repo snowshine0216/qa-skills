@@ -11,7 +11,7 @@
 import { mkdirSync, readFileSync, readdirSync, existsSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { callBridge as defaultCallBridge } from '../../../../lib/spawn-bridge.mjs'
-import { serialize } from './articleFrontmatter.mjs'
+import { parse as parseFrontmatter, serialize } from './articleFrontmatter.mjs'
 import { isValidTag } from './tagRegistry.mjs'
 import {
   buildCompilePrompt,
@@ -22,6 +22,7 @@ import {
   truncateRawContent,
 } from './compilePromptBuilder.mjs'
 import { findMergeTarget } from './mergeDetector.mjs'
+import { isCapabilityMatrixEntry } from './capabilityMatrixGuard.mjs'
 
 export { truncateRawContent }
 
@@ -163,7 +164,40 @@ function buildRetryCommand(source, runKey) {
   return `bash skills/strategy-knowledge/scripts/run.sh compile --source ${source} --run ${runKey}`
 }
 
+// Fused-write boundary (Item 3.6 / ADR 0025 incident note): the target and every
+// sourcesToArchive entry may originate from a manifest file on disk (spawn_manifest_fuse.json,
+// spawn_manifest_promote.json) that carries only {slug, type} — no tags. A forged or stale
+// manifest could name the hand-curated capability-matrix article there without this function
+// ever seeing its real frontmatter. So this rereads each candidate's actual file — never
+// trusting caller-supplied tags — and is the last line of defense before any write happens.
+function readEntryFrontmatter(knowledgeDir, entry) {
+  const path = join(knowledgeDir, entry.type, `${entry.slug}.md`)
+  try {
+    const { frontmatter } = parseFrontmatter(readFileSync(path, 'utf-8'))
+    return { path, frontmatter }
+  } catch {
+    return { path, frontmatter: null }
+  }
+}
+
+function findCapabilityMatrixViolation(knowledgeDir, target, sourcesToArchive) {
+  const targetRead = readEntryFrontmatter(knowledgeDir, target)
+  if (isCapabilityMatrixEntry(targetRead.frontmatter)) {
+    return `FUSE_CAPABILITY_MATRIX_FORBIDDEN: ${targetRead.path} is a hand-curated capability article and cannot be used as a fuse target.`
+  }
+  for (const source of sourcesToArchive) {
+    const sourceRead = readEntryFrontmatter(knowledgeDir, source)
+    if (isCapabilityMatrixEntry(sourceRead.frontmatter)) {
+      return `FUSE_CAPABILITY_MATRIX_FORBIDDEN: ${sourceRead.path} is a hand-curated capability article and cannot be archived by fuse.`
+    }
+  }
+  return null
+}
+
 export async function writeFusedArticle({ knowledgeDir, target, fusedLlmOutput, sourcesToArchive = [], status = 'draft' }) {
+  const violation = findCapabilityMatrixViolation(knowledgeDir, target, sourcesToArchive)
+  if (violation) return { error: violation }
+
   const cleaned = stripCodeFences(fusedLlmOutput)
   const validation = validateAndPrepareArticle(cleaned)
   if (!validation.ok) {

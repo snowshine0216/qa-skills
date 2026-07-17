@@ -24,6 +24,18 @@ describe('selectDraftEntries', () => {
     ]
     expect(selectDraftEntries(entries).map(e => e.slug)).toEqual(['op'])
   })
+
+  // Item 3.6 (ADR 0025 incident note): promote's draft classification is the first
+  // gate — a capability-matrix-tagged draft (the hand-curated trust boundary itself)
+  // must never be treated as promotable, so it can never be fused into a target nor
+  // flipped to reviewed in place.
+  it('never selects a capability-matrix-tagged draft, even though it is domain type and status draft', () => {
+    const entries = [
+      entry({ slug: 'op', type: 'domain', status: 'draft', tags: ['grid'] }),
+      entry({ slug: 'capability-matrix-advanced-sort', type: 'domain', status: 'draft', tags: ['capability-matrix', 'advanced-sort'] }),
+    ]
+    expect(selectDraftEntries(entries).map(e => e.slug)).toEqual(['op'])
+  })
 })
 
 describe('selectPromotionTarget', () => {
@@ -60,6 +72,20 @@ describe('selectPromotionTarget', () => {
     const draft = entry({ slug: 'd', tags: ['Grid'] })
     const entries = [draft, entry({ slug: 'r', status: 'reviewed', tags: ['grid'] })]
     expect(selectPromotionTarget(draft, entries)?.slug).toBe('r')
+  })
+
+  // Item 3.6 (ADR 0025 incident note): a reviewed capability-matrix article sharing
+  // tags with a draft must never be chosen as the fold-into target — this is the
+  // exact "target" role the incident abused (draft merged INTO the capability
+  // article's slug, which was then flipped to reviewed).
+  it('never selects a capability-matrix-tagged entry as a promotion target, even when reviewed with the most shared tags', () => {
+    const draft = entry({ slug: 'd', type: 'domain', tags: ['advanced-sort', 'report'] })
+    const entries = [
+      draft,
+      entry({ slug: 'capability-matrix-advanced-sort', status: 'reviewed', type: 'domain', tags: ['capability-matrix', 'advanced-sort', 'report'] }),
+      entry({ slug: 'ordinary', status: 'reviewed', type: 'domain', tags: ['advanced-sort'] }),
+    ]
+    expect(selectPromotionTarget(draft, entries)?.slug).toBe('ordinary')
   })
 })
 
