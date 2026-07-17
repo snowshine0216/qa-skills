@@ -302,3 +302,84 @@ caught only because scenario executors verified their fixture before trusting it
 `project`, and stop inferring `object_type: report` for cubes; (b) have the classifier refuse to reuse a row whose
 `project` is null or differs from the run's project; (c) tell scenario executors to verify a reused fixture opens
 before trusting it — cheap, and it caught both errors here.
+
+## qa-browser-test parseTestProgress bug — the LAST scenario's Skipped status is silently lost (BCIN-8324, 2026-07-17)
+
+**Symptom:** the pipeline re-emitted `scenario-69` for browser execution on every `--resume`, even though the planner had
+marked it `**Status:** ⏭️ Skipped`. Its identically-marked siblings `scenario-67`/`scenario-68` were correctly excluded.
+Byte-identical Status lines (both `U+23ED U+FE0F`), so it is not an encoding issue.
+
+**Root cause (two interacting facts in `skills/qa-browser-test/scripts/lib/parseTestProgress.mjs`, v1 branch):**
+1. A scenario block terminates ONLY on the next `### scenario-\d+ — ...` header (`HEADER_RE`) or the next
+   `<!-- sid: scenario-N -->` comment. Nothing else closes it — so the LAST scenario's block runs to **EOF**.
+2. In the section loop, `flush()` does `sectionMap[currentSection] = ...`, which **overwrites** on each occurrence —
+   so the **last** `**Status:**` in the block wins, not the first.
+
+`test_progress.md` appends a per-scenario results log AFTER the last scenario (`### Test N: ...` headings plus
+plain-text `**Status:** PASS` / `**Status:** FAIL` lines, and `| n | ... | Done | PASS |` table rows). Those `### Test N:`
+headings do NOT match `HEADER_RE`, so they never terminate the block. Measured on this run: scenario-69's block absorbed
+**518** `**Status:**` lines; the last was a glyph-less `**Status:** PASS`, which matches no entry in `STATUS_GLYPHS`, so
+`parseStatusLine` fell through to its `return 'pending'` default. Hence Skipped → pending → dispatched.
+
+**Why it matters:** the last planned scenario is silently *executed* against the product despite being deliberately
+out-of-scope. Here it was harmless (a documentation-only note), but the same path would dispatch any last-position
+scenario the planner meant to skip. It is also invisible: `notes`, `steps` and `expected` all parse CORRECTLY for that
+scenario — only `status` is wrong — so nothing looks broken.
+
+**Fix candidates (in the skill):** (a) terminate a scenario block at the next heading of ANY level (`^#{2,3}\s`), not
+just a scenario-id header — the appended log starts with `## Manual Execution`, which would close it cleanly; and/or
+(b) prefer the FIRST glyph-bearing `**Status:**` in a block over the last; and/or (c) have `parseStatusLine` return
+`null`/`unknown` instead of silently defaulting to `'pending'` when no glyph matches, so a mis-scoped block fails loudly
+rather than turning into a dispatch.
+
+**Related smell worth a look:** appending a second, differently-formatted results log ("### Test N:" + `**Status:** PASS`)
+into the same file that is the machine-read contract is what created the collision. Consider writing that log to a
+separate artifact, or emitting it ABOVE the scenario blocks.
+
+**Also relevant to any orchestrator:** a scenario `result.json` accepts ONLY `pass`/`fail`/`blocked`
+(`SCENARIO_STATUSES` in `atomicUnitCommit.mjs`) — `skipped` is rejected with `RESULT_INVALID: missing required status`.
+Skips are expressed via the `test_progress.md` Status line and by having NO result.json (that is how 67/68 work). So a
+skipped-but-mis-parsed scenario cannot be resolved by writing a `skipped` result; it must be fixed at the parse, or the
+scenario has to be given a real pass/fail/blocked verdict.
+
+## strategy-object-inventory `sync-run` writes CORRUPT rows — do not use it until fixed (BCIN-8324, 2026-07-17)
+
+**Do not run `strategy-object-inventory sync-run <runDir>` on a qa-browser-test run dir until this is fixed.** I ran it to
+backfill BCIN-8324's fixtures (the Stage-5 `inventorySyncHook` had silently no-opped — zero of the run's objects reached the
+inventory despite `QA_OBJECT_INVENTORY_SYNC=1`). It reported `synced 29 created object(s)` and wrote **29 unusable rows**.
+I reverted all of them; the inventory is byte-identical to HEAD again.
+
+**What it produced (all 29 wrong, 0 usable):**
+1. **`object_id` holds a human-readable breadcrumb, not a GUID.** Every row: `object_id: "MicroStrategy Tutorial > Shared
+   Reports > BCIN-8324 > RPT_AttributeElementPrompt"`, `"MicroStrategy Tutorial > None > daniel sql"` (note the literal
+   `None`). **0 of 29** matched `^[0-9A-F]{32}$`. The real GUIDs were sitting in `objects_to_create.json` (e.g.
+   `RPT_MultiPanelLayout` = `A0051D512349106E5DCA568FB8DD6C94`) and in each `objects/<name>/result.json`.
+2. **It records the PLAN ALIAS as the object name.** It wrote `RPT_Cube`, `RPT_MDX`, `RPT_FreeformSQL`, `RPT_NormalExecuted`
+   — names that **do not exist** in the environment. Those fixtures were *reused* existing objects (`cube - 4`, `mdxReport`,
+   `daniel sql`, `QA-BCDA8653-Category-Revenue`). It appears to key off `name` + `created: true` without checking
+   `reused_from_object_name`, so every reused fixture becomes a phantom object.
+3. **Wrong folder.** Every row got `folder_path: "/Shared Reports/BCIN-8324/"`, including reused objects that live in
+   `Shared Reports/02_Users/xuyin`, `Shared Reports/BCDA-8653`, `Shared Reports/BCED-4945`, or (for `daniel sql`) another
+   project entirely.
+4. **It injects non-objects.** It created `object_type: "environment"` and `object_type: "user"` rows
+   (`ENV_LibraryAuthoring2608`, `USR_Author`) with a URL / `"MicroStrategy Tutorial > user: mstr1"` as the `object_id`.
+   These are plan fixture *slots*, not reusable objects.
+5. **It bumps `last_scanned_at`** even though no scan ran — making a stale inventory look freshly verified.
+6. It also used a **stale mapping**: `RPT_Cube` → `testcube`, even though `objects_to_create.json` had already been
+   corrected to `cube - 4` — so it read a field other than the live mapping.
+
+**Why this is worse than not syncing at all:** these rows feed `inventoryQuery`/`inventorySeedBlock` into the Stage-2
+`qa-dep-classifier` on the NEXT run. A future run would be offered `RPT_Cube` as a "reusable existing object", with a
+breadcrumb where the id belongs and a folder it isn't in — the exact mis-mapping class that already cost this run a
+blocked scenario and a re-run (see the fixture-mapping hazards entry above). Silent corruption of a shared, committed,
+cross-run artifact is a high-severity bug.
+
+**Also note the two related gaps:** (a) the Stage-5 `inventorySyncHook` no-opped for all 22 created objects with no error
+(it is documented "non-fatal best-effort", so failure is invisible) — that no-op is what tempted the backfill; (b) the
+inventory is a **committed file shared across concurrent runs** — a BCIN-8337 run was writing to it during this session, so
+any repair must be surgical, never `git checkout`. A run-scoped staging file plus an explicit merge would be safer.
+
+**Fix suggestions:** take the GUID from `objects/<name>/result.json` / `objects_to_create.json.object_id`; skip entries with
+`reused_from_object_name` (they're already inventoried under their real name) or record them under the REAL name+folder;
+never record `environment`/`user` fixture slots; don't touch `last_scanned_at` unless a scan ran; and validate
+`object_id` against `^[0-9A-F]{32}$` before writing (a one-line guard would have caught all 29).
