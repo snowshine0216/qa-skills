@@ -6,6 +6,8 @@ import {
   buildPhase1Agents,
   buildSinglePhaseAgent,
   buildSinglePhaseReviewAgent,
+  buildUxAccessProbePrompt,
+  UX_MARKER_SNIPPET,
   USAGE_REPORTING_INSTRUCTION,
 } from './promptBuilders.mjs'
 
@@ -111,7 +113,10 @@ describe('usage reporting instruction is appended to every phase prompt', () => 
   )
 })
 
-describe('phase1 figma agent: CDP attach only, no anonymous open fallback', () => {
+// ADR 0026 replaced this block's original contract ("CDP attach only, no anonymous open
+// fallback"). Opening a browser is no longer forbidden — it IS tier 2 — so what is pinned
+// now is the rule that actually mattered: an unauthenticated page is never evidence.
+describe('phase1 figma agent: agent-driven access, unauthenticated page is never evidence', () => {
   const figmaTask = {
     requested_source_families: ['figma'],
     seed_figma_url: 'https://www.figma.com/design/abc/Spec',
@@ -128,27 +133,87 @@ describe('phase1 figma agent: CDP attach only, no anonymous open fallback', () =
     return agents[0].prompt
   }
 
-  it('points to the ux-evidence-preflight reference for the exact playwright-cli capture flow, without duplicating the attach command inline', async () => {
+  it('points to the ux-evidence-preflight reference for the capture flow rather than duplicating commands inline', async () => {
     const prompt = await getFigmaPrompt()
     expect(prompt).toMatch(/ux-evidence-preflight\.md/)
-    expect(prompt).not.toMatch(/playwright-cli\s+attach\s+--cdp\s+http:\/\/localhost:9222/)
   })
 
-  it('forbids the `playwright-cli open <figma_url>` fallback (CloudFront blocks anonymous → HTTP 403)', async () => {
+  it('forbids capturing an unauthenticated/login-walled page as evidence', async () => {
     const prompt = await getFigmaPrompt()
-    expect(prompt).toMatch(/do not.*playwright-cli\s+open|never.*playwright-cli\s+open|forbidden.*playwright-cli\s+open/i)
-    expect(prompt).toMatch(/CloudFront|403|anonymous/i)
+    expect(prompt).toMatch(/unauthenticated|login wall|logged in/i)
   })
 
-  it('states phase 0.5 already gates Figma access and does not instruct the agent to write a BROWSER_CAPTURE_UNAVAILABLE block', async () => {
+  it('never instructs the agent to attach or relaunch a debug-port Chrome (ADR 0026 §1)', async () => {
+    const prompt = await getFigmaPrompt()
+    expect(prompt).not.toMatch(/9222|remote-debugging|attach\s+--cdp/)
+  })
+
+  it('states phase 0.5 already gates Figma access and does not instruct a capture-unavailable placeholder', async () => {
     const prompt = await getFigmaPrompt()
     expect(prompt).toMatch(/phase 0\.5/i)
     expect(prompt).not.toContain('BROWSER_CAPTURE_UNAVAILABLE')
-    expect(prompt).not.toMatch(/--remote-debugging-port=9222/)
   })
 
   it('surfaces seed_figma_url so the agent knows which URL to navigate to', async () => {
     const prompt = await getFigmaPrompt()
     expect(prompt).toContain('https://www.figma.com/design/abc/Spec')
+  })
+})
+
+describe('buildUxAccessProbePrompt (ADR 0026)', () => {
+  const base = { figmaUrl: 'https://www.figma.com/design/abc/Spec', outputPath: '/run/ux_access_probe_BCIN-1.json', profileDir: '/home/u/.qa-skills/ux-browser-profile' }
+
+  it('tier 1 reuses the operator Chrome via the MCP, capped at one call (the 300s-block mitigation)', () => {
+    const p = buildUxAccessProbePrompt(base)
+    expect(p).toContain('list_connected_browsers')
+    expect(p).toMatch(/AT MOST ONCE/)
+  })
+
+  it('tier 2 opens a HEADED browser on the persistent profile so a manual login survives --resume', () => {
+    const p = buildUxAccessProbePrompt(base)
+    expect(p).toContain('--headed')
+    expect(p).toContain('--persistent')
+    expect(p).toContain("--profile='/home/u/.qa-skills/ux-browser-profile'")
+  })
+
+  it('FQPO_UX_TIER=browser disables tier 1 outright', () => {
+    const p = buildUxAccessProbePrompt({ ...base, tier: 'browser' })
+    expect(p).toMatch(/Tier 1 .* is DISABLED/)
+    expect(p).not.toContain('list_connected_browsers')
+  })
+
+  it('attaches no debug port in either tier', () => {
+    expect(buildUxAccessProbePrompt(base)).not.toMatch(/9222|remote-debugging|--cdp/)
+  })
+
+  it('tells the agent to report a login wall as a reached page, not a failure', () => {
+    const p = buildUxAccessProbePrompt(base)
+    expect(p).toMatch(/A login wall IS a reached page/)
+    expect(p).toMatch(/do not try to log in/i)
+  })
+
+  it('names the output path and forbids fabricating markers', () => {
+    const p = buildUxAccessProbePrompt(base)
+    expect(p).toContain(base.outputPath)
+    expect(p).toMatch(/[Nn]ever invent/)
+  })
+
+  // The orchestrator loop writes a subagent's RESPONSE over its output_file (SKILL.md,
+  // "Resume / re-emit handshake"). A prompt that asked for a path or prose would therefore
+  // destroy the artifact it just wrote, and the gate would report "never reached" for a
+  // session that was in fact authenticated — the happy path would never pass in production.
+  it('requires the JSON as the RESPONSE as well as the file, so the response cannot clobber it', () => {
+    const p = buildUxAccessProbePrompt(base)
+    expect(p).toMatch(/make it your entire final response/i)
+    expect(p).toMatch(/writes your response over/i)
+    expect(p).not.toMatch(/return its path/i)
+  })
+
+  // evaluateAuthMarkers ORs three markers; body text is the backstop for a wall that neither
+  // bounces the path nor renders an email input. Truncating it would let such a wall score
+  // as authenticated — a plan built from a login wall.
+  it('sends bodyText whole — no truncation of the third auth marker', () => {
+    expect(UX_MARKER_SNIPPET).not.toMatch(/slice\(/)
+    expect(buildUxAccessProbePrompt(base)).toMatch(/verbatim.*do not shorten|do not shorten or summarize/i)
   })
 })

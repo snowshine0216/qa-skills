@@ -184,7 +184,7 @@
 
       <!-- Phase 0.5 → Figma auth probe (amber gate) -->
       <line x1="660" y1="360" x2="1040" y2="360" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead-amber)"/>
-      <text x="850" y="352" fill="#fbbf24" font-size="8" text-anchor="middle">only when --figma-url given · Tier-2 CDP probe</text>
+      <text x="850" y="352" fill="#fbbf24" font-size="8" text-anchor="middle">only when --figma-url given · agent probe (ADR 0026)</text>
 
       <!-- Phase 1 → source-family agents (parallel fanout RIGHT) -->
       <line x1="660" y1="490" x2="1040" y2="460" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
@@ -431,8 +431,8 @@
       <!-- Phase 0.5 Figma probe -->
       <rect x="1040" y="335" width="390" height="50" rx="6" fill="#0f172a"/>
       <rect x="1040" y="335" width="390" height="50" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
-      <text x="1235" y="353" fill="white" font-size="11" font-weight="600" text-anchor="middle">Figma auth probe · figmaCapture.mjs</text>
-      <text x="1235" y="367" fill="#94a3b8" font-size="9" text-anchor="middle">playwright-cli CDP attach (FQPO_CDP_URL :9222)</text>
+      <text x="1235" y="353" fill="white" font-size="11" font-weight="600" text-anchor="middle">Figma auth probe · uxAccessProbe.mjs</text>
+      <text x="1235" y="367" fill="#94a3b8" font-size="9" text-anchor="middle">tier 1: chrome MCP · tier 2: headed manual login</text>
       <text x="1235" y="379" fill="#64748b" font-size="8" text-anchor="middle">/email_only wall = NOT authenticated (never /login)</text>
 
       <!-- Source-family cluster -->

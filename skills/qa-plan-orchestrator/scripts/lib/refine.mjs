@@ -711,7 +711,7 @@ export async function runRefine(featureId, runDir) {
   // Step 0.5 (ADR-0016): UX-evidence gate — strictly after parse-lint (exit 4), strictly
   // before the evidence-hash no-op gate. A pure capture-arrival recognizer satisfies the
   // gate when real Figma evidence has landed; otherwise it reuses the phase-0.5 practice
-  // (captureFigmaProbe + decidePreflight + FQPO_ALLOW_PROVISIONAL_UX). 'halt' exits 3 with
+  // (probeUxAccess + decidePreflight + FQPO_ALLOW_PROVISIONAL_UX). 'halt' exits 3 with
   // nothing modified and the marker retained; 'proceed' carries captureArrived to the clear.
   // A pass-path re-dispatch throws OrchestratorSpawnSignal (relayed as SPAWN_MANIFEST).
   const gate = await runRefineUxGate({

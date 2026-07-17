@@ -21,12 +21,30 @@ describe('qa-plan-orchestrator SKILL.md – Pre-flight section', () => {
     expect(content).toMatch(/^## Pre-flight/m)
   })
 
-  it('references playwright-cli as the browser capture method', () => {
+  it('references playwright-cli as the tier-2 browser method', () => {
     expect(content).toContain('playwright-cli')
   })
 
-  it('does not reference deprecated mcp__Claude_in_Chrome tool', () => {
-    expect(content).not.toContain('mcp__Claude_in_Chrome')
+  // ADR 0026: both tiers must be documented — the reuse-the-operator's-Chrome path and
+  // the open-a-browser-and-log-in-by-hand fallback.
+  it('documents tier 1 (reuse the operator Chrome via the claude-in-chrome MCP)', () => {
+    expect(content).toContain('claude-in-chrome')
+  })
+
+  it('documents tier 2 as a headed, manual-login browser', () => {
+    expect(content).toMatch(/headed/)
+    expect(content).toMatch(/log in/i)
+  })
+
+  it('documents the FQPO_UX_TIER escape for machines with no extension', () => {
+    expect(content).toContain('FQPO_UX_TIER=browser')
+  })
+
+  // ADR 0026 §1: the orchestrator attaches no debug port. Pinned as a token check because
+  // the retired prerequisite ("relaunch Chrome with a debug port") is the single most
+  // likely thing to creep back into operator-facing docs.
+  it('never tells the operator to relaunch or attach a debug-port Chrome', () => {
+    expect(content).not.toMatch(/9222|remote-debugging/)
   })
 
   it('does not reference deprecated mcp__computer-use tool', () => {

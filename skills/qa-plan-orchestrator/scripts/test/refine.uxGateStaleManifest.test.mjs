@@ -12,9 +12,10 @@
 // place — contradicting AC-5.
 //
 // This is an in-process test (unlike the subprocess smokes in refine.runSmoke.test.mjs):
-// reaching the gate's pass branch requires an "authenticated" probe result, which the
-// real captureFigmaProbe can only produce via a live CDP session — so captureFigmaProbe
-// (network fetch + spawned playwright-cli, a true I/O boundary) is the one mock here.
+// reaching the gate's pass branch requires an "authenticated" probe result. Under ADR 0026
+// that needs NO mock at all — the probe reads the artifact its subagent is contracted to
+// write, so seeding that file (seedAuthenticatedProbe below) drives the pass branch fully
+// offline. The suite is now mock-free.
 // SPAWN_BRIDGE=stub is a REAL, already-shipped, fully offline bridge (lib/spawn-bridge.mjs)
 // that resolves synchronously without ever throwing OrchestratorSpawnSignal — exactly the
 // "non-orchestrator" recapture path the finding describes — so it needs no test double.
@@ -23,13 +24,6 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-
-vi.mock('../lib/figmaCapture.mjs', () => ({
-  captureFigmaProbe: vi.fn(async () => ({
-    probe: { pathname: '/design/abc123/Some-File', hasEmailInput: false, bodyText: '' },
-    failure: null,
-  })),
-}))
 
 import { runRefine } from '../lib/refine.mjs'
 
@@ -48,9 +42,19 @@ function hashOf(content) {
   return createHash('sha256').update(Buffer.from(content)).digest('hex')
 }
 
+// ADR 0026: drives the gate's pass branch with no mock — probeUxAccess reads the artifact
+// its subagent is contracted to write. It lands at the run-dir ROOT (never context/), so it
+// stays out of the evidence manifest and cannot perturb this suite's no-op premise.
+function seedAuthenticatedProbe(runDir) {
+  writeFileSync(join(runDir, `ux_access_probe_${FID}.json`), JSON.stringify({
+    tier: 'mcp', reached: true, pathname: '/design/abc123/Some-File', hasEmailInput: false, bodyText: '',
+  }))
+}
+
 function seedRunDir() {
   const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-stale-manifest-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
+  seedAuthenticatedProbe(runDir)
   writeFileSync(join(runDir, 'context', `figma_metadata_${FID}.md`), PROVISIONAL_FIGMA_CONTENT)
   writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({

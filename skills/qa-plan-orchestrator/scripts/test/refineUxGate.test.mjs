@@ -6,9 +6,9 @@ const FID = 'BCIN-1'
 const withMarker = { seed_figma_url: 'https://www.figma.com/design/x/Y', provisional: [{ kind: 'figma-pending' }] }
 const noFigmaDiff = { prevManifest: { hashes: {} }, currManifest: { hashes: { [`context/jira_issue_${FID}.md`]: 'h' } } }
 
-// deps that make the probe leg deterministic (no real CDP / dispatch)
+// deps that make the probe leg deterministic (no real browser / dispatch)
 const baseDeps = {
-  probeFn: async () => ({ probe: null, failure: 'cdp-unreachable: test' }),
+  probeFn: async () => ({ probe: null, failure: 'browser: no browser connected' }),
   metadataStillProvisionalFn: async () => true,
 }
 
@@ -95,5 +95,22 @@ describe('runRefineUxGate', () => {
       },
     )
     expect(res).toEqual({ action: 'proceed', captureArrived: true })
+  })
+
+  // ADR 0026 widened the probe contract from (figmaUrl, runDir) to
+  // (figmaUrl, runDir, featureId, opts). featureId is what names the probe artifact, so
+  // dropping it here would make production compute ux_access_probe_undefined.json — every
+  // refine round dispatching a probe whose result is never consumed. A 0-arg stub cannot
+  // catch that, so pin the real call shape.
+  it('threads the full probeUxAccess signature (figmaUrl, runDir, featureId, { phaseId })', async () => {
+    let args
+    await runRefineUxGate(
+      { featureId: FID, runDir: '/rd', task: withMarker, run: {}, ...noFigmaDiff },
+      { ...baseDeps, probeFn: async (...a) => { args = a; return { probe: null, failure: 'browser: x' } } },
+    )
+    expect(args[0]).toBe(withMarker.seed_figma_url)
+    expect(args[1]).toBe('/rd')
+    expect(args[2]).toBe(FID)
+    expect(args[3]).toMatchObject({ phaseId: 'refine' })
   })
 })
