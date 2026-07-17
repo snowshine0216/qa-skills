@@ -169,6 +169,74 @@ describe('estimateUnitUsage', () => {
     expect(usage.tool_uses).toBe(3)
   })
 
+  it('resolves a scenario prompt from the parallel batch manifest', () => {
+    writeFileSync(join(runDir, 'spawn_manifest_exec_batch.json'), JSON.stringify({
+      parallel: true,
+      lane_count: 2,
+      requests: [
+        { openclaw: { agentName: 'qa-scenario-executor', args: { label: 'execute-scenario-01', task: 'x'.repeat(40), output_file: join(runDir, 'scenarios/scenario-01/result.json') }, env: { QA_BROWSER_UNIT_ID: 'scenario-01' } } },
+        { openclaw: { agentName: 'qa-scenario-executor', args: { label: 'execute-scenario-02', task: 'y'.repeat(80), output_file: join(runDir, 'scenarios/scenario-02/result.json') }, env: { QA_BROWSER_UNIT_ID: 'scenario-02' } } },
+      ],
+    }))
+    seedResult('scenario-02', 'scenario', {
+      scenario_id: 'scenario-02', status: 'pass',
+      started_at: '2026-05-04T00:00:00.000Z', completed_at: '2026-05-04T00:00:01.000Z',
+      steps_total: 3,
+    })
+    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-02', model: 'claude-opus-4-7' })
+    expect(usage.tokens_source).toBe('estimated_chars_div_4')
+    expect(usage.input_tokens).toBe(20) // 80 chars / 4
+    expect(usage.skip_reason).toBeUndefined()
+    expect(usage.agent).toBe('qa-scenario-executor')
+  })
+
+  it('still resolves a scenario prompt from a serial per-unit manifest', () => {
+    seedScenarioManifest('scenario-03', 'z'.repeat(40))
+    seedResult('scenario-03', 'scenario', { scenario_id: 'scenario-03', status: 'pass' })
+    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-03', model: 'claude-opus-4-7' })
+    expect(usage.input_tokens).toBe(10)
+    expect(usage.skip_reason).toBeUndefined()
+  })
+
+  it('picks the matching lane request out of a batch manifest, not the first', () => {
+    writeFileSync(join(runDir, 'spawn_manifest_exec_batch.json'), JSON.stringify({
+      parallel: true,
+      requests: [
+        { openclaw: { agentName: 'qa-scenario-executor', args: { label: 'execute-scenario-10', task: 'a'.repeat(4000), output_file: join(runDir, 'scenarios/scenario-10/result.json') }, env: { QA_BROWSER_UNIT_ID: 'scenario-10' } } },
+        { openclaw: { agentName: 'qa-scenario-executor', args: { label: 'execute-scenario-11', task: 'b'.repeat(8), output_file: join(runDir, 'scenarios/scenario-11/result.json') }, env: { QA_BROWSER_UNIT_ID: 'scenario-11' } } },
+      ],
+    }))
+    seedResult('scenario-11', 'scenario', { scenario_id: 'scenario-11', status: 'pass' })
+    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-11', model: 'claude-opus-4-7' })
+    expect(usage.input_tokens).toBe(2) // 8/4 — scenario-11's own prompt, not scenario-10's 1000
+  })
+
+  it('reports not_applicable for a reused fixture that was never dispatched', () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'RPT_Reused', created: true, reused_from_inventory: true }],
+      standalone_files: [],
+    }))
+    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Reused', model: 'claude-opus-4-7' })
+    expect(usage.skip_reason).toBe('not_applicable')
+    expect(usage.tokens_source).toBe('estimator_skipped')
+    expect(usage.input_tokens).toBe(0)
+    expect(usage.usd_estimate).toBe(0)
+  })
+
+  it('still reports prompt_not_found for a non-reused object with no manifest', () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'RPT_Built', created: false, reused_from_inventory: false }],
+      standalone_files: [],
+    }))
+    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Built', model: 'claude-opus-4-7' })
+    expect(usage.skip_reason).toBe('prompt_not_found')
+  })
+
+  it('does not mask a real lookup failure as not_applicable when objects_to_create.json is absent', () => {
+    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Unknown', model: 'claude-opus-4-7' })
+    expect(usage.skip_reason).toBe('prompt_not_found')
+  })
+
   it('handles standalone files via spawn_manifest_standalone_*.json', () => {
     writeFileSync(join(runDir, 'spawn_manifest_standalone_files.json'), JSON.stringify({
       requests: [{ openclaw: { agentName: 'qa-standalone-file-creator', args: { label: 'create-file-1-data.csv', task: 'x'.repeat(40), output_file: join(runDir, 'test-data/data.csv') }, env: { QA_BROWSER_UNIT_ID: 'data.csv' } } }],

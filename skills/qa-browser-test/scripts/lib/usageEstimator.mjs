@@ -65,17 +65,33 @@ function findRequestByUnitId(manifest, unitId) {
   return null
 }
 
+const MANIFEST_PREFIX_FOR_KIND = Object.freeze({
+  scenario: 'spawn_manifest_exec',
+  object: 'spawn_manifest_objects',
+  standalone: 'spawn_manifest_standalone',
+})
+
+// A reused fixture is never dispatched, so no prompt exists for it and none ever
+// will. `objects_to_create.json` carries the only reuse signal (`reused_from_inventory`),
+// and it lives in the runDir the estimator already reads. Consulted only after a
+// prompt lookup has failed, so a successful estimate is never masked by it.
+function isReusedUnit(runDir, unitId) {
+  const parsed = parseJsonOrSymbol(readTextOrNull(join(runDir, 'objects_to_create.json')))
+  if (!parsed.ok) return false
+  const entries = [
+    ...(parsed.value?.strategy_objects ?? []),
+    ...(parsed.value?.standalone_files ?? []),
+  ]
+  return entries.some(e => e?.name === unitId && e?.reused_from_inventory === true)
+}
+
+// Every kind resolves the same way: list each manifest sharing the kind's prefix and
+// match on QA_BROWSER_UNIT_ID. Scenarios must not assume a per-unit filename — parallel
+// dispatch (the default) writes one shared `spawn_manifest_exec_batch.json`, while the
+// serial path writes `spawn_manifest_exec_<id>.json`; the prefix covers both.
 function locatePrompt(runDir, kind, unitId) {
-  if (kind === 'scenario') {
-    const path = join(runDir, `spawn_manifest_exec_${unitId}.json`)
-    const parsed = parseJsonOrSymbol(readTextOrNull(path))
-    if (!parsed.ok && parsed.reason === 'missing') return { ok: false, reason: 'prompt_not_found' }
-    if (!parsed.ok) return { ok: false, reason: 'manifest_parse_error' }
-    const req = parsed.value?.requests?.[0]
-    if (!req?.openclaw?.args?.task) return { ok: false, reason: 'prompt_not_found' }
-    return { ok: true, request: req, manifestPath: path }
-  }
-  const prefix = kind === 'object' ? 'spawn_manifest_objects' : 'spawn_manifest_standalone'
+  const prefix = MANIFEST_PREFIX_FOR_KIND[kind]
+  if (!prefix) return { ok: false, reason: 'prompt_not_found' }
   const manifests = listSpawnManifests(runDir, prefix)
   for (const path of manifests) {
     const parsed = parseJsonOrSymbol(readTextOrNull(path))
@@ -124,7 +140,15 @@ function degraded({ kind, unitId, model, skipReason }) {
 
 export function estimateUnitUsage({ runDir, kind, unitId, model }) {
   const located = locatePrompt(runDir, kind, unitId)
-  if (!located.ok) return degraded({ kind, unitId, model, skipReason: located.reason })
+  if (!located.ok) {
+    // A missing prompt means "genuinely zero cost" for a reused fixture but "the lookup
+    // broke" for anything else. Reporting both as prompt_not_found hides real failures
+    // behind expected ones. A parse error is always a real failure, never reuse.
+    const reason = located.reason === 'prompt_not_found' && isReusedUnit(runDir, unitId)
+      ? 'not_applicable'
+      : located.reason
+    return degraded({ kind, unitId, model, skipReason: reason })
+  }
 
   const promptText = located.request.openclaw.args.task
   const resultPath = located.request.openclaw.args.output_file
