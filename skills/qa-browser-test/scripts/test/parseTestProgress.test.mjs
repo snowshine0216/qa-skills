@@ -219,6 +219,88 @@ describe('parseTestProgress — block termination and status precedence', () => 
     }
   })
 
+  // A fenced code block may legitimately contain a markdown heading — an Expected:
+  // block quoting exported output is the common case. The heading terminator must
+  // not fire inside a fence, or the scenario is truncated: the executor receives no
+  // Expected and no Notes and cannot judge the scenario at all.
+  describe('fenced code blocks', () => {
+    it('does not terminate a scenario at a ## heading inside a fence', () => {
+      const { scenarios } = parseTestProgress(`### scenario-07 — Export (P2)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] export
+**Expected:** Exported file begins with:
+\`\`\`markdown
+## Q4 Revenue
+\`\`\`
+and ends with a total row.
+**Notes:** Blocks the 784 sign-off — see BCIN-8400.
+`)
+      expect(scenarios[0].expected).toContain('## Q4 Revenue')
+      expect(scenarios[0].expected).toContain('ends with a total row')
+      expect(scenarios[0].notes).toBe('Blocks the 784 sign-off — see BCIN-8400.')
+    })
+
+    it('handles ~~~ fences too', () => {
+      const { scenarios } = parseTestProgress(`### scenario-07 — Export (P2)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] export
+**Expected:** output:
+~~~
+### Section
+~~~
+**Notes:** kept
+`)
+      expect(scenarios[0].notes).toBe('kept')
+    })
+
+    it('a **Status:** line inside a fence is sample text, not a section header', () => {
+      const { scenarios } = parseTestProgress(`### scenario-07 — Export (P2)
+**Status:** ⏭️ Skipped
+**Steps:**
+1. [ ] export
+**Expected:** the doc should read:
+\`\`\`markdown
+**Status:** ✅ Pass
+\`\`\`
+`)
+      expect(scenarios[0].status).toBe('skipped')
+    })
+
+    it('still terminates at a real heading after the fence closes', () => {
+      const { scenarios } = parseTestProgress(`### scenario-07 — Export (P2)
+**Status:** ⏳ Pending
+**Notes:** authored
+\`\`\`
+## inside
+\`\`\`
+
+## Manual Execution
+
+**Notes:** appended noise
+`)
+      expect(scenarios[0].notes).not.toContain('appended noise')
+    })
+  })
+
+  // Emoji variation selectors (U+FE0F) are invisible and the macOS picker emits
+  // them. A hand-edited ⛔️ must not wedge a run, and ⚠ without one must not either.
+  it.each([
+    ['⛔ Blocked', 'blocked'], ['⛔️ Blocked', 'blocked'],
+    ['🚫 Blocked', 'blocked'], ['🚫️ Blocked', 'blocked'],
+    ['🚧 Blocked', 'blocked'], ['⏭ Skipped', 'skipped'], ['⏭️ Skipped', 'skipped'],
+    ['⚠ Degraded', 'degraded'], ['⚠️ Degraded', 'degraded'],
+    ['✅ Pass', 'pass'], ['❌ Fail', 'fail'], ['⏳ Pending', 'pending'], ['🟡 Partial', 'degraded'],
+  ])('tolerates the variation selector: %s -> %s', (glyph, expected) => {
+    const { scenarios } = parseTestProgress(`### scenario-01 — A (P2)
+**Status:** ${glyph}
+**Steps:**
+1. [ ] do
+`)
+    expect(scenarios[0].status).toBe(expected)
+  })
+
   // A Status body absorbs the lines under it, and those lines routinely mention
   // other statuses in prose ("prior run was ✅ Pass"). Resolving by glyph-table
   // order instead of position let ANY mentioned glyph outrank the authored one —
@@ -238,6 +320,25 @@ ${statusBlock}
 1. [ ] do
 `)
     expect(scenarios[0].status).toBe(expected)
+  })
+
+  // Position alone is not enough: a retest note naturally names the OLD pass first
+  // ("Was ✅ Pass on 783; now ❌ Fail on 784"), which position-scanning reads as a
+  // pass. The verdict is the glyph the body STARTS with; a body that opens with
+  // prose has no authored verdict and is rejected rather than guessed at.
+  it.each([
+    'Was ✅ Pass on 783; now ❌ Fail on 784 — regression',
+    '✅ Pass criteria not met — ❌ Fail',
+    'Previously ✅ Pass, now ⛔ Blocked',
+  ])('rejects a Status that opens with prose rather than guessing: %s', (body) => {
+    const md = `### scenario-01 — A (P2)
+**Status:** ${body}
+**Steps:**
+1. [ ] do
+`
+    expect(() => parseTestProgress(md)).toThrow(/scenario-01/)
+    // and it must never resolve to a pass under degrade either
+    expect(parseTestProgress(md, { onUnknownStatus: 'degrade' }).scenarios[0].status).not.toBe('pass')
   })
 
   it('never upgrades an authored failure to a pass', () => {

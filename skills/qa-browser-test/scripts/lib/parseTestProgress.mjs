@@ -26,21 +26,42 @@ export function parseSidFromLine(line) {
 // A glyph is required: the planner authors statuses with one, while an executor's
 // appended log writes bare `**Status:** PASS`. The glyph is what separates an
 // authored verdict from noise, so matching on the word alone would let the noise win.
+//
+// Anchored at the START of the body (`^`). The body absorbs the lines under it and
+// those lines name other statuses in prose, so matching anywhere let a mentioned
+// glyph outrank the authored one. Position alone is not enough either — a retest
+// note naturally names the OLD verdict first ("Was ✅ Pass on 783; now ❌ Fail on
+// 784"), which reads as a pass. The verdict is what the body OPENS with; a body
+// opening with prose has no authored verdict and is rejected, never guessed at.
+//
+// `️?` on every glyph: the emoji variation selector is invisible, and the
+// macOS picker emits it. Requiring it on ⚠️ while omitting it from ⛔ meant a
+// hand-edited `⛔️ Blocked` or a plain `⚠ Degraded` would wedge a run.
 const STATUS_GLYPHS = [
-  { re: /⏳\s*Pending/i, status: 'pending' },
-  { re: /🔄\s*In Progress/i, status: 'in_progress' },
-  { re: /✅\s*Pass(ed)?/i, status: 'pass' },
-  { re: /❌\s*Fail(ed)?/i, status: 'fail' },
+  { re: /^⏳️?\s*Pending/i, status: 'pending' },
+  { re: /^🔄️?\s*In Progress/i, status: 'in_progress' },
+  { re: /^✅️?\s*Pass(ed)?/i, status: 'pass' },
+  { re: /^❌️?\s*Fail(ed)?/i, status: 'fail' },
   // Three glyphs have been authored for Blocked over time: ⛔ by the planner, 🚫 by
   // progressReconciler.mjs's STATUS_LABEL, 🚧 by hand in retest notes. All mean blocked.
-  { re: /⛔\s*Blocked/i, status: 'blocked' },
-  { re: /🚫\s*Blocked/i, status: 'blocked' },
-  { re: /🚧\s*Blocked/i, status: 'blocked' },
-  { re: /⏭️?\s*Skipped/i, status: 'skipped' },
-  { re: /⚠️\s*Degraded/i, status: 'degraded' },
-  { re: /🟡\s*Partial/i, status: 'degraded' },
-  { re: /📝\s*Reference/i, status: 'reference' },
+  { re: /^⛔️?\s*Blocked/i, status: 'blocked' },
+  { re: /^🚫️?\s*Blocked/i, status: 'blocked' },
+  { re: /^🚧️?\s*Blocked/i, status: 'blocked' },
+  { re: /^⏭️?\s*Skipped/i, status: 'skipped' },
+  { re: /^⚠️?\s*Degraded/i, status: 'degraded' },
+  { re: /^🟡️?\s*Partial/i, status: 'degraded' },
+  { re: /^📝️?\s*Reference/i, status: 'reference' },
 ]
+
+// A fenced block's contents are sample text, not document structure. An Expected:
+// block quoting exported markdown routinely contains a `## Heading`, and treating
+// that as a block terminator truncates the scenario — the executor then receives no
+// Expected and no Notes and cannot judge it at all.
+const FENCE_RE = /^\s*(?:```|~~~)/
+
+function isFenceDelimiter(line) {
+  return FENCE_RE.test(line)
+}
 
 const SECTION_KEYS = ['Status', 'Uses', 'Steps', 'Expected', 'Notes']
 
@@ -70,25 +91,25 @@ function isSectionHeader(line, keys = SECTION_KEYS) {
   return null
 }
 
-// Resolve by POSITION, never by table order. A Status body absorbs the lines under
-// it, and those lines routinely name other statuses in prose ("Note: prior run was
-// ✅ Pass"). Returning the first table entry that matches anywhere let any mentioned
-// glyph outrank the authored one — an authored `❌ Fail` resolved to 'pass', which
-// ships the defect behind a green report. The earliest glyph in the text is the
-// authored verdict; everything after it is commentary.
+// Returns null — not a default — when the body does not OPEN with a known glyph, so
+// callers can tell an authored verdict from text this parser must not guess at.
+// Every pattern is `^`-anchored, so at most one can match.
 //
-// Returns null — not a default — when nothing matches, so callers can tell a real
-// status from text this parser does not understand.
+// Only the FIRST line is the verdict; the lines under it are notes. And the verdict
+// word must END the verdict: if a letter or digit follows it, the word is part of a
+// longer phrase ("✅ Pass criteria not met — ❌ Fail"), which is prose that happens to
+// start with a glyph, not a verdict. Punctuation may follow — real statuses carry
+// notes like "🟡 Partial (2026-05-18 retest…)" or "❌ Fail — expected ✅ Pass".
 function parseStatusLine(body) {
   if (typeof body !== 'string' || body.length === 0) return null
-  let winner = null
+  const firstLine = body.trimStart().split('\n')[0]
   for (const { re, status } of STATUS_GLYPHS) {
-    const match = body.match(re)
-    if (match && (winner === null || match.index < winner.index)) {
-      winner = { index: match.index, status }
-    }
+    const match = firstLine.match(re)
+    if (!match) continue
+    const rest = firstLine.slice(match[0].length).trim()
+    return rest.length === 0 || /^[^\p{L}\p{N}]/u.test(rest) ? status : null
   }
-  return winner === null ? null : winner.status
+  return null
 }
 
 const STATUS_VOCABULARY = '⏳ Pending, 🔄 In Progress, ✅ Pass, ❌ Fail, ⛔/🚧 Blocked, ⏭️ Skipped, ⚠️ Degraded, 🟡 Partial, 📝 Reference'
@@ -244,15 +265,20 @@ function parseScenariosV2(lines, onUnknownStatus) {
       currentBuf = []
     }
 
-    while (i < lines.length && !isBlockTerminator(lines[i])) {
-      const sectionKey = isSectionHeader(lines[i], V2_SECTION_KEYS)
+    let inFence = false
+    while (i < lines.length) {
+      const line = lines[i]
+      const fence = isFenceDelimiter(line)
+      if (!inFence && !fence && isBlockTerminator(line)) break
+      if (fence) inFence = !inFence
+      const sectionKey = inFence || fence ? null : isSectionHeader(line, V2_SECTION_KEYS)
       if (sectionKey) {
         flush()
         currentSection = sectionKey
-        const inline = lines[i].replace(`**${sectionKey}:**`, '').trim()
+        const inline = line.replace(`**${sectionKey}:**`, '').trim()
         if (inline) currentBuf.push(inline)
       } else if (currentSection) {
-        currentBuf.push(lines[i])
+        currentBuf.push(line)
       }
       i += 1
     }
@@ -337,15 +363,20 @@ export function parseTestProgress(markdownText, { onUnknownStatus = 'throw' } = 
       currentBuf = []
     }
 
-    while (i < lines.length && !isBlockTerminator(lines[i]) && !isSidComment(lines[i])) {
-      const sectionKey = isSectionHeader(lines[i])
+    let inFence = false
+    while (i < lines.length) {
+      const line = lines[i]
+      const fence = isFenceDelimiter(line)
+      if (!inFence && !fence && (isBlockTerminator(line) || isSidComment(line))) break
+      if (fence) inFence = !inFence
+      const sectionKey = inFence || fence ? null : isSectionHeader(line)
       if (sectionKey) {
         flush()
         currentSection = sectionKey
-        const inline = lines[i].replace(`**${sectionKey}:**`, '').trim()
+        const inline = line.replace(`**${sectionKey}:**`, '').trim()
         if (inline) currentBuf.push(inline)
       } else if (currentSection) {
-        currentBuf.push(lines[i])
+        currentBuf.push(line)
       }
       i += 1
     }
