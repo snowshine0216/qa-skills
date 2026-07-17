@@ -190,6 +190,29 @@ describe('scenarioRunner', () => {
       expect(req.openclaw.args.task).toBe('prompt text')
     })
 
+    // The executor prompt and sessionBootstrap both reference
+    // $QA_LIBRARY_DEFAULT_USER / $QA_LIBRARY_DEFAULT_PASS, but nothing declared
+    // them — so a missing credential surfaced only inside the subagent's `:?`
+    // guard, after a lane and browser were already up.
+    it('declares the credentials its prompt references', () => {
+      const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
+      expect(manifest.requests[0].openclaw.requires_env)
+        .toEqual(expect.arrayContaining(['QA_LIBRARY_DEFAULT_USER', 'QA_LIBRARY_DEFAULT_PASS']))
+    })
+
+    it('declares the credential by name and never serializes its value', () => {
+      const prior = process.env.QA_LIBRARY_DEFAULT_PASS
+      process.env.QA_LIBRARY_DEFAULT_PASS = 'SUPERSECRET-do-not-serialize'
+      try {
+        const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
+        expect(JSON.stringify(manifest)).not.toContain('SUPERSECRET-do-not-serialize')
+        expect(manifest.requests[0].openclaw.env.QA_LIBRARY_DEFAULT_PASS).toBeUndefined()
+      } finally {
+        if (prior === undefined) delete process.env.QA_LIBRARY_DEFAULT_PASS
+        else process.env.QA_LIBRARY_DEFAULT_PASS = prior
+      }
+    })
+
     it('sets output_file to scenarios/<id>/result.json and output_format to json', () => {
       const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
       const args = manifest.requests[0].openclaw.args

@@ -3,7 +3,7 @@ import { buildPreamble } from './strategyTestPreamble.mjs'
 import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
 import { screenshotBlock } from './unitPromptBlocks.mjs'
 import { deriveSessionName } from './sessionName.mjs'
-import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
+import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from './sessionBootstrap.mjs'
 import { ERROR_CODES } from './errorCodes.mjs'
 
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
@@ -111,6 +111,7 @@ export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
         QA_BROWSER_UNIT_ID: obj.name,
         QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
       },
+      requires_env: BROWSER_UNIT_REQUIRED_ENV,
     },
   }
 }
@@ -207,6 +208,7 @@ export function buildPageBuilderRequest(pageUnit, model, runDir, index, opts = {
         QA_BROWSER_UNIT_ID: pageUnit.pageId,
         QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
       },
+      requires_env: BROWSER_UNIT_REQUIRED_ENV,
     },
   }
 }

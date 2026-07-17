@@ -17,7 +17,7 @@ import { screenshotBlock, transientErrorsBlock } from './unitPromptBlocks.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
 import { deriveSessionName } from './sessionName.mjs'
-import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
+import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from './sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
 import { ERROR_CODES } from './errorCodes.mjs'
 import { canCarryForwardCheck } from './coverage-contract/checkResult.mjs'
@@ -405,6 +405,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
             QA_BROWSER_UNIT_ID: scenario.id,
             QA_BROWSER_PW_SESSION: parallel ? laneSession : deriveSessionName(runDir),
           },
+          requires_env: BROWSER_UNIT_REQUIRED_ENV,
         },
       },
     ],

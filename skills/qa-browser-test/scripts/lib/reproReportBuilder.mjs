@@ -215,7 +215,10 @@ export async function runReproReport({ runId, runDir }) {
   try { progressText = await readFile(progressPath, 'utf8') } catch {
     throw new Error(`test_progress.md is required when there are ${selected.length} fail/blocked scenario(s): ${progressPath}`)
   }
-  const parsed = parseTestProgress(progressText)
+  // Read-only report over a settled run: degrade an unreadable Status rather than
+  // crash. Nothing here dispatches, so the re-execution risk that justifies the
+  // throw on the dispatch path cannot occur.
+  const parsed = parseTestProgress(progressText, { onUnknownStatus: 'degrade' })
   const parsedById = new Map(parsed.scenarios.map((s) => [s.id, s]))
   const objects = await readJsonSafe(join(runDir, 'objects_to_create.json'), { strategy_objects: [], standalone_files: [] })
   const env = envSummary(await readJsonSafe(join(runDir, 'context', 'environment.json'), {}))
