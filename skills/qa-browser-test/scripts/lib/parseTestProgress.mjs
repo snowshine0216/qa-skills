@@ -70,13 +70,25 @@ function isSectionHeader(line, keys = SECTION_KEYS) {
   return null
 }
 
+// Resolve by POSITION, never by table order. A Status body absorbs the lines under
+// it, and those lines routinely name other statuses in prose ("Note: prior run was
+// ✅ Pass"). Returning the first table entry that matches anywhere let any mentioned
+// glyph outrank the authored one — an authored `❌ Fail` resolved to 'pass', which
+// ships the defect behind a green report. The earliest glyph in the text is the
+// authored verdict; everything after it is commentary.
+//
 // Returns null — not a default — when nothing matches, so callers can tell a real
 // status from text this parser does not understand.
 function parseStatusLine(body) {
+  if (typeof body !== 'string' || body.length === 0) return null
+  let winner = null
   for (const { re, status } of STATUS_GLYPHS) {
-    if (re.test(body)) return status
+    const match = body.match(re)
+    if (match && (winner === null || match.index < winner.index)) {
+      winner = { index: match.index, status }
+    }
   }
-  return null
+  return winner === null ? null : winner.status
 }
 
 const STATUS_VOCABULARY = '⏳ Pending, 🔄 In Progress, ✅ Pass, ❌ Fail, ⛔/🚧 Blocked, ⏭️ Skipped, ⚠️ Degraded, 🟡 Partial, 📝 Reference'
@@ -85,15 +97,22 @@ const STATUS_VOCABULARY = '⏳ Pending, 🔄 In Progress, ✅ Pass, ❌ Fail, �
 // Defaulting it to 'pending' hands the scenario back to a browser lane and re-runs
 // work the author already settled — a parse failure silently becoming unplanned
 // execution. Reject it by name so the plan gets fixed instead.
-function resolveStatus(rawStatus, id) {
+//
+// `onUnknownStatus: 'degrade'` is for read-only consumers (showStatus,
+// reproReportBuilder). They never dispatch, so the harm above cannot occur there,
+// and they are exactly what you reach for when a run already looks wrong — crashing
+// them on a settled run helps nobody. UNKNOWN_STATUS is deliberately not 'pending',
+// so a degraded read can never make a scenario eligible for dispatch.
+export const UNKNOWN_STATUS = 'unknown'
+
+function resolveStatus(rawStatus, id, onUnknownStatus) {
   if (!rawStatus) return 'pending'
   const status = parseStatusLine(rawStatus)
-  if (status === null) {
-    throw new Error(
-      `${id}: unrecognized **Status:** ${JSON.stringify(rawStatus)} — expected one of: ${STATUS_VOCABULARY}`,
-    )
-  }
-  return status
+  if (status !== null) return status
+  if (onUnknownStatus === 'degrade') return UNKNOWN_STATUS
+  throw new Error(
+    `${id}: unrecognized **Status:** ${JSON.stringify(rawStatus)} — expected one of: ${STATUS_VOCABULARY}`,
+  )
 }
 
 // Fold a freshly-read section body into the section map. Last-wins for every key
@@ -179,11 +198,11 @@ function parseChecksBlock(body) {
   return checks
 }
 
-function buildScenarioV2(headerLine, sectionMap) {
+function buildScenarioV2(headerLine, sectionMap, onUnknownStatus) {
   const header = headerLine.match(V2_HEADER_RE)
   const id = header[1]
   const title = header[2].trim()
-  const status = resolveStatus(sectionMap.Status, id)
+  const status = resolveStatus(sectionMap.Status, id, onUnknownStatus)
 
   return {
     id,
@@ -204,7 +223,7 @@ function buildScenarioV2(headerLine, sectionMap) {
 // shape (header → section-key-bucketed body → flush) but keyed by
 // V2_HEADER_RE/V2_SECTION_KEYS so `**Checks:**`/`**Setup:**` are recognized as
 // their own buckets and never fall through into `Uses` or any other section.
-function parseScenariosV2(lines) {
+function parseScenariosV2(lines, onUnknownStatus) {
   const raw = []
   let i = 0
   while (i < lines.length) {
@@ -239,7 +258,7 @@ function parseScenariosV2(lines) {
     }
     flush()
 
-    raw.push(buildScenarioV2(headerLine, sectionMap))
+    raw.push(buildScenarioV2(headerLine, sectionMap, onUnknownStatus))
   }
 
   // Deduplicate by id — last entry wins (mirrors the v1 loop's dedup rule).
@@ -248,7 +267,7 @@ function parseScenariosV2(lines) {
   return [...byId.values()]
 }
 
-function buildScenario(headerLine, sectionMap, sidOverride = null) {
+function buildScenario(headerLine, sectionMap, sidOverride = null, onUnknownStatus) {
   const header = headerLine.match(HEADER_RE)
   const id = sidOverride ?? header[1]
   const title = header[2].trim()
@@ -257,7 +276,7 @@ function buildScenario(headerLine, sectionMap, sidOverride = null) {
   const usesRaw = sectionMap.Uses || ''
   const stepsRaw = sectionMap.Steps || ''
   const isReferenceOnly = /\(none\)/i.test(stepsRaw.trim())
-  const explicitStatus = resolveStatus(sectionMap.Status, id)
+  const explicitStatus = resolveStatus(sectionMap.Status, id, onUnknownStatus)
 
   const status = isReferenceOnly ? 'skipped' : explicitStatus
 
@@ -274,13 +293,13 @@ function buildScenario(headerLine, sectionMap, sidOverride = null) {
   }
 }
 
-export function parseTestProgress(markdownText) {
+export function parseTestProgress(markdownText, { onUnknownStatus = 'throw' } = {}) {
   const text = markdownText || ''
 
   // v2 branch — wholly separate from the v1 loop below; only taken when the
   // document carries the coverage_contract_version: 2 marker (Task 4).
   if (isV2Document(text)) {
-    const scenarios = parseScenariosV2(text.split('\n'))
+    const scenarios = parseScenariosV2(text.split('\n'), onUnknownStatus)
     return { scenarios, status_summary: summarize(scenarios) }
   }
 
@@ -332,7 +351,7 @@ export function parseTestProgress(markdownText) {
     }
     flush()
 
-    raw.push(buildScenario(headerLine, sectionMap, sidOverride))
+    raw.push(buildScenario(headerLine, sectionMap, sidOverride, onUnknownStatus))
   }
 
   // Deduplicate by id — last entry wins (handles duplicate H3 headers from malformed planner output)

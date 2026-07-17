@@ -219,6 +219,74 @@ describe('parseTestProgress — block termination and status precedence', () => 
     }
   })
 
+  // A Status body absorbs the lines under it, and those lines routinely mention
+  // other statuses in prose ("prior run was ✅ Pass"). Resolving by glyph-table
+  // order instead of position let ANY mentioned glyph outrank the authored one —
+  // an authored ❌ Fail reported as 'pass'. That is a false pass: the defect ships
+  // because the report says green. Position decides, so the authored glyph wins.
+  it.each([
+    ['authored FAIL, note mentions a prior pass', '**Status:** ❌ Fail\nNote: prior run was ✅ Pass', 'fail'],
+    ['authored BLOCKED, note mentions pass on retry', '**Status:** ⛔ Blocked\nNote: ✅ Pass on retry', 'blocked'],
+    ['authored FAIL with an inline expectation', '**Status:** ❌ Fail — expected ✅ Pass', 'fail'],
+    ['authored FAIL with a pending note', '**Status:** ❌ Fail / ⏳ Pending note', 'fail'],
+    ['authored SKIPPED, note mentions pass', '**Status:** ⏭️ Skipped\nNote: ✅ Pass earlier', 'skipped'],
+    ['authored PASS stays pass', '**Status:** ✅ Pass\nNote: no ❌ Fail seen', 'pass'],
+  ])('%s -> %s (the authored glyph wins, never a glyph named in prose)', (_name, statusBlock, expected) => {
+    const { scenarios } = parseTestProgress(`### scenario-01 — A (P2)
+${statusBlock}
+**Steps:**
+1. [ ] do
+`)
+    expect(scenarios[0].status).toBe(expected)
+  })
+
+  it('never upgrades an authored failure to a pass', () => {
+    const { scenarios } = parseTestProgress(`### scenario-01 — A (P2)
+**Status:** ❌ Fail
+Note: this scenario used to be ✅ Pass before the regression
+**Steps:**
+1. [ ] do
+`)
+    expect(scenarios[0].status).not.toBe('pass')
+    expect(scenarios[0].status).toBe('fail')
+  })
+
+  // The harm A5 prevents — a parse failure silently becoming unplanned browser work
+  // — exists only where scenarios get dispatched. showStatus and reproReportBuilder
+  // only read a settled run, and they are what you reach for BECAUSE a run looks
+  // wrong, so crashing them there is the opposite of useful. They degrade instead;
+  // the degraded status is still never 'pending', so it can never be dispatched.
+  describe('unknown-status handling per consumer', () => {
+    const MD = `### scenario-01 — A (P2)
+**Status:** 🤷 Unknown
+**Steps:**
+1. [ ] do
+`
+    it('throws by default — the dispatch path must reject loudly', () => {
+      expect(() => parseTestProgress(MD)).toThrow(/scenario-01/)
+      expect(() => parseTestProgress(MD, {})).toThrow(/scenario-01/)
+    })
+
+    it('degrades to "unknown" for read-only consumers instead of crashing', () => {
+      const { scenarios } = parseTestProgress(MD, { onUnknownStatus: 'degrade' })
+      expect(scenarios[0].status).toBe('unknown')
+    })
+
+    it('a degraded status is never pending — it can never be re-dispatched', () => {
+      const { scenarios } = parseTestProgress(MD, { onUnknownStatus: 'degrade' })
+      expect(scenarios[0].status).not.toBe('pending')
+    })
+
+    it('degrade mode leaves recognized statuses untouched', () => {
+      const { scenarios } = parseTestProgress(`### scenario-01 — A (P2)
+**Status:** ❌ Fail
+**Steps:**
+1. [ ] do
+`, { onUnknownStatus: 'degrade' })
+      expect(scenarios[0].status).toBe('fail')
+    })
+  })
+
   // Structural guard against writer/reader glyph drift. progressReconciler.mjs writes
   // these labels straight into test_progress.md; if this parser cannot read one back,
   // that status is silently lost on the next resume and the scenario is re-dispatched.
