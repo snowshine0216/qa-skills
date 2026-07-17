@@ -652,6 +652,101 @@ playwright-cli cookie-delete JSESSIONID; playwright-cli cookie-delete iSession; 
 ```
 
 Evidence: In the report editor (QA-BCDA8653-Category-Revenue), added Customer to Rows (unsaved edit, Rows(2)). Deleted JSESSIONID+iSession cookies via playwright-cli cookie-delete (no reload). Clicked File > Save As -> the app made an underlying request that hit 401 and the ENTIRE SPA hard-navigated to /MicroStrategyLibrary/auth/ui/loginPage (full page replace, title 'Log in - Library'), with no prior warning dialog about unsaved changes. Re-authenticated as mstr1; the app redirected back to the exact editor URL with a '?continue' query param and rendered a fresh editor. However the Rows list had reverted to Rows(1)=Category only -- the unsaved 'Customer' addition from before the session was invalidated was gone. The editor itself was fully responsive post-redirect (File menu reopened, Save As dialog opened normally) -- not stuck/corrupted -- but the specific unsaved edit was silently discarded.
+## Normal in-place File > Save (not Save As) on an executed report does NOT force a re-run and does NOT show the 'Data Retrieval Paused' placeholder -- the grid, instance id, and executed data stay unchanged through the save.
+
+```text
+playwright-cli click 'li.mnu-dSave'; playwright-cli fill 'textarea.mstrmojo-UserCommentDialog-input' '<comment>'; playwright-cli click '.mstrmojo-Button.okBtn'; assert network POST /api/model/reports/<id>/instances/save => 201; assert body.innerText excludes 'Data Retrieval Paused' immediately after
+```
+
+Evidence: On QA-BCDA8653-Category-Revenue (3EBE90B019489952A5DF3F82023037A8, Library 26.08/11.6.0800.00662, tec-l-1183620), executed the report (4 rows: Books $2,640,094 / Electronics $24,391,303 / Movies $4,098,943 / Music $3,893,367, instance 7C5DB194AF4854E663AFAFB80B6D242D), then performed File > Save (NOT Save As) via li.mnu-dSave -> User Comments dialog -> .mstrmojo-Button.okBtn. Network burst: POST /api/model/reports/<id>/instances/save => 201, followed by PUT /api/documents/<id>/instances/7C5DB194.../refresh => 204 and GET /api/dossiers/<id>/instances/7C5DB194...?includeTOC=true&resultFlag=1&checkPrompted=true => 200 -- all referencing the SAME instance id used before the save (no new instance created, no re-execution). Immediately after the 201 and again 5s later, the grid body.innerText contained no 'Data Retrieval Paused' text, no spinner, no mojoAlert, and the 4 rows/values were pixel-identical to the pre-save state. Confirms in-place Save is non-destructive to execution/paused state -- unlike a FRESH /edit navigation to the same object (documented separately), which always presentationally resets to 'Data Retrieval Paused' headings regardless of the retained instance.
+## File > 'Save As...' actuates ONLY on a real mouse click at the EXACT center of the .mnu-saveAs row; an off-center click inside the same row registers hover (MenuItem-active) but silently no-ops, and the menu closes between bash calls so the whole sequence must be one call.
+
+```text
+playwright-cli mousemove 80 20; sleep 1; playwright-cli mousedown; sleep 1; playwright-cli mouseup; sleep 3; C=$(playwright-cli --raw eval '() => {const e=[...document.querySelectorAll(".mnu-saveAs")].filter(x=>x.offsetHeight>0)[0]; const r=e.getBoundingClientRect(); return Math.round(r.x+r.width/2)+" "+Math.round(r.y+r.height/2)}' | tail -1 | tr -d '"'); playwright-cli mousemove $C; sleep 2; playwright-cli mousedown; sleep 1; playwright-cli mouseup
+```
+
+Evidence: Library 26.08 report editor, cube - 4 (C4491E770B48C3C80672729985EB0CAA) at 1680x1050. Opening File (real mouse at 80,20) renders the menu; the Save As row is .mstrd-MenuItem.menuItem.mnu-saveAs at rect center (167,115), width 207, height 26. Real mouse at (117,114) -- inside that row's bbox and enough to add class 'mstrd-MenuItem-active' (hover registered) -- silently NO-OPed twice: dlg:false, menu stayed open. playwright-cli click '.mnu-saveAs' also failed (hung 'waiting 500ms'). What worked first try: real mouse at the row's EXACT computed CENTER (167,115) with a 2s dwell after mousemove, then mousedown/mouseup -> .mstrmojo-SaveAsEditor opened with nameInput pre-filled 'cube - 4'. Also: the File menu CLOSES between separate bash calls, so open-menu + read-coords + click must run in ONE call.
+## GET /api/model/reports/<id> returns sourceType ('custom_sql_free_form' | ...) + information.subType and is the cheapest DISCRIMINATING oracle for both report-ness and Freeform-SQL-ness; /api/objects/<id>?type=3 is NOT (cubes are type 3 too).
+
+```text
+playwright-cli --raw eval '() => fetch("/MicroStrategyLibrary/api/model/reports/<objId>",{headers:{"X-MSTR-ProjectID":"<projId>"}}).then(r=>r.json()).then(j=>({subType:j.information.subType, sourceType:j.sourceType}))'  // => {subType:'report_grid', sourceType:'custom_sql_free_form'}
+```
+
+Evidence: Scenario-57 fixture verification on 'daniel sql' (9D3F04067E42E947CFD2DDAC43A0C243, 26.08/11.6.0800, tec-l-1183620). A sibling lane (scenario-55) was misled because GET /api/objects/<id>?type=3 => 200 is NOT proof of report-ness (MSTR Intelligent Cubes are type 3 too). GET /api/model/reports/<id> is discriminating: it returns information.subType ('report_grid' for a real report) AND sourceType, which names the report's data-source flavour exactly: 'custom_sql_free_form' = Freeform SQL report. This agreed with the independent UI oracle (Global Search 'Reports (22)' tab listed 'daniel sql' with href /app/<proj>/<objId>; the 'Data (1)' tab did NOT list it) and with the editor (objects sql-Category/sql-Id/sql-Subcategory/#sql-Price, executed 6 rows).
+## File > Save As actuates via the stable data-feature-id + inner span[role=button], NOT the .mnu-saveAs row pixel-centre (which is dead padding); a stale ant-tooltip from the Resume button can also intercept menu clicks.
+
+```text
+# ONE bash call: open File menu, then click the inner span (pixel-centre recipe is unreliable)
+playwright-cli mousemove 80 20; sleep 1; playwright-cli mousedown; sleep 1; playwright-cli mouseup; sleep 3
+playwright-cli click '[data-feature-id="report-authoring-menubar-file-save-as"] span[role="button"]'
+# If a menu click no-ops, check for an overlaying tooltip:
+#   document.elementFromPoint(cx,cy)  -> '.ant-tooltip-inner' means a stale tooltip is swallowing it
+#   clear it: playwright-cli mousemove 840 700; sleep 4  (assert document.querySelectorAll('.ant-tooltip').length===0)
+```
+
+Evidence: Library 26.08 (11.6.0800.00662) report editor at 1680x1050, 'Python query, year & cost' (5B5AA61D2241D115F3A969894BFB00B1). The documented 'real mouse at EXACT centre of .mnu-saveAs' recipe NO-OPed 3x in a row: the row rect is x=63 y=102 w=207 h=26 -> centre (167,115), and mousemove+dwell 2s+mousedown/mouseup there left dlg:false with the menu STILL open (row only gained mstrd-MenuItem-active = hover). Root cause found via document.elementFromPoint(167,115) -> it returned a `.ant-tooltip-inner` reading 'Resume Data Retrieval' -- a STALE antd tooltip left over from the earlier Resume-button click was floating over the menu row and swallowing the click. After parking the mouse at (840,700) for 4s the tooltip count went to 0 and elementFromPoint(167,115) correctly returned mnu-saveAs, yet the exact-centre pixel click STILL no-oped. Inspecting the row's outerHTML showed why: <li class='mstrd-MenuItem menuItem mnu-saveAs' role='menuitem' tabindex='-1' data-feature-id='report-authoring-menubar-file-save-as'><span class='span' role='button' tabindex='0'>Save As...</span></li> -- the actual actuating target is the INNER span (role=button, tabindex=0), whose rect centre is x=117 (width 54), NOT the 207px-wide li's centre x=167. The row 'centre' therefore lands in dead padding to the right of the span. A real playwright-cli click on '[data-feature-id="report-authoring-menubar-file-save-as"] span[role="button"]' opened .mstrmojo-SaveAsEditor FIRST TRY with nameInput pre-filled 'Python query, year & cost'. The File menu still closes between bash calls, so open-menu + click must stay in ONE call.
+## Global Search's Reports-vs-Data tab split is the reliable oracle for report-vs-cube identity, and the result row's href yields the object id in the same read -- use it to validate any inventory-pinned report fixture before trusting it.
+
+```text
+// After Global Search -> 'View all results', click the Reports tab, then:
+[...document.querySelectorAll('.mstrd-GlobalSearchResultListItem')].filter(e=>e.offsetHeight>0).map(e=>{
+  const l=e.querySelector('.mstrd-GlobalSearchResultListItem-link');
+  return { name: l&&l.textContent, href: l&&l.getAttribute('href') };  // href tail = object id
+});
+// Negative control: repeat on the Data tab -- a true report must be ABSENT there.
+// Tab selector: [role=tab]:has-text("Reports (84)") / [role=tab]:has-text("Data (2)")
+```
+
+Evidence: Library 26.08 (11.6.0800.00662), tec-l-1183620. Global Search on 'Python query, year & cost' rendered a tab split: Reports (84) / Documents (2) / Data (2). Clicking the Reports tab returned the exact-name row 'Python query, year & cost' whose .mstrd-GlobalSearchResultListItem-link href = /MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/5B5AA61D2241D115F3A969894BFB00B1 -- giving BOTH report-ness and object-id identity in one read. Negative control: the Data tab contained ONLY 'Cate_Cost' and 'Cate_Sub_Cost_Profit' (Intelligent Cubes), NOT the fixture -- proving the fixture is a true report, not a cube. This matters because a sibling lane (scenario-55) was handed an inventory fixture ('testcube') tagged object_type=report that was really an Intelligent Cube and could not be opened at all; GET /api/objects/<id>?type=3 => 200 is NOT a discriminating oracle because cubes are type 3 too. Confirmation that the tab split is trustworthy: opening 5B5AA61D... /edit retained the /edit segment (redirect to /K53--K46/edit), exposed [data-feature-id='report-authoring-toolbar-resume'], and Resume executed to a real 4-row grid -- the exact inverse of the mis-mapped-cube symptoms (/edit stripped, spins forever with 0 grid cells, console TypeError getVIPanelKeyFromUnits).
+## In the 26.08 Library report editor EVERY grid drill target is a drill-OUT that first raises a blocking 'Do you want to save your report?' modal; answer 'Don't Save' to drill without mutating the source fixture (never 'Save').
+
+```text
+playwright-cli click '.ag-cell[col-id="customerAge0"]' right; playwright-cli mousemove 817 234  /* hover 'Drill' row centre; submenu opens */ ; playwright-cli mousemove 880 234; playwright-cli mousemove 960 270; playwright-cli mousemove 1000 292  /* step INTO submenu */ ; playwright-cli --raw eval '() => document.elementFromPoint(1000,292).textContent'  /* oracle: must read the target name */ ; playwright-cli mousedown; playwright-cli mouseup; /* then the save modal: */ playwright-cli mousemove 698 599; playwright-cli mousedown; playwright-cli mouseup  /* = Don't Save */
+```
+
+Evidence: Library 26.08 (11.6.0800.00662) report editor, fixture '0 -- Lifetime Value Dataset->Customer Age3453' (BFF3F08B54469453200807A5908573DA). Right-click a grid cell -> Drill opens a submenu whose EVERY target is marked drill-out: flat targets (Customer Birth Date / Customer / Order) carry class 'item mnu--xtab-drill item-icon drill-down attribute drill-out' and render an external-link glyph; the hierarchy submenus (Time/Products/Geography/Customers/New Hierarchy) expand to targets that ALSO all carry 'drill-out' (Customer City, Customer Region, Income Bracket, Payment Method, Rush Order, Ship Date, Shipper, Customer State, Zip Code, Customer Country). Clicking any of them raises a modal 'Notification: Do you want to save your report?' with buttons Don't Save / Save / Cancel BEFORE the drill executes. Choosing 'Don't Save' performs the drill WITHOUT mutating the source object (verified: source reopened later still shows Customer Age / 1 row '29 | 30K-40K'), rebinds the editor IN PLACE (URL keeps the SOURCE object id .../BFF3F08B.../K53--K46/edit) and sets title to '<source>->Order' plus a banner 'You have drilled out to a new report. Click on < to go back.'. Choosing 'Save' would in-place save the source - a destructive trap for pre-existing lab fixtures.
+## Save As of a DRILL-OUT report diverges from the documented non-drilled burst: despite sending reuseInstance:true the client abandons the running instance and re-instantiates the newly-persisted object with excludeData=true, so the LIVE editor falls back to 'Data Retrieval Paused' - yet the saved copy itself stays executed and keeps the drilled state (proven via consumption view).
+
+```text
+playwright-cli network --clear; <click .mstrmojo-SaveAsEditor .mstrmojo-Button.okButton>; playwright-cli network --filter '<newObjId>'
+# non-drilled  => EMPTY (in-place rebind, grid data intact)
+# drill-out    => POST /instances?newDocumentInstance=true&useDocumentInstance=true => 201  + GET /dossiers/<newId>/instances/<newInst>?...excludeData=true
+# => judge 'stays executed' for a DRILLED copy via the consumption view (.../app/<proj>/<newObjId>, no /edit), NOT the live editor grid
+```
+
+Evidence: Scenario-59, Library 26.08 (11.6.0800.00662). Save As of a DRILLED (drill-out) report BCIN8324_S59_DrilledCopy (new obj 08802064964ED48A790116ABE26C53B8). Isolated with `playwright-cli network --clear` immediately before clicking .mstrmojo-SaveAsEditor .mstrmojo-Button.okButton. The saveAs request DID carry the documented reuse contract: POST /api/model/reports/08802064964ED48A790116ABE26C53B8/instances/saveAs => 201 with header x-mstr-ms-instance: 3FEEB6F83443AC2B78C1AEA3B1412F0D and body {...,"reuseInstance":true}. BUT unlike the documented non-drilled burst (saveAs 201 + POST /api/library 204 x2, and `network --filter <newObjId>` EMPTY), the drilled burst CONTINUES: GET /api/objects/<newId>?type=3 => 200, then POST /api/model/reports/<newId>/instances?newDocumentInstance=true&isNewReport=false&useDocumentInstance=true => 201 (a BRAND NEW instance 74F25A42114FD25B940E64A8D5466FD3), then GET /api/dossiers/<newId>/instances/74F25A...?...&excludeData=true => 200 x2, then GET /api/model/reports/<newId>?showExpressionAs=tree => 200. Net effect in the LIVE editor (no navigation - sentinel window.__qaSentinel59 survived): the grid dropped from the executed 19 drilled rows to 'Grid View (Data Retrieval Paused)' / 'Page-by (Data Retrieval Paused)' + '1 Attribute, 1 Metric' with the Resume button back. IMPORTANT - this is NOT data loss: the saved object is correct and executed. Fresh consumption-view nav to .../app/<proj>/08802064964ED48A790116ABE26C53B8 rendered the DRILLED grid immediately (Order | Income Bracket, 19 rows 11373/26058/39352/..., '19 Rows, 1 Columns', no 'Data Retrieval Paused'), and the copy's REPORT FILTERS captured the drill origin: '{ Filter [AAA] AND Customer (in list Erika:Zuranski:1650) } AND Customer Age (in list 29)'.
+## mstrmojo cell-menu 'Links' submenu expands only on STEPPED mousemove (hover-timer), never on a single mouse jump or a click; and the first right-click surfaces a decoy .mstrmojo-Tooltip.contextual-link showing the link name that is not clickable.
+
+```text
+playwright-cli click '.mstrmojo-VIMainVizPanel .ag-center-cols-container .ag-row[row-index="0"] .ag-cell[col-id="cost24"]' right; sleep 3; read LX LY <<< $(eval centre of .mnu--report-editor-links); playwright-cli mousemove $((LX-60)) $((LY-40)); sleep 1; playwright-cli mousemove $((LX-20)) $LY; sleep 1; playwright-cli mousemove $LX $LY; sleep 1; playwright-cli mousemove $((LX+10)) $LY; sleep 3   # submenu now open; items = .mstrmojo-ui-Menu-item.mnu--move-right
+```
+
+Evidence: Library 26.08 report editor, tutorial_linkReportTest (0A97202BF94592F61561A0BE584C34B2). Right-clicking an executed metric cell (.ag-cell[col-id=cost24]) opens the mstrmojo cell menu (Drill / Number Format / Links / Copy Cell / Copy Cell with Header) - note a plain right-click FIRST shows only a hover tooltip div.mstrmojo-Tooltip.contextual-link containing the link name, which is NOT the menu; clicking that tooltip silently dismisses it and follows nothing (window.open hook captured zero calls). The Links row is .mnu--report-editor-links. A single mousemove JUMP to its exact center only adds hover highlight and never expands the submenu; mousedown/mouseup on it also no-ops. What worked: STEPPED mousemove (4-5 incremental points approaching the row, ~1s apart, ending 10px past centre, then dwell 3-4s) fires mstrmojo's hover timer and expands the submenu (two .item.mnu--move-right entries: LinkToNewTabReport, LinkToNewTabDashboard). Unlike the File menu, this submenu STAYS open across separate bash calls as long as the mouse keeps hovering.
+## To prove a mstrmojo modal trigger is idempotent under rapid input, drive the burst as a tight SYNCHRONOUS dispatch loop inside ONE playwright-cli eval and assert dialogs==0 after each iteration -- the SaveAsEditor renders asynchronously, so this is a genuine race; separate bash calls cannot reproduce it because the File menu closes between them.
+
+```text
+// ONE bash call: open File via real mouse (80,20 down/up), then:
+playwright-cli --raw eval '() => {
+  const li=document.querySelector("[data-feature-id=\"report-authoring-menubar-file-save-as\"]");
+  const sp=li.querySelector("span[role=\"button\"]");
+  const r=sp.getBoundingClientRect();
+  const cx=Math.round(r.x+r.width/2), cy=Math.round(r.y+r.height/2);
+  // GATE: visibility+hit-test, NOT offsetHeight (mnu-saveAs stays offsetHeight>0 while CLOSED)
+  if(!(getComputedStyle(li).visibility==="visible" && li.contains(document.elementFromPoint(cx,cy)))) return {ABORT:"menu not open"};
+  const per=[];
+  for(let i=0;i<5;i++){
+    const opt={bubbles:true,cancelable:true,view:window,clientX:cx,clientY:cy,button:0};
+    for(const t of ["pointerdown","mousedown","pointerup","mouseup","click"]){
+      sp.dispatchEvent(new (t.startsWith("pointer")?PointerEvent:MouseEvent)(t,opt));
+    }
+    per.push(document.querySelectorAll(".mstrmojo-SaveAsEditor").length); // must be 0 each time = real race
+  }
+  return per;
+}'
+// then settle 6s and count containers (not just visible ones)
+```
+
+Evidence: Scenario-64, Library 26.08 (11.6.0800.00662), report editor QA-BCDA8653-Category-Revenue. To test modal-trigger idempotency the Save As trigger must fire 3-5x faster than the dialog renders, which is impossible across separate bash calls (the File menu closes between them). Established a 3-phase proof: (A) real playwright click on '[data-feature-id="report-authoring-menubar-file-save-as"] span[role="button"]' opened .mstrmojo-SaveAsEditor (count 1, nameInput pre-filled) -- proves the target actuates; (B) a SYNTHETIC in-page dispatch of pointerdown/mousedown/pointerup/mouseup/click on the same span ALSO opened the dialog, and critically returned dialogs=0 SYNCHRONOUSLY right after dispatch but 1 after a 4s settle -- proving the mstrmojo dialog renders ASYNCHRONOUSLY relative to the click handler; (C) therefore a tight synchronous for-loop of 5 dispatches genuinely races the render: all 5 fired in 49.2ms and document.querySelectorAll('.mstrmojo-SaveAsEditor').length was 0 after EVERY one of the 5 iterations, i.e. every click landed while zero dialogs existed. Settled result = exactly 1 .mstrmojo-SaveAsEditor container / 1 nameInput (idempotent, no stacking). Cancel left 0 dialogs + 0 visible curtains + 0 mojoAlerts; a subsequent normal single Save As reopened exactly 1 dialog.
 ## Create a blank report
 
 From Library home: Create New → Report → select "Blank" in the template grid → "Create".

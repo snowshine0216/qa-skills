@@ -73,6 +73,15 @@ Evidence: Library 26.08 report editor at 1680x1050. The only ns-resize (vertical
 ```
 
 Evidence: Library 26.08 (11.6.0800) report editor, RPT_MultiPanelLayout at 1680x1050, isolated single-lane run. With a CONFIRMED save (POST /api/model/reports/<id>/instances/save => 201 asserted after committing the User Comments .mstrmojo-Button.okBtn), and a hard reload proving JS teardown (planted window.__qaMarker09 died while values survived): panel VISIBILITY (View > Editor Panel isOn false) persisted, REPORT OBJECTS HEIGHT (.reportObjectsContainer 390px -> 510px) persisted EXACTLY, but panel WIDTH/POSITION (.mstr-rc-resizable-panels-divider[0], Objects 245 -> 330 then -> 420) reverted to the 245 default on BOTH trials. Panel width is the ONLY one of the three axes that does not persist.
+## Read the report filter WITHOUT the TDZ-crash risk: toggle View > Editor Panel OFF and the FILTER tab auto-activates in the same pane - no FILTER-tab click needed.
+
+```text
+playwright-cli click '.mstrd-DropDown .menu-item-name >> text="View"'
+playwright-cli click '.mstrd-MenuItem.mnu-editPanel'   # OFF = safe direction
+playwright-cli --raw eval '() => {const fp=[...document.querySelectorAll(".ant-tabs-tabpane-active")].filter(e=>e.offsetHeight>0)[0]; return fp?fp.innerText.replace(/\n+/g,"|"):null;}'
+```
+
+Evidence: scenario-63, Library 26.08 (11.6.0800.00662), RPT_LegacyDefinition. The documented React TDZ crash (Cannot access 'Y3' before initialization) reproduces via the FILTER tab and destroys unsaved editor work. Discovered that toggling View > Editor Panel OFF (.mstrd-MenuItem.mnu-editPanel, a SAFE toggle direction) makes the editor auto-activate the FILTER tab in the same pane with zero clicks on the tab itself: the full report filter rendered ('Report Filter|View Filter|Add filters to limit the data at source.|Report Filters| Fixed year selection...|AND| Category|Electronics|AND| Region|Northeast|Mid-Atlantic|Southeast|Report Limits'), no crash, .mstrmojo-AgXtab still alive. Read it off the active tabpane. Re-enabling the Editor Panel afterwards also did NOT crash (only Filter/Themes/Format re-enable is the TDZ trigger) and restored all 7 placement chips.
 ## Core selectors
 
 ```javascript
