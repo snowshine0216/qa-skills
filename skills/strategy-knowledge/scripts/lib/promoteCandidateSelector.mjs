@@ -6,6 +6,8 @@
 //   * promoted standalone to reviewed when no related article exists (novel draft).
 // This module only computes the pairing; I/O and LLM dispatch live in promote.mjs.
 
+import { isCapabilityMatrixEntry } from './capabilityMatrixGuard.mjs'
+
 const DRAFT_STATUS = 'draft'
 const TARGET_STATUS = 'reviewed'
 // cross_functional articles are the XF reservoir: Phase 4.5 consumes them as
@@ -22,6 +24,11 @@ const lowerTagSet = (entry) =>
 export function selectDraftEntries(entries = []) {
   return (Array.isArray(entries) ? entries : [])
     .filter((e) => e && e.status === DRAFT_STATUS && PROMOTABLE_TYPES.has(e.type))
+    // Item 3.6 (ADR 0025 incident note): the hand-curated capability-matrix article
+    // is never promotable material — it is the trust boundary, not a draft awaiting
+    // review-by-fuse. Promotion is exclusively a named admin command (Item 5), never
+    // this automated selector.
+    .filter((e) => !isCapabilityMatrixEntry(e))
 }
 
 /**
@@ -44,6 +51,11 @@ export function selectPromotionTarget(draft, entries = []) {
     if (!candidate || candidate.status !== TARGET_STATUS) continue
     if (candidate.type !== draft.type) continue
     if (candidate.slug === draft.slug) continue
+    // Item 3.6 (ADR 0025 incident note): this is the exact "target" role the
+    // incident abused — a draft merged INTO the capability article's slug, which
+    // was then flipped to reviewed. A capability-matrix entry is never a fold-into
+    // target, reviewed or not.
+    if (isCapabilityMatrixEntry(candidate)) continue
     const candidateTags = lowerTagSet(candidate)
     let shared = 0
     for (const tag of draftTags) if (candidateTags.has(tag)) shared++

@@ -15,6 +15,7 @@
     "test:all": "./test-all.sh",
     "eval": "SPAWN_BRIDGE=orchestrator node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
     "eval:sibling-retrieval": "node skills/qa-plan-orchestrator/benchmarks/sibling-retrieval/run-eval.mjs",
+    "canary:capability-fetch": "node skills/qa-plan-orchestrator/scripts/canary-capability-fetch.mjs",
     "check:fixtures": "node skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs",
     "learnings:stats": "node skills/fix-script-failure/bin/learnings-stats --root skills/fix-script-failure/learnings",
     "learnings:reindex": "node skills/fix-script-failure/bin/learnings-reindex --root skills/fix-script-failure/learnings",

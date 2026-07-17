@@ -114,6 +114,35 @@ The output article is written to `knowledge/domain/` or `knowledge/operational/`
 
 After compile, run `reindex` to update `_catalog.json`.
 
+> **Capability-matrix fusion guard (Item 3.6, ADR 0025):** an article whose frontmatter
+> `tags` include `capability-matrix` is a hand-curated, single-capability trust boundary
+> (e.g. `knowledge/domain/capability-matrix-advanced-sort.md`) — never fuse material. It
+> is excluded from merge-target selection AND from being fused in as an incoming/source
+> article, even when it shares a `source` key or has strong tag/title overlap with another
+> draft. (Incident: commit `d65b4497` fused this article into three unrelated feature
+> narratives via exactly this path and flipped it to `status: reviewed`, bypassing human
+> review.) See `isCapabilityMatrixEntry` in `scripts/lib/capabilityMatrixGuard.mjs`.
+
+### `fuse --source <skill> --run <key> [--fuse-output <file>]`
+
+One-shot same-source consolidation: finds every catalog entry sharing the run's
+`<skill>/<key>` source key, picks the oldest non-reviewed entry as the fuse target, and
+LLM-merges the rest into it as duplicates. Emits `SPAWN_MANIFEST_FUSE`; re-run with
+`--fuse-output <file>` to apply.
+
+- `--source` / `--run`: identify the same-source group to consolidate
+- Requires `SPAWN_BRIDGE=orchestrator`
+- Fewer than 2 same-source, non-reviewed entries: no-op, exits 0
+
+> **Capability-matrix fusion guard (Item 3.6, ADR 0025):** a `capability-matrix`-tagged
+> entry is excluded from BOTH the target and duplicate/`_archives` roles here, even when
+> it is the oldest same-source match. The fused-write boundary (`writeFusedArticle` in
+> `scripts/lib/articleCompiler.mjs`) independently rereads the target and every
+> `_archives` entry from disk before writing anything — so even a forged or stale
+> `spawn_manifest_fuse.json` naming the capability article cannot merge-then-archive it.
+> A blocked attempt refuses with `FUSE_CAPABILITY_MATRIX_FORBIDDEN` and leaves every
+> file's bytes unchanged.
+
 ### `promote [--promote-output <file>]`
 
 Curate the knowledge base by promoting `draft` **domain/operational** articles into the
@@ -131,6 +160,14 @@ Two outcomes per draft:
 retrieval, under `SPAWN_BRIDGE=orchestrator`) so the current run reads a freshly curated
 base; it is also available standalone here. Disable the Phase 0 trigger with
 `STRATEGY_KNOWLEDGE_AUTO_PROMOTE=false`. The bare `reindex` command does NOT promote.
+
+> **Capability-matrix fusion guard (Item 3.6, ADR 0025):** a `capability-matrix`-tagged
+> draft is never promotable — it is excluded from draft classification (never flipped in
+> place, never proposed as merge material) AND from target selection (never a fold-into
+> target for another draft), reviewed or not. Encountering one logs exactly:
+> `PROMOTE_SKIP_CAPABILITY_MATRIX: <path> is a hand-curated capability article — excluded
+> from promote (never fused, never auto-flipped)`. Promotion of the capability article
+> itself is a deliberate, named admin step (Item 5) — never this automated command.
 
 ## Article Format
 

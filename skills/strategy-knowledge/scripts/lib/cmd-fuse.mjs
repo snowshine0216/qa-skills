@@ -15,6 +15,7 @@ import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
 import { writeFusedArticle, loadCatalogEntries } from './articleCompiler.mjs'
 import { expectValue, RequiredValueError } from './expectValue.mjs'
+import { isCapabilityMatrixEntry } from './capabilityMatrixGuard.mjs'
 
 function usage() {
   console.log('Usage: cmd-fuse.mjs <knowledge-dir> --source <skill> --run <key> [--fuse-output <file>]')
@@ -45,8 +46,11 @@ if (!source || !runKey) { console.error('Error: --source and --run required'); u
 
 const sourceKey = `${source}/${runKey}`
 const catalog = loadCatalogEntries(knowledgeDir)
+// Item 3.6 (ADR 0025 incident note): a capability-matrix-tagged entry must never be
+// selected as the fuse target NOR as a duplicate-to-archive — even when it is the
+// oldest same-source match, which is exactly the shape of the original incident.
 const matches = catalog
-  .filter(e => e.source === sourceKey && e.status !== 'reviewed')
+  .filter(e => e.source === sourceKey && e.status !== 'reviewed' && !isCapabilityMatrixEntry(e))
   .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
 
 // --fuse-output resume path: apply LLM fuse output

@@ -13,14 +13,13 @@ import { getSkillRoot } from './workflowState.mjs'
 import { parseTaxonomyAxisValues } from './spineCompletenessContract.mjs'
 import { manifestDigest } from './sibling/manifest.mjs'
 import { capabilityAssociationMatchesDecision } from './featureTypeRouting.mjs'
+import { sanitizeSpineValue, perAxisDimensionId } from './spineValueNormalizers.mjs'
 
-// Pure: strip ";" (and adjacent whitespace) from an atomic spine value, collapse
-// whitespace, trim. Values are already "|"-split atomic tokens, so a ";" can only be
-// lift/source noise — replace with a space (never split), keeping the byte-pinned
-// Iterates: grammar (ADR 0018) safe. Layered UPSTREAM of validateSpineShape's lint.
-export function sanitizeSpineValue(value) {
-  return String(value ?? '').replace(/\s*;\s*/g, ' ').replace(/\s+/g, ' ').trim()
-}
+// Re-exported for the existing consumers that import it from here. The
+// definition moved to the cycle-free leaf module so capabilityProvenance can
+// reconstruct per-axis ids with the SAME function this module generates them
+// with, instead of a drifting copy.
+export { sanitizeSpineValue }
 
 // Pure: apply sanitizeSpineValue across dimensions[].values[] (string entries
 // only) AND dimensions[].id, immutably. The "Iterates: <dimension-id> =
@@ -69,33 +68,9 @@ export function sanitizePlatformMatrixTokens(spine) {
   }
 }
 
-// Pure (Fix round 4, Finding 1 / G3): parse the capability-matrix article's
-// "## Capability matrix" fenced stanza block (one dimension per blank-line-
-// separated stanza; fields id / values ("|"-separated) / axes ("|"-separated
-// or "-") / source). Mirrors the extraction the article's own structural test
-// pins (capabilityMatrixArticle.test.mjs). Unparseable input -> [].
-export function parseCapabilityMatrixStanzas(articleText) {
-  const section = String(articleText || '').split('## Capability matrix')[1] || ''
-  const fenced = (section.match(/```([\s\S]*?)```/) || [null, ''])[1]
-  return fenced.split(/\n\s*\n/).map(parseStanza).filter((s) => s !== null)
-}
-
-function parseStanza(block) {
-  const field = (name) => {
-    const m = block.match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))
-    return m ? m[1].trim() : null
-  }
-  const id = field('id')
-  if (!id) return null
-  const axesRaw = field('axes')
-  const splitPipe = (raw) => String(raw || '').split('|').map((t) => t.trim()).filter(Boolean)
-  return {
-    id,
-    values: splitPipe(field('values')),
-    axes: !axesRaw || axesRaw === '-' ? [] : splitPipe(axesRaw),
-    source: field('source'),
-  }
-}
+// Capability-article parsing moved to capabilityArticle.mjs (Item 3.5), which
+// subtracts `## Unconfirmed` values and returns a typed diagnosis instead of
+// collapsing every fault to [].
 
 // Pure (Fix round 4, Finding 1 / G3): MECHANICAL per-axis dimension-id
 // expansion. The live resolver run emitted a single `metric-data-type`
@@ -117,7 +92,7 @@ export function expandPerAxisDimensions(spine, stanzas) {
   )
   if (multiAxis.size === 0) return spine
   const perAxisIds = new Set(
-    [...multiAxis].flatMap(([id, axes]) => axes.map((axis) => sanitizeSpineValue(`${id}-${axis}`))),
+    [...multiAxis].flatMap(([id, axes]) => axes.map((axis) => perAxisDimensionId(id, axis))),
   )
   return {
     ...spine,
@@ -125,25 +100,11 @@ export function expandPerAxisDimensions(spine, stanzas) {
       if (!dim || typeof dim.id !== 'string' || perAxisIds.has(dim.id)) return [dim]
       const axes = multiAxis.get(dim.id)
       if (!axes) return [dim]
-      return axes.map((axis) => ({ ...dim, id: sanitizeSpineValue(`${dim.id}-${axis}`), axes: axis }))
+      return axes.map((axis) => ({ ...dim, id: perAxisDimensionId(dim.id, axis), axes: axis }))
     }),
   }
 }
 
-// I/O edge (Fix round 4, Finding 1): read + parse stanzas from the resolved
-// capability-matrix article path(s). Degrades to [] (never throws) — a
-// missing/unreadable article just means no mechanical expansion this run.
-export async function readCapabilityMatrixStanzas(paths) {
-  const stanzas = []
-  for (const p of Array.isArray(paths) ? paths : []) {
-    try {
-      stanzas.push(...parseCapabilityMatrixStanzas(await readFile(p, 'utf8')))
-    } catch (err) {
-      console.warn(`[phase2.5] capability-matrix article unreadable (${p}: ${err.message}) — per-axis expansion skipped for it (degraded, not silent)`)
-    }
-  }
-  return stanzas
-}
 
 // Fix round 1, Finding 3: ENOENT (the file legitimately does not exist yet) is
 // the expected common case and stays silent. Any OTHER error (EACCES, EISDIR,

@@ -1,5 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { buildCapabilityPendingReviewNoticeText } from './capabilityPendingReviewNotice.mjs'
 
 const ARTIFACT_DESCRIPTIONS = {
   jira_issue: 'Full Jira detail + child issues',
@@ -41,6 +42,16 @@ function isPrimarySourceArtifact(filename) {
   return primaryPrefixes.some((prefix) => filename.startsWith(prefix))
 }
 
+// Item 5.5: a dedicated warning `div` element — never dependent on the
+// footer note or any other element happening to mention it.
+function buildPendingReviewElements(pendingReview, issueKey) {
+  if (!pendingReview) return []
+  return [
+    { tag: 'hr' },
+    { tag: 'div', text: { tag: 'lark_md', content: `⚠️ **Pending Capability Review**: ${buildCapabilityPendingReviewNoticeText(pendingReview, issueKey)}` } },
+  ]
+}
+
 // Pure: build the Feishu interactive card JSON
 export function buildQaPlanFeishuCard({
   issueKey,
@@ -51,6 +62,7 @@ export function buildQaPlanFeishuCard({
   scenarioCount,
   topLevelCount,
   phasesTotal = 7,
+  pendingReview = null,
 }) {
   const artifactRows = artifacts.map(({ path, description }) => ({
     tag: 'div',
@@ -97,6 +109,7 @@ export function buildQaPlanFeishuCard({
         { is_short: true, text: { tag: 'lark_md', content: '**Priority**' } },
       ]},
       ...coverageRows,
+      ...buildPendingReviewElements(pendingReview, issueKey),
       { tag: 'note', elements: [{ tag: 'plain_text', content: `~${scenarioCount} scenarios across ${topLevelCount} top-level categories` }] },
     ],
   }
@@ -197,8 +210,11 @@ export async function extractScenarioCount(runDir, featureId) {
   return 0
 }
 
-// I/O: orchestrate extraction and build full card for a completed run
-export async function buildQaPlanFeishuCardFromRunDir(issueKey, runDir) {
+// I/O: orchestrate extraction and build full card for a completed run.
+// Item 5.5: `pendingReview` is passed through unchanged — the caller (phase 7
+// / notify.mjs) reads it once from task.json and threads it explicitly, this
+// never re-derives it.
+export async function buildQaPlanFeishuCardFromRunDir(issueKey, runDir, pendingReview = null) {
   const [featureTitle, parentKey, artifacts, coverageAreas, scenarioCount] = await Promise.all([
     extractFeatureTitle(runDir, issueKey),
     extractParentKey(runDir, issueKey),
@@ -218,5 +234,6 @@ export async function buildQaPlanFeishuCardFromRunDir(issueKey, runDir) {
     scenarioCount,
     topLevelCount,
     phasesTotal: 7,
+    pendingReview,
   })
 }

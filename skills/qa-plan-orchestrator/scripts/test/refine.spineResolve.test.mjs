@@ -55,7 +55,7 @@ function seedRunDir(FID) {
   writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jiraContent)
   writeFileSync(join(runDir, 'context', `figma_capture_late_${FID}.md`), 'late figma capture: introduces a new sort-reset flow')
   writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
-  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation' }, null, 2))
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'not-applicable' }, null, 2))
   writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(STALE_SPINE, null, 2))
   // Prior manifest only knows about the jira file — the figma capture is new evidence.
   writeFileSync(
@@ -188,7 +188,7 @@ describe('runRefine — spine-resolver dispatch leg (Task 5.5b, spec §5 step 2)
     // depending on test order, and it does not enter the fingerprint material.
     const decisionContext = await resolveDecisionContext({
       featureId: FEATURE_ID,
-      task: { feature_id: FEATURE_ID, feature_type: 'parity-port', legacy_reference: 'Workstation' },
+      task: { feature_id: FEATURE_ID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'not-applicable' },
       env: process.env,
       allowTaskSelfHeal: true,
     })
@@ -330,7 +330,7 @@ const STALE_SPINE_V2 = {
     { axis: 'settings-persistence', disposition: 'not-applicable', reason: 'fixture' },
   ],
   source_accounting: [
-    { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map.json', reason: 'no capability_matrix slug' },
+    { source: 'capability_matrix', outcome: 'not-applicable', evidence: 'skills/qa-plan-orchestrator/references/parity-map/X.json', reason: 'no capability_matrix slug' },
     { source: 'sibling_plans', outcome: 'not-applicable', evidence: 'output/x/context/sibling_plans_X/_fetch.json', reason: 'phase-1 sibling fetch produced no manifest' },
     { source: 'taxonomy_backstop', outcome: 'used', evidence: 'skills/qa-plan-orchestrator/references/interrogation-taxonomy.md' },
   ],
@@ -346,7 +346,7 @@ const STALE_SPINE_V2 = {
 const FRESH_RESOLVED_SPINE_V2 = {
   feature_key: FEATURE_ID_V2,
   dimensions: [
-    { id: 'metric-data-type', values: TEN_VALUES_V2, source: 'kb:x', status: 'confirmed' },
+    { id: 'metric-data-type', values: TEN_VALUES_V2, source: 'capability:capability-matrix-advanced-sort#metric-data-type', status: 'confirmed' },
     { id: 'sort-reset-flow', values: ['enabled', 'disabled'], source: 'context/figma_capture_late', status: 'confirmed' },
   ],
   platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
@@ -360,7 +360,7 @@ function seedRunDirV2(FID, staleSpine = STALE_SPINE_V2) {
   writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jiraContent)
   writeFileSync(join(runDir, 'context', `figma_capture_late_${FID}.md`), 'late figma capture: introduces a new sort-reset flow')
   writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
-  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation' }, null, 2))
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'not-applicable' }, null, 2))
   writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(staleSpine, null, 2))
   writeFileSync(
     join(runDir, 'refine_evidence_manifest.json'),
@@ -379,7 +379,7 @@ describe('runRefine — spine-resolver leg preserves v2 stamp + re-derives sourc
     }
   })
 
-  it('on resume: carries the v2 stamp forward (fresh output never authors it), RE-DERIVES source_accounting from current inputs (round 2 F2: never the stale block), carries taxonomy_dispositions forward (fresh omitted it), is NOT false-staled by the v2 gate, and prints SPINE_PARITY_EVIDENCE_MISSING loudly', () => {
+  it('on resume: carries the v2 stamp forward (fresh output never authors it), RE-DERIVES source_accounting from current inputs (round 2 F2: never the stale block), carries taxonomy_dispositions forward (fresh omitted it), and is NOT false-staled by the v2 gate', () => {
     runDir = seedRunDirV2(FEATURE_ID_V2)
     writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify(FRESH_RESOLVED_SPINE_V2, null, 2))
 
@@ -407,8 +407,12 @@ describe('runRefine — spine-resolver leg preserves v2 stamp + re-derives sourc
     // The fresh resolver output's own update still landed.
     expect(onDisk.dimensions.map((d) => d.id)).toContain('sort-reset-flow')
 
-    // The parity-evidence warning was printed loudly (console.warn), not discarded.
-    expect(result.stderr).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+    // The capability lane is declared not-applicable for this fixture, so the
+    // parity diagnostic must NOT fire — a feature the operator marked as not
+    // needing legacy research is never nagged for evidence it was never asked
+    // to produce. The diagnostic's own loud-print coverage lives in
+    // runPhase2_5.smoke.test.mjs, where the decision is `required`.
+    expect(result.stderr).not.toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
   })
 
   // Round 2, Finding 2 (3-reviewer convergent): the round-1 carry-forward
@@ -431,9 +435,10 @@ describe('runRefine — spine-resolver leg preserves v2 stamp + re-derives sourc
       ],
     }
     runDir = seedRunDirV2('BCIN-8337', staleWithUnreachable)
-    // Fresh resolution keeps the bare metric-data-type dimension — its id
-    // matches the article's stanza id directly, so the capability matrix is
-    // mechanically CONSUMED this round.
+    // Fresh resolution keeps the metric-data-type dimension, which CITES the
+    // article (`capability:<slug>#<stanza-id>`) and emits a subset of that
+    // stanza's values — so consumption is proven this round. Gap 4: a bare id
+    // collision no longer credits anything.
     writeFileSync(join(runDir, 'refine_spine_resolution.json'), JSON.stringify({
       ...FRESH_RESOLVED_SPINE_V2,
       feature_key: 'BCIN-8337',

@@ -61,6 +61,9 @@ export async function main(argv) {
   const pass = await runPromotePass({ knowledgeDir, nowIso })
   for (const slug of pass.flipped) console.log(`[promote] Flipped novel draft to reviewed: ${slug}`)
   for (const err of pass.errors) console.warn(`[promote] ${err}`)
+  // Item 3.6 (ADR 0025 incident note): surface loudly, never silently — printed
+  // verbatim (no [promote] prefix) so it matches the plan's required exact line.
+  for (const msg of pass.skippedCapabilityMatrix) console.log(msg)
 
   if (!pass.pending) {
     console.log(`[promote] No mergeable drafts (${pass.flipped.length} flipped, ${pass.draftCount} draft(s) scanned).`)

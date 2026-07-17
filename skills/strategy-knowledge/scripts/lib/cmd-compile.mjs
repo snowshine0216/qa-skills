@@ -19,6 +19,7 @@ import { buildCompileManifest } from './compileManifestBuilder.mjs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
 import { expectValue, RequiredValueError } from './expectValue.mjs'
+import { isCapabilityMatrixEntry } from './capabilityMatrixGuard.mjs'
 
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -164,8 +165,12 @@ async function runOrchestratorResume() {
     const fuseOutFile = join(rawRunDir, 'llm_fuse_output.md')
     const sourceKey = `${source}/${runKey}`
     const catalogEntries = loadCatalogEntries(knowledgeDir)
+    // Item 3.6 (ADR 0025 incident note): a capability-matrix-tagged entry must never
+    // be swept into the archive list, even if it happens to share this run's source
+    // key — the fused-write boundary in articleCompiler.mjs re-checks this
+    // independently, but the archive list itself must not offer it up in the first place.
     const archiveEntries = catalogEntries
-      .filter(e => e.source === sourceKey && e.status !== 'reviewed' && e.slug !== result.target.slug)
+      .filter(e => e.source === sourceKey && e.status !== 'reviewed' && e.slug !== result.target.slug && !isCapabilityMatrixEntry(e))
       .map(e => ({ slug: e.slug, type: e.type }))
     const fuseManifest = {
       ...buildFuseManifest({ source, runKey, prompt: fusePrompt, outputFile: fuseOutFile }),

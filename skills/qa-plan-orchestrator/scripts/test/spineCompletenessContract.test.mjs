@@ -13,11 +13,12 @@ import {
   buildValuePool,
   buildPlatformLegPool,
   computeAxisCoverage,
-  spineMatchesStanzas,
   deriveSourceAccounting,
   validateSpineV2,
+  validateRequiredCapabilityConsumption,
   carryForwardOrchestratorOwnedFields,
 } from '../lib/spineCompletenessContract.mjs'
+import * as contractModule from '../lib/spineCompletenessContract.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TAXONOMY = readFileSync(resolve(SKILL_ROOT, 'references', 'interrogation-taxonomy.md'), 'utf8')
@@ -108,25 +109,52 @@ describe('spineCompletenessContract — mechanical axis coverage (criterion 3, R
   })
 })
 
-describe('spineCompletenessContract — spineMatchesStanzas (RD-Q4)', () => {
-  const stanzas = [{ id: 'metric-data-type', axes: ['rows', 'columns'] }, { id: 'sort-flow', axes: [] }]
-  it('matches a per-axis expanded id without false-positive prefix matching', () => {
-    expect(spineMatchesStanzas([{ id: 'metric-data-type-rows' }], stanzas)).toBe(true)
-    expect(spineMatchesStanzas([{ id: 'sort-flow' }], stanzas)).toBe(true)
-  })
-  it('does not match an unrelated dimension id', () => {
-    expect(spineMatchesStanzas([{ id: 'grid-structure' }], stanzas)).toBe(false)
+// ADR 0025 §3 — "required means consumed": the production gate keys off the
+// DECIDED capability_applicability, never feature_type, so a parity port and an
+// enhancement marked `required` are held to the same bar.
+describe('validateRequiredCapabilityConsumption', () => {
+  const accounting = (outcome, reason) => [{ source: 'capability_matrix', outcome, evidence: 'a.md', ...(reason ? { reason } : {}) }]
+  const ctx = (capability_applicability, feature_type = 'parity-port') => ({ decision: { capability_applicability, feature_type } })
+
+  it('passes when a required decision consumed evidence', () => {
+    expect(validateRequiredCapabilityConsumption({ decisionContext: ctx('required'), accounting: accounting('used') })).toBeNull()
   })
 
-  // Ship-blocked fix round 1, Nit-E: spineMatchesStanzas reconstructed
-  // `${st.id}-${axis}` WITHOUT running it through the same sanitizer
-  // expandPerAxisDimensions applies when it actually generates per-axis
-  // dimension ids — so a stanza axis containing ";" produced an unsanitized
-  // candidate id that could never match the sanitized id the spine actually
-  // carries on disk.
-  it('reconstructs a per-axis id using the SAME sanitizer expandPerAxisDimensions applies, so a ";"-bearing stanza axis still matches (Nit-E)', () => {
-    const dirtyStanzas = [{ id: 'dim-x', axes: ['rows; DROP', 'columns'] }]
-    expect(spineMatchesStanzas([{ id: 'dim-x-rows DROP' }], dirtyStanzas)).toBe(true)
+  it.each(['empty', 'unreachable', 'not-applicable'])('fails a required decision on outcome %s', (outcome) => {
+    const err = validateRequiredCapabilityConsumption({ decisionContext: ctx('required'), accounting: accounting(outcome, 'r') })
+    expect(err.code).toBe('CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED')
+  })
+
+  // The behavioral extension: this used to be a parity-port-only gate.
+  it('fails a required ENHANCEMENT with nothing consumed, exactly like a parity port', () => {
+    expect(validateRequiredCapabilityConsumption({ decisionContext: ctx('required', 'enhancement'), accounting: accounting('empty', 'r') }).code)
+      .toBe('CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED')
+  })
+
+  it.each(['not-applicable', 'unconfirmed'])('never runs for a %s decision, whatever the feature_type', (applicability) => {
+    for (const type of ['parity-port', 'enhancement', 'net-new']) {
+      expect(validateRequiredCapabilityConsumption({ decisionContext: ctx(applicability, type), accounting: accounting('empty', 'r') })).toBeNull()
+    }
+  })
+
+  it('fails closed when the capability entry is missing entirely', () => {
+    expect(validateRequiredCapabilityConsumption({ decisionContext: ctx('required'), accounting: [] }).code)
+      .toBe('CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED')
+  })
+})
+
+// Gap 4: spineMatchesStanzas is DELETED. Bare stanza-id overlap was never
+// evidence of consumption — `object-type` is simultaneously a taxonomy axis and
+// an article stanza id, so a taxonomy-authored dimension credited the article
+// and vacuously satisfied the parity-evidence gate. Its successor is
+// validateCapabilityProvenance (capabilityProvenance.test.mjs), which requires a
+// citation token + matching id + value subset. The Nit-E concern it carried —
+// reconstructing a per-axis id with the SAME sanitizer that generates it — now
+// lives in the shared spineValueNormalizers.perAxisDimensionId, so the two
+// cannot drift.
+describe('spineCompletenessContract — the superseded id-overlap credit is gone', () => {
+  it('no longer exports spineMatchesStanzas', () => {
+    expect(contractModule.spineMatchesStanzas).toBeUndefined()
   })
 })
 
@@ -260,17 +288,49 @@ describe('spineCompletenessContract — deriveSourceAccounting (criterion 7, all
     expect(row.reason).toBeTruthy()
   })
 
-  it('capability: no slug -> not-applicable; slug but unresolved -> unreachable; resolved + stanza match -> used; resolved + no match -> empty', () => {
-    const stanzas = [{ id: 'metric-data-type', axes: ['rows', 'columns'] }]
-    const capBase = { expectedPath: 'skills/qa-plan-orchestrator/references/parity-map.json' }
+  // Gap 4: `used` is driven by CONSUMED PAIRS, not by stanza-id overlap.
+  it('capability: no slug -> not-applicable; slug but unresolved -> unreachable; consumed pairs -> used; resolved + none consumed -> empty', () => {
+    const ARTICLE = 'knowledge/domain/capability-matrix-advanced-sort.md'
+    const capBase = { expectedPath: 'skills/qa-plan-orchestrator/references/parity-map/X.json' }
     const call = (capability) => deriveSourceAccounting({ sibling: { manifest: null, manifestPath: 'm' }, capability, taxonomy: taxonomyUsed }).find((e) => e.source === 'capability_matrix')
 
-    expect(call({ ...capBase, slug: null, resolvedPath: null, dimensions: [], stanzas }).outcome).toBe('not-applicable')
-    expect(call({ ...capBase, slug: 'advanced-sort', resolvedPath: null, dimensions: [], stanzas }).outcome).toBe('unreachable')
-    const used = call({ slug: 'advanced-sort', resolvedPath: 'knowledge/domain/capability-matrix-advanced-sort.md', expectedPath: 'knowledge/domain/capability-matrix-advanced-sort.md', dimensions: [{ id: 'metric-data-type-rows' }], stanzas })
+    expect(call({ ...capBase, slug: null, resolvedPath: null, consumed: [] }).outcome).toBe('not-applicable')
+    expect(call({ ...capBase, slug: 'advanced-sort', resolvedPath: null, consumed: [] }).outcome).toBe('unreachable')
+
+    const consumed = [{ stanzaId: 'metric-data-type', dimensionId: 'metric-data-type-rows', values: ['Integer'] }]
+    const used = call({ slug: 'advanced-sort', resolvedPath: ARTICLE, expectedPath: ARTICLE, consumed })
     expect(used.outcome).toBe('used')
-    expect(used.evidence).toBe('knowledge/domain/capability-matrix-advanced-sort.md')
-    expect(call({ slug: 'advanced-sort', resolvedPath: 'knowledge/domain/capability-matrix-advanced-sort.md', expectedPath: 'knowledge/domain/capability-matrix-advanced-sort.md', dimensions: [{ id: 'unrelated' }], stanzas }).outcome).toBe('empty')
+    expect(used.evidence).toBe(ARTICLE)
+    // The consumed rows are persisted, dimensionId included — the accounting
+    // must say WHICH dimension proved consumption, not just that some did.
+    expect(used.consumed).toEqual(consumed)
+
+    const empty = call({ slug: 'advanced-sort', resolvedPath: ARTICLE, expectedPath: ARTICLE, consumed: [] })
+    expect(empty.outcome).toBe('empty')
+    expect(empty.reason).toMatch(/no spine dimension proved consumption/)
+  })
+
+  // The exact Gap 4 false credit, at the accounting boundary: a taxonomy-authored
+  // dimension whose id collides with a stanza id consumes nothing, so the article
+  // resolves but is `empty` — not `used`.
+  it('a resolved article with a name-colliding taxonomy dimension is empty, never used', () => {
+    const ARTICLE = 'knowledge/domain/capability-matrix-advanced-sort.md'
+    const entry = deriveSourceAccounting({
+      sibling: { manifest: null, manifestPath: 'm' },
+      capability: { slug: 'advanced-sort', resolvedPath: ARTICLE, expectedPath: ARTICLE, consumed: [] },
+      taxonomy: taxonomyUsed,
+    }).find((e) => e.source === 'capability_matrix')
+    expect(entry.outcome).toBe('empty')
+  })
+
+  it('a gatedReason becomes the not-applicable reason (Gap 2: "not required" != "unmapped")', () => {
+    const entry = deriveSourceAccounting({
+      sibling: { manifest: null, manifestPath: 'm' },
+      capability: { slug: null, resolvedPath: null, expectedPath: 'p', consumed: [], gatedReason: 'capability_applicability "not-applicable" (feature_type net-new) — capability lane not required' },
+      taxonomy: taxonomyUsed,
+    }).find((e) => e.source === 'capability_matrix')
+    expect(entry.outcome).toBe('not-applicable')
+    expect(entry.reason).toMatch(/capability lane not required/)
   })
 
   it('taxonomy: readable -> used (never not-applicable); unreadable -> unreachable with a reason', () => {
@@ -394,26 +454,34 @@ describe('spineCompletenessContract — validateSpineV2 (criteria 2, 4, 6, 9)', 
   // This test used to construct context with only `featureType: 'parity-port'`
   // (the old ADR 0014 gate key); it now must supply `capabilityApplicability:
   // 'required'` for the gate to fire at all.
-  it('criterion 9: capability_applicability=required with no capability evidence -> WARNING when unconfirmed[] present, ERROR when absent', () => {
+  // ADR 0025 §3 demotes SPINE_PARITY_EVIDENCE_MISSING from verdict to
+  // DIAGNOSTIC. It used to be the enforcement point, with any non-empty
+  // `unconfirmed[]` downgrading it from error to warning (RD-Q6) — i.e. a
+  // required feature could finalize having consumed nothing simply by admitting
+  // the gap. The single hard gate is now validateRequiredCapabilityConsumption
+  // (tested above), which admits no downgrade; this message only keeps the
+  // reason visible. The admission below is deliberately present to prove it no
+  // longer changes the outcome.
+  it('criterion 9: a required decision with no consumed evidence warns — with or without an unconfirmed[] admission', () => {
+    const ctx = { featureType: 'parity-port', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES }
+
     const withAdmission = okSpine()
     withAdmission.unconfirmed = [{ id: 'a:b', reason: 'gap' }]
-    const warn = validateSpineV2(withAdmission, { featureType: 'parity-port', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
+    const warn = validateSpineV2(withAdmission, ctx)
     expect(warn.errors).toEqual([])
     expect(warn.warnings.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
 
-    const noAdmission = okSpine()
-    const err = validateSpineV2(noAdmission, { featureType: 'parity-port', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
-    expect(err.errors.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+    const noAdmission = validateSpineV2(okSpine(), ctx)
+    expect(noAdmission.errors).toEqual([])
+    expect(noAdmission.warnings.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
   })
 
-  // ADR 0025 §3's actual behavioral change: the gate used to be parity-port-
-  // only (ADR 0014); it now covers ANY `required` decision, including
-  // enhancements — an enhancement decided to need capability-matrix research is
-  // held to the exact same evidence-consumption bar as a parity port.
-  it('criterion 9 (ADR 0025 §3 extension): an enhancement decided required with no consumed capability evidence ALSO triggers SPINE_PARITY_EVIDENCE_MISSING', () => {
-    const noAdmission = okSpine()
-    const err = validateSpineV2(noAdmission, { featureType: 'enhancement', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
-    expect(err.errors.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
+  // ADR 0025 §3's behavioral change: the diagnostic used to be parity-port-only
+  // (ADR 0014's featureType key); it now follows the DECIDED applicability, so an
+  // enhancement decided to need capability research is held to the same bar.
+  it('criterion 9 (ADR 0025 §3 extension): an enhancement decided required with no consumed evidence ALSO reports it', () => {
+    const r = validateSpineV2(okSpine(), { featureType: 'enhancement', capabilityApplicability: 'required', capabilityEvidenceConsumed: false, taxonomyAxisValues: AXIS_VALUES })
+    expect(r.warnings.join(' ')).toMatch(/SPINE_PARITY_EVIDENCE_MISSING/)
   })
 
   // The inverse pin: not-applicable must NEVER trigger the gate, regardless of

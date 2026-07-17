@@ -13,12 +13,13 @@ import {
   resolveKnowledgeDir,
   capabilityArticleCandidatePath,
   resolveCapabilityMatrixPaths,
-  parseCapabilityMatrixStanzas,
   expandPerAxisDimensions,
-  readCapabilityMatrixStanzas,
 } from '../lib/spineResolverInputs.mjs'
 import * as spineResolverInputsModule from '../lib/spineResolverInputs.mjs'
 import { hashCapabilityReference } from '../lib/featureTypeRouting.mjs'
+// The capability-article parser moved to capabilityArticle.mjs (Item 3.5); this
+// suite still needs the real article's stanzas to drive per-axis expansion.
+import { parseCapabilityMatrixStanzas } from '../lib/capabilityArticle.mjs'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const REAL_ARTICLE_PATH = resolve(REPO_ROOT, 'knowledge', 'domain', 'capability-matrix-advanced-sort.md')
@@ -373,27 +374,8 @@ describe('capability-matrix path resolution (criterion 9)', () => {
 // `metric-data-type` dimension with axes:null despite the article's
 // `axes: rows|columns` field and the agent-contract language. The expansion is
 // a deterministic post-pass driven by the article's stanzas.
-describe('parseCapabilityMatrixStanzas (pure — round 4, finding 1)', () => {
-  const article = readFileSync(REAL_ARTICLE_PATH, 'utf8')
-
-  it('parses every stanza of the real article with id/values/axes', () => {
-    const stanzas = parseCapabilityMatrixStanzas(article)
-    const byId = Object.fromEntries(stanzas.map((s) => [s.id, s]))
-    expect(byId['metric-data-type'].values).toEqual(['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML'])
-    expect(byId['metric-data-type'].axes).toEqual(['rows', 'columns'])
-    expect(byId['grid-metric-position'].axes).toEqual(['rows', 'columns'])
-    expect(byId['object-type'].axes).toEqual([])
-    expect(byId['platform-leg'].axes).toEqual([])
-  })
-
-  it('returns [] for text with no capability-matrix section', () => {
-    expect(parseCapabilityMatrixStanzas('# Nothing here')).toEqual([])
-    expect(parseCapabilityMatrixStanzas('')).toEqual([])
-  })
-})
-
 describe('expandPerAxisDimensions (pure — G3 mechanical expansion, round 4 finding 1)', () => {
-  const stanzas = parseCapabilityMatrixStanzas(readFileSync(REAL_ARTICLE_PATH, 'utf8'))
+  const stanzas = parseCapabilityMatrixStanzas(readFileSync(REAL_ARTICLE_PATH, 'utf8')).stanzas
   const TEN_VALUES = ['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML']
 
   it('expands metric-data-type into -rows and -columns per-axis dims, 10 values each, same source/rationale', () => {
@@ -452,19 +434,5 @@ describe('expandPerAxisDimensions (pure — G3 mechanical expansion, round 4 fin
   it('returns the spine unchanged when there are no stanzas (no article resolved)', () => {
     const spine = { dimensions: [{ id: 'metric-data-type', values: TEN_VALUES }] }
     expect(expandPerAxisDimensions(spine, []).dimensions.map((d) => d.id)).toEqual(['metric-data-type'])
-  })
-})
-
-describe('readCapabilityMatrixStanzas (I/O edge — degrades to [], round 4 finding 1)', () => {
-  it('reads + parses stanzas from the real article path', async () => {
-    const stanzas = await readCapabilityMatrixStanzas([REAL_ARTICLE_PATH])
-    expect(stanzas.find((s) => s.id === 'metric-data-type').axes).toEqual(['rows', 'columns'])
-  })
-  it('degrades to [] on missing files and empty path lists (never throws)', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(await readCapabilityMatrixStanzas(['/nonexistent/article.md'])).toEqual([])
-    expect(await readCapabilityMatrixStanzas([])).toEqual([])
-    expect(await readCapabilityMatrixStanzas(undefined)).toEqual([])
-    warnSpy.mockRestore()
   })
 })

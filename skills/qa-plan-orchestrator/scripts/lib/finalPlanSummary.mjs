@@ -6,8 +6,17 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildCapabilityPendingReviewNoticeText } from './capabilityPendingReviewNotice.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// Item 5.5: a dedicated markdown section — never dependent on the plan
+// content happening to carry the notice within some truncated slice. Empty
+// string (no section at all) when pendingReview is absent.
+function buildPendingReviewSection(pendingReview, featureId) {
+  if (!pendingReview) return '';
+  return `\n## Pending Capability Review\n\n${buildCapabilityPendingReviewNoticeText(pendingReview, featureId)}\n`;
+}
 
 function normalizeContent(content) {
   return String(content || '').replace(/\r\n/g, '\n');
@@ -124,6 +133,8 @@ function truncateSummary(text, maxLen = 60) {
  * @param {string} options.summaryPath - Output path for the summary (context/final_plan_summary_<feature-id>.md)
  * @param {string} [options.developerSmokePath] - Output path for the developer smoke markdown
  * @param {string} [options.generatedAt] - ISO timestamp (default: now)
+ * @param {null|{slug: string, path: string}} [options.pendingReview] - Item 5.5: an
+ *   unreviewed capability draft still pending operator promotion, if any
  * @returns {Promise<string>} Path to the written summary file
  */
 export async function generateFinalPlanSummary({
@@ -133,6 +144,7 @@ export async function generateFinalPlanSummary({
   summaryPath,
   developerSmokePath,
   generatedAt = new Date().toISOString(),
+  pendingReview = null,
 }) {
   const stats = parsePlanStats(planContent);
   const developerSmokeRows = extractDeveloperSmokeRows(planContent);
@@ -174,7 +186,7 @@ ${sectionRows || '| (none) | 0 |'}
 
 - **Generated 1 QA plan document**
 - **Plan file saved to:** \`${finalPath}\`
-
+${buildPendingReviewSection(pendingReview, featureId)}
 ---
 
 *Generated: ${dateStr}*
@@ -197,9 +209,12 @@ ${sectionRows || '| (none) | 0 |'}
  * Generate summary from a run directory (reads qa_plan_final.md).
  * @param {string} featureId
  * @param {string} runDir - Absolute path to runs/<feature-id>
+ * @param {null|{slug: string, path: string}} [pendingReview] - Item 5.5: passed
+ *   through unchanged to generateFinalPlanSummary — the caller (phase 7) reads
+ *   it once from task.json and threads it explicitly, this never re-derives it.
  * @returns {Promise<string>} Path to the written summary file
  */
-export async function generateFinalPlanSummaryFromRunDir(featureId, runDir) {
+export async function generateFinalPlanSummaryFromRunDir(featureId, runDir, pendingReview = null) {
   const finalPath = join(runDir, 'qa_plan_final.md');
   const summaryPath = join(runDir, 'context', `final_plan_summary_${featureId}.md`);
   const developerSmokePath = join(runDir, 'context', `developer_smoke_test_${featureId}.md`);
@@ -210,5 +225,6 @@ export async function generateFinalPlanSummaryFromRunDir(featureId, runDir) {
     finalPath,
     summaryPath,
     developerSmokePath,
+    pendingReview,
   });
 }

@@ -15,6 +15,7 @@ import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { writeFusedArticle, loadCatalogEntries } from './articleCompiler.mjs'
 import { planPromotions } from './promoteCandidateSelector.mjs'
+import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from './capabilityMatrixGuard.mjs'
 
 const articlePath = (knowledgeDir, entry) => join(knowledgeDir, entry.type, `${entry.slug}.md`)
 
@@ -35,6 +36,13 @@ export async function flipDraftToReviewed(knowledgeDir, entry, nowIso) {
   const { frontmatter, body } = parse(readFileSync(path, 'utf8'))
   if (!frontmatter) {
     return { error: `Cannot promote ${entry.slug}: ${path} has no parseable frontmatter` }
+  }
+  // Item 3.6 (ADR 0025 incident note): this IS the "auto-flip" operation the
+  // incident named ("the fuse flipped it to status: reviewed"). Defense-in-depth —
+  // planPromotions already excludes capability-matrix drafts upstream, but this
+  // rereads the file itself so a direct/forged call can never bypass the exclusion.
+  if (isCapabilityMatrixEntry(frontmatter)) {
+    return { error: `FUSE_CAPABILITY_MATRIX_FORBIDDEN: ${path} is a hand-curated capability article and cannot be auto-flipped to reviewed.` }
   }
   const updated = { ...frontmatter, status: 'reviewed', updated_at: nowIso }
   const tmpPath = `${path}.tmp`
@@ -81,10 +89,19 @@ export function buildPromoteManifest({ knowledgeDir, draft, target, nowIso }) {
  * Callers loop (re-reindex + re-run) until `pending` is null.
  *
  * @param {{knowledgeDir: string, nowIso: string, flipNovel?: boolean}} args
- * @returns {Promise<{flipped: string[], errors: string[], pending: {draft: object, target: object}|null, draftCount: number}>}
+ * @returns {Promise<{flipped: string[], errors: string[], pending: {draft: object, target: object}|null, draftCount: number, skippedCapabilityMatrix: string[]}>}
  */
 export async function runPromotePass({ knowledgeDir, nowIso, flipNovel = true }) {
-  const plan = planPromotions(loadCatalogEntries(knowledgeDir))
+  const entries = loadCatalogEntries(knowledgeDir)
+  // Item 3.6 (ADR 0025 incident note): selectDraftEntries (via planPromotions) already
+  // excludes capability-matrix drafts from the plan, but silent-skip is the exact
+  // failure mode this remediation exists to kill (§5 "consume + surface loudly").
+  // Report every capability-matrix draft the pass saw and declined to touch.
+  const skippedCapabilityMatrix = entries
+    .filter((e) => e && e.status === 'draft' && isCapabilityMatrixEntry(e))
+    .map(formatPromoteSkipMessage)
+
+  const plan = planPromotions(entries)
   const flipped = []
   const errors = []
   if (flipNovel) {
@@ -96,7 +113,7 @@ export async function runPromotePass({ knowledgeDir, nowIso, flipNovel = true })
     }
   }
   const pending = plan.find((p) => p.target) || null
-  return { flipped, errors, pending, draftCount: plan.length }
+  return { flipped, errors, pending, draftCount: plan.length, skippedCapabilityMatrix }
 }
 
 /**

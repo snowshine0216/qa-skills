@@ -94,6 +94,7 @@ import { isKnowledgePromoteEnabled } from './knowledgePromoteEnv.mjs'
 import { copyFixtures, loadManifest, validateManifest } from './evalFixtures.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify.mjs'
+import { applyCapabilityPendingReviewNotice } from './capabilityPendingReviewNotice.mjs'
 import { toSnakeCase } from './validatorLabels.mjs'
 import { runPhase5bReconciliation } from './runPhase5bReconciliation.mjs'
 import { computePriorityBudget, validateBudgetBandForPhase6, isDraftOverPriorityBudget } from './priorityBudget.mjs'
@@ -467,6 +468,11 @@ export async function refreshAndPromoteKnowledge(featureId, runDir) {
     const nowIso = new Date().toISOString()
     const pass = await runPromotePass({ knowledgeDir, nowIso })
     for (const slug of pass.flipped) console.log(`[wiki] Promoted novel draft to reviewed: ${slug}`)
+    // Item 3.6: this is the exact auto-run trigger that fused the capability
+    // article and flipped it to `reviewed`. The guard now excludes it — surface
+    // the skip here too, or the exclusion is invisible at the very call site
+    // where the incident happened.
+    for (const line of pass.skippedCapabilityMatrix || []) console.log(`[wiki] ${line}`)
     for (const warn of pass.errors) console.log(`[wiki] Promote warning: ${warn}`)
     if (!pass.pending) break
 
@@ -739,6 +745,10 @@ async function capabilityLifecycleHashes(featureId, task) {
 
 async function runPhase7(featureId, runDir, dryRun = false) {
   const state = await loadState(featureId, runDir)
+  // Item 5.5: read ONCE, pass explicitly through every finalization surface
+  // below (the committed plan text, the final summary, and both notification
+  // cards) — never re-derived per surface.
+  const pendingReview = state.task.capability_draft_pending_review ?? null
   await assertRequestFulfillmentReady(featureId, runDir, state.run)
   const sourcePath = await selectPromotionSource(runDir, state.task)
   const finalPath = join(runDir, 'qa_plan_final.md')
@@ -769,7 +779,11 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   const existingBody = await readFile(finalPath, 'utf8')
   // Strip the LLM-generated leading H1 if present so the deterministic header is canonical.
   const bodyWithoutLeadingH1 = existingBody.replace(/^#\s+[^\n]*\n+/, '')
-  await writeFile(finalPath, header + bodyWithoutLeadingH1, 'utf8')
+  // Item 5.5: finalization is a persisted-plan write boundary like every
+  // phase post-validator — re-derive the notice deterministically rather
+  // than trusting it survived every prior phase untouched.
+  const finalBody = applyCapabilityPendingReviewNotice(bodyWithoutLeadingH1, pendingReview, featureId)
+  await writeFile(finalPath, header + finalBody, 'utf8')
 
   const lineage = await buildFinalizationLineage(featureId, runDir)
   const finalizationRecordPath = join(runDir, 'context', `finalization_record_${featureId}.md`)
@@ -779,7 +793,7 @@ async function runPhase7(featureId, runDir, dryRun = false) {
     'utf8'
   )
 
-  await generateFinalPlanSummaryFromRunDir(featureId, runDir)
+  await generateFinalPlanSummaryFromRunDir(featureId, runDir, pendingReview)
 
   // Emit objects_to_create.json companion manifest
   const { emitObjectsManifest } = await import('./objectsManifestEmitter.mjs')
@@ -834,7 +848,7 @@ async function runPhase7(featureId, runDir, dryRun = false) {
 
   let notifyWarning = ''
   try {
-    await notifyFeishu(featureId, runDir, dryRun)
+    await notifyFeishu(featureId, runDir, dryRun, pendingReview)
     state.run.notification_pending = false
   } catch (error) {
     notifyWarning = `FEISHU_NOTIFY_FAILED: ${error.message}`
@@ -850,7 +864,7 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   if (process.env.NOTIFY_TEAMS === 'true') {
     const summaryFile = join(runDir, 'context', `final_plan_summary_${featureId}.md`)
     try {
-      await notifyTeams(featureId, summaryFile, '', dryRun)
+      await notifyTeams(featureId, summaryFile, '', dryRun, pendingReview)
     } catch (error) {
       console.log(`TEAMS_NOTIFY_FAILED: ${error.message}`)
     }
@@ -1637,7 +1651,7 @@ async function postValidatePhase4c(featureId, runDir, state) {
   const candidatePath = await resolveDraftPath(state.task, runDir, 'phase4a')
   const compressedPath = join(runDir, 'drafts', `qa_plan_phase4c_r${round}.md`)
   const candidateDraft = await readRequiredText(candidatePath)
-  const compressedDraft = await readRequiredText(compressedPath)
+  const compressedDraft = await applyPendingReviewNoticeAtBoundary(compressedPath, await readRequiredText(compressedPath), state.task, featureId)
   const auditSidecar = (await readJson(join(runDir, 'context', `coverage_preservation_audit_phase4c_r${round}.json`), {})) || {}
 
   const spine = await loadCoverageSpine(runDir, featureId)
@@ -1699,6 +1713,24 @@ async function autoStripDeadFixtures(draftPath, content, phaseId) {
   return markdown
 }
 
+// Item 5.5: apply the deterministic pending-review notice at a persisted-plan
+// write boundary (phase 4b, 4c, 5a, 5b, 6 — finalization and refine apply the
+// same renderer at their own write points). `task` is the phase's own
+// state.task, already carrying the `capability_draft_pending_review` marker
+// runPhase2_5.mjs/refine.mjs stamp — this reads it, never re-derives it. Only
+// writes back to disk when injection actually changed the bytes, mirroring
+// autoStripDeadFixtures' own write-only-if-changed shape. Exported so the
+// write-only-if-changed contract stays directly testable without driving the
+// full phase harness (this repo's established pattern for phase-internal I/O
+// helpers — see stripDeadFixtures.mjs, unit-tested standalone, wired here
+// via the thin unexported autoStripDeadFixtures).
+export async function applyPendingReviewNoticeAtBoundary(draftPath, content, task, featureId) {
+  const pendingReview = task?.capability_draft_pending_review ?? null
+  const updated = applyCapabilityPendingReviewNotice(content, pendingReview, featureId)
+  if (updated !== content) await writeFile(draftPath, updated, 'utf8')
+  return updated
+}
+
 async function postValidatePhase4b(runDir, state) {
   const featureId = state.task.feature_id
   const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase4b')
@@ -1707,7 +1739,12 @@ async function postValidatePhase4b(runDir, state) {
     readRequiredText(beforePath),
     readRequiredText(draftPath),
   ])
-  const content = await autoStripDeadFixtures(draftPath, rawContent, 'phase4b')
+  const content = await applyPendingReviewNoticeAtBoundary(
+    draftPath,
+    await autoStripDeadFixtures(draftPath, rawContent, 'phase4b'),
+    state.task,
+    featureId,
+  )
   const designVocab = await loadDesignVocabulary(runDir, featureId)
   // Item 003 (RD-Q1): exhaustive mode defers the JST-present check from 4a to 4b — the
   // compressed draft's titles are now final, so 4b is where a NEW JST must actually exist.
@@ -1815,7 +1852,11 @@ async function postValidatePhase5a(featureId, runDir, state) {
   const reviewNotesContent = await readRequiredText(reviewNotesPath)
   const reviewDeltaContent = await readRequiredText(reviewDeltaPath)
   const beforeContent = await readRequiredText(beforePath)
-  const afterContent = await readRequiredText(afterPath)
+  // Item 5.5: injected BEFORE the no-diff check below — a review round whose
+  // ONLY effect was dropping the pending-review row (nothing else revised)
+  // must still read as "no real change", not be masked by re-injecting the
+  // row first and only then comparing.
+  const afterContent = await applyPendingReviewNoticeAtBoundary(afterPath, await readRequiredText(afterPath), state.task, featureId)
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
   if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(reviewDeltaContent)) {
     throw new Error(formatStructuredHalt({
@@ -1888,12 +1929,16 @@ async function postValidatePhase5b(featureId, runDir, state) {
   const checkpointAuditPath = join(runDir, 'context', `checkpoint_audit_${featureId}.md`)
   const checkpointDeltaPath = join(runDir, 'context', `checkpoint_delta_${featureId}.md`)
   const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase5b')
-  const [checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent] = await Promise.all([
+  const [checkpointAuditContent, checkpointDeltaContent, beforeContent, rawAfterContent] = await Promise.all([
     readRequiredText(checkpointAuditPath),
     readRequiredText(checkpointDeltaPath),
     readRequiredText(beforePath),
     readRequiredText(draftPath),
   ])
+  // Item 5.5: injected BEFORE the no-diff check below (same reasoning as
+  // phase5a — a round that only dropped the pending-review row must still
+  // read as "no real change").
+  const afterContent = await applyPendingReviewNoticeAtBoundary(draftPath, rawAfterContent, state.task, featureId)
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
   if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(checkpointDeltaContent)) {
     throw new Error(formatStructuredHalt({
@@ -2000,7 +2045,12 @@ async function postValidatePhase6(runDir, state) {
   const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase6')
   const beforeContent = await readRequiredText(beforePath)
   const rawDraftContent = await readRequiredText(draftPath)
-  const draftContent = await autoStripDeadFixtures(draftPath, rawDraftContent, 'phase6')
+  const draftContent = await applyPendingReviewNoticeAtBoundary(
+    draftPath,
+    await autoStripDeadFixtures(draftPath, rawDraftContent, 'phase6'),
+    state.task,
+    featureId,
+  )
   const qualityDeltaContent = await readRequiredText(qualityDeltaPath)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
