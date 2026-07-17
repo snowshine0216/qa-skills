@@ -17,7 +17,7 @@ import { screenshotBlock, transientErrorsBlock } from './unitPromptBlocks.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
 import { deriveSessionName } from './sessionName.mjs'
-import { buildSessionBootstrapBlock } from './sessionBootstrap.mjs'
+import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from './sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
 import { ERROR_CODES } from './errorCodes.mjs'
 import { canCarryForwardCheck } from './coverage-contract/checkResult.mjs'
@@ -119,7 +119,7 @@ function formatChecksForDispatch(checks) {
 
 // Pure: the full v2 "Steps" replacement section — Setup Steps, then the Checks this
 // unit owns, with the markCheckCli reporting contract SKILL.md's "Coverage Contract v2"
-// section documents (`scripts/lib/markCheckCli.mjs mark-check <runDir> <unitId>
+// section documents (`markCheckCli.mjs mark-check <runDir> <unitId>
 // <check_id> --status pass|fail|blocked --evidence '<json>'`). Each check is reported
 // independently by check_id — a batched dispatch is a scheduling optimization, never an
 // identity merge.
@@ -131,7 +131,17 @@ function formatChecksForDispatch(checks) {
 // code 3 was masked and the verdict was silently lost — the unit then aggregated to
 // `partial` for a "missing check_results entry" it had actually evaluated. The emitted
 // contract must therefore always carry evidence.
-function formatV2ChecksSection(scenario, outputDir) {
+// Absolute, because the runDir interpolated next to it already is and the task never tells
+// the executor which directory to stand in. Emitted relative to the skill dir, the command
+// died with MODULE_NOT_FOUND for every executor working from the repo root — the same
+// class as the missing --evidence: a taught invocation that cannot succeed, and one whose
+// exit code piping hides.
+const MARK_CHECK_CLI = join(import.meta.dirname, 'markCheckCli.mjs')
+
+// `generation` must be stamped explicitly: markCheckCli defaults it to 1, and the journal's
+// STALE_GENERATION guard rejects any event below the journal max — so on a redispatch an
+// executor copying the template verbatim under-stamps to 1 and loses its verdict to exit 4.
+function formatV2ChecksSection(scenario, outputDir, generation = 1) {
   const runDirForCommand = outputDir || '<runDir>'
   return `### Setup Steps
 ${formatSetupSteps(scenario.setup_steps)}
@@ -148,7 +158,7 @@ For EACH check listed above: verify its declared (dimension, value) behavior, th
 the outcome immediately (in addition to — never instead of — the final JSON summary below)
 via:
 
-  node scripts/lib/markCheckCli.mjs mark-check ${runDirForCommand} ${scenario.id} <check_id> --status pass|fail|blocked --evidence '<json>'
+  node ${MARK_CHECK_CLI} mark-check ${runDirForCommand} ${scenario.id} <check_id> --status pass|fail|blocked --generation ${generation} --evidence '<json>'
 
 \`--evidence\` is REQUIRED for every terminal status (pass/fail/blocked): a verdict without
 proof is rejected with EVIDENCE_REQUIRED (exit 3) and the transition is NOT recorded. Pass
@@ -228,7 +238,7 @@ ${tableRows.join('\n')}
 
 // Pure: build the subagent prompt for one scenario
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
-  const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [] } = opts
+  const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [], generation = 1 } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
   }
@@ -280,7 +290,7 @@ ${buildPlaywrightSkillRef(envInfo, headless)}
 
 ## Scenario: ${scenario.id} — ${scenario.title} (${isV2Scenario ? (scenario.coverage_depth || 'unspecified') : scenario.priority})
 
-${isV2Scenario ? formatV2ChecksSection(scenario, outputDir) : `### Steps\n${formatSteps(steps)}`}
+${isV2Scenario ? formatV2ChecksSection(scenario, outputDir, generation) : `### Steps\n${formatSteps(steps)}`}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
 ${probesSection}${persistenceSection}${invariantSection}${transientErrorsBlock()}
@@ -395,6 +405,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
             QA_BROWSER_UNIT_ID: scenario.id,
             QA_BROWSER_PW_SESSION: parallel ? laneSession : deriveSessionName(runDir),
           },
+          requires_env: BROWSER_UNIT_REQUIRED_ENV,
         },
       },
     ],

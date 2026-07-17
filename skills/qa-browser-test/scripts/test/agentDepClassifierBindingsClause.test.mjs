@@ -37,4 +37,29 @@ describe('qa-dep-classifier.agent.md — Iteration fixture bindings (v2) awarene
   it('still documents the existing audit-and-enrich mode section (regression guard)', () => {
     expect(claudeMd).toMatch(/## Audit-and-enrich mode/)
   })
+
+  // The per-run prompt (depClassifierBuilder.mjs) teaches the optional `surface` field; the
+  // agent's persistent instructions must not contradict it, or the classifier never emits a
+  // surface-scoped binding and every dashboard unit silently inherits a report fixture.
+  it('documents the optional surface field and its per-surface uniqueness rule', () => {
+    expect(claudeMd).toContain('surface')
+    // Tolerate the markdown wrapping (line break + backtick + paren) between the phrase and the tuple.
+    expect(claudeMd).toMatch(/at most one binding per[\s\S]{0,12}source_scenario_id, dimension, value, surface/i)
+  })
+
+  // The agent must be told to ALWAYS emit the surface-blind fallback. Telling it only
+  // "one binding per surface" invites scoped-only output, which leaves every other surface
+  // resolving a null fixture — silent non-coverage.
+  it('insists the surface-blind fallback is always emitted', () => {
+    expect(claudeMd).toMatch(/ALWAYS emit the surface-blind binding/i)
+    expect(claudeMd).toMatch(/only surface-scoped bindings is a hard `missing` failure/i)
+  })
+
+  it('requires a scoped surface to match the scenario matrix', () => {
+    expect(claudeMd).toMatch(/exactly match a surface in that scenario's `Applies to:` matrix/i)
+  })
+
+  it('states why a surface-scoped binding is needed (a report is not a dataset of a dashboard)', () => {
+    expect(claudeMd).toMatch(/report is NOT a dataset of\s*\n?\s*a dashboard/is)
+  })
 })

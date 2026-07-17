@@ -83,16 +83,24 @@ debugging time and both produced FALSE product-defect reports that had to be ret
 1. **Stage 6 parallel lanes are UNSAFE for scenarios that save a shared fixture.** SKILL.md's dispatch contract
    claims "No lane saves to the canonical object, so lanes share no mutable state; per-lane isolation is enforced
    by Plan-B primitives." That is FALSE for report-editor scenarios: scenarios 06/07/08/09 all opened, mutated and
-   **saved the same `RPT_MultiPanelLayout` object as the same user (mstr1)**, concurrently across 4 lanes. Library
-   panel layout persists **server-side per user** (proven: opening the report in an independent browser session with
-   a separate profile/localStorage showed the identical arrangement), so the lanes silently overwrote each other.
-   Symptom: irreconcilable verdicts — scenario-07 proved height persists (marker+hard-reload), scenario-09 reported
-   height NOT persisting while reopening at *scenario-07's* saved 390px. Per-lane browser isolation does NOT protect
-   shared *server-side* state. **Fix candidates:** batch by fixture-disjointness (never put two mutating scenarios on
-   the same object in one batch), or serialize scenarios that write a shared object, or give each lane a distinct user.
+   **saved the same `RPT_MultiPanelLayout` object**, concurrently across 4 lanes, so they silently overwrote each
+   other's saved layout. Symptom: irreconcilable verdicts — scenario-07 proved height persists (marker+hard-reload),
+   scenario-09 reported height NOT persisting while reopening at *scenario-07's* saved 390px. Per-lane **browser**
+   isolation does NOT protect shared **server-side object** state.
+   **Mechanism (corrected — get this right, the loose version is misleading):** panel visibility/height is stored
+   **on the object and committed by save** — it is NOT a per-user global preference. Proven by scenario-53: without
+   ever saving the source, the same user (mstr1) simultaneously saw the *copy* at Objects ON/Editor OFF while the
+   *source* reopened all-6-OFF; an independent browser session (separate profile/localStorage) also showed the
+   stored arrangement, ruling out client-side storage. So the residue earlier lanes saw came from a sibling's
+   **save of that same object**, not from a user-level preference bleeding across objects. (Untested: whether the
+   stored layout is per-object-per-user or per-object-all-users — that needs a second user.) This matters: the
+   object-scoped reading means the panel-persistence PASSes are real signal, whereas the "per-user global" reading
+   would make them trivially true for the wrong reason.
+   **Fix candidates:** batch by fixture-disjointness (never put two mutating scenarios on the same object in one
+   batch), or serialize scenarios that write a shared object, or give each lane a distinct user.
    Until then: inspect each batch for shared mutating fixtures and dispatch those serially.
 
-2. **Library 26.08 `File → Save` is a TWO-click commit — missing the 2nd click silently saves NOTHING.**
+2. **Library 26.08 in-place `File → Save` is a TWO-click commit — missing the 2nd click silently saves NOTHING.**
    `File → Save` (`.mstrd-MenuItem.mnu-dSave`) interposes a **"User Comments" dialog** whose commit button is
    `.mstrmojo-Button.okBtn`. It is an mstrmojo widget, so `querySelectorAll('button')` filtered on text returns `[]`
    and agents don't find it. If not committed: **zero network requests, no error, no alert, no Save-As dialog** —
@@ -102,6 +110,12 @@ debugging time and both produced FALSE product-defect reports that had to be ret
    `.mstrmojo-Button.okBtn` if the dialog is present → **assert `POST /api/model/reports/<id>/instances/save => 201`
    actually fired** → only then reopen and verify. An empty network log means the save never happened; never report
    that as a product defect.
+   **Scope it precisely — the rule is in-place Save ONLY.** `File → Save As...` is a **ONE-click** commit: its Save
+   Report dialog embeds User Comments inline and has **no** `.mstrmojo-Button.okBtn` step. A lane that mechanically
+   applies the two-click recipe to Save As will hunt for a dialog that never appears and may falsely report a save
+   failure. (Confirmed independently by scenarios 11, 13 and 53.) Also: the toolbar `span.save-btn` on an
+   already-saved report is defective — it reopens Save-As with a stale "New Report" name and the folder reset to
+   root; always use the File menu for in-place save.
 
 3. **Corollary — always assert the starting baseline, never assume defaults.** Because layout persists server-side
    per user, a report does NOT open at documented defaults; it opens at whatever the last run left. A lane that assumed
@@ -138,6 +152,7 @@ debugging time and both produced FALSE product-defect reports that had to be ret
    prompted" — a false FAIL. Nodes measure `offsetHeight=0` / rect 0x0 and `dlg.innerText` omits the block, so any
    read needs a visibility gate. `aria-checked` is a valid **input** oracle on the live dialog, but unsafe as an
    **outcome** oracle.
+
 ## BCIN-8337 run (2026-07-16/17) — durable facts for review
 
 - **qa-browser-test Stage-6 template bug (FIXED this run).** `scenarioRunner.mjs` emitted
@@ -203,3 +218,168 @@ debugging time and both produced FALSE product-defect reports that had to be ret
 - **`colContextSelect` is not a DOM class** in the 26.07 Advanced Sort editor. Detect the
   Columns tab via the toggle's `active` class plus `#hrl-sort-checkbox`
   ("Sort metrics hierarchically").
+
+## BCIN-8337 Stage-6 batch 2026-07-17 — false-pass mechanism + fixture ceilings (for review)
+
+- **`playwright-cli` has NO `navigate` verb — it is `goto`.** The wrong verb exits 1 and leaves the page on the
+  PREVIOUS object. Piped (`| tail`, `>/dev/null`), that failure is swallowed and the unit silently keeps testing
+  whatever residue the lane was parked on. **This produced a real FALSE PASS this run:**
+  `scenario-12--Library-Dashboard-ModernGridViz--authoring` recorded `pass` after testing the *report*
+  `RPT_ColMetricAllDataTypes` (`5C43B345…`) left open as lane residue, while claiming it was "a distinct dashboard".
+  Same class as the known `rightclick` trap (correct form: `click <target> right`) but with a worse blast radius —
+  that one fabricates a false `UI_CONTROL_ABSENT`; this one fabricates false COVERAGE. Re-run on the correct object
+  (`BFC91D3B…`) at generation 2 returned the true verdict, `blocked` / `DEPENDENCY_BLOCKED`.
+  **Guard: re-read `location.href` after every navigation before asserting anything.**
+
+- **The date/time metric family is constant BY CONSTRUCTION and can never be repaired.** `BCIN8337_Date`/`_DateTime`
+  read `7/17/26` and `_Time` read `2:26` — they resolve to the **report-execution wall clock, not the data**
+  (proven: `Time` read `2:26` at a 02:26 UTC run vs `17:27` at a 17:27 run the previous day; Date tracked the day).
+  A constant column makes sort order undemonstrable → evidenced `blocked`, never a defect, and **re-running or
+  re-repairing the fixture cannot help**. Unblocking needs a date/time FACT that varies by Category, which Tutorial
+  lacks (Tutorial's own `Ship Date` is likewise constant).
+
+- **One structural gap blocks all five dashboard data-type units (09/10/11/12/13), not five independent problems.**
+  The manifest binds one fixture per `(dimension, value)` **regardless of surface**, so every
+  `metric-data-type-columns` dashboard unit inherits the report-only fixture `RPT_ColMetricAllDataTypes`
+  (`objects_to_create.json`: `object_type: "report"`). The only dashboard fixture,
+  `Dashboard-Dossier modern-grid viz`, has `covers_iterates: []`. The dashboard dataset carries only
+  `Category/Month/Region/Year` + `Avg (Region)/Cost2/Profit1/Row Count` — all numeric. Verdict for all five is
+  `DEPENDENCY_BLOCKED`, **not** `UI_CONTROL_ABSENT` (Advanced Sort positive-controls PRESENT on every one).
+
+- **A degenerate oracle hides behind an already-sorted baseline.** The fixture's baseline row order is already
+  alphabetical, so an ascending-only Text/HTML test is a visual no-op — a correct sort and a dead pipeline are
+  byte-identical. **Sort DESCENDING first** (the discriminating direction), then ascending as a real transition off
+  the reversed state. Also: `BCIN8337_HTML` is order-isomorphic to `Category`, so row order alone cannot separate
+  "keyed on HTML" from "keyed on Category" — read the committed key off the Advanced Sort modal's readonly
+  `input.value` (`aria-sort` stays `none` and is never the signal).
+
+- **Advanced Sort selectors (26.07/26.08):** modal is `.mstrmojo-AdvancedSortEditorReact` — generic
+  `[class*=Dialog]` / `[id^=mojo]` probes return `[]` even while it is open. Its `Sort by`/`Criteria`/`Direction`
+  dropdowns render in a **body-level portal `.mstr-rc-base-dropdown` OUTSIDE the modal subtree**; options exist only
+  after clicking the readonly `input[aria-haspopup=listbox]`. Scoping to `.mstr-multiselect-container [role=option]`
+  silently returns the left REPORT OBJECTS panel — a decoy that yields a plausible-but-wrong option list. The
+  Columns-tab "Sort by" enumeration is the cheap authoritative oracle for `DEPENDENCY_BLOCKED` vs `UI_CONTROL_ABSENT`.
+  Anchor right-clicks on `.ag-header-cell[col-id=…]` (unique page-wide); `.ag-root[0]` is the ALL OBJECTS panel, so
+  unscoped `.ag-cell` queries over-count.
+
+- **Fixture repair DID land for Text/HTML:** `BCIN8337_Text` now varies (`Cat_Books`/`Cat_Electronics`/`Cat_Movies`/
+  `Cat_Music`) and `BCIN8337_HTML` varies (`<b>Books</b>`…). Both sort correctly asc+desc on Library-Report → real
+  passes. The HTML render flag being disabled does NOT block the check: it makes the key a literal markup string,
+  still fully sortable.
+
+## strategy-object-inventory reuse — fixture-mapping hazards (from BCIN-8324 run, 2026-07-17)
+
+The operator asked to maximize reuse of existing objects, and inventory-backed reuse DID pay off (12 of 34 fixtures
+reused, saving ~12 object builds). But three inventory data-quality gaps silently produced wrong fixtures, and the
+qa-dep-classifier has no way to catch them because it only sees the inventory JSON, never the live object. Two were
+caught only because scenario executors verified their fixture before trusting it.
+
+1. **`object_type` can be WRONG — a capability tag is not a type.** The classifier mapped `RPT_Cube`
+   ("a report sourced from an intelligent cube") to **`testcube`** because the inventory listed it as
+   `object_type: "report"` with `capabilities: ["cube"]`. It is actually an **Intelligent Cube**, not a
+   cube-sourced report, and cannot be opened in ANY mode (`/edit` stripped, spins forever with 0 grid cells,
+   console `TypeError: Cannot read properties of undefined (reading 'units')` at `getVIPanelKeyFromUnits`).
+   The capability tag describes what the object is ABOUT, not what it IS. Remapped to the genuine cube-sourced
+   report `cube - 4` (`C4491E770B48C3C80672729985EB0CAA`).
+2. **`project` may be null, and Save As is PROJECT-SCOPED.** `daniel sql` is recorded `project: null,
+   folder_path: null` and was reused anyway; it actually lives in project **"ab"**, not "MicroStrategy Tutorial".
+   Consequence: a Save As from it CANNOT reach the run's `/Shared Reports/BCIN-8324/` folder
+   (`GET /api/objects/<tutorialFolderId>?type=8` with the source project → 404 ERR004), and the dialog has no
+   create-folder control. The inventory's top-level `env.project: "MicroStrategy Tutorial"` is misleading — it is
+   NOT true of every row. Any run reusing a non-Tutorial fixture hits this.
+3. **`folder_path: null` rows are unlocatable by path** (`daniel sql`, `Python query, year & cost`) — lanes must
+   fall back to Global-Search-by-name + object-id confirmation.
+
+**The discriminating oracles (use these, in this order):**
+- **BEST — `GET /api/model/reports/<id>` returns `sourceType`**: `custom_sql_free_form` proved `daniel sql` is
+  genuinely Freeform SQL; also carries `subType: "report_grid"`. Definitive, cheap, no browser needed.
+- **Global Search Reports-vs-Data tab split**: a real report appears under **Reports** WITH an href; a cube appears
+  under **Data**, often with no href at all (`testcube` → `All(2)/Reports(0)/Data(1)`).
+- **NOT an oracle:** `GET /api/objects/<id>?type=3 => 200` — MSTR cubes are object type 3 TOO, so this returns 200
+  for both and looks like proof of report-ness. This is the trap that let the bad mapping through.
+
+**Recommended fixes:** (a) have `strategy-object-inventory scan` record `sourceType`/true subtype and a per-object
+`project`, and stop inferring `object_type: report` for cubes; (b) have the classifier refuse to reuse a row whose
+`project` is null or differs from the run's project; (c) tell scenario executors to verify a reused fixture opens
+before trusting it — cheap, and it caught both errors here.
+
+## qa-browser-test parseTestProgress bug — the LAST scenario's Skipped status is silently lost (BCIN-8324, 2026-07-17)
+
+**Symptom:** the pipeline re-emitted `scenario-69` for browser execution on every `--resume`, even though the planner had
+marked it `**Status:** ⏭️ Skipped`. Its identically-marked siblings `scenario-67`/`scenario-68` were correctly excluded.
+Byte-identical Status lines (both `U+23ED U+FE0F`), so it is not an encoding issue.
+
+**Root cause (two interacting facts in `skills/qa-browser-test/scripts/lib/parseTestProgress.mjs`, v1 branch):**
+1. A scenario block terminates ONLY on the next `### scenario-\d+ — ...` header (`HEADER_RE`) or the next
+   `<!-- sid: scenario-N -->` comment. Nothing else closes it — so the LAST scenario's block runs to **EOF**.
+2. In the section loop, `flush()` does `sectionMap[currentSection] = ...`, which **overwrites** on each occurrence —
+   so the **last** `**Status:**` in the block wins, not the first.
+
+`test_progress.md` appends a per-scenario results log AFTER the last scenario (`### Test N: ...` headings plus
+plain-text `**Status:** PASS` / `**Status:** FAIL` lines, and `| n | ... | Done | PASS |` table rows). Those `### Test N:`
+headings do NOT match `HEADER_RE`, so they never terminate the block. Measured on this run: scenario-69's block absorbed
+**518** `**Status:**` lines; the last was a glyph-less `**Status:** PASS`, which matches no entry in `STATUS_GLYPHS`, so
+`parseStatusLine` fell through to its `return 'pending'` default. Hence Skipped → pending → dispatched.
+
+**Why it matters:** the last planned scenario is silently *executed* against the product despite being deliberately
+out-of-scope. Here it was harmless (a documentation-only note), but the same path would dispatch any last-position
+scenario the planner meant to skip. It is also invisible: `notes`, `steps` and `expected` all parse CORRECTLY for that
+scenario — only `status` is wrong — so nothing looks broken.
+
+**Fix candidates (in the skill):** (a) terminate a scenario block at the next heading of ANY level (`^#{2,3}\s`), not
+just a scenario-id header — the appended log starts with `## Manual Execution`, which would close it cleanly; and/or
+(b) prefer the FIRST glyph-bearing `**Status:**` in a block over the last; and/or (c) have `parseStatusLine` return
+`null`/`unknown` instead of silently defaulting to `'pending'` when no glyph matches, so a mis-scoped block fails loudly
+rather than turning into a dispatch.
+
+**Related smell worth a look:** appending a second, differently-formatted results log ("### Test N:" + `**Status:** PASS`)
+into the same file that is the machine-read contract is what created the collision. Consider writing that log to a
+separate artifact, or emitting it ABOVE the scenario blocks.
+
+**Also relevant to any orchestrator:** a scenario `result.json` accepts ONLY `pass`/`fail`/`blocked`
+(`SCENARIO_STATUSES` in `atomicUnitCommit.mjs`) — `skipped` is rejected with `RESULT_INVALID: missing required status`.
+Skips are expressed via the `test_progress.md` Status line and by having NO result.json (that is how 67/68 work). So a
+skipped-but-mis-parsed scenario cannot be resolved by writing a `skipped` result; it must be fixed at the parse, or the
+scenario has to be given a real pass/fail/blocked verdict.
+
+## strategy-object-inventory `sync-run` writes CORRUPT rows — do not use it until fixed (BCIN-8324, 2026-07-17)
+
+**Do not run `strategy-object-inventory sync-run <runDir>` on a qa-browser-test run dir until this is fixed.** I ran it to
+backfill BCIN-8324's fixtures (the Stage-5 `inventorySyncHook` had silently no-opped — zero of the run's objects reached the
+inventory despite `QA_OBJECT_INVENTORY_SYNC=1`). It reported `synced 29 created object(s)` and wrote **29 unusable rows**.
+I reverted all of them; the inventory is byte-identical to HEAD again.
+
+**What it produced (all 29 wrong, 0 usable):**
+1. **`object_id` holds a human-readable breadcrumb, not a GUID.** Every row: `object_id: "MicroStrategy Tutorial > Shared
+   Reports > BCIN-8324 > RPT_AttributeElementPrompt"`, `"MicroStrategy Tutorial > None > daniel sql"` (note the literal
+   `None`). **0 of 29** matched `^[0-9A-F]{32}$`. The real GUIDs were sitting in `objects_to_create.json` (e.g.
+   `RPT_MultiPanelLayout` = `A0051D512349106E5DCA568FB8DD6C94`) and in each `objects/<name>/result.json`.
+2. **It records the PLAN ALIAS as the object name.** It wrote `RPT_Cube`, `RPT_MDX`, `RPT_FreeformSQL`, `RPT_NormalExecuted`
+   — names that **do not exist** in the environment. Those fixtures were *reused* existing objects (`cube - 4`, `mdxReport`,
+   `daniel sql`, `QA-BCDA8653-Category-Revenue`). It appears to key off `name` + `created: true` without checking
+   `reused_from_object_name`, so every reused fixture becomes a phantom object.
+3. **Wrong folder.** Every row got `folder_path: "/Shared Reports/BCIN-8324/"`, including reused objects that live in
+   `Shared Reports/02_Users/xuyin`, `Shared Reports/BCDA-8653`, `Shared Reports/BCED-4945`, or (for `daniel sql`) another
+   project entirely.
+4. **It injects non-objects.** It created `object_type: "environment"` and `object_type: "user"` rows
+   (`ENV_LibraryAuthoring2608`, `USR_Author`) with a URL / `"MicroStrategy Tutorial > user: mstr1"` as the `object_id`.
+   These are plan fixture *slots*, not reusable objects.
+5. **It bumps `last_scanned_at`** even though no scan ran — making a stale inventory look freshly verified.
+6. It also used a **stale mapping**: `RPT_Cube` → `testcube`, even though `objects_to_create.json` had already been
+   corrected to `cube - 4` — so it read a field other than the live mapping.
+
+**Why this is worse than not syncing at all:** these rows feed `inventoryQuery`/`inventorySeedBlock` into the Stage-2
+`qa-dep-classifier` on the NEXT run. A future run would be offered `RPT_Cube` as a "reusable existing object", with a
+breadcrumb where the id belongs and a folder it isn't in — the exact mis-mapping class that already cost this run a
+blocked scenario and a re-run (see the fixture-mapping hazards entry above). Silent corruption of a shared, committed,
+cross-run artifact is a high-severity bug.
+
+**Also note the two related gaps:** (a) the Stage-5 `inventorySyncHook` no-opped for all 22 created objects with no error
+(it is documented "non-fatal best-effort", so failure is invisible) — that no-op is what tempted the backfill; (b) the
+inventory is a **committed file shared across concurrent runs** — a BCIN-8337 run was writing to it during this session, so
+any repair must be surgical, never `git checkout`. A run-scoped staging file plus an explicit merge would be safer.
+
+**Fix suggestions:** take the GUID from `objects/<name>/result.json` / `objects_to_create.json.object_id`; skip entries with
+`reused_from_object_name` (they're already inventoried under their real name) or record them under the REAL name+folder;
+never record `environment`/`user` fixture slots; don't touch `last_scanned_at` unless a scan ran; and validate
+`object_id` against `^[0-9A-F]{32}$` before writing (a one-line guard would have caught all 29).

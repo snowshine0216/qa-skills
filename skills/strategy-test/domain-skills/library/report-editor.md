@@ -73,6 +73,80 @@ Evidence: Library 26.08 report editor at 1680x1050. The only ns-resize (vertical
 ```
 
 Evidence: Library 26.08 (11.6.0800) report editor, RPT_MultiPanelLayout at 1680x1050, isolated single-lane run. With a CONFIRMED save (POST /api/model/reports/<id>/instances/save => 201 asserted after committing the User Comments .mstrmojo-Button.okBtn), and a hard reload proving JS teardown (planted window.__qaMarker09 died while values survived): panel VISIBILITY (View > Editor Panel isOn false) persisted, REPORT OBJECTS HEIGHT (.reportObjectsContainer 390px -> 510px) persisted EXACTLY, but panel WIDTH/POSITION (.mstr-rc-resizable-panels-divider[0], Objects 245 -> 330 then -> 420) reverted to the 245 default on BOTH trials. Panel width is the ONLY one of the three axes that does not persist.
+## Read the report filter WITHOUT the TDZ-crash risk: toggle View > Editor Panel OFF and the FILTER tab auto-activates in the same pane - no FILTER-tab click needed.
+
+```text
+playwright-cli click '.mstrd-DropDown .menu-item-name >> text="View"'
+playwright-cli click '.mstrd-MenuItem.mnu-editPanel'   # OFF = safe direction
+playwright-cli --raw eval '() => {const fp=[...document.querySelectorAll(".ant-tabs-tabpane-active")].filter(e=>e.offsetHeight>0)[0]; return fp?fp.innerText.replace(/\n+/g,"|"):null;}'
+```
+
+Evidence: scenario-63, Library 26.08 (11.6.0800.00662), RPT_LegacyDefinition. The documented React TDZ crash (Cannot access 'Y3' before initialization) reproduces via the FILTER tab and destroys unsaved editor work. Discovered that toggling View > Editor Panel OFF (.mstrd-MenuItem.mnu-editPanel, a SAFE toggle direction) makes the editor auto-activate the FILTER tab in the same pane with zero clicks on the tab itself: the full report filter rendered ('Report Filter|View Filter|Add filters to limit the data at source.|Report Filters| Fixed year selection...|AND| Category|Electronics|AND| Region|Northeast|Mid-Atlantic|Southeast|Report Limits'), no crash, .mstrmojo-AgXtab still alive. Read it off the active tabpane. Re-enabling the Editor Panel afterwards also did NOT crash (only Filter/Themes/Format re-enable is the TDZ trigger) and restored all 7 placement chips.
+## File>Save in the Library report editor is a TWO-CLICK commit: the 'User Comments' dialog must be committed via .mstrmojo-Button.okBtn or the save silently never fires (empty network log, no error) - a classic false-FAIL generator for persistence tests.
+
+```text
+playwright-cli network --clear; playwright-cli click 'div.menu-item-name:text-is("File")'; playwright-cli click '.mstrd-MenuItem.mnu-dSave'; playwright-cli click '.mstrmojo-Button.okBtn'; playwright-cli network | grep 'instances/save'  # MUST show [POST] .../instances/save => [201]. NOTE: querySelectorAll('button') filtered on text returns [] - okBtn is an mstrmojo widget, not a native <button>.
+```
+
+Any persistence/save scenario that omits the okBtn click measures UNSAVED state and reports a fabricated product defect. Always assert the POST .../instances/save => 201 fired BEFORE running any persistence check; an empty network log means the save did not happen, not that the product failed.
+
+Evidence: Library 26.08 report editor, RPT_MultiPanelLayout. File menu -> .mstrd-MenuItem.mnu-dSave opens a 'User Comments' dialog (.mstrmojo-UserCommentDialog, title .mstrmojo-Editor-title='User Comments'). Until its .mstrmojo-Button.okBtn (label 'Save') is clicked, ZERO network requests fire: 'playwright-cli network --clear' before save then 'playwright-cli network' after returns an EMPTY log with no error and no alert.
+
+## The File menubar dropdown closes via visibility:hidden (not display:none), so .mnu-saveAs keeps a non-zero offsetHeight and a valid getBoundingClientRect() while the menu is CLOSED — offsetHeight>0 is a false-positive open-check that makes Save As clicks silently no-op.
+
+```text
+# Gate the Save As click on REAL visibility + a hit-test, not offsetHeight:
+playwright-cli click 'div.menu-item-name:text-is("File")'
+sleep 3
+playwright-cli --raw eval '() => { const sa=document.querySelector(".mnu-saveAs"); const r=sa.getBoundingClientRect(); const cx=Math.round(r.left+r.width/2), cy=Math.round(r.top+r.height/2); const at=document.elementFromPoint(cx,cy); return {cx, cy, vis:getComputedStyle(sa).visibility, hit: at? sa.contains(at):false}; }'
+# proceed with mousemove/mousedown/mouseup ONLY when vis==="visible" && hit===true
+```
+
+Prior lore blamed 'off-centre clicks register hover and silently no-op' and 'the menu closes between bash calls'. The real mechanism is visibility:hidden retaining layout: agents probe offsetHeight>0, conclude the menu is open, click a stale rect, and burn retries. The visibility+elementFromPoint gate is a deterministic open-check for every File-menu operation (Save, Save As, Export).
+
+Evidence: scenario-56 (BCIN-8324), Library 11.6.0800.00662 report editor. Two Save As clicks silently no-opped at the exact live rect centre of .mnu-saveAs. The getComputedStyle chain showed .mnu-saveAs itself, .mstrd-DropDown-children and .mstrd-DropDown-content all had visibility:hidden while offsetHeight stayed non-zero.
+
+## The report editor's drill save-prompt mounts div.mstrmojo-Editor-curtain (z-index 99998) which silently swallows grid right-clicks while playwright-cli still reports success; hit-test with elementFromPoint before trusting any post-modal grid interaction.
+
+```text
+// oracle - run BEFORE any grid right-click:
+const cell=document.querySelector('.ag-cell[col-id="customerAge0"]'); const r=cell.getBoundingClientRect();
+document.elementFromPoint(r.x+r.width/2, r.y+r.height/2) === cell   // false => a curtain is up
+// enumerate curtains: [...document.querySelectorAll('[class*=curtain],[class*=Curtain]')].filter(e=>e.offsetHeight>0)
+// dismiss by real mouse at the button rect centre (NOT :text-is(), which does not match .mstrmojo-Button):
+// playwright-cli mousemove <cx> <cy>; playwright-cli mousedown; playwright-cli mouseup
+```
+
+Without the hit-test an agent chases a phantom 'right-click stopped working' / 'drill silently no-ops' for several recovery attempts, because every playwright-cli call keeps returning success.
+
+Evidence: Scenario-59, Library 26.08 report editor. After clicking a Drill target, the blocking 'Do you want to save your report?' modal mounts a FULL-VIEWPORT div.mstrmojo-Editor-curtain (z-index 99998). While it is up, `playwright-cli click '.ag-cell[col-id=...]' right` RETURNS SUCCESS and a snapshot is emitted, but no context menu opens - the curtain swallowed the event.
+
+## Escape closes an mstrmojo menubar menu visually but leaves its transparent .mstrd-DossierViewCurtain backdrop mounted, which silently swallows all subsequent grid clicks; dismiss the curtain by clicking it, not by pressing Escape.
+
+```text
+playwright-cli click '.mstrd-DossierViewCurtain'   # NOT: playwright-cli press Escape
+# verify the canvas is really clickable before asserting a click failed:
+# document.elementFromPoint(cx,cy) === targetCell  (else a curtain/overlay is intercepting)
+```
+
+A click intercepted by the curtain returns success from playwright-cli and leaves no error, so a tester concludes 'cell selection is broken in the editor' and files a false defect. Any scenario that opens a menubar menu and then interacts with the canvas hits this.
+
+Evidence: Report editor 26.08 (11.6.0800.00662), QA-BCDA8653-Category-Revenue. Opened the View menubar (.menu-item-name:has-text('View')) then pressed Escape. The menu closed VISUALLY but left its backdrop '.mstrd-DossierViewCurtain.mstrd-DossierViewCurtain--transparent' mounted over the whole canvas. Every subsequent 'playwright-cli click .ag-cell' then reported SUCCESS but produced no selection (no ag-cell-focus / ag-cell-range).
+
+## File > Save As... is a ONE-click commit whose dialog embeds User Comments inline -- it does NOT have the separate .mstrmojo-Button.okBtn User-Comments step that File > Save requires
+
+```text
+playwright-cli fill 'input.mstrmojo-SaveAsEditor-nameInput' '<NewName>'
+// commit button (skip the 0x0 phantom Cancel):
+// [...document.querySelectorAll('.mstrmojo-Button')].filter(e=>e.getBoundingClientRect().width>0 && e.textContent.trim()==='Save')
+// => .mstrmojo-Button.mstrmojo-WebButton.hot.okButton
+// assert burst: saveAs => 201, POST /api/library => 204 x2
+```
+
+The two commit paths are asymmetric — do not copy the File > Save recipe onto Save As. `File > Save` needs the second click on the separate User Comments `.mstrmojo-Button.okBtn` (above); `Save As` does not, because its Save Report dialog embeds the User Comments textarea inline. Waiting for an okBtn that never mounts reads as a hung Save As.
+
+Evidence: On RPT_MultiPanelLayout (11.6.0800.00662), File > 'Save As...' opens a SINGLE 'Save Report' mstrmojo dialog that already embeds the User Comments textarea inline, plus Name / Description / Certified Report / Set as Template / 'Save in' folder combo (pre-populated to the source folder BCIN-8324).
+
 ## Core selectors
 
 ```javascript

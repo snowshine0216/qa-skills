@@ -8,9 +8,19 @@
 // fixture's own `covers_iterates[]` advertises the exact same `(dimension, value)`.
 //
 // ADR 0024 decision 3 / plan D3 ("Iteration fixture binding") locks EXACTLY ONE binding
-// per declared member: one fixture legitimately covering MANY different members is fine
-// (many-to-one), but a single member resolved by MORE THAN ONE binding is ambiguous and
-// must fail the contract even when every individual binding is otherwise valid.
+// per declared member PER SURFACE: one fixture legitimately covering MANY different members
+// is fine (many-to-one), but a single member resolved by MORE THAN ONE binding on the same
+// surface is ambiguous and must fail the contract even when every individual binding is
+// otherwise valid.
+//
+// A binding may carry an optional `surface` scoping it to one surface (see manifestBuilder's
+// resolveFixture); a binding without one is the surface-blind fallback. Because resolution is
+// per-surface, completeness is checked per-surface too — a member must resolve a valid fixture
+// on EVERY browser surface that will carry a check for it. The invariant callers rely on is:
+// `ok === true` ⇒ every check buildManifest emits carries a non-null `fixture_name`.
+// A `surface` naming no browser unit of its scenario is `dangling` — inert bindings silently
+// degrade to the surface-blind fixture, which is precisely how a report fixture gets bound to
+// a dashboard unit.
 //
 // Return shape for the Task 3 consumer — `{ ok, missing, dangling }`:
 //   - `missing`  — a declared member with no valid binding at all (completeness).
@@ -21,6 +31,31 @@
 //     naming the member and every conflicting fixture) — this does NOT force the member
 //     into `missing`, since each individual binding may still be independently valid.
 // `ok` is true only when both `missing` and `dangling` are empty.
+
+import { expandMatrix } from '../matrixExpansion.mjs'
+
+// Pure: a binding's surface scope, normalized. Absent/`undefined` and `null` both mean the
+// surface-blind fallback; any other value (including `''`) is a scoped claim. Mirrors
+// manifestBuilder.mjs's `surface ?? null` key normalization.
+function bindingSurfaceOf(binding) {
+  return binding.surface ?? null
+}
+
+// Pure: the surfaces that actually carry checks for a scenario. Only `browser` rows become
+// master/secondary units in manifestBuilder; `manual` rows become `unsupported` units that
+// carry no checks and therefore need no fixture. A scenario with no matrix expands to a
+// single surface-less browser row, which normalizes to `null` — the surface-blind case, so
+// surface-unaware plans behave exactly as before.
+function browserSurfacesOf(scenario) {
+  const surfaces = expandMatrix(scenario)
+    .filter((row) => row.execution === 'browser')
+    .map((row) => row.surface ?? null)
+  return [...new Set(surfaces)]
+}
+
+function buildSurfacesByScenario(parsedPlan) {
+  return new Map((parsedPlan?.scenarios || []).map((scenario) => [scenario.id, browserSurfacesOf(scenario)]))
+}
 
 // Pure: flatten parsedPlan.scenarios[].iterates[].values[] into declared members.
 function collectDeclaredMembers(parsedPlan) {
@@ -77,18 +112,58 @@ function findDangling(bindings, fixtureLookup) {
   })
 }
 
-// Pure: declared members with no valid (existing, advertising) binding.
-function findMissing(declaredMembers, bindings, fixtureLookup) {
+// Pure: the single binding that resolves `member` on `surface` — mirrors manifestBuilder.mjs's
+// resolveFixture precedence exactly (surface-scoped wins, else the surface-blind fallback).
+// `undefined` when nothing resolves.
+function resolveBindingFor(member, surface, bindings) {
+  const matching = bindings.filter((binding) => bindingMatchesMember(binding, member))
+  return matching.find((binding) => bindingSurfaceOf(binding) === surface)
+    ?? matching.find((binding) => bindingSurfaceOf(binding) === null)
+}
+
+// Pure: declared members that fail to resolve a valid fixture on at least ONE of the surfaces
+// that will carry a check for them.
+//
+// This MUST reason per-surface, because resolution does. Checking membership surface-blindly
+// would let a member whose ONLY binding is surface-scoped satisfy the gate while every other
+// surface resolves `fixture_name: null` — and null is not a hard failure downstream
+// (testPlanBuilder renders it as "(none)"), so a REQUIRED check would reach an executor naming
+// no fixture at all. The invariant callers depend on is: `ok === true` ⇒ every check that
+// buildManifest emits carries a fixture. `missing` stays member-level so its shape is unchanged.
+function findMissing(declaredMembers, bindings, fixtureLookup, surfacesByScenario) {
   return declaredMembers.filter((member) => {
-    const matching = bindings.filter((binding) => bindingMatchesMember(binding, member))
-    return !matching.some((binding) => bindingIsValid(binding, fixtureLookup))
+    const surfaces = surfacesByScenario.get(member.source_scenario_id) || [null]
+    return surfaces.some((surface) => {
+      const binding = resolveBindingFor(member, surface, bindings)
+      return binding === undefined || !bindingIsValid(binding, fixtureLookup)
+    })
   })
 }
 
-// Pure: string key identifying the (source_scenario_id, dimension, value) member a
+// Pure: dangling entries for a binding scoped to a surface that no unit of its scenario runs on.
+// Such a binding is inert — it silently degrades to the surface-blind fixture, which is how a
+// REPORT fixture ends up bound to a dashboard unit: exactly the failure `surface` exists to
+// prevent. A typo (or an empty string) must fail loudly rather than quietly do nothing.
+function findUnknownSurfaceBindings(bindings, surfacesByScenario) {
+  return bindings.flatMap((binding) => {
+    const surface = bindingSurfaceOf(binding)
+    if (surface === null) return []
+    const known = surfacesByScenario.get(binding.source_scenario_id)
+    if (known === undefined || known.includes(surface)) return []
+    const knownLabel = known.map((s) => s ?? '(surface-blind)').join(', ')
+    return [{ binding, reason: `binding surface "${surface}" matches no browser execution surface of ${binding.source_scenario_id} — known: ${knownLabel}` }]
+  })
+}
+
+// Pure: string key identifying the (source_scenario_id, dimension, value, surface) member a
 // binding claims to resolve — used only to group bindings, never surfaced directly.
+// `surface` is optional and scopes a binding to one surface (see manifestBuilder.mjs's
+// resolveFixture). It belongs in this key because the "exactly one binding per member"
+// contract is per-surface: a surface-blind binding and a surface-scoped one resolve
+// DIFFERENT units, so they are not ambiguous. Omitting it here would make the very pair
+// that gives a dashboard unit its own fixture fail as a duplicate.
 function memberKeyOf(binding) {
-  return JSON.stringify([binding.source_scenario_id, binding.dimension, binding.value])
+  return JSON.stringify([binding.source_scenario_id, binding.dimension, binding.value, binding.surface ?? null])
 }
 
 // Pure: bindings grouped by the declared member they claim to resolve.
@@ -116,9 +191,14 @@ export function validateFixtureCoverage(parsedPlan, objectsToCreate) {
   const declaredMembers = collectDeclaredMembers(parsedPlan)
   const bindings = objectsToCreate?.iteration_fixture_bindings || []
   const fixtureLookup = buildFixtureLookup(objectsToCreate)
+  const surfacesByScenario = buildSurfacesByScenario(parsedPlan)
 
-  const dangling = [...findDangling(bindings, fixtureLookup), ...findDuplicateBindings(bindings)]
-  const missing = findMissing(declaredMembers, bindings, fixtureLookup)
+  const dangling = [
+    ...findDangling(bindings, fixtureLookup),
+    ...findDuplicateBindings(bindings),
+    ...findUnknownSurfaceBindings(bindings, surfacesByScenario),
+  ]
+  const missing = findMissing(declaredMembers, bindings, fixtureLookup, surfacesByScenario)
 
   return { ok: missing.length === 0 && dangling.length === 0, missing, dangling }
 }

@@ -33,7 +33,11 @@ async function readExpectedCount(runDir) {
   return Array.isArray(task.scenarios) ? task.scenarios.length : 0
 }
 
-const STATUS_LABEL = {
+// Every label here is written into test_progress.md and must round-trip back through
+// parseTestProgress's STATUS_GLYPHS. Exported so a test can pin that agreement:
+// `🚫 Blocked` was written here for a long time while the reader only knew `⛔ Blocked`,
+// so every reconciled blocked scenario read back as 'pending' and was re-dispatched.
+export const STATUS_LABEL = {
   pass: '✅ Pass',
   fail: '❌ Fail',
   blocked: '🚫 Blocked',

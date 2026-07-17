@@ -103,6 +103,26 @@ invent a fixture or defer a value to a human. A pure completeness/referential-in
 validator runs before Stage 3 and hard-fails the run when any declared value is unbound or a
 binding names a fixture that does not exist or does not advertise that exact coverage.
 
+### Optional `surface` — bind per-surface when one fixture cannot serve every surface
+
+**ALWAYS emit the surface-blind binding for every member — it is the fallback every surface relies
+on, and a member left with only surface-scoped bindings is a hard `missing` failure.** On top of
+that, a member MAY carry ADDITIONAL bindings that each set an optional `"surface"` (e.g.
+`"Library-Dashboard-ModernGridViz"`) to override the fallback for that one surface. So: exactly one
+surface-blind binding per member, plus at most one binding per
+`(source_scenario_id, dimension, value, surface)`. Two bindings sharing a member AND a surface are
+still a hard `duplicate_binding` failure.
+
+The `surface` string must **exactly match a surface in that scenario's `Applies to:` matrix** — a
+surface matching no unit is a hard `dangling` failure, because an inert binding silently degrades to
+the surface-blind fixture (which is how a report fixture ends up bound to a dashboard unit).
+
+**A fixture must be usable ON the surface of the unit that binds it — a report is NOT a dataset of
+a dashboard.** A scenario whose matrix spans both a report and a dashboard surface therefore needs
+a dashboard fixture bound with `surface` for its dashboard units, or those units cannot express the
+thing under test and can only ever report `DEPENDENCY_BLOCKED`. Omit `surface` whenever one fixture
+genuinely serves every surface — do not add it reflexively.
+
 ## Audit-and-enrich mode
 
 If your task prompt contains a `## Seed` section with inline JSON, you are in

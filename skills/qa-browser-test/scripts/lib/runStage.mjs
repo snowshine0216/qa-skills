@@ -34,6 +34,7 @@ import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClass
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
 import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, selectUnblockedBatch, filterByIds, selectNextUnblockedScenario } from './scenarioRunner.mjs'
+import { assertRequiredEnv } from './manifestPreflight.mjs'
 import { derivePhase2PromptOpts, planEndOfRunScratchGc } from './phase2Wiring.mjs'
 import { deriveSessionName, laneSessionNames } from './sessionName.mjs'
 import { assignLanes } from './laneScheduler.mjs'
@@ -1342,6 +1343,7 @@ export async function runObjectCreation(state, opts) {
         pending_pages: pendingUnits.map((u) => ({ page_id: u.pageId, label: u.label, chapter: u.chapter, object_ids: u.objects.map((o) => o.id) })),
       }
       const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')
+      assertRequiredEnv(manifest, process.env)
       await writeJson(manifestPath, manifest)
       const { task: t, run: r } = await beginStageWithEvent(task, run, 'object_creation', { runDir: opts.runDir })
       await saveState({ ...state, task: t, run: r })
@@ -1457,6 +1459,7 @@ export async function runObjectCreation(state, opts) {
   }
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')
+  assertRequiredEnv(manifest, process.env)
   await writeJson(manifestPath, manifest)
 
   // Write a standalone-only manifest so usageEstimator can locate standalone prompts
@@ -1917,7 +1920,7 @@ async function runExecution(state, opts) {
       scenario, strategyTestRunDir, invariants: invariantsDoc,
       preflight: run.preflight, capture: run.capture,
     })
-    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, opts.runDir, promptOpts)
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, opts.runDir, { ...promptOpts, generation })
     return { scenario, prompt, promptOpts, generation, laneSession }
   }
 
@@ -1956,6 +1959,10 @@ async function runExecution(state, opts) {
       boundInvariants: promptOpts.boundInvariants.length,
     }))
   }
+  // Fail before writing the manifest: every dispatched unit's prompt references these
+  // credentials, so a missing one costs a lane, a browser and a login attempt per unit
+  // to rediscover inside the subagent — and leaves lanes free to improvise instead.
+  assertRequiredEnv(manifest, process.env)
   await writeJson(manifestPath, manifest)
 
   // One scenario_start event per dispatched scenario (attempt = prior attempts + 1).

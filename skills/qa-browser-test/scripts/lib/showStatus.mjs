@@ -185,7 +185,9 @@ function loadCoverageSummary(runDir, checkResultsById) {
   const reviewWaiver = readJsonSync(join(runDir, 'review_waiver.json'))
   const progressPath = join(runDir, 'test_progress.md')
   const setupSteps = existsSync(progressPath)
-    ? buildSetupStepsCounts(parseTestProgress(readFileSync(progressPath, 'utf8')).scenarios)
+    // Read-only: never dispatches, and is the tool you reach for when a run already
+    // looks wrong — so an unreadable Status degrades here instead of crashing.
+    ? buildSetupStepsCounts(parseTestProgress(readFileSync(progressPath, 'utf8'), { onUnknownStatus: 'degrade' }).scenarios)
     : null
 
   const checkResults = Object.values(checkResultsById || {}).flat()
