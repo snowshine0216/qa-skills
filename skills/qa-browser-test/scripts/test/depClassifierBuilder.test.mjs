@@ -236,7 +236,11 @@ describe('buildDepClassifierPrompt — Stage-2 covers_iterates + iteration_fixtu
 
   it('from-scratch prompt states the one-binding-per-exact-member Rule', () => {
     const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
-    expect(prompt).toMatch(/Iterates:.*member.*MUST appear in exactly one binding/is)
+    // The surface-blind binding is the fallback every surface resolves through, so the rule
+    // insists on it explicitly: a member left with only surface-scoped bindings leaves its
+    // other surfaces unbound, which fixtureCoverage now reports as `missing`.
+    expect(prompt).toMatch(/Iterates:.*member.*MUST appear in exactly one surface-blind binding/is)
+    expect(prompt).toMatch(/ALWAYS emit that one/i)
     expect(prompt).toMatch(/do not invent a fixture or defer a value to a human/i)
   })
 
@@ -250,7 +254,11 @@ describe('buildDepClassifierPrompt — Stage-2 covers_iterates + iteration_fixtu
   it('audit prompt states the same one-binding-per-exact-member Rule', () => {
     const seed = { strategy_objects: [{ name: 'Seeded', object_type: 'report', source: 'seed' }], standalone_files: [], typed_index: {}, seed_metadata: {} }
     const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' }, null, seed)
-    expect(prompt).toMatch(/Iterates:.*member.*MUST appear in exactly one binding/is)
+    // The surface-blind binding is the fallback every surface resolves through, so the rule
+    // insists on it explicitly: a member left with only surface-scoped bindings leaves its
+    // other surfaces unbound, which fixtureCoverage now reports as `missing`.
+    expect(prompt).toMatch(/Iterates:.*member.*MUST appear in exactly one surface-blind binding/is)
+    expect(prompt).toMatch(/ALWAYS emit that one/i)
     expect(prompt).toMatch(/do not invent a fixture or defer a value to a human/i)
   })
 })

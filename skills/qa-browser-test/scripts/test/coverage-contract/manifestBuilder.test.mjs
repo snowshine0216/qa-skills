@@ -201,3 +201,80 @@ describe('buildManifest', () => {
     expect(check.fixture_name).toBe('FixtureX')
   })
 })
+
+// A binding's optional `surface` scopes it to one surface. The same declared member can
+// therefore resolve to a report fixture on Library-Report and a dashboard fixture on
+// Library-Dashboard-ModernGridViz — the surface-blind key alone cannot express this, and
+// without it every dashboard unit inherits a report that is not one of its datasets.
+describe('buildManifest — surface-scoped fixture bindings', () => {
+  const SURFACE_PLAN = {
+    scenarios: [
+      {
+        id: 'scenario-04',
+        title: 'Column-axis metric sort by data type',
+        priority: 'P1',
+        matrix: [
+          { surface: 'Library-Report', mode: 'authoring' },
+          { surface: 'Library-Dashboard-ModernGridViz', mode: 'authoring' },
+        ],
+        iterates: [{ dimension: 'metric-data-type-columns', values: ['Integer'] }],
+      },
+    ],
+  }
+
+  const COVERS = [{ dimension: 'metric-data-type-columns', values: ['Integer'] }]
+
+  function buildWith(bindings) {
+    return buildManifest({
+      parsedPlan: SURFACE_PLAN,
+      objectsToCreate: {
+        standalone_files: [],
+        strategy_objects: [
+          { name: 'RPT_ColMetricAllDataTypes', covers_iterates: COVERS },
+          { name: 'DSH_ColMetricAllDataTypes', covers_iterates: COVERS },
+        ],
+        iteration_fixture_bindings: bindings,
+      },
+      envBuildIdentity: {},
+      policy: {},
+      contractVersion: 2,
+    })
+  }
+
+  const GENERIC = { source_scenario_id: 'scenario-04', dimension: 'metric-data-type-columns', value: 'Integer', fixture_name: 'RPT_ColMetricAllDataTypes' }
+  const DASHBOARD_SCOPED = { source_scenario_id: 'scenario-04', dimension: 'metric-data-type-columns', value: 'Integer', surface: 'Library-Dashboard-ModernGridViz', fixture_name: 'DSH_ColMetricAllDataTypes' }
+
+  const fixtureFor = (manifest, surface) =>
+    manifest.checks.find((c) => c.unit_id.includes(surface)).fixture_name
+
+  it('resolves a unit to the fixture bound for its own surface', () => {
+    const manifest = buildWith([GENERIC, DASHBOARD_SCOPED])
+    expect(fixtureFor(manifest, 'Library-Dashboard-ModernGridViz')).toBe('DSH_ColMetricAllDataTypes')
+  })
+
+  it('leaves a unit on another surface bound to the surface-blind fixture', () => {
+    const manifest = buildWith([GENERIC, DASHBOARD_SCOPED])
+    expect(fixtureFor(manifest, 'Library-Report')).toBe('RPT_ColMetricAllDataTypes')
+  })
+
+  it('still applies a surface-blind binding to every surface when no scoped binding exists', () => {
+    const manifest = buildWith([GENERIC])
+    expect(fixtureFor(manifest, 'Library-Report')).toBe('RPT_ColMetricAllDataTypes')
+    expect(fixtureFor(manifest, 'Library-Dashboard-ModernGridViz')).toBe('RPT_ColMetricAllDataTypes')
+  })
+
+  it('resolves to null for a surface with neither a scoped nor a surface-blind binding', () => {
+    const manifest = buildWith([DASHBOARD_SCOPED])
+    expect(fixtureFor(manifest, 'Library-Report')).toBeNull()
+  })
+
+  it('does not let a surface value collide with an adjacent key field', () => {
+    // Guards the same injectivity property as the space-joiner test above, now that
+    // `surface` is part of the key tuple.
+    const manifest = buildWith([
+      GENERIC,
+      { source_scenario_id: 'scenario-04', dimension: 'metric-data-type-columns', value: 'Integer', surface: 'Library-Report', fixture_name: 'DSH_ColMetricAllDataTypes' },
+    ])
+    expect(fixtureFor(manifest, 'Library-Report')).toBe('DSH_ColMetricAllDataTypes')
+  })
+})

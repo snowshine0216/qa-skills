@@ -15,12 +15,28 @@ import { buildTypedDependencies } from './typedDependencies.mjs'
 // metric value "Big Decimal"), so a naive `${a} ${b} ${c}` join can collide two
 // distinct tuples onto the same string. JSON.stringify of the tuple array is
 // injective over its inputs — no separator character can appear unescaped.
-function fixtureKey(sourceId, dimension, value) {
-  return JSON.stringify([sourceId, dimension, value])
+function fixtureKey(sourceId, dimension, value, surface = null) {
+  return JSON.stringify([sourceId, dimension, value, surface ?? null])
 }
 
 function buildBindingLookup(bindings) {
-  return new Map((bindings || []).map((b) => [fixtureKey(b.source_scenario_id, b.dimension, b.value), b.fixture_name]))
+  return new Map((bindings || []).map((b) => [fixtureKey(b.source_scenario_id, b.dimension, b.value, b.surface), b.fixture_name]))
+}
+
+// A binding's `surface` is optional and scopes it to that surface alone; a binding without
+// one is the fallback for every surface. Scoped wins over unscoped, so one declared member
+// can resolve to a dashboard fixture on a dashboard unit while the report unit for the same
+// member keeps its report fixture. Without this the key is surface-blind and the two units
+// fight over a single entry — whichever binding is declared last silently wins for both.
+// Presence is tested with `has`, not a truthiness/nullish check on the value: an explicit
+// scoped binding must be honoured even if its `fixture_name` is null, rather than silently
+// falling through to the surface-blind entry. `??` on the value would diverge from
+// fixtureGroups.fixtureForUnit, which finds the binding OBJECT and returns its (null) name —
+// and only gate ordering would be hiding the disagreement.
+function resolveFixture(bindingLookup, sourceId, dimension, value, surface) {
+  const scopedKey = fixtureKey(sourceId, dimension, value, surface)
+  if (bindingLookup.has(scopedKey)) return bindingLookup.get(scopedKey) ?? null
+  return bindingLookup.get(fixtureKey(sourceId, dimension, value, null)) ?? null
 }
 
 // Pure: exact-membership dedup of a scenario's declared (dimension, value) members,
@@ -65,7 +81,7 @@ function buildMasterChecks(scenario, masterUnits, members, bindingLookup, contra
       unit_id: unit.id,
       dimension: member.dimension,
       value: member.value,
-      fixture_name: bindingLookup.get(fixtureKey(scenario.id, member.dimension, member.value)) ?? null,
+      fixture_name: resolveFixture(bindingLookup, scenario.id, member.dimension, member.value, unit.surface),
       coverage_depth: 'master',
       status_kind: 'required',
     })))
@@ -105,7 +121,7 @@ function deriveSecondaryChecks(candidates, fixtureGroups, bindingLookup) {
     unit_id: candidate.unitId,
     dimension: candidate.dimension,
     value: candidate.value,
-    fixture_name: bindingLookup.get(fixtureKey(candidate.sourceScenarioId, candidate.dimension, candidate.value)) ?? null,
+    fixture_name: resolveFixture(bindingLookup, candidate.sourceScenarioId, candidate.dimension, candidate.value, candidate.surface),
     coverage_depth: 'secondary',
     status_kind: statusLookup.get(candidate.checkId) || 'conditional',
   }))

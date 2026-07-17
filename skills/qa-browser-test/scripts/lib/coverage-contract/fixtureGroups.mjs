@@ -12,13 +12,18 @@
 // `bindings` is the raw Stage-2 `iteration_fixture_bindings[]` array (snake_case,
 // exactly as read from objects_to_create.json / consumed by fixtureCoverage.mjs).
 
+// Resolution must mirror manifestBuilder.mjs's resolveFixture exactly — a binding scoped
+// to this unit's `surface` wins over a surface-blind one. If the two disagreed, a unit's
+// group would key on a different fixture than its own check carries.
 function fixtureForUnit(unit, bindings) {
   if (unit.dimension == null || unit.value == null) return null
-  const match = bindings.find((binding) =>
+  const matches = bindings.filter((binding) =>
     binding.source_scenario_id === unit.sourceScenarioId
     && binding.dimension === unit.dimension
     && binding.value === unit.value)
-  return match ? match.fixture_name : null
+  const resolved = matches.find((binding) => binding.surface === unit.surface)
+    ?? matches.find((binding) => binding.surface == null)
+  return resolved ? resolved.fixture_name : null
 }
 
 // P1 < P2 < P3 ...; an unparseable/missing priority sorts last (defensive, never crashes).

@@ -119,6 +119,41 @@ pc('click', save_btn[0]); time.sleep(3)                               # title ch
 - Accessibility label is `Save As` (no `...`) — `Save As\.\.\.` will not match.
 - The "Save in:" row shows the last-used folder (persists across dashboards in a session) — confirm it before clicking Save. Recent folders appear as direct clickable options in the dropdown.
 
+### Menubar items are `a.item.<action>` — NOT `div`, NOT `mnu--*`
+
+```text
+div.item.mb.file  →  a.item.saveAs        // menubar entries are <a> inside .mstrmojo-ui-Menu-item-container
+```
+
+Editor **menubar** entries are `<a>` elements carrying `item <action>` classes, and they do **not** use the
+`mnu--*` classes that **grid context menus** use. A `div.item.saveAs` selector, or an `a[class*=mnu--]` scan,
+matches nothing and reads as a **false "Save As absent"**. Full File menu: `newVI`, `save`, `saveAs`,
+`rename`, `certify`, `setAsTemplate`, properties, `close`.
+
+```bash
+playwright-cli click 'div.item.mb.file'   # open File menu
+playwright-cli click 'a.item.saveAs'      # act on the ANCHOR
+playwright-cli --raw eval '() => document.querySelector(".mstrmojo-SaveAsEditor-nameInput").value'
+```
+
+**Save As does not append "copy".** For an **already-saved** dashboard the proposed name defaults to the
+**source's own name, byte-identical** — so Save As silently creates a same-named sibling unless you supply an
+explicit new name. (A never-saved dashboard defaults to `New Dashboard`, per the recipe above.) Always `fill`
+the name and re-assert it before committing.
+
+**An invisible curtain can block a plainly-visible button.** A hidden (`offsetHeight === 0`)
+`.mstrmojo-Editor-wrapper` — e.g. the latent *Create Folder* editor inside `.mstrmojo-SaveAsEditor` — still
+keeps a `.mstrmojo-Editor-curtain` that intercepts pointer events, so Playwright times out clicking a Cancel
+button that is clearly on screen. Navigating away discards the dialog without saving. Do **not** force-click
+near the Save button to escape a curtain-blocked dialog. The curtain doubles as a reliable modal-open
+detector: `document.elementFromPoint(x, y)` returns `mstrmojo-Editor-curtain` while a modal is up, which also
+explains silent no-ops on the Objects panel.
+
+Evidence: BCIN-8337 recon on `Advanced Sort Test Dashboard` (`C6905BA4FA4929EC00121BBC1BBB8632`), Library
+26.07 / MicroStrategy Tutorial. File menu enumerated as `a.item.*`; `.mstrmojo-SaveAsEditor` proposed name
+read back byte-identical to the source title; Cancel click timed out against an `offsetHeight:0`
+wrapper's curtain.
+
 ## Prompt panel on first run after Save As
 
 > Cross-surface rule (Save As preserves prompt configuration; the dashboard re-presents the prompt panel on first run): [`../../_shared/prompt-on-first-run.md`](../../_shared/prompt-on-first-run.md).
