@@ -1,64 +1,84 @@
 # UX Evidence Pre-flight
 
-> **Verified 2026-07-10** against the live URL
-> `figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3` (a BCIN-class
-> design deep link). The **Phase-0.5 predicates** section below is the source of truth for
-> the preflight gate specced in
-> `docs/superpowers/specs/2026-07-10-qa-plan-orchestrator-structural-coverage-design.md` §1.
-> The **agent-time capture flow** further down is the pre-spec behavior; the
-> `BROWSER_CAPTURE_UNAVAILABLE`-and-continue path it documents is **removed** by §1 (no
-> silent degrade), so treat it as historical once the phase-0.5 gate lands.
+> **Access model: ADR 0026** — the orchestrator never launches or attaches to a
+> debug-port browser of its own. It reuses the operator's already-authenticated Chrome
+> through the `claude-in-chrome` MCP, or opens a browser and asks the operator to log in.
+> The login-wall markers below were **verified 2026-07-10** against the live URL
+> `figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3` (a BCIN-class design
+> deep link) and are transport-independent, so they survive that change unaltered.
 
 ## Phase-0.5 preflight gate (reuse-first)
 
 Runs before the Phase 1 figma step, **only when `--figma-url` is present** — no link → no
 gate, no halt, no provisional state. Access is tiered (reuse an authenticated browser
 first); the authentication check is shared by both tiers. Only when a link **was** supplied
-and neither tier reaches an authenticated page → `HALT_UX_PREFLIGHT`, non-zero exit,
+and neither tier reaches an authenticated page → `HALT_UX_PREFLIGHT`, exit 3,
 tier-appropriate remediation (or `--allow-provisional-ux`).
+
+### The probe is an agent, not a script
+
+Phase 0.5 is a deterministic script step, and the chrome MCP is an agent-side tool — a
+script cannot call it. So `uxAccessProbe.mjs` **dispatches a probe subagent**
+(`buildUxAccessProbePrompt`) and reads back a marker JSON at
+`<runDir>/ux_access_probe_<featureId>.json`. Under `SPAWN_BRIDGE=orchestrator` the dispatch
+is relayed as `SPAWN_MANIFEST` and the decision is taken on the `--resume` pass.
+
+The probe agent reports **raw markers only** — it never decides "authenticated". The pure
+`decidePreflight` (`uxPreflight.mjs`) is the single judge, so the agent cannot talk its way
+past the gate.
+
+Two properties of the artifact are load-bearing:
+
+- **Single-use.** It is archived away the instant it is read, before the decision. Otherwise
+  `runSingleAgent`'s readiness check would re-read it on every later `--resume` and re-halt
+  forever, even after the operator logged in.
+- **Never under `context/`.** `context/` is the evidence scope (every file in it is hashed
+  into the refine evidence manifest, and it is where the `/figma/i` arrival family matches),
+  so the probe lives at the run-dir root instead.
 
 ### Tier 1 — reuse a logged-in Chrome via MCP (preferred, zero-friction)
 
 If the `claude-in-chrome` extension is connected to an already-authenticated Chrome, drive
-it directly and skip the CDP/9222 dance entirely:
-`list_connected_browsers` → `select_browser` / `switch_browser` → `navigate <figma-url>` →
-authentication check (below). Verified 2026-07-10: the target URL stayed on `/design/…`
-with a live `<canvas>` and no login-wall markers. This is the common case — the operator's
-everyday Chrome is usually already signed into Figma — so try it first.
+it directly: `list_connected_browsers` → `select_browser` / `switch_browser` →
+`navigate <figma-url>` → authentication check (below). Verified 2026-07-10: the target URL
+stayed on `/design/…` with a live `<canvas>` and no login-wall markers. This is the common
+case — the operator's everyday Chrome is usually already signed into Figma — so try it first.
 
-### Tier 2 — CDP attach + prompt-to-login (fallback when no usable MCP)
+> **Known cost.** MCP chrome tools can block for ~300 s when the extension/daemon is absent.
+> The probe prompt therefore calls `list_connected_browsers` **at most once** and falls
+> through to Tier 2 on any error. On a machine with no extension, set `FQPO_UX_TIER=browser`
+> to skip Tier 1 outright.
 
-No connected extension → attach via CDP. Two predicates, then the shared check:
+### Tier 2 — open a browser and log in by hand (fallback)
 
-1. **CDP endpoint answers on 9222.**
-   `curl -s --max-time 2 http://127.0.0.1:9222/json/version` returns a JSON body. Empty or
-   error → CDP not exposed (the running Chrome was not launched with
-   `--remote-debugging-port=9222`; a normal Chrome launch does **not** expose it).
-2. **`--figma-url` navigates without network error.**
-   `playwright-cli attach --cdp=http://127.0.0.1:9222`, then `playwright-cli goto <url>`
-   completes without a navigation / DNS / connection error (`goto` awaits load, so any auth
-   redirect settles before it returns).
-3. **Authentication check.** A freshly launched browser has **no Figma cookies, so the
-   `/email_only` login wall is guaranteed** — expected, not a failure: **log into Figma in
-   that window, then re-run with `--resume`.** On resume the session is authenticated and
-   `goto` stays on `/design/…`. (A prior-resume login passes the check straight through.)
+```bash
+playwright-cli -s=qa-ux open '<figma-url>' --headed --persistent --profile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/ux-browser-profile"
+```
+
+- **`--headed`** — the operator has to be able to type in the window.
+- **`--persistent --profile=…`** — the login must survive into the `--resume` run. The
+  profile lives outside the repo (it holds Figma auth cookies) and is shared across features,
+  so one login serves them all.
+
+A first-time profile has no Figma cookies, so the `/email_only` login wall is **guaranteed** —
+expected, not a failure: **log into Figma in that window, then re-run with `--resume`.** On
+resume a fresh probe reuses the profile, stays on `/design/…`, and passes.
 
 ### Authentication check — negative login-wall markers (both tiers; editable when Figma's UI drifts)
 
-Probe after `goto` via `playwright-cli eval`:
+The probe reports `pathname`, `hasEmailInput`, and the first 400 chars of `bodyText`;
+`evaluateAuthMarkers` scores them:
 
 ```js
 () => {
   const q = (s) => !!document.querySelector(s);
-  const p = location.pathname;
-  const onResource = /^\/(design|file|board|proto|slides)\//.test(p);
-  const loginWall =
-    /\/(login|email_only|logout)/.test(p) ||                       // path bounced off the resource family
-    q('input[type=email]') ||                                      // email-capture field
-    (document.body?.innerText || '').includes('Log in to Figma to continue');
-  return { authenticated: onResource && !loginWall, pathname: p, loginWall };
+  return { pathname: location.pathname, hasEmailInput: q('input[type=email]'), bodyText: (document.body?.innerText || '').slice(0, 400) }
 }
 ```
+
+A page is authenticated iff `pathname` is inside `/(design|file|board|proto|slides)/` **and**
+no wall marker fires (`/(login|email_only|logout)/` in the path, an email input, or the body
+text "Log in to Figma to continue").
 
 Verified two-state evidence:
 
@@ -77,21 +97,44 @@ Verified two-state evidence:
 > no permission on the file) are out of scope — this predicate only separates "logged in"
 > from "login wall".
 
-> Remediation is folded into the tiers above: Tier 1 (MCP) needs no login; Tier 2's
-> guaranteed `/email_only` wall is resolved by the in-window login + `--resume`.
+### An unauthenticated page is never evidence
+
+Reaching a login wall is a **reached page**, reported with real markers — not a failure. The
+halt renderer needs that distinction: "reached but walled" (someone must log in) and "never
+reached" (no browser at all) have different remediations, and collapsing them sends operators
+to the wrong one forever. What is forbidden is *capturing* such a page: never screenshot it,
+never describe it as the design, never report it as authenticated.
+
+## Capture flow (Phase 1, after the gate passes)
+
+Reuse the session the gate verified — the operator's Chrome via MCP, or the `-s=qa-ux`
+playwright-cli session on its persistent profile:
+
+```bash
+playwright-cli -s=qa-ux goto <figma_url>   # navigate to target frame/page
+playwright-cli -s=qa-ux snapshot           # accessibility snapshot (element refs)
+playwright-cli -s=qa-ux screenshot         # full-page screenshot
+```
+
+Repeat `goto` + `snapshot` + `screenshot` for each major Figma frame/flow you can enumerate.
+Embed textual descriptions of each screenshot directly in `figma_metadata_<FEATURE_ID>.md`.
+
+> `playwright-cli` resolves via nvm PATH. If not found, try:
+> `$(nvm which current | xargs dirname)/playwright-cli` (or `nvm exec node -- playwright-cli`).
 
 ---
 
 ## Refine leg (--refine mirrors the phase-0.5 gate)
 
-> ADR-0016: `docs/adr/0016-refine-mirrors-phase-0-5-ux-gate-figma-pending-cleared-on-arrival.md`.
-> Item spec: `docs/2026-07-12-oracle-recall-refine-gate/items/001-spec.md`.
+> ADR-0016: `docs/adr/0016-refine-mirrors-phase-0-5-ux-gate-figma-pending-cleared-on-arrival.md`
+> (its "live CDP probe" fallback is superseded by ADR 0026's tiers; the gate's shape is
+> unchanged). Item spec: `docs/2026-07-12-oracle-recall-refine-gate/items/001-spec.md`.
 
-`--refine` (`skills/qa-plan-orchestrator/scripts/lib/refine.mjs`, `runRefine`) gains its own
+`--refine` (`skills/qa-plan-orchestrator/scripts/lib/refine.mjs`, `runRefine`) has its own
 **step 0.5 UX-evidence gate** (`refineUxGate.mjs`, `runRefineUxGate`) — placed strictly after the
 parse-lint gate (`parseLintBaseline` → `HALT_REFINE_PARSE`, exit 4) and strictly before the
 evidence-hash no-op gate (`isRefineNoop` → `REFINE_NOOP`, exit 0). It reuses the exact phase-0.5
-practice above rather than a bespoke refine-only check: the same `captureFigmaProbe` /
+practice above rather than a bespoke refine-only check: the same `probeUxAccess` /
 `decidePreflight` / `FQPO_ALLOW_PROVISIONAL_UX` escape and the same `HALT_UX_PREFLIGHT` renderer
 (`uxPreflightHalt.mjs`), parameterized to `PHASE: refine`.
 
@@ -115,12 +158,12 @@ emit). Concretely: a new `figma_capture_late_<KEY>.md` dropped into `context/`, 
 `figma_metadata_<KEY>.md` rewrite with the sentinel removed, both count as arrival; a metadata
 file that still carries the sentinel (new or changed), or any changed/new non-`/figma/i` `context/`
 file, does not. This is why arrival is checked before the probe — a capture the operator made
-themselves in their own already-authenticated Chrome satisfies the gate with zero live CDP session.
+themselves in their own already-authenticated Chrome satisfies the gate with zero live session.
 
 ### No arrival → falls back to the phase-0.5 practice above
 
-On no arrival, the gate calls `captureFigmaProbe(task.seed_figma_url, runDir)` then
-`decidePreflight` exactly as phase 0.5 does, with three outcomes:
+On no arrival, the gate calls `probeUxAccess(task.seed_figma_url, runDir, featureId, { phaseId: 'refine' })`
+then `decidePreflight` exactly as phase 0.5 does, with three outcomes:
 
 - **pass** (an authenticated session was reached) — re-dispatches the phase-1 Figma evidence leg
   (`buildFigmaRecapturePrompt` + `runSingleAgent`) rather than trusting the probe alone; refine then
@@ -166,116 +209,10 @@ bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-pr
 
 ---
 
-## Agent-time capture flow (pre-spec — superseded by the phase-0.5 gate above)
+## Environment knobs
 
-When Phase 1 of `qa-plan-orchestrator` needs to gather browser-based UX evidence,
-use `playwright-cli` CDP attach as the primary browser capture method. MCP Chrome
-extension tools block for ~300 s when the extension/daemon is **absent**, so they are not
-the default; however, when the `claude-in-chrome` extension is **connected** to an
-already-authenticated Chrome it is a verified fallback (remediation path (b) above).
-
-> **Figma and other authenticated sites require a real logged-in Chrome session.**
-> A fresh headless browser has no auth cookies and will receive HTTP 403 / login redirects.
-> Stage 1 (CDP attach) is the only path that works for these sites.
-
----
-
-## Pre-requisite: Start Chrome with remote debugging
-
-Before running the orchestrator, open Chrome with the CDP port exposed:
-
-```bash
-# macOS
-/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome \
-  --remote-debugging-port=9222 --no-first-run --no-default-browser-check 2>/dev/null &
-
-# Verify CDP endpoint is up (wait a few seconds for Chrome to start)
-curl -s http://localhost:9222/json/version | python3 -m json.tool
-```
-
-Then **log into Figma** (or any other auth-gated site) in that Chrome window before triggering the agent.
-
----
-
-## Playwright capture flow
-
-Use the `playwright-cli` binary directly (available in PATH via nvm). Two-stage flow:
-
-### Stage 1 — Attach to running Chrome via CDP (≤ 10 s)
-
-**Always use the `--cdp` flag with the explicit endpoint URL** — do NOT use `playwright-cli attach chrome` (that form requires a named Playwright session, not a CDP endpoint, and will fail with `connect ENOENT chrome`).
-
-```bash
-# Step 0: verify CDP endpoint exists before attaching
-curl -s http://localhost:9222/json/version || echo "CDP_NOT_AVAILABLE"
-
-# Step 1: attach via CDP
-playwright-cli attach --cdp=http://localhost:9222
-```
-
-- **Timeout budget:** 10 seconds.
-- **Success:** attached → run `playwright-cli goto <figma_url>`, then capture.
-- **Failure / timeout for Figma:** write the `BROWSER_CAPTURE_UNAVAILABLE` notification (see [Figma attach-failure notification](#figma-attach-failure-notification) below) and **stop**. Do not proceed to Stage 2 — `playwright-cli open` cannot reach Figma. For non-auth-gated source families only, Stage 2 may be attempted.
-
-### Stage 2 — Open new browser session (NOT for Figma)
-
-```bash
-playwright-cli open <public_url>
-```
-
-- Opens a new headless tab. **Forbidden for Figma URLs** — CloudFront blocks the anonymous browser with HTTP 403 and the agent must not fall back to this path.
-- Only acceptable for genuinely public URLs from non-auth-gated source families.
-
-### Figma attach-failure notification
-
-When Stage 1 fails for a Figma URL, the agent must write the following block into `context/figma_metadata_<FEATURE_ID>.md` and stop:
-
-```
-## Screenshot Frames
-
-*No screenshots captured — BROWSER_CAPTURE_UNAVAILABLE.*
-
-Reason: <one-line cause from the attach error>.
-
-To enable capture in a future run:
-1. Quit Chrome, then relaunch with remote debugging enabled:
-   /Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome --remote-debugging-port=9222 --no-first-run
-2. Sign in to Figma in that Chrome window and open the target URL once.
-3. Re-run the orchestrator; the figma evidence agent will attach via CDP and capture frames.
-```
-
-The notification surfaces the failure to the user with concrete remediation steps. It is the only acceptable outcome of a Figma attach failure — no anonymous browser launch.
-
-### Capture sequence (after attaching or opening)
-
-```bash
-playwright-cli goto <figma_url>      # navigate to target frame/page
-playwright-cli snapshot              # capture accessibility snapshot (element refs)
-playwright-cli screenshot            # full-page screenshot; embed description in artifact
-```
-
-Repeat `goto` + `snapshot` + `screenshot` for each major Figma frame/flow you can enumerate.
-Embed textual descriptions of each screenshot directly in `figma_metadata_<FEATURE_ID>.md`.
-
-> `playwright-cli` resolves via nvm PATH. If not found, try:
-> `$(nvm which current | xargs dirname)/playwright-cli` (or `nvm exec node -- playwright-cli`).
-
----
-
-## Decision Matrix
-
-| Tool | Budget | On success | On failure (Figma URL) | On failure (non-Figma) |
-|------|--------|-----------|------------------------|------------------------|
-| `curl http://localhost:9222/json/version` | 2 s | proceed to attach | write `BROWSER_CAPTURE_UNAVAILABLE` notification and stop | log `CDP_NOT_AVAILABLE`, skip to Stage 2 |
-| `playwright-cli attach --cdp=http://localhost:9222` | 10 s | goto + snapshot + screenshot | write `BROWSER_CAPTURE_UNAVAILABLE` notification and stop | log `CDP_ATTACH_FAILED`, try Stage 2 |
-| `playwright-cli open <url>` | 30 s | snapshot + screenshot (public URLs only) | **forbidden for Figma** | log `BROWSER_CAPTURE_UNAVAILABLE` |
-
----
-
-## Why this matters
-
-- `playwright-cli attach chrome` (no `--cdp`) looks for a named Playwright browser session — it does **not** connect to a Chrome CDP endpoint and always fails with `connect ENOENT chrome`.
-- `playwright-cli open <url>` starts a fresh unauthenticated browser — Figma blocks it with HTTP 403 at the CDN layer, so it is forbidden as a fallback for Figma URLs. Attempting it just wastes the time budget and produces no evidence.
-- Only `playwright-cli attach --cdp=http://localhost:9222` reuses your existing authenticated Chrome session, making it the only viable path for auth-gated design tools.
-- Without the pre-check (`curl`), a missing CDP endpoint causes a 10-second wait before failing — doing the curl first fails in <1 s.
-- When attach fails for a Figma URL, the agent surfaces the failure to the user via the `BROWSER_CAPTURE_UNAVAILABLE` notification rather than retrying with an anonymous browser. This gives the user concrete remediation steps (relaunch Chrome with `--remote-debugging-port=9222`, log in, retry) instead of silently producing an empty artifact.
+| Variable | Effect |
+|---|---|
+| `FQPO_ALLOW_PROVISIONAL_UX=true` | Stand the halt down; stamp `figma-pending` and finalize a PROVISIONAL plan. |
+| `FQPO_UX_TIER=browser` | Skip Tier 1 entirely (no chrome MCP attempt) — use on machines with no extension installed. |
+| `QA_SKILLS_HOME` | Root for the Tier-2 browser profile (`<home>/ux-browser-profile`); defaults to `~/.qa-skills`. |

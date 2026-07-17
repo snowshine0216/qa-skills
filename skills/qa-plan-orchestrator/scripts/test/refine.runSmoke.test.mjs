@@ -320,10 +320,21 @@ describe('runRefine — spine-refresh warning when no prior spine exists to refr
 
 // ---------------------------------------------------------------------------
 // Item 001 (ADR-0016): the UX-evidence gate — four concrete subprocess smokes.
-// FQPO_CDP_URL points at a closed port so the probe deterministically resolves to
-// cdp-unreachable (same technique as runPhase0_5.smoke.test.mjs) — no live browser.
+// ADR 0026 swapped the probe transport: instead of pointing a CDP url at a closed port,
+// these seed the probe artifact the probe subagent is contracted to write (same technique
+// as runPhase0_5.smoke.test.mjs). Still no live browser, and no network at all.
+//
+// The artifact goes to the run-dir ROOT, never context/ — context/ is the evidence scope,
+// so a probe there would perturb every manifest/no-op assertion in this file.
 // ---------------------------------------------------------------------------
-const CLOSED_CDP = 'http://127.0.0.1:19222'
+const seedUnreachableProbe = (runDir, featureId) =>
+  writeFileSync(join(runDir, `ux_access_probe_${featureId}.json`), JSON.stringify({
+    tier: 'browser', reached: false, failure: 'no browser connected and no window opened',
+  }))
+
+// Asserts the probe leg was never entered at all (arrival short-circuit / gate skip).
+const expectNoProbeAttempted = (result) =>
+  expect(`${result.stdout}${result.stderr}`).not.toMatch(/ux-access-probe|\[uxAccessProbe\]/)
 
 describe('runRefine — UX gate smoke (a): hard halt (AC-13)', () => {
   let runDir
@@ -342,10 +353,11 @@ describe('runRefine — UX gate smoke (a): hard halt (AC-13)', () => {
     }, null, 2))
     // No refine_evidence_manifest.json → prevManifest {} → jira counts as changed evidence,
     // but the gate (before the no-op gate) halts first because no /figma/i file arrived.
+    seedUnreachableProbe(runDir, FID)
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
     })
 
     expect(result.status).toBe(3)
@@ -379,10 +391,11 @@ describe('runRefine — UX gate smoke (b): provisional proceed (AC-14)', () => {
         { scenario_title: '<P2> Existing scenario B', disposition: 'no-change', reason: 'unchanged' },
       ],
     }, null, 2))
+    seedUnreachableProbe(runDir, FID)
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, FQPO_ALLOW_PROVISIONAL_UX: 'true', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_ALLOW_PROVISIONAL_UX: 'true', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
@@ -423,13 +436,13 @@ describe('runRefine — UX gate smoke (c): arrival clears (AC-15)', () => {
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, FQPO_PARITY_MAP_DIR: declareDecision(FID) },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
     expect(result.stdout).toMatch(/REFINE_APPLIED/)
-    // Arrival satisfied WITHOUT a probe — the closed CDP port was never contacted.
-    expect(`${result.stdout}${result.stderr}`).not.toMatch(/\[figmaCapture\]/)
+    // Arrival satisfied WITHOUT a probe — the probe leg was never entered.
+    expectNoProbeAttempted(result)
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(task.provisional).toEqual([])
   })
@@ -455,13 +468,13 @@ describe('runRefine — UX gate smoke (d): no marker skips (AC-16)', () => {
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
       encoding: 'utf8',
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, FQPO_PARITY_MAP_DIR: declareDecision(FID) },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
     expect(result.stdout).toMatch(/REFINE_APPLIED/)
     expect(`${result.stdout}${result.stderr}`).not.toMatch(/HALT_UX_PREFLIGHT/)
-    expect(`${result.stdout}${result.stderr}`).not.toMatch(/\[figmaCapture\]/) // probe never attempted
+    expectNoProbeAttempted(result) // probe never attempted
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect((task.provisional || []).some((m) => m.kind === 'figma-pending')).toBe(false)
   })
@@ -538,7 +551,7 @@ describe('runRefine — UX gate smoke (e): arrival clears + header re-render (fo
       encoding: 'utf8',
       // JIRA_BASE_URL forced empty so the reconstructed header matches the baseline
       // regardless of the ambient environment (buildFinalPlanHeader omits the Jira row).
-      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_CDP_URL: CLOSED_CDP, JIRA_BASE_URL: '', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', JIRA_BASE_URL: '', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)

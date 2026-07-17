@@ -304,15 +304,16 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
   if (normalized === 'figma') {
     if (isFigmaProvisional) {
       return `Required: ${ctx(`figma_metadata_${featureId}.md`)}
-   — UX evidence is PENDING: phase 0.5 could not reach an authenticated Figma session, and the operator explicitly overrode the halt with \`--allow-provisional-ux\`. Do NOT attempt browser capture — do not run \`playwright-cli\` attach/goto/screenshot against Figma at all.
+   — UX evidence is PENDING: phase 0.5 could not reach an authenticated Figma session, and the operator explicitly overrode the halt with \`--allow-provisional-ux\`. Do NOT attempt browser capture — do not open or drive a browser against Figma at all.
    — Write the file using only the non-visual context already available (Figma URL, feature summary, any Jira/Confluence description of the UX). Do not fabricate frames, screenshots, or interaction descriptions you did not capture.
    — The file MUST include one explicit line, visible in the output (not silent), that begins with the exact token \`${DEFERRED_EVIDENCE_SENTINEL}\` (verbatim, uppercase) and states that figma evidence is deferred to \`--refine\` pending an authenticated Figma session. This \`${DEFERRED_EVIDENCE_SENTINEL}\` token is load-bearing: the --refine capture-arrival recognizer keys on it to tell a still-provisional metadata file apart from a real capture, so it MUST appear verbatim.
    — Include in the file: Figma file name (if known from context), URL, feature summary, and the deferred-evidence line above.
    — After writing, verify the file exists before returning.`
     }
     return `Required: ${ctx(`figma_metadata_${featureId}.md`)}
-   — Read ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} for the exact playwright-cli capture flow.
-   — Figma access is gated at phase 0.5 (\`references/ux-evidence-preflight.md\`); if you reach Phase 1 the session is already authenticated. Do not write a capture-unavailable placeholder block — capture the frames. Do NOT fall back to \`playwright-cli open <figma_url>\` — Figma is authentication-gated and the anonymous browser is blocked by CloudFront with HTTP 403, so the open fallback is forbidden for Figma URLs.
+   — Read ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} for the exact capture flow and the two access tiers.
+   — Figma access is gated at phase 0.5 (\`references/ux-evidence-preflight.md\`); if you reach Phase 1 the session is already authenticated, so reuse it — the operator's Chrome via the claude-in-chrome MCP, or the \`-s=qa-ux\` playwright-cli session on its persistent profile. Do not write a capture-unavailable placeholder block — capture the frames.
+   — If what you land on is a login wall or any other unauthenticated page, STOP: an unauthenticated page is not evidence. Do not capture it, do not describe it as the design, and do not log in yourself — say so plainly and return, so the gate can ask the operator to sign in.
    — Include in the file: Figma file name, URL, feature summary, UX flows with descriptions, interaction patterns, and — when captured — embedded textual descriptions of each screenshot frame.
    — In addition, emit a mandatory \`## Trigger Gestures\` section with one row per UI element whose menu trigger appears in the captured frames. Schema:
 
@@ -331,6 +332,72 @@ function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSup
    — After writing, verify the file exists before returning.`
   }
   return 'Save required artifacts under context/ per the context-coverage-contract.'
+}
+
+// The marker-extraction snippet the probe agent evaluates in the page. It only READS the
+// three fields uxPreflight.mjs's evaluateAuthMarkers scores — the agent never decides
+// "authenticated" itself, so the pure decision core stays the single judge.
+//
+// bodyText is sent WHOLE, deliberately. evaluateAuthMarkers ORs three markers, and
+// `bodyText.includes('Log in to Figma to continue')` is the backstop for a wall that
+// neither bounces the path nor renders an email input (SSO-only / in-page modal).
+// Truncating it would silently drop that backstop and let such a wall score as
+// authenticated — a plan built from a login wall.
+export const UX_MARKER_SNIPPET =
+  "() => { const q = (s) => !!document.querySelector(s); return { pathname: location.pathname, hasEmailInput: q('input[type=email]'), bodyText: (document.body?.innerText || '') } }"
+
+// Pure. Prompt for the phase-0.5 / refine UX access probe subagent (ADR 0026). Two tiers:
+// reuse the operator's logged-in Chrome via the claude-in-chrome MCP, else open a headed
+// browser on a persistent profile for a manual login. The orchestrator itself attaches no
+// debug port — that transport is retired by ADR 0026 §1.
+export function buildUxAccessProbePrompt({ figmaUrl, outputPath, profileDir, tier = 'auto' }) {
+  const tier1 = tier === 'browser'
+    ? `Tier 1 (reuse the operator's Chrome) is DISABLED for this run (FQPO_UX_TIER=browser). Skip straight to Tier 2.`
+    : `Tier 1 — reuse the operator's already-authenticated Chrome (preferred; usually already signed into Figma):
+   a. \`list_connected_browsers\`. If it errors, returns nothing, or no browser is connected, abandon Tier 1 immediately and go to Tier 2. Call it AT MOST ONCE — do not retry, and do not wait on it a second time.
+   b. \`select_browser\` / \`switch_browser\` onto a connected browser, then \`navigate\` to the Figma URL.
+   c. Evaluate the marker snippet below (\`javascript_tool\`) and report with \`"tier": "mcp"\`.`
+
+  return `Role: UX access probe for QA plan phase 0.5 (ADR 0026).
+
+Figma URL: ${figmaUrl}
+Write your result to: ${outputPath}
+
+Your ONLY job is to report whether that URL currently renders an authenticated Figma page. You do
+not capture frames, and you do not judge authentication — you report raw markers and a separate
+deterministic gate scores them.
+
+${tier1}
+
+Tier 2 — open a browser for a manual login (fallback):
+   a. Run:
+      playwright-cli -s=qa-ux open '${figmaUrl}' --headed --persistent --profile='${profileDir}'
+      The persistent profile is what makes an operator login survive into the next run, so pass it
+      exactly as written. The window must be headed — the operator has to be able to type in it.
+   b. Evaluate the marker snippet: playwright-cli -s=qa-ux --raw eval "${UX_MARKER_SNIPPET}"
+   c. Report with \`"tier": "browser"\`.
+
+Result format — a single JSON object, exactly this shape:
+{"tier":"mcp"|"browser","reached":true|false,"pathname":"<location.pathname>","hasEmailInput":true|false,"bodyText":"<body text verbatim>","failure":null|"<one-line cause>"}
+
+Emit that JSON BOTH ways, identically:
+  1. write it to ${outputPath}, and
+  2. make it your entire final response — the JSON object alone, no prose, no code fence,
+     no file path, no commentary before or after.
+Both, because the orchestrator writes your response over ${outputPath}; a response that is
+prose (or a path) destroys the file you just wrote and the gate then reports that the design
+was never reached, even when you reached it fine.
+
+Rules:
+- \`reached\` is true only when you actually evaluated the snippet ON the page. If neither tier got
+  you to a page at all, emit \`"reached": false\` with a one-line \`failure\` naming the true cause.
+- A login wall IS a reached page: report its real markers with \`"reached": true\` and \`failure: null\`.
+  Do not translate it into a failure, and do not try to log in — the operator does that.
+- Copy \`bodyText\` verbatim from the snippet's output; do not shorten or summarize it. A wall is
+  sometimes detectable only by its body text.
+- Never invent \`pathname\` or \`bodyText\`, and never report a page you did not load. An unauthenticated
+  page is not evidence; reporting one as authenticated silently corrupts the whole plan.
+- Do not capture screenshots or frames here. That is phase 1's job, after this gate passes.`
 }
 
 // Non-provisional phase-1 Figma capture prompt for the --refine probe-pass re-dispatch
@@ -353,7 +420,7 @@ function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts
     ? `\nFigma URL: ${validFigmaUrl}`
     : ''
   const figmaPreflightRef = normalized === 'figma'
-    ? `\n- ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} — playwright-cli capture flow (CDP attach only; the anonymous \`playwright-cli open\` fallback is forbidden for Figma URLs because CloudFront returns HTTP 403)`
+    ? `\n- ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} — the two access tiers (reuse the operator's logged-in Chrome via the claude-in-chrome MCP, else the headed \`-s=qa-ux\` manual-login browser) and the capture flow`
     : ''
   return `Role: ${sourceFamily} evidence sub-agent for feature QA planning.
 

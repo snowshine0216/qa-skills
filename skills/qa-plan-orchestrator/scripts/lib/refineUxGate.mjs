@@ -1,14 +1,15 @@
 // The --refine step-0.5 UX-evidence gate (ADR-0016). Mirrors runPhase0_5's browser leg,
 // but a pure capture-arrival recognizer runs FIRST (arrival-before-probe): an operator's
-// own-Chrome capture that already landed as a context/ file satisfies the gate without a
-// live CDP session. Only on no-arrival does it fall back to captureFigmaProbe +
-// decidePreflight. Never silently degrades: a probe that passes but whose re-dispatched
-// capture leg then fails is a halt, never a proceed.
+// own-Chrome capture that already landed as a context/ file satisfies the gate without any
+// live browser session at all. Only on no-arrival does it fall back to probeUxAccess +
+// decidePreflight (ADR 0026 swapped that probe's transport to the agent-driven tiers; the
+// gate's shape is unchanged). Never silently degrades: a probe that passes but whose
+// re-dispatched capture leg then fails is a halt, never a proceed.
 import { readFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists } from '../../../../lib/json-io.mjs'
 import { nowCompactTimestamp } from './workflowState.mjs'
-import { captureFigmaProbe } from './figmaCapture.mjs'
+import { probeUxAccess } from './uxAccessProbe.mjs'
 import { decidePreflight } from './uxPreflight.mjs'
 import { renderUxPreflightHalt } from './uxPreflightHalt.mjs'
 import { recognizeCaptureArrival, hasFigmaPendingMarker, contentHasDeferredSentinel } from './captureArrivalRecognizer.mjs'
@@ -59,7 +60,7 @@ async function defaultDispatchRecapture({ featureId, runDir, task, run }) {
 // captureArrived into the commit-phase shouldClearFigmaPending call.
 export async function runRefineUxGate({ featureId, runDir, task, run, prevManifest, currManifest }, deps = {}) {
   const {
-    probeFn = captureFigmaProbe,
+    probeFn = probeUxAccess,
     decideFn = decidePreflight,
     dispatchRecapture = defaultDispatchRecapture,
     metadataStillProvisionalFn = figmaMetadataStillProvisional,
@@ -75,9 +76,9 @@ export async function runRefineUxGate({ featureId, runDir, task, run, prevManife
     return { action: 'proceed', captureArrived: true }
   }
 
-  // No arrival → the phase-0.5 browser leg.
+  // No arrival → the phase-0.5 browser leg (same probe, phase-tagged for the manifest).
   const figmaUrl = String(task.seed_figma_url || '').trim()
-  const { probe, failure } = await probeFn(figmaUrl, runDir)
+  const { probe, failure } = await probeFn(figmaUrl, runDir, featureId, { phaseId: 'refine' })
   const decision = decideFn({ figmaUrl, probe, allowProvisional })
 
   if (decision.action === 'pass') {

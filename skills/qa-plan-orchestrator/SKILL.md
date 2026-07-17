@@ -143,15 +143,24 @@ A warn-only validator (`preRequisitesValidator.mjs`) checks for missing section,
 ## Pre-flight
 
 A Phase 0.5 gate runs **only when `--figma-url` is supplied** — no link, no gate, no
-halt. When a link is given, Phase 0.5 tries an authenticated Figma session (reused
-Chrome first, then `playwright-cli` CDP attach). Do **not** use MCP Chrome
-extension tools for this — they block for 300 s when the daemon is absent. One of
-two outcomes follows, both visible — **there is no silent degrade**:
+halt. When a link is given, Phase 0.5 dispatches a **probe subagent** (ADR 0026) that
+tries an authenticated Figma session in two tiers: **(1)** reuse the operator's
+already-logged-in Chrome via the `claude-in-chrome` MCP; **(2)** failing that, open a
+headed `playwright-cli` browser on a persistent profile and ask the operator to log in.
+The orchestrator itself never launches or attaches to a browser — the probe is an agent
+because the MCP is agent-side and a script step cannot call it. The agent reports raw
+markers only; the pure `decidePreflight` remains the sole judge. One of two outcomes
+follows, both visible — **there is no silent degrade**:
 
 - **Authenticated** — Phase 1's figma agent proceeds to capture frames normally.
-- **Not authenticated** — the run halts with `HALT_UX_PREFLIGHT` (non-zero exit) and
-  prints remediation: log into Figma in the reused/CDP Chrome, then re-run with
-  `--resume`.
+- **Not authenticated** — the run halts with `HALT_UX_PREFLIGHT` (exit 3) and prints
+  remediation: sign into Figma in your everyday Chrome (with the extension connected),
+  or log in inside the window the probe opened — its persistent profile keeps the login
+  — then re-run with `--resume`.
+
+Tier 1's cost, accepted deliberately: MCP chrome tools can block ~300 s when the
+extension is absent, so the probe calls `list_connected_browsers` at most once and falls
+through. Set `FQPO_UX_TIER=browser` to skip tier 1 outright.
 
 `--allow-provisional-ux` is the explicit escape hatch: re-running with that flag
 lets the halt stand down, stamps a `figma-pending` marker into `task.json`'s
@@ -173,7 +182,9 @@ is not enough to strip the PROVISIONAL banner.
 
 See [`references/ux-evidence-preflight.md`](references/ux-evidence-preflight.md)
 for the full marker/flow detail (tiered access, login-wall predicates, capture
-sequence, and the `--refine` leg).
+sequence, env knobs, and the `--refine` leg), and
+[`docs/adr/0026`](../../docs/adr/0026-ux-access-agent-driven-chrome-mcp-or-manual-login-no-cdp.md)
+for why access is agent-driven.
 
 ## Feature decision gate (ask-once; ADR 0025, supersedes ADR 0014's routing tiers)
 
@@ -432,6 +443,12 @@ and proceeds to post-validation instead of re-spawning.
   response to the exact `output_file` path from the manifest, then `--resume` again.
   (For phases 5a/5b the manifest's `output_file` is the *review log*, and
   `output_draft_path` is the draft — write each to its own path; see the review loop below.)
+  **Exception — the `ux-access-probe-*` agent (ADR 0026):** its artifact is single-use and is
+  archived away the moment phase 0.5 reads it, so a re-emitted probe manifest after a
+  `HALT_UX_PREFLIGHT` is *correct* — it means "you logged in, now re-probe", not "you forgot
+  to write the file". Never re-write a previous probe response to `output_file`; that
+  resurrects the stale login-wall result and halts the run forever. Just dispatch the probe
+  agent again.
 - A cached-output `--resume` that only re-validates does **not** consume a
   `FQPO_PHASE_MAX_ATTEMPTS` attempt; only a fresh spawn does.
 
