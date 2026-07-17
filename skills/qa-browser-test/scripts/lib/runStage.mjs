@@ -1343,6 +1343,7 @@ export async function runObjectCreation(state, opts) {
         pending_pages: pendingUnits.map((u) => ({ page_id: u.pageId, label: u.label, chapter: u.chapter, object_ids: u.objects.map((o) => o.id) })),
       }
       const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')
+      assertRequiredEnv(manifest, process.env)
       await writeJson(manifestPath, manifest)
       const { task: t, run: r } = await beginStageWithEvent(task, run, 'object_creation', { runDir: opts.runDir })
       await saveState({ ...state, task: t, run: r })

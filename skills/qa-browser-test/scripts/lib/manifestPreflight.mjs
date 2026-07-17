@@ -14,11 +14,18 @@
 // process-env inheritance from run.sh's mktemp/trap-scoped exports.
 
 // Pure: the union of every `requires_env` name declared across a manifest's requests.
+//
+// Array.isArray, not a bare `?? []`: a string `requires_env` would otherwise iterate
+// per CHARACTER and assert on env vars named "Q", "A", … — a nonsense requirement
+// that fails a valid dispatch. Anything that is not an array of names declares
+// nothing, which `assertRequiredEnv` reports rather than passing over in silence.
 export function collectRequiredEnv(manifest) {
-  const requests = manifest?.requests ?? []
+  const requests = Array.isArray(manifest?.requests) ? manifest.requests : []
   const names = new Set()
   for (const req of requests) {
-    for (const name of req?.openclaw?.requires_env ?? []) {
+    const declared = req?.openclaw?.requires_env
+    if (!Array.isArray(declared)) continue
+    for (const name of declared) {
       if (typeof name === 'string' && name.length > 0) names.add(name)
     }
   }
