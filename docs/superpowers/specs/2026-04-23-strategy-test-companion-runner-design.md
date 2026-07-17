@@ -512,6 +512,40 @@ Operational gate rules in v1:
   `url`, or `api`; reject `stale` and any finding whose free-text fields
   (`finding`, `snippet`, `why`, `evidence`) include secrets, session tokens,
   raw cookies, or one-off run identifiers
+
+> **Amendment (2026-07-17) — run identifiers are SCRUBBED before the durable gate,
+> not merely rejected by it.**
+>
+> The rule above is unchanged and still holds at the gate: a finding whose free text
+> carries the run_id is `not_durable`. What changed is that `planConsolidation` now
+> applies `scrubRunId(finding, runId)` to `finding`/`snippet`/`why`/`evidence` **before**
+> dedupe and evaluation, so the text reaching the gate — and written into the durable
+> doc — genuinely carries no one-off identifier.
+>
+> *Why:* the rule's intent (a promoted doc must carry no one-off identifier) is right,
+> but its reach was not. Executors are instructed to cite evidence, and a citation names
+> the run — so the rule discarded durable claims for a run-scoped footnote. Measured on
+> the BCIN-8337 qa-browser-test run: **139 of 147 findings dropped as `not_durable`
+> solely for containing the run_id, and 123 of those carried it ONLY in `evidence`**
+> while the claim itself was durable. Just 3 findings ever reached `promoted_at`. The
+> failure was silent: `synced_at` is stamped on accepted *and* rejected findings alike,
+> so a re-sync reconsiders nothing, and `buildSyncReport`'s "0 of N promoted" warning
+> cannot fire on a re-sync (`candidate_count` is 0 by then).
+>
+> *Why scrub rather than narrow the gate to the claim:* narrowing it (checking
+> `finding`/`snippet`/`why` but not `evidence`) would let run identifiers reach the
+> durable doc, which is precisely what this rule exists to prevent. Scrubbing satisfies
+> the invariant instead of waiving it.
+>
+> *Scope guarantee:* `scrubRunId` removes only the run_id, mirroring `containsRunId`'s
+> own matching semantics exactly (a `>=8`-char id as a substring, a shorter one only as
+> a whole token — so `run_id` `r1` never mangles `gr1d`). Every other durable check —
+> secrets, session tokens, cookies, UUID-like identifiers, the type allowlist — is
+> untouched and rejects exactly what it rejected before, so scrubbing can never launder
+> a non-durable finding into a durable one. Regression tests:
+> `lib/strategy-test/tests/findingPromotion.test.mjs` (`scrubRunId`) and
+> `lib/strategy-test/tests/consolidator.test.mjs` ("promotes a durable finding whose
+> evidence cites the run_id, and writes no run_id" / "no laundering").
 - `non-obvious` — pass only when the normalized `finding + snippet` pair is not
   already present in the destination file after normalization
 - `actionable` — pass only when `snippet.trim()` is non-empty

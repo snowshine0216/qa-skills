@@ -1,5 +1,5 @@
 **Purpose:** Map of the BI Web surface (`/MicroStrategy`) — URL shape, entry page, credential slot.
-**Related:** [../library/README.md](../library/README.md), [../webstation/README.md](../webstation/README.md), [../../interaction-skills/login.md](../../interaction-skills/login.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
+**Related:** [../../interaction-skills/login.md](../../interaction-skills/login.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../library/README.md](../library/README.md), [../webstation/README.md](../webstation/README.md), [./folder-enumeration.md](./folder-enumeration.md)
 
 ## URL shape
 

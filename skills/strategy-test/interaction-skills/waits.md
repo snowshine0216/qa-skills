@@ -13,6 +13,67 @@
 ```
 
 Evidence: ORCHESTRATOR CORRECTION (supersedes this lane's inference). Direct k3s evidence at 2026-07-17 08:50: every pod in ns microstrategy suddenly ~7-8 min old, iserver-0 at Init:5/6, and NEW image tags rolling in (web-dossier 11.6.0800.00586 -> .00662, iserver .00165 -> .00185, biweb .00167 -> .00177). Gateway 503'd on EVERY route including unrelated GET /api/folders and /api/status (5/5 curl probes), i.e. it was namespace-wide and independent of any browser session or lane count. Recovery took ~10 min total and required no user action.
+## Do NOT gate a wait on a bare textContent match for 'Loading Data...' in the Library report editor. The string survives in the DOM in TWO places that are never visible: a hidden node retained under .mstrmojo-Editor-content, and inside <script> bundle text. A naive [...document.querySelectorAll('*')].some(e => /Loading Data/.test(e.textContent)) therefore returns true forever and burns the full poll budget on a report that is idle (and, for a 'Data Retrieval Paused' report, will never load at all). Always gate on VISIBILITY (getBoundingClientRect + offsetParent), and remember paused reports never emit a load at all.
+
+```text
+// WRONG - true forever (matches a hidden node AND <script> text)
+[...document.querySelectorAll('*')].some(e => /Loading Data/.test(e.textContent||''));
+
+// RIGHT - require the node to actually be rendered
+const loading = [...document.querySelectorAll('*')]
+  .filter(e => e.children.length === 0 && /Loading Data/.test(e.textContent||''))
+  .some(n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !!n.offsetParent; });
+// hidden hit resolves to: { visible:false, w:0, h:0, offsetParent:false, hostCls:'mstrmojo-Editor-content' }
+```
+
+Evidence: an earlier run Stage-5 — polled 60s for a 'Loading Data...' that had already finished; Library 26.07 report editor
+## The bare `playwright-cli dblclick` subcommand CRASHES the CLI with an unhandled Node.js error (stack trace ending 'Node.js v25.8.1') and does not actuate the double-click. A double-click on a mstrmojo folder row must instead be synthesised as two rapid mousedown/mouseup pairs at a mousemove-positioned pointer, with no sleep between the two pairs (a sleep between them degrades into two single clicks). This is the working path for entering a folder in the Save As browse list.
+
+```text
+# BROKEN: playwright-cli dblclick   -> Node.js crash, no actuation
+# WORKING: real-pointer double-click = mousemove once, then two mousedown/mouseup pairs back-to-back
+playwright-cli mousemove "$X" "$Y"
+sleep 1
+playwright-cli mousedown; playwright-cli mouseup
+playwright-cli mousedown; playwright-cli mouseup   # no sleep between pairs
+sleep 4
+```
+
+Evidence: an earlier run Stage-5 object creation (RPT_ColMetricMultiRowAttr), playwright-cli on Node.js v25.8.1
+## A CLOSED mstrd-DropDown menubar menu keeps its items in the DOM with a NON-ZERO getBoundingClientRect — only getComputedStyle(el).visibility flips to 'hidden'. A rect-based visibility gate therefore reports the closed File menu as visible, and a real-pointer click at the item's centre lands on a hidden element and silently does nothing (no error, no dialog). document.elementFromPoint at that spot returns an unrelated element (e.g. class 'title'), which is the tell. Gate menubar clicks on getComputedStyle(item).visibility === 'visible' AND elementFromPoint returning the item itself, immediately before clicking — the menu can close between an earlier probe and the click.
+
+```text
+# gate IMMEDIATELY before the click; re-open and re-probe if hidden
+playwright-cli --raw eval '() => { const sa=document.querySelector(".mnu-saveAs"); const r=sa.getBoundingClientRect(); const cx=Math.round(r.x+r.width/2), cy=Math.round(r.y+r.height/2); const top=document.elementFromPoint(cx,cy); return { vis:getComputedStyle(sa).visibility, cx, cy, hitOk: sa===top||sa.contains(top) }; }'
+# only if vis==="visible" && hitOk: playwright-cli mousemove <cx> <cy>; mousedown; mouseup
+```
+
+Evidence: an earlier run Stage-5 object creation (BaseReport report editor, File > Save As)
+## mstrmojo context menus in the Library dashboard editor do NOT close on Escape, nor on a synthetic document mousedown/mouseup. A stale open menu silently poisons every later menu probe: a generic visible-[class*=Menu] query returns the OLD menu's innerText, so the next menu reads as 'already open' with the wrong contents and no error. Always assert the open-menu count is 0 before opening a new menu; reload the /edit URL to clear a stuck one.
+
+```text
+# GATE before probing any new menu — assert nothing is already open
+playwright-cli --raw eval '() => ({openMenus: [...document.querySelectorAll(".mstrmojo-ui-Menu")].filter(e=>{const r=e.getBoundingClientRect(); return r.width>10&&r.height>10;}).length})'
+# => must be 0. If >0, Escape will NOT help; reload instead:
+playwright-cli goto "$DASHBOARD_EDIT_URL"   # then re-poll for .ag-root and openMenus===0
+
+# The hover-only kebab needs hover + JS click in separate calls; a plain
+# `playwright-cli click '[aria-label="Visualization Options"]'` races the hover state
+# and fails with 'waiting for locator':
+playwright-cli hover ".ag-root"
+playwright-cli --raw eval '() => { const b=[...document.querySelectorAll("[aria-label=\"Visualization Options\"]")].filter(e=>e.offsetHeight>0); if(!b.length) return {err:"kebab not visible"}; b[0].click(); return {clicked:true}; }'
+```
+
+Evidence: an earlier run Stage 6, Library 26.07 dashboard editor. After right-clicking a grid column-group header, `playwright-cli press Escape` and a synthetic document-level mousedown/mouseup both left the menu open (probe: visible .mstrmojo-ui-Menu count stayed 1). Three subsequent probes of a DIFFERENT menu ('Visualization Options') all returned the STALE group-header menu's text verbatim, which reads as a plausible-but-wrong answer. A single goto-reload of the /edit URL cleared it (openMenus=0) and the same probe then returned the real, entirely different Visualization Options menu.
+## playwright-cli keyboard verb is `press <key>`, NOT `key <key>`. An invalid verb prints the usage block instead of acting, so the keystroke silently never fires; chained with `2>/dev/null || true` it is completely invisible and the next step operates on an un-dismissed overlay.
+
+```text
+playwright-cli press Escape        # CORRECT
+# playwright-cli key Escape        # WRONG - prints usage, presses nothing
+# Never mask a keyboard/nav verb with `2>/dev/null || true` - that hides the usage dump.
+```
+
+Evidence: an earlier run scenario-17 lane qa-an earlier run-w4: `playwright-cli key Escape` printed the full usage/help text and did NOT press Escape. The intended verb is `press`.
 ## Session setup — viewport resize
 
 On a headless or minimised display, the shared session's viewport height may be as low as 44 px. Every `click` will fail with "element intercepts pointer events" from the navbar because all elements cluster at y < 50. Run this immediately after the [named-session](./named-session.md) bootstrap:

@@ -952,3 +952,62 @@ case.
 **Effort:** S
 **Priority:** P2
 **Depends on:** Surface-coordinate vocabulary implemented (spec §2–§3; ADR 0015) — currently design-only
+
+---
+
+## `stale`-type findings can never promote, so a doc correction is dropped while the claim it corrects is promoted
+
+**Found:** 2026-07-17, BCIN-8337 qa-browser-test run.
+
+The durable gate rejects `type: "stale"` by design (spec: "Operational gate rules in v1" — *"reject
+`stale`"*), and the rationale is sound: appending "X is stale" to a doc does not fix X. But executors
+legitimately use `stale` to flag a doc claim they have refuted, and nothing consumes those findings —
+so the correction evaporates.
+
+Observed live, in the worst possible pairing:
+- finding `backfill-BCIN-8337:133:0` (`type: workflow`) asserted *"the 'col - top' page ships with a
+  saved Advanced Sort keyed ASCENDING on the Double metric"* → **promotable**, and would have been
+  written into `domain-skills/library/advanced-sort.md`.
+- finding `backfill-BCIN-8337:136:0` (`type: stale`) **refuted it** — scenario-53 opened the modal and
+  found all three rule slots empty, because a sibling lane had deleted the rule and the deletion
+  persisted server-side → **dropped as `not_durable`**.
+
+So the pipeline promotes the false claim and silently discards its correction. Caught only by a manual
+review of the staged output; retyped 133 to `stale` by hand to stop it resurrecting on a re-sync.
+
+**Fix options:** (a) route `stale` findings to a review queue (e.g. `drafts/inbox.md`) instead of
+dropping them silently; (b) honour a `superseded_by` field so a `stale` finding suppresses the
+finding it refutes at plan time; (c) surface `skipped_by_reason.not_durable` counts in the finalize
+output so a run cannot end with corrections silently discarded. (a)+(b) compose.
+
+**Effort:** M
+**Priority:** P1 — this class ships a *known-false* claim into shared knowledge that other skills read.
+**Depends on:** none
+
+---
+
+## A finding's `proposed_destination` goes stale when a topic file is split, and the sync re-inflates the monolith
+
+**Found:** 2026-07-17, BCIN-8337 qa-browser-test run.
+
+`989a0747` ("split the two domain-skills files that breached the line ceiling") turned
+`domain-skills/library/report-authoring.md` into a 12 KB **index** pointing at 11 curated
+`./report-authoring/<subtopic>.md` files. Findings captured before that split still carry
+`proposed_destination: domain-skills/library/report-authoring.md`.
+
+Promoting them would have rebuilt the exact monolith the split dismantled — **152 KB, 90 sections,
+5× the largest existing topic file** — hours after the cleanup, with 27 of the 83 duplicating the
+curated `report-authoring/save-and-save-as.md`. `topicGrowth.mjs` deliberately never auto-splits
+(*"an editorial decision made by humans"*), but nothing tells a finding its destination has since
+been split, and nothing warns when a promotion would inflate an index file by 12×.
+
+Held back manually this run; the 83 findings still need editorial re-routing to sub-topics.
+
+**Fix options:** (a) when `<topic>/` exists alongside `<topic>.md`, refuse to promote into the flat
+file and report `not_scoped` with the sub-folder in the reason; (b) warn in the finalize output when a
+single promotion would grow a destination past some multiple of its current size; (c) let a topic
+index declare itself non-promotable via frontmatter.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** none

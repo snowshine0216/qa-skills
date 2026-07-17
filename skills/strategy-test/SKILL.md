@@ -162,6 +162,9 @@ strategy-test owns its own evolution loop. Findings are captured here — not in
 - `domain-skills/library/notification-aria.md` — notification aria
 - `domain-skills/library/home-list-context-menu.md` — home list context menu
 - `domain-skills/library/advanced-sort.md` — advanced sort
+- `domain-skills/bi-web/folder-enumeration.md` — folder enumeration
+- `domain-skills/library/dashboard-authoring/advanced-sort.md` — advanced sort
+- `domain-skills/library/metric-editor.md` — metric editor
 
 ### Entry check (every session)
 

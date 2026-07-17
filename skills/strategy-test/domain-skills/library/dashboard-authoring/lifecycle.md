@@ -23,6 +23,48 @@ Evidence: User Comments save dialog inspected in the Library 26.07 dashboard edi
 ```
 
 Evidence: File > Save As... on a Library 26.07 dashboard opens the 'Save Dashboard' dialog (.mstrmojo-Editor-title = 'Save Dashboard'). It embeds the User Comments UI INLINE as a section: a .mstrmojo-Label 'User Comments' plus a multi-row textarea (rows=3, clientHeight=69, placeholder 'Optional description of changes'). The standalone-Save modal's description line 'The comment should describe changes made to the object' is NOT present in the Save As dialog.
+## Library dashboard Save-As differs from the documented report flow in four ways that each cause a silent wrong-folder or wrong-name save. (1) The File-menu item is labelled 'Save As...' WITH the ellipsis on this build - lifecycle.md's existing note says the label is 'Save As' with no ellipsis, so a 'Save As' exact-match lookup can miss it; match on a 'Save As' prefix instead. (2) The name input is pre-filled with the SOURCE object's name (mordenGridColumnSets), not the 'New Dashboard' default documented for the create flow - saving without editing silently makes a same-named twin. (3) The control right of the 'Save in:' value inside .mstrmojo-OB-titleTable renders as button '&nbsp;' and is an UP-ONE-LEVEL navigator, not a dropdown: clicking it walked dashboard -> xuyin -> 02_Users -> Shared Reports, one level per click. (4) The folder list is TYPE-FILTERED to the object type being saved, so a folder holding 28 reports displays '(Empty)' when saving a dashboard. That '(Empty)' is the single most misleading signal in the flow - it reads as 'wrong folder' and invites a pointless re-navigation, when it actually means 'no sibling of this type here'. Trust the .mstrmojo-OB-titleTable leaves, never the list body, to confirm the destination.
+
+```text
+# 1. File menu -> Save As...  (label carries the ellipsis on Library 26.07)
+#    snapshot line: `generic [ref=eNNN]: Save As...`
+
+# 2. Dialog identity + destination + name, all in one assertion:
+playwright-cli --raw eval '() => {
+  const t = document.querySelector(".mstrmojo-OB-titleTable");
+  const saveIn = [...t.querySelectorAll("*")]
+    .filter(e => e.children.length === 0 && e.textContent.trim())
+    .map(e => e.textContent.trim());          // => ["Save in:", "<folder>"]
+  const name = document.querySelector(".mstrmojo-SaveAsEditor-nameInput");
+  return JSON.stringify({
+    title: document.querySelector(".mstrmojo-Editor-title").textContent.trim(), // "Save Dashboard"
+    saveIn,
+    nameVal: name.value,                       // pre-filled with the SOURCE name
+    focused: document.activeElement.className.slice(0, 40)
+  });
+}'
+
+# 3. Climb to the target folder: the '&nbsp;' button = UP ONE LEVEL (one click per level)
+#    button "&nbsp;" inside .mstrmojo-OB-titleTable
+
+# 4. Descend: scrollIntoView -> gate on elementFromPoint -> single real click
+playwright-cli --raw eval '() => {
+  const row = [...document.querySelectorAll(".mstrmojo-OBList table")]
+    .find(t => (t.textContent||"").trim() === "an earlier run");
+  row.scrollIntoView({block: "center"});
+  const r = row.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2);
+  return JSON.stringify({safeToClick: row.contains(hit)});  // false => curtain, do NOT click
+}'
+
+# 5. Name: use fill (NEVER Ctrl+A - mstrmojo steals it as OBList type-ahead), then RE-ASSERT
+#    both nameVal and saveIn via step 2 immediately before clicking Save.
+
+# '(Empty)' folder body while Save in: shows the right folder == correct, type-filtered view:
+#   an earlier run held 28 reports + 0 dashboards -> dashboard Save-As listed '(Empty)'.
+```
+
+Evidence: an earlier run Stage-5 object creation; Library 26.07 on tec-l-1183620; Save-As copy of dashboard mordenGridColumnSets (5883ABC46940C1DDA52C40B04DA9B229) -> BCIN8337-Dashboard-ModernGridViz (BFC91D3B95413E4A67FBEE86BD531A80) into Public Objects/Reports/an earlier run.
 ## Create a dashboard
 
 Canonical path (Template picker → `Blank Dashboard`, then attach a dataset after the editor opens) is in [`./create-flow.md`](./create-flow.md). Standard with-dataset flow:

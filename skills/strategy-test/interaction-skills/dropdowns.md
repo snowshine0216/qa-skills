@@ -1,6 +1,73 @@
 **Purpose:** Virtualized dropdowns and text-append comboboxes — the MicroStrategy `.mstr-rc-3-dropdown__list-wrapper` only renders ~11–12 `[role=option]` nodes at a time; some comboboxes append text on type instead of replacing.
 **Related:** [../domain-skills/webstation/custom-application-banner.md](../domain-skills/webstation/custom-application-banner.md), [./waits.md](./waits.md)
+## Two gesture rules for antd context menus + submenus in the Library 26.07 report editor. (1) OPENING: `playwright-cli click <sel> right` does NOT open the metric context menu (zero .ant-dropdown nodes are created); only a real-pointer sequence works - mousemove to the target, then `playwright-cli mousedown right` + `mouseup right`. (2) SUBMENU: an ant submenu opens on genuine pointer MOTION, not on arrival. A single mousemove onto the submenu title leaves the popup .ant-dropdown-menu-submenu-hidden with all child rects 0x0, even though the parent reports visibility:visible and the child items already exist in the DOM with real text. Gliding in with 4-5 intermediate mousemoves flips it to submenu-open and gives the children real rects. Keyboard nav is a partial fallback: ArrowDown moves the root highlight (.ant-dropdown-menu-item-active) correctly, but ArrowRight only marks the submenu's first child active while the popup stays -hidden, and further ArrowDown/Enter no-op - so keyboard cannot reach a submenu child on this build.
 
+```text
+# open the ctx menu (real pointer, NOT `click <sel> right`)
+playwright-cli mousemove 390 542; playwright-cli mousedown right; playwright-cli mouseup right
+
+# open the submenu: GLIDE, don't jump - a single mousemove leaves the popup 0x0/-hidden
+playwright-cli mousemove 420 570; playwright-cli mousemove 435 595
+playwright-cli mousemove 448 612; playwright-cli mousemove 461 624; playwright-cli mousemove 472 625
+# gate before clicking a child:
+#   /submenu-open/.test(document.querySelector('.ant-dropdown-menu-submenu').className)
+#   && child rect.width > 0   // 0x0 == not laid out yet, the click will miss
+```
+
+Evidence: an earlier run Stage-5, Library 26.07 report editor metric context menu (.ant-dropdown.report-ctx-menu.metric-ctx-menu) on tec-l-1183620
+## A zero-option .mstr-rc-base-select dropdown is NOT ambiguous: read aria-expanded on the input plus the __empty-dropdown/'No Data' portal to separate a REAL empty list from a bare-click no-op that never opened.
+
+```text
+// Disambiguate 'dropdown returned 0 options' -> did it open, or no-op?
+// The known trap says a bare click no-ops and yields zero options,
+// 'indistinguishable from a real gap'. It IS distinguishable:
+playwright-cli --raw eval '() => {
+  const inp = [...document.querySelectorAll(".mstrmojo-AdvancedSortEditorReact input[aria-haspopup=listbox]")]
+              .find(i => i.getAttribute("aria-expanded") === "true");
+  const dd  = [...document.querySelectorAll("[role=listbox].mstr-rc-base-dropdown")].filter(d => d.offsetHeight > 0)[0];
+  return {
+    opened:        !!inp,                                   // false => the click no-opped (FALSE-ABSENT)
+    realEmpty:     !!dd && /No Data/.test(dd.innerText)      // true  => genuinely empty (LICENSED EMPTY)
+                   && !!dd.querySelector("[class*=__empty-dropdown]"),
+    options:       dd ? [...dd.querySelectorAll("[role=option], li")].map(o => o.innerText.trim()) : null,
+    notVirtualized: dd ? dd.scrollHeight === dd.clientHeight : null
+  };
+}'
+// opened=true + realEmpty=true  -> report the empty as a real observation
+// opened=false                  -> re-drive the pointer sequence; do NOT report absence
+```
+
+Evidence: an earlier run scenario-17 dashboard Advanced Sort modal (.mstrmojo-AdvancedSortEditorReact) on Advanced Sort Test Dashboard C6905BA4FA4929EC00121BBC1BBB8632, page 'only metric in row'. Rows-tab Sort-by dropdown returned zero options; probing showed aria-expanded=true on the input AND a visible portal rendering class mstr-rc-base-dropdown__empty-dropdown with innerText 'No Data'. Same probe on a populated dropdown returned aria-expanded=true with role=option children and no empty-dropdown class.
+## playwright-cli eval has NO --arg flag - parameterised selector functions must inline the target string; the rejected call exits non-zero but changes nothing, so it masquerades as a no-op UI rather than a tooling error.
+
+```text
+# WRONG - exits 1 with 'Unknown option: --arg', page untouched, next read looks like a no-op UI
+# playwright-cli eval "$(cat /tmp/pick.js)" --arg 'Flights Cancelled'
+
+# RIGHT - inline the target, or template it into the file before eval
+cat > /tmp/pick1.js <<'EOF'
+() => {
+  const TARGET = "Flights Cancelled";   // inlined, not passed
+  const opts = [...document.querySelectorAll("[role=option], .mstr-rc-base-dropdown li")];
+  const el = opts.find(o => (o.innerText||"").trim() === TARGET);
+  if (!el) return { err: "not found", have: opts.map(o => o.innerText.trim()) };
+  const r = el.getBoundingClientRect();
+  const o = { bubbles:true, cancelable:true, clientX:r.left+r.width/2, clientY:r.top+r.height/2,
+              view:window, pointerId:1, isPrimary:true, button:0 };
+  ["pointerover","pointerenter","mouseover","mousemove"].forEach(t =>
+    el.dispatchEvent(t.startsWith("pointer") ? new PointerEvent(t,o) : new MouseEvent(t,o)));
+  ["pointerdown","mousedown","pointerup","mouseup","click"].forEach(t =>
+    el.dispatchEvent(t.startsWith("pointer") ? new PointerEvent(t,o) : new MouseEvent(t,o)));
+  return { clicked: TARGET };
+}
+EOF
+playwright-cli --raw eval "$(cat /tmp/pick1.js)"
+# vary the target by templating the file, e.g.:
+#   sed 's/Flights Cancelled/Descending/' /tmp/pick1.js > /tmp/pickdesc.js
+# ALWAYS re-read the control's value afterwards to prove the selection committed.
+```
+
+Evidence: an earlier run scenario-58. `playwright-cli eval '<fn>' --arg 'Flights Cancelled'` failed with `Unknown option: --arg` and printed the usage block; eval takes only (func, [element]). The failed call is a NO-OP that leaves page state untouched, so a following read shows the PREVIOUS state and reads as a legitimate 'nothing changed' result rather than a broken command. Verified the Advanced Sort dropdown was still open (ddOpen:true, 6 options) after the failed call, then re-ran with the target string inlined and the selection committed.
 ## Virtualized list — ~11–12 options in DOM
 
 The MicroStrategy dropdown list wrapper renders only a small window of options:

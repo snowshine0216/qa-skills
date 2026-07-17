@@ -1,6 +1,27 @@
 **Purpose:** When to take a `screenshot` vs a `snapshot` — choosing the right tool for the step.
 **Related:** [../SKILL.md](../SKILL.md), [./waits.md](./waits.md)
+## `playwright-cli screenshot "$DIR/shot.png"` does not write $DIR/shot.png. The positional argument is [target] - an element ref or selector - so a path is interpreted as a selector, matches nothing, and the command fails. Combined with the common `>/dev/null 2>&1` used to keep run logs quiet, this loses an entire evidence trail silently: the run looks clean and the output directory is empty only when you finally list it. The filename MUST be passed via the --filename option. Always list the output dir once after the first screenshot rather than trusting the exit path.
 
+```text
+# WRONG - writes nothing, error hidden by the redirect
+playwright-cli screenshot "$SHOT/01-thing.png" >/dev/null 2>&1
+
+# RIGHT
+playwright-cli screenshot --filename "$SHOT/01-thing.png"
+
+# Cheap guard right after the first capture of a run:
+ls -1 "$SHOT" | head   # empty => screenshots are silently failing, fix before continuing
+```
+
+Evidence: an earlier run fix-dashboard-page run; 10 screenshots silently lost before detection
+## playwright-cli screenshot takes the output path via the --filename OPTION, not a positional argument. Passing a path positionally is parsed as a TARGET SELECTOR and fails with css-selector parse errors - and can appear to succeed while writing nothing, so a run can silently produce zero evidence. Always assert the file exists after capturing.
+
+```text
+playwright-cli screenshot --filename "$SHOT/01-baseline.png"   # correct; positional path = WRONG
+ls -la "$SHOT"   # verify the file actually landed
+```
+
+Evidence: an earlier run fixture repair 2026-07-17, playwright-cli
 ## `snapshot` (default for most steps)
 
 ```bash

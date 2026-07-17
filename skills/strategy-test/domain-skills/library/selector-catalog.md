@@ -175,3 +175,88 @@ document.querySelectorAll('[class*=mnu--xtab-sort-asc],[class*=mnu--xtab-sort-de
 ```
 
 Evidence: Fixture RPT_RowMetricAllDataTypes (metrics on the ROW axis), Library report authoring editor, grid = .ag-root[1] (index 0 is the ALL OBJECTS panel). Right-click on the metric VALUE cell '.ag-row[row-id="5"] .ag-cell[col-id="2"]' (7/17/26) yielded a menu with ONLY mnu--xtab-drill, mnu--xtab-cp-cell, mnu--xtab-cp-cell-header and Number Format - querying [class*=mnu--xtab-sort-asc], [class*=mnu--xtab-sort-desc], [class*=sort-within], [class*=adv-sort] returned EMPTY ARRAYS (absent from the DOM entirely, not merely hidden). Right-click on the metric NAME cell in the same row '.ag-row[row-id="5"] .ag-cell[col-id="1"]' (BCIN8337_Date) surfaced the full sort block: mnu--xtab-sort-asc (h:26, enabled), mnu--xtab-sort-desc (h:26, enabled), mnu--xtab-sort-all 'Sort All Values (Default)', mnu--xtab-sort-within 'Sort Within', mnu--xtab-sort-adv 'Advanced Sort ...'.
+## On metric-position=top crosstab grids the metric header is a .ag-header-group-cell; the leaf .ag-header-cell under it is the ATTRIBUTE element (e.g. a Year value). Right-clicking the leaf yields the attribute menu with NO 'Advanced Sort ...' - a false 'Advanced Sort absent' verdict. Always right-click the header GROUP cell for metric-header operations.
+
+```text
+// metric header on metric-on-top grids = .ag-header-group-cell, NOT the leaf .ag-header-cell
+// col-id is NOT page-unique across sibling grids - scope with :has() on a unique leaf col-id
+const sel = '.ag-root:has(.ag-header-cell[col-id="0airlineName7"]) .ag-header-group-cell[col-id="1_0"]';
+document.querySelectorAll(sel).length; // 1 -> safe target
+// then: playwright-cli click '<sel>' right   (verb is `click <t> right`, NOT `rightclick`)
+```
+
+Evidence: an earlier run scenario-19 dashboard lane, page 'attr and metric in col - top' (W8E44222BADC04C87B1C3283257A87284--K46) on Advanced Sort Test Dashboard. Right-clicking leaf .ag-header-cell[col-id=flightsCancelled120118] (visually under the 'Flights Cancelled' metric) returned a 9-item ATTRIBUTE menu: Keep Only / Exclude / Drill / Freeze / Hide Column - advSortPresent:false. Right-clicking .ag-header-group-cell[col-id=1_0] (innerText 'Flights Cancelled') on the SAME grid returned Advanced Sort ... / Freeze / Hide Column / Show Totals / Replace With - advSortPresent:true.
+## A grid whose column axis holds ONLY the Metrics placeholder is a DEGENERATE oracle for Advanced Sort L1 metric dedup: each metric has exactly one row-context, so L1 counts metrics correctly even with no dedup logic. A pass there is indistinguishable from a real one. Use a grid with an attribute on the column axis (metric GUID repeats) to actually exercise dedup - read-only, no authoring needed.
+
+```text
+// non-degenerate dedup oracle, read-only, on Advanced Sort Test Dashboard:
+//   page W8E44222BADC04C87B1C3283257A87284--K46 ('attr and metric in col - top')
+//   grid identified by header content: groups include 'Flights Cancelled' + 'Avg Delay (min)', cells include 'Airline Name'
+//   cols = Metrics > Year  => each metric repeats once per Year
+// expect: L1 (.mstr-advanced-sort-metricSelect) == 2 distinct metrics
+//         L2 (.mstr-advanced-sort-rowContextSelect) == 3 row-contexts for one metric
+const list = portal.querySelector('[role=listbox]') || portal;
+list.scrollHeight === list.clientHeight; // licenses 'not virtualized, nothing hidden'
+```
+
+Evidence: an earlier run scenario-19. On K53--K46 ('only metric in col', cols = Metrics only) the 2-metric grid's Advanced Sort L1 listed exactly 2 metrics, but L2 (.mstr-advanced-sort-rowContextSelect) returned only 1 row-context ('Flights Cancelled') -> L1=2 is guaranteed regardless of dedup logic. On W8E44222BADC04C87B1C3283257A87284--K46 ('col - top', cols = Metrics > Year) the 2-metric grid repeated each metric 3x in headers, L2 returned 3 row-contexts (2011/2010/2009), and L1 still listed each metric exactly once.
+## playwright-cli has NO `navigate` verb - it is `goto`; the unknown verb exits 1 and silently leaves the page on the previous object, so a piped call fakes a successful navigation and you test the wrong object.
+
+```text
+# WRONG - exits 1, page never moves, error swallowed when piped:
+#   playwright-cli navigate "$URL" 2>&1 | tail -5
+# RIGHT:
+playwright-cli goto "$URL"
+sleep 15
+# ALWAYS confirm you actually arrived before asserting anything:
+playwright-cli eval "JSON.stringify({url:location.href,title:document.title})"
+```
+
+Evidence: In lane qa-an earlier run-w3, `playwright-cli navigate <url>` printed the global-options help blob and exited 1 (unknown command) while leaving location.href on the PREVIOUS object. Verified: `playwright-cli navigate https://example.com >/dev/null 2>&1; echo $?` -> 1, and a follow-up eval of location.href still returned the prior page BFC91D3B95413E4A67FBEE86BD531A80/K53--K46/edit. The correct verb is `goto <url>` (per `playwright-cli --help`: 'goto <url>  navigate to a url').
+## mstr-rc-base-select comboboxes (e.g. Advanced Sort 'Sort by') only open after a pointer sequence that INCLUDES the hover phase — pointerdown/click alone silently no-ops and yields a false 'no options' reading
+
+```text
+const inp = document.querySelector('.mstr-advanced-sort-metricSelect input[role=combobox]');
+const rc = inp.getBoundingClientRect();
+const o = {bubbles:true, cancelable:true, composed:true, clientX:rc.x+rc.width/2, clientY:rc.y+rc.height/2, view:window, pointerId:1, isPrimary:true, button:0, buttons:1};
+inp.focus();
+inp.dispatchEvent(new PointerEvent('pointerover', o));
+inp.dispatchEvent(new PointerEvent('pointerenter', o));
+inp.dispatchEvent(new MouseEvent('mouseover', o));
+inp.dispatchEvent(new PointerEvent('pointerdown', o));
+inp.dispatchEvent(new MouseEvent('mousedown', o));
+inp.dispatchEvent(new PointerEvent('pointerup', {...o, buttons:0}));
+inp.dispatchEvent(new MouseEvent('mouseup', {...o, buttons:0}));
+inp.dispatchEvent(new MouseEvent('click', {...o, buttons:0}));
+// now: inp.getAttribute('aria-expanded') === 'true', aria-controls resolves
+const box = document.getElementById(inp.getAttribute('aria-controls'));
+const options = [...box.querySelectorAll('li,[role=option]')].map(o => o.innerText.trim());
+// ALWAYS check virtualization before concluding an option is absent:
+// box.scrollHeight > box.clientHeight  => list is virtualized, scroll before asserting
+```
+
+Evidence: In the Advanced Sort editor (.mstrmojo-AdvancedSortEditorReact) on RPT_RowMetricAllDataTypes, the L1 'Sort by' control .mstr-advanced-sort-metricSelect is a readonly input[role=combobox][aria-haspopup=listbox]. playwright-cli click does nothing, and a bare pointerdown/mousedown/click sequence also left aria-expanded=false with aria-controls=null and NO .mstr-rc-base-dropdown portal in the DOM. Adding the hover-phase events (pointerover/pointerenter/mouseover) plus explicit .focus() and correct buttons bitmask flipped aria-expanded to true and resolved aria-controls to ':r1:', after which document.getElementById(':r1:') enumerated the options. Verified twice in one session.
+## playwright-cli screenshot silently closes React .mstr-rc-base-dropdown portals (Advanced Sort L1/L2 selects) before capture, so the dropdown never appears in the image - and the PNG can be byte-identical to a pre-dropdown shot, making a screenshot named as dropdown evidence a FALSE POSITIVE. Legacy mstrmojo mnu--* menus are unaffected and DO capture.
+
+```text
+// Do NOT trust a screenshot as evidence that a .mstr-rc-base-dropdown was open.
+// Evidence the option list via DOM eval instead:
+const dd=document.querySelector('.mstr-rc-base-dropdown');
+JSON.stringify({h:dd.offsetHeight,scrollH:dd.scrollHeight,virtualized:dd.scrollHeight>dd.offsetHeight+2,
+  options:[...new Set(Array.from(dd.querySelectorAll('[role=option],li,[class*=option],[class*=item]')).map(o=>o.innerText.trim()).filter(Boolean))]});
+// Cheap integrity check on any screenshot pair that should differ:  md5 shotA.png shotB.png
+```
+
+Evidence: Library report authoring, Advanced Sort modal (.mstrmojo-AdvancedSortEditorReact). DOM eval confirmed the L1 'Sort by' portal open with 2 options ('Category (ID)','Category (DESC)', scrollHeight 64 == offsetHeight 64). A playwright-cli screenshot taken immediately after produced an image BYTE-IDENTICAL (md5 f04c5ae36ebfc77bab6dd54b88bb92be) to one taken BEFORE the dropdown was ever opened - i.e. the dropdown is absent from the capture. Control 1: a screenshot of the modal-closed state produced a different md5 (4ac1479a...), so the screenshot command is NOT stale. Control 2: a legacy mstrmojo menu (mnu--xtab-sort-asc) SURVIVED a screenshot (re-queried offsetHeight>0 == true after capture) and yielded a distinct md5 (94a614eb...). So the effect is specific to the React body-level portal, not to screenshots generally.
+## On React .mstr-rc-base-dropdown [role=option] nodes, Playwright's :text-is() can exit 0 yet silently fail to commit the selection; :has-text() commits reliably.
+
+```text
+# WORKS — commits the selection:
+playwright-cli click '.mstr-advanced-sort-sortSelect-dropdown [role="option"]:has-text("Ascending")'
+# SILENT NO-OP — exits 0, value unchanged, portal stays open:
+playwright-cli click '.mstr-advanced-sort-sortSelect-dropdown [role="option"]:text-is("Ascending")'
+# Always re-read the modal input to confirm the commit:
+playwright-cli eval "(document.querySelectorAll('.mstr-advanced-sort-item')[0].querySelector('.mstr-advanced-sort-sortSelect input')||{}).value"
+```
+
+Evidence: Restoring the Advanced Sort direction to Ascending: `playwright-cli click '.mstr-advanced-sort-sortSelect-dropdown [role="option"]:text-is("Ascending")'` exited 0 with NO error and NO 'does not match any elements' message, but the modal input still read 'Descending' and the portal stayed open (portalsOpen=1) — the selection silently did not commit. Re-running the identical step with `:has-text("Ascending")` committed immediately (slot1Dir='Ascending', portalsOpen=0). Portal state was verified first: exactly 1 visible .mstr-advanced-sort-sortSelect-dropdown, both options visible, innerText exactly "Ascending"/"Descending" (JSON.stringify-confirmed, no stray whitespace) — so this is NOT a stale/hidden-duplicate portal and NOT a text-mismatch.

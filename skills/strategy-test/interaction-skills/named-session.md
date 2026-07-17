@@ -2,7 +2,21 @@
 **Related:** [../SKILL.md](../SKILL.md), [./login.md](./login.md), [./session-handling.md](./session-handling.md)
 
 > **Non-negotiables:** No REST/`fetch()` without explicit user confirmation. Never `click <x> <y>` (raw-coordinate click crashes the CLI). Pace browser actions 2–4s apart.
+## A mistyped/unknown playwright-cli verb whose output is redirected (>/dev/null 2>&1) manufactures a FALSE absent-control verdict: the gesture never fires, so the menu never opens, so every selector probe legitimately returns false. The correct right-click verb is `click <target> right` — there is no `rightclick` command.
 
+```text
+# WRONG — swallows 'Unknown command' (exit 1) and looks exactly like an absent control
+playwright-cli rightclick '.ag-header-cell[col-id="central1cost210"]' >/dev/null 2>&1
+
+# RIGHT — real verb, and never hide stderr on a gesture you are about to assert on
+playwright-cli click '.ag-header-cell[col-id="central1cost210"]' right 2>&1 | tail -3
+
+# ALWAYS establish a positive control before recording UI_CONTROL_ABSENT:
+# prove the SAME gesture opens the menu on a known-good target first.
+playwright-cli --raw eval '() => ({ menuOpen: !!document.querySelector(".mstrmojo-xtab-menu") })'
+```
+
+Evidence: an earlier run scenario-13. `playwright-cli rightclick <sel>` is not a real verb; run bare it prints 'Unknown command: rightclick' to stderr and exits 1. Invoked as `playwright-cli rightclick <sel> >/dev/null 2>&1` it is indistinguishable from a successful gesture, and the follow-up probe returned {menuOpen:false, advSortPresent:false} — i.e. the exact DOM signature of an absent control. Re-running as `playwright-cli click <sel> right` opened .mstrmojo-xtab-menu with 21 items including 'Advanced Sort ...'.
 ## Bootstrap (every unit)
 
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:

@@ -1,6 +1,26 @@
 **Purpose:** Library 26.07 default `Visualization 1` Grid placeholder — when it can be deleted, when it must be converted, and the kebab `Change Visualization` path that preserves data binding.
 **Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./insert-toolbar.md](./insert-toolbar.md), [./verification.md](./verification.md), [../_shared/visualization-catalog.md](../../_shared/visualization-catalog.md)
+## On the Library dashboard modern-grid surface the column-header right-click menu exposes only basic sort (asc/desc/all/within) — there is NO mnu--xtab-sort-adv ('Advanced Sort ...') and no -sort-within-attr, unlike the Report Editor grid surface where the Advanced Sort editor (.mstrmojo-AdvancedSortEditorReact) is reachable from the same gesture.
 
+```text
+playwright-cli --raw eval '() => [...document.querySelectorAll("a[class*=mnu--]")].map(a=>({cls:a.className.toString(), text:a.innerText.trim(), visible:(r=>r.width>0&&r.height>0)(a.getBoundingClientRect())}))'
+```
+
+Evidence: an earlier run scenario-05, dashboard BCIN8337-Dashboard-ModernGridViz in /edit mode (modern ag-grid confirmed: .ag-root visible=1, .mstrmojo-Grid=0, .mstrmojo-GridGraph=0). Right-clicked a Profit1 metric column header: the a[class*=mnu--] inventory returned 13 anchors — mnu--xtab-sort-asc, -sort-desc, -sort-all ('Sort All Values (Default)'), -sort-within ('Sort Within'), -agg-by, -cal, -shortcut-mx, -create-dm, -show-total, -toggle-mxlabel, -rename, -remove, mnu--change-viz. Querying for /sort-adv/ and /within-attr/ INCLUDING hidden nodes returned []. The Category (row/attribute) header menu likewise has only -sort-asc/-sort-desc plus -create-da/-create-lnk/-create-grp/-drill/-threshold/-rename/-remove.
+## Library dashboard modern-grid Advanced Sort opens as .mstrmojo-AdvancedSortEditorReact (a React modal invisible to [class*=Dialog]/[id^=mojo] probes); its Columns tab 'Sort by' lists only the attribute forms + metrics actually bound to the column axis, so a metric absent from the dataset can never be sorted there.
+
+```text
+# open: right-click metric column header -> menu item .mnu--xtab-sort-adv ('Advanced Sort ...')
+# the modal does NOT match [class*=Dialog] or [id^=mojo]; probe by its own class:
+document.querySelector('.mstrmojo-AdvancedSortEditorReact')
+# axis tabs (Rows | Columns):
+[...document.querySelectorAll('.mstrmojo-AdvancedSortEditorReact [role=tab]')].map(t=>({txt:t.textContent.trim(), sel:t.getAttribute('aria-selected')}))
+# enumerate what the axis can sort by: click the 'Sort by' combobox, then
+[...document.querySelectorAll('[role=option]')].map(e=>e.textContent.trim())
+# close WITHOUT mutating a shared dashboard: click button 'Cancel' (Escape does not close mstrmojo menus)
+```
+
+Evidence: an earlier run scenario-09 on dashboard BCIN8337-Dashboard-ModernGridViz, page AttributeOnTopOfMetric (K53--K46/edit). Right-clicking a metric column header opened .mstrmojo-xtab-menu listing 'Advanced Sort ...' (item class 'mnu--xtab-sort-adv'). Clicking it opened a modal that is NOT matched by any [class*=Dialog] / [id^=mojo] probe — those returned []. The modal is .mstrmojo-Editor.mstrmojo-AdvancedSortEditorReact.modal. Its tablist exposes tab 'Rows' [selected] and tab 'Columns'; clicking Columns flips aria-selected to true. The Columns-tab 'Sort by' combobox enumerated exactly: Region (ID), Region (DESC), Cost2 — i.e. only the axis attribute forms plus the metric actually on the column axis.
 ## Every newly-created page seeds one empty Grid placeholder
 
 Every new page (whether responsive or free-form, whether created via the Create flow, `Add Page`, or `Add Chapter`) is seeded with exactly **one** empty `Visualization 1` Grid placeholder by the framework. The placeholder persists in the saved dashboard and is restored on reopen.
