@@ -1,0 +1,561 @@
+How to Link Attributes 
+
+ COMMUNITY 
+ Home 
+ 
+ Gallery 
+ 
+ Tutorials 
+ 
+ Discussions 
+ 
+ Downloads 
+ 
+ Cases 
+ 
+ Activation Site 
+ 
+ Announcements 
+ 
+ More 
+
+ Home 
+ 
+ Gallery 
+ 
+ Tutorials 
+ 
+ Discussions 
+ 
+ Downloads 
+ 
+ Cases 
+ 
+ Activation Site 
+ 
+ Announcements 
+
+ Skip To Main Content 
+
+ Account 
+ Settings 
+ Logout 
+
+ placeholder 
+
+ Account 
+ Settings 
+ Logout 
+
+ Filter: 
+
+ All Files 
+
+ Submit Search 
+
+ Strategy Workstation 
+ 
+ What's New 
+ 
+ Introduction 
+ 
+ Install &#160; 
+ 
+ Navigate the Workstation Window &#160; 
+ 
+ Manage Environments &#160; 
+ 
+ Preview Features 
+ 
+ View My Library 
+ 
+ Manage Projects &#160; 
+ 
+ Dashboard Authoring &#160; 
+ 
+ Open an Existing Dashboard 
+ 
+ Open a Dashboard without Data 
+ 
+ Create a Blank Dashboard 
+ 
+ Define Dashboard Templates 
+ 
+ Build Your First Dashboard &#160; 
+ 
+ Import Data &#160; 
+ 
+ Interfaces for Importing Data 
+ 
+ Import Data from a File 
+ 
+ Import Data from a URL 
+ 
+ Import Data from a Sample File 
+ 
+ Import Data from a Database by Typing a Query 
+ 
+ Import Data from a Database by Selecting Tables 
+ 
+ Load an Existing Report in a New Dashboard 
+ 
+ Modify and Refine Data Before Import &#160; 
+ 
+ Preview Data and Specify Import Options 
+ 
+ Import and Parse .csv and .txt Files 
+ 
+ Link Attributes 
+ 
+ Create Multiform Attributes 
+ 
+ Partition Large Datasets and Create Search Indexes 
+ 
+ Group Tables 
+ 
+ Map an Imported Attribute to a Project Attribute 
+ 
+ Edit or Unmap Mapped Project Attributes 
+ 
+ Refine Data Quality Before Importing 
+ 
+ Cluster Data 
+ 
+ Functions for Wrangling Data 
+ 
+ Define Date and Time Data Types When Wrangling Data 
+ 
+ Assign Geo Roles for Map Visualizations During Import 
+ 
+ Define Relationships between Attributes 
+
+ Create Data Sources 
+
+ New Data Import Experience &#160; 
+ 
+ Connect to a Data Source &#160; 
+ 
+ Import a Dashboard Into Another Dashboard 
+ 
+ Insert a Report Into a Dashboard 
+ 
+ Create Visualizations &#160; 
+ 
+ Format Dashboards and Visualizations &#160; 
+ 
+ Filter Data &#160; 
+ 
+ Manage Datasets &#160; 
+ 
+ Hierarchy Reporting &#160; 
+ 
+ Analyze Data &#160; 
+ 
+ Create Derived Objects &#160; 
+ 
+ Create Parameters &#160; 
+ 
+ Interfaces for Dashboard Authoring &#160; 
+ 
+ View and Edit Dashboard Properties 
+ 
+ Pass Prompts via URL API &#160; 
+ 
+ Manage Dashboards &#160; 
+
+ Introduction to HyperIntelligence &#160; 
+ 
+ Introduction to Reports &#160; 
+ 
+ Introduction to Datasets &#160; 
+ 
+ View Schema Information &#160; 
+ 
+ Create and Manage Objects &#160; 
+ 
+ Manage Users and Groups &#160; 
+ 
+ Time Zone Based Reporting 
+ 
+ Monitor Workstation &#160; 
+ 
+ Manage Subscriptions &#160; 
+ 
+ Manage Certificates 
+ 
+ Manage Schedules 
+ 
+ Manage Enterprise Security &#160; 
+ 
+ Strategy AI &#160; 
+ 
+ Cognitive Search 
+ 
+ Manage Data Sources &#160; 
+ 
+ Python within Workstation &#160; 
+ 
+ Manage License Compliance 
+ 
+ Manage Applications &#160; 
+ 
+ Manage Content Groups 
+ 
+ Manage Migrations &#160; 
+ 
+ View Change History &#160; 
+
+ Strategy One 
+
+ How to Link Attributes 
+ When you are creating a dashboard, you can: 
+ 
+ Display data from multiple datasets in the same visualization. 
+ Use a visualization based on one dataset as a filter to update the data displayed in a visualization based on another dataset. 
+ Group data from one dataset based on an attribute that exists in another dataset. 
+ 
+ To achieve any of these goals, you must link the attributes that are shared in common across multiple datasets. 
+ You have one dataset that contains Customer ID, Customer Name, and Profit data, and another dataset that contains Customer ID and Shipping Cost data. You can link the two Customer ID attributes, allowing you to display Customer Name, Profit, and Shipping Cost in one visualization, group Shipping Cost data by Customer Name, etc. 
+ When you import a new dataset directly into a dashboard that contains at least one dataset, the new dataset is automatically linked to attributes that already exist in the dashboard by default. Strategy attempts to link attributes that share the same name. 
+ You can also manually link attributes when you are editing a dashboard. Manually linking attributes allows you to link attributes across multiple existing datasets. The attributes that you link to each other should uniquely identify each record, to ensure that the results are calculated accurately. In most cases, an ID attribute can be used to link attributes. The attributes that you link must be the same data type. You can link an attribute to attributes in one or more datasets. 
+ When you link data in one dashboard, all other dashboards that contain the linked attributes are automatically updated. 
+ An attribute that is linked across multiple datasets appears with a link icon and appears as one attribute when added to a visualization. 
+ You can choose to unlink attributes that are already linked, if the link is incorrect for your needs. Unlinked attributes with the same name are treated as two separate attributes when they appear in a visualization. 
+ To manually link data while importing 
+
+ While importing data, open the Preview Dialog to prepare the data. 
+ 
+ In the top pane, drag the attribute on top of the attribute you want to link to. 
+ Click the checkbox to confirm. 
+ 
+ If you rename an attribute to an existing attribute name, Workstation asks you if you want to link the attributes. 
+ To manually unlink data while importing 
+
+ While importing data, open the Preview Dialog to prepare the data. 
+ Linked attributes appear with a Link icon in the top pane of the Preview dialog. 
+ 
+ Right-click the attribute to unlink and select Unmap . 
+ 
+ Be aware that linking actually replaces the source attribute. Even if you unmap the linked attributes later, you cannot recover information for the source attribute. 
+ You can also link metrics. You should know for certain that they have the same underlying fact. Renaming a metrics to another metric with the same name also triggers the linking functionality. 
+ To link attributes, they must have compatible data types. See the compatibility matrix below to see which data types are compatible. 
+
+ Attribute 1 
+ Attribute 2 
+
+ Integer 
+
+ Integer, Long, Big Integer, Double 
+
+ Long 
+ Integer, Long, Big Integer, Double 
+
+ Big Integer 
+ Integer, Long, Big Integer 
+
+ Float 
+
+ Float, Double 
+
+ Double 
+ Integer, Long, Float, Double 
+
+ Big Decimal 
+
+ Big Decimal 
+
+ Date 
+ Date, Date Time 
+
+ Date Time 
+
+ Date, Date Time, Time 
+
+ Time 
+ Date Time, Time 
+
+ Text 
+
+ Text, Email, HTML&#160;Tag, Phone Number, Symbol, URL 
+
+ Email 
+ 
+ Text, Email, HTML&#160;Tag, Phone Number, Symbol, URL 
+
+ HTML&#160;Tag 
+
+ Text, Email, HTML&#160;Tag, Phone Number, Symbol, URL 
+
+ Phone Number 
+ 
+ Text, Email, HTML&#160;Tag, Phone Number, Symbol, URL 
+
+ Symbol 
+
+ Text, Email, HTML&#160;Tag, Phone Number, Symbol, URL 
+
+ URL 
+ 
+ Text, Email, HTML&#160;Tag, Phone Number, Symbol, URL 
+
+ Related Topics 
+ Import Data 
+ Preview Data and Specify Import Options 
+
+ Did you find this helpful? 
+
+ Yes
+ 
+ x 
+ Great! 
+ Thanks for taking the time to give us some feedback. 
+
+ No
+ 
+ x 
+ Sorry about that 
+ Why wasn't this helpful? (check all that apply) 
+
+ I couldn't find what I was looking for. 
+
+ The instructions are confusing or unclear. 
+
+ The instructions didn't work. 
+
+ Thanks for your feedback . 
+ Want to tell us more? Send us an email to leave your feedback. 
+ Email us 
+
+ Waren Ihnen die Informationen hilfreich? 
+
+ Ja
+ 
+ x 
+ Großartig! 
+ Vielen Dank, das Sie sich die Zeit genommen haben, uns Ihr Feedback mitzuteilen. 
+
+ Nein
+ 
+ x 
+ Das tut uns leid! 
+ Warum waren diese Informationen nicht hilfreich? (Zutreffendes bitte auswählen) 
+
+ Ich konnte nicht finden, wonach ich gesucht habe 
+
+ Anweisungen waren verwirrend oder unklar 
+
+ Anweisungen haben nicht zum Ziel geführt 
+
+ Vielen Dank für Ihre Antworten. 
+ möchten Sie uns noch etwas mitteilen? Senden Sie uns eine E-Mail mit Ihrem Feedback. 
+ E-Mail an uns senden 
+
+ Ces informations vous ont-elles été utiles ? 
+
+ Oui
+ 
+ x 
+ Superbe ! 
+ Merci de nous avoir accordé un peu de votre temps. 
+
+ Non
+ 
+ x 
+ Nous en sommes désolés 
+ Pourquoi ne vous ont-elles pas été utiles ? (cochez tous les choix applicables) 
+
+ Je n’ai pas trouvé ce que je recherchais 
+
+ Instructions confuses ou obscures 
+
+ Les instructions ne fonctionnaient pas 
+
+ Merci de vos commentaires. 
+ Vous voulez nous en dire plus ? Envoyez-nous un e-mail pour nous laisser vos commentaires. 
+ Envoyez-nous un e-mail 
+
+ Questo contenuto ti è stato utile? 
+
+ Sì
+ 
+ x 
+ Perfetto! 
+ Grazie per avere dedicato del tempo per fornirci un tuo commento. 
+
+ No
+ 
+ x 
+ Siamo spiacenti 
+ Perché non è stato utile? (selezionare tutte le risposte adeguate) 
+
+ Non ho trovato quello che stavo cercando 
+
+ Le istruzioni erano confuse o poco chiare 
+
+ Le istruzioni non hanno dato il risultato previsto 
+
+ Grazie per il feedback. 
+ Vuoi inviarci un commento? Inviaci un’e-mail o lasciaci un commento. 
+ Inviaci un’e-mail 
+
+ ¿Le ha resultado útil? 
+
+ Sí
+ 
+ x 
+ ¡Genial! 
+ Gracias por dedicar su tiempo a proporcionarnos sus comentarios. 
+
+ No
+ 
+ x 
+ Lo sentimos 
+ ¿Por qué no ha sido útil? (Marque todos los que correspondan) 
+
+ No he encontrado lo que buscaba 
+
+ Las instrucciones eran confusas o no eran claras. 
+
+ Las instrucciones no funcionaban. 
+
+ Gracias por sus comentarios. 
+ ¿Desea informarnos de más cosas? Envíenos un correo electrónico para dejar sus comentarios. 
+ Envíenos un correo electrónico 
+
+ Você achou isso útil? 
+
+ Sim
+ 
+ x 
+ Ótimo! 
+ Obrigado por aproveitar o tempo para nos dar alguns comentários. 
+
+ Não
+ 
+ x 
+ Desculpe por isso 
+ Por que isso não foi útil? (marque todas as que se aplicam) 
+
+ Não consegui encontrar o que estava procurando 
+
+ Instruções confusas ou não claras. 
+
+ As instruções não funcionaram. 
+
+ Obrigado pelos seus comentários. 
+ Quer nos contar mais? Envie-nos um e-mail para deixar seus comentários. 
+ Envie-nos um e-mail 
+
+ 役に立ちましたか? 
+
+ はい
+ 
+ x 
+ ありがとうございます。 
+ お時間を割いてご意見をお寄せいただき誠にありがとうございます。 
+
+ いいえ
+ 
+ x 
+ それは残念です 
+ 役に立たなかった理由は何ですか? (該当するものをすべてチェックしてください) 
+
+ 目的の情報を見つけられなかった 
+
+ 手順がややこしいまたは不明確 
+
+ 手順が間違っていた 
+
+ ご意見をいただき誠にありがとうございます。 
+ もっと詳しくお聞かせいただけますか? メールでご意見をお聞かせください。 
+ メール 
+
+ 도움이 되었습니까? 
+
+ 예
+ 
+ x 
+ 수고하셨습니다. 
+ 피드백을 위해 시간 내 주셔서 감사합니다. 
+
+ 아니오
+ 
+ x 
+ 죄송합니다. 
+ 도움이 되지 않은 이유는 무엇입니까? (해당되는 모든 사항 선택) 
+
+ 찾는 내용이 없습니다. 
+
+ 지침이 혼동되거나 불분명합니다. 
+
+ 지침이 효과가 없습니다. 
+
+ Thanks for your feedback. 
+ Want to tell us more? Send us an email to leave your feedback. 
+ Email us 
+
+ 您觉得这篇文章有用吗？ 
+
+ 是
+ 
+ x 
+ 好极了！ 
+ 感谢您抽出时间给我们提供一些反馈。 
+
+ 否
+ 
+ x 
+ 我们对此感到抱歉 
+ 为什么您觉得没什么用？ （选中所有适用项） 
+
+ 无法找到我需要的内容 
+
+ 说明含混或者不明确 
+
+ 说明没有用 
+
+ 感谢您的反馈。 
+ 希望告诉我们更多信息吗？ 请发送电子邮件给我们，留下您的反馈。 
+ 给我们发送电子邮件 
+
+ Products 
+ What's New 
+ 
+ HyperIntelligence 
+ 
+ Workstation 
+ 
+ Cloud Platform 
+
+ Interact 
+ Documentation Feedback 
+ 
+ Idea Exchange 
+ 
+ Community Discussions 
+
+ Resources 
+ Learning Center 
+ 
+ Platform Certifications 
+ 
+ Resource Library 
+ 
+ Technical Support 
+
+ Company 
+ Investor Relations 
+ 
+ Careers 
+ 
+ Contact Strategy 
+
+ Copyright © 2026 MicroStrategy Incorporated. All Rights Reserved. 
+
+ Legal Policies | 
+ 
+ Privacy Policy | 
+ 
+ Terms of Use | 
+ 
+ Ethics Line

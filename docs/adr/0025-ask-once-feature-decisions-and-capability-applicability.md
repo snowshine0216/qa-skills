@@ -94,6 +94,36 @@ shards and the monolith is deleted (no compatibility reader — one source of tr
 locking is **deferred**; if a parallel batch runner ever writes the *same* shard concurrently, a
 lock reintroduced at the single store boundary is the fix.
 
+A second, distinct deferred race lives one level up from same-shard writes: a capability slug can be
+referenced from more than one feature's shard, and demotion (`capability-draft-admin.mjs demote`)
+counts a slug's remaining users by scanning **every** shard before deciding whether to delete the
+article — a read-then-delete over data that spans files no single atomic write can protect. This is
+a genuine TOCTOU (an associate landing on a different feature between the scan and the delete could
+strand a reference), accepted for the same reason as same-shard writes: demotion is an operator-run
+CLI, never a pipeline step, so the race needs two humans — or a human and a live run — touching one
+slug in the same instant. `removeCapabilityAssociationIfUnreferenced` removes only the calling
+feature's own association group before it scans, so the failure mode is a stray *file*, never a
+dangling *association*. If this is ever observed in practice, the fix is the same one named above: a
+lock at the single store boundary, scoped to the slug rather than the shard.
+
+### 7. One shared finalization pipeline for fresh and refine
+
+Decision §3's contextual-consumption rule and §6's shard rules are necessary but not sufficient —
+Gap 2 existed because the fresh (phase 2.5) and refine legs each reached for capability/decision
+state independently and drifted. Both legs now resolve their decision through one function
+(`resolveDecisionContext`) and finalize their candidate spine through one function
+(`finalizeSpineContract`: merge operator overrides → sanitize → expand per-axis dimensions →
+reconcile capability/sibling provenance → derive source accounting → stamp the contract version →
+enforce required-consumption → validate). The two legs differ only in what happens on failure — fresh
+hard-fails, refine retains the prior spine bytes — never in the validation rule itself, so a
+capability citation that fresh would reject can never quietly finalize through refine.
+
+Refine additionally hashes the capability **lifecycle** — the full decision, the association
+slug/reference-hash binding, and the resolved article's own bytes (`buildCapabilityLifecycleFingerprint`)
+— into its no-op fingerprint, resolved *before* `isRefineNoop` can return. A draft promotion,
+demotion, or article edit changes this hash even when the run context and prior spine are otherwise
+byte-identical, so none of the three can hide behind an unchanged `REFINE_NOOP`.
+
 ## Considered and rejected
 
 - **Keep ADR 0014's reliability tiers with stricter parsing** — rejected: the operator mandated no
@@ -113,7 +143,11 @@ lock reintroduced at the single store boundary is the fix.
 - The flagship `capability-matrix-advanced-sort.md` ships `status: draft` and will surface a
   pending-review banner on real plans until an operator promotes it; promotion is gated on the
   independent `capability-article` benchmark corpus passing, and is a named close-out step.
-- Concurrency safety for same-shard writes is deferred, not solved (§6).
+- Concurrency safety for same-shard writes, and the cross-shard shared-slug demotion race, are both
+  deferred, not solved (§6).
+- Fresh and refine share one finalization pipeline (§7); a capability/sibling provenance rule change
+  only ever needs to change in one place, and a lifecycle change (promotion, demotion, article edit)
+  can never hide behind an unchanged `REFINE_NOOP`.
 
 ## Incident note (why the trust boundary broke)
 

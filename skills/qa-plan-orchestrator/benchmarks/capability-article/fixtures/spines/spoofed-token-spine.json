@@ -1,0 +1,14 @@
+{
+  "_comment": "A spine claiming a real capability:<slug>#<stanza-id> token (naming the valid.md fixture's real slug/stanza) but with FABRICATED values that are not a subset of that stanza's real values. Fed through the REAL production capabilityProvenance.validateCapabilityProvenance() -- must be rejected (values-not-subset), never credited as consumed. Matches valid.md's grid-metric-position stanza (values: top | bottom).",
+  "slug": "capability-matrix-fixture-valid",
+  "spine": {
+    "dimensions": [
+      {
+        "id": "grid-metric-position",
+        "values": ["diagonal", "spiral"],
+        "source": "capability:capability-matrix-fixture-valid#grid-metric-position — fabricated values, not in the cited stanza"
+      }
+    ],
+    "platform_matrix": []
+  }
+}

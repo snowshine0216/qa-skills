@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html xmlns:MadCap="http://www.madcapsoftware.com/Schemas/MadCap.xsd" lang="en-us" xml:lang="en-us" class="_Skins_MSTR_Generic_EN_New" data-mc-search-type="Stem" data-mc-help-system-file-name="index.xml" data-mc-path-to-help-system="../" data-mc-has-content-body="True" data-mc-toc-path="Designing Reports: Understanding data evaluation order and distributing reports to users" data-mc-target-type="WebHelp2" data-mc-runtime-file-type="Topic;Default" data-mc-preload-images="false" data-mc-in-preview-mode="false">
+    <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta charset="utf-8" />
+        <meta name="keywords" content="MicroStrategy, reports, RSDs, v2019, Developer, level metric, formatting visualizations, prompts, transformation metric, attributes, visualizations, SQL generation, filtering, formatting, join behavior, drilling, conditional metrics, graphs, hierarchy, subtotals" />
+        <meta name="description" content="MicroStrategy Advanced Reporting Guide provides comprehensive information on advanced topics for using the MicroStrategy query and reporting products." />
+        <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><title>Sorting Data on Reports</title>
+        <!--The div.header class below is set to display:none, until the JavaScript (header.js) loads. This is done to avoid the preloading of unstyled list items.-->
+        <div class="header" style="display:none;">
+            <ul id="header-ul">
+                <li id="navigation">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="rows" width="24px" height="100%">
+                        <path d="M21.5 6.5h-19c-.3 0-.7-.4-.7-.7V4.4c0-.4.4-.7.7-.7h19c.3 0 .7.3.7.7v1.4c0 .3-.4.7-.7.7zm0 6.8h-19c-.3 0-.7-.3-.7-.7v-1.3c0-.4.4-.7.7-.7h19c.3 0 .7.3.7.7v1.4c0 .3-.4.6-.7.6zm0 7h-19c-.3 0-.7-.3-.7-.7v-1.4c0-.3.4-.7.7-.7h19c.3 0 .7.4.7.7v1.4c0 .4-.4.7-.7.7z" />
+                    </svg>
+                </li>
+                <li id="logo-li"><a href="https://community.microstrategy.com/s/"><img id="logo" src="Resources/Images/strategy_logo.png" /></a>
+                </li>
+                <li title="MicroStrategy Community" id="community">COMMUNITY</li>
+                <li class="header-item" title="Home"><a href="https://community.microstrategy.com/s/">Home</a>
+                </li>
+                <li class="header-item" title="Gallery"><a href="https://community.microstrategy.com/s/gallery">Gallery</a>
+                </li>
+                <li class="header-item" title="Learning Center"><a href="https://community.microstrategy.com/s/learning-center">Learning Center</a>
+                </li>
+                <li class="header-item" title="Discussions"><a href="https://community.microstrategy.com/s/discussions">Discussions</a>
+                </li>
+                <li class="header-item" title="Downloads"><a href="https://community.microstrategy.com/s/products">Downloads</a>
+                </li>
+                <li class="header-item" title="Cases"><a href="https://community.microstrategy.com/s/contactsupport">Cases</a>
+                </li>
+                <li class="header-item" title="Activation Site"><a href="https://licensing.microstrategy.com/">Activation Site</a>
+                </li>
+                <li class="header-item" title="Groups"><a href="https://community.microstrategy.com/s/group/CollaborationGroup/00BE0000004Cob6MAC">Groups</a>
+                </li>
+                <li class="header-item" title="Announcements"><a href="https://community.microstrategy.com/s/announcements">Announcements</a>
+                </li>
+                <li class="header-item" title="Ideas"><a href="https://community.microstrategy.com/s/ideas">Ideas</a>
+                </li>
+                <li class="header-item" title="Members"><a href="https://community.microstrategy.com/s/members">Members</a>
+                </li>
+                <li class="header-item" title="简体中文"><a href="https://community.microstrategy.com/s/topic/0TO44000000QAGaGAO">简体中文</a>
+                </li>
+                <li class="header-item" title="日本語"><a href="https://community.microstrategy.com/s/topic/0TO44000000QAGVGA4">日本語</a>
+                </li>
+                <li class="header-item" title="한국어"><a href="https://community.microstrategy.com/s/topic/0TO2R000000kaD0WAI">한국어</a>
+                </li>
+                <li class="header-item" title="More" id="more"><a href="#">More</a>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="chevrondown">
+                        <path d="M22 8.2l-9.5 9.6c-.3.2-.7.2-1 0L2 8.2c-.2-.3-.2-.7 0-1l1-1c.3-.3.8-.3 1.1 0l7.4 7.5c.3.3.7.3 1 0l7.4-7.5c.3-.2.8-.2 1.1 0l1 1c.2.3.2.7 0 1z" />
+                    </svg>
+                </li>
+            </ul>
+            <ul class="overflow">
+            </ul>
+            <ul class="nav-header">
+                <li class="znav-item" title="Home"><a href="https://community.microstrategy.com/s/">Home</a>
+                </li>
+                <li class="znav-item" title="Gallery"><a href="https://community.microstrategy.com/s/gallery">Gallery</a>
+                </li>
+                <li class="znav-item" title="Learning Center"><a href="https://community.microstrategy.com/s/learning-center">Learning Center</a>
+                </li>
+                <li class="znav-item" title="Discussions"><a href="https://community.microstrategy.com/s/discussions">Discussions</a>
+                </li>
+                <li class="znav-item" title="Downloads"><a href="https://community.microstrategy.com/s/products">Downloads</a>
+                </li>
+                <li class="znav-item" title="Cases"><a href="https://community.microstrategy.com/s/contactsupport">Cases</a>
+                </li>
+                <li class="znav-item" title="Activation Site"><a href="https://licensing.microstrategy.com/">Activation Site</a>
+                </li>
+                <li class="znav-item" title="Groups"><a href="https://community.microstrategy.com/s/group/CollaborationGroup/00BE0000004Cob6MAC">Groups</a>
+                </li>
+                <li class="znav-item" title="Announcements"><a href="https://community.microstrategy.com/s/announcements">Announcements</a>
+                </li>
+                <li class="znav-item" title="Ideas"><a href="https://community.microstrategy.com/s/ideas">Ideas</a>
+                </li>
+                <li class="znav-item" title="Members"><a href="https://community.microstrategy.com/s/members">Members</a>
+                </li>
+                <li class="znav-item" title="简体中文"><a href="https://community.microstrategy.com/s/topic/0TO44000000QAGaGAO">简体中文</a>
+                </li>
+                <li class="znav-item" title="日本語"><a href="https://community.microstrategy.com/s/topic/0TO44000000QAGVGA4">日本語</a>
+                </li>
+                <li class="znav-item" title="한국어"><a href="https://community.microstrategy.com/s/topic/0TO2R000000kaD0WAI">한국어</a>
+                </li>
+            </ul>
+        </div>
+        <!-- Google Tag Manager -->
+        <!-- tabs for mobile/web iOS/Android etc. script -->
+        <link href="../Skins/Default/Stylesheets/Slideshow.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/TextEffects.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Topic.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Components/Styles.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Components/Tablet.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Components/Mobile.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Components/Print.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/foundation.6.2.3.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/Styles.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/Tablet.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/Mobile.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/Print.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="Resources/Stylesheets/EN_DocStyles.css" rel="stylesheet" type="text/css" />
+        <link href="Resources/fontawesome/css/all.css" rel="stylesheet" />
+        <style>/*&lt;meta /&gt;*/
+
+.button.select-language-button
+{
+	-pie-background: linear-gradient(#ffffff, #ececec);
+}
+
+.button.pdf-button
+{
+	-pie-background: linear-gradient(transparent, transparent);
+}
+
+.needs-pie
+{
+	behavior: url('../Resources/Scripts/PIE-no-motw.htc');
+}
+
+</style>
+        <script src="../Resources/Scripts/jquery.min.js" type="text/javascript">
+        </script>
+        <script src="../Resources/Scripts/purify.min.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/require.min.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/require.config.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/foundation.6.2.3_custom.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/plugins.min.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/MadCapAll.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="Resources/js/header.js">
+        </script>
+        <script src="Resources/js/gtm.js">
+        </script>
+        <script src="Resources/js/new_tabs.js" type="application/javascript">
+        </script>
+        <script type="text/javascript" src="../Skins/Default/Scripts/Toolbar_NewLook_PDF.js">
+        </script>
+    </head>
+    <body>
+        <div class="foundation-wrap off-canvas-wrapper">
+            <div class="off-canvas-wrapper-inner" data-off-canvas-wrapper="">
+                <aside class="off-canvas position-right" role="navigation" id="offCanvas" data-off-canvas="" data-position="right" data-mc-ignore="true">
+                    <ul class="off-canvas-accordion vertical menu off-canvas-list" data-accordion-menu="" data-mc-back-link="Back" data-mc-css-tree-node-expanded="is-accordion-submenu-parent" data-mc-css-tree-node-collapsed="is-accordion-submenu-parent" data-mc-css-sub-menu="vertical menu is-accordion-submenu nested" data-mc-include-indicator="False" data-mc-include-icon="False" data-mc-include-parent-link="True" data-mc-include-back="False" data-mc-defer-expand-event="True" data-mc-expand-event="click.zf.accordionMenu" data-mc-toc="True">
+                    </ul>
+                </aside>
+                <div class="off-canvas-content inner-wrap" data-off-canvas-content="">
+                    <div data-sticky-container="" class="title-bar-container">
+                        <nav class="title-bar tab-bar sticky" role="banner" data-sticky="" data-options="marginTop:0" style="width:100%" data-sticky-on="only screen and (max-width: 1279px)" data-mc-ignore="true"><a class="skip-to-content fluid-skip showOnFocus" href="#">Skip To Main Content</a>
+                            <div class="middle title-bar-section outer-row clearfix">
+                                <div class="menu-icon-container relative clearfix">
+                                    <div class="central-account-wrapper">
+                                        <div class="central-dropdown"><a class="central-account-drop"><span class="central-account-image"></span><span class="central-account-text">Account</span></a>
+                                            <div class="central-dropdown-content"><a class="MCCentralLink central-dropdown-content-settings">Settings</a>
+                                                <hr class="central-separator" /><a class="MCCentralLink central-dropdown-content-logout">Logout</a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button class="menu-icon" aria-label="Show Navigation Panel" data-toggle="offCanvas"><span></span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="title-bar-layout outer-row">
+                                <div class="logo-wrapper"><a class="logo" href="home.htm" alt="Logo"></a>
+                                </div>
+                                <div class="navigation-wrapper nocontent">
+                                    <ul class="navigation clearfix" role="navigation" data-mc-css-tree-node-has-children="has-children" data-mc-css-sub-menu="sub-menu" data-mc-expand-event="mouseenter" data-mc-top-nav-menu="True" data-mc-max-depth="3" data-mc-include-icon="False" data-mc-include-indicator="False" data-mc-include-children="True" data-mc-include-siblings="True" data-mc-include-parent="True" data-mc-toc="True">
+                                        <li class="placeholder" style="visibility:hidden"><a>placeholder</a>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="central-account-wrapper">
+                                    <div class="central-dropdown"><a class="central-account-drop"><span class="central-account-image"></span><span class="central-account-text">Account</span></a>
+                                        <div class="central-dropdown-content"><a class="MCCentralLink central-dropdown-content-settings">Settings</a>
+                                            <hr class="central-separator" /><a class="MCCentralLink central-dropdown-content-logout">Logout</a>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="nav-search-wrapper">
+                                    <div class="nav-search row">
+                                        <form class="search" action="#">
+                                            <div class="search-bar search-bar-container needs-pie">
+                                                <input class="search-field needs-pie" type="search" aria-label="Search Field" placeholder="Search" />
+                                                <div class="search-filter-wrapper"><span class="invisible-label" id="search-filters-label">Filter: </span>
+                                                    <div class="search-filter" aria-haspopup="true" aria-controls="sf-content" aria-expanded="false" aria-label="Search Filter" title="All Files" role="button" tabindex="0">
+                                                    </div>
+                                                    <div class="search-filter-content" id="sf-content">
+                                                        <ul>
+                                                            <li>
+                                                                <button class="mc-dropdown-item" aria-labelledby="search-filters-label filterSelectorLabel-00001"><span id="filterSelectorLabel-00001">All Files</span>
+                                                                </button>
+                                                            </li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                                <div class="search-submit-wrapper" dir="ltr">
+                                                    <div class="search-submit" title="Search" role="button" tabindex="0"><span class="invisible-label">Submit Search</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </nav>
+                    </div>
+                    <div class="main-section">
+                        <div class="row outer-row sidenav-layout">
+                            <nav class="sidenav-wrapper">
+                                <div class="sidenav-container">
+                                    <ul class="off-canvas-accordion vertical menu sidenav" data-accordion-menu="" data-mc-css-tree-node-expanded="is-accordion-submenu-parent" data-mc-css-tree-node-collapsed="is-accordion-submenu-parent" data-mc-css-sub-menu="'vertical menu accordion-menu' is-accordion-submenu nested" data-mc-include-indicator="False" data-mc-include-icon="False" data-mc-include-parent-link="False" data-mc-include-back="False" data-mc-defer-expand-event="True" data-mc-expand-event="click.zf.accordionMenu" data-mc-toc="True" data-mc-side-nav-menu="True">
+                                        <li class="tree-node tree-node-preloaded"><a href="home.htm">MicroStrategy Advanced Reporting</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="Intro_to_Advanced_Report.htm">Introduction to Advanced Reporting</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="metrics.htm">Advanced Metrics: Report Data and Calculations<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Filters.htm">Advanced Filters: Filtering Data on Reports<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Custom_Groups.htm">Custom Groups and Consolidations: Grouping Attribute Elements<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="#">Drill Maps: Customizing Drill Paths<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="prompts.htm">Advanced Prompts: Enabling User Input<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Reports.htm">Designing Reports: Understanding data evaluation order and distributing reports to users<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="true"><span class="submenu-toggle">&#160;</span></span></a>
+                                            <ul class="'vertical menu accordion-menu'">
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Before_you_begin_3.htm">Before you begin<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="Accessing_the_Basic_Report__Foundation_of_examples.htm">Accessing the Basic Report: Foundation of examples</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Filters_and_order_of_calculation_on_reports.htm">Filters and order of calculation on reports<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="The_basics_of_report_execution.htm">The basics of report execution<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Totaling_and_subtotaling_data_on_reports.htm">Totaling and subtotaling data on reports<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded tree-node-selected"><a href="#" class="selected">Sorting data on reports</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Formatting_a_report.htm">Formatting a report<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Determining_which_attribute_elements_are_displayed.htm">Determining which attribute elements are displayed: Attribute joins<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Evaluation_order_of_objects_on_reports.htm">Evaluation order of objects on reports<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="Adding_features_for_users.htm">Adding features for users</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Distributing_reports_to_a_user_community.htm">Distributing reports to a user community<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="Exporting_large_reports_as_delimited_text_files.htm">Exporting large reports as delimited text files</a>
+                                                </li>
+                                            </ul>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Graphing.htm">Graphing<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="ReportDetails.htm">Displaying Information about Reports: Report Details<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Linking.htm">Linking Reports and Documents<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Freeform_SQL.htm">Custom SQL Queries: Freeform SQL and Query Builder<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Datamarting.htm">Accessing Subsets of Data: Data Marts<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="DMX.htm">Data Mining Services<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="VLDBProperties.htm">VLDB Properties<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Appendix_Operators.htm">Logical and Mathematical Operators for Filtering<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="appendix_FormatDefaults.htm">Formatting Default Values<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="appendix_DesktopCommands.htm">MicroStrategy Developer Commands<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="appendix_SortingBrowsing.htm">Sorting and Browsing Standards<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="Using_secure_freeform_sql_text_prompts.htm">Using Secure Freeform SQL text prompts</a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </nav>
+                            <div class="body-container">
+                                <div data-mc-content-body="True">
+                                    <div class="main-content">
+                                        <div class="row">
+                                            <div class="medium-9 columns">
+                                                <div class="buttons popup-container clearfix topicToolbarProxy _Skins_Toolbar_NewLook_PDF mc-component nocontent" style="mc-topic-toolbar-items: SelectLanguage;">
+                                                    <div class="button-group-container-left">
+                                                        <button class="button needs-pie select-language-button" title="Change language">
+                                                            <div>
+                                                                <div role="img" class="button-icon-wrapper" aria-label="Change language">
+                                                                    <div class="button-icon"> </div>
+                                                                </div>
+                                                            </div>
+                                                        </button>
+                                                        <button class="button needs-pie pdf-button" onclick="window.open(buildUrl())" title="Download the PDF">
+                                                            <div>
+                                                                <div role="img" class="button-icon-wrapper">
+                                                                    <div class="button-icon"> </div>
+                                                                </div>
+                                                            </div>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="medium-3 columns">
+                                                <p id="version"><span class="mc-variable Company_ProductNames.CompanyName variable">MicroStrategy</span> <span class="mc-variable MSTR_Default_Variables.CurrentVersion variable">ONE</span></p>
+                                            </div>
+                                        </div>
+                                        <div role="main" id="mc-main-content">
+                                            <h1><a name="reports_3863433275_1372616"></a>Sorting Data on Reports<a name="kanchor684"></a></h1>
+                                            <p>Sorting allows you to order the report results to present your business information in a more informative way. For example, you can alphabetically sort country and region on a report, allowing you to quickly find a particular region. The <a href="https://www2.microstrategy.com/producthelp/2021/BasicReporting/WebHelp/Lang_1033/index.htm" target="_blank">Basic Reporting Help</a> discusses such quick sorting, which is available in the right-click menu when you select a column.</p>
+                                            <p>Advanced sorting allows you to create your own, more complex sorts for rows, columns, and pages. You can sort by both columns and rows at the same time. You can select the object to sort by, the sorting order (ascending or descending), the sorting criteria, and the position of the totals. The options for the sorting criteria depend on the sort object. For example, Employee can be sorted by last name, first name, Social Security Number, or the attribute ID. The sorting criteria do not have to be displayed on the report.<a name="kanchor685"></a></p>
+                                            <p>One type of advanced sort is multiple-key sorting, or hierarchical sorting, which sorts data according to multiple sorting criteria in a hierarchical manner. This means that the first criterion is the initial basis for sorting. Any ties are resolved using the second criterion, any remaining ties are resolved using the third criterion, and so on. If a tie remains after all the criteria are used, the default sort order is used as the tiebreaker. In a simple example, you can sort by ascending employee last name, then ascending employee first name. If two employees have the same last name, their first names are compared to alphabetically sort them. You can, of course, create more complex multiple-key sorting.<a name="kanchor686"></a><a name="kanchor687"></a><a name="kanchor688"></a></p>
+                                            <p>Sorting metrics hierarchically allows you to use group totals for sorting. The groups on the report are totaled, and the report is sorted on these totals. An example of hierarchical sorting is explained after the advanced sorting example that follows.</p>
+                                            <p>If a report is not sorted, the result set is displayed in the default order. If the report includes multiple attributes on the rows, the report sorts by the attribute farthest to the left. If the attributes are on the columns, the report sorts by the top attribute. The report is sorted by the attribute IDs, in ascending order, of the left or top attribute. If the report displays multiple attribute forms for a single attribute, the report still uses this default order. For more information on sorting with multiple attribute forms, see <a class="section_name_and_page MCXref xref xrefsection_name_and_page" href="#reports_3863433275_1310773">Example: Sorting on Multiple Attribute Forms</a>.</p>
+                                            <p>If a project designer has created a report sort on an attribute form that is displayed on the report, that sort is used. The <a href="https://www2.microstrategy.com/producthelp/2021/ProjectDesignGuide/WebHelp/Lang_1033/index.htm" target="_blank">Project Design Help</a> discusses how to create report sorts.</p>
+                                            <p>A project designer can create an attribute form that is used solely for sorting, and is not displayed on the report. The report can be sorted by this attribute form by default, without having to define any advanced sorting for the report. The <i>VLDB Properties </i>chapter of the <a href="https://www2.microstrategy.com/producthelp/2021/SystemAdmin/WebHelp/Lang_1033/index.htm" target="_blank">System Administration Guide</a> discusses the Default Sort Behavior for Attribute Elements setting.</p>
+                                            <h2>Sorting Options Example</h2>
+                                            <p>Open the Advanced Sorting report, a subset of which is shown below.</p>
+                                            <p style="text-align: center;">
+                                                <img src="Graphics/AR_24.gif" style="margin-left: 4.61952px;margin-top: 3.348px;margin-right: 3.840472px;margin-bottom: 1.104484px;" />
+                                            </p>
+                                            <p>Click <b>Advanced Sorting</b> in the <b>Data</b> menu. The rows are sorted by ascending region and descending fourth quarter 2023 revenue. The columns are sorted by the quarter ID in descending order. Return to the report and examine the sorted data. The columns are in reverse order, fourth quarter 2023 to first quarter 2022. The customized banding makes it easier to view the region separations in the rows. The regions are in alphabetical order, Central to Web. The rank metric helps you confirm that within each region, employees are sorted based on fourth quarter 2023 revenue. For example, the rank is 4, 3, 2, 1 in the Central region for Q4 23. For Q3 23, the rank is 2, 3, 4, 1. </p>
+                                            <h2>Sorting Metrics While Retaining the Hierarchical Structure</h2>
+                                            <p>The following procedure sorts the report by revenue, in descending order. The totals are placed at the top of each section, rather than more conventionally at the bottom.</p>
+                                            <h3 class="procedure">To Sort Metrics Hierarchically</h3>
+                                            <h4 class="procedure_sub">To Set Up the Sample Report</h4>
+                                            <ol>
+                                                <li value="1">Move <b>Rank</b> to Report Objects.</li>
+                                                <li value="2">Move <b>Quarter</b> from the columns to the rows, to the left of Region. </li>
+                                                <li value="3">Edit the view filter to remove Northwest and Web from the list of regions.</li>
+                                                <li value="4">Choose <b>Data</b> &gt; <b>Subtotals</b> &gt; <b>Total</b>.</li>
+                                                <li value="5"> Click <b>OK</b>.</li>
+                                            </ol>
+                                            <h4 class="procedure_sub">To Sort Metrics Hierarchically</h4>
+                                            <ol>
+                                                <li value="1"> Choose <b>Data</b> &gt; <b>Advanced Sorting</b>. </li>
+                                                <li value="2">On the <b>Rows</b> tab, click <b>Remove All</b> to delete the previous sort. At the prompt, click <b>Yes</b>.</li>
+                                                <li value="3">Click <b>Add</b> to create a new sort.</li>
+                                                <li value="4">Change <b>Sort By</b> to <b>Revenue</b>.</li>
+                                                <li value="5">Change the <b>Order</b> to <b>Descending</b>.</li>
+                                                <li value="6">Change the <b>Total Position</b> to <b>Top</b>.</li>
+                                                <li value="7">Select the <b>Sort metrics hierarchically</b> check box, and choose <b>Total</b> from the drop-down list next to the check box.</li>
+                                                <li value="8">Click <b>OK</b>.<p>The results are displayed below.</p><p style="text-align: center;"><img src="Graphics/ar_25_330x439.gif" style="margin-left: 0.72648px;margin-top: 1.18512px;margin-bottom: 0.8769528px;width: 330;height: 439;" /></p><p class="Note">This report is saved as Advanced Sorting - Hierarchical.</p><p>Notice how the report is sorted. Within the region Southeast in Q4 2022, the employees are sorted by revenue, in the order of the highest revenue producer to the lowest. Within Q4 2022, the regions are also sorted, from Southeast with $376,461 in revenue to South with only $238,364. The quarters are sorted, from Q4 2022 at $932,383 to Q1 2023 at $121, 639. The groups on the report are sorted hierarchically.</p></li>
+                                            </ol>
+                                            <h2><a name="reports_3863433275_1310773"></a><a name="reports_3863433275_97754"></a>Example: Sorting on Multiple Attribute Forms<a name="kanchor689"></a></h2>
+                                            <p class="Note">Attribute display is an OLAP Services feature and you must have the "Use report objects window" and "Set attribute display" privileges to use this feature. For more information, see the <i><a href="https://www2.microstrategy.com/producthelp/2021/InMemoryAnalytics/WebHelp/Lang_1033/index.htm" target="_blank">In-memory Analytics Help</a></i>. </p>
+                                            <p>If multiple attribute forms are displayed for a single attribute, the report is still initially sorted in the default order, as set in the Attribute Editor. You can change the sorting, as described below; sorting set for a report takes precedence over default sorting set for attribute forms. (For details on attribute forms, see the Attributes chapter of the <a href="https://www2.microstrategy.com/producthelp/2021/ProjectDesignGuide/WebHelp/Lang_1033/index.htm" target="_blank">Project Design Help</a>.) The attribute forms are displayed in the order in which you added the forms. </p>
+                                            <p>The following report contains one attribute, Item, but multiple attribute forms. The forms displayed are, from left to right, ID, Description, Long Description, and Price. The report is sorted by ID, by default. </p>
+                                            <p style="text-align: center;">
+                                                <img src="Graphics/SortingAttributeForm1.gif" style="margin-left: 2.87928px;margin-top: 3.74976px;margin-right: 2.274467px;margin-bottom: 0.7826343px;" />
+                                            </p>
+                                            <p>Although the ID is displayed in the leftmost column on this sample, the order that attribute forms are displayed in the report does not affect how the report is sorted. It is placed there to allow you to more easily see how the report is sorted initially. Even if the ID was not displayed on the report, the report would be sorted by ID by default.</p>
+                                            <p>The same report is shown below, sorted by Price, then Description. Notice the order of the items with a price of $50. </p>
+                                            <p style="text-align: center;">
+                                                <img src="Graphics/SortingAttributeForm2.gif" style="margin-left: 2.70216px;margin-top: 0.75096px;margin-right: 2.232715px;margin-bottom: 1.464479px;" />
+                                            </p>
+                                            <p>The following procedure re-creates the example report shown above.</p>
+                                            <h3 class="procedure">To Set Up the Sample Report</h3>
+                                            <ol>
+                                                <li value="1">Choose <b>File</b> &gt; <b>New</b> &gt; <b>Report</b>. <p class="Note">If the New Grid dialog box is displayed, click the <b>Empty Report</b> icon. If you do not want this dialog box to be shown in the future, select <b>Don't show this dialog in the future</b>. Click <b>OK</b>. For a full description of object templates, including a list of the objects that can use object templates, see <a class="section_name_and_page MCXref xref xrefsection_name_and_page" href="Re_using_objects_via_shortcuts_and_object_template.htm">Re-Using Objects Via Shortcuts and Object Templates </a>.</p></li>
+                                                <li value="2">Add <b>Item</b> to the report.</li>
+                                                <li value="3">Create a report filter for Category = Electronics.</li>
+                                            </ol>
+                                            <h4 class="procedure_sub">To Add Attribute Forms and Change Their Display Order</h4>
+                                            <ol>
+                                                <li value="1">Choose <b>Data</b> &gt; <b>Attribute Display</b>. </li>
+                                                <li value="2">Select <b>Use the following attribute forms</b>.</li>
+                                                <li value="3">In the <b>Available forms </b>list, select <b>ID</b> and click <b>&gt;</b> to add it to the <b>Displayed forms</b> and <b>Report objects forms</b> lists. Repeat with <b>Long Desc</b> and <b>Price</b>.</li>
+                                                <li value="4">Re-arrange the forms in the <b>Displayed forms</b> list, using the up and down arrows on the right side of the Displayed forms box, until the forms are in the following order:</li>
+                                                <ul>
+                                                    <li>ID</li>
+                                                    <li>Desc</li>
+                                                    <li>Long Desc</li>
+                                                    <li>Price</li>
+                                                </ul>
+                                                <li value="5">Click <b>OK</b>.</li>
+                                                <li value="6">Save the report and then execute it.</li>
+                                            </ol>
+                                            <h4 class="procedure_sub">To Sort By attribute Forms</h4>
+                                            <ol>
+                                                <li value="1">Choose <b>Data</b> &gt; <b>Advanced Sorting</b>. </li>
+                                                <li value="2">On the <b>Rows</b> tab, click <b>Add</b> to create a new sort.</li>
+                                                <li value="3">Change <b>Criteria</b> to <b>Price</b>.</li>
+                                                <li value="4">Click <b>Add</b> to create another sort.</li>
+                                                <li value="5">Change <b>Criteria</b> to <b>Desc</b>.</li>
+                                                <li value="6">Click <b>OK</b>. <p>This same report is shown below, now sorted by Price, then Long Description. Notice the order of the items with a price of $50. In the previous sort, the first $50 item was the portable TV, followed by the portable CD player. Now it is the compact flash, followed by the power TV antenna.</p><p style="text-align: center;"><img src="Graphics/SortingAttributeForm3_501x255.gif" style="margin-left: 3.28752px;margin-top: 1.50336px;margin-right: 1.481767px;margin-bottom: 1.506238px;width: 501;height: 255;" /></p></li>
+                                            </ol>
+                                            <h3 class="procedure">To Change the Attribute Form Sort</h3>
+                                            <ol>
+                                                <li value="1">Choose <b>Data</b> &gt; <b>Advanced Sorting</b>. </li>
+                                                <li value="2">On the <b>Rows</b> tab, click <b>Desc</b> in the <b>Criteria</b> column. From the drop-down list, choose <b>Long Desc</b>.</li>
+                                                <li value="3">Click <b>OK</b>. <p>If you remove Price from the report display, but not from the report, the sort does not change. The report is still sorted by Price, then Long Description. </p></li>
+                                            </ol>
+                                            <h3 class="procedure">To Remove an Attribute Form from the Report Display</h3>
+                                            <ol>
+                                                <li value="1">In Report Objects, right-click <b>Item</b>, point to <b>Attribute Forms,</b> and select <b>Price</b>. <p>Price is no longer displayed on the report, but remains in the Report Objects.</p><p>If you remove Price from the report, the report can no longer be sorted in the same way. It is re-executed, and sorted by Long Description only, as shown below. Notice that the first item is now a CardBus as opposed to the TV antenna of the previous sample.</p><p style="text-align: center;"><img src="Graphics/SortingAttributeForm4.gif" style="margin-left: 2.98368px;margin-top: 0.75024px;margin-right: 3.720269px;margin-bottom: 2.250004px;" /></p></li>
+                                            </ol>
+                                            <h3 class="procedure">To Remove an Attribute Form from the Report</h3>
+                                            <ol>
+                                                <li value="1">In Report Objects, right-click <b>Price</b> and select <b>Remove from Report</b>. </li>
+                                                <li value="2">A message is displayed, indicating that the report must be re-executed for this manipulation to take effect.</li>
+                                                <li value="3">Click <b>Yes</b>. The report is re-executed and displayed as shown above.</li>
+                                            </ol>
+                                            <h2>Sorting with Null Values<a name="kanchor690"></a></h2>
+                                            <p>You can specify a value to use to replace null values when the report is sorted. For example, metric values on a report are sorted in descending order but blank values (or nulls) appear first, as shown below:</p>
+                                            <p style="text-align: center;">
+                                                <img src="Graphics/Sorting_Null1st.gif" style="margin-left: 3.00024px;margin-top: 3.00024px;margin-right: 1.527104px;" />
+                                            </p>
+                                            <p>You can instead specify that the null values are treated as zeros, so that the null values will then display at the bottom of the report. The null values still appear as blanks on the report, as shown below:</p>
+                                            <p style="text-align: center;">
+                                                <img src="Graphics/Sorting_NullLast.gif" style="margin-left: 0.75024px;margin-right: 0.7394145px;margin-bottom: 1.509109px;" />
+                                            </p>
+                                            <h3 class="procedure">To Specify a Replacement Value for Null Values When the Report is Sorted</h3>
+                                            <ol>
+                                                <li value="1">Choose <b>Data</b> &gt; <b>Report Data Options</b>. </li>
+                                                <li value="2">In the list of Categories on the left, expand <b>Display</b>, select <b>Null Values</b>. </li>
+                                                <li value="3">Clear the <b>Use Default</b> check box under Null Display settings. </li>
+                                                <li value="4">Select the <b>Set the value to be used in place of empty values when the report data is sorted</b> check box.</li>
+                                                <li value="5">Enter the replacement value (such as 0) in the text box below the check box. </li>
+                                                <li value="6">Click <b>OK</b>.</li>
+                                                <li value="7">If a prompt to re-execute the report is displayed, click <b>Yes</b>.</li>
+                                                <li value="8">Save the report. </li>
+                                            </ol>
+                                            <h2>Sorting the Page-By List</h2>
+                                            <p>Pages group report data into logical subsets, and allow you to view one subset (or page) at a time. Page-by makes viewing a report easier, since users do not have to scroll through long lists of data. You can specify how the pages are displayed in the drop-down list of pages, by selecting the sorting order, the sorting criteria (for example, the attribute form on which to sort), and the position of the totals in the page list.</p>
+                                            <p>For example, the following report contains Region, Employee, the Revenue metric, and the Rank metric. It is paged by Quarter, so that a user can select a particular quarter to display. Notice that the Total is displayed first in the list, followed by quarters from the earliest to the most recent. Sorting the page-by list allowed the report designer to select the order of the quarters and whether the total is displayed at the beginning or the end of the list. </p>
+                                            <p style="text-align: center;">
+                                                <img src="Graphics/sort_pageby.gif" style="margin-left: 2.25px;margin-top: 3.00024px;margin-right: 3.000244px;margin-bottom: 0.7502484px;" />
+                                            </p>
+                                            <p>The following procedure describes how to recreate this example by starting with the Advanced Sorting report.</p>
+                                            <h3 class="procedure">To Sort a Page-By List</h3>
+                                            <h4 class="procedure_sub">To Set Up the Sample Report</h4>
+                                            <ol>
+                                                <li value="1">Run the <b>Advanced Sorting</b> report.</li>
+                                                <li value="2">Move <b>Quarter</b> to the page-by area. </li>
+                                                <li value="3">Choose <b>Data</b> &gt; <b>Subtotals</b> &gt; <b>Total</b>. </li>
+                                                <li value="4">Click <b>OK</b>.</li>
+                                                <li value="5">Click the page-by field and note that the quarters are sorted from the most recent date to the earliest date, with Total at the end of the list.</li>
+                                            </ol>
+                                            <h4 class="procedure_sub">To Sort the Page-By List</h4>
+                                            <ol>
+                                                <li value="1">Choose <b>Data</b> &gt;&#160;<b>Advanced Sorting</b>. </li>
+                                                <li value="2">On the <b>Rows</b> tab, click <b>Remove All</b> to delete the previous sort. At the prompt, click <b>Yes</b>.</li>
+                                                <li value="3">Click the <b>Pages</b> tab. Notice that the attribute that the report is paged by, <b>Quarter</b>, is displayed in the <b>Sort By</b> column.</li>
+                                                <li value="4">Change the <b>Order</b> to <b>Ascending</b>.</li>
+                                                <li value="5">Change the <b>Total Position</b> to <b>Top</b>.</li>
+                                                <li value="6">Click <b>OK</b>.<p>Click the page-by field and note that the quarters are sorted from the earliest quarter to the latest quarter, with the total at the beginning of the list.</p><p>You can sort the page list of any page field on the report. For example, on the report created above, move Region to the page-by area. By default, the page list is sorted in ascending alphabetical order, from Central to Web. You can change the order to descending alphabetical order, or sort and order by the attribute ID rather than description. The following report sample shows the region page list sorted by ID, in descending order. </p><p style="text-align: center;"><img src="Graphics/sort_pageby2.gif" style="margin-left: 2.25px;margin-top: 3.74976px;margin-right: 0.7502441px;margin-bottom: 1.500476px;" /></p></li>
+                                            </ol>
+                                        </div>
+                                        <!-- <MadCap:topicToolbarProxy style="mc-topic-toolbar-items: ;" data-mc-skin="/Project/Skins/TopicToolbar_next.flskn" /> -->
+                                        <div id="clearfix">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div><a data-close="true"></a>
+                </div>
+            </div>
+        </div>
+    </body>
+    <footer data-sticky-container="">
+        <div data-options="marginBottom:0;" style="width:100%">
+            <div id="feedback-survey" class="english" style="display: none;"><span class="question">Did you find this helpful?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+                    Yes
+                </div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Great!</p>
+                        <p>Thanks for taking the time to give us some feedback.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+                    No
+                </div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Sorry about that</p>
+                        <p>Why wasn't this helpful? (check all that apply)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">I couldn't find what I was looking for.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">The instructions are confusing or unclear.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">The instructions didn't work.</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p><b>Thanks for your feedback</b>.</p>
+                                <p>Want to tell us more? Send us an email to leave your feedback.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Email us</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="german" style="display: none;"><span class="question">Waren Ihnen die Informationen hilfreich?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Ja
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Großartig!</p>
+                        <p>Vielen Dank, das Sie sich die Zeit genommen haben, uns Ihr Feedback mitzuteilen.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						Nein
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Das tut uns leid!</p>
+                        <p>Warum waren diese Informationen nicht hilfreich? (Zutreffendes bitte auswählen)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">Ich konnte nicht finden, wonach ich gesucht habe</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Anweisungen waren verwirrend oder unklar</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">Anweisungen haben nicht zum Ziel geführt</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Vielen Dank für Ihre Antworten.</p>
+                                <p>möchten Sie uns noch etwas mitteilen? Senden Sie uns eine E-Mail mit Ihrem Feedback.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">E-Mail an uns senden</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="french" style="display: none;"><span class="question">Ces informations vous ont-elles été utiles ?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Oui
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Superbe !</p>
+                        <p>Merci de nous avoir accordé un peu de votre temps.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						Non
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Nous en sommes désolés</p>
+                        <p>Pourquoi ne vous ont-elles pas été utiles ? (cochez tous les choix applicables)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">Je n’ai pas trouvé ce que je recherchais</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Instructions confuses ou obscures</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">Les instructions ne fonctionnaient pas</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Merci de vos commentaires.</p>
+                                <p>Vous voulez nous en dire plus ? Envoyez-nous un e-mail pour nous laisser vos commentaires.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Envoyez-nous un e-mail</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="italian" style="display: none;"><span class="question">Questo contenuto ti è stato utile?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Sì
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Perfetto!</p>
+                        <p>Grazie per avere dedicato del tempo per fornirci un tuo commento.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						No
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Siamo spiacenti</p>
+                        <p>Perché non è stato utile? (selezionare tutte le risposte adeguate)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">Non ho trovato quello che stavo cercando</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Le istruzioni erano confuse o poco chiare</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">Le istruzioni non hanno dato il risultato previsto</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Grazie per il feedback.</p>
+                                <p>Vuoi inviarci un commento? Inviaci un’e-mail o lasciaci un commento.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Inviaci un’e-mail</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="spanish" style="display: none;"><span class="question">¿Le ha resultado útil?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Sí
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>¡Genial!</p>
+                        <p>Gracias por dedicar su tiempo a proporcionarnos sus comentarios.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						No
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Lo sentimos</p>
+                        <p>¿Por qué no ha sido útil? (Marque todos los que correspondan)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">No he encontrado lo que buscaba</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Las instrucciones eran confusas o no eran claras.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">Las instrucciones no funcionaban.</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Gracias por sus comentarios.</p>
+                                <p>¿Desea informarnos de más cosas? Envíenos un correo electrónico para dejar sus comentarios.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Envíenos un correo electrónico</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="portuguese" style="display: none;"><span class="question">Você achou isso útil?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Sim
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Ótimo!</p>
+                        <p>Obrigado por aproveitar o tempo para nos dar alguns comentários.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						Não
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Desculpe por isso</p>
+                        <p>Por que isso não foi útil? (marque todas as que se aplicam)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">Não consegui encontrar o que estava procurando</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Instruções confusas ou não claras.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">As instruções não funcionaram.</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Obrigado pelos seus comentários.</p>
+                                <p>Quer nos contar mais? Envie-nos um e-mail para deixar seus comentários.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Envie-nos um e-mail</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="japanese" style="display: none;"><span class="question">役に立ちましたか?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						はい
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>ありがとうございます。</p>
+                        <p>お時間を割いてご意見をお寄せいただき誠にありがとうございます。</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						いいえ
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>それは残念です</p>
+                        <p>役に立たなかった理由は何ですか? (該当するものをすべてチェックしてください)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">目的の情報を見つけられなかった</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">手順がややこしいまたは不明確</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">手順が間違っていた</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">ご意見をいただき誠にありがとうございます。</p>
+                                <p>もっと詳しくお聞かせいただけますか? メールでご意見をお聞かせください。</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">メール</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="korean" style="display: none;"><span class="question">도움이 되었습니까?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						예
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>수고하셨습니다.</p>
+                        <p>피드백을 위해 시간 내 주셔서 감사합니다.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						아니오
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>죄송합니다.</p>
+                        <p>도움이 되지 않은 이유는 무엇입니까? (해당되는 모든 사항 선택)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">찾는 내용이 없습니다.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">지침이 혼동되거나 불분명합니다.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">지침이 효과가 없습니다.</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Thanks for your feedback.</p>
+                                <p>Want to tell us more? Send us an email to leave your feedback.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Email us</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="chinese" style="display: none;"><span class="question">您觉得这篇文章有用吗？</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						是
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>好极了！</p>
+                        <p>感谢您抽出时间给我们提供一些反馈。</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-1x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						否
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>我们对此感到抱歉</p>
+                        <p>为什么您觉得没什么用？ （选中所有适用项）</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">无法找到我需要的内容</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">说明含混或者不明确</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">说明没有用</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">感谢您的反馈。</p>
+                                <p>希望告诉我们更多信息吗？ 请发送电子邮件给我们，留下您的反馈。</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">给我们发送电子邮件</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!--Feedback Script-->
+            <script src="Resources/js/feedback_redo.js" type="application/javascript">
+            </script>
+            <div id="page-footer">
+                <div class="row align-justify">
+                    <nav id="footer-navigation" role="navigation">
+                        <div class="columns medium-3">
+                            <ul class="menu vertical compact component-red">
+                                <li class="menu-label">Products</li>
+                                <li class="menu-item"><a href="https://www2.microstrategy.com/producthelp/Current/Readme/en-us/content/whats_new.htm">What's New</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www2.microstrategy.com/producthelp/Current/Hyper/index.htm">HyperIntelligence</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www2.microstrategy.com/producthelp/Current/Workstation/WebHelp/Lang_1033/index.htm">Workstation</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www2.microstrategy.com/producthelp/Current/Cloud/index.htm">Cloud Platform</a>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="columns medium-3">
+                            <ul class="menu vertical compact component-blue">
+                                <li class="menu-label">Interact</li>
+                                <li class="menu-item"><a href="mailto:documentationfeedback@microstrategy.com">Documentation Feedback</a>
+                                </li>
+                                <li class="menu-item"><a href="https://community.microstrategy.com/s/ideas">Idea Exchange</a>
+                                </li>
+                                <li class="menu-item"><a href="https://community.microstrategy.com/s/discussions">Community Discussions</a>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="columns medium-3">
+                            <ul class="menu vertical compact component-orange">
+                                <li class="menu-label">Resources</li>
+                                <li class="menu-item"><a href="https://community.microstrategy.com/s/learning-center">Learning Center</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www2.microstrategy.com/producthelp/Current/Readme/en-us/content/certified_configurations.htm">Platform Certifications</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.microstrategy.com/en">Resource Library</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.microstrategy.com/en/support">Technical Support</a>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="columns medium-3">
+                            <ul class="menu vertical compact component-navy-blue">
+                                <li class="menu-label">Company</li>
+                                <li class="menu-item"><a href="https://www.microstrategy.com/en/investor-relations">Investor Relations</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.microstrategy.com/en/careers">Careers</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.microstrategy.com/en/company/contact-us">Contact Strategy</a>
+                                </li>
+                            </ul>
+                        </div>
+                    </nav>
+                </div>
+                <div id="legal-row" class="row">
+                    <div id="copyright-column" class="columns small-12 medium-6">
+                        <p id="copyright">Copyright © <span class="mc-variable MSTR_Default_Variables.CurrentYear variable">2025</span> MicroStrategy Incorporated. All Rights Reserved.</p>
+                    </div>
+                    <div id="legal-links" class="columns small-12 medium-5 medium-offset-1">
+                        <nav role="navigation">
+                            <ul class="menu">
+                                <li class="menu-item"><a href="https://www.microstrategy.com/en/legal">Legal Policies |</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.microstrategy.com/en/legal/privacy-policy">Privacy Policy |</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.microstrategy.com/en/legal/terms-of-use">Terms of Use |</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.microstrategy.com/us/legal/ethics-line" target="_blank">Ethics Line</a>
+                                </li>
+                            </ul>
+                        </nav>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+</html>

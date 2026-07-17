@@ -1,0 +1,146 @@
+{
+  "generated_at": "2026-07-16T23:52:11.051Z",
+  "passed": true,
+  "digestCheck": {
+    "ok": true,
+    "value": 0,
+    "threshold": 0,
+    "unit": "changed shards",
+    "detail": "2 shard(s), byte-identical before/after"
+  },
+  "scenarioResults": [
+    {
+      "id": "mapped-parity-port-used",
+      "number": 1,
+      "description": "mapped parity-port -> article injected, consumed pairs validated, used",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "unmapped-draft-adoption",
+      "number": 2,
+      "description": "unmapped parity-port + recorded draft + fetch manifest -> draft persisted, map upserted, used, pending-review stamped",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "enhancement-mapped-required-used",
+      "number": 3,
+      "description": "enhancement with a mapped legacy capability -> applicability required, lane runs, used",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "enhancement-explicit-not-applicable",
+      "number": 4,
+      "description": "enhancement with stored capability_applicability=not-applicable -> lane gated off, not-applicable accounting",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "net-new-not-applicable",
+      "number": 5,
+      "description": "net-new -> not-applicable",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "gap2-stale-map-correction",
+      "number": 6,
+      "description": "correction against a stale map (parity-port+slug -> net-new) -- no capability path anywhere in the prompt or spine (Gap 2 regression pin)",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "malformed-required-article",
+      "number": 7,
+      "description": "malformed required article (no machine block) -> fresh hard failure; refine retains the prior spine with a typed diagnostic",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "draft-manifest-validation-fail",
+      "number": 8,
+      "description": "draft present but fetch-manifest fails validation -> nothing persisted, unreachable with validation-error reasons, required fresh finalization fails",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "refine-no-complete-decision-exit5",
+      "number": 9,
+      "description": "finalized refine with no complete decision -> no dispatch, prior spine byte-identical, exit 5",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "refine-mapped-required",
+      "number": 10,
+      "description": "mapped required refine -> projection + token contract injected, contextual pairs credited",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "refine-not-applicable",
+      "number": 11,
+      "description": "not-applicable refine -> no capability input/accounting use",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "invalid-capability-token-fresh-and-refine",
+      "number": 12,
+      "description": "invalid capability token / operator-added platform provenance -> fresh hard-fails and refine retains prior spine",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "persisted-draft-resolves-same-run",
+      "number": 13,
+      "description": "persisted draft returns fresh shard entry and resolves in the same run",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "refine-reference-correction-a-to-b",
+      "number": 14,
+      "description": "required parity reference A->B correction with retained slug/hash(A) -> old article absent from prompt/accounting, mismatch notice, new research associates slug/hash(B)",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "required-correction-null-reference-halt",
+      "number": 15,
+      "description": "required correction with retained slug/hash(A) but null new reference -> completeness halt before shard mutation or fetch",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "enhancement-no-valid-token-fresh",
+      "number": 16,
+      "description": "required enhancement + mapped article + resolver output with no valid capability token -> CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED, no fresh spine persisted",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "refine-unchanged-undecided-exit5",
+      "number": 17,
+      "description": "unchanged-context undecided direct refine -> exit 5 rather than REFINE_NOOP",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "refine-draft-promotion-demotion-lifecycle",
+      "number": 18,
+      "description": "direct refine after draft promotion/demotion -> lifecycle fingerprint changes, clearing the marker or entering fallback respectively",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "historical-draft-article-one-lifecycle",
+      "number": 19,
+      "description": "the restored historical status:draft article -> pending-review marker and notices, never silently reviewed, byte-identical treatment to a remote-built draft",
+      "pass": true,
+      "failures": []
+    }
+  ]
+}

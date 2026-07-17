@@ -66,11 +66,18 @@ describe('qa-plan-orchestrator SKILL.md – Pre-flight section', () => {
 // Fix round 1, Finding 8: exit code 5 + the manual-resume handshake for the G4
 // routing gate was undocumented in SKILL.md — mirror how HALT_UX_PREFLIGHT
 // (exit 3) is documented above.
-describe('qa-plan-orchestrator SKILL.md – Routing gate (G4) section', () => {
+// ADR 0025 supersedes ADR 0014's reliability-tier routing: the gate is no
+// longer "routing" (there is no inference left to route with) and the parity
+// map is no longer a single parity-map.json (it is per-feature shards). This
+// block asserts the CURRENT documented contract — the two assertions it used to
+// make (a `## Routing gate (G4)` heading, and `parity-map.json` persistence)
+// pinned the superseded model and would now hold SKILL.md to a design the code
+// no longer implements.
+describe('qa-plan-orchestrator SKILL.md – Feature decision gate section (ADR 0025)', () => {
   const content = readFileSync(SKILL_MD_PATH, 'utf8')
 
-  it('contains ## Routing gate (G4) heading', () => {
-    expect(content).toMatch(/^## Routing gate \(G4\)/m)
+  it('contains the ## Feature decision gate heading', () => {
+    expect(content).toMatch(/^## Feature decision gate/m)
   })
 
   it('documents the HALT_ROUTING_UNCONFIRMED marker and its distinct exit code 5', () => {
@@ -84,11 +91,34 @@ describe('qa-plan-orchestrator SKILL.md – Routing gate (G4) section', () => {
     expect(content).toContain('--resume')
   })
 
-  it('documents the parity-map.json persistence that makes the ask a one-time cost', () => {
-    expect(content).toContain('parity-map.json')
+  it('documents the SHARDED parity-map persistence that makes the ask a one-time cost', () => {
+    expect(content).toContain('references/parity-map/<KEY>.json')
+    expect(content).toMatch(/once ever|at most once/i)
   })
 
-  it('documents the --refine re-entry bypass on an already-finalized plan', () => {
+  it('documents the two-field decision model, not a single feature_type', () => {
+    expect(content).toContain('capability_applicability')
+    expect(content).toContain('feature_type')
+  })
+
+  it('states there is no inference (ADR 0014 T0-T3 tiers are deleted, not merely stricter)', () => {
+    expect(content).toMatch(/no inference/i)
+  })
+
+  it('does not describe the deleted parity-signal keyword heuristic as live behavior', () => {
+    // The section may mention the heuristic to say it is GONE; what it must not
+    // do is still gate on it. Pin the removal by requiring the deletion wording
+    // wherever the old signal words appear.
+    if (/parity-signal/i.test(content)) {
+      expect(content).toMatch(/are gone|deleted|superseded|removed/i)
+    }
+  })
+
+  it('documents the accepted ~100% first-run halt cost of ask-once (ADR 0025 §1)', () => {
+    expect(content).toMatch(/first run of every un-mapped feature halts|first-run halt/i)
+  })
+
+  it('documents the --refine re-entry self-heal on an already-finalized plan', () => {
     expect(content).toMatch(/already-finalized/)
   })
 })
