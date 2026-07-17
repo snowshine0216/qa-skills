@@ -83,16 +83,24 @@ debugging time and both produced FALSE product-defect reports that had to be ret
 1. **Stage 6 parallel lanes are UNSAFE for scenarios that save a shared fixture.** SKILL.md's dispatch contract
    claims "No lane saves to the canonical object, so lanes share no mutable state; per-lane isolation is enforced
    by Plan-B primitives." That is FALSE for report-editor scenarios: scenarios 06/07/08/09 all opened, mutated and
-   **saved the same `RPT_MultiPanelLayout` object as the same user (mstr1)**, concurrently across 4 lanes. Library
-   panel layout persists **server-side per user** (proven: opening the report in an independent browser session with
-   a separate profile/localStorage showed the identical arrangement), so the lanes silently overwrote each other.
-   Symptom: irreconcilable verdicts — scenario-07 proved height persists (marker+hard-reload), scenario-09 reported
-   height NOT persisting while reopening at *scenario-07's* saved 390px. Per-lane browser isolation does NOT protect
-   shared *server-side* state. **Fix candidates:** batch by fixture-disjointness (never put two mutating scenarios on
-   the same object in one batch), or serialize scenarios that write a shared object, or give each lane a distinct user.
+   **saved the same `RPT_MultiPanelLayout` object**, concurrently across 4 lanes, so they silently overwrote each
+   other's saved layout. Symptom: irreconcilable verdicts — scenario-07 proved height persists (marker+hard-reload),
+   scenario-09 reported height NOT persisting while reopening at *scenario-07's* saved 390px. Per-lane **browser**
+   isolation does NOT protect shared **server-side object** state.
+   **Mechanism (corrected — get this right, the loose version is misleading):** panel visibility/height is stored
+   **on the object and committed by save** — it is NOT a per-user global preference. Proven by scenario-53: without
+   ever saving the source, the same user (mstr1) simultaneously saw the *copy* at Objects ON/Editor OFF while the
+   *source* reopened all-6-OFF; an independent browser session (separate profile/localStorage) also showed the
+   stored arrangement, ruling out client-side storage. So the residue earlier lanes saw came from a sibling's
+   **save of that same object**, not from a user-level preference bleeding across objects. (Untested: whether the
+   stored layout is per-object-per-user or per-object-all-users — that needs a second user.) This matters: the
+   object-scoped reading means the panel-persistence PASSes are real signal, whereas the "per-user global" reading
+   would make them trivially true for the wrong reason.
+   **Fix candidates:** batch by fixture-disjointness (never put two mutating scenarios on the same object in one
+   batch), or serialize scenarios that write a shared object, or give each lane a distinct user.
    Until then: inspect each batch for shared mutating fixtures and dispatch those serially.
 
-2. **Library 26.08 `File → Save` is a TWO-click commit — missing the 2nd click silently saves NOTHING.**
+2. **Library 26.08 in-place `File → Save` is a TWO-click commit — missing the 2nd click silently saves NOTHING.**
    `File → Save` (`.mstrd-MenuItem.mnu-dSave`) interposes a **"User Comments" dialog** whose commit button is
    `.mstrmojo-Button.okBtn`. It is an mstrmojo widget, so `querySelectorAll('button')` filtered on text returns `[]`
    and agents don't find it. If not committed: **zero network requests, no error, no alert, no Save-As dialog** —
@@ -102,6 +110,12 @@ debugging time and both produced FALSE product-defect reports that had to be ret
    `.mstrmojo-Button.okBtn` if the dialog is present → **assert `POST /api/model/reports/<id>/instances/save => 201`
    actually fired** → only then reopen and verify. An empty network log means the save never happened; never report
    that as a product defect.
+   **Scope it precisely — the rule is in-place Save ONLY.** `File → Save As...` is a **ONE-click** commit: its Save
+   Report dialog embeds User Comments inline and has **no** `.mstrmojo-Button.okBtn` step. A lane that mechanically
+   applies the two-click recipe to Save As will hunt for a dialog that never appears and may falsely report a save
+   failure. (Confirmed independently by scenarios 11, 13 and 53.) Also: the toolbar `span.save-btn` on an
+   already-saved report is defective — it reopens Save-As with a stale "New Report" name and the folder reset to
+   root; always use the File menu for in-place save.
 
 3. **Corollary — always assert the starting baseline, never assume defaults.** Because layout persists server-side
    per user, a report does NOT open at documented defaults; it opens at whatever the last run left. A lane that assumed
@@ -138,6 +152,7 @@ debugging time and both produced FALSE product-defect reports that had to be ret
    prompted" — a false FAIL. Nodes measure `offsetHeight=0` / rect 0x0 and `dlg.innerText` omits the block, so any
    read needs a visibility gate. `aria-checked` is a valid **input** oracle on the live dialog, but unsafe as an
    **outcome** oracle.
+
 ## BCIN-8337 run (2026-07-16/17) — durable facts for review
 
 - **qa-browser-test Stage-6 template bug (FIXED this run).** `scenarioRunner.mjs` emitted
@@ -251,3 +266,39 @@ debugging time and both produced FALSE product-defect reports that had to be ret
   `Cat_Music`) and `BCIN8337_HTML` varies (`<b>Books</b>`…). Both sort correctly asc+desc on Library-Report → real
   passes. The HTML render flag being disabled does NOT block the check: it makes the key a literal markup string,
   still fully sortable.
+
+## strategy-object-inventory reuse — fixture-mapping hazards (from BCIN-8324 run, 2026-07-17)
+
+The operator asked to maximize reuse of existing objects, and inventory-backed reuse DID pay off (12 of 34 fixtures
+reused, saving ~12 object builds). But three inventory data-quality gaps silently produced wrong fixtures, and the
+qa-dep-classifier has no way to catch them because it only sees the inventory JSON, never the live object. Two were
+caught only because scenario executors verified their fixture before trusting it.
+
+1. **`object_type` can be WRONG — a capability tag is not a type.** The classifier mapped `RPT_Cube`
+   ("a report sourced from an intelligent cube") to **`testcube`** because the inventory listed it as
+   `object_type: "report"` with `capabilities: ["cube"]`. It is actually an **Intelligent Cube**, not a
+   cube-sourced report, and cannot be opened in ANY mode (`/edit` stripped, spins forever with 0 grid cells,
+   console `TypeError: Cannot read properties of undefined (reading 'units')` at `getVIPanelKeyFromUnits`).
+   The capability tag describes what the object is ABOUT, not what it IS. Remapped to the genuine cube-sourced
+   report `cube - 4` (`C4491E770B48C3C80672729985EB0CAA`).
+2. **`project` may be null, and Save As is PROJECT-SCOPED.** `daniel sql` is recorded `project: null,
+   folder_path: null` and was reused anyway; it actually lives in project **"ab"**, not "MicroStrategy Tutorial".
+   Consequence: a Save As from it CANNOT reach the run's `/Shared Reports/BCIN-8324/` folder
+   (`GET /api/objects/<tutorialFolderId>?type=8` with the source project → 404 ERR004), and the dialog has no
+   create-folder control. The inventory's top-level `env.project: "MicroStrategy Tutorial"` is misleading — it is
+   NOT true of every row. Any run reusing a non-Tutorial fixture hits this.
+3. **`folder_path: null` rows are unlocatable by path** (`daniel sql`, `Python query, year & cost`) — lanes must
+   fall back to Global-Search-by-name + object-id confirmation.
+
+**The discriminating oracles (use these, in this order):**
+- **BEST — `GET /api/model/reports/<id>` returns `sourceType`**: `custom_sql_free_form` proved `daniel sql` is
+  genuinely Freeform SQL; also carries `subType: "report_grid"`. Definitive, cheap, no browser needed.
+- **Global Search Reports-vs-Data tab split**: a real report appears under **Reports** WITH an href; a cube appears
+  under **Data**, often with no href at all (`testcube` → `All(2)/Reports(0)/Data(1)`).
+- **NOT an oracle:** `GET /api/objects/<id>?type=3 => 200` — MSTR cubes are object type 3 TOO, so this returns 200
+  for both and looks like proof of report-ness. This is the trap that let the bad mapping through.
+
+**Recommended fixes:** (a) have `strategy-object-inventory scan` record `sourceType`/true subtype and a per-object
+`project`, and stop inferring `object_type: report` for cubes; (b) have the classifier refuse to reuse a row whose
+`project` is null or differs from the run's project; (c) tell scenario executors to verify a reused fixture opens
+before trusting it — cheap, and it caught both errors here.

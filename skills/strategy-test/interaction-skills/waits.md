@@ -2,7 +2,17 @@
 **Related:** [./screenshots.md](./screenshots.md), [./dropdowns.md](./dropdowns.md), [./uploads.md](./uploads.md)
 
 > **Non-negotiables:** No REST/`fetch()` without explicit user confirmation. Never `click <x> <y>` (raw-coordinate click crashes the CLI). Pace browser actions 2–4s apart.
+## A 'no healthy upstream' 503 lasting ~10 min on tec-l-1183620 is almost always the env's ~daily Helm auto-upgrade rolling the whole namespace — NOT concurrent test load.
 
+```text
+// Escalation beyond the standard single-retry recipe when 'no healthy upstream' does not clear after 8-10s:
+// 1. Retry with increasing backoff (10s, 15s, 20s, 30s...) up to ~2 min
+// 2. Rule out session-pinning: playwright-cli cookie-delete library-ingress (sticky-session cookie); if still 503, playwright-cli cookie-clear
+// 3. Rule out browser-process/connection-pool staleness: playwright-cli -s=<session> close; playwright-cli -s=<session> open (fresh pid) -- if a BRAND NEW browser process still gets immediate 503 on the FIRST request, it is a genuine server-side outage, not a client-side pinning/pooling artifact
+// 4. Keep retrying with ~45-60s waits; expect eventual auto-redirect to /auth/ui/loginPage on recovery -- re-run the full login flow, do not assume the pre-outage session/page state survived
+```
+
+Evidence: ORCHESTRATOR CORRECTION (supersedes this lane's inference). Direct k3s evidence at 2026-07-17 08:50: every pod in ns microstrategy suddenly ~7-8 min old, iserver-0 at Init:5/6, and NEW image tags rolling in (web-dossier 11.6.0800.00586 -> .00662, iserver .00165 -> .00185, biweb .00167 -> .00177). Gateway 503'd on EVERY route including unrelated GET /api/folders and /api/status (5/5 curl probes), i.e. it was namespace-wide and independent of any browser session or lane count. Recovery took ~10 min total and required no user action.
 ## Session setup — viewport resize
 
 On a headless or minimised display, the shared session's viewport height may be as low as 44 px. Every `click` will fail with "element intercepts pointer events" from the navbar because all elements cluster at y < 50. Run this immediately after the [named-session](./named-session.md) bootstrap:
