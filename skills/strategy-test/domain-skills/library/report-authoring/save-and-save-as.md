@@ -1,0 +1,204 @@
+**Purpose:** The report **commit paths** — File > Save (two-click) vs File > Save As (one-click), menu actuation, the SaveAsEditor dialog, Confirm Overwrite, the dirty flag, and what each path does to the running instance.
+**Related:** [../README.md](../README.md), [./README.md](./README.md), [./template-and-certify.md](./template-and-certify.md), [./prompts.md](./prompts.md), [../report-editor.md](../report-editor.md), [../../bi-web/report-save.md](../../bi-web/report-save.md)
+
+## Report Save-with-comment writes a 'Change' row to the report Change Journal; the comment lands verbatim in the Comments column (newest row on top). Read via Workstation direct URL type=3 for reports.
+
+```text
+goto /apps/workstation/#/properties/<reportId>?type=3&projectId=<pid>&tab=changeJournal ; journal is iframe#changeJournal (same-origin ag-grid). Read: document.getElementById('changeJournal').contentDocument.querySelectorAll('.ag-center-cols-container .ag-row .ag-cell[col-id]') -> col-ids objectName/changeType/user/transactionType/date/comments
+```
+
+Evidence: Edited Library report R01 (DB49F905974DC4FC08323E924D245206, MicroStrategy Tutorial), added a metric, clicked toolbar Save -> a 'User Comments' dialog appeared (textbox 'Optional description of changes', ref filled via getByRole textbox name 'Optional description of'). Confirming Save wrote a new Change Journal row. Read it in Workstation.
+
+## A Save-As copy of an executed report reopens WITH data in the default consumption/view mode (confirms AC3), but the SAME object's /edit URL always shows 'Data Retrieval Paused' in the grid/page-by headers regardless of the attached instance's real executed state -- the editor's paused-label is a presentational default, not a reflection of actual data availability.
+
+```text
+view mode: goto '.../app/<projId>/<objId>' (or click the search result) -> URL becomes '.../<objId>/K53--K46' (no /edit), grid populated immediately, no 'Data Retrieval Paused' text.
+edit mode: goto '.../app/<projId>/<objId>/edit' -> redirects to '.../<objId>/K53--K46/edit' (same instance retained) but headings read 'Page-by (Data Retrieval Paused)' / 'Grid View (Data Retrieval Paused)'.
+```
+
+Evidence: On BCIN8324_S01_SaveAsCopy (Save-As copy of an executed report QA-BCDA8653-Category-Revenue, Library 26.08/11.6.0800, tec-l-1183620), opening via the default click path (search result link -> consumption view URL .../<id>/K53--K46, no /edit) rendered the grid IMMEDIATELY populated with the source report's executed data (Books $2,640,094 / Electronics $24,391,303 / Movies $4,098,943 / Music $3,893,367) and no 'Data Retrieval Paused' text anywhere in body.innerText. Navigating the SAME object id to the /edit URL redirected to .../K53--K46/edit (same retained instance) but rendered BOTH 'Page-by (Data Retrieval Paused)' and 'Grid View (Data Retrieval Paused)' headings -- the editor resets to design/paused presentation even though a valid executed instance (K53--K46) is attached and the consumption view of the identical object shows real data.
+
+## Library report Save As reuses the running instance: POST /api/model/reports/<srcObjId>/instances/saveAs sends header x-mstr-ms-instance=<runningInstanceId> and body flag reuseInstance:true, and the newly saved object is NEVER re-fetched (201 response drives an in-place editor rebind).
+
+```text
+POST /MicroStrategyLibrary/api/model/reports/<srcObjId>/instances/saveAs
+header: x-mstr-ms-instance: <runningInstanceId>
+body: {"overwrite":false,"name":"<n>","destinationFolderId":"<folderId>","promptOptions":{"saveAsWithAnswers":true,"saveAsFilterWithPrompts":true,"saveAsTemplateWithPrompts":true},"reuseInstance":true}
+=> 201
+# isolate burst: playwright-cli network --clear; <click Save>; playwright-cli network --filter saveAs --request-body --request-headers
+# negative oracle: playwright-cli network --filter <newObjId>  => empty means no fresh fetch
+```
+
+Evidence: Report editor Save As on QA-BCDA8653-Category-Revenue (obj 3EBE90B019489952A5DF3F82023037A8, 26.08/11.6.0800). Captured running instance AFA35B65F1410C52B3A40EA8E5DE4C3C from the Resume POST .../instances/AFA35B.../manipulations=>200, then ran `playwright-cli network --clear` immediately before clicking Save to isolate the burst. The ENTIRE Save As burst = POST /api/model/reports/3EBE90B019489952A5DF3F82023037A8/instances/saveAs => 201, plus POST /api/library => 204 x2 (library/recents registration). The saveAs request carries request header `x-mstr-ms-instance: AFA35B65F1410C52B3A40EA8E5DE4C3C` (identical to the pre-save running instance) and request body {"overwrite":false,"name":"BCIN8324_S10_InstanceReuse","destinationFolderId":"3F1869A6B24845F5B7B9B69BDF69C61B","description":"","promptOptions":{...},"reuseInstance":true}. Negative check: `network --filter <newObjId>` returned EMPTY - zero requests reference the new object id 1C786C541940628612FD918365CFE921, i.e. no definition GET, no new instance POST, no re-execution. performance.getEntriesByType('resource') shows AFA35B65... as the only instance ever referenced. Editor updated in place (title -> BCIN8324_S10_InstanceReuse, URL -> /app/<proj>/1C786C541940628612FD918365CFE921/edit) with grid data intact (4 rows) and no page reload.
+
+## Save Report (Save As) dialog Name field is input.mstrmojo-SaveAsEditor-nameInput, NOT a value-matched .ant-input; sibling fields are .mstrmojo-SaveAsEditor-descInput and the commit button is .mstrmojo-Button.okButton.
+
+```text
+playwright-cli fill 'input.mstrmojo-SaveAsEditor-nameInput' 'NewName'   # Name (pre-filled w/ source name)
+# Description: textarea.mstrmojo-SaveAsEditor-descInput
+# Save in dropdown: div.mstrmojo-DropDownButton
+# Commit: playwright-cli click '.mstrmojo-Button.okButton:has-text("Save")'   (x=907 y=802)
+# Folder pick: click '.mstrmojo-TreeNode-text:text-is("Shared Reports")' then dblclick '.mstrmojo-OBListItemText:text-is("<Folder>")'
+```
+
+Evidence: On Library 26.08 (11.6.0800.00648) report editor, File > 'Save As...' opens the legacy mstrmojo 'Save Report' dialog. Enumerating all visible inputs showed the Name field is NOT an .ant-input: the three visible .ant-input nodes all belong to the editor panels behind the dialog (Search boxes at x=63/43/286) and all have value ''. The real Name field is input.mstrmojo-SaveAsEditor-nameInput (id mstr560, x=757 y=264 w=294) pre-filled with the source report name. A value-matched .ant-input lookup therefore matches nothing (or the wrong panel input).
+
+## Confirm Overwrite is an in-page mstrmojo dialog with Yes/No buttons that matches none of the usual Alert/Confirm/mojoAlert selectors; locate it by exact button text, not by dialog class.
+
+```text
+// No == cancel. Tag by exact text (verify the tag landed before clicking):
+const e=[...document.querySelectorAll('div.mstrmojo-Button.mstrmojo-WebButton')].find(el=>el.textContent.trim()==='No' && el.getBoundingClientRect().height>0);
+e.setAttribute('data-qa','confirmNoBtn');
+// then: playwright-cli click '[data-qa="confirmNoBtn"]'
+```
+
+Evidence: scenario-19: The overwrite confirmation renders as an in-page mstrmojo dialog titled 'Confirm Overwrite' with body 'The New Report "RPT_OverwriteTarget" already exists. Do you want to replace the existing one?'. Its buttons are Yes/No (NOT OK/Cancel). Probing [id^=mojoAlert], [class*=Alert], [class*=Confirm], [class*=mstrmojo-Dialog] returned an EMPTY array even while the dialog was visibly on screen. It is NOT a native dialog: it never wedged playwright-cli eval/snapshot, so dialog-dismiss/dialog-accept are unnecessary and would no-op. Cancel path: tag the button by exact text then real-click.
+
+## A confirmed Save-As overwrite keeps the TARGET's object id and name, replaces only its content, and rebinds the open editor to that target id in place with NO page reload (sentinel survives). The source object is left untouched.
+
+```text
+playwright-cli --raw eval '() => { window.__qaSentinel18 = "s18-" + Date.now(); return window.__qaSentinel18; }'
+# ...perform Save As + confirm Yes...
+playwright-cli --raw eval '() => ({ sentinel: window.__qaSentinel18, url: location.href })'
+# sentinel non-null + url now carries the TARGET object id => in-place rebind, no reload
+```
+
+Evidence: scenario-18 (Library 26.08/11.6.0800). After confirming Yes on Confirm Overwrite, the editor URL flipped from the SOURCE id (.../3EBE90B019489952A5DF3F82023037A8/K53--K46/edit) to the TARGET id (.../A2F84B1B5C451F593C1DF0A75B52D840/edit) with document.title 'RPT_OverwriteTarget'. A page-lifetime sentinel planted before the save (window.__qaSentinel18='scenario18-1784242393954') was STILL PRESENT after the 201, proving no page reload — the editor rebinds in place onto the overwritten object. Control: a subsequent real playwright-cli goto of the same object id returned sentinel=null, confirming the sentinel is genuinely reload-destroyed and its survival was meaningful. The overwrite REPLACES content but PRESERVES the target's name and object id; the source object remained intact under its own name (QA-BCDA8653-Category-Revenue, 4 rows).
+
+## Correction to the scenario-19 note: [id^=mojoAlert] does NOT reliably return an empty array during Confirm Overwrite (returned 1 node on a repeat run). Locate the dialog only by exact Yes/No button text among div.mstrmojo-Button.mstrmojo-WebButton; treat class-based dialog probes as unusable in both directions.
+
+```text
+const yes=[...document.querySelectorAll('div.mstrmojo-Button.mstrmojo-WebButton')].filter(e=>e.textContent.trim()==='Yes' && e.getBoundingClientRect().height>0);
+yes[0].setAttribute('data-qa','confirmYesBtn');
+// then: playwright-cli click '[data-qa="confirmYesBtn"]'   (a selector click DOES actuate this dialog)
+```
+
+Evidence: scenario-18 (Library 26.08/11.6.0800), while the Confirm Overwrite dialog was visibly on screen: [class*=Alert]=0, [class*=Confirm]=0, [class*=mstrmojo-Dialog]=0 — BUT [id^=mojoAlert] returned 1 node, not the empty array recorded by scenario-19. The node was not further identified, so [id^=mojoAlert] must not be trusted either as a presence OR an absence signal for this dialog. What worked deterministically in both runs: filter div.mstrmojo-Button.mstrmojo-WebButton on exact trimmed text 'Yes'/'No' with getBoundingClientRect().height>0, tag with data-qa, then real-click the tag. Yes/No each resolved to exactly 1 visible node.
+
+## Save As on a never-executed (Data Retrieval Paused, no instance data) report does NOT force-run it: the saveAs call reuses the existing excludeData=true design instance (reuseInstance:true) and the new copy opens equally paused, with no extra network calls beyond saveAs+library.
+
+```text
+playwright-cli network --clear; <Save As via .mstrmojo-SaveAsEditor okButton>; playwright-cli network --filter saveAs --request-headers  # x-mstr-ms-instance=<reused paused instance>; cross-check: performance.getEntriesByType('resource').filter(e=>/instances/.test(e.name)) -> the ONLY instance ref carries excludeData=true, proving no execution occurred at any point
+```
+
+Evidence: scenario-46, Library 26.08 (11.6.0800), tec-l-1183620. Save As on RPT_NeverExecuted (0AA61A0C0842FFB25AB32BA47DACE84D, a report created in Data Pause Mode and never executed) -> BCIN8324_S46_PausedCopy (99805D2363408322FA42D2B0998A5B06). Network burst = ONLY POST /api/model/reports/<srcId>/instances/saveAs => 201 (header x-mstr-ms-instance=12B8F7FDA94027CAFDA8D9919709DA5D, body reuseInstance:true) + POST /api/library => 204 x2 -- identical shape to the already-documented executed-source Save As contract, but here the reused instance was PROVEN never-executed via performance.getEntriesByType('resource'): the only prior instance-fetch for that same instance id was GET /api/dossiers/<srcId>/instances/12B8F7FD...?excludeData=true (the design-mode paused load, no data). The new copy's editor immediately shows BOTH 'Page-by (Data Retrieval Paused)' and 'Grid View (Data Retrieval Paused)' headings, unchanged after a 4s settle with zero further network activity.
+
+## Report-editor session invalidation mid-edit causes a full-page redirect to the login screen with ZERO warning about unsaved changes; after re-authenticating (app auto-returns via a `?continue` redirect param to the exact editor URL), the editor reloads cleanly but any UNSAVED in-editor changes made before the session died are silently lost -- there is no draft/recovery mechanism.
+
+```text
+playwright-cli cookie-delete JSESSIONID; playwright-cli cookie-delete iSession; <trigger any authenticated action, e.g. File>Save As> -> app navigates to /MicroStrategyLibrary/auth/ui/loginPage; re-login lands back on <editorUrl>?continue with unsaved edits reverted to last-saved state
+```
+
+Evidence: In the report editor (QA-BCDA8653-Category-Revenue), added Customer to Rows (unsaved edit, Rows(2)). Deleted JSESSIONID+iSession cookies via playwright-cli cookie-delete (no reload). Clicked File > Save As -> the app made an underlying request that hit 401 and the ENTIRE SPA hard-navigated to /MicroStrategyLibrary/auth/ui/loginPage (full page replace, title 'Log in - Library'), with no prior warning dialog about unsaved changes. Re-authenticated as mstr1; the app redirected back to the exact editor URL with a '?continue' query param and rendered a fresh editor. However the Rows list had reverted to Rows(1)=Category only -- the unsaved 'Customer' addition from before the session was invalidated was gone. The editor itself was fully responsive post-redirect (File menu reopened, Save As dialog opened normally) -- not stuck/corrupted -- but the specific unsaved edit was silently discarded.
+
+## Normal in-place File > Save (not Save As) on an executed report does NOT force a re-run and does NOT show the 'Data Retrieval Paused' placeholder -- the grid, instance id, and executed data stay unchanged through the save.
+
+```text
+playwright-cli click 'li.mnu-dSave'; playwright-cli fill 'textarea.mstrmojo-UserCommentDialog-input' '<comment>'; playwright-cli click '.mstrmojo-Button.okBtn'; assert network POST /api/model/reports/<id>/instances/save => 201; assert body.innerText excludes 'Data Retrieval Paused' immediately after
+```
+
+Evidence: On QA-BCDA8653-Category-Revenue (3EBE90B019489952A5DF3F82023037A8, Library 26.08/11.6.0800.00662, tec-l-1183620), executed the report (4 rows: Books $2,640,094 / Electronics $24,391,303 / Movies $4,098,943 / Music $3,893,367, instance 7C5DB194AF4854E663AFAFB80B6D242D), then performed File > Save (NOT Save As) via li.mnu-dSave -> User Comments dialog -> .mstrmojo-Button.okBtn. Network burst: POST /api/model/reports/<id>/instances/save => 201, followed by PUT /api/documents/<id>/instances/7C5DB194.../refresh => 204 and GET /api/dossiers/<id>/instances/7C5DB194...?includeTOC=true&resultFlag=1&checkPrompted=true => 200 -- all referencing the SAME instance id used before the save (no new instance created, no re-execution). Immediately after the 201 and again 5s later, the grid body.innerText contained no 'Data Retrieval Paused' text, no spinner, no mojoAlert, and the 4 rows/values were pixel-identical to the pre-save state. Confirms in-place Save is non-destructive to execution/paused state -- unlike a FRESH /edit navigation to the same object (documented separately), which always presentationally resets to 'Data Retrieval Paused' headings regardless of the retained instance.
+
+## File > 'Save As...' actuates ONLY on a real mouse click at the EXACT center of the .mnu-saveAs row; an off-center click inside the same row registers hover (MenuItem-active) but silently no-ops, and the menu closes between bash calls so the whole sequence must be one call.
+
+```text
+playwright-cli mousemove 80 20; sleep 1; playwright-cli mousedown; sleep 1; playwright-cli mouseup; sleep 3; C=$(playwright-cli --raw eval '() => {const e=[...document.querySelectorAll(".mnu-saveAs")].filter(x=>x.offsetHeight>0)[0]; const r=e.getBoundingClientRect(); return Math.round(r.x+r.width/2)+" "+Math.round(r.y+r.height/2)}' | tail -1 | tr -d '"'); playwright-cli mousemove $C; sleep 2; playwright-cli mousedown; sleep 1; playwright-cli mouseup
+```
+
+Evidence: Library 26.08 report editor, cube - 4 (C4491E770B48C3C80672729985EB0CAA) at 1680x1050. Opening File (real mouse at 80,20) renders the menu; the Save As row is .mstrd-MenuItem.menuItem.mnu-saveAs at rect center (167,115), width 207, height 26. Real mouse at (117,114) -- inside that row's bbox and enough to add class 'mstrd-MenuItem-active' (hover registered) -- silently NO-OPed twice: dlg:false, menu stayed open. playwright-cli click '.mnu-saveAs' also failed (hung 'waiting 500ms'). What worked first try: real mouse at the row's EXACT computed CENTER (167,115) with a 2s dwell after mousemove, then mousedown/mouseup -> .mstrmojo-SaveAsEditor opened with nameInput pre-filled 'cube - 4'. Also: the File menu CLOSES between separate bash calls, so open-menu + read-coords + click must run in ONE call.
+
+## File > Save As actuates via the stable data-feature-id + inner span[role=button], NOT the .mnu-saveAs row pixel-centre (which is dead padding); a stale ant-tooltip from the Resume button can also intercept menu clicks.
+
+```text
+# ONE bash call: open File menu, then click the inner span (pixel-centre recipe is unreliable)
+playwright-cli mousemove 80 20; sleep 1; playwright-cli mousedown; sleep 1; playwright-cli mouseup; sleep 3
+playwright-cli click '[data-feature-id="report-authoring-menubar-file-save-as"] span[role="button"]'
+# If a menu click no-ops, check for an overlaying tooltip:
+#   document.elementFromPoint(cx,cy)  -> '.ant-tooltip-inner' means a stale tooltip is swallowing it
+#   clear it: playwright-cli mousemove 840 700; sleep 4  (assert document.querySelectorAll('.ant-tooltip').length===0)
+```
+
+Evidence: Library 26.08 (11.6.0800.00662) report editor at 1680x1050, 'Python query, year & cost' (5B5AA61D2241D115F3A969894BFB00B1). The documented 'real mouse at EXACT centre of .mnu-saveAs' recipe NO-OPed 3x in a row: the row rect is x=63 y=102 w=207 h=26 -> centre (167,115), and mousemove+dwell 2s+mousedown/mouseup there left dlg:false with the menu STILL open (row only gained mstrd-MenuItem-active = hover). Root cause found via document.elementFromPoint(167,115) -> it returned a `.ant-tooltip-inner` reading 'Resume Data Retrieval' -- a STALE antd tooltip left over from the earlier Resume-button click was floating over the menu row and swallowing the click. After parking the mouse at (840,700) for 4s the tooltip count went to 0 and elementFromPoint(167,115) correctly returned mnu-saveAs, yet the exact-centre pixel click STILL no-oped. Inspecting the row's outerHTML showed why: <li class='mstrd-MenuItem menuItem mnu-saveAs' role='menuitem' tabindex='-1' data-feature-id='report-authoring-menubar-file-save-as'><span class='span' role='button' tabindex='0'>Save As...</span></li> -- the actual actuating target is the INNER span (role=button, tabindex=0), whose rect centre is x=117 (width 54), NOT the 207px-wide li's centre x=167. The row 'centre' therefore lands in dead padding to the right of the span. A real playwright-cli click on '[data-feature-id="report-authoring-menubar-file-save-as"] span[role="button"]' opened .mstrmojo-SaveAsEditor FIRST TRY with nameInput pre-filled 'Python query, year & cost'. The File menu still closes between bash calls, so open-menu + click must stay in ONE call.
+
+## Save As of a DRILL-OUT report diverges from the documented non-drilled burst: despite sending reuseInstance:true the client abandons the running instance and re-instantiates the newly-persisted object with excludeData=true, so the LIVE editor falls back to 'Data Retrieval Paused' - yet the saved copy itself stays executed and keeps the drilled state (proven via consumption view).
+
+```text
+playwright-cli network --clear; <click .mstrmojo-SaveAsEditor .mstrmojo-Button.okButton>; playwright-cli network --filter '<newObjId>'
+# non-drilled  => EMPTY (in-place rebind, grid data intact)
+# drill-out    => POST /instances?newDocumentInstance=true&useDocumentInstance=true => 201  + GET /dossiers/<newId>/instances/<newInst>?...excludeData=true
+# => judge 'stays executed' for a DRILLED copy via the consumption view (.../app/<proj>/<newObjId>, no /edit), NOT the live editor grid
+```
+
+Evidence: Scenario-59, Library 26.08 (11.6.0800.00662). Save As of a DRILLED (drill-out) report BCIN8324_S59_DrilledCopy (new obj 08802064964ED48A790116ABE26C53B8). Isolated with `playwright-cli network --clear` immediately before clicking .mstrmojo-SaveAsEditor .mstrmojo-Button.okButton. The saveAs request DID carry the documented reuse contract: POST /api/model/reports/08802064964ED48A790116ABE26C53B8/instances/saveAs => 201 with header x-mstr-ms-instance: 3FEEB6F83443AC2B78C1AEA3B1412F0D and body {...,"reuseInstance":true}. BUT unlike the documented non-drilled burst (saveAs 201 + POST /api/library 204 x2, and `network --filter <newObjId>` EMPTY), the drilled burst CONTINUES: GET /api/objects/<newId>?type=3 => 200, then POST /api/model/reports/<newId>/instances?newDocumentInstance=true&isNewReport=false&useDocumentInstance=true => 201 (a BRAND NEW instance 74F25A42114FD25B940E64A8D5466FD3), then GET /api/dossiers/<newId>/instances/74F25A...?...&excludeData=true => 200 x2, then GET /api/model/reports/<newId>?showExpressionAs=tree => 200. Net effect in the LIVE editor (no navigation - sentinel window.__qaSentinel59 survived): the grid dropped from the executed 19 drilled rows to 'Grid View (Data Retrieval Paused)' / 'Page-by (Data Retrieval Paused)' + '1 Attribute, 1 Metric' with the Resume button back. IMPORTANT - this is NOT data loss: the saved object is correct and executed. Fresh consumption-view nav to .../app/<proj>/08802064964ED48A790116ABE26C53B8 rendered the DRILLED grid immediately (Order | Income Bracket, 19 rows 11373/26058/39352/..., '19 Rows, 1 Columns', no 'Data Retrieval Paused'), and the copy's REPORT FILTERS captured the drill origin: '{ Filter [AAA] AND Customer (in list Erika:Zuranski:1650) } AND Customer Age (in list 29)'.
+
+## To prove a mstrmojo modal trigger is idempotent under rapid input, drive the burst as a tight SYNCHRONOUS dispatch loop inside ONE playwright-cli eval and assert dialogs==0 after each iteration -- the SaveAsEditor renders asynchronously, so this is a genuine race; separate bash calls cannot reproduce it because the File menu closes between them.
+
+```text
+// ONE bash call: open File via real mouse (80,20 down/up), then:
+playwright-cli --raw eval '() => {
+  const li=document.querySelector("[data-feature-id=\"report-authoring-menubar-file-save-as\"]");
+  const sp=li.querySelector("span[role=\"button\"]");
+  const r=sp.getBoundingClientRect();
+  const cx=Math.round(r.x+r.width/2), cy=Math.round(r.y+r.height/2);
+  // GATE: visibility+hit-test, NOT offsetHeight (mnu-saveAs stays offsetHeight>0 while CLOSED)
+  if(!(getComputedStyle(li).visibility==="visible" && li.contains(document.elementFromPoint(cx,cy)))) return {ABORT:"menu not open"};
+  const per=[];
+  for(let i=0;i<5;i++){
+    const opt={bubbles:true,cancelable:true,view:window,clientX:cx,clientY:cy,button:0};
+    for(const t of ["pointerdown","mousedown","pointerup","mouseup","click"]){
+      sp.dispatchEvent(new (t.startsWith("pointer")?PointerEvent:MouseEvent)(t,opt));
+    }
+    per.push(document.querySelectorAll(".mstrmojo-SaveAsEditor").length); // must be 0 each time = real race
+  }
+  return per;
+}'
+// then settle 6s and count containers (not just visible ones)
+```
+
+Evidence: Scenario-64, Library 26.08 (11.6.0800.00662), report editor QA-BCDA8653-Category-Revenue. To test modal-trigger idempotency the Save As trigger must fire 3-5x faster than the dialog renders, which is impossible across separate bash calls (the File menu closes between them). Established a 3-phase proof: (A) real playwright click on '[data-feature-id="report-authoring-menubar-file-save-as"] span[role="button"]' opened .mstrmojo-SaveAsEditor (count 1, nameInput pre-filled) -- proves the target actuates; (B) a SYNTHETIC in-page dispatch of pointerdown/mousedown/pointerup/mouseup/click on the same span ALSO opened the dialog, and critically returned dialogs=0 SYNCHRONOUSLY right after dispatch but 1 after a 4s settle -- proving the mstrmojo dialog renders ASYNCHRONOUSLY relative to the click handler; (C) therefore a tight synchronous for-loop of 5 dispatches genuinely races the render: all 5 fired in 49.2ms and document.querySelectorAll('.mstrmojo-SaveAsEditor').length was 0 after EVERY one of the 5 iterations, i.e. every click landed while zero dialogs existed. Settled result = exactly 1 .mstrmojo-SaveAsEditor container / 1 nameInput (idempotent, no stacking). Cancel left 0 dialogs + 0 visible curtains + 0 mojoAlerts; a subsequent normal single Save As reopened exactly 1 dialog.
+
+## The report-editor confirm-to-save modal is .mstrmojo-ConfirmSave-Editor and is INVISIBLE to [role=dialog]/.mstrmojo-Dialog/[id^=mojoAlert]; its backdrop is the SECOND .mstrmojo-Editor-curtain node, not the first.
+
+```text
+const d=document.querySelector('.mstrmojo-ConfirmSave-Editor'); const visible = !!(d && d.offsetHeight>0 && getComputedStyle(d).visibility==='visible'); // buttons: .mstrmojo-ConfirmSave-Editor .mstrmojo-Button -> "Don't Save" | "Save" | "Cancel". Curtains: [...document.querySelectorAll('.mstrmojo-Editor-curtain')].map(c=>getComputedStyle(c).display) => ['none','block']
+```
+
+Evidence: In the 26.08 report editor, File > Close on a dirty report raises a blocking modal. Probing it with the usual dialog selectors returned NOTHING: [role=dialog], .mstrmojo-Dialog, .mstrd-Modal and [id^=mojoAlert] all matched 0 visible nodes, so an initial read wrongly concluded 'no prompt appeared'. A screenshot showed the modal WAS on screen. Walking up the DOM from the 'Do you want to save your report?' label (.mstrmojo-Label.messageTitle) found the real container: .mstrmojo-Editor.mstrmojo-ConfirmSave-Editor.modal (440x205) with .mstrmojo-Button children ['Don't Save','Save','Cancel']. Also: TWO .mstrmojo-Editor-curtain nodes exist; querySelector() returns the FIRST which is display:none even while the modal is up - the real backdrop is the SECOND (display:block, h=1050). Reading only the first curtain yields a false 'no modal' verdict.
+
+## DEFECT: a successful Save As does NOT clear the report-editor dirty flag - closing immediately after Save As still raises the 'Do you want to save your report?' confirm-to-save modal (3/3). In-place File > Save on the same path DOES clear it, isolating the bug to the Save As commit path.
+
+```text
+// repro: open report /edit -> resume -> remove a chip (.object-card-item-unit .icon-clear.clear-icon) -> File > Save As -> commit (.mstrmojo-SaveAsEditor .mstrmojo-Button.okButton) -> File > Close
+// expected: no prompt (doc just persisted). actual: document.querySelector('.mstrmojo-ConfirmSave-Editor').offsetHeight === 205
+// control: identical but File > Save (in-place) => .mstrmojo-ConfirmSave-Editor === null
+```
+
+Evidence: Controlled experiment on 11.6.0800.00662 (26.08), report QA-BCDA8653-Category-Revenue. Four conditions, identical fixture/editor/close path (File > Close via [data-feature-id=report-authoring-menubar-file-close] span[role=button]): (A) fresh open, NO resume, NO edit -> close => NO prompt. (B) fresh open + Resume only, no authoring edit -> close => PROMPT. (C) fresh open + Resume + chip-clear edit -> close => PROMPT (positive control, prompt mechanism proven real). (D) fresh open + Resume + chip-clear edit + Save As (POST .../instances/saveAs => 201, POST /api/library => 204 x2, URL+document.title switch to the NEW object) -> close with ZERO further changes => PROMPT STILL APPEARS. Reproduced 3/3 (BCIN8324_S65_DirtyFlagSaveAs, _r2, _r3 -> new oids 193AF3E7..., ED634D78..., F6A4E699...). DISCRIMINATOR: same preconditions but in-place File > Save (POST .../instances/save => 201 + /api/library 204 x2, User Comments .mstrmojo-UserCommentDialog .okBtn) -> close => NO PROMPT, closed straight to /app. So in-place Save clears the dirty flag; Save As does not.
+
+## CONFIRMED (not a defect): a successful in-place File > Save DOES clear the report-editor dirty flag - closing immediately after raises no confirm-to-save prompt (2/2), which is the discriminating control proving the Save As dirty-flag defect is specific to the Save As commit path.
+
+```text
+// D: dirty -> in-place save -> close => no prompt
+playwright-cli network --clear
+// ONE bash call: open File (real mouse 80,20 down/up) then:
+playwright-cli click '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]'
+playwright-cli fill 'textarea.mstrmojo-UserCommentDialog-input' '<comment>'
+playwright-cli click '.mstrmojo-Button.okBtn'   // TWO-CLICK commit - miss this and NOTHING saves
+// GATE before judging the flag: assert POST /api/model/reports/<id>/instances/save => 201
+// then File > Close => document.querySelector('.mstrmojo-ConfirmSave-Editor') === null
+```
+
+Evidence: Scenario-66 independent confirming run on 11.6.0800.00662 (26.08), report QA-BCDA8653-Category-Revenue (3EBE90B019489952A5DF3F82023037A8), isolated lane (60s passive sentinel poll proved no contention). Same 4-condition design as scenario-65, same close path ([data-feature-id=report-authoring-menubar-file-close] span[role=button]): (A) fresh open, no resume, no edit -> close => NO prompt (.mstrmojo-ConfirmSave-Editor === null, closed to /app) -- prompt is not unconditional. (B) fresh open + Resume ONLY, no authoring edit -> close => PROMPT (440x205, offsetHeight 205, visibility visible, opacity 1, msg 'Do you want to save your report?', buttons [Don't Save, Save, Cancel]) -- independently reproduces 'Resume alone marks the report dirty'. (C) Resume + verified chip-clear edit (chips [Category, Metric Names, Revenue] -> [Category], '4 Rows, 1 Columns' -> '4 Rows, 0 Columns') -> close WITHOUT saving => PROMPT (positive control, mechanism proven live in-session). (D) Resume + same chip-clear edit + in-place File > Save with the save ASSERTED on the wire (POST /api/model/reports/3EBE90B019489952A5DF3F82023037A8/instances/save => 201, then PUT .../instances/<inst>/refresh => 204 + POST /api/library => 204 x2) -> close with ZERO further changes => NO PROMPT, closed straight to /app. Reproduced a SECOND cycle (re-add Revenue via dblclick -> File > Save -> save => 201 -> close) => NO PROMPT again. 2/2 no-prompt after a confirmed in-place save. Save proven real, not a no-op: reopening after cycle 1 showed the persisted chips [Category].
+
+## File > Save actuates via [data-feature-id='report-authoring-menubar-file-save'] span[role=button] (the stable id + inner span), mirroring the Save As pattern - preferable to the li.mnu-dSave row click; and the User Comments commit button is invisible to querySelectorAll('button').
+
+```text
+# ONE bash call (File menu closes between bash calls):
+playwright-cli mousemove 80 20; sleep 1; playwright-cli mousedown; sleep 1; playwright-cli mouseup; sleep 3
+playwright-cli click '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]'
+# open-gate (NOT offsetHeight): li.contains(document.elementFromPoint(cx,cy))
+# commit button is an mstrmojo widget, not a native <button>:
+#   document.querySelectorAll('button') text-filtered => []   |   .mstrmojo-Button.okBtn => 1
+```
+
+Evidence: Scenario-66, Library 26.08 (11.6.0800.00662) report editor at 1680x1050. The documented in-place-save recipe uses 'playwright-cli click li.mnu-dSave'. Probing the open File menu showed the same inner-span structure already documented for Save As: the row is li.mnu-dSave[data-feature-id='report-authoring-menubar-file-save'] (rect x=90 y=81 w=27 h=15) wrapping a span[role=button] which is the real actuating target; document.elementFromPoint at the span centre (103,88) returned the span and li.contains(hit)===true. A real playwright click on '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]' opened the User Comments dialog FIRST TRY on both save cycles. Also confirmed the open-gate trap: filtering .mstrd-MenuItem by offsetHeight>0 returns View/Help rows that are NOT in the open menu (mnu-* nodes never unmount), so offsetHeight is not an open-gate - li.contains(document.elementFromPoint(cx,cy)) is. And the mstrmojo widget trap: with the User Comments dialog up, document.querySelectorAll('button') filtered on /save|ok/i returned 0 while .mstrmojo-Button.okBtn returned 1 (textContent 'Save', offsetHeight 32).
