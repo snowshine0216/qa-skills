@@ -10,6 +10,26 @@ const obj = {
   env_info: { url: 'https://x', user: 'admin' },
 }
 
+describe('buildObjectCreatorRequest — credential contract', () => {
+  it('declares the credentials its session bootstrap references', () => {
+    const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
+    expect(req.openclaw.requires_env)
+      .toEqual(expect.arrayContaining(['QA_LIBRARY_DEFAULT_USER', 'QA_LIBRARY_DEFAULT_PASS']))
+  })
+
+  it('never serializes the credential value', () => {
+    const prior = process.env.QA_LIBRARY_DEFAULT_PASS
+    process.env.QA_LIBRARY_DEFAULT_PASS = 'SUPERSECRET-do-not-serialize'
+    try {
+      const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
+      expect(JSON.stringify(req)).not.toContain('SUPERSECRET-do-not-serialize')
+    } finally {
+      if (prior === undefined) delete process.env.QA_LIBRARY_DEFAULT_PASS
+      else process.env.QA_LIBRARY_DEFAULT_PASS = prior
+    }
+  })
+})
+
 describe('buildObjectCreatorRequest (per-unit rework)', () => {
   it('writes result.json into the unit container, not at run-dir root', () => {
     const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })

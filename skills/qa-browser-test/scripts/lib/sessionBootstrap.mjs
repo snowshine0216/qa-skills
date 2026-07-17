@@ -12,6 +12,20 @@
 // canonical way to probe for editor readiness from playwright-cli eval.
 export const DEFAULT_CANVAS_SELECTOR = '[data-feature-id^="authoring-toolbar"]'
 
+// The credentials every browser-driving unit needs. This module emits the
+// `${VAR:?}` guards that hard-fail on them, so it owns the list; manifest builders
+// declare it as `openclaw.requires_env` and manifestPreflight.mjs asserts it before
+// the first dispatch.
+//
+// Declared BY NAME, never by value: manifests are serialized into the run dir, and a
+// value here would write a plaintext secret to disk — inverting stripPasswords
+// (envParser.mjs) and run.sh's mktemp/trap-scoped exports. Subagents already receive
+// the values through process-env inheritance.
+export const BROWSER_UNIT_REQUIRED_ENV = Object.freeze([
+  'QA_LIBRARY_DEFAULT_USER',
+  'QA_LIBRARY_DEFAULT_PASS',
+])
+
 // Pure: build the Stage 6 preflight block. Run ONCE by the orchestrator before
 // the first Stage 6 scenario dispatch to:
 //   1. Ensure the shared session is alive.
@@ -122,7 +136,9 @@ export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
 
 After step 2, use \`playwright-cli\` commands exactly as the playwright-cli skill documents them — the \`-s=\` flag is implicit via the env var.
 
-If you discover the session is logged out (login page appears mid-scenario), perform the login flow per \`skills/strategy-test/interaction-skills/login.md\` and continue. Do NOT close the session.
+If you discover the session is logged out (login page appears mid-scenario), you may perform the login flow per \`skills/strategy-test/interaction-skills/login.md\` and continue. Do NOT close the session.
+
+**Login attempt cap — at most ONE login attempt per unit.** If that attempt does not land you past the login page, **stop and report \`blocked\`** with what you saw. Do not retry, do not vary the credentials, and do not fall back to another account. Every lane authenticates as the same shared user, and the server disables that account after ~5 consecutive failed logins — so a handful of lanes each "just retrying once more" is enough to lock the account and wedge the entire run for everyone. A blocked scenario is cheap; a locked account is not.
 
 **Do NOT call \`playwright-cli attach --cdp=…\`** — CDP-attach mode is retired for this skill. The shared session replaces it.
 `
