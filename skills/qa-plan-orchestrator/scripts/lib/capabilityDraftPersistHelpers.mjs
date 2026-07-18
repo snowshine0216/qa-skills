@@ -33,6 +33,52 @@ export function normalizeForSpanMatch(text) {
   return String(text ?? '').normalize('NFC').replace(/\r\n?/g, '\n')
 }
 
+// Pure: does this artifact look like a full HTML document? Deliberately narrow
+// (doctype/html/head/body only, in the first 4 KiB) so a Confluence Markdown
+// export that merely happens to contain an inline `<div>` is never mistaken for
+// one and put through the tag stripper.
+export function looksLikeHtml(text) {
+  return /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]/i.test(String(text ?? '').slice(0, 4096))
+}
+
+// Pure: reduce an HTML document to the text a reader would actually see.
+// Block-level closers become newlines so headings/list items keep their own
+// lines instead of collapsing into one run-on paragraph.
+export function htmlToText(html) {
+  return String(html ?? '')
+    // Element bodies that are never prose. Paired-only on purpose: an unpaired
+    // opener means the source was already truncated, and stripping to
+    // end-of-string there would discard real evidence after it.
+    .replace(/<(script|style|noscript|svg|template|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|li|tr|section|article|td|th)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&[a-z0-9#]+;/gi, ' ')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/\n[^\S\n]*(?:\n[^\S\n]*)+/g, '\n')
+    .trim()
+}
+
+// Pure: THE single definition of "the excerpt text the draft-resolver saw".
+//
+// This lives here, shared, because two modules must agree on it byte-for-byte
+// or the lane rejects honest articles: ensureCapabilityEvidence.mjs renders the
+// prompt from it, and capabilityDraftPersist.mjs validates each assertion_span
+// against it. The agent can only quote what the prompt showed it, so validating
+// against anything else (e.g. the raw HTML bytes it never saw) fails every
+// HTML-grounded row. Keep these two callers on this one function.
+export function artifactExcerptText(raw) {
+  const text = String(raw ?? '')
+  return looksLikeHtml(text) ? htmlToText(text) : text
+}
+
 // Pure: '---\nfrontmatter\n---\nbody' -> {frontmatter, body}, or null if the
 // text does not open with a frontmatter fence at position 0 (mirrors
 // capabilityArticle.mjs's parseReviewStatus's `split('---')[1]` convention,

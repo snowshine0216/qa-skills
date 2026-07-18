@@ -26,6 +26,7 @@ import { isSafeCapabilitySlug, isReferenceHash } from './featureTypeRouting.mjs'
 import { associateCapabilityArticle } from './parityMapStore.mjs'
 import {
   GROUNDING_TOOLS,
+  artifactExcerptText,
   normalizeValue,
   normalizeForSpanMatch,
   splitFrontmatter,
@@ -83,7 +84,11 @@ async function resolveReceiptToken(token, manifest, fetchRoot) {
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   if (sha256 !== attempt.artifact_sha256) return { ok: false, code: 'CAPABILITY_RECEIPT_HASH_MISMATCH' }
 
-  return { ok: true, artifactText: bytes.toString('utf8') }
+  // `artifactExcerptText` — NOT the raw bytes — because assertion_span is
+  // validated against this, and the resolver can only quote what the prompt
+  // showed it. ensureCapabilityEvidence.mjs renders that prompt through the
+  // very same function, so the two stay byte-identical by construction.
+  return { ok: true, artifactText: artifactExcerptText(bytes.toString('utf8')) }
 }
 
 function validateStanzaSources(stanzas, manifest, fetchRoot) {

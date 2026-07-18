@@ -36,7 +36,7 @@ import { runCapabilityFetch, deriveCapabilitySlug } from './capabilityFetchRunne
 import { validateCapabilityDraft, persistCapabilityDraft } from './capabilityDraftPersist.mjs'
 import { resolveKnowledgeDir } from './spineResolverInputs.mjs'
 import { hashCapabilityReference, normalizeReference } from './featureTypeRouting.mjs'
-import { GROUNDING_TOOLS } from './capabilityDraftPersistHelpers.mjs'
+import { GROUNDING_TOOLS, artifactExcerptText } from './capabilityDraftPersistHelpers.mjs'
 import { discoverCapabilityCandidate, renderCapabilityDiscoveryHalt, CapabilityDiscoveryHalt } from './capabilityDiscovery.mjs'
 import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 
@@ -373,45 +373,6 @@ function utf8SafeSlice(buf, maxBytes) {
   return buf.subarray(0, end)
 }
 
-// Pure: does this artifact look like a full HTML document? Deliberately narrow
-// (doctype/html/head/body only, in the first 4 KiB) so a Confluence Markdown
-// export that merely happens to contain an inline `<div>` is never mistaken for
-// one and put through the tag stripper.
-export function looksLikeHtml(text) {
-  return /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]/i.test(text.slice(0, 4096))
-}
-
-// Pure: reduce an HTML document to the text a reader would actually see.
-//
-// The draft-resolver cites prose, never markup — and on the first live
-// BCIN-8194 run, script/style/nav chrome was 85% of every fetched artifact
-// (991 KiB raw → 147 KiB text across 15 artifacts). Inlining the markup bought
-// zero grounding and cost the entire context window, so it is dropped here
-// rather than paid for. Block-level closers become newlines so the extracted
-// text keeps the document's reading structure (headings/list items stay on
-// their own lines) instead of collapsing into one run-on paragraph.
-export function htmlToText(html) {
-  return html
-    // Element bodies that are never prose. Paired-only on purpose: an unpaired
-    // opener means the source was already truncated, and stripping to
-    // end-of-string there would discard real evidence after it.
-    .replace(/<(script|style|noscript|svg|template|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|h[1-6]|li|tr|section|article|td|th)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0*39;|&apos;/gi, "'")
-    .replace(/&[a-z0-9#]+;/gi, ' ')
-    .replace(/[^\S\n]+/g, ' ')
-    .replace(/\n[^\S\n]*(?:\n[^\S\n]*)+/g, '\n')
-    .trim()
-}
-
 // Pure: chars-per-token is a deliberate under-estimate of tokenizer efficiency
 // (real prose runs ~4). Erring low makes the ceiling bind EARLIER, which is the
 // safe direction — an over-budget prompt is undeliverable, an under-budget one
@@ -447,7 +408,7 @@ async function readEligibleExcerpts(manifest, fetchRoot) {
     // Extract text BEFORE capping, so the per-artifact budget buys 128 KiB of
     // actual prose rather than 128 KiB of markup that reduces to a few KiB.
     const raw = buf.toString('utf8')
-    const text = looksLikeHtml(raw) ? htmlToText(raw) : raw
+    const text = artifactExcerptText(raw)
     const textBuf = Buffer.from(text, 'utf8')
     const capped = utf8SafeSlice(textBuf, PER_ARTIFACT_MAX_BYTES)
     const excerpt = capped.toString('utf8')

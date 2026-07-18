@@ -246,6 +246,67 @@ describe('validateCapabilityDraft — happy path', () => {
     const result = await validateCapabilityDraft({ draftText: draft, manifestPath, fetchRoot })
     expect(result.ok).toBe(true)
   })
+
+  // BCIN-8194 live-run regression: the renderer inlines the TEXT of an HTML
+  // artifact (markup was 85% of the payload and grounded nothing), so the agent
+  // can only ever quote the EXTRACTED text — the raw bytes it never saw contain
+  // `<p>`/`<b>` between the words. Validating the span against raw bytes made
+  // every HTML-grounded row fail CAPABILITY_EVIDENCE_SPAN_NOT_FOUND, rejecting
+  // a perfectly honest article. Renderer and validator must extract IDENTICALLY;
+  // this test is what pins them together.
+  it('accepts a span quoted from an HTML artifact as the resolver actually saw it (extracted text, not raw markup)', async () => {
+    const html = [
+      '<!doctype html><html><head><title>History List</title>',
+      '<style>.x{color:red}</style><script>var t=1</script></head><body>',
+      '<p>History List subscriptions support <b>OLAP</b> cubes only.</p>',
+      '</body></html>',
+    ].join('\n')
+    const { manifestPath, fetchRoot } = writeManifestFixture({
+      attempts: [{
+        attempt_id: 'att-5', tool: 'http-fetch', argv: ['native-fetch'], started_at: 't0', finished_at: 't1',
+        exit_code: 0, status: 'ok', query_or_url: 'https://x', result_urls: [], effective_url: 'https://x',
+        artifact_id: 'att-5', artifact: 'att-5-http.artifact', artifact_sha256: sha256(html),
+      }],
+      artifactFilename: 'att-5-http.artifact',
+      artifactText: html,
+    })
+    const draft = buildDraftText({
+      stanzas: [{ id: 'history-list-cube-type', values: ['OLAP'], axes: [], source: 'receipt:att-5#att-5' }],
+      bindingsRows: [{
+        stanza_id: 'history-list-cube-type', value: 'OLAP', receipt_token: 'receipt:att-5#att-5',
+        // Verbatim from the EXTRACTED text — markup gone, words intact.
+        assertion_span: 'History List subscriptions support OLAP cubes only.',
+      }],
+    })
+    const result = await validateCapabilityDraft({ draftText: draft, manifestPath, fetchRoot })
+    expect(result.errors ?? []).toEqual([])
+    expect(result.ok).toBe(true)
+  })
+
+  // The other direction: extraction must not become a laundering channel. A
+  // span that appears NOWHERE in the artifact — raw or extracted — still fails.
+  it('still rejects a span that is absent from the extracted text of an HTML artifact', async () => {
+    const html = '<!doctype html><html><body><p>History List supports OLAP cubes only.</p></body></html>'
+    const { manifestPath, fetchRoot } = writeManifestFixture({
+      attempts: [{
+        attempt_id: 'att-5', tool: 'http-fetch', argv: ['native-fetch'], started_at: 't0', finished_at: 't1',
+        exit_code: 0, status: 'ok', query_or_url: 'https://x', result_urls: [], effective_url: 'https://x',
+        artifact_id: 'att-5', artifact: 'att-5-http.artifact', artifact_sha256: sha256(html),
+      }],
+      artifactFilename: 'att-5-http.artifact',
+      artifactText: html,
+    })
+    const draft = buildDraftText({
+      stanzas: [{ id: 'history-list-cube-type', values: ['MTDI'], axes: [], source: 'receipt:att-5#att-5' }],
+      bindingsRows: [{
+        stanza_id: 'history-list-cube-type', value: 'MTDI', receipt_token: 'receipt:att-5#att-5',
+        assertion_span: 'History List fully supports MTDI cubes on every platform.',
+      }],
+    })
+    const result = await validateCapabilityDraft({ draftText: draft, manifestPath, fetchRoot })
+    expect(result.ok).toBe(false)
+    expect(result.errors.some((e) => e.code === 'CAPABILITY_EVIDENCE_SPAN_NOT_FOUND')).toBe(true)
+  })
 })
 
 describe('validateCapabilityDraft — frontmatter/structure rejections', () => {
